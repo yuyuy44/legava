@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:legava_flutter/data/entities/replace_rule.dart';
 import 'package:legava_flutter/ui/widget/recycler/drag_select_touch_helper.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 
 /// 替换规则适配器回调接口
 abstract class ReplaceRuleAdapterCallback {
@@ -41,13 +42,13 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
   @override
   Widget build(BuildContext context) {
     if (widget.rules.isEmpty) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.rule, size: 64, color: Colors.grey),
             SizedBox(height: 16),
-            Text('暂无替换规则', style: TextStyle(fontSize: 18, color: Colors.grey)),
+            Text('no_replace_rule'.getString(context), style: TextStyle(fontSize: 18, color: Colors.grey)),
           ],
         ),
       );
@@ -165,9 +166,9 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
             itemBuilder: (context) => [
-              const PopupMenuItem(value: 'top', child: Text('置顶')),
-              const PopupMenuItem(value: 'bottom', child: Text('置底')),
-              const PopupMenuItem(value: 'delete', child: Text('删除')),
+              PopupMenuItem(value: 'top', child: Text('to_top'.getString(context))),
+              PopupMenuItem(value: 'bottom', child: Text('to_bottom'.getString(context))),
+              PopupMenuItem(value: 'delete', child: Text('action_del'.getString(context))),
             ],
           ),
         ],

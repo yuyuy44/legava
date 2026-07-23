@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/entities/book.dart';
 import 'package:legava_flutter/constants/book_type.dart';
@@ -6,6 +7,7 @@ import 'package:legava_flutter/ui/book/changecover/change_cover_dialog.dart';
 import 'package:legava_flutter/helpers/book/book_help.dart'; // BookHelp
 import 'package:legava_flutter/models/read_book.dart'; // readBookProvider
 import 'package:legava_flutter/ui/widget/image/cover_image_view.dart';
+import 'package:legava_flutter/utils/app_i18n.dart'; // AppI18n
 import 'package:image_picker/image_picker.dart'; // ImagePicker
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart'; // getApplicationDocumentsDirectory
@@ -63,11 +65,11 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('编辑书籍'),
+        title: Text('book_info_edit'.getString(context)),
         actions: [
           IconButton(
             icon: const Icon(Icons.save),
-            tooltip: '保存',
+            tooltip: 'action_save'.getString(context),
             onPressed: state.isLoading ? null : _saveData,
           ),
         ],
@@ -75,9 +77,9 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
       body: state.isLoading
           ? const Center(child: CircularProgressIndicator())
           : state.error != null
-          ? Center(child: Text('错误: ${state.error}'))
+          ? Center(child: Text(AppI18n.tFormat('error_arg', [state.error])))
           : state.book == null
-          ? const Center(child: Text('未找到书籍'))
+          ? Center(child: Text('book_not_found'.getString(context)))
           : _buildForm(state.book!),
     );
   }
@@ -139,16 +141,16 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
                         // 书名输入框（对应原项目 til_book_name，下划线风格）
                         TextFormField(
                           controller: _nameController,
-                          decoration: const InputDecoration(
-                            labelText: '书名',
-                            border: UnderlineInputBorder(),
-                            enabledBorder: UnderlineInputBorder(),
-                            focusedBorder: UnderlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: 'book_name'.getString(context),
+                            border: const UnderlineInputBorder(),
+                            enabledBorder: const UnderlineInputBorder(),
+                            focusedBorder: const UnderlineInputBorder(),
                             isDense: true,
                           ),
                           validator: (value) {
                             if (value == null || value.isEmpty) {
-                              return '请输入书名';
+                              return AppI18n.t('please_input_book_name');
                             }
                             return null;
                           },
@@ -157,16 +159,16 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
                         // 作者输入框（对应原项目 til_book_author，下划线风格）
                         TextFormField(
                           controller: _authorController,
-                          decoration: const InputDecoration(
-                            labelText: '作者',
-                            border: UnderlineInputBorder(),
-                            enabledBorder: UnderlineInputBorder(),
-                            focusedBorder: UnderlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: 'author'.getString(context),
+                            border: const UnderlineInputBorder(),
+                            enabledBorder: const UnderlineInputBorder(),
+                            focusedBorder: const UnderlineInputBorder(),
                             isDense: true,
                           ),
                           validator: (value) {
                             if (value == null || value.isEmpty) {
-                              return '请输入作者';
+                              return AppI18n.t('please_input_author');
                             }
                             return null;
                           },
@@ -184,9 +186,9 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  const Padding(
-                    padding: EdgeInsets.only(left: 7, right: 3),
-                    child: Text('书籍类型'),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 7, right: 3),
+                    child: Text('book_type'.getString(context)),
                   ),
                   DropdownButton<int>(
                     value: _selectedType,
@@ -194,10 +196,10 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
                       height: 1,
                       color: Colors.grey,
                     ),
-                    items: const [
-                      DropdownMenuItem(value: 0, child: Text('文本')),
-                      DropdownMenuItem(value: 1, child: Text('音频')),
-                      DropdownMenuItem(value: 2, child: Text('漫画')),
+                    items: [
+                      DropdownMenuItem(value: 0, child: Text('text_type'.getString(context))),
+                      DropdownMenuItem(value: 1, child: Text('audio'.getString(context))),
+                      DropdownMenuItem(value: 2, child: Text('image_type'.getString(context))),
                     ],
                     onChanged: (value) {
                       if (value != null) {
@@ -214,12 +216,12 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
             // 封面 URL 输入框（对应原项目 til_cover_url，下划线风格）
             TextFormField(
               controller: _coverUrlController,
-              decoration: const InputDecoration(
-                labelText: '封面路径',
-                border: UnderlineInputBorder(),
-                enabledBorder: UnderlineInputBorder(),
-                focusedBorder: UnderlineInputBorder(),
-                contentPadding: EdgeInsets.symmetric(vertical: 8),
+              decoration: InputDecoration(
+                labelText: 'cover_path'.getString(context),
+                border: const UnderlineInputBorder(),
+                enabledBorder: const UnderlineInputBorder(),
+                focusedBorder: const UnderlineInputBorder(),
+                contentPadding: const EdgeInsets.symmetric(vertical: 8),
               ),
             ),
 
@@ -230,19 +232,19 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
                 children: [
                   // 选择本地图片（对应原项目 tv_select_cover StrokeTextView）
                   _buildStrokeTextButton(
-                    text: '选择本地图片',
+                    text: 'select_local_image'.getString(context),
                     onTap: () => _selectCoverImage(),
                   ),
                   const SizedBox(width: 10),
                   // 换封面来源（对应原项目 tv_change_cover StrokeTextView）
                   _buildStrokeTextButton(
-                    text: '换封面来源',
+                    text: 'change_cover_source'.getString(context),
                     onTap: () => _showChangeCoverDialog(book),
                   ),
                   const SizedBox(width: 10),
                   // 刷新封面（对应原项目 tv_refresh_cover StrokeTextView）
                   _buildStrokeTextButton(
-                    text: '刷新封面',
+                    text: 'refresh_cover'.getString(context),
                     onTap: () {
                       setState(() {
                         book.customCoverUrl = _coverUrlController.text;
@@ -258,11 +260,11 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
               padding: const EdgeInsets.only(top: 10),
               child: TextFormField(
                 controller: _introController,
-                decoration: const InputDecoration(
-                  labelText: '简介',
-                  border: UnderlineInputBorder(),
-                  enabledBorder: UnderlineInputBorder(),
-                  focusedBorder: UnderlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: 'book_intro'.getString(context),
+                  border: const UnderlineInputBorder(),
+                  enabledBorder: const UnderlineInputBorder(),
+                  focusedBorder: const UnderlineInputBorder(),
                   alignLabelWithHint: true,
                 ),
                 maxLines: 5,
@@ -362,12 +364,12 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
 
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('保存成功')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('save_success'))));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('保存失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('save_failed_arg', [e]))));
     }
   }
 
@@ -430,12 +432,12 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('封面图片已选择')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('cover_image_selected'))));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('选择图片失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('select_image_failed_arg', [e]))));
     }
   }
 }

@@ -16,6 +16,8 @@ import 'package:legava_flutter/helpers/config/theme_config.dart';
 import 'package:legava_flutter/helpers/webview_env.dart';
 import 'package:legava_flutter/utils/color_utils.dart';
 import '../../association/on_line_import_activity.dart';
+import 'package:flutter_localization/flutter_localization.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 文本模式枚举（对齐原项目 Line 30-32）
 enum TextDialogMode {
@@ -156,7 +158,7 @@ class _TextDialogState extends State<TextDialog> {
             widget.callback?.onClose();
             Navigator.of(context).pop();
           },
-          child: const Text('关闭'),
+          child: Text('close'.getString(context)),
         ),
       ],
     );
@@ -188,7 +190,7 @@ class _TextDialogState extends State<TextDialog> {
         // 纯文本模式（对应原项目 Line 92-98）
         if (content.length >= 32 * 1024) {
           final truncatedContent =
-              '${content.substring(0, 32 * 1024)}\n\n数据太大，无法全部显示…';
+              '${content.substring(0, 32 * 1024)}\n\n${AppI18n.t('data_too_large_to_show')}';
           return SelectableText(
             truncatedContent,
             style: const TextStyle(fontFamily: 'monospace'),

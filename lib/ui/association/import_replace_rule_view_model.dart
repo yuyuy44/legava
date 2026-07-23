@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/replace_rule.dart';
 import '../../utils/json_utils.dart';
@@ -100,14 +101,14 @@ class ImportReplaceRuleViewModel extends StateNotifier<ImportReplaceRuleState> {
       final rules = await _parseJsonToRules(jsonText);
 
       if (rules.isEmpty) {
-        state = state.copyWith(isLoading: false, error: '未找到有效替换规则');
+        state = state.copyWith(isLoading: false, error: AppI18n.t('no_valid_replace_rule'));
         return;
       }
 
       // 对比现有规则
       await _comparisonSource(rules);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '导入失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('import_failed_format', [e]));
     }
   }
 
@@ -232,7 +233,7 @@ class ImportReplaceRuleViewModel extends StateNotifier<ImportReplaceRuleState> {
       }
 
       if (selectedRules.isEmpty) {
-        state = state.copyWith(isLoading: false, error: '未选择任何规则');
+        state = state.copyWith(isLoading: false, error: AppI18n.t('no_rule_selected'));
         return;
       }
 
@@ -244,7 +245,7 @@ class ImportReplaceRuleViewModel extends StateNotifier<ImportReplaceRuleState> {
         successCount: selectedRules.length,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '导入失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('import_failed_format', [e]));
     }
   }
 

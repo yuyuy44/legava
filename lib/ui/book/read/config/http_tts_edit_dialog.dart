@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/app_database.dart'; // appDb
 import 'package:legava_flutter/data/entities/http_tts.dart'; // HttpTTS
 import 'package:legava_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
 import 'package:legava_flutter/ui/login/source_login_dialog.dart'; // SourceLoginDialog
+import 'package:legava_flutter/utils/app_i18n.dart'; // AppI18n
 
 /// HTTP TTS 编辑对话框 - 对应原 Android 项目的 HttpTtsEditDialog.kt
 class HttpTtsEditDialog extends ConsumerStatefulWidget {
@@ -111,7 +113,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
 
     if (name.isEmpty || url.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('名称和URL不能为空')),
+        SnackBar(content: Text('name_and_url_required'.getString(context)), duration: const Duration(seconds: 2)),
       );
       return;
     }
@@ -121,7 +123,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('保存成功')),
+        SnackBar(content: Text(AppI18n.t('save_success')), duration: const Duration(seconds: 1)),
       );
       Navigator.pop(context, httpTTS);
     }
@@ -133,7 +135,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
     final httpTts = _dataFromView();
     if (httpTts.loginUrl?.isEmpty ?? true) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('登录url不能为空')),
+        SnackBar(content: Text('login_url_required'.getString(context)), duration: const Duration(seconds: 2)),
       );
       return;
     }
@@ -160,12 +162,12 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('登录Header'),
-        content: Text(loginHeader ?? '无'),
+        title: Text('login_header_label'.getString(context)),
+        content: Text(loginHeader ?? 'none_value'.getString(context)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -179,7 +181,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
     final httpTts = _dataFromView();
     httpTts.removeLoginHeader();
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('已删除登录Header')),
+      SnackBar(content: Text('deleted_login_header'.getString(context)), duration: const Duration(seconds: 1)),
     );
   }
 
@@ -191,7 +193,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
     await Clipboard.setData(ClipboardData(text: jsonStr));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已复制到剪贴板')),
+        SnackBar(content: Text(AppI18n.t('copied_to_clipboard')), duration: const Duration(seconds: 1)),
       );
     }
   }
@@ -205,7 +207,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
       if (text == null || text.isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('剪贴板为空')),
+            SnackBar(content: Text(AppI18n.t('clipboard_empty')), duration: const Duration(seconds: 1)),
           );
         }
         return;
@@ -249,13 +251,13 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
           _headerController.text = httpTTS.header ?? '';
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('已粘贴规则')),
+          SnackBar(content: Text(AppI18n.t('pasted_rule')), duration: const Duration(seconds: 1)),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('粘贴失败: $e')),
+          SnackBar(content: Text(AppI18n.tFormat('paste_failed', [e])), duration: const Duration(seconds: 2)),
         );
       }
     }
@@ -279,14 +281,14 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('帮助'),
+            title: Text(AppI18n.t('help')),
             content: SingleChildScrollView(
               child: Text(mdText, style: const TextStyle(fontSize: 14)),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('确认'),
+                child: Text(AppI18n.t('confirm')),
               ),
             ],
           ),
@@ -295,7 +297,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('无法加载帮助文件: $e')),
+          SnackBar(content: Text(AppI18n.tFormat('load_help_file_failed', [e])), duration: const Duration(seconds: 2)),
         );
       }
     }
@@ -322,22 +324,22 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
       position: position,
       items: [
         // 保存（对应原项目 R.id.menu_save）
-        const PopupMenuItem(value: 'save', child: Text('保存')),
+        PopupMenuItem(value: 'save', child: Text('action_save'.getString(context))),
         // 登录（仅 loginUrl 非空时显示，对应原项目 R.id.menu_login）
         if (hasLoginUrl)
-          const PopupMenuItem(value: 'login', child: Text('登录')),
+          PopupMenuItem(value: 'login', child: Text('login'.getString(context))),
         // 显示登录Header（对应原项目 R.id.menu_show_login_header）
-        const PopupMenuItem(value: 'show_login_header', child: Text('登录Header')),
+        PopupMenuItem(value: 'show_login_header', child: Text('login_header_label'.getString(context))),
         // 删除登录Header（对应原项目 R.id.menu_del_login_header）
-        const PopupMenuItem(value: 'del_login_header', child: Text('删除登录Header')),
+        PopupMenuItem(value: 'del_login_header', child: Text('del_login_header_label'.getString(context))),
         // 复制规则（对应原项目 R.id.menu_copy_source）
-        const PopupMenuItem(value: 'copy_source', child: Text('复制规则')),
+        PopupMenuItem(value: 'copy_source', child: Text('copy_rule'.getString(context))),
         // 粘贴规则（对应原项目 R.id.menu_paste_source）
-        const PopupMenuItem(value: 'paste_source', child: Text('粘贴规则')),
+        PopupMenuItem(value: 'paste_source', child: Text('paste_rule'.getString(context))),
         // 日志（对应原项目 R.id.menu_log -> AppLogDialog）
-        const PopupMenuItem(value: 'log', child: Text('日志')),
+        PopupMenuItem(value: 'log', child: Text('log_label'.getString(context))),
         // 帮助（对应原项目 R.id.menu_help -> showHelp("httpTTSHelp")）
-        const PopupMenuItem(value: 'help', child: Text('帮助')),
+        PopupMenuItem(value: 'help', child: Text('help'.getString(context))),
       ],
     ).then((value) {
       if (value == null || !mounted) return;
@@ -377,7 +379,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
     return AlertDialog(
       title: Row(
         children: [
-          Text(widget.httpTTS == null ? '添加 HTTP TTS' : '编辑 HTTP TTS'),
+          Text(widget.httpTTS == null ? 'add_http_tts'.getString(context) : 'edit_http_tts'.getString(context)),
           const Spacer(),
           // 菜单按钮（对应原项目 toolBar.inflateMenu(R.menu.speak_engine_edit)）
           IconButton(
@@ -396,7 +398,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
             children: [
               TextField(
                 controller: _nameController,
-                decoration: const InputDecoration(labelText: '名称 *'),
+                decoration: InputDecoration(labelText: 'name_required_label'.getString(context)),
               ),
               const SizedBox(height: 8),
               TextField(
@@ -412,30 +414,30 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
               const SizedBox(height: 8),
               TextField(
                 controller: _concurrentRateController,
-                decoration: const InputDecoration(labelText: '并发速率'),
+                decoration: InputDecoration(labelText: 'concurrent_rate'.getString(context)),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: _loginUrlController,
-                decoration: const InputDecoration(labelText: '登录URL'),
+                decoration: InputDecoration(labelText: 'login_url_label'.getString(context)),
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: _loginUiController,
-                decoration: const InputDecoration(labelText: '登录UI配置(JSON)'),
+                decoration: InputDecoration(labelText: 'login_ui_json'.getString(context)),
                 maxLines: 2,
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: _loginCheckJsController,
-                decoration: const InputDecoration(labelText: '登录检查JS'),
+                decoration: InputDecoration(labelText: 'login_check_js'.getString(context)),
                 maxLines: 2,
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: _headerController,
-                decoration: const InputDecoration(labelText: '请求头(JSON)'),
+                decoration: InputDecoration(labelText: 'request_headers_json'.getString(context)),
                 maxLines: 3,
               ),
             ],
@@ -447,15 +449,15 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
         if (hasLoginUrl)
           TextButton(
             onPressed: _login,
-            child: const Text('登录'),
+            child: Text('login'.getString(context)),
           ),
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text('cancel'.getString(context)),
         ),
         ElevatedButton(
           onPressed: _save,
-          child: const Text('保存'),
+          child: Text('action_save'.getString(context)),
         ),
       ],
     );

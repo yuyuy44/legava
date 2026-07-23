@@ -9,7 +9,9 @@ library;
 
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../../data/entities/dict_rule.dart';
 import 'import_dict_rule_view_model.dart';
 
@@ -87,7 +89,7 @@ class _ImportDictRuleDialogState extends ConsumerState<ImportDictRuleDialog> {
         children: [
           Expanded(
             child: Text(
-              '导入字典规则',
+              'import_dict_rule'.getString(context),
               style: TextStyle(
                 color: Theme.of(context).appBarTheme.foregroundColor,
                 fontSize: 18,
@@ -131,7 +133,7 @@ class _ImportDictRuleDialogState extends ConsumerState<ImportDictRuleDialog> {
 
         // 空状态
         if (state.rules.isEmpty) {
-          return const Center(child: Text('格式错误'));
+          return Center(child: Text('format_error'.getString(context)));
         }
 
         // 规则列表
@@ -143,7 +145,7 @@ class _ImportDictRuleDialogState extends ConsumerState<ImportDictRuleDialog> {
             final existingRule = item.existingRule;
 
             // 判断状态
-            final statusText = existingRule == null ? '新增' : '已有';
+            final statusText = existingRule == null ? 'status_new'.getString(context) : 'status_existing'.getString(context);
             final statusColor = existingRule == null
                 ? Colors.green
                 : Colors.grey;
@@ -204,16 +206,16 @@ class _ImportDictRuleDialogState extends ConsumerState<ImportDictRuleDialog> {
       final result = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('编辑字典规则'),
+          title: Text('edit_dict_rule'.getString(context)),
           content: SizedBox(
             width: double.maxFinite,
             child: SingleChildScrollView(
               child: TextField(
                 controller: controller,
                 maxLines: 20,
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  hintText: 'JSON 格式',
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  hintText: 'json_format_hint'.getString(context),
                 ),
               ),
             ),
@@ -221,14 +223,14 @@ class _ImportDictRuleDialogState extends ConsumerState<ImportDictRuleDialog> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             TextButton(
               onPressed: () {
                 // 返回编辑后的 JSON 字符串
                 Navigator.of(context).pop(controller.text);
               },
-              child: const Text('保存'),
+              child: Text('action_save'.getString(context)),
             ),
           ],
         ),
@@ -249,7 +251,7 @@ class _ImportDictRuleDialogState extends ConsumerState<ImportDictRuleDialog> {
           if (mounted) {
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(SnackBar(content: Text('JSON 解析失败: $e')));
+            ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('json_parse_failed_format', [e]))));
           }
         }
       }
@@ -289,8 +291,8 @@ class _ImportDictRuleDialogState extends ConsumerState<ImportDictRuleDialog> {
                   },
                   child: Text(
                     isSelectAll
-                        ? '取消选择 ($selectCount/$totalCount)'
-                        : '全选 ($selectCount/$totalCount)',
+                        ? AppI18n.tFormat('unselect_all_short_format', [selectCount, totalCount])
+                        : AppI18n.tFormat('select_all_format', [selectCount, totalCount]),
                   ),
                 ),
               ),
@@ -300,7 +302,7 @@ class _ImportDictRuleDialogState extends ConsumerState<ImportDictRuleDialog> {
                 onPressed: () {
                   Navigator.of(context).pop();
                 },
-                child: const Text('取消'),
+                child: Text('cancel'.getString(context)),
               ),
               const SizedBox(width: 8),
               // 确定按钮
@@ -312,12 +314,12 @@ class _ImportDictRuleDialogState extends ConsumerState<ImportDictRuleDialog> {
                         final navigator = Navigator.of(context);
                         final messenger = ScaffoldMessenger.of(context);
                         messenger.showSnackBar(
-                          const SnackBar(content: Text('导入成功')),
+                          SnackBar(content: Text(AppI18n.t('import_success'))),
                         );
                         navigator.pop();
                       }
                     : null,
-                child: const Text('确认'),
+                child: Text('confirm'.getString(context)),
               ),
             ],
           ),

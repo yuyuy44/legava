@@ -7,6 +7,7 @@ import 'package:legava_flutter/helpers/book/book_help.dart'; // BookHelp
 import 'package:legava_flutter/helpers/book/content_processor.dart'; // ContentProcessor
 import 'package:legava_flutter/models/local_book/local_book.dart'; // LocalBookUtils
 import 'package:legava_flutter/models/web_book/web_book.dart'; // WebBook
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 阅读状态
 class ReadState {
@@ -84,10 +85,10 @@ class ReadViewModel extends StateNotifier<ReadState> {
         // 加载章节列表
         await _loadChapters(book);
       } else {
-        state = state.copyWith(error: '未找到书籍', isLoading: false);
+        state = state.copyWith(error: AppI18n.t('book_not_found'), isLoading: false);
       }
     } catch (e) {
-      state = state.copyWith(error: '初始化失败: $e', isLoading: false);
+      state = state.copyWith(error: AppI18n.tFormat('init_failed_arg', [e]), isLoading: false);
     }
   }
 
@@ -157,7 +158,7 @@ class ReadViewModel extends StateNotifier<ReadState> {
       if (chapters.isEmpty) {
         final success = await _loadChapterListAwait(book);
         if (!success) {
-          state = state.copyWith(error: '加载目录失败');
+          state = state.copyWith(error: AppI18n.t('error_load_toc'));
           return;
         }
         chapters = await appDb.bookChapterDao.getChapterList(book.bookUrl);
@@ -168,7 +169,7 @@ class ReadViewModel extends StateNotifier<ReadState> {
       // 加载当前章节内容
       await loadCurrentChapter();
     } catch (e) {
-      state = state.copyWith(error: '加载章节失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('load_chapter_failed_arg', [e]));
     }
   }
 
@@ -181,7 +182,7 @@ class ReadViewModel extends StateNotifier<ReadState> {
     try {
       final chapterIndex = state.currentChapterIndex;
       if (chapterIndex < 0 || chapterIndex >= state.chapters.length) {
-        state = state.copyWith(error: '章节索引超出范围', isLoading: false);
+        state = state.copyWith(error: AppI18n.t('chapter_index_out_of_range'), isLoading: false);
         return;
       }
 
@@ -199,7 +200,7 @@ class ReadViewModel extends StateNotifier<ReadState> {
         // ReadBook 模型已经实现了 _getNetworkBookContent 方法（见 read_book.dart Line 289-354）
         // 在实际使用中，应该通过 readProvider 访问 ReadBook 模型来异步加载内容
         // 这里暂时显示提示信息，引导用户刷新或下载
-        content = '章节内容尚未下载，请点击刷新按钮';
+        content = AppI18n.t('chapter_content_not_downloaded');
       }
 
       // 3. 应用内容处理器（对应原项目 ContentProcessor.get().getContent）
@@ -217,12 +218,12 @@ class ReadViewModel extends StateNotifier<ReadState> {
         content = bookContent.textList.join('\n');
       }
 
-      state = state.copyWith(content: content ?? '章节内容加载失败', isLoading: false);
+      state = state.copyWith(content: content ?? AppI18n.t('chapter_content_load_failed'), isLoading: false);
 
       // 保存阅读进度（对应原项目 ReadBook.saveRead Line 107）
       await _saveProgress();
     } catch (e) {
-      state = state.copyWith(error: '加载章节失败: $e', isLoading: false);
+      state = state.copyWith(error: AppI18n.tFormat('load_chapter_failed_arg', [e]), isLoading: false);
     }
   }
 

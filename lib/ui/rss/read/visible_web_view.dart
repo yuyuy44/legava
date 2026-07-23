@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:legava_flutter/constants/app_log.dart';
@@ -116,16 +117,16 @@ class _VisibleWebViewState extends State<VisibleWebView> {
           final confirmed = await showDialog<bool>(
             context: context,
             builder: (context) => AlertDialog(
-              title: const Text('跳转提示'),
-              content: Text('即将跳转到其他应用，是否继续？\n$uri'),
+              title: Text('jump_hint'.getString(context)),
+              content: Text('jump_to_other_app_confirm_arg'.getString(context).replaceAll('%s', '$uri')),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('取消'),
+                  child: Text('cancel'.getString(context)),
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(context, true),
-                  child: const Text('确认'),
+                  child: Text('confirm'.getString(context)),
                 ),
               ],
             ),
@@ -216,7 +217,7 @@ class _VisibleWebViewState extends State<VisibleWebView> {
       final directory = await getDownloadsDirectory();
       if (directory == null) {
         if (!mounted) return;
-        messenger.showSnackBar(const SnackBar(content: Text('无法获取下载目录')));
+        messenger.showSnackBar(SnackBar(content: Text('cannot_get_download_dir'.getString(context))));
         return;
       }
 
@@ -233,17 +234,17 @@ class _VisibleWebViewState extends State<VisibleWebView> {
         await file.writeAsBytes(bytes);
       } else {
         if (!mounted) return;
-        messenger.showSnackBar(const SnackBar(content: Text('不支持的图片格式')));
+        messenger.showSnackBar(SnackBar(content: Text('unsupported_image_format'.getString(context))));
         return;
       }
 
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text('保存成功: $fileName')));
+      messenger.showSnackBar(SnackBar(content: Text('save_image_success_with_arg'.getString(context).replaceAll('%s', fileName))));
     } catch (e) {
-      AppLog().put('保存图片失败: $e');
+      AppLog().put('save_image_failed_with_arg'.getString(context).replaceAll('%s', '$e'));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('保存图片失败: $e')),
+        SnackBar(content: Text('save_image_failed_with_arg'.getString(context).replaceAll('%s', '$e'))),
       );
     }
   }
@@ -266,7 +267,7 @@ class _VisibleWebViewState extends State<VisibleWebView> {
             children: [
               ListTile(
                 leading: const Icon(Icons.save),
-                title: const Text('保存图片'),
+                title: Text('save_image'.getString(context)),
                 onTap: () {
                   Navigator.pop(context);
                   _saveImage(imgSrc);
@@ -274,7 +275,7 @@ class _VisibleWebViewState extends State<VisibleWebView> {
               ),
               ListTile(
                 leading: const Icon(Icons.folder),
-                title: const Text('选择文件夹保存'),
+                title: Text('select_folder_to_save'.getString(context)),
                 onTap: () {
                   Navigator.pop(context);
                   _saveImage(imgSrc);

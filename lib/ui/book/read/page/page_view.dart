@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart'; // Clipboard, ClipboardData
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/entities/book.dart'; // Book
 import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
@@ -12,6 +13,7 @@ import 'package:legava_flutter/helpers/config/read_book_config.dart'; // ReadBoo
 import 'package:legava_flutter/helpers/config/read_tip_config.dart'; // ReadTipConfig
 import 'package:legava_flutter/models/read_book.dart'; // ReadBook
 import 'package:legava_flutter/ui/widget/battery_view.dart'; // BatteryView
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:share_plus/share_plus.dart'; // SharePlus
 import 'package:url_launcher/url_launcher.dart'; // launchUrl
 
@@ -808,9 +810,9 @@ class _PageViewCallBack implements CallBack {
         MediaQuery.sizeOf(context),
       ),
       items: [
-        const PopupMenuItem(value: 'copy', child: Text('复制')),
-        const PopupMenuItem(value: 'share', child: Text('分享')),
-        const PopupMenuItem(value: 'search', child: Text('搜索')),
+        PopupMenuItem(value: 'copy', child: Text('copy_label'.getString(context))),
+        PopupMenuItem(value: 'share', child: Text('share'.getString(context))),
+        PopupMenuItem(value: 'search', child: Text('action_search'.getString(context))),
       ],
     ).then((value) async {
       if (value == 'copy') {
@@ -820,9 +822,9 @@ class _PageViewCallBack implements CallBack {
           await Clipboard.setData(ClipboardData(text: selectedText));
           // 使用预先捕获的 scaffoldMessenger，避免跨 async gap 使用 BuildContext
           scaffoldMessenger.showSnackBar(
-            const SnackBar(
-              content: Text('已复制到剪贴板'),
-              duration: Duration(seconds: 1),
+            SnackBar(
+              content: Text(AppI18n.t('copied_to_clipboard')),
+              duration: const Duration(seconds: 1),
             ),
           );
         }
@@ -858,9 +860,9 @@ class _PageViewCallBack implements CallBack {
             await launchUrl(url, mode: LaunchMode.externalApplication);
           } else {
             scaffoldMessenger.showSnackBar(
-              const SnackBar(
-                content: Text('无法打开搜索'),
-                duration: Duration(seconds: 1),
+              SnackBar(
+                content: Text(AppI18n.t('cannot_open_search')),
+                duration: const Duration(seconds: 1),
               ),
             );
           }
@@ -889,8 +891,9 @@ class _PageViewCallBack implements CallBack {
   @override
   void onButtonClick() {
     // 显示按钮点击提示（对应原项目 Line 237-240）
-    ScaffoldMessenger.of(pageViewState.context).showSnackBar(
-      const SnackBar(content: Text('按钮被点击'), duration: Duration(seconds: 1)),
+    final context = pageViewState.context;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('button_clicked'.getString(context)), duration: const Duration(seconds: 1)),
     );
   }
 
@@ -903,7 +906,9 @@ class _PageViewCallBack implements CallBack {
     // 使用 SnackBar 显示段评提示，与原项目 Toast 效果类似
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(count > 0 ? '段评按钮被点击 ($count 条评论)' : '段评按钮被点击'),
+        content: Text(count > 0
+            ? AppI18n.tFormat('review_button_clicked_arg', [count])
+            : 'review_button_clicked'.getString(context)),
         duration: const Duration(seconds: 1),
       ),
     );

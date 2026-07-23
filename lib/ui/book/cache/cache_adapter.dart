@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/data/entities/book.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/color_utils.dart';
 
 /// 缓存列表项 - 对应原 Android 项目的 item_download.xml
@@ -54,7 +56,7 @@ class CacheAdapter extends StatelessWidget {
                 const SizedBox(height: 4),
                 // 作者
                 Text(
-                  '作者: ${book.getRealAuthor()}',
+                  AppI18n.tFormat('author_arg', [book.getRealAuthor()]),
                   style: Theme.of(context).textTheme.bodySmall,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -62,7 +64,7 @@ class CacheAdapter extends StatelessWidget {
                 const SizedBox(height: 4),
                 // 缓存进度
                 Text(
-                  isLocal ? '本地书籍' : '已缓存: $cachedChapters/$totalChapters',
+                  isLocal ? 'local_book'.getString(context) : AppI18n.tFormat('cached_progress_arg', [cachedChapters, totalChapters]),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: isLocal ? Colors.grey : null,
                   ),
@@ -88,7 +90,7 @@ class CacheAdapter extends StatelessWidget {
                             Theme.of(context).brightness == Brightness.light,
                           ),
                   ),
-                  tooltip: cachedChapters > 0 ? '暂停缓存' : '开始缓存',
+                  tooltip: cachedChapters > 0 ? 'pause_cache'.getString(context) : 'start_cache'.getString(context),
                   onPressed: onToggleCache,
                 ),
 
@@ -96,14 +98,14 @@ class CacheAdapter extends StatelessWidget {
               if (cachedChapters > 0)
                 IconButton(
                   icon: const Icon(Icons.delete_outline, color: Colors.red),
-                  tooltip: '删除缓存',
+                  tooltip: 'delete_cache'.getString(context),
                   onPressed: onDeleteCache,
                 ),
 
               // 导出按钮
               IconButton(
                 icon: const Icon(Icons.share),
-                tooltip: '导出',
+                tooltip: 'export'.getString(context),
                 onPressed: onExport,
               ),
             ],

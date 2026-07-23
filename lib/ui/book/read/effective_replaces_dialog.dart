@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/models/read_book.dart'; // ReadBook, readBookProvider
 import 'package:legava_flutter/data/app_database.dart'; // appDb
@@ -7,6 +8,7 @@ import 'package:legava_flutter/helpers/book/content_processor.dart'; // ContentP
 import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava_flutter/data/entities/replace_rule.dart'; // ReplaceRule
 import 'package:legava_flutter/ui/replace/edit/replace_edit_activity.dart'; // ReplaceEditActivity
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 生效替换规则对话框 - 对应原 Android 项目的 EffectiveReplacesDialog.kt
 ///
@@ -80,7 +82,7 @@ class _EffectiveReplacesDialogState
 
         // 如果启用了中文转换器，添加"繁简转换"规则（对应原项目 Line 59-63）
         if (AppConfig.instance.chineseConverterType > 0) {
-          _effectiveRules.add(ReplaceRule(id: 0, name: '繁简转换'));
+          _effectiveRules.add(ReplaceRule(id: 0, name: AppI18n.t('chinese_converter')));
         }
       }
     } catch (e) {
@@ -118,13 +120,17 @@ class _EffectiveReplacesDialogState
 
   /// 显示中文转换器配置对话框（对应原项目 showChineseConvertAlert Line 73-82）
   Future<void> _showChineseConvertAlert() async {
-    final modes = ['关闭', '简体转繁体', '繁体转简体'];
+    final modes = [
+      AppI18n.t('convert_off'),
+      AppI18n.t('convert_s2t'),
+      AppI18n.t('convert_t2s'),
+    ];
 
     var currentValue = AppConfig.instance.chineseConverterType;
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('繁简转换'),
+        title: Text('chinese_converter'.getString(context)),
         content: StatefulBuilder(
           builder: (context, setDialogState) {
             return Column(
@@ -163,7 +169,7 @@ class _EffectiveReplacesDialogState
 
   /// 编辑替换规则（对应原项目 Line 98）
   Future<void> _editRule(ReplaceRule rule) async {
-    if (rule.id == 0 && rule.name == '繁简转换') {
+    if (rule.id == 0 && rule.name == AppI18n.t('chinese_converter')) {
       // 繁简转换规则，显示配置对话框
       await _showChineseConvertAlert();
       return;
@@ -201,7 +207,7 @@ class _EffectiveReplacesDialogState
                 children: [
                   Expanded(
                     child: Text(
-                      '生效的替换规则',
+                      'effective_replace_rules'.getString(context),
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.onPrimary,
                         fontSize: 18,
@@ -235,9 +241,9 @@ class _EffectiveReplacesDialogState
                 child: Center(child: CircularProgressIndicator()),
               )
             else if (_effectiveRules.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Center(child: Text('当前章节没有应用任何替换规则')),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Center(child: Text('no_effective_replace_rules'.getString(context))),
               )
             else
               ConstrainedBox(

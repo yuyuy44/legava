@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/ui/widget/image/cover_image_view.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'change_cover_view_model.dart';
 
 /// 封面更换对话框 - 对应原 Android 项目的 ChangeCoverDialog
@@ -82,12 +84,12 @@ class _ChangeCoverDialogState extends ConsumerState<ChangeCoverDialog> {
             foregroundColor: Colors.white,
             elevation: 5,
             // 对应原项目 R.string.change_cover_source
-            title: const Text('封面换源'),
+            title: Text('change_cover_source'.getString(context)),
             // 对应原项目 menu_start_stop: 搜索时显示 stop 图标，非搜索时显示 refresh 图标
             actions: [
               IconButton(
                 icon: Icon(state.isSearching ? Icons.stop : Icons.refresh),
-                tooltip: state.isSearching ? '停止' : '刷新',
+                tooltip: state.isSearching ? 'stop'.getString(context) : 'refresh'.getString(context),
                 onPressed: () => notifier.toggleSearch(),
               ),
             ],
@@ -107,11 +109,11 @@ class _ChangeCoverDialogState extends ConsumerState<ChangeCoverDialog> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text('错误: ${state.error}'),
+                      Text(AppI18n.tFormat('error_arg', [state.error])),
                       const SizedBox(height: 16),
                       ElevatedButton(
                         onPressed: () => notifier.startSearch(),
-                        child: const Text('重试'),
+                        child: Text('retry'.getString(context)),
                       ),
                     ],
                   ),

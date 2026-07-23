@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // Clipboard
 import 'dart:convert'; // jsonDecode, jsonEncode
 import 'package:legava_flutter/data/entities/txt_toc_rule.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 
 /// TXT 目录规则编辑对话框 - 对应原 Android 项目的 TxtTocRuleEditDialog.kt
 class TxtTocRuleEditDialog extends StatefulWidget {
@@ -49,29 +51,29 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
           children: [
             // 标题栏
             AppBar(
-              title: Text(widget.rule == null ? '新建规则' : '编辑规则'),
+              title: Text(widget.rule == null ? 'new_rule'.getString(context) : 'edit_rule'.getString(context)),
               actions: [
                 // 保存按钮
                 IconButton(
                   icon: const Icon(Icons.save),
                   onPressed: _saveRule,
-                  tooltip: '保存',
+                  tooltip: 'action_save'.getString(context),
                 ),
                 // 更多操作菜单
                 PopupMenuButton<String>(
                   onSelected: _handleMenuAction,
                   itemBuilder: (context) => [
-                    const PopupMenuItem<String>(
+                    PopupMenuItem<String>(
                       value: 'copy',
-                      child: Text('复制规则'),
+                      child: Text('copy_rule_label'.getString(context)),
                     ),
-                    const PopupMenuItem<String>(
+                    PopupMenuItem<String>(
                       value: 'paste',
-                      child: Text('粘贴规则'),
+                      child: Text('paste_rule'.getString(context)),
                     ),
-                    const PopupMenuItem<String>(
+                    PopupMenuItem<String>(
                       value: 'test',
-                      child: Text('测试规则'),
+                      child: Text('test_rule'.getString(context)),
                     ),
                   ],
                 ),
@@ -87,20 +89,20 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
                     // 规则名称
                     TextField(
                       controller: _nameController,
-                      decoration: const InputDecoration(
-                        labelText: '规则名称',
+                      decoration: InputDecoration(
+                        labelText: 'rule_name_label'.getString(context),
                         border: OutlineInputBorder(),
-                        hintText: '输入规则名称',
+                        hintText: 'input_rule_name'.getString(context),
                       ),
                     ),
                     const SizedBox(height: 16),
                     // 正则表达式
                     TextField(
                       controller: _ruleController,
-                      decoration: const InputDecoration(
-                        labelText: '正则表达式',
+                      decoration: InputDecoration(
+                        labelText: 'regex_expression'.getString(context),
                         border: OutlineInputBorder(),
-                        hintText: '输入匹配章节的正则表达式',
+                        hintText: 'input_chapter_regex'.getString(context),
                       ),
                       maxLines: 5,
                     ),
@@ -108,10 +110,10 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
                     // 示例文本
                     TextField(
                       controller: _exampleController,
-                      decoration: const InputDecoration(
-                        labelText: '示例文本',
+                      decoration: InputDecoration(
+                        labelText: 'example_text'.getString(context),
                         border: OutlineInputBorder(),
-                        hintText: '输入用于测试的示例文本',
+                        hintText: 'input_test_example_text'.getString(context),
                       ),
                       maxLines: 5,
                     ),
@@ -119,7 +121,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
                     // 启用状态
                     Row(
                       children: [
-                        const Text('启用'),
+                        Text('enable'.getString(context)),
                         Switch(
                           value: _enable,
                           onChanged: (value) {
@@ -150,14 +152,14 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
     if (name.isEmpty) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('名称不能为空')));
+      ).showSnackBar(SnackBar(content: Text('name_empty'.getString(context))));
       return;
     }
 
     if (rule.isEmpty) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('正则表达式不能为空')));
+      ).showSnackBar(SnackBar(content: Text('regex_empty'.getString(context))));
       return;
     }
 
@@ -167,7 +169,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
     } catch (e) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('正则表达式格式错误: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('regex_format_error_arg', [e]))));
       return;
     }
 
@@ -226,12 +228,12 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('已复制规则到剪贴板')));
+      ).showSnackBar(SnackBar(content: Text('rule_copied_to_clipboard'.getString(context))));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('复制失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('copy_failed_arg', [e]))));
     }
   }
 
@@ -246,7 +248,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('剪贴板为空')));
+        ).showSnackBar(SnackBar(content: Text('clipboard_empty'.getString(context))));
         return;
       }
 
@@ -256,7 +258,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('格式不对')));
+        ).showSnackBar(SnackBar(content: Text('wrong_format'.getString(context))));
         return;
       }
 
@@ -275,12 +277,12 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
 
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('已粘贴规则')));
+      ).showSnackBar(SnackBar(content: Text('rule_pasted'.getString(context))));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('粘贴失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('paste_failed', [e]))));
     }
   }
 
@@ -292,14 +294,14 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
     if (ruleText.isEmpty) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('请先输入正则表达式')));
+      ).showSnackBar(SnackBar(content: Text('please_input_regex_first'.getString(context))));
       return;
     }
 
     if (exampleText.isEmpty) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('请先输入示例文本')));
+      ).showSnackBar(SnackBar(content: Text('please_input_example_first'.getString(context))));
       return;
     }
 
@@ -315,7 +317,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
       if (matches.isEmpty) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('未找到匹配项')));
+        ).showSnackBar(SnackBar(content: Text('no_match_found'.getString(context))));
       } else {
         // 显示匹配结果
         final matchResults = matches
@@ -323,9 +325,9 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
               final matchedText = exampleText.substring(m.start, m.end);
               // 如果有捕获组，显示第一个捕获组
               if (m.groupCount > 0 && m.group(1) != null) {
-                return '完整匹配: "$matchedText"\n捕获组: "${m.group(1)}"';
+                return AppI18n.tFormat('full_match_with_group_arg', [m.group(1), matchedText]);
               }
-              return '匹配: "$matchedText"';
+              return AppI18n.tFormat('match_text_arg', [matchedText]);
             })
             .take(5)
             .join('\n\n'); // 最多显示 5 个匹配
@@ -333,12 +335,12 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
-            title: Text('找到 ${matches.length} 个匹配'),
+            title: Text(AppI18n.tFormat('found_matches_count_arg', [matches.length])),
             content: SingleChildScrollView(child: Text(matchResults)),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('关闭'),
+                child: Text('close'.getString(context)),
               ),
             ],
           ),
@@ -348,7 +350,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('正则表达式错误: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('regex_error_arg', [e]))));
     }
   }
 }

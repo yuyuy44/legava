@@ -1,6 +1,10 @@
 /// 状态常量 - 对应原 Android 项目的 Status.kt
-/// 
+///
 /// 用于播放、朗读等状态管理
+library;
+
+import 'package:legava_flutter/utils/app_i18n.dart';
+
 class Status {
   // 停止
   static const int stop = 0;
@@ -15,13 +19,13 @@ class Status {
   static String getStatusName(int status) {
     switch (status) {
       case stop:
-        return '停止';
+        return AppI18n.t('stop');
       case play:
-        return '播放';
+        return AppI18n.t('audio_play');
       case pause:
-        return '暂停';
+        return AppI18n.t('pause');
       default:
-        return '未知';
+        return AppI18n.t('unknown_value');
     }
   }
 

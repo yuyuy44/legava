@@ -17,6 +17,7 @@ import '../../utils/json_extensions.dart'; // JsonExtensions
 import '../../helpers/book/book_help.dart'; // BookHelp
 import 'book_info.dart'; // BookInfoParser
 import '../debug.dart'; // Debug
+import '../../utils/app_i18n.dart'; // AppI18n
 
 /// SearchBook扩展 - 实现RuleDataInterface
 extension SearchBookRuleDataExtension on SearchBook {
@@ -211,7 +212,7 @@ class BookListParser {
       );
       return uniqueBooks;
     } catch (e) {
-      throw Exception('解析书籍列表失败: $e');
+      throw Exception(AppI18n.tFormat('parse_book_list_failed', [e]));
     }
   }
 

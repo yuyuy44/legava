@@ -18,6 +18,7 @@ import '../data/entities/rss_source.dart'; // RssSource
 import '../data/entities/rss_article.dart'; // RssArticle
 import '../models/rss/rss.dart'; // Rss
 import '../helpers/source/rss_source_extensions.dart'; // RssSourceExtensions
+import '../utils/app_i18n.dart'; // AppI18n
 
 /// 调试模块
 class Debug {
@@ -153,7 +154,7 @@ class Debug {
   /// 在每个异步操作的关键检查点调用，对应原项目的 currentCoroutineContext().ensureActive()
   static void _ensureActive() {
     if (_isCancelled) {
-      throw StateError('调试任务已取消');
+      throw StateError(AppI18n.t('debug_task_cancelled'));
     }
   }
 
@@ -260,7 +261,7 @@ class Debug {
       }
     } on StateError catch (e) {
       // 调试任务被取消，静默处理
-      if (e.message == '调试任务已取消') {
+      if (e.message == AppI18n.t('debug_task_cancelled')) {
         log(sourceUrl: debugSource, msg: '︽调试已取消', showTime: false, state: 1000);
       } else {
         rethrow;
@@ -295,7 +296,7 @@ class Debug {
         state: 1000,
       );
     } on StateError catch (e) {
-      if (e.message == '调试任务已取消') {
+      if (e.message == AppI18n.t('debug_task_cancelled')) {
         log(sourceUrl: debugSource, msg: '︽调试已取消', showTime: false, state: 1000);
       } else {
         rethrow;
@@ -341,7 +342,7 @@ class Debug {
         // 正文页调试
         final url = key.substring(2);
         logSimple('⇒开始访问正文页:$url');
-        final chapter = _createChapter('调试', url);
+        final chapter = _createChapter(AppI18n.t('debug'), url);
         await _contentDebug(
           bookSource,
           _createBook(bookSource.bookSourceUrl),
@@ -355,7 +356,7 @@ class Debug {
       }
     } on StateError catch (e) {
       // 调试任务被取消，静默处理
-      if (e.message == '调试任务已取消') {
+      if (e.message == AppI18n.t('debug_task_cancelled')) {
         logSimple('︽调试已取消');
       } else {
         rethrow;
@@ -550,8 +551,8 @@ class Debug {
   static Book _createBook(String origin, {String? bookUrl, String? tocUrl}) {
     // 创建一个临时的 Book 对象用于调试
     return Book(
-      name: '调试书籍',
-      author: '未知',
+      name: AppI18n.t('debug_book'),
+      author: AppI18n.t('unknown_value'),
       bookUrl: bookUrl ?? origin,
       tocUrl: tocUrl ?? '',
       origin: origin,

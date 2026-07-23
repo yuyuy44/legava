@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 
 /// RSS 收藏配置对话框回调接口
 abstract class RssFavoritesDialogCallback {
@@ -59,7 +60,7 @@ class _RssFavoritesDialogState extends State<RssFavoritesDialog> {
               child: Row(
                 children: [
                   Text(
-                    '收藏配置',
+                    'favorites_config'.getString(context),
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -77,17 +78,17 @@ class _RssFavoritesDialogState extends State<RssFavoritesDialog> {
                   children: [
                     TextField(
                       controller: _titleController,
-                      decoration: const InputDecoration(
-                        labelText: '标题',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: 'title'.getString(context),
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 16),
                     TextField(
                       controller: _groupController,
-                      decoration: const InputDecoration(
-                        labelText: '分组',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: 'group'.getString(context),
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                   ],
@@ -108,13 +109,13 @@ class _RssFavoritesDialogState extends State<RssFavoritesDialog> {
                       widget.callback.deleteFavorite();
                       Navigator.of(context).pop();
                     },
-                    child: const Text('删除'),
+                    child: Text('delete'.getString(context)),
                   ),
                   Row(
                     children: [
                       TextButton(
                         onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('取消'),
+                        child: Text('cancel'.getString(context)),
                       ),
                       const SizedBox(width: 8),
                       ElevatedButton(
@@ -129,7 +130,7 @@ class _RssFavoritesDialogState extends State<RssFavoritesDialog> {
                           }
                           Navigator.of(context).pop();
                         },
-                        child: const Text('确认'),
+                        child: Text('confirm'.getString(context)),
                       ),
                     ],
                   ),

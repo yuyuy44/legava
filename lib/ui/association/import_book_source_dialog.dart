@@ -12,7 +12,9 @@ library;
 
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/book_source.dart';
 import '../../helpers/config/app_config.dart';
@@ -87,7 +89,7 @@ class _ImportBookSourceDialogState
                     : state.error != null
                     ? _buildErrorView(state.error!)
                     : state.sources.isEmpty
-                    ? const Center(child: Text('格式错误'))
+                    ? Center(child: Text('format_error'.getString(context)))
                     : _buildSourceList(state),
               ),
 
@@ -113,7 +115,7 @@ class _ImportBookSourceDialogState
           // 标题
           Expanded(
             child: Text(
-              '导入书源',
+              'import_book_source'.getString(context),
               style: TextStyle(
                 color: Theme.of(context).appBarTheme.foregroundColor,
                 fontSize: 18,
@@ -134,16 +136,16 @@ class _ImportBookSourceDialogState
                       ? (notifier.isAddGroup
                             ? '+${notifier.groupName}'
                             : notifier.groupName!)
-                      : '自定义分组',
+                      : 'custom_group'.getString(context),
                 ),
               ),
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'select_new',
-                child: Text('全选新书源'),
+                child: Text('select_all_new_source'.getString(context)),
               ),
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'select_update',
-                child: Text('全选需更新'),
+                child: Text('select_all_need_update'.getString(context)),
               ),
               PopupMenuItem<String>(
                 value: 'keep_name',
@@ -153,7 +155,7 @@ class _ImportBookSourceDialogState
                         ? const Icon(Icons.check, size: 20)
                         : const SizedBox(width: 20),
                     const SizedBox(width: 8),
-                    const Text('保持原名称'),
+                    Text('keep_original_name_book'.getString(context)),
                   ],
                 ),
               ),
@@ -165,7 +167,7 @@ class _ImportBookSourceDialogState
                         ? const Icon(Icons.check, size: 20)
                         : const SizedBox(width: 20),
                     const SizedBox(width: 8),
-                    const Text('保持原分组'),
+                    Text('keep_original_group'.getString(context)),
                   ],
                 ),
               ),
@@ -177,7 +179,7 @@ class _ImportBookSourceDialogState
                         ? const Icon(Icons.check, size: 20)
                         : const SizedBox(width: 20),
                     const SizedBox(width: 8),
-                    const Text('保持启用状态'),
+                    Text('keep_enable_state'.getString(context)),
                   ],
                 ),
               ),
@@ -229,7 +231,7 @@ class _ImportBookSourceDialogState
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('自定义书源分组'),
+        title: Text('custom_source_group'.getString(context)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -253,9 +255,9 @@ class _ImportBookSourceDialogState
                     return TextField(
                       controller: controller,
                       focusNode: focusNode,
-                      decoration: const InputDecoration(
-                        labelText: '分组名称',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: 'group_name'.getString(context),
+                        border: const OutlineInputBorder(),
                       ),
                     );
                   },
@@ -264,7 +266,7 @@ class _ImportBookSourceDialogState
 
             // 添加到现有分组开关
             SwitchListTile(
-              title: const Text('添加到现有分组'),
+              title: Text('add_to_existing_group'.getString(context)),
               value: isAddGroup,
               onChanged: (value) {
                 setState(() {
@@ -277,7 +279,7 @@ class _ImportBookSourceDialogState
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () {
@@ -285,7 +287,7 @@ class _ImportBookSourceDialogState
                 context,
               ).pop({'group': selectedGroup ?? '', 'isAddGroup': isAddGroup});
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -359,10 +361,10 @@ class _ImportBookSourceDialogState
             ),
             child: Text(
               item.isNew
-                  ? '新增'
+                  ? 'status_new'.getString(context)
                   : item.isUpdate
-                  ? '更新'
-                  : '已有',
+                  ? 'status_update'.getString(context)
+                  : 'status_existing'.getString(context),
               style: const TextStyle(color: Colors.white, fontSize: 12),
             ),
           ),
@@ -372,7 +374,7 @@ class _ImportBookSourceDialogState
           IconButton(
             icon: const Icon(Icons.edit, size: 20),
             onPressed: () => _showCodeDialog(item.source, index),
-            tooltip: '编辑',
+            tooltip: 'edit'.getString(context),
           ),
         ],
       ),
@@ -393,7 +395,7 @@ class _ImportBookSourceDialogState
       final result = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text('编辑书源 - ${source.bookSourceName}'),
+          title: Text(AppI18n.tFormat('edit_book_source_name_format', [source.bookSourceName])),
           content: SizedBox(
             width: double.maxFinite,
             height: 400,
@@ -402,23 +404,23 @@ class _ImportBookSourceDialogState
               maxLines: null,
               expands: true,
               keyboardType: TextInputType.multiline,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                hintText: 'JSON 格式',
+              decoration: InputDecoration(
+                border: const OutlineInputBorder(),
+                hintText: 'json_format_hint'.getString(context),
               ),
             ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             TextButton(
               onPressed: () {
                 // 返回编辑后的 JSON 字符串
                 Navigator.of(context).pop(controller.text);
               },
-              child: const Text('保存'),
+              child: Text('action_save'.getString(context)),
             ),
           ],
         ),
@@ -439,7 +441,7 @@ class _ImportBookSourceDialogState
           if (mounted) {
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(SnackBar(content: Text('JSON 解析失败: $e')));
+            ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('json_parse_failed_format', [e]))));
           }
         }
       }
@@ -464,8 +466,8 @@ class _ImportBookSourceDialogState
               onPressed: () => notifier.toggleSelectAll(),
               child: Text(
                 selectAll
-                    ? '取消全选 ($selectCount/$totalCount)'
-                    : '全选 ($selectCount/$totalCount)',
+                    ? AppI18n.tFormat('unselect_all_format', [selectCount, totalCount])
+                    : AppI18n.tFormat('select_all_format', [selectCount, totalCount]),
               ),
             ),
           ),
@@ -473,13 +475,13 @@ class _ImportBookSourceDialogState
           // 右侧：取消和确定按钮
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: state.sources.isEmpty || state.isLoading
                 ? null
                 : () => _confirmImport(),
-            child: const Text('导入'),
+            child: Text('import_str'.getString(context)),
           ),
         ],
       ),
@@ -505,7 +507,7 @@ class _ImportBookSourceDialogState
         final successCount = ref.read(importBookSourceProvider).successCount;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('成功导入 $successCount 个书源')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('import_success_count_format', [successCount]))));
 
         // 关闭对话框
         Navigator.of(context).pop();
@@ -522,7 +524,7 @@ class _ImportBookSourceDialogState
         Navigator.of(context).pop(); // 关闭加载对话框
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('导入失败: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('import_failed_format', [e]))));
       }
     }
   }

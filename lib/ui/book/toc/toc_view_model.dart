@@ -15,6 +15,7 @@ import 'package:legava_flutter/utils/event_bus_extensions.dart';
 import 'package:file_selector/file_selector.dart';
 import 'dart:io';
 import 'dart:convert';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 目录页状态
 class TocState {
@@ -79,7 +80,7 @@ class TocNotifier extends StateNotifier<TocState> {
       // 1. 加载书籍信息
       final book = await _bookDao.getBook(bookUrl);
       if (book == null) {
-        state = state.copyWith(isLoading: false, error: '未找到书籍');
+        state = state.copyWith(isLoading: false, error: AppI18n.t('book_not_found'));
         AppLog().put('Toc: 未找到书籍 - bookUrl: $bookUrl');
         return;
       }
@@ -109,7 +110,7 @@ class TocNotifier extends StateNotifier<TocState> {
       // 6. 异步更新显示标题（对应原项目 upDisplayTitles）
       await _updateDisplayTitles(chapterList, 0);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '加载失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_failed_arg', [e]));
       AppLog().put('Toc: 加载异常', error: e, toast: true);
     }
   }
@@ -173,7 +174,7 @@ class TocNotifier extends StateNotifier<TocState> {
         // 获取书源
         final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
         if (bookSource == null) {
-          throw Exception('未找到书源');
+          throw Exception(AppI18n.t('book_source_not_found'));
         }
 
         // 调用 WebBook.getChapterListAwait 获取新章节列表
@@ -212,7 +213,7 @@ class TocNotifier extends StateNotifier<TocState> {
 
       AppLog().put('Toc: 目录刷新成功 - ${newChapterList.length} 章');
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '刷新失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('refresh_failed_arg', [e]));
       AppLog().put('Toc: 刷新目录异常', error: e, toast: true);
     }
   }
@@ -274,7 +275,7 @@ class TocNotifier extends StateNotifier<TocState> {
       await refreshToc();
       return null;
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '更新目录失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('update_toc_failed_arg', [e]));
       AppLog().put('Toc: 更新目录异常', error: e, toast: true);
       return e is Exception ? e : Exception(e.toString());
     }
@@ -330,7 +331,7 @@ class TocNotifier extends StateNotifier<TocState> {
       // 更新显示标题
       await _updateDisplayTitles(chapterList, 0);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '搜索失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('search_failed', [e]));
       AppLog().put('Toc: 搜索章节异常', error: e, toast: true);
     }
   }
@@ -354,7 +355,7 @@ class TocNotifier extends StateNotifier<TocState> {
 
       state = state.copyWith(bookmarkList: bookmarkList, isLoading: false);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '搜索失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('search_failed', [e]));
       AppLog().put('Toc: 搜索书签异常', error: e, toast: true);
     }
   }
@@ -384,7 +385,7 @@ class TocNotifier extends StateNotifier<TocState> {
     if (book == null || state.bookmarkList.isEmpty) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('没有可导出的书签')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('no_bookmark_to_export'))));
       return;
     }
 
@@ -418,8 +419,8 @@ class TocNotifier extends StateNotifier<TocState> {
 
         for (final bookmark in state.bookmarkList) {
           buffer.writeln('#### ${bookmark.chapterName}\n');
-          buffer.writeln('###### 原文\n ${bookmark.bookText}\n');
-          buffer.writeln('###### 摘要\n ${bookmark.content}\n');
+          buffer.writeln(AppI18n.tFormat('original_text_arg', [bookmark.bookText]));
+          buffer.writeln(AppI18n.tFormat('summary_text_arg', [bookmark.content]));
         }
 
         content = buffer.toString();
@@ -444,7 +445,7 @@ class TocNotifier extends StateNotifier<TocState> {
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('导出成功')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('export_success'))));
 
       AppLog().put('Toc: 导出书签成功 - $fileName');
     } catch (e) {
@@ -452,7 +453,7 @@ class TocNotifier extends StateNotifier<TocState> {
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('导出失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))));
     }
   }
 

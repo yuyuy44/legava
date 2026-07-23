@@ -9,8 +9,10 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:go_router/go_router.dart';
 import 'package:legava_flutter/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/read_record_show.dart';
 import '../../helpers/config/app_config.dart';
@@ -72,7 +74,9 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('加载失败: $e')));
+        ).showSnackBar(
+          SnackBar(content: Text(AppI18n.tFormat('load_failed_arg', [e]))),
+        );
       }
     }
   }
@@ -111,7 +115,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
             focusNode: _searchFocusNode,
             decoration: InputDecoration(
               // 对应原项目 queryHint = "搜索"
-              hintText: '搜索',
+              hintText: 'search'.getString(context),
               hintStyle: const TextStyle(fontSize: 14),
               // 对应原项目 searchHintIcon = ic_search_hint
               prefixIcon: const Icon(Icons.search, size: 16),
@@ -164,7 +168,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
           PopupMenuButton<int>(
             icon: const Icon(Icons.sort),
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
-            tooltip: '排序',
+            tooltip: 'sort'.getString(context),
             onSelected: (value) {
               // 对应原项目 sortMode = value + LocalConfig.putInt("readRecordSort", value)
               LocalConfig.prefs.setInt('readRecordSort', value);
@@ -178,24 +182,24 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
               AccentCheckedPopupMenuItem<int>(
                 value: 0,
                 checked: _sortMode == 0,
-                label: '按名称排序',
+                label: 'sort_by_name'.getString(context),
               ),
               AccentCheckedPopupMenuItem<int>(
                 value: 1,
                 checked: _sortMode == 1,
-                label: '按阅读时长排序',
+                label: 'reading_time_sort'.getString(context),
               ),
               AccentCheckedPopupMenuItem<int>(
                 value: 2,
                 checked: _sortMode == 2,
-                label: '按阅读时间排序',
+                label: 'last_read_time_sort'.getString(context),
               ),
             ],
           ),
           // 启用阅读记录（对应原项目 menu_enable_record: checkable, showAsAction="never"）
           PopupMenuButton<int>(
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
-            tooltip: '更多选项',
+            tooltip: 'more_options'.getString(context),
             onSelected: (value) {
               if (value == 0) {
                 setState(() {
@@ -208,7 +212,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
               AccentCheckedPopupMenuItem<int>(
                 value: 0,
                 checked: AppConfig.instance.enableReadRecord,
-                label: '启用阅读记录',
+                label: 'enable_record'.getString(context),
               ),
             ],
           ),
@@ -234,9 +238,12 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                         Expanded(
                           child: Column(
                             children: [
-                              const Text(
-                                '总阅读时间',
-                                style: TextStyle(fontSize: 14, color: Colors.grey),
+                              Text(
+                                'all_read_time'.getString(context),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.grey,
+                                ),
                               ),
                               const SizedBox(height: 8),
                               Text(
@@ -251,7 +258,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                         ),
                         TextButton(
                           onPressed: _clearAllRecords,
-                          child: const Text('清除'),
+                          child: Text('clear'.getString(context)),
                         ),
                       ],
                     );
@@ -266,7 +273,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _records.isEmpty
-                ? const Center(child: Text('暂无阅读记录'))
+                ? Center(child: Text('no_read_records'.getString(context)))
                 : ListView.builder(
                     itemCount: _records.length,
                     itemBuilder: (context, index) {
@@ -283,18 +290,22 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                             color: Colors.white,
                           ),
                         ),
-                        confirmDismiss: (direction) => _confirmDeleteRecord(record),
+                        confirmDismiss: (direction) =>
+                            _confirmDeleteRecord(record),
                         onDismissed: (direction) => _deleteRecord(record),
                         child: ListTile(
                           title: Text(record.bookName),
                           subtitle: Text(
-                            '阅读时长: ${_formatDuration(record.readTime)}\n'
-                            '最后阅读: ${_formatTime(record.lastRead)}',
+                            '${'reading_time_tag'.getString(context)} '
+                            '${_formatDuration(record.readTime)}\n'
+                            '${'last_read'.getString(context)}: '
+                            '${_formatTime(record.lastRead)}',
                           ),
                           trailing: IconButton(
                             icon: const Icon(Icons.close, size: 18),
-                            tooltip: '删除记录',
-                            onPressed: () => _deleteRecordWithConfirm(record),
+                            tooltip: 'delete_record'.getString(context),
+                            onPressed: () =>
+                                _deleteRecordWithConfirm(record),
                           ),
                           onTap: () => _openBook(record),
                         ),
@@ -329,7 +340,9 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('打开书籍失败: $e')));
+        ).showSnackBar(
+          SnackBar(content: Text(AppI18n.tFormat('open_book_failed_arg', [e]))),
+        );
       }
     }
   }
@@ -341,16 +354,18 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('删除'),
-        content: Text('是否确认删除 ${record.bookName}？'),
+        title: Text('delete'.getString(context)),
+        content: Text(
+          AppI18n.tFormat('sure_del_any', [record.bookName]),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('否'),
+            child: Text('no'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('是'),
+            child: Text('yes'.getString(context)),
           ),
         ],
       ),
@@ -368,13 +383,21 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
         });
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('已删除「${record.bookName}」的阅读记录')));
+        ).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppI18n.tFormat('read_record_deleted_format', [record.bookName]),
+            ),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('删除失败: $e')));
+        ).showSnackBar(
+          SnackBar(content: Text(AppI18n.tFormat('delete_failed_arg', [e]))),
+        );
       }
     }
   }
@@ -390,7 +413,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
   /// 格式化时长（对应原项目 formatDuring）
   /// 原项目始终显示秒，不因天数而省略
   String _formatDuration(int seconds) {
-    if (seconds <= 0) return '0秒';
+    if (seconds <= 0) return AppI18n.t('duration_zero');
 
     final days = seconds ~/ 86400;
     final hours = (seconds % 86400) ~/ 3600;
@@ -400,17 +423,17 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     final parts = <String>[];
 
     if (days > 0) {
-      parts.add('$days天');
+      parts.add(AppI18n.tFormat('duration_days_format', [days]));
     }
     if (hours > 0) {
-      parts.add('$hours小时');
+      parts.add(AppI18n.tFormat('duration_hours_format', [hours]));
     }
     if (minutes > 0) {
-      parts.add('$minutes分钟');
+      parts.add(AppI18n.tFormat('duration_minutes_format', [minutes]));
     }
     if (secs > 0) {
       // 对应原项目 formatDuring: 始终显示秒（移除 days==0 条件）
-      parts.add('$secs秒');
+      parts.add(AppI18n.tFormat('duration_seconds_format', [secs]));
     }
 
     return parts.join('');
@@ -427,16 +450,19 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('清除全部'),
-        content: const Text('确定要清除所有阅读记录吗？'),
+        title: Text('clear_all_read_records'.getString(context)),
+        content: Text('clear_all_read_records_confirm'.getString(context)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('清除', style: TextStyle(color: Colors.red)),
+            child: Text(
+              'clear'.getString(context),
+              style: const TextStyle(color: Colors.red),
+            ),
           ),
         ],
       ),
@@ -450,13 +476,17 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
           });
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('已清除所有阅读记录')));
+          ).showSnackBar(
+            SnackBar(content: Text(AppI18n.t('read_records_cleared'))),
+          );
         }
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('清除失败: $e')));
+          ).showSnackBar(
+            SnackBar(content: Text(AppI18n.tFormat('clear_failed_arg', [e]))),
+          );
         }
       }
     }

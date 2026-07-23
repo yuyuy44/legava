@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava_flutter/constants/app_log.dart'; // AppLog
@@ -117,7 +118,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     Map<String, String>? loginInfo,
   ) {
     if (loginUi == null || loginUi.isEmpty) {
-      return [const Text('无登录配置')];
+      return [Text('no_login_config'.getString(context))];
     }
 
     // 清理不再使用的控制器（loginUi 变化时旧字段控制器需 dispose）
@@ -214,7 +215,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       }
     } catch (e) {
       AppLog().put('登录UI JSON 数据错误\n$e', error: e, toast: true);
-      widgets.add(Text('登录UI JSON 数据错误: $e'));
+      widgets.add(Text(AppI18n.tFormat('login_ui_json_error_format', [e])));
     }
 
     return widgets;
@@ -321,7 +322,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('打开URL失败: $e')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('open_url_failed_format', [e]))));
         }
       }
     } else if (rowUi.action != null) {
@@ -344,7 +345,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('未配置登录JS')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.t('no_login_js'))));
         }
         return;
       }
@@ -368,13 +369,13 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('按钮 ${rowUi.name} 执行成功')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('button_execute_success_format', [rowUi.name]))));
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('按钮 ${rowUi.name} 执行失败: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('button_execute_failed_format', [rowUi.name, e]))));
       }
       AppLog().put(
         'LoginUI Button ${rowUi.name} JavaScript error\n$e',
@@ -434,7 +435,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('保存登录信息失败')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('save_login_info_failed'))));
       }
       return;
     }
@@ -462,7 +463,7 @@ if(typeof login=='function'){
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('登录成功')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('login_success'))));
         // 对应原项目 onDismiss -> activity?.finish()
         Navigator.pop(context); // 关闭对话框
         Navigator.pop(context); // 关闭 SourceLoginActivity
@@ -471,7 +472,7 @@ if(typeof login=='function'){
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('登录出错: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('login_error_format', [e]))));
       }
       AppLog().put('登录出错\n$e', error: e);
     }
@@ -509,7 +510,7 @@ if(typeof login=='function'){
       context: context,
       builder: (context) => AlertDialog(
         title: Text('login_header'.getString(context)),
-        content: SelectableText(loginHeader ?? '无'),
+        content: SelectableText(loginHeader ?? AppI18n.t('none_value')),
         actions: [
           TextButton(
             onPressed: () {
@@ -539,7 +540,7 @@ if(typeof login=='function'){
     if (mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('已删除登录 Header')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('login_header_deleted'))));
     }
   }
 }

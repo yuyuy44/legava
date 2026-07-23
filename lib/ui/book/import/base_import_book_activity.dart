@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/ui/file/file_picker_dialog.dart';
 import 'package:legava_flutter/ui/file/handle_file_contract.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 导入书籍基类 - 对应原 Android 项目的 BaseImportBookActivity
 abstract class BaseImportBookActivity extends ConsumerStatefulWidget {
@@ -42,7 +44,7 @@ abstract class BaseImportBookActivityState<T extends BaseImportBookActivity>
       child: TextField(
         controller: _searchController,
         decoration: InputDecoration(
-          hintText: '搜索...',
+          hintText: 'search'.getString(context),
           prefixIcon: const Icon(Icons.search),
           suffixIcon: _filterKey.isNotEmpty
               ? IconButton(
@@ -87,7 +89,7 @@ abstract class BaseImportBookActivityState<T extends BaseImportBookActivity>
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('选择书籍文件夹'),
+        title: Text('select_book_dir'.getString(dialogContext)),
         content: SizedBox(
           width: double.maxFinite,
           height: 240,
@@ -104,7 +106,7 @@ abstract class BaseImportBookActivityState<T extends BaseImportBookActivity>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(dialogContext)),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -115,7 +117,7 @@ abstract class BaseImportBookActivityState<T extends BaseImportBookActivity>
                 Navigator.pop(dialogContext, true);
               }
             },
-            child: const Text('选择文件夹'),
+            child: Text('select_folder'.getString(dialogContext)),
           ),
         ],
       ),
@@ -131,8 +133,7 @@ abstract class BaseImportBookActivityState<T extends BaseImportBookActivity>
     try {
       return await rootBundle.loadString('assets/docs/storageHelp.md');
     } catch (_) {
-      return '由于安卓的存储访问限制，阅读需要设置**公共目录下的子目录**来实现书籍拷贝、下载，例如Documents/Books、Download/Books\n\n'
-          '* 如不设置，将无法正常使用本地书籍、webDav书籍的相关功能';
+      return AppI18n.t('storage_help_fallback');
     }
   }
 
@@ -143,7 +144,7 @@ abstract class BaseImportBookActivityState<T extends BaseImportBookActivity>
       context: context,
       builder: (context) => FilePickerDialog(
         mode: HandleFileContract.dir,
-        title: '选择书籍存储目录',
+        title: 'select_book_storage_dir'.getString(context),
         callback: _DirPickerCallback((path) {
           Navigator.pop(context, path);
         }),

@@ -9,6 +9,8 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart'; // getApplicationDocumentsDirectory
 import 'package:shelf/shelf.dart' as shelf;
 
+import '../../utils/app_i18n.dart';
+
 /// AssetsWeb 静态资源服务（对应原项目 AssetsWeb）
 class AssetsWeb {
   final String rootPath;
@@ -38,10 +40,7 @@ class AssetsWeb {
 
       // 方案 3：资源不存在，返回 404
       return shelf.Response.notFound(
-        'Static resource not found: $path1\n'
-        '提示：请将 modules/web 项目构建后的文件放入以下任一位置：\n'
-        '1. 文件系统：{app_documents_dir}/legado/web/\n'
-        '2. Flutter assets：assets/web/（需在 pubspec.yaml 中配置）',
+        'Static resource not found: $path1\n${AppI18n.t('web_resource_not_found_hint')}',
       );
     } catch (e) {
       return shelf.Response.internalServerError(

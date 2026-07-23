@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 
 /// 阅读页全文搜索底栏（对应原项目 SearchMenu 底部导航）
 class ReadBookSearchBar extends StatelessWidget {
@@ -35,7 +36,7 @@ class ReadBookSearchBar extends StatelessWidget {
               IconButton(
                 icon: const Icon(Icons.chevron_left, color: Colors.white),
                 onPressed: currentIndex > 0 ? onPrevious : null,
-                tooltip: '上一个',
+                tooltip: 'skip_previous'.getString(context),
               ),
               Expanded(
                 child: Column(
@@ -61,15 +62,15 @@ class ReadBookSearchBar extends StatelessWidget {
               IconButton(
                 icon: const Icon(Icons.chevron_right, color: Colors.white),
                 onPressed: currentIndex < total - 1 ? onNext : null,
-                tooltip: '下一个',
+                tooltip: 'skip_next'.getString(context),
               ),
               TextButton(
                 onPressed: onOpenSearch,
-                child: const Text('搜索', style: TextStyle(color: Colors.white)),
+                child: Text('action_search'.getString(context), style: const TextStyle(color: Colors.white)),
               ),
               TextButton(
                 onPressed: onExit,
-                child: const Text('退出', style: TextStyle(color: Colors.white)),
+                child: Text('exit'.getString(context), style: const TextStyle(color: Colors.white)),
               ),
             ],
           ),

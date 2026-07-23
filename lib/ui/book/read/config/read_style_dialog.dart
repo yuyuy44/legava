@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/constants/event_bus.dart';
 import 'package:legava_flutter/constants/page_anim.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
@@ -86,7 +87,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
 
                 // 字号滑块（对应原项目 dsb_text_size，marginTop=8dp）
                 _buildDetailSeekBar(
-                  title: '字号',
+                  title: 'text_size'.getString(context),
                   value: (_textSize - 5).toDouble(),
                   max: 45,
                   valueFormat: (_textSize - 5).toString(),
@@ -102,7 +103,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
 
                 // 字间距滑块（对应原项目 dsb_text_letter_spacing，无垂直外边距）
                 _buildDetailSeekBar(
-                  title: '字距',
+                  title: 'text_letter_spacing'.getString(context),
                   value: (_letterSpacing * 100 + 50),
                   max: 100,
                   valueFormat: _letterSpacing.toStringAsFixed(2),
@@ -117,7 +118,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
 
                 // 行距滑块（对应原项目 dsb_line_size，无垂直外边距）
                 _buildDetailSeekBar(
-                  title: '行距',
+                  title: 'line_size'.getString(context),
                   value: _lineSpacingExtra.toDouble(),
                   max: 20,
                   valueFormat: ((_lineSpacingExtra - 10) / 10).toStringAsFixed(1),
@@ -132,7 +133,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
 
                 // 段间距滑块（对应原项目 dsb_paragraph_spacing，无垂直外边距）
                 _buildDetailSeekBar(
-                  title: '段距',
+                  title: 'paragraph_size'.getString(context),
                   value: _paragraphSpacing.toDouble(),
                   max: 20,
                   valueFormat: (_paragraphSpacing / 10).toStringAsFixed(1),
@@ -211,7 +212,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           // 字体粗细（对应原项目 TextFontWeightConverter）
           // 显示 "中/粗/细"，当前选中字符用 accentColor 高亮（对应原项目 upUi ForegroundColorSpan）
           _buildTopButton(
-            label: '中/粗/细',
+            label: 'font_weight_text'.getString(context),
             textColor: textColor,
             accentColor: accentColor,
             onTap: _showTextBoldSelect,
@@ -220,7 +221,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           const Spacer(),
           // 字体选择（对应原项目 tv_text_font）
           _buildTopButton(
-            label: '字体',
+            label: 'text_font'.getString(context),
             textColor: textColor,
             accentColor: accentColor,
             onTap: _showFontSelect,
@@ -228,7 +229,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           const Spacer(),
           // 缩进（对应原项目 tv_text_indent）
           _buildTopButton(
-            label: '缩进',
+            label: 'text_indent'.getString(context),
             textColor: textColor,
             accentColor: accentColor,
             onTap: _showIndentSelect,
@@ -237,7 +238,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           // 简繁转换（对应原项目 ChineseConverter）
           // 显示 "简/繁"，当前选中字符用 accentColor 高亮（对应原项目 upUi ForegroundColorSpan）
           _buildTopButton(
-            label: '简/繁',
+            label: 'simple_traditional'.getString(context),
             textColor: textColor,
             accentColor: accentColor,
             onTap: _showChineseConverterSelect,
@@ -246,7 +247,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           const Spacer(),
           // 边距（对应原项目 tv_padding）
           _buildTopButton(
-            label: '边距',
+            label: 'padding'.getString(context),
             textColor: textColor,
             accentColor: accentColor,
             onTap: _showPaddingConfig,
@@ -254,7 +255,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           const Spacer(),
           // 信息（对应原项目 tv_tip，标签为"信息"）
           _buildTopButton(
-            label: '信息',
+            label: 'information'.getString(context),
             textColor: textColor,
             accentColor: accentColor,
             onTap: _showTipConfig,
@@ -419,7 +420,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
           child: Text(
-            '翻页动画',
+            'page_anim'.getString(context),
             style: TextStyle(
               color: textColor.withValues(alpha: 0.75),
               fontSize: 12,
@@ -488,7 +489,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           child: Row(
             children: [
               Text(
-                '文字颜色和背景（长按自定义）',
+                'text_bg_style'.getString(context),
                 style: TextStyle(
                   color: textColor.withValues(alpha: 0.75),
                   fontSize: 12,
@@ -496,7 +497,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
               ),
               const Spacer(),
               Text(
-                '共用布局',
+                'share_layout'.getString(context),
                 // 对应原项目 tv_share_layout：无 textSize（默认 14sp），textColor 100% 不透明
                 style: TextStyle(color: textColor, fontSize: 14),
               ),
@@ -588,7 +589,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           width: double.infinity,
           child: Text(
             // 对应原项目 ivStyle.setText(item.name.ifBlank { "文字" })
-            config.name.isNotEmpty ? config.name : '文字',
+            config.name.isNotEmpty ? config.name : 'text'.getString(context),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
@@ -647,7 +648,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   /// 显示 "中/粗/细"，当前选中字符用 accentColor + bold 高亮，其余用 textColor。
   /// 原项目通过 ForegroundColorSpan 高亮：type=0 高亮"中"(0-1)，type=1 高亮"粗"(2-3)，type=2 高亮"细"(4-5)
   TextSpan _buildTextBoldSpan(Color textColor, Color accentColor) {
-    const text = '中/粗/细';
+    final text = 'font_weight_text'.getString(context);
     return TextSpan(
       children: List.generate(text.length, (i) {
         final isActive = i == _textBold * 2;
@@ -667,12 +668,16 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   ///
   /// 点击按钮后弹出选择对话框，标题 "文章字重切换"，选项 ["正常", "粗体", "细体"]
   void _showTextBoldSelect() {
-    final options = ['正常', '粗体', '细体'];
+    final options = [
+      'weight_normal'.getString(context),
+      'weight_bold'.getString(context),
+      'weight_thin'.getString(context),
+    ];
     final accentColor = _getAccentColor();
     showDialog(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('文章字重切换'),
+        title: Text('text_font_weight_converter'.getString(context)),
         children: options.asMap().entries.map((entry) {
           return SimpleDialogOption(
             onPressed: () {
@@ -723,7 +728,13 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
 
   /// 显示缩进选择（对应原项目 tvTextIndent.setOnClickListener）
   void _showIndentSelect() {
-    final indentOptions = ['无缩进', '一字符缩进', '二字符缩进', '三字符缩进', '四字符缩进'];
+    final indentOptions = [
+      'indent_0'.getString(context),
+      'indent_1'.getString(context),
+      'indent_2'.getString(context),
+      'indent_3'.getString(context),
+      'indent_4'.getString(context),
+    ];
     final currentIndent = ReadBookConfig.durConfig.paragraphIndent;
     int selectedIndex = 0;
     if (currentIndent.contains('\u3000')) {
@@ -734,7 +745,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
     showDialog(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('缩进'),
+        title: Text('text_indent'.getString(context)),
         children: indentOptions.asMap().entries.map((entry) {
           return SimpleDialogOption(
             onPressed: () {
@@ -769,7 +780,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   /// 显示 "简/繁"，当前选中字符用 accentColor + bold 高亮，其余用全透明度 textColor。
   /// 原项目通过 ForegroundColorSpan 高亮：type=1 高亮"简"(0-1)，type=2 高亮"繁"(2-3)，type=0 无高亮
   TextSpan _buildChineseConverterSpan(Color textColor, Color accentColor) {
-    const text = '简/繁';
+    final text = 'simple_traditional'.getString(context);
     final type = AppConfig.instance.chineseConverterType;
     return TextSpan(
       children: List.generate(text.length, (i) {
@@ -792,13 +803,17 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   /// 点击按钮后弹出选择对话框，标题 "中文简繁体转换"，选项 ["关闭", "繁体转简体", "简体转繁体"]
   void _showChineseConverterSelect() {
     // 对应原项目 arrays.xml chinese_mode: ["关闭", "繁体转简体", "简体转繁体"]
-    final options = ['关闭', '繁体转简体', '简体转繁体'];
+    final options = [
+      'convert_off'.getString(context),
+      'convert_t2s'.getString(context),
+      'convert_s2t'.getString(context),
+    ];
     final currentType = AppConfig.instance.chineseConverterType;
     final accentColor = _getAccentColor();
     showDialog(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('中文简繁体转换'),
+        title: Text('chinese_converter'.getString(context)),
         children: options.asMap().entries.map((entry) {
           return SimpleDialogOption(
             onPressed: () {

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava_flutter/constants/app_log.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/base_source.dart'; // BaseSource
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 书源登录状态
 class SourceLoginState {
@@ -67,7 +68,7 @@ class SourceLoginViewModel extends StateNotifier<SourceLoginState> {
       }
 
       if (source == null) {
-        state = state.copyWith(isLoading: false, error: '未找到书源');
+        state = state.copyWith(isLoading: false, error: AppI18n.t('book_source_not_found'));
         return;
       }
 

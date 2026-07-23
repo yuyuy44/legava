@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/constants/event_bus.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/helpers/config/read_book_config.dart';
 import 'package:legava_flutter/helpers/config/read_tip_config.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/color_utils.dart';
 
 import 'draggable_sheet.dart';
@@ -48,61 +50,83 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
   // ==================== 预设颜色 ====================
 
   /// 提示文字颜色预设（0=跟随文字颜色）
+  /// key 存储 i18n key，运行时通过 key.getString(context) 解析
   static const List<MapEntry<String, int>> _tipColorPresets = [
-    MapEntry('跟随文字', 0),
-    MapEntry('黑色', 0xFF000000),
-    MapEntry('深灰', 0xFF444444),
-    MapEntry('灰色', 0xFF888888),
-    MapEntry('浅灰', 0xFFCCCCCC),
-    MapEntry('白色', 0xFFFFFFFF),
-    MapEntry('红色', 0xFFFF4444),
-    MapEntry('绿色', 0xFF44AA44),
-    MapEntry('蓝色', 0xFF4444FF),
-    MapEntry('黄色', 0xFFFFFF44),
-    MapEntry('紫色', 0xFFAA44AA),
-    MapEntry('青色', 0xFF44AAAA),
-    MapEntry('橙色', 0xFFFFAA44),
-    MapEntry('棕色', 0xFF8B4513),
+    MapEntry('follow_text', 0),
+    MapEntry('color_black', 0xFF000000),
+    MapEntry('color_dark_gray', 0xFF444444),
+    MapEntry('color_gray', 0xFF888888),
+    MapEntry('color_light_gray', 0xFFCCCCCC),
+    MapEntry('color_white', 0xFFFFFFFF),
+    MapEntry('color_red', 0xFFFF4444),
+    MapEntry('color_green', 0xFF44AA44),
+    MapEntry('color_blue', 0xFF4444FF),
+    MapEntry('color_yellow', 0xFFFFFF44),
+    MapEntry('color_purple', 0xFFAA44AA),
+    MapEntry('color_cyan', 0xFF44AAAA),
+    MapEntry('color_orange', 0xFFFFAA44),
+    MapEntry('color_brown', 0xFF8B4513),
   ];
 
   /// 分隔线颜色预设（-1=跟随背景, 0=跟随文字）
+  /// key 存储 i18n key，运行时通过 key.getString(context) 解析
   static const List<MapEntry<String, int>> _tipDividerColorPresets = [
-    MapEntry('跟随背景', -1),
-    MapEntry('跟随文字', 0),
-    MapEntry('黑色', 0xFF000000),
-    MapEntry('深灰', 0xFF444444),
-    MapEntry('灰色', 0xFF888888),
-    MapEntry('浅灰', 0xFFCCCCCC),
-    MapEntry('白色', 0xFFFFFFFF),
-    MapEntry('红色', 0xFFFF4444),
-    MapEntry('绿色', 0xFF44AA44),
-    MapEntry('蓝色', 0xFF4444FF),
-    MapEntry('黄色', 0xFFFFFF44),
-    MapEntry('紫色', 0xFFAA44AA),
-    MapEntry('青色', 0xFF44AAAA),
-    MapEntry('橙色', 0xFFFFAA44),
-    MapEntry('棕色', 0xFF8B4513),
+    MapEntry('follow_background', -1),
+    MapEntry('follow_text', 0),
+    MapEntry('color_black', 0xFF000000),
+    MapEntry('color_dark_gray', 0xFF444444),
+    MapEntry('color_gray', 0xFF888888),
+    MapEntry('color_light_gray', 0xFFCCCCCC),
+    MapEntry('color_white', 0xFFFFFFFF),
+    MapEntry('color_red', 0xFFFF4444),
+    MapEntry('color_green', 0xFF44AA44),
+    MapEntry('color_blue', 0xFF4444FF),
+    MapEntry('color_yellow', 0xFFFFFF44),
+    MapEntry('color_purple', 0xFFAA44AA),
+    MapEntry('color_cyan', 0xFF44AAAA),
+    MapEntry('color_orange', 0xFFFFAA44),
+    MapEntry('color_brown', 0xFF8B4513),
   ];
 
   // ==================== 标题位置选项 ====================
+  /// key 存储 i18n key，运行时通过 key.getString(context) 解析
   static const List<MapEntry<String, int>> _titleModeOptions = [
-    MapEntry('居左', 0),
-    MapEntry('居中', 1),
-    MapEntry('隐藏', 2),
+    MapEntry('align_left', 0),
+    MapEntry('title_center', 1),
+    MapEntry('hide', 2),
   ];
 
   // ==================== 页眉显示模式 ====================
+  /// key 存储 i18n key，运行时通过 key.getString(context) 解析
   static const List<MapEntry<String, int>> _headerModeOptions = [
-    MapEntry('状态栏显示时隐藏', 0),
-    MapEntry('显示', 1),
-    MapEntry('隐藏', 2),
+    MapEntry('hide_when_status_bar_show', 0),
+    MapEntry('show', 1),
+    MapEntry('hide', 2),
   ];
 
   // ==================== 页脚显示模式 ====================
+  /// key 存储 i18n key，运行时通过 key.getString(context) 解析
   static const List<MapEntry<String, int>> _footerModeOptions = [
-    MapEntry('显示', 0),
-    MapEntry('隐藏', 1),
+    MapEntry('show', 0),
+    MapEntry('hide', 1),
   ];
+
+  // ==================== 提示类型 i18n key 映射 ====================
+  /// 对应 ReadTipConfig.tipNames，存储 i18n key，运行时通过 key.getString(context) 解析
+  static const Map<int, String> _tipNameKeys = {
+    ReadTipConfig.none: 'none_value',
+    ReadTipConfig.bookName: 'book_name',
+    ReadTipConfig.chapterTitle: 'title',
+    ReadTipConfig.time: 'tip_time',
+    ReadTipConfig.battery: 'tip_battery',
+    ReadTipConfig.batteryPercentage: 'tip_battery_percentage',
+    ReadTipConfig.page: 'tip_page',
+    ReadTipConfig.totalProgress: 'tip_total_progress',
+    ReadTipConfig.totalProgress1: 'tip_total_progress_format',
+    ReadTipConfig.pageAndTotal: 'tip_page_and_progress',
+    ReadTipConfig.timeBattery: 'tip_time_battery',
+    ReadTipConfig.timeBatteryPercentage: 'tip_time_battery_percentage',
+  };
 
   @override
   void initState() {
@@ -168,10 +192,13 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                         // 标题设置
-                        _buildSectionLabel('标题设置', textColor),
+                        _buildSectionLabel(
+                          'title_setting_label'.getString(context),
+                          textColor,
+                        ),
                         _buildTitleModeRow(textColor),
                         _buildSliderRow(
-                          label: '字号偏移',
+                          label: 'text_size_offset'.getString(context),
                           value: _titleSize.toDouble(),
                           min: 0,
                           max: 10,
@@ -184,7 +211,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                           },
                         ),
                         _buildSliderRow(
-                          label: '上方间距',
+                          label: 'padding_top_label'.getString(context),
                           value: _titleTopSpacing.toDouble(),
                           min: 0,
                           max: 100,
@@ -197,7 +224,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                           },
                         ),
                         _buildSliderRow(
-                          label: '下方间距',
+                          label: 'padding_bottom_label'.getString(context),
                           value: _titleBottomSpacing.toDouble(),
                           min: 0,
                           max: 100,
@@ -212,9 +239,12 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                         ),
                         _buildDivider(),
                         // 页眉设置
-                        _buildSectionLabel('页眉设置', textColor),
+                        _buildSectionLabel(
+                          'header_setting'.getString(context),
+                          textColor,
+                        ),
                         _buildModeRow(
-                          label: '显示模式',
+                          label: 'show_mode'.getString(context),
                           options: _headerModeOptions,
                           currentValue: _headerMode,
                           textColor: textColor,
@@ -225,28 +255,31 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                           },
                         ),
                         _buildTipContentRow(
-                          label: '左侧',
+                          label: 'left_side'.getString(context),
                           currentValue: _tipHeaderLeft,
                           textColor: textColor,
                           onChanged: (value) => _setHeaderTip(0, value),
                         ),
                         _buildTipContentRow(
-                          label: '中间',
+                          label: 'align_middle'.getString(context),
                           currentValue: _tipHeaderMiddle,
                           textColor: textColor,
                           onChanged: (value) => _setHeaderTip(1, value),
                         ),
                         _buildTipContentRow(
-                          label: '右侧',
+                          label: 'right_side'.getString(context),
                           currentValue: _tipHeaderRight,
                           textColor: textColor,
                           onChanged: (value) => _setHeaderTip(2, value),
                         ),
                         _buildDivider(),
                         // 页脚设置
-                        _buildSectionLabel('页脚设置', textColor),
+                        _buildSectionLabel(
+                          'footer_setting'.getString(context),
+                          textColor,
+                        ),
                         _buildModeRow(
-                          label: '显示模式',
+                          label: 'show_mode'.getString(context),
                           options: _footerModeOptions,
                           currentValue: _footerMode,
                           textColor: textColor,
@@ -257,28 +290,31 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                           },
                         ),
                         _buildTipContentRow(
-                          label: '左侧',
+                          label: 'left_side'.getString(context),
                           currentValue: _tipFooterLeft,
                           textColor: textColor,
                           onChanged: (value) => _setFooterTip(0, value),
                         ),
                         _buildTipContentRow(
-                          label: '中间',
+                          label: 'align_middle'.getString(context),
                           currentValue: _tipFooterMiddle,
                           textColor: textColor,
                           onChanged: (value) => _setFooterTip(1, value),
                         ),
                         _buildTipContentRow(
-                          label: '右侧',
+                          label: 'right_side'.getString(context),
                           currentValue: _tipFooterRight,
                           textColor: textColor,
                           onChanged: (value) => _setFooterTip(2, value),
                         ),
                         _buildDivider(),
                         // 颜色设置
-                        _buildSectionLabel('颜色设置', textColor),
+                        _buildSectionLabel(
+                          'color_setting'.getString(context),
+                          textColor,
+                        ),
                         _buildColorRow(
-                          label: '提示文字颜色',
+                          label: 'tip_text_color'.getString(context),
                           presets: _tipColorPresets,
                           currentValue: _tipColor,
                           textColor: textColor,
@@ -289,7 +325,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                           },
                         ),
                         _buildColorRow(
-                          label: '分隔线颜色',
+                          label: 'tip_divider_color'.getString(context),
                           presets: _tipDividerColorPresets,
                           currentValue: _tipDividerColor,
                           textColor: textColor,
@@ -322,7 +358,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
       child: Row(
         children: [
           Text(
-            '提示配置',
+            'tip_config'.getString(context),
             style: TextStyle(
               color: textColor,
               fontSize: 16,
@@ -375,7 +411,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
           SizedBox(
             width: 72,
             child: Text(
-              '标题位置',
+              'title_position'.getString(context),
               style: TextStyle(color: textColor, fontSize: 13),
             ),
           ),
@@ -403,7 +439,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                     borderRadius: BorderRadius.circular(3),
                   ),
                   child: Text(
-                    option.key,
+                    option.key.getString(context),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: textColor, fontSize: 12),
                   ),
@@ -503,7 +539,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                     borderRadius: BorderRadius.circular(3),
                   ),
                   child: Text(
-                    option.key,
+                    option.key.getString(context),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: textColor, fontSize: 12),
                     overflow: TextOverflow.ellipsis,
@@ -539,7 +575,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
             ),
             Expanded(
               child: Text(
-                ReadTipConfig.tipNames[currentValue] ?? '无',
+                (_tipNameKeys[currentValue] ?? 'none_value').getString(context),
                 style: TextStyle(color: textColor, fontSize: 13),
               ),
             ),
@@ -625,7 +661,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                     child: isSpecial
                         ? Center(
                             child: Text(
-                              preset.key.substring(0, 2),
+                              preset.key.getString(context).substring(0, 2),
                               style: TextStyle(
                                 color: textColor,
                                 fontSize: 8,
@@ -636,7 +672,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    preset.key,
+                    preset.key.getString(context),
                     style: TextStyle(
                       color: textColor.withValues(alpha: 0.7),
                       fontSize: 9,
@@ -653,7 +689,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
           width: double.infinity,
           child: OutlinedButton.icon(
             icon: const Icon(Icons.color_lens, size: 16),
-            label: const Text('自定义颜色'),
+            label: Text('custom_color'.getString(context)),
             onPressed: () => _showCustomColorPicker(currentValue, onChanged),
             style: OutlinedButton.styleFrom(
               foregroundColor: textColor,
@@ -682,7 +718,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('自定义颜色'),
+          title: Text('custom_color'.getString(context)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -700,8 +736,8 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
               // 颜色输入框
               TextField(
                 controller: controller,
-                decoration: const InputDecoration(
-                  labelText: '颜色值 (如 #FF4444)',
+                decoration: InputDecoration(
+                  labelText: 'color_value_hint'.getString(context),
                   hintText: '#RRGGBB',
                   isDense: true,
                 ),
@@ -758,14 +794,14 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             ElevatedButton(
               onPressed: () {
                 Navigator.pop(ctx);
                 onChanged(selectedColor.toARGB32());
               },
-              child: const Text('确认'),
+              child: Text('confirm'.getString(context)),
             ),
           ],
         ),
@@ -875,7 +911,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          title: Text('选择$label提示类型'),
+          title: Text(AppI18n.tFormat('select_tip_type', [label])),
           content: SizedBox(
             width: double.maxFinite,
             child: ListView.builder(
@@ -893,7 +929,9 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                         ? Color(ThemeConfig.getAccentColor())
                         : null,
                   ),
-                  title: Text(ReadTipConfig.tipNames[value] ?? '未知'),
+                  title: Text(
+                    (_tipNameKeys[value] ?? 'unknown_value').getString(context),
+                  ),
                   onTap: () {
                     Navigator.pop(ctx);
                     onChanged(value);
@@ -911,10 +949,10 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
   String _getColorLabel(List<MapEntry<String, int>> presets, int currentValue) {
     for (final preset in presets) {
       if (preset.value == currentValue) {
-        return preset.key;
+        return preset.key.getString(context);
       }
     }
-    return '自定义';
+    return 'custom_label'.getString(context);
   }
 
   /// 保存配置（对应原项目保存配置逻辑）

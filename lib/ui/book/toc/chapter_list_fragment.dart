@@ -9,6 +9,7 @@ import 'package:legava_flutter/data/entities/book_chapter.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/utils/color_utils.dart';
 import 'package:legava_flutter/utils/event_bus_extensions.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'chapter_list_adapter.dart';
 import 'toc_activity_result.dart';
 import 'toc_view_model.dart';
@@ -219,7 +220,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
                   // "${book.durChapterTitle}(${book.durChapterIndex + 1}/${book.simulatedTotalChapterNum()})"
                   book != null
                       ? '${book.durChapterTitle}(${durChapterIndex + 1}/${book.simulatedTotalChapterNum()})'
-                      : '第 ${durChapterIndex + 1} 章',
+                      : AppI18n.tFormat('chapter_index_arg', [durChapterIndex + 1]),
                   style: TextStyle(fontSize: 12, color: btc),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

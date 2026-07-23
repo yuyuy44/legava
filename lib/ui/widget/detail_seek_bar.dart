@@ -10,6 +10,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/utils/color_utils.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 
 /// 详细 SeekBar（对齐原项目 DetailSeekBar.kt + view_detail_seek_bar.xml）
 class DetailSeekBar extends StatefulWidget {
@@ -123,7 +124,7 @@ class _DetailSeekBarState extends State<DetailSeekBar> {
             ),
             icon: Icon(Icons.remove, color: textColor, size: iconButtonSize),
             onPressed: () => _addProgress(-1),
-            tooltip: '减少',
+            tooltip: 'decrease'.getString(context),
           ),
         ),
 
@@ -160,7 +161,7 @@ class _DetailSeekBarState extends State<DetailSeekBar> {
             ),
             icon: Icon(Icons.add, color: textColor, size: iconButtonSize),
             onPressed: () => _addProgress(1),
-            tooltip: '增加',
+            tooltip: 'increase'.getString(context),
           ),
         ),
 

@@ -7,6 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import '../../constants/app_log.dart';
 import '../../utils/log_utils.dart';
 
@@ -25,12 +26,12 @@ class _AppLogDialogState extends State<AppLogDialog> {
     final logs = appLog.logs;
 
     return AlertDialog(
-      title: const Text('应用日志'),
+      title: Text('app_log'.getString(context)),
       content: SizedBox(
         width: double.maxFinite,
         height: 400,
         child: logs.isEmpty
-            ? const Center(child: Text('暂无日志'))
+            ? Center(child: Text('no_app_log'.getString(context)))
             : ListView.builder(
                 itemCount: logs.length,
                 itemBuilder: (context, index) {
@@ -56,11 +57,11 @@ class _AppLogDialogState extends State<AppLogDialog> {
             appLog.clear();
             setState(() {});
           },
-          child: const Text('清空'),
+          child: Text('clear_all'.getString(context)),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('关闭'),
+          child: Text('close'.getString(context)),
         ),
       ],
     );
@@ -79,14 +80,14 @@ class _AppLogDialogState extends State<AppLogDialog> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('异常详情'),
+        title: Text('exception_details'.getString(context)),
         content: SingleChildScrollView(
           child: SelectableText(exception.toString()),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('关闭'),
+            child: Text('close'.getString(context)),
           ),
         ],
       ),

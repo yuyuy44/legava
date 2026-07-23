@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:legava_flutter/data/app_database.dart'; // appDb
 import 'package:legava_flutter/data/entities/keyboard_assist.dart'; // KeyboardAssist
 import 'package:legava_flutter/constants/app_log.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 
 /// 辅助按键配置对话框
 class KeyboardAssistsConfig extends StatefulWidget {
@@ -77,7 +78,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('辅助按键'),
+        title: Text('assist_keys'.getString(context)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -95,7 +96,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () async {
@@ -130,7 +131,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
               navigator.pop();
               // 数据变化由 flowAll 流式监听自动更新 UI，无需手动刷新
             },
-            child: const Text('确认'),
+            child: Text('sure'.getString(context)),
           ),
         ],
       ),
@@ -185,7 +186,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
                 children: [
                   Expanded(
                     child: Text(
-                      '辅助按键配置',
+                      'assists_key_config'.getString(context),
                       style: TextStyle(
                         color: Theme.of(context).appBarTheme.foregroundColor,
                         fontSize: 18,
@@ -196,7 +197,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
                   IconButton(
                     icon: Icon(Icons.add, color: Theme.of(context).appBarTheme.foregroundColor),
                     onPressed: () => _editKey(null),
-                    tooltip: '添加',
+                    tooltip: 'add'.getString(context),
                   ),
                 ],
               ),

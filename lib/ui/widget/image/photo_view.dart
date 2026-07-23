@@ -13,6 +13,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:extended_image/extended_image.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 照片查看器组件
 class PhotoView extends StatelessWidget {
@@ -75,7 +76,7 @@ class PhotoView extends StatelessWidget {
                 children: [
                   const Icon(Icons.error_outline, size: 64, color: Colors.grey),
                   const SizedBox(height: 16),
-                  const Text('加载失败'),
+                  Text(AppI18n.t('load_failed')),
                 ],
               ),
             );

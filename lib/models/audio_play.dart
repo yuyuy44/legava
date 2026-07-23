@@ -19,6 +19,7 @@ import '../data/app_database.dart'; // 添加 AppDatabase
 import '../models/web_book/web_book.dart'; // WebBook.getContentAwait
 import '../helpers/config/app_config.dart'; // AppConfig.audioPlayUseWakeLock
 import '../helpers/book/content_processor.dart'; // ContentProcessor
+import '../utils/app_i18n.dart'; // AppI18n
 
 /// 播放模式枚举
 enum PlayMode {
@@ -493,7 +494,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     );
 
     final durAudioSize = chapter?.end?.toInt() ?? 0;
-    final title = chapter?.title ?? '数据加载中';
+    final title = chapter?.title ?? AppI18n.t('loading_data');
 
     state = state.copyWith(
       currentChapter: chapter ?? state.currentChapter,
@@ -587,7 +588,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
   /// 直接调用此方法的 UI 层可不传 headers，此时使用原始 URL 无 Header 播放。
   Future<void> play({Map<String, String>? headers}) async {
     if (state.book == null) {
-      state = state.copyWith(error: '未设置播放书籍');
+      state = state.copyWith(error: AppI18n.t('no_play_book_set'));
       return;
     }
 
@@ -618,7 +619,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
       _updateAudioPlayNotification(isPlaying: true);
       _updateWakeLock(true);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '播放失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('play_failed', [e]));
       eventBus.emit(event_constants.EventBus.audioState, Status.stop);
     }
   }
@@ -640,7 +641,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
       // WakeLock：暂停时释放屏幕常亮（对应原项目 wakeLock.release()）
       _updateWakeLock(false);
     } catch (e) {
-      state = state.copyWith(error: '暂停失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('pause_failed', [e]));
     }
   }
 
@@ -656,7 +657,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
       // WakeLock：停止时释放屏幕常亮
       _updateWakeLock(false);
     } catch (e) {
-      state = state.copyWith(error: '停止失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('stop_failed', [e]));
     }
   }
 
@@ -813,7 +814,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
       return;
     }
 
-    final audioTitle = state.currentChapter?.title ?? '未知音频';
+    final audioTitle = state.currentChapter?.title ?? AppI18n.t('unknown_audio');
 
     _audioHandler!.updateAudioPlayNotification(
       bookName: state.book!.name,
@@ -828,7 +829,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
   /// 调整播放速度
   void adjustSpeed(double speed) {
     if (speed < 0.5 || speed > 3.0) {
-      state = state.copyWith(error: '速度范围为 0.5 - 3.0');
+      state = state.copyWith(error: AppI18n.t('speed_range'));
       return;
     }
 
@@ -1042,13 +1043,13 @@ extension PlayModeExtension on PlayMode {
   String get name {
     switch (this) {
       case PlayMode.listEndStop:
-        return '列表末尾停止';
+        return AppI18n.t('play_mode_list_end_stop');
       case PlayMode.singleLoop:
-        return '单曲循环';
+        return AppI18n.t('play_mode_single_loop');
       case PlayMode.random:
-        return '随机播放';
+        return AppI18n.t('play_mode_random');
       case PlayMode.listLoop:
-        return '列表循环';
+        return AppI18n.t('play_mode_list_loop');
     }
   }
 }

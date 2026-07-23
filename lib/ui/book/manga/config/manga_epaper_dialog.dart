@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava_flutter/helpers/config/theme_config.dart'; // ThemeConfig
 import 'package:legava_flutter/utils/color_utils.dart'; // ColorUtils
@@ -84,7 +85,7 @@ class _MangaEpaperDialogState extends State<MangaEpaperDialog> {
                         children: [
                           // 阈值滑块（对应原项目 dsbEpaper Line 31-38）
                           _buildSlider(
-                            label: '阈值',
+                            label: 'manga_epaper_value'.getString(context),
                             value: _threshold.toDouble(),
                             textColor: textColor,
                             onChanged: (value) {
@@ -116,7 +117,7 @@ class _MangaEpaperDialogState extends State<MangaEpaperDialog> {
         children: [
           // 对齐原项目 AccentTextView：使用 accentColor
           Text(
-            '墨水屏设置',
+            'manga_epaper_stting'.getString(context),
             style: TextStyle(
               color: accentColor,
               fontSize: 18,

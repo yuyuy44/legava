@@ -16,6 +16,7 @@ import '../../helpers/config/app_config.dart'; // AppConfig
 import '../../data/app_database.dart'; // appDb
 import '../../models/debug.dart'; // Debug
 import 'package:semaphore/semaphore.dart'; // LocalSemaphore
+import '../../utils/app_i18n.dart'; // AppI18n
 
 /// BookSource扩展 - 添加getContentRule方法
 extension ContentRuleExtension on BookSource {
@@ -247,7 +248,7 @@ class BookContentParser {
 
       return contentStr;
     } catch (e) {
-      throw Exception('解析章节内容失败: $e');
+      throw Exception(AppI18n.tFormat('parse_chapter_content_failed', [e]));
     }
   }
 

@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/rss_source.dart';
 import '../../helpers/config/app_config.dart';
@@ -104,14 +105,14 @@ class ImportRssSourceViewModel extends StateNotifier<ImportRssSourceState> {
       final sources = await _parseJsonToSources(jsonText);
 
       if (sources.isEmpty) {
-        state = state.copyWith(isLoading: false, error: '未找到有效订阅源');
+        state = state.copyWith(isLoading: false, error: AppI18n.t('no_valid_rss_source'));
         return;
       }
 
       // 对比现有订阅源
       await _comparisonSource(sources);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '导入失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('import_failed_format', [e]));
     }
   }
 
@@ -311,7 +312,7 @@ class ImportRssSourceViewModel extends StateNotifier<ImportRssSourceState> {
       }
 
       if (selectedSources.isEmpty) {
-        state = state.copyWith(isLoading: false, error: '未选择任何订阅源');
+        state = state.copyWith(isLoading: false, error: AppI18n.t('no_rss_selected'));
         return;
       }
 
@@ -323,7 +324,7 @@ class ImportRssSourceViewModel extends StateNotifier<ImportRssSourceState> {
         successCount: selectedSources.length,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '导入失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('import_failed_format', [e]));
     }
   }
 

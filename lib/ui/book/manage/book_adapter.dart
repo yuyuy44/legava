@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/data/entities/book.dart';
 import 'package:legava_flutter/data/entities/book_group.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 书籍列表项 - 对应原 Android 项目的 BookAdapter
 class BookAdapter extends StatelessWidget {
@@ -111,7 +113,7 @@ class BookAdapter extends StatelessWidget {
               IconButton(
                 icon: const Icon(Icons.delete_outline),
                 onPressed: onDelete,
-                tooltip: '删除',
+                tooltip: 'delete'.getString(context),
               ),
             ],
           ),
@@ -123,7 +125,7 @@ class BookAdapter extends StatelessWidget {
   /// 获取书源文本
   String _getOriginText() {
     if (book.isLocal) {
-      return '本地书籍';
+      return AppI18n.t('local_book');
     }
     return book.originName;
   }

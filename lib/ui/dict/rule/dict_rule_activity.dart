@@ -15,6 +15,8 @@ import 'package:legava_flutter/ui/qrcode/qrcode_result.dart';
 import 'package:legava_flutter/ui/widget/dialog/import_url_dialog.dart';
 import 'package:legava_flutter/ui/widget/dialog/text_dialog.dart';
 import 'package:legava_flutter/ui/widget/select_action_bar.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 
 import 'dict_rule_adapter.dart';
 import 'dict_rule_edit_dialog.dart';
@@ -56,33 +58,33 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('词典规则管理'),
+        title: Text('dict_rule_manage'.getString(context)),
         actions: [
           // 添加按钮（对应原项目 menu_add, showAsAction="always"）
           IconButton(
             icon: const Icon(Icons.add),
-            tooltip: '添加',
+            tooltip: 'add'.getString(context),
             onPressed: () => _showEditDialog(),
           ),
           // 更多菜单（对应原项目 dict_rule.xml）
           PopupMenuButton<String>(
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
-            tooltip: '更多选项',
+            tooltip: 'more_options'.getString(context),
             onSelected: _handleMenuAction,
             itemBuilder: (context) => [
               // 对应原项目 menu_import_local
-              const PopupMenuItem(value: 'import_local', child: Text('导入本地文件')),
+              PopupMenuItem(value: 'import_local', child: Text('import_local_file'.getString(context))),
               // 对应原项目 menu_import_onLine
-              const PopupMenuItem(value: 'import_online', child: Text('网络导入')),
+              PopupMenuItem(value: 'import_online', child: Text('import_on_line'.getString(context))),
               // 对应原项目 menu_import_qr
-              const PopupMenuItem(value: 'import_qr', child: Text('二维码导入')),
+              PopupMenuItem(value: 'import_qr', child: Text('import_by_qr_code'.getString(context))),
               // 对应原项目 menu_import_default
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'import_default',
-                child: Text('导入默认规则'),
+                child: Text('import_default_rule'.getString(context)),
               ),
               // 对应原项目 menu_help
-              const PopupMenuItem(value: 'help', child: Text('帮助')),
+              PopupMenuItem(value: 'help', child: Text('help'.getString(context))),
             ],
           ),
         ],
@@ -93,7 +95,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
           SelectActionBar(
             selectCount: _selectedRules.length,
             allCount: state.rules.length,
-            mainActionText: '删除',
+            mainActionText: 'action_del'.getString(context),
             callback: SelectActionBarCallback(
               onSelectAll: (selectAll) {
                 if (selectAll) {
@@ -108,35 +110,35 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
             // 对应原项目 dict_rule_sel.xml 菜单项
             actions: [
               // 对应原项目 menu_enable_selection
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'enable_selection',
                 child: Row(
                   children: [
                     Icon(Icons.check_circle),
                     SizedBox(width: 8),
-                    Text('启用选中'),
+                    Text('enable_selected'.getString(context)),
                   ],
                 ),
               ),
               // 对应原项目 menu_disable_selection
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'disable_selection',
                 child: Row(
                   children: [
                     Icon(Icons.block),
                     SizedBox(width: 8),
-                    Text('禁用选中'),
+                    Text('disable_selected'.getString(context)),
                   ],
                 ),
               ),
               // 对应原项目 menu_export_selection
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'export_selection',
                 child: Row(
                   children: [
                     Icon(Icons.file_upload),
                     SizedBox(width: 8),
-                    Text('导出选中'),
+                    Text('export_selected'.getString(context)),
                   ],
                 ),
               ),
@@ -262,7 +264,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('导入失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e]))));
     }
   }
 
@@ -270,9 +272,9 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
   Future<void> _importOnline() async {
     final url = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => const ImportUrlDialog(
-        title: '网络导入',
-        hintText: '输入 URL',
+      builder: (dialogContext) => ImportUrlDialog(
+        title: AppI18n.t('import_on_line'),
+        hintText: AppI18n.t('input_url'),
         cacheKey: 'dictRuleUrls',
       ),
     );
@@ -305,7 +307,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('二维码扫描失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('qr_scan_failed_arg', [e]))));
     }
   }
 
@@ -328,7 +330,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       showDialog(
         context: context,
         builder: (context) =>
-            TextDialog(title: '帮助', content: mdText, mode: TextDialogMode.md),
+            TextDialog(title: 'help'.getString(context), content: mdText, mode: TextDialogMode.md),
       );
     } catch (e) {
       if (!mounted) return;
@@ -336,28 +338,28 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('词典规则帮助'),
+          title: Text('dict_rule_help'.getString(context)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  '词典规则用于配置词典查询功能。',
+                Text(
+                  'dict_rule_description'.getString(context),
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
-                const Text('规则格式：'),
-                const Text('- name: 规则名称'),
-                const Text('- urlRule: URL 规则'),
-                const Text('- showRule: 显示规则'),
+                Text('rule_format_label'.getString(context)),
+                Text('rule_name_format'.getString(context)),
+                Text('url_rule_format'.getString(context)),
+                Text('show_rule_format'.getString(context)),
               ],
             ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('关闭'),
+              child: Text('close'.getString(context)),
             ),
           ],
         ),
@@ -395,13 +397,13 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('导出成功，路径已复制: ${outputLocation.path}')),
+        SnackBar(content: Text(AppI18n.tFormat('export_success_path_copied_arg', [outputLocation.path]))),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('导出失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))));
     }
   }
 
@@ -429,19 +431,19 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('提醒'),
-        content: Text('是否确认删除？\n${rule.name}'),
+        title: Text('draw'.getString(context)),
+        content: Text(AppI18n.tFormat('confirm_delete_with_name', [rule.name])),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('否'),
+            child: Text('no'.getString(context)),
           ),
           TextButton(
             onPressed: () {
               ref.read(dictRuleViewModelProvider.notifier).delete(rule);
               Navigator.pop(context);
             },
-            child: const Text('是'),
+            child: Text('yes'.getString(context)),
           ),
         ],
       ),

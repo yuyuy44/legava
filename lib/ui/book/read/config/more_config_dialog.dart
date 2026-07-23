@@ -9,11 +9,13 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/constants/event_bus.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/helpers/config/read_book_config.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart';
 import 'package:legava_flutter/ui/book/read/page/provider/chapter_provider.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/color_utils.dart';
 
 import 'click_action_config_dialog.dart';
@@ -34,34 +36,34 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
 
   /// 屏幕方向选项（对应原项目 screen_direction_title / screen_direction_value）
   static const _screenOrientationOptions = [
-    _Option(key: '0', label: '跟随系统'),
-    _Option(key: '1', label: '竖向'),
-    _Option(key: '2', label: '横向'),
-    _Option(key: '3', label: '跟随传感器'),
-    _Option(key: '4', label: '反向竖屏'),
+    _Option(key: '0', label: 'flow_sys'),
+    _Option(key: '1', label: 'screen_portrait'),
+    _Option(key: '2', label: 'screen_landscape'),
+    _Option(key: '3', label: 'follow_sensor'),
+    _Option(key: '4', label: 'reverse_portrait'),
   ];
 
   /// 屏幕超时选项（对应原项目 screen_time_out / screen_time_out_value）
   static const _keepLightOptions = [
-    _Option(key: '0', label: '默认'),
-    _Option(key: '60', label: '1分钟'),
-    _Option(key: '300', label: '5分钟'),
-    _Option(key: '600', label: '10分钟'),
-    _Option(key: '-1', label: '常亮'),
+    _Option(key: '0', label: 'text_default'),
+    _Option(key: '60', label: 'one_minute'),
+    _Option(key: '300', label: 'five_minutes'),
+    _Option(key: '600', label: 'ten_minutes'),
+    _Option(key: '-1', label: 'always_on'),
   ];
 
   /// 横屏双页选项（对应原项目 double_page_title / double_page_value）
   static const _doubleHorizontalPageOptions = [
-    _Option(key: '0', label: '全局单页'),
-    _Option(key: '1', label: '全局双页'),
-    _Option(key: '2', label: '横屏双页'),
-    _Option(key: '3', label: '平板/横屏双页'),
+    _Option(key: '0', label: 'global_single_page'),
+    _Option(key: '1', label: 'global_double_page'),
+    _Option(key: '2', label: 'landscape_double_page'),
+    _Option(key: '3', label: 'double_page_horizontal'),
   ];
 
   /// 进度条行为选项（对应原项目 progress_bar_behavior_title / progress_bar_behavior_value）
   static const _progressBarBehaviorOptions = [
-    _Option(key: 'page', label: '调整本章页数'),
-    _Option(key: 'chapter', label: '调整章节位置'),
+    _Option(key: 'page', label: 'adjust_chapter_page'),
+    _Option(key: 'chapter', label: 'adjust_chapter_index'),
   ];
 
   @override
@@ -128,7 +130,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                     children: [
                       // 1. screenOrientation
                       _buildListPreference(
-                        title: '屏幕方向',
+                        title: 'screen_direction'.getString(context),
                         options: _screenOrientationOptions,
                         currentValue: AppConfig.instance.screenOrientation ?? '0',
                         textColor: textColor,
@@ -140,7 +142,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 2. keep_light
                       _buildListPreference(
-                        title: '屏幕超时',
+                        title: 'keep_light'.getString(context),
                         options: _keepLightOptions,
                         currentValue: AppConfig.instance.keepLight,
                         textColor: textColor,
@@ -153,7 +155,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 3. hideStatusBar
                       _buildSwitchTile(
-                        title: '隐藏状态栏',
+                        title: 'hide_status_bar_title'.getString(context),
                         value: AppConfig.instance.hideStatusBar,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -165,7 +167,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 4. hideNavigationBar
                       _buildSwitchTile(
-                        title: '隐藏导航栏',
+                        title: 'hide_navigation_bar_title'.getString(context),
                         value: AppConfig.instance.hideNavigationBar,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -178,7 +180,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       // 5. readBodyToLh
                       _buildSwitchTile(
                         // 对应原项目 R.string.read_body_to_lh = "扩展到刘海"
-                        title: '扩展到刘海',
+                        title: 'extend_to_cutout'.getString(context),
                         value: AppConfig.instance.readBodyToLh,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -191,7 +193,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 6. paddingDisplayCutouts
                       _buildSwitchTile(
-                        title: '填充刘海区域',
+                        title: 'padding_display_cutouts'.getString(context),
                         value: AppConfig.instance.paddingDisplayCutouts,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -203,7 +205,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 7. doubleHorizontalPage
                       _buildListPreference(
-                        title: '平板/横屏双页',
+                        title: 'double_page_horizontal'.getString(context),
                         options: _doubleHorizontalPageOptions,
                         currentValue: AppConfig.instance.doublePageHorizontal,
                         textColor: textColor,
@@ -217,7 +219,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 8. progressBarBehavior
                       _buildListPreference(
-                        title: '进度条行为',
+                        title: 'progress_bar_behavior'.getString(context),
                         options: _progressBarBehaviorOptions,
                         currentValue: AppConfig.instance.progressBarBehavior,
                         textColor: textColor,
@@ -230,7 +232,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 9. useZhLayout
                       _buildSwitchTile(
-                        title: '使用自定义中文分行',
+                        title: 'use_zh_layout'.getString(context),
                         value: AppConfig.instance.useZhLayout,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -241,7 +243,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 10. textFullJustify
                       _buildSwitchTile(
-                        title: '文字两端对齐',
+                        title: 'text_full_justify'.getString(context),
                         value: AppConfig.instance.textFullJustify,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -253,7 +255,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       // 11. textBottomJustify
                       _buildSwitchTile(
                         // 对应原项目 R.string.text_bottom_justify = "文字底部对齐"
-                        title: '文字底部对齐',
+                        title: 'text_bottom_justify'.getString(context),
                         value: AppConfig.instance.textBottomJustify,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -264,7 +266,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 12. mouseWheelPage
                       _buildSwitchTile(
-                        title: '鼠标滚轮翻页',
+                        title: 'mouse_wheel_page'.getString(context),
                         value: AppConfig.instance.mouseWheelPage,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -275,7 +277,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 13. volumeKeyPage
                       _buildSwitchTile(
-                        title: '音量键翻页',
+                        title: 'volume_key_page'.getString(context),
                         value: AppConfig.instance.volumeKeyPage,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -286,7 +288,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 14. volumeKeyPageOnPlay
                       _buildSwitchTile(
-                        title: '朗读时音量键翻页',
+                        title: 'volume_key_page_on_play'.getString(context),
                         value: AppConfig.instance.volumeKeyPageOnPlay,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -298,7 +300,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       // 15. keyPageOnLongPress
                       _buildSwitchTile(
                         // 对应原项目 R.string.key_page_on_long_press = "按键长按翻页"
-                        title: '按键长按翻页',
+                        title: 'key_page_on_long_press'.getString(context),
                         value: AppConfig.instance.keyPageOnLongPress,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -309,15 +311,15 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 16. pageTouchSlop
                       _buildTapTile(
-                        title: '滑动翻页阈值',
-                        subtitle: '滑动多长距离才会触发滑动翻页（系统默认值 ${AppConfig.instance.pageTouchSlop} px）',
+                        title: 'page_touch_slop_title'.getString(context),
+                        subtitle: AppI18n.tFormat('page_touch_slop_summary', [AppConfig.instance.pageTouchSlop]),
                         textColor: textColor,
                         accentColor: accentColor,
                         onTap: () => _showPageTouchSlopDialog(),
                       ),
                       // 17. autoChangeSource
                       _buildSwitchTile(
-                        title: '自动换源',
+                        title: 'auto_change_source'.getString(context),
                         value: AppConfig.instance.autoChangeSource,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -328,7 +330,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 18. selectText
                       _buildSwitchTile(
-                        title: '长按选择文本',
+                        title: 'selectText'.getString(context),
                         value: AppConfig.instance.textSelectAble,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -340,7 +342,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 19. showBrightnessView
                       _buildSwitchTile(
-                        title: '显示亮度调节控件',
+                        title: 'show_brightness_view'.getString(context),
                         value: AppConfig.instance.showBrightnessView,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -351,7 +353,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 20. noAnimScrollPage
                       _buildSwitchTile(
-                        title: '禁用滚动点击动画',
+                        title: 'no_anim_scroll_page'.getString(context),
                         value: AppConfig.instance.noAnimScrollPage,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -362,7 +364,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 21. previewImageByClick
                       _buildSwitchTile(
-                        title: '点击预览图片',
+                        title: 'preview_image_by_click'.getString(context),
                         value: AppConfig.instance.previewImageByClick,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -373,7 +375,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 22. optimizeRender
                       _buildSwitchTile(
-                        title: '启用绘制优化',
+                        title: 'enable_optimize_render'.getString(context),
                         value: AppConfig.instance.optimizeRender,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -386,7 +388,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 23. clickRegionalConfig
                       _buildTapTile(
-                        title: '点击区域设置',
+                        title: 'click_regional_config'.getString(context),
                         textColor: textColor,
                         accentColor: accentColor,
                         onTap: () {
@@ -403,7 +405,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 24. disableReturnKey
                       _buildSwitchTile(
-                        title: '禁用返回键',
+                        title: 'disable_return_key'.getString(context),
                         value: AppConfig.instance.disableReturnKey,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -414,7 +416,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 25. customPageKey
                       _buildTapTile(
-                        title: '自定义翻页按键',
+                        title: 'custom_page_key'.getString(context),
                         textColor: textColor,
                         accentColor: accentColor,
                         onTap: () {
@@ -430,7 +432,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 26. expandTextMenu
                       _buildSwitchTile(
-                        title: '展开文本选择菜单',
+                        title: 'expand_text_menu'.getString(context),
                         value: AppConfig.instance.expandTextMenu,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -441,7 +443,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 27. showReadTitleAddition
                       _buildSwitchTile(
-                        title: '展示顶部工具栏附加区域',
+                        title: 'show_read_title_addition'.getString(context),
                         value: AppConfig.instance.showReadTitleBarAddition,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -452,7 +454,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       ),
                       // 28. readBarStyleFollowPage
                       _buildSwitchTile(
-                        title: '工具栏样式跟随页面',
+                        title: 'read_bar_style_follow_page'.getString(context),
                         value: AppConfig.instance.readBarStyleFollowPage,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -496,7 +498,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
       child: Row(
         children: [
           Text(
-            '其它设置',
+            'other_settings_title'.getString(context),
             style: TextStyle(
               color: accentColor,
               fontSize: 16,
@@ -545,7 +547,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
   }) {
     final currentLabel = options
             .where((o) => o.key == currentValue)
-            .map((o) => o.label)
+            .map((o) => o.label.getString(context))
             .firstOrNull ??
         currentValue;
 
@@ -612,13 +614,13 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('滑动翻页阈值（0 = 系统默认值）'),
+        title: Text('page_touch_slop_dialog_title'.getString(context)),
         content: StatefulBuilder(
           builder: (ctx, setDialogState) {
             return Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('当前值: $selectedValue（0 = 系统默认值）'),
+                Text(AppI18n.tFormat('current_value_with_default', [selectedValue])),
                 const SizedBox(height: 8),
                 Slider(
                   value: selectedValue.toDouble(),
@@ -637,7 +639,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () {
@@ -645,7 +647,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
               Navigator.pop(ctx);
               setState(() {});
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -684,7 +686,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                   color: isSelected ? accentColor : textColor.withValues(alpha: 0.4),
                 ),
                 const SizedBox(width: 8),
-                Text(option.label),
+                Text(option.label.getString(context)),
               ],
             ),
           );

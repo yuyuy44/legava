@@ -19,6 +19,7 @@ import '../../helpers/app_webdav.dart'; // AppWebDav
 import '../../constants/event_bus.dart' as event_bus; // EventBus
 import '../../utils/event_bus_extensions.dart'; // eventBus
 import '../../constants/app_log.dart'; // AppLog
+import '../../utils/app_i18n.dart'; // AppI18n
 import 'web_book/web_book.dart';
 
 /// 漫画页面（对应原项目 MangaPage）
@@ -379,7 +380,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
           imageUrl: '',
           index: -1,
           chapterIndex: chapter.index,
-          chapterName: '阅读 ${chapter.title}',
+          chapterName: AppI18n.tFormat('manga_reading_chapter_arg', [chapter.title]),
         ),
       );
 
@@ -392,7 +393,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
           imageUrl: '',
           index: imageCount,
           chapterIndex: chapter.index,
-          chapterName: '已读完 ${chapter.title}',
+          chapterName: AppI18n.tFormat('manga_finished_chapter_arg', [chapter.title]),
         ),
       );
     }
@@ -471,14 +472,17 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
     try {
       final book = await appDb.bookDao.getBook(bookUrl);
       if (book == null) {
-        state = state.copyWith(isLoading: false, error: '书籍不存在');
+        state = state.copyWith(isLoading: false, error: AppI18n.t('book_not_exist'));
         return null;
       }
 
       await openBook(book, chapterIndex: book.durChapterIndex, inBookshelf: inBookshelf);
       return book;
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '打开漫画失败: $e');
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('open_manga_failed_arg', [e]),
+      );
       AppLog().put('打开漫画失败', error: e);
       return null;
     }
@@ -547,7 +551,10 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
 
       state = state.copyWith(isLoading: false);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '打开漫画失败: $e');
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('open_manga_failed_arg', [e]),
+      );
       AppLog().put('打开漫画失败', error: e);
     }
   }
@@ -624,7 +631,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       // 页面变化处理（对应原项目 Line 293: curPageChanged()）
       curPageChanged();
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '加载下一章失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_next_chapter_failed_arg', [e]));
       AppLog().put('加载下一章失败', error: e);
     }
   }
@@ -674,7 +681,10 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
 
       state = state.copyWith(isLoading: false);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '加载上一章失败: $e');
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('load_prev_chapter_failed_arg', [e]),
+      );
       AppLog().put('加载上一章失败', error: e);
     }
   }

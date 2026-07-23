@@ -8,8 +8,10 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/entities/rss_source.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/helpers/config/local_config.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart';
 import 'package:legava_flutter/ui/qrcode/qrcode_result.dart';
@@ -354,8 +356,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('退出'),
-        content: const Text('尚未保存，是否继续编辑'),
+        title: Text('exit'.getString(context)),
+        content: Text('exit_no_save'.getString(context)),
         actions: [
           // 否（退出页面）
           TextButton(
@@ -363,12 +365,12 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
               Navigator.of(context).pop();
               Navigator.of(this.context).pop(false);
             },
-            child: const Text('否'),
+            child: Text('no'.getString(context)),
           ),
           // 是（继续编辑，仅关闭对话框）
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('是'),
+            child: Text('yes'.getString(context)),
           ),
         ],
       ),
@@ -406,12 +408,12 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         // 对齐原项目 activity_rss_source_edit.xml:15:
         //   app:title="@string/rss_source_edit" (values-zh: "编辑订阅源")
         // 原项目无论新建还是编辑均使用相同标题
-        title: const Text('编辑订阅源'),
+        title: Text('rss_source_edit'.getString(context)),
         actions: [
           // 保存按钮（对应原项目 menu_save，showAsAction="always"，排在调试前面）
           IconButton(
             icon: const Icon(Icons.save),
-            tooltip: '保存',
+            tooltip: 'action_save'.getString(context),
             onPressed: () async {
               // 提前捕获 Navigator，避免跨 async 间隙使用 BuildContext
               final navigator = Navigator.of(context);
@@ -430,7 +432,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           // 调试源按钮（对应原项目 menu_debug_source，showAsAction="always"）
           IconButton(
             icon: const Icon(Icons.bug_report),
-            tooltip: '调试源',
+            tooltip: 'debug_source'.getString(context),
             onPressed: () => _onMenuSelected('debug'),
           ),
           // 更多菜单
@@ -443,57 +445,57 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
               return [
                 // 登录菜单 - 仅当源有 loginUrl 时显示（对应原项目 onMenuOpened Line 121）
                 if (hasLoginUrl)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'login',
-                    child: Text('登录'),
+                    child: Text('login'.getString(context)),
                   ), // menu_login
                 // 清除Cookie（对应原项目 menu_clear_cookie）
-                // R.string.clear_cookie = "清除 Cookie"（含空格）
-                const PopupMenuItem(
+                // R.string.cookie = "清除 Cookie"（含空格）
+                PopupMenuItem(
                   value: 'clear_cookie',
-                  child: Text('清除 Cookie'),
+                  child: Text('cookie'.getString(context)),
                 ),
                 // 自动补全（可勾选，对应原项目 menu_auto_complete checkable=true）
                 PopupMenuItem(
                   value: 'auto_complete',
                   child: Row(
                     children: [
-                      const Expanded(child: Text('自动补全')),
+                      Expanded(child: Text('auto_complete'.getString(context))),
                       if (ref.read(rssSourceEditViewModelProvider).autoComplete)
                         const Icon(Icons.check, size: 18),
                     ],
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'copy',
                   // R.string.copy_source = "拷贝源"
-                  child: Text('拷贝源'),
+                  child: Text('copy_source'.getString(context)),
                 ), // menu_copy_source
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'paste',
-                  child: Text('粘贴源'),
+                  child: Text('paste_source'.getString(context)),
                 ), // menu_paste_source
                 // 设置源变量菜单（对应原项目 menu_set_source_variable）
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'set_source_variable',
-                  child: Text('设置源变量'),
+                  child: Text('set_source_variable'.getString(context)),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'qr_import',
-                  child: Text('二维码导入'),
+                  child: Text('import_by_qr_code'.getString(context)),
                 ), // menu_qr_code_camera
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'share_qr',
-                  child: Text('二维码分享'),
+                  child: Text('qr_share'.getString(context)),
                 ), // menu_share_qr
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'share_str',
                   // R.string.str_share = "字符串分享"
-                  child: Text('字符串分享'),
+                  child: Text('str_share'.getString(context)),
                 ), // menu_share_str
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'help',
-                  child: Text('帮助'),
+                  child: Text('help'.getString(context)),
                 ), // menu_help
               ];
             },
@@ -519,10 +521,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                 labelColor: Color(ThemeConfig.getAccentColor()),
                 unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
                 indicatorColor: Color(ThemeConfig.getAccentColor()),
-                tabs: const [
-                  Tab(text: '基本'),
-                  Tab(text: '列表'),
-                  Tab(text: 'WEB_VIEW'),
+                tabs: [
+                  Tab(text: 'source_tab_base'.getString(context)),
+                  Tab(text: 'source_tab_list'.getString(context)),
+                  const Tab(text: 'WEB_VIEW'),
                 ],
               ),
             ),
@@ -593,7 +595,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                 _enabled = value ?? true;
               });
             },
-            child: const Text('启用'),
+            child: Text('is_enable'.getString(context)),
           ),
           const SizedBox(width: 8),
           CheckboxMenuButton(
@@ -604,7 +606,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
               });
             },
             // R.string.single_url = "单 URL"（含空格）
-            child: const Text('单 URL'),
+            child: Text('single_url'.getString(context)),
           ),
           const SizedBox(width: 8),
           CheckboxMenuButton(
@@ -615,7 +617,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
               });
             },
             // R.string.auto_save_cookie = "CookieJar"
-            child: const Text('CookieJar'),
+            child: Text('auto_save_cookie'.getString(context)),
           ),
         ],
       ),
@@ -631,14 +633,14 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'sourceName',
           controller: _sourceNameController,
-          decoration: const InputDecoration(
-            labelText: '源名称',
-            hintText: '输入订阅源名称',
-            prefixIcon: Icon(Icons.title),
+          decoration: InputDecoration(
+            labelText: 'source_name'.getString(context),
+            hintText: 'hint_input_source_name'.getString(context),
+            prefixIcon: const Icon(Icons.title),
           ),
           validator: (value) {
             if (value == null || value.isEmpty) {
-              return '源名称不能为空';
+              return 'error_source_name_empty'.getString(context);
             }
             return null;
           },
@@ -647,14 +649,14 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'sourceUrl',
           controller: _sourceUrlController,
-          decoration: const InputDecoration(
-            labelText: '源URL',
-            hintText: '输入订阅源URL',
-            prefixIcon: Icon(Icons.link),
+          decoration: InputDecoration(
+            labelText: 'source_url'.getString(context),
+            hintText: 'hint_input_source_url'.getString(context),
+            prefixIcon: const Icon(Icons.link),
           ),
           validator: (value) {
             if (value == null || value.isEmpty) {
-              return '源URL不能为空';
+              return 'error_source_url_empty'.getString(context);
             }
             return null;
           },
@@ -663,30 +665,30 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'sourceIcon',
           controller: _sourceIconController,
-          decoration: const InputDecoration(
-            labelText: '源图标',
-            hintText: '输入图标URL（可选）',
-            prefixIcon: Icon(Icons.image),
+          decoration: InputDecoration(
+            labelText: 'source_icon'.getString(context),
+            hintText: 'hint_input_source_icon'.getString(context),
+            prefixIcon: const Icon(Icons.image),
           ),
         ),
         const SizedBox(height: 16),
         _buildFormField(
           fieldKey: 'sourceGroup',
           controller: _sourceGroupController,
-          decoration: const InputDecoration(
-            labelText: '源分组',
-            hintText: '输入分组名称（可选）',
-            prefixIcon: Icon(Icons.folder),
+          decoration: InputDecoration(
+            labelText: 'source_group'.getString(context),
+            hintText: 'hint_input_source_group'.getString(context),
+            prefixIcon: const Icon(Icons.folder),
           ),
         ),
         const SizedBox(height: 16),
         _buildFormField(
           fieldKey: 'sourceComment',
           controller: _sourceCommentController,
-          decoration: const InputDecoration(
-            labelText: '注释',
-            hintText: '输入注释（可选）',
-            prefixIcon: Icon(Icons.comment),
+          decoration: InputDecoration(
+            labelText: 'comment'.getString(context),
+            hintText: 'hint_input_source_comment'.getString(context),
+            prefixIcon: const Icon(Icons.comment),
           ),
           maxLines: 3,
         ),
@@ -694,10 +696,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'sortUrl',
           controller: _sortUrlController,
-          decoration: const InputDecoration(
-            labelText: '分类URL',
-            hintText: '输入分类URL（可选）',
-            prefixIcon: Icon(Icons.list),
+          decoration: InputDecoration(
+            labelText: 'sort_url'.getString(context),
+            hintText: 'hint_input_sort_url'.getString(context),
+            prefixIcon: const Icon(Icons.list),
           ),
           maxLines: 3,
         ),
@@ -705,20 +707,20 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'loginUrl',
           controller: _loginUrlController,
-          decoration: const InputDecoration(
-            labelText: '登录URL',
-            hintText: '输入登录URL（可选）',
-            prefixIcon: Icon(Icons.login),
+          decoration: InputDecoration(
+            labelText: 'login_url'.getString(context),
+            hintText: 'hint_input_login_url'.getString(context),
+            prefixIcon: const Icon(Icons.login),
           ),
         ),
         const SizedBox(height: 16),
         _buildFormField(
           fieldKey: 'loginUi',
           controller: _loginUiController,
-          decoration: const InputDecoration(
-            labelText: '登录界面',
-            hintText: '输入登录UI配置（可选）',
-            prefixIcon: Icon(Icons.login),
+          decoration: InputDecoration(
+            labelText: 'login_ui'.getString(context),
+            hintText: 'hint_input_login_ui'.getString(context),
+            prefixIcon: const Icon(Icons.login),
           ),
           maxLines: 3,
         ),
@@ -726,10 +728,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'loginCheckJs',
           controller: _loginCheckJsController,
-          decoration: const InputDecoration(
-            labelText: '登录检测JS',
-            hintText: '输入登录检测JS（可选）',
-            prefixIcon: Icon(Icons.code),
+          decoration: InputDecoration(
+            labelText: 'login_check_js'.getString(context),
+            hintText: 'hint_input_login_check_js'.getString(context),
+            prefixIcon: const Icon(Icons.code),
           ),
           maxLines: 3,
         ),
@@ -737,10 +739,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'coverDecodeJs',
           controller: _coverDecodeJsController,
-          decoration: const InputDecoration(
-            labelText: '封面解密JS',
-            hintText: '输入封面解密JS（可选）',
-            prefixIcon: Icon(Icons.lock_open),
+          decoration: InputDecoration(
+            labelText: 'cover_decode_js'.getString(context),
+            hintText: 'hint_input_cover_decode_js'.getString(context),
+            prefixIcon: const Icon(Icons.lock_open),
           ),
           maxLines: 3,
         ),
@@ -749,10 +751,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'header',
           controller: _headerController,
-          decoration: const InputDecoration(
-            labelText: '请求头',
-            hintText: '输入JSON格式的请求头（可选）',
-            prefixIcon: Icon(Icons.code),
+          decoration: InputDecoration(
+            labelText: 'source_http_header'.getString(context),
+            hintText: 'hint_input_header'.getString(context),
+            prefixIcon: const Icon(Icons.code),
           ),
           maxLines: 5,
         ),
@@ -760,10 +762,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'variableComment',
           controller: _variableCommentController,
-          decoration: const InputDecoration(
-            labelText: '变量说明',
-            hintText: '输入自定义变量说明（可选）',
-            prefixIcon: Icon(Icons.note),
+          decoration: InputDecoration(
+            labelText: 'variable_comment'.getString(context),
+            hintText: 'hint_input_variable_comment'.getString(context),
+            prefixIcon: const Icon(Icons.note),
           ),
           maxLines: 3,
         ),
@@ -771,20 +773,20 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'concurrentRate',
           controller: _concurrentRateController,
-          decoration: const InputDecoration(
-            labelText: '并发率',
-            hintText: '输入并发率（可选）',
-            prefixIcon: Icon(Icons.speed),
+          decoration: InputDecoration(
+            labelText: 'concurrent_rate'.getString(context),
+            hintText: 'hint_input_concurrent_rate'.getString(context),
+            prefixIcon: const Icon(Icons.speed),
           ),
         ),
         const SizedBox(height: 16),
         _buildFormField(
           fieldKey: 'jsLib',
           controller: _jsLibController,
-          decoration: const InputDecoration(
-            labelText: 'JS库',
-            hintText: '输入JS库（可选）',
-            prefixIcon: Icon(Icons.library_books),
+          decoration: InputDecoration(
+            labelText: 'jsLib',
+            hintText: 'hint_input_js_lib'.getString(context),
+            prefixIcon: const Icon(Icons.library_books),
           ),
           maxLines: 5,
         ),
@@ -801,10 +803,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'ruleArticles',
           controller: _ruleArticlesController,
-          decoration: const InputDecoration(
-            labelText: '列表规则',
-            hintText: '输入列表规则（可选）',
-            prefixIcon: Icon(Icons.list_alt),
+          decoration: InputDecoration(
+            labelText: 'r_articles'.getString(context),
+            hintText: 'hint_input_rule_articles'.getString(context),
+            prefixIcon: const Icon(Icons.list_alt),
           ),
           maxLines: 3,
         ),
@@ -812,10 +814,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'ruleNextPage',
           controller: _ruleNextPageController,
-          decoration: const InputDecoration(
-            labelText: '下一页规则',
-            hintText: '输入下一页规则（可选）',
-            prefixIcon: Icon(Icons.navigate_next),
+          decoration: InputDecoration(
+            labelText: 'r_next'.getString(context),
+            hintText: 'hint_input_rule_next_page'.getString(context),
+            prefixIcon: const Icon(Icons.navigate_next),
           ),
           maxLines: 3,
         ),
@@ -823,10 +825,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'ruleTitle',
           controller: _ruleTitleController,
-          decoration: const InputDecoration(
-            labelText: '标题规则',
-            hintText: '输入标题规则（可选）',
-            prefixIcon: Icon(Icons.title),
+          decoration: InputDecoration(
+            labelText: 'r_title'.getString(context),
+            hintText: 'hint_input_rule_title'.getString(context),
+            prefixIcon: const Icon(Icons.title),
           ),
           maxLines: 3,
         ),
@@ -834,10 +836,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'rulePubDate',
           controller: _rulePubDateController,
-          decoration: const InputDecoration(
-            labelText: '发布日期规则',
-            hintText: '输入发布日期规则（可选）',
-            prefixIcon: Icon(Icons.date_range),
+          decoration: InputDecoration(
+            labelText: 'r_date'.getString(context),
+            hintText: 'hint_input_rule_pub_date'.getString(context),
+            prefixIcon: const Icon(Icons.date_range),
           ),
           maxLines: 3,
         ),
@@ -845,10 +847,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'ruleDescription',
           controller: _ruleDescriptionController,
-          decoration: const InputDecoration(
-            labelText: '描述规则',
-            hintText: '输入描述规则（可选）',
-            prefixIcon: Icon(Icons.description),
+          decoration: InputDecoration(
+            labelText: 'r_description'.getString(context),
+            hintText: 'hint_input_rule_description'.getString(context),
+            prefixIcon: const Icon(Icons.description),
           ),
           maxLines: 3,
         ),
@@ -856,10 +858,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'ruleImage',
           controller: _ruleImageController,
-          decoration: const InputDecoration(
-            labelText: '图片规则',
-            hintText: '输入图片规则（可选）',
-            prefixIcon: Icon(Icons.image),
+          decoration: InputDecoration(
+            labelText: 'r_image'.getString(context),
+            hintText: 'hint_input_rule_image'.getString(context),
+            prefixIcon: const Icon(Icons.image),
           ),
           maxLines: 3,
         ),
@@ -867,10 +869,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'ruleLink',
           controller: _ruleLinkController,
-          decoration: const InputDecoration(
-            labelText: '链接规则',
-            hintText: '输入链接规则（可选）',
-            prefixIcon: Icon(Icons.link),
+          decoration: InputDecoration(
+            labelText: 'r_link'.getString(context),
+            hintText: 'hint_input_rule_link'.getString(context),
+            prefixIcon: const Icon(Icons.link),
           ),
           maxLines: 3,
         ),
@@ -887,7 +889,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         CheckboxListTile(
           controlAffinity: ListTileControlAffinity.leading,
           // R.string.enable_js = "启用 JavaScript"
-          title: const Text('启用 JavaScript'),
+          title: Text('enable_js'.getString(context)),
           value: _enableJs,
           onChanged: (value) {
             setState(() {
@@ -898,7 +900,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         CheckboxListTile(
           controlAffinity: ListTileControlAffinity.leading,
           // R.string.load_with_base_url = "加载 BaseUrl"
-          title: const Text('加载 BaseUrl'),
+          title: Text('load_with_base_url'.getString(context)),
           value: _loadWithBaseUrl,
           onChanged: (value) {
             setState(() {
@@ -910,10 +912,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'ruleContent',
           controller: _ruleContentController,
-          decoration: const InputDecoration(
-            labelText: '正文规则',
-            hintText: '输入正文规则（可选）',
-            prefixIcon: Icon(Icons.article),
+          decoration: InputDecoration(
+            labelText: 'r_content'.getString(context),
+            hintText: 'hint_input_rule_content'.getString(context),
+            prefixIcon: const Icon(Icons.article),
           ),
           maxLines: 3,
         ),
@@ -921,10 +923,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'style',
           controller: _styleController,
-          decoration: const InputDecoration(
-            labelText: '样式',
-            hintText: '输入CSS样式（可选）',
-            prefixIcon: Icon(Icons.style),
+          decoration: InputDecoration(
+            labelText: 'r_style'.getString(context),
+            hintText: 'hint_input_style'.getString(context),
+            prefixIcon: const Icon(Icons.style),
           ),
           maxLines: 5,
         ),
@@ -932,10 +934,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'injectJs',
           controller: _injectJsController,
-          decoration: const InputDecoration(
-            labelText: '注入JS',
-            hintText: '输入注入JS代码（可选）',
-            prefixIcon: Icon(Icons.code),
+          decoration: InputDecoration(
+            labelText: 'r_inject_js'.getString(context),
+            hintText: 'hint_input_inject_js'.getString(context),
+            prefixIcon: const Icon(Icons.code),
           ),
           maxLines: 5,
         ),
@@ -943,10 +945,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'contentWhitelist',
           controller: _contentWhitelistController,
-          decoration: const InputDecoration(
-            labelText: '正文URL白名单',
-            hintText: '输入正文URL白名单（可选）',
-            prefixIcon: Icon(Icons.check_circle),
+          decoration: InputDecoration(
+            labelText: 'c_whitelist'.getString(context),
+            hintText: 'hint_input_content_whitelist'.getString(context),
+            prefixIcon: const Icon(Icons.check_circle),
           ),
           maxLines: 3,
         ),
@@ -954,10 +956,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'contentBlacklist',
           controller: _contentBlacklistController,
-          decoration: const InputDecoration(
-            labelText: '正文URL黑名单',
-            hintText: '输入正文URL黑名单（可选）',
-            prefixIcon: Icon(Icons.block),
+          decoration: InputDecoration(
+            labelText: 'c_blacklist'.getString(context),
+            hintText: 'hint_input_content_blacklist'.getString(context),
+            prefixIcon: const Icon(Icons.block),
           ),
           maxLines: 3,
         ),
@@ -965,10 +967,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _buildFormField(
           fieldKey: 'shouldOverrideUrlLoading',
           controller: _shouldOverrideUrlLoadingController,
-          decoration: const InputDecoration(
-            labelText: '跳转URL拦截',
-            hintText: '输入URL拦截规则（可选）',
-            prefixIcon: Icon(Icons.open_in_browser),
+          decoration: InputDecoration(
+            labelText: 'label_should_override_url_loading'.getString(context),
+            hintText: 'hint_input_should_override_url_loading'.getString(context),
+            prefixIcon: const Icon(Icons.open_in_browser),
           ),
           maxLines: 3,
         ),
@@ -1007,14 +1009,14 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
             .save(source);
         if (!mounted || !success) return;
         final comment = source.getDisplayVariableComment(
-          '源变量可在js中通过source.getVariable()获取',
+          AppI18n.t('source_variable_js_hint'),
         );
         final variable = source.getVariable();
         if (!mounted) return;
         showDialog(
           context: context,
           builder: (context) => VariableDialog(
-            title: '设置源变量',
+            title: AppI18n.t('set_source_variable'),
             variableKey: source.getKey(),
             variable: variable,
             comment: comment,
@@ -1030,7 +1032,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           if (!mounted) return;
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('请先输入源URL')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.t('tip_input_source_url_first'))));
           return;
         }
 
@@ -1057,7 +1059,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Cookie 已清除')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('tip_cookie_cleared'))));
         break;
 
       case 'auto_complete':
@@ -1068,7 +1070,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
             .autoComplete;
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('自动补全: ${autoComplete ? "开启" : "关闭"}')),
+          SnackBar(content: Text(AppI18n.tFormat('tip_auto_complete_status',
+              [autoComplete ? AppI18n.t('enable') : AppI18n.t('close')]))),
         );
         break;
 
@@ -1080,7 +1083,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('复制成功')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('tip_copy_success'))));
         break;
 
       case 'paste':
@@ -1096,7 +1099,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           _updateUI(state.rssSource);
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('粘贴成功')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.t('tip_paste_success'))));
         }
         break;
 
@@ -1119,7 +1122,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
             _updateUI(state.rssSource);
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(const SnackBar(content: Text('导入成功')));
+            ).showSnackBar(SnackBar(content: Text(AppI18n.t('import_success'))));
           }
         }
         break;
@@ -1129,7 +1132,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         final source = _getSourceFromUI();
         final jsonStr = jsonEncode(source.toJson());
         await SharePlus.instance.share(
-          ShareParams(text: jsonStr, subject: '分享订阅源: ${source.sourceName}'),
+          ShareParams(text: jsonStr, subject: AppI18n.tFormat('tip_share_rss_source_subject', [source.sourceName])),
         );
         break;
 
@@ -1148,7 +1151,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           context: context,
           builder: (context) => AlertDialog(
             // R.string.share_rss_source = "分享 RSS 源"
-            title: const Text('分享 RSS 源'),
+            title: Text('share_rss_source'.getString(context)),
             content: SizedBox(
               width: 200,
               height: 200,
@@ -1165,7 +1168,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('关闭'),
+                child: Text('close'.getString(context)),
               ),
               TextButton(
                 onPressed: () async {
@@ -1182,7 +1185,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                     if (boundary == null) {
                       if (!mounted) return;
                       messenger.showSnackBar(
-                        const SnackBar(content: Text('无法生成二维码图片')),
+                        SnackBar(content: Text(AppI18n.t('cannot_generate_qr'))),
                       );
                       return;
                     }
@@ -1196,7 +1199,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                     if (pngBytes == null || pngBytes.isEmpty) {
                       if (!mounted) return;
                       messenger.showSnackBar(
-                        const SnackBar(content: Text('二维码图片生成失败')),
+                        SnackBar(content: Text(AppI18n.t('tip_qr_image_failed'))),
                       );
                       return;
                     }
@@ -1218,10 +1221,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                     navigator.pop();
                   } catch (e) {
                     if (!mounted) return;
-                    messenger.showSnackBar(SnackBar(content: Text('分享失败: $e')));
+                    messenger.showSnackBar(SnackBar(content: Text(AppI18n.tFormat('share_failed_with_arg', [e]))));
                   }
                 },
-                child: const Text('分享'),
+                child: Text('share'.getString(context)),
               ),
             ],
           ),
@@ -1238,7 +1241,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           showDialog(
             context: context,
             builder: (context) => TextDialog(
-              title: '帮助',
+              title: AppI18n.t('help'),
               content: mdText,
               mode: TextDialogMode.md,
             ),
@@ -1247,7 +1250,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           if (!mounted) return;
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('加载帮助文件失败: $e')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_help_file_failed', [e]))));
         }
         break;
     }
@@ -1259,12 +1262,12 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   /// 对齐原项目 Line 365-373: 固定 5 项，不根据焦点动态添加
   @override
   List<KeyboardHelpAction> helpActions() {
-    return const <KeyboardHelpAction>[
-      KeyboardHelpAction(label: '插入URL参数', value: 'urlOption'),
-      KeyboardHelpAction(label: '订阅源教程', value: 'ruleHelp'),
-      KeyboardHelpAction(label: 'js教程', value: 'jsHelp'),
-      KeyboardHelpAction(label: '正则教程', value: 'regexHelp'),
-      KeyboardHelpAction(label: '选择文件', value: 'selectFile'),
+    return <KeyboardHelpAction>[
+      KeyboardHelpAction(label: AppI18n.t('help_action_insert_url_param'), value: 'urlOption'),
+      KeyboardHelpAction(label: AppI18n.t('help_action_source_tutorial'), value: 'ruleHelp'),
+      KeyboardHelpAction(label: AppI18n.t('help_action_js_tutorial'), value: 'jsHelp'),
+      KeyboardHelpAction(label: AppI18n.t('help_action_regex_tutorial'), value: 'regexHelp'),
+      KeyboardHelpAction(label: AppI18n.t('select_file'), value: 'selectFile'),
     ];
   }
 
@@ -1362,7 +1365,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         showDialog(
           context: context,
           builder: (context) => TextDialog(
-            title: '帮助',
+            title: AppI18n.t('help'),
             content: mdText,
             mode: TextDialogMode.md,
           ),
@@ -1372,7 +1375,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('加载帮助文件失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_help_file_failed', [e]))));
     }
   }
 
@@ -1387,7 +1390,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('选择文件失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('tip_select_file_failed_with_arg', [e]))));
     }
   }
 }

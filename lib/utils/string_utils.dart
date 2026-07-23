@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:archive/archive.dart' as archive;
 import 'package:intl/intl.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 字符串工具类 - 对应原 Android 项目的 StringUtils.kt
 class StringUtils {
@@ -373,16 +374,22 @@ class StringUtils {
       // 如果没有时间（对应原项目 Line 70-81）
       if (oldHour == 0) {
         // 比日期:昨天今天和明天
-        if (difDate == 0) return '今天';
-        if (difDate < _dayOfYesterday) return '昨天';
+        if (difDate == 0) return AppI18n.t('today');
+        if (difDate < _dayOfYesterday) return AppI18n.t('yesterday');
         return DateFormat('yyyy-MM-dd').format(date);
       }
 
       // 有时间（对应原项目 Line 83-93）
-      if (difSec < _timeUnit) return '$difSec秒前';
-      if (difMin < _timeUnit) return '$difMin分钟前';
-      if (difHour < _hourOfDay) return '$difHour小时前';
-      if (difDate < _dayOfYesterday) return '昨天';
+      if (difSec < _timeUnit) {
+        return AppI18n.t('seconds_ago').replaceAll('%s', '$difSec');
+      }
+      if (difMin < _timeUnit) {
+        return AppI18n.t('minutes_ago').replaceAll('%s', '$difMin');
+      }
+      if (difHour < _hourOfDay) {
+        return AppI18n.t('hours_ago').replaceAll('%s', '$difHour');
+      }
+      if (difDate < _dayOfYesterday) return AppI18n.t('yesterday');
       return DateFormat('yyyy-MM-dd').format(date);
     } catch (e) {
       // 对应原项目 .onFailure { it.printOnDebug() }

@@ -5,6 +5,8 @@
 /// 支持XPath、JSONPath、CSS选择器等规则的分割和组合
 library;
 
+import '../../utils/app_i18n.dart'; // AppI18n
+
 /// 规则解析器
 class RuleAnalyzer {
   final String _queue; // 被处理字符串
@@ -283,7 +285,7 @@ class RuleAnalyzer {
       final next = _queue[_pos] == '[' ? ']' : ')'; // 平衡组末尾字符
 
       if (!_chompBalanced(_queue[_pos], next)) {
-        throw Exception('${_queue.substring(0, _start)}后未平衡');
+        throw Exception(AppI18n.tFormat('rule_not_balanced', [_queue.substring(0, _start)]));
       } // 拉出一个筛选器,不平衡则报错
     } while (end > _pos);
 
@@ -341,7 +343,7 @@ class RuleAnalyzer {
       final next = _queue[_pos] == '[' ? ']' : ')'; // 平衡组末尾字符
 
       if (!_chompBalanced(_queue[_pos], next)) {
-        throw Exception('${_queue.substring(0, _start)}后未平衡');
+        throw Exception(AppI18n.tFormat('rule_not_balanced', [_queue.substring(0, _start)]));
       } // 拉出一个筛选器,不平衡则报错
     } while (end > _pos);
 

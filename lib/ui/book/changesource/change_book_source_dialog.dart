@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/constants/app_log.dart';
 import 'package:legava_flutter/constants/event_bus.dart';
@@ -9,6 +10,7 @@ import 'package:legava_flutter/helpers/config/source_config.dart';
 import 'package:legava_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legava_flutter/ui/widget/dialog/wait_dialog.dart';
 import 'package:legava_flutter/ui/widget/popup_action.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/color_utils.dart';
 
 import '../info/book_info_view_model.dart';
@@ -124,19 +126,19 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
           showDialog(
             context: context,
             builder: (context) => AlertDialog(
-              title: const Text('搜索结果为空'),
-              content: Text('$searchGroup分组搜索结果为空,是否切换到全部分组'),
+              title: Text('search_result_empty'.getString(context)),
+              content: Text(AppI18n.tFormat('search_empty_switch_all_group', [searchGroup])),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('取消'),
+                  child: Text('cancel'.getString(context)),
                 ),
                 TextButton(
                   onPressed: () {
                     Navigator.pop(context);
                     notifier.changeToAllGroup();
                   },
-                  child: const Text('确认'),
+                  child: Text('confirm'.getString(context)),
                 ),
               ],
             ),
@@ -165,16 +167,16 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('书籍类型不同'),
-          content: const Text('是否确认换源？'),
+          title: Text('book_type_different'.getString(context)),
+          content: Text('soure_change_source'.getString(context)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('确认'),
+              child: Text('confirm'.getString(context)),
             ),
           ],
         ),
@@ -198,7 +200,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
     // 显示 WaitDialog（对应原项目 waitDialog.setText(R.string.load_toc); waitDialog.show()）
     showWaitDialog(
       context,
-      message: '加载目录中...',
+      message: AppI18n.t('loading_toc'),
       onCancel: () {
         // 对应原项目 waitDialog.setOnCancelListener { coroutine.cancel() }
         _changeSourceCancelled = true;
@@ -233,12 +235,12 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
         // 关闭对话框（对应原项目 onSuccess?.invoke() -> dismissAllowingStateLoss()）
         navigator.pop(true);
 
-        messenger.showSnackBar(const SnackBar(content: Text('换源成功')));
+        messenger.showSnackBar(SnackBar(content: Text('change_source_success'.getString(context))));
       } else {
         // 获取目录失败（对应原项目 AppLog.put("换源获取目录出错\n$it", it, true)）
         AppLog().put('换源获取目录出错\n${result.error}', error: result.error);
         messenger.showSnackBar(
-          SnackBar(content: Text('换源失败: ${result.error}')),
+          SnackBar(content: Text(AppI18n.tFormat('change_source_failed_arg', [result.error]))),
         );
       }
     } catch (e) {
@@ -246,7 +248,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
       if (!mounted) return;
       hideWaitDialog(context);
       AppLog().put('换源获取目录出错\n$e', error: e);
-      messenger.showSnackBar(SnackBar(content: Text('换源失败: $e')));
+      messenger.showSnackBar(SnackBar(content: Text(AppI18n.tFormat('change_source_failed_arg', [e]))));
     }
   }
 
@@ -351,25 +353,25 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                       AccentCheckedPopupMenuItem<String>(
                         value: 'check_author',
                         checked: _checkAuthor,
-                        label: '检查作者',
+                        label: 'checkAuthor'.getString(context),
                       ),
                       // 加载字数（对应原项目 menu_load_word_count）
                       AccentCheckedPopupMenuItem<String>(
                         value: 'load_word_count',
                         checked: _loadWordCount,
-                        label: '加载字数',
+                        label: 'load_word_count'.getString(context),
                       ),
                       // 加载详情（对应原项目 menu_load_info）
                       AccentCheckedPopupMenuItem<String>(
                         value: 'load_info',
                         checked: _loadInfo,
-                        label: '加载详情',
+                        label: 'load_info'.getString(context),
                       ),
                       // 加载目录（对应原项目 menu_load_toc）
                       AccentCheckedPopupMenuItem<String>(
                         value: 'load_toc',
                         checked: _loadToc,
-                        label: '加载目录',
+                        label: 'load_toc'.getString(context),
                       ),
                       const PopupMenuDivider(),
                       // 分组筛选（对应原项目 menu_group）
@@ -377,11 +379,11 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                         value: 'group',
                         child: Row(
                           children: [
-                            const Text('分组'),
+                            Text('group'.getString(context)),
                             const SizedBox(width: 8),
                             Text(
                               state.selectedGroup.isEmpty
-                                  ? '全部'
+                                  ? 'all'.getString(context)
                                   : '(${state.selectedGroup})',
                               style: TextStyle(
                                 fontSize: 12,
@@ -391,14 +393,14 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                         ),
                       ),
                       // 书源管理（对应原项目 menu_source_manage）
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'source_manage',
-                        child: Text('书源管理'),
+                        child: Text('book_source_manage'.getString(context)),
                       ),
                       // 刷新列表（对应原项目 menu_refresh_list）
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'refresh_list',
-                        child: Text('刷新列表'),
+                        child: Text('refresh_list'.getString(context)),
                       ),
                       const PopupMenuDivider(),
                     ],
@@ -420,7 +422,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                     child: TextField(
                       controller: _searchController,
                       decoration: InputDecoration(
-                        hintText: '搜索书名或筛选结果',
+                        hintText: 'search_book_or_filter'.getString(context),
                         prefixIcon: const Icon(Icons.search),
                         suffixIcon: _searchController.text.isNotEmpty
                             ? IconButton(
@@ -450,7 +452,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                   ElevatedButton.icon(
                     onPressed: state.isLoading ? null : _startSearch,
                     icon: const Icon(Icons.search),
-                    label: const Text('搜索'),
+                    label: Text('search'.getString(context)),
                   ),
                 ],
               ),
@@ -466,7 +468,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                     child: Text(
                       state.progressText.isNotEmpty
                           ? state.progressText
-                          : '找到 ${state.searchResults.length} 个结果',
+                          : AppI18n.tFormat('found_result_count_arg', [state.searchResults.length]),
                       style: Theme.of(context).textTheme.bodySmall,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -493,7 +495,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                     _scrollToCurrentSource();
                   },
                   child: Text(
-                    '当前: ${widget.currentBook.originName}',
+                    AppI18n.tFormat('current_arg', [widget.currentBook.originName]),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: ColorUtils.getPrimaryTextColor(
                         Theme.of(context).brightness == Brightness.light,
@@ -524,13 +526,13 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                           const SizedBox(height: 16),
                           ElevatedButton(
                             onPressed: _startSearch,
-                            child: const Text('重试'),
+                            child: Text('retry'.getString(context)),
                           ),
                         ],
                       ),
                     )
                   : state.searchResults.isEmpty
-                  ? const Center(child: Text('暂无搜索结果'))
+                  ? Center(child: Text('no_search_results'.getString(context)))
                   : ListView.builder(
                       controller: _scrollController,
                       itemCount: state.searchResults.length,
@@ -629,7 +631,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
               // 全部书源（对应原项目 R.string.all_source）
               ListTile(
                 leading: Radio<String>(value: ''),
-                title: const Text('全部书源'),
+                title: Text('all_source'.getString(context)),
                 onTap: () {
                   Navigator.pop(context);
                   notifier.changeToAllGroup();
@@ -668,7 +670,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
             // 置顶（对应原项目 topSource）
             ListTile(
               leading: const Icon(Icons.arrow_upward),
-              title: const Text('置顶'),
+              title: Text('top'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
                 notifier.topSource(searchBook);
@@ -677,7 +679,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
             // 置底（对应原项目 bottomSource）
             ListTile(
               leading: const Icon(Icons.arrow_downward),
-              title: const Text('置底'),
+              title: Text('bottom'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
                 notifier.bottomSource(searchBook);
@@ -686,7 +688,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
             // 编辑源（对应原项目 editSource）
             ListTile(
               leading: const Icon(Icons.edit),
-              title: const Text('编辑源'),
+              title: Text('edit_source'.getString(context)),
               onTap: () async {
                 Navigator.pop(context);
                 // 对应原项目 editSourceResult 回调
@@ -709,7 +711,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
             // 禁用书源（对应原项目 disableSource）
             ListTile(
               leading: const Icon(Icons.block),
-              title: const Text('禁用书源'),
+              title: Text('disable_book_source'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
                 notifier.disableSource(searchBook);
@@ -722,7 +724,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                 color: Theme.of(this.context).colorScheme.error,
               ),
               title: Text(
-                '删除书源',
+                'delete_source'.getString(context),
                 style: TextStyle(
                   color: Theme.of(this.context).colorScheme.error,
                 ),
@@ -736,18 +738,18 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                 final confirmed = await showDialog<bool>(
                   context: this.context,
                   builder: (context) => AlertDialog(
-                    title: const Text('提醒'),
+                    title: Text('tip'.getString(context)),
                     content: Text(
-                      '是否确认删除？\n${searchBook.originName}',
+                      AppI18n.tFormat('confirm_delete_arg', [searchBook.originName]),
                     ),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.pop(context, false),
-                        child: const Text('否'),
+                        child: Text('no'.getString(context)),
                       ),
                       TextButton(
                         onPressed: () => Navigator.pop(context, true),
-                        child: const Text('是'),
+                        child: Text('yes'.getString(context)),
                       ),
                     ],
                   ),
@@ -783,7 +785,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                     navigator.pop(true);
                   } else {
                     messenger.showSnackBar(
-                      const SnackBar(content: Text('没有可用的同类型源')),
+                      SnackBar(content: Text('no_available_same_type_source'.getString(context))),
                     );
                   }
                 }

@@ -7,6 +7,7 @@
 library;
 
 import 'read_book_config.dart';
+import '../../utils/app_i18n.dart';
 
 /// 阅读提示配置类
 class ReadTipConfig {
@@ -69,37 +70,37 @@ class ReadTipConfig {
   /// 提示类型名称映射
   /// 对应原项目 arrays.xml 中 read_tip 数组（中文资源 values-zh/arrays.xml）
   /// 注意: 原项目为 List String 与 tipValues 平行索引，此处用 Map 便于按值查找
-  static const Map<int, String> tipNames = {
-    none: '无',
-    bookName: '书名',
-    chapterTitle: '标题',
-    time: '时间',
-    battery: '电量',
-    batteryPercentage: '电量%',
-    page: '页数',
-    totalProgress: '进度(%)',
-    totalProgress1: '进度(xx/yyy)',
-    pageAndTotal: '页数及进度',
-    timeBattery: '时间及电量',
-    timeBatteryPercentage: '时间及电量%',
-  };
+  static Map<int, String> get tipNames => {
+        none: AppI18n.t('none_value'),
+        bookName: AppI18n.t('book_name'),
+        chapterTitle: AppI18n.t('title'),
+        time: AppI18n.t('tip_time'),
+        battery: AppI18n.t('tip_battery'),
+        batteryPercentage: AppI18n.t('tip_battery_percentage'),
+        page: AppI18n.t('tip_page'),
+        totalProgress: AppI18n.t('tip_total_progress'),
+        totalProgress1: AppI18n.t('tip_total_progress_format'),
+        pageAndTotal: AppI18n.t('tip_page_and_progress'),
+        timeBattery: AppI18n.t('tip_time_battery'),
+        timeBatteryPercentage: AppI18n.t('tip_time_battery_percentage'),
+      };
 
   /// 提示颜色名称
   /// 对应原项目 arrays.xml 中 tip_color 数组（中文资源 values-zh/arrays.xml）
   /// 0: 跟随内容颜色, 1: 自定义颜色
-  static const List<String> tipColorNames = [
-    '跟随内容',
-    '自定义',
-  ];
+  static List<String> get tipColorNames => [
+        AppI18n.t('tip_follow_content'),
+        AppI18n.t('custom_label'),
+      ];
 
   /// 分隔线颜色名称
   /// 对应原项目 arrays.xml 中 tip_divider_color 数组（中文资源 values-zh/arrays.xml）
   /// 0: 默认, 1: 跟随内容, 2: 自定义
-  static const List<String> tipDividerColorNames = [
-    '默认',
-    '跟随内容',
-    '自定义',
-  ];
+  static List<String> get tipDividerColorNames => [
+        AppI18n.t('text_default'),
+        AppI18n.t('tip_follow_content'),
+        AppI18n.t('custom_label'),
+      ];
 
   // ==================== 顶部提示配置 ====================
   // 对应原项目 ReadTipConfig.kt: 所有属性委托给 ReadBookConfig.config（感知 shareLayout）
@@ -186,13 +187,17 @@ class ReadTipConfig {
   ///
   /// 返回: {模式值: 模式名称}
   static Map<int, String> getHeaderModes() {
-    return {0: '状态栏显示时隐藏', 1: '显示', 2: '隐藏'};
+    return {
+      0: AppI18n.t('hide_when_status_bar_show'),
+      1: AppI18n.t('show'),
+      2: AppI18n.t('hide'),
+    };
   }
 
   /// 获取底部显示模式映射
   ///
   /// 返回: {模式值: 模式名称}
   static Map<int, String> getFooterModes() {
-    return {0: '显示', 1: '隐藏'};
+    return {0: AppI18n.t('show'), 1: AppI18n.t('hide')};
   }
 }

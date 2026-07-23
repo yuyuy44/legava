@@ -501,10 +501,10 @@ Future<void> _createNotificationChannels() async {
     }
 
     // 下载服务通知渠道（对应原项目 downloadChannel）
-    const downloadChannel = AndroidNotificationChannel(
+    final downloadChannel = AndroidNotificationChannel(
       AppConst.channelIdDownload,
-      '下载',
-      description: '下载服务通知',
+      AppI18n.t('action_download'),
+      description: AppI18n.t('download_service_notification'),
       importance: Importance.defaultImportance,
       playSound: false,
       enableVibration: false,
@@ -512,10 +512,10 @@ Future<void> _createNotificationChannels() async {
     );
 
     // 朗读服务通知渠道（对应原项目 readAloudChannel）
-    const readAloudChannel = AndroidNotificationChannel(
+    final readAloudChannel = AndroidNotificationChannel(
       AppConst.channelIdReadAloud,
-      '朗读',
-      description: '朗读服务通知',
+      AppI18n.t('read_aloud'),
+      description: AppI18n.t('read_aloud_service_notification'),
       importance: Importance.defaultImportance,
       playSound: false,
       enableVibration: false,
@@ -523,10 +523,10 @@ Future<void> _createNotificationChannels() async {
     );
 
     // Web 服务通知渠道（对应原项目 webChannel）
-    const webChannel = AndroidNotificationChannel(
+    final webChannel = AndroidNotificationChannel(
       AppConst.channelIdWeb,
-      'Web 服务',
-      description: 'Web 服务通知',
+      AppI18n.t('web_service'),
+      description: AppI18n.t('web_service_notification'),
       importance: Importance.defaultImportance,
       playSound: false,
       enableVibration: false,

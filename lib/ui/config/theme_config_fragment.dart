@@ -6,12 +6,14 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/constants/event_bus.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart'
     as theme_config_helper;
 import 'package:legava_flutter/helpers/launcher_icon_help.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/color_utils.dart';
 import 'package:legava_flutter/utils/md5_utils.dart';
 import 'package:path/path.dart' as path;
@@ -41,9 +43,11 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           // R.id.menu_theme_mode -> AppConfig.isNightTheme = !AppConfig.isNightTheme;
           //                        ThemeConfig.applyDayNight(requireContext())
           ListTile(
-            title: const Text('切换主题模式'),
+            title: Text('switch_theme_mode'.getString(context)),
             subtitle: Text(
-              AppConfig.instance.isNightTheme ? '当前: 夜间模式' : '当前: 日间模式',
+              AppConfig.instance.isNightTheme
+                  ? 'current_night_mode'.getString(context)
+                  : 'current_day_mode'.getString(context),
             ),
             trailing: Icon(
               AppConfig.instance.isNightTheme
@@ -66,7 +70,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           // 更换图标（对应原项目 XML Line 5-13, launcherIcon IconListPreference）
           // 使用 dynamic_app_icon_flutter_plus 实现，对应原项目 LauncherIconHelp.changeIcon()
           ListTile(
-            title: const Text('更换图标'),
+            title: Text('change_app_icon'.getString(context)),
             subtitle: Text(_getLauncherIconSummary()),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _showLauncherIconDialog(),
@@ -74,8 +78,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
           // 启动界面样式（对应原项目 XML Line 15-28, welcomeStyle）
           ListTile(
-            title: const Text('启动界面样式'),
-            subtitle: const Text('启动界面图片和是否显示文字等'),
+            title: Text('welcome_style'.getString(context)),
+            subtitle: Text('welcome_style_summary'.getString(context)),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
               Navigator.push(
@@ -91,8 +95,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
           // 沉浸式状态栏（对应原项目 XML Line 20-25）
           SwitchListTile(
-            title: const Text('沉浸式状态栏'),
-            subtitle: const Text('状态栏颜色透明'),
+            title: Text('immersive_status_bar'.getString(context)),
+            subtitle: Text('status_bar_transparent_summary'.getString(context)),
             value: AppConfig.instance.transparentStatusBar,
             onChanged: (value) {
               setState(() {
@@ -105,8 +109,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
           // 沉浸式导航栏（对应原项目 XML Line 27-32）
           SwitchListTile(
-            title: const Text('沉浸式导航栏'),
-            subtitle: const Text('导航栏颜色透明'),
+            title: Text('immersive_navigation_bar'.getString(context)),
+            subtitle: Text('navigation_bar_transparent_summary'.getString(context)),
             value: AppConfig.instance.immNavigationBar,
             onChanged: (value) {
               setState(() {
@@ -119,15 +123,17 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
           // 导航栏阴影（对应原项目 XML Line 34-38, barElevation）
           ListTile(
-            title: const Text('导航栏阴影'),
-            subtitle: Text('当前阴影大小（elevation）: ${AppConfig.instance.elevation}'),
+            title: Text('navigation_bar_shadow'.getString(context)),
+            subtitle: Text(
+              AppI18n.tFormat('current_elevation_arg', [AppConfig.instance.elevation]),
+            ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _showElevationDialog(),
           ),
 
           // 字体大小（对应原项目 XML Line 40-44, fontScale）
           ListTile(
-            title: const Text('字体大小'),
+            title: Text('font_size'.getString(context)),
             subtitle: Text(_getFontScaleSummary(AppConfig.instance.fontScale)),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _showFontScaleDialog(),
@@ -135,8 +141,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
           // 封面设置（对应原项目 XML Line 46-52）
           ListTile(
-            title: const Text('封面设置'),
-            subtitle: const Text('通用封面规则及默认封面样式'),
+            title: Text('cover_setting'.getString(context)),
+            subtitle: Text('cover_setting_summary'.getString(context)),
             trailing: const Icon(Icons.image),
             onTap: () {
               Navigator.push(
@@ -150,8 +156,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
           // 主题列表（对应原项目 XML Line 54-60）
           ListTile(
-            title: const Text('主题列表'),
-            subtitle: const Text('使用、保存、导入或分享主题'),
+            title: Text('theme_list'.getString(context)),
+            subtitle: Text('theme_list_summary'.getString(context)),
             trailing: const Icon(Icons.palette),
             onTap: () {
               showDialog(
@@ -167,7 +173,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Text(
-              '白天',
+              'day_label'.getString(context),
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -176,8 +182,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
           // 主色调（对应原项目 XML Line 70-76）
           ListTile(
-            title: const Text('主色调'),
-            subtitle: const Text('白天，主色调'),
+            title: Text('primary_color'.getString(context)),
+            subtitle: Text('day_primary_color'.getString(context)),
             trailing: Container(
               width: 24,
               height: 24,
@@ -191,8 +197,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
           // 强调色（对应原项目 XML Line 78-84）
           ListTile(
-            title: const Text('强调色'),
-            subtitle: const Text('白天，强调色'),
+            title: Text('accent_color'.getString(context)),
+            subtitle: Text('day_accent_color'.getString(context)),
             trailing: Container(
               width: 24,
               height: 24,
@@ -206,8 +212,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
           // 背景色（对应原项目 XML Line 86-92）
           ListTile(
-            title: const Text('背景色'),
-            subtitle: const Text('白天，背景色'),
+            title: Text('background_color'.getString(context)),
+            subtitle: Text('day_background_color'.getString(context)),
             trailing: Container(
               width: 24,
               height: 24,
@@ -221,8 +227,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
           // 底部操作栏颜色（对应原项目 XML Line 94-102）
           ListTile(
-            title: const Text('底部操作栏颜色'),
-            subtitle: const Text('白天，底栏色'),
+            title: Text('bottom_bar_color'.getString(context)),
+            subtitle: Text('day_bottom_bar_color'.getString(context)),
             trailing: Container(
               width: 24,
               height: 24,
@@ -236,9 +242,9 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
           // 日间背景图片（对应原项目 XML Line 104-106）
           ListTile(
-            title: const Text('背景图片'),
+            title: Text('background_image'.getString(context)),
             subtitle: Text(
-              AppConfig.instance.bgImage ?? '选择图片',
+              AppConfig.instance.bgImage ?? 'select_image'.getString(context),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -248,8 +254,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
           // 保存日间主题（对应原项目 XML Line 108-114）
           ListTile(
-            title: const Text('保存主题配置'),
-            subtitle: const Text('保存白天主题配置以供调用和分享'),
+            title: Text('save_theme_config'.getString(context)),
+            subtitle: Text('save_day_theme_summary'.getString(context)),
             trailing: const Icon(Icons.save),
             onTap: () => _alertSaveTheme(false),
           ),
@@ -260,7 +266,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Text(
-              '夜间',
+              'night_label'.getString(context),
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -269,8 +275,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
           // 主色调（对应原项目 XML Line 126-132）
           ListTile(
-            title: const Text('主色调'),
-            subtitle: const Text('夜间，主色调'),
+            title: Text('primary_color'.getString(context)),
+            subtitle: Text('night_primary_color'.getString(context)),
             trailing: Container(
               width: 24,
               height: 24,
@@ -284,8 +290,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
           // 强调色（对应原项目 XML Line 134-140）
           ListTile(
-            title: const Text('强调色'),
-            subtitle: const Text('夜间，强调色'),
+            title: Text('accent_color'.getString(context)),
+            subtitle: Text('night_accent_color'.getString(context)),
             trailing: Container(
               width: 24,
               height: 24,
@@ -299,8 +305,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
           // 背景色（对应原项目 XML Line 142-148）
           ListTile(
-            title: const Text('背景色'),
-            subtitle: const Text('夜间，背景色'),
+            title: Text('background_color'.getString(context)),
+            subtitle: Text('night_background_color'.getString(context)),
             trailing: Container(
               width: 24,
               height: 24,
@@ -314,8 +320,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
           // 底部操作栏颜色（对应原项目 XML Line 150-156）
           ListTile(
-            title: const Text('底部操作栏颜色'),
-            subtitle: const Text('夜间，底栏色'),
+            title: Text('bottom_bar_color'.getString(context)),
+            subtitle: Text('night_bottom_bar_color'.getString(context)),
             trailing: Container(
               width: 24,
               height: 24,
@@ -329,9 +335,9 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
           // 夜间背景图片（对应原项目 XML Line 158-160）
           ListTile(
-            title: const Text('背景图片'),
+            title: Text('background_image'.getString(context)),
             subtitle: Text(
-              AppConfig.instance.bgImageN ?? '选择图片',
+              AppConfig.instance.bgImageN ?? 'select_image'.getString(context),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -341,8 +347,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
           // 保存夜间主题（对应原项目 XML Line 162-168）
           ListTile(
-            title: const Text('保存主题配置'),
-            subtitle: const Text('保存夜间主题配置以供调用和分享'),
+            title: Text('save_theme_config'.getString(context)),
+            subtitle: Text('save_night_theme_summary'.getString(context)),
             trailing: const Icon(Icons.save),
             onTap: () => _alertSaveTheme(true),
           ),
@@ -353,7 +359,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
   /// 获取字体缩放描述
   String _getFontScaleSummary(int value) {
     if (value == 0) {
-      return '跟随系统';
+      return AppI18n.t('flow_sys');
     }
     return '${(value / 10).toStringAsFixed(1)}x';
   }
@@ -403,11 +409,11 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           ),
           actions: [
             TextButton(
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
               onPressed: () => Navigator.of(context).pop(),
             ),
             TextButton(
-              child: const Text('确认'),
+              child: Text('confirm'.getString(context)),
               onPressed: () {
                 // 颜色校验（对应原项目 ThemeConfigFragment Line 83-101）
                 if (!isPrimary && isBackground) {
@@ -415,7 +421,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
                     // 日间背景不能太暗
                     if (!_isColorLight(pickerColor.toARGB32())) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('白天背景不能太暗')),
+                        SnackBar(content: Text('day_bg_not_too_dark'.getString(context))),
                       );
                       return;
                     }
@@ -423,7 +429,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
                     // 夜间背景不能太亮
                     if (_isColorLight(pickerColor.toARGB32())) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('夜间背景不能太亮')),
+                        SnackBar(content: Text('night_bg_not_too_bright'.getString(context))),
                       );
                       return;
                     }
@@ -456,13 +462,18 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
   /// 获取颜色选择器标题
   String _getColorPickerTitle(bool isPrimary, bool isBackground, bool isNight) {
-    final mode = isNight ? '夜间' : '白天';
     if (isPrimary) {
-      return '$mode，主色调';
+      return isNight
+          ? AppI18n.t('night_primary_color')
+          : AppI18n.t('day_primary_color');
     } else if (isBackground) {
-      return '$mode，背景色';
+      return isNight
+          ? AppI18n.t('night_background_color')
+          : AppI18n.t('day_background_color');
     } else {
-      return '$mode，底栏色';
+      return isNight
+          ? AppI18n.t('night_bottom_bar_color')
+          : AppI18n.t('day_bottom_bar_color');
     }
   }
 
@@ -511,9 +522,9 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
         ? AppConfig.instance.bgImageN
         : AppConfig.instance.bgImage;
 
-    final actions = ['背景图片虚化', '选择图片'];
+    final actions = [AppI18n.t('bg_image_blur'), AppI18n.t('select_image')];
     if (currentBgPath != null && currentBgPath.isNotEmpty) {
-      actions.add('删除');
+      actions.add(AppI18n.t('delete'));
     }
 
     showModalBottomSheet(
@@ -563,7 +574,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('背景图片虚化'),
+        title: Text('bg_image_blur'.getString(context)),
         content: StatefulBuilder(
           builder: (context, setDialogState) {
             return Column(
@@ -579,7 +590,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
                     setDialogState(() => currentValue = value.round());
                   },
                 ),
-                Text('模糊度: $currentValue'),
+                Text(AppI18n.tFormat('blurriness_arg', [currentValue])),
               ],
             );
           },
@@ -587,7 +598,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () {
@@ -601,7 +612,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               _upTheme(isNight);
               Navigator.pop(context);
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -656,13 +667,13 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('背景图片设置成功')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('bg_image_set_success'))));
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('设置背景图片失败: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('set_bg_image_failed_arg', [e]))));
       }
     }
   }
@@ -673,7 +684,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('主题名称'),
+        title: Text('theme_name'.getString(context)),
         content: TextField(
           controller: controller,
           decoration: const InputDecoration(hintText: 'name'),
@@ -681,7 +692,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () {
@@ -721,13 +732,13 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
                 theme_config_helper.ThemeConfig.save();
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('主题 "$themeName" 保存成功')),
+                    SnackBar(content: Text(AppI18n.tFormat('theme_saved_arg', [themeName]))),
                   );
                 }
               }
               Navigator.pop(context);
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -740,7 +751,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('导航栏阴影'),
+        title: Text('navigation_bar_shadow'.getString(context)),
         content: StatefulBuilder(
           builder: (context, setDialogState) {
             return Column(
@@ -789,11 +800,11 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               postEvent('RECREATE', '');
               Navigator.pop(context);
             },
-            child: const Text('默认'),
+            child: Text('default_label'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () {
@@ -803,7 +814,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               postEvent('RECREATE', '');
               Navigator.pop(context);
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -814,13 +825,13 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
   String _getLauncherIconSummary() {
     final launcherIcon = AppConfig.instance.launcherIcon;
     if (launcherIcon == null || launcherIcon.isEmpty || launcherIcon == 'ic_launcher') {
-      return '默认';
+      return AppI18n.t('default_label');
     }
     final iconInfo = LauncherIconHelp.availableIcons.firstWhere(
       (e) => e.key == launcherIcon,
-      orElse: () => const IconInfo(key: '', name: '未知', assetPath: ''),
+      orElse: () => const IconInfo(key: '', name: '', assetPath: ''),
     );
-    return iconInfo.name;
+    return iconInfo.name.isEmpty ? AppI18n.t('unknown') : iconInfo.name;
   }
 
   /// 显示图标选择对话框（对应原项目 IconListPreference）
@@ -840,7 +851,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('更换图标'),
+        title: Text('change_app_icon'.getString(context)),
         content: SizedBox(
           width: 300,
           child: GridView.builder(
@@ -865,11 +876,11 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
                     Navigator.pop(this.context);
                     setState(() {});
                     ScaffoldMessenger.of(this.context).showSnackBar(
-                      SnackBar(content: Text('图标已更换为${iconInfo.name}')),
+                      SnackBar(content: Text(AppI18n.tFormat('icon_changed_to_arg', [iconInfo.name]))),
                     );
                   } else {
                     ScaffoldMessenger.of(this.context).showSnackBar(
-                      const SnackBar(content: Text('图标更换失败，请检查设备是否支持')),
+                      SnackBar(content: Text(AppI18n.t('icon_change_failed'))),
                     );
                   }
                 },
@@ -943,7 +954,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
         ],
       ),
@@ -956,7 +967,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('字体大小'),
+        title: Text('font_size'.getString(context)),
         content: StatefulBuilder(
           builder: (context, setDialogState) {
             return Column(
@@ -978,7 +989,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
                       alignment: Alignment.center,
                       child: Text(
                         selectedValue == 0
-                            ? '跟随系统'
+                            ? AppI18n.t('flow_sys')
                             : '${(selectedValue / 10).toStringAsFixed(1)}x',
                         style: const TextStyle(fontSize: 20),
                       ),
@@ -1007,11 +1018,11 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               postEvent('RECREATE', '');
               Navigator.pop(context);
             },
-            child: const Text('默认'),
+            child: Text('default_label'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () {
@@ -1021,7 +1032,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               postEvent('RECREATE', '');
               Navigator.pop(context);
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),

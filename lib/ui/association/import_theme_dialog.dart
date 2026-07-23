@@ -11,7 +11,9 @@ library;
 
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../../helpers/config/theme_config.dart';
 import 'import_theme_view_model.dart';
 
@@ -88,7 +90,7 @@ class _ImportThemeDialogState extends ConsumerState<ImportThemeDialog> {
         children: [
           Expanded(
             child: Text(
-              '导入主题',
+              'import_theme'.getString(context),
               style: TextStyle(
                 color: Theme.of(context).appBarTheme.foregroundColor,
                 fontSize: 18,
@@ -132,7 +134,7 @@ class _ImportThemeDialogState extends ConsumerState<ImportThemeDialog> {
 
         // 空状态
         if (state.themes.isEmpty) {
-          return const Center(child: Text('格式错误'));
+          return Center(child: Text('format_error'.getString(context)));
         }
 
         // 主题列表
@@ -147,13 +149,13 @@ class _ImportThemeDialogState extends ConsumerState<ImportThemeDialog> {
             String statusText;
             Color statusColor;
             if (existingTheme == null) {
-              statusText = '新增';
+              statusText = 'status_new'.getString(context);
               statusColor = Colors.green;
             } else if (item.theme != existingTheme) {
-              statusText = '更新';
+              statusText = 'status_update'.getString(context);
               statusColor = Colors.orange;
             } else {
-              statusText = '已有';
+              statusText = 'status_existing'.getString(context);
               statusColor = Colors.grey;
             }
 
@@ -209,7 +211,7 @@ class _ImportThemeDialogState extends ConsumerState<ImportThemeDialog> {
     await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('查看主题配置'),
+        title: Text('view_theme_config'.getString(context)),
         content: SizedBox(
           width: double.maxFinite,
           child: SingleChildScrollView(
@@ -222,7 +224,7 @@ class _ImportThemeDialogState extends ConsumerState<ImportThemeDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('关闭'),
+            child: Text('close'.getString(context)),
           ),
         ],
       ),
@@ -262,8 +264,8 @@ class _ImportThemeDialogState extends ConsumerState<ImportThemeDialog> {
                   },
                   child: Text(
                     isSelectAll
-                        ? '取消选择 ($selectCount/$totalCount)'
-                        : '全选 ($selectCount/$totalCount)',
+                        ? AppI18n.tFormat('unselect_all_short_format', [selectCount, totalCount])
+                        : AppI18n.tFormat('select_all_format', [selectCount, totalCount]),
                   ),
                 ),
               ),
@@ -277,7 +279,7 @@ class _ImportThemeDialogState extends ConsumerState<ImportThemeDialog> {
                   }
                   Navigator.of(context).pop();
                 },
-                child: const Text('取消'),
+                child: Text('cancel'.getString(context)),
               ),
               const SizedBox(width: 8),
               // 确定按钮
@@ -291,7 +293,7 @@ class _ImportThemeDialogState extends ConsumerState<ImportThemeDialog> {
                         final navigator = Navigator.of(context);
                         final messenger = ScaffoldMessenger.of(context);
                         messenger.showSnackBar(
-                          const SnackBar(content: Text('导入成功')),
+                          SnackBar(content: Text(AppI18n.t('import_success'))),
                         );
 
                         if (widget.finishOnDismiss) {
@@ -301,7 +303,7 @@ class _ImportThemeDialogState extends ConsumerState<ImportThemeDialog> {
                         navigator.pop();
                       }
                     : null,
-                child: const Text('确认'),
+                child: Text('confirm'.getString(context)),
               ),
             ],
           ),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/entities/book_group.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'group_view_model.dart';
 import 'group_edit_dialog.dart';
 
@@ -33,13 +35,13 @@ class _GroupSelectDialogState extends ConsumerState<GroupSelectDialog> {
     _groups = groupState.groupList;
 
     return AlertDialog(
-      title: const Text('选择分组'),
+      title: Text('select_group'.getString(context)),
       content: SizedBox(
         width: double.maxFinite,
         child: groupState.isLoading
             ? const Center(child: CircularProgressIndicator())
             : groupState.error != null
-            ? Text('错误: ${groupState.error}')
+            ? Text(AppI18n.tFormat('error_arg', [groupState.error]))
             : ReorderableListView.builder(
                 shrinkWrap: true,
                 itemCount: _groups.length,
@@ -86,18 +88,18 @@ class _GroupSelectDialogState extends ConsumerState<GroupSelectDialog> {
           onPressed: () {
             _showAddDialog(context, notifier);
           },
-          tooltip: '添加分组',
+          tooltip: 'add_group'.getString(context),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text('cancel'.getString(context)),
         ),
         ElevatedButton(
           onPressed: () {
             // 返回选中的分组 ID
             Navigator.pop(context, _selectedGroupId);
           },
-          child: const Text('确认'),
+          child: Text('confirm'.getString(context)),
         ),
       ],
     );

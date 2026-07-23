@@ -14,6 +14,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'dart:io';
 import 'dart:async';
 import 'package:file_selector/file_selector.dart';
@@ -27,6 +28,7 @@ import 'package:legava_flutter/constants/event_bus.dart';
 import 'package:legava_flutter/ui/main/bookshelf/base_bookshelf_fragment.dart';
 import 'package:legava_flutter/ui/main/main_view_model.dart';
 import 'package:legava_flutter/ui/main/bookshelf/bookshelf_view_model.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/ui/book/import/remote/remote_book_activity.dart';
 import 'package:legava_flutter/ui/book/import/local/import_local_activity.dart';
 import 'package:legava_flutter/ui/book/manage/bookshelf_manage_activity.dart';
@@ -495,13 +497,13 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   /// 获取当前标题（对应原项目 initBooksData 中的标题设置）
   String _getTitle() {
     if (_currentGroupId == BookGroup.idRoot) {
-      return '书架';
+      return AppI18n.t('bookshelf');
     }
     final group = _bookGroups.firstWhere(
       (g) => g.groupId == _currentGroupId,
       orElse: () => BookGroup(groupId: _currentGroupId, groupName: ''),
     );
-    return '书架(${group.groupName})';
+    return AppI18n.tFormat('bookshelf_with_group_arg', [group.groupName]);
   }
 
   @override
@@ -533,7 +535,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
           // 原项目 BookshelfFragment2 虽实现 SearchView.OnQueryTextListener 但从未注册,为死代码
           IconButton(
             icon: const Icon(Icons.search),
-            tooltip: '搜索',
+            tooltip: 'search'.getString(context),
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const SearchScreen()),
@@ -541,7 +543,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
             },
           ),
           PopupMenuButton<String>(
-            tooltip: '更多选项',
+            tooltip: 'more_options'.getString(context),
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
             onSelected: (value) async {
               switch (value) {
@@ -561,7 +563,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   await mainVm.upToc(bookList);
                   if (!mounted) return;
                   messenger.showSnackBar(
-                    const SnackBar(content: Text('开始更新目录')),
+                    SnackBar(content: Text(AppI18n.t('toc_update_start'))),
                   );
                   break;
                 case 'layout':
@@ -616,12 +618,12 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                       await sourceFile.copy(destFile.path);
                       if (!mounted) return;
                       messenger.showSnackBar(
-                        SnackBar(content: Text('导出成功: ${destFile.path}')),
+                        SnackBar(content: Text(AppI18n.tFormat('export_success_path_arg', [destFile.path]))),
                       );
                     } catch (e) {
                       if (!mounted) return;
                       messenger.showSnackBar(
-                        SnackBar(content: Text('导出失败: $e')),
+                        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
                       );
                     }
                   });
@@ -643,67 +645,67 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               PopupMenuItem(
                 value: 'update_toc',
                 child: Row(
-                  children: [Icon(Icons.refresh, color: _menuIconColor), const SizedBox(width: 8), const Text('更新目录')],
+                  children: [Icon(Icons.refresh, color: _menuIconColor), const SizedBox(width: 8), Text('update_toc'.getString(context))],
                 ),
               ),
               PopupMenuItem(
                 value: 'add_local',
                 child: Row(
-                  children: [Icon(Icons.add, color: _menuIconColor), const SizedBox(width: 8), const Text('添加本地')],
+                  children: [Icon(Icons.add, color: _menuIconColor), const SizedBox(width: 8), Text('book_local'.getString(context))],
                 ),
               ),
               PopupMenuItem(
                 value: 'remote',
                 child: Row(
-                  children: [Icon(Icons.add, color: _menuIconColor), const SizedBox(width: 8), const Text('远程书籍')],
+                  children: [Icon(Icons.add, color: _menuIconColor), const SizedBox(width: 8), Text('remote_book'.getString(context))],
                 ),
               ),
               PopupMenuItem(
                 value: 'add_url',
                 child: Row(
-                  children: [Icon(Icons.add_link, color: _menuIconColor), const SizedBox(width: 8), const Text('添加网址')],
+                  children: [Icon(Icons.add_link, color: _menuIconColor), const SizedBox(width: 8), Text('add_url'.getString(context))],
                 ),
               ),
               PopupMenuItem(
                 value: 'manage',
                 child: Row(
-                  children: [Icon(Icons.sort, color: _menuIconColor), const SizedBox(width: 8), const Text('书架管理')],
+                  children: [Icon(Icons.sort, color: _menuIconColor), const SizedBox(width: 8), Text('bookshelf_management'.getString(context))],
                 ),
               ),
               PopupMenuItem(
                 value: 'download',
                 child: Row(
-                  children: [Icon(Icons.download, color: _menuIconColor), const SizedBox(width: 8), const Text('缓存/导出')],
+                  children: [Icon(Icons.download, color: _menuIconColor), const SizedBox(width: 8), Text('cache_export'.getString(context))],
                 ),
               ),
               PopupMenuItem(
                 value: 'group_manage',
                 child: Row(
-                  children: [Icon(Icons.groups, color: _menuIconColor), const SizedBox(width: 8), const Text('分组管理')],
+                  children: [Icon(Icons.groups, color: _menuIconColor), const SizedBox(width: 8), Text('group_manage'.getString(context))],
                 ),
               ),
               PopupMenuItem(
                 value: 'layout',
                 child: Row(
-                  children: [Icon(Icons.view_quilt, color: _menuIconColor), const SizedBox(width: 8), const Text('书架布局')],
+                  children: [Icon(Icons.view_quilt, color: _menuIconColor), const SizedBox(width: 8), Text('bookshelf_layout'.getString(context))],
                 ),
               ),
               PopupMenuItem(
                 value: 'export',
                 child: Row(
-                  children: [Icon(Icons.upload, color: _menuIconColor), const SizedBox(width: 8), const Text('导出书单')],
+                  children: [Icon(Icons.upload, color: _menuIconColor), const SizedBox(width: 8), Text('export_bookshelf'.getString(context))],
                 ),
               ),
               PopupMenuItem(
                 value: 'import',
                 child: Row(
-                  children: [Icon(Icons.file_download, color: _menuIconColor), const SizedBox(width: 8), const Text('导入书单')],
+                  children: [Icon(Icons.file_download, color: _menuIconColor), const SizedBox(width: 8), Text('import_bookshelf'.getString(context))],
                 ),
               ),
               PopupMenuItem(
                 value: 'log',
                 child: Row(
-                  children: [Icon(Icons.info_outline, color: _menuIconColor), const SizedBox(width: 8), const Text('日志')],
+                  children: [Icon(Icons.info_outline, color: _menuIconColor), const SizedBox(width: 8), Text('log'.getString(context))],
                 ),
               ),
             ],
@@ -717,7 +719,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 children: [
                   const Icon(Icons.book, size: 64, color: Colors.grey),
                   const SizedBox(height: 16),
-                  const Text('书架为空', style: TextStyle(fontSize: 18, color: Colors.grey)),
+                  Text('bookshelf_empty'.getString(context), style: const TextStyle(fontSize: 18, color: Colors.grey)),
                 ],
               ),
             )
@@ -1103,9 +1105,9 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 1),
                         color: Colors.red.withValues(alpha: 0.85),
-                        child: const Text(
-                          '文件缺失',
-                          style: TextStyle(
+                        child: Text(
+                          'file_missing'.getString(context),
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 8,
                             fontWeight: FontWeight.bold,
@@ -1197,7 +1199,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   if (showWaitUpCount && book.lastCheckCount > 0) ...[
                     const SizedBox(height: 2),
                     Text(
-                      '${book.lastCheckCount}章待更新',
+                      AppI18n.tFormat('chapters_pending_update_arg', [book.lastCheckCount]),
                       maxLines: 1,
                       style: TextStyle(
                         fontSize: 11,
@@ -1280,9 +1282,9 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                           bottomRight: Radius.circular(4),
                         ),
                       ),
-                      child: const Text(
-                        '文件缺失',
-                        style: TextStyle(
+                      child: Text(
+                        'file_missing'.getString(context),
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 10,
                           fontWeight: FontWeight.bold,

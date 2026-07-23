@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/constants/event_bus.dart' as event_bus_constants;
 import 'package:legava_flutter/helpers/config/app_config.dart';
@@ -11,6 +12,7 @@ import 'package:legava_flutter/helpers/config/theme_config.dart'
     as theme_config_helper;
 import 'package:legava_flutter/ui/about/app_log_dialog.dart';
 import 'package:legava_flutter/ui/widget/dialog/text_dialog.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/event_bus_extensions.dart';
 import 'config_tag.dart';
 import 'other_config_fragment.dart';
@@ -68,17 +70,17 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
   String _getTitle(String configTag) {
     switch (configTag) {
       case ConfigTag.otherConfig:
-        return '其它设置';
+        return 'other_setting'.getString(context);
       case ConfigTag.themeConfig:
-        return '主题设置';
+        return 'theme_setting'.getString(context);
       case ConfigTag.backupConfig:
-        return '备份与恢复';
+        return 'backup_restore'.getString(context);
       case ConfigTag.coverConfig:
-        return '封面设置';
+        return 'cover_config'.getString(context);
       case ConfigTag.welcomeConfig:
-        return '启动页设置';
+        return 'welcome_setting'.getString(context);
       default:
-        return '配置';
+        return 'config'.getString(context);
     }
   }
 
@@ -96,7 +98,7 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
       case ConfigTag.welcomeConfig:
         return const WelcomeConfigFragment();
       default:
-        return const Center(child: Text('未知的配置类型'));
+        return Center(child: Text('unknown_config_type'.getString(context)));
     }
   }
 
@@ -127,17 +129,17 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
           // 帮助（对应原项目 backup_restore.xml menu_help，showAsAction="always"）
           IconButton(
             icon: const Icon(Icons.help_outline),
-            tooltip: '帮助',
+            tooltip: 'help'.getString(context),
             onPressed: () => _showWebDavHelp(),
           ),
           // 溢出菜单（对应原项目 backup_restore.xml showAsAction="never" 项）
           // menu_log 无图标，仅在溢出菜单显示
           PopupMenuButton<String>(
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
-            tooltip: '更多选项',
-            itemBuilder: (context) => const [
+            tooltip: 'more_options'.getString(context),
+            itemBuilder: (context) => [
               // 日志（对应原项目 menu_log）
-              PopupMenuItem(value: 'log', child: Text('日志')),
+              PopupMenuItem(value: 'log', child: Text('log'.getString(context))),
             ],
             onSelected: (value) {
               if (value == 'log') {
@@ -164,13 +166,13 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
       showDialog(
         context: context,
         builder: (context) =>
-            TextDialog(title: '帮助', content: mdText, mode: TextDialogMode.md),
+            TextDialog(title: 'help'.getString(context), content: mdText, mode: TextDialogMode.md),
       );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('加载帮助文档失败: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))));
       }
     }
   }

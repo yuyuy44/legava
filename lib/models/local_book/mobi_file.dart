@@ -14,6 +14,7 @@ import 'dart:typed_data';
 import 'package:path_provider/path_provider.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:legava_flutter/constants/app_log.dart';
+import 'package:legava_flutter/utils/app_i18n.dart'; // AppI18n
 import 'package:legava_flutter/helpers/html_formatter.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
@@ -101,7 +102,7 @@ class MobiFile implements BaseLocalBookParse {
         // 重置单例（对应原项目 mFile = null）
         _instance = null;
         _instanceBookUrl = null;
-        book.intro = '书籍导入异常'; // 对应原项目 Line 90
+        book.intro = AppI18n.t('book_import_error'); // 对应原项目 Line 90
         return;
       }
 
@@ -131,7 +132,7 @@ class MobiFile implements BaseLocalBookParse {
       } else if (creatorData is String && creatorData.isNotEmpty) {
         book.author = creatorData.replaceAll(RegExp(r'^, |, $'), '');
       } else {
-        book.author = '未知作者';
+        book.author = AppI18n.t('unknown_author');
       }
 
       // 更新简介（对应原项目 Line 310-312）
@@ -141,7 +142,7 @@ class MobiFile implements BaseLocalBookParse {
         book.intro = HtmlFormatter.format(description);
       }
     } catch (e) {
-      book.intro = '书籍导入异常';
+      book.intro = AppI18n.t('book_import_error');
     }
   }
 
@@ -229,7 +230,7 @@ class MobiFile implements BaseLocalBookParse {
         // 使用 package:html 提取标题（对齐原项目 Jsoup.parse）
         final document = html_parser.parse(content);
         final titleElement = document.querySelector('title');
-        final title = titleElement?.text.trim() ?? '卷首';
+        final title = titleElement?.text.trim() ?? AppI18n.t('volume_start_simple');
         final chapter = BookChapter();
         chapter.bookUrl = book.bookUrl;
         chapter.title = title;
@@ -282,7 +283,7 @@ class MobiFile implements BaseLocalBookParse {
         // 使用 package:html 提取标题（对齐原项目 Jsoup.parse）
         final document = html_parser.parse(content);
         final titleElement = document.querySelector('title');
-        final title = titleElement?.text.trim() ?? '卷首';
+        final title = titleElement?.text.trim() ?? AppI18n.t('volume_start_simple');
         final chapter = BookChapter();
         chapter.bookUrl = book.bookUrl;
         chapter.title = title;

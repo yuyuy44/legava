@@ -313,7 +313,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       state = state.copyWith(status: ReadStatus.reading);
     } catch (e) {
       if (!mounted) rethrow;
-      state = state.copyWith(status: ReadStatus.error, error: '打开书籍失败: $e');
+      state = state.copyWith(status: ReadStatus.error, error: AppI18n.tFormat('open_book_failed_arg', [e]));
     }
   }
 
@@ -367,7 +367,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
       if (bookSource == null) {
         // 4. 没有书源，返回错误
-        final errorMsg = '加载正文失败\n没有书源';
+        final errorMsg = AppI18n.t('load_content_failed_no_source');
         return errorMsg;
       }
 
@@ -390,11 +390,11 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         return content;
       } catch (e) {
         AppLog().put('加载正文出错', error: e);
-        return '加载正文失败\n$e';
+        return AppI18n.tFormat('load_content_failed_arg', [e]);
       }
     } catch (e) {
       AppLog().put('加载正文出错', error: e);
-      return '加载正文失败\n$e';
+      return AppI18n.tFormat('load_content_failed_arg', [e]);
     }
   }
 
@@ -466,7 +466,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         state.chapterList.isNotEmpty &&
             state.durChapterIndex < state.chapterList.length
         ? state.chapterList[state.durChapterIndex].title
-        : '未知章节';
+        : AppI18n.t('unknown_chapter');
 
     _audioHandler!.updateReadAloudNotification(
       bookName: state.book!.name,
@@ -983,7 +983,9 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       // 更新朗读通知（播放状态）
       _updateReadAloudNotification(isPlaying: true);
     } catch (e) {
-      state = state.copyWith(error: '启动朗读失败: $e');
+      state = state.copyWith(
+        error: AppI18n.tFormat('start_aloud_failed_arg', [e]),
+      );
     }
   }
 
@@ -1370,7 +1372,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       await LocalBookUtils.getBookInputStream(book);
       return true;
     } catch (e) {
-      upMsg('打开本地书籍出错: $e');
+      upMsg(AppI18n.tFormat('open_local_book_error_arg', [e]));
       // 平台差异：对应原项目 permissionDenialLiveData.postValue(0)
       // Flutter 中文件权限处理方式与 Android 不同，原项目通过 LiveData 通知 UI 显示权限拒绝提示，
       // Flutter 已通过 upMsg 显示错误消息实现等效功能，不再单独实现权限拒绝通知
@@ -1472,7 +1474,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       state = state.copyWith(book: book);
       return true;
     } catch (e) {
-      upMsg('详情页出错: $e');
+      upMsg(AppI18n.tFormat('book_info_error_arg', [e]));
       return false;
     }
   }
@@ -1506,7 +1508,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         // 网络书籍：从书源获取章节列表
         final source = state.bookSource;
         if (source == null) {
-          upMsg('没有书源');
+          upMsg(AppI18n.t('no_book_source_msg'));
           return false;
         }
         try {
@@ -1566,13 +1568,13 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     _changeSourceCompleter?.completeError(Exception('换源任务已取消'));
     _changeSourceCompleter = Completer<void>();
 
-    upMsg('自动换源中...');
+    upMsg(AppI18n.t('auto_changing_source'));
     try {
       // 使用 allTextEnabledPart（仅文本类启用的书源）替代 allEnabled
       // 对应原项目 Line 296: val sources = appDb.bookSourceDao.allTextEnabledPart
       final sourceParts = await appDb.bookSourceDao.allTextEnabledPart;
       if (sourceParts.isEmpty) {
-        upMsg('没有启用的书源');
+        upMsg(AppI18n.t('no_enabled_book_source'));
         return;
       }
 
@@ -1633,7 +1635,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         await changeTo(result.book, result.toc);
         upMsg(null);
       } else {
-        upMsg('自动换源失败，没有合适书源');
+        upMsg(AppI18n.t('auto_change_source_no_match'));
       }
     } catch (e) {
       // 检查是否是取消导致的异常
@@ -1642,7 +1644,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         return;
       }
       AppLog().put('自动换源失败', error: e);
-      upMsg('自动换源失败: $e');
+      upMsg(AppI18n.tFormat('auto_change_source_failed_arg', [e]));
     } finally {
       _changeSourceCompleter = null;
     }
@@ -1716,7 +1718,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     _changeSourceCompleter = Completer<void>();
 
     try {
-      upMsg('加载中...');
+      upMsg(AppI18n.t('loading_dots'));
 
       // 1. 迁移书籍数据到新书源（对应原项目 ReadBook.book?.migrateTo(book, toc)）
       await oldBook.migrateTo(book, toc);
@@ -2292,19 +2294,19 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     final extension = book.bookUrl.split('.').last.toLowerCase();
     switch (extension) {
       case 'txt':
-        return await TextFile.parseContent(book, chapter) ?? '[内容为空]';
+        return await TextFile.parseContent(book, chapter) ?? AppI18n.t('content_empty_brackets');
       case 'epub':
-        return await EpubFile.parseContent(book, chapter) ?? '[内容为空]';
+        return await EpubFile.parseContent(book, chapter) ?? AppI18n.t('content_empty_brackets');
       case 'pdf':
-        return await PdfFile.parseContent(book, chapter) ?? '[内容为空]';
+        return await PdfFile.parseContent(book, chapter) ?? AppI18n.t('content_empty_brackets');
       case 'mobi':
       case 'azw':
       case 'azw3':
         final mobiFile = MobiFile(book);
-        return await mobiFile.getContent(book, chapter) ?? '[内容为空]';
+        return await mobiFile.getContent(book, chapter) ?? AppI18n.t('content_empty_brackets');
       case 'umd':
         final umdFile = UmdFile(book);
-        return await umdFile.getContent(book, chapter) ?? '[内容为空]';
+        return await umdFile.getContent(book, chapter) ?? AppI18n.t('content_empty_brackets');
       default:
         throw Exception('不支持的文件格式: .$extension');
     }
@@ -2420,7 +2422,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         state = state.copyWith(
           isLoadingChapter: false,
           isInitFinish: true,
-          msg: '加载章节内容失败: $e',
+          msg: AppI18n.tFormat('load_chapter_content_failed_arg', [e]),
         );
       }
       rethrow;

@@ -1,4 +1,8 @@
 /// 主题枚举 - 对应原 Android 项目的 Theme.kt
+library;
+
+import 'package:legava_flutter/utils/app_i18n.dart';
+
 enum AppTheme {
   /// 深色主题
   dark,
@@ -19,15 +23,15 @@ enum AppTheme {
   String get name {
     switch (this) {
       case AppTheme.dark:
-        return '深色';
+        return AppI18n.t('theme_dark');
       case AppTheme.light:
-        return '浅色';
+        return AppI18n.t('theme_light');
       case AppTheme.auto:
-        return '自动';
+        return AppI18n.t('theme_auto');
       case AppTheme.transparent:
-        return '透明';
+        return AppI18n.t('theme_transparent');
       case AppTheme.eInk:
-        return '墨水屏';
+        return AppI18n.t('theme_e_ink');
     }
   }
 

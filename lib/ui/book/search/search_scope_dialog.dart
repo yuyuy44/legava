@@ -113,7 +113,7 @@ class _SearchScopeDialogState extends State<SearchScopeDialog> {
     return AlertDialog(
       title: Row(
         children: [
-          const Text('搜索范围'),
+          Text('search_scope'.getString(context)),
           const Spacer(),
           // 切换按钮
           IconButton(
@@ -126,7 +126,7 @@ class _SearchScopeDialogState extends State<SearchScopeDialog> {
                 }
               });
             },
-            tooltip: _isSourceMode ? '切换到分组' : '切换到书源',
+            tooltip: _isSourceMode ? 'switch_to_group'.getString(context) : 'switch_to_source'.getString(context),
           ),
         ],
       ),
@@ -138,10 +138,10 @@ class _SearchScopeDialogState extends State<SearchScopeDialog> {
             // 搜索框（仅书源模式显示）
             if (_isSourceMode)
               TextField(
-                decoration: const InputDecoration(
-                  hintText: '搜索书源',
-                  prefixIcon: Icon(Icons.search),
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  hintText: 'search_book_source'.getString(context),
+                  prefixIcon: const Icon(Icons.search),
+                  border: const OutlineInputBorder(),
                 ),
                 onChanged: _searchSources,
               ),
@@ -159,7 +159,7 @@ class _SearchScopeDialogState extends State<SearchScopeDialog> {
         // 取消
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text('cancel'.getString(context)),
         ),
         // 全部书源
         TextButton(
@@ -193,7 +193,7 @@ class _SearchScopeDialogState extends State<SearchScopeDialog> {
             }
             Navigator.pop(context);
           },
-          child: const Text('确认'),
+          child: Text('confirm'.getString(context)),
         ),
       ],
     );
@@ -202,7 +202,7 @@ class _SearchScopeDialogState extends State<SearchScopeDialog> {
   /// 构建分组列表
   Widget _buildGroupList() {
     if (_groups.isEmpty) {
-      return const Center(child: Text('暂无分组'));
+      return Center(child: Text('no_groups'.getString(context)));
     }
 
     return ListView.builder(
@@ -229,7 +229,7 @@ class _SearchScopeDialogState extends State<SearchScopeDialog> {
   /// 构建书源列表
   Widget _buildSourceList() {
     if (_sources.isEmpty) {
-      return const Center(child: Text('请输入关键词搜索书源'));
+      return Center(child: Text('input_search_keyword'.getString(context)));
     }
 
     return RadioGroup<BookSourcePart>(

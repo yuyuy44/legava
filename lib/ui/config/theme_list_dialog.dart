@@ -4,10 +4,12 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'dart:convert';
 import 'package:share_plus/share_plus.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart'
     as theme_config_helper;
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 主题列表对话框
 class ThemeListDialog extends ConsumerStatefulWidget {
@@ -43,7 +45,7 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('剪贴板为空')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('clipboard_empty'))));
         return;
       }
 
@@ -60,17 +62,17 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('主题导入成功')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('theme_import_success'))));
       } else {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('格式不对，添加失败')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('format_invalid_add_failed'))));
       }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('导入失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e]))));
     }
   }
 
@@ -80,12 +82,12 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('删除'),
-        content: const Text('是否确认删除？'),
+        title: Text('delete'.getString(dialogContext)),
+        content: Text('confirm_delete'.getString(dialogContext)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('否'),
+            child: Text('no'.getString(dialogContext)),
           ),
           TextButton(
             onPressed: () async {
@@ -101,7 +103,7 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
               if (!mounted) return;
               navigator.pop();
             },
-            child: const Text('是'),
+            child: Text('yes'.getString(dialogContext)),
           ),
         ],
       ),
@@ -141,7 +143,7 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
             child: Row(
               children: [
                 Text(
-                  '主题列表',
+                  'theme_list'.getString(context),
                   style: TextStyle(
                     color: Theme.of(context).appBarTheme.foregroundColor,
                     fontSize: 18,
@@ -151,7 +153,7 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
                 const Spacer(),
                 IconButton(
                   icon: Icon(Icons.add, color: Theme.of(context).appBarTheme.foregroundColor),
-                  tooltip: '导入主题',
+                  tooltip: 'import_theme'.getString(context),
                   onPressed: _importTheme,
                 ),
               ],
@@ -172,12 +174,12 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
                     children: [
                       IconButton(
                         icon: const Icon(Icons.share),
-                        tooltip: '分享',
+                        tooltip: 'share'.getString(context),
                         onPressed: () => _shareTheme(index),
                       ),
                       IconButton(
                         icon: const Icon(Icons.delete),
-                        tooltip: '删除',
+                        tooltip: 'delete'.getString(context),
                         onPressed: () => _deleteTheme(index),
                       ),
                     ],
@@ -193,7 +195,7 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
             padding: const EdgeInsets.all(8),
             child: TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('关闭'),
+              child: Text('close'.getString(context)),
             ),
           ),
         ],

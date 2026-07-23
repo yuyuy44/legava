@@ -11,6 +11,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:legava_flutter/data/entities/book.dart';
@@ -22,6 +23,7 @@ import 'package:legava_flutter/ui/main/bookshelf/base_bookshelf_fragment.dart';
 import 'package:legava_flutter/ui/main/main_view_model.dart';
 import 'package:legava_flutter/constants/event_bus.dart';
 import 'package:legava_flutter/ui/main/bookshelf/bookshelf_view_model.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/color_utils.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart';
 import 'package:legava_flutter/ui/book/import/remote/remote_book_activity.dart';
@@ -205,7 +207,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
           // 原项目 BookshelfFragment1 虽实现 SearchView.OnQueryTextListener 但从未注册,为死代码
           IconButton(
             icon: const Icon(Icons.search),
-            tooltip: '搜索',
+            tooltip: 'search'.getString(context),
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const SearchScreen()),
@@ -214,7 +216,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
           ),
           // 更多菜单（对应原项目 Toolbar overflow 按钮，tooltip 为"更多选项"）
           PopupMenuButton<String>(
-            tooltip: '更多选项',
+            tooltip: 'more_options'.getString(context),
             iconColor: primaryTextColor,
             onSelected: (value) async {
               switch (value) {
@@ -234,7 +236,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   await mainVm.upToc(bookList);
                   if (!mounted) return;
                   messenger.showSnackBar(
-                    const SnackBar(content: Text('开始更新目录')),
+                    SnackBar(content: Text(AppI18n.t('toc_update_start'))),
                   );
                   break;
                 case 'layout':
@@ -289,12 +291,12 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                       await sourceFile.copy(destFile.path);
                       if (!mounted) return;
                       messenger.showSnackBar(
-                        SnackBar(content: Text('导出成功: ${destFile.path}')),
+                        SnackBar(content: Text(AppI18n.tFormat('export_success_path_arg', [destFile.path]))),
                       );
                     } catch (e) {
                       if (!mounted) return;
                       messenger.showSnackBar(
-                        SnackBar(content: Text('导出失败: $e')),
+                        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
                       );
                     }
                   });
@@ -319,7 +321,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   children: [
                     Icon(Icons.refresh, color: _menuIconColor),
                     const SizedBox(width: 8),
-                    const Text('更新目录'),
+                    Text('update_toc'.getString(context)),
                   ],
                 ),
               ),
@@ -329,7 +331,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   children: [
                     Icon(Icons.add, color: _menuIconColor),
                     const SizedBox(width: 8),
-                    const Text('添加本地'),
+                    Text('book_local'.getString(context)),
                   ],
                 ),
               ),
@@ -339,7 +341,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   children: [
                     Icon(Icons.add, color: _menuIconColor),
                     const SizedBox(width: 8),
-                    const Text('远程书籍'),
+                    Text('remote_book'.getString(context)),
                   ],
                 ),
               ),
@@ -349,7 +351,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   children: [
                     Icon(Icons.add_link, color: _menuIconColor),
                     const SizedBox(width: 8),
-                    const Text('添加网址'),
+                    Text('add_url'.getString(context)),
                   ],
                 ),
               ),
@@ -359,7 +361,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   children: [
                     Icon(Icons.sort, color: _menuIconColor),
                     const SizedBox(width: 8),
-                    const Text('书架管理'),
+                    Text('bookshelf_management'.getString(context)),
                   ],
                 ),
               ),
@@ -369,7 +371,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   children: [
                     Icon(Icons.download, color: _menuIconColor),
                     const SizedBox(width: 8),
-                    const Text('缓存/导出'),
+                    Text('cache_export'.getString(context)),
                   ],
                 ),
               ),
@@ -379,7 +381,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   children: [
                     Icon(Icons.groups, color: _menuIconColor),
                     const SizedBox(width: 8),
-                    const Text('分组管理'),
+                    Text('group_manage'.getString(context)),
                   ],
                 ),
               ),
@@ -389,7 +391,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   children: [
                     Icon(Icons.view_quilt, color: _menuIconColor),
                     const SizedBox(width: 8),
-                    const Text('书架布局'),
+                    Text('bookshelf_layout'.getString(context)),
                   ],
                 ),
               ),
@@ -399,7 +401,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   children: [
                     Icon(Icons.upload, color: _menuIconColor),
                     const SizedBox(width: 8),
-                    const Text('导出书单'),
+                    Text('export_bookshelf'.getString(context)),
                   ],
                 ),
               ),
@@ -409,7 +411,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   children: [
                     Icon(Icons.file_download, color: _menuIconColor),
                     const SizedBox(width: 8),
-                    const Text('导入书单'),
+                    Text('import_bookshelf'.getString(context)),
                   ],
                 ),
               ),
@@ -419,7 +421,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   children: [
                     Icon(Icons.info_outline, color: _menuIconColor),
                     const SizedBox(width: 8),
-                    const Text('日志'),
+                    Text('log'.getString(context)),
                   ],
                 ),
               ),
@@ -445,7 +447,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 unselectedLabelColor: primaryTextColor.withValues(alpha: 0.7),
                 tabs: _buildTabs(),
               )
-            : const Text('书架'),
+            : Text('bookshelf'.getString(context)),
       ),
       // 对应原项目 ViewPager：使用 TabBarView
       body: _bookGroups.isNotEmpty

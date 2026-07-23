@@ -1,6 +1,7 @@
 import '../../data/app_database.dart';
 import '../../data/entities/rss_source.dart';
 import '../../helpers/source/source_help.dart'; // SourceHelp
+import '../../utils/app_i18n.dart';
 import '../../utils/json_utils.dart';
 import '../return_data.dart';
 
@@ -31,7 +32,7 @@ class RssSourceController {
     final returnData = ReturnData();
 
     if (rssSources.isEmpty) {
-      return returnData.setErrorMsg('源列表为空');
+      return returnData.setErrorMsg(AppI18n.t('source_list_empty'));
     }
 
     return returnData.setData(rssSources);
@@ -59,7 +60,7 @@ class RssSourceController {
     final returnData = ReturnData();
 
     if (postData == null || postData.isEmpty) {
-      return returnData.setErrorMsg('数据不能为空');
+      return returnData.setErrorMsg(AppI18n.t('data_can_not_be_empty'));
     }
 
     try {
@@ -68,17 +69,17 @@ class RssSourceController {
         RssSource.fromJson,
       );
       if (source == null) {
-        return returnData.setErrorMsg('转换源失败');
+        return returnData.setErrorMsg(AppI18n.t('convert_source_failed'));
       }
 
       if (source.sourceName.isEmpty || source.sourceUrl.isEmpty) {
-        return returnData.setErrorMsg('源名称和URL不能为空');
+        return returnData.setErrorMsg(AppI18n.t('source_name_url_empty'));
       }
 
       await appDb.rssSourceDao.insertRssSource(rssSource: source);
       return returnData.setData('');
     } catch (e) {
-      return returnData.setErrorMsg('转换源失败${e.toString()}');
+      return returnData.setErrorMsg(AppI18n.tFormat('convert_source_failed_arg', [e]));
     }
   }
 
@@ -103,7 +104,7 @@ class RssSourceController {
   /// ```
   static Future<ReturnData> saveSources(String? postData) async {
     if (postData == null || postData.isEmpty) {
-      return ReturnData().setErrorMsg('数据不能为空');
+      return ReturnData().setErrorMsg(AppI18n.t('data_can_not_be_empty'));
     }
 
     final okSources = <RssSource>[];
@@ -113,7 +114,7 @@ class RssSourceController {
     );
 
     if (rssSources == null || rssSources.isEmpty) {
-      return ReturnData().setErrorMsg('转换源失败');
+      return ReturnData().setErrorMsg(AppI18n.t('convert_source_failed'));
     }
 
     // 先过滤出有效源，再批量插入（避免循环顺序 await 造成 N 次事务开销）
@@ -150,12 +151,12 @@ class RssSourceController {
     final returnData = ReturnData();
 
     if (url == null || url.isEmpty) {
-      return returnData.setErrorMsg('参数url不能为空，请指定书源地址');
+      return returnData.setErrorMsg(AppI18n.t('param_url_empty_rss'));
     }
 
     final source = await appDb.rssSourceDao.getByKey(url);
     if (source == null) {
-      return returnData.setErrorMsg('未找到源，请检查源地址');
+      return returnData.setErrorMsg(AppI18n.t('source_not_found_check_rss'));
     }
 
     return returnData.setData(source);
@@ -177,7 +178,7 @@ class RssSourceController {
   /// ```
   static Future<ReturnData> deleteSources(String? postData) async {
     if (postData == null || postData.isEmpty) {
-      return ReturnData().setErrorMsg('没有传递数据');
+      return ReturnData().setErrorMsg(AppI18n.t('no_data_transferred'));
     }
 
     try {
@@ -186,15 +187,15 @@ class RssSourceController {
         RssSource.fromJson,
       );
       if (rssSources == null || rssSources.isEmpty) {
-        return ReturnData().setErrorMsg('格式不对');
+        return ReturnData().setErrorMsg(AppI18n.t('wrong_format'));
       }
 
       // 删除 订阅源（对应原项目 Line 70: SourceHelp.deleteRssSources(rssSources)）
       await SourceHelp.deleteRssSources(rssSources);
 
-      return ReturnData().setData('已执行');
+      return ReturnData().setData(AppI18n.t('executed'));
     } catch (e) {
-      return ReturnData().setErrorMsg('格式不对');
+      return ReturnData().setErrorMsg(AppI18n.t('wrong_format'));
     }
   }
 }

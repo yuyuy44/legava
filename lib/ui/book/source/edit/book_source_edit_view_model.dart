@@ -20,6 +20,7 @@ import 'package:legava_flutter/helpers/source/source_help.dart';
 import 'package:legava_flutter/helpers/storage/import_old_data.dart';
 import 'package:legava_flutter/models/shared_js_scope.dart';
 import 'package:legava_flutter/ui/app_router.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 编辑字段定义
 class EditFieldDef {
@@ -37,91 +38,91 @@ class EditFieldDef {
 }
 
 /// 基础 Tab 字段定义（对应原项目 sourceEntities）
-const List<EditFieldDef> sourceFieldDefs = [
-  EditFieldDef(key: 'bookSourceUrl', label: '书源URL', hint: '必填'),
-  EditFieldDef(key: 'bookSourceName', label: '书源名称', hint: '必填'),
-  EditFieldDef(key: 'bookSourceGroup', label: '书源分组'),
-  EditFieldDef(key: 'bookSourceComment', label: '备注'),
-  EditFieldDef(key: 'loginUrl', label: '登录地址'),
-  EditFieldDef(key: 'loginUi', label: '登录UI'),
-  EditFieldDef(key: 'loginCheckJs', label: '登录检测JS'),
-  EditFieldDef(key: 'coverDecodeJs', label: '封面解密JS'),
-  EditFieldDef(key: 'bookUrlPattern', label: '书籍URL正则'),
-  EditFieldDef(key: 'header', label: '请求头'),
-  EditFieldDef(key: 'variableComment', label: '变量说明'),
-  EditFieldDef(key: 'concurrentRate', label: '并发率'),
-  EditFieldDef(key: 'jsLib', label: 'JS库', maxLines: 3),
+final List<EditFieldDef> sourceFieldDefs = [
+  EditFieldDef(key: 'bookSourceUrl', label: AppI18n.t('book_source_url'), hint: AppI18n.t('required_field')),
+  EditFieldDef(key: 'bookSourceName', label: AppI18n.t('book_source_name'), hint: AppI18n.t('required_field')),
+  EditFieldDef(key: 'bookSourceGroup', label: AppI18n.t('book_source_group')),
+  EditFieldDef(key: 'bookSourceComment', label: AppI18n.t('remark_label')),
+  EditFieldDef(key: 'loginUrl', label: AppI18n.t('login_url_address')),
+  EditFieldDef(key: 'loginUi', label: AppI18n.t('login_ui_field')),
+  EditFieldDef(key: 'loginCheckJs', label: AppI18n.t('login_check_js_field')),
+  EditFieldDef(key: 'coverDecodeJs', label: AppI18n.t('cover_decrypt_js')),
+  EditFieldDef(key: 'bookUrlPattern', label: AppI18n.t('book_url_regex')),
+  EditFieldDef(key: 'header', label: AppI18n.t('header_label')),
+  EditFieldDef(key: 'variableComment', label: AppI18n.t('variable_desc')),
+  EditFieldDef(key: 'concurrentRate', label: AppI18n.t('concurrency_rate')),
+  EditFieldDef(key: 'jsLib', label: AppI18n.t('js_lib'), maxLines: 3),
 ];
 
 /// 搜索 Tab 字段定义（对应原项目 searchEntities）
-const List<EditFieldDef> searchFieldDefs = [
-  EditFieldDef(key: 'searchUrl', label: '搜索URL', maxLines: 3),
-  EditFieldDef(key: 'checkKeyWord', label: '校验关键字'),
-  EditFieldDef(key: 'bookList', label: '书籍列表规则', maxLines: 2),
-  EditFieldDef(key: 'name', label: '书名规则'),
-  EditFieldDef(key: 'author', label: '作者规则'),
-  EditFieldDef(key: 'kind', label: '分类规则'),
-  EditFieldDef(key: 'wordCount', label: '字数规则'),
-  EditFieldDef(key: 'lastChapter', label: '最新章节规则'),
-  EditFieldDef(key: 'intro', label: '简介规则', maxLines: 2),
-  EditFieldDef(key: 'coverUrl', label: '封面URL规则'),
-  EditFieldDef(key: 'bookUrl', label: '书籍URL规则'),
+final List<EditFieldDef> searchFieldDefs = [
+  EditFieldDef(key: 'searchUrl', label: AppI18n.t('search_url'), maxLines: 3),
+  EditFieldDef(key: 'checkKeyWord', label: AppI18n.t('check_keyword')),
+  EditFieldDef(key: 'bookList', label: AppI18n.t('book_list_rule'), maxLines: 2),
+  EditFieldDef(key: 'name', label: AppI18n.t('book_name_rule')),
+  EditFieldDef(key: 'author', label: AppI18n.t('author_rule')),
+  EditFieldDef(key: 'kind', label: AppI18n.t('category_rule')),
+  EditFieldDef(key: 'wordCount', label: AppI18n.t('word_count_rule')),
+  EditFieldDef(key: 'lastChapter', label: AppI18n.t('latest_chapter_rule')),
+  EditFieldDef(key: 'intro', label: AppI18n.t('intro_rule'), maxLines: 2),
+  EditFieldDef(key: 'coverUrl', label: AppI18n.t('cover_url_rule')),
+  EditFieldDef(key: 'bookUrl', label: AppI18n.t('book_url_rule')),
 ];
 
 /// 发现 Tab 字段定义（对应原项目 exploreEntities）
-const List<EditFieldDef> exploreFieldDefs = [
-  EditFieldDef(key: 'exploreUrl', label: '发现URL', maxLines: 3),
-  EditFieldDef(key: 'bookList', label: '书籍列表规则', maxLines: 2),
-  EditFieldDef(key: 'name', label: '书名规则'),
-  EditFieldDef(key: 'author', label: '作者规则'),
-  EditFieldDef(key: 'kind', label: '分类规则'),
-  EditFieldDef(key: 'wordCount', label: '字数规则'),
-  EditFieldDef(key: 'lastChapter', label: '最新章节规则'),
-  EditFieldDef(key: 'intro', label: '简介规则', maxLines: 2),
-  EditFieldDef(key: 'coverUrl', label: '封面URL规则'),
-  EditFieldDef(key: 'bookUrl', label: '书籍URL规则'),
+final List<EditFieldDef> exploreFieldDefs = [
+  EditFieldDef(key: 'exploreUrl', label: AppI18n.t('explore_url'), maxLines: 3),
+  EditFieldDef(key: 'bookList', label: AppI18n.t('book_list_rule'), maxLines: 2),
+  EditFieldDef(key: 'name', label: AppI18n.t('book_name_rule')),
+  EditFieldDef(key: 'author', label: AppI18n.t('author_rule')),
+  EditFieldDef(key: 'kind', label: AppI18n.t('category_rule')),
+  EditFieldDef(key: 'wordCount', label: AppI18n.t('word_count_rule')),
+  EditFieldDef(key: 'lastChapter', label: AppI18n.t('latest_chapter_rule')),
+  EditFieldDef(key: 'intro', label: AppI18n.t('intro_rule'), maxLines: 2),
+  EditFieldDef(key: 'coverUrl', label: AppI18n.t('cover_url_rule')),
+  EditFieldDef(key: 'bookUrl', label: AppI18n.t('book_url_rule')),
 ];
 
 /// 详情 Tab 字段定义（对应原项目 infoEntities）
-const List<EditFieldDef> infoFieldDefs = [
-  EditFieldDef(key: 'init', label: '预处理JS', maxLines: 2),
-  EditFieldDef(key: 'name', label: '书名规则'),
-  EditFieldDef(key: 'author', label: '作者规则'),
-  EditFieldDef(key: 'kind', label: '分类规则'),
-  EditFieldDef(key: 'wordCount', label: '字数规则'),
-  EditFieldDef(key: 'lastChapter', label: '最新章节规则'),
-  EditFieldDef(key: 'intro', label: '简介规则', maxLines: 2),
-  EditFieldDef(key: 'coverUrl', label: '封面URL规则'),
-  EditFieldDef(key: 'tocUrl', label: '目录URL规则'),
-  EditFieldDef(key: 'canReName', label: '可重命名'),
-  EditFieldDef(key: 'downloadUrls', label: '下载URL规则'),
+final List<EditFieldDef> infoFieldDefs = [
+  EditFieldDef(key: 'init', label: AppI18n.t('preprocess_js'), maxLines: 2),
+  EditFieldDef(key: 'name', label: AppI18n.t('book_name_rule')),
+  EditFieldDef(key: 'author', label: AppI18n.t('author_rule')),
+  EditFieldDef(key: 'kind', label: AppI18n.t('category_rule')),
+  EditFieldDef(key: 'wordCount', label: AppI18n.t('word_count_rule')),
+  EditFieldDef(key: 'lastChapter', label: AppI18n.t('latest_chapter_rule')),
+  EditFieldDef(key: 'intro', label: AppI18n.t('intro_rule'), maxLines: 2),
+  EditFieldDef(key: 'coverUrl', label: AppI18n.t('cover_url_rule')),
+  EditFieldDef(key: 'tocUrl', label: AppI18n.t('toc_url_rule')),
+  EditFieldDef(key: 'canReName', label: AppI18n.t('renameable')),
+  EditFieldDef(key: 'downloadUrls', label: AppI18n.t('book_download_url_rule')),
 ];
 
 /// 目录 Tab 字段定义（对应原项目 tocEntities）
-const List<EditFieldDef> tocFieldDefs = [
-  EditFieldDef(key: 'preUpdateJs', label: '预处理JS', maxLines: 2),
-  EditFieldDef(key: 'chapterList', label: '章节列表规则', maxLines: 2),
-  EditFieldDef(key: 'chapterName', label: '章节名规则'),
-  EditFieldDef(key: 'chapterUrl', label: '章节URL规则'),
-  EditFieldDef(key: 'formatJs', label: '格式化JS', maxLines: 2),
-  EditFieldDef(key: 'isVolume', label: '是否分卷'),
-  EditFieldDef(key: 'updateTime', label: '更新时间规则'),
-  EditFieldDef(key: 'isVip', label: '是否VIP'),
-  EditFieldDef(key: 'isPay', label: '是否付费'),
-  EditFieldDef(key: 'nextTocUrl', label: '下一页URL规则'),
+final List<EditFieldDef> tocFieldDefs = [
+  EditFieldDef(key: 'preUpdateJs', label: AppI18n.t('preprocess_js'), maxLines: 2),
+  EditFieldDef(key: 'chapterList', label: AppI18n.t('chapter_list_rule'), maxLines: 2),
+  EditFieldDef(key: 'chapterName', label: AppI18n.t('chapter_name_rule')),
+  EditFieldDef(key: 'chapterUrl', label: AppI18n.t('chapter_url_rule')),
+  EditFieldDef(key: 'formatJs', label: AppI18n.t('format_js'), maxLines: 2),
+  EditFieldDef(key: 'isVolume', label: AppI18n.t('is_split_volume')),
+  EditFieldDef(key: 'updateTime', label: AppI18n.t('update_time_rule')),
+  EditFieldDef(key: 'isVip', label: AppI18n.t('is_vip')),
+  EditFieldDef(key: 'isPay', label: AppI18n.t('is_pay')),
+  EditFieldDef(key: 'nextTocUrl', label: AppI18n.t('next_page_url_rule')),
 ];
 
 /// 正文 Tab 字段定义（对应原项目 contentEntities）
-const List<EditFieldDef> contentFieldDefs = [
-  EditFieldDef(key: 'content', label: '正文内容规则', maxLines: 3),
-  EditFieldDef(key: 'title', label: '标题规则'),
-  EditFieldDef(key: 'nextContentUrl', label: '下一页URL规则'),
+final List<EditFieldDef> contentFieldDefs = [
+  EditFieldDef(key: 'content', label: AppI18n.t('content_rule'), maxLines: 3),
+  EditFieldDef(key: 'title', label: AppI18n.t('title_rule')),
+  EditFieldDef(key: 'nextContentUrl', label: AppI18n.t('next_page_url_rule')),
   EditFieldDef(key: 'webJs', label: 'WebView JS', maxLines: 2),
-  EditFieldDef(key: 'sourceRegex', label: '源正则'),
-  EditFieldDef(key: 'replaceRegex', label: '替换规则', maxLines: 3),
-  EditFieldDef(key: 'imageStyle', label: '图片样式'),
-  EditFieldDef(key: 'imageDecode', label: '图片解密'),
-  EditFieldDef(key: 'payAction', label: '付费动作', maxLines: 2),
+  EditFieldDef(key: 'sourceRegex', label: AppI18n.t('source_regex')),
+  EditFieldDef(key: 'replaceRegex', label: AppI18n.t('replace_rule'), maxLines: 3),
+  EditFieldDef(key: 'imageStyle', label: AppI18n.t('image_style')),
+  EditFieldDef(key: 'imageDecode', label: AppI18n.t('image_decrypt')),
+  EditFieldDef(key: 'payAction', label: AppI18n.t('pay_action'), maxLines: 2),
 ];
 
 /// 书源编辑状态
@@ -483,7 +484,7 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
         loadSource(source);
       }
     } catch (e) {
-      CrashHandler().talker.warning('加载书源失败: $e');
+      CrashHandler().talker.warning(AppI18n.tFormat('load_book_source_failed_arg', [e]));
     }
   }
 
@@ -707,7 +708,7 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
 
       // 验证必填字段（对应原项目 throw NoStackTraceException(context.getString(R.string.non_null_name_url))）
       if (source.bookSourceUrl.isEmpty || source.bookSourceName.isEmpty) {
-        throw NoStackTraceException('书源名称和URL不能为空');
+        throw NoStackTraceException(AppI18n.t('non_null_name_url'));
       }
 
       // 更新时间戳
@@ -746,7 +747,7 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
     } catch (e) {
       // 对应原项目 onError: context.toastOnUi(it.localizedMessage)
       _toastOnUi(e is NoStackTraceException ? e.message : e.toString());
-      CrashHandler().talker.error('保存书源失败: $e');
+      CrashHandler().talker.error(AppI18n.tFormat('save_book_source_failed_arg', [e]));
       return null;
     }
   }
@@ -758,7 +759,7 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
       final text = data?.text;
       // 对应原项目 throw NoStackTraceException("剪贴板为空")
       if (text == null || text.trim().isEmpty) {
-        throw NoStackTraceException('剪贴板为空');
+        throw NoStackTraceException(AppI18n.t('clipboard_empty'));
       }
 
       final source = await importSource(text);
@@ -770,7 +771,7 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
     } catch (e) {
       // 对应原项目 onError: context.toastOnUi(it.localizedMessage ?: "Error")
       _toastOnUi(e is NoStackTraceException ? e.message : e.toString());
-      CrashHandler().talker.warning('粘贴书源失败: $e');
+      CrashHandler().talker.warning(AppI18n.tFormat('paste_book_source_failed_arg', [e]));
       return null;
     }
   }
@@ -825,11 +826,11 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
 
       // 其他格式不支持
       // 对应原项目 else -> throw NoStackTraceException("格式不对")
-      throw NoStackTraceException('格式不对');
+      throw NoStackTraceException(AppI18n.t('wrong_format'));
     } catch (e) {
       // 对应原项目 onError: context.toastOnUi(it.localizedMessage ?: "Error")
       _toastOnUi(e is NoStackTraceException ? e.message : e.toString());
-      CrashHandler().talker.warning('导入书源解析失败: $e');
+      CrashHandler().talker.warning(AppI18n.tFormat('import_book_source_parse_failed_arg', [e]));
     }
     return null;
   }
@@ -849,7 +850,7 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
       );
       return response.data;
     } catch (e) {
-      CrashHandler().talker.warning('URL 导入下载失败: $e');
+      CrashHandler().talker.warning(AppI18n.tFormat('url_import_download_failed_arg', [e]));
       return null;
     }
   }
@@ -858,7 +859,7 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
   void clearCookie(String url) {
     try {
       cookieStore.removeCookie(url);
-      CrashHandler().talker.info('清除Cookie: $url');
+      CrashHandler().talker.info(AppI18n.tFormat('clear_cookie_arg', [url]));
     } catch (e) {
       CrashHandler().talker.error('clearCookie error: $e');
     }

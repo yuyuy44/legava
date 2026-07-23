@@ -8,7 +8,9 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../../helpers/source/source_verification_help.dart';
 import '../widget/dialog/photo_dialog.dart';
 import 'verification_code_view_model.dart';
@@ -74,7 +76,7 @@ class _VerificationCodeDialogState
     return AlertDialog(
       title: Row(
         children: [
-          const Expanded(child: Text('输入验证码')),
+          Expanded(child: Text('input_verification_code'.getString(context))),
           PopupMenuButton<String>(
             onSelected: (result) {
               final notifier = ref.read(verificationCodeProvider.notifier);
@@ -91,9 +93,9 @@ class _VerificationCodeDialogState
               }
             },
             itemBuilder: (context) => [
-              const PopupMenuItem<String>(value: 'ok', child: Text('确认')),
-              const PopupMenuItem<String>(value: 'disable', child: Text('禁用书源')),
-              const PopupMenuItem<String>(value: 'delete', child: Text('删除书源')),
+              PopupMenuItem<String>(value: 'ok', child: Text('confirm'.getString(context))),
+              PopupMenuItem<String>(value: 'disable', child: Text('disable_book_source'.getString(context))),
+              PopupMenuItem<String>(value: 'delete', child: Text('delete_book_source'.getString(context))),
             ],
           ),
         ],
@@ -128,7 +130,7 @@ class _VerificationCodeDialogState
                             size: 48,
                           ),
                           const SizedBox(height: 8),
-                          Text('加载失败', style: TextStyle(color: Colors.red)),
+                          Text('load_failed'.getString(context), style: TextStyle(color: Colors.red)),
                         ],
                       ),
                     );
@@ -152,10 +154,10 @@ class _VerificationCodeDialogState
           // 验证码输入框
           TextField(
             controller: _codeController,
-            decoration: const InputDecoration(
-              labelText: '验证码',
-              hintText: '请输入图片中的验证码',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: 'verification_code'.getString(context),
+              hintText: 'input_image_verification_code'.getString(context),
+              border: const OutlineInputBorder(),
             ),
             textCapitalization: TextCapitalization.characters,
           ),
@@ -164,13 +166,13 @@ class _VerificationCodeDialogState
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+          child: Text('cancel'.getString(context)),
         ),
         TextButton(
           onPressed: () async {
             await _submitCode(notifier);
           },
-          child: const Text('确认'),
+          child: Text('confirm'.getString(context)),
         ),
       ],
     );
@@ -187,7 +189,7 @@ class _VerificationCodeDialogState
 
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('请输入验证码')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('input_verification_code_prompt'))));
       return;
     }
 
@@ -199,7 +201,7 @@ class _VerificationCodeDialogState
 
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('验证码已提交')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('verification_code_submitted'))));
 
       Navigator.of(context).pop(code);
     } catch (e) {
@@ -207,7 +209,7 @@ class _VerificationCodeDialogState
 
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('提交失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('submit_failed_format', [e]))));
     }
   }
 
@@ -234,7 +236,7 @@ class _VerificationCodeDialogState
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('禁用书源失败: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('disable_source_failed_format', [e]))));
       }
     }
   }
@@ -248,16 +250,16 @@ class _VerificationCodeDialogState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('警告'),
-        content: Text('确定删除\n${state.sourceName}'),
+        title: Text('warning'.getString(context)),
+        content: Text(AppI18n.tFormat('confirm_delete_format', [state.sourceName])),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -273,7 +275,7 @@ class _VerificationCodeDialogState
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('删除书源失败: $e')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('delete_source_failed_format', [e]))));
         }
       }
     }

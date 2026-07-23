@@ -7,6 +7,7 @@ import 'package:legava_flutter/helpers/config/theme_config.dart';
 import 'package:legava_flutter/models/read_book.dart';
 import 'package:legava_flutter/ui/about/app_log_dialog.dart';
 import 'package:legava_flutter/ui/book/toc/rule/txt_toc_rule_dialog.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'bookmark_fragment.dart';
 import 'chapter_list_fragment.dart';
 import 'toc_view_model.dart';
@@ -128,7 +129,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
             ),
           PopupMenuButton<String>(
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
-            tooltip: '更多选项',
+            tooltip: 'more_options'.getString(context),
             onSelected: (value) {
               _onMenuSelected(value, notifier);
             },
@@ -262,11 +263,11 @@ class _TocScreenState extends ConsumerState<TocScreen>
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('错误: ${tocState.error}'),
+                  Text(AppI18n.tFormat('error_arg', [tocState.error])),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () => notifier.loadBook(widget.bookUrl),
-                    child: const Text('重试'),
+                    child: Text('retry'.getString(context)),
                   ),
                 ],
               ),
@@ -381,7 +382,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => const PopScope(
+      builder: (context) => PopScope(
         canPop: false,
         child: Dialog(
           child: Padding(
@@ -391,7 +392,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
               children: [
                 CircularProgressIndicator(),
                 SizedBox(width: 20),
-                Text('正在更新目录...'),
+                Text('updating_toc'.getString(context)),
               ],
             ),
           ),

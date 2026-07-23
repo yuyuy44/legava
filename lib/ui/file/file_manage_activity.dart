@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:open_file/open_file.dart';
 // AppStrings
 import 'file_manage_view_model.dart';
@@ -344,7 +345,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     if (mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('删除成功')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('delete_success'))));
     }
   }
 
@@ -362,13 +363,13 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
       if (result.type != ResultType.done) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('无法打开文件: ${result.message}')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('cannot_open_file_msg_format', [result.message]))));
       }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('打开文件失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('open_file_failed_format', [e]))));
     }
   }
 }

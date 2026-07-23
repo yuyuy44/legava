@@ -8,7 +8,9 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'open_url_confirm_view_model.dart';
 
@@ -68,7 +70,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
     return AlertDialog(
       title: Row(
         children: [
-          const Expanded(child: Text('打开链接确认')),
+          Expanded(child: Text('open_url_confirm'.getString(context))),
           PopupMenuButton<String>(
             onSelected: (result) {
               final notifier = ref.read(openUrlConfirmProvider.notifier);
@@ -82,8 +84,8 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
               }
             },
             itemBuilder: (context) => [
-              const PopupMenuItem<String>(value: 'disable', child: Text('禁用书源')),
-              const PopupMenuItem<String>(value: 'delete', child: Text('删除书源')),
+              PopupMenuItem<String>(value: 'disable', child: Text('disable_book_source'.getString(context))),
+              PopupMenuItem<String>(value: 'delete', child: Text('delete_book_source'.getString(context))),
             ],
           ),
         ],
@@ -92,7 +94,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('${state.sourceName} 正在请求跳转链接/应用，是否跳转？'),
+          Text(AppI18n.tFormat('open_url_confirm_prompt_format', [state.sourceName])),
           if (state.uri.isNotEmpty) ...[
             const SizedBox(height: 8),
             SelectableText(state.uri, style: const TextStyle(fontSize: 12)),
@@ -102,7 +104,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('取消'),
+          child: Text('cancel'.getString(context)),
         ),
         TextButton(
           onPressed: () async {
@@ -112,7 +114,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
               navigator.pop(true);
             }
           },
-          child: const Text('确认'),
+          child: Text('confirm'.getString(context)),
         ),
       ],
     );
@@ -136,20 +138,20 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
 
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('已打开链接')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('link_opened'))));
       } else {
         if (!mounted) return;
 
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('无法打开链接: $uri')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('cannot_open_link_format', [uri]))));
       }
     } catch (e) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('打开链接失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('open_link_failed_format', [e]))));
     }
   }
 
@@ -166,7 +168,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('禁用书源失败: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('disable_source_failed_format', [e]))));
       }
     }
   }
@@ -180,16 +182,16 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('警告'),
-        content: Text('确定删除\n${state.sourceName}'),
+        title: Text('warning'.getString(context)),
+        content: Text(AppI18n.tFormat('confirm_delete_format', [state.sourceName])),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -205,7 +207,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('删除书源失败: $e')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('delete_source_failed_format', [e]))));
         }
       }
     }

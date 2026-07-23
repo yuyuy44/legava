@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/http_tts.dart';
 import '../../utils/json_utils.dart';
@@ -107,7 +108,7 @@ class ImportHttpTtsViewModel extends StateNotifier<ImportHttpTtsState> {
       final ttsList = await _parseJsonToTts(jsonText);
 
       if (ttsList.isEmpty) {
-        state = state.copyWith(isLoading: false, error: '未找到有效的 HTTP TTS');
+        state = state.copyWith(isLoading: false, error: AppI18n.t('no_valid_http_tts'));
         return;
       }
 
@@ -116,7 +117,7 @@ class ImportHttpTtsViewModel extends StateNotifier<ImportHttpTtsState> {
 
       state = state.copyWith(isLoading: false, successCount: ttsList.length);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '导入失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('import_failed_format', [e]));
     }
   }
 
@@ -223,7 +224,7 @@ class ImportHttpTtsViewModel extends StateNotifier<ImportHttpTtsState> {
     }
 
     if (selectedTts.isEmpty) {
-      state = state.copyWith(error: '没有选中的 TTS');
+      state = state.copyWith(error: AppI18n.t('no_selected_tts'));
       return;
     }
 
@@ -233,7 +234,7 @@ class ImportHttpTtsViewModel extends StateNotifier<ImportHttpTtsState> {
 
       state = state.copyWith(error: null, successCount: selectedTts.length);
     } catch (e) {
-      state = state.copyWith(error: '导入失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('import_failed_format', [e]));
     }
   }
 

@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/models/book_cover.dart';
@@ -9,6 +10,7 @@ import 'package:file_selector/file_selector.dart';
 import 'dart:io';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/md5_utils.dart';
 import 'cover_rule_config_dialog.dart';
 
@@ -30,8 +32,8 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
 
           // 仅WiFi（对应原项目 XML Line 5-9，标题为"仅WiFi"）
           SwitchListTile(
-            title: const Text('仅WiFi'),
-            subtitle: const Text('仅在WiFi下加载网络封面'),
+            title: Text('wifi_only'.getString(context)),
+            subtitle: Text('wifi_only_summary'.getString(context)),
             value: AppConfig.instance.loadCoverOnlyWifi,
             onChanged: (value) {
               setState(() {
@@ -42,8 +44,8 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
 
           // 封面规则配置（对应原项目 XML Line 11-17）
           ListTile(
-            title: const Text('封面规则'),
-            subtitle: const Text('进入详情页时使用封面规则重新获取封面'),
+            title: Text('cover_rule'.getString(context)),
+            subtitle: Text('cover_rule_summary'.getString(context)),
             trailing: const Icon(Icons.rule),
             onTap: () {
               showDialog(
@@ -55,8 +57,8 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
 
           // 总是使用默认封面（对应原项目 XML Line 19-26，标题为"总是使用默认封面"）
           SwitchListTile(
-            title: const Text('总是使用默认封面'),
-            subtitle: const Text('总是显示默认封面（不显示网络封面）'),
+            title: Text('use_default_cover'.getString(context)),
+            subtitle: Text('use_default_cover_s'.getString(context)),
             value: AppConfig.instance.useDefaultCover,
             onChanged: (value) {
               setState(() {
@@ -71,7 +73,7 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Text(
-              '白天',
+              'day'.getString(context),
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -80,16 +82,16 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
 
           // 日间默认封面（对应原项目 XML Line 36-41，空值时summary为"选择图片"）
           ListTile(
-            title: const Text('默认封面'),
-            subtitle: Text(AppConfig.instance.defaultCover ?? '选择图片'),
+            title: Text('default_cover'.getString(context)),
+            subtitle: Text(AppConfig.instance.defaultCover ?? 'select_image'.getString(context)),
             trailing: const Icon(Icons.image),
             onTap: () => _selectCoverImage(true),
           ),
 
           // 日间显示书名（对应原项目 XML Line 43-50）
           SwitchListTile(
-            title: const Text('显示书名'),
-            subtitle: const Text('封面上显示书名'),
+            title: Text('cover_show_name'.getString(context)),
+            subtitle: Text('cover_show_name_summary'.getString(context)),
             value: AppConfig.instance.coverShowName,
             onChanged: (value) {
               setState(() {
@@ -102,8 +104,8 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
           // 日间显示作者（对应原项目 XML Line 52-59）
           // enabled 状态依赖"显示书名"的开关状态（对应原项目 CoverConfigFragment Line 50-51）
           SwitchListTile(
-            title: const Text('显示作者'),
-            subtitle: const Text('封面上显示作者'),
+            title: Text('cover_show_author'.getString(context)),
+            subtitle: Text('cover_show_author_summary'.getString(context)),
             value: AppConfig.instance.coverShowAuthor,
             onChanged: AppConfig.instance.coverShowName
                 ? (value) {
@@ -121,7 +123,7 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Text(
-              '夜间',
+              'night'.getString(context),
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -130,16 +132,16 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
 
           // 夜间默认封面（对应原项目 XML Line 71-76，空值时summary为"选择图片"）
           ListTile(
-            title: const Text('默认封面'),
-            subtitle: Text(AppConfig.instance.defaultCoverDark ?? '选择图片'),
+            title: Text('default_cover'.getString(context)),
+            subtitle: Text(AppConfig.instance.defaultCoverDark ?? 'select_image'.getString(context)),
             trailing: const Icon(Icons.image),
             onTap: () => _selectCoverImage(false),
           ),
 
           // 夜间显示书名（对应原项目 XML Line 78-85）
           SwitchListTile(
-            title: const Text('显示书名'),
-            subtitle: const Text('封面上显示书名'),
+            title: Text('cover_show_name'.getString(context)),
+            subtitle: Text('cover_show_name_summary'.getString(context)),
             value: AppConfig.instance.coverShowNameN,
             onChanged: (value) {
               setState(() {
@@ -152,8 +154,8 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
           // 夜间显示作者（对应原项目 XML Line 87-94）
           // enabled 状态依赖"显示书名"的开关状态（对应原项目 CoverConfigFragment Line 52-53）
           SwitchListTile(
-            title: const Text('显示作者'),
-            subtitle: const Text('封面上显示作者'),
+            title: Text('cover_show_author'.getString(context)),
+            subtitle: Text('cover_show_author_summary'.getString(context)),
             value: AppConfig.instance.coverShowAuthorN,
             onChanged: AppConfig.instance.coverShowNameN
                 ? (value) {
@@ -185,16 +187,16 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
       final choice = await showDialog<int>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('默认封面'),
-          content: const Text('请选择操作'),
+          title: Text('default_cover'.getString(context)),
+          content: Text('please_select_action'.getString(context)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, 0),
-              child: const Text('删除'),
+              child: Text('delete'.getString(context)),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, 1),
-              child: const Text('选择图片'),
+              child: Text('select_image'.getString(context)),
             ),
           ],
         ),
@@ -263,13 +265,13 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('封面设置成功')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('cover_set_success'))));
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('设置封面失败: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('set_cover_failed_arg', [e]))));
       }
     }
   }

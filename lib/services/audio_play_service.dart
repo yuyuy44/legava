@@ -22,6 +22,7 @@ import 'package:legava_flutter/models/analyze_rule/analyze_url.dart';
 import 'package:legava_flutter/models/audio_play.dart';
 import 'package:legava_flutter/services/audio_service_handler.dart';
 import 'package:legava_flutter/utils/event_bus_extensions.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 音频播放服务
 ///
@@ -466,7 +467,7 @@ class AudioPlayService {
     // 停止 loading（对应原项目 AudioPlay.upLoading(false)）
     _audioPlay?.upLoading(false);
     // 显示错误信息（对应原项目 toastOnUi(errorMsg)）
-    final errorMsg = '音频播放出错\n$error';
+    final errorMsg = AppI18n.tFormat('audio_play_error_arg', [error]);
     AppLog().put(errorMsg, error: error, toast: true);
   }
 
@@ -685,16 +686,16 @@ class AudioPlayService {
     // 构建通知标题（对应原项目 createNotification 中的 nTitle 逻辑）
     String nTitle;
     if (_isPaused) {
-      nTitle = '音频暂停';
+      nTitle = AppI18n.t('audio_play_paused');
     } else if (timeMinute >= 1 && timeMinute <= 60) {
-      nTitle = '定时播放($timeMinute分钟)';
+      nTitle = AppI18n.tFormat('audio_play_timed_arg', [timeMinute]);
     } else {
-      nTitle = '音频播放';
+      nTitle = AppI18n.t('audio_play');
     }
     nTitle += ': ${book.name}';
 
     // 构建通知副标题（对应原项目 nSubtitle）
-    String nSubtitle = chapter?.title ?? '音频播放';
+    String nSubtitle = chapter?.title ?? AppI18n.t('audio_play');
 
     _audioHandler!.updateAudioPlayNotification(
       bookName: nTitle,

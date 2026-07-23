@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/constants/event_bus.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
@@ -9,6 +10,7 @@ import 'package:legava_flutter/models/cache_book.dart';
 import 'package:legava_flutter/services/export_book_service.dart';
 import 'package:legava_flutter/ui/about/app_log_dialog.dart';
 import 'package:legava_flutter/ui/widget/popup_action.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/custom_export_utils.dart'; // enableCustomExport, verificationField
 import 'package:legava_flutter/utils/color_utils.dart';
 import 'cache_view_model.dart';
@@ -121,15 +123,15 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('缓存管理'),
+            Text('cache_manage'.getString(context)),
             Text(
               state.selectedGroupId > 0
                   ? (state.groupList
                             .where((g) => g.groupId == state.selectedGroupId)
                             .firstOrNull
                             ?.groupName ??
-                        '无分组')
-                  : '全部',
+                        'no_group_label'.getString(context))
+                  : 'all'.getString(context),
               style: const TextStyle(fontSize: 12),
             ),
           ],
@@ -138,7 +140,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
           // 缓存下载/停止按钮（对应原项目 menu_download）
           IconButton(
             icon: Icon(isCacheBookRunning ? Icons.stop : Icons.play_arrow),
-            tooltip: isCacheBookRunning ? '停止缓存' : '开始缓存',
+            tooltip: isCacheBookRunning ? 'stop_cache'.getString(context) : 'start_cache'.getString(context),
             onPressed: state.bookList.isEmpty
                 ? null
                 : () => _onDownloadPressed(notifier, isCacheBookRunning),
@@ -146,80 +148,80 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
           // 导出菜单（对应原项目 book_cache.xml）
           PopupMenuButton<String>(
             icon: const Icon(Icons.file_download),
-            tooltip: '导出',
+            tooltip: 'export'.getString(context),
             onSelected: (value) => _handleExportAction(value, notifier),
             // itemBuilder 每次菜单打开时调用，读取最新配置值同步到菜单项选中状态
             // 对应原项目 onMenuOpened: 菜单打开时读取配置状态更新菜单勾选
             itemBuilder: (context) => [
               // menu_export_all - 导出全部
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'export_all',
-                child: Text('导出全部'),
+                child: Text('export_all'.getString(context)),
               ),
               // menu_enable_replace - 使用替换规则 (checkable)
               AccentCheckedPopupMenuItem<String>(
                 value: 'enable_replace',
                 checked: AppConfig.instance.exportUseReplace,
-                label: '使用替换规则',
+                label: 'use_replace_rule'.getString(context),
               ),
               // menu_enable_custom_export - 自定义导出章节 (checkable)
               AccentCheckedPopupMenuItem<String>(
                 value: 'enable_custom_export',
                 checked: AppConfig.instance.enableCustomExport,
-                label: '自定义导出章节',
+                label: 'custom_export_chapter'.getString(context),
               ),
               // menu_export_web_dav - 导出到WebDAV (checkable)
               AccentCheckedPopupMenuItem<String>(
                 value: 'export_web_dav',
                 checked: AppConfig.instance.exportToWebDav,
-                label: '导出到WebDAV',
+                label: 'export_to_webdav'.getString(context),
               ),
               // menu_export_no_chapter_name - 不包含章节名 (checkable)
               AccentCheckedPopupMenuItem<String>(
                 value: 'export_no_chapter_name',
                 checked: AppConfig.instance.exportNoChapterName,
-                label: '不包含章节名',
+                label: 'exclude_chapter_name'.getString(context),
               ),
               // menu_export_pics_file - 导出图片文件 (checkable)
               AccentCheckedPopupMenuItem<String>(
                 value: 'export_pics_file',
                 checked: AppConfig.instance.exportPictureFile,
-                label: '导出图片文件',
+                label: 'export_pics_file'.getString(context),
               ),
               // menu_parallel_export - 并行导出 (checkable)
               AccentCheckedPopupMenuItem<String>(
                 value: 'parallel_export',
                 checked: AppConfig.instance.parallelExportBook,
-                label: '并行导出',
+                label: 'parallel_export'.getString(context),
               ),
               // menu_export_folder - 选择导出目录
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'export_folder',
-                child: Text('选择导出目录'),
+                child: Text('select_export_dir'.getString(context)),
               ),
               // menu_export_file_name - 导出文件名配置
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'export_file_name',
-                child: Text('导出文件名配置'),
+                child: Text('export_filename_config'.getString(context)),
               ),
               // menu_export_type - 导出类型选择
               PopupMenuItem<String>(
                 value: 'export_type',
-                child: Text('导出类型(${_getTypeName()})'),
+                child: Text(AppI18n.tFormat('export_type_arg', [_getTypeName()])),
               ),
               // menu_export_charset - 字符集选择
               PopupMenuItem<String>(
                 value: 'export_charset',
-                child: Text('字符集(${AppConfig.instance.exportCharset})'),
+                child: Text(AppI18n.tFormat('charset_arg', [AppConfig.instance.exportCharset])),
               ),
               // menu_log - 日志
-              const PopupMenuItem<String>(value: 'log', child: Text('日志')),
+              PopupMenuItem<String>(value: 'log', child: Text('log'.getString(context))),
             ],
           ),
           // 删除所有缓存按钮
           IconButton(
             icon: const Icon(Icons.delete_sweep),
-            tooltip: '删除所有缓存',
+            tooltip: 'delete_all_cache'.getString(context),
             onPressed: state.bookList.isEmpty
                 ? null
                 : () async {
@@ -230,12 +232,12 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       await notifier.deleteAllCache();
                       if (!mounted) return;
                       messenger.showSnackBar(
-                        const SnackBar(content: Text('已删除所有缓存')),
+                        SnackBar(content: Text('deleted_all_cache'.getString(context))),
                       );
                     } catch (e) {
                       if (!mounted) return;
                       messenger.showSnackBar(
-                        SnackBar(content: Text('删除失败: $e')),
+                        SnackBar(content: Text(AppI18n.tFormat('delete_failed_arg', [e]))),
                       );
                     }
                   },
@@ -243,7 +245,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
           // 分组筛选菜单（对应原项目 menu_book_group 子菜单 + upMenu 动态构建分组项）
           PopupMenuButton<int>(
             icon: const Icon(Icons.filter_list),
-            tooltip: '分组筛选',
+            tooltip: 'group_filter'.getString(context),
             onSelected: (groupId) {
               // 对应原项目 onCompatOptionsItemSelected else 分支:
               // groupId = appDb.bookGroupDao.getByName(item.title.toString())?.groupId ?: 0
@@ -262,7 +264,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                         const Icon(Icons.check, size: 18),
                         const SizedBox(width: 8),
                       ],
-                      const Text('全部'),
+                      Text('all'.getString(context)),
                     ],
                   ),
                 ),
@@ -297,17 +299,17 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('错误: ${state.error}'),
+                  Text(AppI18n.tFormat('error_arg', [state.error])),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () => notifier.loadBooks(),
-                    child: const Text('重试'),
+                    child: Text('retry'.getString(context)),
                   ),
                 ],
               ),
             )
           : state.bookList.isEmpty
-          ? const Center(child: Text('没有可管理的缓存书籍'))
+          ? Center(child: Text('no_cache_book'.getString(context)))
           : Consumer(
               builder: (context, ref, _) {
                 // 仅订阅 cacheBookMap，下载进度变化时仅重建此 Consumer，不影响 AppBar
@@ -330,7 +332,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       final cacheTask = cacheBookMap[book.bookUrl];
                       final isCaching = cacheTask != null && cacheTask.isRun;
                       final downloadProgress = cacheTask != null
-                          ? '下载:${cacheTask.onDownloadCount} 等待:${cacheTask.waitCount}'
+                          ? AppI18n.tFormat('download_wait_arg', [cacheTask.onDownloadCount, cacheTask.waitCount])
                           : null;
 
                       // 获取导出进度（对应原项目 exportProgress / exportMsg）
@@ -340,7 +342,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                           exportTask.book.bookUrl == book.bookUrl &&
                           exportTask.status == ExportStatus.exporting;
                       final exportMsg = isExporting
-                          ? '导出中 ${exportTask.currentChapterIndex}/${exportTask.totalChapters}'
+                          ? AppI18n.tFormat('exporting_progress_arg', [exportTask.currentChapterIndex, exportTask.totalChapters])
                           : null;
 
                       return _buildCacheItem(
@@ -401,14 +403,14 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     ),
                     // 作者（对应原项目 tv_author）
                     Text(
-                      '作者: ${book.author}',
+                      AppI18n.tFormat('author_arg', [book.author]),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     // 缓存进度（对应原项目 tv_download）
                     Text(
-                      '缓存: $cachedCount / $totalCount 章',
+                      AppI18n.tFormat('cache_progress_arg', [cachedCount, totalCount]),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -442,7 +444,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       size: 24,
                     ),
                     padding: EdgeInsets.zero,
-                    tooltip: isCaching ? '停止缓存' : '开始缓存',
+                    tooltip: isCaching ? 'stop_cache'.getString(context) : 'start_cache'.getString(context),
                     onPressed: () {
                       if (isCaching) {
                         // 停止该书籍的缓存
@@ -465,7 +467,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     vertical: 8,
                   ),
                   child: Text(
-                    '导出',
+                    'export'.getString(context),
                     style: TextStyle(
                       color: ColorUtils.getPrimaryTextColor(
                         Theme.of(context).brightness == Brightness.light,
@@ -518,20 +520,20 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('缓存下载'),
-        content: const Text('请选择缓存方式\n\n提示：下载期间请保持应用在前台，系统已自动阻止屏幕休眠'),
+        title: Text('cache_download'.getString(context)),
+        content: Text('select_cache_method_tip'.getString(context)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, 'cancel'),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, 'after'),
-            child: const Text('缓存未读'),
+            child: Text('cache_unread'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, 'all'),
-            child: const Text('缓存全部'),
+            child: Text('cache_all'.getString(context)),
           ),
         ],
       ),
@@ -643,7 +645,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
     showDialog(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('导出类型'),
+        title: Text('export_type'.getString(context)),
         children: exportTypes.asMap().entries.map((entry) {
           return SimpleDialogOption(
             onPressed: () {
@@ -676,15 +678,15 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
       await showDialog(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('设置字符集'),
+          title: Text('set_charset'.getString(context)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: controller,
-                decoration: const InputDecoration(
-                  hintText: '字符集名称',
-                  labelText: '字符集',
+                decoration: InputDecoration(
+                  hintText: 'charset_name'.getString(context),
+                  labelText: 'charset'.getString(context),
                 ),
               ),
               const SizedBox(height: 8),
@@ -704,7 +706,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             TextButton(
               onPressed: () {
@@ -715,7 +717,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                 Navigator.pop(dialogContext);
                 setState(() {});
               },
-              child: const Text('确认'),
+              child: Text('confirm'.getString(context)),
             ),
           ],
         ),
@@ -734,18 +736,18 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
       await showDialog(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('导出文件名'),
+          title: Text('export_filename'.getString(context)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('可用变量: name, author'),
+              Text('available_vars_name_author'.getString(context)),
               const SizedBox(height: 8),
               TextField(
                 controller: controller,
-                decoration: const InputDecoration(
-                  hintText: '文件名 JS 脚本',
-                  labelText: '文件名配置',
+                decoration: InputDecoration(
+                  hintText: 'filename_js_script'.getString(context),
+                  labelText: 'filename_config'.getString(context),
                 ),
               ),
             ],
@@ -753,14 +755,14 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             TextButton(
               onPressed: () {
                 AppConfig.instance.bookExportFileName = controller.text;
                 Navigator.pop(dialogContext);
               },
-              child: const Text('确认'),
+              child: Text('confirm'.getString(context)),
             ),
           ],
         ),
@@ -786,7 +788,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text('导出全部为 ${exportType.toUpperCase()}'),
+          title: Text(AppI18n.tFormat('export_all_as_arg', [exportType.toUpperCase()])),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -795,14 +797,14 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                 // 字符集选择（对应原项目 menu_export_charset）
                 ListTile(
                   dense: true,
-                  title: Text('字符集: $charset'),
+                  title: Text(AppI18n.tFormat('charset_arg', [charset])),
                   trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                   contentPadding: EdgeInsets.zero,
                   onTap: () async {
                     final selected = await showDialog<String>(
                       context: context,
                       builder: (context) => SimpleDialog(
-                        title: const Text('选择字符集'),
+                        title: Text('select_charset'.getString(context)),
                         children: ['UTF-8', 'GBK', 'GB2312', 'BIG5']
                             .map(
                               (cs) => SimpleDialogOption(
@@ -822,7 +824,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                 // 使用替换规则（对应原项目 menu_enable_replace）
                 SwitchListTile(
                   dense: true,
-                  title: const Text('使用替换规则'),
+                  title: Text('use_replace_rule'.getString(context)),
                   value: useReplace,
                   contentPadding: EdgeInsets.zero,
                   onChanged: (value) {
@@ -833,7 +835,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                 // 不包含章节名（对应原项目 menu_export_no_chapter_name）
                 SwitchListTile(
                   dense: true,
-                  title: const Text('不包含章节名'),
+                  title: Text('exclude_chapter_name'.getString(context)),
                   value: noChapterName,
                   contentPadding: EdgeInsets.zero,
                   onChanged: (value) {
@@ -845,14 +847,14 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                 // 选择文件夹
                 ListTile(
                   leading: const Icon(Icons.folder),
-                  title: const Text('选择文件夹'),
+                  title: Text('select_folder'.getString(context)),
                   onTap: () async {
                     Navigator.pop(dialogContext);
                     final result = await showDialog<String>(
                       context: context,
                       builder: (context) => FilePickerDialog(
                         mode: HandleFileContract.dir,
-                        title: '选择导出目录',
+                        title: 'select_export_dir'.getString(context),
                         callback: _ExportFilePickerCallback((path) {
                           Navigator.pop(context, path);
                         }),
@@ -867,12 +869,12 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                         await notifier.exportAll(result, exportType);
                         if (!mounted) return;
                         messenger.showSnackBar(
-                          const SnackBar(content: Text('导出完成')),
+                          SnackBar(content: Text('export_complete'.getString(context))),
                         );
                       } catch (e) {
                         if (!mounted) return;
                         messenger.showSnackBar(
-                          SnackBar(content: Text('导出失败: $e')),
+                          SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
                         );
                       }
                     }
@@ -884,7 +886,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
           ],
         ),
@@ -901,7 +903,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
       context: context,
       builder: (context) => FilePickerDialog(
         mode: HandleFileContract.dir,
-        title: '选择导出目录',
+        title: 'select_export_dir'.getString(context),
         callback: _ExportFilePickerCallback((path) {
           Navigator.pop(context, path);
         }),
@@ -911,7 +913,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
     if (result != null && mounted) {
       // 保存导出路径（对应原项目 ACache.get().put(exportBookPathKey, path)）
       AppConfig.instance.exportBookPath = result;
-      messenger.showSnackBar(SnackBar(content: Text('导出目录已设置: $result')));
+      messenger.showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_dir_set_arg', [result]))));
     }
   }
 
@@ -931,7 +933,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text('导出《${book.name}》为 ${exportType.toUpperCase()}'),
+          title: Text(AppI18n.tFormat('export_book_as_arg', [book.name, exportType.toUpperCase()])),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -940,14 +942,14 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                 // 字符集选择（对应原项目 menu_export_charset）
                 ListTile(
                   dense: true,
-                  title: Text('字符集: $charset'),
+                  title: Text(AppI18n.tFormat('charset_arg', [charset])),
                   trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                   contentPadding: EdgeInsets.zero,
                   onTap: () async {
                     final selected = await showDialog<String>(
                       context: context,
                       builder: (context) => SimpleDialog(
-                        title: const Text('选择字符集'),
+                        title: Text('select_charset'.getString(context)),
                         children: ['UTF-8', 'GBK', 'GB2312', 'BIG5']
                             .map(
                               (cs) => SimpleDialogOption(
@@ -967,7 +969,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                 // 使用替换规则（对应原项目 menu_enable_replace）
                 SwitchListTile(
                   dense: true,
-                  title: const Text('使用替换规则'),
+                  title: Text('use_replace_rule'.getString(context)),
                   value: useReplace,
                   contentPadding: EdgeInsets.zero,
                   onChanged: (value) {
@@ -978,7 +980,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                 // 不包含章节名（对应原项目 menu_export_no_chapter_name）
                 SwitchListTile(
                   dense: true,
-                  title: const Text('不包含章节名'),
+                  title: Text('exclude_chapter_name'.getString(context)),
                   value: noChapterName,
                   contentPadding: EdgeInsets.zero,
                   onChanged: (value) {
@@ -990,7 +992,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                 // 选择文件夹
                 ListTile(
                   leading: const Icon(Icons.folder),
-                  title: const Text('选择导出目录'),
+                  title: Text('select_export_dir'.getString(context)),
                   contentPadding: EdgeInsets.zero,
                   onTap: () async {
                     Navigator.pop(dialogContext);
@@ -999,7 +1001,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       context: context,
                       builder: (context) => FilePickerDialog(
                         mode: HandleFileContract.dir,
-                        title: '选择导出目录',
+                        title: 'select_export_dir'.getString(context),
                         callback: _ExportFilePickerCallback((path) {
                           Navigator.pop(context, path);
                         }),
@@ -1033,11 +1035,11 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                         if (!mounted) return;
                         if (outputPath != null) {
                           messenger.showSnackBar(
-                            SnackBar(content: Text('导出成功: $outputPath')),
+                            SnackBar(content: Text(AppI18n.tFormat('export_success_arg', [outputPath]))),
                           );
                         } else {
                           messenger.showSnackBar(
-                            const SnackBar(content: Text('导出失败')),
+                            SnackBar(content: Text('export_failed'.getString(context))),
                           );
                         }
                       }
@@ -1050,7 +1052,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
           ],
         ),
@@ -1085,7 +1087,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
         context: context,
         builder: (dialogContext) => StatefulBuilder(
           builder: (dialogContext, setDialogState) => AlertDialog(
-            title: const Text('选择章节导出'),
+            title: Text('select_chapter_export'.getString(context)),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1109,13 +1111,13 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       children: [
                         RadioListTile<bool>(
                           dense: true,
-                          title: const Text('全部导出'),
+                          title: Text('export_all'.getString(context)),
                           value: true,
                           contentPadding: EdgeInsets.zero,
                         ),
                         RadioListTile<bool>(
                           dense: true,
-                          title: const Text('选择导出'),
+                          title: Text('select_export'.getString(context)),
                           value: false,
                           contentPadding: EdgeInsets.zero,
                         ),
@@ -1128,8 +1130,8 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     controller: epubSizeController,
                     enabled: !isAllExport,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: '每个EPUB包含章节数',
+                    decoration: InputDecoration(
+                      labelText: 'epub_chapter_count'.getString(context),
                       hintText: '1',
                       isDense: true,
                     ),
@@ -1140,7 +1142,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     controller: scopeController,
                     enabled: !isAllExport,
                     decoration: InputDecoration(
-                      labelText: '章节范围',
+                      labelText: 'chapter_scope'.getString(context),
                       hintText: isAllExport ? '' : '1-5,8,10-18',
                       errorText: scopeError,
                       isDense: true,
@@ -1152,14 +1154,14 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     controller: fileNameController,
                     enabled: !isAllExport,
                     decoration: InputDecoration(
-                      labelText: '文件名规则',
+                      labelText: 'filename_rule'.getString(context),
                       helperText: fileNameHelper,
                       helperMaxLines: 2,
                       isDense: true,
                       suffixIcon: !isAllExport
                           ? IconButton(
                               icon: const Icon(Icons.preview, size: 20),
-                              tooltip: '预览文件名',
+                              tooltip: 'preview_filename'.getString(context),
                               onPressed: () {
                                 // 验证文件名 JS 脚本（对应原项目 verifyExportFileNameJsStr）
                                 final jsStr = fileNameController.text;
@@ -1172,7 +1174,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                                     jsStr,
                                   );
                                   setDialogState(() {
-                                    fileNameHelper = '解析结果: $preview';
+                                    fileNameHelper = AppI18n.tFormat('parse_result_arg', [preview]);
                                   });
                                 } else {
                                   setDialogState(() {
@@ -1190,7 +1192,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '可用变量: name, author, epubIndex',
+                    'available_vars_name_author_epub_index'.getString(context),
                     style: TextStyle(
                       fontSize: 12,
                       color: Theme.of(context).hintColor,
@@ -1202,7 +1204,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('取消'),
+                child: Text('cancel'.getString(context)),
               ),
               TextButton(
                 onPressed: () async {
@@ -1219,17 +1221,17 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       if (!mounted) return;
                       if (outputPath != null) {
                         messenger.showSnackBar(
-                          SnackBar(content: Text('导出成功: $outputPath')),
+                          SnackBar(content: Text(AppI18n.tFormat('export_success_arg', [outputPath]))),
                         );
                       } else {
                         messenger.showSnackBar(
-                          const SnackBar(content: Text('导出失败')),
+                          SnackBar(content: Text('export_failed'.getString(context))),
                         );
                       }
                     } catch (e) {
                       if (!mounted) return;
                       messenger.showSnackBar(
-                        SnackBar(content: Text('导出失败: $e')),
+                        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
                       );
                     }
                     return;
@@ -1239,7 +1241,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                   final epubScope = scopeController.text.trim();
                   if (!verificationField(epubScope)) {
                     setDialogState(() {
-                      scopeError = '请输入正确的范围';
+                      scopeError = 'input_correct_scope'.getString(context);
                     });
                     return;
                   }
@@ -1269,19 +1271,19 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     if (!mounted) return;
                     if (outputPath != null) {
                       messenger.showSnackBar(
-                        SnackBar(content: Text('导出成功: $outputPath')),
+                        SnackBar(content: Text(AppI18n.tFormat('export_success_arg', [outputPath]))),
                       );
                     } else {
                       messenger.showSnackBar(
-                        const SnackBar(content: Text('导出失败')),
+                        SnackBar(content: Text('export_failed'.getString(context))),
                       );
                     }
                   } catch (e) {
                     if (!mounted) return;
-                    messenger.showSnackBar(SnackBar(content: Text('导出失败: $e')));
+                    messenger.showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))));
                   }
                 },
-                child: const Text('确认'),
+                child: Text('confirm'.getString(context)),
               ),
             ],
           ),

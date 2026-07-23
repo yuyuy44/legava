@@ -15,6 +15,8 @@ import 'package:legava_flutter/ui/association/import_replace_rule_dialog.dart';
 import 'package:legava_flutter/ui/qrcode/qrcode_result.dart';
 import 'package:legava_flutter/ui/widget/dialog/text_dialog.dart';
 import 'package:legava_flutter/ui/widget/dialog/import_url_dialog.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'group_manage_dialog.dart';
 import 'replace_rule_adapter.dart';
 import 'replace_rule_view_model.dart';
@@ -82,7 +84,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
           controller: _searchController,
           decoration: InputDecoration(
             // 对应原项目 R.string.replace_purify_search = "替换净化-搜索"
-            hintText: '替换净化-搜索',
+            hintText: 'replace_purify_search'.getString(context),
             border: InputBorder.none,
             hintStyle: TextStyle(
               color: Theme.of(context).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
@@ -96,13 +98,13 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
             _searchKeyword = value.trim();
             if (_searchKeyword.isEmpty) {
               ref.read(replaceRuleViewModelProvider.notifier).loadRules();
-            } else if (_searchKeyword == '已启用') {
+            } else if (_searchKeyword == 'enabled'.getString(context)) {
               // 对应原项目搜索关键字"已启用"过滤
               ref.read(replaceRuleViewModelProvider.notifier).loadEnabledRules();
-            } else if (_searchKeyword == '已禁用') {
+            } else if (_searchKeyword == 'disabled'.getString(context)) {
               // 对应原项目搜索关键字"已禁用"过滤
               ref.read(replaceRuleViewModelProvider.notifier).loadDisabledRules();
-            } else if (_searchKeyword == '未分组') {
+            } else if (_searchKeyword == 'no_group'.getString(context)) {
               ref.read(replaceRuleViewModelProvider.notifier).loadNoGroupRules();
             } else if (_searchKeyword.startsWith('group:')) {
               final group = _searchKeyword.substring(6);
@@ -126,28 +128,28 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
           // 分组过滤菜单（对应原项目 menu_group，showAsAction="always"）
           PopupMenuButton<String>(
             icon: const Icon(Icons.group),
-            tooltip: '分组过滤',
+            tooltip: 'group_filter'.getString(context),
             onSelected: _onGroupSelected,
             itemBuilder: (context) => [
               // 分组管理（对应原项目 menu_group_manage）
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'group_manage',
                 child: Row(
                   children: [
                     Icon(Icons.settings),
                     SizedBox(width: 8),
-                    Text('分组管理'),
+                    Text('group_manage'.getString(context)),
                   ],
                 ),
               ),
               // 无分组（对应原项目 menu_group_null，R.string.no_group = "未分组"）
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'group_null',
                 child: Row(
                   children: [
                     Icon(Icons.folder_off),
                     SizedBox(width: 8),
-                    Text('未分组'),
+                    Text('no_group'.getString(context)),
                   ],
                 ),
               ),
@@ -170,26 +172,26 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
             onSelected: _onMenuSelected,
             itemBuilder: (context) => [
               // 添加替换规则（对应原项目 menu_add_replace_rule，R.string.add_replace_rule = "新建替换"）
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'add',
-                child: Text('新建替换'),
+                child: Text('add_replace_rule'.getString(context)),
               ),
               // 本地导入在前，网络导入在后（对应原项目菜单顺序 menu_import_local -> menu_import_onLine）
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'import_local',
-                child: Text('本地导入'),
+                child: Text('import_local'.getString(context)),
               ), // menu_import_local
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'import_online',
-                child: Text('网络导入'),
+                child: Text('import_on_line'.getString(context)),
               ), // menu_import_onLine
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'import_qr',
-                child: Text('二维码导入'),
+                child: Text('import_by_qr_code'.getString(context)),
               ), // menu_import_qr
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'help',
-                child: Text('帮助'),
+                child: Text('help'.getString(context)),
               ), // menu_help
             ],
           ),
@@ -224,7 +226,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       child: Row(
         children: [
           Text(
-            '已选 ${_selected.length}/${ref.read(replaceRuleViewModelProvider).rules.length}',
+            AppI18n.tFormat('selected_count_total', [_selected.length, ref.read(replaceRuleViewModelProvider).rules.length]),
           ),
           const Spacer(),
           IconButton(icon: const Icon(Icons.select_all), onPressed: _selectAll),
@@ -235,72 +237,72 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
           // 更多选择操作菜单（对应原项目 replace_rule_sel.xml）
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert),
-            tooltip: '选择操作',
+            tooltip: 'select_action'.getString(context),
             onSelected: _onSelectionMenuSelected,
             itemBuilder: (context) => [
               // 启用选中（对应原项目 menu_enable_selection）
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'enable_selection',
                 child: Row(
                   children: [
                     Icon(Icons.check_circle),
                     SizedBox(width: 8),
-                    Text('启用选中'),
+                    Text('enable_selected'.getString(context)),
                   ],
                 ),
               ),
               // 禁用选中（对应原项目 menu_disable_selection）
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'disable_selection',
                 child: Row(
                   children: [
                     Icon(Icons.block),
                     SizedBox(width: 8),
-                    Text('禁用选中'),
+                    Text('disable_selected'.getString(context)),
                   ],
                 ),
               ),
               // 置顶选中（对应原项目 menu_top_sel）
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'top_selection',
                 child: Row(
                   children: [
                     Icon(Icons.vertical_align_top),
                     SizedBox(width: 8),
-                    Text('置顶选中'),
+                    Text('top_selected'.getString(context)),
                   ],
                 ),
               ),
               // 置底选中（对应原项目 menu_bottom_sel）
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'bottom_selection',
                 child: Row(
                   children: [
                     Icon(Icons.vertical_align_bottom),
                     SizedBox(width: 8),
-                    Text('置底选中'),
+                    Text('bottom_selected'.getString(context)),
                   ],
                 ),
               ),
               // 导出选中（对应原项目 menu_export_selection）
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'export_selection',
                 child: Row(
                   children: [
                     Icon(Icons.file_upload),
                     SizedBox(width: 8),
-                    Text('导出选中'),
+                    Text('export_selected'.getString(context)),
                   ],
                 ),
               ),
               // 删除选中（对应原项目 menu_del_selection）
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'del_selection',
                 child: Row(
                   children: [
                     Icon(Icons.delete),
                     SizedBox(width: 8),
-                    Text('删除选中'),
+                    Text('delete_selected'.getString(context)),
                   ],
                 ),
               ),
@@ -374,7 +376,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
 
       case 'group_null':
         // 未分组（对应原项目 searchView.setQuery(getString(R.string.no_group), true)）
-        _searchController.text = '未分组';
+        _searchController.text = 'no_group'.getString(context);
         ref.read(replaceRuleViewModelProvider.notifier).loadNoGroupRules();
         break;
 
@@ -464,9 +466,9 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
   Future<void> _showImportOnlineDialog() async {
     final url = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => const ImportUrlDialog(
-        title: '网络导入',
-        hintText: '输入 URL',
+      builder: (dialogContext) => ImportUrlDialog(
+        title: AppI18n.t('import_on_line'),
+        hintText: AppI18n.t('input_url'),
         cacheKey: 'replaceRuleRecordKey',
       ),
     );
@@ -485,8 +487,8 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
   /// 本地导入文件（对应原项目 ReplaceRuleActivity.importDoc Line 86-90）
   Future<void> _importLocalFile() async {
     // 定义允许的文件类型（对应原项目 allowExtensions = arrayOf("txt", "json")）
-    const XTypeGroup typeGroup = XTypeGroup(
-      label: '替换规则文件',
+    final XTypeGroup typeGroup = XTypeGroup(
+      label: 'replace_rule_file'.getString(context),
       extensions: ['txt', 'json'],
     );
 
@@ -508,7 +510,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('文件选择失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('file_select_failed_arg', [e]))));
     }
   }
 
@@ -526,13 +528,13 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       showDialog(
         context: context,
         builder: (context) =>
-            TextDialog(title: '帮助', content: mdText, mode: TextDialogMode.md),
+            TextDialog(title: 'help'.getString(context), content: mdText, mode: TextDialogMode.md),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('加载帮助文件失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))));
     }
   }
 
@@ -569,16 +571,16 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('提醒'),
-        content: const Text('是否确认删除？'),
+        title: Text(AppI18n.t('draw')),
+        content: Text(AppI18n.t('del_msg')),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('否'),
+            child: Text(AppI18n.t('no')),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('是'),
+            child: Text(AppI18n.t('yes')),
           ),
         ],
       ),
@@ -625,13 +627,13 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('导出成功，路径已复制: ${outputLocation.path}')),
+        SnackBar(content: Text(AppI18n.tFormat('export_success_path_copied_arg', [outputLocation.path]))),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('导出失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))));
     }
   }
 
@@ -649,16 +651,16 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('提醒'),
-        content: Text('是否确认删除？\n${rule.name}'),
+        title: Text('draw'.getString(context)),
+        content: Text(AppI18n.tFormat('confirm_delete_with_name', [rule.name])),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('否'),
+            child: Text('no'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('是'),
+            child: Text('yes'.getString(context)),
           ),
         ],
       ),

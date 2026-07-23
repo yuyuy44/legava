@@ -6,6 +6,8 @@ import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:flutter/services.dart';
 import 'package:legava_flutter/constants/prefer_key.dart';
 import 'package:legava_flutter/data/app_database.dart';
@@ -171,7 +173,7 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                     // 竖排标题"阅读"（对应原项目 tv_title: 49sp, ems="1"）
                     // ems="1" 表示每行只显示一个字符，实现竖排效果
                     Text(
-                      '阅\n读',
+                      'welcome_title'.getString(context),
                       style: TextStyle(
                         fontSize: 49,
                         fontWeight: FontWeight.bold,
@@ -186,7 +188,7 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                     Padding(
                       padding: const EdgeInsets.only(top: 60),
                       child: Text(
-                        '享\n受\n美\n好\n时\n光',
+                        'welcome_subtitle'.getString(context),
                         style: TextStyle(
                           fontSize: 16,
                           color: accentColor,
@@ -220,7 +222,7 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                       TextSpan(
                         children: [
                           TextSpan(
-                            text: '关注公众号',
+                            text: 'follow_official_account'.getString(context),
                             style: TextStyle(
                               fontSize: 14,
                               color: Theme.of(
@@ -229,7 +231,7 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                             ),
                           ),
                           TextSpan(
-                            text: '开源阅读',
+                            text: AppI18n.t('official_account'),
                             style: TextStyle(
                               fontSize: 14,
                               color: accentColor,
@@ -237,11 +239,11 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                             recognizer: TapGestureRecognizer()
                               ..onTap = () {
                                 Clipboard.setData(
-                                  const ClipboardData(text: '开源阅读'),
+                                  ClipboardData(text: AppI18n.t('official_account')),
                                 );
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('已复制公众号名称，请在微信中搜索关注'),
+                                  SnackBar(
+                                    content: Text(AppI18n.t('official_account_copied')),
                                   ),
                                 );
                               },
@@ -251,7 +253,7 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                       textAlign: TextAlign.center,
                     ),
                     Text(
-                      '看文章点广告支持作者',
+                      AppI18n.t('ad_support_author'),
                       style: TextStyle(
                         fontSize: 14,
                         color: Theme.of(

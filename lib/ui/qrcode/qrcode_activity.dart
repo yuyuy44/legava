@@ -2,6 +2,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:legava_flutter/utils/qrcode_utils.dart'; // QRCodeUtils
 import 'qrcode_fragment.dart';
@@ -28,12 +30,12 @@ class _QrCodeActivityState extends State<QrCodeActivity>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('扫描二维码'),
+        title: Text('scan_qr_code'.getString(context)),
         actions: [
           // 从相册选择二维码图片
           IconButton(
             icon: const Icon(Icons.photo_library),
-            tooltip: '从相册选择',
+            tooltip: 'select_from_album'.getString(context),
             onPressed: _chooseFromGallery,
           ),
         ],
@@ -61,14 +63,14 @@ class _QrCodeActivityState extends State<QrCodeActivity>
         // 未识别到二维码
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('未识别到二维码')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('qr_not_recognized'))));
       }
     } catch (e) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('选择图片失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('select_image_failed_format', [e]))));
     }
   }
 

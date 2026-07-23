@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/entities/rss_source.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart';
@@ -105,14 +106,14 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
             itemBuilder: (context) => [
               if (state.rssSource?.loginUrl != null &&
                   state.rssSource!.loginUrl!.isNotEmpty)
-                const PopupMenuItem(value: 'login', child: Text('登录')),
-              const PopupMenuItem(value: 'refresh_sort', child: Text('刷新分类')),
-              const PopupMenuItem(value: 'set_variable', child: Text('设置源变量')),
-              const PopupMenuItem(value: 'edit_source', child: Text('编辑源')),
-              const PopupMenuItem(value: 'switch_layout', child: Text('切换布局')),
-              const PopupMenuItem(value: 'read_record', child: Text('阅读记录')),
+                PopupMenuItem(value: 'login', child: Text('login'.getString(context))),
+              PopupMenuItem(value: 'refresh_sort', child: Text('refresh_sort'.getString(context))),
+              PopupMenuItem(value: 'set_variable', child: Text('set_source_variable'.getString(context))),
+              PopupMenuItem(value: 'edit_source', child: Text('edit_source'.getString(context))),
+              PopupMenuItem(value: 'switch_layout', child: Text('switchLayout'.getString(context))),
+              PopupMenuItem(value: 'read_record', child: Text('read_record'.getString(context))),
               // R.string.clear = "清除"
-              const PopupMenuItem(value: 'clear_articles', child: Text('清除')),
+              PopupMenuItem(value: 'clear_articles', child: Text('clear'.getString(context))),
             ],
           ),
         ],
@@ -165,7 +166,7 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
           if (!mounted) return;
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('源不存在')));
+          ).showSnackBar(SnackBar(content: Text('source_not_exist'.getString(context))));
           return;
         }
 
@@ -177,10 +178,10 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
         showDialog(
           context: context,
           builder: (context) => VariableDialog(
-            title: '设置源变量',
+            title: 'set_source_variable'.getString(context),
             variableKey: rssSource.getKey(),
             variable: variableValue,
-            comment: '源变量可在js中通过source.getVariable()获取',
+            comment: 'source_variable_js_hint'.getString(context),
             callback: _VariableDialogCallbackImpl(rssSource),
           ),
         );
@@ -205,7 +206,7 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
           // 重新初始化数据并更新分类列表
           await notifier.initData(widget.url);
           await _upFragments();
-          messenger.showSnackBar(const SnackBar(content: Text('源已更新')));
+          messenger.showSnackBar(SnackBar(content: Text('source_updated'.getString(context))));
         }
         break;
 

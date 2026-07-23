@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/book_group.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 分组管理状态
 class GroupState {
@@ -47,7 +48,10 @@ class GroupViewModel extends StateNotifier<GroupState> {
 
       state = state.copyWith(groupList: groupList, isLoading: false);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '加载失败: $e');
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('load_failed_arg', [e.toString()]),
+      );
     }
   }
 

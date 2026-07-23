@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:legava_flutter/data/app_database.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 
 /// 分组管理对话框 - 对应原 Android 项目的 GroupManageDialog.kt
 ///
@@ -71,7 +72,7 @@ class _GroupManageDialogState extends State<GroupManageDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('分组管理'),
+      title: Text('group_manage'.getString(context)),
       content: SizedBox(
         width: double.maxFinite,
         child: Column(
@@ -83,8 +84,8 @@ class _GroupManageDialogState extends State<GroupManageDialog> {
                 Expanded(
                   child: TextField(
                     controller: _newGroupNameController,
-                    decoration: const InputDecoration(
-                      labelText: '新分组名称',
+                    decoration: InputDecoration(
+                      labelText: 'new_group_name'.getString(context),
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -138,7 +139,7 @@ class _GroupManageDialogState extends State<GroupManageDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('关闭'),
+          child: Text('close'.getString(context)),
         ),
       ],
     );
@@ -152,18 +153,18 @@ class _GroupManageDialogState extends State<GroupManageDialog> {
       await showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('重命名分组'),
+          title: Text('rename_group'.getString(context)),
           content: TextField(
             controller: controller,
-            decoration: const InputDecoration(
-              labelText: '新名称',
+            decoration: InputDecoration(
+              labelText: 'new_name'.getString(context),
               border: OutlineInputBorder(),
             ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             TextButton(
               onPressed: () {
@@ -173,7 +174,7 @@ class _GroupManageDialogState extends State<GroupManageDialog> {
                 }
                 Navigator.pop(context);
               },
-              child: const Text('确认'),
+              child: Text('confirm'.getString(context)),
             ),
           ],
         ),

@@ -7,7 +7,8 @@ import 'package:legava_flutter/data/entities/book_source.dart';
 import 'package:legava_flutter/data/entities/book_source_part.dart';
 import 'package:legava_flutter/constants/app_log.dart'; // AppLog
 import 'package:legava_flutter/utils/network_utils.dart'; // NetworkUtils.getSubDomainOrNull
-import 'package:path_provider/path_provider.dart'; // getTemporaryDirectory
+import 'package:path_provider/path_provider.dart';
+import 'package:legava_flutter/utils/app_i18n.dart'; // getTemporaryDirectory
 import 'book_source_sort.dart';
 
 /// 书源管理状态
@@ -70,12 +71,12 @@ class BookSourceManageState {
 
 /// 特殊搜索关键字常量（对应原项目 strings.xml 中的 R.string.enabled 等）
 class BookSourceSearchKey {
-  static const String enabled = '已启用';
-  static const String disabled = '已禁用';
-  static const String needLogin = '需要登录';
-  static const String noGroup = '未分组';
-  static const String enabledExplore = '已启用发现';
-  static const String disabledExplore = '已禁用发现';
+  static final String enabled = AppI18n.t('enabled');
+  static final String disabled = AppI18n.t('disabled');
+  static final String needLogin = AppI18n.t('need_login');
+  static final String noGroup = AppI18n.t('no_group');
+  static final String enabledExplore = AppI18n.t('enabled_explore');
+  static final String disabledExplore = AppI18n.t('disabled_explore');
   static const String groupPrefix = 'group:';
 }
 
@@ -141,7 +142,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       },
       onError: (e) {
         if (!mounted) return;
-        state = state.copyWith(isLoading: false, error: '加载书源失败: $e');
+        state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_book_source_failed_arg', [e]));
         AppLog().put('BookSourceManage: 加载书源失败', error: e);
       },
     );

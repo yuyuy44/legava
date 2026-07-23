@@ -5,6 +5,7 @@ import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/search_book.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/models/web_book/web_book.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:collection/collection.dart'; // firstOrNull
 
 /// 封面更换状态
@@ -69,7 +70,7 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
 
   /// 默认封面项（对应原项目 defaultCover by lazy）
   SearchBook get _defaultCover => SearchBook(
-        originName: '默认封面',
+        originName: AppI18n.t('default_cover'),
         name: state.bookName,
         author: state.bookAuthor,
         coverUrl: 'use_default_cover',
@@ -104,7 +105,7 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
         await startSearch();
       }
     } catch (e) {
-      state = state.copyWith(error: '初始化失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('init_failed_arg', [e]));
     }
   }
 
@@ -131,7 +132,7 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
       final sources = await _bookSourceDao.allEnabled;
 
       if (sources.isEmpty) {
-        state = state.copyWith(isSearching: false, error: '没有可用的书源');
+        state = state.copyWith(isSearching: false, error: AppI18n.t('no_available_source'));
         return;
       }
 
@@ -148,7 +149,7 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
         state = state.copyWith(isSearching: false);
       }
     } catch (e) {
-      state = state.copyWith(isSearching: false, error: '搜索失败: $e');
+      state = state.copyWith(isSearching: false, error: AppI18n.tFormat('search_failed_arg', [e]));
     }
   }
 

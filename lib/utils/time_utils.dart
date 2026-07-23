@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 时间工具类 - 对应原 Android 项目的 TimeUtils.kt
 class TimeUtils {
@@ -18,22 +19,22 @@ class TimeUtils {
       // 如果没有时间部分
       if (date.hour == 0 && date.minute == 0) {
         if (diffDays == 0) {
-          return '今天';
+          return AppI18n.t('today');
         } else if (diffDays == 1) {
-          return '昨天';
+          return AppI18n.t('yesterday');
         } else {
           return DateFormat('yyyy-MM-dd').format(date);
         }
       }
-      
+
       if (diffSeconds < 60) {
-        return '$diffSeconds秒前';
+        return AppI18n.t('seconds_ago').replaceAll('%s', '$diffSeconds');
       } else if (diffMinutes < 60) {
-        return '$diffMinutes分钟前';
+        return AppI18n.t('minutes_ago').replaceAll('%s', '$diffMinutes');
       } else if (diffHours < 24) {
-        return '$diffHours小时前';
+        return AppI18n.t('hours_ago').replaceAll('%s', '$diffHours');
       } else if (diffDays < 2) {
-        return '昨天';
+        return AppI18n.t('yesterday');
       } else {
         return DateFormat('yyyy-MM-dd').format(date);
       }
@@ -96,13 +97,13 @@ class TimeUtils {
     final diff = now.difference(date);
     
     if (diff.inSeconds < 60) {
-      return '刚刚';
+      return AppI18n.t('just_now');
     } else if (diff.inMinutes < 60) {
-      return '${diff.inMinutes}分钟前';
+      return AppI18n.t('minutes_ago').replaceAll('%s', '${diff.inMinutes}');
     } else if (diff.inHours < 24) {
-      return '${diff.inHours}小时前';
+      return AppI18n.t('hours_ago').replaceAll('%s', '${diff.inHours}');
     } else if (diff.inDays < 7) {
-      return '${diff.inDays}天前';
+      return AppI18n.t('days_ago').replaceAll('%s', '${diff.inDays}');
     } else {
       return DateFormat('yyyy-MM-dd').format(date);
     }
@@ -135,8 +136,16 @@ class TimeUtils {
   /// 获取星期几
   static String getWeekday(int timestamp) {
     final date = DateTime.fromMillisecondsSinceEpoch(timestamp);
-    const weekdays = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
-    return weekdays[date.weekday - 1];
+    const weekdays = [
+      'weekday_monday',
+      'weekday_tuesday',
+      'weekday_wednesday',
+      'weekday_thursday',
+      'weekday_friday',
+      'weekday_saturday',
+      'weekday_sunday',
+    ];
+    return AppI18n.t(weekdays[date.weekday - 1]);
   }
 
   /// 解析日期字符串

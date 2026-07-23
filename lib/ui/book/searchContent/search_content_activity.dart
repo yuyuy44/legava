@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/constants/event_bus.dart' as event_bus;
 import 'package:legava_flutter/data/entities/book.dart';
 import 'package:legava_flutter/data/entities/book_chapter.dart';
 import 'package:legava_flutter/ui/widget/popup_action.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/event_bus_extensions.dart';
 import 'search_content_view_model.dart';
 import 'search_result.dart';
@@ -84,7 +86,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('全文搜索'),
+        title: Text('search_content'.getString(context)),
         actions: [
           // 替换开关菜单项（对应原项目 content_search.xml menu_enable_replace，checkable）
           PopupMenuButton<String>(
@@ -99,7 +101,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
               AccentCheckedPopupMenuItem<String>(
                 value: 'enable_replace',
                 checked: replaceEnabled,
-                label: '替换',
+                label: 'replace'.getString(context),
               ),
             ],
           ),
@@ -113,7 +115,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
             child: TextField(
               controller: _searchController,
               decoration: InputDecoration(
-                hintText: '输入搜索关键词',
+                hintText: 'input_search_keyword'.getString(context),
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -122,7 +124,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                     if (isLoading)
                       IconButton(
                         icon: const Icon(Icons.stop_circle),
-                        tooltip: '停止搜索',
+                        tooltip: 'stop_search'.getString(context),
                         onPressed: () {
                           ref
                               .read(searchContentViewModelProvider.notifier)
@@ -175,14 +177,14 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                   if (pIsLoading)
                     Expanded(
                       child: Text(
-                        '搜索中 $searchedChapters/$totalChapters 章...',
+                        AppI18n.tFormat('searching_chapters_arg', [searchedChapters, totalChapters]),
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
                     ),
                   if (searchCancelled)
                     Expanded(
                       child: Text(
-                        '搜索已取消',
+                        'search_cancelled'.getString(context),
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           color: Colors.orange,
                         ),
@@ -191,7 +193,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                   if (!pIsLoading && !searchCancelled && searchResultCounts > 0)
                     Expanded(
                       child: Text(
-                        '找到 $searchResultCounts 个结果',
+                        AppI18n.tFormat('found_result_count_arg', [searchResultCounts]),
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
                     ),
@@ -233,7 +235,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text('错误: $error'),
+                      Text(AppI18n.tFormat('error_arg', [error])),
                       const SizedBox(height: 16),
                       ElevatedButton(
                         onPressed: () {
@@ -241,7 +243,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                               .read(searchContentViewModelProvider.notifier)
                               .initBook(widget.bookUrl);
                         },
-                        child: const Text('重试'),
+                        child: Text('retry'.getString(context)),
                       ),
                     ],
                   ),
@@ -250,7 +252,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
               if (searchResults.isEmpty) {
                 return Center(
                   child: Text(
-                    searchCancelled ? '搜索已取消' : '暂无搜索结果',
+                    searchCancelled ? 'search_cancelled'.getString(context) : 'no_search_results'.getString(context),
                   ),
                 );
               }
@@ -291,7 +293,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                   );
                   return Expanded(
                     child: Text(
-                      '搜索结果: $searchResultCounts',
+                      AppI18n.tFormat('search_result_count_arg', [searchResultCounts]),
                       style: const TextStyle(fontSize: 12),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -305,7 +307,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                   height: 36,
                   child: IconButton(
                     icon: const Icon(Icons.arrow_drop_up),
-                    tooltip: '跳到顶部',
+                    tooltip: 'jump_to_top'.getString(context),
                     padding: EdgeInsets.zero,
                     onPressed: () {
                       if (_scrollController.hasClients) {
@@ -324,7 +326,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                   height: 36,
                   child: IconButton(
                     icon: const Icon(Icons.arrow_drop_down),
-                    tooltip: '跳到底部',
+                    tooltip: 'jump_to_bottom'.getString(context),
                     padding: EdgeInsets.zero,
                     onPressed: () {
                       if (_scrollController.hasClients) {

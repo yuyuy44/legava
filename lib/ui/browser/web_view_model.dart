@@ -8,6 +8,7 @@ import 'package:legava_flutter/data/app_database.dart';
 import 'package:http/http.dart' as http;
 import 'package:legava_flutter/utils/a_cache.dart';
 import 'package:legava_flutter/constants/app_const.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// WebView 状态
 class WebViewState {
@@ -140,7 +141,7 @@ class WebViewModel extends StateNotifier<WebViewState> {
       await file.writeAsBytes(byteArray);
 
       // 4. 成功提示（对应原项目 Line 82）
-      onSuccess('保存成功');
+      onSuccess(AppI18n.t('save_success'));
     } catch (e) {
       // 5. 错误提示（对应原项目 Line 79-80）
       // 清除缓存（对应原项目 Line 79）
@@ -150,7 +151,7 @@ class WebViewModel extends StateNotifier<WebViewState> {
       } catch (cacheError) {
         // 原项目无 AppLog 调用
       }
-      onError('保存图片失败: $e');
+      onError(AppI18n.tFormat('save_image_failed_short_format', [e]));
     }
   }
 

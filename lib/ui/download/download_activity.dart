@@ -4,7 +4,9 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/models/download_view_model.dart';
 import 'package:legava_flutter/services/download_service.dart';
 
@@ -24,14 +26,14 @@ class _DownloadActivityState extends ConsumerState<DownloadActivity> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('下载管理'),
+        title: Text('download_manage'.getString(context)),
         actions: [
           // 清除已完成任务
           if (downloadState.completedIds.isNotEmpty ||
               downloadState.failedIds.isNotEmpty)
             IconButton(
               icon: const Icon(Icons.cleaning_services),
-              tooltip: '清除已完成',
+              tooltip: 'clear_finished'.getString(context),
               onPressed: () {
                 ref.read(downloadViewModelProvider.notifier).clearCompleted();
               },
@@ -50,7 +52,7 @@ class _DownloadActivityState extends ConsumerState<DownloadActivity> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    '暂无下载任务',
+                    'no_download_task'.getString(context),
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                           color: Theme.of(context).disabledColor,
                         ),
@@ -156,21 +158,21 @@ class _DownloadTaskItem extends StatelessWidget {
             if (isDownloading || isWaiting)
               IconButton(
                 icon: const Icon(Icons.stop),
-                tooltip: '取消下载',
+                tooltip: 'download_cancel'.getString(context),
                 onPressed: onCancel,
               ),
             // 已完成：显示打开按钮
             if (isCompleted)
               IconButton(
                 icon: const Icon(Icons.open_in_new),
-                tooltip: '打开文件',
+                tooltip: 'open_file'.getString(context),
                 onPressed: onOpen,
               ),
             // 失败：显示删除按钮
             if (isFailed)
               IconButton(
                 icon: const Icon(Icons.delete_outline),
-                tooltip: '移除',
+                tooltip: 'remove'.getString(context),
                 onPressed: onRemove,
               ),
           ],
@@ -183,17 +185,17 @@ class _DownloadTaskItem extends StatelessWidget {
   String _getStatusText() {
     switch (task.status) {
       case DownloadStatus.waiting:
-        return '等待中...';
+        return AppI18n.t('waiting_dots');
       case DownloadStatus.downloading:
         return '${task.progressText}  ${task.formattedDownloadedSize} / ${task.formattedTotalSize}';
       case DownloadStatus.completed:
-        return '已完成  ${task.formattedTotalSize}';
+        return AppI18n.tFormat('download_completed_format', [task.formattedTotalSize]);
       case DownloadStatus.failed:
-        return '下载失败${task.error != null ? ': ${task.error}' : ''}';
+        return '${AppI18n.t('download_failed')}${task.error != null ? ': ${task.error}' : ''}';
       case DownloadStatus.paused:
-        return '已暂停  ${task.progressText}';
+        return AppI18n.tFormat('download_paused_format', [task.progressText]);
       case DownloadStatus.cancelled:
-        return '已取消';
+        return AppI18n.t('cancelled');
     }
   }
 }

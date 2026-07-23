@@ -16,6 +16,7 @@ import '../../models/read_book.dart'; // ReadBookNotifier
 import '../../models/read_manga.dart'; // ReadMangaNotifier
 import '../cache_manager.dart';
 import '../config/source_config.dart';
+import '../../utils/app_i18n.dart'; // AppI18n
 import '../../utils/encoder_utils.dart';
 
 /// 源帮助类
@@ -101,7 +102,9 @@ class SourceHelp {
     // 处理 18+ 网站
     if (blockedSources.isNotEmpty && on18PlusDetected != null) {
       for (final source in blockedSources) {
-        on18PlusDetected('${source.bookSourceName}是18+网址,禁止导入.');
+        on18PlusDetected(
+          AppI18n.tFormat('source_is_18_plus_arg', [source.bookSourceName]),
+        );
       }
     }
 
@@ -145,7 +148,9 @@ class SourceHelp {
     // 处理 18+ 网站
     if (blockedSources.isNotEmpty && on18PlusDetected != null) {
       for (final source in blockedSources) {
-        on18PlusDetected('${source.sourceName}是18+网址,禁止导入.');
+        on18PlusDetected(
+          AppI18n.tFormat('source_is_18_plus_arg', [source.sourceName]),
+        );
       }
     }
 

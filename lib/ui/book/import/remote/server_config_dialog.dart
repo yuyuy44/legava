@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/entities/server.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'server_config_view_model.dart';
 
 /// 服务器配置对话框 - 对应原 Android 项目的 ServerConfigDialog
@@ -46,7 +48,7 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
     final state = ref.watch(serverConfigProvider(widget.serverId));
 
     return AlertDialog(
-      title: const Text('服务器配置'),
+      title: Text('server_config'.getString(context)),
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -56,13 +58,13 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
               // 服务器名称
               TextFormField(
                 controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: '服务器名称',
+                decoration: InputDecoration(
+                  labelText: 'server_name'.getString(context),
                   border: OutlineInputBorder(),
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return '请输入服务器名称';
+                    return 'please_input_server_name'.getString(context);
                   }
                   return null;
                 },
@@ -72,8 +74,8 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
               // 服务器类型（目前只支持 WebDAV）
               DropdownButtonFormField<int>(
                 initialValue: 0, // Server.TYPE.WEBDAV
-                decoration: const InputDecoration(
-                  labelText: '服务器类型',
+                decoration: InputDecoration(
+                  labelText: 'server_type'.getString(context),
                   border: OutlineInputBorder(),
                 ),
                 items: const [
@@ -86,14 +88,14 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
               // WebDAV URL
               TextFormField(
                 controller: _urlController,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'URL',
                   hintText: 'https://example.com/webdav',
                   border: OutlineInputBorder(),
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return '请输入 URL';
+                    return 'please_input_url'.getString(context);
                   }
                   return null;
                 },
@@ -103,8 +105,8 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
               // 用户名
               TextFormField(
                 controller: _usernameController,
-                decoration: const InputDecoration(
-                  labelText: '用户名',
+                decoration: InputDecoration(
+                  labelText: 'username'.getString(context),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -113,8 +115,8 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
               // 密码
               TextFormField(
                 controller: _passwordController,
-                decoration: const InputDecoration(
-                  labelText: '密码',
+                decoration: InputDecoration(
+                  labelText: 'password'.getString(context),
                   border: OutlineInputBorder(),
                 ),
                 obscureText: true,
@@ -126,7 +128,7 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+          child: Text('cancel'.getString(context)),
         ),
         ElevatedButton(
           onPressed: state.isLoading ? null : _save,
@@ -136,7 +138,7 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
                   height: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('保存'),
+              : Text('action_save'.getString(context)),
         ),
       ],
     );
@@ -172,7 +174,9 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('保存失败: $e')));
+      ).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('save_failed_arg', [e]))),
+      );
     }
   }
 }

@@ -6,6 +6,7 @@ import 'package:legava_flutter/constants/app_log.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/search_book.dart';
 import 'package:legava_flutter/models/web_book/web_book.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 加载更多状态（对应原项目 LoadMoreView 状态）
 enum LoadMoreStatus { loading, noMore, error, hasMore }
@@ -144,7 +145,7 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
     if (_bookSource == null) {
       _bookSource = await _bookSourceDao.getBookSource(sourceUrl);
       if (_bookSource == null) {
-        state = state.copyWith(error: '书源不存在');
+        state = state.copyWith(error: AppI18n.t('source_not_exists'));
         return;
       }
     }
@@ -170,7 +171,7 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
     final bookSource = _bookSource;
 
     if (sourceUrl == null || exploreUrl == null || bookSource == null) {
-      state = state.copyWith(error: '书源或发现 URL 为空');
+      state = state.copyWith(error: AppI18n.t('source_or_explore_url_empty'));
       return;
     }
 

@@ -30,6 +30,7 @@ import 'mobi_file.dart'; // MobiFile解析器
 import 'umd_file.dart'; // UmdFile解析器
 import '../../utils/md5_utils.dart'; // MD5Utils
 import '../../utils/file_utils.dart'; // FileUtils
+import '../../utils/app_i18n.dart'; // AppI18n
 // BaseLocalBookParse接口
 
 /// LocalBook 工具类（静态方法）
@@ -122,7 +123,7 @@ class LocalBookUtils {
       for (int i = 0; i < chapters.length; i++) {
         chapters[i].index = i;
         if (chapters[i].title.isEmpty) {
-          chapters[i].title = '无标题章节';
+          chapters[i].title = AppI18n.t('untitled_chapter');
         }
       }
 
@@ -440,12 +441,12 @@ class LocalBookUtils {
       // 1. 获取文件信息（对应原项目 Line 234-238）
       final file = File(filePath);
       if (!await file.exists()) {
-        throw Exception('文件不存在: $filePath');
+        throw Exception(AppI18n.tFormat('file_not_exists', [filePath]));
       }
 
       final stat = await file.stat();
       if (stat.size == 0) {
-        throw Exception('文件为空');
+        throw Exception(AppI18n.t('file_is_empty'));
       }
 
       final fileName = path.basename(filePath);
@@ -741,7 +742,7 @@ class LocalBookUtils {
       final bytes = base64Decode(base64Str);
       inputStream = Stream.value(bytes);
     } else {
-      throw Exception('在线导入书籍支持http/https/DataURL');
+      throw Exception(AppI18n.t('online_import_support'));
     }
 
     return saveBookFile(inputStream, fileName);
@@ -771,13 +772,13 @@ class LocalBookUtils {
       final defaultBookTreeUri = AppConfig.instance.prefs
           .getString('defaultBookTreeUri');
       if (defaultBookTreeUri == null || defaultBookTreeUri.isEmpty) {
-        throw Exception('没有设置书籍保存位置!');
+        throw Exception(AppI18n.t('no_books_dir'));
       }
 
       // 获取 WebDAV 管理器（对应原项目 Line 485-489）
       final bookWebDav = AppWebDav().defaultBookWebDav;
       if (bookWebDav == null) {
-        throw Exception('WebDAV 未初始化');
+        throw Exception(AppI18n.t('webdav_not_initialized'));
       }
 
       // 下载文件（对应原项目 Line 491-493）
@@ -858,7 +859,7 @@ class LocalBookUtils {
     );
 
     if (files.isEmpty) {
-      throw Exception('不支持的压缩文件或压缩包为空');
+      throw Exception(AppI18n.t('unsupported_archive_or_empty'));
     }
 
     final books = <Book>[];
@@ -937,7 +938,7 @@ class LocalBookUtils {
 
     // 4. 所有方式均失败，抛出异常（对应原项目 throw FileNotFoundException）
     book.removeLocalUriCache();
-    throw FileSystemException('${uri.path} 文件不存在');
+    throw FileSystemException(AppI18n.tFormat('file_not_exists_path', [uri.path]));
   }
 
   /// 获取封面缓存路径（对应原项目 LocalBook.getCoverPath Line 205-215）
@@ -1035,7 +1036,7 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
   /// 导入单个文件
   Future<Book?> importFile(String filePath) async {
     if (!await File(filePath).exists()) {
-      state = state.copyWith(error: '文件不存在: $filePath');
+      state = state.copyWith(error: AppI18n.tFormat('file_not_exists', [filePath]));
       return null;
     }
 
@@ -1061,7 +1062,7 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
           book = await _importUmdFile(filePath);
           break;
         default:
-          throw Exception('不支持的文件格式: $extension');
+          throw Exception(AppI18n.tFormat('unsupported_file_format', [extension]));
       }
 
       return book;
@@ -1135,7 +1136,7 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
       origin: BookType.localTag,
       originName: fileName,
       name: fileName,
-      author: '未知作者',
+      author: AppI18n.t('unknown_author'),
       type: BookType.text | BookType.local,
       coverUrl: null,
       intro: null,
@@ -1167,7 +1168,7 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
       origin: BookType.localTag,
       originName: fileName,
       name: tempBook.name.isNotEmpty ? tempBook.name : fileName,
-      author: tempBook.author.isNotEmpty ? tempBook.author : '未知作者',
+      author: tempBook.author.isNotEmpty ? tempBook.author : AppI18n.t('unknown_author'),
       type: BookType.text | BookType.local,
       coverUrl: tempBook.coverUrl,
       intro: tempBook.intro,
@@ -1198,7 +1199,7 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
       origin: BookType.localTag,
       originName: fileName,
       name: tempBook.name.isNotEmpty ? tempBook.name : fileName,
-      author: tempBook.author.isNotEmpty ? tempBook.author : '未知作者',
+      author: tempBook.author.isNotEmpty ? tempBook.author : AppI18n.t('unknown_author'),
       type: BookType.image | BookType.local, // PDF作为图片类型处理
       coverUrl: tempBook.coverUrl, // 使用 PdfFile 提取的封面
       intro: tempBook.intro,
@@ -1230,7 +1231,7 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
       origin: BookType.localTag,
       originName: fileName,
       name: tempBook.name.isNotEmpty ? tempBook.name : fileName,
-      author: tempBook.author.isNotEmpty ? tempBook.author : '未知作者',
+      author: tempBook.author.isNotEmpty ? tempBook.author : AppI18n.t('unknown_author'),
       type: BookType.text | BookType.local,
       coverUrl: tempBook.coverUrl, // 使用 MobiFile 提取的封面
       intro: tempBook.intro,
@@ -1262,7 +1263,7 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
       origin: BookType.localTag,
       originName: fileName,
       name: tempBook.name.isNotEmpty ? tempBook.name : fileName,
-      author: tempBook.author.isNotEmpty ? tempBook.author : '未知作者',
+      author: tempBook.author.isNotEmpty ? tempBook.author : AppI18n.t('unknown_author'),
       type: BookType.text | BookType.local,
       coverUrl: tempBook.coverUrl, // 使用 UmdFile 提取的封面
       intro: tempBook.intro,
@@ -1279,14 +1280,14 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
     try {
       final archiveFile = File(archivePath);
       if (!archiveFile.existsSync()) {
-        state = state.copyWith(error: '压缩包文件不存在');
+        state = state.copyWith(error: AppI18n.t('archive_not_exists'));
         return [];
       }
 
       // 检查是否为支持的压缩格式
       final fileName = path.basename(archivePath).toLowerCase();
       if (!_isArchive(fileName)) {
-        state = state.copyWith(error: '不支持的压缩格式');
+        state = state.copyWith(error: AppI18n.t('unsupported_archive_format'));
         return [];
       }
 
@@ -1300,7 +1301,7 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
       final extractedFiles = await _extractArchive(archiveFile, tempDir.path);
 
       if (extractedFiles.isEmpty) {
-        state = state.copyWith(importingFiles: [], error: '压缩包中没有找到电子书文件');
+        state = state.copyWith(importingFiles: [], error: AppI18n.t('no_ebook_in_archive'));
         return [];
       }
 
@@ -1331,7 +1332,7 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
 
       return books;
     } catch (e) {
-      state = state.copyWith(importingFiles: [], error: '从压缩包导入失败: $e');
+      state = state.copyWith(importingFiles: [], error: AppI18n.tFormat('import_from_archive_failed', [e]));
       return [];
     }
   }

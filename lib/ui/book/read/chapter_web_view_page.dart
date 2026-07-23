@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava_flutter/constants/app_log.dart';
 import 'package:legava_flutter/helpers/http/cookie_store.dart';
@@ -82,7 +83,7 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title ?? '章节内容'),
+        title: Text(widget.title ?? 'chapter_content'.getString(context)),
         actions: [
           // 刷新按钮
           IconButton(

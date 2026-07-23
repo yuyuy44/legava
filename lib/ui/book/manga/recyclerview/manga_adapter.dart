@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../entities/base_manga_page.dart';
 import '../entities/reader_loading.dart';
 import '../entities/epaper_transformation.dart';
@@ -368,12 +369,15 @@ class _RetryableMangaImageState extends State<_RetryableMangaImage> {
               const SizedBox(height: 8),
               if (_retryCount < MangaAdapter.maxRetryCount)
                 Text(
-                  '加载失败，重试中... (${_retryCount + 1}/${MangaAdapter.maxRetryCount})',
+                  AppI18n.tFormat('load_failed_retrying_arg', [
+                    _retryCount + 1,
+                    MangaAdapter.maxRetryCount,
+                  ]),
                   style: TextStyle(color: Colors.grey[600], fontSize: 14),
                 )
               else
                 Text(
-                  '加载失败',
+                  AppI18n.t('load_failed'),
                   style: TextStyle(color: Colors.grey[600]),
                 ),
             ],

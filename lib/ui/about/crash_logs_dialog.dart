@@ -10,8 +10,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../../helpers/config/app_config.dart';
 
 /// 崩溃日志文件信息
@@ -200,13 +202,13 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('已清空崩溃日志')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('crash_logs_cleared'))));
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('清空失败: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('clear_failed_arg', [e]))));
       }
     }
   }
@@ -273,7 +275,7 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('文件不存在')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.t('file_not_exists'))));
         }
         return;
       }
@@ -293,7 +295,7 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('关闭'),
+                child: Text('close'.getString(context)),
               ),
             ],
           ),
@@ -303,7 +305,7 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('读取失败: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('read_failed_arg', [e]))));
       }
     }
   }
@@ -311,14 +313,14 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('崩溃日志'),
+      title: Text('crash_log'.getString(context)),
       content: SizedBox(
         width: double.maxFinite,
         height: 400,
         child: _isLoading
             ? const Center(child: CircularProgressIndicator())
             : _crashLogs.isEmpty
-            ? const Center(child: Text('暂无崩溃日志'))
+            ? Center(child: Text('no_crash_logs'.getString(context)))
             : ListView.builder(
                 itemCount: _crashLogs.length,
                 itemBuilder: (context, index) {
@@ -335,11 +337,11 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
       actions: [
         TextButton(
           onPressed: _crashLogs.isEmpty ? null : _clearCrashLogs,
-          child: const Text('清空'),
+          child: Text('clear_all'.getString(context)),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('关闭'),
+          child: Text('close'.getString(context)),
         ),
       ],
     );

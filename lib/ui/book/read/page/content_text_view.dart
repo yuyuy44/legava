@@ -17,6 +17,7 @@ import 'package:legava_flutter/helpers/book/book_help.dart'; // BookHelp
 import 'package:legava_flutter/helpers/paint_pool.dart'; // PaintPool
 import 'package:legava_flutter/models/image_provider.dart'; // ImageProviderManager
 import 'package:legava_flutter/ui/widget/dialog/photo_dialog.dart'; // PhotoDialog
+import 'package:legava_flutter/utils/app_i18n.dart';
 // ReadBook
 import 'package:legava_flutter/data/entities/bookmark.dart'; // Bookmark
 import 'package:legava_flutter/data/entities/book.dart'; // Book
@@ -1345,9 +1346,9 @@ class _ContentTextViewPainter extends CustomPainter {
 
       // 绘制占位符文本
       final textPainter = TextPainter(
-        text: const TextSpan(
-          text: '[图片]',
-          style: TextStyle(fontSize: 12.0, color: Colors.grey),
+        text: TextSpan(
+          text: AppI18n.t('image_placeholder'),
+          style: const TextStyle(fontSize: 12.0, color: Colors.grey),
         ),
         textDirection: TextDirection.ltr,
       );

@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/http_tts.dart';
+import 'package:legava_flutter/utils/app_i18n.dart'; // AppI18n
 import '../constants/app_log.dart';
 import '../helpers/config/app_config.dart';
 import '../services/tts_read_aloud_service.dart';
@@ -305,7 +306,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
       event_bus.postEvent(event_bus.EventBus.aloudState, 1);
     } catch (e) {
-      state = state.copyWith(isSpeaking: false, error: '开始朗读失败: $e');
+      state = state.copyWith(isSpeaking: false, error: AppI18n.tFormat('start_aloud_failed', [e]));
       AppLog().put('启动朗读服务出错\n$e', error: e);
     }
   }
@@ -343,7 +344,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
       event_bus.postEvent(event_bus.EventBus.aloudState, 2); // Status.STOP
     } catch (e) {
-      state = state.copyWith(error: '停止朗读失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('stop_aloud_failed', [e]));
     }
   }
 
@@ -369,7 +370,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
         isSpeaking: false,
       );
     } catch (e) {
-      state = state.copyWith(error: '更新朗读引擎失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('update_read_aloud_engine_failed', [e]));
     }
   }
 
@@ -385,7 +386,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
       event_bus.postEvent(event_bus.EventBus.aloudState, 3); // Status.PAUSE
     } catch (e) {
-      state = state.copyWith(error: '暂停朗读失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('pause_aloud_failed', [e]));
     }
   }
 
@@ -401,7 +402,9 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
       event_bus.postEvent(event_bus.EventBus.aloudState, 1); // Status.PLAY
     } catch (e) {
-      state = state.copyWith(error: '恢复朗读失败: $e');
+      state = state.copyWith(
+        error: AppI18n.tFormat('resume_read_aloud_failed', [e]),
+      );
     }
   }
 
@@ -424,7 +427,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
       state = state.copyWith(paragraphIndex: state.paragraphIndex + 1);
     } catch (e) {
-      state = state.copyWith(error: '下一段落失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('next_paragraph_failed', [e]));
     }
   }
 
@@ -440,7 +443,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
       state = state.copyWith(paragraphIndex: state.paragraphIndex - 1);
     } catch (e) {
-      state = state.copyWith(error: '上一段落失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('prev_paragraph_failed', [e]));
     }
   }
 
@@ -457,7 +460,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
   /// 调整语速（对应原项目 ReadAloud.upTtsSpeechRate Line 120-126）
   Future<void> adjustSpeechRate(double rate) async {
     if (rate < 0.5 || rate > 3.0) {
-      state = state.copyWith(error: '语速范围为 0.5 - 3.0');
+      state = state.copyWith(error: AppI18n.t('speech_rate_range'));
       return;
     }
 
@@ -467,14 +470,14 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
       final controller = _getReadAloudController();
       await controller.upSpeechRate();
     } catch (e) {
-      state = state.copyWith(error: '调整语速失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('adjust_speech_rate_failed', [e]));
     }
   }
 
   /// 调整音调
   void adjustPitch(double pitch) {
     if (pitch < 0.5 || pitch > 2.0) {
-      state = state.copyWith(error: '音调范围为 0.5 - 2.0');
+      state = state.copyWith(error: AppI18n.t('pitch_range'));
       return;
     }
 
@@ -487,7 +490,9 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
       }
       // HTTP TTS 不支持音调调整
     } catch (e) {
-      state = state.copyWith(error: '调整音调失败: $e');
+      state = state.copyWith(
+        error: AppI18n.tFormat('adjust_pitch_failed', [e]),
+      );
     }
   }
 
@@ -505,7 +510,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
       final controller = _getReadAloudController();
       controller.setTimer(minute);
     } catch (e) {
-      state = state.copyWith(error: '设置定时关闭失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('set_auto_stop_failed', [e]));
     }
   }
 

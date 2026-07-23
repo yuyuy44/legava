@@ -3,6 +3,10 @@
 /// 以二进制位来区分，可能一本书籍包含多个类型
 /// 每一位代表一个类型，数值为2的n次方
 /// 数值>=8和老版本类型区分开
+library;
+
+import 'package:legava_flutter/utils/app_i18n.dart';
+
 class BookType {
   /// 8 文本
   static const int text = 8;
@@ -59,23 +63,23 @@ class BookType {
   static String getTypeName(int type) {
     switch (type) {
       case text:
-        return '文本';
+        return AppI18n.t('text_type');
       case updateError:
-        return '更新失败';
+        return AppI18n.t('update_book_fail');
       case audio:
-        return '音频';
+        return AppI18n.t('audio');
       case image:
-        return '图片';
+        return AppI18n.t('image_type');
       case webFile:
-        return '网络文件';
+        return AppI18n.t('network_file');
       case local:
-        return '本地';
+        return AppI18n.t('local');
       case archive:
-        return '压缩包';
+        return AppI18n.t('archive');
       case notShelf:
-        return '临时书籍';
+        return AppI18n.t('temp_book');
       default:
-        return '未知类型';
+        return AppI18n.t('unknown_type');
     }
   }
 }

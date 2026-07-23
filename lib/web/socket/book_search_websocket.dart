@@ -9,6 +9,7 @@ import '../../data/entities/search_book.dart'; // SearchBook
 import '../../helpers/config/app_config.dart'; // AppConfig
 import '../../models/web_book/search_model.dart'; // SearchModel, SearchModelNotifier
 import '../../ui/book/search/search_scope.dart'; // SearchScope
+import '../../utils/app_i18n.dart';
 
 class BookSearchWebSocket {
   final WebSocket webSocket;
@@ -45,7 +46,7 @@ class BookSearchWebSocket {
           if (message == 'ping' || message == 'pong') return;
 
           if (!_isJson(message)) {
-            webSocket.add('数据必须为Json格式');
+            webSocket.add(AppI18n.t('data_must_be_json'));
             webSocket.close(1000, 'Search finish');
             return;
           }
@@ -54,7 +55,7 @@ class BookSearchWebSocket {
           final key = data['key'] as String?;
 
           if (key == null || key.isEmpty) {
-            webSocket.add('关键词不能为空');
+            webSocket.add(AppI18n.t('keyword_can_not_be_empty'));
             webSocket.close(1000, _searchFinish);
             return;
           }
@@ -63,7 +64,7 @@ class BookSearchWebSocket {
           // 需要获取 SearchScope 和 BookSourcePart 列表
           await _startSearch(key);
         } catch (e) {
-          webSocket.add('搜索错误: $e');
+          webSocket.add(AppI18n.tFormat('search_error', [e]));
           webSocket.close(1000, 'Search finish');
         }
       },
@@ -103,7 +104,7 @@ class BookSearchWebSocket {
       final sources = await searchScope.getBookSourceParts();
 
       if (sources.isEmpty) {
-        webSocket.add('启用书源为空');
+        webSocket.add(AppI18n.t('enabled_source_empty'));
         webSocket.close(1000, _searchFinish);
         return;
       }
@@ -114,7 +115,7 @@ class BookSearchWebSocket {
       // 注意：搜索结果会通过 onSearchSuccess 回调发送
       // 搜索完成后会自动关闭连接（在 onSearchFinish 中）
     } catch (e) {
-      webSocket.add('搜索错误: $e');
+      webSocket.add(AppI18n.tFormat('search_error', [e]));
       webSocket.close(1000, _searchFinish);
     }
   }
@@ -128,7 +129,7 @@ class BookSearchWebSocket {
       );
       webSocket.add(jsonData);
     } catch (e) {
-      webSocket.add('序列化错误: $e');
+      webSocket.add(AppI18n.tFormat('serialize_error', [e]));
     }
   }
 }

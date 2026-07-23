@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:legava_flutter/constants/event_bus.dart';
@@ -12,6 +13,7 @@ import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/helpers/config/read_book_config.dart';
 import 'package:legava_flutter/helpers/http/http_helper.dart';
 import 'package:legava_flutter/helpers/default_data.dart';
+import 'package:legava_flutter/utils/app_i18n.dart'; // AppI18n
 import 'package:legava_flutter/utils/color_utils.dart';
 import 'package:legava_flutter/utils/md5_utils.dart';
 import 'package:legava_flutter/utils/zip_utils.dart';
@@ -351,7 +353,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
                       children: [
                         Flexible(
                           child: Text(
-                            _config.name.isEmpty ? '未命名' : _config.name,
+                            _config.name.isEmpty ? 'unnamed'.getString(context) : _config.name,
                             style: TextStyle(
                               color: textColor,
                               fontSize: 16,
@@ -373,7 +375,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
             onPressed: _importConfig,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-            tooltip: '导入配置',
+            tooltip: 'import_config'.getString(context),
           ),
           // 导出配置（对应原项目 ivExport）
           IconButton(
@@ -381,7 +383,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
             onPressed: _exportConfig,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-            tooltip: '导出配置',
+            tooltip: 'export_config'.getString(context),
           ),
           // 删除配置（对应原项目 ivDelete）
           IconButton(
@@ -389,7 +391,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
             onPressed: _deleteConfig,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-            tooltip: '删除配置',
+            tooltip: 'delete_config'.getString(context),
           ),
         ],
       ),
@@ -402,7 +404,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       width: double.infinity,
       child: OutlinedButton.icon(
         icon: const Icon(Icons.restore, size: 16),
-        label: const Text('恢复预设'),
+        label: Text('restore_preset'.getString(context)),
         onPressed: _restorePreset,
         style: OutlinedButton.styleFrom(
           foregroundColor: textColor,
@@ -416,9 +418,9 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
   /// 构建暗色状态栏图标开关（对应原项目 swDarkStatusIcon）
   Widget _buildDarkStatusIconSwitch(Color textColor) {
     return SwitchListTile(
-      title: Text('暗色状态栏图标', style: TextStyle(color: textColor, fontSize: 14)),
+      title: Text('dark_status_icon_title'.getString(context), style: TextStyle(color: textColor, fontSize: 14)),
       subtitle: Text(
-        '状态栏使用深色图标',
+        'dark_status_icon_summary'.getString(context),
         style: TextStyle(color: textColor.withValues(alpha: 0.6), fontSize: 12),
       ),
       value: _getCurDarkStatusIcon(),
@@ -434,9 +436,9 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
   /// 构建下划线开关（对应原项目 swUnderline）
   Widget _buildUnderlineSwitch(Color textColor) {
     return SwitchListTile(
-      title: Text('文字下划线', style: TextStyle(color: textColor, fontSize: 14)),
+      title: Text('text_underline'.getString(context), style: TextStyle(color: textColor, fontSize: 14)),
       subtitle: Text(
-        '为文字添加下划线',
+        'text_underline_summary'.getString(context),
         style: TextStyle(color: textColor.withValues(alpha: 0.6), fontSize: 12),
       ),
       value: _config.underline,
@@ -457,7 +459,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       children: [
         Row(
           children: [
-            Text('文字颜色', style: TextStyle(color: textColor, fontSize: 13)),
+            Text('text_color'.getString(context), style: TextStyle(color: textColor, fontSize: 13)),
             const Spacer(),
             // 当前颜色预览
             Container(
@@ -506,7 +508,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
           width: double.infinity,
           child: OutlinedButton.icon(
             icon: const Icon(Icons.color_lens, size: 16),
-            label: const Text('自定义颜色'),
+            label: Text('custom_color'.getString(context)),
             onPressed: () => _showCustomColorPicker(curColor, _setTextColor),
             style: OutlinedButton.styleFrom(
               foregroundColor: textColor,
@@ -527,7 +529,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       children: [
         Row(
           children: [
-            Text('背景颜色', style: TextStyle(color: textColor, fontSize: 13)),
+            Text('bg_color'.getString(context), style: TextStyle(color: textColor, fontSize: 13)),
             const Spacer(),
             // 当前颜色预览
             Container(
@@ -576,7 +578,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
           width: double.infinity,
           child: OutlinedButton.icon(
             icon: const Icon(Icons.color_lens, size: 16),
-            label: const Text('自定义颜色'),
+            label: Text('custom_color'.getString(context)),
             onPressed: () => _showCustomColorPicker(curColor, _setBgColor),
             style: OutlinedButton.styleFrom(
               foregroundColor: textColor,
@@ -596,7 +598,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       children: [
         Row(
           children: [
-            Text('背景透明度', style: TextStyle(color: textColor, fontSize: 13)),
+            Text('bg_alpha'.getString(context), style: TextStyle(color: textColor, fontSize: 13)),
             const Spacer(),
             Text(
               '${_config.bgAlpha}%',
@@ -635,7 +637,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '背景图片',
+          'background_image'.getString(context),
           style: TextStyle(color: textColor, fontSize: 13),
         ),
         const SizedBox(height: 8),
@@ -766,7 +768,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
             Icon(Icons.add_photo_alternate, color: textColor, size: 20),
             const SizedBox(height: 2),
             Text(
-              '选图',
+              'select_image_short'.getString(context),
               style: TextStyle(color: textColor, fontSize: 10),
             ),
           ],
@@ -814,7 +816,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
     final selectedIndex = await showDialog<int>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('选择预设布局'),
+        title: Text(AppI18n.t('select_preset_layout')),
         children: layoutNames.asMap().entries.map((entry) {
           return SimpleDialogOption(
             onPressed: () => Navigator.pop(ctx, entry.key),
@@ -880,9 +882,9 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
   Future<void> _pickCustomImage() async {
     try {
       // 使用 file_selector 选择图片文件（对应原项目 selectBgImage.launch IMAGE 模式）
-      const typeGroup = XTypeGroup(
-        label: '图片文件',
-        extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif'],
+      final typeGroup = XTypeGroup(
+        label: AppI18n.t('image_file'),
+        extensions: const ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif'],
       );
       final xFile = await openFile(acceptedTypeGroups: [typeGroup]);
       if (xFile == null) return;
@@ -916,7 +918,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('选择背景图片失败: $e'), duration: const Duration(seconds: 2)),
+        SnackBar(content: Text(AppI18n.tFormat('select_bg_image_failed', [e])), duration: const Duration(seconds: 2)),
       );
     }
   }
@@ -929,22 +931,22 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('导入配置'),
+        title: Text(AppI18n.t('import_config')),
         children: [
           SimpleDialogOption(
             onPressed: () => Navigator.pop(ctx, 'file'),
-            child: const ListTile(
-              leading: Icon(Icons.folder_open),
-              title: Text('从文件导入'),
-              subtitle: Text('选择 ZIP 配置文件'),
+            child: ListTile(
+              leading: const Icon(Icons.folder_open),
+              title: Text(AppI18n.t('import_from_file')),
+              subtitle: Text(AppI18n.t('select_zip_config_file')),
             ),
           ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(ctx, 'url'),
-            child: const ListTile(
-              leading: Icon(Icons.language),
-              title: Text('网络导入'),
-              subtitle: Text('从 URL 下载配置'),
+            child: ListTile(
+              leading: const Icon(Icons.language),
+              title: Text(AppI18n.t('import_on_line')),
+              subtitle: Text(AppI18n.t('import_from_url')),
             ),
           ),
         ],
@@ -963,9 +965,9 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
   /// 从 ZIP 文件导入配置（对应原项目 importConfig(uri)）
   Future<void> _importFromFile() async {
     try {
-      const typeGroup = XTypeGroup(
-        label: 'ZIP 文件',
-        extensions: ['zip'],
+      final typeGroup = XTypeGroup(
+        label: AppI18n.t('zip_file'),
+        extensions: const ['zip'],
       );
       final xFile = await openFile(acceptedTypeGroups: [typeGroup]);
       if (xFile == null) return;
@@ -975,7 +977,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('导入失败: $e'), duration: const Duration(seconds: 2)),
+        SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e])), duration: const Duration(seconds: 2)),
       );
     }
   }
@@ -986,11 +988,11 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
     final url = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('输入地址'),
+        title: Text(AppI18n.t('input_address')),
         content: TextField(
           controller: urlController,
-          decoration: const InputDecoration(
-            hintText: '请输入配置文件 URL',
+          decoration: InputDecoration(
+            hintText: AppI18n.t('please_input_config_url'),
             isDense: true,
           ),
           autofocus: true,
@@ -998,11 +1000,11 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
+            child: Text(AppI18n.t('cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, urlController.text.trim()),
-            child: const Text('确认'),
+            child: Text(AppI18n.t('confirm')),
           ),
         ],
       ),
@@ -1022,7 +1024,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('网络导入失败: $e'), duration: const Duration(seconds: 2)),
+        SnackBar(content: Text(AppI18n.tFormat('network_import_failed_arg', [e])), duration: const Duration(seconds: 2)),
       );
     }
   }
@@ -1042,12 +1044,12 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
         _loadConfig();
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('导入成功'), duration: Duration(seconds: 1)),
+        SnackBar(content: Text(AppI18n.t('import_success')), duration: const Duration(seconds: 1)),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('导入失败: $e'), duration: const Duration(seconds: 2)),
+        SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e])), duration: const Duration(seconds: 2)),
       );
     }
   }
@@ -1068,8 +1070,8 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       // 让用户选择保存位置
       final saveLocation = await getSaveLocation(
         suggestedName: exportFileName,
-        acceptedTypeGroups: const [
-          XTypeGroup(label: 'ZIP 文件', extensions: ['zip']),
+        acceptedTypeGroups: [
+          XTypeGroup(label: AppI18n.t('zip_file'), extensions: const ['zip']),
         ],
       );
       if (saveLocation == null) return;
@@ -1146,12 +1148,12 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('导出成功, 文件名为 $exportFileName'), duration: const Duration(seconds: 2)),
+        SnackBar(content: Text(AppI18n.tFormat('export_success_arg', [exportFileName])), duration: const Duration(seconds: 2)),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('导出失败: $e'), duration: const Duration(seconds: 2)),
+        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e])), duration: const Duration(seconds: 2)),
       );
     }
   }
@@ -1224,19 +1226,19 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
   void _deleteConfig() {
     if (ReadBookConfig.configList.length <= 5) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('至少保留5个配置'), duration: Duration(seconds: 1)),
+        SnackBar(content: Text(AppI18n.t('at_least_keep_5_configs')), duration: const Duration(seconds: 1)),
       );
       return;
     }
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('删除配置'),
-        content: Text('确定删除配置"${_config.name}"吗？'),
+        title: Text(AppI18n.t('delete_config')),
+        content: Text(AppI18n.tFormat('confirm_delete_config', [_config.name])),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
+            child: Text(AppI18n.t('cancel')),
           ),
           TextButton(
             onPressed: () {
@@ -1253,7 +1255,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
                 Navigator.pop(context); // 关闭 BgTextConfigDialog
               }
             },
-            child: const Text('删除'),
+            child: Text(AppI18n.t('action_del')),
           ),
         ],
       ),
@@ -1306,7 +1308,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('自定义颜色'),
+          title: Text(AppI18n.t('custom_color')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1324,8 +1326,8 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
               // 颜色输入框
               TextField(
                 controller: controller,
-                decoration: const InputDecoration(
-                  labelText: '颜色值 (如 #FF4444)',
+                decoration: InputDecoration(
+                  labelText: AppI18n.t('color_value_hint'),
                   hintText: '#RRGGBB',
                   isDense: true,
                 ),
@@ -1382,14 +1384,14 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('取消'),
+              child: Text(AppI18n.t('cancel')),
             ),
             ElevatedButton(
               onPressed: () {
                 Navigator.pop(ctx);
                 onColorSelected(selectedColor);
               },
-              child: const Text('确认'),
+              child: Text(AppI18n.t('confirm')),
             ),
           ],
         ),

@@ -10,8 +10,10 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:convert';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_source.dart';
@@ -51,7 +53,7 @@ class _AddToBookshelfDialogState extends ConsumerState<AddToBookshelfDialog> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('URL不能为空')));
+        ).showSnackBar(SnackBar(content: Text('url_empty'.getString(context))));
         Navigator.of(context).pop();
       });
       return;
@@ -201,7 +203,7 @@ class _AddToBookshelfDialogState extends ConsumerState<AddToBookshelfDialog> {
 
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('保存失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('save_failed_format', [e]))));
     }
   }
 
@@ -237,7 +239,7 @@ class _AddToBookshelfDialogState extends ConsumerState<AddToBookshelfDialog> {
         children: [
           Expanded(
             child: Text(
-              '添加到书架',
+              'add_to_bookshelf_title'.getString(context),
               style: TextStyle(
                 color: Theme.of(context).appBarTheme.foregroundColor,
                 fontSize: 18,
@@ -263,7 +265,7 @@ class _AddToBookshelfDialogState extends ConsumerState<AddToBookshelfDialog> {
             const Icon(Icons.library_add, size: 64, color: Colors.grey),
           const SizedBox(height: 16),
           Text(
-            isLoading ? '正在加载书籍信息...' : '准备添加书籍到书架',
+            isLoading ? 'loading_book_info'.getString(context) : 'ready_add_book_to_shelf'.getString(context),
             style: const TextStyle(fontSize: 16),
             textAlign: TextAlign.center,
           ),
@@ -304,7 +306,7 @@ class _AddToBookshelfDialogState extends ConsumerState<AddToBookshelfDialog> {
               }
               Navigator.of(context).pop();
             },
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
         ],
       ),

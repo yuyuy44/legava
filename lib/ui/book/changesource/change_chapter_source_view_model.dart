@@ -14,6 +14,7 @@ import 'package:legava_flutter/helpers/config/source_config.dart';
 import 'package:legava_flutter/helpers/source/source_help.dart';
 import 'package:legava_flutter/models/web_book/web_book.dart';
 import 'package:legava_flutter/constants/app_log.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 章节换源状态（对应原项目 ChangeChapterSourceViewModel）
 class ChangeChapterSourceState {
@@ -144,7 +145,7 @@ class ChangeChapterSourceViewModel
     try {
       final book = await bookDao.getBook(bookUrl);
       if (book == null) {
-        state = state.copyWith(error: '书籍不存在');
+        state = state.copyWith(error: AppI18n.t('book_not_exist'));
         return;
       }
 
@@ -168,7 +169,7 @@ class ChangeChapterSourceViewModel
       // 开始搜索
       await _searchOtherSources(book);
     } catch (e) {
-      state = state.copyWith(error: '初始化失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('init_failed_arg', [e]));
       AppLog().put('ChangeChapterSource: 初始化失败', error: e);
     }
   }
@@ -210,7 +211,7 @@ class ChangeChapterSourceViewModel
           .toList();
 
       if (otherSources.isEmpty) {
-        state = state.copyWith(isLoading: false, error: '没有其他可用的书源');
+        state = state.copyWith(isLoading: false, error: AppI18n.t('no_other_source_available'));
         return;
       }
 
@@ -246,7 +247,7 @@ class ChangeChapterSourceViewModel
             state = state.copyWith(
               progress: completedCount,
               progressText:
-                  '找到${_searchBooks.length} 已搜索$completedCount/$totalSources',
+                  AppI18n.tFormat('search_progress_found_searched_arg', [_searchBooks.length, completedCount, totalSources]),
             );
           }
         });
@@ -262,14 +263,14 @@ class ChangeChapterSourceViewModel
         state = state.copyWith(
           isLoading: false,
           searchResults: sorted,
-          progressText: '搜索完成，找到 ${_searchBooks.length} 个结果',
+          progressText: AppI18n.tFormat('search_complete_found_count_arg', [_searchBooks.length]),
         );
 
         // 搜索完成回调（对应原项目 searchFinishCallback）
         searchFinishCallback?.call(_searchBooks.isEmpty);
       }
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '搜索失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('search_failed_arg', [e]));
       AppLog().put('ChangeChapterSource: 搜索异常', error: e);
     }
   }
@@ -466,9 +467,9 @@ class ChangeChapterSourceViewModel
       }
 
       final len = content.length;
-      return _IntStringPair(len, '[${chapterIndex + 1}] $title\n字数：$len');
+      return _IntStringPair(len, AppI18n.tFormat('word_count_chapter_arg', [chapterIndex + 1, title, len]));
     } catch (e) {
-      return _IntStringPair(-1, '[${chapterIndex + 1}] $title\n获取字数失败：${e.toString()}');
+      return _IntStringPair(-1, AppI18n.tFormat('word_count_chapter_failed_arg', [chapterIndex + 1, title, e.toString()]));
     }
   }
 
@@ -877,7 +878,7 @@ class ChangeChapterSourceViewModel
     final chapter = state.currentChapter;
 
     if (book == null || chapter == null) {
-      state = state.copyWith(error: '书籍或章节不存在');
+      state = state.copyWith(error: AppI18n.t('book_or_chapter_not_exist'));
       return;
     }
 
@@ -893,7 +894,7 @@ class ChangeChapterSourceViewModel
 
       state = state.copyWith(isLoading: false, error: null);
     } catch (e) {
-      state = state.copyWith(error: '替换内容失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('replace_content_failed_arg', [e]));
       AppLog().put('ChangeChapterSource: 替换内容失败', error: e);
     }
   }
@@ -947,7 +948,7 @@ class ChangeChapterSourceViewModel
         searchResults: sorted,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '搜索失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('search_failed_arg', [e]));
     }
   }
 

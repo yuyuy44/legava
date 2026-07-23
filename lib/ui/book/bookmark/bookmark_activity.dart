@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/entities/bookmark.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'bookmark_view_model.dart';
 import 'bookmark_dialog.dart';
 
@@ -15,7 +17,7 @@ class BookmarkActivity extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('所有书签 (${bookmarkState.bookmarkList.length})'),
+        title: Text(AppI18n.tFormat('all_bookmark_count_arg', [bookmarkState.bookmarkList.length])),
         actions: [
           PopupMenuButton<String>(
             onSelected: (value) {
@@ -35,7 +37,7 @@ class BookmarkActivity extends ConsumerWidget {
                   children: [
                     Icon(Icons.file_download),
                     SizedBox(width: 8),
-                    Text('导出为JSON'),
+                    Text('export_as_json'.getString(context)),
                   ],
                 ),
               ),
@@ -45,7 +47,7 @@ class BookmarkActivity extends ConsumerWidget {
                   children: [
                     Icon(Icons.description),
                     SizedBox(width: 8),
-                    Text('导出为Markdown'),
+                    Text('export_as_markdown'.getString(context)),
                   ],
                 ),
               ),
@@ -60,17 +62,17 @@ class BookmarkActivity extends ConsumerWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('错误: ${bookmarkState.error}'),
+                  Text(AppI18n.tFormat('error_arg', [bookmarkState.error])),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () => notifier.loadAllBookmarks(),
-                    child: const Text('重试'),
+                    child: Text('retry'.getString(context)),
                   ),
                 ],
               ),
             )
           : bookmarkState.bookmarkList.isEmpty
-          ? const Center(child: Text('暂无书签'))
+          ? Center(child: Text('no_bookmark'.getString(context)))
           : ListView.builder(
               itemCount: bookmarkState.bookmarkList.length,
               itemBuilder: (context, index) {
@@ -86,7 +88,7 @@ class BookmarkActivity extends ConsumerWidget {
                         style: const TextStyle(fontSize: 12),
                       ),
                       Text(
-                        '第${bookmark.chapterIndex + 1}章 · 位置${bookmark.chapterPos}',
+                        AppI18n.tFormat('bookmark_chapter_pos_arg', [bookmark.chapterIndex + 1, bookmark.chapterPos]),
                         style: const TextStyle(fontSize: 12),
                       ),
                       if (bookmark.content.isNotEmpty)

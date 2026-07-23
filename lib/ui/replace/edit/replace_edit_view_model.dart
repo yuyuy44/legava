@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/replace_rule.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 编辑替换规则状态
 class ReplaceEditState {
@@ -58,7 +59,7 @@ class ReplaceEditViewModel extends StateNotifier<ReplaceEditState> {
 
       state = state.copyWith(rule: rule, isLoading: false);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '加载数据失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_data_failed_arg', [e]));
     }
   }
 
@@ -66,7 +67,7 @@ class ReplaceEditViewModel extends StateNotifier<ReplaceEditState> {
   Future<void> pasteRule(String clipboardText) async {
     try {
       if (clipboardText.isEmpty) {
-        state = state.copyWith(error: '剪贴板为空');
+        state = state.copyWith(error: AppI18n.t('clipboard_empty'));
         return;
       }
 
@@ -77,7 +78,7 @@ class ReplaceEditViewModel extends StateNotifier<ReplaceEditState> {
       // 更新状态
       state = state.copyWith(rule: rule, error: null);
     } catch (e) {
-      state = state.copyWith(error: '格式不对: $e');
+      state = state.copyWith(error: AppI18n.tFormat('wrong_format_arg', [e]));
     }
   }
 
@@ -98,7 +99,7 @@ class ReplaceEditViewModel extends StateNotifier<ReplaceEditState> {
 
       return true;
     } catch (e) {
-      state = state.copyWith(error: '保存失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('save_failed', [e]));
       return false;
     }
   }

@@ -30,6 +30,7 @@ import 'package:quick_actions/quick_actions.dart'; // QuickActions, ShortcutItem
 import 'package:flutter_local_notifications/flutter_local_notifications.dart'; // 本地通知
 
 import 'web_service.dart'; // WebService
+import '../utils/app_i18n.dart';
 
 /// WebTile Channel 常量
 class WebTileChannel {
@@ -84,10 +85,10 @@ class WebTileService {
 
       // 注册快捷方式
       await _quickActions.setShortcutItems(<ShortcutItem>[
-        const ShortcutItem(
+        ShortcutItem(
           type: 'toggle_web_service',
-          localizedTitle: '切换Web服务',
-          localizedSubtitle: '启动或停止Web服务器',
+          localizedTitle: AppI18n.t('web_tile_shortcut_title'),
+          localizedSubtitle: AppI18n.t('web_tile_shortcut_subtitle'),
           icon: 'ic_web', // 需要在 Android/iOS 中添加图标资源
         ),
       ]);
@@ -180,7 +181,7 @@ class WebTileService {
       await HomeWidget.saveWidgetData<bool>('is_web_service_running', isActive);
       await HomeWidget.saveWidgetData<String>(
         'web_service_status',
-        isActive ? '运行中' : '已停止',
+        isActive ? AppI18n.t('web_tile_running') : AppI18n.t('web_tile_stopped'),
       );
 
       // 更新小部件显示
@@ -266,8 +267,8 @@ class WebTileService {
       // Android 通知配置（带操作按钮）
       final androidDetails = AndroidNotificationDetails(
         'web_service_channel',
-        'Web服务',
-        channelDescription: 'Web服务控制通知',
+        AppI18n.t('web_tile_service_name'),
+        channelDescription: AppI18n.t('web_tile_notification_desc'),
         importance: Importance.low,
         priority: Priority.low,
         showWhen: false,
@@ -277,22 +278,22 @@ class WebTileService {
         autoCancel: false,
         actions: [
           if (!isActive)
-            const AndroidNotificationAction(
+            AndroidNotificationAction(
               'start',
-              '启动',
+              AppI18n.t('web_tile_start'),
               icon: DrawableResourceAndroidBitmap('ic_play'),
               showsUserInterface: false,
             ),
           if (isActive)
-            const AndroidNotificationAction(
+            AndroidNotificationAction(
               'stop',
-              '停止',
+              AppI18n.t('web_tile_stop'),
               icon: DrawableResourceAndroidBitmap('ic_stop'),
               showsUserInterface: false,
             ),
-          const AndroidNotificationAction(
+          AndroidNotificationAction(
             'toggle',
-            '切换',
+            AppI18n.t('web_tile_toggle'),
             icon: DrawableResourceAndroidBitmap('ic_refresh'),
             showsUserInterface: false,
           ),
@@ -314,8 +315,8 @@ class WebTileService {
       // 显示通知
       await _notificationsPlugin.show(
         id: 2, // 通知 ID（区别于其他通知）
-        title: 'Web服务',
-        body: isActive ? '运行中' : '已停止',
+        title: AppI18n.t('web_tile_service_name'),
+        body: isActive ? AppI18n.t('web_tile_running') : AppI18n.t('web_tile_stopped'),
         notificationDetails: notificationDetails,
         payload: 'web_service_status',
       );

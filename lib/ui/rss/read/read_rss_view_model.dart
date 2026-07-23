@@ -18,6 +18,7 @@ import 'package:legava_flutter/models/debug.dart';
 import 'package:legava_flutter/models/rss/rss.dart'; // 添加 Rss 模块
 import 'package:legava_flutter/services/tts_read_aloud_service.dart';
 import 'package:legava_flutter/utils/a_cache.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// RSS 阅读状态
 class ReadRssState {
@@ -153,7 +154,7 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
         state = state.copyWith(content: result);
       }
     } catch (e) {
-      state = state.copyWith(content: '加载正文失败\n$e');
+      state = state.copyWith(content: AppI18n.tFormat('load_content_failed_arg', [e]));
       Debug.log(msg: '加载内容失败: $e', print: false);
     }
   }
@@ -276,7 +277,7 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
       await file.writeAsBytes(byteArray);
 
       // 对应原项目 Line 186: context.toastOnUi("保存成功")
-      onSuccess('保存成功');
+      onSuccess(AppI18n.t('save_success'));
     } catch (e) {
       // 4. 清除缓存（对应原项目 Line 183: ACache.get().remove(imagePathKey)）
       try {
@@ -286,7 +287,7 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
         // 原项目无 AppLog 调用
       }
       // 对应原项目 Line 184: context.toastOnUi("保存图片失败:...")
-      onError('保存图片失败:${e.toString()}');
+      onError(AppI18n.tFormat('save_image_failed_with_arg', [e.toString()]));
     }
   }
 

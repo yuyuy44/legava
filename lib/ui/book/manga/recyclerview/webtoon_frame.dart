@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 
 /// 条漫帧容器 - 对应原 Android 项目的 WebtoonFrame.kt
 ///
@@ -42,7 +43,9 @@ class WebtoonFrame extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  percentage != null ? '$percentage%' : '加载中...',
+                  percentage != null
+                      ? '$percentage%'
+                      : 'loading_dots'.getString(context),
                   style: TextStyle(color: Colors.grey[600]),
                 ),
               ],
@@ -55,7 +58,10 @@ class WebtoonFrame extends StatelessWidget {
             children: [
               const Icon(Icons.error, size: 48, color: Colors.grey),
               const SizedBox(height: 8),
-              Text('加载失败', style: TextStyle(color: Colors.grey[600])),
+              Text(
+                'load_failed'.getString(context),
+                style: TextStyle(color: Colors.grey[600]),
+              ),
             ],
           );
         },

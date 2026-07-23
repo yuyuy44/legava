@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart'; // url_launcher
 // AppStrings
@@ -39,7 +40,7 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
     final source = state.source;
 
     if (source == null) {
-      return const Center(child: Text('未找到书源'));
+      return Center(child: Text('book_source_not_found'.getString(context)));
     }
 
     return Scaffold(
@@ -125,9 +126,9 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
 
                   scaffoldMessenger.showSnackBar(
                     SnackBar(
-                      content: const Text('跳转到其他应用'),
+                      content: Text(AppI18n.t('jump_to_other_app')),
                       action: SnackBarAction(
-                        label: '确认',
+                        label: 'confirm'.getString(context),
                         onPressed: () {
                           // 关闭 SnackBar
                           scaffoldMessenger.hideCurrentSnackBar();
@@ -241,14 +242,14 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('无法打开此链接')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.t('cannot_open_this_link'))));
         }
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('打开链接失败: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('open_link_failed_format', [e]))));
       }
     }
   }

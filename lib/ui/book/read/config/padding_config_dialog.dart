@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/constants/event_bus.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/helpers/config/read_book_config.dart';
@@ -142,7 +143,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
             children: [
               Expanded(
                 child: Text(
-                  '页眉',
+                  'header'.getString(context),
                   style: TextStyle(
                     color: textColor,
                     fontSize: 18,
@@ -151,7 +152,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
                 ),
               ),
               Text(
-                '显示线',
+                'padding_show_line'.getString(context),
                 style: TextStyle(color: textColor, fontSize: 14),
               ),
               const SizedBox(width: 6),
@@ -171,7 +172,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
           ),
           // 上边距（对应原项目 dsb_header_padding_top, max=100）
           _buildSeekBar(
-            title: '上边距',
+            title: 'padding_top'.getString(context),
             value: _headerPaddingTop.toDouble(),
             max: 100,
             textColor: textColor,
@@ -183,7 +184,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
           ),
           // 下边距（对应原项目 dsb_header_padding_bottom, max=100）
           _buildSeekBar(
-            title: '下边距',
+            title: 'padding_bottom'.getString(context),
             value: _headerPaddingBottom.toDouble(),
             max: 100,
             textColor: textColor,
@@ -195,7 +196,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
           ),
           // 左边距（对应原项目 dsb_header_padding_left, max=100）
           _buildSeekBar(
-            title: '左边距',
+            title: 'padding_left'.getString(context),
             value: _headerPaddingLeft.toDouble(),
             max: 100,
             textColor: textColor,
@@ -207,7 +208,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
           ),
           // 右边距（对应原项目 dsb_header_padding_right, max=100）
           _buildSeekBar(
-            title: '右边距',
+            title: 'padding_right'.getString(context),
             value: _headerPaddingRight.toDouble(),
             max: 100,
             textColor: textColor,
@@ -233,7 +234,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
             child: Text(
-              '正文',
+              'main_body'.getString(context),
               style: TextStyle(
                 color: textColor,
                 fontSize: 18,
@@ -243,7 +244,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
           ),
           // 上边距（对应原项目 dsb_padding_top, max=200）
           _buildSeekBar(
-            title: '上边距',
+            title: 'padding_top'.getString(context),
             value: _paddingTop.toDouble(),
             max: 200,
             textColor: textColor,
@@ -255,7 +256,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
           ),
           // 下边距（对应原项目 dsb_padding_bottom, max=100）
           _buildSeekBar(
-            title: '下边距',
+            title: 'padding_bottom'.getString(context),
             value: _paddingBottom.toDouble(),
             max: 100,
             textColor: textColor,
@@ -267,7 +268,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
           ),
           // 左边距（对应原项目 dsb_padding_left, max=100）
           _buildSeekBar(
-            title: '左边距',
+            title: 'padding_left'.getString(context),
             value: _paddingLeft.toDouble(),
             max: 100,
             textColor: textColor,
@@ -279,7 +280,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
           ),
           // 右边距（对应原项目 dsb_padding_right, max=100）
           _buildSeekBar(
-            title: '右边距',
+            title: 'padding_right'.getString(context),
             value: _paddingRight.toDouble(),
             max: 100,
             textColor: textColor,
@@ -306,7 +307,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
             children: [
               Expanded(
                 child: Text(
-                  '页脚',
+                  'footer'.getString(context),
                   style: TextStyle(
                     color: textColor,
                     fontSize: 18,
@@ -315,7 +316,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
                 ),
               ),
               Text(
-                '显示线',
+                'padding_show_line'.getString(context),
                 style: TextStyle(color: textColor, fontSize: 14),
               ),
               const SizedBox(width: 6),
@@ -335,7 +336,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
           ),
           // 上边距（对应原项目 dsb_footer_padding_top, max=100）
           _buildSeekBar(
-            title: '上边距',
+            title: 'padding_top'.getString(context),
             value: _footerPaddingTop.toDouble(),
             max: 100,
             textColor: textColor,
@@ -347,7 +348,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
           ),
           // 下边距（对应原项目 dsb_footer_padding_bottom, max=100）
           _buildSeekBar(
-            title: '下边距',
+            title: 'padding_bottom'.getString(context),
             value: _footerPaddingBottom.toDouble(),
             max: 100,
             textColor: textColor,
@@ -359,7 +360,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
           ),
           // 左边距（对应原项目 dsb_footer_padding_left, max=100）
           _buildSeekBar(
-            title: '左边距',
+            title: 'padding_left'.getString(context),
             value: _footerPaddingLeft.toDouble(),
             max: 100,
             textColor: textColor,
@@ -371,7 +372,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
           ),
           // 右边距（对应原项目 dsb_footer_padding_right, max=100）
           _buildSeekBar(
-            title: '右边距',
+            title: 'padding_right'.getString(context),
             value: _footerPaddingRight.toDouble(),
             max: 100,
             textColor: textColor,

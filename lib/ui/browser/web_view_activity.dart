@@ -6,6 +6,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -132,28 +134,28 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                 // 更多菜单（对应原项目 web_view.xml）
                 PopupMenuButton<String>(
                   iconColor: Theme.of(context).appBarTheme.foregroundColor,
-                  tooltip: '更多选项',
+                  tooltip: 'more_options'.getString(context),
                   onSelected: _onMenuSelected,
                   itemBuilder: (context) => [
                     // 在浏览器中打开（对应原项目 menu_open_in_browser）
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'open_in_browser',
                       child: Row(
                         children: [
-                          Icon(Icons.open_in_browser),
-                          SizedBox(width: 8),
-                          Text('在浏览器中打开'),
+                          const Icon(Icons.open_in_browser),
+                          const SizedBox(width: 8),
+                          Text('open_in_browser'.getString(context)),
                         ],
                       ),
                     ),
                     // 复制URL（对应原项目 menu_copy_url）
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'copy_url',
                       child: Row(
                         children: [
-                          Icon(Icons.content_copy),
-                          SizedBox(width: 8),
-                          Text('复制URL'),
+                          const Icon(Icons.content_copy),
+                          const SizedBox(width: 8),
+                          Text('copy_url_label'.getString(context)),
                         ],
                       ),
                     ),
@@ -166,31 +168,31 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                               ? Icons.fullscreen_exit
                               : Icons.fullscreen),
                           const SizedBox(width: 8),
-                          Text(_isFullScreen ? '退出全屏' : '全屏'),
+                          Text(_isFullScreen ? 'exit_full_screen'.getString(context) : 'full_screen'.getString(context)),
                         ],
                       ),
                     ),
                     // 禁用书源（对应原项目 menu_disable_source，visible=false 默认隐藏）
                     if (widget.sourceKey.isNotEmpty)
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'disable_source',
                         child: Row(
                           children: [
-                            Icon(Icons.block),
-                            SizedBox(width: 8),
-                            Text('禁用书源'),
+                            const Icon(Icons.block),
+                            const SizedBox(width: 8),
+                            Text('disable_book_source'.getString(context)),
                           ],
                         ),
                       ),
                     // 删除书源（对应原项目 menu_delete_source，visible=false 默认隐藏）
                     if (widget.sourceKey.isNotEmpty)
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'delete_source',
                         child: Row(
                           children: [
-                            Icon(Icons.delete),
-                            SizedBox(width: 8),
-                            Text('删除书源'),
+                            const Icon(Icons.delete),
+                            const SizedBox(width: 8),
+                            Text('delete_book_source'.getString(context)),
                           ],
                         ),
                       ),
@@ -384,7 +386,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                     content: Text(fileName),
                     duration: const Duration(seconds: 10),
                     action: SnackBarAction(
-                      label: '下载',
+                      label: 'action_download'.getString(context),
                       onPressed: () {
                         // 对应原项目 Download.start(this, downloadUrl, fileName)
                         Download().start(
@@ -433,7 +435,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                           // 对应原项目 SelectItem(getString(R.string.action_save), "save")
                           ListTile(
                             leading: const Icon(Icons.save),
-                            title: const Text('保存图片'),
+                            title: Text('save_image'.getString(context)),
                             onTap: () {
                               Navigator.pop(sheetContext);
                               _saveImage(imgSrc);
@@ -442,7 +444,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                           // 对应原项目 SelectItem(getString(R.string.select_folder), "selectFolder")
                           ListTile(
                             leading: const Icon(Icons.folder),
-                            title: const Text('选择文件夹'),
+                            title: Text('select_folder'.getString(context)),
                             onTap: () {
                               Navigator.pop(sheetContext);
                               _selectFolderAndSave(imgSrc);
@@ -469,7 +471,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       final directory = await getDownloadsDirectory();
       if (directory == null) {
         if (!mounted) return;
-        messenger.showSnackBar(const SnackBar(content: Text('无法获取下载目录')));
+        messenger.showSnackBar(SnackBar(content: Text(AppI18n.t('no_download_dir'))));
         return;
       }
 
@@ -495,7 +497,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('保存图片失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('save_image_failed_format', [e]))));
     }
   }
 
@@ -528,7 +530,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('选择文件夹保存图片失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('select_folder_save_image_failed_format', [e]))));
     }
   }
 
@@ -562,10 +564,10 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
   void _showJumpConfirmSnackBar(String url) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Text('跳转到其他应用'),
+        content: Text(AppI18n.t('jump_to_other_app')),
         duration: const Duration(seconds: 10),
         action: SnackBarAction(
-          label: '确认',
+          label: 'confirm'.getString(context),
           onPressed: () async {
             // 对应原项目 openUrl(url)
             try {
@@ -575,7 +577,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
               } else {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('无法打开链接: $url')),
+                    SnackBar(content: Text(AppI18n.tFormat('cannot_open_link_format', [url]))),
                   );
                 }
               }
@@ -602,14 +604,14 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
             if (mounted) {
               ScaffoldMessenger.of(
                 context,
-              ).showSnackBar(SnackBar(content: Text('无法打开 URL: $url')));
+              ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('cannot_open_url_format', [url]))));
             }
           }
         } catch (e) {
           if (mounted) {
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(SnackBar(content: Text('打开浏览器失败: $e')));
+            ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('open_browser_failed_format', [e]))));
           }
         }
         break;
@@ -621,7 +623,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('已复制URL')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.t('url_copied'))));
         }
         break;
 
@@ -641,14 +643,14 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
           if (mounted) {
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(const SnackBar(content: Text('已禁用书源')));
+            ).showSnackBar(SnackBar(content: Text(AppI18n.t('source_disabled'))));
             Navigator.of(context).pop();
           }
         } catch (e) {
           if (mounted) {
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(SnackBar(content: Text('禁用书源失败: $e')));
+            ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('disable_source_failed_format', [e]))));
           }
         }
         break;
@@ -659,16 +661,16 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('提醒'),
-            content: Text('是否确认删除？\n${widget.sourceName}'),
+            title: Text('draw'.getString(context)),
+            content: Text(AppI18n.tFormat('confirm_delete_source_format', [widget.sourceName])),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('否'),
+                child: Text('no'.getString(context)),
               ),
               TextButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('是'),
+                child: Text('yes'.getString(context)),
               ),
             ],
           ),
@@ -679,14 +681,14 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
             if (mounted) {
               ScaffoldMessenger.of(
                 context,
-              ).showSnackBar(const SnackBar(content: Text('已删除书源')));
+              ).showSnackBar(SnackBar(content: Text(AppI18n.t('source_deleted'))));
               Navigator.of(context).pop();
             }
           } catch (e) {
             if (mounted) {
               ScaffoldMessenger.of(
                 context,
-              ).showSnackBar(SnackBar(content: Text('删除书源失败: $e')));
+              ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('delete_source_failed_format', [e]))));
             }
           }
         }
@@ -805,7 +807,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('自动保存失败: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('auto_save_failed_format', [e]))));
       }
     }
   }

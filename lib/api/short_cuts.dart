@@ -1,6 +1,8 @@
 import 'dart:io'; // Platform
 import 'package:flutter/services.dart'; // MethodChannel
 
+import '../utils/app_i18n.dart';
+
 /// 快捷方式管理（对应原项目 api/ShortCuts.kt）
 ///
 /// **注意**：此功能为平台特定功能，需要原生代码支持。
@@ -103,8 +105,8 @@ class ShortCuts {
   static Map<String, dynamic> _buildBookShelfShortCutInfo() {
     return {
       'id': 'bookshelf',
-      'shortLabel': '书架',
-      'longLabel': '书架',
+      'shortLabel': AppI18n.t('bookshelf'),
+      'longLabel': AppI18n.t('bookshelf'),
       'action': 'open_bookshelf', // 自定义动作标识
     };
   }
@@ -127,8 +129,8 @@ class ShortCuts {
   static Map<String, dynamic> _buildReadBookShortCutInfo() {
     return {
       'id': 'lastRead',
-      'shortLabel': '最近阅读',
-      'longLabel': '最近阅读',
+      'shortLabel': AppI18n.t('recent_reading'),
+      'longLabel': AppI18n.t('recent_reading'),
       'action': 'open_last_read', // 自定义动作标识
       'intents': ['open_bookshelf', 'open_reader'], // 多意图栈
     };
@@ -152,8 +154,8 @@ class ShortCuts {
   static Map<String, dynamic> _buildReadAloudShortCutInfo() {
     return {
       'id': 'readAloud',
-      'shortLabel': '朗读',
-      'longLabel': '朗读',
+      'shortLabel': AppI18n.t('read_aloud'),
+      'longLabel': AppI18n.t('read_aloud'),
       'action': 'start_read_aloud', // 自定义动作标识
       'extra': {'action': 'readAloud'}, // 额外参数
     };

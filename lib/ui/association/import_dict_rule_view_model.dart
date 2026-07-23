@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/dict_rule.dart';
 import '../../utils/json_utils.dart';
@@ -108,7 +109,7 @@ class ImportDictRuleViewModel extends StateNotifier<ImportDictRuleState> {
       final rules = await _parseJsonToRules(jsonText);
 
       if (rules.isEmpty) {
-        state = state.copyWith(isLoading: false, error: '未找到有效的字典规则');
+        state = state.copyWith(isLoading: false, error: AppI18n.t('no_valid_dict_rule'));
         return;
       }
 
@@ -117,7 +118,7 @@ class ImportDictRuleViewModel extends StateNotifier<ImportDictRuleState> {
 
       state = state.copyWith(isLoading: false, successCount: rules.length);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '导入失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('import_failed_format', [e]));
     }
   }
 
@@ -219,7 +220,7 @@ class ImportDictRuleViewModel extends StateNotifier<ImportDictRuleState> {
     }
 
     if (selectedRules.isEmpty) {
-      state = state.copyWith(error: '没有选中的规则');
+      state = state.copyWith(error: AppI18n.t('no_selected_rule'));
       return;
     }
 
@@ -229,7 +230,7 @@ class ImportDictRuleViewModel extends StateNotifier<ImportDictRuleState> {
 
       state = state.copyWith(error: null, successCount: selectedRules.length);
     } catch (e) {
-      state = state.copyWith(error: '导入失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('import_failed_format', [e]));
     }
   }
 

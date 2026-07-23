@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // Clipboard
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/models/read_book.dart'; // ReadBook, readBookProvider
 import 'package:legava_flutter/helpers/book/book_help.dart'; // BookHelp
@@ -7,6 +8,7 @@ import 'package:legava_flutter/helpers/book/content_processor.dart'; // ContentP
 import 'package:legava_flutter/data/app_database.dart'; // appDb
 import 'package:legava_flutter/data/entities/book_chapter.dart'; // BookChapter
 import 'package:legava_flutter/models/web_book/web_book.dart'; // WebBook
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 内容编辑对话框 - 对应原 Android 项目的 ContentEditDialog.kt
 ///
@@ -209,14 +211,14 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('保存成功')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('save_success'))));
       }
     } catch (e) {
       debugPrint('ContentEditDialog - 保存失败: $e');
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('保存失败: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('save_failed', [e]))));
       }
     }
   }
@@ -229,19 +231,19 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('编辑标题'),
+        title: Text('edit_title'.getString(context)),
         content: TextField(
           controller: _titleController,
-          decoration: const InputDecoration(labelText: '章节标题'),
+          decoration: InputDecoration(labelText: 'chapter_title'.getString(context)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, _titleController.text),
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -266,7 +268,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('更新标题失败: $e')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('update_title_failed_arg', [e]))));
         }
       }
     }
@@ -283,7 +285,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
     if (mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('已复制到剪贴板')));
+      ).showSnackBar(SnackBar(content: Text('copied_to_clipboard'.getString(context))));
     }
   }
 
@@ -328,7 +330,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                       Icons.save,
                       color: Theme.of(context).colorScheme.onPrimary,
                     ),
-                    tooltip: '保存',
+                    tooltip: 'action_save'.getString(context),
                     onPressed: () {
                       _save();
                       Navigator.pop(context);
@@ -351,23 +353,23 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                       }
                     },
                     itemBuilder: (context) => [
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'reset',
                         child: Row(
                           children: [
-                            Icon(Icons.refresh),
-                            SizedBox(width: 8),
-                            Text('重置'),
+                            const Icon(Icons.refresh),
+                            const SizedBox(width: 8),
+                            Text('reset'.getString(context)),
                           ],
                         ),
                       ),
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'copy',
                         child: Row(
                           children: [
-                            Icon(Icons.copy),
-                            SizedBox(width: 8),
-                            Text('复制全部'),
+                            const Icon(Icons.copy),
+                            const SizedBox(width: 8),
+                            Text('copy_all'.getString(context)),
                           ],
                         ),
                       ),
@@ -394,9 +396,9 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                     child: TextField(
                       controller: _contentController,
                       maxLines: null,
-                      decoration: const InputDecoration(
-                        border: OutlineInputBorder(),
-                        hintText: '编辑章节内容...',
+                      decoration: InputDecoration(
+                        border: const OutlineInputBorder(),
+                        hintText: 'edit_chapter_content_hint'.getString(context),
                       ),
                     ),
                   ),

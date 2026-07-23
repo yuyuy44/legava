@@ -112,7 +112,7 @@ class _LoadMoreViewState extends State<LoadMoreView> {
       case LoadMoreState.error:
         // 错误（对齐原项目 Line 75-82）
         return Text(
-          widget.errorText ?? '${'error_load_msg'.getString(context)}点击查看详情',
+          widget.errorText ?? '${'error_load_msg'.getString(context)}${'click_to_view_details'.getString(context)}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(

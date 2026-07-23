@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:path/path.dart' as path;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -10,6 +11,7 @@ import 'package:legava_flutter/ui/main/bookshelf/bookshelf_view_model.dart';
 import 'package:legava_flutter/constants/constants.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/ui/book/read/open_read_book.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/archive_utils.dart';
 
 /// 路径栈条目 - 用于目录导航时保存上下文
@@ -130,7 +132,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('导入本地书籍'),
+        title: Text('import_local_book'.getString(context)),
         actions: _buildMenuActions(),
         bottom: _rootPath != null ? _buildPathBar() : null,
       ),
@@ -152,12 +154,12 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       IconButton(
         icon: const Icon(Icons.folder_open),
         onPressed: _pickDirectory,
-        tooltip: '选择文件夹',
+        tooltip: 'select_folder'.getString(context),
       ),
       // 排序 - 对应原项目 menu_sort
       PopupMenuButton<int>(
         icon: const Icon(Icons.sort),
-        tooltip: '排序',
+        tooltip: 'sort'.getString(context),
         onSelected: (value) {
           setState(() => _sortMode = value);
           AppConfig.instance.prefs.setInt(PreferKey.localBookImportSort, value);
@@ -173,7 +175,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
                 else
                   const SizedBox(width: 18),
                 const SizedBox(width: 8),
-                const Text('按名称排序'),
+                Text('sort_by_name'.getString(context)),
               ],
             ),
           ),
@@ -186,7 +188,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
                 else
                   const SizedBox(width: 18),
                 const SizedBox(width: 8),
-                const Text('按大小排序'),
+                Text('sort_by_size'.getString(context)),
               ],
             ),
           ),
@@ -199,7 +201,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
                 else
                   const SizedBox(width: 18),
                 const SizedBox(width: 8),
-                const Text('按时间排序'),
+                Text('sort_by_time'.getString(context)),
               ],
             ),
           ),
@@ -220,24 +222,24 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         },
         itemBuilder: (context) => [
           // 扫描文件夹 - 对应原项目 menu_scan_folder
-          const PopupMenuItem(
+          PopupMenuItem(
             value: 'scan',
             child: Row(
               children: [
-                Icon(Icons.search, size: 18),
-                SizedBox(width: 8),
-                Text('智能扫描'),
+                const Icon(Icons.search, size: 18),
+                const SizedBox(width: 8),
+                Text('scan_folder'.getString(context)),
               ],
             ),
           ),
           // 导入文件名 - 对应原项目 menu_import_file_name
-          const PopupMenuItem(
+          PopupMenuItem(
             value: 'import_file_name',
             child: Row(
               children: [
-                Icon(Icons.edit, size: 18),
-                SizedBox(width: 8),
-                Text('导入文件名'),
+                const Icon(Icons.edit, size: 18),
+                const SizedBox(width: 8),
+                Text('import_file_name'.getString(context)),
               ],
             ),
           ),
@@ -268,7 +270,10 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
               ),
             ),
             if (_pathStack.isNotEmpty)
-              TextButton(onPressed: _goBackDir, child: const Text('返回')),
+              TextButton(
+                onPressed: _goBackDir,
+                child: Text('text_return'.getString(context)),
+              ),
           ],
         ),
       ),
@@ -291,10 +296,15 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
               ).colorScheme.primary.withValues(alpha: 0.3),
             ),
             const SizedBox(height: 24),
-            const Text('请选择包含书籍文件的文件夹', style: TextStyle(fontSize: 16)),
+            Text(
+              'select_local_book_folder'.getString(context),
+              style: const TextStyle(fontSize: 16),
+            ),
             const SizedBox(height: 8),
             Text(
-              '支持: ${_supportedExtensions.map((e) => e.toUpperCase()).join(', ')}',
+              AppI18n.tFormat('local_book_support_formats_arg', [
+                _supportedExtensions.map((e) => e.toUpperCase()).join(', '),
+              ]),
               style: TextStyle(
                 fontSize: 14,
                 color: Theme.of(
@@ -307,7 +317,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
             ElevatedButton.icon(
               onPressed: _pickDirectory,
               icon: const Icon(Icons.folder_open),
-              label: const Text('选择文件夹'),
+              label: Text('select_folder'.getString(context)),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 32,
@@ -320,7 +330,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
             OutlinedButton.icon(
               onPressed: _pickMultipleFiles,
               icon: const Icon(Icons.library_books),
-              label: const Text('选择多个文件'),
+              label: Text('select_multiple_files'.getString(context)),
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 32,
@@ -339,13 +349,13 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     final filteredItems = _getFilteredItems();
 
     if (_isScanning) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 16),
-            Text('正在扫描...'),
+            const CircularProgressIndicator(),
+            const SizedBox(height: 16),
+            Text('scanning'.getString(context)),
           ],
         ),
       );
@@ -354,7 +364,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     if (filteredItems.isEmpty) {
       return Center(
         child: Text(
-          '没有找到书籍文件',
+          'no_book_files_found'.getString(context),
           style: TextStyle(
             color: Theme.of(
               context,
@@ -372,7 +382,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: TextField(
               decoration: InputDecoration(
-                hintText: '筛选 • 本地书籍',
+                hintText: 'screen_local_book'.getString(context),
                 prefixIcon: const Icon(Icons.search, size: 20),
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(vertical: 8),
@@ -536,12 +546,16 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
                 onPressed: checkableCount > 0
                     ? () => _selectAll(selectedCount < checkableCount)
                     : null,
-                child: Text(selectedCount < checkableCount ? '全选' : '取消全选'),
+                child: Text(
+                  selectedCount < checkableCount
+                      ? 'select_all'.getString(context)
+                      : 'cancel_select_all'.getString(context),
+                ),
               ),
               // 反选
               TextButton(
                 onPressed: checkableCount > 0 ? _revertSelection : null,
-                child: const Text('反选'),
+                child: Text('revert_selection'.getString(context)),
               ),
               const Spacer(),
               // 选中数量
@@ -557,7 +571,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
               // 添加到书架按钮 - 对应原项目 selectActionBar 主按钮
               FilledButton(
                 onPressed: selectedCount > 0 ? _addToBookshelf : null,
-                child: const Text('加入书架'),
+                child: Text('add_to_bookshelf'.getString(context)),
               ),
             ],
           ),
@@ -575,11 +589,19 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         children: [
           const CircularProgressIndicator(),
           const SizedBox(height: 24),
-          Text('正在导入书籍... ($completed/$_totalToImport)'),
+          Text(
+            AppI18n.tFormat('importing_books_progress_arg', [
+              '$completed',
+              '$_totalToImport',
+            ]),
+          ),
           const SizedBox(height: 16),
           if (completed > 0)
             Text(
-              '成功: $_successCount, 失败: $_failCount',
+              AppI18n.tFormat('import_progress_summary_arg', [
+                '$_successCount',
+                '$_failCount',
+              ]),
               style: TextStyle(
                 color: Theme.of(
                   context,
@@ -651,7 +673,9 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('选择文件夹失败: $e')));
+        ).showSnackBar(
+          SnackBar(content: Text(AppI18n.tFormat('select_folder_failed_arg', [e]))),
+        );
       }
     }
   }
@@ -699,7 +723,12 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
 
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('导入完成: 成功 $_successCount 本, 失败 $_failCount 本'),
+              content: Text(
+                AppI18n.tFormat('import_complete_arg', [
+                  '$_successCount',
+                  '$_failCount',
+                ]),
+              ),
               duration: const Duration(seconds: 3),
             ),
           );
@@ -713,9 +742,11 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       ref.read(bookshelfProvider.notifier).startListening();
       if (mounted) {
         setState(() => _isImporting = false);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('选择文件失败: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppI18n.tFormat('select_file_failed_arg', [e])),
+          ),
+        );
       }
     }
   }
@@ -772,7 +803,9 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('加载目录出错: $e')));
+        ).showSnackBar(
+          SnackBar(content: Text(AppI18n.tFormat('load_dir_error_arg', [e]))),
+        );
       }
     }
   }
@@ -822,7 +855,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
           _isEmpty = false;
           // 扫描后更新路径显示
           _currentPathText =
-              '${path.basename(scanPath)}${path.separator}(扫描结果)';
+              '${path.basename(scanPath)}${path.separator}${AppI18n.t('scan_result_suffix')}';
           _pathStack.clear();
         });
 
@@ -833,7 +866,9 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         setState(() => _isScanning = false);
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('扫描文件夹出错: $e')));
+        ).showSnackBar(
+          SnackBar(content: Text(AppI18n.tFormat('scan_folder_error_arg', [e]))),
+        );
       }
     }
   }
@@ -1005,7 +1040,12 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('导入完成: 成功 $_successCount 本, 失败 $_failCount 本'),
+            content: Text(
+              AppI18n.tFormat('import_complete_arg', [
+                '$_successCount',
+                '$_failCount',
+              ]),
+            ),
             duration: const Duration(seconds: 3),
           ),
         );
@@ -1021,9 +1061,11 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         setState(() {
           _isImporting = false;
         });
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('导入失败: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppI18n.tFormat('import_failed_arg', [e])),
+          ),
+        );
       }
     }
   }
@@ -1037,16 +1079,16 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     try {
       await showDialog(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('导入文件名'),
+        builder: (dialogContext) => AlertDialog(
+          title: Text('import_file_name'.getString(dialogContext)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  '使用js处理文件名变量src，将书名作者分别赋值到变量name author',
-                  style: TextStyle(fontSize: 13),
+                Text(
+                  'import_file_name_js_hint'.getString(dialogContext),
+                  style: const TextStyle(fontSize: 13),
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -1062,15 +1104,15 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text('cancel'.getString(dialogContext)),
             ),
             TextButton(
               onPressed: () {
                 AppConfig.instance.bookImportFileName = controller.text;
-                Navigator.pop(context);
+                Navigator.pop(dialogContext);
               },
-              child: const Text('确认'),
+              child: Text('confirm'.getString(dialogContext)),
             ),
           ],
         ),

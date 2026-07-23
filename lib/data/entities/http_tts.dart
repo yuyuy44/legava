@@ -1,5 +1,6 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 import 'package:json_annotation/json_annotation.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 import '../../helpers/js_extensions.dart'; // JsExtensions
 import '../../utils/result.dart'; // Result
@@ -105,7 +106,7 @@ class HttpTTS with JsExtensions, BaseSource {
     try {
       return Result.success(HttpTTS.fromJson(doc));
     } catch (e) {
-      return Result.error('HttpTTS.fromJsonDoc 解析失败: $e');
+      return Result.error(AppI18n.tFormat('http_tts_from_json_doc_failed', [e]));
     }
   }
 
@@ -117,11 +118,11 @@ class HttpTTS with JsExtensions, BaseSource {
     try {
       final decoded = jsonDecode(json);
       if (decoded is! Map<String, dynamic>) {
-        return Result.error('HttpTTS.fromJsonString 解析失败: JSON 不是对象');
+        return Result.error(AppI18n.t('http_tts_not_object'));
       }
       return fromJsonDoc(decoded);
     } catch (e) {
-      return Result.error('HttpTTS.fromJsonString 解析失败: $e');
+      return Result.error(AppI18n.tFormat('http_tts_from_string_failed', [e]));
     }
   }
 
@@ -133,7 +134,7 @@ class HttpTTS with JsExtensions, BaseSource {
     try {
       final decoded = jsonDecode(jsonArray);
       if (decoded is! List) {
-        return Result.error('HttpTTS.fromJsonArrayString 解析失败: JSON 不是数组');
+        return Result.error(AppI18n.t('http_tts_not_array'));
       }
       final sources = <HttpTTS>[];
       for (final item in decoded) {
@@ -141,12 +142,12 @@ class HttpTTS with JsExtensions, BaseSource {
           final result = fromJsonDoc(item);
           sources.add(result.getOrThrow());
         } else {
-          return Result.error('HttpTTS.fromJsonArrayString 解析失败: 数组元素不是对象');
+          return Result.error(AppI18n.t('http_tts_element_not_object'));
         }
       }
       return Result.success(sources);
     } catch (e) {
-      return Result.error('HttpTTS.fromJsonArrayString 解析失败: $e');
+      return Result.error(AppI18n.tFormat('http_tts_from_array_failed', [e]));
     }
   }
 

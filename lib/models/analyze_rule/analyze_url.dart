@@ -39,6 +39,7 @@ import '../../data/entities/book_source.dart'; // BookSource
 import 'analyze_rule_tool.dart'; // AnalyzeRule
 import 'rule_analyzer.dart'; // RuleAnalyzer（对应原项目 RuleAnalyzer.innerRule）
 import '../../ui/app_router.dart'; // navigatorKey（用于 WebView 模式获取 BuildContext）
+import '../../utils/app_i18n.dart'; // AppI18n
 
 /// JsExtensions 的包装类，用于实例化
 class _JsExtensionsWrapper with JsExtensions {
@@ -1191,8 +1192,7 @@ class AnalyzeUrl {
             context ?? navigatorKey.currentContext;
         if (effectiveContext == null) {
           throw Exception(
-            'WebView 模式需要 BuildContext。\n'
-            'navigatorKey.currentContext 为 null，应用可能尚未完成初始化。',
+            AppI18n.t('webview_needs_context'),
           );
         }
 
@@ -1309,7 +1309,7 @@ class AnalyzeUrl {
     bool useWebViewParam = true,
   }) {
     // Dart 不支持同步阻塞，抛出异常引导使用异步方法
-    throw UnsupportedError('Dart 不支持同步请求。请使用异步方法：await getStrResponseAwait()');
+    throw UnsupportedError(AppI18n.t('dart_no_sync_request'));
   }
 
   /// 访问网站，返回完整 Response（对应原项目 AnalyzeUrl.kt Line 489-514: getResponseAwait()）
@@ -1465,7 +1465,7 @@ class AnalyzeUrl {
       final bodyMap =
           JsonExtensions.decode(body ?? '{}') as Map<String, dynamic>?;
       if (bodyMap == null) {
-        throw Exception('Body 配置无效');
+        throw Exception(AppI18n.t('body_config_invalid'));
       }
 
       // 创建 FormData
@@ -1595,7 +1595,7 @@ class AnalyzeUrl {
         if (response.data != null) {
           return response.data!;
         } else {
-          throw Exception('无法解析响应数据为字节数组');
+          throw Exception(AppI18n.t('cannot_parse_response_to_bytes'));
         }
       } finally {
         callTimer?.cancel();

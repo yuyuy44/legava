@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/constants/event_bus.dart';
 import 'package:legava_flutter/data/entities/book_source_part.dart';
 import 'package:legava_flutter/data/entities/rule/explore_kind.dart';
@@ -13,6 +14,7 @@ import 'package:legava_flutter/ui/book/search/book_search_activity.dart';
 import 'package:legava_flutter/ui/book/search/search_scope.dart';
 import 'package:legava_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legava_flutter/ui/login/source_login_activity.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/color_utils.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'explore_view_model.dart';
@@ -108,7 +110,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
             focusNode: _searchFocusNode,
             decoration: InputDecoration(
               // 对应原项目 ExploreFragment.kt:97 searchView.queryHint = getString(R.string.screen_find)
-              hintText: '筛选发现源',
+              hintText: 'screen_find'.getString(context),
               // 对齐原项目 searchView.applyTint(primaryTextColor)
               hintStyle: TextStyle(
                 fontSize: 14,
@@ -159,7 +161,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
           // 分组菜单按钮（对应原项目 menu_group: ic_groups, 带子菜单）
           PopupMenuButton<String>(
             icon: const Icon(Icons.group),
-            tooltip: '分组',
+            tooltip: 'group'.getString(context),
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
             onSelected: (group) {
               _searchController.text = 'group:$group';
@@ -184,7 +186,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
                   // 对应原项目: tvEmptyMsg.isGone = it.isNotEmpty() || searchView.query.isNotEmpty()
                   // 仅在无搜索关键字且列表为空时显示空提示
                   : (state.searchKey == null || state.searchKey!.isEmpty)
-                      ? const Text('暂无发现书源')
+                      ? Text('no_explore_source'.getString(context))
                       : const SizedBox.shrink(),
             )
           : ListView.builder(
@@ -221,7 +223,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('确认'),
+              child: Text('confirm'.getString(context)),
             ),
           ],
         ),
@@ -258,18 +260,18 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
       ),
       items: [
         // 编辑书源（对应原项目 menu_edit）
-        const PopupMenuItem(value: 'edit', child: Text('编辑')),
+        PopupMenuItem(value: 'edit', child: Text('edit'.getString(context))),
         // 置顶（对应原项目 menu_top）
-        const PopupMenuItem(value: 'top', child: Text('置顶')),
+        PopupMenuItem(value: 'top', child: Text('to_top'.getString(context))),
         // 登录书源（对应原项目 menu_login）- 仅当有登录URL时显示
         if (source.hasLoginUrl)
-          const PopupMenuItem(value: 'login', child: Text('登录')),
+          PopupMenuItem(value: 'login', child: Text('login'.getString(context))),
         // 搜索书源（对应原项目 menu_search）
-        const PopupMenuItem(value: 'search', child: Text('搜索')),
+        PopupMenuItem(value: 'search', child: Text('search'.getString(context))),
         // 刷新探索分类（对应原项目 menu_refresh）
-        const PopupMenuItem(value: 'refresh', child: Text('刷新')),
+        PopupMenuItem(value: 'refresh', child: Text('refresh'.getString(context))),
         // 删除（对应原项目 menu_del）
-        const PopupMenuItem(value: 'delete', child: Text('删除')),
+        PopupMenuItem(value: 'delete', child: Text('delete'.getString(context))),
       ],
     ).then((value) {
       if (value == null || !mounted) return;
@@ -345,19 +347,19 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('提醒'),
-        content: Text('是否确认删除？\n${source.bookSourceName}'),
+        title: Text('draw'.getString(context)),
+        content: Text(AppI18n.tFormat('confirm_delete_with_name', [source.bookSourceName])),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('否'),
+            child: Text('no'.getString(context)),
           ),
           TextButton(
             onPressed: () {
               Navigator.of(context).pop();
               viewModel.deleteSource(source);
             },
-            child: const Text('是'),
+            child: Text('yes'.getString(context)),
           ),
         ],
       ),
@@ -524,10 +526,10 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
                             );
                           })
                         : _exploreKinds != null && _exploreKinds!.isEmpty
-                            ? const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 8),
-                                child: Text('暂无分类',
-                                    style: TextStyle(color: Colors.grey)),
+                            ? Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                child: Text('no_explore_kind'.getString(context),
+                                    style: const TextStyle(color: Colors.grey)),
                               )
                             : const SizedBox.shrink(),
               ),

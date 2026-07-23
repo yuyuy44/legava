@@ -5,7 +5,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/replace_rule.dart';
-import 'package:legava_flutter/models/debug.dart'; // Debug
+import 'package:legava_flutter/models/debug.dart';
+import 'package:legava_flutter/utils/app_i18n.dart'; // Debug
 
 /// 替换规则查询模式
 enum ReplaceRuleQueryMode {
@@ -106,7 +107,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
     try {
       await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
     } catch (e) {
-      Debug.log(msg: '更新替换规则失败: $e', print: false);
+      Debug.log(msg: AppI18n.tFormat('update_replace_rule_failed_arg', [e]), print: false);
     }
   }
 
@@ -115,7 +116,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
     try {
       await appDb.replaceRuleDao.updateReplaceRule(replaceRulesList: rules);
     } catch (e) {
-      Debug.log(msg: '批量更新替换规则失败: $e', print: false);
+      Debug.log(msg: AppI18n.tFormat('batch_update_replace_rule_failed_arg', [e]), print: false);
     }
   }
 
@@ -124,7 +125,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
     try {
       await appDb.replaceRuleDao.deleteReplaceRule(replaceRule: rule);
     } catch (e) {
-      Debug.log(msg: '删除替换规则失败: $e', print: false);
+      Debug.log(msg: AppI18n.tFormat('delete_replace_rule_failed_arg', [e]), print: false);
     }
   }
 
@@ -133,7 +134,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
     try {
       await appDb.replaceRuleDao.deleteReplaceRule(replaceRulesList: rules);
     } catch (e) {
-      Debug.log(msg: '批量删除替换规则失败: $e', print: false);
+      Debug.log(msg: AppI18n.tFormat('batch_delete_replace_rule_failed_arg', [e]), print: false);
     }
   }
 
@@ -144,7 +145,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
       rule.order = minOrder - 1;
       await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
     } catch (e) {
-      Debug.log(msg: '置顶规则失败: $e', print: false);
+      Debug.log(msg: AppI18n.tFormat('top_rule_failed_arg', [e]), print: false);
     }
   }
 
@@ -161,7 +162,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
       }
       await appDb.replaceRuleDao.updateReplaceRule(replaceRulesList: rules);
     } catch (e) {
-      Debug.log(msg: '置顶选中规则失败: $e', print: false);
+      Debug.log(msg: AppI18n.tFormat('top_selected_rule_failed_arg', [e]), print: false);
     }
   }
 
@@ -172,7 +173,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
       rule.order = maxOrder + 1;
       await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
     } catch (e) {
-      Debug.log(msg: '置底规则失败: $e', print: false);
+      Debug.log(msg: AppI18n.tFormat('bottom_rule_failed_arg', [e]), print: false);
     }
   }
 
@@ -188,7 +189,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
       }
       await appDb.replaceRuleDao.updateReplaceRule(replaceRulesList: rules);
     } catch (e) {
-      Debug.log(msg: '置底选中规则失败: $e', print: false);
+      Debug.log(msg: AppI18n.tFormat('bottom_selected_rule_failed_arg', [e]), print: false);
     }
   }
 
@@ -203,7 +204,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
       }
       await appDb.replaceRuleDao.updateReplaceRule(replaceRulesList: allRules);
     } catch (e) {
-      Debug.log(msg: '重新排序失败: $e', print: false);
+      Debug.log(msg: AppI18n.tFormat('reorder_failed_arg', [e]), print: false);
     }
   }
 
@@ -231,7 +232,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
       }
       await appDb.replaceRuleDao.updateReplaceRule(replaceRulesList: allRules);
     } catch (e) {
-      Debug.log(msg: '拖拽排序失败: $e', print: false);
+      Debug.log(msg: AppI18n.tFormat('drag_sort_failed_arg', [e]), print: false);
     }
   }
 
@@ -245,7 +246,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
         replaceRulesList: updatedRules,
       );
     } catch (e) {
-      Debug.log(msg: '启用选中规则失败: $e', print: false);
+      Debug.log(msg: AppI18n.tFormat('enable_selected_rule_failed_arg', [e]), print: false);
     }
   }
 
@@ -259,7 +260,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
         replaceRulesList: updatedRules,
       );
     } catch (e) {
-      Debug.log(msg: '禁用选中规则失败: $e', print: false);
+      Debug.log(msg: AppI18n.tFormat('disable_selected_rule_failed_arg', [e]), print: false);
     }
   }
 
@@ -280,7 +281,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
         replaceRulesList: updatedRules,
       );
     } catch (e) {
-      Debug.log(msg: '添加分组失败: $e', print: false);
+      Debug.log(msg: AppI18n.tFormat('add_group_failed_arg', [e]), print: false);
     }
   }
 
@@ -305,7 +306,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
         replaceRulesList: updatedRules,
       );
     } catch (e) {
-      Debug.log(msg: '更新分组失败: $e', print: false);
+      Debug.log(msg: AppI18n.tFormat('update_group_failed_arg', [e]), print: false);
     }
   }
 
@@ -325,7 +326,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
         replaceRulesList: updatedRules,
       );
     } catch (e) {
-      Debug.log(msg: '删除分组失败: $e', print: false);
+      Debug.log(msg: AppI18n.tFormat('delete_group_failed_arg', [e]), print: false);
     }
   }
 
@@ -372,7 +373,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
     try {
       return await appDb.replaceRuleDao.getAllGroups();
     } catch (e) {
-      Debug.log(msg: '获取分组失败: $e', print: false);
+      Debug.log(msg: AppI18n.tFormat('get_groups_failed_arg', [e]), print: false);
       return [];
     }
   }

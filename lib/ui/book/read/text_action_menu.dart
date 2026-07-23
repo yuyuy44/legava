@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -196,12 +197,14 @@ abstract class TextActionMenuCallback {
 /// 菜单项数据
 class _MenuItemData {
   final TextAction action;
-  final String label;
+
+  /// i18n key（对应 assets/i18n/*.json 中的字符串资源名）
+  final String labelKey;
   final IconData icon;
 
   const _MenuItemData({
     required this.action,
-    required this.label,
+    required this.labelKey,
     required this.icon,
   });
 }
@@ -215,30 +218,30 @@ class _MenuItemData {
 // 和 Intent.ACTION_PROCESS_TEXT），iOS/Windows 平台无对应机制，Flutter 无法直接实现。
 /// 当前仅包含原项目 content_select_action.xml 中定义的静态菜单项。
 const _allMenuItems = [
-  _MenuItemData(action: TextAction.replace, label: '替换', icon: Icons.find_replace),
-  _MenuItemData(action: TextAction.copy, label: '复制', icon: Icons.copy),
-  _MenuItemData(action: TextAction.bookmark, label: '书签', icon: Icons.bookmark_add),
-  _MenuItemData(action: TextAction.aloud, label: '朗读', icon: Icons.volume_up),
-  _MenuItemData(action: TextAction.dict, label: '字典', icon: Icons.menu_book),
-  _MenuItemData(action: TextAction.searchContent, label: '全文搜索', icon: Icons.search),
-  _MenuItemData(action: TextAction.browser, label: '浏览器', icon: Icons.language),
-  _MenuItemData(action: TextAction.share, label: '分享', icon: Icons.share),
+  _MenuItemData(action: TextAction.replace, labelKey: 'replace', icon: Icons.find_replace),
+  _MenuItemData(action: TextAction.copy, labelKey: 'copy_label', icon: Icons.copy),
+  _MenuItemData(action: TextAction.bookmark, labelKey: 'bookmark', icon: Icons.bookmark_add),
+  _MenuItemData(action: TextAction.aloud, labelKey: 'read_aloud', icon: Icons.volume_up),
+  _MenuItemData(action: TextAction.dict, labelKey: 'dict', icon: Icons.menu_book),
+  _MenuItemData(action: TextAction.searchContent, labelKey: 'search_content', icon: Icons.search),
+  _MenuItemData(action: TextAction.browser, labelKey: 'browser', icon: Icons.language),
+  _MenuItemData(action: TextAction.share, labelKey: 'share', icon: Icons.share),
 ];
 
 /// 可见菜单项（前5项） - 对应原项目 visibleMenuItems
 const _visibleMenuItems = [
-  _MenuItemData(action: TextAction.replace, label: '替换', icon: Icons.find_replace),
-  _MenuItemData(action: TextAction.copy, label: '复制', icon: Icons.copy),
-  _MenuItemData(action: TextAction.bookmark, label: '书签', icon: Icons.bookmark_add),
-  _MenuItemData(action: TextAction.aloud, label: '朗读', icon: Icons.volume_up),
-  _MenuItemData(action: TextAction.dict, label: '字典', icon: Icons.menu_book),
+  _MenuItemData(action: TextAction.replace, labelKey: 'replace', icon: Icons.find_replace),
+  _MenuItemData(action: TextAction.copy, labelKey: 'copy_label', icon: Icons.copy),
+  _MenuItemData(action: TextAction.bookmark, labelKey: 'bookmark', icon: Icons.bookmark_add),
+  _MenuItemData(action: TextAction.aloud, labelKey: 'read_aloud', icon: Icons.volume_up),
+  _MenuItemData(action: TextAction.dict, labelKey: 'dict', icon: Icons.menu_book),
 ];
 
 /// 更多菜单项（第6项起） - 对应原项目 moreMenuItems
 const _moreMenuItems = [
-  _MenuItemData(action: TextAction.searchContent, label: '全文搜索', icon: Icons.search),
-  _MenuItemData(action: TextAction.browser, label: '浏览器', icon: Icons.language),
-  _MenuItemData(action: TextAction.share, label: '分享', icon: Icons.share),
+  _MenuItemData(action: TextAction.searchContent, labelKey: 'search_content', icon: Icons.search),
+  _MenuItemData(action: TextAction.browser, labelKey: 'browser', icon: Icons.language),
+  _MenuItemData(action: TextAction.share, labelKey: 'share', icon: Icons.share),
 ];
 
 /// 文本操作菜单 Widget - 对应原项目 popup_action_menu.xml 布局
@@ -333,9 +336,9 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
         AppConfig.instance.prefs
             .setInt(PreferKey.contentSelectSpeakMod, 1);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('切换为从选择的地方开始一直朗读'),
-            duration: Duration(seconds: 1),
+          SnackBar(
+            content: Text('switch_aloud_from_selection'.getString(context)),
+            duration: const Duration(seconds: 1),
           ),
         );
       } else {
@@ -343,9 +346,9 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
         AppConfig.instance.prefs
             .setInt(PreferKey.contentSelectSpeakMod, 0);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('切换为朗读选择内容'),
-            duration: Duration(seconds: 1),
+          SnackBar(
+            content: Text('switch_aloud_selection'.getString(context)),
+            duration: const Duration(seconds: 1),
           ),
         );
       }
@@ -493,7 +496,7 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
                 children: [
                   Icon(item.icon, size: 18, color: theme.colorScheme.onSurface),
                   const SizedBox(width: 8),
-                  Text(item.label, style: textStyle),
+                  Text(item.labelKey.getString(context), style: textStyle),
                 ],
               ),
             )
@@ -505,7 +508,7 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
                   Icon(item.icon, size: 20, color: theme.colorScheme.onSurface),
                   const SizedBox(height: 2),
                   Text(
-                    item.label,
+                    item.labelKey.getString(context),
                     style: textStyle?.copyWith(fontSize: 12),
                   ),
                 ],
@@ -534,7 +537,7 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
             ),
             const SizedBox(height: 2),
             Text(
-              _showMore ? '返回' : '更多',
+              _showMore ? 'back'.getString(context) : 'label_more'.getString(context),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurface,
                 fontSize: 12,

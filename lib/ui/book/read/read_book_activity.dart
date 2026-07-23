@@ -6,10 +6,11 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/constants/app_const.dart';
-import 'package:legava_flutter/constants/event_bus.dart';
 import 'package:legava_flutter/constants/book_type.dart';
+import 'package:legava_flutter/constants/event_bus.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/book.dart';
 import 'package:legava_flutter/data/entities/book_chapter.dart';
@@ -19,13 +20,14 @@ import 'package:legava_flutter/helpers/app_webdav.dart';
 import 'package:legava_flutter/helpers/book/book_help.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/helpers/config/read_book_config.dart';
+import 'package:legava_flutter/helpers/http/http_helper.dart';
 import 'package:legava_flutter/helpers/intent_help.dart';
 import 'package:legava_flutter/helpers/screen_off_time_helper.dart';
-import 'package:legava_flutter/helpers/http/http_helper.dart';
+import 'package:legava_flutter/helpers/storage/backup.dart';
 import 'package:legava_flutter/models/analyze_rule/analyze_rule_tool.dart';
+import 'package:legava_flutter/models/cache_book.dart';
 import 'package:legava_flutter/models/read_aloud.dart';
 import 'package:legava_flutter/models/read_book.dart';
-import 'package:legava_flutter/models/cache_book.dart';
 import 'package:legava_flutter/receivers/network_changed_listener.dart';
 import 'package:legava_flutter/ui/about/app_log_dialog.dart';
 import 'package:legava_flutter/ui/book/bookmark/bookmark_dialog.dart';
@@ -49,19 +51,19 @@ import 'package:legava_flutter/ui/book/read/page/read_view.dart';
 import 'package:legava_flutter/ui/book/read/read_book_search_bar.dart';
 import 'package:legava_flutter/ui/book/read/read_menu.dart';
 import 'package:legava_flutter/ui/book/read/text_action_menu.dart';
-import 'package:legava_flutter/ui/book/toc/rule/txt_toc_rule_dialog.dart';
 import 'package:legava_flutter/ui/book/searchContent/search_content_activity.dart';
 import 'package:legava_flutter/ui/book/searchContent/search_content_view_model.dart';
 import 'package:legava_flutter/ui/book/searchContent/search_result.dart';
 import 'package:legava_flutter/ui/book/source/edit/book_source_edit_activity.dart';
-import 'package:legava_flutter/ui/login/source_login_activity.dart';
+import 'package:legava_flutter/ui/book/toc/rule/txt_toc_rule_dialog.dart';
 import 'package:legava_flutter/ui/dict/dict_dialog.dart';
-import 'package:legava_flutter/ui/replace/replace_rule_activity.dart';
+import 'package:legava_flutter/ui/login/source_login_activity.dart';
 import 'package:legava_flutter/ui/replace/edit/replace_edit_activity.dart';
+import 'package:legava_flutter/ui/replace/replace_rule_activity.dart';
 import 'package:legava_flutter/ui/widget/popup_action.dart';
 import 'package:legava_flutter/utils/a_cache.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/debounce.dart';
-import 'package:legava_flutter/helpers/storage/backup.dart';
 import 'package:legava_flutter/utils/network_utils.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -187,8 +189,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       if (data is List) {
         // 同步 textScaleFactor（对应原项目 spToPx() 中的 fontScale 补偿）
         // 确保事件触发 upStyle() 时使用最新的系统字体缩放设置
-        ChapterProvider.textScaleFactor =
-            MediaQuery.textScalerOf(context).scale(1.0);
+        ChapterProvider.textScaleFactor = MediaQuery.textScalerOf(
+          context,
+        ).scale(1.0);
         var needsRebuild = false;
         for (final value in data) {
           switch (value) {
@@ -357,7 +360,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       book = await appDb.bookDao.getBook(url);
     }
     if (book == null) {
-      _readNotifier.upMsg('未找到书籍');
+      _readNotifier.upMsg(AppI18n.t('book_not_found'));
       return;
     }
 
@@ -575,7 +578,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('朗读已暂停')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('reading_paused'))));
       }
       return;
     }
@@ -613,8 +616,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('加入书架'),
-        content: Text('是否将《${book.name}》加入书架？'),
+        title: Text('nb_file_add_shelf'.getString(context)),
+        content: Text(AppI18n.tFormat('check_add_to_bookshelf', [book.name])),
         actions: [
           TextButton(
             onPressed: () {
@@ -623,7 +626,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
               _readNotifier.removeFromBookshelf();
               Navigator.of(context).pop();
             },
-            child: const Text('不加入'),
+            child: Text('do_not_add'.getString(context)),
           ),
           TextButton(
             onPressed: () {
@@ -634,7 +637,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
               // 对应原项目: ReadBook.inBookshelf = true; 不调用 finish()
               setState(() {});
             },
-            child: const Text('加入'),
+            child: Text('add_short'.getString(context)),
           ),
         ],
       ),
@@ -660,16 +663,16 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
             ),
             const SizedBox(height: 24),
             Text(
-              '书籍文件不存在',
+              'book_file_not_exists'.getString(context),
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 12),
             Text(
-              _readState.msg ?? '无法访问本地书籍文件，文件可能已被删除或移动',
+              _readState.msg ?? 'book_file_inaccessible'.getString(context),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
+                color: Theme.of(context).colorScheme.outline,
+              ),
             ),
             if (book != null) ...[
               const SizedBox(height: 8),
@@ -679,15 +682,15 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
+                  color: Theme.of(context).colorScheme.outline,
+                ),
               ),
             ],
             const SizedBox(height: 32),
             FilledButton.icon(
               onPressed: _closeBookWithError,
               icon: const Icon(Icons.close),
-              label: const Text('关闭'),
+              label: Text('close'.getString(context)),
             ),
           ],
         ),
@@ -1184,7 +1187,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('已禁用书源')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('source_disabled'))));
     }
   }
 
@@ -1213,16 +1216,16 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('章节付费'),
+        title: Text('chapter_pay_label'.getString(context)),
         content: Text(chapter.title),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -1234,15 +1237,15 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       if (bookSource == null) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('无书源信息')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('no_source_info'))));
         return;
       }
 
       final payAction = bookSource.ruleContent?.payAction;
       if (payAction == null || payAction.isEmpty) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('书源未配置付费规则')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('source_no_pay_rule'))),
+        );
         return;
       }
 
@@ -1258,7 +1261,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => ChapterWebViewPage(url: result, title: '章节付费'),
+            builder: (_) => ChapterWebViewPage(
+              url: result,
+              title: 'chapter_pay_label'.getString(context),
+            ),
           ),
         );
       } else if (result.toLowerCase() == 'true') {
@@ -1266,17 +1272,23 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         _readNotifier.loadChapterList(book.bookUrl);
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('购买成功')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('purchase_success'))));
       } else {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('付费操作返回: $result')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppI18n.tFormat('pay_action_returned_with_arg', [result]),
+            ),
+          ),
+        );
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('执行购买操作出错: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.tFormat('pay_action_error_with_arg', [e])),
+        ),
+      );
     }
   }
 
@@ -1344,7 +1356,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
           Navigator.pop(context);
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('书签已保存')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.t('bookmark_saved'))));
         },
       ),
     );
@@ -1390,9 +1402,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         if (selectedText.isNotEmpty) {
           Clipboard.setData(ClipboardData(text: selectedText));
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('已复制到剪贴板'),
-              duration: Duration(seconds: 1),
+            SnackBar(
+              content: Text('copied_to_clipboard'.getString(context)),
+              duration: const Duration(seconds: 1),
             ),
           );
         }
@@ -1763,8 +1775,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('提示'),
-          content: const Text('是否恢复到搜索前的位置？'),
+          title: Text('dialog_title'.getString(context)),
+          content: Text('restore_search_position'.getString(context)),
           actions: [
             TextButton(
               onPressed: () {
@@ -1773,7 +1785,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
                 _readNotifier.clearLastBookProgress();
                 _confirmRestoreProcess = false;
               },
-              child: const Text('不恢复'),
+              child: Text('do_not_restore'.getString(context)),
             ),
             TextButton(
               onPressed: () {
@@ -1782,7 +1794,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
                 // 恢复启动全文搜索前的进度
                 _readNotifier.restoreLastBookProgress();
               },
-              child: const Text('恢复'),
+              child: Text('restore'.getString(context)),
             ),
           ],
         ),
@@ -1799,19 +1811,23 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('同步阅读进度'),
-        content: Text('云端进度（第 ${progress.durChapterIndex + 1} 章）领先于当前进度，是否跳转？'),
+        title: Text('sync_book_progress_t'.getString(context)),
+        content: Text(
+          AppI18n.tFormat('cloud_progress_ahead', [
+            progress.durChapterIndex + 1,
+          ]),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
               _readNotifier.setProgress(progress);
             },
-            child: const Text('跳转'),
+            child: Text('jump'.getString(context)),
           ),
         ],
       ),
@@ -1982,12 +1998,15 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _popupAction = PopupAction(
       context: context,
       // 对应原项目 PopupAction.setItems
-      items: const [
-        SelectItem(title: '查看', value: 'show'),
-        SelectItem(title: '刷新', value: 'refresh'),
-        SelectItem(title: '保存', value: 'save'),
-        SelectItem(title: '菜单', value: 'menu'),
-        SelectItem(title: '选择文件夹', value: 'selectFolder'),
+      items: [
+        SelectItem(title: 'see'.getString(context), value: 'show'),
+        SelectItem(title: 'refresh'.getString(context), value: 'refresh'),
+        SelectItem(title: 'action_save'.getString(context), value: 'save'),
+        SelectItem(title: 'menu'.getString(context), value: 'menu'),
+        SelectItem(
+          title: 'select_folder'.getString(context),
+          value: 'selectFolder',
+        ),
       ],
       // 对应原项目 popupAction.onActionClick
       onActionClick: (value) => _handleImageAction(value, src),
@@ -2073,21 +2092,31 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
             children: [
               // 图片显示
               ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: mq.size.height * 0.7,
-                ),
+                constraints: BoxConstraints(maxHeight: mq.size.height * 0.7),
                 child: src.startsWith('http')
-                    ? Image.network(src, fit: BoxFit.contain,
-                        cacheWidth: cacheWidth, cacheHeight: cacheHeight)
+                    ? Image.network(
+                        src,
+                        fit: BoxFit.contain,
+                        cacheWidth: cacheWidth,
+                        cacheHeight: cacheHeight,
+                      )
                     : src.startsWith('data:')
-                    ? Image.memory(_decodeBase64Image(src), fit: BoxFit.contain,
-                        cacheWidth: cacheWidth, cacheHeight: cacheHeight)
-                    : Image.file(File(src), fit: BoxFit.contain,
-                        cacheWidth: cacheWidth, cacheHeight: cacheHeight),
+                    ? Image.memory(
+                        _decodeBase64Image(src),
+                        fit: BoxFit.contain,
+                        cacheWidth: cacheWidth,
+                        cacheHeight: cacheHeight,
+                      )
+                    : Image.file(
+                        File(src),
+                        fit: BoxFit.contain,
+                        cacheWidth: cacheWidth,
+                        cacheHeight: cacheHeight,
+                      ),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('关闭'),
+                child: Text('close'.getString(context)),
               ),
             ],
           ),
@@ -2117,7 +2146,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         final directory = await getDownloadsDirectory();
         if (directory == null) {
           if (!mounted) return;
-          messenger.showSnackBar(const SnackBar(content: Text('无法获取下载目录')));
+          messenger.showSnackBar(
+            SnackBar(content: Text(AppI18n.t('cannot_get_download_dir'))),
+          );
           return;
         }
         saveDir = directory.path;
@@ -2134,15 +2165,27 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         await file.writeAsBytes(bytes);
       } else {
         if (!mounted) return;
-        messenger.showSnackBar(const SnackBar(content: Text('不支持的图片格式')));
+        messenger.showSnackBar(
+          SnackBar(content: Text(AppI18n.t('unsupported_image_format'))),
+        );
         return;
       }
 
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text('保存成功: $fileName')));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            AppI18n.tFormat('save_image_success_with_arg', [fileName]),
+          ),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text('保存图片失败: $e')));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.tFormat('save_image_failed_with_arg', [e])),
+        ),
+      );
     }
   }
 
@@ -2397,7 +2440,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     Clipboard.setData(ClipboardData(text: url));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('已复制URL'), duration: Duration(seconds: 1)),
+      SnackBar(
+        content: Text('url_copied'.getString(context)),
+        duration: Duration(seconds: 1),
+      ),
     );
   }
 
@@ -2407,17 +2453,17 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     final book = _readState.book;
     if (book == null) return;
     if (book.isLocal) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('本地书籍无需下载')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.t('local_book_no_need_download'))),
+      );
       return;
     }
 
     final chapterList = _readState.chapterList;
     if (chapterList.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('章节列表为空')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.t('chapter_list_empty_manga'))),
+      );
       return;
     }
 
@@ -2428,15 +2474,19 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('下载章节'),
+        title: Text('download_chapter'.getString(context)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('当前章节: ${chapterList[durIndex].title}'),
-            Text('总章节数: ${chapterList.length}'),
+            Text(
+              AppI18n.tFormat('current_chapter_label', [
+                chapterList[durIndex].title,
+              ]),
+            ),
+            Text(AppI18n.tFormat('total_chapters_count', [chapterList.length])),
             const SizedBox(height: 16),
-            const Text('选择下载范围:'),
+            Text('select_download_range'.getString(context)),
           ],
         ),
         actions: [
@@ -2445,18 +2495,18 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
               Navigator.pop(ctx);
               _startCache(book, durIndex, lastIndex);
             },
-            child: const Text('下载后续章节'),
+            child: Text('download_after_chapter'.getString(context)),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
               _startCache(book, 0, lastIndex);
             },
-            child: const Text('下载全部章节'),
+            child: Text('menu_download_all'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
         ],
       ),
@@ -2473,15 +2523,23 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('开始缓存 ${book.name}，从第${start + 1}章到第${end + 1}章'),
+            content: Text(
+              AppI18n.tFormat('start_caching_from_to', [
+                book.name,
+                start + 1,
+                end + 1,
+              ]),
+            ),
           ),
         );
       }
     } else {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('无法创建缓存任务，请检查书源')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppI18n.t('cannot_create_cache_task_check_source')),
+          ),
+        );
       }
     }
   }
@@ -2505,40 +2563,46 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('模拟阅读'),
+          title: Text('simulated_reading_label'.getString(context)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('每 $_simulatedReadingSpeed 秒自动翻页'),
+              Text(
+                AppI18n.tFormat('auto_page_every_seconds', [
+                  _simulatedReadingSpeed,
+                ]),
+              ),
               const SizedBox(height: 16),
               Slider(
                 value: _simulatedReadingSpeed.toDouble(),
                 min: 1.0,
                 max: 60.0,
                 divisions: 59,
-                label: '$_simulatedReadingSpeed秒',
+                label: AppI18n.tFormat('seconds_label', [
+                  _simulatedReadingSpeed,
+                ]),
                 onChanged: (value) {
                   setDialogState(() => _simulatedReadingSpeed = value.toInt());
                 },
               ),
               const SizedBox(height: 8),
-              const Text(
-                '提示：启动后将按设定间隔自动翻页',
-                style: TextStyle(fontSize: 12, color: Colors.grey),
+              Text(
+                'auto_page_tip'.getString(context),
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
               ),
             ],
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             TextButton(
               onPressed: () {
                 Navigator.pop(ctx);
                 _startSimulatedReading();
               },
-              child: const Text('开始'),
+              child: Text('start'.getString(context)),
             ),
           ],
         ),
@@ -2573,7 +2637,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('模拟阅读已开始，每$_simulatedReadingSpeed秒翻页'),
+        content: Text(
+          AppI18n.tFormat('simulated_reading_started', [
+            _simulatedReadingSpeed,
+          ]),
+        ),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -2589,9 +2657,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (mounted) {
       setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('模拟阅读已停止'),
-          duration: Duration(seconds: 1),
+        SnackBar(
+          content: Text(AppI18n.t('auto_page_stopped')),
+          duration: const Duration(seconds: 1),
         ),
       );
     }
@@ -2603,9 +2671,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     final book = _readState.book;
     if (book == null) return;
     if (!book.isLocalTxt) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('仅本地TXT书籍支持编码设置')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.t('only_local_txt_support_charset'))),
+      );
       return;
     }
 
@@ -2624,7 +2692,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     showDialog(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('选择编码'),
+        title: Text('select_charset'.getString(context)),
         children: charsetOptions.map((charset) {
           final isSelected = charset == currentCharset;
           return SimpleDialogOption(
@@ -2642,7 +2710,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('编码已切换为 $charset，正在重新加载...'),
+                    content: Text(
+                      AppI18n.tFormat('charset_switched_reloading', [charset]),
+                    ),
                     duration: const Duration(seconds: 1),
                   ),
                 );
@@ -2721,7 +2791,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _readNotifier.saveProgress();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已覆盖进度'), duration: Duration(seconds: 1)),
+        SnackBar(
+          content: Text(AppI18n.t('progress_covered')),
+          duration: Duration(seconds: 1),
+        ),
       );
     }
   }
@@ -2741,11 +2814,16 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       Book.imgStyleText,
       Book.imgStyleSingle,
     ];
-    final styleNames = ['默认', '全屏', '文字环绕', '单页'];
+    final styleNames = [
+      'text_default'.getString(context),
+      'full_screen'.getString(context),
+      'text_wrap'.getString(context),
+      'single_page'.getString(context),
+    ];
     showDialog(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('图片样式'),
+        title: Text('image_style'.getString(context)),
         children: List.generate(imgStyles.length, (index) {
           return SimpleDialogOption(
             onPressed: () {
@@ -2809,25 +2887,25 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('阅读帮助'),
-        content: const SingleChildScrollView(
+        title: Text('read_help'.getString(context)),
+        content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('• 点击屏幕中间区域显示/隐藏菜单'),
-              Text('• 左右滑动翻页'),
-              Text('• 长按文字可选择文本'),
-              Text('• 音量键可翻页（需在设置中开启）'),
-              Text('• 顶部书名可查看书籍信息'),
-              Text('• 书源按钮可登录/编辑/禁用书源'),
+              Text('read_help_tap_middle'.getString(context)),
+              Text('read_help_swipe_page'.getString(context)),
+              Text('read_help_long_press_text'.getString(context)),
+              Text('read_help_volume_keys'.getString(context)),
+              Text('read_help_top_title'.getString(context)),
+              Text('read_help_source_button'.getString(context)),
             ],
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),

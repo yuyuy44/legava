@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../local_book/base_local_book_parse.dart';
+import '../../utils/app_i18n.dart'; // AppI18n
 import '../../utils/file_utils.dart';
 import '../../utils/md5_utils.dart';
 import '../../libs/umd/umd_parse.dart';
@@ -69,7 +70,7 @@ class UmdFile implements BaseLocalBookParse {
         // 重置单例
         _instance = null;
         _instanceBookUrl = null;
-        book.intro = '书籍导入异常'; // 对应原项目 Line 90
+        book.intro = AppI18n.t('book_import_error'); // 对应原项目 Line 90
         return;
       }
 
@@ -81,7 +82,7 @@ class UmdFile implements BaseLocalBookParse {
       book.author = umdData.header.author ?? '';
       book.kind = umdData.header.bookType ?? '';
     } catch (e) {
-      book.intro = '书籍导入异常';
+      book.intro = AppI18n.t('book_import_error');
     }
   }
 

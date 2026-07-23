@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'; // ConsumerState, ConsumerStatefulWidget, ref
 import 'package:legava_flutter/data/app_database.dart'; // appDb
 import 'package:legava_flutter/data/entities/book.dart'; // Book
@@ -13,6 +14,7 @@ import 'package:legava_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
 import 'package:legava_flutter/ui/book/info/book_info_activity.dart'; // BookInfoActivity
 import 'package:legava_flutter/ui/book/source/manage/book_source_activity.dart'; // BookSourceManageScreen
 import 'package:legava_flutter/ui/widget/popup_action.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/color_utils.dart';
 
 import 'search_scope.dart'; // SearchScope
@@ -257,7 +259,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
 
       if (sources.isEmpty) {
         if (!mounted) return;
-        messenger.showSnackBar(const SnackBar(content: Text('没有启用的书源')));
+        messenger.showSnackBar(SnackBar(content: Text(AppI18n.t('enabled_source_empty'))));
         setState(() {
           _isSearching = false;
         });
@@ -314,7 +316,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
           final displayScope = _searchScope.display;
           if (precisionSearch) {
             _showEmptyResultDialog(
-              '$displayScope 分组搜索结果为空，是否关闭精准搜索？',
+              AppI18n.t('search_empty_close_precision').replaceAll('%s', displayScope),
               onConfirm: () {
                 AppConfig().precisionSearch = false;
                 setState(() {
@@ -325,7 +327,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
             );
           } else {
             _showEmptyResultDialog(
-              '$displayScope 分组搜索结果为空，是否切换到全部分组？',
+              AppI18n.t('search_empty_switch_all_group').replaceAll('%s', displayScope),
               onConfirm: () {
                 _searchScope.update('');
                 setState(() {
@@ -361,7 +363,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       setState(() {
         _isSearching = false;
       });
-      messenger.showSnackBar(SnackBar(content: Text('搜索失败: $e')));
+      messenger.showSnackBar(SnackBar(content: Text(AppI18n.t('search_failed_arg').replaceAll('%s', '$e'))));
     }
   }
 
@@ -373,19 +375,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('搜索结果为空'),
+        title: Text('search_result_empty'.getString(context)),
         content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('否'),
+            child: Text('no'.getString(context)),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(context);
               onConfirm();
             },
-            child: const Text('是'),
+            child: Text('yes'.getString(context)),
           ),
         ],
       ),
@@ -431,12 +433,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('清除历史'),
-        content: const Text('确定要清除所有搜索历史吗？'),
+        title: Text('clear_history'.getString(context)),
+        content: Text('sure_clear_search_history'.getString(context)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () async {
@@ -458,7 +460,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                 }
               }
             },
-            child: const Text('清除'),
+            child: Text('clear'.getString(context)),
           ),
         ],
       ),
@@ -521,7 +523,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
           focusNode: _searchFocusNode,
           decoration: InputDecoration(
             // 对应原项目 R.string.search_book_key = "搜索书名、作者"
-            hintText: '搜索书名、作者',
+            hintText: 'search_book_key'.getString(context),
             border: InputBorder.none,
             hintStyle: TextStyle(
               color: Theme.of(
@@ -576,16 +578,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
               AccentCheckedPopupMenuItem<String>(
                 value: 'precision_search',
                 checked: AppConfig().precisionSearch,
-                label: '精准搜索',
+                label: 'precision_search'.getString(context),
               ),
               // 书源管理（对应原项目 menu_source_manage, R.string.book_source_manage="书源管理"）
-              const PopupMenuItem(value: 'source_manage', child: Text('书源管理')),
+              PopupMenuItem(value: 'source_manage', child: Text('book_source_manage'.getString(context))),
               // 多分组/书源（对应原项目 menu_search_scope, R.string.groups_or_source="多分组/书源"）
-              const PopupMenuItem(value: 'search_scope', child: Text('多分组/书源')),
+              PopupMenuItem(value: 'search_scope', child: Text('groups_or_source'.getString(context))),
               // 动态分组选项（对应原项目 onMenuOpened Line 116-154）
               ..._buildGroupMenuItems(),
               // 日志（对应原项目 menu_log，orderInCategory=9999）
-              const PopupMenuItem(value: 'log', child: Text('日志')),
+              PopupMenuItem(value: 'log', child: Text('log'.getString(context))),
             ],
           ),
         ],
@@ -719,7 +721,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       AccentCheckedPopupMenuItem<String>(
         value: 'all_source',
         checked: searchScopeNames.isEmpty,
-        label: '全部书源',
+        label: 'all_source'.getString(context),
       ),
     );
 
@@ -770,9 +772,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       children: [
         // 书架搜索结果（对应原项目 rvBookshelfSearch Line 379-388）
         if (_bookshelfResults.isNotEmpty) ...[
-          const Text(
-            '书架',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          Text(
+            'bookshelf'.getString(context),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -803,11 +805,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              '搜索历史',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            Text(
+              'searchHistory'.getString(context),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
-            TextButton(onPressed: _clearHistory, child: const Text('清除')),
+            TextButton(onPressed: _clearHistory, child: Text('clear'.getString(context))),
           ],
         ),
 
@@ -838,7 +840,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
             padding: const EdgeInsets.all(32),
             child: Center(
               child: Text(
-                '暂无搜索历史',
+                'no_search_history'.getString(context),
                 style: TextStyle(
                   color: Theme.of(
                     context,
@@ -865,7 +867,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
             ),
             const SizedBox(height: 16),
             Text(
-              '未找到相关书籍',
+              'no_book_found'.getString(context),
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 color: Theme.of(
                   context,
@@ -993,7 +995,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
 
                       // 作者（对应原项目 tv_author，格式化字符串 R.string.author_show）
                       Text(
-                        '作者:${book.author}',
+                        'author_show'.getString(context).replaceAll('%s', book.author),
                         style: TextStyle(
                           fontSize: 13,
                           color: Theme.of(
@@ -1042,7 +1044,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                       // 最新章节（对应原项目 tv_lasted，格式化字符串 R.string.lasted_show）
                       if (book.latestChapterTitle != null)
                         Text(
-                          '最新:${book.latestChapterTitle}',
+                          'lasted_show'.getString(context).replaceAll('%s', book.latestChapterTitle!),
                           style: TextStyle(
                             fontSize: 12,
                             color: Theme.of(

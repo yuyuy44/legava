@@ -9,7 +9,9 @@ library;
 
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../../data/entities/http_tts.dart';
 import 'import_http_tts_view_model.dart';
 
@@ -87,7 +89,7 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
         children: [
           Expanded(
             child: Text(
-              '导入 HTTP TTS',
+              'import_http_tts'.getString(context),
               style: TextStyle(
                 color: Theme.of(context).appBarTheme.foregroundColor,
                 fontSize: 18,
@@ -131,7 +133,7 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
 
         // 空状态
         if (state.ttsList.isEmpty) {
-          return const Center(child: Text('格式错误'));
+          return Center(child: Text('format_error'.getString(context)));
         }
 
         // TTS 列表
@@ -146,13 +148,13 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
             String statusText;
             Color statusColor;
             if (existingTts == null) {
-              statusText = '新增';
+              statusText = 'status_new'.getString(context);
               statusColor = Colors.green;
             } else if (item.tts.lastUpdateTime > existingTts.lastUpdateTime) {
-              statusText = '更新';
+              statusText = 'status_update'.getString(context);
               statusColor = Colors.orange;
             } else {
-              statusText = '已有';
+              statusText = 'status_existing'.getString(context);
               statusColor = Colors.grey;
             }
 
@@ -212,16 +214,16 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
       final result = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('编辑 HTTP TTS'),
+          title: Text('edit_http_tts'.getString(context)),
           content: SizedBox(
             width: double.maxFinite,
             child: SingleChildScrollView(
               child: TextField(
                 controller: controller,
                 maxLines: 20,
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  hintText: 'JSON 格式',
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  hintText: 'json_format_hint'.getString(context),
                 ),
               ),
             ),
@@ -229,14 +231,14 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             TextButton(
               onPressed: () {
                 // 返回编辑后的 JSON 字符串
                 Navigator.of(context).pop(controller.text);
               },
-              child: const Text('保存'),
+              child: Text('action_save'.getString(context)),
             ),
           ],
         ),
@@ -257,7 +259,7 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
           if (mounted) {
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(SnackBar(content: Text('JSON 解析失败: $e')));
+            ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('json_parse_failed_format', [e]))));
           }
         }
       }
@@ -299,8 +301,8 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
                   },
                   child: Text(
                     isSelectAll
-                        ? '取消选择 ($selectCount/$totalCount)'
-                        : '全选 ($selectCount/$totalCount)',
+                        ? AppI18n.tFormat('unselect_all_short_format', [selectCount, totalCount])
+                        : AppI18n.tFormat('select_all_format', [selectCount, totalCount]),
                   ),
                 ),
               ),
@@ -310,7 +312,7 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
                 onPressed: () {
                   Navigator.of(context).pop();
                 },
-                child: const Text('取消'),
+                child: Text('cancel'.getString(context)),
               ),
               const SizedBox(width: 8),
               // 确定按钮
@@ -322,13 +324,13 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
                         await notifier.importSelected();
                         if (mounted) {
                           messenger.showSnackBar(
-                            const SnackBar(content: Text('导入成功')),
+                            SnackBar(content: Text(AppI18n.t('import_success'))),
                           );
                           navigator.pop();
                         }
                       }
                     : null,
-                child: const Text('确认'),
+                child: Text('confirm'.getString(context)),
               ),
             ],
           ),

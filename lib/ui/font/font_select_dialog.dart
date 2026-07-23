@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:legava_flutter/constants/app_log.dart';
@@ -68,7 +69,7 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('加载字体失败: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_font_failed_format', [e]))));
       }
     } finally {
       if (mounted) {
@@ -119,7 +120,7 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('加载字体文件失败: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_font_file_failed_format', [e]))));
       }
     }
   }
@@ -201,7 +202,7 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('选择文件夹失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('select_folder_failed_format', [e]))));
     }
   }
 
@@ -284,7 +285,7 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : _fontItems.isEmpty
-                  ? const Center(child: Text('暂无字体文件\n请点击右上角选择字体文件夹'))
+                  ? Center(child: Text(AppI18n.t('no_font_file_hint')))
                   : FontAdapter(
                       fonts: _fontItems,
                       curFontPath: widget.callback?.curFontPath ?? '',

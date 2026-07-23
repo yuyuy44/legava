@@ -6,6 +6,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 等待对话框
 class WaitDialog extends StatelessWidget {
@@ -14,7 +15,7 @@ class WaitDialog extends StatelessWidget {
 
   const WaitDialog({
     super.key,
-    this.message = '加载中...',
+    this.message = '',
   });
 
   @override
@@ -36,7 +37,7 @@ class WaitDialog extends StatelessWidget {
           // TextView tv_msg（对齐原项目 XML Line 17-24: primaryText 色）
           Flexible(
             child: Text(
-              message,
+              message.isEmpty ? AppI18n.t('loading') : message,
               style: TextStyle(color: Theme.of(context).textTheme.bodyMedium?.color),
             ),
           ),
@@ -49,7 +50,7 @@ class WaitDialog extends StatelessWidget {
 /// 显示等待对话框
 Future<void> showWaitDialog(
   BuildContext context, {
-  String message = '加载中...',
+  String message = '',
   VoidCallback? onCancel, // 取消回调（对应原项目 setOnCancelListener）
 }) async {
   // 防止重复触发取消回调（返回键和取消按钮可能同时触发）

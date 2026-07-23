@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'import_book.dart';
 
 /// 导入书籍状态
@@ -82,7 +83,10 @@ class ImportBookNotifier extends StateNotifier<ImportBookState> {
         state = state.copyWith(books: books, isLoading: false);
       }
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '加载目录失败: $e');
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('load_dir_error_arg', [e]),
+      );
     }
   }
 

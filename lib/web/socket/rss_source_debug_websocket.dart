@@ -7,6 +7,7 @@ import 'dart:io';
 import '../../data/app_database.dart' show appDb;
 import '../../models/debug.dart';
 import '../../constants/app_log.dart';
+import '../../utils/app_i18n.dart';
 
 class RssSourceDebugWebSocket {
   final WebSocket webSocket;
@@ -33,8 +34,8 @@ class RssSourceDebugWebSocket {
           if (message == 'ping' || message == 'pong') return;
 
           if (!_isJson(message)) {
-            webSocket.add('数据必须为Json格式');
-            webSocket.close(1000, '调试结束');
+            webSocket.add(AppI18n.t('data_must_be_json'));
+            webSocket.close(1000, AppI18n.t('debug_end'));
             return;
           }
 
@@ -42,8 +43,8 @@ class RssSourceDebugWebSocket {
           final tag = data['tag'] as String?;
 
           if (tag == null || tag.isEmpty) {
-            webSocket.add('参数不能为空');
-            webSocket.close(1000, '调试结束');
+            webSocket.add(AppI18n.t('cannot_empty'));
+            webSocket.close(1000, AppI18n.t('debug_end'));
             return;
           }
 
@@ -53,12 +54,12 @@ class RssSourceDebugWebSocket {
             Debug.debugSource = tag;
             await Debug.startDebugRss(rssSource);
           } else {
-            webSocket.add('订阅源不存在: $tag');
-            webSocket.close(1000, '调试结束');
+            webSocket.add(AppI18n.tFormat('rss_source_not_exists_arg', [tag]));
+            webSocket.close(1000, AppI18n.t('debug_end'));
           }
         } catch (e) {
-          webSocket.add('调试错误: $e');
-          webSocket.close(1000, '调试结束');
+          webSocket.add(AppI18n.tFormat('debug_error', [e]));
+          webSocket.close(1000, AppI18n.t('debug_end'));
         }
       },
       onDone: () {
@@ -100,7 +101,7 @@ class _DebugCallback implements Callback {
         webSocket.add(msg);
         if (state == -1 || state == 1000) {
           Debug.cancelDebug(destroy: true);
-          webSocket.close(1000, '调试结束');
+          webSocket.close(1000, AppI18n.t('debug_end'));
         }
       }
     } catch (e) {

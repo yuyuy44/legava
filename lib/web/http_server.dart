@@ -14,6 +14,7 @@ import '../api/controller/book_controller.dart'; // BookController
 import '../api/controller/book_source_controller.dart'; // BookSourceController
 import '../api/controller/rss_source_controller.dart'; // RssSourceController
 import '../api/controller/replace_rule_controller.dart'; // ReplaceRuleController
+import '../utils/app_i18n.dart';
 import 'utils/assets_web.dart'; // AssetsWeb
 
 /// HTTP 服务器类（对应原项目 HttpServer）
@@ -135,7 +136,7 @@ class HttpServer {
           if (formData == null) {
             return _jsonResponse({
               'isSuccess': false,
-              'errorMsg': 'Content-Type 必须为 multipart/form-data',
+              'errorMsg': AppI18n.t('content_type_must_be_multipart'),
             });
           }
 
@@ -173,10 +174,13 @@ class HttpServer {
           // multipart 解析失败
           return _jsonResponse({
             'isSuccess': false,
-            'errorMsg': '请求格式错误：${e.message}',
+            'errorMsg': AppI18n.tFormat('request_format_error', [e.message]),
           });
         } catch (e) {
-          return _jsonResponse({'isSuccess': false, 'errorMsg': '文件上传失败: $e'});
+          return _jsonResponse({
+            'isSuccess': false,
+            'errorMsg': AppI18n.tFormat('file_upload_failed', [e]),
+          });
         }
       case '/saveReadConfig':
         // 保存阅读配置（对应原项目 Line 77-80）

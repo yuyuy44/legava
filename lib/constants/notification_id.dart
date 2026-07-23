@@ -1,6 +1,10 @@
 /// 通知ID常量 - 对应原 Android 项目的 NotificationId.kt
 ///
 /// 通知ID不能重复，统一规划通知ID
+library;
+
+import 'package:legava_flutter/utils/app_i18n.dart';
+
 class NotificationId {
   /// 朗读服务
   static const int readAloudService = 101;
@@ -33,25 +37,25 @@ class NotificationId {
   static String getIdName(int id) {
     switch (id) {
       case readAloudService:
-        return '朗读服务';
+        return AppI18n.t('read_aloud_service');
       case audioPlayService:
-        return '音频播放服务';
+        return AppI18n.t('audio_play_service');
       case cacheBookService:
-        return '缓存书籍服务';
+        return AppI18n.t('cache_book_service');
       case exportBookService:
-        return '导出书籍服务';
+        return AppI18n.t('export_book_service');
       case webService:
-        return 'Web服务';
+        return AppI18n.t('web_service');
       case downloadService:
-        return '下载服务';
+        return AppI18n.t('download_service');
       case checkSourceService:
-        return '校验书源服务';
+        return AppI18n.t('check_source_service');
       case download:
-        return '下载';
+        return AppI18n.t('action_download');
       case exportBook:
-        return '导出书籍';
+        return AppI18n.t('export_book');
       default:
-        return '未知通知';
+        return AppI18n.t('unknown_notification');
     }
   }
 }

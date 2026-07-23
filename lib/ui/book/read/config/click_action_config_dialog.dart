@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava_flutter/utils/app_i18n.dart'; // AppI18n
 
 /// 点击动作配置对话框 - 对应原 Android 项目的 ClickActionConfigDialog.kt
 class ClickActionConfigDialog extends StatefulWidget {
@@ -13,21 +15,21 @@ class ClickActionConfigDialog extends StatefulWidget {
 class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
   // 点击动作列表（对应原项目 Line 25-41）
   final Map<int, String> actions = {
-    -1: '无动作',
-    0: '显示菜单',
-    1: '下一页',
-    2: '上一页',
-    3: '下一章',
-    4: '上一章',
-    5: '朗读上一段',
-    6: '朗读下一段',
-    7: '添加书签',
-    8: '编辑内容',
-    9: '替换开关',
-    10: '目录',
-    11: '搜索内容',
-    12: '同步进度',
-    13: '朗读暂停/继续',
+    -1: 'action_none',
+    0: 'action_show_menu',
+    1: 'next_page',
+    2: 'prev_page',
+    3: 'next_chapter',
+    4: 'previous_chapter',
+    5: 'read_aloud_prev_paragraph',
+    6: 'read_aloud_next_paragraph',
+    7: 'bookmark_add',
+    8: 'edit_content',
+    9: 'action_toggle_replace',
+    10: 'chapter_list',
+    11: 'action_search_content',
+    12: 'action_sync_progress',
+    13: 'read_aloud_pause_resume',
   };
 
   late int _clickActionTL; // 左上
@@ -89,7 +91,7 @@ class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
                 child: Row(
                   children: [
                     Text(
-                      '点击动作配置',
+                      'click_action_config'.getString(context),
                       style: TextStyle(
                         color: textColor,
                         fontSize: 16,
@@ -114,39 +116,39 @@ class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
                   mainAxisSpacing: 8,
                   crossAxisSpacing: 8,
                   children: [
-                    _buildClickZone('左上', _clickActionTL, (action) {
+                    _buildClickZone('corner_top_left'.getString(context), _clickActionTL, (action) {
                       setState(() => _clickActionTL = action);
                       AppConfig.instance.clickActionTL = action;
                     }),
-                    _buildClickZone('中上', _clickActionTC, (action) {
+                    _buildClickZone('corner_top_middle'.getString(context), _clickActionTC, (action) {
                       setState(() => _clickActionTC = action);
                       AppConfig.instance.clickActionTC = action;
                     }),
-                    _buildClickZone('右上', _clickActionTR, (action) {
+                    _buildClickZone('corner_top_right'.getString(context), _clickActionTR, (action) {
                       setState(() => _clickActionTR = action);
                       AppConfig.instance.clickActionTR = action;
                     }),
-                    _buildClickZone('左中', _clickActionML, (action) {
+                    _buildClickZone('corner_middle_left'.getString(context), _clickActionML, (action) {
                       setState(() => _clickActionML = action);
                       AppConfig.instance.clickActionML = action;
                     }),
-                    _buildClickZone('中间', _clickActionMC, (action) {
+                    _buildClickZone('align_middle'.getString(context), _clickActionMC, (action) {
                       setState(() => _clickActionMC = action);
                       AppConfig.instance.clickActionMC = action;
                     }),
-                    _buildClickZone('右中', _clickActionMR, (action) {
+                    _buildClickZone('corner_middle_right'.getString(context), _clickActionMR, (action) {
                       setState(() => _clickActionMR = action);
                       AppConfig.instance.clickActionMR = action;
                     }),
-                    _buildClickZone('左下', _clickActionBL, (action) {
+                    _buildClickZone('corner_bottom_left'.getString(context), _clickActionBL, (action) {
                       setState(() => _clickActionBL = action);
                       AppConfig.instance.clickActionBL = action;
                     }),
-                    _buildClickZone('中下', _clickActionBC, (action) {
+                    _buildClickZone('corner_bottom_middle'.getString(context), _clickActionBC, (action) {
                       setState(() => _clickActionBC = action);
                       AppConfig.instance.clickActionBC = action;
                     }),
-                    _buildClickZone('右下', _clickActionBR, (action) {
+                    _buildClickZone('corner_bottom_right'.getString(context), _clickActionBR, (action) {
                       setState(() => _clickActionBR = action);
                       AppConfig.instance.clickActionBR = action;
                     }),
@@ -185,7 +187,7 @@ class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
             ),
             const SizedBox(height: 8),
             Text(
-              actions[action] ?? '无动作',
+              AppI18n.t(actions[action] ?? 'action_none'),
               style: TextStyle(
                 fontSize: 12,
                 color: isLight ? Colors.blue : Colors.lightBlue,
@@ -234,7 +236,7 @@ class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
                     child: Row(
                       children: [
                         Text(
-                          '$label - 选择动作',
+                          AppI18n.tFormat('select_action_title', [label]),
                           style: TextStyle(
                             color: textColor,
                             fontSize: 16,
@@ -268,7 +270,7 @@ class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
                                 ? Theme.of(context).primaryColor
                                 : null,
                           ),
-                          title: Text(entry.value),
+                          title: Text(AppI18n.t(entry.value)),
                           onTap: () {
                             Navigator.pop(context);
                             onSelect(entry.key);

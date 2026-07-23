@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/data/entities/server.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'server_config_dialog.dart';
 import 'servers_view_model.dart';
 
@@ -32,7 +34,7 @@ class _ServersDialogState extends ConsumerState<ServersDialog> {
     final servers = ref.watch(serversProvider);
 
     return AlertDialog(
-      title: const Text('服务器配置'),
+      title: Text('server_config'.getString(context)),
       content: SizedBox(
         width: double.maxFinite,
         child: Column(
@@ -69,13 +71,13 @@ class _ServersDialogState extends ConsumerState<ServersDialog> {
                       AppConfig().remoteServerId = null;
                       Navigator.of(context).pop();
                     },
-                    child: const Text('默认'),
+                    child: Text('default_label'.getString(context)),
                   ),
                   Row(
                     children: [
                       TextButton(
                         onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('取消'),
+                        child: Text('cancel'.getString(context)),
                       ),
                       const SizedBox(width: 8),
                       ElevatedButton(
@@ -84,7 +86,7 @@ class _ServersDialogState extends ConsumerState<ServersDialog> {
                           AppConfig().remoteServerId = _selectedServerId;
                           Navigator.of(context).pop();
                         },
-                        child: const Text('确认'),
+                        child: Text('confirm'.getString(context)),
                       ),
                     ],
                   ),
@@ -97,7 +99,7 @@ class _ServersDialogState extends ConsumerState<ServersDialog> {
       actions: [
         IconButton(
           icon: const Icon(Icons.add),
-          tooltip: '添加服务器',
+          tooltip: 'add_server'.getString(context),
           onPressed: () => _showAddDialog(),
         ),
       ],
@@ -158,16 +160,16 @@ class _ServersDialogState extends ConsumerState<ServersDialog> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('提醒'),
-        content: const Text('是否确认删除？'),
+        title: Text('draw'.getString(context)),
+        content: Text('confirm_delete'.getString(context)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('否'),
+            child: Text('no'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('是'),
+            child: Text('yes'.getString(context)),
           ),
         ],
       ),
@@ -180,7 +182,9 @@ class _ServersDialogState extends ConsumerState<ServersDialog> {
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('删除失败: $e')));
+        ).showSnackBar(
+          SnackBar(content: Text(AppI18n.tFormat('delete_failed_arg', [e]))),
+        );
       }
     }
   }

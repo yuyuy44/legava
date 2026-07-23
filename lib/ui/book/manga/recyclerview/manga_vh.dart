@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../entities/base_manga_page.dart';
 
 /// 页面类型枚举
@@ -44,7 +45,7 @@ class MangaVH {
           return const SizedBox.shrink();
         }
         // BaseMangaPage 已添加 imageUrl getter
-        return const Center(child: Text('图片加载中'));
+        return Center(child: Text(AppI18n.t('image_loading')));
       case MangaPageType.error:
         return Center(
           child: Column(
@@ -52,7 +53,7 @@ class MangaVH {
             children: [
               const Icon(Icons.error, size: 48, color: Colors.red),
               const SizedBox(height: 8),
-              Text(errorMessage ?? '未知错误'),
+              Text(errorMessage ?? AppI18n.t('unknown_error')),
             ],
           ),
         );

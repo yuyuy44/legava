@@ -1,4 +1,8 @@
 /// 源类型常量 - 对应原 Android 项目的 SourceType.kt
+library;
+
+import 'package:legava_flutter/utils/app_i18n.dart';
+
 class SourceType {
   /// 书源
   static const int book = 0;
@@ -10,11 +14,11 @@ class SourceType {
   static String getTypeName(int type) {
     switch (type) {
       case book:
-        return '书源';
+        return AppI18n.t('book_source');
       case rss:
-        return '订阅源';
+        return AppI18n.t('rss_source');
       default:
-        return '未知类型';
+        return AppI18n.t('unknown_type');
     }
   }
 

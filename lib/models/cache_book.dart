@@ -16,6 +16,7 @@ import '../../helpers/book/book_help.dart';
 import '../../helpers/config/app_config.dart';
 import '../../constants/event_bus.dart' as event_bus;
 import '../utils/event_bus_extensions.dart';
+import '../utils/app_i18n.dart'; // AppI18n
 import 'read_book.dart';
 import 'web_book/web_book.dart';
 
@@ -229,7 +230,7 @@ class CacheBookState {
       waitCount += task.waitCount;
     }
 
-    return '正在下载:$onDownloadCount|等待中:$waitCount|失败:${errorDownloadMap.length}|成功:${successDownloadSet.length}';
+    return AppI18n.tFormat('download_status_format', [onDownloadCount, waitCount, errorDownloadMap.length, successDownloadSet.length]);
   }
 
   /// 是否正在运行（对应原项目 isRun）
@@ -633,7 +634,7 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
         chapterIndex,
       );
       if (chapter == null) {
-        task.onError(BookChapter(index: chapterIndex, title: '未知章节'), 0);
+        task.onError(BookChapter(index: chapterIndex, title: AppI18n.t('unknown_chapter')), 0);
         return;
       }
 
@@ -643,7 +644,7 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
       AppLog().put('下载章节失败', error: e);
 
       // 错误处理
-      final chapter = BookChapter(index: chapterIndex, title: '未知章节');
+      final chapter = BookChapter(index: chapterIndex, title: AppI18n.t('unknown_chapter'));
       task.onError(chapter, 0);
 
       // 更新状态
@@ -666,7 +667,7 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
   Future<String> download(String bookUrl, BookChapter chapter) async {
     final task = state.cacheBookMap[bookUrl];
     if (task == null) {
-      return '错误：未找到缓存任务';
+      return AppI18n.t('cache_task_not_found');
     }
     return _downloadInternal(task, chapter);
   }
@@ -677,7 +678,7 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
 
     // 1. 同步检查是否已在下载（对应原项目 Line 382-385）
     if (task.onDownloadSet.contains(chapter.index)) {
-      return '章节已在下载中';
+      return AppI18n.t('chapter_already_downloading');
     }
 
     // 2. 检查是否是卷名章节（对应原项目 L322-327）
@@ -827,12 +828,12 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
         _downloadFinish(
           task.book,
           chapter,
-          '获取正文失败\n$e',
+          AppI18n.tFormat('get_content_failed_arg', [e]),
           resetPageOffset: false,
         );
       }
 
-      return '获取正文失败\n$e';
+      return AppI18n.tFormat('get_content_failed', [e]);
     } finally {
       // 17. 完成处理（对应原项目 Line 400-402）
       task.onFinally();

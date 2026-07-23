@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/server.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 服务器配置状态
 class ServerConfigState {
@@ -40,7 +41,10 @@ class ServerConfigViewModel extends StateNotifier<ServerConfigState> {
 
       state = state.copyWith(server: server, isLoading: false);
     } catch (e) {
-      state = state.copyWith(error: '加载服务器配置失败: $e', isLoading: false);
+      state = state.copyWith(
+        error: AppI18n.tFormat('load_server_config_failed_arg', [e]),
+        isLoading: false,
+      );
     }
   }
 
@@ -59,7 +63,10 @@ class ServerConfigViewModel extends StateNotifier<ServerConfigState> {
 
       state = state.copyWith(server: server, isLoading: false);
     } catch (e) {
-      state = state.copyWith(error: '保存出错: $e', isLoading: false);
+      state = state.copyWith(
+        error: AppI18n.tFormat('save_error_arg', [e]),
+        isLoading: false,
+      );
       rethrow;
     }
   }

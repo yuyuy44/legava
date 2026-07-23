@@ -1,6 +1,7 @@
 import '../../data/app_database.dart';
 import '../../data/entities/book_source.dart';
 import '../../helpers/source/source_help.dart'; // SourceHelp
+import '../../utils/app_i18n.dart';
 import '../../utils/json_utils.dart';
 import '../return_data.dart';
 
@@ -31,7 +32,7 @@ class BookSourceController {
     final returnData = ReturnData();
 
     if (bookSources.isEmpty) {
-      return returnData.setErrorMsg('设备源列表为空');
+      return returnData.setErrorMsg(AppI18n.t('device_source_list_empty'));
     }
 
     return returnData.setData(bookSources);
@@ -60,7 +61,7 @@ class BookSourceController {
     final returnData = ReturnData();
 
     if (postData == null || postData.isEmpty) {
-      return returnData.setErrorMsg('数据不能为空');
+      return returnData.setErrorMsg(AppI18n.t('data_can_not_be_empty'));
     }
 
     final bookSource = JsonUtils.fromJson<BookSource>(
@@ -69,11 +70,11 @@ class BookSourceController {
     );
 
     if (bookSource == null) {
-      return returnData.setErrorMsg('转换源失败');
+      return returnData.setErrorMsg(AppI18n.t('convert_source_failed'));
     }
 
     if (bookSource.bookSourceName.isEmpty || bookSource.bookSourceUrl.isEmpty) {
-      return returnData.setErrorMsg('源名称和URL不能为空');
+      return returnData.setErrorMsg(AppI18n.t('source_name_url_empty'));
     }
 
     await appDb.bookSourceDao.insertBookSource(bookSource: bookSource);
@@ -100,7 +101,7 @@ class BookSourceController {
   /// ```
   static Future<ReturnData> saveSources(String? postData) async {
     if (postData == null || postData.isEmpty) {
-      return ReturnData().setErrorMsg('数据为空');
+      return ReturnData().setErrorMsg(AppI18n.t('data_empty'));
     }
 
     final okSources = <BookSource>[];
@@ -110,7 +111,7 @@ class BookSourceController {
     );
 
     if (bookSources == null || bookSources.isEmpty) {
-      return ReturnData().setErrorMsg('转换源失败');
+      return ReturnData().setErrorMsg(AppI18n.t('convert_source_failed'));
     }
 
     // 先过滤出有效源，再批量插入（避免循环顺序 await 造成 N 次事务开销）
@@ -147,12 +148,12 @@ class BookSourceController {
     final returnData = ReturnData();
 
     if (url == null || url.isEmpty) {
-      return returnData.setErrorMsg('参数url不能为空，请指定源地址');
+      return returnData.setErrorMsg(AppI18n.t('param_url_empty_source'));
     }
 
     final bookSource = await appDb.bookSourceDao.getBookSource(url);
     if (bookSource == null) {
-      return returnData.setErrorMsg('未找到源，请检查书源地址');
+      return returnData.setErrorMsg(AppI18n.t('source_not_found_check_book'));
     }
 
     return returnData.setData(bookSource);
@@ -180,13 +181,13 @@ class BookSourceController {
         BookSource.fromJson,
       );
       if (bookSources == null || bookSources.isEmpty) {
-        return ReturnData().setErrorMsg('数据格式错误');
+        return ReturnData().setErrorMsg(AppI18n.t('data_format_error'));
       }
 
       // 删除书源（对应原项目 Line 73: SourceHelp.deleteBookSources(bookSources)）
       await SourceHelp.deleteBookSources(bookSources);
 
-      return ReturnData().setData('已执行');
+      return ReturnData().setData(AppI18n.t('executed'));
     } catch (e) {
       return ReturnData().setErrorMsg(e.toString());
     }

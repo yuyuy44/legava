@@ -1,4 +1,8 @@
 /// 翻页动画常量 - 对应原 Android 项目的 PageAnim.kt
+library;
+
+import 'package:legava_flutter/utils/app_i18n.dart';
+
 class PageAnim {
   /// 覆盖动画
   static const int coverPageAnim = 0;
@@ -19,17 +23,17 @@ class PageAnim {
   static String getAnimName(int anim) {
     switch (anim) {
       case coverPageAnim:
-        return '覆盖';
+        return AppI18n.t('page_anim_cover');
       case slidePageAnim:
-        return '滑动';
+        return AppI18n.t('page_anim_slide');
       case simulationPageAnim:
-        return '仿真';
+        return AppI18n.t('page_anim_simulation');
       case scrollPageAnim:
-        return '滚动';
+        return AppI18n.t('page_anim_scroll');
       case noAnim:
-        return '无动画';
+        return AppI18n.t('page_anim_none');
       default:
-        return '未知';
+        return AppI18n.t('unknown_value');
     }
   }
 

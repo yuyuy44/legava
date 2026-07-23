@@ -8,6 +8,7 @@ import 'package:legava_flutter/data/entities/book_chapter.dart';
 import 'package:legava_flutter/data/entities/book_source.dart';
 import 'package:legava_flutter/models/web_book/web_book.dart';
 import 'package:legava_flutter/models/audio_play.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 音频播放状态
 class AudioPlayActivityState {
@@ -61,7 +62,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
     try {
       final book = await _bookDao.getBook(bookUrl);
       if (book == null) {
-        state = state.copyWith(isLoading: false, error: '书籍不存在');
+        state = state.copyWith(isLoading: false, error: AppI18n.t('book_not_exist'));
         return;
       }
 
@@ -74,7 +75,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
         coverUrl: book.coverUrl,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '初始化失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('init_failed_arg', [e]));
     }
   }
 
@@ -129,7 +130,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
         // 7. 通知 Activity 跳转阅读界面并关闭（对应原项目 startActivityForBook(book) + finish()）
         state = state.copyWith(navigateToReaderBookUrl: book.bookUrl);
       } catch (e) {
-        state = state.copyWith(error: '换源失败: $e');
+        state = state.copyWith(error: AppI18n.tFormat('change_source_failed_arg', [e]));
       }
       return;
     }

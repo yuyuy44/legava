@@ -15,6 +15,7 @@ import '../../helpers/app_webdav.dart'; // AppWebDav
 import '../../models/local_book/local_book.dart'; // LocalBook
 import '../../models/read_book.dart'; // ReadBook - Riverpod Provider
 import '../../models/web_book/web_book.dart'; // WebBook
+import '../../utils/app_i18n.dart';
 import '../../utils/json_utils.dart';
 import '../return_data.dart';
 
@@ -40,7 +41,7 @@ class BookController {
     final returnData = ReturnData();
 
     if (books.isEmpty) {
-      return returnData.setErrorMsg('还没有添加小说');
+      return returnData.setErrorMsg(AppI18n.t('no_book_added'));
     }
 
     List<Book> sortedBooks;
@@ -79,7 +80,7 @@ class BookController {
     final coverPath = parameters['path']?.firstOrNull;
 
     if (coverPath == null || coverPath.isEmpty) {
-      return returnData.setErrorMsg('封面路径为空');
+      return returnData.setErrorMsg(AppI18n.t('cover_path_empty'));
     }
 
     // Flutter 优化实现：返回封面文件路径
@@ -89,7 +90,9 @@ class BookController {
     if (file.existsSync()) {
       return returnData.setData(coverPath);
     } else {
-      return returnData.setErrorMsg('封面文件不存在: $coverPath');
+      return returnData.setErrorMsg(
+        AppI18n.tFormat('cover_file_not_exist', [coverPath]),
+      );
     }
   }
 
@@ -102,12 +105,12 @@ class BookController {
     final returnData = ReturnData();
     final bookUrl = parameters['url']?.firstOrNull;
     if (bookUrl == null || bookUrl.isEmpty) {
-      return returnData.setErrorMsg('bookUrl为空');
+      return returnData.setErrorMsg(AppI18n.t('book_url_empty'));
     }
 
     final src = parameters['path']?.firstOrNull;
     if (src == null || src.isEmpty) {
-      return returnData.setErrorMsg('图片链接为空');
+      return returnData.setErrorMsg(AppI18n.t('image_link_empty'));
     }
 
     // Flutter 优化实现：返回图片 URL
@@ -126,12 +129,12 @@ class BookController {
     final bookUrl = parameters['url']?.firstOrNull;
 
     if (bookUrl == null || bookUrl.isEmpty) {
-      return returnData.setErrorMsg('参数url不能为空，请指定书籍地址');
+      return returnData.setErrorMsg(AppI18n.t('param_url_empty_book'));
     }
 
     final book = await appDb.bookDao.getBook(bookUrl);
     if (book == null) {
-      return returnData.setErrorMsg('未在数据库找到对应书籍，请先添加');
+      return returnData.setErrorMsg(AppI18n.t('book_not_in_db'));
     }
 
     try {
@@ -144,7 +147,9 @@ class BookController {
         // 在线书籍：调用 WebBook.getChapterListAwait（对应原项目 Line 169-175）
         final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
         if (bookSource == null) {
-          return returnData.setErrorMsg('未找到书源: ${book.origin}');
+          return returnData.setErrorMsg(
+            AppI18n.tFormat('book_source_not_found_arg', [book.origin]),
+          );
         }
 
         // 如果 tocUrl 为空，先获取书籍信息
@@ -157,7 +162,7 @@ class BookController {
       }
 
       if (toc.isEmpty) {
-        return returnData.setErrorMsg('目录为空');
+        return returnData.setErrorMsg(AppI18n.t('toc_empty'));
       }
 
       // 删除旧目录并插入新目录（对应原项目 Line 178-180）
@@ -186,7 +191,7 @@ class BookController {
     final returnData = ReturnData();
 
     if (bookUrl == null || bookUrl.isEmpty) {
-      return returnData.setErrorMsg('参数url不能为空，请指定书籍地址');
+      return returnData.setErrorMsg(AppI18n.t('param_url_empty_book'));
     }
 
     final chapterList = await appDb.bookChapterDao.getChapterList(bookUrl);
@@ -210,11 +215,11 @@ class BookController {
     final returnData = ReturnData();
 
     if (bookUrl == null || bookUrl.isEmpty) {
-      return returnData.setErrorMsg('参数url不能为空，请指定书籍地址');
+      return returnData.setErrorMsg(AppI18n.t('param_url_empty_book'));
     }
 
     if (index == null) {
-      return returnData.setErrorMsg('参数index不能为空, 请指定目录序号');
+      return returnData.setErrorMsg(AppI18n.t('param_index_empty'));
     }
 
     final book = await appDb.bookDao.getBook(bookUrl);
@@ -231,7 +236,7 @@ class BookController {
     }
 
     if (book == null || chapter == null) {
-      return returnData.setErrorMsg('未找到');
+      return returnData.setErrorMsg(AppI18n.t('not_found'));
     }
 
     // 1. 从缓存获取内容（对应原项目 Line 199）
@@ -254,7 +259,7 @@ class BookController {
     // 4. 如果缓存中没有，尝试从网络获取（对应原项目 Line 208-221）
     final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
     if (bookSource == null) {
-      return returnData.setErrorMsg('未找到书源');
+      return returnData.setErrorMsg(AppI18n.t('book_source_not_found'));
     }
 
     try {
@@ -287,13 +292,13 @@ class BookController {
     final returnData = ReturnData();
 
     if (postData == null || postData.isEmpty) {
-      return returnData.setErrorMsg('数据不能为空');
+      return returnData.setErrorMsg(AppI18n.t('data_can_not_be_empty'));
     }
 
     try {
       final book = JsonUtils.fromJson<Book>(postData, Book.fromJson);
       if (book == null) {
-        return returnData.setErrorMsg('格式不对');
+        return returnData.setErrorMsg(AppI18n.t('wrong_format'));
       }
 
       // WebDAV 同步功能（对应原项目 Line 231: AppWebDav.uploadBookProgress(book)）
@@ -308,7 +313,7 @@ class BookController {
 
       return returnData.setData('');
     } catch (e) {
-      return returnData.setErrorMsg('保存失败: ${e.toString()}');
+      return returnData.setErrorMsg(AppI18n.tFormat('save_failed', [e]));
     }
   }
 
@@ -319,13 +324,13 @@ class BookController {
     final returnData = ReturnData();
 
     if (postData == null || postData.isEmpty) {
-      return returnData.setErrorMsg('数据不能为空');
+      return returnData.setErrorMsg(AppI18n.t('data_can_not_be_empty'));
     }
 
     try {
       final book = JsonUtils.fromJson<Book>(postData, Book.fromJson);
       if (book == null) {
-        return returnData.setErrorMsg('格式不对');
+        return returnData.setErrorMsg(AppI18n.t('wrong_format'));
       }
 
       // 删除书籍（包含章节、书签等）
@@ -333,7 +338,7 @@ class BookController {
 
       return returnData.setData('');
     } catch (e) {
-      return returnData.setErrorMsg('删除失败: ${e.toString()}');
+      return returnData.setErrorMsg(AppI18n.tFormat('delete_failed', [e]));
     }
   }
 
@@ -344,7 +349,7 @@ class BookController {
     final returnData = ReturnData();
 
     if (postData == null || postData.isEmpty) {
-      return returnData.setErrorMsg('数据不能为空');
+      return returnData.setErrorMsg(AppI18n.t('data_can_not_be_empty'));
     }
 
     try {
@@ -353,7 +358,7 @@ class BookController {
         BookProgress.fromJson,
       );
       if (bookProgress == null) {
-        return returnData.setErrorMsg('格式不对');
+        return returnData.setErrorMsg(AppI18n.t('wrong_format'));
       }
 
       final book = await appDb.bookDao.getBookByNameAuthor(
@@ -362,7 +367,7 @@ class BookController {
       );
 
       if (book == null) {
-        return returnData.setErrorMsg('未找到书籍');
+        return returnData.setErrorMsg(AppI18n.t('book_not_found'));
       }
 
       // 更新进度（对应原项目 Line 259-262）
@@ -408,7 +413,7 @@ class BookController {
 
       return returnData.setData('');
     } catch (e) {
-      return returnData.setErrorMsg('保存进度失败: ${e.toString()}');
+      return returnData.setErrorMsg(AppI18n.tFormat('save_progress_failed', [e]));
     }
   }
 
@@ -423,12 +428,12 @@ class BookController {
 
     final fileName = parameters['fileName']?.firstOrNull;
     if (fileName == null || fileName.isEmpty) {
-      return returnData.setErrorMsg('fileName 不能为空');
+      return returnData.setErrorMsg(AppI18n.t('file_name_empty'));
     }
 
     final fileData = files['fileData'];
     if (fileData == null || fileData.isEmpty) {
-      return returnData.setErrorMsg('fileData 不能为空');
+      return returnData.setErrorMsg(AppI18n.t('file_data_empty'));
     }
 
     try {
@@ -443,7 +448,7 @@ class BookController {
       return returnData.setData(true);
     } catch (e) {
       // Flutter 中没有 SecurityException，统一处理
-      return returnData.setErrorMsg('保存书籍错误\n${e.toString()}');
+      return returnData.setErrorMsg(AppI18n.tFormat('save_book_error', [e]));
     }
   }
 
@@ -475,7 +480,7 @@ class BookController {
 
     // CacheManager.get 返回 null 表示没有配置（对应原项目 ?: elvis 操作符）
     if (data == null || data.isEmpty) {
-      return returnData.setErrorMsg('没有配置');
+      return returnData.setErrorMsg(AppI18n.t('no_config'));
     }
 
     return returnData.setData(data);

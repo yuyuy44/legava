@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
@@ -155,7 +156,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       child: Scaffold(
         appBar: AppBar(
           // 对应原项目 onPageFinished 中更新标题（修复6: 页面标题同步）
-          title: Text(_pageTitle ?? widget.title ?? 'RSS 阅读'),
+          title: Text(_pageTitle ?? widget.title ?? 'rss_read'.getString(context)),
           actions: [
             // 刷新按钮（对应原项目 menu_rss_refresh, showAsAction="always"）
             // 原项目逻辑：refresh { webView.reload() }，即使有内容也会 reload WebView
@@ -169,7 +170,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                 }
                 notifier.refresh();
               },
-              tooltip: '刷新',
+              tooltip: 'refresh'.getString(context),
             ),
             // 收藏按钮与朗读按钮：通过 Consumer 仅订阅 isStarred/isTtsPlaying，
             // 这些字段变化时不触发 body WebView 重建
@@ -196,7 +197,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                       // tooltip 对齐原项目 ReadRssActivity.kt:323,326:
                       //   已收藏: R.string.in_favorites = "已收藏"
                       //   未收藏: R.string.out_favorites = "未收藏"
-                      tooltip: isStarred ? '已收藏' : '未收藏',
+                      tooltip: isStarred ? 'in_favorites'.getString(context) : 'out_favorites'.getString(context),
                     ),
                     // 朗读按钮（对应原项目 menu_aloud, showAsAction="ifRoom"）
                     IconButton(
@@ -206,7 +207,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                       // tooltip 对齐原项目 ReadRssActivity.kt:335,338:
                       //   播放中: R.string.aloud_stop = "朗读停止"
                       //   未播放: R.string.read_aloud = "朗读"
-                      tooltip: isTtsPlaying ? '朗读停止' : '朗读',
+                      tooltip: isTtsPlaying ? 'aloud_stop'.getString(context) : 'read_aloud'.getString(context),
                     ),
                   ],
                 );
@@ -232,29 +233,29 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                   await SharePlus.instance.share(
                     ShareParams(
                       text: shareUrl,
-                      subject: widget.title ?? 'RSS 文章',
+                      subject: widget.title ?? 'rss_article'.getString(context),
                     ),
                   );
                 } else {
                   ScaffoldMessenger.of(
                     this.context,
-                  ).showSnackBar(const SnackBar(content: Text('URL 为空')));
+                  ).showSnackBar(SnackBar(content: Text('null_url'.getString(context))));
                 }
               },
-              tooltip: '分享',
+              tooltip: 'share'.getString(context),
             ),
             // 更多菜单（对应原项目 showAsAction="never" 的菜单项）
             PopupMenuButton<String>(
               itemBuilder: (context) => [
                 // 浏览器打开（对应原项目 Line 164-167）
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'open_in_browser',
-                  child: Text('浏览器打开'),
+                  child: Text('open_in_browser'.getString(context)),
                 ),
                 // 登录（对应原项目 Line 178-180）
                 if (getSource()?.loginUrl != null &&
                     getSource()!.loginUrl!.isNotEmpty)
-                  const PopupMenuItem(value: 'login', child: Text('登录')),
+                  PopupMenuItem(value: 'login', child: Text('login'.getString(context))),
               ],
               onSelected: (value) async {
                 switch (value) {
@@ -364,7 +365,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
           onPressed: () {
             Navigator.of(context).pop();
           },
-          tooltip: '关闭',
+          tooltip: 'close'.getString(context),
           child: const Icon(Icons.close),
         ),
       ),
@@ -534,7 +535,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       final directory = await getDownloadsDirectory();
       if (directory == null) {
         if (!mounted) return;
-        messenger.showSnackBar(const SnackBar(content: Text('无法获取下载目录')));
+        messenger.showSnackBar(SnackBar(content: Text('cannot_get_download_dir'.getString(context))));
         return;
       }
 
@@ -553,18 +554,18 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         await file.writeAsBytes(bytes);
       } else {
         if (!mounted) return;
-        messenger.showSnackBar(const SnackBar(content: Text('不支持的图片格式')));
+        messenger.showSnackBar(SnackBar(content: Text('unsupported_image_format'.getString(context))));
         return;
       }
 
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text('保存成功: $fileName')));
+      messenger.showSnackBar(SnackBar(content: Text('save_image_success_with_arg'.getString(context).replaceAll('%s', fileName))));
     } catch (e) {
-      AppLog().put('保存图片失败: $e');
+      AppLog().put('save_image_failed_with_arg'.getString(context).replaceAll('%s', '$e'));
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('保存图片失败: $e')));
+      ).showSnackBar(SnackBar(content: Text('save_image_failed_with_arg'.getString(context).replaceAll('%s', '$e'))));
     }
   }
 
@@ -589,7 +590,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
               ListTile(
                 leading: const Icon(Icons.save),
                 // R.string.action_save = "保存"
-                title: const Text('保存'),
+                title: Text('action_save'.getString(context)),
                 onTap: () {
                   Navigator.pop(context);
                   _saveImage(imgSrc);
@@ -598,7 +599,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
               ListTile(
                 leading: const Icon(Icons.folder),
                 // R.string.select_folder = "选择文件夹"
-                title: const Text('选择文件夹'),
+                title: Text('select_folder'.getString(context)),
                 onTap: () {
                   Navigator.pop(context);
                   // 选择文件夹保存（对应原项目 selectSaveFolder Line 274-284）
@@ -621,12 +622,12 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('无法获取下载目录')));
+        ).showSnackBar(SnackBar(content: Text('cannot_get_download_dir'.getString(context))));
         return;
       }
       await _saveImage(webPic);
     } catch (e) {
-      AppLog().put('选择文件夹保存图片失败: $e');
+      AppLog().put('select_folder_to_save'.getString(context) + ': $e');
     }
   }
 
@@ -817,10 +818,10 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         if (mounted) {
           messenger.showSnackBar(
             SnackBar(
-              content: Text('跳转其它应用\n$uri'),
+              content: Text('${'jump_to_another_app'.getString(context)}\n$uri'),
               duration: const Duration(seconds: 10),
               action: SnackBarAction(
-                label: '确认',
+                label: 'confirm'.getString(context),
                 onPressed: () async {
                   final parsedUri = Uri.tryParse(uri.toString());
                   if (parsedUri != null) {
@@ -937,7 +938,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
           SnackBar(
             content: Text(fileName),
             action: SnackBarAction(
-              label: '下载',
+              label: 'action_download'.getString(context),
               onPressed: () {
                 DownloadService().startDownload(urlStr, fileName: fileName);
               },

@@ -13,6 +13,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:legava_flutter/models/read_book.dart'; // ReadBook
 import 'package:legava_flutter/helpers/book/book_help.dart'; // BookHelp
 import 'package:legava_flutter/data/app_database.dart'; // appDb
+import 'package:flutter_localization/flutter_localization.dart';
 
 /// 图片预览对话框
 class PhotoDialog extends ConsumerStatefulWidget {
@@ -155,7 +156,7 @@ class _PhotoDialogState extends ConsumerState<PhotoDialog> {
           children: [
             Icon(Icons.error_outline, color: Colors.white, size: 64),
             const SizedBox(height: 16),
-            Text('加载失败', style: TextStyle(color: Colors.white, fontSize: 16)),
+            Text('load_failed'.getString(context), style: TextStyle(color: Colors.white, fontSize: 16)),
             if (_errorMessage != null) ...[
               const SizedBox(height: 8),
               Padding(
@@ -183,7 +184,7 @@ class _PhotoDialogState extends ConsumerState<PhotoDialog> {
             children: [
               Icon(Icons.error_outline, color: Colors.white, size: 64),
               const SizedBox(height: 16),
-              Text('加载失败', style: TextStyle(color: Colors.white, fontSize: 16)),
+              Text('load_failed'.getString(context), style: TextStyle(color: Colors.white, fontSize: 16)),
             ],
           ),
         );

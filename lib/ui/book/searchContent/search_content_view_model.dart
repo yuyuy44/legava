@@ -6,6 +6,7 @@ import 'package:legava_flutter/helpers/book/book_help.dart'; // BookHelp
 import 'package:legava_flutter/helpers/book/content_processor.dart'; // ContentProcessor
 import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava_flutter/constants/app_log.dart'; // AppLog
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/chinese_utils.dart'; // ChineseUtils
 import 'search_result.dart';
 
@@ -95,7 +96,7 @@ class SearchContentNotifier extends StateNotifier<SearchContentState> {
     try {
       final book = await _bookDao.getBook(bookUrl);
       if (book == null) {
-        state = state.copyWith(isLoading: false, error: '书籍不存在');
+        state = state.copyWith(isLoading: false, error: AppI18n.t('book_not_exist'));
         return;
       }
 
@@ -110,7 +111,10 @@ class SearchContentNotifier extends StateNotifier<SearchContentState> {
         durChapterIndex: book.durChapterIndex,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '初始化失败: $e');
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('init_failed_arg', [e.toString()]),
+      );
       AppLog().put('SearchContent: 初始化失败', error: e);
     }
   }
@@ -242,7 +246,7 @@ class SearchContentNotifier extends StateNotifier<SearchContentState> {
   Future<void> searchContent(String query) async {
     final book = state.book;
     if (book == null) {
-      state = state.copyWith(error: '书籍未初始化');
+      state = state.copyWith(error: AppI18n.t('book_not_initialized'));
       return;
     }
 
@@ -315,7 +319,10 @@ class SearchContentNotifier extends StateNotifier<SearchContentState> {
         isLoading: false,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '搜索失败: $e');
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('search_failed_arg', [e.toString()]),
+      );
       AppLog().put('SearchContent: 全文搜索出错', error: e);
     }
   }

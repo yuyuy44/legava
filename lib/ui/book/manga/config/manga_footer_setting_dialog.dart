@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava_flutter/helpers/config/theme_config.dart'; // ThemeConfig
@@ -105,11 +106,11 @@ class _MangaFooterSettingDialogState
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // 章节和文案（对应原项目 manga_header_chapter）
-                          _buildSectionLabel('《章节和文案》隐藏', textColor),
+                          _buildSectionLabel('manga_header_chapter'.getString(context), textColor),
                           _buildCheckboxRow(
                             [
                               _CheckboxItem(
-                                label: '《章节.》文案',
+                                label: 'manga_check_chapter_label'.getString(context),
                                 value: config.hideChapterLabel,
                                 onChanged: (value) {
                                   setState(() {
@@ -119,7 +120,7 @@ class _MangaFooterSettingDialogState
                                 },
                               ),
                               _CheckboxItem(
-                                label: '章节',
+                                label: 'manga_check_chapter'.getString(context),
                                 value: config.hideChapter,
                                 onChanged: (value) {
                                   setState(() {
@@ -129,7 +130,7 @@ class _MangaFooterSettingDialogState
                                 },
                               ),
                               _CheckboxItem(
-                                label: '章节名称',
+                                label: 'manga_check_chapter_name'.getString(context),
                                 value: config.hideChapterName,
                                 onChanged: (value) {
                                   setState(() {
@@ -143,11 +144,11 @@ class _MangaFooterSettingDialogState
                             accentColor,
                           ),
                           // 页数和文案（对应原项目 manga_header_page）
-                          _buildSectionLabel('《页数和文案》隐藏', textColor),
+                          _buildSectionLabel('manga_header_page'.getString(context), textColor),
                           _buildCheckboxRow(
                             [
                               _CheckboxItem(
-                                label: '《页数.》文案',
+                                label: 'manga_check_page_label'.getString(context),
                                 value: config.hidePageNumberLabel,
                                 onChanged: (value) {
                                   setState(() {
@@ -157,7 +158,7 @@ class _MangaFooterSettingDialogState
                                 },
                               ),
                               _CheckboxItem(
-                                label: '页数',
+                                label: 'manga_check_page_number'.getString(context),
                                 value: config.hidePageNumber,
                                 onChanged: (value) {
                                   setState(() {
@@ -171,11 +172,11 @@ class _MangaFooterSettingDialogState
                             accentColor,
                           ),
                           // 总进度和文案（对应原项目 manga_header_progress）
-                          _buildSectionLabel('《总进度和文案》隐藏', textColor),
+                          _buildSectionLabel('manga_header_progress'.getString(context), textColor),
                           _buildCheckboxRow(
                             [
                               _CheckboxItem(
-                                label: '《总进度.》文案',
+                                label: 'manga_check_progress_label'.getString(context),
                                 value: config.hideProgressRatioLabel,
                                 onChanged: (value) {
                                   setState(() {
@@ -185,7 +186,7 @@ class _MangaFooterSettingDialogState
                                 },
                               ),
                               _CheckboxItem(
-                                label: '总进度',
+                                label: 'manga_check_progress'.getString(context),
                                 value: config.hideProgressRatio,
                                 onChanged: (value) {
                                   setState(() {
@@ -199,7 +200,7 @@ class _MangaFooterSettingDialogState
                             accentColor,
                           ),
                           // 页脚（对应原项目 manga_header_footer）
-                          _buildSectionLabel('页脚', textColor),
+                          _buildSectionLabel('manga_header_footer'.getString(context), textColor),
                           _buildRadioRow<bool>(
                             groupValue: config.hideFooter,
                             textColor: textColor,
@@ -211,8 +212,8 @@ class _MangaFooterSettingDialogState
                               _updateConfig();
                             },
                             items: [
-                              _RadioItem(label: '显示', value: false),
-                              _RadioItem(label: '隐藏', value: true),
+                              _RadioItem(label: 'show'.getString(context), value: false),
+                              _RadioItem(label: 'hide'.getString(context), value: true),
                             ],
                           ),
                           // 对齐方式（对应原项目 rg_footer_orientation）
@@ -227,8 +228,8 @@ class _MangaFooterSettingDialogState
                               _updateConfig();
                             },
                             items: [
-                              _RadioItem(label: '靠左', value: 0), // ALIGN_LEFT
-                              _RadioItem(label: '居中', value: 1), // ALIGN_CENTER
+                              _RadioItem(label: 'manga_radio_left'.getString(context), value: 0), // ALIGN_LEFT
+                              _RadioItem(label: 'manga_radio_center'.getString(context), value: 1), // ALIGN_CENTER
                             ],
                           ),
                         ],
@@ -252,7 +253,7 @@ class _MangaFooterSettingDialogState
         children: [
           // 对齐原项目 AccentTextView：使用 accentColor
           Text(
-            '页脚配置',
+            'manga_footer_config'.getString(context),
             style: TextStyle(
               color: accentColor,
               fontSize: 18,

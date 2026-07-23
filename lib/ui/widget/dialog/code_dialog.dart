@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter/material.dart';
 import '../code/code_view.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 
 /// 代码对话框回调接口
 abstract class CodeDialogCallback {
@@ -71,7 +72,7 @@ class _CodeDialogState extends State<CodeDialog> {
                     IconButton(
                       icon: Icon(Icons.save, color: Theme.of(context).appBarTheme.foregroundColor),
                       onPressed: _saveCode,
-                      tooltip: '保存',
+                      tooltip: 'action_save'.getString(context),
                     ),
                 ],
               ),

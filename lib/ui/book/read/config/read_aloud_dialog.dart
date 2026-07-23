@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/constants/event_bus.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/models/read_aloud.dart';
 import 'package:legava_flutter/models/read_book.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/color_utils.dart';
 import 'read_aloud_config_dialog.dart';
 
@@ -169,14 +171,14 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
             minimumSize: const Size(0, 0),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-          child: const Text('上一章', style: TextStyle(fontSize: 14)),
+          child: Text('previous_chapter'.getString(context), style: const TextStyle(fontSize: 14)),
         ),
         // spacer weight=1（对应 View weight=1）
         const Expanded(child: SizedBox(height: 1)),
         // 上一句（对应 iv_play_prev 30x30）
         _buildMediaIconButton(
           icon: Icons.skip_previous,
-          tooltip: '上一句',
+          tooltip: 'prev_sentence'.getString(context),
           textColor: textColor,
           onPressed: () =>
               ref.read(readAloudProvider.notifier).prevParagraph(),
@@ -184,7 +186,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
         // 播放/暂停（对应 iv_play_pause 30x30）
         _buildMediaIconButton(
           icon: isPlaying ? Icons.pause : Icons.play_arrow,
-          tooltip: isPlaying ? '暂停' : '播放',
+          tooltip: isPlaying ? 'pause'.getString(context) : 'audio_play'.getString(context),
           textColor: textColor,
           onPressed: () {
             final cb = widget.callBack?.onClickReadAloud;
@@ -201,7 +203,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
         // 停止（对应 iv_stop 30x30）
         _buildMediaIconButton(
           icon: Icons.stop,
-          tooltip: '停止',
+          tooltip: 'stop'.getString(context),
           textColor: textColor,
           onPressed: () async {
             final navigator = Navigator.of(context);
@@ -212,7 +214,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
         // 下一句（对应 iv_play_next 30x30）
         _buildMediaIconButton(
           icon: Icons.skip_next,
-          tooltip: '下一句',
+          tooltip: 'next_sentence'.getString(context),
           textColor: textColor,
           onPressed: () =>
               ref.read(readAloudProvider.notifier).nextParagraph(),
@@ -232,7 +234,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
             minimumSize: const Size(0, 0),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-          child: const Text('下一章', style: TextStyle(fontSize: 14)),
+          child: Text('next_chapter'.getString(context), style: const TextStyle(fontSize: 14)),
         ),
       ],
     );
@@ -278,14 +280,14 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
             iconSize: 30,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-            tooltip: '定时',
+            tooltip: 'set_timer'.getString(context),
             onPressed: () {
               AppConfig.instance.ttsTimer = _ttsTimer;
               if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('保存设定时间成功！'),
-                  duration: Duration(seconds: 2),
+                SnackBar(
+                  content: Text('save_timer_success'.getString(context)),
+                  duration: const Duration(seconds: 2),
                 ),
               );
             },
@@ -313,7 +315,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
           GestureDetector(
             onTap: _showTimerSelector,
             child: Text(
-              '$_ttsTimer 分钟',
+              AppI18n.tFormat('timer_m', [_ttsTimer]),
               style: TextStyle(color: textColor),
             ),
           ),
@@ -342,7 +344,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
           child: Row(
             children: [
               Text(
-                '朗读语速',
+                'read_aloud_speed'.getString(context),
                 style: TextStyle(color: textColor, fontSize: 14),
               ),
               // 对应原项目 tvTtsSpeedValue.visible(enabled)
@@ -360,7 +362,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
               const Spacer(),
               // 对应原项目 ThemeSwitch "跟随系统"
               Text(
-                '跟随系统',
+                'flow_sys'.getString(context),
                 style: TextStyle(color: textColor, fontSize: 14),
               ),
               Switch(
@@ -389,7 +391,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                 iconSize: 30,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-                tooltip: '语速减',
+                tooltip: 'tts_speech_reduce'.getString(context),
                 onPressed: speechRateEnabled && _ttsSpeechRate > 0
                     ? () => _changeSpeechRate(_ttsSpeechRate - 1, save: true)
                     : null,
@@ -416,7 +418,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                 iconSize: 30,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-                tooltip: '语速加',
+                tooltip: 'tts_speech_add'.getString(context),
                 onPressed: speechRateEnabled && _ttsSpeechRate < 45
                     ? () => _changeSpeechRate(_ttsSpeechRate + 1, save: true)
                     : null,
@@ -441,7 +443,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
             width: 60,
             child: _BottomButton(
               icon: Icons.toc,
-              label: '目录',
+              label: 'chapter_list'.getString(context),
               iconColor: iconColor,
               textColor: textColor,
               onPressed: widget.callBack?.openChapterList == null
@@ -454,7 +456,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
             width: 60,
             child: _BottomButton(
               icon: Icons.menu,
-              label: '主菜单',
+              label: 'main_menu'.getString(context),
               iconColor: iconColor,
               textColor: textColor,
               onPressed: widget.callBack?.showMenuBar == null
@@ -467,7 +469,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
             width: 60,
             child: _BottomButton(
               icon: Icons.visibility_off,
-              label: '后台',
+              label: 'to_backstage'.getString(context),
               iconColor: iconColor,
               textColor: textColor,
               onPressed: widget.callBack?.finish == null
@@ -480,7 +482,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
             width: 60,
             child: _BottomButton(
               icon: Icons.settings,
-              label: '设置',
+              label: 'setting'.getString(context),
               iconColor: iconColor,
               textColor: textColor,
               onPressed: () {
@@ -543,7 +545,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                     child: Row(
                       children: [
                         Text(
-                          '设定时间',
+                          'set_time_title'.getString(context),
                           style: TextStyle(
                             color: textColor,
                             fontSize: 16,
@@ -562,7 +564,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                   ),
                   ...times.map(
                     (m) => ListTile(
-                      title: Text('$m 分钟', style: TextStyle(color: textColor)),
+                      title: Text(AppI18n.tFormat('timer_m', [m]), style: TextStyle(color: textColor)),
                       onTap: () => Navigator.pop(dialogContext, m),
                     ),
                   ),

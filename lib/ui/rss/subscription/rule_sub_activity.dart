@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/rule_sub.dart';
 import 'package:legava_flutter/ui/association/import_book_source_dialog.dart';
@@ -59,18 +60,18 @@ class _RuleSubActivityState extends State<RuleSubActivity>
         builder: (context) => AlertDialog(
           // 对齐原项目 RuleSubActivity.kt:95: alert(R.string.rule_subscription)
           // R.string.rule_subscription = "规则订阅"
-          title: const Text('规则订阅'),
+          title: Text('rule_subscription'.getString(context)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               // 类型选择
               DropdownButtonFormField<int>(
                 initialValue: selectedType,
-                decoration: const InputDecoration(labelText: '类型'),
-                items: const [
-                  DropdownMenuItem(value: 0, child: Text('书源')),
-                  DropdownMenuItem(value: 1, child: Text('订阅源')),
-                  DropdownMenuItem(value: 2, child: Text('替换规则')),
+                decoration: InputDecoration(labelText: 'type'.getString(context)),
+                items: [
+                  DropdownMenuItem(value: 0, child: Text('book_source'.getString(context))),
+                  DropdownMenuItem(value: 1, child: Text('rss_source'.getString(context))),
+                  DropdownMenuItem(value: 2, child: Text('replace_rule'.getString(context))),
                 ],
                 onChanged: (value) {
                   if (value != null) {
@@ -82,7 +83,7 @@ class _RuleSubActivityState extends State<RuleSubActivity>
               // 名称输入
               TextField(
                 controller: nameController,
-                decoration: const InputDecoration(labelText: '名称'),
+                decoration: InputDecoration(labelText: 'name'.getString(context)),
               ),
               const SizedBox(height: 8),
               // URL输入
@@ -95,7 +96,7 @@ class _RuleSubActivityState extends State<RuleSubActivity>
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             TextButton(
               onPressed: () {
@@ -105,7 +106,7 @@ class _RuleSubActivityState extends State<RuleSubActivity>
                   'url': urlController.text,
                 });
               },
-              child: const Text('确认'),
+              child: Text('confirm'.getString(context)),
             ),
           ],
         ),
@@ -127,7 +128,7 @@ class _RuleSubActivityState extends State<RuleSubActivity>
         // R.string.url_already = "此 URL 已订阅"
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('此 URL 已订阅(${existing.name})')));
+        ).showSnackBar(SnackBar(content: Text('url_already_subscribed_arg'.getString(context).replaceAll('%s', existing.name))));
         return;
       }
 
@@ -177,12 +178,12 @@ class _RuleSubActivityState extends State<RuleSubActivity>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('规则订阅'),
+        title: Text('rule_subscription'.getString(context)),
         actions: [
           IconButton(
             icon: const Icon(Icons.add),
             onPressed: () => _showEditDialog(),
-            tooltip: '添加',
+            tooltip: 'add'.getString(context),
           ),
         ],
       ),

@@ -17,6 +17,7 @@ import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../local_book/base_local_book_parse.dart';
 import '../../utils/md5_utils.dart';
+import '../../utils/app_i18n.dart'; // AppI18n
 
 /// PDF文件解析器
 class PdfFile implements BaseLocalBookParse {
@@ -100,7 +101,7 @@ class PdfFile implements BaseLocalBookParse {
     } catch (e) {
       // 对应原项目 AppLog.put("加载书籍封面失败\n${e.localizedMessage}", e)
       AppLog().put('更新PDF书籍信息失败', error: e);
-      book.intro = '书籍导入异常'; // 与原项目一致
+      book.intro = AppI18n.t('book_import_error'); // 与原项目一致
       // 对应原项目 pFile = null（清除缓存实例）
       _pFile = null;
     }
@@ -122,7 +123,7 @@ class PdfFile implements BaseLocalBookParse {
 
       for (int i = 0; i < chapterCount; i++) {
         final chapter = BookChapter(
-          title: '分段_$i', // 与原项目一致
+          title: AppI18n.tFormat('segment_n', [i]), // 与原项目一致
           url: '$i', // 使用章节索引作为URL
         );
         chapters.add(chapter);

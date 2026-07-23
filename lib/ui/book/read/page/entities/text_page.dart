@@ -6,6 +6,7 @@ import 'column/text_column.dart';
 import 'package:legava_flutter/utils/canvasrecorder/canvas_recorder.dart'; // CanvasRecorder
 import 'package:legava_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legava_flutter/ui/book/read/page/provider/chapter_provider.dart'; // ChapterProvider
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 文本页实体 - 对应原 Android 项目的 TextPage.kt
 class TextPage {
@@ -47,8 +48,8 @@ class TextPage {
     this.height = 0.0,
     this.leftLineSize = 0,
     this.renderHeight = 0,
-  }) : text = text ?? '数据加载中...',
-       title = title ?? '数据加载中...',
+  }) : text = text ?? AppI18n.t('loading_data'),
+       title = title ?? AppI18n.t('loading_data'),
        textLines = textLines ?? [] {
     // 初始化 CanvasRecorder（对应原项目 Line 55）
     canvasRecorder = CanvasRecorder();

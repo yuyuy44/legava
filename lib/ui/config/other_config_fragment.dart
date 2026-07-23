@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/constants/event_bus.dart';
 import 'package:legava_flutter/constants/prefer_key.dart';
@@ -13,6 +14,7 @@ import 'package:legava_flutter/helpers/direct_link_upload.dart';
 import 'package:legava_flutter/services/web_service.dart';
 import 'package:legava_flutter/ui/config/config_view_model.dart';
 import 'package:legava_flutter/ui/localization_config.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/log_utils.dart';
 
 import 'check_source_config_dialog.dart';
@@ -35,7 +37,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
       children: [
         // ==================== 语言设置（对应原项目 XML Line 5-10）====================
         ListTile(
-          title: const Text('语言'),
+          title: Text('language'.getString(context)),
           subtitle: Text(_getLanguageName(AppConfig.instance.language)),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showLanguageDialog(),
@@ -45,7 +47,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         Padding(
           padding: const EdgeInsets.all(16.0),
           child: Text(
-            '主界面',
+            'main_activity'.getString(context),
             style: Theme.of(
               context,
             ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -54,8 +56,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 自动刷新（对应原项目 XML Line 19-24）
         SwitchListTile(
-          title: const Text('自动刷新'),
-          subtitle: const Text('打开软件时自动更新书籍'),
+          title: Text('pt_auto_refresh'.getString(context)),
+          subtitle: Text('ps_auto_refresh'.getString(context)),
           value: AppConfig.instance.autoRefreshBook,
           onChanged: (value) {
             setState(() {
@@ -66,8 +68,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 默认打开上次阅读（对应原项目 XML Line 26-31）
         SwitchListTile(
-          title: const Text('默认打开上次阅读'),
-          subtitle: const Text('默认打开书架'),
+          title: Text('default_open_last_read'.getString(context)),
+          subtitle: Text('ps_default_read'.getString(context)),
           value: AppConfig.instance.defaultToRead,
           onChanged: (value) {
             setState(() {
@@ -78,7 +80,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 显示发现页（对应原项目 XML Line 33-37）
         SwitchListTile(
-          title: const Text('显示发现'),
+          title: Text('show_discovery'.getString(context)),
           value: AppConfig.instance.showDiscovery,
           onChanged: (value) {
             setState(() {
@@ -91,7 +93,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 显示订阅源（对应原项目 XML Line 39-43）
         SwitchListTile(
-          title: const Text('显示订阅'),
+          title: Text('show_rss'.getString(context)),
           value: AppConfig.instance.showRSS,
           onChanged: (value) {
             setState(() {
@@ -104,7 +106,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 默认首页（对应原项目 XML Line 45-52）
         ListTile(
-          title: const Text('默认主页'),
+          title: Text('default_home_page'.getString(context)),
           subtitle: Text(_getHomePageName(AppConfig.instance.defaultHomePage)),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showDefaultHomePageDialog(),
@@ -116,7 +118,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         Padding(
           padding: const EdgeInsets.all(16.0),
           child: Text(
-            '其它设置',
+            'other_setting'.getString(context),
             style: Theme.of(
               context,
             ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -125,15 +127,15 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 设置本地密码（对应原项目 XML Line 62-65）
         ListTile(
-          title: const Text('设置本地密码'),
-          subtitle: const Text('本地密码用来对备份的敏感信息加密和解密,如需在不同设备之间同步,本地密码需一致.'),
+          title: Text('set_local_password'.getString(context)),
+          subtitle: Text('set_local_password_summary'.getString(context)),
           trailing: const Icon(Icons.lock),
           onTap: () => _showLocalPasswordDialog(),
         ),
 
         // UserAgent（对应原项目 XML Line 67-69）
         ListTile(
-          title: const Text('用户代理'),
+          title: Text('user_agent'.getString(context)),
           subtitle: Text(
             AppConfig.instance.userAgent,
             maxLines: 1,
@@ -145,8 +147,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // Web服务唤醒锁（对应原项目 XML Line 71-75）
         SwitchListTile(
-          title: const Text('Web服务唤醒锁'),
-          subtitle: const Text('开启web服务的时候启用唤醒锁,有些手机开启唤醒锁会被杀后台'),
+          title: Text('web_service_wake_lock'.getString(context)),
+          subtitle: Text('web_service_wake_lock_summary'.getString(context)),
           value: AppConfig.instance.webServiceWakeLock,
           onChanged: (value) {
             setState(() {
@@ -157,21 +159,21 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 书籍存储目录（对应原项目 XML Line 77-80）
         ListTile(
-          title: const Text('书籍保存位置'),
-          subtitle: const Text('从其它应用打开的书籍保存位置'),
+          title: Text('book_tree_uri_t'.getString(context)),
+          subtitle: Text('book_tree_uri_s'.getString(context)),
           trailing: const Icon(Icons.folder),
           onTap: () => _showBookTreeUriDialog(),
         ),
 
         // 书源编辑最大行数（对应原项目 XML Line 82-84）
         ListTile(
-          title: const Text('源编辑框最大行数'),
+          title: Text('source_edit_text_max_line'.getString(context)),
           subtitle: Text(
-            '${AppConfig.instance.sourceEditMaxLine},设置行数小于屏幕可显示的最大行数可以更方便的滑动到其他的字段进行编辑',
+            AppI18n.tFormat('source_edit_text_max_line_summary_arg', [AppConfig.instance.sourceEditMaxLine]),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
-            title: '源编辑框最大行数',
+            title: 'source_edit_text_max_line'.getString(context),
             currentValue: AppConfig.instance.sourceEditMaxLine,
             minValue: 10,
             maxValue: 99999,
@@ -185,7 +187,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 书源校验配置（对应原项目 XML Line 86-88）
         ListTile(
-          title: const Text('校验设置'),
+          title: Text('check_source_config'.getString(context)),
           trailing: const Icon(Icons.settings),
           onTap: () {
             showDialog(
@@ -197,8 +199,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 直链上传规则（对应原项目 XML Line 90-93）
         ListTile(
-          title: const Text('直链上传规则'),
-          subtitle: const Text('用于导出书源书单时生成直链 URL'),
+          title: Text('direct_link_upload_rule'.getString(context)),
+          subtitle: Text('direct_link_upload_rule_summary'.getString(context)),
           trailing: const Icon(Icons.chevron_right),
           onTap: () {
             _showDirectLinkUploadConfig();
@@ -208,7 +210,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         // Cronet（对应原项目 XML Line 95-99）
         SwitchListTile(
           title: const Text('Cronet'),
-          subtitle: const Text('使用 Cronet 网络组件'),
+          subtitle: Text('pref_cronet_summary'.getString(context)),
           value: AppConfig.instance.isCronet,
           onChanged: (value) {
             setState(() {
@@ -219,8 +221,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 抗锯齿（对应原项目 XML Line 101-105）
         SwitchListTile(
-          title: const Text('抗锯齿'),
-          subtitle: const Text('绘制图片时抗锯齿'),
+          title: Text('anti_alias'.getString(context)),
+          subtitle: Text('pref_anti_alias_summary'.getString(context)),
           value: AppConfig.instance.useAntiAlias,
           onChanged: (value) {
             setState(() {
@@ -231,11 +233,11 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 位图缓存大小（对应原项目 XML Line 107-110）
         ListTile(
-          title: const Text('图片绘制缓存'),
-          subtitle: Text('当前最大缓存 ${AppConfig.instance.bitmapCacheSize} MB'),
+          title: Text('bitmap_cache_size'.getString(context)),
+          subtitle: Text(AppI18n.tFormat('current_max_cache_arg', [AppConfig.instance.bitmapCacheSize])),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
-            title: '图片绘制缓存',
+            title: 'bitmap_cache_size'.getString(context),
             currentValue: AppConfig.instance.bitmapCacheSize,
             minValue: 1,
             maxValue: 1024,
@@ -249,11 +251,11 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 图片保留数量（对应原项目 XML Line 112-115）
         ListTile(
-          title: const Text('漫画保留数量'),
-          subtitle: Text('保留已读章节数量 ${AppConfig.instance.imageRetainNum}'),
+          title: Text('image_retain_number'.getString(context)),
+          subtitle: Text(AppI18n.tFormat('retain_read_chapters_arg', [AppConfig.instance.imageRetainNum])),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
-            title: '漫画保留数量',
+            title: 'image_retain_number'.getString(context),
             currentValue: AppConfig.instance.imageRetainNum,
             minValue: 0,
             maxValue: 999,
@@ -267,11 +269,11 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 预下载数量（对应原项目 XML Line 117-120）
         ListTile(
-          title: const Text('预下载'),
-          subtitle: Text('预先下载 ${AppConfig.instance.preDownloadNum} 章正文'),
+          title: Text('pre_download'.getString(context)),
+          subtitle: Text(AppI18n.tFormat('pre_download_summary_arg', [AppConfig.instance.preDownloadNum])),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
-            title: '预下载',
+            title: 'pre_download'.getString(context),
             currentValue: AppConfig.instance.preDownloadNum,
             minValue: 0,
             maxValue: 9999,
@@ -285,8 +287,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 替换规则默认启用（对应原项目 XML Line 122-127）
         SwitchListTile(
-          title: const Text('默认启用替换净化'),
-          subtitle: const Text('新加入书架的书是否启用替换净化'),
+          title: Text('replace_enable_default_t'.getString(context)),
+          subtitle: Text('replace_enable_default_s'.getString(context)),
           value: AppConfig.instance.replaceEnableDefault,
           onChanged: (value) {
             setState(() {
@@ -297,8 +299,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 退出时媒体按钮（对应原项目 XML Line 129-134）
         SwitchListTile(
-          title: const Text('全程响应耳机按键'),
-          subtitle: const Text('即使退出软件也响应耳机按键'),
+          title: Text('media_button_on_exit_title'.getString(context)),
+          subtitle: Text('media_button_on_exit_summary'.getString(context)),
           value: AppConfig.instance.mediaButtonOnExit,
           onChanged: (value) {
             setState(() {
@@ -309,8 +311,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 媒体按钮朗读（对应原项目 XML Line 136-141）
         SwitchListTile(
-          title: const Text('耳机按键启动朗读'),
-          subtitle: const Text('通过耳机按键来启动朗读'),
+          title: Text('read_aloud_by_media_button_title'.getString(context)),
+          subtitle: Text('read_aloud_by_media_button_summary'.getString(context)),
           value: AppConfig.instance.readAloudByMediaButton,
           onChanged: (value) {
             setState(() {
@@ -321,8 +323,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 忽略音频焦点（对应原项目 XML Line 143-147）
         SwitchListTile(
-          title: const Text('忽略音频焦点'),
-          subtitle: const Text('允许与其他应用同时播放音频'),
+          title: Text('ignore_audio_focus_title'.getString(context)),
+          subtitle: Text('ignore_audio_focus_summary'.getString(context)),
           value: AppConfig.instance.ignoreAudioFocus,
           onChanged: (value) {
             setState(() {
@@ -333,8 +335,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 自动清除过期（对应原项目 XML Line 149-153）
         SwitchListTile(
-          title: const Text('自动清除过期搜索数据'),
-          subtitle: const Text('超过一天的搜索数据'),
+          title: Text('auto_clear_expired'.getString(context)),
+          subtitle: Text('auto_clear_expired_summary'.getString(context)),
           value: AppConfig.instance.autoClearExpired,
           onChanged: (value) {
             setState(() {
@@ -345,8 +347,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 显示加入书架提示（对应原项目 XML Line 155-159）
         SwitchListTile(
-          title: const Text('返回时提示放入书架'),
-          subtitle: const Text('阅读未放入书架的书籍在返回时提示放入书架'),
+          title: Text('show_add_to_shelf_alert_title'.getString(context)),
+          subtitle: Text('show_add_to_shelf_alert_summary'.getString(context)),
           value: AppConfig.instance.showAddToShelfAlert,
           onChanged: (value) {
             setState(() {
@@ -357,15 +359,15 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 更新目标版本（对应原项目 XML Line 161-169）
         ListTile(
-          title: const Text('检查更新查找版本'),
-          subtitle: const Text('检查更新时查找其他签名版本'),
+          title: Text('update_to_variant_title'.getString(context)),
+          subtitle: Text('update_to_variant_summary'.getString(context)),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showUpdateVariantDialog(),
         ),
 
         // 显示漫画UI（对应原项目 XML Line 171-175）
         SwitchListTile(
-          title: const Text('漫画浏览'),
+          title: Text('show_manga_ui'.getString(context)),
           value: AppConfig.instance.showMangaUi,
           onChanged: (value) {
             setState(() {
@@ -376,11 +378,11 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // Web端口（对应原项目 XML Line 177-180）
         ListTile(
-          title: const Text('Web端口'),
-          subtitle: Text('当前端口 ${AppConfig.instance.webPort}'),
+          title: Text('web_port'.getString(context)),
+          subtitle: Text(AppI18n.tFormat('current_port_arg', [AppConfig.instance.webPort])),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
-            title: 'Web端口',
+            title: 'web_port'.getString(context),
             currentValue: AppConfig.instance.webPort,
             minValue: 1024,
             maxValue: 60000,
@@ -404,35 +406,35 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 清除缓存（对应原项目 XML Line 183-186）
         ListTile(
-          title: const Text('清理缓存'),
-          subtitle: const Text('清除已下载书籍和字体缓存'),
+          title: Text('clear_cache'.getString(context)),
+          subtitle: Text('clear_cache_summary'.getString(context)),
           trailing: const Icon(Icons.cleaning_services),
           onTap: () => _showClearCacheDialog(viewModel),
         ),
 
         // 清除 WebView 数据（对应原项目 XML Line 188-192）
         ListTile(
-          title: const Text('清除 WebView 数据'),
-          subtitle: const Text('清除内置浏览器所有数据'),
+          title: Text('clear_webview_data'.getString(context)),
+          subtitle: Text('clear_webview_data_summary'.getString(context)),
           trailing: const Icon(Icons.web),
           onTap: () => _showClearWebViewDataDialog(viewModel),
         ),
 
         // 压缩数据库（对应原项目 XML Line 194-198）
         ListTile(
-          title: const Text('压缩数据库'),
-          subtitle: const Text('减小数据库文件的大小'),
+          title: Text('shrink_database'.getString(context)),
+          subtitle: Text('shrink_database_summary'.getString(context)),
           trailing: const Icon(Icons.storage),
           onTap: () => _showShrinkDatabaseDialog(viewModel),
         ),
 
         // 线程数（对应原项目 XML Line 200-203）
         ListTile(
-          title: const Text('更新和搜索线程数（太多会卡顿）'),
-          subtitle: Text('当前线程数 ${AppConfig.instance.threadCount}'),
+          title: Text('threads_num_title'.getString(context)),
+          subtitle: Text(AppI18n.tFormat('current_thread_count_arg', [AppConfig.instance.threadCount])),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
-            title: '更新和搜索线程数（太多会卡顿）',
+            title: 'threads_num_title'.getString(context),
             currentValue: AppConfig.instance.threadCount,
             minValue: 1,
             maxValue: 999,
@@ -449,8 +451,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 添加到文本上下文菜单（对应原项目 XML Line 205-210）
         SwitchListTile(
-          title: const Text('文字操作显示搜索'),
-          subtitle: const Text('长按文字在操作菜单中显示阅读·搜索'),
+          title: Text('add_to_text_context_menu_t'.getString(context)),
+          subtitle: Text('add_to_text_context_menu_s'.getString(context)),
           value: AppConfig.instance.processText,
           onChanged: (value) {
             setState(() {
@@ -461,8 +463,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 记录日志（对应原项目 XML Line 212-217）
         SwitchListTile(
-          title: const Text('记录日志'),
-          subtitle: const Text('记录调试日志'),
+          title: Text('record_log'.getString(context)),
+          subtitle: Text('record_debug_log'.getString(context)),
           value: AppConfig.instance.recordLog,
           onChanged: (value) {
             setState(() {
@@ -478,8 +480,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 记录堆转储（对应原项目 XML Line 219-224）
         SwitchListTile(
-          title: const Text('记录堆转储'),
-          subtitle: const Text('当应用发生OOM崩溃时保存堆转储'),
+          title: Text('record_heap_dump_t'.getString(context)),
+          subtitle: Text('record_heap_dump_s'.getString(context)),
           value: AppConfig.instance.recordHeapDump,
           onChanged: (value) {
             setState(() {
@@ -490,8 +492,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 剪贴板监听导入（Flutter 新增功能，原项目无此功能）
         SwitchListTile(
-          title: const Text('剪贴板监听导入'),
-          subtitle: const Text('回到应用时检查剪贴板，若为书源/订阅源等链接则弹出导入窗口'),
+          title: Text('clipboard_import_t'.getString(context)),
+          subtitle: Text('clipboard_import_s'.getString(context)),
           value: AppConfig.instance.clipboardImport,
           onChanged: (value) {
             setState(() {
@@ -507,13 +509,13 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
   String _getLanguageName(String code) {
     switch (code) {
       case 'auto':
-        return '跟随系统';
+        return AppI18n.t('flow_sys');
       case 'zh':
-        return '中文';
+        return AppI18n.t('chinese_lang');
       case 'zh_rCN':
-        return '简体中文';
+        return AppI18n.t('simplified_chinese');
       case 'zh_rTW':
-        return '繁体中文';
+        return AppI18n.t('traditional_chinese');
       case 'en':
         return 'English';
       default:
@@ -525,11 +527,11 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
   String _getHomePageName(String code) {
     switch (code) {
       case 'bookshelf':
-        return '书架';
+        return AppI18n.t('bookshelf');
       case 'discovery':
-        return '发现';
+        return AppI18n.t('discovery');
       case 'rss':
-        return '订阅';
+        return AppI18n.t('rss');
       default:
         return code;
     }
@@ -538,17 +540,17 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
   /// 显示语言选择对话框（对应原项目 XML Line 5-10）
   void _showLanguageDialog() {
     final languages = [
-      ('跟随系统', 'auto'),
-      ('中文', 'zh'),
-      ('简体中文', 'zh_rCN'),
-      ('繁体中文', 'zh_rTW'),
+      (AppI18n.t('flow_sys'), 'auto'),
+      (AppI18n.t('chinese_lang'), 'zh'),
+      (AppI18n.t('simplified_chinese'), 'zh_rCN'),
+      (AppI18n.t('traditional_chinese'), 'zh_rTW'),
       ('English', 'en'),
     ];
 
     showDialog(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('语言'),
+        title: Text('language'.getString(context)),
         children: languages.map((item) {
           return SimpleDialogOption(
             onPressed: () {
@@ -578,12 +580,16 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
   /// 显示默认首页选择对话框（对应原项目 XML Line 45-52）
   void _showDefaultHomePageDialog() {
-    final pages = [('书架', 'bookshelf'), ('发现', 'discovery'), ('订阅', 'rss')];
+    final pages = [
+      (AppI18n.t('bookshelf'), 'bookshelf'),
+      (AppI18n.t('discovery'), 'discovery'),
+      (AppI18n.t('rss'), 'rss'),
+    ];
 
     showDialog(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('默认首页'),
+        title: Text('default_home_page_title'.getString(context)),
         children: pages.map((item) {
           return SimpleDialogOption(
             onPressed: () {
@@ -608,8 +614,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
   /// 显示更新目标版本选择对话框（对应原项目 XML Line 161-169）
   void _showUpdateVariantDialog() {
     final variants = [
-      ('默认', 'default_version'),
-      ('官方', 'official_version'),
+      (AppI18n.t('default_label'), 'default_version'),
+      (AppI18n.t('official'), 'official_version'),
       ('Beta', 'beta_release_version'),
       ('BetaA', 'beta_releaseA_version'),
     ];
@@ -617,7 +623,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
     showDialog(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('检查更新查找版本'),
+        title: Text('update_to_variant_title'.getString(context)),
         children: variants.map((item) {
           return SimpleDialogOption(
             onPressed: () {
@@ -645,7 +651,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('设置本地密码'),
+        title: Text('set_local_password'.getString(context)),
         content: TextField(
           controller: controller,
           decoration: const InputDecoration(hintText: 'password'),
@@ -654,7 +660,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () {
@@ -666,7 +672,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               }
               Navigator.pop(context);
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -681,7 +687,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('用户代理'),
+        title: Text('user_agent'.getString(context)),
         content: TextField(
           controller: controller,
           decoration: const InputDecoration(hintText: 'UserAgent'),
@@ -690,7 +696,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () {
@@ -703,7 +709,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               Navigator.pop(context);
               setState(() {});
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -718,15 +724,15 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('书籍保存位置'),
+        title: Text('book_tree_uri_t'.getString(context)),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(hintText: '输入目录路径'),
+          decoration: InputDecoration(hintText: 'input_directory_path'.getString(context)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () {
@@ -737,7 +743,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               Navigator.pop(context);
               setState(() {});
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -798,14 +804,14 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () {
               onSave(selectedValue);
               Navigator.pop(context);
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -817,19 +823,19 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('清理缓存'),
-        content: const Text('确定要清理缓存吗？'),
+        title: Text('clear_cache'.getString(context)),
+        content: Text('confirm_clear_cache'.getString(context)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(context);
               viewModel.clearCache();
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -841,19 +847,19 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('清除 WebView 数据'),
-        content: const Text('确定要清除 WebView 数据吗？'),
+        title: Text('clear_webview_data'.getString(context)),
+        content: Text('confirm_clear_webview_data'.getString(context)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(context);
               viewModel.clearWebViewData();
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -865,19 +871,19 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('压缩数据库'),
-        content: const Text('确定要压缩数据库吗？'),
+        title: Text('shrink_database'.getString(context)),
+        content: Text('confirm_shrink_database'.getString(context)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(context);
               viewModel.shrinkDatabase();
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -910,7 +916,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         builder: (ctx, setDialogState) => AlertDialog(
           title: Row(
             children: [
-              const Text('直链上传规则'),
+              Text('direct_link_upload_rule'.getString(context)),
               const Spacer(),
               PopupMenuButton<String>(
                 onSelected: (value) async {
@@ -937,17 +943,17 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
                   }
                 },
                 itemBuilder: (ctx) => [
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'import_default',
-                    child: Text('导入默认规则'),
+                    child: Text('import_default_rule'.getString(ctx)),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'copy_rule',
-                    child: Text('复制规则到剪贴板'),
+                    child: Text('copy_rule_to_clipboard'.getString(ctx)),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'paste_rule',
-                    child: Text('从剪贴板粘贴规则'),
+                    child: Text('paste_rule_from_clipboard'.getString(ctx)),
                   ),
                 ],
               ),
@@ -959,32 +965,32 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               children: [
                 TextField(
                   controller: uploadUrlController,
-                  decoration: const InputDecoration(
-                    labelText: '上传URL',
-                    hintText: '输入上传URL',
+                  decoration: InputDecoration(
+                    labelText: 'upload_url_label'.getString(context),
+                    hintText: 'input_upload_url'.getString(context),
                   ),
                   maxLines: 2,
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: downloadUrlRuleController,
-                  decoration: const InputDecoration(
-                    labelText: '下载地址规则',
-                    hintText: '输入下载地址规则',
+                  decoration: InputDecoration(
+                    labelText: 'download_url_rule_label'.getString(context),
+                    hintText: 'input_download_url_rule'.getString(context),
                   ),
                   maxLines: 2,
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: summaryController,
-                  decoration: const InputDecoration(
-                    labelText: '备注',
-                    hintText: '输入备注',
+                  decoration: InputDecoration(
+                    labelText: 'remark_label'.getString(context),
+                    hintText: 'input_remark'.getString(context),
                   ),
                 ),
                 const SizedBox(height: 8),
                 SwitchListTile(
-                  title: const Text('压缩'),
+                  title: Text('compress'.getString(context)),
                   value: compress,
                   onChanged: (value) {
                     setDialogState(() => compress = value);
@@ -996,11 +1002,11 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           actions: [
             TextButton(
               onPressed: () => _testUploadRule(ctx),
-              child: const Text('测试'),
+              child: Text('test'.getString(ctx)),
             ),
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(ctx)),
             ),
             TextButton(
               onPressed: () async {
@@ -1011,19 +1017,25 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
                 if (uploadUrl.isEmpty) {
                   ScaffoldMessenger.of(
                     ctx,
-                  ).showSnackBar(const SnackBar(content: Text('上传Url不能为空')));
+                  ).showSnackBar(
+                    SnackBar(content: Text(AppI18n.t('upload_url_can_not_be_empty'))),
+                  );
                   return;
                 }
                 if (downloadUrlRule.isEmpty) {
                   ScaffoldMessenger.of(
                     ctx,
-                  ).showSnackBar(const SnackBar(content: Text('下载Url规则不能为空')));
+                  ).showSnackBar(
+                    SnackBar(content: Text(AppI18n.t('download_url_rule_can_not_be_empty'))),
+                  );
                   return;
                 }
                 if (summary.isEmpty) {
                   ScaffoldMessenger.of(
                     ctx,
-                  ).showSnackBar(const SnackBar(content: Text('注释不能为空')));
+                  ).showSnackBar(
+                    SnackBar(content: Text(AppI18n.t('summary_can_not_be_empty'))),
+                  );
                   return;
                 }
 
@@ -1039,9 +1051,11 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
                 if (!mounted) return;
                 ScaffoldMessenger.of(
                   context,
-                ).showSnackBar(const SnackBar(content: Text('直链上传规则已保存')));
+                ).showSnackBar(
+                  SnackBar(content: Text(AppI18n.t('direct_link_upload_rule_saved'))),
+                );
               },
-              child: const Text('确认'),
+              child: Text('confirm'.getString(ctx)),
             ),
           ],
         ),
@@ -1059,7 +1073,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
     showDialog(
       context: dialogContext,
       builder: (ctx) => SimpleDialog(
-        title: const Text('选择默认规则'),
+        title: Text('select_default_rule'.getString(dialogContext)),
         children: defaultRules.map((rule) {
           return SimpleDialogOption(
             onPressed: () {
@@ -1082,7 +1096,9 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
       if (dialogContext.mounted) {
         ScaffoldMessenger.of(
           dialogContext,
-        ).showSnackBar(const SnackBar(content: Text('规则已复制到剪贴板')));
+        ).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('rule_copied_to_clipboard'))),
+        );
       }
     }
   }
@@ -1098,7 +1114,9 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         if (dialogContext.mounted) {
           ScaffoldMessenger.of(
             dialogContext,
-          ).showSnackBar(const SnackBar(content: Text('剪贴板为空或格式不对')));
+          ).showSnackBar(
+            SnackBar(content: Text(AppI18n.t('clipboard_empty_or_invalid_format'))),
+          );
         }
         return;
       }
@@ -1110,7 +1128,9 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
       if (dialogContext.mounted) {
         ScaffoldMessenger.of(
           dialogContext,
-        ).showSnackBar(const SnackBar(content: Text('剪贴板为空或格式不对')));
+        ).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('clipboard_empty_or_invalid_format'))),
+        );
       }
     }
   }
@@ -1154,13 +1174,15 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               Clipboard.setData(ClipboardData(text: result));
               ScaffoldMessenger.of(
                 ctx,
-              ).showSnackBar(const SnackBar(content: Text('已复制到剪贴板')));
+              ).showSnackBar(
+                SnackBar(content: Text(AppI18n.t('copied_to_clipboard'))),
+              );
             },
-            child: const Text('复制'),
+            child: Text('copy_label'.getString(ctx)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('确认'),
+            child: Text('confirm'.getString(ctx)),
           ),
         ],
       ),

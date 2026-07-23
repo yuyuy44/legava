@@ -13,6 +13,7 @@ import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava_flutter/models/read_manga.dart'; // ReadMangaNotifier
 import 'package:legava_flutter/constants/book_type.dart'; // BookType
 import 'package:legava_flutter/ui/app_router.dart'; // navigatorKey
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 漫画阅读状态
 class ReadMangaState {
@@ -73,7 +74,10 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
     try {
       final book = await _bookDao.getBook(bookUrl);
       if (book == null) {
-        state = state.copyWith(isLoading: false, error: '书籍不存在');
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.t('book_not_exist'),
+        );
         AppLog().put('未找到漫画书籍\nbookUrl:$bookUrl');
         return;
       }
@@ -81,7 +85,10 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
       // 初始化漫画数据（对应原项目 initManga(book) Line 74-117）
       await _initManga(book, inBookshelf: inBookshelf);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '初始化失败: $e');
+      state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.tFormat('init_failed_arg', [e]),
+        );
       AppLog().put('初始化数据失败\n${e.toString()}', error: e);
     }
   }
@@ -446,7 +453,7 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
         AppLog().put(
           '自动同步阅读进度成功《${book.name}》 ${progress.durChapterTitle}',
         );
-        _toastOnUi('已同步最新漫画阅读进度');
+        _toastOnUi(AppI18n.t('manga_progress_synced'));
       }
     } catch (e) {
       // 对应原项目 Line 215-216: onError

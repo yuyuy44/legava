@@ -6,6 +6,7 @@ import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/bookmark.dart';
 import 'package:legava_flutter/constants/app_log.dart';
 import 'package:intl/intl.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 所有书签状态
 class AllBookmarkState {
@@ -50,7 +51,7 @@ class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
         state = state.copyWith(bookmarks: bookmarks, isLoading: false);
       },
       onError: (e) {
-        state = state.copyWith(isLoading: false, error: '加载书签失败: $e');
+        state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_bookmark_failed_arg', [e]));
       },
     );
   }
@@ -69,7 +70,7 @@ class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
       final bookmarks = await _bookmarkDao.all;
       state = state.copyWith(bookmarks: bookmarks, isLoading: false);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '加载书签失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_bookmark_failed_arg', [e]));
     }
   }
 
@@ -155,10 +156,10 @@ class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
         buffer.writeln('#### ${bookmark.chapterName}\n');
 
         // 添加原文
-        buffer.writeln('###### 原文\n ${bookmark.bookText}\n');
+        buffer.writeln('###### ${AppI18n.t("bookmark_original_text")}\n ${bookmark.bookText}\n');
 
         // 添加摘要
-        buffer.writeln('###### 摘要\n ${bookmark.content}\n');
+        buffer.writeln('###### ${AppI18n.t("bookmark_summary")}\n ${bookmark.content}\n');
       }
 
       // 写入文件

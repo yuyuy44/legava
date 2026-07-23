@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter/services.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
 
@@ -124,7 +125,7 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
                 child: Row(
                   children: [
                     Text(
-                      '翻页按键配置',
+                      'page_key_config'.getString(context),
                       style: TextStyle(
                         color: textColor,
                         fontSize: 16,
@@ -147,8 +148,8 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       SwitchListTile(
-                        title: const Text('音量键翻页'),
-                        subtitle: const Text('使用音量上下键进行翻页'),
+                        title: Text('volume_key_page'.getString(context)),
+                        subtitle: Text('volume_key_page_summary'.getString(context)),
                         value: _volumeKeyPage,
                         onChanged: (value) {
                           setState(() => _volumeKeyPage = value);
@@ -156,8 +157,8 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
                         },
                       ),
                       SwitchListTile(
-                        title: const Text('朗读时音量键翻页'),
-                        subtitle: const Text('朗读播放时仍允许音量键翻页'),
+                        title: Text('volume_key_page_on_play'.getString(context)),
+                        subtitle: Text('volume_key_page_on_play_summary'.getString(context)),
                         value: _volumeKeyPageOnPlay,
                         onChanged: (value) {
                           setState(() => _volumeKeyPageOnPlay = value);
@@ -165,8 +166,8 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
                         },
                       ),
                       SwitchListTile(
-                        title: const Text('长按按键翻页'),
-                        subtitle: const Text('长按按键时才翻页，否则仅首次按下翻页'),
+                        title: Text('key_long_press_page_title'.getString(context)),
+                        subtitle: Text('key_long_press_page_summary'.getString(context)),
                         value: _keyPageOnLongPress,
                         onChanged: (value) {
                           setState(() => _keyPageOnLongPress = value);
@@ -174,8 +175,8 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
                         },
                       ),
                       SwitchListTile(
-                        title: const Text('鼠标滚轮翻页'),
-                        subtitle: const Text('使用鼠标滚轮进行翻页'),
+                        title: Text('mouse_wheel_page'.getString(context)),
+                        subtitle: Text('mouse_wheel_page_summary'.getString(context)),
                         value: _mouseWheelPage,
                         onChanged: (value) {
                           setState(() => _mouseWheelPage = value);
@@ -183,8 +184,8 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
                         },
                       ),
                       SwitchListTile(
-                        title: const Text('返回键退出'),
-                        subtitle: const Text('按返回键退出阅读器'),
+                        title: Text('back_key_exit_title'.getString(context)),
+                        subtitle: Text('back_key_exit_summary'.getString(context)),
                         value: _backKeyExit,
                         onChanged: (value) {
                           setState(() => _backKeyExit = value);
@@ -201,10 +202,10 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
                         child: TextField(
                           controller: _prevKeysController,
                           focusNode: _prevFocusNode,
-                          decoration: const InputDecoration(
-                            labelText: '上一页按键',
-                            hintText: '点击输入框后按下按键捕获按键码',
-                            border: UnderlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: 'prev_page_key'.getString(context),
+                            hintText: 'capture_key_hint'.getString(context),
+                            border: const UnderlineInputBorder(),
                           ),
                         ),
                       ),
@@ -217,10 +218,10 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
                         child: TextField(
                           controller: _nextKeysController,
                           focusNode: _nextFocusNode,
-                          decoration: const InputDecoration(
-                            labelText: '下一页按键',
-                            hintText: '点击输入框后按下按键捕获按键码',
-                            border: UnderlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: 'next_page_key'.getString(context),
+                            hintText: 'capture_key_hint'.getString(context),
+                            border: const UnderlineInputBorder(),
                           ),
                         ),
                       ),
@@ -239,7 +240,7 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
                                 _prevKeysController.clear();
                                 _nextKeysController.clear();
                               },
-                              child: const Text('重置'),
+                              child: Text('reset'.getString(context)),
                             ),
                             const SizedBox(width: 8),
                             TextButton(
@@ -251,7 +252,7 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
                                     _nextKeysController.text;
                                 Navigator.pop(context);
                               },
-                              child: const Text('确认'),
+                              child: Text('confirm'.getString(context)),
                             ),
                           ],
                         ),

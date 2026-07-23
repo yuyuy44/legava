@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:legava_flutter/data/entities/book_source_part.dart';
 import 'package:legava_flutter/models/debug.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 书源列表项 - 对应原 Android 项目的 BookSourceAdapter.kt
 class BookSourceItem extends StatelessWidget {
@@ -197,6 +198,6 @@ class BookSourceItem extends StatelessWidget {
 
   /// 检查是否包含最终消息（对应原项目 Line 41）
   bool _containsFinalMessage(String message) {
-    return message.contains('成功') || message.contains('失败');
+    return message.contains(AppI18n.t('success')) || message.contains(AppI18n.t('failed_label'));
   }
 }

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:image_picker/image_picker.dart';
 // AppStrings
@@ -254,7 +255,7 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('打开系统目录选择器失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('open_dir_picker_failed_format', [e]))));
       Navigator.pop(context);
     }
   }
@@ -279,7 +280,7 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('打开系统文件选择器失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('open_file_picker_failed_format', [e]))));
       Navigator.pop(context);
     }
   }
@@ -302,7 +303,7 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('打开系统图片选择器失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('open_image_picker_failed_format', [e]))));
       Navigator.pop(context);
     }
   }
@@ -342,7 +343,7 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
     if (widget.fileData == null) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('没有文件数据')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('no_file_data'))));
       return;
     }
 

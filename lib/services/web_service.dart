@@ -37,6 +37,7 @@ import '../constants/book_type.dart'; // BookType
 import '../web/utils/assets_web.dart'; // AssetsWeb
 import '../api/controller/book_controller.dart'; // BookController
 import '../utils/json_utils.dart'; // JsonUtils
+import '../utils/app_i18n.dart';
 import '../constants/app_log.dart';
 
 /// Web服务状态
@@ -381,13 +382,7 @@ class WebService {
     }
 
     throw Exception(
-      '服务器启动失败，已尝试多个端口范围均不可用。\n'
-      '可能原因：\n'
-      '1. Windows Hyper-V/WSL2 保留了这些端口范围\n'
-      '2. 防火墙阻止了端口绑定\n'
-      '3. 端口被其他程序占用\n'
-      '请尝试更换端口号（建议使用 2000 以上的端口）\n'
-      '原始错误: $lastError',
+      AppI18n.tFormat('web_service_port_range_exhausted_arg', [lastError]),
     );
   }
 
@@ -596,8 +591,8 @@ class WebService {
 
           // 解析 JSON 消息（对应原项目 Line 49-73）
           if (!_isJson(message)) {
-            webSocket.add('数据必须为Json格式');
-            webSocket.close(1000, '调试结束');
+            webSocket.add(AppI18n.t('web_data_must_be_json'));
+            webSocket.close(1000, AppI18n.t('web_debug_end'));
             return;
           }
 
@@ -606,8 +601,8 @@ class WebService {
           final key = data['key'] as String?;
 
           if (tag == null || tag.isEmpty || key == null || key.isEmpty) {
-            webSocket.add('参数不能为空');
-            webSocket.close(1000, '调试结束');
+            webSocket.add(AppI18n.t('web_param_cannot_empty'));
+            webSocket.close(1000, AppI18n.t('web_debug_end'));
             return;
           }
 
@@ -618,13 +613,13 @@ class WebService {
             Debug.debugSource = tag;
             await Debug.startDebugBook(bookSource, key);
           } else {
-            webSocket.add('书源不存在: $tag');
-            webSocket.close(1000, '调试结束');
+            webSocket.add(AppI18n.tFormat('web_book_source_not_exists_arg', [tag]));
+            webSocket.close(1000, AppI18n.t('web_debug_end'));
           }
         } catch (e) {
           AppLog().put('书源调试错误', error: e);
-          webSocket.add('调试错误: $e');
-          webSocket.close(1000, '调试结束');
+          webSocket.add(AppI18n.tFormat('web_debug_error_arg', [e]));
+          webSocket.close(1000, AppI18n.t('web_debug_end'));
         }
       },
       onDone: () {
@@ -661,8 +656,8 @@ class WebService {
 
           // 解析 JSON 消息（对应原项目 Line 49-68）
           if (!_isJson(message)) {
-            webSocket.add('数据必须为Json格式');
-            webSocket.close(1000, '调试结束');
+            webSocket.add(AppI18n.t('web_data_must_be_json'));
+            webSocket.close(1000, AppI18n.t('web_debug_end'));
             return;
           }
 
@@ -670,8 +665,8 @@ class WebService {
           final tag = data['tag'] as String?;
 
           if (tag == null || tag.isEmpty) {
-            webSocket.add('参数不能为空');
-            webSocket.close(1000, '调试结束');
+            webSocket.add(AppI18n.t('web_param_cannot_empty'));
+            webSocket.close(1000, AppI18n.t('web_debug_end'));
             return;
           }
 
@@ -682,13 +677,13 @@ class WebService {
             Debug.debugSource = tag;
             await Debug.startDebugRss(rssSource);
           } else {
-            webSocket.add('订阅源不存在: $tag');
-            webSocket.close(1000, '调试结束');
+            webSocket.add(AppI18n.tFormat('web_rss_source_not_exists_arg', [tag]));
+            webSocket.close(1000, AppI18n.t('web_debug_end'));
           }
         } catch (e) {
           AppLog().put('订阅源调试错误', error: e);
-          webSocket.add('调试错误: $e');
-          webSocket.close(1000, '调试结束');
+          webSocket.add(AppI18n.tFormat('web_debug_error_arg', [e]));
+          webSocket.close(1000, AppI18n.t('web_debug_end'));
         }
       },
       onDone: () {
@@ -723,7 +718,7 @@ class WebService {
 
           // 解析 JSON 消息（对应原项目 Line 54-72）
           if (!_isJson(message)) {
-            webSocket.add('数据必须为Json格式');
+            webSocket.add(AppI18n.t('web_data_must_be_json'));
             webSocket.close(1000, 'Search finish');
             return;
           }
@@ -732,7 +727,7 @@ class WebService {
           final key = data['key'] as String?;
 
           if (key == null || key.isEmpty) {
-            webSocket.add('关键词不能为空');
+            webSocket.add(AppI18n.t('web_keyword_cannot_empty'));
             webSocket.close(1000, 'Search finish');
             return;
           }
@@ -771,7 +766,7 @@ class WebService {
               .toList();
 
           if (sourceParts.isEmpty) {
-            webSocket.add('没有可用的书源');
+            webSocket.add(AppI18n.t('web_no_available_source'));
             webSocket.close(1000, 'Search finish');
             return;
           }
@@ -873,7 +868,10 @@ class WebService {
     try {
       jsonStr = jsonEncode(convertedData);
     } catch (e) {
-      jsonStr = jsonEncode({'isSuccess': false, 'errorMsg': 'JSON序列化错误: $e'});
+      jsonStr = jsonEncode({
+        'isSuccess': false,
+        'errorMsg': AppI18n.tFormat('web_json_serialize_error_arg', [e]),
+      });
     }
     return shelf.Response.ok(
       jsonStr,
@@ -889,7 +887,10 @@ class WebService {
       final books = await appDb.bookDao.all;
 
       if (books.isEmpty) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': '还没有添加小说'});
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_no_book_added'),
+        });
       }
 
       // 根据 AppConfig.bookshelfSort 排序（对应原项目 Line 23-41）
@@ -958,12 +959,18 @@ class WebService {
       final bookUrl = data['bookUrl'] as String?;
 
       if (bookUrl == null || bookUrl.isEmpty) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': 'bookUrl 为空'});
+        return _jsonResponse({
+        'isSuccess': false,
+        'errorMsg': AppI18n.t('web_book_url_empty'),
+      });
       }
 
       final book = await appDb.bookDao.getBook(bookUrl);
       if (book == null) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': '书籍不存在'});
+        return _jsonResponse({
+        'isSuccess': false,
+        'errorMsg': AppI18n.t('book_not_exist'),
+      });
       }
 
       // 使用 book.delete() 方法删除（对应原项目 Line 244: book.delete()）
@@ -988,12 +995,18 @@ class WebService {
       final durChapterPos = data['durChapterPos'] as int?;
 
       if (bookUrl == null) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': 'bookUrl 为空'});
+        return _jsonResponse({
+        'isSuccess': false,
+        'errorMsg': AppI18n.t('web_book_url_empty'),
+      });
       }
 
       final book = await appDb.bookDao.getBook(bookUrl);
       if (book == null) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': '书籍不存在'});
+        return _jsonResponse({
+        'isSuccess': false,
+        'errorMsg': AppI18n.t('book_not_exist'),
+      });
       }
 
       // 更新阅读进度
@@ -1024,7 +1037,7 @@ class WebService {
       if (formData == null) {
         return _jsonResponse({
           'isSuccess': false,
-          'errorMsg': 'Content-Type 必须是 multipart/form-data',
+          'errorMsg': AppI18n.t('web_content_type_must_be_multipart'),
         });
       }
 
@@ -1046,14 +1059,14 @@ class WebService {
       if (fileName == null || fileName.isEmpty) {
         return _jsonResponse({
           'isSuccess': false,
-          'errorMsg': '缺少 fileName 参数',
+          'errorMsg': AppI18n.t('web_missing_filename_param'),
         });
       }
 
       if (fileBytes == null || fileBytes.isEmpty) {
         return _jsonResponse({
           'isSuccess': false,
-          'errorMsg': '缺少 fileData 参数或文件为空',
+          'errorMsg': AppI18n.t('web_missing_filedata_param'),
         });
       }
 
@@ -1072,20 +1085,14 @@ class WebService {
         // LocalBookUtils 未实现时的错误处理
         return _jsonResponse({
           'isSuccess': false,
-          'errorMsg':
-              '书籍导入功能尚未完全实现\n'
-              '需要：\n'
-              '1. 实现 LocalBookUtils.saveBookFile() - 保存文件到书籍目录\n'
-              '2. 实现 LocalBookUtils.importFile() - 解析并导入书籍\n'
-              '\n'
-              '当前错误：$e',
+          'errorMsg': AppI18n.tFormat('web_book_import_not_implemented_arg', [e]),
         });
       }
     } on FormatException catch (e) {
       // multipart 解析失败
       return _jsonResponse({
         'isSuccess': false,
-        'errorMsg': '请求格式错误：${e.message}',
+        'errorMsg': AppI18n.tFormat('web_request_format_error_arg', [e.message]),
       });
     } catch (e) {
       // 其他错误
@@ -1120,7 +1127,10 @@ class WebService {
       final data = await cacheGet('webReadConfig');
 
       if (data == null || data.isEmpty) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': '没有配置'});
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_no_config'),
+        });
       }
 
       return _jsonResponse({'isSuccess': true, 'data': data});
@@ -1135,7 +1145,10 @@ class WebService {
       final bookUrl = request.url.queryParameters['url'];
 
       if (bookUrl == null || bookUrl.isEmpty) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': 'url 参数为空'});
+        return _jsonResponse({
+        'isSuccess': false,
+        'errorMsg': AppI18n.t('web_url_param_empty'),
+      });
       }
 
       final chapters = await appDb.bookChapterDao.getChapterList(bookUrl);
@@ -1157,7 +1170,7 @@ class WebService {
       if (bookUrl == null || bookUrl.isEmpty) {
         return _jsonResponse({
           'isSuccess': false,
-          'errorMsg': '参数url不能为空，请指定书籍地址',
+          'errorMsg': AppI18n.t('web_url_cannot_empty_specify_book'),
         });
       }
 
@@ -1166,7 +1179,7 @@ class WebService {
       if (book == null) {
         return _jsonResponse({
           'isSuccess': false,
-          'errorMsg': '未在数据库找到对应书籍，请先添加',
+          'errorMsg': AppI18n.t('web_book_not_found_in_db'),
         });
       }
 
@@ -1188,7 +1201,10 @@ class WebService {
         // 网络书籍（对应原项目 Line 137-149）
         final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
         if (bookSource == null) {
-          return _jsonResponse({'isSuccess': false, 'errorMsg': '未找到对应书源,请换源'});
+          return _jsonResponse({
+            'isSuccess': false,
+            'errorMsg': AppI18n.t('web_book_source_not_found_change'),
+          });
         }
 
         // 如果 tocUrl 为空，先获取书籍信息
@@ -1225,17 +1241,26 @@ class WebService {
       final index = int.tryParse(request.url.queryParameters['index'] ?? '0');
 
       if (bookUrl == null || bookUrl.isEmpty) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': 'url 参数为空'});
+        return _jsonResponse({
+        'isSuccess': false,
+        'errorMsg': AppI18n.t('web_url_param_empty'),
+      });
       }
 
       if (index == null) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': 'index 参数无效'});
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_index_param_invalid'),
+        });
       }
 
       // 获取书籍信息
       final book = await appDb.bookDao.getBook(bookUrl);
       if (book == null) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': '书籍不存在'});
+        return _jsonResponse({
+        'isSuccess': false,
+        'errorMsg': AppI18n.t('book_not_exist'),
+      });
       }
 
       // 获取章节信息
@@ -1245,7 +1270,10 @@ class WebService {
       );
 
       if (chapter == null) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': '章节不存在'});
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_chapter_not_exist'),
+        });
       }
 
       String content;
@@ -1257,7 +1285,10 @@ class WebService {
         // 网络书籍：调用 WebBook.getContentAwait（对应原项目 Line 164-167）
         final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
         if (bookSource == null) {
-          return _jsonResponse({'isSuccess': false, 'errorMsg': '未找到对应书源，请换源'});
+          return _jsonResponse({
+            'isSuccess': false,
+            'errorMsg': AppI18n.t('web_book_source_not_found_change'),
+          });
         }
 
         content = await WebBook.getContentAwait(bookSource, book, chapter);
@@ -1281,7 +1312,10 @@ class WebService {
       final coverPath = request.url.queryParameters['path'];
 
       if (coverPath == null || coverPath.isEmpty) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': 'path 参数为空'});
+        return _jsonResponse({
+        'isSuccess': false,
+        'errorMsg': AppI18n.t('web_path_param_empty'),
+      });
       }
 
       // 尝试从本地文件读取封面
@@ -1306,7 +1340,7 @@ class WebService {
 
       return _jsonResponse({
         'isSuccess': false,
-        'errorMsg': '封面文件不存在: $coverPath',
+        'errorMsg': AppI18n.tFormat('web_cover_file_not_exist_arg', [coverPath]),
       });
     } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
@@ -1323,11 +1357,17 @@ class WebService {
       final imgPath = request.url.queryParameters['path'];
 
       if (bookUrl == null || bookUrl.isEmpty) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': 'url 参数为空'});
+        return _jsonResponse({
+        'isSuccess': false,
+        'errorMsg': AppI18n.t('web_url_param_empty'),
+      });
       }
 
       if (imgPath == null || imgPath.isEmpty) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': 'path 参数为空'});
+        return _jsonResponse({
+        'isSuccess': false,
+        'errorMsg': AppI18n.t('web_path_param_empty'),
+      });
       }
 
       // 尝试从本地文件读取图片
@@ -1350,7 +1390,10 @@ class WebService {
         }
       }
 
-      return _jsonResponse({'isSuccess': false, 'errorMsg': '图片不存在: $imgPath'});
+      return _jsonResponse({
+        'isSuccess': false,
+        'errorMsg': AppI18n.tFormat('web_image_not_exist_arg', [imgPath]),
+      });
     } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
     }
@@ -1479,7 +1522,10 @@ class WebService {
         await SourceHelp.deleteBookSources(bookSources);
       }
 
-      return _jsonResponse({'isSuccess': true, 'data': '已执行'});
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': AppI18n.t('web_executed'),
+      });
     } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
     }
@@ -1491,13 +1537,19 @@ class WebService {
       final bookSourceUrl = request.url.queryParameters['url'];
 
       if (bookSourceUrl == null || bookSourceUrl.isEmpty) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': 'url 参数为空'});
+        return _jsonResponse({
+        'isSuccess': false,
+        'errorMsg': AppI18n.t('web_url_param_empty'),
+      });
       }
 
       final bookSource = await appDb.bookSourceDao.getBookSource(bookSourceUrl);
 
       if (bookSource == null) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': '书源不存在'});
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('source_not_exists'),
+        });
       }
 
       return _jsonResponse({'isSuccess': true, 'data': bookSource.toJson()});
@@ -1513,7 +1565,10 @@ class WebService {
       final bookSources = await appDb.bookSourceDao.all;
 
       if (bookSources.isEmpty) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': '书源列表为空'});
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_book_source_list_empty'),
+        });
       }
 
       final jsonList = bookSources.map((source) {
@@ -1590,7 +1645,10 @@ class WebService {
           .toList();
       await appDb.rssSourceDao.deleteRssSource(rssSourcesList: rssSources);
 
-      return _jsonResponse({'isSuccess': true, 'data': '已执行'});
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': AppI18n.t('web_executed'),
+      });
     } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
     }
@@ -1602,13 +1660,19 @@ class WebService {
       final rssSourceUrl = request.url.queryParameters['url'];
 
       if (rssSourceUrl == null || rssSourceUrl.isEmpty) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': 'url 参数为空'});
+        return _jsonResponse({
+        'isSuccess': false,
+        'errorMsg': AppI18n.t('web_url_param_empty'),
+      });
       }
 
       final rssSource = await appDb.rssSourceDao.getByKey(rssSourceUrl);
 
       if (rssSource == null) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': '订阅源不存在'});
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_rss_source_not_exists'),
+        });
       }
 
       return _jsonResponse({'isSuccess': true, 'data': rssSource.toJson()});
@@ -1624,7 +1688,10 @@ class WebService {
       final rssSources = await appDb.rssSourceDao.all;
 
       if (rssSources.isEmpty) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': '源列表为空'});
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_source_list_empty'),
+        });
       }
 
       final jsonList = rssSources.map((source) {
@@ -1666,12 +1733,18 @@ class WebService {
       final ruleId = data['id'] as int?;
 
       if (ruleId == null) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': 'id 参数为空'});
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_id_param_empty'),
+        });
       }
 
       final replaceRule = await appDb.replaceRuleDao.findById(ruleId);
       if (replaceRule == null) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': '规则不存在'});
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_rule_not_exists'),
+        });
       }
 
       await appDb.replaceRuleDao.deleteReplaceRule(replaceRule: replaceRule);
@@ -1696,7 +1769,7 @@ class WebService {
       if (text == null || ruleJson == null) {
         return _jsonResponse({
           'isSuccess': false,
-          'errorMsg': 'text 和 rule 参数不能为空',
+          'errorMsg': AppI18n.t('web_text_rule_cannot_empty'),
         });
       }
 
@@ -1704,7 +1777,10 @@ class WebService {
       final rule = ReplaceRule.fromJson(ruleJson as Map<String, dynamic>);
 
       if (rule.pattern.isEmpty) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': '替换规则不能为空'});
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_replace_rule_cannot_empty'),
+        });
       }
 
       // 执行替换（对应原项目 Line 79-91）
@@ -1720,7 +1796,10 @@ class WebService {
         }
       } catch (e) {
         // 替换失败，返回错误信息
-        return _jsonResponse({'isSuccess': false, 'errorMsg': '替换失败: $e'});
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': AppI18n.tFormat('web_replace_failed_arg', [e]),
+        });
       }
 
       return _jsonResponse({
@@ -1836,7 +1915,7 @@ class _BookSourceDebugCallback implements Callback {
         // 调试结束时关闭连接（对应原项目 Line 92-95）
         if (state == -1 || state == 1000) {
           Debug.cancelDebug(destroy: true);
-          webSocket.close(1000, '调试结束');
+          webSocket.close(1000, AppI18n.t('web_debug_end'));
         }
       }
     } catch (e) {
@@ -1866,7 +1945,7 @@ class _RssSourceDebugCallback implements Callback {
         // 调试结束时关闭连接（对应原项目 Line 87-90）
         if (state == -1 || state == 1000) {
           Debug.cancelDebug(destroy: true);
-          webSocket.close(1000, '调试结束');
+          webSocket.close(1000, AppI18n.t('web_debug_end'));
         }
       }
     } catch (e) {

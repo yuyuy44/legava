@@ -8,8 +8,10 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/data/entities/search_book.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 章节换源适配器回调接口
 abstract class ChangeChapterSourceCallback {
@@ -144,7 +146,7 @@ class ChangeChapterSourceAdapter extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(
-                        '响应时间: ${item.respondTime}ms',
+                        AppI18n.tFormat('response_time_arg', [item.respondTime]),
                         style: _originStyle,
                       ),
                     ),
@@ -205,7 +207,7 @@ class ChangeChapterSourceAdapter extends StatelessWidget {
           children: [
             ListTile(
               leading: const Icon(Icons.arrow_upward),
-              title: const Text('置顶书源'),
+              title: Text('top_source'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
                 callback.topSource(searchBook);
@@ -213,7 +215,7 @@ class ChangeChapterSourceAdapter extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.arrow_downward),
-              title: const Text('置底书源'),
+              title: Text('bottom_source'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
                 callback.bottomSource(searchBook);
@@ -221,7 +223,7 @@ class ChangeChapterSourceAdapter extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.edit),
-              title: const Text('编辑书源'),
+              title: Text('edit_book_source'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
                 callback.editSource(searchBook);
@@ -229,7 +231,7 @@ class ChangeChapterSourceAdapter extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.block),
-              title: const Text('禁用书源'),
+              title: Text('disable_book_source'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
                 callback.disableSource(searchBook);
@@ -237,7 +239,7 @@ class ChangeChapterSourceAdapter extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.delete, color: Colors.red),
-              title: const Text('删除书源', style: TextStyle(color: Colors.red)),
+              title: Text('delete_source'.getString(context), style: const TextStyle(color: Colors.red)),
               onTap: () {
                 Navigator.pop(context);
                 callback.deleteSource(searchBook);

@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'replace_rule_view_model.dart';
 
 /// 分组管理对话框
@@ -47,7 +48,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('分组管理'),
+      title: Text('group_manage'.getString(context)),
       content: SizedBox(
         width: double.maxFinite,
         child: ListView.builder(
@@ -77,9 +78,9 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('关闭'),
+          child: Text('close'.getString(context)),
         ),
-        ElevatedButton(onPressed: _addGroup, child: const Text('添加分组')),
+        ElevatedButton(onPressed: _addGroup, child: Text('add_group'.getString(context))),
       ],
     );
   }
@@ -92,19 +93,19 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
       final result = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('添加分组'),
+          title: Text('add_group'.getString(context)),
           content: TextField(
             controller: controller,
-            decoration: const InputDecoration(hintText: '分组名称'),
+            decoration: InputDecoration(hintText: 'group_name'.getString(context)),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             ElevatedButton(
               onPressed: () => Navigator.of(context).pop(controller.text),
-              child: const Text('确认'),
+              child: Text('confirm'.getString(context)),
             ),
           ],
         ),
@@ -126,19 +127,19 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
       final result = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('编辑分组'),
+          title: Text('group_edit'.getString(context)),
           content: TextField(
             controller: controller,
-            decoration: const InputDecoration(hintText: '分组名称'),
+            decoration: InputDecoration(hintText: 'group_name'.getString(context)),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             ElevatedButton(
               onPressed: () => Navigator.of(context).pop(controller.text),
-              child: const Text('确认'),
+              child: Text('confirm'.getString(context)),
             ),
           ],
         ),

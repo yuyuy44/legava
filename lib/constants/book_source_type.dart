@@ -1,4 +1,8 @@
 /// 书源类型常量 - 对应原 Android 项目的 BookSourceType.kt
+library;
+
+import 'package:legava_flutter/utils/app_i18n.dart';
+
 class BookSourceType {
   // 0 文本
   static const int defaultType = 0;
@@ -16,15 +20,15 @@ class BookSourceType {
   static String getTypeName(int type) {
     switch (type) {
       case defaultType:
-        return '文本';
+        return AppI18n.t('text_type');
       case audio:
-        return '音频';
+        return AppI18n.t('audio');
       case image:
-        return '图片';
+        return AppI18n.t('image_type');
       case file:
-        return '文件';
+        return AppI18n.t('file_type');
       default:
-        return '未知';
+        return AppI18n.t('unknown_value');
     }
   }
 

@@ -15,6 +15,7 @@ import 'dart:async'; // Completer
 import 'package:flutter_riverpod/legacy.dart';
 
 import '../../constants/app_log.dart'; // AppLog
+import '../../utils/app_i18n.dart'; // AppI18n
 import '../../data/app_database.dart'; // appDb
 import '../../data/dao/book_source_dao.dart'; // BookSourceDao
 import '../../data/entities/book.dart';
@@ -109,7 +110,7 @@ class WebBookNotifier extends StateNotifier<WebBookState> {
       final enabledSources = await _sourceDao.allEnabled;
 
       if (enabledSources.isEmpty) {
-        state = state.copyWith(isSearching: false, error: '没有启用的书源');
+        state = state.copyWith(isSearching: false, error: AppI18n.t('no_enabled_book_source'));
         return;
       }
 
@@ -138,7 +139,7 @@ class WebBookNotifier extends StateNotifier<WebBookState> {
 
       state = state.copyWith(isSearching: false, searchResults: mergedResults);
     } catch (e) {
-      state = state.copyWith(isSearching: false, error: '搜索失败: $e');
+      state = state.copyWith(isSearching: false, error: AppI18n.tFormat('search_failed_arg', [e]));
     }
   }
 
@@ -170,7 +171,7 @@ class WebBookNotifier extends StateNotifier<WebBookState> {
         chapterList: chapterList,
       );
     } catch (e) {
-      state = state.copyWith(isLoadingChapters: false, error: '获取书籍详情失败: $e');
+      state = state.copyWith(isLoadingChapters: false, error: AppI18n.tFormat('get_book_info_failed', [e]));
     }
   }
 
@@ -188,7 +189,10 @@ class WebBookNotifier extends StateNotifier<WebBookState> {
 
       state = state.copyWith(isLoadingContent: false, chapterContent: content);
     } catch (e) {
-      state = state.copyWith(isLoadingContent: false, error: '获取章节内容失败: $e');
+      state = state.copyWith(
+        isLoadingContent: false,
+        error: AppI18n.tFormat('get_chapter_content_failed', [e]),
+      );
     }
   }
 
@@ -251,7 +255,7 @@ class WebBook {
     // 调用 BookListParser.analyzeBookList 解析结果（对应原项目 Line 77-87）
     final searchRule = bookSource.ruleSearch;
     if (searchRule == null) {
-      throw Exception('搜索规则不能为空');
+      throw Exception(AppI18n.t('search_rule_empty'));
     }
 
     // 使用 BookListRule 接口访问 lastChapter

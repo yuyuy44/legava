@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:io';
 import '../../data/app_database.dart' show appDb;
 import '../../models/debug.dart';
+import '../../utils/app_i18n.dart';
 
 /// 书源调试 WebSocket（对应原项目 BookSourceDebugWebSocket）
 class BookSourceDebugWebSocket {
@@ -42,8 +43,8 @@ class BookSourceDebugWebSocket {
 
           // 解析 JSON 消息（对应原项目 Line 49-73）
           if (!_isJson(message)) {
-            webSocket.add('数据必须为Json格式');
-            webSocket.close(1000, '调试结束');
+            webSocket.add(AppI18n.t('data_must_be_json'));
+            webSocket.close(1000, AppI18n.t('debug_end'));
             return;
           }
 
@@ -52,8 +53,8 @@ class BookSourceDebugWebSocket {
           final key = data['key'] as String?;
 
           if (tag == null || tag.isEmpty || key == null || key.isEmpty) {
-            webSocket.add('参数不能为空');
-            webSocket.close(1000, '调试结束');
+            webSocket.add(AppI18n.t('cannot_empty'));
+            webSocket.close(1000, AppI18n.t('debug_end'));
             return;
           }
 
@@ -64,12 +65,12 @@ class BookSourceDebugWebSocket {
             Debug.debugSource = tag;
             await Debug.startDebugBook(bookSource, key);
           } else {
-            webSocket.add('书源不存在: $tag');
-            webSocket.close(1000, '调试结束');
+            webSocket.add(AppI18n.tFormat('source_not_exists_arg', [tag]));
+            webSocket.close(1000, AppI18n.t('debug_end'));
           }
         } catch (e) {
-          webSocket.add('调试错误: $e');
-          webSocket.close(1000, '调试结束');
+          webSocket.add(AppI18n.tFormat('debug_error', [e]));
+          webSocket.close(1000, AppI18n.t('debug_end'));
         }
       },
       onDone: () {
@@ -119,7 +120,7 @@ class _DebugCallback implements Callback {
         // 调试结束时关闭连接（对应原项目 Line 92-95）
         if (state == -1 || state == 1000) {
           Debug.cancelDebug(destroy: true);
-          webSocket.close(1000, '调试结束');
+          webSocket.close(1000, AppI18n.t('debug_end'));
         }
       }
     } catch (e) {

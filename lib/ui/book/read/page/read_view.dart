@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/entities/book.dart'; // Book
 import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
@@ -671,7 +672,9 @@ class _ReadViewState extends ConsumerState<ReadView>
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(isNext ? '没有下一页' : '没有上一页'),
+        content: Text(isNext
+            ? 'no_next_page'.getString(context)
+            : 'no_prev_page'.getString(context)),
         duration: const Duration(seconds: 1),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.only(bottom: 100, left: 20, right: 20),

@@ -13,6 +13,7 @@ import '../../utils/network_utils.dart'; // 添加 NetworkUtils
 import '../debug.dart'; // 添加 Debug
 import '../../helpers/http/str_response.dart'; // 添加 StrResponse
 import '../analyze_rule/rule_data.dart'; // RuleData
+import '../../utils/app_i18n.dart'; // AppI18n
 
 /// RSS状态
 class RssState {
@@ -191,7 +192,7 @@ class RssNotifier extends StateNotifier<RssState> {
   /// 获取文章列表（对应原项目 Rss.getArticlesAwait）
   Future<void> getArticles({int page = 1, bool loadMore = false}) async {
     if (state.currentSource == null) {
-      state = state.copyWith(error: '未设置订阅源');
+      state = state.copyWith(error: AppI18n.t('no_rss_source_set'));
       return;
     }
 
@@ -236,7 +237,7 @@ class RssNotifier extends StateNotifier<RssState> {
         hasMore: nextUrl != null && nextUrl.isNotEmpty,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '获取文章失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('get_articles_failed_arg', [e]));
     }
   }
 
@@ -261,7 +262,7 @@ class RssNotifier extends StateNotifier<RssState> {
   /// 获取文章内容（对应原项目 Rss.getContentAwait）
   Future<void> getArticleContent(RssArticle article) async {
     if (state.currentSource == null) {
-      state = state.copyWith(error: '未设置订阅源');
+      state = state.copyWith(error: AppI18n.t('no_rss_source_set'));
       return;
     }
 
@@ -314,7 +315,10 @@ class RssNotifier extends StateNotifier<RssState> {
 
       state = state.copyWith(isLoadingContent: false, articleContent: content);
     } catch (e) {
-      state = state.copyWith(isLoadingContent: false, error: '获取文章内容失败: $e');
+      state = state.copyWith(
+        isLoadingContent: false,
+        error: AppI18n.tFormat('get_article_content_failed_arg', [e]),
+      );
     }
   }
 

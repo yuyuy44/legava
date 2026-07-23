@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/bookmark.dart';
@@ -7,6 +8,7 @@ import 'package:legava_flutter/models/read_book.dart';
 import 'package:legava_flutter/ui/book/read/open_read_book.dart';
 import 'package:legava_flutter/ui/file/file_picker_dialog.dart';
 import 'package:legava_flutter/ui/file/handle_file_contract.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'all_bookmark_view_model.dart';
 import 'bookmark_adapter.dart';
 import 'bookmark_decoration.dart';
@@ -28,20 +30,20 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('所有书签'),
+        title: Text('all_bookmark'.getString(context)),
         actions: [
           PopupMenuButton<String>(
             onSelected: (value) {
               _pickDirectoryAndExport(value);
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'json',
-                child: Text('导出'),
+                child: Text('export'.getString(context)),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'md',
-                child: Text('导出MD'),
+                child: Text('export_md'.getString(context)),
               ),
             ],
           ),
@@ -54,19 +56,19 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('错误: ${state.error}'),
+                  Text(AppI18n.tFormat('error_arg', [state.error])),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () {
                       ref.read(allBookmarkProvider.notifier).loadAllBookmarks();
                     },
-                    child: const Text('重试'),
+                    child: Text('retry'.getString(context)),
                   ),
                 ],
               ),
             )
           : state.bookmarks.isEmpty
-          ? const Center(child: Text('暂无书签'))
+          ? Center(child: Text('no_bookmark'.getString(context)))
           : _buildStickyHeaderList(state.bookmarks),
     );
   }
@@ -89,7 +91,7 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
       context: context,
       builder: (context) => FilePickerDialog(
         mode: HandleFileContract.dir,
-        title: '选择导出目录',
+        title: 'select_export_dir'.getString(context),
         callback: _FilePickerCallback((path) {
           Navigator.pop(context, path);
         }),
@@ -105,21 +107,21 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
           if (mounted) {
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(const SnackBar(content: Text('导出成功')));
+            ).showSnackBar(SnackBar(content: Text('export_success'.getString(context))));
           }
         } else {
           await notifier.exportBookmarkMd(result);
           if (mounted) {
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(const SnackBar(content: Text('导出成功')));
+            ).showSnackBar(SnackBar(content: Text('export_success'.getString(context))));
           }
         }
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('导出失败: $e')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))));
         }
       }
     }
@@ -164,7 +166,7 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
       if (book == null) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('未找到对应书籍')));
+        ).showSnackBar(SnackBar(content: Text('book_not_found'.getString(context))));
         return;
       }
 
@@ -191,7 +193,7 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('跳转失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('jump_failed_arg', [e]))));
     }
   }
 }

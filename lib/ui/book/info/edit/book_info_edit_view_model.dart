@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/book.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 书籍编辑状态
 class BookInfoEditState {
@@ -33,10 +34,13 @@ class BookInfoEditViewModel extends StateNotifier<BookInfoEditState> {
       if (book != null) {
         state = state.copyWith(book: book, isLoading: false);
       } else {
-        state = state.copyWith(error: '未找到书籍', isLoading: false);
+        state = state.copyWith(error: AppI18n.t('book_not_found'), isLoading: false);
       }
     } catch (e) {
-      state = state.copyWith(error: '加载书籍失败: $e', isLoading: false);
+      state = state.copyWith(
+        error: AppI18n.tFormat('load_book_failed', [e]),
+        isLoading: false,
+      );
     }
   }
 
@@ -60,10 +64,10 @@ class BookInfoEditViewModel extends StateNotifier<BookInfoEditState> {
     } catch (e) {
       // SQLiteConstraintException: 存在相同书名作者书籍
       final errorMessage = e.toString().contains('constraint')
-          ? '书籍信息保存失败，存在相同书名作者书籍'
-          : '书籍信息保存失败';
+          ? AppI18n.tFormat('book_info_save_failed_duplicate_arg', [e])
+          : AppI18n.tFormat('book_info_save_failed_arg', [e]);
 
-      state = state.copyWith(error: '$errorMessage: $e', isLoading: false);
+      state = state.copyWith(error: errorMessage, isLoading: false);
       rethrow;
     }
   }

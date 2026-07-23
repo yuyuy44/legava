@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/book.dart';
 import 'package:legava_flutter/data/entities/book_chapter.dart';
@@ -195,10 +196,10 @@ class _SearchMenuState extends State<SearchMenu> {
                 Expanded(
                   child: TextField(
                     controller: _searchController,
-                    decoration: const InputDecoration(
-                      hintText: '搜索全文...',
-                      prefixIcon: Icon(Icons.search),
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      hintText: 'search_full_text_hint'.getString(context),
+                      prefixIcon: const Icon(Icons.search),
+                      border: const OutlineInputBorder(),
                     ),
                     onSubmitted: (_) => _performSearch(),
                   ),
@@ -206,7 +207,7 @@ class _SearchMenuState extends State<SearchMenu> {
                 const SizedBox(width: 8),
                 ElevatedButton(
                   onPressed: _isSearching ? null : _performSearch,
-                  child: const Text('搜索'),
+                  child: Text('action_search'.getString(context)),
                 ),
               ],
             ),
@@ -217,7 +218,7 @@ class _SearchMenuState extends State<SearchMenu> {
             child: _isSearching
                 ? const Center(child: CircularProgressIndicator())
                 : _searchResults.isEmpty
-                ? const Center(child: Text('暂无搜索结果'))
+                ? Center(child: Text('no_search_results'.getString(context)))
                 : ListView.builder(
                     itemCount: _searchResults.length,
                     itemBuilder: (context, index) {

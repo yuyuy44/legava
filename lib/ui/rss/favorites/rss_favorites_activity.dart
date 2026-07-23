@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart';
@@ -70,16 +71,21 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('提醒'),
-        content: Text('是否确认删除？\n<${_groups[_tabController.index]}>分组'),
+        title: Text('draw'.getString(context)),
+        content: Text(
+          'confirm_delete_with_name'.getString(context).replaceAll(
+            '%s',
+            '<${_groups[_tabController.index]}>${'group'.getString(context)}',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('否'),
+            child: Text('no'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('是'),
+            child: Text('yes'.getString(context)),
           ),
         ],
       ),
@@ -100,16 +106,21 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('提醒'),
-        content: const Text('是否确认删除？\n<全部>收藏'),
+        title: Text('draw'.getString(context)),
+        content: Text(
+          'confirm_delete_with_name'.getString(context).replaceAll(
+            '%s',
+            '<${'all'.getString(context)}>${'favorites'.getString(context)}',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('否'),
+            child: Text('no'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('是'),
+            child: Text('yes'.getString(context)),
           ),
         ],
       ),
@@ -126,13 +137,13 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
     return Scaffold(
       appBar: AppBar(
         // 对齐原项目 app:title="@string/favorites" (values-zh: "收藏夹")
-        title: const Text('收藏夹'),
+        title: Text('favorites'.getString(context)),
         actions: [
           // 分组图标按钮 - 对应原项目 menu_group (showAsAction="always")
           // 原项目 title="@string/group" = "分组"
           PopupMenuButton<String>(
             icon: const Icon(Icons.group),
-            tooltip: '分组',
+            tooltip: 'group'.getString(context),
             itemBuilder: (context) {
               return _groups.map((group) {
                 return PopupMenuItem<String>(
@@ -152,15 +163,15 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
           PopupMenuButton<String>(
             itemBuilder: (context) {
               return [
-                const PopupMenuItem<String>(
+                PopupMenuItem<String>(
                   value: 'delete_group',
                   // R.string.delete_select_group = "删除当前分组"
-                  child: Text('删除当前分组'),
+                  child: Text('delete_select_group'.getString(context)),
                 ),
-                const PopupMenuItem<String>(
+                PopupMenuItem<String>(
                   value: 'delete_all',
                   // R.string.delete_all = "删除所有"
-                  child: Text('删除所有'),
+                  child: Text('delete_all'.getString(context)),
                 ),
               ];
             },

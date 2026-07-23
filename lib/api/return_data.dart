@@ -1,3 +1,5 @@
+import '../utils/app_i18n.dart';
+
 /// 返回数据封装类（对应原项目 api/ReturnData.kt）
 ///
 /// 用于统一 API 接口的返回格式，包含成功状态、错误信息和数据。
@@ -8,7 +10,7 @@ class ReturnData {
   bool isSuccess = false;
 
   /// 错误消息（默认："未知错误,请联系开发者!"）
-  String errorMsg = '未知错误,请联系开发者!';
+  String errorMsg = AppI18n.t('error_unknown_contact_developer');
 
   /// 返回的数据（可以是任意类型）
   dynamic data;
@@ -59,7 +61,8 @@ class ReturnData {
   factory ReturnData.fromJson(Map<String, dynamic> json) {
     return ReturnData()
       ..isSuccess = json['isSuccess'] as bool? ?? false
-      ..errorMsg = json['errorMsg'] as String? ?? '未知错误,请联系开发者!'
+      ..errorMsg = json['errorMsg'] as String? ??
+          AppI18n.t('error_unknown_contact_developer')
       ..data = json['data'];
   }
 

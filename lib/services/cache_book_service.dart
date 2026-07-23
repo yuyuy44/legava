@@ -28,6 +28,7 @@ import '../../utils/url_utils.dart'; // UrlUtils
 import '../utils/event_bus_extensions.dart'; // eventBus 实例
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 import '../models/web_book/web_book.dart'; // WebBook
+import '../../utils/app_i18n.dart';
 
 /// 缓存任务状态
 enum CacheTaskStatus {
@@ -298,7 +299,7 @@ class CacheBookService {
       // 1. 检查是否已有内容（对应 BookHelp.hasContent）
       if (await _hasContent(task.book, chapter)) {
         // 已有内容，跳过
-        content = '[章节已缓存]';
+        content = AppI18n.t('cache_chapter_already_cached');
       } else {
         // 2. 从网络获取章节内容（对应 WebBook.getContent）
         content = await _getWebBookContent(task.book, chapter);
@@ -346,7 +347,7 @@ class CacheBookService {
       // 1. 获取书源
       final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
       if (bookSource == null) {
-        return '[未找到书源: ${book.origin}]';
+        return AppI18n.tFormat('cache_source_not_found_arg', [book.origin]);
       }
 
       // 2. 使用 WebBook 获取章节内容
@@ -359,7 +360,7 @@ class CacheBookService {
 
       return content;
     } catch (e) {
-      return '[获取章节内容失败: $e]';
+      return AppI18n.tFormat('cache_get_content_failed_arg', [e]);
     }
   }
 

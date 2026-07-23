@@ -9,8 +9,10 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/constants/app_log.dart'; // AppLog
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../models/read_book.dart'; // ReadBook Model
 import '../data/entities/book.dart'; // Book
 import 'book/read/read_book_activity.dart';
@@ -49,7 +51,7 @@ class _ReaderWrapperState extends ConsumerState<ReaderWrapper> {
           _book = book;
           _isLoading = false;
           if (book == null) {
-            _error = '书籍不存在 (URL: ${widget.bookUrl})';
+            _error = AppI18n.tFormat('book_not_exist_with_url', [widget.bookUrl]);
           }
         });
       }
@@ -57,7 +59,7 @@ class _ReaderWrapperState extends ConsumerState<ReaderWrapper> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _error = '加载书籍失败: $e';
+          _error = AppI18n.tFormat('load_book_failed', [e]);
         });
       }
     }
@@ -73,7 +75,7 @@ class _ReaderWrapperState extends ConsumerState<ReaderWrapper> {
     // 显示错误状态
     if (_error != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('错误')),
+        appBar: AppBar(title: Text('error'.getString(context))),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -82,7 +84,7 @@ class _ReaderWrapperState extends ConsumerState<ReaderWrapper> {
               const SizedBox(height: 16),
               Text(_error!),
               const SizedBox(height: 16),
-              ElevatedButton(onPressed: _loadBook, child: const Text('重试')),
+              ElevatedButton(onPressed: _loadBook, child: Text('retry'.getString(context))),
             ],
           ),
         ),

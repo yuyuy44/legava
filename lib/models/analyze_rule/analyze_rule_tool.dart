@@ -26,6 +26,7 @@ import '../../utils/json_extensions.dart';
 import '../../utils/map_extensions.dart';
 import '../../utils/network_utils.dart'; // NetworkUtils
 import '../../utils/string_extensions.dart';
+import '../../utils/app_i18n.dart'; // AppI18n
 import '../web_book/web_book.dart'; // WebBook
 import 'analyze_by_jsonpath.dart';
 import 'analyze_by_jsoup.dart' hide SourceRule;
@@ -2398,7 +2399,7 @@ class AnalyzeRule {
     await _reGetBookInner(bookSource, book).timeout(
       _coroutineTimeout,
       onTimeout: () {
-        throw NoStackTraceException('reGetBook 超时');
+        throw NoStackTraceException(AppI18n.t('re_get_book_timeout'));
       },
     );
   }
@@ -2429,7 +2430,7 @@ class AnalyzeRule {
   /// 原项目使用 withTimeout(1800000) 实现超时，Flutter 使用 _coroutineTimeout 替代
   Future<void> refreshTocUrl() async {
     if (!_preUpdateJs) {
-      throw NoStackTraceException('只能在 preUpdateJs 中调用');
+      throw NoStackTraceException(AppI18n.t('only_in_pre_update_js'));
     }
     final bookSource = _source is BookSource ? _source as BookSource : null;
     final book = _ruleData is Book ? _ruleData as Book : null;
@@ -2440,7 +2441,7 @@ class AnalyzeRule {
     await WebBook.getBookInfoAwait(bookSource, book, canReName: false).timeout(
       _coroutineTimeout,
       onTimeout: () {
-        throw NoStackTraceException('refreshTocUrl 超时');
+        throw NoStackTraceException(AppI18n.t('refresh_toc_url_timeout'));
       },
     );
   }

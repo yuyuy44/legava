@@ -15,6 +15,8 @@ import 'package:legava_flutter/ui/qrcode/qrcode_result.dart';
 import 'package:legava_flutter/ui/widget/dialog/import_url_dialog.dart';
 import 'package:legava_flutter/ui/widget/dialog/text_dialog.dart';
 import 'package:legava_flutter/ui/widget/recycler/drag_select_touch_helper.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 
 import 'txt_toc_rule_adapter.dart';
 import 'txt_toc_rule_edit_dialog.dart';
@@ -50,12 +52,12 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('TXT 目录规则'),
+        title: Text('text_chapter_list_rule'.getString(context)),
         actions: [
           // 添加按钮（对应原项目 menu_add showAsAction="always"）
           IconButton(
             icon: const Icon(Icons.add),
-            tooltip: '添加',
+            tooltip: 'add'.getString(context),
             onPressed: () {
               _showEditDialog(null, notifier);
             },
@@ -63,33 +65,33 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
           // 更多操作菜单（对应原项目 txt_toc_rule.xml）
           PopupMenuButton<String>(
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
-            tooltip: '更多选项',
+            tooltip: 'more_options'.getString(context),
             onSelected: (value) {
               _handleMenuAction(value, notifier, state);
             },
             itemBuilder: (context) => [
               // 本地导入（对应原项目 menu_import_local）
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'import_local',
-                child: Text('本地导入'),
+                child: Text('import_local'.getString(context)),
               ),
               // 网络导入（对应原项目 menu_import_onLine，R.string.import_on_line = "网络导入"）
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'import_online',
-                child: Text('网络导入'),
+                child: Text('import_on_line'.getString(context)),
               ),
               // 二维码导入（对应原项目 menu_import_qr）
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'import_qr',
-                child: Text('二维码导入'),
+                child: Text('import_by_qr_code'.getString(context)),
               ),
               // 导入默认规则（对应原项目 menu_import_default）
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'import_default',
-                child: Text('导入默认规则'),
+                child: Text('import_default_rule'.getString(context)),
               ),
               // 帮助（对应原项目 menu_help）
-              const PopupMenuItem<String>(value: 'help', child: Text('帮助')),
+              PopupMenuItem<String>(value: 'help', child: Text('help'.getString(context))),
             ],
           ),
         ],
@@ -121,12 +123,12 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
       child: Row(
         children: [
           // 已选数量显示（对应原项目 upCountView）
-          Text('已选 ${state.selectedRules.length}/${state.rules.length}'),
+          Text(AppI18n.tFormat('selected_count_total', [state.selectedRules.length, state.rules.length])),
           const Spacer(),
           // 全选（对应原项目 selectAll）- 始终可用
           IconButton(
             icon: const Icon(Icons.select_all),
-            tooltip: '全选',
+            tooltip: 'select_all'.getString(context),
             onPressed: () {
               notifier.selectAll();
             },
@@ -134,7 +136,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
           // 反选（对应原项目 revertSelection）- 选择数为 0 时禁用
           IconButton(
             icon: const Icon(Icons.deselect),
-            tooltip: '反选',
+            tooltip: 'revert_selection'.getString(context),
             onPressed: hasSelection
                 ? () {
                     notifier.revertSelection();
@@ -144,41 +146,41 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
           // 更多选择操作菜单（对应原项目 txt_toc_rule_sel.xml）- 选择数为 0 时禁用
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert),
-            tooltip: '选择操作',
+            tooltip: 'select_action'.getString(context),
             enabled: hasSelection,
             onSelected: (value) =>
                 _onSelectionMenuSelected(value, state, notifier),
             itemBuilder: (context) => [
               // 启用选中（对应原项目 menu_enable_selection）
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'enable_selection',
                 child: Row(
                   children: [
                     Icon(Icons.check_circle),
                     SizedBox(width: 8),
-                    Text('启用选中'),
+                    Text('enable_selected'.getString(context)),
                   ],
                 ),
               ),
               // 禁用选中（对应原项目 menu_disable_selection）
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'disable_selection',
                 child: Row(
                   children: [
                     Icon(Icons.block),
                     SizedBox(width: 8),
-                    Text('禁用选中'),
+                    Text('disable_selected'.getString(context)),
                   ],
                 ),
               ),
               // 导出选中（对应原项目 menu_export_selection）
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'export_selection',
                 child: Row(
                   children: [
                     Icon(Icons.file_upload),
                     SizedBox(width: 8),
-                    Text('导出选中'),
+                    Text('export_selected'.getString(context)),
                   ],
                 ),
               ),
@@ -188,7 +190,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
           // 选择数为 0 时禁用（对应 setMenuClickable(false)）
           IconButton(
             icon: const Icon(Icons.delete),
-            tooltip: '删除选中',
+            tooltip: 'delete_selected'.getString(context),
             onPressed: hasSelection
                 ? () => _deleteSelection(state, notifier)
                 : null,
@@ -374,7 +376,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
           children: [
             ListTile(
               leading: const Icon(Icons.edit),
-              title: const Text('编辑'),
+              title: Text('edit'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
                 _showEditDialog(rule, notifier);
@@ -382,7 +384,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
             ),
             ListTile(
               leading: const Icon(Icons.arrow_upward),
-              title: const Text('置顶'),
+              title: Text('to_top'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
                 notifier.toTop([rule]);
@@ -390,7 +392,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
             ),
             ListTile(
               leading: const Icon(Icons.arrow_downward),
-              title: const Text('置底'),
+              title: Text('to_bottom'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
                 notifier.toBottom([rule]);
@@ -398,7 +400,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
             ),
             ListTile(
               leading: const Icon(Icons.delete),
-              title: const Text('删除'),
+              title: Text('action_del'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
                 _showDeleteConfirmDialog(rule, notifier);
@@ -417,19 +419,19 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('提醒'),
-        content: Text('是否确认删除？\n${rule.name}'),
+        title: Text('draw'.getString(context)),
+        content: Text(AppI18n.tFormat('confirm_delete_with_name', [rule.name])),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('否'),
+            child: Text('no'.getString(context)),
           ),
           TextButton(
             onPressed: () {
               notifier.delete([rule]);
               Navigator.pop(context);
             },
-            child: const Text('是'),
+            child: Text('yes'.getString(context)),
           ),
         ],
       ),
@@ -440,9 +442,9 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
   Future<void> _showImportDialog(TxtTocRuleViewModel notifier) async {
     final url = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => const ImportUrlDialog(
-        title: '网络导入',
-        hintText: '输入 JSON 文件 URL',
+      builder: (dialogContext) => ImportUrlDialog(
+        title: AppI18n.t('import_on_line'),
+        hintText: AppI18n.t('input_json_file_url'),
         cacheKey: 'txtTocRuleRecordKey',
       ),
     );
@@ -461,8 +463,8 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
   /// 使用 file_selector 选择 txt/json 文件，读取内容后调用 importRules
   Future<void> _importLocalFile() async {
     // 定义允许的文件类型（对应原项目 allowExtensions = arrayOf("txt", "json")）
-    const XTypeGroup typeGroup = XTypeGroup(
-      label: 'TXT 目录规则文件',
+    final XTypeGroup typeGroup = XTypeGroup(
+      label: 'txt_toc_rule_file'.getString(context),
       extensions: ['txt', 'json'],
     );
 
@@ -483,7 +485,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('文件选择失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('file_select_failed_arg', [e]))));
     }
   }
 
@@ -518,13 +520,13 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
       await showDialog(
         context: context,
         builder: (context) =>
-            TextDialog(title: '帮助', content: mdText, mode: TextDialogMode.md),
+            TextDialog(title: 'help'.getString(context), content: mdText, mode: TextDialogMode.md),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('加载帮助文件失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))));
     }
   }
 
@@ -541,16 +543,16 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('提醒'),
-        content: const Text('是否确认删除？'),
+        title: Text(AppI18n.t('draw')),
+        content: Text(AppI18n.t('del_msg')),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('否'),
+            child: Text(AppI18n.t('no')),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('是'),
+            child: Text(AppI18n.t('yes')),
           ),
         ],
       ),
@@ -577,7 +579,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('没有可导出的规则')));
+        ).showSnackBar(SnackBar(content: Text('no_rule_to_export'.getString(context))));
         return;
       }
 
@@ -606,13 +608,13 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('导出成功，路径已复制: ${outputLocation.path}')),
+        SnackBar(content: Text(AppI18n.tFormat('export_success_path_copied_arg', [outputLocation.path]))),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('导出失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))));
     }
   }
 }

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/constants/app_pattern.dart'; // archiveFileRegex
 import 'package:legava_flutter/data/app_database.dart'; // appDb
@@ -11,6 +12,7 @@ import 'package:legava_flutter/models/local_book/local_book.dart'; // LocalBookU
 import 'package:legava_flutter/models/remote/remote_book.dart';
 import 'package:legava_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
 import 'package:legava_flutter/ui/widget/dialog/text_dialog.dart'; // TextDialog
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/archive_utils.dart'; // ArchiveUtils
 import 'package:path/path.dart' as path;
 
@@ -71,7 +73,9 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('初始化失败: $e')));
+      ).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('init_failed_arg', [e]))),
+      );
     }
   }
 
@@ -138,25 +142,25 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
             ? TextField(
                 controller: _searchController,
                 focusNode: _searchFocusNode,
-                decoration: const InputDecoration(
-                  hintText: '筛选 • 远程书籍',
+                decoration: InputDecoration(
+                  hintText: 'screen_remote_book'.getString(context),
                   border: InputBorder.none,
                 ),
                 style: Theme.of(context).textTheme.bodyLarge,
                 onChanged: _onSearchTextChanged,
               )
-            : const Text('远程书籍'),
+            : Text('remote_book'.getString(context)),
         actions: [
           // 搜索按钮（对应原项目 SearchView）
           IconButton(
             icon: Icon(_isSearching ? Icons.close : Icons.search),
-            tooltip: '搜索',
+            tooltip: 'search'.getString(context),
             onPressed: _toggleSearch,
           ),
           // 刷新按钮（对应原项目 menu_refresh）
           IconButton(
             icon: const Icon(Icons.refresh),
-            tooltip: '刷新',
+            tooltip: 'refresh'.getString(context),
             onPressed: _isLoading ? null : _upPath,
           ),
           // 排序菜单（对应原项目 menu_sort）
@@ -164,29 +168,29 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
             onSelected: (value) => _handleMenuSelected(value),
             itemBuilder: (context) => [
               // 排序子菜单（对应原项目 menu_sort 的 submenu）
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'sort_name',
-                child: Text('按名称排序'),
+                child: Text('sort_by_name'.getString(context)),
               ),
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'sort_time',
-                child: Text('按时间排序'),
+                child: Text('sort_by_time'.getString(context)),
               ),
               const PopupMenuDivider(),
               // 服务器配置（对应原项目 menu_server_config）
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'server_config',
-                child: Text('服务器配置'),
+                child: Text('server_config'.getString(context)),
               ),
               // 帮助（对应原项目 menu_help）
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'help',
-                child: Text('帮助'),
+                child: Text('help'.getString(context)),
               ),
               // 日志（对应原项目 menu_log）
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'log',
-                child: Text('日志'),
+                child: Text('log'.getString(context)),
               ),
             ],
           ),
@@ -202,7 +206,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
             child: state.books.isEmpty
                 ? Center(
                     child: Text(
-                      '暂无书籍',
+                      'no_books'.getString(context),
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                         color: Theme.of(context).disabledColor,
                       ),
@@ -294,16 +298,22 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
         'assets/web/help/md/$fileName.md',
       );
       if (!mounted) return;
+      final helpTitle = 'help'.getString(context);
       showDialog(
         context: context,
-        builder: (context) =>
-            TextDialog(title: '帮助', content: mdText, mode: TextDialogMode.md),
+        builder: (context) => TextDialog(
+          title: helpTitle,
+          content: mdText,
+          mode: TextDialogMode.md,
+        ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('加载帮助文件失败: $e')));
+      ).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))),
+      );
     }
   }
 
@@ -341,20 +351,24 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text('已选择 ${state.selectedBooks.length} 项'),
+          Text(
+            AppI18n.tFormat('selected_count_items', [
+              '${state.selectedBooks.length}',
+            ]),
+          ),
           Row(
             children: [
               TextButton(
                 onPressed: () =>
                     ref.read(remoteBookProvider.notifier).toggleSelectAll(),
-                child: const Text('全选'),
+                child: Text('select_all'.getString(context)),
               ),
               const SizedBox(width: 8),
               ElevatedButton(
                 onPressed: _isLoading
                     ? null
                     : () => _addToBookshelf(state.selectedBooks),
-                child: const Text('加入书架'),
+                child: Text('add_to_bookshelf'.getString(context)),
               ),
             ],
           ),
@@ -396,9 +410,9 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
       ref.read(remoteBookProvider.notifier).toggleSelectAll();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('添加失败: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('add_failed_arg', [e]))),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -412,17 +426,17 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
   Future<void> _confirmAddToBookshelfAgain(RemoteBook book) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('确认'),
-        content: const Text('是否重新加入书架？'),
+      builder: (dialogContext) => AlertDialog(
+        title: Text('sure'.getString(dialogContext)),
+        content: Text('add_to_bookshelf_again_confirm'.getString(dialogContext)),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text('cancel'.getString(dialogContext)),
           ),
           TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('确认'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text('confirm'.getString(dialogContext)),
           ),
         ],
       ),
@@ -437,9 +451,9 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
         await ref.read(remoteBookProvider.notifier).addToBookshelf({book});
       } catch (e) {
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('添加失败: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.tFormat('add_failed_arg', [e]))),
+        );
       } finally {
         if (mounted) {
           setState(() {
@@ -487,13 +501,19 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
           // 书籍不存在，显示提示
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('书籍未找到: $downloadFileName')));
+          ).showSnackBar(
+            SnackBar(
+              content: Text(
+                AppI18n.tFormat('book_not_found_arg', [downloadFileName]),
+              ),
+            ),
+          );
         }
       } catch (e) {
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('打开书籍失败: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.tFormat('open_book_failed_arg', [e]))),
+        );
       }
     } else {
       // 压缩文件处理逻辑（对应原项目 Line 233-244）
@@ -501,9 +521,9 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
 
       if (defaultBookTreeUri == null || defaultBookTreeUri.isEmpty) {
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('请先配置书籍保存位置')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('config_book_storage_first'))),
+        );
         return;
       }
 
@@ -525,17 +545,17 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
   void _showRemoteBookDownloadAlert(RemoteBook remoteBook) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('下载'),
-        content: const Text('压缩文件未找到，是否重新加入书架？'),
+      builder: (dialogContext) => AlertDialog(
+        title: Text('draw'.getString(dialogContext)),
+        content: Text('archive_not_found'.getString(dialogContext)),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text('cancel'.getString(dialogContext)),
           ),
           TextButton(
             onPressed: () async {
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
               // 重新加入书架（对应原项目 Line 219-221）
               await ref.read(remoteBookProvider.notifier).addToBookshelf({
                 remoteBook,
@@ -543,7 +563,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
               // 下载完成后递归调用 startRead
               _startRead(remoteBook);
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(dialogContext)),
           ),
         ],
       ),
@@ -558,7 +578,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
       // 显示加载提示
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('正在解压...')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('extracting'))));
 
       // 创建临时解压目录（对应原项目 ArchiveUtils.TEMP_PATH）
       final tempDir = Directory.systemTemp;
@@ -594,9 +614,9 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
 
       if (bookFiles.isEmpty) {
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('解压后未找到支持的书籍文件')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('no_book_in_archive'))),
+        );
         return;
       }
 
@@ -614,22 +634,26 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
       if (!mounted) return;
 
       if (successCount > 0) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('成功导入 $successCount 本书籍')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppI18n.tFormat('import_success_count_arg', ['$successCount']),
+            ),
+          ),
+        );
 
         // 刷新列表
         _upPath();
       } else {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('书籍导入失败')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('book_import_failed'))),
+        );
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('解压失败: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('extract_failed_arg', [e]))),
+      );
     }
   }
 }

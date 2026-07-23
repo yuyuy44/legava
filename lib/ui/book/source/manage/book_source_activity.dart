@@ -26,7 +26,9 @@ import 'package:legava_flutter/ui/book/search/book_search_activity.dart'; // Sea
 import 'package:legava_flutter/data/entities/book_source_part.dart'; // BookSourcePart
 import 'package:legava_flutter/ui/qrcode/qrcode_result.dart'; // QrCodeResult
 import 'package:legava_flutter/ui/config/check_source_config_dialog.dart'; // CheckSourceConfigDialog
-import 'package:legava_flutter/models/debug.dart'; // Debug
+import 'package:legava_flutter/models/debug.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:flutter_localization/flutter_localization.dart'; // Debug
 
 /// 书源管理界面 - 对应原 Android 项目的 BookSourceActivity.kt
 class BookSourceManageScreen extends ConsumerStatefulWidget {
@@ -120,7 +122,7 @@ class _BookSourceManageScreenState
     if (state.isMultiSelectMode) {
       // 多选模式 AppBar
       return AppBar(
-        title: Text('已选择 ${state.selectedSources.length} 项'),
+        title: Text(AppI18n.tFormat('selected_count_items', [state.selectedSources.length])),
         leading: IconButton(
           icon: const Icon(Icons.close),
           onPressed: () {
@@ -142,28 +144,28 @@ class _BookSourceManageScreenState
           // 批量操作菜单（对应原项目 book_source_sel.xml）
           PopupMenuButton<String>(
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
-            tooltip: '更多选项',
+            tooltip: 'more_options'.getString(context),
             onSelected: (value) {
               _handleBatchAction(context, value, notifier, state);
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(value: 'enable', child: Text('启用')),
-              const PopupMenuItem(value: 'disable', child: Text('禁用')),
-              const PopupMenuItem(value: 'top', child: Text('置顶')),
-              const PopupMenuItem(value: 'bottom', child: Text('置底')),
-              const PopupMenuItem(value: 'enableExplore', child: Text('启用发现')),
-              const PopupMenuItem(value: 'disableExplore', child: Text('禁用发现')),
-              const PopupMenuItem(value: 'group', child: Text('添加到分组')),
-              const PopupMenuItem(value: 'removeGroup', child: Text('从分组移除')),
-              const PopupMenuItem(value: 'checkSource', child: Text('校验选中')),
-              const PopupMenuItem(
+              PopupMenuItem(value: 'enable', child: Text('enable'.getString(context))),
+              PopupMenuItem(value: 'disable', child: Text('disable_label'.getString(context))),
+              PopupMenuItem(value: 'top', child: Text('to_top'.getString(context))),
+              PopupMenuItem(value: 'bottom', child: Text('to_bottom'.getString(context))),
+              PopupMenuItem(value: 'enableExplore', child: Text('enable_explore'.getString(context))),
+              PopupMenuItem(value: 'disableExplore', child: Text('disable_explore'.getString(context))),
+              PopupMenuItem(value: 'group', child: Text('add_to_group_action'.getString(context))),
+              PopupMenuItem(value: 'removeGroup', child: Text('remove_from_group'.getString(context))),
+              PopupMenuItem(value: 'checkSource', child: Text('check_selected'.getString(context))),
+              PopupMenuItem(
                 value: 'exportSelection',
-                child: Text('导出选中'),
+                child: Text('export_selected'.getString(context)),
               ),
-              const PopupMenuItem(value: 'shareSelection', child: Text('分享选中')),
-              const PopupMenuItem(value: 'checkInterval', child: Text('区间选择')),
-              const PopupMenuItem(value: 'revert', child: Text('反选')),
-              const PopupMenuItem(value: 'delete', child: Text('删除')),
+              PopupMenuItem(value: 'shareSelection', child: Text('share_selected'.getString(context))),
+              PopupMenuItem(value: 'checkInterval', child: Text('range_select'.getString(context))),
+              PopupMenuItem(value: 'revert', child: Text('revert_selection'.getString(context))),
+              PopupMenuItem(value: 'delete', child: Text('action_del'.getString(context))),
             ],
           ),
         ],
@@ -184,8 +186,8 @@ class _BookSourceManageScreenState
         title: TextField(
           controller: _searchController,
           autofocus: true,
-          decoration: const InputDecoration(
-            hintText: '搜索书源（支持"已启用"、"需要登录"、"group:分组名"等）',
+          decoration: InputDecoration(
+            hintText: 'search_book_source_hint'.getString(context),
             border: InputBorder.none,
           ),
           // 实时搜索（对应原项目 onQueryTextChange）
@@ -209,7 +211,7 @@ class _BookSourceManageScreenState
     } else {
       // 正常模式 AppBar
       return AppBar(
-        title: const Text('书源管理'),
+        title: Text('book_source_manage'.getString(context)),
         actions: [
           // 搜索按钮
           IconButton(
@@ -224,7 +226,7 @@ class _BookSourceManageScreenState
           PopupMenuButton<String>(
             icon: const Icon(Icons.sort),
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
-            tooltip: '排序',
+            tooltip: 'sort'.getString(context),
             onSelected: (value) {
               _handleSortAction(value, ref);
             },
@@ -233,7 +235,7 @@ class _BookSourceManageScreenState
               AccentCheckedPopupMenuItem<String>(
                 value: 'sort_desc',
                 checked: !state.sortAscending,
-                label: '降序',
+                label: 'descending_order'.getString(context),
               ),
               const PopupMenuDivider(),
               // 排序方式（对应原项目 menu_group_sort checkableBehavior="single"）
@@ -241,19 +243,19 @@ class _BookSourceManageScreenState
                 String label;
                 switch (sortType) {
                   case BookSourceSort.defaultSort:
-                    label = '手动排序';
+                    label = 'bookshelf_px_3'.getString(context);
                   case BookSourceSort.weight:
-                    label = '权重排序';
+                    label = 'weight_sort'.getString(context);
                   case BookSourceSort.name:
-                    label = '名称排序';
+                    label = 'sort_by_name'.getString(context);
                   case BookSourceSort.url:
-                    label = 'URL排序';
+                    label = 'url_sort'.getString(context);
                   case BookSourceSort.update:
-                    label = '更新时间排序';
+                    label = 'sort_by_lastUpdateTime'.getString(context);
                   case BookSourceSort.respond:
-                    label = '响应时间排序';
+                    label = 'sort_by_respondTime'.getString(context);
                   case BookSourceSort.enable:
-                    label = '启用状态排序';
+                    label = 'enabled_status_sort'.getString(context);
                 }
                 return AccentCheckedPopupMenuItem<String>(
                   value: 'sort_${sortType.name}',
@@ -267,29 +269,29 @@ class _BookSourceManageScreenState
           PopupMenuButton<String>(
             icon: const Icon(Icons.group),
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
-            tooltip: '分组',
+            tooltip: 'group'.getString(context),
             onSelected: (value) {
               _handleGroupAction(context, value, ref);
             },
             itemBuilder: (context) => [
               // 分组管理（对应原项目 menu_group_manage）
-              const PopupMenuItem(value: 'group_manage', child: Text('分组管理')),
+              PopupMenuItem(value: 'group_manage', child: Text('group_manage'.getString(context))),
               const PopupMenuDivider(),
               // 固定分组过滤（对应原项目菜单中的分组子菜单）
-              const PopupMenuItem(value: 'filter_enabled', child: Text('已启用')),
-              const PopupMenuItem(value: 'filter_disabled', child: Text('已禁用')),
-              const PopupMenuItem(
+              PopupMenuItem(value: 'filter_enabled', child: Text('enabled'.getString(context))),
+              PopupMenuItem(value: 'filter_disabled', child: Text('disabled'.getString(context))),
+              PopupMenuItem(
                 value: 'filter_need_login',
-                child: Text('需要登录'),
+                child: Text('need_login'.getString(context)),
               ),
-              const PopupMenuItem(value: 'filter_no_group', child: Text('无分组')),
-              const PopupMenuItem(
+              PopupMenuItem(value: 'filter_no_group', child: Text('no_group_label'.getString(context))),
+              PopupMenuItem(
                 value: 'filter_enabled_explore',
-                child: Text('已启用发现'),
+                child: Text('enabled_explore'.getString(context)),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'filter_disabled_explore',
-                child: Text('已禁用发现'),
+                child: Text('disabled_explore'.getString(context)),
               ),
               // 动态分组列表（对应原项目 source_group）
               if (state.groups.isNotEmpty) const PopupMenuDivider(),
@@ -304,22 +306,22 @@ class _BookSourceManageScreenState
           // 更多操作菜单（对应原项目 book_source.xml showAsAction="never"）
           PopupMenuButton<String>(
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
-            tooltip: '更多选项',
+            tooltip: 'more_options'.getString(context),
             onSelected: (value) {
               _handleMenuAction(context, value, ref);
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(value: 'add_source', child: Text('新建书源')),
-              const PopupMenuItem(value: 'importLocal', child: Text('本地导入')),
-              const PopupMenuItem(value: 'import', child: Text('网络导入')),
-              const PopupMenuItem(value: 'importQr', child: Text('二维码导入')),
+              PopupMenuItem(value: 'add_source', child: Text('add_book_source'.getString(context))),
+              PopupMenuItem(value: 'importLocal', child: Text('import_local'.getString(context))),
+              PopupMenuItem(value: 'import', child: Text('import_on_line'.getString(context))),
+              PopupMenuItem(value: 'importQr', child: Text('import_by_qr_code'.getString(context))),
               // 按域名分组（对应原项目 menu_group_sources_by_domain checkable）
               AccentCheckedPopupMenuItem(
                 value: 'group_by_domain',
                 checked: state.showSourceHost,
-                label: '按域名分组',
+                label: 'group_by_domain'.getString(context),
               ),
-              const PopupMenuItem(value: 'help', child: Text('帮助')),
+              PopupMenuItem(value: 'help', child: Text('help'.getString(context))),
             ],
           ),
         ],
@@ -634,7 +636,7 @@ class _BookSourceManageScreenState
   Future<void> _importFromLocalFile(BuildContext context) async {
     try {
       // 使用 file_selector 选择文件（对应原项目 HandleFileContract）
-      const typeGroup = XTypeGroup(label: '书源文件', extensions: ['txt', 'json']);
+      final typeGroup = XTypeGroup(label: 'book_source_file'.getString(context), extensions: ['txt', 'json']);
       final file = await openFile(acceptedTypeGroups: [typeGroup]);
       if (file == null) return;
 
@@ -650,7 +652,7 @@ class _BookSourceManageScreenState
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('选择文件失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('select_file_failed_arg', [e]))));
     }
   }
 
@@ -672,7 +674,7 @@ class _BookSourceManageScreenState
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('扫码失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('scan_qr_failed_arg', [e]))));
     }
   }
 
@@ -702,7 +704,7 @@ class _BookSourceManageScreenState
             if (isDefaultSort)
               ListTile(
                 leading: const Icon(Icons.vertical_align_top),
-                title: const Text('置顶'),
+                title: Text('to_top'.getString(context)),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   if (state.sortAscending) {
@@ -716,7 +718,7 @@ class _BookSourceManageScreenState
             if (isDefaultSort)
               ListTile(
                 leading: const Icon(Icons.vertical_align_bottom),
-                title: const Text('置底'),
+                title: Text('to_bottom'.getString(context)),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   if (state.sortAscending) {
@@ -730,7 +732,7 @@ class _BookSourceManageScreenState
             if (source.hasLoginUrl)
               ListTile(
                 leading: const Icon(Icons.login),
-                title: const Text('登录'),
+                title: Text('login'.getString(context)),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   // 跳转到书源登录页面（对应原项目 SourceLoginActivity）
@@ -748,7 +750,7 @@ class _BookSourceManageScreenState
             // 搜索（对应原项目 menu_search）
             ListTile(
               leading: const Icon(Icons.search),
-              title: const Text('搜索'),
+              title: Text('action_search'.getString(context)),
               onTap: () {
                 Navigator.pop(sheetContext);
                 // 跳转到搜索页面（对应原项目 SearchActivity + SearchScope）
@@ -767,7 +769,7 @@ class _BookSourceManageScreenState
             // 调试
             ListTile(
               leading: const Icon(Icons.bug_report),
-              title: const Text('调试'),
+              title: Text('debug'.getString(context)),
               onTap: () {
                 Navigator.pop(sheetContext);
                 Navigator.push(
@@ -786,7 +788,7 @@ class _BookSourceManageScreenState
                 leading: Icon(
                   source.enabledExplore ? Icons.explore_off : Icons.explore,
                 ),
-                title: Text(source.enabledExplore ? '禁用发现' : '启用发现'),
+                title: Text(source.enabledExplore ? 'disable_explore'.getString(context) : 'enable_explore'.getString(context)),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   notifier.enableExploreSources(!source.enabledExplore, [
@@ -797,7 +799,7 @@ class _BookSourceManageScreenState
             // 删除
             ListTile(
               leading: const Icon(Icons.delete),
-              title: const Text('删除'),
+              title: Text('action_del'.getString(context)),
               onTap: () async {
                 Navigator.pop(sheetContext);
                 // 对应原项目 BookSourceActivity.del Line 709-716
@@ -805,18 +807,18 @@ class _BookSourceManageScreenState
                 final confirmed = await showDialog<bool>(
                   context: context,
                   builder: (context) => AlertDialog(
-                    title: const Text('提醒'),
+                    title: Text('draw'.getString(context)),
                     content: Text(
-                      '是否确认删除？\n${source.bookSourceName}',
+                      AppI18n.tFormat('confirm_delete_with_name', [source.bookSourceName]),
                     ),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.pop(context, false),
-                        child: const Text('否'),
+                        child: Text('no'.getString(context)),
                       ),
                       TextButton(
                         onPressed: () => Navigator.pop(context, true),
-                        child: const Text('是'),
+                        child: Text('yes'.getString(context)),
                       ),
                     ],
                   ),
@@ -827,7 +829,7 @@ class _BookSourceManageScreenState
                   if (context.mounted) {
                     ScaffoldMessenger.of(
                       context,
-                    ).showSnackBar(const SnackBar(content: Text('已删除')));
+                    ).showSnackBar(SnackBar(content: Text('deleted'.getString(context))));
                   }
                 }
               },
@@ -842,9 +844,9 @@ class _BookSourceManageScreenState
   Future<void> _showImportDialog(BuildContext context) async {
     final url = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => const ImportUrlDialog(
-        title: '导入书源',
-        hintText: '输入书源 URL 或 JSON',
+      builder: (dialogContext) => ImportUrlDialog(
+        title: AppI18n.t('import_book_source'),
+        hintText: AppI18n.t('input_book_source_url_json'),
         cacheKey: 'bookSourceRecordKey',
       ),
     );
@@ -899,7 +901,7 @@ class _BookSourceManageScreenState
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('请先选择书源')));
+      ).showSnackBar(SnackBar(content: Text('please_select_book_source'.getString(context))));
       return;
     }
 
@@ -910,7 +912,7 @@ class _BookSourceManageScreenState
         if (context.mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('导出失败')));
+          ).showSnackBar(SnackBar(content: Text('export_failed'.getString(context))));
         }
         return;
       }
@@ -934,13 +936,13 @@ class _BookSourceManageScreenState
 
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('已导出 ${state.selectedSources.length} 个书源到文件')),
+        SnackBar(content: Text(AppI18n.tFormat('exported_count_sources', [state.selectedSources.length]))),
       );
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('导出失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))));
     }
   }
 
@@ -954,7 +956,7 @@ class _BookSourceManageScreenState
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('请先选择书源')));
+      ).showSnackBar(SnackBar(content: Text('please_select_book_source'.getString(context))));
       return;
     }
 
@@ -965,7 +967,7 @@ class _BookSourceManageScreenState
 
       // 使用 share_plus 分享文件（对应原项目 share(it)）
       final result = SharePlus.instance.share(
-        ShareParams(files: [XFile(filePath)], text: '书源分享'),
+        ShareParams(files: [XFile(filePath)], text: 'book_source_share'.getString(context)),
       );
 
       // share_plus 返回 ShareResult
@@ -974,7 +976,7 @@ class _BookSourceManageScreenState
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('分享失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('share_failed_arg', [e]))));
     }
   }
 
@@ -991,7 +993,7 @@ class _BookSourceManageScreenState
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('请先选择要校验的书源')));
+      ).showSnackBar(SnackBar(content: Text('please_select_book_source_to_check'.getString(context))));
       return;
     }
 
@@ -1002,11 +1004,11 @@ class _BookSourceManageScreenState
       final keyword = await showDialog<String>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('校验书源'),
+          title: Text('check_book_source'.getString(context)),
           content: TextField(
             controller: controller,
-            decoration: const InputDecoration(
-              hintText: '输入搜索关键词',
+            decoration: InputDecoration(
+              hintText: 'input_search_keyword'.getString(context),
               border: OutlineInputBorder(),
             ),
           ),
@@ -1018,11 +1020,11 @@ class _BookSourceManageScreenState
                 Navigator.pop(dialogContext);
                 _showCheckSourceConfigDialog();
               },
-              child: const Text('校验配置'),
+              child: Text('check_config'.getString(context)),
             ),
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, null),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             TextButton(
               onPressed: () {
@@ -1031,7 +1033,7 @@ class _BookSourceManageScreenState
                 CheckSource.putConfig();
                 Navigator.pop(dialogContext, controller.text);
               },
-              child: const Text('开始校验'),
+              child: Text('start_check'.getString(context)),
             ),
           ],
         ),
@@ -1061,7 +1063,7 @@ class _BookSourceManageScreenState
         if (context.mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('校验完成')));
+          ).showSnackBar(SnackBar(content: Text('check_complete'.getString(context))));
 
           // 自动筛选失效源（对应原项目 Line 637-643）
           _autoFilterInvalidSources(context, ref);
@@ -1074,9 +1076,9 @@ class _BookSourceManageScreenState
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('开始校验 ${selectedSources.length} 个书源'),
+          content: Text(AppI18n.tFormat('check_start_count_sources', [selectedSources.length])),
           action: SnackBarAction(
-            label: '停止',
+            label: 'stop'.getString(context),
             onPressed: () {
               checkSourceService.stop();
               _keepScreenOn(false);
@@ -1108,9 +1110,9 @@ class _BookSourceManageScreenState
 
     // 检查分组中是否有"失效"关键字
     for (final group in state.groups) {
-      if (group.contains('失效')) {
+      if (group.contains('invalid_label'.getString(context))) {
         // 自动搜索"失效"关键字（对应原项目 searchView.setQuery("失效", true)）
-        final searchKey = '失效';
+        final searchKey = AppI18n.t('invalid_label');
         _searchController.text = searchKey;
         notifier.setSearchKey(searchKey);
         setState(() {
@@ -1118,7 +1120,7 @@ class _BookSourceManageScreenState
         });
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('发现有失效书源，已为您自动筛选！')));
+        ).showSnackBar(SnackBar(content: Text('found_invalid_book_source_filtered'.getString(context))));
         return;
       }
     }
@@ -1139,14 +1141,14 @@ class _BookSourceManageScreenState
           if (!context.mounted) return;
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('请先选择书源')));
+          ).showSnackBar(SnackBar(content: Text('please_select_book_source'.getString(context))));
           return;
         }
         // 批量启用
         await notifier.enableSources(true, selectedSources);
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已启用 ${selectedSources.length} 个书源')),
+          SnackBar(content: Text(AppI18n.tFormat('enabled_count_sources', [selectedSources.length]))),
         );
         break;
       case 'disable':
@@ -1154,14 +1156,14 @@ class _BookSourceManageScreenState
           if (!context.mounted) return;
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('请先选择书源')));
+          ).showSnackBar(SnackBar(content: Text('please_select_book_source'.getString(context))));
           return;
         }
         // 批量禁用
         await notifier.enableSources(false, selectedSources);
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已禁用 ${selectedSources.length} 个书源')),
+          SnackBar(content: Text(AppI18n.tFormat('disabled_count_sources', [selectedSources.length]))),
         );
         break;
       case 'top':
@@ -1170,7 +1172,7 @@ class _BookSourceManageScreenState
         await notifier.topSource(selectedSources);
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已置顶 ${selectedSources.length} 个书源')),
+          SnackBar(content: Text(AppI18n.tFormat('topped_count_sources', [selectedSources.length]))),
         );
         break;
       case 'bottom':
@@ -1179,7 +1181,7 @@ class _BookSourceManageScreenState
         await notifier.bottomSource(selectedSources);
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已置底 ${selectedSources.length} 个书源')),
+          SnackBar(content: Text(AppI18n.tFormat('bottomed_count_sources', [selectedSources.length]))),
         );
         break;
       case 'enableExplore':
@@ -1188,7 +1190,7 @@ class _BookSourceManageScreenState
         await notifier.enableExploreSources(true, selectedSources);
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已启用 ${selectedSources.length} 个书源发现')),
+          SnackBar(content: Text(AppI18n.tFormat('enabled_explore_count_sources', [selectedSources.length]))),
         );
         break;
       case 'disableExplore':
@@ -1197,7 +1199,7 @@ class _BookSourceManageScreenState
         await notifier.enableExploreSources(false, selectedSources);
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已禁用 ${selectedSources.length} 个书源发现')),
+          SnackBar(content: Text(AppI18n.tFormat('disabled_explore_count_sources', [selectedSources.length]))),
         );
         break;
       case 'group':
@@ -1236,16 +1238,16 @@ class _BookSourceManageScreenState
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('提醒'),
-            content: const Text('是否确认删除？'),
+            title: Text('draw'.getString(context)),
+            content: Text('del_msg'.getString(context)),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('否'),
+                child: Text('no'.getString(context)),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('是'),
+                child: Text('yes'.getString(context)),
               ),
             ],
           ),
@@ -1255,7 +1257,7 @@ class _BookSourceManageScreenState
           await notifier.deleteSources(selectedSources);
           if (!context.mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('已删除 ${selectedSources.length} 个书源')),
+            SnackBar(content: Text(AppI18n.tFormat('deleted_count_sources', [selectedSources.length]))),
           );
           // 退出多选模式
           notifier.exitMultiSelectMode();
@@ -1277,7 +1279,7 @@ class _BookSourceManageScreenState
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('请先选择书源')));
+      ).showSnackBar(SnackBar(content: Text('please_select_book_source'.getString(context))));
       return;
     }
 
@@ -1288,14 +1290,14 @@ class _BookSourceManageScreenState
       final groupName = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('添加到分组'),
+          title: Text('add_to_group_action'.getString(context)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: controller,
-                decoration: const InputDecoration(
-                  hintText: '输入分组名称（多个分组用逗号分隔）',
+                decoration: InputDecoration(
+                  hintText: 'input_group_name_hint'.getString(context),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -1303,7 +1305,7 @@ class _BookSourceManageScreenState
               if (state.groups.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 const Divider(),
-                const Text('已有分组：'),
+                Text('existing_groups'.getString(context)),
                 Wrap(
                   spacing: 8,
                   children: state.groups.map((group) {
@@ -1321,11 +1323,11 @@ class _BookSourceManageScreenState
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, null),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, controller.text),
-              child: const Text('确认'),
+              child: Text('confirm'.getString(context)),
             ),
           ],
         ),
@@ -1338,7 +1340,7 @@ class _BookSourceManageScreenState
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('已将选中书源添加到分组 "$groupName"')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('added_to_group_arg', [groupName]))));
     } finally {
       controller.dispose();
     }
@@ -1357,7 +1359,7 @@ class _BookSourceManageScreenState
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('请先选择书源')));
+      ).showSnackBar(SnackBar(content: Text('please_select_book_source'.getString(context))));
       return;
     }
 
@@ -1368,14 +1370,14 @@ class _BookSourceManageScreenState
       final groupName = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('从分组移除'),
+          title: Text('remove_from_group'.getString(context)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: controller,
-                decoration: const InputDecoration(
-                  hintText: '输入分组名称（多个分组用逗号分隔）',
+                decoration: InputDecoration(
+                  hintText: 'input_group_name_hint'.getString(context),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -1383,7 +1385,7 @@ class _BookSourceManageScreenState
               if (state.groups.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 const Divider(),
-                const Text('已有分组：'),
+                Text('existing_groups'.getString(context)),
                 Wrap(
                   spacing: 8,
                   children: state.groups.map((group) {
@@ -1401,11 +1403,11 @@ class _BookSourceManageScreenState
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, null),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, controller.text),
-              child: const Text('确认'),
+              child: Text('confirm'.getString(context)),
             ),
           ],
         ),
@@ -1418,7 +1420,7 @@ class _BookSourceManageScreenState
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('已将选中书源从分组 "$groupName" 移除')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('removed_from_group_arg', [groupName]))));
     } finally {
       controller.dispose();
     }
@@ -1438,13 +1440,13 @@ class _BookSourceManageScreenState
       showDialog(
         context: context,
         builder: (context) =>
-            TextDialog(title: '帮助', content: mdText, mode: TextDialogMode.md),
+            TextDialog(title: 'help'.getString(context), content: mdText, mode: TextDialogMode.md),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('加载帮助文件失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))));
     }
   }
 }

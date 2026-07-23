@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/helpers/storage/backup.dart';
 import 'package:legava_flutter/helpers/storage/restore.dart';
@@ -10,6 +11,7 @@ import 'package:legava_flutter/helpers/app_webdav.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/helpers/config/local_config.dart';
 import 'package:legava_flutter/helpers/storage/import_old_data.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:file_selector/file_selector.dart';
 import 'dart:io';
 
@@ -64,12 +66,12 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('帮助'),
+          title: Text('help'.getString(context)),
           content: SingleChildScrollView(child: Text(mdText)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('确认'),
+              child: Text('confirm'.getString(context)),
             ),
           ],
         ),
@@ -136,7 +138,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('本地备份成功')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('local_backup_success'))));
       }
 
       // 2. 尝试 WebDav 备份（对应原项目 Backup.backup 中的 AppWebDav.backUpWebDav）
@@ -145,21 +147,21 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('WebDav 备份成功')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.t('webdav_backup_success'))));
         }
       } catch (e) {
         // WebDav 备份失败不影响本地备份（对应原项目 try-catch 包裹）
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('WebDav 备份失败: $e')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('webdav_backup_failed_arg', [e]))));
         }
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('备份失败: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('backup_failed_arg', [e]))));
       }
     } finally {
       if (mounted) {
@@ -186,15 +188,15 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       if (names.isEmpty) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('WebDav 上没有备份文件')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('no_webdav_backup'))));
         return;
       }
 
       // 坚果云文件数量限制提示（对应原项目 BackupConfigFragment.kt Line 349-351）
       if (AppWebDav().isJianGuoYun && names.length > 700) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('由于坚果云限制列出文件数量，部分备份可能未显示，请及时清理旧备份'),
+          SnackBar(
+            content: Text(AppI18n.t('jianguoyun_limit_tip')),
             duration: Duration(seconds: 5),
           ),
         );
@@ -204,7 +206,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       final selected = await showDialog<String>(
         context: context,
         builder: (context) => SimpleDialog(
-          title: const Text('选择恢复文件'),
+          title: Text('select_restore_file'.getString(context)),
           children: names.map((name) {
             return SimpleDialogOption(
               onPressed: () => Navigator.pop(context, name),
@@ -220,7 +222,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('恢复成功')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.t('restore_success'))));
         }
       }
     } catch (e) {
@@ -231,13 +233,13 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
         showDialog(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            title: const Text('恢复'),
-            content: Text('WebDavError\n$e\n将从本地备份恢复。'),
+            title: Text('restore'.getString(context)),
+            content: Text(AppI18n.tFormat('webdav_error_restore_from_local_arg', [e])),
             actions: [
               // cancelButton（对应原项目 cancelButton()，android.R.string.cancel = "取消"）
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('取消'),
+                child: Text('cancel'.getString(context)),
               ),
               // okButton（对应原项目 okButton()，android.R.string.ok = "确认"）
               // 点击确认后执行 restoreFromLocal()
@@ -246,7 +248,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                   Navigator.pop(dialogContext);
                   _restoreFromLocal();
                 },
-                child: const Text('确认'),
+                child: Text('confirm'.getString(context)),
               ),
             ],
           ),
@@ -277,13 +279,13 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('恢复成功')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.t('restore_success'))));
         }
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('恢复失败: $e')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('restore_failed_arg', [e]))));
         }
       } finally {
         if (mounted) {
@@ -315,13 +317,13 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('导入成功')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.t('import_success'))));
         }
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('导入失败: $e')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e]))));
         }
       } finally {
         if (mounted) {
@@ -354,11 +356,11 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -374,7 +376,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('WebDav 配置更新失败: $e')),
+            SnackBar(content: Text(AppI18n.tFormat('webdav_config_update_failed_arg', [e]))),
           );
         }
       }
@@ -394,7 +396,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
-          title: const Text('恢复忽略列表'),
+          title: Text('restore_ignore'.getString(context)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -418,7 +420,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             TextButton(
               onPressed: () {
@@ -426,7 +428,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 BackupConfig.saveIgnoreConfig();
                 Navigator.pop(context);
               },
-              child: const Text('确认'),
+              child: Text('confirm'.getString(context)),
             ),
           ],
         ),
@@ -443,10 +445,10 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 // ==================== WebDav 设置区域（对应原项目 XML Line 5-63）====================
                 // WebDav URL（对应原项目 XML Line 12-16 EditTextPreference）
                 ListTile(
-                  title: const Text('WebDav 服务器地址'),
-                  subtitle: Text(_webDavUrl.isEmpty ? '输入你的服务器地址' : _webDavUrl),
+                  title: Text('web_dav_url'.getString(context)),
+                  subtitle: Text(_webDavUrl.isEmpty ? 'web_dav_url_s'.getString(context) : _webDavUrl),
                   onTap: () => _editWebDavField(
-                    title: 'WebDav 服务器地址',
+                    title: 'web_dav_url'.getString(context),
                     currentValue: _webDavUrl,
                     hint: 'https://dav.jianguoyun.com/dav/',
                     onSave: (value) {
@@ -458,12 +460,12 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
 
                 // WebDav 账号（对应原项目 XML Line 18-22 EditTextPreference）
                 ListTile(
-                  title: const Text('WebDav 账号'),
-                  subtitle: Text(_webDavAccount.isEmpty ? '输入你的 WebDav 账号' : _webDavAccount),
+                  title: Text('web_dav_account'.getString(context)),
+                  subtitle: Text(_webDavAccount.isEmpty ? 'web_dav_account_s'.getString(context) : _webDavAccount),
                   onTap: () => _editWebDavField(
-                    title: 'WebDav 账号',
+                    title: 'web_dav_account'.getString(context),
                     currentValue: _webDavAccount,
-                    hint: '请输入账号',
+                    hint: 'please_input_account'.getString(context),
                     onSave: (value) {
                       _webDavAccount = value;
                       AppConfig.instance.webDavAccount = value;
@@ -473,12 +475,12 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
 
                 // WebDav 密码（对应原项目 XML Line 24-28 EditTextPreference）
                 ListTile(
-                  title: const Text('WebDav 密码'),
-                  subtitle: Text(_webDavPassword.isEmpty ? '输入你的 WebDav 授权密码' : '*' * _webDavPassword.length),
+                  title: Text('web_dav_pw'.getString(context)),
+                  subtitle: Text(_webDavPassword.isEmpty ? 'web_dav_pw_s'.getString(context) : '*' * _webDavPassword.length),
                   onTap: () => _editWebDavField(
-                    title: 'WebDav 密码',
+                    title: 'web_dav_pw'.getString(context),
                     currentValue: _webDavPassword,
-                    hint: '请输入密码',
+                    hint: 'please_input_password'.getString(context),
                     obscureText: true,
                     onSave: (value) {
                       _webDavPassword = value;
@@ -489,10 +491,10 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
 
                 // WebDav 子目录（对应原项目 XML Line 30-35 EditTextPreference）
                 ListTile(
-                  title: const Text('子文件夹'),
+                  title: Text('sub_dir'.getString(context)),
                   subtitle: Text(_webDavDir.isEmpty ? 'legado' : _webDavDir),
                   onTap: () => _editWebDavField(
-                    title: '子文件夹',
+                    title: 'sub_dir'.getString(context),
                     currentValue: _webDavDir,
                     hint: 'legado',
                     onSave: (value) {
@@ -504,12 +506,12 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
 
                 // 设备名称（对应原项目 XML Line 37-42 EditTextPreference）
                 ListTile(
-                  title: const Text('设备名称'),
+                  title: Text('webdav_device_name'.getString(context)),
                   subtitle: Text(_webDavDeviceName.isEmpty ? '' : _webDavDeviceName),
                   onTap: () => _editWebDavField(
-                    title: '设备名称',
+                    title: 'webdav_device_name'.getString(context),
                     currentValue: _webDavDeviceName,
-                    hint: '用于备份文件名',
+                    hint: 'for_backup_file_name'.getString(context),
                     onSave: (value) {
                       _webDavDeviceName = value;
                       AppConfig.instance.webDavDeviceName = value;
@@ -519,8 +521,8 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
 
                 // 同步阅读进度（对应原项目 XML Line 44-51）
                 SwitchListTile(
-                  title: const Text('同步阅读进度'),
-                  subtitle: const Text('进入退出阅读界面时同步阅读进度'),
+                  title: Text('sync_book_progress_t'.getString(context)),
+                  subtitle: Text('sync_book_progress_s'.getString(context)),
                   value: _syncBookProgress,
                   onChanged: (value) {
                     setState(() {
@@ -532,8 +534,8 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
 
                 // 增强同步（对应原项目 XML Line 53-61）
                 SwitchListTile(
-                  title: const Text('增强同步'),
-                  subtitle: const Text('重新进入页面（息屏、后台返回等）或者网络变为可用时同步云端进度，同步新进度会询问'),
+                  title: Text('sync_book_progress_plus_t'.getString(context)),
+                  subtitle: Text('sync_book_progress_plus_s'.getString(context)),
                   value: _syncBookProgressPlus,
                   onChanged: _syncBookProgress
                       ? (value) {
@@ -550,24 +552,24 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 // ==================== 备份与恢复区域（对应原项目 XML Line 65-117）====================
                 // 备份路径
                 ListTile(
-                  title: const Text('备份路径'),
-                  subtitle: Text(_backupPath.isEmpty ? '请选择备份路径' : _backupPath),
+                  title: Text('backup_path'.getString(context)),
+                  subtitle: Text(_backupPath.isEmpty ? 'select_backup_path'.getString(context) : _backupPath),
                   trailing: const Icon(Icons.folder_open),
                   onTap: _selectBackupPath,
                 ),
 
                 // 备份（对应原项目 web_dav_backup，同时支持本地和 WebDav）
                 ListTile(
-                  title: const Text('备份'),
-                  subtitle: const Text('本地和 WebDav 一起备份'),
+                  title: Text('backup'.getString(context)),
+                  subtitle: Text('backup_summary'.getString(context)),
                   trailing: const Icon(Icons.backup),
                   onTap: _manualBackup,
                 ),
 
                 // 恢复（对应原项目 web_dav_restore，优先 WebDav 恢复，长按本地恢复）
                 ListTile(
-                  title: const Text('恢复'),
-                  subtitle: const Text('优先从 WebDav 恢复，长按从本地恢复'),
+                  title: Text('restore'.getString(context)),
+                  subtitle: Text('restore_summary'.getString(context)),
                   trailing: const Icon(Icons.restore),
                   onTap: _webDavRestore,
                   onLongPress: _restoreFromLocal,
@@ -575,16 +577,16 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
 
                 // 恢复忽略设置
                 ListTile(
-                  title: const Text('恢复忽略列表'),
-                  subtitle: const Text('恢复时忽略一些内容不恢复，方便不同手机配置不同'),
+                  title: Text('restore_ignore'.getString(context)),
+                  subtitle: Text('restore_ignore_summary'.getString(context)),
                   trailing: const Icon(Icons.settings),
                   onTap: _showBackupIgnoreDialog,
                 ),
 
                 // 导入旧版本备份
                 ListTile(
-                  title: const Text('导入旧版数据'),
-                  subtitle: const Text('选择旧版备份文件夹'),
+                  title: Text('menu_import_old_version'.getString(context)),
+                  subtitle: Text('import_old_summary'.getString(context)),
                   trailing: const Icon(Icons.import_export),
                   onTap: _importOldBackup,
                 ),
@@ -593,8 +595,8 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
 
                 // 仅保留最新备份（对应原项目 XML Line 101-106）
                 SwitchListTile(
-                  title: const Text('仅保留最新备份'),
-                  subtitle: const Text('本地备份仅保留最新备份文件'),
+                  title: Text('only_latest_backup_t'.getString(context)),
+                  subtitle: Text('only_latest_backup_s'.getString(context)),
                   value: _onlyLatestBackup,
                   onChanged: (value) {
                     setState(() {
@@ -606,8 +608,8 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
 
                 // 自动检查新备份（对应原项目 XML Line 108-115）
                 SwitchListTile(
-                  title: const Text('自动检查新备份'),
-                  subtitle: const Text('打开软件时检查是否有新备份，有新备份时提示是否更新'),
+                  title: Text('auto_check_new_backup_t'.getString(context)),
+                  subtitle: Text('auto_check_new_backup_s'.getString(context)),
                   value: _autoCheckNewBackup,
                   onChanged: (value) {
                     setState(() {

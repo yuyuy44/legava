@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart';
 import 'package:legava_flutter/ui/widget/dialog/text_dialog.dart';
@@ -44,7 +45,7 @@ class _RssSourceDebugActivityState
       appBar: AppBar(
         // 对齐原项目 activity_source_debug.xml:17: app:title="@string/debug_source"
         // R.string.debug_source = "调试源"
-        title: const Text('调试源'),
+        title: Text('debug_source'.getString(context)),
         actions: [
           // 溢出菜单（对应原项目 R.menu.rss_source_debug，showAsAction="never"）
           // 对齐原项目 onCompatOptionsItemSelected Line 52-58:
@@ -53,17 +54,17 @@ class _RssSourceDebugActivityState
             itemBuilder: (context) => [
               // 列表源码（对应原项目 R.id.menu_list_src）
               if (state.listSrc != null && state.listSrc!.isNotEmpty)
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'list_src',
                   // R.string.list_src = "列表源码"
-                  child: Text('列表源码'),
+                  child: Text('list_src'.getString(context)),
                 ),
               // 正文源码（对应原项目 R.id.menu_content_src）
               if (state.contentSrc != null && state.contentSrc!.isNotEmpty)
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'content_src',
                   // R.string.content_src = "正文源码"
-                  child: Text('正文源码'),
+                  child: Text('content_src'.getString(context)),
                 ),
             ],
             onSelected: (value) {

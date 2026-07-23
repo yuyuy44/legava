@@ -14,6 +14,7 @@ import 'package:legava_flutter/helpers/config/source_config.dart';
 import 'package:legava_flutter/helpers/source/source_help.dart';
 import 'package:legava_flutter/models/web_book/web_book.dart';
 import 'package:legava_flutter/constants/app_log.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 换源状态
 class ChangeSourceState {
@@ -45,7 +46,12 @@ class ChangeSourceState {
   /// 格式："找到X 已搜索Y/总数Z 当前W"（对应原项目 R.string.change_source_progress）
   String get progressText {
     if (totalSourceCount == 0) return '';
-    return '找到${searchResults.length} 已搜索$searchedCount/总数$totalSourceCount 当前$currentSourceName';
+    return AppI18n.tFormat('change_source_progress', [
+      searchResults.length,
+      searchedCount,
+      totalSourceCount,
+      currentSourceName,
+    ]);
   }
 
   ChangeSourceState copyWith({
@@ -114,7 +120,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
     try {
       final book = await bookDao.getBook(bookUrl);
       if (book == null) {
-        state = state.copyWith(isLoading: false, error: '未找到书籍');
+        state = state.copyWith(isLoading: false, error: AppI18n.t('book_not_found'));
         return;
       }
 
@@ -131,7 +137,10 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       // 开始搜索其他书源
       await searchOtherSources(book);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '初始化失败: $e');
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('init_failed_arg', [e.toString()]),
+      );
     }
   }
 
@@ -183,7 +192,10 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
           .toList();
 
       if (otherSources.isEmpty) {
-        state = state.copyWith(isLoading: false, error: '没有其他可用的书源');
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.t('no_other_source_available'),
+        );
         return;
       }
 
@@ -251,7 +263,10 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
         searchFinishCallback?.call(_searchBooks.isEmpty);
       }
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '搜索失败: $e');
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('search_failed_arg', [e.toString()]),
+      );
       AppLog().put('换源搜索出错\n${e.toString()}', error: e);
     }
   }
@@ -449,9 +464,23 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       }
 
       final len = content.length;
-      return Pair(len, '[${chapterIndex + 1}] $title\n字数：$len');
+      return Pair(
+        len,
+        AppI18n.tFormat('word_count_chapter_arg', [
+          chapterIndex + 1,
+          title,
+          len,
+        ]),
+      );
     } catch (e) {
-      return Pair(-1, '[${chapterIndex + 1}] $title\n获取字数失败：${e.toString()}');
+      return Pair(
+        -1,
+        AppI18n.tFormat('word_count_chapter_failed_arg', [
+          chapterIndex + 1,
+          title,
+          e.toString(),
+        ]),
+      );
     }
   }
 
@@ -678,7 +707,10 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       // 5. 更新状态
       state = state.copyWith(book: newBook, isLoading: false);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '切换失败: $e');
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('switch_failed_arg', [e.toString()]),
+      );
       rethrow;
     }
   }
@@ -891,7 +923,10 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
         searchResults: sorted,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '搜索失败: $e');
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('search_failed_arg', [e.toString()]),
+      );
     }
   }
 

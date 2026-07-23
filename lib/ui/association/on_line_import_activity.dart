@@ -7,7 +7,9 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'add_to_bookshelf_dialog.dart';
 import 'import_dict_rule_dialog.dart';
 import 'import_http_tts_dialog.dart';
@@ -43,7 +45,7 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('网络导入')),
+      appBar: AppBar(title: Text('import_on_line'.getString(context))),
       body: const Center(child: CircularProgressIndicator()),
     );
   }
@@ -113,7 +115,7 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
     } catch (e) {
       if (!mounted) return;
 
-      _showErrorDialog('错误', e.toString());
+      _showErrorDialog(AppI18n.t('error'), e.toString());
     }
   }
 
@@ -147,7 +149,7 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
       if (!mounted) return;
 
       if (importType == null) {
-        _showErrorDialog('错误', '无法识别导入类型');
+        _showErrorDialog(AppI18n.t('error'), AppI18n.t('unrecognized_import_type'));
         return;
       }
 
@@ -178,13 +180,13 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
           await _importReadConfig(url);
           break;
         default:
-          _showErrorDialog('错误', '无法识别导入类型: $importType');
+          _showErrorDialog(AppI18n.t('error'), AppI18n.tFormat('unsupported_import_type_format', [importType]));
           break;
       }
     } catch (e) {
       if (!mounted) return;
 
-      _showErrorDialog('错误', e.toString());
+      _showErrorDialog(AppI18n.t('error'), e.toString());
     }
   }
 
@@ -196,12 +198,12 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
 
       if (bytes != null && mounted) {
         await notifier.importReadConfig(bytes);
-        _showSuccessDialog('成功', '导入排版成功');
+        _showSuccessDialog(AppI18n.t('success'), AppI18n.t('import_layout_success'));
       }
     } catch (e) {
       if (!mounted) return;
 
-      _showErrorDialog('错误', e.toString());
+      _showErrorDialog(AppI18n.t('error'), e.toString());
     }
   }
 
@@ -228,7 +230,7 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
               Navigator.of(context).pop();
               Navigator.of(context).pop();
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -248,7 +250,7 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
               Navigator.of(context).pop();
               Navigator.of(context).pop();
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),

@@ -7,6 +7,7 @@ import 'dart:math' as math;
 
 import 'package:file_selector/file_selector.dart' as fs;
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/constants/app_log.dart';
 import 'package:legava_flutter/data/app_database.dart';
@@ -27,6 +28,7 @@ import 'package:legava_flutter/ui/widget/dialog/wait_dialog.dart';
 import 'package:legava_flutter/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
 import 'package:legava_flutter/ui/widget/recycler/drag_select_touch_helper.dart'; // DragSelectReorderableListView
 import 'package:legava_flutter/ui/widget/select_action_bar.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/string_extensions.dart';
 
 /// 书架管理（对应原项目 BookshelfManageActivity）
@@ -51,7 +53,7 @@ class _BookshelfManageActivityState
   List<Book> _allBooks = [];
   List<BookGroup> _groupList = [];
   int _currentGroupId = -1;
-  String _groupName = '无分组';
+  String _groupName = AppI18n.t('no_group_label');
   bool _canDrag = false;
   Book? _actionBook;
   // _displayBooks 过滤结果缓存（对应原项目 RecyclerView + DiffUtil 增量更新，
@@ -87,14 +89,14 @@ class _BookshelfManageActivityState
     if (_currentGroupId == -1) {
       if (!mounted) return;
       setState(() {
-        _groupName = '全部';
+        _groupName = AppI18n.t('all');
       });
       return;
     }
     final group = await appDb.bookGroupDao.getByID(_currentGroupId);
     if (!mounted) return;
     setState(() {
-      _groupName = group?.groupName ?? '无分组';
+      _groupName = group?.groupName ?? AppI18n.t('no_group_label');
     });
   }
 
@@ -194,7 +196,7 @@ class _BookshelfManageActivityState
         showWaitDialog(
           context,
           message: next.batchChangeSourceProcess.isEmpty
-              ? '批量换源中...'
+              ? AppI18n.t('batch_change_source_in_progress')
               : next.batchChangeSourceProcess,
           onCancel: () => _vm.cancelBatchChangeSource(),
         );
@@ -219,20 +221,20 @@ class _BookshelfManageActivityState
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('筛选 • $_groupName'),
+        title: Text(AppI18n.tFormat('screen_arg', [_groupName])),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(56),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: TextField(
               controller: _searchController,
-              decoration: const InputDecoration(
-                hintText: '搜索书籍',
-                prefixIcon: Icon(Icons.search),
+              decoration: InputDecoration(
+                hintText: 'search_book'.getString(context),
+                prefixIcon: const Icon(Icons.search),
                 isDense: true,
-                border: UnderlineInputBorder(),
-                enabledBorder: UnderlineInputBorder(),
-                focusedBorder: UnderlineInputBorder(),
+                border: const UnderlineInputBorder(),
+                enabledBorder: const UnderlineInputBorder(),
+                focusedBorder: const UnderlineInputBorder(),
               ),
               onSubmitted: (_) {},
               textInputAction: TextInputAction.search,
@@ -243,7 +245,7 @@ class _BookshelfManageActivityState
           // 对应原项目 menu_book_group：ic_groups 图标按钮，带 SubMenu（分组管理 + 动态分组列表）
           PopupMenuButton<String>(
             icon: const Icon(Icons.group),
-            tooltip: '切换分组',
+            tooltip: 'switch_group'.getString(context),
             onSelected: (value) {
               if (value == 'group_manage') {
                 GroupManageDialog.show(context);
@@ -252,14 +254,14 @@ class _BookshelfManageActivityState
               }
             },
             itemBuilder: (context) => [
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'group_manage',
-                child: Text('分组管理'),
+                child: Text('group_manage'.getString(context)),
               ),
               const PopupMenuDivider(),
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: '-1',
-                child: Text('全部'),
+                child: Text('all'.getString(context)),
               ),
               ..._groupList.map(
                 (g) => PopupMenuItem<String>(
@@ -273,14 +275,14 @@ class _BookshelfManageActivityState
           PopupMenuButton<String>(
             onSelected: _onAppBarMenuSelected,
             itemBuilder: (context) => [
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'export_source',
-                child: Text('导出使用的书源'),
+                child: Text('export_used_source'.getString(context)),
               ),
               AccentCheckedPopupMenuItem(
                 value: 'open_book_info',
                 checked: AppConfig.instance.openBookInfoByClickTitle,
-                label: '点击书名打开详情',
+                label: 'open_book_info_by_click_title'.getString(context),
               ),
             ],
           ),
@@ -322,7 +324,7 @@ class _BookshelfManageActivityState
           SelectActionBar(
             selectCount: _selectedBooks.length,
             allCount: displayBooks.length,
-            mainActionText: '移至分组',
+            mainActionText: 'move_to_group'.getString(context),
             callback: SelectActionBarCallback(
               onSelectAll: (selectAll) =>
                   _vm.setSelectAll(selectAll, displayBooks),
@@ -330,14 +332,14 @@ class _BookshelfManageActivityState
               onClickSelectBarMainAction: () =>
                   _selectGroup(_groupRequestCode, 0),
             ),
-            actions: const [
-              PopupMenuItem(value: 'delete', child: Text('删除')),
-              PopupMenuItem(value: 'enable_update', child: Text('允许更新')),
-              PopupMenuItem(value: 'disable_update', child: Text('禁止更新')),
-              PopupMenuItem(value: 'add_to_group', child: Text('添加到分组')),
-              PopupMenuItem(value: 'change_source', child: Text('批量换源')),
-              PopupMenuItem(value: 'clear_cache', child: Text('清除缓存')),
-              PopupMenuItem(value: 'check_interval', child: Text('选择区间')),
+            actions: [
+              PopupMenuItem(value: 'delete', child: Text('delete'.getString(context))),
+              PopupMenuItem(value: 'enable_update', child: Text('allow_update'.getString(context))),
+              PopupMenuItem(value: 'disable_update', child: Text('disable_update'.getString(context))),
+              PopupMenuItem(value: 'add_to_group', child: Text('add_to_group_action'.getString(context))),
+              PopupMenuItem(value: 'change_source', child: Text('change_source_batch'.getString(context))),
+              PopupMenuItem(value: 'clear_cache', child: Text('clear_cache'.getString(context))),
+              PopupMenuItem(value: 'check_interval', child: Text('select_interval'.getString(context))),
             ],
             onActionSelected: _onSelectBarMenu,
           ),
@@ -390,11 +392,11 @@ class _BookshelfManageActivityState
     // 对应原项目 onCompatOptionsItemSelected 中 item.groupId == R.id.menu_group 的逻辑
     String groupName;
     if (groupId == -1) {
-      groupName = '全部';
+      groupName = AppI18n.t('all');
     } else {
       final group = _groupList.firstWhere(
         (g) => g.groupId == groupId,
-        orElse: () => BookGroup(groupId: groupId, groupName: '无分组', order: 0),
+        orElse: () => BookGroup(groupId: groupId, groupName: AppI18n.t('no_group_label'), order: 0),
       );
       groupName = group.groupName;
     }
@@ -424,7 +426,7 @@ class _BookshelfManageActivityState
     if (path == null) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('导出书源失败')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('export_book_source_failed'))));
       return;
     }
     final location = await fs.getSaveLocation(
@@ -439,7 +441,7 @@ class _BookshelfManageActivityState
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text('导出成功: ${destFile.path}')));
+    ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_success_path_arg', [destFile.path]))));
   }
 
   void _onSelectBarMenu(String action) {
@@ -467,7 +469,7 @@ class _BookshelfManageActivityState
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('缓存已清除')));
+          ).showSnackBar(SnackBar(content: Text('cache_cleared'.getString(context))));
         }
         break;
       case 'check_interval':
@@ -530,17 +532,17 @@ class _BookshelfManageActivityState
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('删除'),
+          title: Text('delete'.getString(dialogContext)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('确定删除选中的 ${books.length} 本书籍吗？'),
+              Text(AppI18n.tFormat('confirm_delete_count_arg', [books.length])),
               // 对于本地书籍显示"删除原文件"选项（对应原项目 Line 325-341）
               if (hasLocalBook)
                 CheckboxListTile(
                   value: deleteOriginal,
-                  title: const Text('删除原文件'),
+                  title: Text('delete_original_file'.getString(dialogContext)),
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
                   onChanged: (value) {
@@ -554,7 +556,7 @@ class _BookshelfManageActivityState
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(dialogContext)),
             ),
             TextButton(
               onPressed: () {
@@ -564,7 +566,7 @@ class _BookshelfManageActivityState
                 }
                 Navigator.pop(dialogContext, true);
               },
-              child: const Text('确认'),
+              child: Text('confirm'.getString(dialogContext)),
             ),
           ],
         ),
@@ -587,17 +589,17 @@ class _BookshelfManageActivityState
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('删除'),
+          title: Text('delete'.getString(dialogContext)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('确定删除《${book.name}》吗？'),
+              Text(AppI18n.tFormat('confirm_delete_book_arg', [book.name])),
               // 对于本地书籍显示"删除原文件"选项（对应原项目 Line 382-396）
               if (book.isLocal)
                 CheckboxListTile(
                   value: deleteOriginal,
-                  title: const Text('删除原文件'),
+                  title: Text('delete_original_file'.getString(dialogContext)),
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
                   onChanged: (value) {
@@ -611,7 +613,7 @@ class _BookshelfManageActivityState
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(dialogContext)),
             ),
             TextButton(
               onPressed: () {
@@ -621,7 +623,7 @@ class _BookshelfManageActivityState
                 }
                 Navigator.pop(dialogContext, true);
               },
-              child: const Text('确认'),
+              child: Text('confirm'.getString(dialogContext)),
             ),
           ],
         ),

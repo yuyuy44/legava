@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legava_flutter/helpers/intent_help.dart'; // IntentHelp
+import 'package:legava_flutter/helpers/intent_help.dart';
+import 'package:legava_flutter/utils/app_i18n.dart'; // IntentHelp
 import 'speak_engine_dialog.dart'; // SpeakEngineDialog
 
 /// 朗读配置对话框 - 对应原 Android 项目的 ReadAloudConfigDialog.kt
@@ -47,7 +49,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
   String get _speakEngineSummary {
     final ttsEngine = AppConfig.instance.ttsEngine;
     if (ttsEngine == null || ttsEngine.isEmpty || ttsEngine == 'system') {
-      return '系统TTS';
+      return AppI18n.t('sys_tts_label');
     }
     // 如果是纯数字，则为 HTTP TTS 的 ID
     final id = int.tryParse(ttsEngine);
@@ -77,13 +79,13 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
       final success = await IntentHelp.openTtsSetting();
       if (!success && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('无法打开系统TTS设置')),
+          SnackBar(content: Text(AppI18n.t('cannot_open_sys_tts_settings')), duration: const Duration(seconds: 2)),
         );
       }
     } else {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('当前平台不支持系统TTS设置')),
+          SnackBar(content: Text(AppI18n.t('platform_no_sys_tts_settings')), duration: const Duration(seconds: 2)),
         );
       }
     }
@@ -92,7 +94,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('朗读配置'),
+      title: Text('read_aloud_config_title'.getString(context)),
       content: SizedBox(
         width: double.maxFinite,
         child: SingleChildScrollView(
@@ -100,8 +102,8 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               SwitchListTile(
-                title: const Text('忽略音频焦点'),
-                subtitle: const Text('允许与其他应用同时播放音频'),
+                title: Text('ignore_audio_focus_title'.getString(context)),
+                subtitle: Text('ignore_audio_focus_summary'.getString(context)),
                 value: _ignoreAudioFocus,
                 onChanged: (value) {
                   setState(() => _ignoreAudioFocus = value);
@@ -109,8 +111,8 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                 },
               ),
               SwitchListTile(
-                title: const Text('来电时暂停'),
-                subtitle: const Text('来电时自动暂停朗读'),
+                title: Text('pause_on_call_title'.getString(context)),
+                subtitle: Text('pause_on_call_summary'.getString(context)),
                 value: _pauseWhilePhoneCalls,
                 onChanged: _ignoreAudioFocus
                     ? (value) {
@@ -121,8 +123,8 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                     : null,
               ),
               SwitchListTile(
-                title: const Text('保持唤醒'),
-                subtitle: const Text('朗读时保持屏幕常亮'),
+                title: Text('keep_awake_title'.getString(context)),
+                subtitle: Text('keep_awake_summary'.getString(context)),
                 value: _wakeLock,
                 onChanged: (value) {
                   setState(() => _wakeLock = value);
@@ -130,8 +132,8 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                 },
               ),
               SwitchListTile(
-                title: const Text('系统媒体控制兼容性'),
-                subtitle: const Text('修复Android 14锁屏无法显示播放控制'),
+                title: Text('sys_media_compat_title'.getString(context)),
+                subtitle: Text('sys_media_compat_summary'.getString(context)),
                 value: _systemMediaControlCompatibilityChange,
                 onChanged: (value) {
                   setState(
@@ -141,8 +143,8 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                 },
               ),
               SwitchListTile(
-                title: const Text('媒体按钮上一曲下一曲'),
-                subtitle: const Text('媒体按钮上一曲/下一曲切换章节'),
+                title: Text('media_button_prev_next_title'.getString(context)),
+                subtitle: Text('media_button_prev_next_summary'.getString(context)),
                 value: _mediaButtonPerNext,
                 onChanged: (value) {
                   setState(() => _mediaButtonPerNext = value);
@@ -150,8 +152,8 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                 },
               ),
               SwitchListTile(
-                title: const Text('按页朗读'),
-                subtitle: const Text('每次朗读一整页而非段落'),
+                title: Text('read_aloud_by_page'.getString(context)),
+                subtitle: Text('read_aloud_by_page_summary_alt'.getString(context)),
                 value: _readAloudByPage,
                 onChanged: (value) {
                   setState(() => _readAloudByPage = value);
@@ -159,8 +161,8 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                 },
               ),
               SwitchListTile(
-                title: const Text('流式音频'),
-                subtitle: const Text('使用流式播放减少延迟'),
+                title: Text('streaming_audio_title'.getString(context)),
+                subtitle: Text('streaming_audio_summary'.getString(context)),
                 value: _streamReadAloudAudio,
                 onChanged: (value) {
                   setState(() => _streamReadAloudAudio = value);
@@ -169,14 +171,14 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
               ),
               // TTS 引擎选择（对应原项目 pref_config_aloud.xml 中 appTtsEngine Preference）
               ListTile(
-                title: const Text('朗读引擎'),
+                title: Text('speak_engine'.getString(context)),
                 subtitle: Text(_speakEngineSummary),
                 onTap: _openSpeakEngineDialog,
               ),
               // 系统 TTS 设置（对应原项目 pref_config_aloud.xml 中 sysTtsConfig Preference）
               ListTile(
-                title: const Text('系统TTS设置'),
-                subtitle: const Text('打开系统文字转语音设置'),
+                title: Text('sys_tts_settings'.getString(context)),
+                subtitle: Text('open_sys_tts_settings_summary'.getString(context)),
                 onTap: _openSystemTtsSettings,
               ),
             ],
@@ -186,7 +188,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text('cancel'.getString(context)),
         ),
         ElevatedButton(
           onPressed: () {
@@ -196,7 +198,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
             if (!mounted) return;
             navigator.pop();
           },
-          child: const Text('确认'),
+          child: Text('confirm'.getString(context)),
         ),
       ],
     );

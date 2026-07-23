@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/rss_star.dart';
@@ -73,16 +74,21 @@ class _RssFavoritesScreenState extends ConsumerState<RssFavoritesScreen>
     showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('提醒'),
-        content: Text('是否确认删除？\n<${rssStar.title}>'),
+        title: Text('draw'.getString(context)),
+        content: Text(
+          'confirm_delete_with_name'.getString(context).replaceAll(
+            '%s',
+            '<${rssStar.title}>',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('否'),
+            child: Text('no'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('是'),
+            child: Text('yes'.getString(context)),
           ),
         ],
       ),

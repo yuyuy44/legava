@@ -8,6 +8,7 @@ import 'dart:io';
 import 'dart:async';
 import 'package:epub_plus/epub_plus.dart';
 import 'package:legava_flutter/constants/app_log.dart';
+import 'package:legava_flutter/utils/app_i18n.dart'; // AppI18n
 import 'package:html/parser.dart' as html_parser;
 import 'package:html/dom.dart' as dom;
 import 'package:image/image.dart' as img; // 图片处理库
@@ -96,7 +97,7 @@ class EpubFile implements BaseLocalBookParse {
     try {
       final file = File(_book.bookUrl);
       if (!await file.exists()) {
-        throw Exception('文件不存在: ${_book.bookUrl}');
+        throw Exception(AppI18n.tFormat('file_not_exists', [_book.bookUrl]));
       }
 
       final bytes = await file.readAsBytes();
@@ -202,7 +203,7 @@ class EpubFile implements BaseLocalBookParse {
         // 忽略解析错误
       }
 
-      chapter.title = title?.isNotEmpty == true ? title! : '--卷首--';
+      chapter.title = title?.isNotEmpty == true ? title! : AppI18n.t('volume_start');
       chapter.url = href;
 
       // 提取fragmentId（对应原项目 startFragmentId）
@@ -228,7 +229,7 @@ class EpubFile implements BaseLocalBookParse {
       if (tocChapter.contentFileName != null) {
         final chapter = BookChapter();
         chapter.bookUrl = _book.bookUrl;
-        chapter.title = tocChapter.title ?? '未知章节';
+        chapter.title = tocChapter.title ?? AppI18n.t('unknown_chapter');
         chapter.url = tocChapter.contentFileName!;
 
         // 设置 startFragmentId（对应原项目 ref.fragmentId）
@@ -290,9 +291,9 @@ class EpubFile implements BaseLocalBookParse {
       chapter.url = href;
 
       if (index == 0 && (title == null || title.isEmpty)) {
-        chapter.title = '封面';
+        chapter.title = AppI18n.t('img_cover');
       } else {
-        chapter.title = title?.isNotEmpty == true ? title! : '第${index + 1}章';
+        chapter.title = title?.isNotEmpty == true ? title! : AppI18n.tFormat('chapter_index_n', [index + 1]);
       }
 
       // 设置上一章的 nextUrl（对应原项目 Line 343）
@@ -520,7 +521,7 @@ class EpubFile implements BaseLocalBookParse {
       if (epubBook == null) {
         // 对应原项目 eFile = null; book.intro = "书籍导入异常"
         EpubFile._instance = null;
-        _book.intro = '书籍导入异常';
+        _book.intro = AppI18n.t('book_import_error');
         return;
       }
 

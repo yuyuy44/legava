@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava_flutter/helpers/config/theme_config.dart'; // ThemeConfig
 import 'package:legava_flutter/utils/color_utils.dart'; // ColorUtils
@@ -95,7 +96,7 @@ class _MangaColorFilterDialogState extends State<MangaColorFilterDialog> {
                         children: [
                           // 亮度滑块（对应原项目 dsbBrightness Line 37-38, 47-50）
                           _buildSlider(
-                            label: '亮度',
+                            label: 'brightness'.getString(context),
                             value: config.l.toDouble(),
                             textColor: textColor,
                             onChanged: (value) {
@@ -174,7 +175,7 @@ class _MangaColorFilterDialogState extends State<MangaColorFilterDialog> {
         children: [
           // 对齐原项目 AccentTextView：使用 accentColor
           Text(
-            '滤镜',
+            'manga_color_filter'.getString(context),
             style: TextStyle(
               color: accentColor,
               fontSize: 18,

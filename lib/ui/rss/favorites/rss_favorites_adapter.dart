@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/data/entities/rss_star.dart';
 
 /// RSS 收藏适配器回调接口
@@ -29,13 +30,13 @@ class _RssFavoritesAdapterState extends State<RssFavoritesAdapter> {
   @override
   Widget build(BuildContext context) {
     if (widget.favorites.isEmpty) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.star_border, size: 64, color: Colors.grey),
-            SizedBox(height: 16),
-            Text('暂无收藏', style: TextStyle(fontSize: 18, color: Colors.grey)),
+            const Icon(Icons.star_border, size: 64, color: Colors.grey),
+            const SizedBox(height: 16),
+            Text('no_favorites'.getString(context), style: const TextStyle(fontSize: 18, color: Colors.grey)),
           ],
         ),
       );

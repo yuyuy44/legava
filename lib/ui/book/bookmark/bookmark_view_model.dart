@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/bookmark.dart';
 import 'package:legava_flutter/ui/file/file_picker_dialog.dart';
 import 'package:legava_flutter/ui/file/handle_file_contract.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 所有书签状态
 class BookmarkState {
@@ -52,7 +54,7 @@ class BookmarkViewModel extends StateNotifier<BookmarkState> {
         state = state.copyWith(bookmarkList: bookmarks, isLoading: false);
       },
       onError: (e) {
-        state = state.copyWith(isLoading: false, error: '加载书签失败: $e');
+        state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_bookmark_failed_arg', [e]));
       },
     );
   }
@@ -70,7 +72,7 @@ class BookmarkViewModel extends StateNotifier<BookmarkState> {
       final bookmarkList = await _bookmarkDao.all;
       state = state.copyWith(bookmarkList: bookmarkList, isLoading: false);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '加载失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_failed_arg', [e]));
     }
   }
 
@@ -111,7 +113,7 @@ class BookmarkViewModel extends StateNotifier<BookmarkState> {
     if (state.bookmarkList.isEmpty) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('没有可导出的书签')));
+      ).showSnackBar(SnackBar(content: Text('no_bookmark_to_export'.getString(context))));
       return;
     }
 
@@ -133,12 +135,12 @@ class BookmarkViewModel extends StateNotifier<BookmarkState> {
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('已导出到: ${file.path}')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('exported_to_arg', [file.path]))));
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('导出失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))));
     }
   }
 
@@ -147,7 +149,7 @@ class BookmarkViewModel extends StateNotifier<BookmarkState> {
     if (state.bookmarkList.isEmpty) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('没有可导出的书签')));
+      ).showSnackBar(SnackBar(content: Text('no_bookmark_to_export'.getString(context))));
       return;
     }
 
@@ -174,8 +176,8 @@ class BookmarkViewModel extends StateNotifier<BookmarkState> {
         }
 
         buffer.writeln('#### ${bookmark.chapterName}\n');
-        buffer.writeln('###### 原文\n ${bookmark.bookText}\n');
-        buffer.writeln('###### 摘要\n ${bookmark.content}\n');
+        buffer.writeln('###### ${AppI18n.t("bookmark_original_text")}\n ${bookmark.bookText}\n');
+        buffer.writeln('###### ${AppI18n.t("bookmark_summary")}\n ${bookmark.content}\n');
       }
 
       await file.writeAsString(buffer.toString());
@@ -183,12 +185,12 @@ class BookmarkViewModel extends StateNotifier<BookmarkState> {
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('已导出到: ${file.path}')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('exported_to_arg', [file.path]))));
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('导出失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))));
     }
   }
 
@@ -199,7 +201,7 @@ class BookmarkViewModel extends StateNotifier<BookmarkState> {
       context: context,
       builder: (context) => FilePickerDialog(
         mode: HandleFileContract.dir,
-        title: '选择导出目录',
+        title: 'select_export_dir'.getString(context),
         callback: _BookmarkFilePickerCallback((path) {
           Navigator.pop(context, path);
         }),

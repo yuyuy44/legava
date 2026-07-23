@@ -3,6 +3,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart';
 import 'package:legava_flutter/ui/qrcode/qrcode_result.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'book_source_debug_view_model.dart';
 
 /// 书源调试页面 - 对应原 Android 项目的 BookSourceDebugActivity.kt
@@ -25,7 +26,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
   bool _showHelp = true;
 
   /// checkKeyWord 文本（对应原项目 textMy）
-  String _checkKeyWord = '我的';
+  String _checkKeyWord = AppI18n.t('my');
 
   @override
   void initState() {
@@ -81,7 +82,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
   /// 开始搜索（对应原项目 startSearch Line 182-189）
   void _startSearch(String key) {
     if (key.isEmpty) {
-      key = '我的';
+      key = 'my'.getString(context);
     }
     ref.read(bookSourceDebugProvider.notifier).clearLogs();
     ref.read(bookSourceDebugProvider.notifier).startDebug(
@@ -94,7 +95,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
       error: () {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('未获取到书源')),
+            SnackBar(content: Text('no_book_source_loaded'.getString(context))),
           );
         }
       },
@@ -131,7 +132,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           width: double.maxFinite,
           child: SingleChildScrollView(
             child: SelectableText(
-              content.isEmpty ? '(无数据)' : content,
+              content.isEmpty ? 'no_data_label'.getString(context) : content,
               style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
             ),
           ),
@@ -152,35 +153,35 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('help'.getString(context)),
-        content: const SingleChildScrollView(
+        content: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('书源调试', style: TextStyle(fontWeight: FontWeight.bold)),
+              Text('book_source_debug'.getString(context), style: TextStyle(fontWeight: FontWeight.bold)),
               SizedBox(height: 8),
-              Text('• 调试搜索>>输入关键字，如：'),
-              SelectableText('  系统', style: TextStyle(fontFamily: 'monospace')),
+              Text('debug_search_hint_bullet'.getString(context)),
+              SelectableText('system_demo_label'.getString(context), style: TextStyle(fontFamily: 'monospace')),
               SizedBox(height: 4),
-              Text('• 调试发现>>输入发现URL，如：'),
+              Text('debug_explore_hint_bullet'.getString(context)),
               SelectableText(
-                '  月票榜::https://www.qidian.com/rank/yuepiao?page={{page}}',
+                'yuepiao_demo_url'.getString(context),
                 style: TextStyle(fontFamily: 'monospace'),
               ),
               SizedBox(height: 4),
-              Text('• 调试详情页>>输入详情页URL，如：'),
+              Text('debug_detail_hint_bullet'.getString(context)),
               SelectableText(
                 '  https://m.qidian.com/book/1015609210',
                 style: TextStyle(fontFamily: 'monospace'),
               ),
               SizedBox(height: 4),
-              Text('• 调试目录页>>输入目录页URL，如：'),
+              Text('debug_toc_hint_bullet'.getString(context)),
               SelectableText(
                 '  ++https://www.zhaishuyuan.com/read/30394',
                 style: TextStyle(fontFamily: 'monospace'),
               ),
               SizedBox(height: 4),
-              Text('• 调试正文页>>输入正文页URL，如：'),
+              Text('debug_content_hint_bullet'.getString(context)),
               SelectableText(
                 '  --https://www.zhaishuyuan.com/chapter/30394/20940996',
                 style: TextStyle(fontFamily: 'monospace'),
@@ -215,7 +216,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                '选择发现',
+                'select_explore'.getString(context),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
@@ -268,7 +269,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           onSubmitted: (value) {
             _searchFocusNode.unfocus();
             setState(() => _showHelp = false);
-            _startSearch(value.trim().isEmpty ? '我的' : value.trim());
+            _startSearch(value.trim().isEmpty ? 'my'.getString(context) : value.trim());
           },
         ),
         actions: [
@@ -291,7 +292,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           // 更多菜单（对应原项目 onCompatCreateOptionsMenu）
           PopupMenuButton<String>(
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
-            tooltip: '更多选项',
+            tooltip: 'more_options'.getString(context),
             onSelected: (value) => _onMenuItemSelected(value, state, notifier),
             itemBuilder: (context) => [
               PopupMenuItem(
@@ -347,7 +348,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           // 调试日志列表（对应原项目 RecyclerView + Adapter）
           Expanded(
             child: state.logs.isEmpty
-                ? const Center(child: Text('等待调试...'))
+                ? Center(child: Text('waiting_debug'.getString(context)))
                 : ListView.builder(
                     controller: _scrollController,
                     itemCount: state.logs.length,
@@ -366,7 +367,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
   Widget _buildHelpView(BookSourceDebugState state,
       BookSourceDebugNotifier notifier) {
     // 获取发现分类文本
-    final exploreText = notifier.getExploreKindText() ?? '系统::http://xxx';
+    final exploreText = notifier.getExploreKindText() ?? 'system_demo_url'.getString(context);
     final hasExploreError = exploreText.startsWith('ERROR:');
     final theme = Theme.of(context);
 
@@ -379,7 +380,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
         children: [
           // 调试搜索说明
           Text(
-            '调试搜索>>输入关键字，如：',
+            'debug_search_hint'.getString(context),
             style: TextStyle(
               color: theme.hintColor,
               fontSize: 13,
@@ -403,12 +404,12 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
               ),
               // 系统按钮（对应原项目 textXt）
               _HelpButton(
-                text: '系统',
+                text: 'system_label'.getString(context),
                 onPressed: () {
-                  _searchController.text = '系统';
+                  _searchController.text = 'system_label'.getString(context);
                   _searchFocusNode.unfocus();
                   setState(() => _showHelp = false);
-                  _startSearch('系统');
+                  _startSearch('system_label'.getString(context));
                 },
               ),
             ],
@@ -417,7 +418,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
 
           // 调试发现说明
           Text(
-            '调试发现>>输入发现URL，如：',
+            'debug_explore_hint'.getString(context),
             style: TextStyle(
               color: theme.hintColor,
               fontSize: 13,
@@ -441,7 +442,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
 
           // 调试详情页说明
           Text(
-            '调试详情页>>输入详情页URL，如：',
+            'debug_detail_hint'.getString(context),
             style: TextStyle(
               color: theme.hintColor,
               fontSize: 13,
@@ -465,7 +466,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
 
           // 调试目录页说明
           Text(
-            '调试目录页>>输入目录页URL，如：',
+            'debug_toc_hint'.getString(context),
             style: TextStyle(
               color: theme.hintColor,
               fontSize: 13,
@@ -481,7 +482,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
 
           // 调试正文页说明
           Text(
-            '调试正文页>>输入正文页URL，如：',
+            'debug_content_hint'.getString(context),
             style: TextStyle(
               color: theme.hintColor,
               fontSize: 13,

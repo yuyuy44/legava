@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/entities/rss_read_record.dart';
 import 'package:legava_flutter/ui/rss/article/rss_sort_view_model.dart';
@@ -43,16 +44,21 @@ class _ReadRecordDialogState extends ConsumerState<ReadRecordDialog> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('提醒'),
-        content: Text('是否确认删除？\n${_records.length} 阅读记录'),
+        title: Text('draw'.getString(context)),
+        content: Text(
+          'confirm_delete_with_name'.getString(context).replaceAll(
+            '%s',
+            '${_records.length} ${'read_record'.getString(context)}',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('否'),
+            child: Text('no'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('是'),
+            child: Text('yes'.getString(context)),
           ),
         ],
       ),
@@ -81,7 +87,7 @@ class _ReadRecordDialogState extends ConsumerState<ReadRecordDialog> {
               child: Row(
                 children: [
                   Text(
-                    '阅读记录',
+                    'read_record'.getString(context),
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -93,7 +99,7 @@ class _ReadRecordDialogState extends ConsumerState<ReadRecordDialog> {
                     icon: Icon(Icons.delete, color: Theme.of(context).appBarTheme.foregroundColor),
                     onPressed: _clearAllRecords,
                     // 对齐原项目 R.menu.rss_read_record menu_clear: R.string.clear = "清除"
-                    tooltip: '清除',
+                    tooltip: 'clear'.getString(context),
                   ),
                 ],
               ),
@@ -101,12 +107,12 @@ class _ReadRecordDialogState extends ConsumerState<ReadRecordDialog> {
             // 列表
             Flexible(
               child: _records.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Padding(
-                        padding: EdgeInsets.all(32),
+                        padding: const EdgeInsets.all(32),
                         child: Text(
-                          '暂无阅读记录',
-                          style: TextStyle(fontSize: 16, color: Colors.grey),
+                          'no_read_records'.getString(context),
+                          style: const TextStyle(fontSize: 16, color: Colors.grey),
                         ),
                       ),
                     )

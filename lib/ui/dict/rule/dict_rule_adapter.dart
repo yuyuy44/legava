@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:legava_flutter/data/entities/dict_rule.dart';
 import 'package:legava_flutter/ui/widget/recycler/drag_select_touch_helper.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 
 /// 词典规则适配器回调接口
 abstract class DictRuleAdapterCallback {
@@ -39,7 +40,7 @@ class _DictRuleAdapterState extends State<DictRuleAdapter> {
   @override
   Widget build(BuildContext context) {
     if (widget.rules.isEmpty) {
-      return const Center(child: Text('暂无词典规则'));
+      return Center(child: Text('no_dict_rule'.getString(context)));
     }
 
     // 使用 DragSelectReorderableListView（方案 A 实现）
@@ -186,7 +187,7 @@ class _DictRuleItem extends StatelessWidget {
               IconButton(
                 icon: const Icon(Icons.edit, size: 20),
                 onPressed: onEdit,
-                tooltip: '编辑',
+                tooltip: 'edit'.getString(context),
                 padding: const EdgeInsets.all(6.0),
                 constraints:
                     const BoxConstraints(minWidth: 36.0, minHeight: 36.0),
@@ -195,7 +196,7 @@ class _DictRuleItem extends StatelessWidget {
               IconButton(
                 icon: const Icon(Icons.delete_outline, size: 20),
                 onPressed: onDelete,
-                tooltip: '删除',
+                tooltip: 'action_del'.getString(context),
                 padding: const EdgeInsets.all(6.0),
                 constraints:
                     const BoxConstraints(minWidth: 36.0, minHeight: 36.0),

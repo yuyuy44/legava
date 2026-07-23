@@ -1,4 +1,5 @@
 import 'package:json_annotation/json_annotation.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../../utils/json_utils.dart';
 
 part 'book_group.g.dart';
@@ -82,17 +83,17 @@ class BookGroup {
   String getManageName() {
     switch (groupId) {
       case idAll:
-        return '$groupName(全部)';
+        return '$groupName(${AppI18n.t('all')})';
       case idAudio:
-        return '$groupName(音频)';
+        return '$groupName(${AppI18n.t('audio')})';
       case idLocal:
-        return '$groupName(本地)';
+        return '$groupName(${AppI18n.t('local')})';
       case idNetNone:
-        return '$groupName(网络未分组)';
+        return '$groupName(${AppI18n.t('net_no_group')})';
       case idLocalNone:
-        return '$groupName(本地未分组)';
+        return '$groupName(${AppI18n.t('local_no_group')})';
       case idError:
-        return '$groupName(更新失败)';
+        return '$groupName(${AppI18n.t('update_book_fail')})';
       default:
         return groupName;
     }

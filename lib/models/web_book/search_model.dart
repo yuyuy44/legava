@@ -10,6 +10,7 @@ import '../../data/entities/search_book.dart';
 import '../../data/app_database.dart'; // appDb
 import '../../exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
 import '../../helpers/config/app_config.dart'; // AppConfig
+import '../../utils/app_i18n.dart'; // AppI18n
 import '../debug.dart'; // Debug
 import 'web_book.dart'; // WebBook
 
@@ -183,7 +184,7 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
 
       // 检查书源是否为空（对应原项目 Line 64-67）
       if (sources.isEmpty) {
-        onSearchCancel?.call(NoStackTraceException('启用书源为空'));
+        onSearchCancel?.call(NoStackTraceException(AppI18n.t('no_enabled_source')));
         return;
       }
     }
@@ -268,7 +269,7 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
       Debug.log(msg: '书源搜索出错\n$e');
       state = state.copyWith(
         status: SearchStatus.error,
-        error: '搜索失败: $e',
+        error: AppI18n.tFormat('search_failed_arg', [e]),
         hasMore: false,
       );
     } finally {

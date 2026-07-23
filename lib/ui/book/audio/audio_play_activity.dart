@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:legava_flutter/models/audio_play.dart';
@@ -15,6 +16,7 @@ import 'package:legava_flutter/ui/book/source/edit/book_source_edit_activity.dar
 import 'package:legava_flutter/ui/book/toc/toc_activity.dart';
 import 'package:legava_flutter/ui/book/audio/audio_play_view_model.dart';
 import 'package:legava_flutter/ui/app_router.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/event_bus_extensions.dart';
 import '../changesource/change_book_source_dialog.dart'; // ChangeSourceDialog
 
@@ -226,12 +228,12 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(audioState.currentChapter?.title ?? '音频播放'),
+          title: Text(audioState.currentChapter?.title ?? 'audio_play'.getString(context)),
           actions: [
             // 换源按钮（对应原项目 menu_change_source，showAsAction="always"）
             IconButton(
               icon: const Icon(Icons.swap_horiz),
-              tooltip: '换源',
+              tooltip: 'change_origin'.getString(context),
               onPressed: () => _changeSource(),
             ),
             PopupMenuButton<String>(
@@ -245,7 +247,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                       children: [
                         const Icon(Icons.login),
                         const SizedBox(width: 8),
-                        const Text('登录源'),
+                        Text('login_source'.getString(context)),
                       ],
                     ),
                   ),
@@ -256,7 +258,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                     children: [
                       const Icon(Icons.content_copy),
                       const SizedBox(width: 8),
-                      const Text('复制播放地址'),
+                      Text('copy_play_url'.getString(context)),
                     ],
                   ),
                 ),
@@ -267,7 +269,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                     children: [
                       const Icon(Icons.edit),
                       const SizedBox(width: 8),
-                      const Text('编辑书源'),
+                      Text('edit_book_source'.getString(context)),
                     ],
                   ),
                 ),
@@ -282,7 +284,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                             : Icons.check_box_outline_blank,
                       ),
                       const SizedBox(width: 8),
-                      const Text('保持唤醒'),
+                      Text('keep_awake'.getString(context)),
                     ],
                   ),
                 ),
@@ -293,7 +295,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                     children: [
                       const Icon(Icons.article),
                       const SizedBox(width: 8),
-                      const Text('日志'),
+                      Text('log'.getString(context)),
                     ],
                   ),
                 ),
@@ -378,7 +380,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                       children: [
                         // 章节标题
                         Text(
-                          audioState.currentChapter?.title ?? '未知章节',
+                          audioState.currentChapter?.title ?? 'unknown_chapter'.getString(context),
                           style: Theme.of(context).textTheme.titleLarge,
                           textAlign: TextAlign.center,
                         ),
@@ -550,7 +552,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                             // 定时关闭（对应原项目 ivTimer）
                             IconButton(
                               icon: const Icon(Icons.timer),
-                              tooltip: '定时关闭',
+                              tooltip: 'timer_off'.getString(context),
                               onPressed: () {
                                 _showTimerDialog();
                               },
@@ -558,7 +560,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                             // 快退/减速（对应原项目 ivFastRewind）
                             IconButton(
                               icon: const Icon(Icons.fast_rewind),
-                              tooltip: '减速',
+                              tooltip: 'slow_down'.getString(context),
                               onPressed: () {
                                 ref.read(audioPlayProvider.notifier).adjustSpeed(-0.1);
                               },
@@ -571,7 +573,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                             // 快进/加速（对应原项目 ivFastForward）
                             IconButton(
                               icon: const Icon(Icons.fast_forward),
-                              tooltip: '加速',
+                              tooltip: 'speed_up'.getString(context),
                               onPressed: () {
                                 ref.read(audioPlayProvider.notifier).adjustSpeed(0.1);
                               },
@@ -579,7 +581,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                             // 章节导航（对应原项目 ivChapter）
                             IconButton(
                               icon: const Icon(Icons.list),
-                              tooltip: '章节列表',
+                              tooltip: 'chapter_list'.getString(context),
                               onPressed: () {
                                 _openToc();
                               },
@@ -638,13 +640,13 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
           if (mounted) {
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(const SnackBar(content: Text('已复制播放地址')));
+            ).showSnackBar(SnackBar(content: Text('copied_play_url'.getString(context))));
           }
         } else {
           if (mounted) {
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(const SnackBar(content: Text('暂无播放地址')));
+            ).showSnackBar(SnackBar(content: Text('no_play_url'.getString(context))));
           }
         }
         break;
@@ -723,8 +725,8 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('加入书架'),
-        content: Text('是否将《${book.name}》加入书架？'),
+        title: Text('add_to_bookshelf'.getString(context)),
+        content: Text(AppI18n.tFormat('add_to_bookshelf_confirm_arg', [book.name])),
         actions: [
           // 不加入（对应原项目 noButton -> viewModel.removeFromBookshelf { super.finish() }）
           TextButton(
@@ -735,7 +737,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                 Navigator.of(context).pop();
               }
             },
-            child: const Text('不加入'),
+            child: Text('not_add'.getString(context)),
           ),
           // 加入书架（对应原项目 okButton -> book.removeType(notShelf); book.save(); inBookshelf=true）
           TextButton(
@@ -748,7 +750,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                 setState(() {});
               }
             },
-            child: const Text('加入'),
+            child: Text('add'.getString(context)),
           ),
         ],
       ),
@@ -790,12 +792,12 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
       builder: (context) => StatefulBuilder(
         builder: (context, setState) {
           return AlertDialog(
-            title: const Text('定时关闭'),
+            title: Text('timer_off'.getString(context)),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '$minutes 分钟',
+                  AppI18n.tFormat('minutes_arg', [minutes]),
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 // 对应原项目 TimerSliderPopup 的 SeekBar，max = 180
@@ -817,7 +819,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('关闭'),
+                child: Text('close'.getString(context)),
               ),
             ],
           );
@@ -833,7 +835,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
     if (audioState.book == null) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('书籍信息不存在')));
+      ).showSnackBar(SnackBar(content: Text('book_info_not_exist'.getString(context))));
       return;
     }
 

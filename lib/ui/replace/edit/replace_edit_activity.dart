@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/entities/replace_rule.dart';
 import 'package:legava_flutter/ui/widget/dialog/text_dialog.dart';
 import 'package:legava_flutter/ui/widget/keyboard/keyboard_tool_pop.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'replace_edit_view_model.dart';
 
 /// 编辑替换规则页面
@@ -97,7 +99,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('替换规则编辑'),
+        title: Text('replace_rule_edit'.getString(context)),
         actions: [
           // 保存按钮（对应原项目 menu_save, showAsAction="always"）
           IconButton(
@@ -107,13 +109,13 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
           PopupMenuButton<String>(
             onSelected: _onMenuSelected,
             itemBuilder: (context) => [
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'copy',
-                child: Text('复制规则'),
+                child: Text('copy_rule_label'.getString(context)),
               ), // 对应原项目 menu_copy_rule
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'paste',
-                child: Text('粘贴规则'),
+                child: Text('paste_rule'.getString(context)),
               ), // 对应原项目 menu_paste_rule
             ],
           ),
@@ -129,12 +131,12 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
                 children: [
             TextFormField(
               controller: _nameController,
-              decoration: const InputDecoration(
-                labelText: '替换规则摘要',
+              decoration: InputDecoration(
+                labelText: 'replace_rule_summary_label'.getString(context),
               ),
               validator: (value) {
                 if (value == null || value.isEmpty) {
-                  return '请输入名称';
+                  return 'please_input_name'.getString(context);
                 }
                 return null;
               },
@@ -142,19 +144,19 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
             const SizedBox(height: 16),
             TextFormField(
               controller: _groupController,
-              decoration: const InputDecoration(
-                labelText: '分组',
+              decoration: InputDecoration(
+                labelText: 'group'.getString(context),
               ),
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _patternController,
-              decoration: const InputDecoration(
-                labelText: '替换规则',
+              decoration: InputDecoration(
+                labelText: 'replace_rule'.getString(context),
               ),
               validator: (value) {
                 if (value == null || value.isEmpty) {
-                  return '请输入替换规则';
+                  return 'please_input_replace_rule'.getString(context);
                 }
                 return null;
               },
@@ -171,12 +173,12 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
                     });
                   },
                 ),
-                const Text('使用正则表达式'),
+                Text('use_regex'.getString(context)),
                 const SizedBox(width: 8),
                 // 对应原项目 iv_help 帮助图标
                 IconButton(
                   icon: const Icon(Icons.help_outline, size: 20),
-                  tooltip: '正则帮助',
+                  tooltip: 'regex_help'.getString(context),
                   onPressed: () => _showRegexHelp(),
                 ),
               ],
@@ -184,8 +186,8 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
             const SizedBox(height: 16),
             TextFormField(
               controller: _replacementController,
-              decoration: const InputDecoration(
-                labelText: '替换为',
+              decoration: InputDecoration(
+                labelText: 'replace_to'.getString(context),
               ),
             ),
             const SizedBox(height: 16),
@@ -200,7 +202,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
                     });
                   },
                 ),
-                const Text('作用于标题'),
+                Text('scope_title'.getString(context)),
                 const SizedBox(width: 16),
                 Checkbox(
                   value: _scopeContent,
@@ -210,28 +212,28 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
                     });
                   },
                 ),
-                const Text('作用于正文'),
+                Text('scope_content'.getString(context)),
               ],
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _scopeController,
-              decoration: const InputDecoration(
-                labelText: '替换范围，选填书名或者书源 URL',
+              decoration: InputDecoration(
+                labelText: 'replace_scope'.getString(context),
               ),
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _excludeScopeController,
-              decoration: const InputDecoration(
-                labelText: '排除范围，选填书名或者书源 URL',
+              decoration: InputDecoration(
+                labelText: 'replace_exclude_scope'.getString(context),
               ),
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _timeoutController,
-              decoration: const InputDecoration(
-                labelText: '超时毫秒数',
+              decoration: InputDecoration(
+                labelText: 'timeout_millisecond'.getString(context),
               ),
               keyboardType: TextInputType.number,
             ),
@@ -301,7 +303,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
           if (!mounted) return;
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('没有可复制的规则')));
+          ).showSnackBar(SnackBar(content: Text('no_rule_to_copy'.getString(context))));
           return;
         }
 
@@ -312,7 +314,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('复制成功')));
+        ).showSnackBar(SnackBar(content: Text('copy_success'.getString(context))));
         break;
 
       case 'paste':
@@ -325,7 +327,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
         if (clipboardText == null || clipboardText.isEmpty) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('剪贴板为空')));
+          ).showSnackBar(SnackBar(content: Text('clipboard_empty'.getString(context))));
           return;
         }
 
@@ -345,7 +347,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
         } else {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('粘贴成功')));
+          ).showSnackBar(SnackBar(content: Text('paste_success'.getString(context))));
         }
         break;
     }
@@ -361,7 +363,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
         showDialog(
           context: context,
           builder: (context) => TextDialog(
-            title: '正则帮助',
+            title: 'regex_help'.getString(context),
             content: mdText,
             mode: TextDialogMode.md,
           ),
@@ -371,7 +373,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('加载帮助文件失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))));
     }
   }
 
@@ -381,7 +383,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
   @override
   List<KeyboardHelpAction> helpActions() {
     return [
-      const KeyboardHelpAction(label: '正则教程', value: 'regexHelp'),
+      KeyboardHelpAction(label: 'help_action_regex_tutorial'.getString(context), value: 'regexHelp'),
     ];
   }
 

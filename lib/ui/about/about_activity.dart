@@ -17,12 +17,14 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../../helpers/config/app_config.dart';
 import '../../helpers/config/theme_config.dart';
 import '../../helpers/crash_handler.dart';
@@ -41,11 +43,12 @@ class AboutActivity extends StatefulWidget {
 }
 
 class _AboutActivityState extends State<AboutActivity> {
-  String _versionName = '加载中...';
+  String _versionName = '';
 
   @override
   void initState() {
     super.initState();
+    _versionName = AppI18n.t('loading_dots');
     _loadVersionInfo();
   }
 
@@ -69,12 +72,12 @@ class _AboutActivityState extends State<AboutActivity> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('关于'),
+        title: Text('about'.getString(context)),
         actions: [
           // 分享菜单（对应原项目 about.xml menu_share_it，showAsAction="always"）
           IconButton(
             icon: const Icon(Icons.share),
-            tooltip: '分享',
+            tooltip: 'share'.getString(context),
             onPressed: () {
               _shareApp(context);
             },
@@ -82,7 +85,7 @@ class _AboutActivityState extends State<AboutActivity> {
           // 评分菜单（对应原项目 about.xml menu_scoring，showAsAction="always"）
           IconButton(
             icon: const Icon(Icons.star),
-            tooltip: '评分',
+            tooltip: 'scoring'.getString(context),
             onPressed: () {
               _openStoreRating(context);
             },
@@ -98,40 +101,42 @@ class _AboutActivityState extends State<AboutActivity> {
           // 顶层列表项（对应原项目 about.xml 中 PreferenceCategory 外的项，iconSpaceReserved=false）
           _buildListAdapter(
             context,
-            title: '贡献者',
-            subtitle: '查看贡献者列表',
+            title: 'contributors'.getString(context),
+            subtitle: 'view_contributors_list'.getString(context),
             onTap: () => _openContributorsUrl(context),
           ),
           const Divider(height: 1),
           _buildListAdapter(
             context,
-            title: '更新日志',
-            subtitle: '版本 ${_getVersionName()}',
+            title: 'update_log'.getString(context),
+            subtitle: AppI18n.tFormat('version_name', [_getVersionName()]),
             onTap: () => _showUpdateLog(context),
           ),
           const Divider(height: 1),
           _buildListAdapter(
             context,
-            title: '检查更新',
+            title: 'check_update'.getString(context),
             onTap: () => _checkUpdate(context),
           ),
 
           // "其他"分组（对应原项目 PreferenceCategory "other"）
-          _buildSection(context, '其他', [
+          _buildSection(context, 'other'.getString(context), [
             _buildListAdapter(
               context,
-              title: '崩溃日志',
+              title: 'crash_log'.getString(context),
               onTap: () => _showCrashLogs(context),
             ),
             _buildListAdapter(
               context,
-              title: '保存日志',
+              title: 'save_log'.getString(context),
               onTap: () => _saveLog(context),
             ),
             _buildListAdapter(
               context,
-              title: '创建堆转储',
-              subtitle: Platform.isAndroid ? null : '仅支持 Android 平台',
+              title: 'create_heap_dump'.getString(context),
+              subtitle: Platform.isAndroid
+                  ? null
+                  : 'only_support_android'.getString(context),
               enabled: Platform.isAndroid,
               onTap: () {
                 if (Platform.isAndroid) {
@@ -141,38 +146,41 @@ class _AboutActivityState extends State<AboutActivity> {
             ),
             _buildListAdapter(
               context,
-              title: '隐私政策',
+              title: 'privacy_policy'.getString(context),
               onTap: () => _showMarkdownFile(
                 context,
-                '隐私政策',
+                'privacy_policy'.getString(context),
                 'assets/docs/privacyPolicy.md',
               ),
             ),
             _buildListAdapter(
               context,
-              title: '许可证',
-              onTap: () =>
-                  _showMarkdownFile(context, '许可证', 'assets/docs/LICENSE.md'),
+              title: 'license'.getString(context),
+              onTap: () => _showMarkdownFile(
+                context,
+                'license'.getString(context),
+                'assets/docs/LICENSE.md',
+              ),
             ),
             _buildListAdapter(
               context,
-              title: '免责声明',
+              title: 'disclaimer'.getString(context),
               onTap: () => _showMarkdownFile(
                 context,
-                '免责声明',
+                'disclaimer'.getString(context),
                 'assets/docs/disclaimer.md',
               ),
             ),
           ]),
 
-          _buildSection(context, '联系', [
+          _buildSection(context, 'contact'.getString(context), [
             // 联系开发者（平台特定）
             _buildListAdapter(
               context,
-              title: '联系开发者',
+              title: 'contact_developer'.getString(context),
               subtitle: Platform.isAndroid || Platform.isIOS
-                  ? '点击发送邮件'
-                  : '仅支持移动平台',
+                  ? 'click_to_send_email'.getString(context)
+                  : 'only_support_mobile'.getString(context),
               enabled: Platform.isAndroid || Platform.isIOS,
               onTap: () {
                 if (Platform.isAndroid || Platform.isIOS) {
@@ -185,9 +193,9 @@ class _AboutActivityState extends State<AboutActivity> {
             // TODO: 原作者信息已清除，新项目所有者可在此配置自己的公众号名称
             _buildListAdapter(
               context,
-              title: '关注公众号',
-              subtitle: '公众号: 暂未配置',
-              highlightSubstring: '暂未配置',
+              title: 'follow_official_account'.getString(context),
+              subtitle: 'official_account_not_configured'.getString(context),
+              highlightSubstring: 'not_configured'.getString(context),
               onTap: () => _copyWeChatId(context),
             ),
           ]),
@@ -208,18 +216,21 @@ class _AboutActivityState extends State<AboutActivity> {
           children: [
             const Icon(Icons.menu_book, size: 64, color: Colors.green),
             const SizedBox(height: 16),
-            const Text(
-              '开源阅读',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            Text(
+              'app_name'.getString(context),
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
-              '版本 ${_getVersionName()}',
+              AppI18n.tFormat('version_name', [_getVersionName()]),
               style: TextStyle(fontSize: 14, color: Colors.grey[600]),
             ),
             const SizedBox(height: 8),
             Text(
-              '一个自由定制的阅读软件',
+              'app_description_short'.getString(context),
               style: TextStyle(fontSize: 14, color: Colors.grey[600]),
             ),
           ],
@@ -350,7 +361,11 @@ class _AboutActivityState extends State<AboutActivity> {
 
   /// 显示更新日志
   Future<void> _showUpdateLog(BuildContext context) async {
-    await _showMarkdownFile(context, '更新日志', 'assets/docs/updateLog.md');
+    await _showMarkdownFile(
+      context,
+      'update_log'.getString(context),
+      'assets/docs/updateLog.md',
+    );
   }
 
   /// 检查更新
@@ -361,12 +376,12 @@ class _AboutActivityState extends State<AboutActivity> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => const AlertDialog(
+      builder: (context) => AlertDialog(
         content: Row(
           children: [
-            CircularProgressIndicator(),
-            SizedBox(width: 16),
-            Text('正在检查更新...'),
+            const CircularProgressIndicator(),
+            const SizedBox(width: 16),
+            Text('checking_update'.getString(context)),
           ],
         ),
       ),
@@ -377,7 +392,7 @@ class _AboutActivityState extends State<AboutActivity> {
       if (gitHubUpdate == null) {
         if (!mounted) return;
         Navigator.of(context).pop();
-        _showToast(context, '当前已是最新版本');
+        _showToast(context, 'is_latest_version'.getString(context));
         return;
       }
 
@@ -399,9 +414,12 @@ class _AboutActivityState extends State<AboutActivity> {
 
       final msg = e.toString();
       if (msg.contains('已是最新版本')) {
-        _showToast(context, '当前已是最新版本');
+        _showToast(context, 'is_latest_version'.getString(context));
       } else {
-        _showToast(context, '检查更新失败: $msg');
+        _showToast(
+          context,
+          AppI18n.tFormat('check_update_failed_format', [msg]),
+        );
       }
     }
   }
@@ -412,7 +430,7 @@ class _AboutActivityState extends State<AboutActivity> {
     const url = '';
     if (url.isEmpty) {
       if (context.mounted) {
-        _showToast(context, '暂未配置贡献者链接');
+        _showToast(context, 'contributors_link_not_configured'.getString(context));
       }
       return;
     }
@@ -422,7 +440,7 @@ class _AboutActivityState extends State<AboutActivity> {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else {
       if (context.mounted) {
-        _showToast(context, '无法打开链接');
+        _showToast(context, 'cannot_open_link'.getString(context));
       }
     }
   }
@@ -460,7 +478,7 @@ class _AboutActivityState extends State<AboutActivity> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('关闭'),
+              child: Text('close'.getString(context)),
             ),
           ],
         ),
@@ -472,12 +490,17 @@ class _AboutActivityState extends State<AboutActivity> {
           builder: (context) => AlertDialog(
             title: Text(title),
             content: SingleChildScrollView(
-              child: Text('加载失败: $e\n\n文件路径: $assetPath'),
+              child: Text(
+                AppI18n.tFormat('load_failed_with_path_format', [
+                  e,
+                  assetPath,
+                ]),
+              ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('关闭'),
+                child: Text('close'.getString(context)),
               ),
             ],
           ),
@@ -498,12 +521,12 @@ class _AboutActivityState extends State<AboutActivity> {
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (context) => const AlertDialog(
+        builder: (context) => AlertDialog(
           content: Row(
             children: [
-              CircularProgressIndicator(),
-              SizedBox(width: 16),
-              Text('正在保存日志...'),
+              const CircularProgressIndicator(),
+              const SizedBox(width: 16),
+              Text('saving_log'.getString(context)),
             ],
           ),
         ),
@@ -515,13 +538,16 @@ class _AboutActivityState extends State<AboutActivity> {
       // 关闭加载对话框
       if (context.mounted) {
         Navigator.pop(context);
-        _showToast(context, '日志已保存到备份目录');
+        _showToast(context, 'log_saved_to_backup'.getString(context));
       }
     } catch (e) {
       // 关闭加载对话框
       if (context.mounted) {
         Navigator.pop(context);
-        _showToast(context, '保存日志失败: $e');
+        _showToast(
+          context,
+          AppI18n.tFormat('save_log_failed_format', [e]),
+        );
       }
     }
   }
@@ -529,7 +555,7 @@ class _AboutActivityState extends State<AboutActivity> {
   /// 创建堆转储（Android 特定）
   Future<void> _createHeapDump(BuildContext context) async {
     if (!Platform.isAndroid) {
-      _showToast(context, '堆转储功能仅支持 Android 平台');
+      _showToast(context, 'heap_dump_only_android'.getString(context));
       return;
     }
 
@@ -538,12 +564,12 @@ class _AboutActivityState extends State<AboutActivity> {
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (context) => const AlertDialog(
+        builder: (context) => AlertDialog(
           content: Row(
             children: [
-              CircularProgressIndicator(),
-              SizedBox(width: 16),
-              Text('正在创建堆转储...'),
+              const CircularProgressIndicator(),
+              const SizedBox(width: 16),
+              Text('creating_heap_dump'.getString(context)),
             ],
           ),
         ),
@@ -555,13 +581,16 @@ class _AboutActivityState extends State<AboutActivity> {
       // 关闭加载对话框
       if (context.mounted) {
         Navigator.pop(context);
-        _showToast(context, '堆转储已创建');
+        _showToast(context, 'heap_dump_created'.getString(context));
       }
     } catch (e) {
       // 关闭加载对话框
       if (context.mounted) {
         Navigator.pop(context);
-        _showToast(context, '创建堆转储失败: $e');
+        _showToast(
+          context,
+          AppI18n.tFormat('creating_heap_dump_failed_format', [e]),
+        );
       }
     }
   }
@@ -581,7 +610,7 @@ class _AboutActivityState extends State<AboutActivity> {
         url = 'https://apps.apple.com/app/id$packageName?action=write-review';
       } else {
         if (context.mounted) {
-          _showToast(context, '评分功能仅支持移动平台');
+          _showToast(context, 'rating_only_mobile'.getString(context));
         }
         return;
       }
@@ -591,12 +620,15 @@ class _AboutActivityState extends State<AboutActivity> {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
         if (context.mounted) {
-          _showToast(context, '无法打开应用商店');
+          _showToast(context, 'cannot_open_app_store'.getString(context));
         }
       }
     } catch (e) {
       if (context.mounted) {
-        _showToast(context, '打开评分页面失败: $e');
+        _showToast(
+          context,
+          AppI18n.tFormat('open_rating_failed_format', [e]),
+        );
       }
     }
   }
@@ -607,18 +639,18 @@ class _AboutActivityState extends State<AboutActivity> {
     const email = '';
     if (email.isEmpty) {
       if (context.mounted) {
-        _showToast(context, '暂未配置反馈邮箱');
+        _showToast(context, 'feedback_email_not_configured'.getString(context));
       }
       return;
     }
-    const subject = '新阅反馈';
+    final subject = AppI18n.t('feedback_subject');
     final body =
         '''
-设备信息:
-- 平台: ${Platform.operatingSystem}
-- 版本: $_versionName
+${AppI18n.t('device_info_label')}
+- ${AppI18n.t('platform_label')}: ${Platform.operatingSystem}
+- ${AppI18n.t('version')}: $_versionName
 
-问题描述:
+${AppI18n.t('problem_description_label')}
 
 ''';
 
@@ -633,12 +665,15 @@ class _AboutActivityState extends State<AboutActivity> {
         await launchUrl(uri);
       } else {
         if (context.mounted) {
-          _showToast(context, '无法打开邮件客户端');
+          _showToast(context, 'cannot_open_email_client'.getString(context));
         }
       }
     } catch (e) {
       if (context.mounted) {
-        _showToast(context, '发送邮件失败: $e');
+        _showToast(
+          context,
+          AppI18n.tFormat('send_email_failed_format', [e]),
+        );
       }
     }
   }
@@ -650,7 +685,7 @@ class _AboutActivityState extends State<AboutActivity> {
 
     if (wechatId.isEmpty) {
       if (context.mounted) {
-        _showToast(context, '暂未配置公众号');
+        _showToast(context, 'official_account_not_set'.getString(context));
       }
       return;
     }
@@ -659,7 +694,10 @@ class _AboutActivityState extends State<AboutActivity> {
     Clipboard.setData(ClipboardData(text: wechatId));
 
     if (context.mounted) {
-      _showToast(context, '已复制微信号: $wechatId');
+      _showToast(
+        context,
+        AppI18n.tFormat('wechat_id_copied_format', [wechatId]),
+      );
     }
   }
 
@@ -672,13 +710,13 @@ class _AboutActivityState extends State<AboutActivity> {
 
       // 分享文本
       final params = ShareParams(
-        text: '推荐你使用 $appName v$version - 一个自由定制的阅读软件',
-        subject: '新阅推荐',
+        text: AppI18n.tFormat('share_app_text_format', [appName, version]),
+        subject: AppI18n.t('share_app_subject'),
       );
       await SharePlus.instance.share(params);
     } catch (e) {
       if (context.mounted) {
-        _showToast(context, '分享失败: $e');
+        _showToast(context, AppI18n.tFormat('share_failed_arg', [e]));
       }
     }
   }
@@ -900,7 +938,7 @@ class _AboutActivityState extends State<AboutActivity> {
         await logcatFile.writeAsString(result.stdout as String);
       } else {
         // 其他平台：创建空文件或写入提示信息（跨平台兼容）
-        await logcatFile.writeAsString('Logcat 仅在 Android 平台可用\n');
+        await logcatFile.writeAsString('${AppI18n.t('logcat_only_android')}\n');
       }
     } catch (e) {
       AppLog().put('保存 Logcat 失败\n$e', error: e);

@@ -4,6 +4,8 @@ import 'toc_view_model.dart';
 import 'bookmark_adapter.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/bookmark.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 
 /// 书签片段 - 对应原 Android 项目的 BookmarkFragment.kt
 class BookmarkFragment extends ConsumerStatefulWidget {
@@ -63,7 +65,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('加载书签失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_bookmark_failed_arg', [e]))));
     }
   }
 
@@ -99,22 +101,22 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
       final searchKey = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('搜索书签'),
+          title: Text('search_bookmark'.getString(context)),
           content: TextField(
             controller: controller,
-            decoration: const InputDecoration(
-              hintText: '输入搜索关键词',
+            decoration: InputDecoration(
+              hintText: 'input_search_keyword'.getString(context),
               border: OutlineInputBorder(),
             ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, null),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, controller.text),
-              child: const Text('搜索'),
+              child: Text('action_search'.getString(context)),
             ),
           ],
         ),
@@ -147,7 +149,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
               children: [
                 // 标题栏
                 AppBar(
-                  title: const Text('编辑书签'),
+                  title: Text('edit_bookmark'.getString(context)),
                   automaticallyImplyLeading: false,
                   actions: [
                     IconButton(
@@ -171,7 +173,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
                           if (!context.mounted) return;
                           ScaffoldMessenger.of(
                             context,
-                          ).showSnackBar(SnackBar(content: Text('保存失败: $e')));
+                          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('save_failed', [e]))));
                         }
                       },
                     ),
@@ -194,8 +196,8 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
                         // 书签文本
                         TextField(
                           controller: bookTextController,
-                          decoration: const InputDecoration(
-                            labelText: '书签文本',
+                          decoration: InputDecoration(
+                            labelText: 'bookmark_text'.getString(context),
                             border: OutlineInputBorder(),
                           ),
                           maxLines: 3,
@@ -204,8 +206,8 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
                         // 书签内容
                         TextField(
                           controller: contentController,
-                          decoration: const InputDecoration(
-                            labelText: '书签内容',
+                          decoration: InputDecoration(
+                            labelText: 'bookmark_content'.getString(context),
                             border: OutlineInputBorder(),
                           ),
                           maxLines: 5,
@@ -235,11 +237,11 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
                             if (!context.mounted) return;
                             ScaffoldMessenger.of(
                               context,
-                            ).showSnackBar(SnackBar(content: Text('删除失败: $e')));
+                            ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('delete_failed', [e]))));
                           }
                         },
                         icon: const Icon(Icons.delete),
-                        label: const Text('删除'),
+                        label: Text('action_del'.getString(context)),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.red,
                           foregroundColor: Colors.white,
@@ -248,7 +250,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
                       // 取消按钮
                       TextButton(
                         onPressed: () => Navigator.pop(context),
-                        child: const Text('取消'),
+                        child: Text('cancel'.getString(context)),
                       ),
                     ],
                   ),
@@ -278,13 +280,13 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
           children: [
             const Icon(Icons.bookmark_border, size: 64, color: Colors.grey),
             const SizedBox(height: 16),
-            Text('暂无书签', style: Theme.of(context).textTheme.titleMedium),
+            Text('no_bookmark'.getString(context), style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             // 搜索按钮
             TextButton.icon(
               onPressed: _showSearchDialog,
               icon: const Icon(Icons.search),
-              label: const Text('搜索书签'),
+              label: Text('search_bookmark'.getString(context)),
             ),
           ],
         ),
@@ -301,7 +303,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
               Expanded(
                 child: TextField(
                   decoration: InputDecoration(
-                    hintText: '搜索书签',
+                    hintText: 'search_bookmark'.getString(context),
                     prefixIcon: const Icon(Icons.search),
                     suffixIcon: _searchKey != null
                         ? IconButton(

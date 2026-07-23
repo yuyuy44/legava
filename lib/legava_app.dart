@@ -84,7 +84,7 @@ class _LegavaAppState extends State<LegavaApp> {
           valueListenable: AppConfig.instance.themeNotifier,
           builder: (context, _, _) {
             return MaterialApp.router(
-              title: '新阅',
+              title: AppI18n.t('app_name'),
               debugShowCheckedModeBanner: false,
               routerConfig: appRouter,
               theme: ThemeAdapter.lightTheme,

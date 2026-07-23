@@ -11,6 +11,7 @@ import 'package:legava_flutter/helpers/book/book_content.dart'; // BookContent
 import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava_flutter/helpers/config/read_book_config.dart';
 import 'package:legava_flutter/models/image_provider.dart'; // ImageProviderManager
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/font_loader_service.dart'; // FontLoaderService
 import 'package:legava_flutter/utils/system_utils.dart'; // SystemUtils
 
@@ -385,7 +386,7 @@ class ChapterProvider {
 
     if (paddingLeft >= visibleRight || paddingTop >= visibleBottom) {
       // 对应原项目 AppLog.put("边距设置过大，请重新设置", toast = true)
-      AppLog().put('边距设置过大，请重新设置', toast: true);
+      AppLog().put(AppI18n.t('padding_too_large'), toast: true);
       setFallbackLayout();
     }
   }
@@ -977,7 +978,7 @@ class ChapterProvider {
           textPage.height = durY;
         }
         textPage.text = stringBuilder.toString().isEmpty
-            ? '本页无文字内容'
+            ? AppI18n.t('no_text_in_page')
             : stringBuilder.toString();
         stringBuilder.clear();
         textPages.add(TextPage());
@@ -1015,7 +1016,7 @@ class ChapterProvider {
               textPage.leftLineSize = textPage.lines.length;
             }
             textPage.text = stringBuilder.toString().isEmpty
-                ? '本页无文字内容'
+                ? AppI18n.t('no_text_in_page')
                 : stringBuilder.toString();
             stringBuilder.clear();
             textPages.add(TextPage());
@@ -1055,7 +1056,7 @@ class ChapterProvider {
               textPage.leftLineSize = textPage.lines.length;
             }
             textPage.text = stringBuilder.toString().isEmpty
-                ? '本页无文字内容'
+                ? AppI18n.t('no_text_in_page')
                 : stringBuilder.toString();
             stringBuilder.clear();
             textPages.add(TextPage());

@@ -2,10 +2,12 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/models/check_source.dart';
 import 'package:legava_flutter/constants/prefer_key.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 书源检测配置对话框
 class CheckSourceConfigDialog extends ConsumerStatefulWidget {
@@ -46,7 +48,7 @@ class _CheckSourceConfigDialogState
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('书源检测配置'),
+      title: Text('book_source_check_config'.getString(context)),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -55,16 +57,16 @@ class _CheckSourceConfigDialogState
             TextField(
               controller: _timeoutController,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: '超时时间（秒）',
-                hintText: '请输入超时时间',
+              decoration: InputDecoration(
+                labelText: 'timeout_seconds'.getString(context),
+                hintText: 'please_input_timeout'.getString(context),
               ),
             ),
             const SizedBox(height: 16),
 
             // 检测选项
             CheckboxListTile(
-              title: const Text('检测搜索'),
+              title: Text('check_search'.getString(context)),
               value: _checkSearch,
               onChanged: (value) {
                 setState(() {
@@ -77,7 +79,7 @@ class _CheckSourceConfigDialogState
               },
             ),
             CheckboxListTile(
-              title: const Text('检测发现'),
+              title: Text('check_discovery'.getString(context)),
               value: _checkDiscovery,
               onChanged: (value) {
                 setState(() {
@@ -90,7 +92,7 @@ class _CheckSourceConfigDialogState
               },
             ),
             CheckboxListTile(
-              title: const Text('检测详情'),
+              title: Text('check_info'.getString(context)),
               value: _checkInfo,
               onChanged: (value) {
                 setState(() {
@@ -103,7 +105,7 @@ class _CheckSourceConfigDialogState
               },
             ),
             CheckboxListTile(
-              title: const Text('检测分类'),
+              title: Text('check_category'.getString(context)),
               value: _checkCategory,
               enabled: _checkInfo,
               onChanged: _checkInfo
@@ -118,7 +120,7 @@ class _CheckSourceConfigDialogState
                   : null,
             ),
             CheckboxListTile(
-              title: const Text('检测内容'),
+              title: Text('check_content'.getString(context)),
               value: _checkContent,
               enabled: _checkCategory,
               onChanged: _checkCategory
@@ -135,9 +137,9 @@ class _CheckSourceConfigDialogState
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text('cancel'.getString(context)),
         ),
-        TextButton(onPressed: _saveConfig, child: const Text('确认')),
+        TextButton(onPressed: _saveConfig, child: Text('confirm'.getString(context))),
       ],
     );
   }
@@ -150,7 +152,7 @@ class _CheckSourceConfigDialogState
     if (text.isEmpty) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('超时时间不能为空')));
+      ).showSnackBar(SnackBar(content: Text('timeout_can_not_be_empty'.getString(context))));
       return;
     }
 
@@ -158,7 +160,7 @@ class _CheckSourceConfigDialogState
     if (timeout == null || timeout <= minTimeout) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('超时时间必须大于 $minTimeout 秒')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('timeout_must_greater_than_arg', [minTimeout]))));
       return;
     }
 

@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/data/entities/rss_article.dart';
 import 'package:legava_flutter/ui/rss/article/base_rss_articles_adapter.dart';
 import 'package:legava_flutter/ui/widget/recycler/load_more_view.dart';
@@ -33,13 +34,13 @@ class _RssArticlesAdapterState extends State<RssArticlesAdapter> {
   @override
   Widget build(BuildContext context) {
     if (widget.articles.isEmpty) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.rss_feed, size: 64, color: Colors.grey),
-            SizedBox(height: 16),
-            Text('暂无RSS文章', style: TextStyle(fontSize: 18, color: Colors.grey)),
+            const Icon(Icons.rss_feed, size: 64, color: Colors.grey),
+            const SizedBox(height: 16),
+            Text('no_rss_articles'.getString(context), style: const TextStyle(fontSize: 18, color: Colors.grey)),
           ],
         ),
       );

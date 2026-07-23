@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'rss_view_model.dart';
 import 'package:legava_flutter/data/app_database.dart';
@@ -15,6 +16,7 @@ import 'package:legava_flutter/ui/rss/read/read_rss_activity.dart';
 import 'package:legava_flutter/ui/rss/article/rss_sort_activity.dart';
 import 'package:legava_flutter/ui/rss/favorites/rss_favorites_activity.dart';
 import 'package:legava_flutter/ui/rss/subscription/rule_sub_activity.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/color_utils.dart';
 
 /// RSS 订阅页面
@@ -127,7 +129,7 @@ class _RssPageState extends ConsumerState<RssPage> {
             focusNode: _searchFocusNode,
             decoration: InputDecoration(
               // 对应原项目 queryHint = "订阅"
-              hintText: '订阅',
+              hintText: 'rss'.getString(context),
               // 对齐原项目 searchView.applyTint(primaryTextColor)
               hintStyle: TextStyle(
                 fontSize: 14,
@@ -183,7 +185,7 @@ class _RssPageState extends ConsumerState<RssPage> {
           // 收藏按钮（对应原项目 menu_rss_star: ic_star, showAsAction=always）
           IconButton(
             icon: const Icon(Icons.star),
-            tooltip: '收藏',
+            tooltip: 'favorite'.getString(context),
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const RssFavoritesActivity()),
@@ -193,7 +195,7 @@ class _RssPageState extends ConsumerState<RssPage> {
           // 分组按钮（对应原项目 menu_group: ic_groups, 带子菜单）
           PopupMenuButton<String>(
             icon: const Icon(Icons.group),
-            tooltip: '分组',
+            tooltip: 'group'.getString(context),
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
             onSelected: (value) {
               _searchController.text = value;
@@ -212,7 +214,7 @@ class _RssPageState extends ConsumerState<RssPage> {
           // 设置按钮（对应原项目 menu_rss_config: ic_settings, 打开 RssSourceActivity）
           IconButton(
             icon: const Icon(Icons.settings),
-            tooltip: '设置',
+            tooltip: 'setting'.getString(context),
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const RssSourceActivity()),
@@ -254,7 +256,7 @@ class _RssPageState extends ConsumerState<RssPage> {
                 padding: const EdgeInsets.all(16),
                 child: Center(
                   child: Text(
-                    'RSS 源目前为空！',
+                    'rss_source_empty'.getString(context),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.54),
@@ -371,12 +373,12 @@ class _RssPageState extends ConsumerState<RssPage> {
             ),
             const SizedBox(width: 16),
             // 名称（对应原项目 tvName: 规则订阅）
-            const Expanded(
+            Expanded(
               child: Text(
-                '规则订阅',
+                'rule_subscription'.getString(context),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 15),
+                style: const TextStyle(fontSize: 15),
               ),
             ),
           ],
@@ -400,13 +402,13 @@ class _RssPageState extends ConsumerState<RssPage> {
       position: relativeRect,
       items: [
         // 置顶（对应原项目 menu_top, R.string.to_top）
-        const PopupMenuItem(value: 'top', child: Text('置顶')),
+        PopupMenuItem(value: 'top', child: Text('to_top'.getString(context))),
         // 编辑（对应原项目 menu_edit, R.string.edit）
-        const PopupMenuItem(value: 'edit', child: Text('编辑')),
+        PopupMenuItem(value: 'edit', child: Text('edit'.getString(context))),
         // 禁用源（对应原项目 menu_disable, R.string.disable_source）
-        const PopupMenuItem(value: 'disable', child: Text('禁用源')),
+        PopupMenuItem(value: 'disable', child: Text('disable_source'.getString(context))),
         // 删除（对应原项目 menu_del, R.string.delete）
-        const PopupMenuItem(value: 'delete', child: Text('删除')),
+        PopupMenuItem(value: 'delete', child: Text('delete'.getString(context))),
       ],
     ).then((value) {
       if (value == null || !mounted) return;
@@ -444,16 +446,16 @@ class _RssPageState extends ConsumerState<RssPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('提醒'),
-        content: Text('是否确认删除？\n${source.sourceName}'),
+        title: Text('draw'.getString(context)),
+        content: Text(AppI18n.tFormat('confirm_delete_with_name', [source.sourceName])),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('删除', style: TextStyle(color: Colors.red)),
+            child: Text('delete'.getString(context), style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -510,13 +512,13 @@ class _RssPageState extends ConsumerState<RssPage> {
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('无法打开 URL: $url')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('open_url_unable_arg', [url]))));
       }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('打开 URL 失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('open_url_failed_arg', [e]))));
     }
   }
 }

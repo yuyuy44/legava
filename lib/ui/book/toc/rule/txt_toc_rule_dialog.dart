@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/txt_toc_rule.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 
 /// TXT 目录规则对话框 - 对应原 Android 项目的 TxtTocRuleDialog
 class TxtTocRuleDialog extends ConsumerStatefulWidget {
@@ -56,19 +58,19 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
       // 错误处理：显示错误信息
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('加载规则失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_rule_failed_arg', [e]))));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('TXT 目录规则'),
+      title: Text('text_chapter_list_rule'.getString(context)),
       content: SizedBox(
         width: double.maxFinite,
         height: 400,
         child: _rules.isEmpty
-            ? const Center(child: Text('暂无规则'))
+            ? Center(child: Text('no_rule'.getString(context)))
             : ListView.builder(
                 itemCount: _rules.length,
                 itemBuilder: (context, index) {
@@ -115,13 +117,13 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text('cancel'.getString(context)),
         ),
         TextButton(
           onPressed: () {
             _addNewRule();
           },
-          child: const Text('添加'),
+          child: Text('add'.getString(context)),
         ),
         ElevatedButton(
           onPressed: () {
@@ -129,7 +131,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
               Navigator.pop(context, _selectedName);
             }
           },
-          child: const Text('确认'),
+          child: Text('confirm'.getString(context)),
         ),
       ],
     );
@@ -150,24 +152,24 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
       await showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('编辑规则'),
+          title: Text('edit_rule'.getString(context)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: nameController,
-                decoration: const InputDecoration(labelText: '规则名称'),
+                decoration: InputDecoration(labelText: 'rule_name_label'.getString(context)),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: ruleController,
-                decoration: const InputDecoration(labelText: '正则表达式'),
+                decoration: InputDecoration(labelText: 'regex_expression'.getString(context)),
                 maxLines: 3,
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: exampleController,
-                decoration: const InputDecoration(labelText: '示例文本'),
+                decoration: InputDecoration(labelText: 'example_text'.getString(context)),
                 maxLines: 2,
               ),
             ],
@@ -175,7 +177,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -184,7 +186,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(
                     context,
-                  ).showSnackBar(const SnackBar(content: Text('名称和规则不能为空')));
+                  ).showSnackBar(SnackBar(content: Text('name_and_rule_empty'.getString(context))));
                   return;
                 }
 
@@ -207,10 +209,10 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(
                     context,
-                  ).showSnackBar(SnackBar(content: Text('保存失败: $e')));
+                  ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('save_failed', [e]))));
                 }
               },
-              child: const Text('保存'),
+              child: Text('action_save'.getString(context)),
             ),
           ],
         ),
@@ -226,12 +228,12 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('提醒'),
-        content: Text('是否确认删除？\n${rule.name}'),
+        title: Text('draw'.getString(context)),
+        content: Text(AppI18n.tFormat('confirm_delete_with_name', [rule.name])),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('否'),
+            child: Text('no'.getString(context)),
           ),
           TextButton(
             onPressed: () async {
@@ -245,10 +247,10 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(
                   context,
-                ).showSnackBar(SnackBar(content: Text('删除失败: $e')));
+                ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('delete_failed', [e]))));
               }
             },
-            child: const Text('是'),
+            child: Text('yes'.getString(context)),
           ),
         ],
       ),
@@ -264,24 +266,24 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
       await showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('添加规则'),
+          title: Text('add_rule'.getString(context)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: nameController,
-                decoration: const InputDecoration(labelText: '规则名称'),
+                decoration: InputDecoration(labelText: 'rule_name_label'.getString(context)),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: ruleController,
-                decoration: const InputDecoration(labelText: '正则表达式'),
+                decoration: InputDecoration(labelText: 'regex_expression'.getString(context)),
                 maxLines: 3,
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: exampleController,
-                decoration: const InputDecoration(labelText: '示例文本（可选）'),
+                decoration: InputDecoration(labelText: 'example_text_optional'.getString(context)),
                 maxLines: 2,
               ),
             ],
@@ -289,7 +291,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -298,7 +300,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(
                     context,
-                  ).showSnackBar(const SnackBar(content: Text('名称和规则不能为空')));
+                  ).showSnackBar(SnackBar(content: Text('name_and_rule_empty'.getString(context))));
                   return;
                 }
 
@@ -324,10 +326,10 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(
                     context,
-                  ).showSnackBar(SnackBar(content: Text('添加失败: $e')));
+                  ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('add_failed_arg', [e]))));
                 }
               },
-              child: const Text('添加'),
+              child: Text('add'.getString(context)),
             ),
           ],
         ),

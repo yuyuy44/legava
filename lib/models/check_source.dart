@@ -11,6 +11,7 @@ library;
 
 import '../data/entities/cache.dart';
 import '../data/app_database.dart'; // appDb
+import '../utils/app_i18n.dart'; // AppI18n
 
 /// 书源校验配置
 class CheckSource {
@@ -135,27 +136,27 @@ class CheckSource {
     var checkItem = '';
 
     if (checkSearch) {
-      checkItem = '$checkItem 搜索';
+      checkItem = '$checkItem ${AppI18n.t('search')}';
     }
 
     if (checkDiscovery) {
-      checkItem = '$checkItem 发现';
+      checkItem = '$checkItem ${AppI18n.t('discovery')}';
     }
 
     if (checkInfo) {
-      checkItem = '$checkItem 详情';
+      checkItem = '$checkItem ${AppI18n.t('source_tab_info')}';
     }
 
     if (checkCategory) {
-      checkItem = '$checkItem 分类';
+      checkItem = '$checkItem ${AppI18n.t('chapter_list')}';
     }
 
     if (checkContent) {
-      checkItem = '$checkItem 正文';
+      checkItem = '$checkItem ${AppI18n.t('main_body')}';
     }
 
     final timeoutSeconds = (timeout / 1000).toString();
 
-    return '超时: $timeoutSeconds秒, 校验项目:$checkItem';
+    return AppI18n.tFormat('check_source_config_summary', [timeoutSeconds, checkItem]);
   }
 }

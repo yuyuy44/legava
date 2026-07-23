@@ -7,6 +7,7 @@ import 'package:legava_flutter/data/entities/book_source.dart';
 import 'package:legava_flutter/data/entities/rule/explore_kind.dart';
 import 'package:legava_flutter/models/debug.dart';
 import 'package:legava_flutter/helpers/source/book_source_extensions.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 调试日志项
 class DebugLogItem {
@@ -96,7 +97,7 @@ class BookSourceDebugNotifier extends StateNotifier<BookSourceDebugState> {
   /// 初始化调试（对应原项目 viewModel.init Line 50-52）
   Future<BookSource?> init(String? bookSourceUrl) async {
     if (bookSourceUrl == null || bookSourceUrl.isEmpty) {
-      state = state.copyWith(error: '书源 URL 为空');
+      state = state.copyWith(error: AppI18n.t('book_source_url_empty'));
       return null;
     }
 
@@ -108,7 +109,7 @@ class BookSourceDebugNotifier extends StateNotifier<BookSourceDebugState> {
       if (bookSource == null) {
         state = state.copyWith(
           isLoading: false,
-          error: '书源不存在: $bookSourceUrl',
+          error: AppI18n.tFormat('book_source_not_exist_arg', [bookSourceUrl]),
         );
         return null;
       }
@@ -120,7 +121,7 @@ class BookSourceDebugNotifier extends StateNotifier<BookSourceDebugState> {
       state = state.copyWith(isLoading: false, bookSource: bookSource);
       return bookSource;
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '初始化失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('init_failed_arg', [e]));
       return null;
     }
   }
@@ -143,7 +144,7 @@ class BookSourceDebugNotifier extends StateNotifier<BookSourceDebugState> {
         final first = filteredKinds.first;
         if (first.title.startsWith('ERROR:')) {
           // 获取发现出错，添加日志（对应原项目 adapter.addItem("获取发现出错\n${it.url}")）
-          addLog(-1, '获取发现出错\n${first.url}');
+          addLog(-1, AppI18n.tFormat('get_explore_error_arg', [first.url]));
           state = state.copyWith(exploreKinds: filteredKinds);
           return true; // 发生错误
         }
@@ -153,7 +154,7 @@ class BookSourceDebugNotifier extends StateNotifier<BookSourceDebugState> {
       return false;
     } catch (e) {
       // 对应原项目 catch (e: NullPointerException) 分支
-      addLog(-1, '获取发现出错 JSON 数据错误\n$e');
+      addLog(-1, AppI18n.tFormat('get_explore_json_error_arg', [e]));
       return true; // 发生错误
     }
   }
@@ -172,7 +173,7 @@ class BookSourceDebugNotifier extends StateNotifier<BookSourceDebugState> {
       state = state.copyWith(exploreKinds: [], selectedExploreIndex: 0);
       return await loadExploreKinds();
     } catch (e) {
-      addLog(-1, '刷新发现分类失败: $e');
+      addLog(-1, AppI18n.tFormat('refresh_explore_category_failed_arg', [e]));
       return true;
     }
   }
@@ -236,7 +237,7 @@ class BookSourceDebugNotifier extends StateNotifier<BookSourceDebugState> {
     } catch (e) {
       // 对应原项目 onError
       error?.call();
-      state = state.copyWith(error: '调试失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('debug_failed_arg', [e]));
     }
   }
 

@@ -9,6 +9,7 @@ library;
 
 import 'dart:io';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../../data/entities/book.dart';
 import '../../models/local_book/local_book.dart';
 import 'base_association_view_model.dart';
@@ -101,7 +102,7 @@ class FileAssociationViewModel
         throw Exception('不支持的 URI 格式: $uri');
       }
     } catch (e) {
-      state = state.copyWith(error: '无法打开文件\n$e');
+      state = state.copyWith(error: AppI18n.tFormat('cannot_open_file_format', [e]));
       rethrow;
     }
   }
@@ -188,7 +189,7 @@ class FileAssociationViewModel
 
       return book;
     } catch (e) {
-      state = state.copyWith(error: '导入书籍失败\n$e');
+      state = state.copyWith(error: AppI18n.tFormat('import_book_failed_format', [e]));
       rethrow;
     }
   }

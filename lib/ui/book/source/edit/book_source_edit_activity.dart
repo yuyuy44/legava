@@ -9,6 +9,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart';
@@ -21,6 +22,7 @@ import 'package:legava_flutter/ui/widget/dialog/url_option_dialog.dart';
 import 'package:legava_flutter/ui/widget/dialog/variable_dialog.dart';
 import 'package:legava_flutter/ui/widget/keyboard/keyboard_tool_pop.dart';
 import 'package:legava_flutter/ui/widget/text/edit_entity.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:share_plus/share_plus.dart';
@@ -51,7 +53,14 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
       List.generate(6, (_) => GlobalKey<BookSourceEditAdapterState>());
 
   /// Tab 标签列表（对应原项目 initView 中的 tabLayout）
-  static const List<String> _tabLabels = ['基础', '搜索', '发现', '详情', '目录', '正文'];
+  static final List<String> _tabLabels = [
+    AppI18n.t('base_label'),
+    AppI18n.t('action_search'),
+    AppI18n.t('discovery'),
+    AppI18n.t('source_tab_info'),
+    AppI18n.t('chapter_list'),
+    AppI18n.t('main_body'),
+  ];
 
   @override
   void initState() {
@@ -88,82 +97,92 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.bookSourceUrl == null ? '新书源' : '编辑书源'),
+          title: Text(
+            widget.bookSourceUrl == null
+                ? 'new_book_source'.getString(context)
+                : 'edit_book_source'.getString(context),
+          ),
           actions: [
             // 保存按钮（对应原项目 menu_save，showAsAction="always"，排在调试前面）
             IconButton(
               icon: const Icon(Icons.save),
               onPressed: () => _saveSource(notifier),
-              tooltip: '保存',
+              tooltip: 'action_save'.getString(context),
             ),
             // 调试书源按钮（对应原项目 menu_debug_source，showAsAction="always"）
             IconButton(
               icon: const Icon(Icons.bug_report),
               onPressed: () => _handleMenuAction('debug', notifier),
-              tooltip: '调试书源',
+              tooltip: 'debug_book_source'.getString(context),
             ),
             // 更多菜单（对应原项目 onCreateOptionsMenu）
             PopupMenuButton<String>(
               iconColor: Theme.of(context).appBarTheme.foregroundColor,
-              tooltip: '更多选项',
+              tooltip: 'more_options'.getString(context),
               onSelected: (value) => _handleMenuAction(value, notifier),
               itemBuilder: (context) => [
                 // 登录（仅 loginUrl 非空时显示，对应原项目 onMenuOpened）
                 if (notifier.loginUrl != null &&
                     notifier.loginUrl!.trim().isNotEmpty)
-                  const PopupMenuItem<String>(
+                  PopupMenuItem<String>(
                     value: 'login',
-                    child: Text('登录'),
+                    child: Text('login'.getString(context)),
                   ),
                 // 搜索（对应原项目 menu_search）
-                const PopupMenuItem<String>(
+                PopupMenuItem<String>(
                   value: 'search',
-                  child: Text('搜索'),
+                  child: Text('action_search'.getString(context)),
                 ),
                 // 清除Cookie（对应原项目 menu_clear_cookie）
-                const PopupMenuItem<String>(
+                PopupMenuItem<String>(
                   value: 'clearCookie',
-                  child: Text('清除Cookie'),
+                  child: Text('clear_cookie'.getString(context)),
                 ),
                 // 自动补全（可勾选，对应原项目 menu_auto_complete）
                 PopupMenuItem<String>(
                   value: 'autoComplete',
                   child: Row(
                     children: [
-                      const Expanded(child: Text('自动补全')),
+                      Expanded(child: Text('auto_complete'.getString(context))),
                       if (state.autoComplete) const Icon(Icons.check, size: 18),
                     ],
                   ),
                 ),
                 // 复制书源（对应原项目 menu_copy_source）
-                const PopupMenuItem<String>(value: 'copy', child: Text('复制书源')),
+                PopupMenuItem<String>(
+                  value: 'copy',
+                  child: Text('copy_book_source'.getString(context)),
+                ),
                 // 粘贴书源（对应原项目 menu_paste_source）
-                const PopupMenuItem<String>(
+                PopupMenuItem<String>(
                   value: 'paste',
-                  child: Text('粘贴书源'),
+                  child: Text('paste_book_source'.getString(context)),
                 ),
                 // 设置源变量（对应原项目 menu_set_source_variable）
-                const PopupMenuItem<String>(
+                PopupMenuItem<String>(
                   value: 'setVariable',
-                  child: Text('设置源变量'),
+                  child: Text('set_source_variable'.getString(context)),
                 ),
                 // 扫描二维码导入（对应原项目 menu_qr_code_camera）
-                const PopupMenuItem<String>(
+                PopupMenuItem<String>(
                   value: 'scanQr',
-                  child: Text('扫描二维码导入'),
+                  child: Text('scan_qr_import'.getString(context)),
                 ),
                 // 二维码分享（对应原项目 menu_share_qr）
-                const PopupMenuItem<String>(
+                PopupMenuItem<String>(
                   value: 'shareQr',
-                  child: Text('二维码分享'),
+                  child: Text('qr_share'.getString(context)),
                 ),
                 // 文字分享（对应原项目 menu_share_str）
-                const PopupMenuItem<String>(
+                PopupMenuItem<String>(
                   value: 'shareStr',
-                  child: Text('文字分享'),
+                  child: Text('text_share'.getString(context)),
                 ),
                 // 帮助（对应原项目 menu_help）
-                const PopupMenuItem<String>(value: 'help', child: Text('帮助')),
+                PopupMenuItem<String>(
+                  value: 'help',
+                  child: Text('help'.getString(context)),
+                ),
               ],
             ),
           ],
@@ -265,19 +284,19 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
           _buildTypeSelector(context, state, notifier),
           // 启用搜索（对应原项目 cbIsEnable）
           _buildSwitchItem(
-            label: '启用搜索',
+            label: 'enable_search'.getString(context),
             value: state.enabled,
             onChanged: (v) => notifier.toggleEnabled(v),
           ),
           // 启用发现（对应原项目 cbIsEnableExplore）
           _buildSwitchItem(
-            label: '启用发现',
+            label: 'enable_explore'.getString(context),
             value: state.enabledExplore,
             onChanged: (v) => notifier.toggleEnabledExplore(v),
           ),
           // 自动保存Cookie（对应原项目 cbIsEnableCookie）
           _buildSwitchItem(
-            label: '自动保存Cookie',
+            label: 'auto_save_cookie_label'.getString(context),
             value: state.enabledCookieJar,
             onChanged: (v) => notifier.toggleEnabledCookieJar(v),
           ),
@@ -311,11 +330,16 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     BookSourceEditState state,
     BookSourceEditViewModel notifier,
   ) {
-    const typeLabels = ['文本', '音频', '图片', '文件'];
+    final typeLabels = [
+      'text_type'.getString(context),
+      'audio'.getString(context),
+      'image_type'.getString(context),
+      'file_type'.getString(context),
+    ];
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Text('类型: ', style: TextStyle(fontSize: 13)),
+        Text('type_label'.getString(context), style: TextStyle(fontSize: 13)),
         DropdownButton<int>(
           value: state.bookSourceType,
           isDense: true,
@@ -369,14 +393,16 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     if (!mounted) return;
 
     if (source != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('书源已保存')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('book_source_saved'.getString(context))),
+      );
       Navigator.pop(context, source.bookSourceUrl);
     } else {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('保存失败，书源名称和URL不能为空')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('save_failed_name_url_empty'.getString(context)),
+        ),
+      );
     }
   }
 
@@ -409,9 +435,9 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
         final source = notifier.buildCurrentSource();
         notifier.clearCookie(source.bookSourceUrl);
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Cookie已清除')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('cookie_cleared'.getString(context))),
+        );
 
       // 自动补全（对应原项目 menu_auto_complete）
       case 'autoComplete':
@@ -426,13 +452,17 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
         final source = await notifier.pasteSource();
         if (!mounted) return;
         if (source != null) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('书源已粘贴')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('book_source_pasted'.getString(context))),
+          );
         } else {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('剪贴板中没有有效的书源数据')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'clipboard_no_valid_book_source'.getString(context),
+              ),
+            ),
+          );
         }
 
       // 扫描二维码导入（对应原项目 qrCodeResult）
@@ -445,14 +475,18 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
             // 导入成功后刷新编辑界面（对应原项目 importSource { upSourceView(it) }）
             notifier.loadSource(source);
             if (!mounted) return;
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('书源已导入')));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('book_source_imported'.getString(context)),
+              ),
+            );
           } else {
             if (!mounted) return;
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('二维码内容不是有效的书源数据')));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('qr_not_valid_book_source'.getString(context)),
+              ),
+            );
           }
         }
 
@@ -469,9 +503,9 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
             ),
           );
         } else {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('保存失败，无法调试')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('save_failed_no_debug'.getString(context))),
+          );
         }
 
       // 测试书源（对应原项目 menu_search）
@@ -488,9 +522,9 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
             ),
           );
         } else {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('保存失败，无法测试')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('save_failed_no_test'.getString(context))),
+          );
         }
 
       // 设置源变量（对应原项目 menu_set_source_variable）
@@ -518,14 +552,16 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
       final jsonMap = source.toJson();
       final jsonString = const JsonEncoder.withIndent('  ').convert(jsonMap);
       Clipboard.setData(ClipboardData(text: jsonString));
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('书源已复制到剪贴板')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('book_source_copied_to_clipboard'.getString(context)),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('复制失败: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('copy_failed_arg', [e]))),
+      );
     }
   }
 
@@ -537,14 +573,16 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
       SharePlus.instance.share(
         ShareParams(
           text: jsonString,
-          subject: '分享书源: ${source.bookSourceName}',
+          subject: AppI18n.tFormat('share_book_source_arg', [
+            source.bookSourceName,
+          ]),
         ),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('分享失败: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('share_failed_arg', [e]))),
+      );
     }
   }
 
@@ -555,7 +593,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     if (source == null) return;
 
     final comment = source.getDisplayVariableComment(
-      '源变量可在js中通过source.getVariable()获取',
+      AppI18n.t('source_variable_js_hint'),
     );
     final variable = source.getVariable();
 
@@ -563,7 +601,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     showDialog(
       context: context,
       builder: (context) => VariableDialog(
-        title: '设置源变量',
+        title: AppI18n.t('set_source_variable'),
         variableKey: source.getKey(),
         variable: variable,
         comment: comment,
@@ -584,7 +622,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
             showDialog(
               context: context,
               builder: (context) => TextDialog(
-                title: '帮助',
+                title: 'help'.getString(context),
                 content: mdText,
                 mode: TextDialogMode.md,
               ),
@@ -592,15 +630,15 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
           })
           .catchError((e) {
             if (!mounted) return;
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text('加载帮助文件失败: $e')));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))),
+            );
           });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('加载帮助文件失败: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))),
+      );
     }
   }
 
@@ -610,15 +648,15 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
       final groups = await appDb.bookSourceDao.allGroups();
       if (!mounted) return;
       if (groups.isEmpty) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('没有可用的分组')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('no_available_group'.getString(context))),
+        );
         return;
       }
       showDialog(
         context: context,
         builder: (context) => SimpleDialog(
-          title: const Text('插入分组'),
+          title: Text('insert_group'.getString(context)),
           children: groups.map((group) {
             return SimpleDialogOption(
               child: Text(group),
@@ -632,9 +670,9 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('获取分组失败: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('get_groups_failed_arg', [e]))),
+      );
     }
   }
 
@@ -648,9 +686,9 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('选择文件失败: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('select_file_failed_arg', [e]))),
+      );
     }
   }
 
@@ -679,7 +717,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
       showDialog(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('书源二维码'),
+          title: Text('book_source_qr'.getString(context)),
           content: SizedBox(
             width: 200,
             height: 200,
@@ -696,7 +734,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('关闭'),
+              child: Text('close'.getString(context)),
             ),
             TextButton(
               onPressed: () async {
@@ -709,7 +747,9 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
                   if (boundary == null) {
                     if (!mounted) return;
                     messenger.showSnackBar(
-                      const SnackBar(content: Text('无法生成二维码图片')),
+                      SnackBar(
+                        content: Text('cannot_generate_qr'.getString(context)),
+                      ),
                     );
                     return;
                   }
@@ -721,7 +761,11 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
                   if (pngBytes == null || pngBytes.isEmpty) {
                     if (!mounted) return;
                     messenger.showSnackBar(
-                      const SnackBar(content: Text('二维码图片生成失败')),
+                      SnackBar(
+                        content: Text(
+                          'qr_image_generate_failed'.getString(context),
+                        ),
+                      ),
                     );
                     return;
                   }
@@ -738,19 +782,23 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
                   navigator.pop();
                 } catch (e) {
                   if (!mounted) return;
-                  messenger.showSnackBar(SnackBar(content: Text('分享失败: $e')));
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(AppI18n.tFormat('share_failed_arg', [e])),
+                    ),
+                  );
                 }
               },
-              child: const Text('分享'),
+              child: Text('share'.getString(context)),
             ),
           ],
         ),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('生成二维码失败: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('generate_qr_failed_arg', [e]))),
+      );
     }
   }
 
@@ -766,18 +814,18 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('退出'),
-        content: const Text('尚未保存，是否继续编辑'),
+        title: Text(AppI18n.t('exit')),
+        content: Text(AppI18n.t('exit_no_save')),
         actions: [
           // negativeButton "否" - 退出页面
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('否'),
+            child: Text(AppI18n.t('no')),
           ),
           // positiveButton "是" - 留下继续编辑
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('是'),
+            child: Text(AppI18n.t('yes')),
           ),
         ],
       ),
@@ -793,16 +841,38 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
   @override
   List<KeyboardHelpAction> helpActions() {
     final actions = <KeyboardHelpAction>[
-      const KeyboardHelpAction(label: '插入URL参数', value: 'urlOption'),
-      const KeyboardHelpAction(label: '书源教程', value: 'ruleHelp'),
-      const KeyboardHelpAction(label: 'js教程', value: 'jsHelp'),
-      const KeyboardHelpAction(label: '正则教程', value: 'regexHelp'),
+      KeyboardHelpAction(
+        label: 'help_action_insert_url_param'.getString(context),
+        value: 'urlOption',
+      ),
+      KeyboardHelpAction(
+        label: 'book_source_tutorial'.getString(context),
+        value: 'ruleHelp',
+      ),
+      KeyboardHelpAction(
+        label: 'help_action_js_tutorial'.getString(context),
+        value: 'jsHelp',
+      ),
+      KeyboardHelpAction(
+        label: 'help_action_regex_tutorial'.getString(context),
+        value: 'regexHelp',
+      ),
     ];
     // 根据当前焦点输入框的 tag 动态添加帮助选项（对应原项目 helpActions）
     if (_activeFieldKey == 'bookSourceGroup') {
-      actions.add(const KeyboardHelpAction(label: '插入分组', value: 'addGroup'));
+      actions.add(
+        KeyboardHelpAction(
+          label: 'insert_group'.getString(context),
+          value: 'addGroup',
+        ),
+      );
     } else {
-      actions.add(const KeyboardHelpAction(label: '选择文件', value: 'selectFile'));
+      actions.add(
+        KeyboardHelpAction(
+          label: 'select_file'.getString(context),
+          value: 'selectFile',
+        ),
+      );
     }
     return actions;
   }

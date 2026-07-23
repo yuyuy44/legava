@@ -17,6 +17,7 @@ import '../../utils/chinese_utils.dart'; // 添加 ChineseUtils
 import '../debug.dart'; // 添加 Debug
 import 'package:flutter_js/flutter_js.dart'; // 添加 JavascriptRuntime
 import 'package:semaphore/semaphore.dart'; // LocalSemaphore
+import '../../utils/app_i18n.dart'; // AppI18n
 
 /// 章节列表解析器
 class BookChapterListParser {
@@ -129,7 +130,7 @@ class BookChapterListParser {
     }
 
     if (chapterList.isEmpty) {
-      throw TocEmptyException('章节目录为空');
+      throw TocEmptyException(AppI18n.t('chapter_list_empty'));
     }
 
     // 反转（对应原项目 Line 119-121）

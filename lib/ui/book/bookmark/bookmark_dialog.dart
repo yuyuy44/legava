@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/data/entities/bookmark.dart';
 
 /// 书签编辑对话框 - 对应原 Android 项目的 BookmarkDialog
@@ -51,9 +52,9 @@ class _BookmarkDialogState extends State<BookmarkDialog> {
             // 原文编辑
             TextField(
               controller: _bookTextController,
-              decoration: const InputDecoration(
-                labelText: '原文',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: 'bookmark_original_text'.getString(context),
+                border: const OutlineInputBorder(),
               ),
               maxLines: 5,
             ),
@@ -61,9 +62,9 @@ class _BookmarkDialogState extends State<BookmarkDialog> {
             // 摘要编辑
             TextField(
               controller: _contentController,
-              decoration: const InputDecoration(
-                labelText: '摘要',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: 'bookmark_summary'.getString(context),
+                border: const OutlineInputBorder(),
               ),
               maxLines: 3,
             ),
@@ -75,18 +76,18 @@ class _BookmarkDialogState extends State<BookmarkDialog> {
         if (widget.onJump != null)
           TextButton(
             onPressed: widget.onJump,
-            child: const Text('跳转'),
+            child: Text('jump'.getString(context)),
           ),
         // 删除按钮（仅在编辑模式下显示）
         if (widget.position >= 0)
           TextButton(
             onPressed: widget.onDelete,
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('删除'),
+            child: Text('delete'.getString(context)),
           ),
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text('cancel'.getString(context)),
         ),
         ElevatedButton(
           onPressed: () {
@@ -97,7 +98,7 @@ class _BookmarkDialogState extends State<BookmarkDialog> {
             );
             widget.onUpdate(updatedBookmark);
           },
-          child: const Text('保存'),
+          child: Text('save'.getString(context)),
         ),
       ],
     );

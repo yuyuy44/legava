@@ -17,6 +17,7 @@ library;
 
 import 'dart:io' show Platform;
 import 'package:dynamic_app_icon_flutter_plus/dynamic_app_icon_flutter_plus.dart';
+import '../utils/app_i18n.dart';
 
 /// 图标信息模型
 class IconInfo {
@@ -62,15 +63,15 @@ class LauncherIconHelp {
   //   assets/icons/ic_launcher2.png (图标二)
   //   ...以此类推
   // 同时需更新 AndroidManifest.xml 中各 activity-alias 的 android:icon 指向对应 mipmap 资源。
-  static const List<IconInfo> availableIcons = [
-    IconInfo(key: 'ic_launcher', name: '默认', assetPath: 'assets/icons/ic_launcher.png'),
-    IconInfo(key: 'Launcher1', name: '图标一', assetPath: 'assets/icons/ic_launcher.png'),
-    IconInfo(key: 'Launcher2', name: '图标二', assetPath: 'assets/icons/ic_launcher.png'),
-    IconInfo(key: 'Launcher3', name: '图标三', assetPath: 'assets/icons/ic_launcher.png'),
-    IconInfo(key: 'Launcher4', name: '图标四', assetPath: 'assets/icons/ic_launcher.png'),
-    IconInfo(key: 'Launcher5', name: '图标五', assetPath: 'assets/icons/ic_launcher.png'),
-    IconInfo(key: 'Launcher6', name: '图标六', assetPath: 'assets/icons/ic_launcher.png'),
-  ];
+  static List<IconInfo> get availableIcons => [
+        IconInfo(key: 'ic_launcher', name: AppI18n.t('icon_default'), assetPath: 'assets/icons/ic_launcher.png'),
+        IconInfo(key: 'Launcher1', name: AppI18n.t('icon_one'), assetPath: 'assets/icons/ic_launcher.png'),
+        IconInfo(key: 'Launcher2', name: AppI18n.t('icon_two'), assetPath: 'assets/icons/ic_launcher.png'),
+        IconInfo(key: 'Launcher3', name: AppI18n.t('icon_three'), assetPath: 'assets/icons/ic_launcher.png'),
+        IconInfo(key: 'Launcher4', name: AppI18n.t('icon_four'), assetPath: 'assets/icons/ic_launcher.png'),
+        IconInfo(key: 'Launcher5', name: AppI18n.t('icon_five'), assetPath: 'assets/icons/ic_launcher.png'),
+        IconInfo(key: 'Launcher6', name: AppI18n.t('icon_six'), assetPath: 'assets/icons/ic_launcher.png'),
+      ];
 
   /// 更换启动器图标
   ///
@@ -152,13 +153,13 @@ class LauncherIconHelp {
   /// 获取不支持的原因
   String getUnsupportedReason() {
     if (Platform.isWindows) {
-      return 'Windows 应用图标在编译时确定，无法动态更换';
+      return AppI18n.t('icon_change_unsupported_windows');
     } else if (Platform.isMacOS) {
-      return 'macOS 不支持动态更换图标';
+      return AppI18n.t('icon_change_unsupported_macos');
     } else if (Platform.isLinux) {
-      return 'Linux 不支持动态更换图标';
+      return AppI18n.t('icon_change_unsupported_linux');
     } else {
-      return '当前平台不支持动态更换图标';
+      return AppI18n.t('icon_change_unsupported_platform');
     }
   }
 }

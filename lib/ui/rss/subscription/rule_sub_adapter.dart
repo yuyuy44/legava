@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/data/entities/rule_sub.dart';
 import 'package:legava_flutter/ui/widget/text/accent_bg_text_view.dart';
 
@@ -30,15 +31,21 @@ class RuleSubAdapter extends StatefulWidget {
 }
 
 class _RuleSubAdapterState extends State<RuleSubAdapter> {
-  static const typeArray = ['书源', '订阅源', '替换规则'];
-
   @override
   Widget build(BuildContext context) {
+    // 类型标签数组（对应原项目 typeArray = arrayOf(...)）
+    // 原项目使用 R.string.book_source / R.string.rss_source / R.string.replace_rule
+    final typeArray = [
+      'book_source'.getString(context),
+      'rss_source'.getString(context),
+      'replace_rule'.getString(context),
+    ];
+
     // 空状态 UI（对应原项目 tvEmptyMsg）
     if (widget.subscriptions.isEmpty) {
       return Center(
         child: Text(
-          '暂无规则订阅',
+          'no_rule_subscriptions'.getString(context),
           style: Theme.of(context).textTheme.bodyLarge?.copyWith(
             color: Theme.of(context).disabledColor,
           ),
@@ -51,7 +58,7 @@ class _RuleSubAdapterState extends State<RuleSubAdapter> {
       itemCount: widget.subscriptions.length,
       onReorderItem: _onReorderItem,
       itemBuilder: (context, index) {
-        return _buildItem(widget.subscriptions[index], index);
+        return _buildItem(widget.subscriptions[index], index, typeArray);
       },
     );
   }
@@ -63,7 +70,7 @@ class _RuleSubAdapterState extends State<RuleSubAdapter> {
   ///   tv_url (12sp, secondaryText, ellipsize=middle, singleLine) - tv_type 右侧
   ///   iv_edit (36dp, ic_edit, tint=primaryText) - 右侧
   ///   iv_menu_more (36dp, ic_more_vert, tint=primaryText) - 最右
-  Widget _buildItem(RuleSub ruleSub, int index) {
+  Widget _buildItem(RuleSub ruleSub, int index, List<String> typeArray) {
     final theme = Theme.of(context);
     return Card(
       key: ValueKey(ruleSub.id),
@@ -126,7 +133,7 @@ class _RuleSubAdapterState extends State<RuleSubAdapter> {
                     icon: const Icon(Icons.edit),
                     onPressed: () =>
                         widget.callback.editSubscription(ruleSub),
-                    tooltip: '编辑',
+                    tooltip: 'edit'.getString(context),
                   ),
                   PopupMenuButton<String>(
                     iconSize: 20,
@@ -136,9 +143,9 @@ class _RuleSubAdapterState extends State<RuleSubAdapter> {
                       minHeight: 36,
                     ),
                     itemBuilder: (context) => [
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'del',
-                        child: Text('删除'),
+                        child: Text('delete'.getString(context)),
                       ),
                     ],
                     onSelected: (value) {

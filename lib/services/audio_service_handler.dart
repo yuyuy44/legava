@@ -11,6 +11,7 @@ library;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:legava_flutter/constants/app_log.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 import '../receivers/media_button_receiver.dart';
 // ReadAloudNotifier
@@ -36,7 +37,7 @@ class LegavaAudioHandler extends BaseAudioHandler {
       builder: () => LegavaAudioHandler(),
       config: AudioServiceConfig(
         androidNotificationChannelId: 'io.legava.app.channel.audio',
-        androidNotificationChannelName: '阅读朗读',
+        androidNotificationChannelName: AppI18n.t('audio_read_aloud_channel'),
         // 修复断言失败：androidNotificationOngoing 和 androidStopForegroundOnPause 不能同时为 true/false
         // androidNotificationOngoing: true 要求通知始终存在，但会导致与 androidStopForegroundOnPause 冲突
         androidNotificationOngoing: false, // 改为 false，允许用户清除通知
@@ -215,7 +216,7 @@ class LegavaAudioHandler extends BaseAudioHandler {
         id: 'read_aloud',
         title: chapterTitle,
         artist: bookName,
-        album: '朗读',
+        album: AppI18n.t('audio_read_aloud_album'),
         duration: null, // 朗读没有固定时长
       ),
     );
@@ -238,7 +239,7 @@ class LegavaAudioHandler extends BaseAudioHandler {
         id: 'audio_play',
         title: audioTitle,
         artist: bookName,
-        album: '音频播放',
+        album: AppI18n.t('audio_play_album'),
         duration: duration.inMilliseconds > 0 ? duration : null,
       ),
     );

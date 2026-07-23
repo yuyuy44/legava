@@ -17,6 +17,7 @@ import '../../constants/book_source_type.dart';
 import '../../data/app_database.dart'; // appDb
 import '../../helpers/config/app_config.dart'; // AppConfig
 import '../../constants/app_log.dart'; // AppLog
+import '../../utils/app_i18n.dart';
 
 /// 校验状态枚举
 enum CheckStatus {
@@ -146,7 +147,7 @@ class CheckSourceService {
     AppLog().putDebug('开始校验 ${sources.length} 个书源');
 
     // 调用初始进度回调
-    onProgress?.call('开始校验', 0, sources.length);
+    onProgress?.call(AppI18n.t('check_source_start'), 0, sources.length);
 
     // 开始处理
     _processNextTask();
@@ -281,7 +282,7 @@ class CheckSourceService {
       );
       if (source == null) {
         task.status = CheckStatus.skipped;
-        task.error = '书源不存在';
+        task.error = AppI18n.t('source_not_exists');
         task.duration = DateTime.now()
             .difference(task.startTime!)
             .inMilliseconds;
@@ -317,7 +318,7 @@ class CheckSourceService {
               t.status != CheckStatus.checking,
         )
         .length;
-    _updateProgress('校验中', completedCount, _tasks.length);
+    _updateProgress(AppI18n.t('check_source_checking'), completedCount, _tasks.length);
   }
 
   /// 校验单个书源（对应原项目 checkSource）
@@ -334,20 +335,20 @@ class CheckSourceService {
 
       // 校验成功
       task.status = CheckStatus.passed;
-      Debug.updateFinalMessage(source.bookSourceUrl, '校验成功');
+      Debug.updateFinalMessage(source.bookSourceUrl, AppI18n.t('check_source_success'));
     } catch (e) {
       // 错误分类（对应原项目 onFailure）
       if (e is TimeoutException) {
-        source.addGroup('校验超时');
+        source.addGroup(AppI18n.t('check_source_timeout_invalid'));
       } else if (e.toString().contains('Script') ||
           e.toString().contains('js')) {
-        source.addGroup('js失效');
+        source.addGroup(AppI18n.t('check_source_js_invalid'));
       } else if (e.toString().contains('网站') || e.toString().contains('网络')) {
-        source.addGroup('网站失效');
+        source.addGroup(AppI18n.t('check_source_website_invalid'));
       }
 
       source.addErrorComment(e.toString());
-      Debug.updateFinalMessage(source.bookSourceUrl, '校验失败:$e');
+      Debug.updateFinalMessage(source.bookSourceUrl, AppI18n.tFormat('check_source_failed_arg', [e]));
 
       task.status = CheckStatus.failed;
       task.error = e.toString();
@@ -376,13 +377,13 @@ class CheckSourceService {
     if (CheckSource.checkSearch) {
       final searchWord = source.getCheckKeyword(CheckSource.keyword);
       if (source.searchUrl != null && source.searchUrl!.isNotEmpty) {
-        source.removeGroup('搜索链接规则为空');
+        source.removeGroup(AppI18n.t('check_source_search_rule_empty'));
         try {
           final searchBooks = await WebBook.searchBookAwait(source, searchWord);
           if (searchBooks.isEmpty) {
-            source.addGroup('搜索失效');
+            source.addGroup(AppI18n.t('check_source_search_invalid'));
           } else {
-            source.removeGroup('搜索失效');
+            source.removeGroup(AppI18n.t('check_source_search_invalid'));
             await _checkBook(
               searchBooks.first.toBook(),
               source,
@@ -390,11 +391,11 @@ class CheckSourceService {
             );
           }
         } catch (e) {
-          source.addGroup('搜索失效');
+          source.addGroup(AppI18n.t('check_source_search_invalid'));
           rethrow;
         }
       } else {
-        source.addGroup('搜索链接规则为空');
+        source.addGroup(AppI18n.t('check_source_search_rule_empty'));
       }
     }
 
@@ -417,15 +418,15 @@ class CheckSourceService {
 
       // 对应原项目: if (url.isNullOrBlank())
       if (url == null || url.trim().isEmpty) {
-        source.addGroup('发现规则为空');
+        source.addGroup(AppI18n.t('check_source_explore_rule_empty'));
       } else {
-        source.removeGroup('发现规则为空');
+        source.removeGroup(AppI18n.t('check_source_explore_rule_empty'));
         try {
           final exploreBooks = await WebBook.exploreBookAwait(source, url);
           if (exploreBooks.isEmpty) {
-            source.addGroup('发现失效');
+            source.addGroup(AppI18n.t('check_source_explore_invalid'));
           } else {
-            source.removeGroup('发现失效');
+            source.removeGroup(AppI18n.t('check_source_explore_invalid'));
             await _checkBook(
               exploreBooks.first.toBook(),
               source,
@@ -433,7 +434,7 @@ class CheckSourceService {
             );
           }
         } catch (e) {
-          source.addGroup('发现失效');
+          source.addGroup(AppI18n.t('check_source_explore_invalid'));
           rethrow;
         }
       }
@@ -503,20 +504,24 @@ class CheckSourceService {
       );
     } catch (e) {
       // 错误分类（对应原项目 230-241行: when (it) { is ContentEmptyException -> ...; is TocEmptyException -> ...; else -> throw it }）
-      final bookType = isSearchBook ? '搜索' : '发现';
+      final bookType = isSearchBook
+          ? AppI18n.t('check_source_search_label')
+          : AppI18n.t('check_source_explore_label');
       if (e is ContentEmptyException) {
-        source.addGroup('$bookType正文失效');
+        source.addGroup(AppI18n.tFormat('check_source_content_invalid_arg', [bookType]));
       } else if (e is TocEmptyException) {
-        source.addGroup('$bookType目录失效');
+        source.addGroup(AppI18n.tFormat('check_source_toc_invalid_arg', [bookType]));
       } else {
         rethrow;
       }
     }
 
     // 成功则移除错误分组
-    final bookType = isSearchBook ? '搜索' : '发现';
-    source.removeGroup('$bookType目录失效');
-    source.removeGroup('$bookType正文失效');
+    final bookType = isSearchBook
+        ? AppI18n.t('check_source_search_label')
+        : AppI18n.t('check_source_explore_label');
+    source.removeGroup(AppI18n.tFormat('check_source_toc_invalid_arg', [bookType]));
+    source.removeGroup(AppI18n.tFormat('check_source_content_invalid_arg', [bookType]));
   }
 
   /// 清除结果
@@ -569,14 +574,23 @@ class CheckSourceService {
     final completed = stats['passed']! + stats['failed']! + stats['skipped']!;
 
     if (total == 0) {
-      return '未开始校验';
+      return AppI18n.t('check_source_not_started');
     }
 
     if (_isRunning) {
-      return '校验中: $completed/$total (通过:${stats['passed']}, 失败:${stats['failed']})';
+      return AppI18n.tFormat('check_source_checking_progress_arg', [
+        completed,
+        total,
+        stats['passed'],
+        stats['failed'],
+      ]);
     }
 
-    return '校验完成: 通过:${stats['passed']}, 失败:${stats['failed']}, 跳过:${stats['skipped']}';
+    return AppI18n.tFormat('check_source_complete_summary_arg', [
+      stats['passed'],
+      stats['failed'],
+      stats['skipped'],
+    ]);
   }
 
   /// 获取失败的书源列表

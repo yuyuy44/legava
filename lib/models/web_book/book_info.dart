@@ -9,6 +9,7 @@ import '../../constants/app_pattern.dart';
 import '../../helpers/html_formatter.dart';
 import '../../utils/network_utils.dart';
 import '../../utils/string_utils.dart';
+import '../../utils/app_i18n.dart'; // AppI18n
 import '../analyze_rule/analyze_rule_tool.dart';
 import '../debug.dart'; // Debug
 
@@ -237,11 +238,15 @@ class BookInfoParser {
   /// 格式化字数
   static String formatWordCount(int wordCount) {
     if (wordCount < 10000) {
-      return '$wordCount字';
+      return AppI18n.tFormat('word_count_char_arg', [wordCount]);
     } else if (wordCount < 100000000) {
-      return '${(wordCount / 10000).toStringAsFixed(1)}万字';
+      return AppI18n.tFormat('word_count_wan_arg', [
+        (wordCount / 10000).toStringAsFixed(1),
+      ]);
     } else {
-      return '${(wordCount / 100000000).toStringAsFixed(2)}亿字';
+      return AppI18n.tFormat('word_count_yi_arg', [
+        (wordCount / 100000000).toStringAsFixed(2),
+      ]);
     }
   }
 }

@@ -1,8 +1,10 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/data/entities/book_group.dart';
 import 'package:legava_flutter/ui/file/file_picker_dialog.dart';
 import 'package:legava_flutter/ui/file/handle_file_contract.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/md5_utils.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -46,7 +48,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
       context: context,
       builder: (context) => FilePickerDialog(
         mode: HandleFileContract.image,
-        title: '选择封面图片',
+        title: 'select_cover_image'.getString(context),
         callback: _ImagePickerCallback((path) {
           Navigator.pop(context, path);
         }),
@@ -91,7 +93,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('选择封面失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('select_cover_failed_arg', [e]))));
     }
   }
 
@@ -119,7 +121,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(widget.group == null ? '添加分组' : '编辑分组'),
+      title: Text(widget.group == null ? 'add_group'.getString(context) : 'group_edit'.getString(context)),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -152,7 +154,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
                           },
                         ),
                       )
-                    : const Center(
+                    : Center(
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -163,7 +165,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
                             ),
                             SizedBox(height: 8),
                             Text(
-                              '点击选择封面',
+                              'click_select_cover'.getString(context),
                               style: TextStyle(color: Colors.grey),
                             ),
                           ],
@@ -176,8 +178,8 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
             // 分组名称
             TextField(
               controller: _nameController,
-              decoration: const InputDecoration(
-                labelText: '分组名称',
+              decoration: InputDecoration(
+                labelText: 'group_name'.getString(context),
                 border: OutlineInputBorder(),
               ),
             ),
@@ -186,15 +188,15 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
             // 排序方式
             DropdownButtonFormField<int>(
               initialValue: _bookSort,
-              decoration: const InputDecoration(
-                labelText: '排序方式',
+              decoration: InputDecoration(
+                labelText: 'sort_method'.getString(context),
                 border: OutlineInputBorder(),
               ),
-              items: const [
-                DropdownMenuItem(value: -1, child: Text('手动')),
-                DropdownMenuItem(value: 0, child: Text('更新时间')),
-                DropdownMenuItem(value: 1, child: Text('书名')),
-                DropdownMenuItem(value: 2, child: Text('作者')),
+              items: [
+                DropdownMenuItem(value: -1, child: Text('manual'.getString(context))),
+                DropdownMenuItem(value: 0, child: Text('update_time'.getString(context))),
+                DropdownMenuItem(value: 1, child: Text('book_name'.getString(context))),
+                DropdownMenuItem(value: 2, child: Text('author'.getString(context))),
               ],
               onChanged: (value) {
                 if (value != null) {
@@ -208,7 +210,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
 
             // 启用刷新
             SwitchListTile(
-              title: const Text('允许下拉刷新'),
+              title: Text('allow_drop_down_refresh'.getString(context)),
               value: _enableRefresh,
               onChanged: (value) {
                 setState(() {
@@ -228,12 +230,12 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
               showDialog(
                 context: context,
                 builder: (context) => AlertDialog(
-                  title: const Text('删除'),
-                  content: const Text('是否确认删除？'),
+                  title: Text('delete'.getString(context)),
+                  content: Text('sure_del'.getString(context)),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('否'),
+                      child: Text('no'.getString(context)),
                     ),
                     TextButton(
                       onPressed: () {
@@ -241,18 +243,18 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
                         widget.onDelete!(); // 调用删除回调
                         Navigator.pop(context); // 关闭编辑对话框
                       },
-                      child: const Text('是'),
+                      child: Text('yes'.getString(context)),
                     ),
                   ],
                 ),
               );
             },
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('删除'),
+            child: Text('delete'.getString(context)),
           ),
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text('cancel'.getString(context)),
         ),
         ElevatedButton(
           onPressed: () {
@@ -260,14 +262,14 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
             if (groupName.isEmpty) {
               ScaffoldMessenger.of(
                 context,
-              ).showSnackBar(const SnackBar(content: Text('分组名称不能为空')));
+              ).showSnackBar(SnackBar(content: Text('group_name_empty'.getString(context))));
               return;
             }
 
             widget.onSave(groupName, _bookSort, _enableRefresh, _cover);
             Navigator.pop(context, true);
           },
-          child: const Text('保存'),
+          child: Text('save'.getString(context)),
         ),
       ],
     );

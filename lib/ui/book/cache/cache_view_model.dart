@@ -9,6 +9,7 @@ import 'package:legava_flutter/services/export_book_service.dart';
 import 'package:legava_flutter/helpers/book/book_help.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/models/cache_book.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/string_extensions.dart';
 import 'package:legava_flutter/constants/app_log.dart';
 
@@ -140,7 +141,7 @@ class CacheViewModel extends StateNotifier<CacheState> {
       // 加载缓存文件信息
       await loadCacheFiles(books);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '加载失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_failed_arg', [e]));
       AppLog().put('Cache: 加载书籍异常', error: e);
     }
   }

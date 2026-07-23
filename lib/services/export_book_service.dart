@@ -29,6 +29,7 @@ import '../../helpers/app_webdav.dart'; // AppWebDav WebDav导出
 import '../../utils/md5_utils.dart'; // MD5Utils
 import '../../utils/network_utils.dart'; // NetworkUtils
 import '../../utils/url_utils.dart'; // UrlUtils
+import '../../utils/app_i18n.dart';
 
 /// 导出格式
 enum ExportFormat {
@@ -278,7 +279,7 @@ class ExportBookService {
       epubScope: epubScope,
     );
     _waitExportBooks[bookUrl] = config;
-    exportMsg[bookUrl] = '等待导出';
+    exportMsg[bookUrl] = AppI18n.t('export_wait');
     postEvent(EventBus.exportBook, bookUrl);
     await _processQueue();
   }
@@ -302,7 +303,7 @@ class ExportBookService {
 
         final book = await appDb.bookDao.getBook(bookUrl);
         if (book == null) {
-          exportMsg[bookUrl] = '获取$bookUrl书籍出错';
+          exportMsg[bookUrl] = AppI18n.tFormat('export_get_book_error_arg', [bookUrl]);
           exportProgress.remove(bookUrl);
           postEvent(EventBus.exportBook, bookUrl);
           continue;
@@ -323,7 +324,7 @@ class ExportBookService {
             epubSize: config.epubSize,
             epubScope: config.epubScope,
           );
-          exportMsg[book.bookUrl] = '导出成功';
+          exportMsg[book.bookUrl] = AppI18n.t('export_success');
         } catch (e) {
           exportMsg[bookUrl] = e.toString();
           AppLog().put('导出书籍<${book.name}>出错', error: e);
@@ -368,8 +369,8 @@ class ExportBookService {
 
     // 添加书籍信息（对应原项目 L278-286）
     buffer.writeln(book.name);
-    buffer.writeln('作者：${book.getRealAuthor()}');
-    buffer.writeln('简介：\n${HtmlFormatter.format(book.getDisplayIntro())}');
+    buffer.writeln(AppI18n.tFormat('author_show', [book.getRealAuthor()]));
+    buffer.writeln(AppI18n.tFormat('intro_show', ['\n${HtmlFormatter.format(book.getDisplayIntro())}']));
     buffer.writeln('');
 
     // 获取内容处理器（对应原项目 L277）
@@ -457,7 +458,7 @@ class ExportBookService {
 
             // 如果缓存中没有，尝试从 ReadBookProvider 获取（运行时加载的内容）
             if (content == null || content.isEmpty) {
-              content = '[章节内容未加载，请先阅读该章节]';
+              content = AppI18n.t('export_chapter_not_loaded');
             }
           }
 
@@ -480,10 +481,10 @@ class ExportBookService {
               await _exportPictureFiles(book, chapter, content, outputDir);
             }
           } else {
-            buffer.writeln('[章节内容为空]');
+            buffer.writeln(AppI18n.t('export_chapter_content_empty'));
           }
         } catch (e) {
-          buffer.writeln('[获取章节内容失败: $e]');
+          buffer.writeln(AppI18n.tFormat('export_get_chapter_content_failed_arg', [e]));
         }
 
         buffer.writeln('');
@@ -512,7 +513,7 @@ class ExportBookService {
       } else {
         content = await BookHelp.getContent(book, chapter);
         if (content == null || content.isEmpty) {
-          content = '[章节内容未加载，请先阅读该章节]';
+          content = AppI18n.t('export_chapter_not_loaded');
         }
       }
 
@@ -529,10 +530,10 @@ class ExportBookService {
         );
         return processedContent.toString();
       } else {
-        return '[章节内容为空]';
+        return AppI18n.t('export_chapter_content_empty');
       }
     } catch (e) {
-      return '[获取章节内容失败: $e]';
+      return AppI18n.tFormat('export_get_chapter_content_failed_arg', [e]);
     }
   }
 
@@ -603,10 +604,10 @@ class ExportBookService {
           final umdFile = UmdFile(book);
           return await umdFile.getContent(book, chapter);
         default:
-          return '[不支持的文件格式: $extension]';
+          return AppI18n.tFormat('export_unsupported_format_arg', [extension]);
       }
     } catch (e) {
-      return '[获取章节内容失败: $e]';
+      return AppI18n.tFormat('export_get_chapter_content_failed_arg', [e]);
     }
   }
 
@@ -1041,12 +1042,12 @@ p {
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
-  <title>封面</title>
+  <title>${AppI18n.t('img_cover')}</title>
   <link rel="stylesheet" type="text/css" href="../styles/main.css"/>
 </head>
 <body>
   <h1>${_escapeXml(book.name)}</h1>
-  <p>作者：${_escapeXml(book.getRealAuthor())}</p>
+  <p>${AppI18n.tFormat('author_show', [_escapeXml(book.getRealAuthor())])}</p>
 </body>
 </html>''';
   }
@@ -1057,11 +1058,11 @@ p {
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
-  <title>简介</title>
+  <title>${AppI18n.t('export_intro_label')}</title>
   <link rel="stylesheet" type="text/css" href="../styles/main.css"/>
 </head>
 <body>
-  <h1>简介</h1>
+  <h1>${AppI18n.t('export_intro_label')}</h1>
   <p>${_escapeXml(HtmlFormatter.format(book.getDisplayIntro()))}</p>
 </body>
 </html>''';
@@ -1321,9 +1322,9 @@ p {
     buffer.writeln('</head>');
     buffer.writeln('<body>');
     buffer.writeln('  <h1>${book.name}</h1>');
-    buffer.writeln('  <p><strong>作者：</strong>${book.getRealAuthor()}</p>');
+    buffer.writeln('  <p><strong>${AppI18n.t('export_label_author_colon')}</strong>${book.getRealAuthor()}</p>');
     buffer.writeln(
-      '  <p><strong>简介：</strong>${HtmlFormatter.format(book.getDisplayIntro())}</p>',
+      '  <p><strong>${AppI18n.t('export_label_intro_colon')}</strong>${HtmlFormatter.format(book.getDisplayIntro())}</p>',
     );
     buffer.writeln('  <hr>');
 
@@ -1342,7 +1343,7 @@ p {
         } else {
           content = await BookHelp.getContent(book, chapter);
           if (content == null || content.isEmpty) {
-            content = '[章节内容未加载，请先阅读该章节]';
+            content = AppI18n.t('export_chapter_not_loaded');
           }
         }
 
@@ -1351,10 +1352,10 @@ p {
           final htmlContent = content.replaceAll('\n', '<br>\n    ');
           buffer.writeln('    $htmlContent');
         } else {
-          buffer.writeln('    <p>[章节内容为空]</p>');
+          buffer.writeln('    <p>${AppI18n.t('export_chapter_content_empty')}</p>');
         }
       } catch (e) {
-        buffer.writeln('    <p>[获取章节内容失败: $e]</p>');
+        buffer.writeln('    <p>${AppI18n.tFormat('export_get_chapter_content_failed_arg', [e])}</p>');
       }
 
       buffer.writeln('  </div>');

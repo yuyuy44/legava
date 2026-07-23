@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/helpers/config/read_book_config.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart';
@@ -561,10 +562,10 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         0,
       ),
       items: [
-        const PopupMenuItem(value: 'change_source', child: Text('换源')),
-        const PopupMenuItem(
+        PopupMenuItem(value: 'change_source', child: Text('change_origin'.getString(context))),
+        PopupMenuItem(
           value: 'chapter_change_source',
-          child: Text('换章节源'),
+          child: Text('change_chapter_source'.getString(context)),
         ),
       ],
     ).then((value) {
@@ -586,9 +587,9 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         0,
       ),
       items: [
-        const PopupMenuItem(value: 'refresh_current', child: Text('刷新当前')),
-        const PopupMenuItem(value: 'refresh_after', child: Text('刷新后面')),
-        const PopupMenuItem(value: 'refresh_all', child: Text('刷新全部')),
+        PopupMenuItem(value: 'refresh_current', child: Text('refresh_current'.getString(context))),
+        PopupMenuItem(value: 'refresh_after', child: Text('refresh_after'.getString(context))),
+        PopupMenuItem(value: 'refresh_all', child: Text('refresh_all'.getString(context))),
       ],
     ).then((value) {
       if (value != null) {
@@ -718,7 +719,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
                     color: isEInkMode ? Colors.black : _textColor,
                   ),
                   onPressed: widget.onClose,
-                  tooltip: '返回',
+                  tooltip: 'back'.getString(context),
                 ),
                 // 书名 - 点击打开书籍信息（对应原项目 Line 326-328）
                 Expanded(
@@ -755,7 +756,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
                             borderRadius: BorderRadius.circular(2),
                           ),
                           child: Text(
-                            widget.sourceName ?? '书源',
+                            widget.sourceName ?? 'book_source'.getString(context),
                             style: TextStyle(
                               fontSize: 12,
                               color: sourceBtnTextColor,
@@ -777,7 +778,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
                     ),
                     onPressed: widget.onChangeSource,
                     onLongPress: () => _showChangeSourceSubMenu(context),
-                    tooltip: '换源',
+                    tooltip: 'change_origin'.getString(context),
                   ),
                 // 刷新按钮 - 对应原项目 menu_refresh (showAsAction="always")
                 // 长按子菜单对应原项目 book_read_refresh.xml：刷新当前、刷新后面、刷新全部
@@ -789,7 +790,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
                     ),
                     onPressed: widget.onRefreshCurrent,
                     onLongPress: () => _showRefreshSubMenu(context),
-                    tooltip: '刷新',
+                    tooltip: 'refresh'.getString(context),
                   ),
                 // 下载按钮 - 对应原项目 menu_download (showAsAction="always", menu_group_on_line)
                 if (!widget.isLocalBook)
@@ -799,7 +800,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
                       color: isEInkMode ? Colors.black : _textColor,
                     ),
                     onPressed: widget.onDownload,
-                    tooltip: '下载',
+                    tooltip: 'action_download'.getString(context),
                   ),
                 // 目录正则按钮 - 对应原项目 menu_toc_regex (showAsAction="always", menu_group_text)
                 if (widget.isLocalTxt)
@@ -809,7 +810,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
                       color: isEInkMode ? Colors.black : _textColor,
                     ),
                     onPressed: widget.onTocRegex,
-                    tooltip: '目录正则',
+                    tooltip: 'toc_regex'.getString(context),
                   ),
                 // 编码设置按钮 - 对应原项目 menu_set_charset (showAsAction="always", menu_group_local)
                 if (widget.isLocalBook)
@@ -819,7 +820,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
                       color: isEInkMode ? Colors.black : _textColor,
                     ),
                     onPressed: widget.onSetCharset,
-                    tooltip: '编码设置',
+                    tooltip: 'charset_setting'.getString(context),
                   ),
                 // 更多选项菜单 - 对应原项目 onCompatOptionsMenu/book_read.xml
                 PopupMenuButton<String>(
@@ -827,7 +828,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
                     Icons.more_vert,
                     color: isEInkMode ? Colors.black : _textColor,
                   ),
-                  tooltip: '更多选项',
+                  tooltip: 'more_options'.getString(context),
                   onSelected: (value) => _handleOptionMenuSelected(value),
                   itemBuilder: (context) => _buildOptionMenuItems(),
                 ),
@@ -893,8 +894,8 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('打开方式'),
-        content: const Text('使用浏览器打开'),
+        title: Text('open_fun'.getString(context)),
+        content: Text('use_browser_open_label'.getString(context)),
         actions: [
           TextButton(
             onPressed: () {
@@ -902,7 +903,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
               // 选择"始终使用浏览器打开"（对应原项目 AppConfig.readUrlInBrowser = true）
               AppConfig.instance.readUrlInBrowser = true;
             },
-            child: const Text('始终使用浏览器打开'),
+            child: Text('always_open_in_browser'.getString(context)),
           ),
           TextButton(
             onPressed: () {
@@ -910,7 +911,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
               // 选择"使用应用内打开"（对应原项目 AppConfig.readUrlInBrowser = false）
               AppConfig.instance.readUrlInBrowser = false;
             },
-            child: const Text('使用应用内打开'),
+            child: Text('open_in_app'.getString(context)),
           ),
         ],
       ),
@@ -949,7 +950,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
               ),
               padding: const EdgeInsets.all(8),
               onPressed: _toggleBrightnessAuto,
-              tooltip: '自动亮度',
+              tooltip: 'auto_brightness'.getString(context),
             ),
           ),
 
@@ -992,7 +993,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
               icon: Icon(Icons.swap_horiz, size: 24, color: _textColor),
               padding: const EdgeInsets.all(8),
               onPressed: _toggleBrightnessPosition,
-              tooltip: '调整位置',
+              tooltip: 'adjust_pos'.getString(context),
             ),
           ),
         ],
@@ -1032,7 +1033,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         children: [
           _buildMiniFab(
             icon: Icons.search,
-            tooltip: '全文搜索',
+            tooltip: 'search_content'.getString(context),
             onPressed: widget.onSearchContent,
             fabColor: fabColor,
             iconColor: fabIconColor,
@@ -1040,7 +1041,9 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
           const Expanded(flex: 1, child: SizedBox()),
           _buildMiniFab(
             icon: widget.isAutoPaging ? Icons.stop_circle : Icons.play_arrow,
-            tooltip: widget.isAutoPaging ? '停止自动翻页' : '自动翻页',
+            tooltip: widget.isAutoPaging
+                ? 'auto_next_page_stop'.getString(context)
+                : 'auto_next_page'.getString(context),
             onPressed: widget.onAutoPage,
             fabColor: fabColor,
             iconColor: fabIconColor,
@@ -1049,7 +1052,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
           // 替换规则按钮（对应原项目 fabReplaceRule，点击打开替换规则页面）
           _buildMiniFab(
             icon: Icons.find_replace,
-            tooltip: '替换净化',
+            tooltip: 'replace_purify'.getString(context),
             onPressed: widget.onReplaceRule,
             fabColor: fabColor,
             iconColor: fabIconColor,
@@ -1062,7 +1065,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
                 ? Icons
                       .light_mode // 夜间模式时显示太阳图标（ic_daytime）
                 : Icons.dark_mode, // 日间模式时显示月亮图标（ic_brightness）
-            tooltip: '深色模式',
+            tooltip: 'dark_theme'.getString(context),
             onPressed: widget.onNightMode,
             fabColor: fabColor,
             iconColor: fabIconColor,
@@ -1141,7 +1144,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
               child: Text(
-                '上一章',
+                'previous_chapter'.getString(context),
                 style: TextStyle(
                   fontSize: 14,
                   color: hasPrev ? textColor : textColor.withValues(alpha: 0.4),
@@ -1201,7 +1204,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
               child: Text(
-                '下一章',
+                'next_chapter'.getString(context),
                 style: TextStyle(
                   fontSize: 14,
                   color: hasNext ? textColor : textColor.withValues(alpha: 0.4),
@@ -1237,15 +1240,15 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('章节跳转确认'),
-        content: const Text('确定要跳转章节吗？'),
+        title: Text('skip_to_chapter_confirm_title'.getString(context)),
+        content: Text('skip_to_chapter_confirm_msg'.getString(context)),
         actions: [
           TextButton(
             onPressed: () {
               Navigator.of(dialogContext).pop();
               // 取消跳转，恢复进度条位置
             },
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () {
@@ -1253,7 +1256,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
               _confirmSkipToChapter = true;
               widget.onSkipToChapter?.call(progress);
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -1273,7 +1276,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         // 目录按钮
         _buildMenuButton(
           icon: Icons.list,
-          label: '目录',
+          label: 'chapter_list'.getString(context),
           onPressed: widget.onCatalog,
           textColor: textColor,
         ),
@@ -1282,7 +1285,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         // 朗读按钮
         _buildMenuButton(
           icon: Icons.volume_up,
-          label: '朗读',
+          label: 'read_aloud'.getString(context),
           onPressed: widget.onReadAloud,
           onLongPress: widget.onReadAloudLongPress,
           textColor: textColor,
@@ -1291,7 +1294,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         // 界面按钮
         _buildMenuButton(
           icon: Icons.text_fields,
-          label: '界面',
+          label: 'interface_setting'.getString(context),
           onPressed: widget.onInterfaceSettings,
           textColor: textColor,
         ),
@@ -1299,7 +1302,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         // 设置按钮
         _buildMenuButton(
           icon: Icons.settings,
-          label: '设置',
+          label: 'setting'.getString(context),
           onPressed: widget.onMoreSettings,
           textColor: textColor,
         ),
@@ -1363,45 +1366,45 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
 
     // 通用菜单项 - 对应原项目 book_read.xml 中的非分组菜单项
     items.addAll([
-      const PopupMenuItem(value: 'add_bookmark', child: Text('添加书签')),
-      const PopupMenuItem(value: 'edit_content', child: Text('编辑内容')),
-      const PopupMenuItem(value: 'page_anim', child: Text('翻页动画')),
+      PopupMenuItem(value: 'add_bookmark', child: Text('bookmark_add'.getString(context))),
+      PopupMenuItem(value: 'edit_content', child: Text('edit_content'.getString(context))),
+      PopupMenuItem(value: 'page_anim', child: Text('page_anim'.getString(context))),
     ]);
 
     // 获取进度/覆盖进度 - 对应原项目 menu_get_progress/cover_progress（仅书架中且WebDAV可用时可见）
     if (widget.canSyncProgress) {
       items.addAll([
-        const PopupMenuItem(value: 'get_progress', child: Text('获取进度')),
-        const PopupMenuItem(value: 'cover_progress', child: Text('覆盖进度')),
+        PopupMenuItem(value: 'get_progress', child: Text('get_progress'.getString(context))),
+        PopupMenuItem(value: 'cover_progress', child: Text('cover_progress'.getString(context))),
       ]);
     }
 
     // 倒序内容 - 对应原项目 menu_reverse_content（仅在线书籍可见）
     if (!widget.isLocalBook) {
       items.add(
-        const PopupMenuItem(value: 'reverse_content', child: Text('倒序内容')),
+        PopupMenuItem(value: 'reverse_content', child: Text('reverse_content'.getString(context))),
       );
     }
 
     items.addAll([
-      const PopupMenuItem(value: 'simulated_reading', child: Text('模拟阅读')),
+      PopupMenuItem(value: 'simulated_reading', child: Text('simulated_reading_label'.getString(context))),
       // 替换规则 - 对应原项目 menu_enable_replace（checkable，显示复选框方框）
       AccentCheckedPopupMenuItem(
         value: 'toggle_replace',
         checked: widget.isReplaceRuleChecked,
-        label: '替换规则',
+        label: 'replace_rule'.getString(context),
       ),
       // 移除重复标题 - 对应原项目 menu_same_title_removed（checkable）
       AccentCheckedPopupMenuItem(
         value: 'same_title_removed',
         checked: widget.isSameTitleRemovedChecked,
-        label: '移除重复标题',
+        label: 'same_title_removed'.getString(context),
       ),
       // 重新分段 - 对应原项目 menu_re_segment（checkable）
       AccentCheckedPopupMenuItem(
         value: 're_segment',
         checked: widget.isReSegmentChecked,
-        label: '重新分段',
+        label: 're_segment'.getString(context),
       ),
     ]);
 
@@ -1413,24 +1416,24 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         AccentCheckedPopupMenuItem(
           value: 'del_ruby_tag',
           checked: widget.isDelRubyTagChecked,
-          label: '删除ruby标签',
+          label: 'del_ruby_tag'.getString(context),
         ),
         // 删除h标签 - 对应原项目 menu_del_h_tag（checkable）
         AccentCheckedPopupMenuItem(
           value: 'del_h_tag',
           checked: widget.isDelHTagChecked,
-          label: '删除h标签',
+          label: 'del_h_tag'.getString(context),
         ),
       ]);
     }
 
     items.addAll([
       const PopupMenuDivider(),
-      const PopupMenuItem(value: 'image_style', child: Text('图片样式')),
-      const PopupMenuItem(value: 'update_toc', child: Text('更新目录')),
-      const PopupMenuItem(value: 'effective_replaces', child: Text('生效替换')),
-      const PopupMenuItem(value: 'log', child: Text('日志')),
-      const PopupMenuItem(value: 'help', child: Text('帮助')),
+      PopupMenuItem(value: 'image_style', child: Text('image_style'.getString(context))),
+      PopupMenuItem(value: 'update_toc', child: Text('update_toc'.getString(context))),
+      PopupMenuItem(value: 'effective_replaces', child: Text('effective_replaces'.getString(context))),
+      PopupMenuItem(value: 'log', child: Text('log'.getString(context))),
+      PopupMenuItem(value: 'help', child: Text('help'.getString(context))),
     ]);
 
     // 在线书籍特有菜单
@@ -1438,8 +1441,8 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
     if (!widget.isLocalBook) {
       items.addAll([
         const PopupMenuDivider(),
-        const PopupMenuItem(value: 'open_in_browser', child: Text('浏览器打开')),
-        const PopupMenuItem(value: 'copy_url', child: Text('复制URL')),
+        PopupMenuItem(value: 'open_in_browser', child: Text('open_in_browser'.getString(context))),
+        PopupMenuItem(value: 'copy_url', child: Text('copy_url_label'.getString(context))),
       ]);
     }
 
@@ -1592,7 +1595,7 @@ class _SourcePopupMenu extends StatelessWidget {
                     _buildMenuItem(
                       context: context,
                       icon: Icons.login,
-                      label: '登录',
+                      label: 'login'.getString(context),
                       onTap: onLogin,
                     ),
                     const Divider(height: 1),
@@ -1601,7 +1604,7 @@ class _SourcePopupMenu extends StatelessWidget {
                   _buildMenuItem(
                     context: context,
                     icon: Icons.edit,
-                    label: '编辑书源',
+                    label: 'edit_book_source'.getString(context),
                     onTap: onEditSource,
                   ),
                   const Divider(height: 1),
@@ -1609,7 +1612,7 @@ class _SourcePopupMenu extends StatelessWidget {
                   _buildMenuItem(
                     context: context,
                     icon: Icons.block,
-                    label: '禁用书源',
+                    label: 'disable_book_source'.getString(context),
                     onTap: onDisableSource,
                   ),
                   // 章节付费 - 仅当有loginUrl且当前章节为VIP且未付费时显示
@@ -1619,7 +1622,7 @@ class _SourcePopupMenu extends StatelessWidget {
                     _buildMenuItem(
                       context: context,
                       icon: Icons.payment,
-                      label: '章节付费',
+                      label: 'chapter_pay_label'.getString(context),
                       onTap: onChapterPay,
                     ),
                   ],

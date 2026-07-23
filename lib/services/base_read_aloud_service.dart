@@ -25,6 +25,7 @@ import 'package:legava_flutter/constants/app_pattern.dart';
 import 'package:legava_flutter/constants/event_bus.dart' as event_bus;
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/utils/event_bus_extensions.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/ui/book/read/page/entities/text_chapter.dart';
 
 /// 朗读状态枚举（对应原项目 Status）
@@ -738,18 +739,20 @@ abstract class BaseReadAloudController {
     if (timeMinute <= 0) {
       return '';
     }
-    return '$timeMinute分钟';
+    return AppI18n.tFormat('timer_m', [timeMinute]);
   }
 
   /// 获取状态显示文本
   String getStatusText() {
     switch (status) {
       case ReadAloudStatus.stopped:
-        return '已停止';
+        return AppI18n.t('read_aloud_stopped');
       case ReadAloudStatus.paused:
-        return '已暂停';
+        return AppI18n.t('read_aloud_paused');
       case ReadAloudStatus.playing:
-        return timeMinute > 0 ? '朗读中 ($timerDisplayText)' : '朗读中';
+        return timeMinute > 0
+            ? AppI18n.tFormat('read_aloud_playing_timer_arg', [timerDisplayText])
+            : AppI18n.t('read_aloud_playing');
     }
   }
 }

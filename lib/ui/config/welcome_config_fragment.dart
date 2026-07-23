@@ -3,12 +3,14 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/models/book_cover.dart';
 import 'package:file_selector/file_selector.dart';
 import 'dart:io';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/md5_utils.dart';
 
 /// 启动页设置 Fragment
@@ -29,8 +31,8 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
 
           // 自定义启动页（对应原项目 XML Line 5-12）
           SwitchListTile(
-            title: const Text('自定义启动页'),
-            subtitle: const Text('是否使用自定义欢迎页'),
+            title: Text('custom_welcome_t'.getString(context)),
+            subtitle: Text('custom_welcome_summary'.getString(context)),
             value: AppConfig.instance.customWelcome,
             onChanged: (value) {
               setState(() {
@@ -45,7 +47,7 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Text(
-              '日间模式',
+              'day_mode'.getString(context),
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -54,8 +56,10 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
 
           // 背景图片（对应原项目 XML Line 22-27）
           ListTile(
-            title: const Text('背景图片'),
-            subtitle: Text(AppConfig.instance.welcomeImage ?? '未设置'),
+            title: Text('background_image'.getString(context)),
+            subtitle: Text(
+              AppConfig.instance.welcomeImage ?? 'not_set'.getString(context),
+            ),
             trailing: const Icon(Icons.image),
             onTap: () => _showImagePickerDialog(true),
           ),
@@ -63,8 +67,8 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
           // 显示文字（对应原项目 XML Line 29-36）
           // enabled 状态依赖"背景图片"是否已设置（对应原项目 WelcomeConfigFragment Line 51-53）
           SwitchListTile(
-            title: const Text('显示文字'),
-            subtitle: const Text('阅读|享受美好时光'),
+            title: Text('show_welcome_text'.getString(context)),
+            subtitle: Text('welcome_text'.getString(context)),
             value: AppConfig.instance.welcomeShowText,
             onChanged: !(AppConfig.instance.welcomeImage == null ||
                     AppConfig.instance.welcomeImage!.isEmpty)
@@ -79,8 +83,8 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
           // 显示图标（对应原项目 XML Line 38-45）
           // enabled 状态依赖"背景图片"是否已设置（对应原项目 WelcomeConfigFragment Line 54-56）
           SwitchListTile(
-            title: const Text('显示图标'),
-            subtitle: const Text('显示默认书籍图标'),
+            title: Text('show_welcome_icon'.getString(context)),
+            subtitle: Text('show_default_book_icon'.getString(context)),
             value: AppConfig.instance.welcomeShowIcon,
             onChanged: !(AppConfig.instance.welcomeImage == null ||
                     AppConfig.instance.welcomeImage!.isEmpty)
@@ -98,7 +102,7 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Text(
-              '夜间',
+              'night_label'.getString(context),
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -107,8 +111,10 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
 
           // 背景图片（对应原项目 XML Line 57-62）
           ListTile(
-            title: const Text('背景图片'),
-            subtitle: Text(AppConfig.instance.welcomeImageDark ?? '未设置'),
+            title: Text('background_image'.getString(context)),
+            subtitle: Text(
+              AppConfig.instance.welcomeImageDark ?? 'not_set'.getString(context),
+            ),
             trailing: const Icon(Icons.image),
             onTap: () => _showImagePickerDialog(false),
           ),
@@ -116,8 +122,8 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
           // 显示文字（对应原项目 XML Line 64-71）
           // enabled 状态依赖"背景图片"是否已设置（对应原项目 WelcomeConfigFragment Line 57-59）
           SwitchListTile(
-            title: const Text('显示文字'),
-            subtitle: const Text('阅读|享受美好时光'),
+            title: Text('show_welcome_text'.getString(context)),
+            subtitle: Text('welcome_text'.getString(context)),
             value: AppConfig.instance.welcomeShowTextDark,
             onChanged: !(AppConfig.instance.welcomeImageDark == null ||
                     AppConfig.instance.welcomeImageDark!.isEmpty)
@@ -132,8 +138,8 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
           // 显示图标（对应原项目 XML Line 73-80）
           // enabled 状态依赖"背景图片"是否已设置（对应原项目 WelcomeConfigFragment Line 60-62）
           SwitchListTile(
-            title: const Text('显示图标'),
-            subtitle: const Text('显示默认书籍图标'),
+            title: Text('show_welcome_icon'.getString(context)),
+            subtitle: Text('show_default_book_icon'.getString(context)),
             value: AppConfig.instance.welcomeShowIconDark,
             onChanged: !(AppConfig.instance.welcomeImageDark == null ||
                     AppConfig.instance.welcomeImageDark!.isEmpty)
@@ -162,22 +168,22 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('背景图片'),
-          content: const Text('请选择操作'),
+          title: Text('background_image'.getString(context)),
+          content: Text('please_select_action'.getString(context)),
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.pop(context);
                 _deleteCover(isDayMode);
               },
-              child: const Text('删除'),
+              child: Text('delete'.getString(context)),
             ),
             TextButton(
               onPressed: () {
                 Navigator.pop(context);
                 _pickAndSaveCover(isDayMode);
               },
-              child: const Text('重新选择'),
+              child: Text('reselect'.getString(context)),
             ),
           ],
         ),
@@ -238,13 +244,13 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
         setState(() {});
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('背景图片设置成功')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('bg_image_set_success'))));
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('设置背景图片失败: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('set_bg_image_failed_arg', [e]))));
       }
     }
   }
@@ -271,6 +277,6 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
 
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('背景图片已删除')));
+    ).showSnackBar(SnackBar(content: Text(AppI18n.t('bg_image_deleted'))));
   }
 }

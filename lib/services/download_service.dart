@@ -9,6 +9,7 @@ import 'package:dio/dio.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import '../helpers/http/http_helper.dart';
+import '../utils/app_i18n.dart';
 
 /// 下载进度事件（用于Stream）
 class DownloadProgressEvent {
@@ -400,7 +401,7 @@ class DownloadService {
     );
 
     // 取消Dio下载
-    task.cancelToken?.cancel('用户取消');
+    task.cancelToken?.cancel(AppI18n.t('user_cancelled'));
 
     // 移除任务
     _tasks.remove(task.taskId);
@@ -438,7 +439,7 @@ class DownloadService {
 
     if (!_completeDownloads.contains(downloadId)) {
       // 如果未完成，取消下载（对应原项目 L132-134）
-      task.cancelToken?.cancel('用户移除');
+      task.cancelToken?.cancel(AppI18n.t('user_removed'));
     }
 
     _tasks.remove(task.taskId);

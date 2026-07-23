@@ -2,7 +2,9 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'source_login_view_model.dart';
 import 'source_login_dialog.dart';
 import 'web_view_login_widget.dart';
@@ -77,23 +79,23 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
 
     if (state.isLoading) {
       return Scaffold(
-        appBar: AppBar(title: const Text('加载中...')),
+        appBar: AppBar(title: Text('loading_dots'.getString(context))),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
 
     if (state.error != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('错误')),
-        body: Center(child: Text('加载失败: ${state.error}')),
+        appBar: AppBar(title: Text('error'.getString(context))),
+        body: Center(child: Text(AppI18n.tFormat('load_failed_format', [state.error]))),
       );
     }
 
     final source = state.source;
     if (source == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('错误')),
-        body: const Center(child: Text('未找到书源')),
+        appBar: AppBar(title: Text('error'.getString(context))),
+        body: Center(child: Text('book_source_not_found'.getString(context))),
       );
     }
 

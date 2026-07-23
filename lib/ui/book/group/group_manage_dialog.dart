@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/entities/book_group.dart';
 import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'group_edit_dialog.dart';
 
 /// 分组管理对话框 - 对应原 Android 项目的 GroupManageDialog.kt
@@ -60,7 +62,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
           if (mounted) {
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(SnackBar(content: Text('加载分组失败: $e')));
+            ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_group_failed_arg', [e]))));
           }
         },
       );
@@ -68,7 +70,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('加载分组失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_group_failed_arg', [e]))));
     }
   }
 
@@ -82,11 +84,11 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
     return AlertDialog(
       title: Row(
         children: [
-          const Expanded(child: Text('分组管理')),
+          Expanded(child: Text('group_manage'.getString(context))),
           // 添加按钮（对应原项目 Toolbar 右上角 menu_add）
           IconButton(
             icon: const Icon(Icons.add),
-            tooltip: '添加分组',
+            tooltip: 'add_group'.getString(context),
             onPressed: _addGroup,
           ),
         ],
@@ -110,7 +112,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('确认'),
+          child: Text('confirm'.getString(context)),
         ),
       ],
     );
@@ -158,7 +160,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
           // 编辑按钮（对应原项目 tvEdit）
           IconButton(
             icon: const Icon(Icons.edit),
-            tooltip: '编辑',
+            tooltip: 'edit'.getString(context),
             onPressed: () {
               _editGroup(group);
             },
@@ -176,7 +178,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('分组已达上限(64个)')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('group_limit_reached'))));
       return;
     }
 
@@ -210,7 +212,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
           } catch (e) {
             if (!dialogContext.mounted) return;
             ScaffoldMessenger.of(dialogContext)
-                .showSnackBar(SnackBar(content: Text('添加分组失败: $e')));
+                .showSnackBar(SnackBar(content: Text(AppI18n.tFormat('add_group_failed_arg', [e]))));
           }
         },
       ),
@@ -236,7 +238,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
                 } catch (e) {
                   if (!dialogContext.mounted) return;
                   ScaffoldMessenger.of(dialogContext)
-                      .showSnackBar(SnackBar(content: Text('删除分组失败: $e')));
+                      .showSnackBar(SnackBar(content: Text(AppI18n.tFormat('delete_group_failed_arg', [e]))));
                 }
               }
             : null,
@@ -253,7 +255,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
           } catch (e) {
             if (!dialogContext.mounted) return;
             ScaffoldMessenger.of(dialogContext)
-                .showSnackBar(SnackBar(content: Text('更新分组失败: $e')));
+                .showSnackBar(SnackBar(content: Text(AppI18n.tFormat('update_group_failed_arg', [e]))));
           }
         },
       ),
@@ -271,7 +273,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('更新失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('update_failed_arg', [e]))));
     }
   }
 
@@ -307,7 +309,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('更新顺序失败: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('update_order_failed_arg', [e]))));
       }
     }
   }

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava_flutter/helpers/webview_env.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'dict_view_model.dart';
 import '../association/on_line_import_activity.dart';
 
@@ -182,7 +183,7 @@ class _DictDialogState extends ConsumerState<DictDialog>
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            '暂无词典结果',
+                            'no_dict_result'.getString(context),
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                         ],

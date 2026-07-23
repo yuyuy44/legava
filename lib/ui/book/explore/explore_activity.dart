@@ -71,11 +71,15 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('错误: ${state.error}'),
+                  Text(
+                    'error_arg'
+                        .getString(context)
+                        .replaceAll('%s', state.error.toString()),
+                  ),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () => notifier.explore(),
-                    child: const Text('重试'),
+                    child: Text('retry'.getString(context)),
                   ),
                 ],
               ),
@@ -111,12 +115,12 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
           child: Center(child: CircularProgressIndicator()),
         );
       case LoadMoreStatus.noMore:
-        return const Padding(
-          padding: EdgeInsets.all(16),
+        return Padding(
+          padding: const EdgeInsets.all(16),
           child: Center(
             child: Text(
-              '没有更多了',
-              style: TextStyle(color: Colors.grey),
+              'no_more'.getString(context),
+              style: const TextStyle(color: Colors.grey),
             ),
           ),
         );
@@ -126,28 +130,28 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
           child: Center(
             child: Column(
               children: [
-                const Text(
-                  '加载失败',
-                  style: TextStyle(color: Colors.grey),
+                Text(
+                  'load_failed'.getString(context),
+                  style: const TextStyle(color: Colors.grey),
                 ),
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: () => ref
                       .read(exploreViewModelProvider.notifier)
                       .loadMore(),
-                  child: const Text('重试'),
+                  child: Text('retry'.getString(context)),
                 ),
               ],
             ),
           ),
         );
       case LoadMoreStatus.hasMore:
-        return const Padding(
-          padding: EdgeInsets.all(16),
+        return Padding(
+          padding: const EdgeInsets.all(16),
           child: Center(
             child: Text(
-              '上拉加载更多',
-              style: TextStyle(color: Colors.grey),
+              'pull_up_load_more'.getString(context),
+              style: const TextStyle(color: Colors.grey),
             ),
           ),
         );

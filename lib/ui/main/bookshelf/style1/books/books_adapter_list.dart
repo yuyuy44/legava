@@ -2,9 +2,11 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart';
 import 'package:legava_flutter/ui/widget/image/cover_image_view.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/time_utils.dart' as legado_time;
 import 'base_books_adapter.dart';
 
@@ -135,9 +137,9 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 1),
                         color: Colors.red.withValues(alpha: 0.85),
-                        child: const Text(
-                          '文件缺失',
-                          style: TextStyle(
+                        child: Text(
+                          'file_missing'.getString(context),
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 8,
                             fontWeight: FontWeight.bold,
@@ -236,7 +238,7 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                   if (showWaitUpCount && book.lastCheckCount > 0)
                     _buildInfoRow(
                       Icons.update_outlined,
-                      '${book.lastCheckCount}章待更新',
+                      AppI18n.tFormat('chapters_pending_update_arg', [book.lastCheckCount]),
                       color: Theme.of(context).colorScheme.error,
                     ),
                 ],

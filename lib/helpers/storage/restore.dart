@@ -42,6 +42,7 @@ import '../../utils/a_cache.dart'; // ACache
 import '../../constants/app_log.dart';
 import '../../constants/prefer_key.dart';
 import '../config/app_config.dart';
+import '../../utils/app_i18n.dart'; // AppI18n
 
 /// 恢复类
 class Restore {
@@ -227,7 +228,7 @@ class Restore {
     // Step 27: 恢复成功提示（对应原项目 Restore.kt Line 285:
     //   appCtx.toastOnUi(R.string.restore_success)
     // ）
-    _toastOnUi('恢复成功');
+    _toastOnUi(AppI18n.t('restore_success'));
 
     // Step 28: 应用日夜主题（对应原项目 Restore.kt Line 286-292:
     //   withContext(Main) {

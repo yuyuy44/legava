@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 
 /// 数字选择器对话框
 class NumberPickerDialog {
@@ -90,7 +91,7 @@ class NumberPickerDialog {
           // 取消按钮（对齐原项目 Line 61）
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
 
           // 确定按钮（对齐原项目 Line 54-60）
@@ -103,7 +104,7 @@ class NumberPickerDialog {
               }
               Navigator.of(context).pop();
             },
-            child: const Text('确认'),
+            child: Text('sure'.getString(context)),
           ),
         ],
       ),

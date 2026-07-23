@@ -6,7 +6,8 @@ import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/dict_rule.dart';
 import 'package:legava_flutter/models/debug.dart'; // Debug
 import 'package:legava_flutter/helpers/default_data.dart'; // DefaultData
-import 'package:legava_flutter/constants/app_log.dart'; // AppLog
+import 'package:legava_flutter/constants/app_log.dart';
+import 'package:legava_flutter/utils/app_i18n.dart'; // AppLog
 
 /// 词典规则状态
 class DictRuleState {
@@ -44,7 +45,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
     try {
       await appDb.dictRuleDao.updateDictRule(dictRule: dictRule);
     } catch (e) {
-      final msg = '更新字典规则出错\n$e';
+      final msg = AppI18n.tFormat('update_dict_rule_error_arg', [e]);
       Debug.log(msg: msg, print: false);
     }
   }
@@ -54,7 +55,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
     try {
       await appDb.dictRuleDao.updateDictRule(dictRuleList: rules);
     } catch (e) {
-      final msg = '批量更新字典规则出错\n$e';
+      final msg = AppI18n.tFormat('batch_update_dict_rule_error_arg', [e]);
       Debug.log(msg: msg, print: false);
     }
   }
@@ -64,7 +65,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
     try {
       await appDb.dictRuleDao.deleteDictRule(dictRule: dictRule);
     } catch (e) {
-      final msg = '删除字典规则出错\n$e';
+      final msg = AppI18n.tFormat('delete_dict_rule_error_arg', [e]);
       Debug.log(msg: msg, print: false);
     }
   }
@@ -74,7 +75,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
     try {
       await appDb.dictRuleDao.deleteDictRule(dictRuleList: rules);
     } catch (e) {
-      final msg = '批量删除字典规则出错\n$e';
+      final msg = AppI18n.tFormat('batch_delete_dict_rule_error_arg', [e]);
       Debug.log(msg: msg, print: false);
     }
   }
@@ -88,7 +89,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
       }
       await appDb.dictRuleDao.insertDictRule(dictRuleList: rules);
     } catch (e) {
-      final msg = '更新排序号出错\n$e';
+      final msg = AppI18n.tFormat('update_sort_number_error_arg', [e]);
       Debug.log(msg: msg, print: false);
     }
   }
@@ -101,7 +102,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
       }).toList();
       await appDb.dictRuleDao.insertDictRule(dictRuleList: updatedRules);
     } catch (e) {
-      final msg = '启用规则出错\n$e';
+      final msg = AppI18n.tFormat('enable_rule_error_arg', [e]);
       Debug.log(msg: msg, print: false);
     }
   }
@@ -114,7 +115,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
       }).toList();
       await appDb.dictRuleDao.insertDictRule(dictRuleList: updatedRules);
     } catch (e) {
-      final msg = '禁用规则出错\n$e';
+      final msg = AppI18n.tFormat('disable_rule_error_arg', [e]);
       Debug.log(msg: msg, print: false);
     }
   }
@@ -141,7 +142,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
       }
       await appDb.dictRuleDao.updateDictRule(dictRuleList: allRules);
     } catch (e) {
-      Debug.log(msg: '拖拽排序失败: $e', print: false);
+      Debug.log(msg: AppI18n.tFormat('drag_sort_failed_arg', [e]), print: false);
     }
   }
 
@@ -151,7 +152,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
       // 调用 DefaultData.importDefaultDictRules()
       await DefaultData.importDefaultDictRules();
     } catch (e) {
-      final msg = '导入默认规则出错\n$e';
+      final msg = AppI18n.tFormat('import_default_rule_error_arg', [e]);
       Debug.log(msg: msg, print: false);
     }
   }

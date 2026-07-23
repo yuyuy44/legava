@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/models/audio_play.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 定时关闭弹出窗口 - 对应原 Android 项目的 TimerSliderPopup
 class TimerSliderPopup {
@@ -33,7 +35,7 @@ class _TimerSliderDialogState extends State<_TimerSliderDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('定时关闭'),
+      title: Text('timer_off'.getString(context)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -42,7 +44,7 @@ class _TimerSliderDialogState extends State<_TimerSliderDialog> {
             min: 0,
             max: 120,
             divisions: 24,
-            label: '${_minutes.toInt()} 分钟',
+            label: AppI18n.tFormat('minutes_arg', [_minutes.toInt()]),
             onChanged: (value) {
               setState(() {
                 _minutes = value;
@@ -50,7 +52,7 @@ class _TimerSliderDialogState extends State<_TimerSliderDialog> {
             },
           ),
           Text(
-            _minutes.toInt() == 0 ? '不定时' : '${_minutes.toInt()} 分钟后关闭',
+            _minutes.toInt() == 0 ? AppI18n.t('no_timer') : AppI18n.tFormat('close_after_minutes_arg', [_minutes.toInt()]),
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ],
@@ -58,7 +60,7 @@ class _TimerSliderDialogState extends State<_TimerSliderDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text('cancel'.getString(context)),
         ),
         TextButton(
           onPressed: () {
@@ -66,7 +68,7 @@ class _TimerSliderDialogState extends State<_TimerSliderDialog> {
             notifier.setTimer(_minutes.toInt());
             Navigator.pop(context);
           },
-          child: const Text('确认'),
+          child: Text('confirm'.getString(context)),
         ),
       ],
     );

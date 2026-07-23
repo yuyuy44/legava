@@ -6,6 +6,7 @@ import 'package:legava_flutter/constants/app_log.dart'; // AppLog
 import 'package:legava_flutter/models/remote/remote_book.dart';
 import 'package:legava_flutter/models/remote/remote_book_webdav.dart';
 import 'package:legava_flutter/utils/alphanum_comparator.dart'; // AlphanumComparator
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 import 'package:legava_flutter/models/local_book/local_book.dart'; // LocalBookUtils
 import 'remote_book_sort.dart';
@@ -118,7 +119,9 @@ class RemoteBookNotifier extends StateNotifier<RemoteBookState> {
 
       isDefaultWebdav = true;
     } catch (e) {
-      state = state.copyWith(error: '初始化 WebDAV 出错: $e');
+      state = state.copyWith(
+        error: AppI18n.tFormat('webdav_init_error_arg', [e]),
+      );
       rethrow;
     }
   }
@@ -126,7 +129,7 @@ class RemoteBookNotifier extends StateNotifier<RemoteBookState> {
   /// 加载远程书籍列表（对应原项目 loadRemoteBookList）
   Future<void> loadRemoteBookList(String? path) async {
     if (_remoteBookWebDav == null) {
-      state = state.copyWith(error: '没有配置 WebDAV');
+      state = state.copyWith(error: AppI18n.t('webdav_not_configured'));
       return;
     }
 
@@ -148,14 +151,17 @@ class RemoteBookNotifier extends StateNotifier<RemoteBookState> {
         isLoading: false,
       );
     } catch (e) {
-      state = state.copyWith(error: '获取 WebDAV 书籍出错: $e', isLoading: false);
+      state = state.copyWith(
+        error: AppI18n.tFormat('webdav_get_books_error_arg', [e]),
+        isLoading: false,
+      );
     }
   }
 
   /// 添加到书架（对应原项目 addToBookshelf）
   Future<void> addToBookshelf(Set<RemoteBook> remoteBooks) async {
     if (_remoteBookWebDav == null) {
-      state = state.copyWith(error: '没有配置 WebDAV');
+      state = state.copyWith(error: AppI18n.t('webdav_not_configured'));
       return;
     }
 
@@ -181,7 +187,10 @@ class RemoteBookNotifier extends StateNotifier<RemoteBookState> {
 
       state = state.copyWith(isLoading: false);
     } catch (e) {
-      state = state.copyWith(error: '导入出错: $e', isLoading: false);
+      state = state.copyWith(
+        error: AppI18n.tFormat('import_error_arg', [e]),
+        isLoading: false,
+      );
       rethrow;
     }
   }

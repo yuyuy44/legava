@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart';
 import 'package:legava_flutter/ui/widget/image/cover_image_view.dart';
@@ -144,9 +145,9 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
                           bottomRight: Radius.circular(4),
                         ),
                       ),
-                      child: const Text(
-                        '文件缺失',
-                        style: TextStyle(
+                      child: Text(
+                        'file_missing'.getString(context),
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 10,
                           fontWeight: FontWeight.bold,

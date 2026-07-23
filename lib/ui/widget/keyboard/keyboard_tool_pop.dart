@@ -17,6 +17,7 @@ import 'package:legava_flutter/data/app_database.dart'; // appDb
 import 'package:legava_flutter/data/entities/keyboard_assist.dart'; // KeyboardAssist
 
 import 'keyboard_assists_config.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 
 /// 回调接口（对齐原项目 Line 162-170）
 abstract class KeyboardToolCallback {
@@ -139,7 +140,7 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
       builder: (context) => ListView(
         children: [
           ListTile(
-            title: const Text('辅助按键配置'),
+            title: Text('assists_key_config'.getString(context)),
             onTap: () {
               Navigator.of(context).pop();
               _showConfigDialog();

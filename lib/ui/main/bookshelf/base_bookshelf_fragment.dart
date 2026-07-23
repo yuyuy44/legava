@@ -40,6 +40,7 @@ import 'package:legava_flutter/ui/main/bookshelf/style1/bookshelf_fragment1.dart
 import 'package:legava_flutter/ui/qrcode/qrcode_result.dart'; // QrCodeResult
 import 'package:legava_flutter/ui/widget/dialog/wait_dialog.dart'; // showWaitDialog, hideWaitDialog
 import 'package:legava_flutter/utils/network_utils.dart'; // NetworkUtils.getBaseUrl
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/json_extensions.dart'; // JsonExtensions.decodeInIsolate
 
 import 'style1/books/base_books_adapter.dart'; // BookItem
@@ -139,7 +140,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
       hideWaitDialog(context);
     } else {
       // 进度 >= 0，显示对话框
-      showWaitDialog(context, message: '添加中... (${state.addBookProgress})');
+      showWaitDialog(context, message: AppI18n.tFormat('add_book_progress_arg', [state.addBookProgress]));
     }
   }
 
@@ -186,7 +187,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                 // 原项目: waitDialog.setOnCancelListener { viewModel.addBookJob?.cancel() }
                 showWaitDialog(
                   context,
-                  message: '添加中...',
+                  message: AppI18n.t('adding_dots'),
                   onCancel: () {
                     // 用户取消对话框时，取消 addBookJob
                     viewModel.addBookJob?.cancel();
@@ -241,7 +242,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
         // URL：通过 URL 添加书籍（对应原项目 addBookByUrl）
         showWaitDialog(
           ctx,
-          message: '添加中...',
+          message: AppI18n.t('adding_dots'),
           onCancel: () {
             viewModel.addBookJob?.cancel();
           },
@@ -254,13 +255,13 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
         await viewModel.importBookshelfByJson(text);
         if (!ctx.mounted) return;
         ScaffoldMessenger.of(ctx).showSnackBar(
-          const SnackBar(content: Text('导入成功')),
+          SnackBar(content: Text(AppI18n.t('import_success'))),
         );
       } else {
         // 无法识别的内容
         if (!ctx.mounted) return;
         ScaffoldMessenger.of(ctx).showSnackBar(
-          const SnackBar(content: Text('无法识别的二维码内容')),
+          SnackBar(content: Text(AppI18n.t('qrcode_unrecognized_content'))),
         );
       }
     } catch (e) {
@@ -268,7 +269,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
       hideWaitDialog(ctx);
       ScaffoldMessenger.of(
         ctx,
-      ).showSnackBar(SnackBar(content: Text('扫码添加失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('scan_add_failed_arg', [e]))));
     }
   }
 
@@ -388,7 +389,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            successCount > 0 ? 'success'.getString(context) : '添加网址失败',
+            successCount > 0 ? 'success'.getString(context) : AppI18n.t('add_book_url_failed'),
           ),
         ),
       );
@@ -398,7 +399,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('添加网址出错: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('add_book_url_error_arg', [e]))));
     } finally {
       // 完成后设置进度为 -1（对应原项目 Line 98）
       _updateAddBookProgress(-1);
@@ -784,7 +785,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                   onPressed: () {
                     Navigator.of(context).pop();
                   },
-                  child: const Text('Cancel'),
+                  child: Text('cancel'.getString(context)),
                 ),
                 // 中性按钮：选择文件
                 TextButton(
@@ -817,11 +818,11 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                         if (!dialogContext.mounted) return;
                         ScaffoldMessenger.of(
                           dialogContext,
-                        ).showSnackBar(SnackBar(content: Text('读取文件失败: $e')));
+                        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('read_file_failed_arg', [e]))));
                       }
                     }
                   },
-                  child: const Text('Select File'),
+                  child: Text('select_file'.getString(context)),
                 ),
                 // 确定按钮
                 TextButton(
@@ -841,10 +842,10 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                       if (!dialogContext.mounted) return;
                       ScaffoldMessenger.of(
                         dialogContext,
-                      ).showSnackBar(SnackBar(content: Text('导入失败: $e')));
+                      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e]))));
                     }
                   },
-                  child: const Text('OK'),
+                  child: Text('ok'.getString(context)),
                 ),
               ],
             );
@@ -1044,7 +1045,7 @@ class BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('正在添加书籍... (${state.addBookProgress})'),
+                    Text(AppI18n.tFormat('adding_books_progress_arg', [state.addBookProgress])),
                     const SizedBox(height: 8),
                     const LinearProgressIndicator(),
                   ],

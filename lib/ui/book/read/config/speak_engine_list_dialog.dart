@@ -13,6 +13,7 @@ import 'dart:convert';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/app_database.dart'; // appDb
 import 'package:legava_flutter/data/entities/http_tts.dart'; // HttpTTS
@@ -21,6 +22,7 @@ import 'package:legava_flutter/helpers/default_data.dart'; // DefaultData
 import 'package:legava_flutter/models/read_aloud.dart'; // ReadAloudNotifier, readAloudProvider
 import 'package:legava_flutter/ui/association/import_http_tts_dialog.dart'; // ImportHttpTtsDialog
 import 'package:legava_flutter/ui/login/source_login_dialog.dart'; // SourceLoginDialog
+import 'package:legava_flutter/utils/app_i18n.dart'; // AppI18n
 import 'http_tts_edit_dialog.dart'; // HttpTtsEditDialog
 
 /// HttpTTS 管理列表对话框
@@ -152,11 +154,11 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
       context: context,
       position: position,
       items: [
-        const PopupMenuItem(value: 'add', child: Text('添加TTS')),
-        const PopupMenuItem(value: 'default', child: Text('导入默认')),
-        const PopupMenuItem(value: 'import_local', child: Text('本地导入')),
-        const PopupMenuItem(value: 'import_online', child: Text('网络导入')),
-        const PopupMenuItem(value: 'export', child: Text('导出全部')),
+        PopupMenuItem(value: 'add', child: Text('add_tts'.getString(context))),
+        PopupMenuItem(value: 'default', child: Text('import_default'.getString(context))),
+        PopupMenuItem(value: 'import_local', child: Text('import_local'.getString(context))),
+        PopupMenuItem(value: 'import_online', child: Text('import_on_line'.getString(context))),
+        PopupMenuItem(value: 'export', child: Text('export_all'.getString(context))),
       ],
     ).then((value) {
       if (value == null || !mounted) return;
@@ -190,7 +192,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
     await DefaultData.importDefaultHttpTts();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已导入默认TTS源')),
+        SnackBar(content: Text(AppI18n.t('imported_default_tts'))),
       );
     }
   }
@@ -198,9 +200,9 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
   /// 本地导入
   Future<void> _importLocal() async {
     try {
-      const xTypeGroup = XTypeGroup(
-        label: 'TTS源文件',
-        extensions: <String>['txt', 'json'],
+      final xTypeGroup = XTypeGroup(
+        label: AppI18n.t('tts_source_file'),
+        extensions: const <String>['txt', 'json'],
       );
       final file = await openFile(acceptedTypeGroups: [xTypeGroup]);
       if (file == null) return;
@@ -209,7 +211,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
       if (text.trim().isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('文件内容为空')),
+            SnackBar(content: Text(AppI18n.t('file_content_empty'))),
           );
         }
         return;
@@ -237,14 +239,14 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
       } else {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('格式不对，必须是JSON对象或数组')),
+            SnackBar(content: Text(AppI18n.t('invalid_json_format'))),
           );
         }
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('导入失败: $e')),
+          SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e]))),
         );
       }
     }
@@ -259,7 +261,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('网络导入'),
+        title: Text('import_on_line'.getString(context)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -274,7 +276,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
               const SizedBox(height: 8),
               const Divider(height: 1),
               const SizedBox(height: 4),
-              Text('历史记录',
+              Text('history_record'.getString(context),
                   style: Theme.of(dialogContext).textTheme.bodySmall),
               const SizedBox(height: 4),
               ...cachedUrls.map((url) => ListTile(
@@ -300,7 +302,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           ElevatedButton(
             onPressed: () {
@@ -319,7 +321,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
                 }
               }
             },
-            child: const Text('确认'),
+            child: Text('sure'.getString(context)),
           ),
         ],
       ),
@@ -335,13 +337,13 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
       await Clipboard.setData(ClipboardData(text: jsonStr));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('已复制到剪贴板')),
+          SnackBar(content: Text(AppI18n.t('copied_to_clipboard'))),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('导出失败: $e')),
+          SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
         );
       }
     }
@@ -383,7 +385,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
                 child: Row(
                   children: [
                     Text(
-                      '在线TTS管理',
+                      'online_tts_manage'.getString(context),
                       style: TextStyle(
                         color: textColor,
                         fontSize: 16,
@@ -420,7 +422,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
                                 color: textColor.withValues(alpha: 0.4)),
                             const SizedBox(height: 12),
                             Text(
-                              '暂无在线TTS引擎',
+                              'no_online_tts_engine'.getString(context),
                               style: TextStyle(
                                   color: textColor.withValues(alpha: 0.6)),
                             ),
@@ -428,7 +430,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
                             ElevatedButton.icon(
                               onPressed: () => _showHttpTtsEditDialog(),
                               icon: const Icon(Icons.add, size: 18),
-                              label: const Text('添加TTS'),
+                              label: Text('add_tts'.getString(context)),
                             ),
                           ],
                         ),
@@ -453,12 +455,12 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
                     TextButton.icon(
                       onPressed: () => _showHttpTtsEditDialog(),
                       icon: const Icon(Icons.add, size: 18),
-                      label: const Text('添加'),
+                      label: Text('add'.getString(context)),
                     ),
                     const Spacer(),
                     ElevatedButton(
                       onPressed: _onConfirm,
-                      child: const Text('确认'),
+                      child: Text('sure'.getString(context)),
                     ),
                   ],
                 ),

@@ -109,7 +109,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
 
     if (state.error != null && state.book == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('书籍详情')),
+        appBar: AppBar(title: Text('book_detail'.getString(context))),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -124,7 +124,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                     author: widget.author,
                   );
                 },
-                child: const Text('重试'),
+                child: Text('retry'.getString(context)),
               ),
             ],
           ),
@@ -135,8 +135,8 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     final book = state.book;
     if (book == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('书籍详情')),
-        body: const Center(child: Text('书籍不存在')),
+        appBar: AppBar(title: Text('book_detail'.getString(context))),
+        body: Center(child: Text('book_not_exist'.getString(context))),
       );
     }
 
@@ -225,70 +225,80 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                       // 更多选项
                       PopupMenuButton<String>(
                         icon: const Icon(Icons.more_vert),
-                        tooltip: '更多选项',
+                        tooltip: 'more_options'.getString(context),
                         iconColor: Colors.white,
                         onSelected: (value) => _handleMenuAction(value, book),
                         itemBuilder: (context) => [
                           // 上传到远程（对应原项目 menu_upload，仅本地书籍可见）
                           if (book.isLocal)
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'upload',
-                              child: Text('上传到远程'),
+                              child: Text('upload_to_remote'.getString(context)),
                             ),
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'refresh',
-                            child: Text('刷新'),
+                            child: Text('refresh'.getString(context)),
                           ),
                           if (state.bookSource?.loginUrl != null &&
                               state.bookSource!.loginUrl!.isNotEmpty)
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'login',
-                              child: Text('登录'),
+                              child: Text('login'.getString(context)),
                             ),
-                          const PopupMenuItem(value: 'top', child: Text('置顶')),
-                          if (state.bookSource != null)
-                            const PopupMenuItem(
-                              value: 'set_source_variable',
-                              child: Text('设置源变量'),
-                            ),
-                          if (state.bookSource != null)
-                            const PopupMenuItem(
-                              value: 'set_book_variable',
-                              child: Text('设置书籍变量'),
-                            ),
-                          const PopupMenuItem(
-                            value: 'copy_book_url',
-                            child: Text('复制书籍URL'),
+                          PopupMenuItem(
+                            value: 'top',
+                            child: Text('to_top'.getString(context)),
                           ),
-                          const PopupMenuItem(
+                          if (state.bookSource != null)
+                            PopupMenuItem(
+                              value: 'set_source_variable',
+                              child: Text(
+                                'set_source_variable'.getString(context),
+                              ),
+                            ),
+                          if (state.bookSource != null)
+                            PopupMenuItem(
+                              value: 'set_book_variable',
+                              child: Text(
+                                'set_book_variable'.getString(context),
+                              ),
+                            ),
+                          PopupMenuItem(
+                            value: 'copy_book_url',
+                            child: Text('copy_book_url'.getString(context)),
+                          ),
+                          PopupMenuItem(
                             value: 'copy_toc_url',
-                            child: Text('复制目录URL'),
+                            child: Text('copy_toc_url'.getString(context)),
                           ),
                           if (state.bookSource != null)
                             AccentCheckedPopupMenuItem<String>(
                               value: 'can_update',
                               checked: book.canUpdate,
-                              label: '允许更新',
+                              label: 'allow_update'.getString(context),
                             ),
                           // 分割长章节（对应原项目 menu_split_long_chapter，仅本地TXT显示）
                           if (book.isLocalTxt)
                             AccentCheckedPopupMenuItem<String>(
                               value: 'split_long_chapter',
                               checked: book.getSplitLongChapter(),
-                              label: '分割长章节',
+                              label: 'split_long_chapter'.getString(context),
                             ),
                           // 删除提醒（对应原项目 menu_delete_alert，checkable）
                           AccentCheckedPopupMenuItem<String>(
                             value: 'delete_alert',
                             checked: LocalConfig.bookInfoDeleteAlert,
-                            label: '删除提醒',
+                            label: 'delete_alert'.getString(context),
                           ),
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'clear_cache',
-                            child: Text('清除缓存'),
+                            child: Text('clear_cache'.getString(context)),
                           ),
                           // 日志（对应原项目 menu_log）
-                          const PopupMenuItem(value: 'log', child: Text('日志')),
+                          PopupMenuItem(
+                            value: 'log',
+                            child: Text('log'.getString(context)),
+                          ),
                         ],
                       ),
                     ],
@@ -478,7 +488,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                   onTap: () => _toggleBookshelf(book, state.inBookshelf),
                   child: Center(
                     child: Text(
-                      state.inBookshelf ? '移出书架' : '加入书架',
+                      state.inBookshelf
+                          ? 'remove_from_bookshelf_short'.getString(context)
+                          : 'nb_file_add_shelf'.getString(context),
                       style: TextStyle(
                         fontSize: 15,
                         // 对应原项目 BookInfoActivity.kt:164
@@ -506,7 +518,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                     onTap: () => _openReader(),
                     child: Center(
                       child: Text(
-                        '阅读',
+                        'reading'.getString(context),
                         style: TextStyle(
                           fontSize: 15,
                           // 对应 AccentBgTextView 文字色: 根据 accentColor 亮度计算
@@ -639,7 +651,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                           ),
                           child: IconButton(
                             icon: const Icon(Icons.refresh),
-                            tooltip: '刷新',
+                            tooltip: 'refresh'.getString(context),
                             onPressed: () => ref
                                 .read(bookInfoProvider.notifier)
                                 .refreshBook(book),
@@ -790,16 +802,16 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
           showDialog<bool>(
             context: context,
             builder: (ctx) => AlertDialog(
-              title: const Text('提示'),
-              content: const Text('确定上传？'),
+              title: Text('dialog_title'.getString(context)),
+              content: Text('confirm_upload'.getString(context)),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(false),
-                  child: const Text('取消'),
+                  child: Text('cancel'.getString(context)),
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(true),
-                  child: const Text('确认'),
+                  child: Text('confirm'.getString(context)),
                 ),
               ],
             ),
@@ -832,7 +844,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         notifier.topBook();
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('已置顶')));
+        ).showSnackBar(SnackBar(content: Text('set_to_topped'.getString(context))));
         break;
       case 'set_source_variable':
         _setSourceVariable();
@@ -844,13 +856,13 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         Clipboard.setData(ClipboardData(text: book.bookUrl));
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('已复制书籍URL')));
+        ).showSnackBar(SnackBar(content: Text('book_url_copied'.getString(context))));
         break;
       case 'copy_toc_url':
         Clipboard.setData(ClipboardData(text: book.tocUrl));
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('已复制目录URL')));
+        ).showSnackBar(SnackBar(content: Text('toc_url_copied'.getString(context))));
         break;
       case 'can_update':
         book.canUpdate = !book.canUpdate;
@@ -870,7 +882,11 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         if (!newSplit) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('关闭分割长章节后加载内容可能需要更多时间')));
+          ).showSnackBar(
+            SnackBar(
+              content: Text('close_split_long_chapter_tip'.getString(context)),
+            ),
+          );
         }
         setState(() {});
         break;
@@ -878,7 +894,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         notifier.clearCache();
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('缓存已清除')));
+        ).showSnackBar(SnackBar(content: Text('cache_cleared'.getString(context))));
         break;
       case 'delete_alert':
         // 对应原项目 menu_delete_alert Line 268
@@ -912,7 +928,10 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                 children: [
                   const CircularProgressIndicator(),
                   const SizedBox(height: 16),
-                  Text('上传中...', style: Theme.of(ctx).textTheme.titleMedium),
+                  Text(
+                    AppI18n.t('uploading'),
+                    style: Theme.of(ctx).textTheme.titleMedium,
+                  ),
                 ],
               ),
             ),
@@ -928,7 +947,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         Navigator.of(context).pop(); // 关闭加载对话框
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('未配置WebDav')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('webdav_not_configured'))));
         return;
       }
       await bookWebDav.upload(book);
@@ -938,7 +957,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       Navigator.of(context).pop(); // 关闭加载对话框
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('上传成功')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('upload_book_success'))));
     } catch (e) {
       if (!mounted) return;
       Navigator.of(context).pop(); // 关闭加载对话框
@@ -1009,7 +1028,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('分享'),
+        title: Text('share'.getString(dialogContext)),
         content: SizedBox(
           width: 200,
           height: 200,
@@ -1026,7 +1045,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('关闭'),
+            child: Text('close'.getString(dialogContext)),
           ),
           TextButton(
             onPressed: () async {
@@ -1040,10 +1059,12 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                 navigator.pop();
               } catch (e) {
                 if (!mounted) return;
-                messenger.showSnackBar(SnackBar(content: Text('分享失败: $e')));
+                messenger.showSnackBar(
+                  SnackBar(content: Text(AppI18n.tFormat('share_failed_with_arg', [e]))),
+                );
               }
             },
-            child: const Text('分享文本'),
+            child: Text('share_text'.getString(dialogContext)),
           ),
           TextButton(
             onPressed: () async {
@@ -1056,7 +1077,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                 if (boundary == null) {
                   if (!mounted) return;
                   messenger.showSnackBar(
-                    const SnackBar(content: Text('无法生成二维码图片')),
+                    SnackBar(content: Text(AppI18n.t('cannot_generate_qr'))),
                   );
                   return;
                 }
@@ -1068,7 +1089,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                 if (pngBytes == null || pngBytes.isEmpty) {
                   if (!mounted) return;
                   messenger.showSnackBar(
-                    const SnackBar(content: Text('文本太长，无法生成二维码')),
+                    SnackBar(content: Text(AppI18n.t('text_too_long_for_qr'))),
                   );
                   return;
                 }
@@ -1086,10 +1107,12 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                 navigator.pop();
               } catch (e) {
                 if (!mounted) return;
-                messenger.showSnackBar(SnackBar(content: Text('分享失败: $e')));
+                messenger.showSnackBar(
+                  SnackBar(content: Text(AppI18n.tFormat('share_failed_with_arg', [e]))),
+                );
               }
             },
-            child: const Text('分享二维码'),
+            child: Text('share_qr'.getString(dialogContext)),
           ),
         ],
       ),
@@ -1104,11 +1127,11 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     showDialog(
       context: context,
       builder: (context) => VariableDialog(
-        title: '设置源变量',
+        title: 'set_source_variable'.getString(context),
         variableKey: source.bookSourceUrl,
         variable: source.getVariable(),
         comment: source.getDisplayVariableComment(
-          '源变量可在js中通过source.getVariable()获取',
+          'source_variable_js_hint'.getString(context),
         ),
         callback: _SourceVariableCallback(ref),
       ),
@@ -1125,11 +1148,11 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     showDialog(
       context: context,
       builder: (context) => VariableDialog(
-        title: '设置书籍变量',
+        title: 'set_book_variable'.getString(context),
         variableKey: book.bookUrl,
         variable: book.getCustomVariable(),
         comment: source.getDisplayVariableComment(
-          '书籍变量可在js中通过book.getVariable("custom")获取',
+          'book_variable_js_hint'.getString(context),
         ),
         callback: _BookVariableCallback(ref, book),
       ),
@@ -1155,7 +1178,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('已加入书架')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('added_to_bookshelf'))));
       }
     }
   }
@@ -1189,7 +1212,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                '下载并导入文件',
+                'download_and_import_file_action'.getString(context),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
@@ -1258,13 +1281,15 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       await showDialog(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('提醒'),
-          content: Text('不支持的文件类型: ${webFile.name}'),
+          title: Text('draw'.getString(context)),
+          content: Text(
+            AppI18n.tFormat('unsupported_file_type_with_name', [webFile.name]),
+          ),
           actions: [
             // 对应原项目 noButton()
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('否'),
+              child: Text('no'.getString(context)),
             ),
             // 对应原项目 neutralButton(R.string.open_fun) { importOrDownloadWebFile<Uri>(webFile) { openFileUri(it, "*/*") } }
             TextButton(
@@ -1280,13 +1305,19 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                         if (!mounted) return;
                         if (result.type != ResultType.done) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('打开失败: ${result.message}')),
+                            SnackBar(
+                              content: Text(
+                                AppI18n.tFormat('open_failed_with_arg', [
+                                  result.message,
+                                ]),
+                              ),
+                            ),
                           );
                         }
                       },
                     );
               },
-              child: const Text('打开方式'),
+              child: Text('open_fun'.getString(context)),
             ),
           ],
         ),
@@ -1308,7 +1339,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       // 对应原项目: toastOnUi(R.string.unsupport_archivefile_entry)
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('压缩包内无可支持条目')));
+      ).showSnackBar(SnackBar(content: Text('no_archive_entries'.getString(context))));
       return;
     }
 
@@ -1322,7 +1353,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                '导入选择书籍',
+                'import_select_book'.getString(context),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
@@ -1372,7 +1403,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('已加入书架并设置分组')));
+        ).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('added_to_bookshelf_with_group'))),
+        );
         setState(() {});
       } else {
         await ref.read(bookInfoProvider.notifier).saveBook(book);
@@ -1391,7 +1424,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     if (bookSource == null) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('书源不存在')));
+      ).showSnackBar(SnackBar(content: Text('source_not_exists'.getString(context))));
       return;
     }
     // 跳转到书源编辑页（对应原项目 editSourceResult.launch）
@@ -1413,17 +1446,17 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         context: context,
         builder: (context) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
-            title: const Text('提醒'),
+            title: Text('draw'.getString(context)),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('是否确认删除？'),
+                Text('sure_del'.getString(context)),
                 // 对于本地书籍显示"同时删除原文件"选项（对应原项目 Line 586-596）
                 if (book.isLocal)
                   CheckboxListTile(
                     value: deleteOriginal,
-                    title: const Text('删除原文件'),
+                    title: Text('delete_original_file'.getString(context)),
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,
                     onChanged: (value) {
@@ -1437,7 +1470,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('否'),
+                child: Text('no'.getString(context)),
               ),
               TextButton(
                 onPressed: () {
@@ -1447,7 +1480,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                   }
                   Navigator.pop(context, true);
                 },
-                child: const Text('是'),
+                child: Text('yes'.getString(context)),
               ),
             ],
           ),
@@ -1469,7 +1502,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
           Navigator.pop(context, true);
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('已删除')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.t('deleted'))));
         }
       }
     } else {
@@ -1486,7 +1519,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         Navigator.pop(context, true);
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('已删除')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('deleted'))));
       }
     }
   }

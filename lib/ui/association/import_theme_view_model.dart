@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../../helpers/config/theme_config.dart';
 import '../../utils/json_utils.dart';
 import 'association_import_helper.dart';
@@ -104,7 +105,7 @@ class ImportThemeViewModel extends StateNotifier<ImportThemeState> {
       final themes = await _parseJsonToThemes(jsonText);
 
       if (themes.isEmpty) {
-        state = state.copyWith(isLoading: false, error: '未找到有效的主题配置');
+        state = state.copyWith(isLoading: false, error: AppI18n.t('no_valid_theme_config'));
         return;
       }
 
@@ -113,7 +114,7 @@ class ImportThemeViewModel extends StateNotifier<ImportThemeState> {
 
       state = state.copyWith(isLoading: false, successCount: themes.length);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '导入失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('import_failed_format', [e]));
     }
   }
 
@@ -229,7 +230,7 @@ class ImportThemeViewModel extends StateNotifier<ImportThemeState> {
     }
 
     if (selectedThemes.isEmpty) {
-      state = state.copyWith(error: '没有选中的主题');
+      state = state.copyWith(error: AppI18n.t('no_selected_theme'));
       return;
     }
 
@@ -241,7 +242,7 @@ class ImportThemeViewModel extends StateNotifier<ImportThemeState> {
 
       state = state.copyWith(error: null, successCount: selectedThemes.length);
     } catch (e) {
-      state = state.copyWith(error: '导入失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('import_failed_format', [e]));
     }
   }
 }

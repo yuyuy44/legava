@@ -20,7 +20,9 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:go_router/go_router.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 // Screens - 已迁移到 ui/book 模块
 import 'main/main_activity.dart'; // 主界面（4个标签页）
@@ -171,7 +173,7 @@ final GoRouter appRouter = GoRouter(
       name: 'webviewVerification',
       builder: (context, state) {
         final url = state.uri.queryParameters['url'] ?? '';
-        final title = state.uri.queryParameters['title'] ?? '验证';
+        final title = state.uri.queryParameters['title'] ?? 'verification'.getString(context);
         final sourceKey = state.uri.queryParameters['sourceKey'] ?? '';
         final sourceName = state.uri.queryParameters['sourceName'] ?? '';
         final saveResult = state.uri.queryParameters['saveResult'] == 'true'
@@ -267,18 +269,18 @@ final GoRouter appRouter = GoRouter(
 
   // 错误页面
   errorBuilder: (context, state) => Scaffold(
-    appBar: AppBar(title: const Text('错误')),
+    appBar: AppBar(title: Text('error'.getString(context))),
     body: Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const Icon(Icons.error_outline, size: 64, color: Colors.red),
           const SizedBox(height: 16),
-          Text('页面未找到: ${state.uri.path}'),
+          Text(AppI18n.tFormat('page_not_found', [state.uri.path])),
           const SizedBox(height: 16),
           ElevatedButton(
             onPressed: () => context.go('/'),
-            child: const Text('返回首页'),
+            child: Text('return_home'.getString(context)),
           ),
         ],
       ),

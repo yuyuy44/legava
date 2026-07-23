@@ -21,6 +21,7 @@ import 'package:legava_flutter/helpers/book/book_help.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig.threadCount
 import 'package:legava_flutter/helpers/http/http_helper.dart'; // HttpHelper
 import 'package:legava_flutter/utils/network_utils.dart'; // NetworkUtils.getBaseUrl
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/constants/event_bus.dart'; // EventBus
 
 /// 书架状态
@@ -238,7 +239,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       // 异步检查本地书籍文件存在性（不阻塞 UI）
       _checkLocalBookFiles(sortedBooks);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '加载书籍失败: $e');
+      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_book_failed', [e]));
     } finally {
       _isLoadingBooks = false;
       if (_needsReload) {
@@ -254,7 +255,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       await appDb.bookDao.insertBook(book: book);
       // watch 流会自动刷新书架，无需手动触发 EventBus
     } catch (e) {
-      state = state.copyWith(error: '添加书籍失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('add_book_failed_arg', [e]));
     }
   }
 
@@ -269,7 +270,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       // 不需要手动调用 loadBooks()，startListening() 的数据库 Stream 会自动刷新
       postEvent(EventBus.upBookShelf, null);
     } catch (e) {
-      state = state.copyWith(error: '删除书籍失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('delete_book_failed_arg', [e]));
     }
   }
 
@@ -280,7 +281,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       // 不需要手动调用 loadBooks()，startListening() 的数据库 Stream 会自动刷新
       postEvent(EventBus.upBookShelf, null); // 发出刷新事件
     } catch (e) {
-      state = state.copyWith(error: '更新书籍失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('update_book_failed_arg', [e]));
     }
   }
 
@@ -289,7 +290,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
     try {
       return await appDb.bookDao.flowSearch(keyword).first;
     } catch (e) {
-      state = state.copyWith(error: '搜索失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('search_failed_arg', [e]));
       return [];
     }
   }
@@ -299,7 +300,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
     try {
       return await appDb.bookDao.getBook(bookUrl);
     } catch (e) {
-      state = state.copyWith(error: '获取书籍失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('get_books_failed_arg', [e]));
       return null;
     }
   }
@@ -315,7 +316,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       }
       await appDb.bookDao.updateBook(booksList: reorderedBooks);
     } catch (e) {
-      state = state.copyWith(error: '更新排序失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('update_sort_failed_arg', [e]));
     }
   }
 
@@ -498,7 +499,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
         throw Exception('格式不对');
       }
     } catch (e) {
-      state = state.copyWith(error: '导入失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('import_failed_arg', [e]));
       rethrow;
     }
   }
@@ -579,7 +580,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       await loadBooks();
       postEvent(EventBus.upBookShelf, null); // 发出刷新事件
     } catch (e) {
-      state = state.copyWith(error: 'JSON 导入失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('json_import_failed_arg', [e]));
       rethrow;
     }
   }
@@ -633,7 +634,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       // 调用成功回调（对应原项目 Line 124-125）
       success(filePath);
     } catch (e) {
-      state = state.copyWith(error: '导出书籍出错: $e');
+      state = state.copyWith(error: AppI18n.tFormat('export_book_error_arg', [e]));
       rethrow;
     }
   }

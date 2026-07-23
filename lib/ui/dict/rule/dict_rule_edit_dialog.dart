@@ -7,7 +7,9 @@ import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/dict_rule.dart';
-import 'package:legava_flutter/constants/app_log.dart'; // AppLog
+import 'package:legava_flutter/constants/app_log.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:flutter_localization/flutter_localization.dart'; // AppLog
 
 /// 词典规则编辑对话框
 class DictRuleEditDialog extends ConsumerStatefulWidget {
@@ -108,7 +110,7 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('保存失败: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('save_failed', [e]))));
       }
     }
   }
@@ -124,7 +126,7 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('已复制到剪贴板')));
+    ).showSnackBar(SnackBar(content: Text('copied_to_clipboard'.getString(context))));
   }
 
   /// 从剪贴板粘贴规则（对应原项目 Line 105-118）
@@ -137,7 +139,7 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('剪贴板没有内容')));
+        ).showSnackBar(SnackBar(content: Text('clipboard_no_content'.getString(context))));
         return;
       }
 
@@ -157,12 +159,12 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
 
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('粘贴成功')));
+      ).showSnackBar(SnackBar(content: Text('paste_success'.getString(context))));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('格式不对')));
+      ).showSnackBar(SnackBar(content: Text('wrong_format'.getString(context))));
     }
   }
 
@@ -179,7 +181,7 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
             child: Row(
               children: [
                 Text(
-                  '字典规则',
+                  'dict_rule'.getString(context),
                   style: TextStyle(
                     color: Theme.of(context).appBarTheme.foregroundColor,
                     fontSize: 18,
@@ -190,19 +192,19 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
                 // 保存按钮
                 IconButton(
                   icon: Icon(Icons.save, color: Theme.of(context).appBarTheme.foregroundColor),
-                  tooltip: '保存',
+                  tooltip: 'action_save'.getString(context),
                   onPressed: _saveRule,
                 ),
                 // 复制按钮
                 IconButton(
                   icon: Icon(Icons.copy, color: Theme.of(context).appBarTheme.foregroundColor),
-                  tooltip: '复制',
+                  tooltip: 'copy_label'.getString(context),
                   onPressed: _copyRule,
                 ),
                 // 粘贴按钮
                 IconButton(
                   icon: Icon(Icons.paste, color: Theme.of(context).appBarTheme.foregroundColor),
-                  tooltip: '粘贴',
+                  tooltip: 'paste_label'.getString(context),
                   onPressed: _pasteRule,
                 ),
               ],
@@ -224,8 +226,8 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
                     // 规则名称
                     TextField(
                       controller: _nameController,
-                      decoration: const InputDecoration(
-                        labelText: '名称',
+                      decoration: InputDecoration(
+                        labelText: 'name'.getString(context),
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -234,9 +236,9 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
                     // URL 规则
                     TextField(
                       controller: _urlRuleController,
-                      decoration: const InputDecoration(
-                        labelText: 'URL 规则',
-                        hintText: '请输入搜索 URL 规则',
+                      decoration: InputDecoration(
+                        labelText: 'url_rule_label'.getString(context),
+                        hintText: 'please_input_search_url_rule'.getString(context),
                         border: OutlineInputBorder(),
                       ),
                       maxLines: 3,
@@ -246,9 +248,9 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
                     // 显示规则
                     TextField(
                       controller: _showRuleController,
-                      decoration: const InputDecoration(
-                        labelText: '显示规则',
-                        hintText: '请输入结果显示规则',
+                      decoration: InputDecoration(
+                        labelText: 'show_rule_label'.getString(context),
+                        hintText: 'please_input_show_rule'.getString(context),
                         border: OutlineInputBorder(),
                       ),
                       maxLines: 5,

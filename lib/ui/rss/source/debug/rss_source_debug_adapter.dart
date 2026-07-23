@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 
 /// 订阅源调试适配器
 class RssSourceDebugAdapter extends StatelessWidget {
@@ -12,13 +13,13 @@ class RssSourceDebugAdapter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (logs.isEmpty) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.bug_report, size: 64, color: Colors.grey),
-            SizedBox(height: 16),
-            Text('暂无调试日志', style: TextStyle(fontSize: 18, color: Colors.grey)),
+            const Icon(Icons.bug_report, size: 64, color: Colors.grey),
+            const SizedBox(height: 16),
+            Text('no_debug_logs'.getString(context), style: const TextStyle(fontSize: 18, color: Colors.grey)),
           ],
         ),
       );

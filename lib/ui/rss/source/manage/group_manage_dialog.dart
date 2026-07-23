@@ -9,6 +9,7 @@ library;
 
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart';
@@ -67,16 +68,16 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('添加分组'),
+        title: Text('add_group'.getString(context)),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(hintText: '分组名称'),
+          decoration: InputDecoration(hintText: 'group_name'.getString(context)),
           autofocus: true,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -93,7 +94,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
                 }
               }
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -109,16 +110,16 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('编辑分组'),
+        title: Text('group_edit'.getString(context)),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(hintText: '分组名称'),
+          decoration: InputDecoration(hintText: 'group_name'.getString(context)),
           autofocus: true,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -135,7 +136,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
                 }
               }
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -170,7 +171,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
               // 列表区域（对应原项目 recyclerView）
               Expanded(
                 child: _groups.isEmpty
-                    ? const Center(child: Text('暂无分组'))
+                    ? Center(child: Text('no_groups'.getString(context)))
                     : ListView.builder(
                         controller: scrollController,
                         itemCount: _groups.length,
@@ -185,13 +186,13 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
                                 IconButton(
                                   icon: const Icon(Icons.edit),
                                   onPressed: () => _editGroup(group),
-                                  tooltip: '编辑',
+                                  tooltip: 'edit'.getString(context),
                                 ),
                                 // tvDel（对应原项目 tv_del）
                                 IconButton(
                                   icon: const Icon(Icons.delete),
                                   onPressed: () => _delGroup(group),
-                                  tooltip: '删除',
+                                  tooltip: 'delete'.getString(context),
                                 ),
                               ],
                             ),
@@ -238,14 +239,14 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
   /// toolBar.inflateMenu(R.menu.group_manage) - 仅 menu_add（添加分组）
   Widget _buildHeader() {
     return AppBar(
-      title: const Text('分组管理'),
+      title: Text('group_manage'.getString(context)),
       automaticallyImplyLeading: false,
       actions: [
         // 对应原项目 R.menu.group_manage 的 menu_add（showAsAction="always"）
         // R.string.add_group = "添加分组"
         IconButton(
           icon: const Icon(Icons.add),
-          tooltip: '添加分组',
+          tooltip: 'add_group'.getString(context),
           onPressed: _addGroup,
         ),
       ],
@@ -266,7 +267,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
               child: Text(
-                '确认',
+                'ok'.getString(context),
                 style: TextStyle(color: accentColor),
               ),
             ),

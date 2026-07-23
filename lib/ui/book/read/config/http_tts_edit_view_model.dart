@@ -6,6 +6,7 @@ import 'package:legava_flutter/data/entities/http_tts.dart'; // HttpTTS
 import 'package:legava_flutter/data/app_database.dart'; // appDb
 // ReadAloud
 import 'package:legava_flutter/constants/event_bus.dart' as event_bus;
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/event_bus_extensions.dart';
 
 /// HTTP TTS 编辑 ViewModel - 对应原 Android 项目的 HttpTtsEditViewModel.kt
@@ -48,13 +49,13 @@ class HttpTtsEditViewModel extends StateNotifier<HttpTTS?> {
       final text = clipboardData?.text;
 
       if (text == null || text.isEmpty) {
-        onError?.call('剪贴板为空');
+        onError?.call(AppI18n.t('clipboard_empty'));
         return;
       }
 
       await importSource(text, onSuccess, onError: onError);
     } catch (e) {
-      onError?.call('读取剪贴板失败: $e');
+      onError?.call(AppI18n.tFormat('read_clipboard_failed_arg', [e]));
     }
   }
 

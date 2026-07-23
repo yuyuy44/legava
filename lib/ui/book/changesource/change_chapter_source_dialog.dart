@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/entities/book_chapter.dart';
 import 'package:legava_flutter/data/entities/search_book.dart';
@@ -6,6 +7,7 @@ import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/helpers/config/source_config.dart';
 import 'package:legava_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legava_flutter/ui/widget/popup_action.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/color_utils.dart';
 import '../info/book_info_view_model.dart';
 import 'change_chapter_source_view_model.dart';
@@ -74,19 +76,19 @@ class _ChangeChapterSourceDialogState
             showDialog(
               context: context,
               builder: (context) => AlertDialog(
-                title: const Text('搜索结果为空'),
-                content: Text('$searchGroup分组搜索结果为空,是否切换到全部分组'),
+                title: Text('search_result_empty'.getString(context)),
+                content: Text(AppI18n.tFormat('search_empty_switch_all_group', [searchGroup])),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('取消'),
+                    child: Text('cancel'.getString(context)),
                   ),
                   TextButton(
                     onPressed: () {
                       Navigator.pop(context);
                       notifier.changeToAllGroup();
                     },
-                    child: const Text('确认'),
+                    child: Text('confirm'.getString(context)),
                   ),
                 ],
               ),
@@ -194,7 +196,7 @@ class _ChangeChapterSourceDialogState
                   // 隐藏 TOC 面板按钮（对应原项目 ivHideToc）
                   IconButton(
                     icon: const Icon(Icons.close, size: 20),
-                    tooltip: '关闭目录',
+                    tooltip: 'close_toc'.getString(context),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(
                       minWidth: 32,
@@ -210,7 +212,7 @@ class _ChangeChapterSourceDialogState
               child: state.loadingToc
                   ? const Center(child: CircularProgressIndicator())
                   : state.tocList.isEmpty
-                  ? const Center(child: Text('暂无章节'))
+                  ? Center(child: Text('no_chapter'.getString(context)))
                   : ListView.builder(
                       controller: _tocScrollController,
                       itemCount: state.tocList.length,
@@ -261,17 +263,17 @@ class _ChangeChapterSourceDialogState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('错误: ${state.error}'),
+              Text(AppI18n.tFormat('error_arg', [state.error])),
               const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: () => notifier.retrySearch(),
-                child: const Text('重试'),
+                child: Text('retry'.getString(context)),
               ),
             ],
           ),
         )
       : displayResults.isEmpty
-      ? const Center(child: Text('暂无搜索结果'))
+      ? Center(child: Text('no_search_results'.getString(context)))
       : ListView.builder(
           controller: _scrollController,
           itemCount: displayResults.length,
@@ -362,7 +364,7 @@ class _ChangeChapterSourceDialogState
           // 开始/停止搜索按钮（对应原项目 menu_start_stop）
           IconButton(
             icon: Icon(state.isLoading ? Icons.stop : Icons.refresh),
-            tooltip: state.isLoading ? '停止' : '刷新',
+            tooltip: state.isLoading ? 'stop'.getString(context) : 'refresh'.getString(context),
             onPressed: () => notifier.startOrStopSearch(),
           ),
           // 菜单按钮（对应原项目 toolBar menu）
@@ -373,47 +375,47 @@ class _ChangeChapterSourceDialogState
               AccentCheckedPopupMenuItem<String>(
                 value: 'check_author',
                 checked: AppConfig().changeSourceCheckAuthor,
-                label: '检查作者',
+                label: 'checkAuthor'.getString(context),
               ),
               // 加载字数（对应原项目 menu_load_word_count）
               AccentCheckedPopupMenuItem<String>(
                 value: 'load_word_count',
                 checked: AppConfig().changeSourceLoadWordCount,
-                label: '加载字数',
+                label: 'load_word_count'.getString(context),
               ),
               // 加载详情（对应原项目 menu_load_info）
               AccentCheckedPopupMenuItem<String>(
                 value: 'load_info',
                 checked: AppConfig().changeSourceLoadInfo,
-                label: '加载详情',
+                label: 'load_info'.getString(context),
               ),
               // 加载目录（对应原项目 menu_load_toc）
               AccentCheckedPopupMenuItem<String>(
                 value: 'load_toc',
                 checked: AppConfig().changeSourceLoadToc,
-                label: '加载目录',
+                label: 'load_toc'.getString(context),
               ),
               const PopupMenuDivider(),
               // 书源管理（对应原项目 menu_source_manage）
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'source_manage',
-                child: Text('书源管理'),
+                child: Text('book_source_manage'.getString(context)),
               ),
               // 刷新列表（对应原项目 menu_refresh_list）
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'refresh_list',
-                child: Text('刷新列表'),
+                child: Text('refresh_list'.getString(context)),
               ),
               // 分组筛选（对应原项目 menu_group）
               PopupMenuItem<String>(
                 value: 'group',
                 child: Row(
                   children: [
-                    const Text('分组'),
+                    Text('group'.getString(context)),
                     const SizedBox(width: 8),
                     Text(
                       state.selectedGroup.isEmpty
-                          ? '全部'
+                          ? 'all'.getString(context)
                           : '(${state.selectedGroup})',
                       style: TextStyle(
                         fontSize: 12,
@@ -424,9 +426,9 @@ class _ChangeChapterSourceDialogState
               ),
               const PopupMenuDivider(),
               // 关闭（对应原项目 menu_close）
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'close',
-                child: Text('关闭'),
+                child: Text('close'.getString(context)),
               ),
             ],
           ),
@@ -446,7 +448,7 @@ class _ChangeChapterSourceDialogState
         controller: _searchController,
         focusNode: _searchFocusNode,
         decoration: InputDecoration(
-          hintText: '筛选源',
+          hintText: 'screen_source'.getString(context),
           prefixIcon: const Icon(Icons.search, size: 20),
           suffixIcon: _searchController.text.isNotEmpty
               ? IconButton(
@@ -513,7 +515,7 @@ class _ChangeChapterSourceDialogState
               size: 24,
               color: Theme.of(context).textTheme.bodySmall?.color,
             ),
-            tooltip: '滚动到顶部',
+            tooltip: 'go_to_top'.getString(context),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(
               minWidth: 36,
@@ -539,7 +541,7 @@ class _ChangeChapterSourceDialogState
               size: 24,
               color: Theme.of(context).textTheme.bodySmall?.color,
             ),
-            tooltip: '滚动到底部',
+            tooltip: 'go_to_bottom'.getString(context),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(
               minWidth: 36,
@@ -623,7 +625,7 @@ class _ChangeChapterSourceDialogState
               // 全部书源（对应原项目 R.string.all_source）
               ListTile(
                 leading: const Radio<String>(value: ''),
-                title: const Text('全部书源'),
+                title: Text('all_source'.getString(context)),
                 onTap: () {
                   Navigator.pop(context);
                   notifier.changeToAllGroup();
@@ -667,7 +669,7 @@ class _ChangeChapterSourceDialogState
             // 置顶（对应原项目 menu_top_source）
             ListTile(
               leading: const Icon(Icons.arrow_upward),
-              title: const Text('置顶'),
+              title: Text('to_top'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
                 notifier.topSource(searchBook);
@@ -676,7 +678,7 @@ class _ChangeChapterSourceDialogState
             // 置底（对应原项目 menu_bottom_source）
             ListTile(
               leading: const Icon(Icons.arrow_downward),
-              title: const Text('置底'),
+              title: Text('to_bottom'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
                 notifier.bottomSource(searchBook);
@@ -685,7 +687,7 @@ class _ChangeChapterSourceDialogState
             // 编辑源（对应原项目 menu_edit_source）
             ListTile(
               leading: const Icon(Icons.edit),
-              title: const Text('编辑源'),
+              title: Text('edit_source'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
                 Navigator.of(this.context).push(
@@ -701,7 +703,7 @@ class _ChangeChapterSourceDialogState
             // 禁用源（对应原项目 menu_disable_source）
             ListTile(
               leading: const Icon(Icons.block),
-              title: const Text('禁用源'),
+              title: Text('disable_source'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
                 notifier.disableSource(searchBook);
@@ -714,7 +716,7 @@ class _ChangeChapterSourceDialogState
                 color: Theme.of(this.context).colorScheme.error,
               ),
               title: Text(
-                '删除源',
+                'delete_source'.getString(context),
                 style:
                     TextStyle(color: Theme.of(this.context).colorScheme.error),
               ),
@@ -754,7 +756,7 @@ class _ChangeChapterSourceDialogState
                     navigator.pop(true);
                   } else {
                     messenger.showSnackBar(
-                      const SnackBar(content: Text('没有可用的同类型源')),
+                      SnackBar(content: Text(AppI18n.t('no_same_type_source_available'))),
                     );
                   }
                 }
@@ -767,7 +769,7 @@ class _ChangeChapterSourceDialogState
                 Icons.thumb_up,
                 color: bookScore > 0 ? Colors.red : null,
               ),
-              title: const Text('好评'),
+              title: Text('good_rating'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
                 SourceConfig.setBookScore(
@@ -785,7 +787,7 @@ class _ChangeChapterSourceDialogState
                 Icons.thumb_down,
                 color: bookScore < 0 ? Colors.blue : null,
               ),
-              title: const Text('差评'),
+              title: Text('bad_rating'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
                 SourceConfig.setBookScore(
@@ -801,7 +803,7 @@ class _ChangeChapterSourceDialogState
             if (bookScore != 0)
               ListTile(
                 leading: const Icon(Icons.remove_circle_outline),
-                title: const Text('取消评分'),
+                title: Text('cancel_rating'.getString(context)),
                 onTap: () {
                   Navigator.pop(context);
                   SourceConfig.setBookScore(
@@ -905,14 +907,14 @@ class _ChangeChapterSourceDialogState
 
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('换源成功')));
+        ).showSnackBar(SnackBar(content: Text('change_source_success'.getString(context))));
       } else {
         // 获取内容失败
         notifier.hideToc();
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('获取内容失败')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('cannot_get_content'))));
       }
     } catch (e) {
       // 获取内容出错（对应原项目 error: { msg -> ... toastOnUi(msg) }）
@@ -920,7 +922,7 @@ class _ChangeChapterSourceDialogState
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('换源失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('change_source_failed_arg', [e]))));
     }
   }
 

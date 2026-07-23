@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import '../utils/app_i18n.dart'; // AppI18n
 // AudioPlayService
 // BaseReadAloudService
 
@@ -142,10 +143,10 @@ class MediaHelp {
   }) async {
     try {
       // Android 通知配置
-      const androidDetails = AndroidNotificationDetails(
+      final androidDetails = AndroidNotificationDetails(
         'audio_play_channel',
-        '音频播放',
-        channelDescription: '音频播放控制通知',
+        AppI18n.t('audio_play_notification_channel'),
+        channelDescription: AppI18n.t('audio_play_notification_desc'),
         importance: Importance.low,
         priority: Priority.low,
         showWhen: false,
@@ -162,7 +163,7 @@ class MediaHelp {
         presentSound: false,
       );
 
-      const notificationDetails = NotificationDetails(
+      final notificationDetails = NotificationDetails(
         android: androidDetails,
         iOS: iosDetails,
       );

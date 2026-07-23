@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // rootBundle, Clipboard
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava_flutter/ui/book/source/manage/book_source_activity.dart'; // BookSourceManageScreen
 import 'package:legava_flutter/ui/book/toc/rule/txt_toc_rule_activity.dart'; // TxtTocRuleActivity
@@ -19,6 +20,7 @@ import 'package:legava_flutter/ui/widget/dialog/text_dialog.dart'; // TextDialog
 import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava_flutter/helpers/config/theme_config.dart' as theme_config_helper; // ThemeConfig
 import 'package:legava_flutter/services/web_service.dart'; // WebService, webService
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/constants/event_bus.dart'; // postEvent, EventBus
 
 /// 我的页面
@@ -32,10 +34,10 @@ class MyPage extends ConsumerStatefulWidget {
 class _MyPageState extends ConsumerState<MyPage> {
   /// 主题模式选项（对应原项目 NameListPreference）
   static const List<_ThemeOption> _themeOptions = [
-    _ThemeOption(key: '0', label: '跟随系统', icon: Icons.brightness_auto),
-    _ThemeOption(key: '1', label: '亮色主题', icon: Icons.light_mode),
-    _ThemeOption(key: '2', label: '暗色主题', icon: Icons.dark_mode),
-    _ThemeOption(key: '3', label: 'E-Ink(墨水屏)', icon: Icons.chrome_reader_mode),
+    _ThemeOption(key: '0', labelKey: 'flow_sys', icon: Icons.brightness_auto),
+    _ThemeOption(key: '1', labelKey: 'theme_light', icon: Icons.light_mode),
+    _ThemeOption(key: '2', labelKey: 'theme_dark', icon: Icons.dark_mode),
+    _ThemeOption(key: '3', labelKey: 'e_ink_mode', icon: Icons.chrome_reader_mode),
   ];
 
   /// Web 服务状态事件监听取消函数
@@ -66,7 +68,7 @@ class _MyPageState extends ConsumerState<MyPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('我的'),
+        title: Text('my'.getString(context)),
         actions: [
           // 帮助按钮（对应原项目 Line 70: showHelp("appHelp")）
           IconButton(
@@ -82,8 +84,8 @@ class _MyPageState extends ConsumerState<MyPage> {
           // 书源管理（对应原项目 pref_main.xml Line 7-12: bookSourceManage，图标 ic_cfg_source）
           ListTile(
             leading: const Icon(Icons.menu_book_outlined),
-            title: const Text('书源管理'),
-            subtitle: const Text('新建、导入、编辑或管理书源'),
+            title: Text('book_source_manage'.getString(context)),
+            subtitle: Text('book_source_manage_desc'.getString(context)),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
@@ -96,8 +98,8 @@ class _MyPageState extends ConsumerState<MyPage> {
           // TXT 目录规则（对应原项目 pref_main.xml Line 14-19: txtTocRuleManage，图标 ic_cfg_source）
           ListTile(
             leading: const Icon(Icons.menu_book_outlined),
-            title: const Text('TXT 目录规则'),
-            subtitle: const Text('配置 TXT 目录规则'),
+            title: Text('txt_toc_rule'.getString(context)),
+            subtitle: Text('config_txt_toc_rule'.getString(context)),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const TxtTocRuleActivity()),
@@ -108,8 +110,8 @@ class _MyPageState extends ConsumerState<MyPage> {
           // 替换净化（对应原项目 pref_main.xml Line 21-26: replaceManage，图标 ic_cfg_replace）
           ListTile(
             leading: const Icon(Icons.find_replace),
-            title: const Text('替换净化'),
-            subtitle: const Text('配置替换净化规则'),
+            title: Text('replace_purify'.getString(context)),
+            subtitle: Text('replace_purify_desc'.getString(context)),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const ReplaceRuleActivity()),
@@ -120,8 +122,8 @@ class _MyPageState extends ConsumerState<MyPage> {
           // 字典规则（对应原项目 pref_main.xml Line 28-33: dictRuleManage，图标 ic_translate）
           ListTile(
             leading: const Icon(Icons.translate),
-            title: const Text('字典规则'),
-            subtitle: const Text('配置字典规则'),
+            title: Text('dict_rule'.getString(context)),
+            subtitle: Text('config_dict_rule'.getString(context)),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const DictRuleActivity()),
@@ -132,8 +134,8 @@ class _MyPageState extends ConsumerState<MyPage> {
           // 主题模式快捷切换（对应原项目 pref_main.xml Line 35-43: themeMode，图标 ic_cfg_theme）
           ListTile(
             leading: Icon(_currentThemeIcon),
-            title: const Text('主题模式'),
-            subtitle: const Text('选择主题模式'),
+            title: Text('theme_mode'.getString(context)),
+            subtitle: Text('theme_mode_desc'.getString(context)),
             onTap: () => _showThemeModeDialog(),
           ),
 
@@ -142,7 +144,7 @@ class _MyPageState extends ConsumerState<MyPage> {
             onLongPress: () => _showWebServiceMenu(),
             child: SwitchListTile(
               secondary: const Icon(Icons.language),
-              title: const Text('Web 服务'),
+              title: Text('web_service'.getString(context)),
               subtitle: Text(_webServiceSubtitle),
               value: AppConfig.instance.webServiceEnable,
               onChanged: (value) => _toggleWebService(value),
@@ -150,11 +152,11 @@ class _MyPageState extends ConsumerState<MyPage> {
           ),
 
           // "设置"分组标题（对应原项目 PreferenceCategory title="设置"）
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Text(
-              '设置',
-              style: TextStyle(
+              'setting'.getString(context),
+              style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
                 color: Colors.grey,
@@ -165,8 +167,8 @@ class _MyPageState extends ConsumerState<MyPage> {
           // 备份与恢复（对应原项目 pref_main.xml Line 60-65: web_dav_setting，图标 ic_cfg_backup）
           ListTile(
             leading: const Icon(Icons.backup),
-            title: const Text('备份与恢复'),
-            subtitle: const Text('WebDav 设置/导入旧版本数据'),
+            title: Text('backup_restore'.getString(context)),
+            subtitle: Text('web_dav_set_import_old'.getString(context)),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
@@ -179,8 +181,8 @@ class _MyPageState extends ConsumerState<MyPage> {
           // 主题设置（对应原项目 pref_main.xml Line 67-72: theme_setting，图标 ic_cfg_theme）
           ListTile(
             leading: const Icon(Icons.palette),
-            title: const Text('主题设置'),
-            subtitle: const Text('与界面/颜色相关的一些设置'),
+            title: Text('theme_setting'.getString(context)),
+            subtitle: Text('theme_setting_s'.getString(context)),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
@@ -193,8 +195,8 @@ class _MyPageState extends ConsumerState<MyPage> {
           // 其它设置（对应原项目 pref_main.xml Line 74-80: setting，图标 ic_cfg_other）
           ListTile(
             leading: const Icon(Icons.tune),
-            title: const Text('其它设置'),
-            subtitle: const Text('与功能相关的一些设置'),
+            title: Text('other_setting'.getString(context)),
+            subtitle: Text('other_setting_s'.getString(context)),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
@@ -205,11 +207,11 @@ class _MyPageState extends ConsumerState<MyPage> {
           ),
 
           // "其它"分组标题（对应原项目 PreferenceCategory title="其它"）
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Text(
-              '其它',
-              style: TextStyle(
+              'other'.getString(context),
+              style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
                 color: Colors.grey,
@@ -220,8 +222,8 @@ class _MyPageState extends ConsumerState<MyPage> {
           // 书签（对应原项目 pref_main.xml Line 92-97: bookmark，图标 ic_bookmark）
           ListTile(
             leading: const Icon(Icons.bookmark_border),
-            title: const Text('书签'),
-            subtitle: const Text('所有书签'),
+            title: Text('bookmark'.getString(context)),
+            subtitle: Text('all_bookmark'.getString(context)),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const AllBookmarkActivity()),
@@ -232,8 +234,8 @@ class _MyPageState extends ConsumerState<MyPage> {
           // 阅读记录（对应原项目 pref_main.xml Line 99-104: readRecord，图标 ic_history）
           ListTile(
             leading: const Icon(Icons.history),
-            title: const Text('阅读记录'),
-            subtitle: const Text('阅读时间记录'),
+            title: Text('read_record'.getString(context)),
+            subtitle: Text('read_record_summary'.getString(context)),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const ReadRecordActivity()),
@@ -244,8 +246,8 @@ class _MyPageState extends ConsumerState<MyPage> {
           // 文件管理（对应原项目 pref_main.xml Line 106-111: fileManage，图标 ic_folder_outline）
           ListTile(
             leading: const Icon(Icons.folder_open),
-            title: const Text('文件管理'),
-            subtitle: const Text('管理私有文件夹的文件'),
+            title: Text('file_manage'.getString(context)),
+            subtitle: Text('file_manage_summary'.getString(context)),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const FileManageActivity()),
@@ -256,7 +258,7 @@ class _MyPageState extends ConsumerState<MyPage> {
           // 关于（对应原项目 pref_main.xml Line 113-117: about，图标 ic_cfg_about）
           ListTile(
             leading: const Icon(Icons.info_outline),
-            title: const Text('关于'),
+            title: Text('about'.getString(context)),
             onTap: () {
               Navigator.of(
                 context,
@@ -267,7 +269,7 @@ class _MyPageState extends ConsumerState<MyPage> {
           // 退出（对应原项目 pref_main.xml Line 119-123: exit，图标 ic_exit）
           ListTile(
             leading: const Icon(Icons.exit_to_app),
-            title: const Text('退出'),
+            title: Text('exit'.getString(context)),
             onTap: () {
               _exitApp(context);
             },
@@ -284,7 +286,7 @@ class _MyPageState extends ConsumerState<MyPage> {
     if (webService.isRunning) {
       return webService.httpUrl;
     }
-    return '用浏览器写源或看书';
+    return AppI18n.t('web_service_desc');
   }
 
   /// 切换 Web 服务开关
@@ -305,7 +307,7 @@ class _MyPageState extends ConsumerState<MyPage> {
           setState(() {});
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('Web服务已启动: ${webService.httpUrl}')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('web_service_started_arg', [webService.httpUrl]))));
         }
       } catch (e) {
         if (mounted) {
@@ -314,7 +316,7 @@ class _MyPageState extends ConsumerState<MyPage> {
           });
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('Web服务启动失败: $e')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('web_service_start_failed_arg', [e]))));
         }
       }
     } else {
@@ -325,13 +327,13 @@ class _MyPageState extends ConsumerState<MyPage> {
           setState(() {});
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('Web服务已停止')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.t('web_service_stopped'))));
         }
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('Web服务停止失败: $e')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('web_service_stop_failed_arg', [e]))));
         }
       }
     }
@@ -342,7 +344,7 @@ class _MyPageState extends ConsumerState<MyPage> {
     if (!webService.isRunning) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Web服务未运行')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('web_service_not_running'))));
       return;
     }
 
@@ -358,19 +360,19 @@ class _MyPageState extends ConsumerState<MyPage> {
           children: [
             ListTile(
               leading: const Icon(Icons.copy),
-              title: const Text('复制地址'),
+              title: Text('copy_address'.getString(context)),
               subtitle: Text(webService.httpUrl),
               onTap: () {
                 Clipboard.setData(ClipboardData(text: webService.httpUrl));
                 Navigator.pop(sheetContext);
                 scaffoldMessenger.showSnackBar(
-                  const SnackBar(content: Text('已复制到剪贴板')),
+                  SnackBar(content: Text(AppI18n.t('copied_to_clipboard'))),
                 );
               },
             ),
             ListTile(
               leading: const Icon(Icons.open_in_browser),
-              title: const Text('浏览器打开'),
+              title: Text('open_in_browser'.getString(context)),
               subtitle: Text(webService.httpUrl),
               onTap: () async {
                 Navigator.pop(sheetContext);
@@ -380,7 +382,7 @@ class _MyPageState extends ConsumerState<MyPage> {
                 } else {
                   if (navContext.mounted) {
                     ScaffoldMessenger.of(navContext).showSnackBar(
-                      const SnackBar(content: Text('无法打开浏览器')),
+                      SnackBar(content: Text(AppI18n.t('cannot_open_browser'))),
                     );
                   }
                 }
@@ -410,7 +412,7 @@ class _MyPageState extends ConsumerState<MyPage> {
     showDialog(
       context: context,
       builder: (dialogContext) => SimpleDialog(
-        title: const Text('主题模式'),
+        title: Text('theme_mode'.getString(context)),
         children: _themeOptions.map((option) {
           return SimpleDialogOption(
             onPressed: () {
@@ -428,7 +430,7 @@ class _MyPageState extends ConsumerState<MyPage> {
                 ),
                 const SizedBox(width: 12),
                 Text(
-                  option.label,
+                  option.labelKey.getString(context),
                   style: option.key == currentMode
                       ? TextStyle(
                           color: primaryColor,
@@ -481,13 +483,13 @@ class _MyPageState extends ConsumerState<MyPage> {
       showDialog(
         context: context,
         builder: (_) =>
-            TextDialog(title: '帮助', content: mdText, mode: TextDialogMode.md),
+            TextDialog(title: AppI18n.t('help'), content: mdText, mode: TextDialogMode.md),
       );
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('加载帮助文档失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_help_doc_failed_arg', [e]))));
     }
   }
 
@@ -498,12 +500,12 @@ class _MyPageState extends ConsumerState<MyPage> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('退出应用'),
-        content: const Text('确定要退出应用吗？'),
+        title: Text('exit_app'.getString(context)),
+        content: Text(AppI18n.t('exit_app_confirm')),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () {
@@ -511,7 +513,7 @@ class _MyPageState extends ConsumerState<MyPage> {
               // Flutter 中退出应用的标准方式
               SystemNavigator.pop();
             },
-            child: const Text('退出', style: TextStyle(color: Colors.red)),
+            child: Text('exit'.getString(context), style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -522,12 +524,12 @@ class _MyPageState extends ConsumerState<MyPage> {
 /// 主题模式选项
 class _ThemeOption {
   final String key;
-  final String label;
+  final String labelKey;
   final IconData icon;
 
   const _ThemeOption({
     required this.key,
-    required this.label,
+    required this.labelKey,
     required this.icon,
   });
 }

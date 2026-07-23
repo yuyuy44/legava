@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:legava_flutter/helpers/http/http_helper.dart';
+import 'package:legava_flutter/utils/app_i18n.dart'; // AppI18n
 
 /// 下载任务状态
 enum DownloadStatus {
@@ -179,7 +180,7 @@ class Download {
     );
 
     // 取消下载
-    task.cancelToken?.cancel('用户取消');
+    task.cancelToken?.cancel(AppI18n.t('user_cancelled'));
     task.status = DownloadStatus.cancelled;
 
     // 删除未完成文件
@@ -203,7 +204,7 @@ class Download {
     }
 
     // 取消当前下载（Dio 会保留已下载的部分）
-    task.cancelToken?.cancel('用户暂停');
+    task.cancelToken?.cancel(AppI18n.t('user_paused'));
     task.status = DownloadStatus.waiting;
 
     // 暂停下载: ${task.fileName}, 已下载: ${task.downloadedBytes} bytes
@@ -213,7 +214,7 @@ class Download {
   Future<void> resume(String url) async {
     final task = _tasks.firstWhere(
       (t) => t.url == url,
-      orElse: () => throw Exception('未找到下载任务'),
+      orElse: () => throw Exception(AppI18n.t('download_task_not_found')),
     );
 
     if (task.status == DownloadStatus.waiting ||
@@ -221,7 +222,7 @@ class Download {
       // 使用断点续传重新开始下载
       await _resumeDownload(task);
     } else {
-      throw Exception('任务状态不允许恢复');
+      throw Exception(AppI18n.t('task_status_not_resumable'));
     }
   }
 

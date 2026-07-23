@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/helpers/config/read_book_config.dart';
@@ -93,7 +94,7 @@ class _AutoReadDialogState extends ConsumerState<AutoReadDialog> {
                             children: [
                               // 对应原项目 tv_read_speed_title: text="自动翻页速度" textSize=14sp
                               Text(
-                                '自动翻页速度',
+                                'auto_page_speed'.getString(context),
                                 style: TextStyle(
                                     color: textColor, fontSize: 14),
                               ),
@@ -147,7 +148,7 @@ class _AutoReadDialogState extends ConsumerState<AutoReadDialog> {
                           // 目录按钮 (对应原项目 ll_catalog)
                           _buildActionButton(
                             icon: Icons.toc,
-                            label: '目录',
+                            label: 'chapter_list'.getString(context),
                             textColor: textColor,
                             onTap: () {
                               // 对应原项目: callBack?.openChapterList() (无 dismiss)
@@ -158,7 +159,7 @@ class _AutoReadDialogState extends ConsumerState<AutoReadDialog> {
                           // 主菜单按钮 (对应原项目 ll_main_menu)
                           _buildActionButton(
                             icon: Icons.menu,
-                            label: '主菜单',
+                            label: 'main_menu'.getString(context),
                             textColor: textColor,
                             onTap: () {
                               // 对应原项目: callBack?.showMenuBar(); dismissAllowingStateLoss()
@@ -170,7 +171,7 @@ class _AutoReadDialogState extends ConsumerState<AutoReadDialog> {
                           // 停止按钮 (对应原项目 ll_auto_page_stop)
                           _buildActionButton(
                             icon: Icons.stop,
-                            label: '停止',
+                            label: 'stop'.getString(context),
                             textColor: textColor,
                             onTap: () {
                               // 对应原项目: callBack?.autoPageStop(); post { dismissAllowingStateLoss() }
@@ -182,7 +183,7 @@ class _AutoReadDialogState extends ConsumerState<AutoReadDialog> {
                           // 设置按钮 (对应原项目 ll_setting)
                           _buildActionButton(
                             icon: Icons.settings,
-                            label: '设置',
+                            label: 'setting'.getString(context),
                             textColor: textColor,
                             onTap: _openReadStyleDialog,
                           ),

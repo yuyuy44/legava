@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart'; // ChangeNotifier
 import 'package:legava_flutter/data/app_database.dart'; // appDb
 import 'package:legava_flutter/data/entities/book_source_part.dart'; // BookSourcePart
 import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 搜索范围 - 对应原 Android 项目的 SearchScope.kt
 class SearchScope extends ChangeNotifier {
@@ -68,7 +69,7 @@ class SearchScope extends ChangeNotifier {
   /// 空时返回"全部书源", 含 :: 返回书源名, 否则返回 scope
   String get display {
     if (isAll()) {
-      return '全部书源';
+      return AppI18n.t('all_source');
     }
     return _scope.contains('::')
         ? _scope.substringBefore('::')

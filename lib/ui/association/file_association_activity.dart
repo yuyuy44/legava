@@ -11,6 +11,7 @@ library;
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,6 +24,7 @@ import 'package:legava_flutter/ui/association/import_theme_dialog.dart';
 import 'package:legava_flutter/ui/association/import_txt_toc_rule_dialog.dart';
 import 'package:legava_flutter/ui/association/on_line_import_activity.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../../constants/prefer_key.dart';
 import '../../helpers/config/app_config.dart';
 import '../../models/local_book/local_book.dart';
@@ -73,15 +75,15 @@ class _FileAssociationActivityState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('文件关联')),
+      appBar: AppBar(title: Text('file_association'.getString(context))),
       body: Center(
         child: _isLoading
-            ? const Column(
+            ? Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   CircularProgressIndicator(),
                   SizedBox(height: 16),
-                  Text('正在处理文件...'),
+                  Text('processing_file'.getString(context)),
                 ],
               )
             : Column(
@@ -90,14 +92,14 @@ class _FileAssociationActivityState
                   Icon(Icons.error_outline, size: 64, color: Colors.red),
                   const SizedBox(height: 16),
                   Text(
-                    _errorMessage ?? '未知错误',
+                    _errorMessage ?? 'unknown_error'.getString(context),
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 16),
                   ),
                   const SizedBox(height: 24),
                   ElevatedButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('返回'),
+                    child: Text('back'.getString(context)),
                   ),
                 ],
               ),
@@ -124,7 +126,7 @@ class _FileAssociationActivityState
 
       setState(() {
         _isLoading = false;
-        _errorMessage = '无法打开文件\n$e';
+        _errorMessage = AppI18n.tFormat('cannot_open_file_format', [e]);
       });
     }
   }
@@ -163,7 +165,7 @@ class _FileAssociationActivityState
 
         setState(() {
           _isLoading = false;
-          _errorMessage = '不支持的文件类型: $fileName';
+          _errorMessage = AppI18n.tFormat('unsupported_file_type_format', [fileName]);
         });
       }
     } catch (e) {
@@ -171,7 +173,7 @@ class _FileAssociationActivityState
 
       setState(() {
         _isLoading = false;
-        _errorMessage = '处理文件失败\n$e';
+        _errorMessage = AppI18n.tFormat('process_file_failed_format', [e]);
       });
     }
   }
@@ -228,7 +230,7 @@ class _FileAssociationActivityState
 
       setState(() {
         _isLoading = false;
-        _errorMessage = '导入 JSON 失败\n$e';
+        _errorMessage = AppI18n.tFormat('import_json_failed_format', [e]);
       });
     }
   }
@@ -273,7 +275,7 @@ class _FileAssociationActivityState
       if (!mounted) return;
 
       // 显示成功提示
-      _showSuccessDialog('成功', '书籍已导入\n${book.name}');
+      _showSuccessDialog(AppI18n.t('success'), AppI18n.tFormat('book_imported_format', [book.name]));
 
       // 延迟关闭对话框并跳转到书籍详情页
       await Future.delayed(const Duration(seconds: 2));
@@ -290,7 +292,7 @@ class _FileAssociationActivityState
 
       setState(() {
         _isLoading = false;
-        _errorMessage = '导入书籍失败\n$e';
+        _errorMessage = AppI18n.tFormat('import_book_failed_format', [e]);
       });
     }
   }
@@ -308,7 +310,7 @@ class _FileAssociationActivityState
               Navigator.of(context).pop();
               Navigator.of(context).pop();
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -345,7 +347,7 @@ class _FileAssociationActivityState
         break;
       default:
         // 不支持的类型，显示错误提示
-        _showErrorDialog('错误', '不支持的导入类型: $type');
+        _showErrorDialog(AppI18n.t('error'), AppI18n.tFormat('unsupported_import_type_format', [type]));
         return;
     }
 
@@ -369,7 +371,7 @@ class _FileAssociationActivityState
               Navigator.of(context).pop();
               Navigator.of(context).pop();
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -395,7 +397,7 @@ class _FileAssociationActivityState
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('选择书籍文件夹'),
+        title: Text('select_book_dir'.getString(dialogContext)),
         content: SizedBox(
           width: double.maxFinite,
           height: 240,
@@ -412,11 +414,11 @@ class _FileAssociationActivityState
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(dialogContext)),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('继续'),
+            child: Text('resume'.getString(dialogContext)),
           ),
         ],
       ),
@@ -432,8 +434,7 @@ class _FileAssociationActivityState
     try {
       return await rootBundle.loadString('assets/docs/storageHelp.md');
     } catch (_) {
-      return '由于安卓的存储访问限制，阅读需要设置**公共目录下的子目录**来实现书籍拷贝、下载，例如Documents/Books、Download/Books\n\n'
-          '* 如不设置，将无法正常使用本地书籍、webDav书籍的相关功能';
+      return AppI18n.t('storage_help_fallback');
     }
   }
 }

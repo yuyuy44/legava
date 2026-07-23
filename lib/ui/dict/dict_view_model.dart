@@ -4,7 +4,8 @@ library;
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/dict_rule.dart';
-import 'package:legava_flutter/models/debug.dart'; // Debug
+import 'package:legava_flutter/models/debug.dart';
+import 'package:legava_flutter/utils/app_i18n.dart'; // Debug
 
 /// 词典状态
 class DictState {
@@ -44,7 +45,7 @@ class DictViewModel extends StateNotifier<DictState> {
       final rules = await appDb.dictRuleDao.enabled;
       state = state.copyWith(enabledRules: rules);
     } catch (e) {
-      final msg = '获取词典规则失败\n$e';
+      final msg = AppI18n.tFormat('get_dict_rule_failed_arg', [e]);
       Debug.log(msg: msg, print: false);
     }
   }
@@ -80,7 +81,7 @@ class DictViewModel extends StateNotifier<DictState> {
 
       final errorMsg = e.toString();
       state = state.copyWith(dictResult: 'ERROR: $errorMsg', isLoading: false);
-      final msg = '查词失败\n$errorMsg';
+      final msg = AppI18n.tFormat('dict_lookup_failed_arg', [errorMsg]);
       Debug.log(msg: msg, print: false);
     }
   }

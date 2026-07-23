@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/models/book_cover.dart';
 
@@ -61,14 +62,14 @@ class _CoverRuleConfigDialogState extends ConsumerState<CoverRuleConfigDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('封面规则配置'),
+      title: Text('cover_rule_config'.getString(context)),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             // 启用开关
             SwitchListTile(
-              title: const Text('启用自定义封面规则'),
+              title: Text('enable_custom_cover_rule'.getString(context)),
               value: _enable,
               onChanged: (value) {
                 setState(() {
@@ -81,10 +82,10 @@ class _CoverRuleConfigDialogState extends ConsumerState<CoverRuleConfigDialog> {
             // 搜索 URL 输入
             TextField(
               controller: _searchUrlController,
-              decoration: const InputDecoration(
-                labelText: '搜索 URL',
-                hintText: '请输入搜索 URL',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: 'search_url_label'.getString(context),
+                hintText: 'please_input_search_url'.getString(context),
+                border: const OutlineInputBorder(),
               ),
               maxLines: 2,
             ),
@@ -93,10 +94,10 @@ class _CoverRuleConfigDialogState extends ConsumerState<CoverRuleConfigDialog> {
             // 封面规则输入
             TextField(
               controller: _coverRuleController,
-              decoration: const InputDecoration(
-                labelText: '封面规则',
-                hintText: '请输入封面提取规则',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: 'cover_rule'.getString(context),
+                hintText: 'please_input_cover_rule'.getString(context),
+                border: const OutlineInputBorder(),
               ),
               maxLines: 3,
             ),
@@ -104,12 +105,12 @@ class _CoverRuleConfigDialogState extends ConsumerState<CoverRuleConfigDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _deleteCoverRule, child: const Text('删除')),
+        TextButton(onPressed: _deleteCoverRule, child: Text('delete'.getString(context))),
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text('cancel'.getString(context)),
         ),
-        TextButton(onPressed: _saveCoverRule, child: const Text('确认')),
+        TextButton(onPressed: _saveCoverRule, child: Text('confirm'.getString(context))),
       ],
     );
   }
@@ -123,7 +124,7 @@ class _CoverRuleConfigDialogState extends ConsumerState<CoverRuleConfigDialog> {
     if (searchUrl.isEmpty || coverRule.isEmpty) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('搜索 URL 和封面规则不能为空')));
+      ).showSnackBar(SnackBar(content: Text('search_url_and_cover_rule_empty'.getString(context))));
       return;
     }
 

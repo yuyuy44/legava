@@ -10,6 +10,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart';
 import 'view_switcher.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 
 /// 动态帧布局组件
 class DynamicFrameLayout extends StatefulWidget {
@@ -166,7 +167,7 @@ class _DynamicFrameLayoutState extends State<DynamicFrameLayout>
 
           // 错误/空状态文本（对齐原项目 Line 74, 99）
           Text(
-            isError ? _errorMessage : (widget.emptyDescription ?? '暂无数据'),
+            isError ? _errorMessage : (widget.emptyDescription ?? 'no_data'.getString(context)),
             style: Theme.of(context).textTheme.bodyLarge,
             textAlign: TextAlign.center,
           ),
@@ -189,7 +190,7 @@ class _DynamicFrameLayoutState extends State<DynamicFrameLayout>
               },
               child: Text(
                 isError
-                    ? (widget.errorActionDescription ?? '点击重试')
+                    ? (widget.errorActionDescription ?? 'dynamic_click_retry'.getString(context))
                     : (widget.emptyActionDescription ?? ''),
               ),
             ),
@@ -213,7 +214,7 @@ class _DynamicFrameLayoutState extends State<DynamicFrameLayout>
           ),
           const SizedBox(height: 16),
           Text(
-            '加载中...',
+            'loading'.getString(context),
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],

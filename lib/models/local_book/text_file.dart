@@ -15,6 +15,7 @@ import 'package:legava_flutter/data/entities/txt_toc_rule.dart';
 import 'package:legava_flutter/helpers/default_data.dart';
 import 'package:legava_flutter/utils/encoding_detect.dart';
 import 'package:legava_flutter/utils/utf8_bom_utils.dart';
+import 'package:legava_flutter/utils/app_i18n.dart'; // AppI18n
 
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
@@ -343,7 +344,9 @@ class TextFile implements BaseLocalBookParse {
 
             // 创建当前章节
             final curChapter = BookChapter();
-            curChapter.title = match.group(0)?.trim() ?? '章节${toc.length + 1}';
+            curChapter.title =
+                match.group(0)?.trim() ??
+                AppI18n.tFormat('chapter_n', [toc.length + 1]);
             curChapter.start = curOffset + chapterLength;
             curChapter.end = curChapter.start;
             toc.add(curChapter);
@@ -355,7 +358,7 @@ class TextFile implements BaseLocalBookParse {
               // 如果当前没有章节，那么就是序章（对应原项目 Line 226-247）
               if (chapterContent.trim().isNotEmpty) {
                 final qyChapter = BookChapter();
-                qyChapter.title = '前言';
+                qyChapter.title = AppI18n.t('preface');
                 qyChapter.start = curOffset;
                 qyChapter.end = curOffset + chapterLength;
                 qyChapter.wordCount =
@@ -367,7 +370,7 @@ class TextFile implements BaseLocalBookParse {
               }
               // 创建当前章节
               final curChapter = BookChapter();
-              curChapter.title = match.group(0)?.trim() ?? '章节${toc.length + 1}';
+              curChapter.title = match.group(0)?.trim() ?? AppI18n.tFormat('chapter_n', [toc.length + 1]);
               curChapter.start = curOffset + chapterLength;
               curChapter.end = curChapter.start;
               toc.add(curChapter);
@@ -386,7 +389,9 @@ class TextFile implements BaseLocalBookParse {
                   StringUtils.wordCountFormat(lastChapterWordCount);
               // 创建当前章节
               final curChapter = BookChapter();
-              curChapter.title = match.group(0)?.trim() ?? '章节${toc.length + 1}';
+              curChapter.title =
+                  match.group(0)?.trim() ??
+                  AppI18n.tFormat('chapter_n', [toc.length + 1]);
               curChapter.start = lastChapter.end!;
               curChapter.end = curChapter.start;
               toc.add(curChapter);
@@ -408,14 +413,14 @@ class TextFile implements BaseLocalBookParse {
                   StringUtils.wordCountFormat(chapterContent.length);
               // 创建当前章节
               final curChapter = BookChapter();
-              curChapter.title = match.group(0)?.trim() ?? '章节${toc.length + 1}';
+              curChapter.title = match.group(0)?.trim() ?? AppI18n.tFormat('chapter_n', [toc.length + 1]);
               curChapter.start = lastChapter.end;
               curChapter.end = curChapter.start;
               toc.add(curChapter);
             } else {
               // 如果章节不存在则创建章节（对应原项目 Line 283-291）
               final curChapter = BookChapter();
-              curChapter.title = match.group(0)?.trim() ?? '章节${toc.length + 1}';
+              curChapter.title = match.group(0)?.trim() ?? AppI18n.tFormat('chapter_n', [toc.length + 1]);
               curChapter.start = curOffset;
               curChapter.end = curOffset;
               curChapter.wordCount =
@@ -555,7 +560,7 @@ class TextFile implements BaseLocalBookParse {
             bookWordCount += content.length;
             lastChapterWordCount = content.length;
             final chapter = BookChapter();
-            chapter.title = '第$blockPos章($chapterPos)';
+            chapter.title = AppI18n.tFormat('chapter_with_pos', [blockPos, chapterPos]);
             chapter.start = toc.isNotEmpty ? (toc.last.end ?? curOffset) : curOffset;
             chapter.end = chapter.start! + (end - chapterOffset);
             chapter.wordCount = StringUtils.wordCountFormat(content.length);
@@ -586,7 +591,10 @@ class TextFile implements BaseLocalBookParse {
       bookWordCount += content.length;
       if (bufferStart > 100 || toc.isEmpty) {
         final chapter = BookChapter();
-        chapter.title = '第$blockPos章($chapterPos)';
+        chapter.title = AppI18n.tFormat('chapter_with_pos', [
+          blockPos,
+          chapterPos,
+        ]);
         chapter.start = toc.isNotEmpty ? (toc.last.end ?? curOffset) : curOffset;
         chapter.end = chapter.start! + bufferStart;
         chapter.wordCount = StringUtils.wordCountFormat(content.length);

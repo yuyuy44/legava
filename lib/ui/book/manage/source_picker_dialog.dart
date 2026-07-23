@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/book_source.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 书源选择对话框（对应原项目 SourcePickerDialog）
 class SourcePickerDialog extends ConsumerStatefulWidget {
@@ -86,7 +88,7 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
       if (!mounted) return;
 
       setState(() {
-        _error = '加载书源失败: $e';
+        _error = AppI18n.tFormat('load_book_source_failed_arg', [e]);
         _isLoading = false;
       });
     }
@@ -121,18 +123,18 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
       await showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('换源延迟'),
+          title: Text('change_source_delay'.getString(context)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('批量换源时，每个书源之间的延迟时间（秒）'),
+              Text('batch_change_source_delay_desc'.getString(context)),
               const SizedBox(height: 16),
               TextField(
                 keyboardType: TextInputType.number,
                 controller: controller,
-                decoration: const InputDecoration(
-                  labelText: '延迟时间（秒）',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: 'delay_time_seconds'.getString(context),
+                  border: const OutlineInputBorder(),
                 ),
                 onChanged: (value) {
                   final delay = int.tryParse(value);
@@ -146,11 +148,11 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('确认'),
+              child: Text('confirm'.getString(context)),
             ),
           ],
         ),
@@ -181,7 +183,7 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
                 children: [
                   Expanded(
                     child: Text(
-                      '选择书源',
+                      'select_book_source'.getString(context),
                       style: Theme.of(
                         context,
                       ).textTheme.titleLarge?.copyWith(
@@ -191,7 +193,7 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
                   ),
                   IconButton(
                     icon: Icon(Icons.settings, color: Theme.of(context).appBarTheme.foregroundColor),
-                    tooltip: '换源延迟设置',
+                    tooltip: 'change_source_delay_setting'.getString(context),
                     onPressed: _showChangeSourceDelayDialog,
                   ),
                 ],
@@ -204,7 +206,7 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
               child: TextField(
                 controller: _searchController,
                 decoration: InputDecoration(
-                  hintText: '搜索书源',
+                  hintText: 'search_book_source'.getString(context),
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: _searchController.text.isNotEmpty
                       ? IconButton(
@@ -232,13 +234,13 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
                           const SizedBox(height: 16),
                           ElevatedButton(
                             onPressed: () => _loadSources(),
-                            child: const Text('重试'),
+                            child: Text('retry'.getString(context)),
                           ),
                         ],
                       ),
                     )
                   : _sources.isEmpty
-                  ? const Center(child: Text('没有找到书源'))
+                  ? Center(child: Text('no_book_source_found'.getString(context)))
                   : ListView.builder(
                       itemCount: _sources.length,
                       itemBuilder: (context, index) {

@@ -1,5 +1,6 @@
 import '../../data/app_database.dart';
 import '../../data/entities/replace_rule.dart';
+import '../../utils/app_i18n.dart';
 import '../../utils/json_utils.dart';
 import '../../utils/string_utils.dart';
 import '../return_data.dart';
@@ -54,7 +55,7 @@ class ReplaceRuleController {
     final returnData = ReturnData();
 
     if (postData == null || postData.isEmpty) {
-      return returnData.setErrorMsg('数据不能为空');
+      return returnData.setErrorMsg(AppI18n.t('data_can_not_be_empty'));
     }
 
     final rule = JsonUtils.fromJson<ReplaceRule>(
@@ -63,7 +64,7 @@ class ReplaceRuleController {
     );
 
     if (rule == null) {
-      return returnData.setErrorMsg('格式不对');
+      return returnData.setErrorMsg(AppI18n.t('wrong_format'));
     }
 
     // Dart 中没有 int.min 常量，使用 int 的最小值
@@ -94,7 +95,7 @@ class ReplaceRuleController {
     final returnData = ReturnData();
 
     if (postData == null || postData.isEmpty) {
-      return returnData.setErrorMsg('数据不能为空');
+      return returnData.setErrorMsg(AppI18n.t('data_can_not_be_empty'));
     }
 
     final rule = JsonUtils.fromJson<ReplaceRule>(
@@ -103,7 +104,7 @@ class ReplaceRuleController {
     );
 
     if (rule == null) {
-      return returnData.setErrorMsg('格式不对');
+      return returnData.setErrorMsg(AppI18n.t('wrong_format'));
     }
 
     await appDb.replaceRuleDao.deleteReplaceRule(replaceRule: rule);
@@ -140,7 +141,7 @@ class ReplaceRuleController {
     final returnData = ReturnData();
 
     if (postData == null || postData.isEmpty) {
-      return returnData.setErrorMsg('数据不能为空');
+      return returnData.setErrorMsg(AppI18n.t('data_can_not_be_empty'));
     }
 
     final map = JsonUtils.fromJson<Map<String, dynamic>>(
@@ -149,7 +150,7 @@ class ReplaceRuleController {
     );
 
     if (map == null) {
-      return returnData.setErrorMsg('格式不对');
+      return returnData.setErrorMsg(AppI18n.t('wrong_format'));
     }
 
     // 解析规则
@@ -165,16 +166,16 @@ class ReplaceRuleController {
     }
 
     if (rule == null) {
-      return returnData.setErrorMsg('格式不对');
+      return returnData.setErrorMsg(AppI18n.t('wrong_format'));
     }
 
     if (rule.pattern.isEmpty) {
-      return returnData.setErrorMsg('替换规则不能为空');
+      return returnData.setErrorMsg(AppI18n.t('replace_rule_can_not_be_empty'));
     }
 
     final text = map['text'] as String?;
     if (text == null) {
-      return returnData.setErrorMsg('测试文本不能为空');
+      return returnData.setErrorMsg(AppI18n.t('test_text_can_not_be_empty'));
     }
 
     try {

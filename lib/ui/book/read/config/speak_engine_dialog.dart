@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:legava_flutter/data/app_database.dart'; // appDb
@@ -13,6 +14,7 @@ import 'package:legava_flutter/models/read_aloud.dart'; // ReadAloudNotifier, re
 import 'package:legava_flutter/models/read_book.dart'; // readBookProvider
 import 'package:legava_flutter/ui/association/import_http_tts_dialog.dart'; // ImportHttpTtsDialog
 import 'package:legava_flutter/ui/login/source_login_dialog.dart'; // SourceLoginDialog
+import 'package:legava_flutter/utils/app_i18n.dart'; // AppI18n
 import 'http_tts_edit_dialog.dart'; // HttpTtsEditDialog
 
 /// 朗读引擎对话框 - 对应原 Android 项目的 SpeakEngineDialog.kt
@@ -138,11 +140,11 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
       context: context,
       position: position,
       items: [
-        const PopupMenuItem(value: 'add', child: Text('添加TTS')),
-        const PopupMenuItem(value: 'default', child: Text('导入默认')),
-        const PopupMenuItem(value: 'import_local', child: Text('本地导入')),
-        const PopupMenuItem(value: 'import_online', child: Text('网络导入')),
-        const PopupMenuItem(value: 'export', child: Text('导出全部')),
+        PopupMenuItem(value: 'add', child: Text('add_tts'.getString(context))),
+        PopupMenuItem(value: 'default', child: Text('import_default'.getString(context))),
+        PopupMenuItem(value: 'import_local', child: Text('import_local'.getString(context))),
+        PopupMenuItem(value: 'import_online', child: Text('import_on_line'.getString(context))),
+        PopupMenuItem(value: 'export', child: Text('export_all'.getString(context))),
       ],
     ).then((value) {
       if (value == null || !mounted) return;
@@ -185,7 +187,7 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
     await DefaultData.importDefaultHttpTts();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已导入默认TTS源')),
+        SnackBar(content: Text(AppI18n.t('imported_default_tts'))),
       );
     }
   }
@@ -195,9 +197,9 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
   Future<void> _importLocal() async {
     try {
       // 对应原项目: importDocResult.launch { mode = FILE; allowExtensions = arrayOf("txt", "json") }
-      const xTypeGroup = XTypeGroup(
-        label: 'TTS源文件',
-        extensions: <String>['txt', 'json'],
+      final xTypeGroup = XTypeGroup(
+        label: AppI18n.t('tts_source_file'),
+        extensions: const <String>['txt', 'json'],
       );
       final file = await openFile(acceptedTypeGroups: [xTypeGroup]);
       if (file == null) return;
@@ -206,7 +208,7 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
       if (text.trim().isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('文件内容为空')),
+            SnackBar(content: Text(AppI18n.t('file_content_empty'))),
           );
         }
         return;
@@ -235,14 +237,14 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
       } else {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('格式不对，必须是JSON对象或数组')),
+            SnackBar(content: Text(AppI18n.t('invalid_json_format'))),
           );
         }
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('导入失败: $e')),
+          SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e]))),
         );
       }
     }
@@ -260,7 +262,7 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('网络导入'),
+        title: Text('import_on_line'.getString(context)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -276,7 +278,7 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
               const SizedBox(height: 8),
               const Divider(height: 1),
               const SizedBox(height: 4),
-              Text('历史记录',
+              Text('history_record'.getString(context),
                   style: Theme.of(dialogContext).textTheme.bodySmall),
               const SizedBox(height: 4),
               ...cachedUrls.map((url) => ListTile(
@@ -303,7 +305,7 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           ElevatedButton(
             onPressed: () {
@@ -323,7 +325,7 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
                 }
               }
             },
-            child: const Text('确认'),
+            child: Text('sure'.getString(context)),
           ),
         ],
       ),
@@ -339,13 +341,13 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
       await Clipboard.setData(ClipboardData(text: jsonStr));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('已复制到剪贴板')),
+          SnackBar(content: Text(AppI18n.t('copied_to_clipboard'))),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('导出失败: $e')),
+          SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
         );
       }
     }
@@ -428,7 +430,7 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
                 child: Row(
                   children: [
                     Text(
-                      '选择朗读引擎',
+                      'select_speak_engine'.getString(context),
                       style: TextStyle(
                         color: textColor,
                         fontSize: 16,
@@ -485,7 +487,7 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
                       return Padding(
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                         child: Text(
-                          '在线TTS',
+                          'online_tts'.getString(context),
                           style: TextStyle(
                             color: textColor.withValues(alpha: 0.6),
                             fontSize: 12,
@@ -507,12 +509,12 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
                   children: [
                     TextButton(
                       onPressed: _onBookClick,
-                      child: const Text('本书'),
+                      child: Text('this_book'.getString(context)),
                     ),
                     const SizedBox(width: 8),
                     ElevatedButton(
                       onPressed: _onGeneralClick,
-                      child: const Text('通用'),
+                      child: Text('general'.getString(context)),
                     ),
                   ],
                 ),
@@ -535,8 +537,8 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
             : Icons.radio_button_unchecked,
         color: isSelected ? primaryColor : null,
       ),
-      title: const Text('系统默认'),
-      subtitle: const Text('使用系统 TTS 引擎'),
+      title: Text('system_default'.getString(context)),
+      subtitle: Text('use_sys_tts_engine'.getString(context)),
       onTap: () => _upTts(null),
     );
   }

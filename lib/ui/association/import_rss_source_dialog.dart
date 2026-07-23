@@ -11,7 +11,9 @@ library;
 
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/rss_source.dart';
 import '../../helpers/config/app_config.dart';
@@ -91,7 +93,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
         children: [
           Expanded(
             child: Text(
-              '导入 订阅源',
+              'import_rss_source'.getString(context),
               style: TextStyle(
                 color: Theme.of(context).appBarTheme.foregroundColor,
                 fontSize: 18,
@@ -111,7 +113,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
                       ? (notifier.isAddGroup
                             ? '+${notifier.groupName}'
                             : notifier.groupName!)
-                      : '自定义分组',
+                      : 'custom_group'.getString(context),
                 ),
               ),
               PopupMenuItem<String>(
@@ -122,7 +124,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
                         ? const Icon(Icons.check, size: 20)
                         : const SizedBox(width: 20),
                     const SizedBox(width: 8),
-                    const Text('保持名称'),
+                    Text('keep_name'.getString(context)),
                   ],
                 ),
               ),
@@ -134,7 +136,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
                         ? const Icon(Icons.check, size: 20)
                         : const SizedBox(width: 20),
                     const SizedBox(width: 8),
-                    const Text('保持分组'),
+                    Text('keep_group_rss'.getString(context)),
                   ],
                 ),
               ),
@@ -146,7 +148,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
                         ? const Icon(Icons.check, size: 20)
                         : const SizedBox(width: 20),
                     const SizedBox(width: 8),
-                    const Text('保持启用'),
+                    Text('keep_enable_rss'.getString(context)),
                   ],
                 ),
               ),
@@ -196,7 +198,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('自定义分组'),
+        title: Text('custom_group'.getString(context)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -221,9 +223,9 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
                     return TextField(
                       controller: textEditingController,
                       focusNode: focusNode,
-                      decoration: const InputDecoration(
-                        labelText: '分组名称',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: 'group_name'.getString(context),
+                        border: const OutlineInputBorder(),
                       ),
                       onChanged: (value) {
                         selectedGroup = value;
@@ -237,7 +239,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
             const SizedBox(height: 16),
             // 是否添加到现有分组的开关
             SwitchListTile(
-              title: const Text('添加到现有分组'),
+              title: Text('add_to_existing_group'.getString(context)),
               value: isAddGroup,
               onChanged: (value) {
                 isAddGroup = value;
@@ -248,7 +250,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () {
@@ -256,7 +258,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
                 context,
               ).pop({'groupName': selectedGroup, 'isAddGroup': isAddGroup});
             },
-            child: const Text('确认'),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -301,7 +303,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
 
         // 空状态
         if (state.sources.isEmpty) {
-          return const Center(child: Text('格式错误'));
+          return Center(child: Text('format_error'.getString(context)));
         }
 
         // 订阅源列表
@@ -316,14 +318,14 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
             String statusText;
             Color statusColor;
             if (existingSource == null) {
-              statusText = '新增';
+              statusText = 'status_new'.getString(context);
               statusColor = Colors.green;
             } else if (item.source.lastUpdateTime >
                 existingSource.lastUpdateTime) {
-              statusText = '更新';
+              statusText = 'status_update'.getString(context);
               statusColor = Colors.orange;
             } else {
-              statusText = '已有';
+              statusText = 'status_existing'.getString(context);
               statusColor = Colors.grey;
             }
 
@@ -383,16 +385,16 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
       final result = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('编辑 订阅源'),
+          title: Text('rss_source_edit'.getString(context)),
           content: SizedBox(
             width: double.maxFinite,
             child: SingleChildScrollView(
               child: TextField(
                 controller: controller,
                 maxLines: 20,
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  hintText: 'JSON 格式',
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  hintText: 'json_format_hint'.getString(context),
                 ),
               ),
             ),
@@ -400,14 +402,14 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('取消'),
+              child: Text('cancel'.getString(context)),
             ),
             TextButton(
               onPressed: () {
                 // 返回编辑后的 JSON 字符串
                 Navigator.of(context).pop(controller.text);
               },
-              child: const Text('保存'),
+              child: Text('action_save'.getString(context)),
             ),
           ],
         ),
@@ -428,7 +430,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
           if (mounted) {
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(SnackBar(content: Text('JSON 解析失败: $e')));
+            ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('json_parse_failed_format', [e]))));
           }
         }
       }
@@ -470,8 +472,8 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
                   },
                   child: Text(
                     isSelectAll
-                        ? '取消选择 ($selectCount/$totalCount)'
-                        : '全选 ($selectCount/$totalCount)',
+                        ? AppI18n.tFormat('unselect_all_short_format', [selectCount, totalCount])
+                        : AppI18n.tFormat('select_all_format', [selectCount, totalCount]),
                   ),
                 ),
               ),
@@ -481,7 +483,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
                 onPressed: () {
                   Navigator.of(context).pop();
                 },
-                child: const Text('取消'),
+                child: Text('cancel'.getString(context)),
               ),
               const SizedBox(width: 8),
               // 确定按钮
@@ -493,12 +495,12 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
                         final navigator = Navigator.of(context);
                         final messenger = ScaffoldMessenger.of(context);
                         messenger.showSnackBar(
-                          const SnackBar(content: Text('导入成功')),
+                          SnackBar(content: Text(AppI18n.t('import_success'))),
                         );
                         navigator.pop();
                       }
                     : null,
-                child: const Text('确认'),
+                child: Text('confirm'.getString(context)),
               ),
             ],
           ),

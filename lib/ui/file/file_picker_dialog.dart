@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart';
 
 import 'file_picker_view_model.dart';
@@ -82,7 +83,7 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
       if (_selectFile == null) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('请选择文件')));
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('select_file_prompt'))));
         return;
       }
       _returnResult(_selectFile!.path);
@@ -106,7 +107,7 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
           title: Text('create_folder'.getString(context)),
           content: TextField(
             controller: controller,
-            decoration: const InputDecoration(hintText: '文件夹名'),
+            decoration: InputDecoration(hintText: 'folder_name_hint'.getString(context)),
             autofocus: true,
           ),
           actions: [
@@ -130,7 +131,7 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('创建成功')));
+          ).showSnackBar(SnackBar(content: Text(AppI18n.t('create_success'))));
         }
       }
     } finally {

@@ -1,6 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'dart:convert';
 import 'dart:collection'; // LinkedHashSet
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'book.dart';
 import '../../models/analyze_rule/rule_data_interface.dart';
 import '../../constants/constants.dart';
@@ -285,7 +286,7 @@ class SearchBook with RuleDataInterface {
     if (latestChapterTitle != null && latestChapterTitle!.isNotEmpty) {
       return latestChapterTitle!;
     }
-    return '无最新章节';
+    return AppI18n.t('no_latest_chapter');
   }
 
   /// 修剪简介（对应原项目 trimIntro）
@@ -294,9 +295,11 @@ class SearchBook with RuleDataInterface {
   /// [nullIntroText] 简介为空时的提示文本
   /// [introFormat] 简介格式化模板，默认为 "简介: %s"
   String trimIntro({
-    String nullIntroText = '简介为空',
-    String introFormat = '简介: %s',
+    String? nullIntroText,
+    String? introFormat,
   }) {
+    nullIntroText ??= AppI18n.t('intro_empty');
+    introFormat ??= AppI18n.t('intro_format');
     final trimmedIntro = intro?.trim();
     if (trimmedIntro == null || trimmedIntro.isEmpty) {
       return nullIntroText;

@@ -12,6 +12,7 @@ import 'package:legava_flutter/helpers/http/http_helper.dart';
 import 'package:legava_flutter/helpers/rule_complete.dart';
 import 'package:legava_flutter/helpers/source/rss_source_extensions.dart';
 import 'package:legava_flutter/models/shared_js_scope.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/string_extensions.dart';
 
 /// 订阅源编辑状态
@@ -54,7 +55,7 @@ class RssSourceEditViewModel extends StateNotifier<RssSourceEditState> {
         state = state.copyWith(rssSource: RssSource());
       }
     } catch (e) {
-      state = state.copyWith(error: '加载失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('load_failed_arg', [e]));
     }
   }
 
@@ -63,7 +64,7 @@ class RssSourceEditViewModel extends StateNotifier<RssSourceEditState> {
     try {
       // 验证必填字段（对应原项目 Line 43-45）
       if (source.sourceUrl.isEmpty || source.sourceName.isEmpty) {
-        state = state.copyWith(error: '源名称和URL不能为空');
+        state = state.copyWith(error: AppI18n.t('source_name_url_empty'));
         return false;
       }
 
@@ -113,7 +114,7 @@ class RssSourceEditViewModel extends StateNotifier<RssSourceEditState> {
       state = state.copyWith(rssSource: source, error: null);
       return true;
     } catch (e) {
-      state = state.copyWith(error: '保存失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('save_failed_arg', [e]));
       return false;
     }
   }
@@ -127,7 +128,7 @@ class RssSourceEditViewModel extends StateNotifier<RssSourceEditState> {
       final json = clipboardData?.text?.trim();
 
       if (json == null || json.isEmpty) {
-        state = state.copyWith(error: '剪贴板为空');
+        state = state.copyWith(error: AppI18n.t('clipboard_empty'));
         return;
       }
 
@@ -135,10 +136,10 @@ class RssSourceEditViewModel extends StateNotifier<RssSourceEditState> {
       if (source != null) {
         state = state.copyWith(rssSource: source, error: null);
       } else {
-        state = state.copyWith(error: '格式不对');
+        state = state.copyWith(error: AppI18n.t('wrong_format'));
       }
     } catch (e) {
-      state = state.copyWith(error: '格式不对: $e');
+      state = state.copyWith(error: AppI18n.tFormat('wrong_format_arg', [e]));
     }
   }
 
@@ -155,10 +156,10 @@ class RssSourceEditViewModel extends StateNotifier<RssSourceEditState> {
       if (source != null) {
         state = state.copyWith(rssSource: source, error: null);
       } else {
-        state = state.copyWith(error: '格式不对');
+        state = state.copyWith(error: AppI18n.t('wrong_format'));
       }
     } catch (e) {
-      state = state.copyWith(error: '导入失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('import_failed_arg', [e]));
     }
   }
 
@@ -271,7 +272,7 @@ class RssSourceEditViewModel extends StateNotifier<RssSourceEditState> {
       cookieStore.removeCookie(sourceUrl);
       state = state.copyWith(error: null);
     } catch (e) {
-      state = state.copyWith(error: '清除 Cookie 失败: $e');
+      state = state.copyWith(error: AppI18n.tFormat('clear_cookie_failed_arg', [e]));
     }
   }
 

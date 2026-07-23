@@ -4,6 +4,7 @@ library;
 import 'dart:io';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'handle_file_contract.dart';
 
 /// 文件选择器状态
@@ -121,7 +122,7 @@ class FilePickerViewModel extends StateNotifier<FilePickerState> {
   Future<void> createFolder(String name) async {
     final dir = lastDir;
     if (dir == null) {
-      state = state.copyWith(error: '父文件夹不存在');
+      state = state.copyWith(error: AppI18n.t('parent_folder_not_exist'));
       return;
     }
 
@@ -130,7 +131,7 @@ class FilePickerViewModel extends StateNotifier<FilePickerState> {
 
       // 安全检查：确保路径在父目录内
       if (!folder.path.startsWith(dir.path)) {
-        state = state.copyWith(error: '非法文件夹名');
+        state = state.copyWith(error: AppI18n.t('invalid_folder_name'));
         return;
       }
 
