@@ -4,16 +4,35 @@ import 'package:legava_flutter/models/debug.dart';
 import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 书源列表项 - 对应原 Android 项目的 BookSourceAdapter.kt
+///
+/// 拖拽与多选的区域分离设计（对齐原项目 ItemTouchHelper + DragSelectTouchHelper 协作）：
+///
+/// 非多选模式：
+/// - dragHandle 区域（文字前方矩形，56dp 宽，高度撑满 item）→ 长按触发拖拽排序
+/// - 其余区域（书名 + 右侧控件）→ 长按进入多选模式，点击跳转编辑
+///
+/// 多选模式（长按进入后）：
+/// - CheckBox 区域（替代 dragHandle 位置）→ 点击切换选中状态
+/// - 其余区域 → 点击切换选中状态
+///
+/// 关键实现：
+/// - IntrinsicHeight 包裹 Row，给 Sliver 中的 Row 提供明确高度约束，
+///   使 CrossAxisAlignment.stretch 能正常工作（避免 unbounded 高度导致卡死）
+/// - InkWell 只包裹"其余区域"，不覆盖 dragHandle/CheckBox 区域，避免手势冲突
 class BookSourceItem extends StatelessWidget {
   final BookSourcePart source;
   final bool isSelected;
   final bool showSourceHost;
   final bool isHeader; // 是否为分组头部项（对应原项目 Line 300-305）
   final bool isDragEnabled; // 是否可拖拽（仅在手动排序模式下）
-  // item 在 SliverReorderableList 中的索引，用于在 dragHandle 区域嵌入
-  // ReorderableDelayedDragStartListener（仅 useExternalDragHandle=true 时使用）
+  // 是否处于多选模式：true 时显示 CheckBox（替代 dragHandle），对齐原项目
+  // "长按进入多选模式再显示多选框"的设计
+  final bool isMultiSelectMode;
+  // item 在 SliverReorderableList 中的索引，供 dragHandle 区域的
+  // ReorderableDelayedDragStartListener 使用（仅 useExternalDragHandle=true 时使用）
   final int index;
   final ValueChanged<bool>? onEnabledChanged;
+  final ValueChanged<bool>? onSelectionChanged; // CheckBox 选中变化回调
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final VoidCallback? onEdit;
@@ -26,8 +45,10 @@ class BookSourceItem extends StatelessWidget {
     this.showSourceHost = false,
     this.isHeader = false,
     this.isDragEnabled = false,
+    this.isMultiSelectMode = false,
     this.index = -1,
     this.onEnabledChanged,
+    this.onSelectionChanged,
     this.onTap,
     this.onLongPress,
     this.onEdit,
@@ -45,143 +66,149 @@ class BookSourceItem extends StatelessWidget {
         !hasFinalMessage && debugMessage.isEmpty && isChecking;
     final theme = Theme.of(context);
 
-    // 使用 Material + InkWell 替代 ColoredBox（对应原项目 MaterialCardView 背景 + 点击/长按事件）
-    // 修复：
-    // 1. ColoredBox 背景会隐藏 Switch/IconButton 的 ink splashes（同 P2 ListTile 警告）
-    // 2. onTap/onLongPress 之前为死代码，未连接到任何手势识别器
-    // 3. 拖拽时 Switch 的 HorizontalDragGestureRecognizer 可能与
-    //    ReorderableDelayedDragStartListener 竞争手势竞技场导致卡死
-    //    使用 InkWell 统一手势入口，避免 Switch 拦截拖拽事件
-    //
-    // **useExternalDragHandle 模式（区域分离设计）**：
-    // 当 isDragEnabled=true 时，dragHandle 图标区域嵌入 ReorderableDelayedDragStartListener，
-    // 长按 dragHandle 触发排序。长按 item 主体（非 dragHandle 区域）触发 onLongPress
-    // 进入多选模式。两者区域分离，避免手势竞技场冲突。
-    // 当 isDragEnabled=false 时，无 dragHandle 图标，长按 item 主体触发 onLongPress 进入多选模式。
-    // 对齐原项目 ItemTouchHelper + DragSelectTouchHelper 协作：
-    //   - 原项目 ItemTouchHelper.isLongPressDragEnabled() 控制是否启用长按拖拽
-    //   - 选择通过 checkbox（Flutter 改用长按 item 主体替代，因无 checkbox UI）
-    //   - 排序通过长按 dragHandle（Flutter 改用 listener 局部包裹）
+    // Material 提供整个 item 的背景色（含 dragHandle/CheckBox 区域）
     return Material(
       color: isSelected
           ? theme.colorScheme.primaryContainer
           : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-      child: InkWell(
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 主机名显示（作为独立行，对应原项目 Line 247-254）
-            if (showSourceHost && isHeader)
-              Padding(
-                padding: const EdgeInsets.only(top: 8.0, bottom: 8.0, left: 16.0),
-                child: Text(
-                  _getSourceHost(source.bookSourceUrl),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 主机名显示（作为独立行，对应原项目 Line 247-254）
+          if (showSourceHost && isHeader)
+            Padding(
+              padding: const EdgeInsets.only(top: 8.0, bottom: 8.0, left: 16.0),
+              child: Text(
+                _getSourceHost(source.bookSourceUrl),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
-            // 主要内容行
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16.0,
-                vertical: 8.0,
-              ),
-              child: Row(
-                children: [
-                  // 拖拽手柄图标（对应原项目 ItemTouchHelper 长按拖拽）
-                  // 仅在手动排序模式下显示。
-                  // 嵌入 ReorderableDelayedDragStartListener 实现"长按 dragHandle 触发排序"，
-                  // 与"长按 item 主体触发 onLongPress 进入多选模式"区域分离。
-                  // 对齐原项目 ItemTouchHelper + DragSelectTouchHelper 协作设计：
-                  //   - 原项目 ItemTouchHelper 通过 isLongPressDragEnabled() 控制是否启用长按拖拽
-                  //   - 选择通过 checkbox（Flutter 改用长按 item 主体替代）
-                  //   - 排序通过长按 dragHandle（Flutter 改用 listener 局部包裹）
-                  if (isDragEnabled)
-                    ReorderableDelayedDragStartListener(
-                      index: index,
-                      enabled: isDragEnabled,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 8.0),
-                        child: Icon(
-                          Icons.drag_handle,
-                          size: 20,
-                          color: theme.colorScheme.outline,
-                        ),
-                      ),
-                    ),
-                  // 书源名称和分组（对应原项目 cb_book_source）
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          source.getDisPlayNameGroup(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyLarge,
-                        ),
-                        // 调试消息显示（对应原项目 iv_debug_text）
-                        if (showDebugMessage)
-                          Text(
-                            debugMessage,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall
-                                ?.copyWith(
-                                  color: theme.colorScheme.error,
-                                ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  // 探索功能标识（对应原项目 iv_explore，Line 208-226）
-                  if (source.hasExploreUrl)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 4.0),
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: source.enabledExplore
-                              ? Colors.green
-                              : Colors.red,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                  // 启用状态开关（对应原项目 swt_enabled）
-                  Switch(value: source.enabled, onChanged: onEnabledChanged),
-                  // 编辑按钮（对应原项目 iv_edit）
-                  IconButton(
-                    icon: const Icon(Icons.edit, size: 20),
-                    onPressed: onEdit,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                  ),
-                  const SizedBox(width: 8),
-                  // 更多操作按钮（对应原项目 iv_menu_more）
-                  IconButton(
-                    icon: const Icon(Icons.more_vert, size: 20),
-                    onPressed: onMoreActions,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                  ),
-                  // 进度条（对应原项目 iv_progressBar）
-                  if (showProgressBar)
-                    const SizedBox(
-                      width: 25,
-                      height: 25,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                ],
-              ),
             ),
-          ],
-        ),
+          // IntrinsicHeight 给 Row 提供明确的高度约束，
+          // 使 CrossAxisAlignment.stretch 能在 Sliver 中正常工作
+          // （Sliver 的垂直约束是 unbounded 的，stretch 无 IntrinsicHeight 会卡死）
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 左侧区域（文字前方的矩形，高度撑满 item）：
+                // - 多选模式：显示 CheckBox（点击切换选中）
+                // - 非多选模式 + 可拖拽：显示 dragHandle（长按触发拖拽排序）
+                // - 非多选模式 + 不可拖拽：不显示
+                if (isMultiSelectMode)
+                  Container(
+                    width: 56,
+                    alignment: Alignment.center,
+                    child: Checkbox(
+                      value: isSelected,
+                      onChanged: (value) =>
+                          onSelectionChanged?.call(value ?? false),
+                    ),
+                  )
+                else if (isDragEnabled)
+                  ReorderableDelayedDragStartListener(
+                    index: index,
+                    enabled: isDragEnabled,
+                    child: Container(
+                      width: 56,
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.drag_handle,
+                        size: 24,
+                        color: theme.colorScheme.outline,
+                      ),
+                    ),
+                  ),
+                // 其余区域：InkWell 只包裹此部分，提供点击/长按水波纹
+                // 长按此区域 → onLongPress 进入多选模式（非多选模式下）
+                // 点击此区域 → 跳转编辑 / 多选模式下切换选中
+                Expanded(
+                  child: InkWell(
+                    onTap: onTap,
+                    onLongPress: onLongPress,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16.0,
+                        vertical: 8.0,
+                      ),
+                      child: Row(
+                        children: [
+                          // 书源名称和分组（对应原项目 cb_book_source）
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  source.getDisPlayNameGroup(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyLarge,
+                                ),
+                                // 调试消息显示（对应原项目 iv_debug_text）
+                                if (showDebugMessage)
+                                  Text(
+                                    debugMessage,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.error,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          // 探索功能标识（对应原项目 iv_explore，Line 208-226）
+                          if (source.hasExploreUrl)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 4.0),
+                              child: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: source.enabledExplore
+                                      ? Colors.green
+                                      : Colors.red,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                          // 启用状态开关（对应原项目 swt_enabled）
+                          Switch(
+                              value: source.enabled,
+                              onChanged: onEnabledChanged),
+                          // 编辑按钮（对应原项目 iv_edit）
+                          IconButton(
+                            icon: const Icon(Icons.edit, size: 20),
+                            onPressed: onEdit,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                          ),
+                          const SizedBox(width: 8),
+                          // 更多操作按钮（对应原项目 iv_menu_more）
+                          IconButton(
+                            icon: const Icon(Icons.more_vert, size: 20),
+                            onPressed: onMoreActions,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                          ),
+                          // 进度条（对应原项目 iv_progressBar）
+                          if (showProgressBar)
+                            const SizedBox(
+                              width: 25,
+                              height: 25,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -198,6 +225,7 @@ class BookSourceItem extends StatelessWidget {
 
   /// 检查是否包含最终消息（对应原项目 Line 41）
   bool _containsFinalMessage(String message) {
-    return message.contains(AppI18n.t('success')) || message.contains(AppI18n.t('failed_label'));
+    return message.contains(AppI18n.t('success')) ||
+        message.contains(AppI18n.t('failed_label'));
   }
 }

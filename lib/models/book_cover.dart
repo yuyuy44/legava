@@ -443,11 +443,16 @@ class BookCover {
   /// RenderScript 的 radius 即高斯模糊的 sigma（范围 0..25），
   /// 故 Flutter `ImageFilter.blur(sigma=25)` 与原项目完全一致。
   ///
-  /// **不使用 ResizeImage 降采样**：
-  /// 原项目对完整位图应用 BlurTransformation，模糊后颜色平滑过渡。
-  /// ResizeImage(width:100) 会先将图片降采样到 100px 宽，再放大并模糊，
-  /// 导致严重的像素化（马赛克感），与原项目平滑模糊效果不一致。
-  /// ImageFilter.blur 是 GPU 着色器实现，全分辨率下性能依然良好。
+  /// **变换顺序对齐**：
+  /// 原项目 Glide `.transform(BlurTransformation(25), CenterCrop())` 按顺序应用：
+  /// 1. 先对完整位图应用 BlurTransformation（高斯模糊）
+  /// 2. 再对模糊后的位图进行 CenterCrop（居中裁剪到目标尺寸）
+  ///
+  /// Flutter 实现相同效果：
+  /// - 图片先以 `BoxFit.cover` 方式缩放填充（对应 Glide 降采样 + CenterCrop 的效果）
+  /// - 使用 `ImageFilter.blur(tileMode: TileMode.clamp)` 对缩放后的图片进行模糊
+  /// - `TileMode.clamp` 对应 RenderScript 的边缘重复模式，确保边缘模糊自然
+  /// - 外层 `ClipRect` 裁剪掉模糊溢出的部分，对齐原项目的硬边界效果
   ///
   /// **结构说明**（严格对齐原项目 BookCover.loadBlur Line 183-203）：
   /// 原项目通过 `.thumbnail(loadBlur)` 使用默认封面模糊版本作为占位图，
@@ -466,8 +471,8 @@ class BookCover {
   }) {
     final defaultProvider = _getDefaultImageProvider();
 
-    // 单层图片 + 缩略图占位，对应原项目：
-    // .thumbnail(loadBlur) + .transition(crossFade 1500) + .transform(BlurTransformation(25), CenterCrop())
+    // 构建图片（带占位图淡入效果，对应原项目 thumbnail + crossFade 1500）
+    // fit: BoxFit.cover 对应原项目的 CenterCrop 缩放效果
     final imageWidget = FadeInImage(
       placeholder: defaultProvider,
       image: imageProvider,
@@ -482,26 +487,36 @@ class BookCover {
       },
     );
 
-    // 应用模糊效果（对应原项目 BlurTransformation(25) + CenterCrop）
+    // 应用模糊效果（对应原项目 BlurTransformation(25)）
     // 原项目使用 RenderScript Toolkit.blur(bitmap, radius=25)
     // RenderScript ScriptIntrinsicBlur.setRadius(radius) 的 radius 即高斯模糊 sigma
     // 范围 0..25, 故 sigma=25 与原项目一致
-    final blurred = ImageFiltered(
-      imageFilter: ui.ImageFilter.blur(sigmaX: 25, sigmaY: 25),
+    // tileMode: TileMode.clamp 对齐 RenderScript 的边缘重复模式，
+    // 确保图片边缘的模糊效果自然，不会出现透明边缘
+    final blurredImage = ImageFiltered(
+      imageFilter: ui.ImageFilter.blur(
+        sigmaX: 25,
+        sigmaY: 25,
+        tileMode: TileMode.clamp,
+      ),
       child: imageWidget,
     );
+
+    // 外层裁剪（对齐原项目 ImageView 边界 + Glide CenterCrop 的硬边界效果）
+    // ClipRect 确保模糊后超出目标区域的部分被裁掉
+    final croppedBlur = ClipRect(child: blurredImage);
 
     if (width != null || height != null) {
       return RepaintBoundary(
         child: SizedBox(
           width: width,
           height: height,
-          child: ClipRect(child: blurred),
+          child: croppedBlur,
         ),
       );
     }
     // 无显式尺寸时：填充父容器（用于 Stack with StackFit.expand 场景）
-    return RepaintBoundary(child: ClipRect(child: blurred));
+    return RepaintBoundary(child: croppedBlur);
   }
 
   /// 获取默认 ImageProvider

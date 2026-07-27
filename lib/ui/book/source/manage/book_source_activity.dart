@@ -350,19 +350,17 @@ class _BookSourceManageScreenState
     // - slideSelect=true 对齐原项目 activeSlideSelect()：页面打开即处于 SLIDE 选择模式
     // - reorderEnabled 对齐原项目 itemTouchCallback.isCanDrag：
     //   仅在 sort == Default 且 !groupSourcesByDomain 时为 true
+    //
+    // 区域分离设计（useExternalDragHandle=true）：
+    // - 长按 dragHandle 区域（文字前方矩形，高度撑满 item）→ 触发拖拽排序
+    // - 长按其余区域（书名 + 右侧控件）→ 进入多选模式
+    // 对齐原项目 ItemTouchHelper + DragSelectTouchHelper 协作
     final isManualSort =
         state.isDragEnabled && !state.showSourceHost;
     return DragSelectReorderableListView(
       itemCount: state.sources.length,
       slideSelect: true,
       reorderEnabled: isManualSort,
-      // 启用外部拖拽手柄模式：item 自行在 dragHandle 区域嵌入
-      // ReorderableDelayedDragStartListener，实现长按 item 主体进入多选模式、
-      // 长按 dragHandle 触发排序的区域分离设计。
-      // 对齐原项目 ItemTouchHelper + DragSelectTouchHelper 协作：
-      //   - 原项目 ItemTouchHelper 通过 isLongPressDragEnabled() 控制是否启用长按拖拽
-      //   - 选择通过 checkbox（Flutter 改用长按 item 主体替代，因无 checkbox UI）
-      //   - 排序通过长按 dragHandle（Flutter 改用 listener 局部包裹）
       useExternalDragHandle: true,
       // 对齐 project_memory: slideAreaLeft=16，缩小滑动选择区域
       // 默认 0 会导致整个左半屏都成为 slideArea，过大范围容易误触发卡死路径
@@ -416,11 +414,22 @@ class _BookSourceManageScreenState
             showSourceHost: state.showSourceHost,
             isHeader: isHeader,
             isDragEnabled: isManualSort,
+            // 多选模式下显示 CheckBox（替代 dragHandle），对齐原项目
+            // "长按进入多选模式再显示多选框"的设计
+            isMultiSelectMode: state.isMultiSelectMode,
             // 传入 item 在 SliverReorderableList 中的索引，
             // 供 dragHandle 区域的 ReorderableDelayedDragStartListener 使用
             index: index,
             onEnabledChanged: (value) {
               notifier.enableSources(value, [source]);
+            },
+            onSelectionChanged: (selected) {
+              // 点击 CheckBox 切换选中状态（对齐原项目 cbBookSource 点击）
+              if (selected && !state.isMultiSelectMode) {
+                notifier.enterMultiSelectMode(source);
+              } else {
+                notifier.setSourceSelection(source, selected);
+              }
             },
             onTap: () {
               if (state.isMultiSelectMode) {
@@ -439,9 +448,10 @@ class _BookSourceManageScreenState
               }
             },
             onLongPress: () {
-              // 长按 item 主体进入多选模式（对应原项目 checkbox 选择）
-              // useExternalDragHandle=true 时，长按 item 主体不会被排序拦截器消费，
-              // 可直接触发 onLongPress。长按 dragHandle 区域才会触发排序。
+              // 长按其余区域（非 dragHandle）进入多选模式
+              // useExternalDragHandle=true 时，dragHandle 区域的
+              // ReorderableDelayedDragStartListener 独立处理拖拽，
+              // InkWell 只包裹其余区域，两者手势不冲突
               if (!state.isMultiSelectMode) {
                 notifier.enterMultiSelectMode(source);
               }

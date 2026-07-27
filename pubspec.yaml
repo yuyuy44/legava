@@ -74,7 +74,7 @@ dependencies:
 
   # ==================== 本地存储 ====================
   shared_preferences: ^2.5.5 # 偏好设置存储
-  flutter_cache_manager: ^3.4.1 # 缓存管理
+  flutter_cache_manager: ^3.4.2 # 缓存管理
 
   # ==================== UI组件 ====================
   # 基础组件
@@ -115,7 +115,7 @@ dependencies:
   # ==================== 网络和电池监听 ====================
   connectivity_plus: ^7.3.0 # 网络连接状态监听
   battery_plus: ^7.1.1 # 电池状态监听
-  wakelock_plus: ^1.6.1 # 保持屏幕常亮（防止自动锁屏）
+  wakelock_plus: ^1.7.0 # 保持屏幕常亮（防止自动锁屏）
   app_links: ^7.2.1 # App Links / Deep Links（系统级分享）
   screen_brightness: ^2.1.11 # 屏幕亮度调节（跨平台）
 
@@ -126,7 +126,7 @@ dependencies:
   talker_riverpod_logger: ^5.1.19 # Riverpod 状态管理日志
 
   # ==================== 应用图标管理 ====================
-  dynamic_app_icon_flutter_plus: ^2.1.0 # 动态更换应用图标（Android/iOS，现代API，自动发现图标）
+  dynamic_app_icon_flutter_plus: ^2.2.0 # 动态更换应用图标（Android/iOS，现代API，自动发现图标）
   flutter_launcher_icons: ^0.14.4 # 静态图标生成（构建时使用，生成默认图标）
 
   # ==================== 瀑布流布局 ====================

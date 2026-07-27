@@ -218,9 +218,15 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
     // 使用 DragSelectReorderableListView（方案 A 实现）
     // 对应原项目 RecyclerView + DragSelectTouchHelper + ItemTouchHelper 三组件协作
     // 页面打开即处于 SLIDE 选择模式（对齐原项目 activeSlideSelect()）
+    //
+    // 区域分离设计（useExternalDragHandle=true）：
+    // - 长按 dragHandle 区域（文字前方矩形，高度撑满 item）→ 触发拖拽排序
+    // - 长按其余区域（规则名 + 右侧控件）→ 进入多选模式
     return DragSelectReorderableListView(
       itemCount: state.rules.length,
       slideSelect: true, // 对齐原项目 Line 97 activeSlideSelect()
+      reorderEnabled: true,
+      useExternalDragHandle: true,
       callback: _DragSelectCallbackImpl(
         state: state,
         notifier: notifier,
@@ -247,13 +253,26 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
           key: ValueKey(rule.id),
           rule: rule,
           isSelected: isSelected,
+          isDragEnabled: true,
+          // 多选模式下显示 CheckBox（替代 dragHandle），对齐原项目
+          // "长按进入多选模式再显示多选框"的设计
           isSelectionMode: _isSelectionMode,
+          index: index,
           onEnabledChanged: (value) {
             if (value) {
               notifier.enableSelection([rule]);
             } else {
               notifier.disableSelection([rule]);
             }
+          },
+          onSelectionChanged: (selected) {
+            // 点击 CheckBox 切换选中状态（对齐原项目 cbSource 点击）
+            if (selected && !_isSelectionMode) {
+              setState(() {
+                _isSelectionMode = true;
+              });
+            }
+            notifier.selectRule(rule, selected);
           },
           onTap: () {
             if (_isSelectionMode) {
@@ -264,10 +283,8 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
             }
           },
           onLongPress: () {
-            // 长按进入选择模式并选中当前项
+            // 长按其余区域（非 dragHandle）进入选择模式并选中当前项
             // 对应原项目 DragSelectTouchHelper.activeDragSelect(position)
-            // DragSelectReorderableListView 内部 Listener 会在滑动区域内
-            // + 已选中项上拖动时自动触发区间多选
             if (!_isSelectionMode) {
               setState(() {
                 _isSelectionMode = true;
