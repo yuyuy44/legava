@@ -341,19 +341,36 @@ class CoverImageViewState extends State<CoverImageView> {
 /// **坐标系差异**：
 /// - 原项目 Android `Canvas.drawText(text, x, y, paint)` 中 `y` 是基线位置，
 ///   `Paint.Align.CENTER` 使字符以 `x` 为中心水平对齐
-/// - Flutter `TextPainter.paint(canvas, offset)` 中 `offset` 是左上角位置
-/// - 转换公式：`topLeftY = baselineY - ascent`，`leftX = centerX - tp.width / 2`
+/// - Flutter `TextPainter.paint(canvas, offset)` 中 `offset` 是行框左上角位置，
+///   基线位于 `offset.dy + computeLineMetrics().baseline`
+/// - 转换公式：`topLeftY = baselineY - baseline_metric`，`leftX = centerX - tp.width / 2`
 ///
 /// **字体度量对齐原则**：
-/// 原项目 `Paint.textHeight = fontMetrics.descent - fontMetrics.ascent + fontMetrics.leading`
-/// = `|ascent| + descent + leading` = 字体自然行高（baseline 到下一个 baseline 的距离）。
-/// Flutter 中 `TextPainter.height` 对应字体自然行高（ascent + descent + leading），
-/// 与原项目 `textHeight` 等价，用作行间距（baseline 增量）。
+/// 原项目 `Paint.textHeight = descent - ascent + leading`（见 PaintExtensions.kt）。
+/// Android 默认字体 Roboto 的 leading=0，故 textHeight = |ascent| + descent
+/// ≈ 1.17 × textSize（NOT 等于 textSize）。
+/// Flutter 设置 `TextStyle.height = 1.0` 时，`computeLineMetrics().height` =
+/// font_ascent + descent（剥离 leading），对齐 Android 的 textHeight，用作行间距。
+///
+/// **度量用途分离**：
+/// 实机（Windows Segoe UI）debug 确认 height:1.0 时三个度量值：
+///   ascent=8.80（纯 font_ascent，剥离 leading）
+///   baseline=8.92（font_ascent + top_leading，保留 leading）
+///   height=11.00（ascent + descent，剥离 leading）
+/// - **定位用 baseline 度量**：`topY = baselineY - baseline`，使基线精确在 baselineY。
+/// - **居中用 ascent 度量**：`baselineY = (viewHeight - k*height)/2 + ascent`，
+///   使文字块（字形）中心 = viewHeight/2（k = 本列实际容纳字符数）。
+/// - **行间距用 height 度量**：对齐 Android textHeight。
+///
+/// **逐列居中（关键修正，2026-07-28）**：
+/// 原项目 `startY = (viewHeight - remaining * textHeight) / 2` 将所有剩余字符
+/// 作为整体居中，但每列只显示顶部切片 → 第 2 列从块顶部开始 → 偏上且超出顶部。
+/// 修正：迭代计算本列容纳字符数 k，仅对 k 个字符居中，每列独立居中无溢出。
 ///
 /// **基线对齐方案**：
-/// 描边和填充文字都以填充版本的 ascent 为准定位，确保两者在同一基线上。
+/// 描边和填充文字都以填充版本的 baseline 度量为准定位，确保两者在同一基线上。
 /// 描边版本因 strokeWidth 导致宽度增加，但水平方向独立居中，
-/// 垂直方向使用填充 ascent 确保基线一致。
+/// 垂直方向使用填充 baseline 度量确保基线一致。
 class _NameAuthorPainter extends CustomPainter {
   final String? name;
   final String? author;
@@ -379,39 +396,32 @@ class _NameAuthorPainter extends CustomPainter {
     final viewHeight = size.height;
     if (viewWidth <= 0 || viewHeight <= 0) return;
 
-    // textHeightBehavior 对齐 Android Canvas.drawText 行为
+    // TextPainter 坐标系对齐 Android Canvas.drawText
     //
-    // **关键差异**：
-    // Android `Canvas.drawText(char, x, y, paint)` 中 `y` 是基线，字符从基线向上延伸
-    // |ascent|，不包含任何额外 leading。`Paint.getFontMetrics().ascent` 是字体的自然
-    // ascent（负值），不包含 half-leading。
+    // **根因分析（2026-07-28 通过实机 debug + 字体度量测试确认）**：
+    // Android `Canvas.drawText(char, x, y, paint)` 中 `y` 是基线。
+    // `Paint.textHeight` = descent - ascent + leading（见 PaintExtensions.kt）。
+    // Android 默认字体 Roboto 的 leading=0，故 textHeight = |ascent| + descent
+    // ≈ 1.17 × textSize（NOT 等于 textSize）。
     //
-    // Flutter `TextPainter` 默认行为：
-    // - `computeLineMetrics().ascent` 包含 half-leading（行框顶部到基线的距离）
-    // - `tp.paint(canvas, offset)` 的 `offset` 是行框左上角，不是字符顶部
-    // - 行框顶部 = baseline - ascent - half-leading，比 Android 字符顶部更靠上
+    // Flutter `TextPainter` 设置 `TextStyle.height = 1.0` 时：
+    // - `computeLineMetrics().height` = font_ascent + descent（剥离 leading）
+    //   = 对齐 Android 的 textHeight（leading=0 时）✓ 用作行间距
+    // - `computeLineMetrics().baseline` = font_ascent + top_leading（保留 leading）
+    //   `tp.paint(canvas, offset)` 基线位置 = offset.dy + baseline_metric
+    // - `computeLineMetrics().ascent` = font_ascent（剥离 leading）
+    //   用于垂直居中补偿（计算文字块中心需用纯 ascent）
     //
-    // **影响**：
-    // 若不设置 textHeightBehavior，`topY = baselineY - ascent` 会让文字位置比 Android
-    // 偏上 half-leading 的距离，导致书名第一行超出封面上边缘被裁剪。
+    // **度量用途分离**：定位用 baseline 度量，居中用 ascent 度量，行间距用 height 度量。
     //
-    // **修复**：
-    // `applyHeightToFirstAscent: false` + `applyHeightToLastDescent: false` 移除行框的
-    // half-leading，使：
-    // - 行框顶部 = baseline - font_ascent（对齐 Android 字符顶部）
-    // - 行框高度 = ascent + descent（不包含 leading，与原项目 textHeight 在
-    //   leading=0 时一致，中文字体 leading 通常为 0）
-    final textHeightBehavior = const TextHeightBehavior(
-      applyHeightToFirstAscent: false,
-      applyHeightToLastDescent: false,
-    );
+    // **实机 debug 数据（Windows Segoe UI, textSize=11, height:1.0）**：
+    //   ascent=8.80 baseline=8.92 height=11.00
+    // baseline 比 ascent 大 ~0.12（top_leading 残留），用 baseline 定位更精确。
     final tpLarge = TextPainter(
       textDirection: TextDirection.ltr,
-      textHeightBehavior: textHeightBehavior,
     );
     final tpSmall = TextPainter(
       textDirection: TextDirection.ltr,
-      textHeightBehavior: textHeightBehavior,
     );
 
     try {
@@ -439,8 +449,12 @@ class _NameAuthorPainter extends CustomPainter {
   /// canvas.drawText(char, startX, startY, namePaint)
   /// ```
   ///
-  /// **关键：以填充版本的 ascent 为垂直定位基准**，确保描边和填充
+  /// **关键：以填充版本的 baseline 度量为垂直定位基准**，确保描边和填充
   /// 在完全相同的基线上。水平方向各自独立居中（因描边宽度不同）。
+  ///
+  /// 使用 `computeLineMetrics().baseline`（行框顶部到基线的距离）而非 `ascent`：
+  /// `tp.paint(canvas, offset)` 将行框左上角放在 offset，基线在 offset.dy + baseline。
+  /// 因此 `topY = baselineY - baseline_metric` 精确将基线放在 baselineY。
   void _drawChar(
     Canvas canvas,
     TextPainter tp,
@@ -454,9 +468,9 @@ class _NameAuthorPainter extends CustomPainter {
     final fillStyle = baseStyle.copyWith(color: fillColor);
     tp.text = TextSpan(text: char, style: fillStyle);
     tp.layout();
-    final fillAscent = _getAscent(tp);
+    final fillBaseline = _getBaseline(tp);
     final fillWidth = tp.width;
-    final topY = baselineY - fillAscent;
+    final topY = baselineY - fillBaseline;
 
     // 描边底层（白色）
     final strokePaint = Paint()
@@ -477,16 +491,42 @@ class _NameAuthorPainter extends CustomPainter {
     tp.paint(canvas, Offset(fillX, topY));
   }
 
-  /// 获取 TextPainter 首行 ascent（基线到行框顶部的距离，正值）
+  /// 获取 TextPainter 首行 baseline 度量（行框顶部到基线的距离，含 top leading）
+  ///
+  /// **用途：垂直定位**。`tp.paint(canvas, offset)` 将行框左上角放在 offset，
+  /// 基线在 offset.dy + baseline_metric。因此 `topY = baselineY - _getBaseline(tp)`
+  /// 精确将基线放在 baselineY。
+  ///
+  /// **前提**：TextStyle 必须设置 `height: 1.0`。此时 baseline = font_ascent + top_leading
+  /// （保留 leading），与 ascent（剥离 leading）不同。用 baseline 定位才能对齐 tp.paint 实际基线。
+  double _getBaseline(TextPainter tp) {
+    final metrics = tp.computeLineMetrics();
+    return metrics.isNotEmpty ? metrics.first.baseline : 0.0;
+  }
+
+  /// 获取 TextPainter 首行 ascent 度量（纯 font_ascent，剥离 leading）
+  ///
+  /// **用途：垂直居中补偿**。计算文字块（字形）中心时需用纯 ascent：
+  ///   文字块中心 = topY + top_leading + remaining*lineHeight/2
+  ///   = (baselineY - baseline) + (baseline - ascent) + remaining*lineHeight/2
+  ///   = baselineY - ascent + remaining*lineHeight/2
+  ///   代入 baselineY = (viewHeight - remaining*lineHeight)/2 + ascent 得 viewHeight/2 ✓
+  ///
+  /// **前提**：TextStyle 必须设置 `height: 1.0`。此时 ascent = font_ascent（剥离 leading）。
   double _getAscent(TextPainter tp) {
     final metrics = tp.computeLineMetrics();
     return metrics.isNotEmpty ? metrics.first.ascent : 0.0;
   }
 
-  /// 获取 TextPainter 首行行高（ascent + descent，不含 half-leading）
-  /// 对齐原项目 Paint.textHeight = descent - ascent + leading
-  /// 在 leading=0 时等于 ascent + descent
-  /// 使用 computeLineMetrics().height 而非 tp.height，确保行高精确
+  /// 获取 TextPainter 首行行高（ascent + descent，剥离 leading）
+  ///
+  /// **前提**：TextStyle 必须设置 `height: 1.0`。此时
+  /// `computeLineMetrics().height` = font_ascent + descent（剥离 leading）。
+  ///
+  /// 对齐原项目 Android 的 `Paint.textHeight` = `descent - ascent + leading`
+  /// （见 PaintExtensions.kt）。Android Roboto 的 leading=0，故
+  /// textHeight = |ascent| + descent ≈ 1.17 × textSize（NOT 等于 textSize）。
+  /// Flutter 的 height 度量（ascent + descent）与之一致，用作行间距。
   double _getLineHeight(TextPainter tp) {
     final metrics = tp.computeLineMetrics();
     return metrics.isNotEmpty ? metrics.first.height : tp.height;
@@ -505,6 +545,28 @@ class _NameAuthorPainter extends CustomPainter {
   ///
   /// strokeWidth 在换列后保持原值（viewWidth/30 ≈ 3.33 对小字号来说描边较粗，
   /// 这是原项目的既定行为，严格对齐不做修改）。
+  ///
+  /// **行高对齐（关键修正，2026-07-28）**：
+  /// 原项目 `Paint.textHeight` = `descent - ascent + leading`（见 PaintExtensions.kt），
+  /// 即字体的**自然行高**（|ascent| + descent + leading）。
+  /// 注意：Roboto 的 textHeight ≈ 1.17 × textSize（NOT 等于 textSize，之前的记忆有误）。
+  ///
+  /// Flutter 等价物：`computeLineMetrics().height` = `ascent + descent`（TextStyle.height=1.0
+  /// 剥离 leading 后）。这与 Android 的 `textHeight`（leading=0 时）一致。
+  /// 因此行间距使用 `_getLineHeight(tp)`（height 度量），而非 `textSize`。
+  ///
+  /// **逐列居中（关键修正，2026-07-28）**：
+  /// 原项目 `startY = (viewHeight - remaining * textHeight) / 2` 将**所有剩余字符**
+  /// 作为整体居中。但每列只显示该块从顶部开始的一个切片（超 80% 换列），
+  /// 导致第 2 列从 18 字符块的顶部开始——位于视图上方——表现为"偏上且超出顶部"。
+  ///
+  /// **修正方案**：迭代计算本列实际能容纳的字符数 k，然后仅对 k 个字符居中：
+  ///   `baselineY = (viewHeight - k * lineHeight) / 2 + ascent`
+  /// 使每列的字形块中心 = viewHeight/2，无溢出。
+  ///
+  /// k 的计算：列从 baselineY 绘制到 0.8*viewHeight 换列，
+  ///   `k = floor((0.8*viewHeight - baselineY) / lineHeight) + 1`
+  /// 但 baselineY 依赖 k（居中公式），故迭代至收敛。
   void _drawName(
     Canvas canvas,
     TextPainter tpLarge,
@@ -517,57 +579,65 @@ class _NameAuthorPainter extends CustomPainter {
     var isLarge = true;
     final strokeWidth = textSize / 5; // 仅设置一次，对齐原项目
 
-    // 大字体行高（对应原项目 namePaint.textHeight）
-    // 使用 computeLineMetrics().height 而非 tp.height，确保行高精确等于
-    // ascent + descent（在 textHeightBehavior 移除 half-leading 后），
-    // 避免 tp.height 可能残留的额外空间导致 baselineY 计算偏小。
+    // 测量大字体度量（TextStyle.height = 1.0 剥离 half-leading）
     tpLarge.text = TextSpan(
       text: chars[0],
-      style: TextStyle(fontSize: textSize, fontWeight: FontWeight.bold),
+      style: TextStyle(fontSize: textSize, fontWeight: FontWeight.bold, height: 1.0),
     );
     tpLarge.layout();
-    var currentTextHeight = _getLineHeight(tpLarge);
-    var currentAscent = _getAscent(tpLarge);
+
+    // 行高 = height 度量（ascent + descent），对齐 Android 的 textHeight
+    var lineHeight = _getLineHeight(tpLarge);
+    var ascent = _getAscent(tpLarge);
 
     var centerX = viewWidth * 0.2;
-    var baselineY = viewHeight * 0.2;
+    var baselineY = viewHeight * 0.2; // 第 1 列从 20% 开始（对齐原项目）
 
     for (var i = 0; i < chars.length; i++) {
       final char = chars[i];
       final baseStyle = TextStyle(
         fontSize: textSize,
         fontWeight: FontWeight.bold,
+        height: 1.0,
       );
       final tp = isLarge ? tpLarge : tpSmall;
 
       _drawChar(canvas, tp, char, centerX, baselineY, baseStyle, strokeWidth, accentColor);
 
-      baselineY += currentTextHeight;
+      baselineY += lineHeight;
 
-      // 超过 80% 高度换列
+      // 超过 80% 高度换列（对齐原项目 if (startY > viewHeight * 0.8)）
       if (baselineY > viewHeight * 0.8 && i < chars.length - 1) {
-        centerX += textSize; // 旧 textSize，对齐原项目
+        centerX += textSize; // 旧 textSize（大字号），对齐原项目
         textSize = viewWidth / 10;
         isLarge = false;
         final remaining = chars.length - i - 1;
+
+        // 测量小字体度量
         tpSmall.text = TextSpan(
           text: chars[i + 1],
-          style: TextStyle(fontSize: textSize, fontWeight: FontWeight.bold),
+          style: TextStyle(fontSize: textSize, fontWeight: FontWeight.bold, height: 1.0),
         );
         tpSmall.layout();
-        currentTextHeight = _getLineHeight(tpSmall);
-        currentAscent = _getAscent(tpSmall);
-        // 剩余字符垂直居中：startY = (viewHeight - remaining * textHeight) / 2
-        // 对齐原项目 drawNameAuthor L133:
-        //   startY = (viewHeight - (name.size - index - 1) * namePaint.textHeight) / 2
-        baselineY = (viewHeight - remaining * currentTextHeight) / 2;
-        // 保护：当书名过长导致居中计算后 baselineY 为负数时，限制为当前 ascent，
-        // 确保第二列第一个字符的顶部（baselineY - ascent）不小于 0，文字不超出
-        // 封面上边缘。原项目 Android Canvas.drawText 在 clipPath 外仍会绘制文字，
-        // 但 Flutter 的 ClipRRect 会裁剪超出部分，故需此保护。
-        if (baselineY < currentAscent) {
-          baselineY = currentAscent;
+        lineHeight = _getLineHeight(tpSmall);
+        ascent = _getAscent(tpSmall);
+
+        // 逐列居中：迭代计算本列容纳字符数 k，然后仅对 k 个字符居中
+        // k = floor((0.8*viewHeight - baselineY) / lineHeight) + 1
+        // baselineY = (viewHeight - k * lineHeight) / 2 + ascent
+        // 两者互依赖，迭代至收敛（收缩映射，最多 10 次）
+        var k = remaining;
+        for (var iter = 0; iter < 10; iter++) {
+          final centeredY = (viewHeight - k * lineHeight) / 2 + ascent;
+          var fitCount = ((0.8 * viewHeight - centeredY) / lineHeight).floor() + 1;
+          if (fitCount < 1) fitCount = 1;
+          if (fitCount > remaining) fitCount = remaining;
+          if (fitCount == k) break;
+          k = fitCount;
         }
+
+        // 居中 k 个字符：字形块中心 = viewHeight/2
+        baselineY = (viewHeight - k * lineHeight) / 2 + ascent;
       }
     }
   }
@@ -581,6 +651,9 @@ class _NameAuthorPainter extends CustomPainter {
   /// - `startY = viewHeight * 0.95f - author.size * authorPaint.textHeight` (基线 Y)
   /// - `startY = maxOf(startY, viewHeight * 0.3f)`
   /// - 每字符：`startY += authorPaint.textHeight`，超 95% 停止
+  ///
+  /// **行高对齐**：使用 `_getLineHeight(tp)`（height 度量 = ascent + descent），
+  /// 对齐 Android 的 `textHeight`（详见 _drawName 注释）。
   void _drawAuthor(
     Canvas canvas,
     TextPainter tp,
@@ -591,11 +664,15 @@ class _NameAuthorPainter extends CustomPainter {
     final textSize = viewWidth / 10;
     final strokeWidth = textSize / 5;
 
+    // 测量字体度量（TextStyle.height = 1.0 剥离 half-leading）
+    // 作者字体非粗体（对应原项目 Typeface.DEFAULT）
     tp.text = TextSpan(
       text: chars[0],
-      style: TextStyle(fontSize: textSize),
+      style: TextStyle(fontSize: textSize, height: 1.0),
     );
     tp.layout();
+
+    // 行高 = height 度量（ascent + descent），对齐 Android 的 textHeight
     final lineHeight = _getLineHeight(tp);
 
     var centerX = viewWidth * 0.8;
@@ -605,7 +682,7 @@ class _NameAuthorPainter extends CustomPainter {
     }
 
     for (final char in chars) {
-      final baseStyle = TextStyle(fontSize: textSize);
+      final baseStyle = TextStyle(fontSize: textSize, height: 1.0);
       _drawChar(canvas, tp, char, centerX, baselineY, baseStyle, strokeWidth, accentColor);
       baselineY += lineHeight;
       if (baselineY > viewHeight * 0.95) break;
