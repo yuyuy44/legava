@@ -475,34 +475,31 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     );
   }
 
-  /// 上一页
-  Future<void> prevPage() async {
-    if (!state.hasPrevPage) {
-      // 如果是第一页，加载上一章节
-      if (state.hasPrevChapter) {
-        await loadChapterContent(state.durChapterIndex - 1);
-      }
-      return;
+  /// 下一页（同章翻页或跨章进入下一章首页）
+  ///
+  /// 对应原项目 ReadBook.moveToNextPage + moveToNextChapterAwait。
+  /// 同章由 [moveToNextPage] 处理(更新 durChapterPos 并保存); 章末跨章由
+  /// [moveToNextChapter] 处理。避免只更新 durPageIndex 导致进度保存错误,
+  /// 以及旧实现用 loadChapterContent 跨章未推进 durChapterIndex 的缺陷。
+  Future<void> nextPage() async {
+    if (moveToNextPage()) return;
+    // 章末, 跨章进入下一章首页
+    if (state.hasNextChapter) {
+      await moveToNextChapter(true, upContentInPlace: false);
     }
-
-    state = state.copyWith(durPageIndex: state.durPageIndex - 1);
-
-    await saveProgress();
   }
 
-  /// 下一页
-  Future<void> nextPage() async {
-    if (!state.hasNextPage) {
-      // 如果是最后一页，加载下一章节
-      if (state.hasNextChapter) {
-        await loadChapterContent(state.durChapterIndex + 1);
-      }
-      return;
+  /// 上一页（同章翻页或跨章进入上一章末页）
+  ///
+  /// 对应原项目 ReadBook.moveToPrevPage + moveToPrevChapter。
+  /// 同章由 [moveToPrevPage] 处理(更新 durChapterPos 并保存); 章首跨章由
+  /// [moveToPrevChapter] 处理(进入上一章末页)。
+  Future<void> prevPage() async {
+    if (moveToPrevPage()) return;
+    // 章首, 跨章进入上一章末页
+    if (state.hasPrevChapter) {
+      await moveToPrevChapter(true, toLast: true, upContentInPlace: false);
     }
-
-    state = state.copyWith(durPageIndex: state.durPageIndex + 1);
-
-    await saveProgress();
   }
 
   /// 跳转到指定章节
@@ -843,9 +840,11 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     }
 
     final prevChapter = state.prevTextChapter;
-    final newPos = toLast
-        ? (prevChapter?.lastReadLength ?? 0)
-        : 0;
+    // 对齐原项目 ReadBook.moveToPrevChapter Line 398:
+    //   durChapterPos = if (toLast) prevTextChapter?.lastReadLength ?: Int.MAX_VALUE else 0
+    // prevTextChapter 未预加载时用 Int.MAX_VALUE, 配合 _contentLoadFinish 从 durChapterPos
+    // 重新计算 durPageIndex, 使跨章落到上一章末页(而非首页)。
+    final newPos = toLast ? (prevChapter?.lastReadLength ?? 0x7FFFFFFF) : 0;
     final lastPageIndex = toLast
         ? (prevChapter != null ? prevChapter.pageSize - 1 : 0)
         : 0;
@@ -916,39 +915,51 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     return true;
   }
 
-  /// 翻到下一页（对应原项目 ReadBook.moveToNextPage）
+  /// 翻到下一页（对应原项目 ReadBook.moveToNextPage Line 303-317）
   ///
-  /// 返回：是否成功翻页（如果已经是最后一页则返回 false）
+  /// 同章翻页返回 true; 章末返回 false, 由调用者执行跨章(moveToNextChapter)。
+  ///
+  /// 对齐原项目: 通过 curTextChapter.getNextPageLength(durChapterPos) 计算下一页
+  /// 字符位置并更新 durChapterPos, 同时同步 durPageIndex 并 saveRead(true)。
+  /// 若只更新 durPageIndex 不更新 durChapterPos, 重新打开书籍会回到章节首页。
   bool moveToNextPage() {
-    if (state.durPageIndex < state.totalPages - 1) {
-      // 同一章节内翻页
-      state = state.copyWith(durPageIndex: state.durPageIndex + 1);
-      return true;
-    } else if (state.durChapterIndex < state.chapterList.length - 1) {
-      // 需要翻到下一章
-      // 这里不直接调用 moveToNextChapter，因为那是异步的
-      // 返回 false 让调用者知道需要加载下一章
+    final textChapter = state.curTextChapter;
+    if (textChapter == null) return false;
+    final nextPagePos = textChapter.getNextPageLength(state.durChapterPos);
+    if (nextPagePos < 0) {
+      // 已是本章最后一页, 返回 false 由调用者跨章
       return false;
     }
-    // 已经是最后一页
-    return false;
+    state = state.copyWith(
+      durChapterPos: nextPagePos,
+      durPageIndex: state.durPageIndex + 1,
+    );
+    saveProgress(pageChanged: true);
+    _onPageChanged();
+    return true;
   }
 
-  /// 翻到上一页（对应原项目 ReadBook.moveToPrevPage）
+  /// 翻到上一页（对应原项目 ReadBook.moveToPrevPage Line 319-331）
   ///
-  /// 返回：是否成功翻页（如果已经是第一页则返回 false）
+  /// 同章翻页返回 true; 章首返回 false, 由调用者执行跨章(moveToPrevChapter)。
+  ///
+  /// 对齐原项目: 通过 curTextChapter.getPrevPageLength(durChapterPos) 计算上一页
+  /// 字符位置并更新 durChapterPos, 同时同步 durPageIndex 并 saveRead(true)。
   bool moveToPrevPage() {
-    if (state.durPageIndex > 0) {
-      // 同一章节内翻页
-      state = state.copyWith(durPageIndex: state.durPageIndex - 1);
-      return true;
-    } else if (state.durChapterIndex > 0) {
-      // 需要翻到上一章
-      // 返回 false 让调用者知道需要加载上一章
+    final textChapter = state.curTextChapter;
+    if (textChapter == null) return false;
+    final prevPagePos = textChapter.getPrevPageLength(state.durChapterPos);
+    if (prevPagePos < 0) {
+      // 已是本章第一页, 返回 false 由调用者跨章
       return false;
     }
-    // 已经是第一页
-    return false;
+    state = state.copyWith(
+      durChapterPos: prevPagePos,
+      durPageIndex: state.durPageIndex - 1,
+    );
+    saveProgress(pageChanged: true);
+    _onPageChanged();
+    return true;
   }
 
   /// 开始朗读（对应原项目 ReadBook.readAloud Line 492-498）
@@ -2387,11 +2398,15 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
         if (offset == 0) {
           // 当前章节加载完成
-          int pageIndex = state.durPageIndex;
-          if (resetPageOffset) {
-            pageIndex =
-                textChapter.getPageIndexByCharIndex(state.durChapterPos);
-          }
+          // 对齐原项目: durPageIndex 是由 durChapterPos 派生的计算属性
+          // (ReadBook.kt Line 505: curTextChapter?.getPageIndexByCharIndex(durChapterPos))
+          // Flutter 中 durPageIndex 为存储字段, 章节加载完成时必须从 durChapterPos 重新计算,
+          // 否则重新打开书籍会停留在章节首页(resetData 设 durPageIndex=0 但 durChapterPos 为保存值)。
+          // 不再依赖 resetPageOffset 门控, 因为原项目 durPageIndex 始终由 durChapterPos 派生,
+          // 任何当前章节(重新)加载完成后都应同步 durPageIndex。
+          int pageIndex =
+              textChapter.getPageIndexByCharIndex(state.durChapterPos);
+          if (pageIndex < 0) pageIndex = 0;
           state = state.copyWith(
             durPageIndex: pageIndex,
             isLoadingChapter: false,

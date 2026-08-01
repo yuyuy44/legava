@@ -8,6 +8,7 @@ import 'package:legava_flutter/models/read_book.dart';
 import 'package:legava_flutter/ui/about/app_log_dialog.dart';
 import 'package:legava_flutter/ui/book/toc/rule/txt_toc_rule_dialog.dart';
 import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava_flutter/utils/color_utils.dart';
 import 'bookmark_fragment.dart';
 import 'chapter_list_fragment.dart';
 import 'toc_view_model.dart';
@@ -138,6 +139,20 @@ class _TocScreenState extends ConsumerState<TocScreen>
               final book = ref.read(tocViewModelProvider).book;
               final isLocalTxt = book?.isLocalTxt ?? false;
 
+              // 弹出菜单图标颜色：按弹出菜单背景亮度计算对比色，保证可见。
+              // PopupMenuButton 处于 AppBar 内，弹出路由可能继承 AppBar 的 IconTheme
+              // （primaryTextColor，基于 primaryColor 计算）。当 primaryColor 偏深而弹出
+              // 背景为 backgroundColor（偏浅）时，图标会渲染成浅色背景上的浅色 → 看不清。
+              // 显式按弹出菜单背景（popupMenuTheme.color）计算对比色修复。
+              final popupBg = Theme.of(context).popupMenuTheme.color ??
+                  Theme.of(context).colorScheme.surface;
+              final menuIconColor = ColorUtils.getPrimaryTextColor(
+                ColorUtils.isColorLight(popupBg),
+              );
+              // 选择框使用 accentColor（对齐原项目 checkable 菜单项 checkbox tint =
+              // colorControlActivated = colorAccent），勾选态填充色醒目。
+              final checkColor = Color(ThemeConfig.getAccentColor());
+
               return [
                 // ===== menu_group_text（仅本地 TXT 书籍显示，对应原项目 menu_group_text）=====
                 if (isLocalTxt && !isBookmarkTab) ...[
@@ -146,7 +161,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
                     value: 'toc_regex',
                     child: Row(
                       children: [
-                        const Icon(Icons.rule),
+                        Icon(Icons.rule, color: menuIconColor),
                         const SizedBox(width: 8),
                         Text('txt_toc_rule'.getString(context)),
                       ],
@@ -161,6 +176,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
                           (book?.getSplitLongChapter() ?? true)
                               ? Icons.check_box
                               : Icons.check_box_outline_blank,
+                          color: checkColor,
                         ),
                         const SizedBox(width: 8),
                         Text('split_long_chapter'.getString(context)),
@@ -177,7 +193,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
                     value: 'reverse',
                     child: Row(
                       children: [
-                        const Icon(Icons.swap_vert),
+                        Icon(Icons.swap_vert, color: menuIconColor),
                         const SizedBox(width: 8),
                         Text('reverse_toc'.getString(context)),
                       ],
@@ -192,6 +208,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
                           AppConfig.instance.tocUiUseReplace
                               ? Icons.check_box
                               : Icons.check_box_outline_blank,
+                          color: checkColor,
                         ),
                         const SizedBox(width: 8),
                         Text('use_replace'.getString(context)),
@@ -207,6 +224,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
                           AppConfig.instance.tocCountWords
                               ? Icons.check_box
                               : Icons.check_box_outline_blank,
+                          color: checkColor,
                         ),
                         const SizedBox(width: 8),
                         Text('load_word_count'.getString(context)),
@@ -221,7 +239,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
                     value: 'export_bookmark',
                     child: Row(
                       children: [
-                        const Icon(Icons.file_download),
+                        Icon(Icons.file_download, color: menuIconColor),
                         const SizedBox(width: 8),
                         Text('export'.getString(context)),
                       ],
@@ -231,7 +249,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
                     value: 'export_md',
                     child: Row(
                       children: [
-                        const Icon(Icons.description),
+                        Icon(Icons.description, color: menuIconColor),
                         const SizedBox(width: 8),
                         Text('export_md'.getString(context)),
                       ],
@@ -245,7 +263,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
                   value: 'log',
                   child: Row(
                     children: [
-                      const Icon(Icons.article),
+                      Icon(Icons.article, color: menuIconColor),
                       const SizedBox(width: 8),
                       Text('log'.getString(context)),
                     ],

@@ -528,33 +528,54 @@ class Backup {
   }
 
   /// 压缩为 ZIP（对应原项目的 ZipUtils.zipFiles）
+  ///
+  /// **句柄安全（Windows errno 5 修复）**：
+  /// 之前 `encoder.close()` 不在 finally 中，若 `addFile` 抛出异常，
+  /// 输出文件句柄会泄漏。Windows 下同一进程无法再次写入被占用的
+  /// tmp_backup.zip，导致后续备份抛出
+  /// `FileSystemException: writeFrom failed (OS Error: 拒绝访问。, errno = 5)`。
+  /// 现将 `close()` 放入 finally 确保句柄释放，并在创建前 best-effort 删除残留文件。
   static Future<void> _compressToZip(String sourceDir, String zipPath) async {
+    // 构建文件路径列表
+    final paths = <String>[];
+    for (final fileName in backupFileNames) {
+      final filePath = '$sourceDir/$fileName';
+      if (await File(filePath).exists()) {
+        paths.add(filePath);
+      }
+    }
+
+    if (paths.isEmpty) {
+      throw StateError('没有文件可以压缩');
+    }
+
+    // 预先删除可能残留的临时 ZIP（best-effort）
+    // 若上次备份异常中断遗留旧文件，此处尝试清理；若被占用则忽略，由下方 create 处理。
     try {
-      // 构建文件路径列表
-      final paths = <String>[];
-      for (final fileName in backupFileNames) {
-        final filePath = '$sourceDir/$fileName';
-        if (await File(filePath).exists()) {
-          paths.add(filePath);
-        }
+      final zipFile = File(zipPath);
+      if (await zipFile.exists()) {
+        await zipFile.delete();
       }
+    } catch (_) {
+      // 忽略：可能被占用，继续尝试 create
+    }
 
-      if (paths.isEmpty) {
-        throw StateError('没有文件可以压缩');
-      }
-
-      // 创建 ZIP 文件
-      final encoder = ZipFileEncoder();
-      encoder.create(zipPath);
-
+    // 创建 ZIP 文件
+    final encoder = ZipFileEncoder();
+    encoder.create(zipPath);
+    try {
       // 添加所有文件
       for (final filePath in paths) {
         encoder.addFile(File(filePath));
       }
-
-      encoder.close();
-    } catch (e) {
-      rethrow;
+    } finally {
+      // 确保 encoder 关闭以释放输出文件句柄，避免句柄泄漏导致后续备份 errno 5。
+      // close 失败不掩盖 addFile 抛出的原始异常。
+      try {
+        encoder.close();
+      } catch (_) {
+        // 忽略关闭异常
+      }
     }
   }
 

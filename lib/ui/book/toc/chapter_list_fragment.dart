@@ -38,6 +38,58 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
   // SAVE_CONTENT event subscription (corresponds to ChapterListFragment.observeLiveBus)
   StreamSubscription? _saveContentSub;
 
+  /// 计算滚动动画时长（对齐原项目 RecyclerView LinearSmoothScroller 的匀速行为）
+  ///
+  /// 原项目使用 LinearSmoothScroller 以固定像素/秒速率匀速滚动，时长与距离成正比。
+  /// Flutter 端若对超大距离使用固定短时长（如 300ms），animateTo 的目标速度会
+  /// 超出 ScrollPhysics 的最大 fling 速度，被弹道模拟分段钳制，表现为"卡顿、分次滚动"。
+  /// 此处按固定速率计算时长并限定上下限，保证长距离滚动连贯流畅。
+  int _scrollDuration(double distance) {
+    const pixelsPerSecond = 5000.0;
+    final ms = (distance.abs() / pixelsPerSecond * 1000).round();
+    return ms.clamp(250, 6000);
+  }
+
+  /// 滚动到顶部
+  ///
+  /// 目标 0 是精确值（minScrollExtent），单次 animateTo 即可平滑到达。
+  void _scrollToTop() {
+    if (!_scrollController.hasClients) return;
+    final target = 0.0;
+    _scrollController.animateTo(
+      target,
+      duration: Duration(
+        milliseconds: _scrollDuration(target - _scrollController.offset),
+      ),
+      curve: Curves.easeOut,
+    );
+  }
+
+  /// 滚动到底部
+  ///
+  /// **关键**：章节项高度可变（对齐原项目 item_chapter_list.xml 的 wrap_content：
+  /// 字数/标签行条件显示），ListView.builder 懒加载下 `maxScrollExtent` 是基于已构建
+  /// item 的估算值，滚动过程中会随 item 构建逐步增大。单次 `animateTo(maxScrollExtent)`
+  /// 只能到达调用时刻的估算值，未到真实底部就停止 → 用户需多次点击 → "分次滚动"。
+  ///
+  /// 修复：循环动画至更新后的 maxScrollExtent，直到 remaining ≤ 1 真正到达底部。
+  /// 各段使用 Curves.linear 且按固定 pps 计算时长，相邻段速度一致可无缝衔接，
+  /// 视觉上呈一次连贯滚动而非分段。最多重试 10 次防止异常死循环。
+  Future<void> _scrollToBottom() async {
+    if (!_scrollController.hasClients) return;
+    for (int i = 0; i < 10; i++) {
+      if (!_scrollController.hasClients) return;
+      final maxExtent = _scrollController.position.maxScrollExtent;
+      final remaining = maxExtent - _scrollController.offset;
+      if (remaining <= 1) break;
+      await _scrollController.animateTo(
+        maxExtent,
+        duration: Duration(milliseconds: _scrollDuration(remaining)),
+        curve: Curves.linear,
+      );
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -83,9 +135,12 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
         index < tocState.chapterList.length &&
         _scrollController.hasClients) {
       _hasScrolledToCurrent = true;
+      final target = index * 60.0;
       _scrollController.animateTo(
-        index * 60.0,
-        duration: const Duration(milliseconds: 300),
+        target,
+        duration: Duration(
+          milliseconds: _scrollDuration(target - _scrollController.offset),
+        ),
         curve: Curves.easeOut,
       );
     }
@@ -204,9 +259,13 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
               onTap: () {
                 // Click to scroll to current chapter
                 if (_scrollController.hasClients) {
+                  final target = durChapterIndex * 60.0;
                   _scrollController.animateTo(
-                    durChapterIndex * 60.0,
-                    duration: const Duration(milliseconds: 300),
+                    target,
+                    duration: Duration(
+                      milliseconds:
+                          _scrollDuration(target - _scrollController.offset),
+                    ),
                     curve: Curves.easeOut,
                   );
                 }
@@ -235,13 +294,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
             child: IconButton(
               icon: Icon(Icons.arrow_drop_up, color: btc),
               padding: EdgeInsets.zero,
-              onPressed: () {
-                _scrollController.animateTo(
-                  0,
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeInOut,
-                );
-              },
+              onPressed: _scrollToTop,
               tooltip: 'go_to_top'.getString(context),
             ),
           ),
@@ -252,15 +305,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
             child: IconButton(
               icon: Icon(Icons.arrow_drop_down, color: btc),
               padding: EdgeInsets.zero,
-              onPressed: () {
-                if (_scrollController.hasClients) {
-                  _scrollController.animateTo(
-                    _scrollController.position.maxScrollExtent,
-                    duration: const Duration(milliseconds: 300),
-                    curve: Curves.easeInOut,
-                  );
-                }
-              },
+              onPressed: _scrollToBottom,
               tooltip: 'go_to_bottom'.getString(context),
             ),
           ),

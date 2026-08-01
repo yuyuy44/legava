@@ -128,6 +128,15 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
   ///
   /// 对应原项目 BookChapterDao.kt Line 34-35
   /// @Insert(onConflict = OnConflictStrategy.REPLACE)
+  ///
+  /// **必须使用 InsertMode.insertOrReplace（REPLACE 语义）**：
+  /// chapters 表存在 UNIQUE(bookUrl, index) 约束（对齐原项目
+  /// BookChapter.kt 的 indices）。当重排章节索引（如 reverseToc 反转目录）
+  /// 时，新索引会与既有行临时冲突。UPSERT（insertAllOnConflictUpdate）的
+  /// DO UPDATE 无法解决"更新目标索引已被占用"的二阶冲突，会抛出
+  /// UNIQUE constraint failed；而 REPLACE 会先删除冲突行再插入，
+  /// 由于重排列表包含全部章节，被删除的行会在后续插入中恢复，最终状态正确。
+  /// 这与原项目 OnConflictStrategy.REPLACE 行为完全一致。
   Future<void> insertChapter({
     BookChapter? chapter,
     List<BookChapter>? chaptersList,
@@ -143,10 +152,12 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
 
       if (chaptersList != null && chaptersList.isNotEmpty) {
         // 批量插入（使用 batch 提升性能）
+        // 对齐原项目 @Insert(onConflict = REPLACE)，使用 insertOrReplace
         await batch((b) {
-          b.insertAllOnConflictUpdate(
+          b.insertAll(
             chapters,
             chaptersList.map((ch) => _chapterToCompanion(ch)).toList(),
+            mode: InsertMode.insertOrReplace,
           );
         });
       }
@@ -154,12 +165,16 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 批量插入章节（使用 batch 提高速度，createInBackground 下不会死锁）
+  ///
+  /// 同 [insertChapter]，使用 insertOrReplace 对齐原项目 REPLACE 语义，
+  /// 确保 UNIQUE(bookUrl, index) 约束下重排索引不会失败。
   Future<void> insertChaptersDirect(List<BookChapter> chaptersList) async {
     if (chaptersList.isEmpty) return;
     await batch((b) {
-      b.insertAllOnConflictUpdate(
+      b.insertAll(
         chapters,
         chaptersList.map((ch) => _chapterToCompanion(ch)).toList(),
+        mode: InsertMode.insertOrReplace,
       );
     });
   }

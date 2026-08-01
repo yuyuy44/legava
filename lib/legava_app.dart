@@ -5,6 +5,7 @@ import 'package:legava_flutter/ui/app_router.dart';
 import 'package:legava_flutter/ui/theme_adapter.dart';
 import 'package:legava_flutter/ui/localization_config.dart';
 import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:toastification/toastification.dart'; // ToastificationWrapper（全平台 Toast 支持）
 
 /// 新阅 应用主 Widget
 class LegavaApp extends StatefulWidget {
@@ -83,18 +84,24 @@ class _LegavaAppState extends State<LegavaApp> {
         return ValueListenableBuilder<int>(
           valueListenable: AppConfig.instance.themeNotifier,
           builder: (context, _, _) {
-            return MaterialApp.router(
-              title: AppI18n.t('app_name'),
-              debugShowCheckedModeBanner: false,
-              routerConfig: appRouter,
-              theme: ThemeAdapter.lightTheme,
-              darkTheme: ThemeAdapter.darkTheme,
-              themeMode: ThemeAdapter.themeMode,
-              // 国际化配置（使用 flutter_localization 提供的配置）
-              localizationsDelegates:
-                  FlutterLocalization.instance.localizationsDelegates,
-              supportedLocales: FlutterLocalization.instance.supportedLocales,
-              locale: locale,
+            // 使用 ToastificationWrapper 包裹 MaterialApp
+            // 对应 AppLog 中 toastification.show() 的全局 Overlay 宿主
+            // （toastification 3.x 要求应用根部包裹 ToastificationWrapper，
+            //   否则 toastification.show() 抛出 _debugInitialized 断言异常）
+            return ToastificationWrapper(
+              child: MaterialApp.router(
+                title: AppI18n.t('app_name'),
+                debugShowCheckedModeBanner: false,
+                routerConfig: appRouter,
+                theme: ThemeAdapter.lightTheme,
+                darkTheme: ThemeAdapter.darkTheme,
+                themeMode: ThemeAdapter.themeMode,
+                // 国际化配置（使用 flutter_localization 提供的配置）
+                localizationsDelegates:
+                    FlutterLocalization.instance.localizationsDelegates,
+                supportedLocales: FlutterLocalization.instance.supportedLocales,
+                locale: locale,
+              ),
             );
           },
         );
