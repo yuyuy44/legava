@@ -529,12 +529,16 @@ class Backup {
 
   /// 压缩为 ZIP（对应原项目的 ZipUtils.zipFiles）
   ///
-  /// **句柄安全（Windows errno 5 修复）**：
-  /// 之前 `encoder.close()` 不在 finally 中，若 `addFile` 抛出异常，
-  /// 输出文件句柄会泄漏。Windows 下同一进程无法再次写入被占用的
-  /// tmp_backup.zip，导致后续备份抛出
-  /// `FileSystemException: writeFrom failed (OS Error: 拒绝访问。, errno = 5)`。
-  /// 现将 `close()` 放入 finally 确保句柄释放，并在创建前 best-effort 删除残留文件。
+  /// **句柄安全（Windows errno 5 根因修复）**：
+  /// archive 4.x 的 `ZipFileEncoder.addFile` / `close` 均返回 `Future<void>`:
+  /// - `addFile` 内部 `await file.lastModified/stat` 后才同步调用 `_encoder.add`
+  ///   写入输出流。若不 await, for 循环会瞬间结束, `close()`(写中央目录)先于
+  ///   各 `addFile` 的写入执行, 输出流关闭后仍有 `addFile` 写入 → `writeFromSync`
+  ///   抛 `FileSystemException: writeFrom failed (errno = 5)` 且 zip 损坏。
+  /// - `close` 不 await 则输出文件句柄异步释放, 下一次备份 `create` 时旧句柄仍占用
+  ///   tmp_backup.zip → 同样 errno 5。
+  /// 修复: 逐个 `await addFile`, `finally` 中 `await close` 确保句柄同步释放;
+  /// 并加重试以应对杀毒软件/索引服务短暂锁定 tmp_backup.zip 的偶发情况。
   static Future<void> _compressToZip(String sourceDir, String zipPath) async {
     // 构建文件路径列表
     final paths = <String>[];
@@ -549,34 +553,56 @@ class Backup {
       throw StateError('没有文件可以压缩');
     }
 
-    // 预先删除可能残留的临时 ZIP（best-effort）
-    // 若上次备份异常中断遗留旧文件，此处尝试清理；若被占用则忽略，由下方 create 处理。
-    try {
-      final zipFile = File(zipPath);
-      if (await zipFile.exists()) {
-        await zipFile.delete();
+    // Windows 下 tmp_backup.zip 可能被杀毒/索引服务短暂占用 (errno 5),
+    // 或外部进程锁定。失败时关闭 encoder、短暂等待、删除残留后重试整个压缩。
+    const maxAttempts = 3;
+    Object? lastError;
+    for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+      // 预先删除可能残留的临时 ZIP（best-effort）
+      // 若上次备份异常中断遗留旧文件，此处尝试清理；若被占用则忽略，由下方 create 处理。
+      try {
+        final zipFile = File(zipPath);
+        if (await zipFile.exists()) {
+          await zipFile.delete();
+        }
+      } catch (_) {
+        // 忽略：可能被占用，继续尝试 create
       }
-    } catch (_) {
-      // 忽略：可能被占用，继续尝试 create
+
+      final encoder = ZipFileEncoder();
+      encoder.create(zipPath);
+      Object? error;
+      try {
+        // 必须逐个 await: addFile 是 Future<void>, 不 await 会导致 close()
+        // 在文件尚未写入完成时执行, 输出流关闭后仍有 addFile 写入 → errno 5。
+        for (final filePath in paths) {
+          await encoder.addFile(File(filePath));
+        }
+      } catch (e) {
+        error = e;
+      } finally {
+        // 必须 await: 确保写入 zip 中央目录并同步释放输出文件句柄,
+        // 否则句柄泄漏会导致下一次重试或备份抛 errno 5。
+        // close 失败不掩盖 addFile 抛出的原始异常。
+        try {
+          await encoder.close();
+        } catch (_) {
+          // 忽略关闭异常
+        }
+      }
+
+      if (error == null) {
+        return; // 压缩成功
+      }
+
+      lastError = error;
+      if (attempt < maxAttempts) {
+        AppLog().put('备份压缩第 $attempt 次失败, 重试中\n$error');
+        await Future.delayed(const Duration(milliseconds: 300));
+      }
     }
 
-    // 创建 ZIP 文件
-    final encoder = ZipFileEncoder();
-    encoder.create(zipPath);
-    try {
-      // 添加所有文件
-      for (final filePath in paths) {
-        encoder.addFile(File(filePath));
-      }
-    } finally {
-      // 确保 encoder 关闭以释放输出文件句柄，避免句柄泄漏导致后续备份 errno 5。
-      // close 失败不掩盖 addFile 抛出的原始异常。
-      try {
-        encoder.close();
-      } catch (_) {
-        // 忽略关闭异常
-      }
-    }
+    throw lastError!;
   }
 
   /// 复制备份文件（对应原项目的 copyBackup）

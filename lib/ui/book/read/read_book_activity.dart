@@ -409,6 +409,14 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _networkChangedListener.unRegister();
     autoPageStop();
     _readNotifier.saveProgress();
+    // 对应原项目 onDestroy Line 1620: ReadBook.unregister(this) -> releaseAndCancel()
+    // 退出阅读页面时取消所有后台任务(章节加载/预下载/下载队列), 防止退出后旧任务
+    // 继续运行修改 state, 导致重开同一本书时卡死。releaseAndCancel 不清空 state
+    // (对齐原项目), 重开同一本书可走 upData 保留 TextChapter。
+    // 用 Future 延迟到 widget tree 卸载完成后执行: Riverpod 禁止在 dispose 等
+    // 生命周期中修改 provider 状态(releaseAndCancel 内 state=... 会触发通知),
+    // 官方推荐用 Future(() {...}) 延迟修改。
+    Future(() => _readNotifier.releaseAndCancel());
     // 对应原项目 onDestroy Line 1619: popupAction.dismiss()
     _popupAction?.dismiss();
     _popupAction = null;
@@ -999,6 +1007,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       if (oldBook != null) {
         // 迁移书籍数据到新源（对应原项目 ReadBook.book?.migrateTo(book, toc)）
         await oldBook.migrateTo(book, toc);
+        // 保留 notShelf 标记：migrateTo 不迁移 type 字段，未加入书架的书籍
+        // 换源后仍应保持 notShelf，避免出现在书架中。
+        if (oldBook.isNotShelf) {
+          book.addType([BookType.notShelf]);
+        }
         // 移除更新错误标记（对应原项目 book.removeType(BookType.updateError)）
         book.removeType([BookType.updateError]);
         // 删除旧书籍记录（对应原项目 ReadBook.book?.delete()）

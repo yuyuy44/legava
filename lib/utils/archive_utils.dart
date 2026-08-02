@@ -24,18 +24,23 @@ class ArchiveUtils {
   static Future<void> zip(String sourcePath, String zipPath) async {
     final encoder = ZipFileEncoder();
     encoder.create(zipPath);
-
-    final source = File(sourcePath);
-    if (source.existsSync()) {
-      // 是文件
-      encoder.addFile(source);
-    } else {
-      // 是目录
-      final dir = Directory(sourcePath);
-      await _addDirectoryToZip(encoder, dir, '');
+    try {
+      final source = File(sourcePath);
+      if (source.existsSync()) {
+        // 是文件
+        await encoder.addFile(source);
+      } else {
+        // 是目录
+        final dir = Directory(sourcePath);
+        await _addDirectoryToZip(encoder, dir, '');
+      }
+    } finally {
+      // 必须 await close 以同步释放输出文件句柄; addFile/close 均为 Future<void>,
+      // 不 await 会导致 close 先于 addFile 写入执行 → 输出流关闭后写入 → errno 5。
+      try {
+        await encoder.close();
+      } catch (_) {}
     }
-
-    encoder.close();
   }
 
   /// 递归添加目录到 ZIP
@@ -50,7 +55,7 @@ class ArchiveUtils {
           : '$parentPath/${entity.path.split('/').last}';
 
       if (entity is File) {
-        encoder.addFile(entity);
+        await encoder.addFile(entity);
       } else if (entity is Directory) {
         await _addDirectoryToZip(encoder, entity, relativePath);
       }
@@ -273,15 +278,19 @@ class ArchiveUtils {
   static Future<void> zipFiles(List<String> filePaths, String zipPath) async {
     final encoder = ZipFileEncoder();
     encoder.create(zipPath);
-    
-    for (final path in filePaths) {
-      final file = File(path);
-      if (file.existsSync()) {
-        encoder.addFile(file);
+    try {
+      for (final path in filePaths) {
+        final file = File(path);
+        if (file.existsSync()) {
+          await encoder.addFile(file);
+        }
       }
+    } finally {
+      // 必须 await close 以同步释放输出文件句柄 (见 zip 方法注释)
+      try {
+        await encoder.close();
+      } catch (_) {}
     }
-    
-    encoder.close();
   }
 
   /// 解压 ZIP 并过滤文件

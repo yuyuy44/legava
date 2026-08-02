@@ -742,24 +742,40 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     state = const ReadBookState();
   }
 
-  /// 释放资源并取消所有任务（对应原项目 ReadBook.releaseAndCancel）
+  /// 释放资源并取消所有任务（对应原项目 ReadBook.releaseAndCancel Line 1011-1021）
   ///
-  /// 当退出阅读页面时调用，确保：
-  /// 1. 取消所有章节加载任务
-  /// 2. 取消预下载任务
-  /// 3. 释放协程作用域
-  /// 4. 清空状态
+  /// 对齐原项目: 只取消后台任务并清空 msg, **不清空 book/curTextChapter 等 state**。
+  /// 退出阅读页面后保留 state, 重开同一本书时 initBookForRead 的 isSameBook 判定为 true,
+  /// 走 upData 路径保留已加载的 TextChapter, 避免重复加载。
+  /// state 的完全清空由 [closeBook] 负责。
   void releaseAndCancel() {
+    // 取消换源操作（对应原项目 coroutineContext.cancelChildren() 取消 changeSourceCoroutine）
+    // 不取消会导致退出后 _autoChangeSource/changeTo 继续运行, 设置 msg="加载中..."，
+    // 重新打开同一书籍时 msg 残留，页面一直显示"正在加载中..."。
+    // 置 null 防止已取消任务的 finally 块判定 _changeSourceCompleter == myCompleter
+    // 而错误清除新会话设置的 msg。
+    _changeSourceCompleter?.completeError(Exception('换源任务已取消'));
+    _changeSourceCompleter = null;
+
     // 取消所有章节加载任务
     clearExpiredChapterLoadingJob(true);
 
-    // 取消预下载任务
+    // 取消预下载任务（_cancelAllDownloads 会完成队列中等待的 completer 并清空）
     cancelPreDownloadTask();
+    // 兜底: 即使预下载 completer 已失效, 也确保下载队列被清空, 防止槽位等待者泄漏
+    _cancelAllDownloads();
 
-    // 清空状态
-    state = const ReadBookState();
+    // 清空章节加载/预下载的瞬态索引。
+    // loadContentAwait 用 _loadingChapters 去重(line 1863), 退出时若仍有 in-flight
+    // 加载任务未结束, 其索引会残留, 导致重新打开同一书籍时 loadContentAwait 命中
+    // 去重直接 return, curTextChapter 不加载 → 阅读界面卡死。
+    _loadingChapters.clear();
+    _downloadedChapters.clear();
+    _downloadFailChapters.clear();
 
-    // 重置实例引用（如果需要）
+    // 对齐原项目 ReadBook.kt Line 1012: msg = null
+    // 仅清空 msg, 保留 book/curTextChapter 等 state。
+    state = state.copyWith(clearMsg: true);
   }
 
   /// 清除过期的章节加载任务（对应原项目 ReadBook.clearExpiredChapterLoadingJob）
@@ -1577,13 +1593,20 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
     // 取消上一次换源操作（对应原项目 changeSourceCoroutine?.cancel()）
     _changeSourceCompleter?.completeError(Exception('换源任务已取消'));
-    _changeSourceCompleter = Completer<void>();
+    // 保存局部引用: finally 中需判断 _changeSourceCompleter 是否仍属于自己,
+    // 避免旧的 _autoChangeSource 清除新的 _autoChangeSource 设置的 msg
+    final myCompleter = Completer<void>();
+    _changeSourceCompleter = myCompleter;
 
     upMsg(AppI18n.t('auto_changing_source'));
     try {
       // 使用 allTextEnabledPart（仅文本类启用的书源）替代 allEnabled
       // 对应原项目 Line 296: val sources = appDb.bookSourceDao.allTextEnabledPart
       final sourceParts = await appDb.bookSourceDao.allTextEnabledPart;
+      // 检查是否已取消（releaseAndCancel 在退出时 complete _changeSourceCompleter）
+      if (myCompleter.isCompleted) {
+        return;
+      }
       if (sourceParts.isEmpty) {
         upMsg(AppI18n.t('no_enabled_book_source'));
         return;
@@ -1597,8 +1620,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
       for (final sourcePart in sourceParts) {
         // 检查是否已取消
-        if (_changeSourceCompleter != null &&
-            _changeSourceCompleter!.isCompleted) {
+        if (myCompleter.isCompleted) {
           return;
         }
 
@@ -1636,28 +1658,34 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       final result = await resultCompleter.future;
 
       // 检查是否已取消
-      if (_changeSourceCompleter != null &&
-          _changeSourceCompleter!.isCompleted) {
+      if (myCompleter.isCompleted) {
         return;
       }
 
       if (result != null) {
         // 验证成功，切换到此书源（对应原项目 changeTo(book, toc)）
-        await changeTo(result.book, result.toc);
-        upMsg(null);
+        // changeTo 是 fire-and-forget（对应原项目 execute 返回 Coroutine 不等待）
+        // changeTo 内部会设置 msg = "加载中..." 然后清除
+        unawaited(changeTo(result.book, result.toc));
       } else {
         upMsg(AppI18n.t('auto_change_source_no_match'));
       }
     } catch (e) {
       // 检查是否是取消导致的异常
-      if (_changeSourceCompleter != null &&
-          _changeSourceCompleter!.isCompleted) {
+      if (myCompleter.isCompleted) {
         return;
       }
       AppLog().put('自动换源失败', error: e);
       upMsg(AppI18n.tFormat('auto_change_source_failed_arg', [e]));
     } finally {
-      _changeSourceCompleter = null;
+      // 对应原项目 onCompletion { ReadBook.upMsg(null) }
+      // flow 完成（包括成功/失败/取消）时清除 msg
+      // 只有自己仍是当前的 _changeSourceCompleter 时才清除 msg 和置 null,
+      // 避免旧的 _autoChangeSource 清除新的 _autoChangeSource 设置的 msg
+      if (_changeSourceCompleter == myCompleter) {
+        _changeSourceCompleter = null;
+        upMsg(null);
+      }
     }
   }
 
@@ -1726,50 +1754,87 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
     // 取消上一次换源操作（对应原项目 changeSourceCoroutine?.cancel()）
     _changeSourceCompleter?.completeError(Exception('换源任务已取消'));
-    _changeSourceCompleter = Completer<void>();
+    // 保存局部引用: finally 中需判断 _changeSourceCompleter 是否仍属于自己,
+    // 避免清除新的 _autoChangeSource 设置的 _changeSourceCompleter
+    final myCompleter = Completer<void>();
+    _changeSourceCompleter = myCompleter;
 
     try {
+      // 检查是否已取消（对应原项目协程 isActive 检查）
+      // releaseAndCancel 会在退出时 complete _changeSourceCompleter,
+      // 此处防止退出后 stale changeTo 设置 msg 残留。
+      if (myCompleter.isCompleted) return;
       upMsg(AppI18n.t('loading_dots'));
 
       // 1. 迁移书籍数据到新书源（对应原项目 ReadBook.book?.migrateTo(book, toc)）
       await oldBook.migrateTo(book, toc);
+      if (myCompleter.isCompleted) return;
 
       // 2. 移除更新错误标记（对应原项目 book.removeType(BookType.updateError)）
+      // 同时保留 notShelf 标记：migrateTo 不迁移 type 字段，未加入书架的书籍
+      // 换源后仍应保持 notShelf，避免出现在书架中。
+      if (oldBook.isNotShelf) {
+        book.addType([BookType.notShelf]);
+      }
       book.removeType([BookType.updateError]);
 
       // 3. 更新缓存文件夹（对应原项目 BookHelp.updateCacheFolder）
       await BookHelp.updateCacheFolder(oldBook, book);
+      if (myCompleter.isCompleted) return;
 
       // 4. 删除旧书籍记录（对应原项目 ReadBook.book?.delete()）
       await appDb.bookDao.deleteBook(book: oldBook);
+      if (myCompleter.isCompleted) return;
 
       // 5. 插入新书籍和章节（对应原项目 appDb.bookDao.insert(book) + appDb.bookChapterDao.insert）
       await appDb.bookDao.insertBook(book: book);
+      if (myCompleter.isCompleted) return;
       await appDb.bookChapterDao.insertChapter(chaptersList: toc);
+      if (myCompleter.isCompleted) return;
 
-      // 6. 重置数据并加载内容（对应原项目 ReadBook.resetData(book) + loadContent）
+      // 6. 重置数据并加载内容（对应原项目 ReadBook.resetData(book) + upMsg(null) + loadContent）
+      // 对齐原项目 changeTo Line 279-281:
+      //   ReadBook.resetData(book)  // clearTextChapter() 清空 TextChapter, 不清 msg
+      //   ReadBook.upMsg(null)     // 清除 msg
+      //   ReadBook.loadContent(resetPageOffset = true)  // 加载内容
+      // 注意: 不调用 resetData() 因为它会设置 isInitFinish=false,
+      // 而 _contentLoadFinish 会重新设置 isInitFinish=true, 中间状态会导致
+      // read_view 显示 CircularProgressIndicator。这里手动清空 TextChapter,
+      // 不改 isInitFinish, 保持 UI 连续性。
+      // 不在此处清除 msg: 保持 "加载中..." 显示, 由下方 upMsg(null) 清除,
+      // 对齐原项目 resetData 后 upMsg(null) 的顺序。
       state = state.copyWith(
         book: book,
         chapterList: toc,
         durChapterIndex: book.durChapterIndex,
         durChapterPos: book.durChapterPos,
-        clearMsg: true,
+        clearTextChapters: true,
       );
+
+      // 对齐原项目: upMsg(null) 在 loadContent 之前
+      upMsg(null);
 
       await loadContentAwait(
         state.durChapterIndex,
         upContent: true,
         resetPageOffset: true,
       );
-
-      upMsg(null);
     } catch (e) {
+      // 已取消时不处理错误、不清除 msg（msg 已由 releaseAndCancel 清除）
+      if (myCompleter.isCompleted) return;
       AppLog().put('换源失败\n$e', error: e, toast: true);
       upMsg(null);
     } finally {
       // 发送 SOURCE_CHANGED 事件通知（对应原项目 postEvent(EventBus.SOURCE_CHANGED, book.bookUrl)）
-      eventBus.emit(event_bus.EventBus.sourceChanged, book.bookUrl);
-      _changeSourceCompleter = null;
+      // 已取消时不发送事件，避免 stale changeTo 干扰新会话
+      if (!myCompleter.isCompleted) {
+        eventBus.emit(event_bus.EventBus.sourceChanged, book.bookUrl);
+      }
+      // 只有自己仍是当前的 _changeSourceCompleter 时才置 null,
+      // 避免清除新的 _autoChangeSource 设置的 _changeSourceCompleter
+      if (_changeSourceCompleter == myCompleter) {
+        _changeSourceCompleter = null;
+      }
     }
   }
 
@@ -2099,7 +2164,11 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     await cancelPreDownloadTask();
 
     // 4. 创建新的预下载任务 Completer
-    _preDownloadTaskCompleter = Completer<void>();
+    // 捕获到局部变量: cancelPreDownloadTask 会把字段置 null, finally 中若再用
+    // _preDownloadTaskCompleter! 访问会抛 "Null check operator used on a null value"
+    // (未捕获异步异常), 故 finally 必须用局部引用。
+    final completer = Completer<void>();
+    _preDownloadTaskCompleter = completer;
 
     try {
       // 向前预下载（对应原项目 Line 938-946）
@@ -2117,9 +2186,9 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         AppLog().putDebug('预下载任务失败: $e');
       }
     } finally {
-      // 标记任务完成
-      if (!_preDownloadTaskCompleter!.isCompleted) {
-        _preDownloadTaskCompleter!.complete();
+      // 标记任务完成（使用局部引用，避免字段被 cancel 置 null 后报 TypeError）
+      if (!completer.isCompleted) {
+        completer.complete();
       }
     }
   }
@@ -2188,15 +2257,21 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   ///
   /// 如果内容加载已完成，则取消预下载任务并清空下载作用域
   Future<void> cancelPreDownloadTask() async {
-    // 检查是否有活跃的预下载任务
-    if (_preDownloadTaskCompleter != null &&
-        !_preDownloadTaskCompleter!.isCompleted) {
+    // 检查是否有活跃的预下载任务（捕获局部引用，避免与 startPreDownloadTask 竞态）
+    final completer = _preDownloadTaskCompleter;
+    if (completer != null && !completer.isCompleted) {
       // 取消所有下载任务（对应原项目 Line 962）
+      // _cancelAllDownloads 会以 '下载已取消' 完成 _downloadQueue 中的 completer,
+      // 这些 completer 被 _acquireDownloadSlot await, 异常会被 startPreDownloadTask
+      // 的 catch 捕获处理 —— 这是真正的取消信号传递路径。
       _cancelAllDownloads();
 
-      // 标记任务完成
-      if (!_preDownloadTaskCompleter!.isCompleted) {
-        _preDownloadTaskCompleter!.completeError(Exception('预下载任务已取消'));
+      // 标记预下载任务结束。必须 complete() 而非 completeError():
+      // 此 completer 无人 await(仅作"任务是否活跃"的状态标志), completeError 会
+      // 产生未捕获异步异常, 被 CrashHandler 误判为"崩溃异常"(退出阅读后控制台报
+      // "Exception: 预下载任务已取消" 并置 LocalConfig.appCrash=true)。
+      if (!completer.isCompleted) {
+        completer.complete();
       }
 
       _preDownloadTaskCompleter = null;
@@ -2433,11 +2508,18 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       });
     } catch (e) {
       if (!mounted) rethrow;
+      // 对齐原项目 contentLoadFinish Line 769-774:
+      //   onError { if (it is CancellationException) return; AppLog.put(...); toastOnUi(...) }
+      // 原项目加载失败时不设置 msg, 仅记录日志和 toast。
+      // Flutter 之前在 catch 中设置 msg = "加载章节内容失败: ...",
+      // 会导致 changeTo 换源后 msg 残留 (changeTo 中 loadContentAwait 失败时
+      // msg 被设为错误信息, 但 changeTo 末尾没有 upMsg(null) 清除,
+      // _autoChangeSource 的 finally 块在 changeTo 启动后已执行过, 无法清除)。
       if (effectiveIndex == state.durChapterIndex) {
         state = state.copyWith(
           isLoadingChapter: false,
           isInitFinish: true,
-          msg: AppI18n.tFormat('load_chapter_content_failed_arg', [e]),
+          clearMsg: true,
         );
       }
       rethrow;

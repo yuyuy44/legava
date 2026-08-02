@@ -194,8 +194,10 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     _scrollController.dispose();
     _currentPageNotifier.dispose();
 
-    // 取消预下载任务（对应原项目 ReadManga.cancelPreDownloadTask Line 378）
-    _readMangaNotifier?.cancelPreDownloadTask();
+    // 对应原项目 onDestroy -> ReadManga.unregister(this) -> close()
+    // 退出阅读页面时取消所有后台任务(预下载/下载队列/瞬态索引), 防止退出后旧任务
+    // 继续运行修改 state, 导致重开同一本漫画时卡死。close 不清空 state(对齐原项目)。
+    _readMangaNotifier?.close();
 
     super.dispose();
   }

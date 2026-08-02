@@ -839,11 +839,25 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
     }
   }
 
-  /// 关闭漫画（对应原项目 ReadManga.unregister Line 586-596）
+  /// 关闭漫画（对应原项目 ReadManga.unregister Line 588-596）
+  ///
+  /// 对齐原项目: 无条件取消所有后台任务, **不清空 state**。
+  /// 重开同一本漫画可保留已加载章节, 避免重复加载。
+  ///
+  /// 注意: 不调用 [cancelPreDownloadTask] (它有"当前章和下一章都已加载"的前置条件,
+  /// dispose 时章节可能仍在加载导致条件不满足), 这里无条件取消预下载 completer。
   void close() {
-    cancelPreDownloadTask();
-    _cancelAllDownloads();
-    state = const ReadMangaState();
+    final completer = _preDownloadTaskCompleter;
+    if (completer != null && !completer.isCompleted) {
+      _cancelAllDownloads();
+      if (!completer.isCompleted) {
+        completer.complete();
+      }
+    }
+    _preDownloadTaskCompleter = null;
+    _loadingChapters.clear();
+    _downloadedChapters.clear();
+    _downloadFailChapters.clear();
   }
 
   /// 清除内存中的章节缓存（对应原项目 ReadManga.clearMangaChapter Line 123-127）
@@ -956,7 +970,10 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
     await cancelPreDownloadTask();
 
     // 2. 创建新的预下载任务 Completer
-    _preDownloadTaskCompleter = Completer<void>();
+    // 捕获到局部变量: cancelPreDownloadTask 会把字段置 null, finally 必须用局部引用,
+    // 避免误完成后续新任务替换进来的 completer。
+    final completer = Completer<void>();
+    _preDownloadTaskCompleter = completer;
 
     try {
       final preDownloadNum = AppConfig().preDownloadNum;
@@ -976,10 +993,9 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
         AppLog().putDebug('漫画预下载任务失败: $e');
       }
     } finally {
-      // 标记任务完成
-      if (_preDownloadTaskCompleter != null &&
-          !_preDownloadTaskCompleter!.isCompleted) {
-        _preDownloadTaskCompleter!.complete();
+      // 标记任务完成（使用局部引用）
+      if (!completer.isCompleted) {
+        completer.complete();
       }
     }
   }
@@ -1090,13 +1106,17 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
   Future<void> cancelPreDownloadTask() async {
     // 对应原项目 Line 411-414: 只有当前章节和下一章节都已加载时才取消
     if (state.currentChapter != null && state.nextChapter != null) {
-      if (_preDownloadTaskCompleter != null &&
-          !_preDownloadTaskCompleter!.isCompleted) {
+      final completer = _preDownloadTaskCompleter;
+      if (completer != null && !completer.isCompleted) {
+        // _cancelAllDownloads 以 '下载已取消' 完成 _downloadQueue 中的 completer,
+        // 被 _acquireDownloadSlot await, 异常由 startPreDownloadTask 的 catch 捕获。
         _cancelAllDownloads();
 
-        if (!_preDownloadTaskCompleter!.isCompleted) {
-          _preDownloadTaskCompleter!
-              .completeError(Exception('预下载任务已取消'));
+        // 必须 complete() 而非 completeError(): 此 completer 无人 await(仅作状态标志),
+        // completeError 会产生未捕获异步异常, 被 CrashHandler 误判为"崩溃异常"
+        // (控制台报 "Exception: 预下载任务已取消" 并置 LocalConfig.appCrash=true)。
+        if (!completer.isCompleted) {
+          completer.complete();
         }
       }
       _preDownloadTaskCompleter = null;

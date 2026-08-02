@@ -116,6 +116,11 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
         // 2. 迁移数据（对应原项目 AudioPlay.book?.migrateTo(book, toc)）
         if (oldBook != null) {
           await oldBook.migrateTo(book, toc);
+          // 保留 notShelf 标记：migrateTo 不迁移 type 字段，未加入书架的书籍
+          // 换源后仍应保持 notShelf，避免出现在书架中。
+          if (oldBook.isNotShelf) {
+            book.addType([BookType.notShelf]);
+          }
         }
         // 3. 移除更新错误标记（对应原项目 book.removeType(BookType.updateError)）
         book.removeType([BookType.updateError]);
@@ -141,6 +146,11 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
       final oldBook = AudioPlayNotifier.instance.book;
       if (oldBook != null) {
         book = await oldBook.migrateTo(book, toc);
+        // 保留 notShelf 标记：migrateTo 不迁移 type 字段，未加入书架的书籍
+        // 换源后仍应保持 notShelf，避免出现在书架中。
+        if (oldBook.isNotShelf) {
+          book.addType([BookType.notShelf]);
+        }
       }
 
       // 移除更新错误标记（对应原项目 book.removeType(BookType.updateError)）
