@@ -26,7 +26,7 @@ dependencies:
 
   # ==================== 数据库 ====================
   # Drift - 类型安全的 SQLite ORM（跨平台支持更好）
-  drift: ^2.34.2 # 类型安全的数据库层
+  drift: ^2.34.3 # 类型安全的数据库层
   drift_flutter: ^0.3.1
   sqlite3_flutter_libs: ^0.6.0+eol # SQLite 原生库（移动端）
   sqlite3: ^3.5.0 # SQLite FFI（桌面端）
@@ -34,10 +34,10 @@ dependencies:
   # ==================== 网络请求 ====================
   shelf: ^1.4.2
   shelf_multipart: ^2.0.1 # multipart/form-data 支持（文件上传）
-  dio: ^5.10.0 # HTTP客户端
+  dio: ^5.11.0 # HTTP客户端
   http: ^1.6.0 # HTTP基础库（兼容旧代码）
   cookie_jar: ^4.0.9 # Cookie管理（dio_cookie_manager 的底层依赖）
-  dio_cookie_manager: ^3.4.0 # Dio Cookie管理器
+  dio_cookie_manager: ^3.5.0 # Dio Cookie管理器
   socks5_proxy: ^2.1.1 # SOCKS5 代理支持
 
   # ==================== WebView ====================
@@ -60,12 +60,12 @@ dependencies:
   image_picker: ^1.2.3 # 相机拍摄和相册选择
   path: ^1.9.1 # 路径处理
   path_provider: ^2.1.6 # 路径提供者
-  share_plus: ^13.2.1 # 文件分享
+  share_plus: ^13.3.0 # 文件分享
   archive: ^4.0.9 # 压缩/解压
   async: ^2.13.1 # 异步工具（CancelableOperation）
   semaphore: ^1.0.1 # 并发控制（LocalSemaphore）
-  permission_handler: ^12.0.3 # 权限管理
-  android_intent_plus: ^6.0.0 # Android Intent（APK 安装）
+  permission_handler: ^13.0.0 # 权限管理
+  android_intent_plus: ^6.1.0
   home_widget: ^0.9.3 # iOS/Android 桌面小组件和快捷方式
   quick_actions: ^1.1.0 # 主屏幕快捷方式
   flutter_context_menu: ^0.4.2 # 上下文菜单（备用）
@@ -113,20 +113,20 @@ dependencies:
   flutter_open_chinese_convert: ^0.9.0 # OpenCC 简繁转换（原生平台插件）
 
   # ==================== 网络和电池监听 ====================
-  connectivity_plus: ^7.3.0 # 网络连接状态监听
+  connectivity_plus: ^7.3.1 # 网络连接状态监听
   battery_plus: ^7.1.1 # 电池状态监听
   wakelock_plus: ^1.7.0 # 保持屏幕常亮（防止自动锁屏）
   app_links: ^7.2.1 # App Links / Deep Links（系统级分享）
   screen_brightness: ^2.1.11 # 屏幕亮度调节（跨平台）
 
   # ==================== 日志与异常监控 ====================
-  talker: ^5.1.19 # 高级日志和异常处理（核心包）
-  talker_flutter: ^5.1.19 # Flutter 扩展（UI展示、彩色日志）
-  talker_dio_logger: ^5.1.19 # Dio HTTP 日志拦截器
-  talker_riverpod_logger: ^5.1.19 # Riverpod 状态管理日志
+  talker: ^5.1.20 # 高级日志和异常处理（核心包）
+  talker_flutter: ^5.1.20 # Flutter 扩展（UI展示、彩色日志）
+  talker_dio_logger: ^5.1.20 # Dio HTTP 日志拦截器
+  talker_riverpod_logger: ^5.1.20 # Riverpod 状态管理日志
 
   # ==================== 应用图标管理 ====================
-  dynamic_app_icon_flutter_plus: ^2.2.0 # 动态更换应用图标（Android/iOS，现代API，自动发现图标）
+  dynamic_app_icon_flutter_plus: ^2.2.1 # 动态更换应用图标（Android/iOS，现代API，自动发现图标）
   flutter_launcher_icons: ^0.14.4 # 静态图标生成（构建时使用，生成默认图标）
 
   # ==================== 瀑布流布局 ====================
@@ -158,11 +158,11 @@ dependencies:
   flutter_js: ^0.8.7 # JavaScript引擎（支持Flutter）
 
   # ==================== 代码编辑器 ====================
-  code_forge: ^10.8.0 # 高级代码编辑器（语法高亮、LSP、自动缩进）
+  code_forge: ^10.9.0 # 高级代码编辑器（语法高亮、LSP、自动缩进）
   re_highlight: ^0.0.3 # 语法高亮库（code_forge 依赖，显式声明消除警告）
 
   # ==================== 通知 ====================
-  flutter_local_notifications: ^22.1.0 # 本地通知
+  flutter_local_notifications: ^22.2.0 # 本地通知
   timezone: ^0.11.1 # 时区支持
   toastification: ^3.2.0 # Toast提示（全平台支持）
 
@@ -188,7 +188,7 @@ dev_dependencies:
 
   # ==================== 代码生成 ====================
   build_runner: ^2.15.1 # 代码生成器
-  json_serializable: ^6.14.0 # JSON序列化生成
+  json_serializable: ^6.14.1 # JSON序列化生成
   riverpod_generator: ^4.0.4 # Riverpod代码生成
   drift_dev: ^2.34.0 # Drift 代码生成器
 
