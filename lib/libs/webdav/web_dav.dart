@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:webdav_plus/webdav_plus.dart';
+import 'package:webdav_client_plus/webdav_client_plus.dart';
 
 import 'package:legava_flutter/constants/app_log.dart';
 import '../../models/analyze_rule/analyze_url.dart';
@@ -10,7 +10,7 @@ import 'authorization.dart';
 import 'web_dav_exception.dart';
 import 'web_dav_file.dart';
 
-/// WebDAV客户端（基于 webdav_plus）
+/// WebDAV客户端（基于 webdav_client_plus）
 ///
 /// 对应原项目: lib/webdav/WebDav.kt
 ///
@@ -21,8 +21,8 @@ import 'web_dav_file.dart';
 /// - DELETE（删除文件/目录）
 /// - GET（下载文件）
 ///
-/// Flutter 优化实现：使用 webdav_plus 库
-/// - 原生流式上传/下载（putFileStream/getStream/downloadToFile），无需临时文件中转
+/// Flutter 优化实现：使用 webdav_client_plus 库
+/// - 原生流式上传/下载（writeFile/readStream/readFile），无需临时文件中转
 /// - 内置进度回调支持
 /// - 完整 RFC 4918 协议支持（Locking/ACL/Sync/Quota）
 class WebDav {
@@ -32,7 +32,7 @@ class WebDav {
   /// 授权信息
   final Authorization authorization;
 
-  /// webdav_plus 客户端
+  /// webdav_client_plus 客户端
   late final WebdavClient _client;
 
   /// URL（处理davs://和dav://协议）
@@ -58,14 +58,14 @@ class WebDav {
     final uri = Uri.parse(url);
     host = uri.host;
 
-    // 初始化 webdav_plus 客户端
-    // isPreemptive: true 是流式上传（putFileStream）的必要条件，
-    // 因为流只能读取一次，遇到 401 时无法重放
-    _client = WebdavClient.withCredentials(
-      authorization.username,
-      authorization.password,
-      baseUrl: url,
-      isPreemptive: true,
+    // 初始化 webdav_client_plus 客户端
+    // basicAuth 为 preemptive（预授权）模式：每条请求在发出前即带上
+    // Authorization 头（见 webdav_client_plus src/client/dio.dart req()），
+    // 这是流式上传（writeFile）的必要条件，因为流只能读取一次，遇 401 无法重放
+    _client = WebdavClient.basicAuth(
+      url: url,
+      user: authorization.username,
+      pwd: authorization.password,
     );
   }
 
@@ -106,13 +106,14 @@ class WebDav {
   /// 对应原项目: WebDav.kt listFiles() 方法
   Future<List<WebDavFile>> listFiles() async {
     try {
-      // 使用 webdav_plus 列出目录内容（PROPFIND depth=1）
-      final resources = await _client.list(_getPathFromUrl()).timeout(_timeout);
+      // 使用 webdav_client_plus 列出目录内容（PROPFIND depth=1）
+      // readDir 内部已通过 parseFiles(skipSelf: true) 跳过集合自身
+      final resources = await _client.readDir(_getPathFromUrl()).timeout(_timeout);
 
       // 转换为 WebDavFile 对象
       final webDavFiles = <WebDavFile>[];
       for (final resource in resources) {
-        // 跳过当前目录本身（PROPFIND depth=1 会包含集合自身）
+        // 额外兜底跳过当前目录自身（PROPFIND depth=1 可能包含集合自身）
         if (resource.path == _getPathFromUrl() ||
             resource.path == '${_getPathFromUrl()}/') {
           continue;
@@ -149,10 +150,12 @@ class WebDav {
   Future<bool> check() async {
     try {
       // 尝试读取根目录，如果成功则认证有效
-      await _client.list('/').timeout(_timeout);
+      await _client.readDir('/').timeout(_timeout);
       return true;
     } catch (e) {
       // 如果是 401 错误，说明认证失败
+      // webdav_client_plus 抛出 WebdavException，其 toString() 形如
+      // "WebdavException: ... (Status: 401 ...)"，含状态码
       if (e.toString().contains('401')) {
         return false;
       }
@@ -167,12 +170,10 @@ class WebDav {
   Future<WebDavFile?> getWebDavFile() async {
     try {
       // 使用 PROPFIND depth=0 获取资源自身属性
-      final resources = await _client
-          .listWithDepth(_getPathFromUrl(), 0)
-          .timeout(_timeout);
-      if (resources.isEmpty) return null;
+      final resource = await _client.readProps(_getPathFromUrl()).timeout(_timeout);
+      if (resource == null) return null;
 
-      return _convertToWebDavFile(resources.first);
+      return _convertToWebDavFile(resource);
     } catch (e) {
       return null;
     }
@@ -188,13 +189,13 @@ class WebDav {
         return true;
       }
 
-      // 创建目录（webdav_plus 使用 createDirectory）
+      // 创建目录（webdav_client_plus 使用 mkdir）
       var dirPath = _getPathFromUrl();
-      // createDirectory 要求目录路径以 / 结尾
+      // mkdir 要求目录路径以 / 结尾
       if (!dirPath.endsWith('/')) {
         dirPath = '$dirPath/';
       }
-      await _client.createDirectory(dirPath).timeout(_timeout);
+      await _client.mkdir(dirPath).timeout(_timeout);
       return true;
     } catch (e) {
       // 创建失败
@@ -211,14 +212,15 @@ class WebDav {
   /// 对应原项目: WebDav.kt upload(byteArray) 方法
   Future<void> uploadFile(List<int> data, {String? contentType}) async {
     try {
-      // webdav_plus 原生支持字节上传（put），无需临时文件中转
+      // webdav_client_plus 原生支持字节上传（write），无需临时文件中转
       final bytes = data is Uint8List ? data : Uint8List.fromList(data);
       if (contentType != null && contentType.isNotEmpty) {
         await _client
-            .putWithContentType(_getPathFromUrl(), bytes, contentType)
+            .write(_getPathFromUrl(), bytes,
+                headers: {'Content-Type': contentType})
             .timeout(_timeout);
       } else {
-        await _client.put(_getPathFromUrl(), bytes).timeout(_timeout);
+        await _client.write(_getPathFromUrl(), bytes).timeout(_timeout);
       }
     } catch (e) {
       throw WebDavException('上传失败: $e');
@@ -238,13 +240,16 @@ class WebDav {
         throw WebDavException('文件不存在');
       }
 
-      // 使用流式上传（putFileStream），适合大文件且内存友好
+      // 使用流式上传（writeFile），适合大文件且内存友好
+      // writeFile 参数顺序为 (localPath, remotePath)，会自动创建父目录
+      // 未指定 Content-Type 时，库内部默认 application/octet-stream
       await _client
-          .putFileStream(
+          .writeFile(
+            localPath,
             _getPathFromUrl(),
-            file,
-            contentType:
-                contentType ?? defaultContentType,
+            headers: (contentType != null && contentType.isNotEmpty)
+                ? {'Content-Type': contentType}
+                : null,
           )
           .timeout(_timeout);
     } catch (e) {
@@ -259,8 +264,8 @@ class WebDav {
   /// 对应原项目: WebDav.kt download() 方法
   Future<List<int>> download() async {
     try {
-      // webdav_plus 原生支持字节下载（get），无需临时文件中转
-      return await _client.get(_getPathFromUrl()).timeout(_timeout);
+      // webdav_client_plus 原生支持字节下载（read），无需临时文件中转
+      return await _client.read(_getPathFromUrl()).timeout(_timeout);
     } catch (e) {
       throw WebDavException('下载失败: $e');
     }
@@ -282,9 +287,9 @@ class WebDav {
     }
 
     try {
-      // 使用 downloadToFile 直接下载到磁盘（带进度回调支持）
+      // 使用 readFile 直接下载到磁盘（带进度回调支持）
       await _client
-          .downloadToFile(_getPathFromUrl(), savedPath)
+          .readFile(_getPathFromUrl(), savedPath)
           .timeout(_timeout);
     } catch (e) {
       throw WebDavException('下载失败: $e');
@@ -295,11 +300,12 @@ class WebDav {
   ///
   /// 对应原项目: WebDav.kt downloadInputStream() 方法
   ///
-  /// webdav_plus 原生支持流式下载（getStream），无需临时文件中转
+  /// webdav_client_plus 原生支持流式下载（readStream），无需临时文件中转
   Future<Stream<List<int>>> downloadInputStream() async {
     try {
-      // 直接返回服务器响应的字节流
-      return await _client.getStream(_getPathFromUrl());
+      // readStream 返回 dio Response<ResponseBody>，取其 data.stream 即字节流
+      final response = await _client.readStream(_getPathFromUrl());
+      return response.data!.stream;
     } catch (e) {
       throw WebDavException('WebDav下载出错\n$e');
     }
@@ -320,7 +326,7 @@ class WebDav {
         path = '$path/';
       }
 
-      await _client.delete(path).timeout(_timeout);
+      await _client.remove(path).timeout(_timeout);
       return true;
     } catch (e) {
       // 删除失败
@@ -349,18 +355,18 @@ class WebDav {
     return path;
   }
 
-  /// 将 webdav_plus 的 DavResource 转换为我们的 WebDavFile
-  WebDavFile? _convertToWebDavFile(DavResource resource) {
+  /// 将 webdav_client_plus 的 WebdavFile 转换为我们的 WebDavFile
+  WebDavFile? _convertToWebDavFile(WebdavFile resource) {
     try {
-      // DavResource 关键字段：
-      // - name: 资源名（路径最后一段，自动派生）
-      // - displayName: 显示名（可能为 null，回退到 name）
-      // - contentLength: 文件大小（字节）
-      // - isDirectory: 是否为目录（基于 resourcetype 集合判断）
+      // WebdavFile 关键字段：
+      // - name: 资源名（路径最后一段）
+      // - size: 文件大小（字节，int?）
+      // - isDir: 是否为目录（基于 resourcetype 集合判断）
       // - modified: 修改时间（DateTime?）
-      final displayName = resource.displayName ?? resource.name;
-      final fileSize = resource.contentLength;
-      final isDirectory = resource.isDirectory;
+      // 注意：webdav_client_plus 的 WebdavFile 无 displayName 字段，直接用 name
+      final displayName = resource.name;
+      final fileSize = resource.size ?? 0;
+      final isDirectory = resource.isDir;
 
       // 修改时间转换为毫秒时间戳
       int lastModify = 0;
