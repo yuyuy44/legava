@@ -1,7 +1,10 @@
 import 'package:test/test.dart';
 import 'package:legava_flutter/constants/book_type.dart';
+import '../helpers/i18n_test_helper.dart';
 
 void main() {
+  setUpAll(initTestI18n);
+
   group('BookType', () {
     test('type constants have correct values', () {
       expect(BookType.text, 8);

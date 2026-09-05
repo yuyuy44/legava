@@ -138,9 +138,10 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
     // 使用 transaction 确保原子性（对应原项目 @Insert + vararg + REPLACE）
     await transaction(() async {
       if (rule != null) {
-        await into(
-          txtTocRules,
-        ).insert(_txtTocRuleToCompanion(rule), mode: InsertMode.insertOrReplace);
+        await into(txtTocRules).insert(
+          _txtTocRuleToCompanion(rule),
+          mode: InsertMode.insertOrReplace,
+        );
       }
 
       if (ruleList != null && ruleList.isNotEmpty) {
@@ -172,9 +173,12 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (ruleList != null && ruleList.isNotEmpty) {
-        for (final item in ruleList) {
-          await update(txtTocRules).replace(_txtTocRuleToCompanion(item));
-        }
+        // 批量提交，避免每条规则一次独立的 UPDATE 往返
+        await batch((b) {
+          for (final item in ruleList) {
+            b.replace(txtTocRules, _txtTocRuleToCompanion(item));
+          }
+        });
       }
     });
   }
@@ -196,9 +200,9 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (ruleList != null && ruleList.isNotEmpty) {
-        for (final item in ruleList) {
-          await (delete(txtTocRules)..where((t) => t.id.equals(item.id))).go();
-        }
+        // 单条 id IN (...) 删除，替代循环里逐条 delete
+        final ids = ruleList.map((item) => item.id).toList(growable: false);
+        await (delete(txtTocRules)..where((t) => t.id.isIn(ids))).go();
       }
     });
   }

@@ -10,11 +10,13 @@ dependencies:
   # ==================== Flutter SDK ====================
   flutter:
     sdk: flutter
-  cupertino_icons: ^1.0.9 # iOS风格图标
 
   # ==================== 状态管理 ====================
   flutter_riverpod: ^3.4.2 # Riverpod状态管理
   riverpod_annotation: ^4.0.6 # Riverpod注解
+  # 现状：69 个 provider 全部手写，注解尚未实际使用。
+  # 保留理由：这是待推进的改造项（迁移后可获得 autoDispose 与更少的样板代码），
+  # 属于「计划使用」而非「无用依赖」，不应按未引用清理。
 
   # ==================== 路由管理 ====================
   go_router: ^17.5.0 # 声明式路由（支持 deep links）
@@ -28,16 +30,18 @@ dependencies:
   # Drift - 类型安全的 SQLite ORM（跨平台支持更好）
   drift: ^2.34.3 # 类型安全的数据库层
   drift_flutter: ^0.3.1
-  sqlite3_flutter_libs: ^0.6.0+eol # SQLite 原生库（移动端）
-  sqlite3: ^3.5.2 # SQLite FFI（桌面端）
+  sqlite3_flutter_libs: ^0.6.0+eol # SQLite 原生库
+  # 虽无 import 'package:sqlite3/...'，但 NativeDatabase 在桌面端依赖它的 FFI 绑定。
+  # 项目含 windows/linux/macos 平台目录，且 app_database.dart 对桌面端做了路径分支，
+  # 属于平台能力依赖，必须显式声明。
+  sqlite3: ^3.5.2 # SQLite FFI
 
   # ==================== 网络请求 ====================
   shelf: ^1.4.2
   shelf_multipart: ^2.0.1 # multipart/form-data 支持（文件上传）
   dio: ^5.11.0 # HTTP客户端
   http: ^1.6.0 # HTTP基础库（兼容旧代码）
-  cookie_jar: ^4.0.9 # Cookie管理（dio_cookie_manager 的底层依赖）
-  dio_cookie_manager: ^3.5.0 # Dio Cookie管理器
+  cookie_jar: ^4.0.9 # Cookie管理（helpers/http/cookie_jar_wrapper.dart 使用）
   socks5_proxy: ^2.1.1 # SOCKS5 代理支持
 
   # ==================== WebView ====================
@@ -47,9 +51,6 @@ dependencies:
   # HTML/XML
   html: ^0.15.6 # HTML解析
   xml: ^7.0.1 # XML解析（XPath 3.1 需要 7.x；webdav_client_plus 2.0.0 亦依赖 ^7.0.1）
-
-  # RSS/Atom
-  rss_dart: ^1.0.14 # RSS/Atom解析器（推荐）
 
   # JSON
   json_annotation: ^4.12.0 # JSON注解
@@ -68,7 +69,6 @@ dependencies:
   android_intent_plus: ^6.1.0
   home_widget: ^0.9.3 # iOS/Android 桌面小组件和快捷方式
   quick_actions: ^1.1.0 # 主屏幕快捷方式
-  flutter_context_menu: ^0.4.2 # 上下文菜单（备用）
   open_file: ^4.0.0 # 打开文件（跨平台文件查看器）
   mime: ^2.0.0 # MIME 类型检测
 
@@ -78,9 +78,10 @@ dependencies:
 
   # ==================== UI组件 ====================
   # 基础组件
-  flutter_slidable: ^4.0.3 # 滑动操作
-  shimmer: ^4.0.0 # 骨架屏加载
   flutter_colorpicker: ^1.1.0 # 颜色选择器
+  # 骨架屏目前尚未落地（全仓库 0 处使用，也没有替代实现），属于待实现的加载态优化。
+  # 保留依赖，待接入书架/发现页等列表的加载占位。
+  shimmer: ^4.0.0 # 骨架屏加载
 
   # 图片
   cached_network_image: ^3.4.1 # 网络图片缓存
@@ -88,11 +89,7 @@ dependencies:
   image: ^4.9.2 # 图片处理
   flutter_svg: ^2.3.0 # SVG 渲染（对应原项目 com.caverock.androidsvg）
 
-  # 多选组件
-  flutter_multi_select_items: ^0.4.3 # 多选列表（替代 multi_select_flutter，更轻量现代）
-
   # ==================== 工具类 ====================
-  uuid: ^4.6.0 # UUID生成
   intl: ^0.20.3 # 国际化/日期格式化
   collection: ^1.19.1 # 集合工具
   characters: ^1.4.1 # Unicode 字符处理（文本选择边界检测）
@@ -120,9 +117,10 @@ dependencies:
   screen_brightness: ^2.1.11 # 屏幕亮度调节（跨平台）
 
   # ==================== 日志与异常监控 ====================
-  talker: ^5.1.20 # 高级日志和异常处理（核心包）
+  # 说明：talker 核心包不再单独声明，由 talker_flutter 传递依赖引入（无直接 import）。
+  # 说明：talker_dio_logger 已移除 —— 见 http_helper.dart 注释，其 useConsoleLogs
+  #       会在每次请求输出日志，调试期 HTTP 详情已由 Debug.log 调试面板承担。
   talker_flutter: ^5.1.20 # Flutter 扩展（UI展示、彩色日志）
-  talker_dio_logger: ^5.1.20 # Dio HTTP 日志拦截器
   talker_riverpod_logger: ^5.1.20 # Riverpod 状态管理日志
 
   # ==================== 应用图标管理 ====================
@@ -139,7 +137,6 @@ dependencies:
   # 音频播放
   just_audio: ^0.10.6 # 音频播放器
   audio_service: ^0.18.19 # 后台音频服务（媒体按钮支持）
-  just_audio_background: ^0.0.1-beta.17 # just_audio 后台播放支持
   audio_session: ^0.2.4 # 音频会话管理
 
   # 视频/音频播放（全平台）
@@ -163,7 +160,6 @@ dependencies:
 
   # ==================== 通知 ====================
   flutter_local_notifications: ^22.3.0 # 本地通知
-  timezone: ^0.11.1 # 时区支持
   toastification: ^3.2.0 # Toast提示（全平台支持）
 
   # ==================== 扫码/二维码 ====================
@@ -173,6 +169,29 @@ dependencies:
   # ==================== 远程同步 ====================
   webdav_client_plus: ^2.0.0 # WebDAV客户端（流式上传/下载、进度回调、ACL/Locking 等完整协议支持）
 
+# ==================== 已评估并移除的依赖（勿重复引入）====================
+#
+# 以下依赖此前在 dependencies 中声明但零引用，经逐项核对**功能已被现有实现覆盖
+# 或项目并不需要**后移除。若要重新引入，请先确认下面的前提已不成立。
+#
+# cupertino_icons          全仓库 0 处 CupertinoIcons，图标统一使用 Material Icons。
+# dio_cookie_manager       已由自定义拦截器替代（helpers/http/http_cookie_interceptor.dart）。
+#                          原因见 http_helper.dart：该包在 onResponse 中调用
+#                          saveFromResponse，遇到 Expires=session 这类非法日期会抛
+#                          HttpException，中断整个响应链。cookie_jar 仍在直接使用。
+# rss_dart                 RSS 解析为 models/rss/ 下基于 xml 的自研实现（388 行）。
+#                          该库按固定结构解析，无法支持 rss_parser_by_rule.dart 所需的
+#                          「书源规则驱动」解析模式。
+# uuid                     业务代码无生成 UUID 的需求；js_extensions 中的自研 uuid()
+#                          仅用于向 JS 书源暴露 API（对齐原项目 JsExtensions）。
+# just_audio_background    后台播放已采用 audio_service + audio_session（59 处引用），
+#                          与 just_audio_background 是互斥的两套方案。
+# timezone                 全仓库无 zonedSchedule / TZDateTime，即无定时通知需求。
+# flutter_slidable         滑动操作由 Flutter 内置 Dismissible 实现（28 处）。
+# flutter_multi_select_items 多选由内置 Checkbox（114 处）+ 自研 MultiSelect 实现。
+# flutter_context_menu     长按菜单由内置 showMenu 实现。
+# =========================================================================
+
 dependency_overrides:
   xml: ^7.0.1 # 强制升级 xml 至 7.x，获取 XPath 3.1 支持（epub_plus 声明 ^6.4.0，实际用到的 API 在 7.x 全部兼容）
 
@@ -180,6 +199,9 @@ dev_dependencies:
   # ==================== 测试 ====================
   flutter_test:
     sdk: flutter # Flutter测试框架
+  # test/ 下直接 import 'package:test/test.dart'，需显式声明，
+  # 否则 analyzer 报 depend_on_referenced_packages。
+  test: ^1.25.0 # 单元测试基础库
   mocktail: ^1.0.2 # Mock测试库
 
   # ==================== 代码质量 ====================
@@ -188,7 +210,7 @@ dev_dependencies:
   # ==================== 代码生成 ====================
   build_runner: ^2.16.0 # 代码生成器
   json_serializable: ^6.14.1 # JSON序列化生成
-  riverpod_generator: ^4.0.8 # Riverpod代码生成
+  riverpod_generator: ^4.0.8 # Riverpod代码生成（与 riverpod_annotation 配套，见上方状态管理说明）
   drift_dev: ^2.34.5 # Drift 代码生成器
 
 flutter:

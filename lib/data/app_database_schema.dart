@@ -13,7 +13,16 @@ part 'app_database_schema.g.dart';
 // ==================== 1. Books Table ====================
 
 /// 书籍表 - 存储用户添加的书籍信息
-@TableIndex(name: 'index_books_name_author', columns: {#name, #author}, unique: true)
+@TableIndex(
+  name: 'index_books_name_author',
+  columns: {#name, #author},
+  unique: true,
+)
+// 书架几乎所有列表查询都以 durChapterTime 降序排序（book_dao 中 15+ 处），
+// 无索引时每次加载书架都要对全表做一次 filesort。
+@TableIndex(name: 'index_books_dur_chapter_time', columns: {#durChapterTime})
+// 按书源维度查询/更新书籍（book_dao.getBookByNameAndOrigin 等）
+@TableIndex(name: 'index_books_origin', columns: {#origin})
 class Books extends Table {
   TextColumn get bookUrl => text()(); // 书籍 URL（主键）
   TextColumn get tocUrl => text().withDefault(const Constant(''))(); // 目录 URL
@@ -130,7 +139,11 @@ class BookSources extends Table {
 
 /// 章节表
 @TableIndex(name: 'index_chapters_bookUrl', columns: {#bookUrl})
-@TableIndex(name: 'index_chapters_bookUrl_index', columns: {#bookUrl, #index}, unique: true)
+@TableIndex(
+  name: 'index_chapters_bookUrl_index',
+  columns: {#bookUrl, #index},
+  unique: true,
+)
 class Chapters extends Table {
   TextColumn get url => text()(); // 章节 URL
   TextColumn get title => text()(); // 章节标题
@@ -183,8 +196,14 @@ class ReplaceRules extends Table {
 // ==================== 6. Search Books Table ====================
 
 /// 搜索书籍表
-@TableIndex(name: 'index_search_books_bookUrl', columns: {#bookUrl}, unique: true)
+@TableIndex(
+  name: 'index_search_books_bookUrl',
+  columns: {#bookUrl},
+  unique: true,
+)
 @TableIndex(name: 'index_search_books_origin', columns: {#origin})
+// 搜索结果按「书名 + 作者」去重/查询（search_book_dao 中 4 处）
+@TableIndex(name: 'index_search_books_name_author', columns: {#name, #author})
 class SearchBooks extends Table {
   TextColumn get bookUrl => text()(); // 书籍 URL（主键）
   TextColumn get origin => text()(); // 来源（外键）
@@ -296,7 +315,10 @@ class RssSources extends Table {
 // ==================== 10. Bookmarks Table ====================
 
 /// 书签表
-@TableIndex(name: 'index_bookmarks_bookName_bookAuthor', columns: {#bookName, #bookAuthor})
+@TableIndex(
+  name: 'index_bookmarks_bookName_bookAuthor',
+  columns: {#bookName, #bookAuthor},
+)
 class Bookmarks extends Table {
   IntColumn get time => integer()(); // 时间（主键）
   TextColumn get bookName => text()(); // 书名
@@ -317,6 +339,12 @@ class Bookmarks extends Table {
 ///
 /// 表名使用 camelCase（rssArticles）与原项目 Android 保持一致
 /// 对应原项目: @Entity(tableName = "rssArticles")
+// 文章列表主查询：WHERE origin = ? AND sort = ? ORDER BY `order` DESC
+// 主键是 (origin, link)，只能覆盖 origin 前缀，sort 与排序仍需额外索引。
+@TableIndex(
+  name: 'index_rss_articles_origin_sort_order',
+  columns: {#origin, #sort, #order},
+)
 class RssArticles extends Table {
   @override
   String get tableName => 'rssArticles';
@@ -363,6 +391,11 @@ class RssReadRecords extends Table {
 ///
 /// 表名使用 camelCase（rssStars）与原项目 Android 保持一致
 /// 对应原项目: @Entity(tableName = "rssStars")
+// 收藏列表主查询：WHERE `group` = ? ORDER BY star_time DESC
+@TableIndex(
+  name: 'index_rss_stars_group_star_time',
+  columns: {#group, #starTime},
+)
 class RssStars extends Table {
   @override
   String get tableName => 'rssStars';
@@ -401,6 +434,9 @@ class TxtTocRules extends Table {
 // ==================== 15. Read Records Table ====================
 
 /// 阅读记录表
+// 按书名统计阅读时长：SELECT SUM(read_time) FROM read_records WHERE book_name = ?
+// 主键是 (device_id, book_name)，单独按 book_name 查询无法走主键索引。
+@TableIndex(name: 'index_read_records_book_name', columns: {#bookName})
 class ReadRecords extends Table {
   TextColumn get deviceId => text()(); // 设备 ID
   TextColumn get bookName => text()(); // 书名
@@ -539,7 +575,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 77;
+  int get schemaVersion => 78;
 
   @override
   MigrationStrategy get migration {
@@ -565,34 +601,47 @@ class AppDatabase extends _$AppDatabase {
         ''');
 
         // 脏数据清理（对应原项目 AppDatabase.kt Line 207-221）
-        // 清理 loginUi 字段中字符串 'null' 的脏数据
-        await customStatement(
-          "UPDATE book_sources SET login_ui = NULL WHERE login_ui = 'null'",
-        );
-        await customStatement(
-          "UPDATE rssSources SET login_ui = NULL WHERE login_ui = 'null'",
-        );
-        await customStatement(
-          "UPDATE http_t_t_s SET login_ui = NULL WHERE login_ui = 'null'",
-        );
-        // 清理 httpTTS 中 concurrent_rate 为 NULL 的脏数据
-        await customStatement(
-          "UPDATE http_t_t_s SET concurrent_rate = '0' WHERE concurrent_rate IS NULL",
-        );
+        // 这 4 条是无 WHERE 索引可用的全表 UPDATE，书源量级上千时每次开库都有可感知开销。
+        // 脏数据只可能来自「旧版本写入」或「导入旧备份」，因此仅在建库/升级后执行一次。
+        if (details.wasCreated || details.hadUpgrade) {
+          await customStatement(
+            "UPDATE book_sources SET login_ui = NULL WHERE login_ui = 'null'",
+          );
+          await customStatement(
+            "UPDATE rssSources SET login_ui = NULL WHERE login_ui = 'null'",
+          );
+          await customStatement(
+            "UPDATE http_t_t_s SET login_ui = NULL WHERE login_ui = 'null'",
+          );
+          await customStatement(
+            "UPDATE http_t_t_s SET concurrent_rate = '0' WHERE concurrent_rate IS NULL",
+          );
+        }
 
         // keyboardAssists 默认数据插入（对应原项目 AppDatabase.kt Line 222-238）
-        // 检查 keyboardAssists 表是否为空，若为空则插入默认数据
+        // 表为空才插入，因此只有首次安装（或用户清空后）才会走到写入分支。
         final keyboardAssistsCount = await customSelect(
           'SELECT COUNT(*) AS count FROM keyboard_assists',
         ).getSingle();
         if (keyboardAssistsCount.data['count'] == 0) {
           final defaultKeyboardAssists = await DefaultData.keyboardAssists;
-          for (final assist in defaultKeyboardAssists) {
-            await customStatement(
-              'INSERT OR REPLACE INTO keyboard_assists (type, key, value, serial_no) VALUES (?, ?, ?, ?)',
-              [assist.type, assist.key, assist.value, assist.serialNo],
+          // 单条循环会为每行产生一次 isolate 往返，改为单事务批量写入。
+          await batch((batch) {
+            batch.insertAll(
+              keyboardAssists,
+              defaultKeyboardAssists
+                  .map(
+                    (a) => KeyboardAssistsCompanion.insert(
+                      type: Value(a.type),
+                      key: Value(a.key),
+                      value: Value(a.value),
+                      serialNo: Value(a.serialNo),
+                    ),
+                  )
+                  .toList(growable: false),
+              mode: InsertMode.insertOrReplace,
             );
-          }
+          });
         }
       },
     );

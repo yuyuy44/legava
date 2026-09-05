@@ -23,7 +23,8 @@ import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/helpers/default_data.dart';
 import 'package:legava_flutter/helpers/storage/backup.dart';
 import 'package:legava_flutter/services/http_read_aloud_service.dart';
-import 'package:legava_flutter/services/base_read_aloud_service.dart' show ReadAloudStatus;
+import 'package:legava_flutter/services/base_read_aloud_service.dart'
+    show ReadAloudStatus;
 import 'package:legava_flutter/services/tts_read_aloud_service.dart';
 import 'package:legava_flutter/ui/about/app_log_dialog.dart';
 import 'package:legava_flutter/ui/association/import_book_source_dialog.dart';
@@ -157,8 +158,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
       // Windows 上 Alt-Tab 切换窗口通常只触发 inactive，不触发 paused/hidden
       // 因此将 inactive 也作为后台标志，确保切回窗口时能触发剪贴板检查
       _hasBeenBackgrounded = true;
-    } else if (state == AppLifecycleState.resumed &&
-        _hasBeenBackgrounded) {
+    } else if (state == AppLifecycleState.resumed && _hasBeenBackgrounded) {
       // 应用从后台回到前台，检查剪贴板
       _checkClipboardForImport();
     }
@@ -213,7 +213,9 @@ class _MainActivityState extends ConsumerState<MainActivity>
         context: context,
         builder: (context) => AlertDialog(
           title: Text('import_prompt'.getString(context)),
-          content: Text(AppI18n.tFormat('clipboard_import_url_prompt_arg', [url])),
+          content: Text(
+            AppI18n.tFormat('clipboard_import_url_prompt_arg', [url]),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
@@ -348,7 +350,9 @@ class _MainActivityState extends ConsumerState<MainActivity>
         await _importReadConfigFromClipboard(url);
         return;
       default:
-        _showClipboardImportMessage(AppI18n.tFormat('import_type_unrecognized_arg', [type]));
+        _showClipboardImportMessage(
+          AppI18n.tFormat('import_type_unrecognized_arg', [type]),
+        );
         return;
     }
 
@@ -567,9 +571,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
       // 首次打开应用，显示帮助（对应原项目 appHelp.md）
       String helpText;
       try {
-        helpText = await rootBundle.loadString(
-          'assets/web/help/md/appHelp.md',
-        );
+        helpText = await rootBundle.loadString('assets/web/help/md/appHelp.md');
       } catch (e) {
         helpText = AppI18n.t('welcome_to_reading_app');
       }
@@ -705,9 +707,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
                 selectable: true,
                 styleSheet: MarkdownStyleSheet.fromTheme(
                   Theme.of(context),
-                ).copyWith(
-                  p: const TextStyle(fontFamily: 'monospace'),
-                ),
+                ).copyWith(p: const TextStyle(fontFamily: 'monospace')),
               ),
             ),
           ),
@@ -782,7 +782,9 @@ class _MainActivityState extends ConsumerState<MainActivity>
           context: context,
           builder: (context) => AlertDialog(
             title: Text('restore'.getString(context)),
-            content: Text('webdav_after_local_restore_confirm'.getString(context)),
+            content: Text(
+              'webdav_after_local_restore_confirm'.getString(context),
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
@@ -791,11 +793,8 @@ class _MainActivityState extends ConsumerState<MainActivity>
               TextButton(
                 onPressed: () {
                   Navigator.of(context).pop();
-                  final name =
-                      lastBackupFile['name'] as String? ?? '';
-                  ref
-                      .read(mainViewModelProvider.notifier)
-                      .restoreWebDav(name);
+                  final name = lastBackupFile['name'] as String? ?? '';
+                  ref.read(mainViewModelProvider.notifier).restoreWebDav(name);
                 },
                 child: Text('confirm'.getString(context)),
               ),
@@ -935,7 +934,12 @@ class _MainActivityState extends ConsumerState<MainActivity>
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(mainViewModelProvider);
+    // 本页只用到 upBooksCount（底部角标）。
+    // 原先 watch 整个 mainViewModelProvider，任何状态变更都会重建
+    // PageView 及其 4 个子页面；改为 select 后只有角标数字变化才重建。
+    final upBooksCount = ref.watch(
+      mainViewModelProvider.select((s) => s.upBooksCount),
+    );
     final tabs = _visibleTabs;
     final pages = _visiblePages;
 
@@ -958,7 +962,9 @@ class _MainActivityState extends ConsumerState<MainActivity>
         body: PageView(
           controller: _pageController,
           physics: const NeverScrollableScrollPhysics(),
-          children: pages.map((page) => _KeepAliveWrapper(child: page)).toList(),
+          children: pages
+              .map((page) => _KeepAliveWrapper(child: page))
+              .toList(),
         ),
         // 对应原项目 ThemeBottomNavigationVIew（继承 BottomNavigationView, Material 2）
         // 原项目特性：
@@ -970,7 +976,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
         //   - InkWell 确保覆盖整个 item 区域（矩形，非圆角矩形）
         //   - hoverColor/splashColor 对应原项目 selector_image.xml
         //   - 选中图标=accentColor, 默认图标=secondaryTextColor
-        bottomNavigationBar: _buildBottomNav(tabs, state),
+        bottomNavigationBar: _buildBottomNav(tabs, upBooksCount),
       ),
     );
   }
@@ -985,14 +991,16 @@ class _MainActivityState extends ConsumerState<MainActivity>
   ///
   /// Flutter 适配：自定义实现，使用 InkWell 确保覆盖整个区域
   /// 不使用 NavigationBar (M3) 因为其 overlayColor 为圆角矩形
-  Widget _buildBottomNav(List<MainTab> tabs, MainState state) {
+  Widget _buildBottomNav(List<MainTab> tabs, int upBooksCount) {
     final theme = Theme.of(context);
-    final bottomBg = theme.bottomNavigationBarTheme.backgroundColor ??
+    final bottomBg =
+        theme.bottomNavigationBarTheme.backgroundColor ??
         theme.colorScheme.surface;
     final accentColor = Color(ThemeConfig.getAccentColor());
     final isBottomBgLight = ColorUtils.isColorLight(bottomBg);
-    final secondaryTextColor =
-        ColorUtils.getSecondaryTextColor(isBottomBgLight);
+    final secondaryTextColor = ColorUtils.getSecondaryTextColor(
+      isBottomBgLight,
+    );
 
     // EInk 模式：白色背景 + 顶部边框（对应原项目 bg_eink_border_top）
     final bgColor = AppConfig.instance.isEInkMode ? Colors.white : bottomBg;
@@ -1016,14 +1024,13 @@ class _MainActivityState extends ConsumerState<MainActivity>
               children: List.generate(tabs.length, (index) {
                 final tab = tabs[index];
                 final isSelected = index == _currentIndex;
-                final iconColor =
-                    isSelected ? accentColor : secondaryTextColor;
+                final iconColor = isSelected ? accentColor : secondaryTextColor;
 
                 Widget iconWidget = Icon(tab.icon, color: iconColor);
                 // 书架 Tab 显示更新数量角标（对应原项目 BadgeView）
-                if (tab == MainTab.bookshelf && state.upBooksCount > 0) {
+                if (tab == MainTab.bookshelf && upBooksCount > 0) {
                   iconWidget = Badge(
-                    label: Text('${state.upBooksCount}'),
+                    label: Text('$upBooksCount'),
                     child: Icon(tab.icon, color: iconColor),
                   );
                 }

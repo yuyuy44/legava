@@ -1,7 +1,10 @@
 import 'package:test/test.dart';
 import 'package:legava_flutter/utils/time_utils.dart';
+import '../helpers/i18n_test_helper.dart';
 
 void main() {
+  setUpAll(initTestI18n);
+
   group('TimeUtils', () {
     group('formatTimestamp', () {
       test('formats known timestamp', () {

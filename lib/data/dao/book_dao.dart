@@ -113,8 +113,9 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     if (bookUrls.isEmpty) {
       return [];
     }
-    final rows =
-        await (select(books)..where((t) => t.bookUrl.isIn(bookUrls))).get();
+    final rows = await (select(
+      books,
+    )..where((t) => t.bookUrl.isIn(bookUrls))).get();
     return rows.map((row) => _mapToBook(row)).toList();
   }
 
@@ -145,10 +146,9 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
 
   /// 直接插入单本书籍（不使用 transaction 包裹，避免死锁）
   Future<void> insertBookDirect(b.Book book) async {
-    await into(books).insert(
-      _bookToCompanion(book),
-      mode: InsertMode.insertOrReplace,
-    );
+    await into(
+      books,
+    ).insert(_bookToCompanion(book), mode: InsertMode.insertOrReplace);
   }
 
   /// 直接更新单本书籍（不使用 transaction 包裹，避免死锁）
@@ -205,9 +205,10 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
 
       if (booksList != null && booksList.isNotEmpty) {
         // 级联删除章节（drift 未定义外键约束，需手动级联）
-        for (final item in booksList) {
-          await BookChapterDao(attachedDatabase).deleteByBook(item.bookUrl);
-        }
+        // 一次性按 bookUrl IN (...) 删除，避免 N 次独立 SQL
+        await BookChapterDao(attachedDatabase).deleteByBooks(
+          booksList.map((item) => item.bookUrl).toList(growable: false),
+        );
         await batch((b) {
           for (final item in booksList) {
             b.delete(books, _bookToCompanion(item));
@@ -322,27 +323,29 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
 
   /// 获取本地书籍（一次性查询）
   Future<List<b.Book>> _getLocalBooks() async {
-    final rows = await (select(books)
-          ..where(
-            (t) => t.type
-                .bitwiseAnd(Constant(BookType.local))
-                .isBiggerThanValue(0),
-          )
-          ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
-        .get();
+    final rows =
+        await (select(books)
+              ..where(
+                (t) => t.type
+                    .bitwiseAnd(Constant(BookType.local))
+                    .isBiggerThanValue(0),
+              )
+              ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
+            .get();
     return rows.map((row) => _mapToBook(row)).toList();
   }
 
   /// 获取音频书籍（一次性查询）
   Future<List<b.Book>> _getAudioBooks() async {
-    final rows = await (select(books)
-          ..where(
-            (t) => t.type
-                .bitwiseAnd(Constant(BookType.audio))
-                .isBiggerThanValue(0),
-          )
-          ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
-        .get();
+    final rows =
+        await (select(books)
+              ..where(
+                (t) => t.type
+                    .bitwiseAnd(Constant(BookType.audio))
+                    .isBiggerThanValue(0),
+              )
+              ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
+            .get();
     return rows.map((row) => _mapToBook(row)).toList();
   }
 
@@ -382,14 +385,15 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
 
   /// 获取更新错误书籍（一次性查询）
   Future<List<b.Book>> _getUpdateErrorBooks() async {
-    final rows = await (select(books)
-          ..where(
-            (t) => t.type
-                .bitwiseAnd(Constant(BookType.updateError))
-                .isBiggerThanValue(0),
-          )
-          ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
-        .get();
+    final rows =
+        await (select(books)
+              ..where(
+                (t) => t.type
+                    .bitwiseAnd(Constant(BookType.updateError))
+                    .isBiggerThanValue(0),
+              )
+              ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
+            .get();
     return rows.map((row) => _mapToBook(row)).toList();
   }
 
@@ -821,21 +825,18 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       // delete from books where type & ${BookType.notShelf} > 0
       final notShelfQuery = selectOnly(books)
         ..addColumns([books.bookUrl])
-        ..where(books.type
-            .bitwiseAnd(Constant(BookType.notShelf))
-            .isBiggerThanValue(0));
+        ..where(
+          books.type
+              .bitwiseAnd(Constant(BookType.notShelf))
+              .isBiggerThanValue(0),
+        );
       final notShelfBookUrls = await notShelfQuery.map((row) {
         final val = row.read(books.bookUrl);
         return val is String ? val : '';
       }).get();
 
       // 级联删除章节（drift 未定义外键约束，需手动级联）
-      final chapterDao = BookChapterDao(attachedDatabase);
-      for (final bookUrl in notShelfBookUrls) {
-        if (bookUrl.isNotEmpty) {
-          await chapterDao.deleteByBook(bookUrl);
-        }
-      }
+      await BookChapterDao(attachedDatabase).deleteByBooks(notShelfBookUrls);
 
       // 删除书籍
       await (delete(books)..where(

@@ -136,32 +136,34 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       await Backup.backupLocked(path: path);
 
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.t('local_backup_success'))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('local_backup_success'))),
+        );
       }
 
       // 2. 尝试 WebDav 备份（对应原项目 Backup.backup 中的 AppWebDav.backUpWebDav）
       try {
         await AppWebDav().backup();
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.t('webdav_backup_success'))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(AppI18n.t('webdav_backup_success'))),
+          );
         }
       } catch (e) {
         // WebDav 备份失败不影响本地备份（对应原项目 try-catch 包裹）
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('webdav_backup_failed_arg', [e]))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(AppI18n.tFormat('webdav_backup_failed_arg', [e])),
+            ),
+          );
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('backup_failed_arg', [e]))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.tFormat('backup_failed_arg', [e]))),
+        );
       }
     } finally {
       if (mounted) {
@@ -234,7 +236,9 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
           context: context,
           builder: (dialogContext) => AlertDialog(
             title: Text('restore'.getString(context)),
-            content: Text(AppI18n.tFormat('webdav_error_restore_from_local_arg', [e])),
+            content: Text(
+              AppI18n.tFormat('webdav_error_restore_from_local_arg', [e]),
+            ),
             actions: [
               // cancelButton（对应原项目 cancelButton()，android.R.string.cancel = "取消"）
               TextButton(
@@ -283,9 +287,9 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('restore_failed_arg', [e]))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(AppI18n.tFormat('restore_failed_arg', [e]))),
+          );
         }
       } finally {
         if (mounted) {
@@ -321,9 +325,9 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e]))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e]))),
+          );
         }
       } finally {
         if (mounted) {
@@ -344,31 +348,37 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
     required ValueChanged<String> onSave,
   }) async {
     final controller = TextEditingController(text: currentValue);
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: controller,
-          obscureText: obscureText,
-          decoration: InputDecoration(hintText: hint),
+    String? result;
+    try {
+      result = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(title),
+          content: TextField(
+            controller: controller,
+            obscureText: obscureText,
+            decoration: InputDecoration(hintText: hint),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text('cancel'.getString(context)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, controller.text),
+              child: Text('confirm'.getString(context)),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text('cancel'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      controller.dispose();
+    }
 
-    if (result != null && mounted) {
+    final value = result;
+    if (value != null && mounted) {
       setState(() {
-        onSave(result);
+        onSave(value);
       });
       // 保存后重新初始化 WebDav 连接（对应原项目 BackupConfigFragment.kt Line 182-185）
       try {
@@ -376,7 +386,11 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppI18n.tFormat('webdav_config_update_failed_arg', [e]))),
+            SnackBar(
+              content: Text(
+                AppI18n.tFormat('webdav_config_update_failed_arg', [e]),
+              ),
+            ),
           );
         }
       }
@@ -441,184 +455,202 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
     return _isLoading
         ? const Center(child: CircularProgressIndicator())
         : ListView(
-              children: [
-                // ==================== WebDav 设置区域（对应原项目 XML Line 5-63）====================
-                // WebDav URL（对应原项目 XML Line 12-16 EditTextPreference）
-                ListTile(
-                  title: Text('web_dav_url'.getString(context)),
-                  subtitle: Text(_webDavUrl.isEmpty ? 'web_dav_url_s'.getString(context) : _webDavUrl),
-                  onTap: () => _editWebDavField(
-                    title: 'web_dav_url'.getString(context),
-                    currentValue: _webDavUrl,
-                    hint: 'https://dav.jianguoyun.com/dav/',
-                    onSave: (value) {
-                      _webDavUrl = value;
-                      AppConfig.instance.webDavUrl = value;
-                    },
-                  ),
+            children: [
+              // ==================== WebDav 设置区域（对应原项目 XML Line 5-63）====================
+              // WebDav URL（对应原项目 XML Line 12-16 EditTextPreference）
+              ListTile(
+                title: Text('web_dav_url'.getString(context)),
+                subtitle: Text(
+                  _webDavUrl.isEmpty
+                      ? 'web_dav_url_s'.getString(context)
+                      : _webDavUrl,
                 ),
-
-                // WebDav 账号（对应原项目 XML Line 18-22 EditTextPreference）
-                ListTile(
-                  title: Text('web_dav_account'.getString(context)),
-                  subtitle: Text(_webDavAccount.isEmpty ? 'web_dav_account_s'.getString(context) : _webDavAccount),
-                  onTap: () => _editWebDavField(
-                    title: 'web_dav_account'.getString(context),
-                    currentValue: _webDavAccount,
-                    hint: 'please_input_account'.getString(context),
-                    onSave: (value) {
-                      _webDavAccount = value;
-                      AppConfig.instance.webDavAccount = value;
-                    },
-                  ),
-                ),
-
-                // WebDav 密码（对应原项目 XML Line 24-28 EditTextPreference）
-                ListTile(
-                  title: Text('web_dav_pw'.getString(context)),
-                  subtitle: Text(_webDavPassword.isEmpty ? 'web_dav_pw_s'.getString(context) : '*' * _webDavPassword.length),
-                  onTap: () => _editWebDavField(
-                    title: 'web_dav_pw'.getString(context),
-                    currentValue: _webDavPassword,
-                    hint: 'please_input_password'.getString(context),
-                    obscureText: true,
-                    onSave: (value) {
-                      _webDavPassword = value;
-                      AppConfig.instance.webDavPassword = value;
-                    },
-                  ),
-                ),
-
-                // WebDav 子目录（对应原项目 XML Line 30-35 EditTextPreference）
-                ListTile(
-                  title: Text('sub_dir'.getString(context)),
-                  subtitle: Text(_webDavDir.isEmpty ? 'legado' : _webDavDir),
-                  onTap: () => _editWebDavField(
-                    title: 'sub_dir'.getString(context),
-                    currentValue: _webDavDir,
-                    hint: 'legado',
-                    onSave: (value) {
-                      _webDavDir = value.isEmpty ? 'legado' : value;
-                      AppConfig.instance.webDavDir = _webDavDir;
-                    },
-                  ),
-                ),
-
-                // 设备名称（对应原项目 XML Line 37-42 EditTextPreference）
-                ListTile(
-                  title: Text('webdav_device_name'.getString(context)),
-                  subtitle: Text(_webDavDeviceName.isEmpty ? '' : _webDavDeviceName),
-                  onTap: () => _editWebDavField(
-                    title: 'webdav_device_name'.getString(context),
-                    currentValue: _webDavDeviceName,
-                    hint: 'for_backup_file_name'.getString(context),
-                    onSave: (value) {
-                      _webDavDeviceName = value;
-                      AppConfig.instance.webDavDeviceName = value;
-                    },
-                  ),
-                ),
-
-                // 同步阅读进度（对应原项目 XML Line 44-51）
-                SwitchListTile(
-                  title: Text('sync_book_progress_t'.getString(context)),
-                  subtitle: Text('sync_book_progress_s'.getString(context)),
-                  value: _syncBookProgress,
-                  onChanged: (value) {
-                    setState(() {
-                      _syncBookProgress = value;
-                      AppConfig.instance.syncBookProgress = value;
-                    });
+                onTap: () => _editWebDavField(
+                  title: 'web_dav_url'.getString(context),
+                  currentValue: _webDavUrl,
+                  hint: 'https://dav.jianguoyun.com/dav/',
+                  onSave: (value) {
+                    _webDavUrl = value;
+                    AppConfig.instance.webDavUrl = value;
                   },
                 ),
+              ),
 
-                // 增强同步（对应原项目 XML Line 53-61）
-                SwitchListTile(
-                  title: Text('sync_book_progress_plus_t'.getString(context)),
-                  subtitle: Text('sync_book_progress_plus_s'.getString(context)),
-                  value: _syncBookProgressPlus,
-                  onChanged: _syncBookProgress
-                      ? (value) {
-                          setState(() {
-                            _syncBookProgressPlus = value;
-                            AppConfig.instance.syncBookProgressPlus = value;
-                          });
-                        }
-                      : null,
+              // WebDav 账号（对应原项目 XML Line 18-22 EditTextPreference）
+              ListTile(
+                title: Text('web_dav_account'.getString(context)),
+                subtitle: Text(
+                  _webDavAccount.isEmpty
+                      ? 'web_dav_account_s'.getString(context)
+                      : _webDavAccount,
                 ),
-
-                const Divider(),
-
-                // ==================== 备份与恢复区域（对应原项目 XML Line 65-117）====================
-                // 备份路径
-                ListTile(
-                  title: Text('backup_path'.getString(context)),
-                  subtitle: Text(_backupPath.isEmpty ? 'select_backup_path'.getString(context) : _backupPath),
-                  trailing: const Icon(Icons.folder_open),
-                  onTap: _selectBackupPath,
-                ),
-
-                // 备份（对应原项目 web_dav_backup，同时支持本地和 WebDav）
-                ListTile(
-                  title: Text('backup'.getString(context)),
-                  subtitle: Text('backup_summary'.getString(context)),
-                  trailing: const Icon(Icons.backup),
-                  onTap: _manualBackup,
-                ),
-
-                // 恢复（对应原项目 web_dav_restore，优先 WebDav 恢复，长按本地恢复）
-                ListTile(
-                  title: Text('restore'.getString(context)),
-                  subtitle: Text('restore_summary'.getString(context)),
-                  trailing: const Icon(Icons.restore),
-                  onTap: _webDavRestore,
-                  onLongPress: _restoreFromLocal,
-                ),
-
-                // 恢复忽略设置
-                ListTile(
-                  title: Text('restore_ignore'.getString(context)),
-                  subtitle: Text('restore_ignore_summary'.getString(context)),
-                  trailing: const Icon(Icons.settings),
-                  onTap: _showBackupIgnoreDialog,
-                ),
-
-                // 导入旧版本备份
-                ListTile(
-                  title: Text('menu_import_old_version'.getString(context)),
-                  subtitle: Text('import_old_summary'.getString(context)),
-                  trailing: const Icon(Icons.import_export),
-                  onTap: _importOldBackup,
-                ),
-
-                const Divider(),
-
-                // 仅保留最新备份（对应原项目 XML Line 101-106）
-                SwitchListTile(
-                  title: Text('only_latest_backup_t'.getString(context)),
-                  subtitle: Text('only_latest_backup_s'.getString(context)),
-                  value: _onlyLatestBackup,
-                  onChanged: (value) {
-                    setState(() {
-                      _onlyLatestBackup = value;
-                      AppConfig.instance.onlyLatestBackup = value;
-                    });
+                onTap: () => _editWebDavField(
+                  title: 'web_dav_account'.getString(context),
+                  currentValue: _webDavAccount,
+                  hint: 'please_input_account'.getString(context),
+                  onSave: (value) {
+                    _webDavAccount = value;
+                    AppConfig.instance.webDavAccount = value;
                   },
                 ),
+              ),
 
-                // 自动检查新备份（对应原项目 XML Line 108-115）
-                SwitchListTile(
-                  title: Text('auto_check_new_backup_t'.getString(context)),
-                  subtitle: Text('auto_check_new_backup_s'.getString(context)),
-                  value: _autoCheckNewBackup,
-                  onChanged: (value) {
-                    setState(() {
-                      _autoCheckNewBackup = value;
-                      AppConfig.instance.autoCheckNewBackup = value;
-                    });
+              // WebDav 密码（对应原项目 XML Line 24-28 EditTextPreference）
+              ListTile(
+                title: Text('web_dav_pw'.getString(context)),
+                subtitle: Text(
+                  _webDavPassword.isEmpty
+                      ? 'web_dav_pw_s'.getString(context)
+                      : '*' * _webDavPassword.length,
+                ),
+                onTap: () => _editWebDavField(
+                  title: 'web_dav_pw'.getString(context),
+                  currentValue: _webDavPassword,
+                  hint: 'please_input_password'.getString(context),
+                  obscureText: true,
+                  onSave: (value) {
+                    _webDavPassword = value;
+                    AppConfig.instance.webDavPassword = value;
                   },
                 ),
-              ],
-    );
+              ),
+
+              // WebDav 子目录（对应原项目 XML Line 30-35 EditTextPreference）
+              ListTile(
+                title: Text('sub_dir'.getString(context)),
+                subtitle: Text(_webDavDir.isEmpty ? 'legado' : _webDavDir),
+                onTap: () => _editWebDavField(
+                  title: 'sub_dir'.getString(context),
+                  currentValue: _webDavDir,
+                  hint: 'legado',
+                  onSave: (value) {
+                    _webDavDir = value.isEmpty ? 'legado' : value;
+                    AppConfig.instance.webDavDir = _webDavDir;
+                  },
+                ),
+              ),
+
+              // 设备名称（对应原项目 XML Line 37-42 EditTextPreference）
+              ListTile(
+                title: Text('webdav_device_name'.getString(context)),
+                subtitle: Text(
+                  _webDavDeviceName.isEmpty ? '' : _webDavDeviceName,
+                ),
+                onTap: () => _editWebDavField(
+                  title: 'webdav_device_name'.getString(context),
+                  currentValue: _webDavDeviceName,
+                  hint: 'for_backup_file_name'.getString(context),
+                  onSave: (value) {
+                    _webDavDeviceName = value;
+                    AppConfig.instance.webDavDeviceName = value;
+                  },
+                ),
+              ),
+
+              // 同步阅读进度（对应原项目 XML Line 44-51）
+              SwitchListTile(
+                title: Text('sync_book_progress_t'.getString(context)),
+                subtitle: Text('sync_book_progress_s'.getString(context)),
+                value: _syncBookProgress,
+                onChanged: (value) {
+                  setState(() {
+                    _syncBookProgress = value;
+                    AppConfig.instance.syncBookProgress = value;
+                  });
+                },
+              ),
+
+              // 增强同步（对应原项目 XML Line 53-61）
+              SwitchListTile(
+                title: Text('sync_book_progress_plus_t'.getString(context)),
+                subtitle: Text('sync_book_progress_plus_s'.getString(context)),
+                value: _syncBookProgressPlus,
+                onChanged: _syncBookProgress
+                    ? (value) {
+                        setState(() {
+                          _syncBookProgressPlus = value;
+                          AppConfig.instance.syncBookProgressPlus = value;
+                        });
+                      }
+                    : null,
+              ),
+
+              const Divider(),
+
+              // ==================== 备份与恢复区域（对应原项目 XML Line 65-117）====================
+              // 备份路径
+              ListTile(
+                title: Text('backup_path'.getString(context)),
+                subtitle: Text(
+                  _backupPath.isEmpty
+                      ? 'select_backup_path'.getString(context)
+                      : _backupPath,
+                ),
+                trailing: const Icon(Icons.folder_open),
+                onTap: _selectBackupPath,
+              ),
+
+              // 备份（对应原项目 web_dav_backup，同时支持本地和 WebDav）
+              ListTile(
+                title: Text('backup'.getString(context)),
+                subtitle: Text('backup_summary'.getString(context)),
+                trailing: const Icon(Icons.backup),
+                onTap: _manualBackup,
+              ),
+
+              // 恢复（对应原项目 web_dav_restore，优先 WebDav 恢复，长按本地恢复）
+              ListTile(
+                title: Text('restore'.getString(context)),
+                subtitle: Text('restore_summary'.getString(context)),
+                trailing: const Icon(Icons.restore),
+                onTap: _webDavRestore,
+                onLongPress: _restoreFromLocal,
+              ),
+
+              // 恢复忽略设置
+              ListTile(
+                title: Text('restore_ignore'.getString(context)),
+                subtitle: Text('restore_ignore_summary'.getString(context)),
+                trailing: const Icon(Icons.settings),
+                onTap: _showBackupIgnoreDialog,
+              ),
+
+              // 导入旧版本备份
+              ListTile(
+                title: Text('menu_import_old_version'.getString(context)),
+                subtitle: Text('import_old_summary'.getString(context)),
+                trailing: const Icon(Icons.import_export),
+                onTap: _importOldBackup,
+              ),
+
+              const Divider(),
+
+              // 仅保留最新备份（对应原项目 XML Line 101-106）
+              SwitchListTile(
+                title: Text('only_latest_backup_t'.getString(context)),
+                subtitle: Text('only_latest_backup_s'.getString(context)),
+                value: _onlyLatestBackup,
+                onChanged: (value) {
+                  setState(() {
+                    _onlyLatestBackup = value;
+                    AppConfig.instance.onlyLatestBackup = value;
+                  });
+                },
+              ),
+
+              // 自动检查新备份（对应原项目 XML Line 108-115）
+              SwitchListTile(
+                title: Text('auto_check_new_backup_t'.getString(context)),
+                subtitle: Text('auto_check_new_backup_s'.getString(context)),
+                value: _autoCheckNewBackup,
+                onChanged: (value) {
+                  setState(() {
+                    _autoCheckNewBackup = value;
+                    AppConfig.instance.autoCheckNewBackup = value;
+                  });
+                },
+              ),
+            ],
+          );
   }
 }

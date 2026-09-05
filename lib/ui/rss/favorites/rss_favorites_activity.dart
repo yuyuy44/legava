@@ -73,10 +73,12 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
       builder: (context) => AlertDialog(
         title: Text('draw'.getString(context)),
         content: Text(
-          'confirm_delete_with_name'.getString(context).replaceAll(
-            '%s',
-            '<${_groups[_tabController.index]}>${'group'.getString(context)}',
-          ),
+          'confirm_delete_with_name'
+              .getString(context)
+              .replaceAll(
+                '%s',
+                '<${_groups[_tabController.index]}>${'group'.getString(context)}',
+              ),
         ),
         actions: [
           TextButton(
@@ -108,10 +110,12 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
       builder: (context) => AlertDialog(
         title: Text('draw'.getString(context)),
         content: Text(
-          'confirm_delete_with_name'.getString(context).replaceAll(
-            '%s',
-            '<${'all'.getString(context)}>${'favorites'.getString(context)}',
-          ),
+          'confirm_delete_with_name'
+              .getString(context)
+              .replaceAll(
+                '%s',
+                '<${'all'.getString(context)}>${'favorites'.getString(context)}',
+              ),
         ),
         actions: [
           TextButton(
@@ -146,10 +150,7 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
             tooltip: 'group'.getString(context),
             itemBuilder: (context) {
               return _groups.map((group) {
-                return PopupMenuItem<String>(
-                  value: group,
-                  child: Text(group),
-                );
+                return PopupMenuItem<String>(value: group, child: Text(group));
               }).toList();
             },
             onSelected: (value) {
@@ -195,9 +196,31 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
               )
             : null,
       ),
+      // 空状态：没有任何收藏时给出提示，而非空白页
       body: _groups.isEmpty
-          // 对齐原项目: 无空状态 UI，groups 为空时显示空白内容
-          ? const SizedBox.shrink()
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.star_border,
+                      size: 64,
+                      color: Theme.of(context).colorScheme.outline,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'no_favorites'.getString(context),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
           : TabBarView(
               controller: _tabController,
               children: _groups.map((group) {

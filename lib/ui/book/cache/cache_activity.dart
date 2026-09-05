@@ -32,6 +32,9 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
   /// EventBus 取消订阅函数列表
   final List<void Function()> _eventUnsubscribes = [];
 
+  /// 缓存启停操作进行中标志（防重复点击）
+  bool _isCacheActionBusy = false;
+
   @override
   void initState() {
     super.initState();
@@ -237,12 +240,33 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
             onPressed: state.bookList.isEmpty
                 ? null
                 : () async {
-                    // 提前捕获 ScaffoldMessenger，避免 async 后使用 BuildContext
+                    // 提前捕获 ScaffoldMessenger 与文案，避免 await 之后使用 BuildContext
                     final messenger = ScaffoldMessenger.of(context);
-                    // 提前捕获本地化字符串，避免 async 后使用 BuildContext
                     final deletedAllCacheMsg = 'deleted_all_cache'.getString(
                       context,
                     );
+
+                    // 清空所有缓存是不可逆操作，需二次确认。
+                    // 此前这里是「一次点击即清空」，与删除书源/删除书籍的确认流程不一致。
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: Text('draw'.getString(dialogContext)),
+                        content: Text('del_msg'.getString(dialogContext)),
+                        actions: [
+                          TextButton(
+                            onPressed: () =>
+                                Navigator.pop(dialogContext, false),
+                            child: Text('no'.getString(dialogContext)),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialogContext, true),
+                            child: Text('yes'.getString(dialogContext)),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true || !mounted) return;
 
                     try {
                       await notifier.deleteAllCache();
@@ -541,39 +565,48 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
     CacheViewModel notifier,
     bool isCacheBookRunning,
   ) async {
-    if (isCacheBookRunning) {
-      // 停止缓存
-      notifier.stopCacheDownload();
-      return;
-    }
+    // 防重复点击：启动分支会弹出确认对话框，连点会在已有对话框之上
+    // 再叠一层，用户需要关闭多次才能返回。
+    if (_isCacheActionBusy) return;
+    _isCacheActionBusy = true;
 
-    // 显示确认对话框（对应原项目 sureCacheBook）
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('cache_download'.getString(context)),
-        content: Text('select_cache_method_tip'.getString(context)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'cancel'),
-            child: Text('cancel'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'after'),
-            child: Text('cache_unread'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'all'),
-            child: Text('cache_all'.getString(context)),
-          ),
-        ],
-      ),
-    );
+    try {
+      if (isCacheBookRunning) {
+        // 停止缓存
+        notifier.stopCacheDownload();
+        return;
+      }
 
-    if (result == 'after') {
-      notifier.startCacheDownload(cacheAll: false);
-    } else if (result == 'all') {
-      notifier.startCacheDownload(cacheAll: true);
+      // 显示确认对话框（对应原项目 sureCacheBook）
+      final result = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('cache_download'.getString(dialogContext)),
+          content: Text('select_cache_method_tip'.getString(dialogContext)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, 'cancel'),
+              child: Text('cancel'.getString(dialogContext)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, 'after'),
+              child: Text('cache_unread'.getString(dialogContext)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, 'all'),
+              child: Text('cache_all'.getString(dialogContext)),
+            ),
+          ],
+        ),
+      );
+
+      if (result == 'after') {
+        notifier.startCacheDownload(cacheAll: false);
+      } else if (result == 'all') {
+        notifier.startCacheDownload(cacheAll: true);
+      }
+    } finally {
+      _isCacheActionBusy = false;
     }
   }
 

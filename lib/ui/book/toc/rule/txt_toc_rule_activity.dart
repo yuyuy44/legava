@@ -91,7 +91,10 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
                 child: Text('import_default_rule'.getString(context)),
               ),
               // 帮助（对应原项目 menu_help）
-              PopupMenuItem<String>(value: 'help', child: Text('help'.getString(context))),
+              PopupMenuItem<String>(
+                value: 'help',
+                child: Text('help'.getString(context)),
+              ),
             ],
           ),
         ],
@@ -123,7 +126,12 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
       child: Row(
         children: [
           // 已选数量显示（对应原项目 upCountView）
-          Text(AppI18n.tFormat('selected_count_total', [state.selectedRules.length, state.rules.length])),
+          Text(
+            AppI18n.tFormat('selected_count_total', [
+              state.selectedRules.length,
+              state.rules.length,
+            ]),
+          ),
           const Spacer(),
           // 全选（对应原项目 selectAll）- 始终可用
           IconButton(
@@ -210,9 +218,31 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
       return const Center(child: CircularProgressIndicator());
     }
 
+    // 空状态：此前为完全空白，用户无法判断是「加载中」还是「真的没有规则」
     if (state.rules.isEmpty) {
-      // 对齐原项目：无空状态 UI，空列表直接显示空容器
-      return const SizedBox.shrink();
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.rule_outlined,
+                size: 64,
+                color: Theme.of(context).colorScheme.outline,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'no_valid_txt_toc_rule'.getString(context),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.outline,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
     // 使用 DragSelectReorderableListView（方案 A 实现）
@@ -500,9 +530,9 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('file_select_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('file_select_failed_arg', [e]))),
+      );
     }
   }
 
@@ -536,14 +566,17 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
       // 显示文本对话框（对应原项目 showDialogFragment(TextDialog(getString(R.string.help), mdText, TextDialog.Mode.MD))）
       await showDialog(
         context: context,
-        builder: (context) =>
-            TextDialog(title: 'help'.getString(context), content: mdText, mode: TextDialogMode.md),
+        builder: (context) => TextDialog(
+          title: 'help'.getString(context),
+          content: mdText,
+          mode: TextDialogMode.md,
+        ),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))),
+      );
     }
   }
 
@@ -594,9 +627,9 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
 
       if (rulesToExport == null || rulesToExport.isEmpty) {
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('no_rule_to_export'.getString(context))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('no_rule_to_export'.getString(context))),
+        );
         return;
       }
 
@@ -625,13 +658,19 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('export_success_path_copied_arg', [outputLocation.path]))),
+        SnackBar(
+          content: Text(
+            AppI18n.tFormat('export_success_path_copied_arg', [
+              outputLocation.path,
+            ]),
+          ),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+      );
     }
   }
 }
@@ -652,8 +691,7 @@ class _DragSelectCallbackImpl extends DragSelectCallback {
   });
 
   @override
-  bool isIndexSelectable(int index) =>
-      index >= 0 && index < state.rules.length;
+  bool isIndexSelectable(int index) => index >= 0 && index < state.rules.length;
 
   @override
   void onSelectChange(int index, bool selected) {

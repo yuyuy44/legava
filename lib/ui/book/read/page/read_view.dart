@@ -106,7 +106,12 @@ abstract class ReadViewCallBack {
   legado_page.PageViewState? get nextPage;
 
   /// 重新加载章节内容（对应原项目 ReadBook.loadContentAwait）
-  void loadContent(int chapterIndex, {required bool upContent, required bool resetPageOffset, bool forceReload = false});
+  void loadContent(
+    int chapterIndex, {
+    required bool upContent,
+    required bool resetPageOffset,
+    bool forceReload = false,
+  });
 
   /// 获取当前章节索引
   int get durChapterIndex;
@@ -536,7 +541,8 @@ class _ReadViewState extends ConsumerState<ReadView>
       // moveToNextChapter 是异步的，.then 回调才更新 curPageWidget，
       // 若不先同步，移交瞬间 curPageWidget 仍显示旧页面（当前章最后一页）导致抖动
       final currentChapter = pageFactory.dataSource.currentChapter;
-      final isChapterEnd = currentChapter == null ||
+      final isChapterEnd =
+          currentChapter == null ||
           currentChapter.isLastIndex(pageFactory.dataSource.pageIndex);
       if (isChapterEnd) {
         curPageKey.currentState?.setContent(
@@ -579,8 +585,9 @@ class _ReadViewState extends ConsumerState<ReadView>
   /// Flutter 中 ChapterProvider.upStyle() 更新静态配置，setState 触发重建。
   void upStyle() {
     // 同步 textScaleFactor（对应原项目 spToPx() 中的 fontScale 补偿）
-    ChapterProvider.textScaleFactor =
-        MediaQuery.textScalerOf(context).scale(1.0);
+    ChapterProvider.textScaleFactor = MediaQuery.textScalerOf(
+      context,
+    ).scale(1.0);
     ChapterProvider.upStyle();
     setState(() {});
   }
@@ -636,14 +643,15 @@ class _ReadViewState extends ConsumerState<ReadView>
     }
 
     // 对应原项目 Line 663: val startPos = curPage.textPage.getPosByLineColumn(line, column)
-    final startPos =
-        curPage?.textPage.getPosByLineColumn(line, column) ?? 0;
+    final startPos = curPage?.textPage.getPosByLineColumn(line, column) ?? 0;
     // 对应原项目 Line 664: ReadBook.readAloud(startPos = startPos)
     // Flutter 的 ReadAloudNotifier.start 通过 paragraphIndex 传递字符起始位置
-    ref.read(readAloudProvider.notifier).start(
-      chapterIndex: widget.callBack.durChapterIndex,
-      paragraphIndex: startPos,
-    );
+    ref
+        .read(readAloudProvider.notifier)
+        .start(
+          chapterIndex: widget.callBack.durChapterIndex,
+          paragraphIndex: startPos,
+        );
   }
 
   /// 获取朗读位置（对应原项目 ReadView.getReadAloudPos Line 678-680）
@@ -672,9 +680,11 @@ class _ReadViewState extends ConsumerState<ReadView>
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(isNext
-            ? 'no_next_page'.getString(context)
-            : 'no_prev_page'.getString(context)),
+        content: Text(
+          isNext
+              ? 'no_next_page'.getString(context)
+              : 'no_prev_page'.getString(context),
+        ),
         duration: const Duration(seconds: 1),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.only(bottom: 100, left: 20, right: 20),
@@ -1106,8 +1116,12 @@ class _ReadViewState extends ConsumerState<ReadView>
         final showFooter = footerMode != 1;
         // divider 高度仅在 showHeaderLine/showFooterLine 时为 0.5（与 PageView.build 一致）
         // 此前始终包含 0.5 导致 showHeader && !showHeaderLine 时内容 Y 偏差 0.5px
-        final headerDividerHeight = (showHeader && config.showHeaderLine) ? 0.5 : 0.0;
-        final footerDividerHeight = (showFooter && config.showFooterLine) ? 0.5 : 0.0;
+        final headerDividerHeight = (showHeader && config.showHeaderLine)
+            ? 0.5
+            : 0.0;
+        final footerDividerHeight = (showFooter && config.showFooterLine)
+            ? 0.5
+            : 0.0;
         final headerHeight = showHeader
             ? config.headerPaddingTop.toDouble() +
                   20.0 +
@@ -1135,17 +1149,19 @@ class _ReadViewState extends ConsumerState<ReadView>
         _pageContentHeight = contentHeight > 0 ? contentHeight : height;
         // 必须先初始化 ChapterProvider，否则章节内容无法排版
         // ChapterProvider 使用内容区域尺寸进行排版
-        ChapterProvider.upViewSize(
-          width,
-          _pageContentHeight,
-        );
+        ChapterProvider.upViewSize(width, _pageContentHeight);
         _ensurePageFactory();
         // delegate 使用全屏尺寸（对应原项目 ReadView 的完整宽高）
         // 翻页动画覆盖整个页面（含 header/footer），与原项目一致
         _pageDelegate?.setViewSize(width, height);
 
-        final readState = ref.watch(readBookProvider);
-        if (!readState.isInitFinish) {
+        // 只订阅 isInitFinish。这里位于 LayoutBuilder.builder 内，
+        // 若订阅整个 readBookProvider，任何状态变更都会重建下面整个
+        // Stack（当前页 + 翻页动画 CustomPaint + 选择指针 + 手势层）。
+        final isInitFinish = ref.watch(
+          readBookProvider.select((s) => s.isInitFinish),
+        );
+        if (!isInitFinish) {
           return const Center(child: CircularProgressIndicator());
         }
         // 注意: 不在此处对 msg 做早返回处理。
@@ -1163,17 +1179,13 @@ class _ReadViewState extends ConsumerState<ReadView>
             // 当前页 - 对应原项目 curPage 始终 VISIBLE
             // 原项目 curPage 始终可见，PageDelegate.onDraw 在 dispatchDraw 中叠加绘制覆盖 curPage
             // Flutter 中同样保持始终可见，动画层叠加在上方
-            Positioned.fill(
-              child: curPageWidget,
-            ),
+            Positioned.fill(child: curPageWidget),
 
             // 翻页动画绘制层（对应原项目 ReadView.dispatchDraw 中 pageDelegate.onDraw）
             // 原项目：dispatchDraw 先绘制子 View（curPage 可见），再叠加 PageDelegate.onDraw
             // Flutter：动画层始终在 curPage 之上，onDraw 中直接绘制全页 Picture（含 header/footer）
             Positioned.fill(
-              child: CustomPaint(
-                painter: _PageAnimPainter(_pageDelegate),
-              ),
+              child: CustomPaint(painter: _PageAnimPainter(_pageDelegate)),
             ),
 
             // 选择指针层（对应原项目 cursorLeft/cursorRight ImageView）

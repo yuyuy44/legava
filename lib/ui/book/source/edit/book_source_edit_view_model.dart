@@ -789,7 +789,7 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
       if (_isAbsUrl(trimmed)) {
         final remoteContent = await _downloadFromUrl(trimmed);
         if (remoteContent != null && remoteContent.isNotEmpty) {
-          return importSource(remoteContent);
+          return await importSource(remoteContent);
         }
         return null;
       }

@@ -170,8 +170,20 @@ class DatabaseMigrations {
         await _migration_76_77(db);
         break;
 
+      case 77:
+        await _migration_77_78(db);
+        break;
+
       default:
-        // 未知版本，跳过
+        // 版本低于 10（v1~v9 的旧库）或高于当前支持范围：
+        // 没有可执行的迁移路径，直接放行会导致「表结构与实体字段不一致」，
+        // 后续查询会以难以定位的方式崩溃。这里改为显式告警，便于上报与排查。
+        AppLog().put(
+          '数据库迁移: 未覆盖的版本 $fromVersion → $toVersion，未执行任何迁移',
+          error: UnsupportedError(
+            'No migration path from $fromVersion to $toVersion',
+          ),
+        );
         break;
     }
   }
@@ -238,6 +250,40 @@ class DatabaseMigrations {
     AppLog().put('数据库迁移 76→77: RSS 表名重命名为 camelCase');
   }
 
+  /// Migration 77 → 78: 补充高频查询缺失的索引
+  ///
+  /// 索引清单与 [Books]/[SearchBooks]/[RssArticles]/[RssStars]/[ReadRecords]
+  /// 上的 `@TableIndex` 声明一一对应，新增索引时请同步两边。
+  ///
+  /// 全部使用 `IF NOT EXISTS`，重复执行安全（幂等）。
+  static Future<void> _migration_77_78(AppDatabase db) async {
+    // books: 书架列表几乎都以 durChapterTime 降序排序（book_dao 中 15+ 处）
+    await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS index_books_dur_chapter_time ON books (dur_chapter_time)',
+    );
+    // books: 按书源维度查询/更新
+    await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS index_books_origin ON books (origin)',
+    );
+    // search_books: 搜索结果按「书名 + 作者」去重/查询
+    await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS index_search_books_name_author ON search_books (name, author)',
+    );
+    // rssArticles: 文章列表主查询 WHERE origin=? AND sort=? ORDER BY `order` DESC
+    await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS index_rss_articles_origin_sort_order ON rssArticles (origin, sort, "order")',
+    );
+    // rssStars: 收藏列表查询 WHERE `group`=? ORDER BY star_time DESC
+    await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS index_rss_stars_group_star_time ON rssStars ("group", star_time)',
+    );
+    // read_records: 按书名统计阅读时长
+    await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS index_read_records_book_name ON read_records (book_name)',
+    );
+    AppLog().put('数据库迁移 77→78: 补充查询索引完成');
+  }
+
   /// 辅助方法：检查旧表是否存在，存在则重命名
   ///
   /// SQLite 不支持 ALTER TABLE IF EXISTS 语法，需要先查询 sqlite_master
@@ -246,10 +292,15 @@ class DatabaseMigrations {
     String oldName,
     String newName,
   ) async {
-    final result = await db.customSelect(
-      'SELECT COUNT(*) AS count FROM sqlite_master WHERE type = ? AND name = ?',
-      variables: [Variable.withString('table'), Variable.withString(oldName)],
-    ).getSingle();
+    final result = await db
+        .customSelect(
+          'SELECT COUNT(*) AS count FROM sqlite_master WHERE type = ? AND name = ?',
+          variables: [
+            Variable.withString('table'),
+            Variable.withString(oldName),
+          ],
+        )
+        .getSingle();
     final count = result.data['count'] as int? ?? 0;
     if (count > 0) {
       await db.customStatement('ALTER TABLE "$oldName" RENAME TO "$newName"');

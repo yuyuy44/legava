@@ -125,8 +125,7 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
   /// 显示菜单（对应原项目 initMenu + onMenuItemClick）
   void _showMenu() {
     final RenderBox button = context.findRenderObject() as RenderBox;
-    final overlay =
-        Overlay.of(context).context.findRenderObject() as RenderBox;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final offset = button.localToGlobal(Offset.zero, ancestor: overlay);
     final size = button.size;
     final position = RelativeRect.fromLTRB(
@@ -141,10 +140,22 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
       position: position,
       items: [
         PopupMenuItem(value: 'add', child: Text('add_tts'.getString(context))),
-        PopupMenuItem(value: 'default', child: Text('import_default'.getString(context))),
-        PopupMenuItem(value: 'import_local', child: Text('import_local'.getString(context))),
-        PopupMenuItem(value: 'import_online', child: Text('import_on_line'.getString(context))),
-        PopupMenuItem(value: 'export', child: Text('export_all'.getString(context))),
+        PopupMenuItem(
+          value: 'default',
+          child: Text('import_default'.getString(context)),
+        ),
+        PopupMenuItem(
+          value: 'import_local',
+          child: Text('import_local'.getString(context)),
+        ),
+        PopupMenuItem(
+          value: 'import_online',
+          child: Text('import_on_line'.getString(context)),
+        ),
+        PopupMenuItem(
+          value: 'export',
+          child: Text('export_all'.getString(context)),
+        ),
       ],
     ).then((value) {
       if (value == null || !mounted) return;
@@ -278,27 +289,34 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
               const SizedBox(height: 8),
               const Divider(height: 1),
               const SizedBox(height: 4),
-              Text('history_record'.getString(context),
-                  style: Theme.of(dialogContext).textTheme.bodySmall),
+              Text(
+                'history_record'.getString(context),
+                style: Theme.of(dialogContext).textTheme.bodySmall,
+              ),
               const SizedBox(height: 4),
-              ...cachedUrls.map((url) => ListTile(
-                    dense: true,
-                    title: Text(url,
-                        maxLines: 1, overflow: TextOverflow.ellipsis),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.close, size: 16),
-                      onPressed: () {
-                        // 对应原项目: editView.delCallBack 删除历史URL
-                        cachedUrls.remove(url);
-                        prefs.setStringList(_ttsUrlKey, cachedUrls);
-                        Navigator.of(dialogContext).pop();
-                        _importOnline();
-                      },
-                    ),
-                    onTap: () {
-                      controller.text = url;
+              ...cachedUrls.map(
+                (url) => ListTile(
+                  dense: true,
+                  title: Text(
+                    url,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.close, size: 16),
+                    onPressed: () {
+                      // 对应原项目: editView.delCallBack 删除历史URL
+                      cachedUrls.remove(url);
+                      prefs.setStringList(_ttsUrlKey, cachedUrls);
+                      Navigator.of(dialogContext).pop();
+                      _importOnline();
                     },
-                  )),
+                  ),
+                  onTap: () {
+                    controller.text = url;
+                  },
+                ),
+              ),
             ],
           ],
         ),
@@ -336,8 +354,9 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
   Future<void> _exportAll() async {
     try {
       final allTts = await appDb.httpTTSDao.all;
-      final jsonStr = const JsonEncoder.withIndent('  ')
-          .convert(allTts.map((e) => e.toJson()).toList());
+      final jsonStr = const JsonEncoder.withIndent(
+        '  ',
+      ).convert(allTts.map((e) => e.toJson()).toList());
       await Clipboard.setData(ClipboardData(text: jsonStr));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -366,10 +385,8 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
         // 传入 type 和 key 参数（对应原项目 putExtra("type", "httpTts"), putExtra("key", id)）
         showDialog(
           context: context,
-          builder: (context) => SourceLoginDialog(
-            sourceKey: id,
-            sourceType: 'httpTTS',
-          ),
+          builder: (context) =>
+              SourceLoginDialog(sourceKey: id, sourceType: 'httpTTS'),
         );
       }
     }
@@ -404,8 +421,7 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
   @override
   Widget build(BuildContext context) {
     final isLight = Theme.of(context).brightness == Brightness.light;
-    final bgColor =
-        isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
+    final bgColor = isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
     final textColor = isLight ? Colors.black87 : Colors.white70;
     final primaryColor = Theme.of(context).primaryColor;
 
@@ -414,115 +430,123 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
       onTap: () => Navigator.of(context).pop(),
       behavior: HitTestBehavior.opaque,
       child: Align(
-      alignment: Alignment.bottomCenter,
-      child: Material(
-        color: bgColor,
-        borderRadius:
-            const BorderRadius.vertical(top: Radius.circular(12)),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 顶部标题栏（对应原项目 toolBar）
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-                child: Row(
-                  children: [
-                    Text(
-                      'select_speak_engine'.getString(context),
-                      style: TextStyle(
-                        color: textColor,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const Spacer(),
-                    // 菜单按钮（对应原项目 toolBar.inflateMenu(R.menu.speak_engine)）
-                    IconButton(
-                      icon: Icon(Icons.more_vert, color: textColor, size: 20),
-                      onPressed: _showMenu,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.close, color: textColor, size: 20),
-                      onPressed: () => Navigator.pop(context),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  ],
-                ),
-              ),
-              // TTS 引擎列表（对应原项目 recyclerView + adapter）
-              Flexible(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  // 0: 系统默认, 1: 分隔线, 2..2+sysEngines.length-1: 系统引擎,
-                  // 之后: 在线TTS 头部(若有) + HTTP TTS 源列表
-                  itemCount: 2 +
-                      _sysEngines.length +
-                      (_httpTtsList.isNotEmpty
-                          ? 1 + _httpTtsList.length
-                          : 0),
-                  itemBuilder: (context, index) {
-                    if (index == 0) {
-                      // 系统默认（对应原项目 adapter.addHeaderView: cbName.text = "系统默认"）
-                      return _buildSystemDefaultItem(primaryColor, textColor);
-                    }
-                    if (index == 1) {
-                      return const Divider(height: 1);
-                    }
-                    final engineIndex = index - 2;
-                    if (engineIndex < _sysEngines.length) {
-                      // 系统 TTS 引擎列表（对应原项目 viewModel.sysEngines.forEach）
-                      final engine = _sysEngines[engineIndex];
-                      return _buildSysEngineItem(
-                          engine, primaryColor, textColor);
-                    }
-                    // HTTP TTS 源列表（对应原项目 adapter.setItems(it)）
-                    final httpIndex = engineIndex - _sysEngines.length;
-                    if (httpIndex == 0) {
-                      // "在线TTS" 分组标题
-                      return Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                        child: Text(
-                          'online_tts'.getString(context),
-                          style: TextStyle(
-                            color: textColor.withValues(alpha: 0.6),
-                            fontSize: 12,
-                          ),
+        alignment: Alignment.bottomCenter,
+        child: Material(
+          color: bgColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 顶部标题栏（对应原项目 toolBar）
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+                  child: Row(
+                    children: [
+                      Text(
+                        'select_speak_engine'.getString(context),
+                        style: TextStyle(
+                          color: textColor,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
                         ),
+                      ),
+                      const Spacer(),
+                      // 菜单按钮（对应原项目 toolBar.inflateMenu(R.menu.speak_engine)）
+                      IconButton(
+                        icon: Icon(Icons.more_vert, color: textColor, size: 20),
+                        onPressed: _showMenu,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                      IconButton(
+                        icon: Icon(Icons.close, color: textColor, size: 20),
+                        onPressed: () => Navigator.pop(context),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                    ],
+                  ),
+                ),
+                // TTS 引擎列表（对应原项目 recyclerView + adapter）
+                Flexible(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    // 0: 系统默认, 1: 分隔线, 2..2+sysEngines.length-1: 系统引擎,
+                    // 之后: 在线TTS 头部(若有) + HTTP TTS 源列表
+                    itemCount:
+                        2 +
+                        _sysEngines.length +
+                        (_httpTtsList.isNotEmpty ? 1 + _httpTtsList.length : 0),
+                    itemBuilder: (context, index) {
+                      if (index == 0) {
+                        // 系统默认（对应原项目 adapter.addHeaderView: cbName.text = "系统默认"）
+                        return _buildSystemDefaultItem(primaryColor, textColor);
+                      }
+                      if (index == 1) {
+                        return const Divider(height: 1);
+                      }
+                      final engineIndex = index - 2;
+                      if (engineIndex < _sysEngines.length) {
+                        // 系统 TTS 引擎列表（对应原项目 viewModel.sysEngines.forEach）
+                        final engine = _sysEngines[engineIndex];
+                        return _buildSysEngineItem(
+                          engine,
+                          primaryColor,
+                          textColor,
+                        );
+                      }
+                      // HTTP TTS 源列表（对应原项目 adapter.setItems(it)）
+                      final httpIndex = engineIndex - _sysEngines.length;
+                      if (httpIndex == 0) {
+                        // "在线TTS" 分组标题
+                        return Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                          child: Text(
+                            'online_tts'.getString(context),
+                            style: TextStyle(
+                              color: textColor.withValues(alpha: 0.6),
+                              fontSize: 12,
+                            ),
+                          ),
+                        );
+                      }
+                      final ttsIndex = httpIndex - 1;
+                      final httpTTS = _httpTtsList[ttsIndex];
+                      return _buildHttpTtsItem(
+                        httpTTS,
+                        primaryColor,
+                        textColor,
                       );
-                    }
-                    final ttsIndex = httpIndex - 1;
-                    final httpTTS = _httpTtsList[ttsIndex];
-                    return _buildHttpTtsItem(httpTTS, primaryColor, textColor);
-                  },
+                    },
+                  ),
                 ),
-              ),
-              // 底部按钮（对应原项目 tvFooterLeft/tvOk/tvCancel）
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton(
-                      onPressed: _onBookClick,
-                      child: Text('this_book'.getString(context)),
-                    ),
-                    const SizedBox(width: 8),
-                    ElevatedButton(
-                      onPressed: _onGeneralClick,
-                      child: Text('general'.getString(context)),
-                    ),
-                  ],
+                // 底部按钮（对应原项目 tvFooterLeft/tvOk/tvCancel）
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: _onBookClick,
+                        child: Text('this_book'.getString(context)),
+                      ),
+                      const SizedBox(width: 8),
+                      ElevatedButton(
+                        onPressed: _onGeneralClick,
+                        child: Text('general'.getString(context)),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -532,9 +556,7 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
     final isSelected = _isSystemDefaultSelected;
     return ListTile(
       leading: Icon(
-        isSelected
-            ? Icons.radio_button_checked
-            : Icons.radio_button_unchecked,
+        isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
         color: isSelected ? primaryColor : null,
       ),
       title: Text('system_default'.getString(context)),
@@ -545,7 +567,10 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
 
   /// 构建系统 TTS 引擎选项（对应原项目 viewModel.sysEngines.forEach）
   Widget _buildSysEngineItem(
-      String engineName, Color primaryColor, Color textColor) {
+    String engineName,
+    Color primaryColor,
+    Color textColor,
+  ) {
     final isSelected = _isSysEngineSelected(engineName);
     return Column(
       children: [
@@ -566,7 +591,10 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
 
   /// 构建 HTTP TTS 选项（对应原项目 Adapter.convert + registerListener）
   Widget _buildHttpTtsItem(
-      HttpTTS httpTTS, Color primaryColor, Color textColor) {
+    HttpTTS httpTTS,
+    Color primaryColor,
+    Color textColor,
+  ) {
     final isSelected = _isHttpTtsSelected(httpTTS);
     return Column(
       children: [
@@ -599,9 +627,29 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
               ),
               const SizedBox(width: 4),
               // 删除按钮（对应原项目 ivMenuDelete）
+              // 删除会直接落库且不可撤销，需二次确认
               IconButton(
                 icon: Icon(Icons.delete_outline, color: textColor, size: 18),
+                tooltip: 'delete'.getString(context),
                 onPressed: () async {
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (dialogContext) => AlertDialog(
+                      title: Text('draw'.getString(dialogContext)),
+                      content: Text('del_msg'.getString(dialogContext)),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext, false),
+                          child: Text('no'.getString(dialogContext)),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext, true),
+                          child: Text('yes'.getString(dialogContext)),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirmed != true) return;
                   await appDb.httpTTSDao.deleteHttpTTS(tts: httpTTS);
                 },
                 padding: EdgeInsets.zero,

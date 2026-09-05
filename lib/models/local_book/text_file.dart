@@ -496,6 +496,13 @@ class TextFile implements BaseLocalBookParse {
     final file = File(_book.bookUrl);
     final raf = await file.open();
     try {
+      // 章节标题模板在循环外解析一次。
+      // 原先在循环里逐章调用 AppI18n.tFormat，对一本数千章的书意味着
+      // 数千次 Map 查找；改为循环内直接套用同一模板。
+      final chapterTitleTemplate = AppI18n.t('chapter_with_pos');
+      String buildChapterTitle(int block, int pos) =>
+          AppI18n.format(chapterTitleTemplate, [block, pos]);
+
       // block的个数
       var blockPos = 0;
       // 加载章节
@@ -560,7 +567,7 @@ class TextFile implements BaseLocalBookParse {
             bookWordCount += content.length;
             lastChapterWordCount = content.length;
             final chapter = BookChapter();
-            chapter.title = AppI18n.tFormat('chapter_with_pos', [blockPos, chapterPos]);
+            chapter.title = buildChapterTitle(blockPos, chapterPos);
             chapter.start = toc.isNotEmpty ? (toc.last.end ?? curOffset) : curOffset;
             chapter.end = chapter.start! + (end - chapterOffset);
             chapter.wordCount = StringUtils.wordCountFormat(content.length);
@@ -591,10 +598,7 @@ class TextFile implements BaseLocalBookParse {
       bookWordCount += content.length;
       if (bufferStart > 100 || toc.isEmpty) {
         final chapter = BookChapter();
-        chapter.title = AppI18n.tFormat('chapter_with_pos', [
-          blockPos,
-          chapterPos,
-        ]);
+        chapter.title = buildChapterTitle(blockPos, chapterPos);
         chapter.start = toc.isNotEmpty ? (toc.last.end ?? curOffset) : curOffset;
         chapter.end = chapter.start! + bufferStart;
         chapter.wordCount = StringUtils.wordCountFormat(content.length);

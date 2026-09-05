@@ -198,9 +198,17 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
   /// childColumns=["origin"], onDelete=CASCADE)，删除书源时自动级联删除。
   /// drift 未定义外键约束，需手动级联删除。
   Future<void> deleteByOrigin(String origin) async {
-    await (delete(
-      searchBooks,
-    )..where((t) => t.origin.equals(origin))).go();
+    await (delete(searchBooks)..where((t) => t.origin.equals(origin))).go();
+  }
+
+  /// 批量按书源URL删除搜索结果
+  ///
+  /// 供批量删书源场景使用：此前调用方在事务内循环逐条调用 [deleteByOrigin]，
+  /// N 个书源就是 N 条独立 SQL。改为单条 `origin IN (...)` 后降为 1 条。
+  Future<void> deleteByOrigins(List<String> origins) async {
+    final values = origins.where((e) => e.isNotEmpty).toList(growable: false);
+    if (values.isEmpty) return;
+    await (delete(searchBooks)..where((t) => t.origin.isIn(values))).go();
   }
 
   /// 清除过期的搜索结果（对应原项目 clearExpired）
@@ -330,7 +338,9 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
       name: data['name'] is String ? data['name'] as String : '',
       author: data['author'] is String ? data['author'] as String : '',
       kind: data['kind'] is String ? data['kind'] as String : null,
-      coverUrl: data['cover_url'] is String ? data['cover_url'] as String : null,
+      coverUrl: data['cover_url'] is String
+          ? data['cover_url'] as String
+          : null,
       intro: data['intro'] is String ? data['intro'] as String : null,
       wordCount: data['word_count'] is String
           ? data['word_count'] as String
@@ -341,14 +351,18 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
       tocUrl: data['toc_url'] is String ? data['toc_url'] as String : '',
       time: data['time'] is int ? data['time'] as int : 0,
       variable: data['variable'] is String ? data['variable'] as String : null,
-      originOrder: data['origin_order'] is int ? data['origin_order'] as int : 0,
+      originOrder: data['origin_order'] is int
+          ? data['origin_order'] as int
+          : 0,
       chapterWordCountText: data['chapter_word_count_text'] is String
           ? data['chapter_word_count_text'] as String
           : null,
       chapterWordCount: data['chapter_word_count'] is int
           ? data['chapter_word_count'] as int
           : -1,
-      respondTime: data['respond_time'] is int ? data['respond_time'] as int : -1,
+      respondTime: data['respond_time'] is int
+          ? data['respond_time'] as int
+          : -1,
     );
   }
 

@@ -9,12 +9,12 @@ library;
 
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:legava_flutter/data/entities/book_source.dart';
 import 'package:legava_flutter/data/entities/rss_article.dart';
 import 'package:legava_flutter/data/entities/rss_source.dart';
 import 'package:legava_flutter/models/rss/rss_parser_default.dart';
 import 'package:legava_flutter/models/rss/rss_parser_by_rule.dart';
 import 'package:legava_flutter/models/analyze_rule/rule_data.dart';
-import 'package:legava_flutter/utils/json_utils.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -947,25 +947,40 @@ void main() {
       expect(sources[1].sourceUrl, equals('https://rss2.example.com'));
     });
 
-    test('fromJson 嵌套对象也支持 camelCase', () {
-      // BookSource 的嵌套 rule 对象测试
-      final json = {
+    // 覆盖一条真实且容易回归的链路：导入的 JSON 文件常用 snake_case，
+    // 而嵌套规则对象（SearchRule 等）的 fromJson 期望 camelCase。
+    // BookSource.fromJson 会对 rule_* 做 snakeToCamelKeys 来桥接两者。
+    test('嵌套规则对象：snake_case 输入也能正确解析', () {
+      final source = BookSource.fromJson({
+        'book_source_url': 'https://example.com',
+        'book_source_name': '测试书源',
+        'rule_search': {
+          'book_list': 'div.item',
+          'name': 'h2',
+          'author': 'span.author',
+        },
+      });
+
+      expect(source.bookSourceUrl, 'https://example.com');
+      expect(source.ruleSearch, isNotNull);
+      expect(source.ruleSearch!.bookList, 'div.item');
+      expect(source.ruleSearch!.name, 'h2');
+      expect(source.ruleSearch!.author, 'span.author');
+    });
+
+    test('嵌套规则对象：camelCase 输入同样能解析', () {
+      final source = BookSource.fromJson({
         'bookSourceUrl': 'https://example.com',
         'bookSourceName': '测试书源',
         'ruleSearch': {
           'bookList': 'div.item',
           'name': 'h2',
-          'author': 'span.author',
         },
-      };
+      });
 
-      // 使用 BookSource.fromJson 测试嵌套 camelCase
-      // 这里只验证 RssSource 不含嵌套对象，但 JsonUtils.camelToSnakeKeys 的递归处理
-      final converted = JsonUtils.camelToSnakeKeys(json);
-      expect(converted.containsKey('book_source_url'), isTrue);
-      expect(converted.containsKey('rule_search'), isTrue);
-      final ruleSearch = converted['rule_search'] as Map<String, dynamic>;
-      expect(ruleSearch.containsKey('book_list'), isTrue);
+      expect(source.bookSourceUrl, 'https://example.com');
+      expect(source.ruleSearch, isNotNull);
+      expect(source.ruleSearch!.bookList, 'div.item');
     });
   });
 }

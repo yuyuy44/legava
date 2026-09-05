@@ -37,322 +37,325 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
   @override
   Widget build(BuildContext context) {
     return ListView(
-        children: [
-          // ==================== 主题模式切换（对应原项目 menu_theme_mode）====================
-          // 对应原项目 ThemeConfigFragment.onMenuItemSelected Line 127-136:
-          // R.id.menu_theme_mode -> AppConfig.isNightTheme = !AppConfig.isNightTheme;
-          //                        ThemeConfig.applyDayNight(requireContext())
-          ListTile(
-            title: Text('switch_theme_mode'.getString(context)),
-            subtitle: Text(
-              AppConfig.instance.isNightTheme
-                  ? 'current_night_mode'.getString(context)
-                  : 'current_day_mode'.getString(context),
-            ),
-            trailing: Icon(
-              AppConfig.instance.isNightTheme
-                  ? Icons.dark_mode
-                  : Icons.light_mode,
-            ),
-            onTap: () {
-              // 切换日间/夜间主题（对应原项目 AppConfig.isNightTheme = !AppConfig.isNightTheme）
-              AppConfig.instance.isNightTheme = !AppConfig.instance.isNightTheme;
-              // 应用主题变更（对应原项目 ThemeConfig.applyDayNight(requireContext())）
-              theme_config_helper.ThemeConfig.applyDayNight(context);
-              setState(() {});
-            },
+      children: [
+        // ==================== 主题模式切换（对应原项目 menu_theme_mode）====================
+        // 对应原项目 ThemeConfigFragment.onMenuItemSelected Line 127-136:
+        // R.id.menu_theme_mode -> AppConfig.isNightTheme = !AppConfig.isNightTheme;
+        //                        ThemeConfig.applyDayNight(requireContext())
+        ListTile(
+          title: Text('switch_theme_mode'.getString(context)),
+          subtitle: Text(
+            AppConfig.instance.isNightTheme
+                ? 'current_night_mode'.getString(context)
+                : 'current_day_mode'.getString(context),
           ),
-
-          const Divider(),
-
-          // ==================== 通用设置（对应原项目 XML Line 5-60）====================
-
-          // 更换图标（对应原项目 XML Line 5-13, launcherIcon IconListPreference）
-          // 使用 dynamic_app_icon_flutter_plus 实现，对应原项目 LauncherIconHelp.changeIcon()
-          ListTile(
-            title: Text('change_app_icon'.getString(context)),
-            subtitle: Text(_getLauncherIconSummary()),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _showLauncherIconDialog(),
+          trailing: Icon(
+            AppConfig.instance.isNightTheme
+                ? Icons.dark_mode
+                : Icons.light_mode,
           ),
+          onTap: () {
+            // 切换日间/夜间主题（对应原项目 AppConfig.isNightTheme = !AppConfig.isNightTheme）
+            AppConfig.instance.isNightTheme = !AppConfig.instance.isNightTheme;
+            // 应用主题变更（对应原项目 ThemeConfig.applyDayNight(requireContext())）
+            theme_config_helper.ThemeConfig.applyDayNight(context);
+            setState(() {});
+          },
+        ),
 
-          // 启动界面样式（对应原项目 XML Line 15-28, welcomeStyle）
-          ListTile(
-            title: Text('welcome_style'.getString(context)),
-            subtitle: Text('welcome_style_summary'.getString(context)),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const ConfigActivity(
-                    configTag: ConfigTag.welcomeConfig,
-                  ),
-                ),
-              );
-            },
-          ),
+        const Divider(),
 
-          // 沉浸式状态栏（对应原项目 XML Line 20-25）
-          SwitchListTile(
-            title: Text('immersive_status_bar'.getString(context)),
-            subtitle: Text('status_bar_transparent_summary'.getString(context)),
-            value: AppConfig.instance.transparentStatusBar,
-            onChanged: (value) {
-              setState(() {
-                AppConfig.instance.transparentStatusBar = value;
-              });
-              // 重建 Activity（对应原项目 Line 54）
-              postEvent('RECREATE', '');
-            },
-          ),
+        // ==================== 通用设置（对应原项目 XML Line 5-60）====================
 
-          // 沉浸式导航栏（对应原项目 XML Line 27-32）
-          SwitchListTile(
-            title: Text('immersive_navigation_bar'.getString(context)),
-            subtitle: Text('navigation_bar_transparent_summary'.getString(context)),
-            value: AppConfig.instance.immNavigationBar,
-            onChanged: (value) {
-              setState(() {
-                AppConfig.instance.immNavigationBar = value;
-              });
-              // 重建 Activity（对应原项目 Line 67）
-              postEvent('RECREATE', '');
-            },
-          ),
+        // 更换图标（对应原项目 XML Line 5-13, launcherIcon IconListPreference）
+        // 使用 dynamic_app_icon_flutter_plus 实现，对应原项目 LauncherIconHelp.changeIcon()
+        ListTile(
+          title: Text('change_app_icon'.getString(context)),
+          subtitle: Text(_getLauncherIconSummary()),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _showLauncherIconDialog(),
+        ),
 
-          // 导航栏阴影（对应原项目 XML Line 34-38, barElevation）
-          ListTile(
-            title: Text('navigation_bar_shadow'.getString(context)),
-            subtitle: Text(
-              AppI18n.tFormat('current_elevation_arg', [AppConfig.instance.elevation]),
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _showElevationDialog(),
-          ),
-
-          // 字体大小（对应原项目 XML Line 40-44, fontScale）
-          ListTile(
-            title: Text('font_size'.getString(context)),
-            subtitle: Text(_getFontScaleSummary(AppConfig.instance.fontScale)),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _showFontScaleDialog(),
-          ),
-
-          // 封面设置（对应原项目 XML Line 46-52）
-          ListTile(
-            title: Text('cover_setting'.getString(context)),
-            subtitle: Text('cover_setting_summary'.getString(context)),
-            trailing: const Icon(Icons.image),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const CoverConfigFragment(),
-                ),
-              );
-            },
-          ),
-
-          // 主题列表（对应原项目 XML Line 54-60）
-          ListTile(
-            title: Text('theme_list'.getString(context)),
-            subtitle: Text('theme_list_summary'.getString(context)),
-            trailing: const Icon(Icons.palette),
-            onTap: () {
-              showDialog(
-                context: context,
-                builder: (context) => const ThemeListDialog(),
-              );
-            },
-          ),
-
-          const Divider(),
-
-          // ==================== 白天模式（对应原项目 XML Line 62-116）====================
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Text(
-              'day_label'.getString(context),
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
-          ),
-
-          // 主色调（对应原项目 XML Line 70-76）
-          ListTile(
-            title: Text('primary_color'.getString(context)),
-            subtitle: Text('day_primary_color'.getString(context)),
-            trailing: Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: Color(AppConfig.instance.colorPrimary),
-                shape: BoxShape.circle,
+        // 启动界面样式（对应原项目 XML Line 15-28, welcomeStyle）
+        ListTile(
+          title: Text('welcome_style'.getString(context)),
+          subtitle: Text('welcome_style_summary'.getString(context)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) =>
+                    const ConfigActivity(configTag: ConfigTag.welcomeConfig),
               ),
-            ),
-            onTap: () => _showColorPicker(true, true),
-          ),
+            );
+          },
+        ),
 
-          // 强调色（对应原项目 XML Line 78-84）
-          ListTile(
-            title: Text('accent_color'.getString(context)),
-            subtitle: Text('day_accent_color'.getString(context)),
-            trailing: Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: Color(AppConfig.instance.colorAccent),
-                shape: BoxShape.circle,
+        // 沉浸式状态栏（对应原项目 XML Line 20-25）
+        SwitchListTile(
+          title: Text('immersive_status_bar'.getString(context)),
+          subtitle: Text('status_bar_transparent_summary'.getString(context)),
+          value: AppConfig.instance.transparentStatusBar,
+          onChanged: (value) {
+            setState(() {
+              AppConfig.instance.transparentStatusBar = value;
+            });
+            // 重建 Activity（对应原项目 Line 54）
+            postEvent('RECREATE', '');
+          },
+        ),
+
+        // 沉浸式导航栏（对应原项目 XML Line 27-32）
+        SwitchListTile(
+          title: Text('immersive_navigation_bar'.getString(context)),
+          subtitle: Text(
+            'navigation_bar_transparent_summary'.getString(context),
+          ),
+          value: AppConfig.instance.immNavigationBar,
+          onChanged: (value) {
+            setState(() {
+              AppConfig.instance.immNavigationBar = value;
+            });
+            // 重建 Activity（对应原项目 Line 67）
+            postEvent('RECREATE', '');
+          },
+        ),
+
+        // 导航栏阴影（对应原项目 XML Line 34-38, barElevation）
+        ListTile(
+          title: Text('navigation_bar_shadow'.getString(context)),
+          subtitle: Text(
+            AppI18n.tFormat('current_elevation_arg', [
+              AppConfig.instance.elevation,
+            ]),
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _showElevationDialog(),
+        ),
+
+        // 字体大小（对应原项目 XML Line 40-44, fontScale）
+        ListTile(
+          title: Text('font_size'.getString(context)),
+          subtitle: Text(_getFontScaleSummary(AppConfig.instance.fontScale)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _showFontScaleDialog(),
+        ),
+
+        // 封面设置（对应原项目 XML Line 46-52）
+        ListTile(
+          title: Text('cover_setting'.getString(context)),
+          subtitle: Text('cover_setting_summary'.getString(context)),
+          trailing: const Icon(Icons.image),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const CoverConfigFragment(),
               ),
-            ),
-            onTap: () => _showColorPicker(true, false),
+            );
+          },
+        ),
+
+        // 主题列表（对应原项目 XML Line 54-60）
+        ListTile(
+          title: Text('theme_list'.getString(context)),
+          subtitle: Text('theme_list_summary'.getString(context)),
+          trailing: const Icon(Icons.palette),
+          onTap: () {
+            showDialog(
+              context: context,
+              builder: (context) => const ThemeListDialog(),
+            );
+          },
+        ),
+
+        const Divider(),
+
+        // ==================== 白天模式（对应原项目 XML Line 62-116）====================
+        Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Text(
+            'day_label'.getString(context),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
           ),
+        ),
 
-          // 背景色（对应原项目 XML Line 86-92）
-          ListTile(
-            title: Text('background_color'.getString(context)),
-            subtitle: Text('day_background_color'.getString(context)),
-            trailing: Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: Color(AppConfig.instance.colorBackground),
-                shape: BoxShape.circle,
-              ),
-            ),
-            onTap: () => _showColorPicker(false, true),
-          ),
-
-          // 底部操作栏颜色（对应原项目 XML Line 94-102）
-          ListTile(
-            title: Text('bottom_bar_color'.getString(context)),
-            subtitle: Text('day_bottom_bar_color'.getString(context)),
-            trailing: Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: Color(AppConfig.instance.colorBottomBackground),
-                shape: BoxShape.circle,
-              ),
-            ),
-            onTap: () => _showColorPicker(false, false),
-          ),
-
-          // 日间背景图片（对应原项目 XML Line 104-106）
-          ListTile(
-            title: Text('background_image'.getString(context)),
-            subtitle: Text(
-              AppConfig.instance.bgImage ?? 'select_image'.getString(context),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: const Icon(Icons.image),
-            onTap: () => _selectBgAction(false),
-          ),
-
-          // 保存日间主题（对应原项目 XML Line 108-114）
-          ListTile(
-            title: Text('save_theme_config'.getString(context)),
-            subtitle: Text('save_day_theme_summary'.getString(context)),
-            trailing: const Icon(Icons.save),
-            onTap: () => _alertSaveTheme(false),
-          ),
-
-          const Divider(),
-
-          // ==================== 夜间（对应原项目 XML Line 118-170，标题为"夜间"）====================
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Text(
-              'night_label'.getString(context),
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+        // 主色调（对应原项目 XML Line 70-76）
+        ListTile(
+          title: Text('primary_color'.getString(context)),
+          subtitle: Text('day_primary_color'.getString(context)),
+          trailing: Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: Color(AppConfig.instance.colorPrimary),
+              shape: BoxShape.circle,
             ),
           ),
+          onTap: () => _showColorPicker(true, true),
+        ),
 
-          // 主色调（对应原项目 XML Line 126-132）
-          ListTile(
-            title: Text('primary_color'.getString(context)),
-            subtitle: Text('night_primary_color'.getString(context)),
-            trailing: Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: Color(AppConfig.instance.colorPrimaryNight),
-                shape: BoxShape.circle,
-              ),
+        // 强调色（对应原项目 XML Line 78-84）
+        ListTile(
+          title: Text('accent_color'.getString(context)),
+          subtitle: Text('day_accent_color'.getString(context)),
+          trailing: Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: Color(AppConfig.instance.colorAccent),
+              shape: BoxShape.circle,
             ),
-            onTap: () => _showColorPicker(true, true, isNight: true),
           ),
+          onTap: () => _showColorPicker(true, false),
+        ),
 
-          // 强调色（对应原项目 XML Line 134-140）
-          ListTile(
-            title: Text('accent_color'.getString(context)),
-            subtitle: Text('night_accent_color'.getString(context)),
-            trailing: Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: Color(AppConfig.instance.colorAccentNight),
-                shape: BoxShape.circle,
-              ),
+        // 背景色（对应原项目 XML Line 86-92）
+        ListTile(
+          title: Text('background_color'.getString(context)),
+          subtitle: Text('day_background_color'.getString(context)),
+          trailing: Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: Color(AppConfig.instance.colorBackground),
+              shape: BoxShape.circle,
             ),
-            onTap: () => _showColorPicker(true, false, isNight: true),
           ),
+          onTap: () => _showColorPicker(false, true),
+        ),
 
-          // 背景色（对应原项目 XML Line 142-148）
-          ListTile(
-            title: Text('background_color'.getString(context)),
-            subtitle: Text('night_background_color'.getString(context)),
-            trailing: Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: Color(AppConfig.instance.colorBackgroundNight),
-                shape: BoxShape.circle,
-              ),
+        // 底部操作栏颜色（对应原项目 XML Line 94-102）
+        ListTile(
+          title: Text('bottom_bar_color'.getString(context)),
+          subtitle: Text('day_bottom_bar_color'.getString(context)),
+          trailing: Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: Color(AppConfig.instance.colorBottomBackground),
+              shape: BoxShape.circle,
             ),
-            onTap: () => _showColorPicker(false, true, isNight: true),
           ),
+          onTap: () => _showColorPicker(false, false),
+        ),
 
-          // 底部操作栏颜色（对应原项目 XML Line 150-156）
-          ListTile(
-            title: Text('bottom_bar_color'.getString(context)),
-            subtitle: Text('night_bottom_bar_color'.getString(context)),
-            trailing: Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: Color(AppConfig.instance.colorBottomBackgroundNight),
-                shape: BoxShape.circle,
-              ),
+        // 日间背景图片（对应原项目 XML Line 104-106）
+        ListTile(
+          title: Text('background_image'.getString(context)),
+          subtitle: Text(
+            AppConfig.instance.bgImage ?? 'select_image'.getString(context),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: const Icon(Icons.image),
+          onTap: () => _selectBgAction(false),
+        ),
+
+        // 保存日间主题（对应原项目 XML Line 108-114）
+        ListTile(
+          title: Text('save_theme_config'.getString(context)),
+          subtitle: Text('save_day_theme_summary'.getString(context)),
+          trailing: const Icon(Icons.save),
+          onTap: () => _alertSaveTheme(false),
+        ),
+
+        const Divider(),
+
+        // ==================== 夜间（对应原项目 XML Line 118-170，标题为"夜间"）====================
+        Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Text(
+            'night_label'.getString(context),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+          ),
+        ),
+
+        // 主色调（对应原项目 XML Line 126-132）
+        ListTile(
+          title: Text('primary_color'.getString(context)),
+          subtitle: Text('night_primary_color'.getString(context)),
+          trailing: Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: Color(AppConfig.instance.colorPrimaryNight),
+              shape: BoxShape.circle,
             ),
-            onTap: () => _showColorPicker(false, false, isNight: true),
           ),
+          onTap: () => _showColorPicker(true, true, isNight: true),
+        ),
 
-          // 夜间背景图片（对应原项目 XML Line 158-160）
-          ListTile(
-            title: Text('background_image'.getString(context)),
-            subtitle: Text(
-              AppConfig.instance.bgImageN ?? 'select_image'.getString(context),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+        // 强调色（对应原项目 XML Line 134-140）
+        ListTile(
+          title: Text('accent_color'.getString(context)),
+          subtitle: Text('night_accent_color'.getString(context)),
+          trailing: Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: Color(AppConfig.instance.colorAccentNight),
+              shape: BoxShape.circle,
             ),
-            trailing: const Icon(Icons.image),
-            onTap: () => _selectBgAction(true),
           ),
+          onTap: () => _showColorPicker(true, false, isNight: true),
+        ),
 
-          // 保存夜间主题（对应原项目 XML Line 162-168）
-          ListTile(
-            title: Text('save_theme_config'.getString(context)),
-            subtitle: Text('save_night_theme_summary'.getString(context)),
-            trailing: const Icon(Icons.save),
-            onTap: () => _alertSaveTheme(true),
+        // 背景色（对应原项目 XML Line 142-148）
+        ListTile(
+          title: Text('background_color'.getString(context)),
+          subtitle: Text('night_background_color'.getString(context)),
+          trailing: Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: Color(AppConfig.instance.colorBackgroundNight),
+              shape: BoxShape.circle,
+            ),
           ),
-        ],
+          onTap: () => _showColorPicker(false, true, isNight: true),
+        ),
+
+        // 底部操作栏颜色（对应原项目 XML Line 150-156）
+        ListTile(
+          title: Text('bottom_bar_color'.getString(context)),
+          subtitle: Text('night_bottom_bar_color'.getString(context)),
+          trailing: Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: Color(AppConfig.instance.colorBottomBackgroundNight),
+              shape: BoxShape.circle,
+            ),
+          ),
+          onTap: () => _showColorPicker(false, false, isNight: true),
+        ),
+
+        // 夜间背景图片（对应原项目 XML Line 158-160）
+        ListTile(
+          title: Text('background_image'.getString(context)),
+          subtitle: Text(
+            AppConfig.instance.bgImageN ?? 'select_image'.getString(context),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: const Icon(Icons.image),
+          onTap: () => _selectBgAction(true),
+        ),
+
+        // 保存夜间主题（对应原项目 XML Line 162-168）
+        ListTile(
+          title: Text('save_theme_config'.getString(context)),
+          subtitle: Text('save_night_theme_summary'.getString(context)),
+          trailing: const Icon(Icons.save),
+          onTap: () => _alertSaveTheme(true),
+        ),
+      ],
     );
   }
 
@@ -421,7 +424,11 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
                     // 日间背景不能太暗
                     if (!_isColorLight(pickerColor.toARGB32())) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('day_bg_not_too_dark'.getString(context))),
+                        SnackBar(
+                          content: Text(
+                            'day_bg_not_too_dark'.getString(context),
+                          ),
+                        ),
                       );
                       return;
                     }
@@ -429,7 +436,11 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
                     // 夜间背景不能太亮
                     if (_isColorLight(pickerColor.toARGB32())) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('night_bg_not_too_bright'.getString(context))),
+                        SnackBar(
+                          content: Text(
+                            'night_bg_not_too_bright'.getString(context),
+                          ),
+                        ),
                       );
                       return;
                     }
@@ -665,84 +676,94 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
       _upTheme(isNight);
 
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.t('bg_image_set_success'))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('bg_image_set_success'))),
+        );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('set_bg_image_failed_arg', [e]))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppI18n.tFormat('set_bg_image_failed_arg', [e])),
+          ),
+        );
       }
     }
   }
 
   /// 保存主题配置（对应原项目 ThemeConfigFragment.alertSaveTheme Line 215-236）
-  void _alertSaveTheme(bool isNight) {
+  Future<void> _alertSaveTheme(bool isNight) async {
     final controller = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('theme_name'.getString(context)),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(hintText: 'name'),
+    try {
+      await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('theme_name'.getString(context)),
+          content: TextField(
+            controller: controller,
+            decoration: const InputDecoration(hintText: 'name'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text('cancel'.getString(context)),
+            ),
+            TextButton(
+              onPressed: () {
+                final themeName = controller.text.trim();
+                if (themeName.isNotEmpty) {
+                  if (isNight) {
+                    theme_config_helper.ThemeConfig.addConfig(
+                      theme_config_helper.Config(
+                        themeName: themeName,
+                        isNightTheme: true,
+                        primaryColor:
+                            '#${AppConfig.instance.colorPrimaryNight.toRadixString(16).padLeft(8, '').substring(2)}',
+                        accentColor:
+                            '#${AppConfig.instance.colorAccentNight.toRadixString(16).padLeft(8, '').substring(2)}',
+                        backgroundColor:
+                            '#${AppConfig.instance.colorBackgroundNight.toRadixString(16).padLeft(8, '').substring(2)}',
+                        bottomBackground:
+                            '#${AppConfig.instance.colorBottomBackgroundNight.toRadixString(16).padLeft(8, '').substring(2)}',
+                      ),
+                    );
+                  } else {
+                    theme_config_helper.ThemeConfig.addConfig(
+                      theme_config_helper.Config(
+                        themeName: themeName,
+                        isNightTheme: false,
+                        primaryColor:
+                            '#${AppConfig.instance.colorPrimary.toRadixString(16).padLeft(8, '').substring(2)}',
+                        accentColor:
+                            '#${AppConfig.instance.colorAccent.toRadixString(16).padLeft(8, '').substring(2)}',
+                        backgroundColor:
+                            '#${AppConfig.instance.colorBackground.toRadixString(16).padLeft(8, '').substring(2)}',
+                        bottomBackground:
+                            '#${AppConfig.instance.colorBottomBackground.toRadixString(16).padLeft(8, '').substring(2)}',
+                      ),
+                    );
+                  }
+                  theme_config_helper.ThemeConfig.save();
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          AppI18n.tFormat('theme_saved_arg', [themeName]),
+                        ),
+                      ),
+                    );
+                  }
+                }
+                Navigator.pop(context);
+              },
+              child: Text('confirm'.getString(context)),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('cancel'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () {
-              final themeName = controller.text.trim();
-              if (themeName.isNotEmpty) {
-                if (isNight) {
-                  theme_config_helper.ThemeConfig.addConfig(
-                    theme_config_helper.Config(
-                      themeName: themeName,
-                      isNightTheme: true,
-                      primaryColor:
-                          '#${AppConfig.instance.colorPrimaryNight.toRadixString(16).padLeft(8, '').substring(2)}',
-                      accentColor:
-                          '#${AppConfig.instance.colorAccentNight.toRadixString(16).padLeft(8, '').substring(2)}',
-                      backgroundColor:
-                          '#${AppConfig.instance.colorBackgroundNight.toRadixString(16).padLeft(8, '').substring(2)}',
-                      bottomBackground:
-                          '#${AppConfig.instance.colorBottomBackgroundNight.toRadixString(16).padLeft(8, '').substring(2)}',
-                    ),
-                  );
-                } else {
-                  theme_config_helper.ThemeConfig.addConfig(
-                    theme_config_helper.Config(
-                      themeName: themeName,
-                      isNightTheme: false,
-                      primaryColor:
-                          '#${AppConfig.instance.colorPrimary.toRadixString(16).padLeft(8, '').substring(2)}',
-                      accentColor:
-                          '#${AppConfig.instance.colorAccent.toRadixString(16).padLeft(8, '').substring(2)}',
-                      backgroundColor:
-                          '#${AppConfig.instance.colorBackground.toRadixString(16).padLeft(8, '').substring(2)}',
-                      bottomBackground:
-                          '#${AppConfig.instance.colorBottomBackground.toRadixString(16).padLeft(8, '').substring(2)}',
-                    ),
-                  );
-                }
-                theme_config_helper.ThemeConfig.save();
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(AppI18n.tFormat('theme_saved_arg', [themeName]))),
-                  );
-                }
-              }
-              Navigator.pop(context);
-            },
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      controller.dispose();
+    }
   }
 
   /// 显示工具栏高度设置对话框（对应原项目 ThemeConfigFragment barElevation Line 169-181）
@@ -824,7 +845,9 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
   /// 获取当前图标描述
   String _getLauncherIconSummary() {
     final launcherIcon = AppConfig.instance.launcherIcon;
-    if (launcherIcon == null || launcherIcon.isEmpty || launcherIcon == 'ic_launcher') {
+    if (launcherIcon == null ||
+        launcherIcon.isEmpty ||
+        launcherIcon == 'ic_launcher') {
       return AppI18n.t('default_label');
     }
     final iconInfo = LauncherIconHelp.availableIcons.firstWhere(
@@ -868,7 +891,9 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               return InkWell(
                 onTap: () async {
                   // 对应原项目 LauncherIconHelp.changeIcon(icon)
-                  final success = await launcherIconHelp.changeIcon(iconInfo.key);
+                  final success = await launcherIconHelp.changeIcon(
+                    iconInfo.key,
+                  );
                   if (!mounted) return;
                   if (success) {
                     // 保存选择到配置（对应原项目 PreferKey.launcherIcon）
@@ -876,7 +901,13 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
                     Navigator.pop(this.context);
                     setState(() {});
                     ScaffoldMessenger.of(this.context).showSnackBar(
-                      SnackBar(content: Text(AppI18n.tFormat('icon_changed_to_arg', [iconInfo.name]))),
+                      SnackBar(
+                        content: Text(
+                          AppI18n.tFormat('icon_changed_to_arg', [
+                            iconInfo.name,
+                          ]),
+                        ),
+                      ),
                     );
                   } else {
                     ScaffoldMessenger.of(this.context).showSnackBar(
@@ -890,7 +921,9 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
                     border: Border.all(
                       // 对齐原项目: 选中态边框色 = accentColor
                       color: isSelected
-                          ? Color(theme_config_helper.ThemeConfig.getAccentColor())
+                          ? Color(
+                              theme_config_helper.ThemeConfig.getAccentColor(),
+                            )
                           : Colors.transparent,
                       width: 2,
                     ),
@@ -900,38 +933,40 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       // 图标预览
-                      Builder(builder: (context) {
-                        // 根据背景颜色亮度选择图标颜色，避免浅色背景上白色图标不可见
-                        final iconBgColor = iconInfo.key == 'ic_launcher'
-                            ? const Color(0xFF4D4D4D)
-                            : iconInfo.key == 'Launcher1'
-                                ? const Color(0xFFFDD835)
-                                : iconInfo.key == 'Launcher2'
-                                    ? const Color(0xFFFAFAFA)
-                                : iconInfo.key == 'Launcher3'
-                                    ? const Color(0xFFFFFFFF)
-                                : iconInfo.key == 'Launcher4'
-                                    ? const Color(0xFF495867)
-                                : iconInfo.key == 'Launcher5'
-                                    ? const Color(0xFFFAFAFA)
-                                    : const Color(0xFFEFEFEF);
-                        final iconColor = ColorUtils.isColorLight(iconBgColor)
-                            ? Colors.black
-                            : Colors.white;
-                        return Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(8),
-                            color: iconBgColor,
-                          ),
-                          child: Icon(
-                            Icons.menu_book_rounded,
-                            color: iconColor,
-                            size: 24,
-                          ),
-                        );
-                      }),
+                      Builder(
+                        builder: (context) {
+                          // 根据背景颜色亮度选择图标颜色，避免浅色背景上白色图标不可见
+                          final iconBgColor = iconInfo.key == 'ic_launcher'
+                              ? const Color(0xFF4D4D4D)
+                              : iconInfo.key == 'Launcher1'
+                              ? const Color(0xFFFDD835)
+                              : iconInfo.key == 'Launcher2'
+                              ? const Color(0xFFFAFAFA)
+                              : iconInfo.key == 'Launcher3'
+                              ? const Color(0xFFFFFFFF)
+                              : iconInfo.key == 'Launcher4'
+                              ? const Color(0xFF495867)
+                              : iconInfo.key == 'Launcher5'
+                              ? const Color(0xFFFAFAFA)
+                              : const Color(0xFFEFEFEF);
+                          final iconColor = ColorUtils.isColorLight(iconBgColor)
+                              ? Colors.black
+                              : Colors.white;
+                          return Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              color: iconBgColor,
+                            ),
+                            child: Icon(
+                              Icons.menu_book_rounded,
+                              color: iconColor,
+                              size: 24,
+                            ),
+                          );
+                        },
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         iconInfo.name,
@@ -939,7 +974,10 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
                           fontSize: 11,
                           // 对齐原项目: 选中态文字色 = accentColor
                           color: isSelected
-                              ? Color(theme_config_helper.ThemeConfig.getAccentColor())
+                              ? Color(
+                                  theme_config_helper
+                                      .ThemeConfig.getAccentColor(),
+                                )
                               : null,
                         ),
                         textAlign: TextAlign.center,

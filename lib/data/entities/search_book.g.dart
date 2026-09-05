@@ -10,7 +10,7 @@ SearchBook _$SearchBookFromJson(Map<String, dynamic> json) => SearchBook(
   bookUrl: json['book_url'] as String? ?? '',
   origin: json['origin'] as String? ?? '',
   originName: json['origin_name'] as String? ?? '',
-  type: (json['type'] as num?)?.toInt() ?? 0,
+  type: (json['type'] as num?)?.toInt() ?? 8,
   name: json['name'] as String? ?? '',
   author: json['author'] as String? ?? '',
   kind: json['kind'] as String?,

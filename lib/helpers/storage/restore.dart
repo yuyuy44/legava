@@ -6,6 +6,7 @@
 library;
 
 import 'dart:io';
+import 'dart:isolate';
 import 'package:archive/archive_io.dart';
 import 'package:flutter/material.dart';
 import 'package:legava_flutter/data/app_database.dart';
@@ -268,7 +269,14 @@ class Restore {
   /// 解压 ZIP 文件（对应原项目的 ZipUtils.unZipToPath）
   static Future<void> _extractZip(String zipPath, String destDir) async {
     final bytes = await File(zipPath).readAsBytes();
-    final archive = ZipDecoder().decodeBytes(bytes);
+    // 解码整个备份包是同步 CPU 密集操作，几百 MB 的备份会冻结主线程数秒。
+    // 放到独立 isolate，让恢复过程保持可响应。
+    Archive archive;
+    try {
+      archive = await Isolate.run(() => ZipDecoder().decodeBytes(bytes));
+    } catch (_) {
+      archive = ZipDecoder().decodeBytes(bytes);
+    }
 
     for (final file in archive) {
       final filename = '$destDir/${file.name}';

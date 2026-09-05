@@ -30,6 +30,12 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
   bool _showIcon = true;
   String? _backgroundImagePath;
 
+  /// 背景图是否真实存在。
+  ///
+  /// 原先在 build() 里直接 `File(path).existsSync()`，会在首屏渲染的关键路径上
+  /// 发起一次同步系统调用。改为在异步加载配置时校验一次并缓存结果。
+  bool _backgroundImageExists = false;
+
   @override
   void initState() {
     super.initState();
@@ -91,8 +97,12 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
       }
 
       if (imagePath != null && imagePath.isNotEmpty && mounted) {
+        // 本方法已是 async，在此校验可把同步 IO 移出 build()
+        final exists = await File(imagePath).exists();
+        if (!mounted) return;
         setState(() {
           _backgroundImagePath = imagePath;
+          _backgroundImageExists = exists;
           _showText = showText;
           _showIcon = showIcon;
         });
@@ -129,18 +139,17 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
 
     return Scaffold(
       body: Container(
-        decoration:
-            _backgroundImagePath != null &&
-                File(_backgroundImagePath!).existsSync()
+        decoration: _backgroundImageExists
             ? BoxDecoration(
                 image: DecorationImage(
                   // 按屏幕宽度降采样，避免高分辨率背景图全量解码浪费内存
                   // （对应原项目 Glide 自动降采样到 View 尺寸）
                   image: ResizeImage(
                     FileImage(File(_backgroundImagePath!)),
-                    width: (MediaQuery.sizeOf(context).width *
-                            MediaQuery.devicePixelRatioOf(context))
-                        .round(),
+                    width:
+                        (MediaQuery.sizeOf(context).width *
+                                MediaQuery.devicePixelRatioOf(context))
+                            .round(),
                   ),
                   fit: BoxFit.cover,
                 ),
@@ -205,11 +214,7 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
             const Spacer(flex: 1),
             // 图标（对应原项目 iv_book: 120dp, icon_read_book, accent颜色滤镜）
             if (_showIcon)
-              Icon(
-                Icons.auto_stories,
-                size: 120,
-                color: accentColor,
-              ),
+              Icon(Icons.auto_stories, size: 120, color: accentColor),
             const Spacer(flex: 1),
             // 底部公众号信息（对应原项目 tv_gzh: AccentTextView, marginBottom=32dp）
             // 原项目文本: "关注公众号[开源阅读]\n看文章点广告支持作者"
@@ -232,18 +237,19 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                           ),
                           TextSpan(
                             text: AppI18n.t('official_account'),
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: accentColor,
-                            ),
+                            style: TextStyle(fontSize: 14, color: accentColor),
                             recognizer: TapGestureRecognizer()
                               ..onTap = () {
                                 Clipboard.setData(
-                                  ClipboardData(text: AppI18n.t('official_account')),
+                                  ClipboardData(
+                                    text: AppI18n.t('official_account'),
+                                  ),
                                 );
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(AppI18n.t('official_account_copied')),
+                                    content: Text(
+                                      AppI18n.t('official_account_copied'),
+                                    ),
                                   ),
                                 );
                               },

@@ -16,22 +16,46 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+    # Drift / json_serializable 产物：体量大（app_database_schema.g.dart 约 2.1 万行）
+    # 且非手写代码，纳入分析会淹没真正需要关注的问题。
+    - "**.g.dart"
+    - "**.freezed.dart"
 include: package:flutter_lints/flutter.yaml
 
 linter:
   # The lint rules applied to this project can be customized in the
   # section below to disable rules from the `package:flutter_lints/flutter.yaml`
   # included above or to enable additional rules. A list of all available lints
-  # and their documentation is published at https://dart.dev/lints.
+  # is published at https://dart.dev/lints.
   #
   # Instead of disabling a lint rule for the entire project in the
   # section below, it can also be suppressed for a single line of code
   # or a specific dart file by using the `// ignore: name_of_lint` and
   # `// ignore_for_file: name_of_lint` syntax on the line or in the file
   # producing the lint.
+  #
+  # 选规则的原则：只有当现有代码基本满足时才启用。
+  # 一次性启用产生上千条告警的规则，只会让 flutter analyze 的输出失去信噪比，
+  # 最终被整体忽略 —— 那比不启用更糟。
   rules:
-    # avoid_print: false  # Uncomment to disable the `avoid_print` rule
-    # prefer_single_quotes: true  # Uncomment to enable the `prefer_single_quotes` rule
+    # ==================== 已启用（当前零违规）====================
+    # 异步间隙后使用 BuildContext 会导致对已卸载 context 的操作
+    - use_build_context_synchronously
+    # 用 Container(width/height) 占位时改用 SizedBox，语义更清晰且更轻量
+    - sized_box_for_whitespace
+    # 显式返回类型，便于阅读与 API 演进
+    - always_declare_return_types
+    # 不可变 Widget 的构造函数应为 const
+    - prefer_const_constructors_in_immutables
 
-# Additional information about this file can be found at
-# https://dart.dev/guides/language/analysis-options
+    # ==================== 待启用（已评估，违规量仍大）====================
+    # 下面这些规则揭示的问题真实存在，但当前违规过多，
+    # 建议随专项改造分批清理后再启用，避免一次性引入海量告警。
+    #
+    # - avoid_slow_async_io            # 258 处：dart:io 的同步 IO。
+    #                                  #   注意：helpers/rule_big_data_help.dart 的同步 IO 是
+    #                                  #   JS 书源同步桥接的架构约束，不可改，需 ignore_for_file。
+    # - unawaited_futures              # 176 处：未等待的 Future，异常会被静默吞掉
+    # - prefer_const_constructors      # 446 处：可 const 却未 const 的构造调用
+    # - prefer_const_declarations      # 105 处：可 final/const 的局部变量
+    # - discarded_futures              # 1004 处：丢弃 Future 返回值（含大量"故意不等待"）

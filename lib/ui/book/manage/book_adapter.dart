@@ -56,9 +56,8 @@ class BookAdapter extends StatelessWidget {
                             onTap: onOpenBook,
                             child: Text(
                               book.name,
-                              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
+                              style: Theme.of(context).textTheme.bodyLarge
+                                  ?.copyWith(fontWeight: FontWeight.bold),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -69,9 +68,10 @@ class BookAdapter extends StatelessWidget {
                           Expanded(
                             child: Text(
                               book.author,
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: Theme.of(context).hintColor,
-                              ),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: Theme.of(context).hintColor,
+                                  ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -83,22 +83,36 @@ class BookAdapter extends StatelessWidget {
                     const SizedBox(height: 4),
 
                     // 书源和分组
+                    //
+                    // 两者都是长度不可控的动态文本，原先直接放在 Row 里且无约束，
+                    // 书源名/分组名较长时会超出可用宽度触发 RenderFlex overflow。
+                    // 用 Flexible 分配剩余空间并截断，短文本仍按内容宽度排布。
                     Row(
                       children: [
-                        Text(
-                          _getOriginText(),
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).hintColor,
+                        Flexible(
+                          child: Text(
+                            _getOriginText(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: Theme.of(context).hintColor),
                           ),
                         ),
                         if (_getGroupName().isNotEmpty) ...[
                           const SizedBox(width: 8),
-                          GestureDetector(
-                            onTap: onSelectGroup,
-                            child: Text(
-                              _getGroupName(),
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: Theme.of(context).colorScheme.secondary,
+                          Flexible(
+                            child: GestureDetector(
+                              onTap: onSelectGroup,
+                              child: Text(
+                                _getGroupName(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.secondary,
+                                    ),
                               ),
                             ),
                           ),

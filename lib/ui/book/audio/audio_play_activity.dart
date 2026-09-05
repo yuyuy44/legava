@@ -18,6 +18,7 @@ import 'package:legava_flutter/ui/book/audio/audio_play_view_model.dart';
 import 'package:legava_flutter/ui/app_router.dart';
 import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/event_bus_extensions.dart';
+import 'package:legava_flutter/utils/throttle.dart';
 import '../changesource/change_book_source_dialog.dart'; // ChangeSourceDialog
 
 /// 音频播放界面 - 对应原 Android 项目的 AudioPlayActivity
@@ -50,13 +51,36 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
   /// 事件总线订阅列表
   final List<StreamSubscription> _eventSubscriptions = [];
 
+  /// 切歌节流器
+  ///
+  /// 上/下一曲是异步切换，连点会并发触发多次 prev()/next()，
+  /// 表现为「跳过了好几首」或播放状态错乱。
+  /// leading=true 保证首次点击立即响应，trailing=false 避免补执行多余点击。
+  late final Throttle<void> _prevTrackThrottle;
+  late final Throttle<void> _nextTrackThrottle;
+
   @override
   void initState() {
     super.initState();
     _inBookshelf = widget.inBookshelf;
+    _prevTrackThrottle = throttle<void>(
+      wait: 400,
+      leading: true,
+      trailing: false,
+      func: () => ref.read(audioPlayProvider.notifier).prev(),
+    );
+    _nextTrackThrottle = throttle<void>(
+      wait: 400,
+      leading: true,
+      trailing: false,
+      func: () => ref.read(audioPlayProvider.notifier).next(),
+    );
     _initEventListeners();
     // 监听换源后跳转阅读界面（对应原项目非音频分支 startActivityForBook + finish）
-    ref.listen<AudioPlayActivityState>(audioPlayViewModelProvider, (previous, next) {
+    ref.listen<AudioPlayActivityState>(audioPlayViewModelProvider, (
+      previous,
+      next,
+    ) {
       final bookUrl = next.navigateToReaderBookUrl;
       if (bookUrl != null && bookUrl.isNotEmpty) {
         // 清除标记，避免重复跳转
@@ -76,6 +100,8 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
       sub.cancel();
     }
     _eventSubscriptions.clear();
+    _prevTrackThrottle.cancel();
+    _nextTrackThrottle.cancel();
     super.dispose();
   }
 
@@ -197,7 +223,9 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
   Widget build(BuildContext context) {
     // outer 仅订阅低/中频字段，高频 durChapterPos/bufferProgress 通过 Consumer 隔离避免播放进度触发整页重建
     // AudioPlayState 无 == override，用 record selector 做结构比较，再重构 AudioPlayState 保留 audioState.xxx 引用
-    final audioFields = ref.watch(audioPlayProvider.select((s) => (
+    final audioFields = ref.watch(
+      audioPlayProvider.select(
+        (s) => (
           s.book,
           s.bookSource,
           s.currentChapter,
@@ -207,7 +235,9 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
           s.simulatedChapterSize,
           s.playMode,
           s.speed,
-        )));
+        ),
+      ),
+    );
     final audioState = AudioPlayState(
       book: audioFields.$1,
       bookSource: audioFields.$2,
@@ -228,7 +258,9 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(audioState.currentChapter?.title ?? 'audio_play'.getString(context)),
+          title: Text(
+            audioState.currentChapter?.title ?? 'audio_play'.getString(context),
+          ),
           actions: [
             // 换源按钮（对应原项目 menu_change_source，showAsAction="always"）
             IconButton(
@@ -328,9 +360,9 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                 (audioState.book!.coverUrl?.isNotEmpty ?? false))
               Positioned.fill(
                 child: Container(
-                  color: Theme.of(context)
-                      .scaffoldBackgroundColor
-                      .withValues(alpha: 0.6),
+                  color: Theme.of(
+                    context,
+                  ).scaffoldBackgroundColor.withValues(alpha: 0.6),
                 ),
               ),
             // 加载进度指示器（对应原项目 progressLoading，通过 upLoading 回调控制显示/隐藏）
@@ -380,7 +412,8 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                       children: [
                         // 章节标题
                         Text(
-                          audioState.currentChapter?.title ?? 'unknown_chapter'.getString(context),
+                          audioState.currentChapter?.title ??
+                              'unknown_chapter'.getString(context),
                           style: Theme.of(context).textTheme.titleLarge,
                           textAlign: TextAlign.center,
                         ),
@@ -391,11 +424,15 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                         // Consumer 隔离高频字段 durChapterPos/bufferProgress，避免播放进度触发整页重建
                         Consumer(
                           builder: (context, ref, _) {
-                            final prog = ref.watch(audioPlayProvider.select((s) => (
+                            final prog = ref.watch(
+                              audioPlayProvider.select(
+                                (s) => (
                                   s.durChapterPos,
                                   s.durAudioSize,
                                   s.bufferProgress,
-                                )));
+                                ),
+                              ),
+                            );
                             final durChapterPos = prog.$1;
                             final durAudioSize = prog.$2;
                             final bufferProgress = prog.$3;
@@ -405,9 +442,10 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                             final sliderMax = durAudioSize > 0
                                 ? durAudioSize.toDouble()
                                 : 1.0;
-                            final sliderValue = sliderPos
-                                .toDouble()
-                                .clamp(0.0, sliderMax);
+                            final sliderValue = sliderPos.toDouble().clamp(
+                              0.0,
+                              sliderMax,
+                            );
 
                             return Stack(
                               children: [
@@ -428,7 +466,9 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                                   onChangeEnd: (value) {
                                     // 对应原项目 onStopTrackingTouch -> adjustProgress = false, AudioPlay.adjustProgress
                                     _adjustProgress = false;
-                                    ref.read(audioPlayProvider.notifier).adjustProgress(value.toInt());
+                                    ref
+                                        .read(audioPlayProvider.notifier)
+                                        .adjustProgress(value.toInt());
                                   },
                                 ),
                                 // 缓冲进度指示器
@@ -451,11 +491,15 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                         // Consumer 隔离高频字段 durChapterPos，避免播放进度触发整页重建
                         Consumer(
                           builder: (context, ref, _) {
-                            final prog = ref.watch(audioPlayProvider.select((s) => (
+                            final prog = ref.watch(
+                              audioPlayProvider.select(
+                                (s) => (
                                   s.durChapterPos,
                                   s.durAudioSize,
                                   s.timeMinute,
-                                )));
+                                ),
+                              ),
+                            );
                             final durChapterPos = prog.$1;
                             final durAudioSize = prog.$2;
                             final timeMinute = prog.$3;
@@ -470,7 +514,9 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                                   children: [
                                     if (timeMinute > 0)
                                       Padding(
-                                        padding: const EdgeInsets.only(right: 8),
+                                        padding: const EdgeInsets.only(
+                                          right: 8,
+                                        ),
                                         child: Text(
                                           '${timeMinute}m',
                                           style: const TextStyle(
@@ -495,10 +541,9 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                             // 上一曲按钮（对应原项目 ivSkipPrevious，根据 durChapterIndex 禁用）
                             IconButton(
                               icon: const Icon(Icons.skip_previous),
+                              tooltip: 'previous_chapter'.getString(context),
                               onPressed: audioState.currentIndex > 0
-                                  ? () {
-                                      ref.read(audioPlayProvider.notifier).prev();
-                                    }
+                                  ? _prevTrackThrottle.call
                                   : null,
                             ),
                             // 播放按钮（对应原项目 fabPlayStop，长按停止）
@@ -513,9 +558,17 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                                       : Icons.play_circle_filled,
                                   size: 64,
                                 ),
+                                // 主播放按钮此前无 tooltip，与同排其它按钮不一致
+                                tooltip:
+                                    (audioState.isPlaying
+                                            ? 'pause'
+                                            : 'audio_play')
+                                        .getString(context),
                                 onPressed: () {
                                   if (audioState.isPlaying) {
-                                    ref.read(audioPlayProvider.notifier).pause();
+                                    ref
+                                        .read(audioPlayProvider.notifier)
+                                        .pause();
                                   } else {
                                     ref.read(audioPlayProvider.notifier).play();
                                   }
@@ -525,11 +578,11 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                             // 下一曲按钮（对应原项目 ivSkipNext，根据 durChapterIndex 禁用）
                             IconButton(
                               icon: const Icon(Icons.skip_next),
-                              onPressed: audioState.currentIndex <
+                              tooltip: 'next_chapter'.getString(context),
+                              onPressed:
+                                  audioState.currentIndex <
                                       audioState.simulatedChapterSize - 1
-                                  ? () {
-                                      ref.read(audioPlayProvider.notifier).next();
-                                    }
+                                  ? _nextTrackThrottle.call
                                   : null,
                             ),
                           ],
@@ -546,7 +599,9 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                               icon: Icon(_getPlayModeIcon(audioState.playMode)),
                               tooltip: audioState.playMode.name,
                               onPressed: () {
-                                ref.read(audioPlayProvider.notifier).changePlayMode();
+                                ref
+                                    .read(audioPlayProvider.notifier)
+                                    .changePlayMode();
                               },
                             ),
                             // 定时关闭（对应原项目 ivTimer）
@@ -562,7 +617,9 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                               icon: const Icon(Icons.fast_rewind),
                               tooltip: 'slow_down'.getString(context),
                               onPressed: () {
-                                ref.read(audioPlayProvider.notifier).adjustSpeed(-0.1);
+                                ref
+                                    .read(audioPlayProvider.notifier)
+                                    .adjustSpeed(-0.1);
                               },
                             ),
                             // 播放速度显示
@@ -575,7 +632,9 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                               icon: const Icon(Icons.fast_forward),
                               tooltip: 'speed_up'.getString(context),
                               onPressed: () {
-                                ref.read(audioPlayProvider.notifier).adjustSpeed(0.1);
+                                ref
+                                    .read(audioPlayProvider.notifier)
+                                    .adjustSpeed(0.1);
                               },
                             ),
                             // 章节导航（对应原项目 ivChapter）
@@ -634,19 +693,20 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
       // 复制音频URL（对应原项目 menu_copy_audio_url）
       case 'copy_audio_url':
         // 对应原项目 sendToClip(AudioPlayService.url)
-        final playUrl = audioState.currentPlayUrl ?? audioState.currentChapter?.url ?? '';
+        final playUrl =
+            audioState.currentPlayUrl ?? audioState.currentChapter?.url ?? '';
         if (playUrl.isNotEmpty) {
           Clipboard.setData(ClipboardData(text: playUrl));
           if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text('copied_play_url'.getString(context))));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('copied_play_url'.getString(context))),
+            );
           }
         } else {
           if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text('no_play_url'.getString(context))));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('no_play_url'.getString(context))),
+            );
           }
         }
         break;
@@ -726,13 +786,17 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('add_to_bookshelf'.getString(context)),
-        content: Text(AppI18n.tFormat('add_to_bookshelf_confirm_arg', [book.name])),
+        content: Text(
+          AppI18n.tFormat('add_to_bookshelf_confirm_arg', [book.name]),
+        ),
         actions: [
           // 不加入（对应原项目 noButton -> viewModel.removeFromBookshelf { super.finish() }）
           TextButton(
             onPressed: () async {
               Navigator.of(ctx).pop();
-              await ref.read(audioPlayViewModelProvider.notifier).removeFromBookshelf();
+              await ref
+                  .read(audioPlayViewModelProvider.notifier)
+                  .removeFromBookshelf();
               if (mounted) {
                 Navigator.of(context).pop();
               }
@@ -764,9 +828,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
 
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => TocScreen(bookUrl: book.bookUrl),
-      ),
+      MaterialPageRoute(builder: (context) => TocScreen(bookUrl: book.bookUrl)),
     ).then((result) {
       // 对应原项目 tocActivityResult 回调
       if (result != null && result is (int, int)) {
@@ -833,9 +895,9 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
     final audioState = ref.read(audioPlayProvider);
 
     if (audioState.book == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('book_info_not_exist'.getString(context))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('book_info_not_exist'.getString(context))),
+      );
       return;
     }
 

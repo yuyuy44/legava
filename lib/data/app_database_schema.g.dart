@@ -14241,6 +14241,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'index_books_name_author',
     'CREATE UNIQUE INDEX index_books_name_author ON books (name, author)',
   );
+  late final Index indexBooksDurChapterTime = Index(
+    'index_books_dur_chapter_time',
+    'CREATE INDEX index_books_dur_chapter_time ON books (dur_chapter_time)',
+  );
+  late final Index indexBooksOrigin = Index(
+    'index_books_origin',
+    'CREATE INDEX index_books_origin ON books (origin)',
+  );
   late final Index indexBookSourcesBookSourceUrl = Index(
     'index_book_sources_bookSourceUrl',
     'CREATE INDEX index_book_sources_bookSourceUrl ON book_sources (book_source_url)',
@@ -14265,6 +14273,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'index_search_books_origin',
     'CREATE INDEX index_search_books_origin ON search_books (origin)',
   );
+  late final Index indexSearchBooksNameAuthor = Index(
+    'index_search_books_name_author',
+    'CREATE INDEX index_search_books_name_author ON search_books (name, author)',
+  );
   late final Index indexSearchKeywordsWord = Index(
     'index_search_keywords_word',
     'CREATE UNIQUE INDEX index_search_keywords_word ON search_keywords (word)',
@@ -14280,6 +14292,18 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index indexBookmarksBookNameBookAuthor = Index(
     'index_bookmarks_bookName_bookAuthor',
     'CREATE INDEX index_bookmarks_bookName_bookAuthor ON bookmarks (book_name, book_author)',
+  );
+  late final Index indexRssArticlesOriginSortOrder = Index(
+    'index_rss_articles_origin_sort_order',
+    'CREATE INDEX index_rss_articles_origin_sort_order ON rssArticles (origin, sort, "order")',
+  );
+  late final Index indexRssStarsGroupStarTime = Index(
+    'index_rss_stars_group_star_time',
+    'CREATE INDEX index_rss_stars_group_star_time ON rssStars ("group", star_time)',
+  );
+  late final Index indexReadRecordsBookName = Index(
+    'index_read_records_book_name',
+    'CREATE INDEX index_read_records_book_name ON read_records (book_name)',
   );
   late final Index indexCachesKey = Index(
     'index_caches_key',
@@ -14312,16 +14336,22 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     keyboardAssists,
     servers,
     indexBooksNameAuthor,
+    indexBooksDurChapterTime,
+    indexBooksOrigin,
     indexBookSourcesBookSourceUrl,
     indexChaptersBookUrl,
     indexChaptersBookUrlIndex,
     indexReplaceRulesId,
     indexSearchBooksBookUrl,
     indexSearchBooksOrigin,
+    indexSearchBooksNameAuthor,
     indexSearchKeywordsWord,
     indexCookiesUrl,
     indexRssSourcesSourceUrl,
     indexBookmarksBookNameBookAuthor,
+    indexRssArticlesOriginSortOrder,
+    indexRssStarsGroupStarTime,
+    indexReadRecordsBookName,
     indexCachesKey,
   ];
 }

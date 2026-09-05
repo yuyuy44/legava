@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava_flutter/helpers/storage/backup_config.dart';
+import '../i18n_test_helper.dart';
 
 void main() {
+  setUpAll(initTestI18n);
+
   setUp(() {
     BackupConfig.ignoreConfig.clear();
   });
@@ -46,15 +49,17 @@ void main() {
       expect(BackupConfig.ignoreTitle.length, BackupConfig.ignoreKeys.length);
     });
 
+    // 注意：这些标题取自 i18n 资源（assets/i18n/*.json），
+    // 译文调整时需要同步更新本断言，否则会出现「翻译改了测试就挂」的情况。
     test('contains expected Chinese titles', () {
       expect(BackupConfig.ignoreTitle, [
-        '阅读配置',
+        '阅读界面设置',
         '主题模式',
         '主题配置',
-        '封面配置',
+        '封面设置',
         '书架布局',
-        '显示RSS',
-        '线程数量',
+        '显示订阅',
+        '线程数',
         '本地书籍',
       ]);
     });

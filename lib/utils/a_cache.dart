@@ -42,10 +42,17 @@ class ACache {
     int maxCount = 2147483647, // Integer.MAX_VALUE
     bool inCacheDir = true,
   }) async {
-    final key = '$cacheName-${DateTime.now().millisecondsSinceEpoch}';
+    // 单例键只由缓存名与所在基目录决定。
+    //
+    // 原实现把 `DateTime.now().millisecondsSinceEpoch` 拼进了 key，导致
+    // 每次调用都是 cache miss：既永远拿不到已有实例（单例形同虚设），
+    // 又会向 _instances 里不断追加新条目使其无界增长。
+    // 对齐原项目 Android 的 ACache.get()：同一 cacheName 复用同一实例。
+    final key = '$cacheName-${inCacheDir ? 'cache' : 'files'}';
 
-    if (_instances.containsKey(key)) {
-      return _instances[key]!;
+    final cached = _instances[key];
+    if (cached != null) {
+      return cached;
     }
 
     // 获取缓存目录

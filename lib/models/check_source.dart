@@ -77,52 +77,41 @@ class CheckSource {
   static Future<void> putConfig() async {
     final cacheDao = appDb.cacheDao;
 
+    // 一次性批量写入：此前是 6 次独立的 insert + 各自一个事务，
+    // 合并后只有 1 次事务往返。
     await cacheDao.insert(
-      cache: Cache(
-        key: 'checkSourceTimeout',
-        value: timeout.toString(),
-        deadline: 0,
-      ).toCompanion(),
-    );
-
-    await cacheDao.insert(
-      cache: Cache(
-        key: 'checkSearch',
-        value: checkSearch.toString(),
-        deadline: 0,
-      ).toCompanion(),
-    );
-
-    await cacheDao.insert(
-      cache: Cache(
-        key: 'checkDiscovery',
-        value: checkDiscovery.toString(),
-        deadline: 0,
-      ).toCompanion(),
-    );
-
-    await cacheDao.insert(
-      cache: Cache(
-        key: 'checkInfo',
-        value: checkInfo.toString(),
-        deadline: 0,
-      ).toCompanion(),
-    );
-
-    await cacheDao.insert(
-      cache: Cache(
-        key: 'checkCategory',
-        value: checkCategory.toString(),
-        deadline: 0,
-      ).toCompanion(),
-    );
-
-    await cacheDao.insert(
-      cache: Cache(
-        key: 'checkContent',
-        value: checkContent.toString(),
-        deadline: 0,
-      ).toCompanion(),
+      cachesList: [
+        Cache(
+          key: 'checkSourceTimeout',
+          value: timeout.toString(),
+          deadline: 0,
+        ).toCompanion(),
+        Cache(
+          key: 'checkSearch',
+          value: checkSearch.toString(),
+          deadline: 0,
+        ).toCompanion(),
+        Cache(
+          key: 'checkDiscovery',
+          value: checkDiscovery.toString(),
+          deadline: 0,
+        ).toCompanion(),
+        Cache(
+          key: 'checkInfo',
+          value: checkInfo.toString(),
+          deadline: 0,
+        ).toCompanion(),
+        Cache(
+          key: 'checkCategory',
+          value: checkCategory.toString(),
+          deadline: 0,
+        ).toCompanion(),
+        Cache(
+          key: 'checkContent',
+          value: checkContent.toString(),
+          deadline: 0,
+        ).toCompanion(),
+      ],
     );
   }
 
@@ -157,6 +146,9 @@ class CheckSource {
 
     final timeoutSeconds = (timeout / 1000).toString();
 
-    return AppI18n.tFormat('check_source_config_summary', [timeoutSeconds, checkItem]);
+    return AppI18n.tFormat('check_source_config_summary', [
+      timeoutSeconds,
+      checkItem,
+    ]);
   }
 }

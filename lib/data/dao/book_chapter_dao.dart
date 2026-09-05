@@ -196,6 +196,16 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
     await (delete(chapters)..where((tbl) => tbl.bookUrl.equals(bookUrl))).go();
   }
 
+  /// 批量按书籍URL删除所有章节
+  ///
+  /// 供批量删书等场景使用：此前调用方在循环里逐条调用 [deleteByBook]，
+  /// 每次都是一条独立的 SQL。改为单条 `bookUrl IN (...)` 后，N 次查询降为 1 次。
+  Future<void> deleteByBooks(List<String> bookUrls) async {
+    final urls = bookUrls.where((e) => e.isNotEmpty).toList(growable: false);
+    if (urls.isEmpty) return;
+    await (delete(chapters)..where((tbl) => tbl.bookUrl.isIn(urls))).go();
+  }
+
   // ==================== 其他方法 ====================
 
   /// 更新字数（对应原项目 upWordCount）

@@ -178,7 +178,7 @@ class RssSourceEditViewModel extends StateNotifier<RssSourceEditState> {
         final response = await HttpHelper().get(text);
         final body = response.body;
         if (body != null && body.isNotEmpty) {
-          return _parseSource(body.trim());
+          return await _parseSource(body.trim());
         }
       } catch (e) {
         throw Exception('下载远程源失败: $e');

@@ -52,7 +52,7 @@ class ImageLoader {
 
       // 2. http/https URL - 使用网络请求加载（对应原项目 path.isAbsUrl()）
       if (path.isAbsUrl()) {
-        return loadImageBytes(path, headers: headers);
+        return await loadImageBytes(path, headers: headers);
       }
 
       // 3. content:// scheme - Flutter 不支持（对应原项目 path.isContentScheme()）
@@ -62,7 +62,7 @@ class ImageLoader {
       }
 
       // 4. 文件路径（对应原项目 else 分支 Glide.with(context).load(File(path))）
-      return loadFile(path);
+      return await loadFile(path);
     } catch (e) {
       debugPrint('ImageLoader: 加载图片失败: $e');
       return null;

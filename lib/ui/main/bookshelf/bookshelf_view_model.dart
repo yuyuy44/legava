@@ -99,7 +99,11 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       // 获取排序方式（优先使用分组自定义排序，否则使用全局排序）
       final bookSort = await AppConfig.instance.getBookSortByGroupId(groupId);
       final sortedBooks = _sortBooks(books, bookSort, state.sortAscending);
-      state = state.copyWith(books: sortedBooks, isLoading: false, bookSort: bookSort);
+      state = state.copyWith(
+        books: sortedBooks,
+        isLoading: false,
+        bookSort: bookSort,
+      );
       // 异步检查本地书籍文件存在性（不阻塞 UI）
       _checkLocalBookFiles(sortedBooks);
     });
@@ -176,10 +180,14 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
 
     switch (bookSort) {
       case 0: // 最近阅读（按 durChapterTime 降序）
-        sortedBooks.sort((a, b) => b.durChapterTime.compareTo(a.durChapterTime));
+        sortedBooks.sort(
+          (a, b) => b.durChapterTime.compareTo(a.durChapterTime),
+        );
         break;
       case 1: // 更新时间（按 latestChapterTime 降序）
-        sortedBooks.sort((a, b) => b.latestChapterTime.compareTo(a.latestChapterTime));
+        sortedBooks.sort(
+          (a, b) => b.latestChapterTime.compareTo(a.latestChapterTime),
+        );
         break;
       case 2: // 书名（按 name 中文拼音排序升序，对应原项目 Collator.getInstance(Locale.CHINA).compare）
         sortedBooks.sort((a, b) => a.name.cnCompare(b.name));
@@ -202,7 +210,9 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
         sortedBooks.sort((a, b) => a.author.cnCompare(b.author));
         break;
       default:
-        sortedBooks.sort((a, b) => b.durChapterTime.compareTo(a.durChapterTime));
+        sortedBooks.sort(
+          (a, b) => b.durChapterTime.compareTo(a.durChapterTime),
+        );
     }
 
     // ascending 为 true 时反转排序方向（对应原项目排序方向切换）
@@ -239,7 +249,10 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       // 异步检查本地书籍文件存在性（不阻塞 UI）
       _checkLocalBookFiles(sortedBooks);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_book_failed', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('load_book_failed', [e]),
+      );
     } finally {
       _isLoadingBooks = false;
       if (_needsReload) {
@@ -255,7 +268,9 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       await appDb.bookDao.insertBook(book: book);
       // watch 流会自动刷新书架，无需手动触发 EventBus
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('add_book_failed_arg', [e]));
+      state = state.copyWith(
+        error: AppI18n.tFormat('add_book_failed_arg', [e]),
+      );
     }
   }
 
@@ -270,7 +285,9 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       // 不需要手动调用 loadBooks()，startListening() 的数据库 Stream 会自动刷新
       postEvent(EventBus.upBookShelf, null);
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('delete_book_failed_arg', [e]));
+      state = state.copyWith(
+        error: AppI18n.tFormat('delete_book_failed_arg', [e]),
+      );
     }
   }
 
@@ -281,7 +298,9 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       // 不需要手动调用 loadBooks()，startListening() 的数据库 Stream 会自动刷新
       postEvent(EventBus.upBookShelf, null); // 发出刷新事件
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('update_book_failed_arg', [e]));
+      state = state.copyWith(
+        error: AppI18n.tFormat('update_book_failed_arg', [e]),
+      );
     }
   }
 
@@ -300,7 +319,9 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
     try {
       return await appDb.bookDao.getBook(bookUrl);
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('get_books_failed_arg', [e]));
+      state = state.copyWith(
+        error: AppI18n.tFormat('get_books_failed_arg', [e]),
+      );
       return null;
     }
   }
@@ -316,7 +337,9 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       }
       await appDb.bookDao.updateBook(booksList: reorderedBooks);
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('update_sort_failed_arg', [e]));
+      state = state.copyWith(
+        error: AppI18n.tFormat('update_sort_failed_arg', [e]),
+      );
     }
   }
 
@@ -367,8 +390,11 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   Future<int> _addBookByUrlInternal(String bookUrls) async {
     var successCount = 0;
 
-    // 获取有 bookUrlPattern 的书源（对应原项目 Line 41-43）
-    final hasBookUrlPattern = await appDb.bookSourceDao.hasBookUrlPattern;
+    // 一次性取回所有「已启用且配了 URL 匹配模式」的书源。
+    // 此处若改用 hasBookUrlPattern，由于 BookSourcePart 不含 pattern，
+    // 匹配时就不得不对每个候选书源再查一次整行 —— 复杂度为
+    // O(URL 数 × 书源数) 次全行查询。改为本查询后匹配过程零数据库访问。
+    final patternSources = await appDb.bookSourceDao.bookUrlPatternSources;
 
     // 分割 URL 列表（对应原项目 Line 44）
     final urls = bookUrls.split('\n');
@@ -395,22 +421,19 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
 
       // 如果未找到，尝试匹配 bookUrlPattern（对应原项目 Line 54-65）
       if (source == null) {
-        for (final bookSourcePart in hasBookUrlPattern) {
+        for (final patternSource in patternSources) {
+          final pattern = patternSource.bookUrlPattern;
+          if (pattern == null || pattern.isEmpty) continue;
           try {
-            final bs = await appDb.bookSourceDao.getBookSource(
-              bookSourcePart.bookSourceUrl,
-            );
-            if (bs == null) continue;
-
             // 检查 bookUrlPattern 是否匹配（对应原项目 Line 58）
-            if (bs.bookUrlPattern != null &&
-                bs.bookUrlPattern!.isNotEmpty &&
-                RegExp(bs.bookUrlPattern!).hasMatch(bookUrl)) {
-              source = bs;
-              break;
+            if (RegExp(pattern).hasMatch(bookUrl)) {
+              source = await appDb.bookSourceDao.getBookSource(
+                patternSource.bookSourceUrl,
+              );
+              if (source != null) break;
             }
           } catch (_) {
-            // 忽略异常
+            // 忽略无效的正则表达式（对应原项目的异常兜底）
           }
         }
       }
@@ -580,7 +603,9 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       await loadBooks();
       postEvent(EventBus.upBookShelf, null); // 发出刷新事件
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('json_import_failed_arg', [e]));
+      state = state.copyWith(
+        error: AppI18n.tFormat('json_import_failed_arg', [e]),
+      );
       rethrow;
     }
   }
@@ -634,7 +659,9 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       // 调用成功回调（对应原项目 Line 124-125）
       success(filePath);
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('export_book_error_arg', [e]));
+      state = state.copyWith(
+        error: AppI18n.tFormat('export_book_error_arg', [e]),
+      );
       rethrow;
     }
   }

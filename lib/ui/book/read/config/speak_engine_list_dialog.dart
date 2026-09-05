@@ -104,10 +104,8 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
       if (mounted) {
         showDialog(
           context: context,
-          builder: (context) => SourceLoginDialog(
-            sourceKey: id,
-            sourceType: 'httpTTS',
-          ),
+          builder: (context) =>
+              SourceLoginDialog(sourceKey: id, sourceType: 'httpTTS'),
         );
       }
     }
@@ -129,6 +127,31 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
   }
 
   /// 删除 HttpTTS 引擎
+  /// 删除前二次确认
+  ///
+  /// 删除 TTS 会直接从库里移除且无法撤销，此前滑动/点击/长按三种入口都是
+  /// 「触发即删」，其中长按即删还与「长按 = 多选/菜单」的通用习惯冲突。
+  Future<bool> _confirmDeleteHttpTts(HttpTTS httpTTS) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('draw'.getString(dialogContext)),
+        content: Text('del_msg'.getString(dialogContext)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text('no'.getString(dialogContext)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text('yes'.getString(dialogContext)),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
   Future<void> _deleteHttpTts(HttpTTS httpTTS) async {
     await appDb.httpTTSDao.deleteHttpTTS(tts: httpTTS);
     if (_selectedTtsId == httpTTS.id.toString()) {
@@ -139,8 +162,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
   /// 显示菜单
   void _showMenu() {
     final RenderBox button = context.findRenderObject() as RenderBox;
-    final overlay =
-        Overlay.of(context).context.findRenderObject() as RenderBox;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final offset = button.localToGlobal(Offset.zero, ancestor: overlay);
     final size = button.size;
     final position = RelativeRect.fromLTRB(
@@ -155,10 +177,22 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
       position: position,
       items: [
         PopupMenuItem(value: 'add', child: Text('add_tts'.getString(context))),
-        PopupMenuItem(value: 'default', child: Text('import_default'.getString(context))),
-        PopupMenuItem(value: 'import_local', child: Text('import_local'.getString(context))),
-        PopupMenuItem(value: 'import_online', child: Text('import_on_line'.getString(context))),
-        PopupMenuItem(value: 'export', child: Text('export_all'.getString(context))),
+        PopupMenuItem(
+          value: 'default',
+          child: Text('import_default'.getString(context)),
+        ),
+        PopupMenuItem(
+          value: 'import_local',
+          child: Text('import_local'.getString(context)),
+        ),
+        PopupMenuItem(
+          value: 'import_online',
+          child: Text('import_on_line'.getString(context)),
+        ),
+        PopupMenuItem(
+          value: 'export',
+          child: Text('export_all'.getString(context)),
+        ),
       ],
     ).then((value) {
       if (value == null || !mounted) return;
@@ -276,26 +310,33 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
               const SizedBox(height: 8),
               const Divider(height: 1),
               const SizedBox(height: 4),
-              Text('history_record'.getString(context),
-                  style: Theme.of(dialogContext).textTheme.bodySmall),
+              Text(
+                'history_record'.getString(context),
+                style: Theme.of(dialogContext).textTheme.bodySmall,
+              ),
               const SizedBox(height: 4),
-              ...cachedUrls.map((url) => ListTile(
-                    dense: true,
-                    title: Text(url,
-                        maxLines: 1, overflow: TextOverflow.ellipsis),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.close, size: 16),
-                      onPressed: () {
-                        cachedUrls.remove(url);
-                        prefs.setStringList(_ttsUrlKey, cachedUrls);
-                        Navigator.of(dialogContext).pop();
-                        _importOnline();
-                      },
-                    ),
-                    onTap: () {
-                      controller.text = url;
+              ...cachedUrls.map(
+                (url) => ListTile(
+                  dense: true,
+                  title: Text(
+                    url,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.close, size: 16),
+                    onPressed: () {
+                      cachedUrls.remove(url);
+                      prefs.setStringList(_ttsUrlKey, cachedUrls);
+                      Navigator.of(dialogContext).pop();
+                      _importOnline();
                     },
-                  )),
+                  ),
+                  onTap: () {
+                    controller.text = url;
+                  },
+                ),
+              ),
             ],
           ],
         ),
@@ -332,8 +373,9 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
   Future<void> _exportAll() async {
     try {
       final allTts = await appDb.httpTTSDao.all;
-      final jsonStr = const JsonEncoder.withIndent('  ')
-          .convert(allTts.map((e) => e.toJson()).toList());
+      final jsonStr = const JsonEncoder.withIndent(
+        '  ',
+      ).convert(allTts.map((e) => e.toJson()).toList());
       await Clipboard.setData(ClipboardData(text: jsonStr));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -359,8 +401,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
   @override
   Widget build(BuildContext context) {
     final isLight = Theme.of(context).brightness == Brightness.light;
-    final bgColor =
-        isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
+    final bgColor = isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
     final textColor = isLight ? Colors.black87 : Colors.white70;
     final primaryColor = Theme.of(context).primaryColor;
 
@@ -369,113 +410,123 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
       onTap: () => Navigator.of(context).pop(),
       behavior: HitTestBehavior.opaque,
       child: Align(
-      alignment: Alignment.bottomCenter,
-      child: Material(
-        color: bgColor,
-        borderRadius:
-            const BorderRadius.vertical(top: Radius.circular(12)),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 顶部标题栏
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-                child: Row(
-                  children: [
-                    Text(
-                      'online_tts_manage'.getString(context),
-                      style: TextStyle(
-                        color: textColor,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const Spacer(),
-                    // 菜单按钮
-                    IconButton(
-                      icon: Icon(Icons.more_vert, color: textColor, size: 20),
-                      onPressed: _showMenu,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.close, color: textColor, size: 20),
-                      onPressed: () => Navigator.pop(context),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  ],
-                ),
-              ),
-              // HTTP TTS 列表
-              Flexible(
-                child: _httpTtsList.isEmpty
-                    ? Padding(
-                        padding: const EdgeInsets.all(32.0),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.record_voice_over,
-                                size: 48,
-                                color: textColor.withValues(alpha: 0.4)),
-                            const SizedBox(height: 12),
-                            Text(
-                              'no_online_tts_engine'.getString(context),
-                              style: TextStyle(
-                                  color: textColor.withValues(alpha: 0.6)),
-                            ),
-                            const SizedBox(height: 16),
-                            ElevatedButton.icon(
-                              onPressed: () => _showHttpTtsEditDialog(),
-                              icon: const Icon(Icons.add, size: 18),
-                              label: Text('add_tts'.getString(context)),
-                            ),
-                          ],
+        alignment: Alignment.bottomCenter,
+        child: Material(
+          color: bgColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 顶部标题栏
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+                  child: Row(
+                    children: [
+                      Text(
+                        'online_tts_manage'.getString(context),
+                        style: TextStyle(
+                          color: textColor,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
                         ),
-                      )
-                    : ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: _httpTtsList.length,
-                        itemBuilder: (context, index) {
-                          final httpTTS = _httpTtsList[index];
-                          return _buildHttpTtsItem(
-                              httpTTS, primaryColor, textColor);
-                        },
                       ),
-              ),
-              // 底部按钮
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton.icon(
-                      onPressed: () => _showHttpTtsEditDialog(),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: Text('add'.getString(context)),
-                    ),
-                    const Spacer(),
-                    ElevatedButton(
-                      onPressed: _onConfirm,
-                      child: Text('sure'.getString(context)),
-                    ),
-                  ],
+                      const Spacer(),
+                      // 菜单按钮
+                      IconButton(
+                        icon: Icon(Icons.more_vert, color: textColor, size: 20),
+                        onPressed: _showMenu,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                      IconButton(
+                        icon: Icon(Icons.close, color: textColor, size: 20),
+                        onPressed: () => Navigator.pop(context),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                // HTTP TTS 列表
+                Flexible(
+                  child: _httpTtsList.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.all(32.0),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.record_voice_over,
+                                size: 48,
+                                color: textColor.withValues(alpha: 0.4),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'no_online_tts_engine'.getString(context),
+                                style: TextStyle(
+                                  color: textColor.withValues(alpha: 0.6),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              ElevatedButton.icon(
+                                onPressed: () => _showHttpTtsEditDialog(),
+                                icon: const Icon(Icons.add, size: 18),
+                                label: Text('add_tts'.getString(context)),
+                              ),
+                            ],
+                          ),
+                        )
+                      : ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: _httpTtsList.length,
+                          itemBuilder: (context, index) {
+                            final httpTTS = _httpTtsList[index];
+                            return _buildHttpTtsItem(
+                              httpTTS,
+                              primaryColor,
+                              textColor,
+                            );
+                          },
+                        ),
+                ),
+                // 底部按钮
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () => _showHttpTtsEditDialog(),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: Text('add'.getString(context)),
+                      ),
+                      const Spacer(),
+                      ElevatedButton(
+                        onPressed: _onConfirm,
+                        child: Text('sure'.getString(context)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
 
   /// 构建 HTTP TTS 列表项（支持滑动删除）
   Widget _buildHttpTtsItem(
-      HttpTTS httpTTS, Color primaryColor, Color textColor) {
+    HttpTTS httpTTS,
+    Color primaryColor,
+    Color textColor,
+  ) {
     final isSelected = _selectedTtsId == httpTTS.id.toString();
 
     return Dismissible(
@@ -484,9 +535,12 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
-        color: Colors.red,
-        child: const Icon(Icons.delete, color: Colors.white),
+        // 走主题语义色，避免深色模式下固定红底白图标与整体配色冲突
+        color: Theme.of(context).colorScheme.error,
+        child: Icon(Icons.delete, color: Theme.of(context).colorScheme.onError),
       ),
+      // 滑动删除先确认：返回 false 时 Dismissible 会自动回弹复位
+      confirmDismiss: (_) => _confirmDeleteHttpTts(httpTTS),
       onDismissed: (_) => _deleteHttpTts(httpTTS),
       child: Column(
         children: [
@@ -513,8 +567,9 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontSize: 12,
-                        color: textColor.withValues(alpha: 0.6)),
+                      fontSize: 12,
+                      color: textColor.withValues(alpha: 0.6),
+                    ),
                   )
                 : null,
             trailing: Row(
@@ -528,18 +583,21 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
                   constraints: const BoxConstraints(),
                 ),
                 const SizedBox(width: 4),
-                // 删除按钮
+                // 删除按钮（带确认）
                 IconButton(
-                  icon:
-                      Icon(Icons.delete_outline, color: textColor, size: 18),
-                  onPressed: () => _deleteHttpTts(httpTTS),
+                  icon: Icon(Icons.delete_outline, color: textColor, size: 18),
+                  tooltip: 'delete'.getString(context),
+                  onPressed: () async {
+                    if (await _confirmDeleteHttpTts(httpTTS)) {
+                      await _deleteHttpTts(httpTTS);
+                    }
+                  },
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                 ),
               ],
             ),
             onTap: () => _onSelectHttpTts(httpTTS),
-            onLongPress: () => _deleteHttpTts(httpTTS),
           ),
           const Divider(height: 1),
         ],

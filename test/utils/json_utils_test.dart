@@ -82,16 +82,27 @@ void main() {
         expect(result['source_url'], 'https://example.com');
       });
 
-      test('converts nested Map keys', () {
+      // 以下两个用例记录一个**刻意**的设计约束：camelToSnakeKeys 只转换顶层键。
+      //
+      // 原因：嵌套对象往往是 SearchRule / ExploreRule 这类规则对象，
+      // 它们的 fromJson 期望 camelCase 键名（见 search_rule.g.dart 的 json['bookList']）。
+      // 若在此处递归转 snake_case，书源的嵌套规则会全部解析为空。
+      // 需要 camelCase 的嵌套对象由调用方自行处理
+      // （例如 BookSource.fromJson 会对 rule_* 调用 snakeToCamelKeys）。
+      //
+      // 换言之：「不递归」不是遗漏，改成递归会破坏书源解析。
+      test('只转换顶层键，嵌套 Map 的键保持原样', () {
         final result = JsonUtils.camelToSnakeKeys({
           'ruleSearch': {'checkKeyWord': 'test'},
         });
         expect(result.containsKey('rule_search'), true);
         final nested = result['rule_search'] as Map<String, dynamic>;
-        expect(nested.containsKey('check_key_word'), true);
+        // 嵌套键未被转换 —— 这是规则对象 fromJson 所依赖的格式
+        expect(nested.containsKey('checkKeyWord'), true);
+        expect(nested['checkKeyWord'], 'test');
       });
 
-      test('converts List of Maps', () {
+      test('只转换顶层键，List 内 Map 的键保持原样', () {
         final result = JsonUtils.camelToSnakeKeys({
           'items': [
             {'bookUrl': 'url1'},
@@ -99,7 +110,8 @@ void main() {
         });
         final items = result['items'] as List;
         final firstItem = items[0] as Map<String, dynamic>;
-        expect(firstItem.containsKey('book_url'), true);
+        expect(firstItem.containsKey('bookUrl'), true);
+        expect(firstItem['bookUrl'], 'url1');
       });
 
       test('preserves already snake_case keys', () {

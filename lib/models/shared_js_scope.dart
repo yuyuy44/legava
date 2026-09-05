@@ -19,8 +19,17 @@ class SharedJsScope {
   /// 缓存文件夹
   static Directory? _cacheFolder;
 
-  /// ACache 实例（用于缓存下载的 JS 文件）
+  /// JS 源码缓存（key: URL 的 MD5，value: JS 源码）
+  ///
+  /// 带 LRU 上限：JS 库文件动辄几百 KB，若无限累积会让常驻内存持续增长。
+  /// 源码同时持久化在缓存目录中，被淘汰后可重新读回，不影响功能。
   static final Map<String, String> _jsCache = {};
+
+  /// [_jsCache] 的 LRU 访问顺序
+  static final List<String> _jsCacheAccessOrder = [];
+
+  /// JS 源码缓存条目上限
+  static const int maxJsCacheSize = 64;
 
   /// 作用域映射（key: MD5, value: JsEngine）
   /// 使用 LRU 策略，最多缓存 16 个作用域
@@ -93,7 +102,7 @@ class SharedJsScope {
             if (value is String && _isAbsUrl(value)) {
               // 下载远程 JS 文件
               final fileName = MD5Utils.md5Encode(value);
-              String? js = _jsCache[fileName];
+              String? js = _getJsCache(fileName);
 
               if (js == null) {
                 // 从缓存文件读取
@@ -109,7 +118,7 @@ class SharedJsScope {
                     if (js != null && js.isNotEmpty) {
                       // 保存到缓存
                       await _saveJsToFile(fileName, js);
-                      _jsCache[fileName] = js;
+                      _putJsCache(fileName, js);
                     } else {
                       throw Exception('下载 jsLib-$value 失败');
                     }
@@ -172,6 +181,34 @@ class SharedJsScope {
     _scopeMap.clear();
     _accessOrder.clear();
     _jsCache.clear();
+    _jsCacheAccessOrder.clear();
+  }
+
+  /// 读取 JS 源码缓存命中项，并将其提升为最近使用
+  static String? _getJsCache(String fileName) {
+    final js = _jsCache[fileName];
+    if (js == null) return null;
+    _jsCacheAccessOrder.remove(fileName);
+    _jsCacheAccessOrder.add(fileName);
+    return js;
+  }
+
+  /// 写入 JS 源码缓存，超过 [maxJsCacheSize] 时淘汰最久未使用的条目
+  static void _putJsCache(String fileName, String js) {
+    if (_jsCache.containsKey(fileName)) {
+      _jsCache[fileName] = js;
+      _jsCacheAccessOrder.remove(fileName);
+      _jsCacheAccessOrder.add(fileName);
+      return;
+    }
+
+    while (_jsCache.length >= maxJsCacheSize &&
+        _jsCacheAccessOrder.isNotEmpty) {
+      _jsCache.remove(_jsCacheAccessOrder.removeAt(0));
+    }
+
+    _jsCache[fileName] = js;
+    _jsCacheAccessOrder.add(fileName);
   }
 
   /// 添加到缓存（LRU 策略）
@@ -215,7 +252,7 @@ class SharedJsScope {
       final file = File('${_cacheFolder!.path}/$fileName');
       await file.writeAsString(js);
 
-      _jsCache[fileName] = js;
+      _putJsCache(fileName, js);
     } catch (e, stackTrace) {
       LogUtils.e(
         '保存 JS 文件失败',

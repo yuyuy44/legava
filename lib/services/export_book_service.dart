@@ -4,6 +4,7 @@
 library;
 
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:convert';
 import 'dart:typed_data'; // Uint8List
 import 'package:charset/charset.dart'; // GBK等编码支持
@@ -702,8 +703,7 @@ class ExportBookService {
       await _generateChapters(book, chapters, archive, displayTitles);
 
       // 10. 编码为 ZIP 字节（对应原项目 EpubWriter().write）
-      final encoder = ZipEncoder();
-      final bytes = encoder.encode(archive);
+      final bytes = await _encodeZip(archive);
 
       if (bytes.isEmpty) {
         throw Exception('EPUB编码失败');
@@ -712,6 +712,22 @@ class ExportBookService {
       return bytes;
     } catch (e) {
       throw Exception('EPUB导出失败: $e');
+    }
+  }
+
+  /// 将归档编码为 ZIP 字节
+  ///
+  /// ZIP 压缩是纯 CPU 密集的**同步**操作，一本上千章的 EPUB 会连续占用主线程
+  /// 数秒，期间 UI 完全冻结：导出进度停止刷新、取消按钮点不动。
+  /// 放到独立 isolate 中执行可让主线程保持响应。
+  ///
+  /// 若跨 isolate 传递归档对象失败（例如包含不可发送的内部状态），
+  /// 退回主线程同步编码，保证功能不受影响。
+  static Future<List<int>> _encodeZip(Archive archive) async {
+    try {
+      return await Isolate.run(() => ZipEncoder().encode(archive));
+    } catch (_) {
+      return ZipEncoder().encode(archive);
     }
   }
 

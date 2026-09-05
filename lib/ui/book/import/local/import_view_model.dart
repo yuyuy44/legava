@@ -59,11 +59,15 @@ class ImportBookNotifier extends StateNotifier<ImportBookState> {
             // 检查是否已在书架上
             importBook.isOnBookShelf = await _isOnBookShelf(entity.path);
 
+            // 在扫描阶段就把文件属性取好，避免列表首次构建时集中触发 stat
+            importBook.prefetchStat();
+
             books.add(importBook);
           }
         } else if (entity is Directory) {
           // 添加子目录
           final importBook = ImportBook(file: File(entity.path));
+          importBook.prefetchStat();
           books.add(importBook);
         }
       }

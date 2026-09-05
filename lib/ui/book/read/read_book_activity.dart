@@ -10,6 +10,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/constants/app_const.dart';
 import 'package:legava_flutter/constants/book_type.dart';
+import 'package:legava_flutter/constants/app_log.dart';
 import 'package:legava_flutter/constants/event_bus.dart';
 import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/book.dart';
@@ -150,7 +151,17 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     }
   }
 
-  ReadBookState get _readState => ref.watch(readBookProvider);
+  /// 当前阅读状态的**非响应式**快照
+  ///
+  /// 供事件回调与命令式方法读取。这里刻意使用 ref.read：
+  /// 原先是 ref.watch，而在回调执行期间调用 ref.watch 会给本 Widget 注册一个
+  /// 针对整个 ReadBookState 的长期监听 —— 用户只要有过一次交互，后续翻页、
+  /// 进度保存、TTS 段落等高频变更都会导致整页（含 ReadView）重建。
+  ///
+  /// 需要随状态更新的 UI 片段请显式使用
+  /// `ref.watch(readBookProvider.select((s) => s.xxx))`，见 build() 与
+  /// buildReadMenu()。
+  ReadBookState get _readState => ref.read(readBookProvider);
   late final ReadBookNotifier _readNotifier;
 
   bool get _isAutoPage => _autoPager?.isRunning ?? false;
@@ -479,6 +490,14 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   @override
   Widget build(BuildContext context) {
+    // 只订阅本页真正需要的那一个字段。
+    // 此前这里是 `ref.watch(readBookProvider)`（经由 _readState），
+    // 意味着翻页、进度、章节加载等任何状态变更都会重建整棵
+    // PopScope → AnnotatedRegion → Scaffold → Stack 子树（含 ReadView）。
+    final localFileError = ref.watch(
+      readBookProvider.select((s) => s.localFileError),
+    );
+
     // 根据夜间模式确定状态栏图标亮度（对应原项目 upSystemUiVisibility）
     final isNight = AppConfig.instance.isNightTheme;
     final statusBarIconBrightness = isNight
@@ -507,7 +526,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
           body: Stack(
             fit: StackFit.expand,
             children: [
-              if (_readState.localFileError)
+              if (localFileError)
                 _buildLocalFileErrorView()
               else
                 buildReadContent(context),
@@ -738,15 +757,32 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   Widget? buildReadMenu(BuildContext context) {
     if (!_showMenu) return null;
 
-    final book = _readState.book;
-    final chapter = _readState.currentChapter;
+    // 菜单只在展开时挂载，这里显式订阅它真正渲染出来的字段，
+    // 而不是订阅整个 ReadBookState（后者会让阅读页整页重建）。
+    final menu = ref.watch(
+      readBookProvider.select(
+        (s) => (
+          book: s.book,
+          chapter: s.currentChapter,
+          bookSource: s.bookSource,
+          pageSize: s.curTextChapter?.pageSize ?? 1,
+          pageIndex: s.durPageIndex,
+          chapterSize: s.chapterList.length,
+          chapterIndex: s.durChapterIndex,
+          sameTitleRemoved: s.curTextChapter?.sameTitleRemoved ?? false,
+        ),
+      ),
+    );
+
+    final book = menu.book;
+    final chapter = menu.chapter;
 
     return ReadMenu(
       bookName: book?.name,
       chapterName: chapter?.title ?? book?.durChapterTitle,
       chapterUrl: chapter?.url,
       isLocalBook: book?.isLocal ?? false,
-      sourceName: _readState.bookSource?.bookSourceName,
+      sourceName: menu.bookSource?.bookSourceName,
       onClose: () {
         Navigator.pop(context);
       },
@@ -776,12 +812,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         _readNotifier.loadContentAwait(chapterIndex, upContent: true);
       },
       // 当前章节页数和页码（对应原项目 curTextChapter.pageSize / durPageIndex）
-      pageSize: _readState.curTextChapter?.pageSize ?? 1,
-      currentPageIndex: _readState.durPageIndex,
+      pageSize: menu.pageSize,
+      currentPageIndex: menu.pageIndex,
       // 模拟章节总数（对应原项目 ReadBook.simulatedChapterSize）
-      simulatedChapterSize: _readState.chapterList.length,
+      simulatedChapterSize: menu.chapterSize,
       // 当前章节索引（对应原项目 ReadBook.durChapterIndex）
-      currentChapterIndex: _readState.durChapterIndex,
+      currentChapterIndex: menu.chapterIndex,
       onCatalog: _openChapterList,
       onReadAloud: _showReadAloudDialog,
       onReadAloudLongPress: _showReadAloudDialog,
@@ -801,8 +837,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       onSourceDisable: _disableSource,
       hasVipChapter: _hasVipChapter(),
       hasLoginUrl:
-          _readState.bookSource?.loginUrl != null &&
-          _readState.bookSource!.loginUrl!.isNotEmpty,
+          menu.bookSource?.loginUrl != null &&
+          menu.bookSource!.loginUrl!.isNotEmpty,
       onChapterPay: _chapterPay,
       // 换源回调 - 对应原项目 ReadBookActivity.onCompatOptionsItemSelected menu_change_source
       onChangeSource: _openChangeBookSourceDialog,
@@ -844,8 +880,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       isReSegmentChecked: book?.getReSegment() ?? false,
       isDelRubyTagChecked: book?.getDelTag(Book.rubyTag) ?? false,
       isDelHTagChecked: book?.getDelTag(Book.hTag) ?? false,
-      isSameTitleRemovedChecked:
-          _readState.curTextChapter?.sameTitleRemoved ?? false,
+      isSameTitleRemovedChecked: menu.sameTitleRemoved,
       canSyncProgress: widget.inBookshelf && _canSyncProgress,
     );
   }
@@ -1460,19 +1495,36 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   Future<void> _openSelectedTextInBrowser() async {
     final text = _readViewSelectedText().trim();
     if (text.isEmpty) return;
+
+    // 提前捕获，避免 await 之后使用 BuildContext
+    final messenger = ScaffoldMessenger.of(context);
+    final cannotOpenMsg = AppI18n.t('cannot_open_link');
+
+    Uri url;
+    if (_isAbsUrl(text)) {
+      url = Uri.parse(text);
+    } else {
+      url = Uri.parse(
+        'https://www.google.com/search?q=${Uri.encodeComponent(text)}',
+      );
+    }
+
     try {
-      Uri url;
-      if (_isAbsUrl(text)) {
-        url = Uri.parse(text);
-      } else {
-        url = Uri.parse(
-          'https://www.google.com/search?q=${Uri.encodeComponent(text)}',
-        );
+      // 原先此处 `catch (_) {}` 静默吞掉一切异常，
+      // 包括 canLaunchUrl 返回 false（设备上没有可处理该链接的应用）的情况，
+      // 用户点「浏览器搜索」后表现为「点了没反应」。这里补上可见反馈。
+      final canLaunch = await canLaunchUrl(url);
+      if (!canLaunch) {
+        if (!mounted) return;
+        messenger.showSnackBar(SnackBar(content: Text(cannotOpenMsg)));
+        return;
       }
-      if (await canLaunchUrl(url)) {
-        await launchUrl(url, mode: LaunchMode.externalApplication);
-      }
-    } catch (_) {}
+      await launchUrl(url, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      AppLog().put('打开链接失败: $url', error: e);
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(cannotOpenMsg)));
+    }
   }
 
   /// 分享选中文本 - 对应原项目 menu_share
@@ -2088,6 +2140,60 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     }
   }
 
+  /// 构建图片查看器中的图片，统一处理加载态与失败态
+  ///
+  /// 三种来源（网络 / base64 / 本地文件）此前都没有 errorBuilder，
+  /// 遇到坏链或缺失文件会一直显示空白，用户无法区分「还在加载」和「加载失败」。
+  Widget _buildPreviewImage(String src, int cacheWidth, int cacheHeight) {
+    ImageProvider provider;
+    if (src.startsWith('http')) {
+      provider = NetworkImage(src);
+    } else if (src.startsWith('data:')) {
+      provider = MemoryImage(_decodeBase64Image(src));
+    } else {
+      provider = FileImage(File(src));
+    }
+
+    return Image(
+      // ResizeImage 限制解码尺寸，避免全分辨率解码浪费内存
+      image: ResizeImage(provider, width: cacheWidth, height: cacheHeight),
+      fit: BoxFit.contain,
+      // 解码完成前显示进度，避免大图加载时长时间空白
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        if (wasSynchronouslyLoaded || frame != null) return child;
+        return const SizedBox(
+          height: 120,
+          child: Center(child: CircularProgressIndicator()),
+        );
+      },
+      errorBuilder: (context, error, stackTrace) {
+        final theme = Theme.of(context);
+        return SizedBox(
+          height: 120,
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.broken_image_outlined,
+                  size: 40,
+                  color: theme.colorScheme.outline,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'manga_image_load_failed'.getString(context),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.outline,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   /// 显示图片查看对话框（对应原项目 PhotoDialog）
   void _showPhotoDialog(String src) {
     showDialog(
@@ -2106,26 +2212,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
               // 图片显示
               ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: mq.size.height * 0.7),
-                child: src.startsWith('http')
-                    ? Image.network(
-                        src,
-                        fit: BoxFit.contain,
-                        cacheWidth: cacheWidth,
-                        cacheHeight: cacheHeight,
-                      )
-                    : src.startsWith('data:')
-                    ? Image.memory(
-                        _decodeBase64Image(src),
-                        fit: BoxFit.contain,
-                        cacheWidth: cacheWidth,
-                        cacheHeight: cacheHeight,
-                      )
-                    : Image.file(
-                        File(src),
-                        fit: BoxFit.contain,
-                        cacheWidth: cacheWidth,
-                        cacheHeight: cacheHeight,
-                      ),
+                // 三种来源共用加载态与失败态：
+                // 此前均无 errorBuilder，坏链图片会永远停在空白，
+                // 用户无法区分「还在加载」和「加载失败」。
+                child: _buildPreviewImage(src, cacheWidth, cacheHeight),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
@@ -2313,7 +2403,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void _keyPage(PageDirection direction) {
     try {
       (_readViewKey.currentState as dynamic).keyTurnPage(direction);
-    } catch (_) {}
+    } catch (e) {
+      // 原先为空 catch：键盘翻页一旦失败用户完全无感知，只会觉得「按键没用」。
+      // 翻页是高频操作，不宜弹 Toast，改为记录日志便于排查。
+      AppLog().put('键盘翻页失败: direction=$direction', error: e);
+    }
   }
 
   bool _isPrevKey(LogicalKeyboardKey key) {

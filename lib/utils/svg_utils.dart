@@ -48,7 +48,7 @@ class SvgUtils {
         return null;
       }
       final bytes = await file.readAsBytes();
-      return createImageFromBytes(Uint8List.fromList(bytes), width, height);
+      return await createImageFromBytes(Uint8List.fromList(bytes), width, height);
     } catch (e) {
       debugPrint('SvgUtils: 创建图片失败: $e');
       return null;

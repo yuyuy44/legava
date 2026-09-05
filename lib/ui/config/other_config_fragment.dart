@@ -169,7 +169,9 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         ListTile(
           title: Text('source_edit_text_max_line'.getString(context)),
           subtitle: Text(
-            AppI18n.tFormat('source_edit_text_max_line_summary_arg', [AppConfig.instance.sourceEditMaxLine]),
+            AppI18n.tFormat('source_edit_text_max_line_summary_arg', [
+              AppConfig.instance.sourceEditMaxLine,
+            ]),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
@@ -234,7 +236,11 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         // 位图缓存大小（对应原项目 XML Line 107-110）
         ListTile(
           title: Text('bitmap_cache_size'.getString(context)),
-          subtitle: Text(AppI18n.tFormat('current_max_cache_arg', [AppConfig.instance.bitmapCacheSize])),
+          subtitle: Text(
+            AppI18n.tFormat('current_max_cache_arg', [
+              AppConfig.instance.bitmapCacheSize,
+            ]),
+          ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
             title: 'bitmap_cache_size'.getString(context),
@@ -252,7 +258,11 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         // 图片保留数量（对应原项目 XML Line 112-115）
         ListTile(
           title: Text('image_retain_number'.getString(context)),
-          subtitle: Text(AppI18n.tFormat('retain_read_chapters_arg', [AppConfig.instance.imageRetainNum])),
+          subtitle: Text(
+            AppI18n.tFormat('retain_read_chapters_arg', [
+              AppConfig.instance.imageRetainNum,
+            ]),
+          ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
             title: 'image_retain_number'.getString(context),
@@ -270,7 +280,11 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         // 预下载数量（对应原项目 XML Line 117-120）
         ListTile(
           title: Text('pre_download'.getString(context)),
-          subtitle: Text(AppI18n.tFormat('pre_download_summary_arg', [AppConfig.instance.preDownloadNum])),
+          subtitle: Text(
+            AppI18n.tFormat('pre_download_summary_arg', [
+              AppConfig.instance.preDownloadNum,
+            ]),
+          ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
             title: 'pre_download'.getString(context),
@@ -312,7 +326,9 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         // 媒体按钮朗读（对应原项目 XML Line 136-141）
         SwitchListTile(
           title: Text('read_aloud_by_media_button_title'.getString(context)),
-          subtitle: Text('read_aloud_by_media_button_summary'.getString(context)),
+          subtitle: Text(
+            'read_aloud_by_media_button_summary'.getString(context),
+          ),
           value: AppConfig.instance.readAloudByMediaButton,
           onChanged: (value) {
             setState(() {
@@ -379,7 +395,9 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         // Web端口（对应原项目 XML Line 177-180）
         ListTile(
           title: Text('web_port'.getString(context)),
-          subtitle: Text(AppI18n.tFormat('current_port_arg', [AppConfig.instance.webPort])),
+          subtitle: Text(
+            AppI18n.tFormat('current_port_arg', [AppConfig.instance.webPort]),
+          ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
             title: 'web_port'.getString(context),
@@ -431,7 +449,11 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         // 线程数（对应原项目 XML Line 200-203）
         ListTile(
           title: Text('threads_num_title'.getString(context)),
-          subtitle: Text(AppI18n.tFormat('current_thread_count_arg', [AppConfig.instance.threadCount])),
+          subtitle: Text(
+            AppI18n.tFormat('current_thread_count_arg', [
+              AppConfig.instance.threadCount,
+            ]),
+          ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
             title: 'threads_num_title'.getString(context),
@@ -646,108 +668,122 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
   }
 
   /// 显示本地密码设置对话框（对应原项目 OtherConfigFragment.alertLocalPassword Line 321-334）
-  void _showLocalPasswordDialog() {
+  Future<void> _showLocalPasswordDialog() async {
     final controller = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('set_local_password'.getString(context)),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(hintText: 'password'),
-          obscureText: true,
+    try {
+      await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('set_local_password'.getString(context)),
+          content: TextField(
+            controller: controller,
+            decoration: const InputDecoration(hintText: 'password'),
+            obscureText: true,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text('cancel'.getString(context)),
+            ),
+            TextButton(
+              onPressed: () {
+                final password = controller.text.trim();
+                if (password.isNotEmpty) {
+                  AppConfig.instance.localPassword = password;
+                } else {
+                  AppConfig.instance.prefs.remove(PreferKey.localPassword);
+                }
+                Navigator.pop(context);
+              },
+              child: Text('confirm'.getString(context)),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('cancel'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () {
-              final password = controller.text.trim();
-              if (password.isNotEmpty) {
-                AppConfig.instance.localPassword = password;
-              } else {
-                AppConfig.instance.prefs.remove(PreferKey.localPassword);
-              }
-              Navigator.pop(context);
-            },
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      controller.dispose();
+    }
   }
 
   /// 显示 UserAgent 编辑对话框（对应原项目 OtherConfigFragment.showUserAgentDialog Line 254-271）
-  void _showUserAgentDialog() {
+  Future<void> _showUserAgentDialog() async {
     final controller = TextEditingController(
       text: AppConfig.instance.userAgent,
     );
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('user_agent'.getString(context)),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(hintText: 'UserAgent'),
-          maxLines: 3,
+    try {
+      await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('user_agent'.getString(context)),
+          content: TextField(
+            controller: controller,
+            decoration: const InputDecoration(hintText: 'UserAgent'),
+            maxLines: 3,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text('cancel'.getString(context)),
+            ),
+            TextButton(
+              onPressed: () {
+                final value = controller.text.trim();
+                if (value.isEmpty) {
+                  AppConfig.instance.prefs.remove('userAgent');
+                } else {
+                  AppConfig.instance.userAgent = value;
+                }
+                Navigator.pop(context);
+                setState(() {});
+              },
+              child: Text('confirm'.getString(context)),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('cancel'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () {
-              final value = controller.text.trim();
-              if (value.isEmpty) {
-                AppConfig.instance.prefs.remove('userAgent');
-              } else {
-                AppConfig.instance.userAgent = value;
-              }
-              Navigator.pop(context);
-              setState(() {});
-            },
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      controller.dispose();
+    }
   }
 
   /// 显示书籍存储目录对话框（对应原项目 XML Line 77-80）
-  void _showBookTreeUriDialog() {
+  Future<void> _showBookTreeUriDialog() async {
     final controller = TextEditingController(
       text: AppConfig.instance.defaultBookTreeUri ?? '',
     );
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('book_tree_uri_t'.getString(context)),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(hintText: 'input_directory_path'.getString(context)),
+    try {
+      await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('book_tree_uri_t'.getString(context)),
+          content: TextField(
+            controller: controller,
+            decoration: InputDecoration(
+              hintText: 'input_directory_path'.getString(context),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text('cancel'.getString(context)),
+            ),
+            TextButton(
+              onPressed: () {
+                final value = controller.text.trim();
+                AppConfig.instance.defaultBookTreeUri = value.isEmpty
+                    ? null
+                    : value;
+                Navigator.pop(context);
+                setState(() {});
+              },
+              child: Text('confirm'.getString(context)),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('cancel'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () {
-              final value = controller.text.trim();
-              AppConfig.instance.defaultBookTreeUri = value.isEmpty
-                  ? null
-                  : value;
-              Navigator.pop(context);
-              setState(() {});
-            },
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      controller.dispose();
+    }
   }
 
   /// 显示数字选择对话框（对应原项目 NumberPickerDialog）
@@ -908,159 +944,167 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
     final summaryController = TextEditingController(text: currentRule.summary);
     bool compress = currentRule.compress;
 
-    if (!mounted) return;
+    try {
+      if (!mounted) return;
 
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Row(
-            children: [
-              Text('direct_link_upload_rule'.getString(context)),
-              const Spacer(),
-              PopupMenuButton<String>(
-                onSelected: (value) async {
-                  switch (value) {
-                    case 'import_default':
-                      _importDefaultRule(ctx, (rule) {
-                        uploadUrlController.text = rule.uploadUrl;
-                        downloadUrlRuleController.text = rule.downloadUrlRule;
-                        summaryController.text = rule.summary;
-                        setDialogState(() => compress = rule.compress);
-                      });
-                      break;
-                    case 'copy_rule':
-                      _copyRuleToClipboard(ctx);
-                      break;
-                    case 'paste_rule':
-                      _pasteRuleFromClipboard(ctx, (rule) {
-                        uploadUrlController.text = rule.uploadUrl;
-                        downloadUrlRuleController.text = rule.downloadUrlRule;
-                        summaryController.text = rule.summary;
-                        setDialogState(() => compress = rule.compress);
-                      });
-                      break;
-                  }
-                },
-                itemBuilder: (ctx) => [
-                  PopupMenuItem(
-                    value: 'import_default',
-                    child: Text('import_default_rule'.getString(ctx)),
-                  ),
-                  PopupMenuItem(
-                    value: 'copy_rule',
-                    child: Text('copy_rule_to_clipboard'.getString(ctx)),
-                  ),
-                  PopupMenuItem(
-                    value: 'paste_rule',
-                    child: Text('paste_rule_from_clipboard'.getString(ctx)),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+      await showDialog(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: Row(
               children: [
-                TextField(
-                  controller: uploadUrlController,
-                  decoration: InputDecoration(
-                    labelText: 'upload_url_label'.getString(context),
-                    hintText: 'input_upload_url'.getString(context),
-                  ),
-                  maxLines: 2,
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: downloadUrlRuleController,
-                  decoration: InputDecoration(
-                    labelText: 'download_url_rule_label'.getString(context),
-                    hintText: 'input_download_url_rule'.getString(context),
-                  ),
-                  maxLines: 2,
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: summaryController,
-                  decoration: InputDecoration(
-                    labelText: 'remark_label'.getString(context),
-                    hintText: 'input_remark'.getString(context),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SwitchListTile(
-                  title: Text('compress'.getString(context)),
-                  value: compress,
-                  onChanged: (value) {
-                    setDialogState(() => compress = value);
+                Text('direct_link_upload_rule'.getString(context)),
+                const Spacer(),
+                PopupMenuButton<String>(
+                  onSelected: (value) async {
+                    switch (value) {
+                      case 'import_default':
+                        _importDefaultRule(ctx, (rule) {
+                          uploadUrlController.text = rule.uploadUrl;
+                          downloadUrlRuleController.text = rule.downloadUrlRule;
+                          summaryController.text = rule.summary;
+                          setDialogState(() => compress = rule.compress);
+                        });
+                        break;
+                      case 'copy_rule':
+                        _copyRuleToClipboard(ctx);
+                        break;
+                      case 'paste_rule':
+                        _pasteRuleFromClipboard(ctx, (rule) {
+                          uploadUrlController.text = rule.uploadUrl;
+                          downloadUrlRuleController.text = rule.downloadUrlRule;
+                          summaryController.text = rule.summary;
+                          setDialogState(() => compress = rule.compress);
+                        });
+                        break;
+                    }
                   },
+                  itemBuilder: (ctx) => [
+                    PopupMenuItem(
+                      value: 'import_default',
+                      child: Text('import_default_rule'.getString(ctx)),
+                    ),
+                    PopupMenuItem(
+                      value: 'copy_rule',
+                      child: Text('copy_rule_to_clipboard'.getString(ctx)),
+                    ),
+                    PopupMenuItem(
+                      value: 'paste_rule',
+                      child: Text('paste_rule_from_clipboard'.getString(ctx)),
+                    ),
+                  ],
                 ),
               ],
             ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: uploadUrlController,
+                    decoration: InputDecoration(
+                      labelText: 'upload_url_label'.getString(context),
+                      hintText: 'input_upload_url'.getString(context),
+                    ),
+                    maxLines: 2,
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: downloadUrlRuleController,
+                    decoration: InputDecoration(
+                      labelText: 'download_url_rule_label'.getString(context),
+                      hintText: 'input_download_url_rule'.getString(context),
+                    ),
+                    maxLines: 2,
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: summaryController,
+                    decoration: InputDecoration(
+                      labelText: 'remark_label'.getString(context),
+                      hintText: 'input_remark'.getString(context),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    title: Text('compress'.getString(context)),
+                    value: compress,
+                    onChanged: (value) {
+                      setDialogState(() => compress = value);
+                    },
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => _testUploadRule(ctx),
+                child: Text('test'.getString(ctx)),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text('cancel'.getString(ctx)),
+              ),
+              TextButton(
+                onPressed: () async {
+                  final uploadUrl = uploadUrlController.text.trim();
+                  final downloadUrlRule = downloadUrlRuleController.text.trim();
+                  final summary = summaryController.text.trim();
+
+                  if (uploadUrl.isEmpty) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      SnackBar(
+                        content: Text(AppI18n.t('upload_url_can_not_be_empty')),
+                      ),
+                    );
+                    return;
+                  }
+                  if (downloadUrlRule.isEmpty) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          AppI18n.t('download_url_rule_can_not_be_empty'),
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+                  if (summary.isEmpty) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      SnackBar(
+                        content: Text(AppI18n.t('summary_can_not_be_empty')),
+                      ),
+                    );
+                    return;
+                  }
+
+                  final rule = UploadRule(
+                    uploadUrl: uploadUrl,
+                    downloadUrlRule: downloadUrlRule,
+                    summary: summary,
+                    compress: compress,
+                  );
+                  await DirectLinkUpload.putConfig(rule);
+                  if (!ctx.mounted) return;
+                  Navigator.pop(ctx);
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(AppI18n.t('direct_link_upload_rule_saved')),
+                    ),
+                  );
+                },
+                child: Text('confirm'.getString(ctx)),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => _testUploadRule(ctx),
-              child: Text('test'.getString(ctx)),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text('cancel'.getString(ctx)),
-            ),
-            TextButton(
-              onPressed: () async {
-                final uploadUrl = uploadUrlController.text.trim();
-                final downloadUrlRule = downloadUrlRuleController.text.trim();
-                final summary = summaryController.text.trim();
-
-                if (uploadUrl.isEmpty) {
-                  ScaffoldMessenger.of(
-                    ctx,
-                  ).showSnackBar(
-                    SnackBar(content: Text(AppI18n.t('upload_url_can_not_be_empty'))),
-                  );
-                  return;
-                }
-                if (downloadUrlRule.isEmpty) {
-                  ScaffoldMessenger.of(
-                    ctx,
-                  ).showSnackBar(
-                    SnackBar(content: Text(AppI18n.t('download_url_rule_can_not_be_empty'))),
-                  );
-                  return;
-                }
-                if (summary.isEmpty) {
-                  ScaffoldMessenger.of(
-                    ctx,
-                  ).showSnackBar(
-                    SnackBar(content: Text(AppI18n.t('summary_can_not_be_empty'))),
-                  );
-                  return;
-                }
-
-                final rule = UploadRule(
-                  uploadUrl: uploadUrl,
-                  downloadUrlRule: downloadUrlRule,
-                  summary: summary,
-                  compress: compress,
-                );
-                await DirectLinkUpload.putConfig(rule);
-                if (!ctx.mounted) return;
-                Navigator.pop(ctx);
-                if (!mounted) return;
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(
-                  SnackBar(content: Text(AppI18n.t('direct_link_upload_rule_saved'))),
-                );
-              },
-              child: Text('confirm'.getString(ctx)),
-            ),
-          ],
         ),
-      ),
-    );
+      );
+    } finally {
+      uploadUrlController.dispose();
+      downloadUrlRuleController.dispose();
+      summaryController.dispose();
+    }
   }
 
   /// 导入默认规则（对应原项目 DirectLinkUploadConfig.importDefault）
@@ -1094,9 +1138,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
       final json = jsonEncode(currentConfig);
       Clipboard.setData(ClipboardData(text: json));
       if (dialogContext.mounted) {
-        ScaffoldMessenger.of(
-          dialogContext,
-        ).showSnackBar(
+        ScaffoldMessenger.of(dialogContext).showSnackBar(
           SnackBar(content: Text(AppI18n.t('rule_copied_to_clipboard'))),
         );
       }
@@ -1112,10 +1154,10 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
       final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
       if (clipboardData == null || clipboardData.text == null) {
         if (dialogContext.mounted) {
-          ScaffoldMessenger.of(
-            dialogContext,
-          ).showSnackBar(
-            SnackBar(content: Text(AppI18n.t('clipboard_empty_or_invalid_format'))),
+          ScaffoldMessenger.of(dialogContext).showSnackBar(
+            SnackBar(
+              content: Text(AppI18n.t('clipboard_empty_or_invalid_format')),
+            ),
           );
         }
         return;
@@ -1126,10 +1168,10 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
       onSelected(rule);
     } catch (e) {
       if (dialogContext.mounted) {
-        ScaffoldMessenger.of(
-          dialogContext,
-        ).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('clipboard_empty_or_invalid_format'))),
+        ScaffoldMessenger.of(dialogContext).showSnackBar(
+          SnackBar(
+            content: Text(AppI18n.t('clipboard_empty_or_invalid_format')),
+          ),
         );
       }
     }
@@ -1172,9 +1214,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           TextButton(
             onPressed: () {
               Clipboard.setData(ClipboardData(text: result));
-              ScaffoldMessenger.of(
-                ctx,
-              ).showSnackBar(
+              ScaffoldMessenger.of(ctx).showSnackBar(
                 SnackBar(content: Text(AppI18n.t('copied_to_clipboard'))),
               );
             },

@@ -107,6 +107,24 @@ class AppI18n {
   /// 当前语言
   static Locale? get currentLocale => _currentLocale;
 
+  /// 直接注入字符串映射（仅供测试）
+  ///
+  /// 单元测试不会经过 main()，无法完成正常的 [init] 流程，
+  /// 若不注入则 [t] 一律回退返回 key，导致断言译文的用例失败。
+  @visibleForTesting
+  static void setStringsForTest(Map<String, String> strings) {
+    _strings = strings;
+  }
+
+  /// 格式符匹配正则
+  ///
+  /// 必须是 static final：此前它写在 [_format] 函数体内，导致每次调用
+  /// tFormat 都要重新编译一次正则。解析一本几千章的 TXT 会逐章调用
+  /// tFormat 生成章节名，这里的重复编译在热路径上被放大了数千倍。
+  static final RegExp _formatPattern = RegExp(
+    r'%(\d+\$)?([-#+ 0,(]*)?(\d+)?(\.\d+)?([sdf%])',
+  );
+
   /// 获取翻译字符串（对应原项目 appCtx.getString(R.string.xxx)）
   ///
   /// [key] snake_case 字符串资源名（如 'app_name'，对应原项目 R.string.app_name）
@@ -126,7 +144,19 @@ class AppI18n {
   /// 示例：`AppI18n.tFormat('tip_del_book', ['书名'])` → "删除书名?"
   static String tFormat(String key, [List<Object?> args = const []]) {
     final template = _strings[key] ?? key;
-    if (args.isEmpty) return template;
+    return format(template, args);
+  }
+
+  /// 使用已有模板做格式化
+  ///
+  /// 供需要重复使用同一模板的热路径使用：模板只需查表一次，
+  /// 之后只做参数替换（如逐章生成章节名）。
+  ///
+  /// 无参数时若模板不含 `%` 可直接短路（绝大多数纯文本属于这种情况，
+  /// 省掉一次正则扫描）；但仍需走 [_format] 的场景不能跳过 ——
+  /// 否则 `%%` 转义不会被处理，'100%%' 会原样输出成 '100%%'。
+  static String format(String template, List<Object?> args) {
+    if (args.isEmpty && !template.contains('%')) return template;
     return _format(template, args);
   }
 
@@ -135,11 +165,10 @@ class AppI18n {
   /// 处理 `%s` / `%d` / `%1$s` / `%1$d` / `%%` 等格式符。
   static String _format(String template, List<Object?> args) {
     final buffer = StringBuffer();
-    final regex = RegExp(r'%(\d+\$)?([-#+ 0,(]*)?(\d+)?(\.\d+)?([sdf%])');
     var lastEnd = 0;
     var sequentialIndex = 0;
 
-    for (final match in regex.allMatches(template)) {
+    for (final match in _formatPattern.allMatches(template)) {
       buffer.write(template.substring(lastEnd, match.start));
 
       final positionStr = match.group(1);

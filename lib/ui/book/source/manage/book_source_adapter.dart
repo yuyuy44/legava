@@ -80,6 +80,9 @@ class BookSourceItem extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8.0, bottom: 8.0, left: 16.0),
               child: Text(
                 _getSourceHost(source.bookSourceUrl),
+                // 主机名取自书源 URL，长度不可控，窄屏下需截断避免溢出报错
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: theme.colorScheme.primary,
                   fontWeight: FontWeight.bold,
@@ -176,8 +179,9 @@ class BookSourceItem extends StatelessWidget {
                             ),
                           // 启用状态开关（对应原项目 swt_enabled）
                           Switch(
-                              value: source.enabled,
-                              onChanged: onEnabledChanged),
+                            value: source.enabled,
+                            onChanged: onEnabledChanged,
+                          ),
                           // 编辑按钮（对应原项目 iv_edit）
                           IconButton(
                             icon: const Icon(Icons.edit, size: 20),

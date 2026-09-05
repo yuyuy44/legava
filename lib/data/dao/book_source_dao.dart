@@ -22,6 +22,27 @@ import 'search_book_dao.dart'; // SearchBookDao（级联删除用）
 
 part 'book_source_dao.g.dart';
 
+/// 书源的 URL 匹配模式精简信息
+///
+/// 只携带「通过 URL 添加书籍」所需的最小字段，避免为了读一个正则
+/// 而把整行书源（含 rule*、jsLib 等大字段）取出来。
+class BookSourceUrlPattern {
+  /// 书源 URL
+  final String bookSourceUrl;
+
+  /// 书源名称
+  final String bookSourceName;
+
+  /// 书籍 URL 匹配正则，可能为 null
+  final String? bookUrlPattern;
+
+  const BookSourceUrlPattern({
+    required this.bookSourceUrl,
+    required this.bookSourceName,
+    this.bookUrlPattern,
+  });
+}
+
 /// BookSourceDao 使用 Drift 实现
 @DriftAccessor(tables: [BookSources])
 class BookSourceDao extends DatabaseAccessor<AppDatabase>
@@ -308,11 +329,12 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       // 批量删除
       if (bookSourcesList != null && bookSourcesList.isNotEmpty) {
         // 级联删除搜索结果（drift 未定义外键约束，需手动级联）
-        for (final item in bookSourcesList) {
-          await SearchBookDao(
-            attachedDatabase,
-          ).deleteByOrigin(item.bookSourceUrl);
-        }
+        // 一次性按 origin IN (...) 删除，避免在事务内产生 N 条 SQL
+        await SearchBookDao(attachedDatabase).deleteByOrigins(
+          bookSourcesList
+              .map((item) => item.bookSourceUrl)
+              .toList(growable: false),
+        );
         // 对应原项目 BookSourceDao.kt Line 270-275
         await batch((b) {
           for (final item in bookSourcesList) {
@@ -334,11 +356,9 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     // 使用 transaction 确保原子性（对应原项目 @Transaction）
     await transaction(() async {
       // 级联删除搜索结果（drift 未定义外键约束，需手动级联）
-      for (final source in sources) {
-        await SearchBookDao(
-          attachedDatabase,
-        ).deleteByOrigin(source.bookSourceUrl);
-      }
+      await SearchBookDao(attachedDatabase).deleteByOrigins(
+        sources.map((source) => source.bookSourceUrl).toList(growable: false),
+      );
       await batch((b) {
         for (final source in sources) {
           // 对应原项目 Line 273: delete(bs.bookSourceUrl)
@@ -1180,6 +1200,37 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
 
     final rows = await query.get();
     return rows.map((row) => _mapToBookSourcePart(row)).toList();
+  }
+
+  /// 获取「已启用且配置了书籍 URL 匹配模式」的书源精简信息
+  ///
+  /// 与 [hasBookUrlPattern] 的区别：本方法额外返回 `bookUrlPattern` 本身，
+  /// 只取 3 个窄列，不读取 rule* / jsLib 等大字段。
+  ///
+  /// 用于「通过 URL 添加书籍」场景：原先入口只拿到不含 pattern 的
+  /// [BookSourcePart]，为了匹配 pattern 只能对每个候选书源再查一次整行
+  /// （URL 数 × 书源数 次全行查询）。改为一次查询把这些列全部取回后，
+  /// 匹配过程不再产生任何数据库访问。
+  Future<List<BookSourceUrlPattern>> get bookUrlPatternSources async {
+    final query = customSelect(
+      'SELECT book_source_url, book_source_name, book_url_pattern '
+      'FROM book_sources '
+      "WHERE enabled = 1 AND TRIM(COALESCE(book_url_pattern, '')) <> '' "
+      "  AND TRIM(book_url_pattern) <> 'NONE' "
+      'ORDER BY custom_order',
+      readsFrom: {bookSources},
+    );
+
+    final rows = await query.get();
+    return rows
+        .map(
+          (row) => BookSourceUrlPattern(
+            bookSourceUrl: row.read<String>('book_source_url'),
+            bookSourceName: row.read<String>('book_source_name'),
+            bookUrlPattern: row.readNullable<String>('book_url_pattern'),
+          ),
+        )
+        .toList(growable: false);
   }
 
   /// 获取所有文本类型启用书源的部分信息

@@ -14,6 +14,8 @@ import '../../models/web_book/web_book.dart';
 import '../../models/check_source.dart';
 import '../../models/debug.dart';
 import '../../constants/book_source_type.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+
 import '../../data/app_database.dart'; // appDb
 import '../../helpers/config/app_config.dart'; // AppConfig
 import '../../constants/app_log.dart'; // AppLog
@@ -103,9 +105,14 @@ class CheckSourceService {
   int _runningCount = 0;
 
   /// 进度回调（对应原项目 postEvent(EventBus.CHECK_SOURCE, notificationMsg)）
+  ///
+  /// 这是 static 字段，生命周期与 App 等长。赋值方务必在页面 dispose 时置 null，
+  /// 否则会长期持有已卸载页面的 BuildContext / State / WidgetRef。
   static Function(String message, int current, int total)? onProgress;
 
   /// 完成回调（对应原项目 postEvent(EventBus.CHECK_SOURCE_DONE, 0)）
+  ///
+  /// 同 [onProgress]，赋值方需在 dispose 时置 null。
   static Function()? onComplete;
 
   /// 所有任务
@@ -143,6 +150,10 @@ class CheckSourceService {
     _runningCount = 0;
     _isRunning = true;
 
+    // 亮屏生命周期跟随校验任务本身，而不是发起校验的页面：
+    // 页面销毁时校验仍在进行，若由页面负责关闭，回调被置空后亮屏将永远无法解除。
+    unawaited(WakelockPlus.enable());
+
     // 输出开始信息
     AppLog().putDebug('开始校验 ${sources.length} 个书源');
 
@@ -158,6 +169,7 @@ class CheckSourceService {
     _isRunning = false;
     _checkTimer?.cancel();
     _checkTimer = null;
+    unawaited(WakelockPlus.disable());
 
     // 标记未完成的任务为已取消
     for (final task in _tasks) {
@@ -235,6 +247,7 @@ class CheckSourceService {
         await Future.delayed(Duration(milliseconds: 100));
       }
       _isRunning = false;
+      unawaited(WakelockPlus.disable());
 
       // 调用完成回调（对应原项目 postEvent(EventBus.CHECK_SOURCE_DONE, 0)）
       onComplete?.call();
@@ -318,7 +331,11 @@ class CheckSourceService {
               t.status != CheckStatus.checking,
         )
         .length;
-    _updateProgress(AppI18n.t('check_source_checking'), completedCount, _tasks.length);
+    _updateProgress(
+      AppI18n.t('check_source_checking'),
+      completedCount,
+      _tasks.length,
+    );
   }
 
   /// 校验单个书源（对应原项目 checkSource）
@@ -335,7 +352,10 @@ class CheckSourceService {
 
       // 校验成功
       task.status = CheckStatus.passed;
-      Debug.updateFinalMessage(source.bookSourceUrl, AppI18n.t('check_source_success'));
+      Debug.updateFinalMessage(
+        source.bookSourceUrl,
+        AppI18n.t('check_source_success'),
+      );
     } catch (e) {
       // 错误分类（对应原项目 onFailure）
       if (e is TimeoutException) {
@@ -348,7 +368,10 @@ class CheckSourceService {
       }
 
       source.addErrorComment(e.toString());
-      Debug.updateFinalMessage(source.bookSourceUrl, AppI18n.tFormat('check_source_failed_arg', [e]));
+      Debug.updateFinalMessage(
+        source.bookSourceUrl,
+        AppI18n.tFormat('check_source_failed_arg', [e]),
+      );
 
       task.status = CheckStatus.failed;
       task.error = e.toString();
@@ -508,9 +531,13 @@ class CheckSourceService {
           ? AppI18n.t('check_source_search_label')
           : AppI18n.t('check_source_explore_label');
       if (e is ContentEmptyException) {
-        source.addGroup(AppI18n.tFormat('check_source_content_invalid_arg', [bookType]));
+        source.addGroup(
+          AppI18n.tFormat('check_source_content_invalid_arg', [bookType]),
+        );
       } else if (e is TocEmptyException) {
-        source.addGroup(AppI18n.tFormat('check_source_toc_invalid_arg', [bookType]));
+        source.addGroup(
+          AppI18n.tFormat('check_source_toc_invalid_arg', [bookType]),
+        );
       } else {
         rethrow;
       }
@@ -520,8 +547,12 @@ class CheckSourceService {
     final bookType = isSearchBook
         ? AppI18n.t('check_source_search_label')
         : AppI18n.t('check_source_explore_label');
-    source.removeGroup(AppI18n.tFormat('check_source_toc_invalid_arg', [bookType]));
-    source.removeGroup(AppI18n.tFormat('check_source_content_invalid_arg', [bookType]));
+    source.removeGroup(
+      AppI18n.tFormat('check_source_toc_invalid_arg', [bookType]),
+    );
+    source.removeGroup(
+      AppI18n.tFormat('check_source_content_invalid_arg', [bookType]),
+    );
   }
 
   /// 清除结果

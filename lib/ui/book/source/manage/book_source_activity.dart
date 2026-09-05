@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_selector/file_selector.dart'; // 文件选择器
 import 'package:share_plus/share_plus.dart'; // 分享
-import 'package:wakelock_plus/wakelock_plus.dart'; // 保持亮屏
 import 'package:legava_flutter/ui/widget/dialog/import_url_dialog.dart'; // 导入URL对话框
 import 'package:legava_flutter/ui/widget/dialog/text_dialog.dart'; // TextDialog
 import 'package:legava_flutter/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
@@ -62,6 +61,11 @@ class _BookSourceManageScreenState
 
   @override
   void dispose() {
+    // CheckSourceService 是 App 级单例，而 onProgress/onComplete 是 static 字段。
+    // 若不在页面销毁时解绑，闭包会一直持有本页的 BuildContext / State / WidgetRef，
+    // 造成整棵页面子树无法被 GC。校验任务本身由服务继续持有，不受解绑影响。
+    CheckSourceService.onProgress = null;
+    CheckSourceService.onComplete = null;
     _searchController.dispose();
     super.dispose();
   }
@@ -69,20 +73,7 @@ class _BookSourceManageScreenState
   /// 恢复校验（对应原项目 resumeCheckSource Line 530-537）
   void _resumeCheckSource() {
     if (!Debug.isChecking) return;
-    _keepScreenOn(true);
     checkSourceService.resume();
-  }
-
-  /// 保持屏幕常亮（对应原项目 keepScreenOn Line 676-685）
-  ///
-  /// 校验时保持屏幕常亮，使用 wakelock_plus 插件
-  /// [on] - true 启用常亮，false 关闭常亮
-  void _keepScreenOn(bool on) {
-    if (on) {
-      WakelockPlus.enable();
-    } else {
-      WakelockPlus.disable();
-    }
   }
 
   @override
@@ -122,7 +113,11 @@ class _BookSourceManageScreenState
     if (state.isMultiSelectMode) {
       // 多选模式 AppBar
       return AppBar(
-        title: Text(AppI18n.tFormat('selected_count_items', [state.selectedSources.length])),
+        title: Text(
+          AppI18n.tFormat('selected_count_items', [
+            state.selectedSources.length,
+          ]),
+        ),
         leading: IconButton(
           icon: const Icon(Icons.close),
           onPressed: () {
@@ -149,23 +144,62 @@ class _BookSourceManageScreenState
               _handleBatchAction(context, value, notifier, state);
             },
             itemBuilder: (context) => [
-              PopupMenuItem(value: 'enable', child: Text('enable'.getString(context))),
-              PopupMenuItem(value: 'disable', child: Text('disable_label'.getString(context))),
-              PopupMenuItem(value: 'top', child: Text('to_top'.getString(context))),
-              PopupMenuItem(value: 'bottom', child: Text('to_bottom'.getString(context))),
-              PopupMenuItem(value: 'enableExplore', child: Text('enable_explore'.getString(context))),
-              PopupMenuItem(value: 'disableExplore', child: Text('disable_explore'.getString(context))),
-              PopupMenuItem(value: 'group', child: Text('add_to_group_action'.getString(context))),
-              PopupMenuItem(value: 'removeGroup', child: Text('remove_from_group'.getString(context))),
-              PopupMenuItem(value: 'checkSource', child: Text('check_selected'.getString(context))),
+              PopupMenuItem(
+                value: 'enable',
+                child: Text('enable'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'disable',
+                child: Text('disable_label'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'top',
+                child: Text('to_top'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'bottom',
+                child: Text('to_bottom'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'enableExplore',
+                child: Text('enable_explore'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'disableExplore',
+                child: Text('disable_explore'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'group',
+                child: Text('add_to_group_action'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'removeGroup',
+                child: Text('remove_from_group'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'checkSource',
+                child: Text('check_selected'.getString(context)),
+              ),
               PopupMenuItem(
                 value: 'exportSelection',
                 child: Text('export_selected'.getString(context)),
               ),
-              PopupMenuItem(value: 'shareSelection', child: Text('share_selected'.getString(context))),
-              PopupMenuItem(value: 'checkInterval', child: Text('range_select'.getString(context))),
-              PopupMenuItem(value: 'revert', child: Text('revert_selection'.getString(context))),
-              PopupMenuItem(value: 'delete', child: Text('action_del'.getString(context))),
+              PopupMenuItem(
+                value: 'shareSelection',
+                child: Text('share_selected'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'checkInterval',
+                child: Text('range_select'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'revert',
+                child: Text('revert_selection'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'delete',
+                child: Text('action_del'.getString(context)),
+              ),
             ],
           ),
         ],
@@ -275,16 +309,28 @@ class _BookSourceManageScreenState
             },
             itemBuilder: (context) => [
               // 分组管理（对应原项目 menu_group_manage）
-              PopupMenuItem(value: 'group_manage', child: Text('group_manage'.getString(context))),
+              PopupMenuItem(
+                value: 'group_manage',
+                child: Text('group_manage'.getString(context)),
+              ),
               const PopupMenuDivider(),
               // 固定分组过滤（对应原项目菜单中的分组子菜单）
-              PopupMenuItem(value: 'filter_enabled', child: Text('enabled'.getString(context))),
-              PopupMenuItem(value: 'filter_disabled', child: Text('disabled'.getString(context))),
+              PopupMenuItem(
+                value: 'filter_enabled',
+                child: Text('enabled'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'filter_disabled',
+                child: Text('disabled'.getString(context)),
+              ),
               PopupMenuItem(
                 value: 'filter_need_login',
                 child: Text('need_login'.getString(context)),
               ),
-              PopupMenuItem(value: 'filter_no_group', child: Text('no_group_label'.getString(context))),
+              PopupMenuItem(
+                value: 'filter_no_group',
+                child: Text('no_group_label'.getString(context)),
+              ),
               PopupMenuItem(
                 value: 'filter_enabled_explore',
                 child: Text('enabled_explore'.getString(context)),
@@ -311,17 +357,32 @@ class _BookSourceManageScreenState
               _handleMenuAction(context, value, ref);
             },
             itemBuilder: (context) => [
-              PopupMenuItem(value: 'add_source', child: Text('add_book_source'.getString(context))),
-              PopupMenuItem(value: 'importLocal', child: Text('import_local'.getString(context))),
-              PopupMenuItem(value: 'import', child: Text('import_on_line'.getString(context))),
-              PopupMenuItem(value: 'importQr', child: Text('import_by_qr_code'.getString(context))),
+              PopupMenuItem(
+                value: 'add_source',
+                child: Text('add_book_source'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'importLocal',
+                child: Text('import_local'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'import',
+                child: Text('import_on_line'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'importQr',
+                child: Text('import_by_qr_code'.getString(context)),
+              ),
               // 按域名分组（对应原项目 menu_group_sources_by_domain checkable）
               AccentCheckedPopupMenuItem(
                 value: 'group_by_domain',
                 checked: state.showSourceHost,
                 label: 'group_by_domain'.getString(context),
               ),
-              PopupMenuItem(value: 'help', child: Text('help'.getString(context))),
+              PopupMenuItem(
+                value: 'help',
+                child: Text('help'.getString(context)),
+              ),
             ],
           ),
         ],
@@ -339,9 +400,35 @@ class _BookSourceManageScreenState
       return const Center(child: CircularProgressIndicator());
     }
 
-    // 对齐原项目：无空状态 UI，空列表直接显示空容器
+    // 空状态：搜索无结果时保持空白（由搜索框上下文表达），
+    // 真正一条书源都没有时才给出提示，否则新用户首次进入会看到完全空白的页面。
     if (state.sources.isEmpty) {
-      return const SizedBox.shrink();
+      if (state.searchKey.isNotEmpty) {
+        return const SizedBox.shrink();
+      }
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.source_outlined,
+                size: 64,
+                color: Theme.of(context).colorScheme.outline,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'no_book_source_msg'.getString(context),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.outline,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
     // 使用 DragSelectReorderableListView（方案 A）实现拖拽多选 + 拖拽排序协作
@@ -355,8 +442,7 @@ class _BookSourceManageScreenState
     // - 长按 dragHandle 区域（文字前方矩形，高度撑满 item）→ 触发拖拽排序
     // - 长按其余区域（书名 + 右侧控件）→ 进入多选模式
     // 对齐原项目 ItemTouchHelper + DragSelectTouchHelper 协作
-    final isManualSort =
-        state.isDragEnabled && !state.showSourceHost;
+    final isManualSort = state.isDragEnabled && !state.showSourceHost;
     return DragSelectReorderableListView(
       itemCount: state.sources.length,
       slideSelect: true,
@@ -646,7 +732,10 @@ class _BookSourceManageScreenState
   Future<void> _importFromLocalFile(BuildContext context) async {
     try {
       // 使用 file_selector 选择文件（对应原项目 HandleFileContract）
-      final typeGroup = XTypeGroup(label: 'book_source_file'.getString(context), extensions: ['txt', 'json']);
+      final typeGroup = XTypeGroup(
+        label: 'book_source_file'.getString(context),
+        extensions: ['txt', 'json'],
+      );
       final file = await openFile(acceptedTypeGroups: [typeGroup]);
       if (file == null) return;
 
@@ -660,9 +749,9 @@ class _BookSourceManageScreenState
       );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('select_file_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('select_file_failed_arg', [e]))),
+      );
     }
   }
 
@@ -682,9 +771,9 @@ class _BookSourceManageScreenState
       );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('scan_qr_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('scan_qr_failed_arg', [e]))),
+      );
     }
   }
 
@@ -798,7 +887,11 @@ class _BookSourceManageScreenState
                 leading: Icon(
                   source.enabledExplore ? Icons.explore_off : Icons.explore,
                 ),
-                title: Text(source.enabledExplore ? 'disable_explore'.getString(context) : 'enable_explore'.getString(context)),
+                title: Text(
+                  source.enabledExplore
+                      ? 'disable_explore'.getString(context)
+                      : 'enable_explore'.getString(context),
+                ),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   notifier.enableExploreSources(!source.enabledExplore, [
@@ -819,7 +912,9 @@ class _BookSourceManageScreenState
                   builder: (context) => AlertDialog(
                     title: Text('draw'.getString(context)),
                     content: Text(
-                      AppI18n.tFormat('confirm_delete_with_name', [source.bookSourceName]),
+                      AppI18n.tFormat('confirm_delete_with_name', [
+                        source.bookSourceName,
+                      ]),
                     ),
                     actions: [
                       TextButton(
@@ -837,9 +932,9 @@ class _BookSourceManageScreenState
                 if (confirmed == true && context.mounted) {
                   await notifier.deleteSources([source]);
                   if (context.mounted) {
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(SnackBar(content: Text('deleted'.getString(context))));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('deleted'.getString(context))),
+                    );
                   }
                 }
               },
@@ -909,9 +1004,9 @@ class _BookSourceManageScreenState
   ) async {
     if (state.selectedSources.isEmpty) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('please_select_book_source'.getString(context))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('please_select_book_source'.getString(context))),
+      );
       return;
     }
 
@@ -920,9 +1015,9 @@ class _BookSourceManageScreenState
       final filePath = await notifier.saveSelectedToFile();
       if (filePath == null || !context.mounted) {
         if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('export_failed'.getString(context))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('export_failed'.getString(context))),
+          );
         }
         return;
       }
@@ -946,13 +1041,19 @@ class _BookSourceManageScreenState
 
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('exported_count_sources', [state.selectedSources.length]))),
+        SnackBar(
+          content: Text(
+            AppI18n.tFormat('exported_count_sources', [
+              state.selectedSources.length,
+            ]),
+          ),
+        ),
       );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+      );
     }
   }
 
@@ -964,9 +1065,9 @@ class _BookSourceManageScreenState
   ) async {
     if (state.selectedSources.isEmpty) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('please_select_book_source'.getString(context))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('please_select_book_source'.getString(context))),
+      );
       return;
     }
 
@@ -977,16 +1078,19 @@ class _BookSourceManageScreenState
 
       // 使用 share_plus 分享文件（对应原项目 share(it)）
       final result = SharePlus.instance.share(
-        ShareParams(files: [XFile(filePath)], text: 'book_source_share'.getString(context)),
+        ShareParams(
+          files: [XFile(filePath)],
+          text: 'book_source_share'.getString(context),
+        ),
       );
 
       // share_plus 返回 ShareResult
       await result;
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('share_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('share_failed_arg', [e]))),
+      );
     }
   }
 
@@ -1001,9 +1105,13 @@ class _BookSourceManageScreenState
     final selectedSources = currentState.selectedSources;
     if (selectedSources.isEmpty) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('please_select_book_source_to_check'.getString(context))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'please_select_book_source_to_check'.getString(context),
+          ),
+        ),
+      );
       return;
     }
 
@@ -1051,10 +1159,7 @@ class _BookSourceManageScreenState
 
       if (keyword == null || !context.mounted) return;
 
-      // 3. 保持亮屏（对应原项目 keepScreenOn(true) Line 507）
-      _keepScreenOn(true);
-
-      // 4. 设置回调监听进度
+      // 3. 设置回调监听进度（亮屏由 CheckSourceService 自行管理）
       CheckSourceService.onProgress = (message, current, total) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -1067,13 +1172,10 @@ class _BookSourceManageScreenState
       };
 
       CheckSourceService.onComplete = () {
-        // 关闭亮屏（对应原项目 keepScreenOn(false) Line 629）
-        _keepScreenOn(false);
-
         if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('check_complete'.getString(context))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('check_complete'.getString(context))),
+          );
 
           // 自动筛选失效源（对应原项目 Line 637-643）
           _autoFilterInvalidSources(context, ref);
@@ -1086,13 +1188,14 @@ class _BookSourceManageScreenState
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('check_start_count_sources', [selectedSources.length])),
+          content: Text(
+            AppI18n.tFormat('check_start_count_sources', [
+              selectedSources.length,
+            ]),
+          ),
           action: SnackBarAction(
             label: 'stop'.getString(context),
-            onPressed: () {
-              checkSourceService.stop();
-              _keepScreenOn(false);
-            },
+            onPressed: () => checkSourceService.stop(),
           ),
         ),
       );
@@ -1128,9 +1231,13 @@ class _BookSourceManageScreenState
         setState(() {
           _showSearchBar = true;
         });
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('found_invalid_book_source_filtered'.getString(context))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'found_invalid_book_source_filtered'.getString(context),
+            ),
+          ),
+        );
         return;
       }
     }
@@ -1149,31 +1256,47 @@ class _BookSourceManageScreenState
       case 'enable':
         if (selectedSources.isEmpty) {
           if (!context.mounted) return;
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('please_select_book_source'.getString(context))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('please_select_book_source'.getString(context)),
+            ),
+          );
           return;
         }
         // 批量启用
         await notifier.enableSources(true, selectedSources);
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('enabled_count_sources', [selectedSources.length]))),
+          SnackBar(
+            content: Text(
+              AppI18n.tFormat('enabled_count_sources', [
+                selectedSources.length,
+              ]),
+            ),
+          ),
         );
         break;
       case 'disable':
         if (selectedSources.isEmpty) {
           if (!context.mounted) return;
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('please_select_book_source'.getString(context))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('please_select_book_source'.getString(context)),
+            ),
+          );
           return;
         }
         // 批量禁用
         await notifier.enableSources(false, selectedSources);
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('disabled_count_sources', [selectedSources.length]))),
+          SnackBar(
+            content: Text(
+              AppI18n.tFormat('disabled_count_sources', [
+                selectedSources.length,
+              ]),
+            ),
+          ),
         );
         break;
       case 'top':
@@ -1182,7 +1305,11 @@ class _BookSourceManageScreenState
         await notifier.topSource(selectedSources);
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('topped_count_sources', [selectedSources.length]))),
+          SnackBar(
+            content: Text(
+              AppI18n.tFormat('topped_count_sources', [selectedSources.length]),
+            ),
+          ),
         );
         break;
       case 'bottom':
@@ -1191,7 +1318,13 @@ class _BookSourceManageScreenState
         await notifier.bottomSource(selectedSources);
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('bottomed_count_sources', [selectedSources.length]))),
+          SnackBar(
+            content: Text(
+              AppI18n.tFormat('bottomed_count_sources', [
+                selectedSources.length,
+              ]),
+            ),
+          ),
         );
         break;
       case 'enableExplore':
@@ -1200,7 +1333,13 @@ class _BookSourceManageScreenState
         await notifier.enableExploreSources(true, selectedSources);
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('enabled_explore_count_sources', [selectedSources.length]))),
+          SnackBar(
+            content: Text(
+              AppI18n.tFormat('enabled_explore_count_sources', [
+                selectedSources.length,
+              ]),
+            ),
+          ),
         );
         break;
       case 'disableExplore':
@@ -1209,7 +1348,13 @@ class _BookSourceManageScreenState
         await notifier.enableExploreSources(false, selectedSources);
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('disabled_explore_count_sources', [selectedSources.length]))),
+          SnackBar(
+            content: Text(
+              AppI18n.tFormat('disabled_explore_count_sources', [
+                selectedSources.length,
+              ]),
+            ),
+          ),
         );
         break;
       case 'group':
@@ -1267,7 +1412,13 @@ class _BookSourceManageScreenState
           await notifier.deleteSources(selectedSources);
           if (!context.mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppI18n.tFormat('deleted_count_sources', [selectedSources.length]))),
+            SnackBar(
+              content: Text(
+                AppI18n.tFormat('deleted_count_sources', [
+                  selectedSources.length,
+                ]),
+              ),
+            ),
           );
           // 退出多选模式
           notifier.exitMultiSelectMode();
@@ -1287,9 +1438,9 @@ class _BookSourceManageScreenState
     final selectedSources = state.selectedSources;
     if (selectedSources.isEmpty) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('please_select_book_source'.getString(context))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('please_select_book_source'.getString(context))),
+      );
       return;
     }
 
@@ -1348,9 +1499,11 @@ class _BookSourceManageScreenState
       // 执行添加到分组操作
       await notifier.addToGroups(selectedSources, groupName);
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('added_to_group_arg', [groupName]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.tFormat('added_to_group_arg', [groupName])),
+        ),
+      );
     } finally {
       controller.dispose();
     }
@@ -1367,9 +1520,9 @@ class _BookSourceManageScreenState
     final selectedSources = state.selectedSources;
     if (selectedSources.isEmpty) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('please_select_book_source'.getString(context))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('please_select_book_source'.getString(context))),
+      );
       return;
     }
 
@@ -1428,9 +1581,11 @@ class _BookSourceManageScreenState
       // 执行从分组移除操作
       await notifier.removeFromGroups(selectedSources, groupName);
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('removed_from_group_arg', [groupName]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.tFormat('removed_from_group_arg', [groupName])),
+        ),
+      );
     } finally {
       controller.dispose();
     }
@@ -1449,14 +1604,17 @@ class _BookSourceManageScreenState
       // 显示文本对话框（对应原项目 showDialogFragment(TextDialog(getString(R.string.help), mdText, TextDialog.Mode.MD))）
       showDialog(
         context: context,
-        builder: (context) =>
-            TextDialog(title: 'help'.getString(context), content: mdText, mode: TextDialogMode.md),
+        builder: (context) => TextDialog(
+          title: 'help'.getString(context),
+          content: mdText,
+          mode: TextDialogMode.md,
+        ),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))),
+      );
     }
   }
 }
