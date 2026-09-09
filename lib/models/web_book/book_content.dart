@@ -238,7 +238,7 @@ class BookContentParser {
 
       // 检查内容是否为空
       if (!chapter.isVolume && contentStr.trim().isEmpty) {
-        throw ContentEmptyException('内容为空');
+        throw const ContentEmptyException('内容为空');
       }
 
       // 保存章节内容（对应原项目 Line 152-154: BookHelp.saveContent）

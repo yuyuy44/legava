@@ -19,7 +19,6 @@ import 'package:legava_flutter/receivers/network_changed_listener.dart'; // Netw
 import 'package:legava_flutter/helpers/storage/backup.dart'; // Backup
 import 'package:legava_flutter/utils/network_utils.dart'; // NetworkUtils
 import 'package:legava_flutter/constants/app_log.dart'; // AppLog
-import 'package:legava_flutter/res/values/app_colors.dart'; // AppColors
 import 'package:legava_flutter/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
 import 'package:legava_flutter/ui/widget/text/accent_bg_text_view.dart'; // AccentBgTextView
 import 'package:legava_flutter/ui/book/read/chapter_web_view_page.dart'; // ChapterWebViewPage
@@ -654,7 +653,8 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     return Container(
       height: 96,
       // 对齐原项目 R.color.book_ant_10 (#141414)
-      color: AppColors.bookAnt10,
+      // 这是固定的深色字幕条（配白色文字），不随主题变化，故直接内联
+      color: const Color(0xFF141414),
       child: Center(
         child: Text(
           page.chapterName,
@@ -837,7 +837,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
               ? Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    SizedBox(
+                    const SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
@@ -845,7 +845,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                         valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                       ),
                     ),
-                    SizedBox(width: 8),
+                    const SizedBox(width: 8),
                     // 对齐原项目 strings.xml:273 loading 文案
                     Text(
                       'is_loading'.getString(context),

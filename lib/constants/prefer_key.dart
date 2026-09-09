@@ -32,6 +32,12 @@ class PreferKey {
 
   // ==================== 网络相关 ====================
   static const String userAgent = 'userAgent';
+
+  /// 是否允许不安全的 HTTPS 连接（信任任意证书）
+  ///
+  /// 对应原项目 unsafeTrustManager。默认开启是因为书源生态中存在大量
+  /// 自签名/过期证书的站点；关闭后这类书源将无法访问。
+  static const String allowInsecureHttps = 'allowInsecureHttps';
   static const String cronet = 'Cronet';
   static const String antiAlias = 'antiAlias';
   static const String bitmapCacheSize = 'bitmapCacheSize';
@@ -52,6 +58,7 @@ class PreferKey {
   static const String coverShowAuthorN = 'coverShowAuthorN';
   static const String bookshelfLayout = 'bookshelfLayout';
   static const String bookshelfSort = 'bookshelfSort';
+
   /// 订阅源管理布局样式（Flutter 优化：原项目无此功能，仅列表布局）
   /// 0 - 网格视图（grid，默认）
   /// 1 - 列表视图（list）

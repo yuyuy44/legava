@@ -441,14 +441,14 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
   /// 当触摸点在角落位置（denominator1=0）时调用，
   /// 防止使用上一帧的贝塞尔点导致卷曲"冻结"
   void _invalidateBezierPoints() {
-    mBezierStart1 = Offset(double.nan, double.nan);
-    mBezierControl1 = Offset(double.nan, double.nan);
-    mBezierVertex1 = Offset(double.nan, double.nan);
-    mBezierEnd1 = Offset(double.nan, double.nan);
-    mBezierStart2 = Offset(double.nan, double.nan);
-    mBezierControl2 = Offset(double.nan, double.nan);
-    mBezierVertex2 = Offset(double.nan, double.nan);
-    mBezierEnd2 = Offset(double.nan, double.nan);
+    mBezierStart1 = const Offset(double.nan, double.nan);
+    mBezierControl1 = const Offset(double.nan, double.nan);
+    mBezierVertex1 = const Offset(double.nan, double.nan);
+    mBezierEnd1 = const Offset(double.nan, double.nan);
+    mBezierStart2 = const Offset(double.nan, double.nan);
+    mBezierControl2 = const Offset(double.nan, double.nan);
+    mBezierVertex2 = const Offset(double.nan, double.nan);
+    mBezierEnd2 = const Offset(double.nan, double.nan);
     _mTouchX = double.nan;
     _mTouchY = double.nan;
     mTouchToCornerDis = double.nan;

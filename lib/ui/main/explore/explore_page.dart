@@ -218,7 +218,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('ERROR'),
+          title: Text('error'.getString(context)),
           content: Text(kind.url ?? ''),
           actions: [
             TextButton(

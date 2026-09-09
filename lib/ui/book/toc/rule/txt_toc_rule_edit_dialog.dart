@@ -91,7 +91,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
                       controller: _nameController,
                       decoration: InputDecoration(
                         labelText: 'rule_name_label'.getString(context),
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
                         hintText: 'input_rule_name'.getString(context),
                       ),
                     ),
@@ -101,7 +101,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
                       controller: _ruleController,
                       decoration: InputDecoration(
                         labelText: 'regex_expression'.getString(context),
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
                         hintText: 'input_chapter_regex'.getString(context),
                       ),
                       maxLines: 5,
@@ -112,7 +112,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
                       controller: _exampleController,
                       decoration: InputDecoration(
                         labelText: 'example_text'.getString(context),
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
                         hintText: 'input_test_example_text'.getString(context),
                       ),
                       maxLines: 5,

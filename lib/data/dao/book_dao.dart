@@ -327,7 +327,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
         await (select(books)
               ..where(
                 (t) => t.type
-                    .bitwiseAnd(Constant(BookType.local))
+                    .bitwiseAnd(const Constant(BookType.local))
                     .isBiggerThanValue(0),
               )
               ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
@@ -341,7 +341,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
         await (select(books)
               ..where(
                 (t) => t.type
-                    .bitwiseAnd(Constant(BookType.audio))
+                    .bitwiseAnd(const Constant(BookType.audio))
                     .isBiggerThanValue(0),
               )
               ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
@@ -389,7 +389,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
         await (select(books)
               ..where(
                 (t) => t.type
-                    .bitwiseAnd(Constant(BookType.updateError))
+                    .bitwiseAnd(const Constant(BookType.updateError))
                     .isBiggerThanValue(0),
               )
               ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
@@ -447,7 +447,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     return (select(books)
           ..where(
             (t) => t.type
-                .bitwiseAnd(Constant(BookType.audio))
+                .bitwiseAnd(const Constant(BookType.audio))
                 .isBiggerThanValue(0),
           )
           ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
@@ -463,7 +463,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     return (select(books)
           ..where(
             (t) => t.type
-                .bitwiseAnd(Constant(BookType.local))
+                .bitwiseAnd(const Constant(BookType.local))
                 .isBiggerThanValue(0),
           )
           ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
@@ -597,7 +597,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     return (select(books)
           ..where(
             (t) => t.type
-                .bitwiseAnd(Constant(BookType.updateError))
+                .bitwiseAnd(const Constant(BookType.updateError))
                 .isBiggerThanValue(0),
           )
           ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
@@ -701,7 +701,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     final rows =
         await (select(books)
               ..where(
-                (t) => t.type.bitwiseAnd(Constant(BookType.local)).equals(0),
+                (t) => t.type.bitwiseAnd(const Constant(BookType.local)).equals(0),
               )
               ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
             .get();
@@ -717,7 +717,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
         await (select(books)
               ..where(
                 (t) =>
-                    t.type.bitwiseAnd(Constant(BookType.local)).equals(0) &
+                    t.type.bitwiseAnd(const Constant(BookType.local)).equals(0) &
                     t.canUpdate.equals(1),
               )
               ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
@@ -735,7 +735,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
               ..where(
                 (t) =>
                     t.type.bitwiseAnd(Constant(type)).isBiggerThanValue(0) &
-                    t.type.bitwiseAnd(Constant(BookType.local)).equals(0),
+                    t.type.bitwiseAnd(const Constant(BookType.local)).equals(0),
               )
               ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
             .get();
@@ -827,7 +827,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
         ..addColumns([books.bookUrl])
         ..where(
           books.type
-              .bitwiseAnd(Constant(BookType.notShelf))
+              .bitwiseAnd(const Constant(BookType.notShelf))
               .isBiggerThanValue(0),
         );
       final notShelfBookUrls = await notShelfQuery.map((row) {
@@ -841,7 +841,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       // 删除书籍
       await (delete(books)..where(
             (t) => t.type
-                .bitwiseAnd(Constant(BookType.notShelf))
+                .bitwiseAnd(const Constant(BookType.notShelf))
                 .isBiggerThanValue(0),
           ))
           .go();

@@ -271,7 +271,7 @@ void main() {
     });
 
     test('with complex JSON string returns correct map', () {
-      final jsonStr =
+      const jsonStr =
           '{"users":[{"name":"Alice","age":30},{"name":"Bob","age":25}]}';
       final result = HttpUtils.buildJsonBody(jsonStr);
       expect(result!['data'], jsonStr);

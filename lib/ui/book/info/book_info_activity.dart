@@ -17,7 +17,6 @@ import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/helpers/config/local_config.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart';
 import 'package:legava_flutter/models/book_cover.dart';
-import 'package:legava_flutter/res/values/app_colors.dart';
 import 'package:legava_flutter/ui/about/app_log_dialog.dart';
 import 'package:legava_flutter/ui/book/changecover/change_cover_dialog.dart';
 import 'package:legava_flutter/ui/book/read/open_read_book.dart';
@@ -159,18 +158,14 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       ColorUtils.isColorLight(accentColor),
     );
     // 对应原项目: tv_text_summary tint 用于信息行图标色
-    // 原项目颜色资源在 values/values-night 中分别定义，Flutter 端需根据主题动态选择
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final summaryColor = isDark
-        ? const Color(0xFFB3B3B3) // values-night: tv_text_summary
-        : AppColors.tvTextSummary; // values: tv_text_summary
+    // 原项目在 values/values-night 各定义一份，Flutter 端直接取主题语义色即可，
+    // 无需再手写 isDark 分支（原先浅色用近黑 0xDE000000、深色用纯白，
+    // 绕过 Theme 导致与系统主题不一致）。
+    final colorScheme = Theme.of(context).colorScheme;
+    final summaryColor = colorScheme.onSurfaceVariant;
     // 对应原项目: primaryText/secondaryText 用于书名/简介
-    final primaryTextColor = isDark
-        ? const Color(0xFFFFFFFF) // values-night: primaryText
-        : AppColors.primaryText; // values: primaryText
-    final secondaryTextColor = isDark
-        ? const Color(0xB3FFFFFF) // values-night: secondaryText
-        : AppColors.secondaryText; // values: secondaryText
+    final primaryTextColor = colorScheme.onSurface;
+    final secondaryTextColor = colorScheme.onSurfaceVariant;
     // 对应原项目: tvShelf 文字色 = getPrimaryTextColor(isColorLight(bottomBackground))
     final shelfTextColor = ColorUtils.getPrimaryTextColor(
       ColorUtils.isColorLight(bottomBackground),

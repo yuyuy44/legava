@@ -48,7 +48,7 @@ class WebTileService {
   static const _channel = MethodChannel(WebTileChannel.channelName);
 
   /// QuickActions 实例
-  static final _quickActions = const QuickActions();
+  static const _quickActions = QuickActions();
 
   /// 通知插件实例
   static final FlutterLocalNotificationsPlugin _notificationsPlugin =
@@ -281,20 +281,20 @@ class WebTileService {
             AndroidNotificationAction(
               'start',
               AppI18n.t('web_tile_start'),
-              icon: DrawableResourceAndroidBitmap('ic_play'),
+              icon: const DrawableResourceAndroidBitmap('ic_play'),
               showsUserInterface: false,
             ),
           if (isActive)
             AndroidNotificationAction(
               'stop',
               AppI18n.t('web_tile_stop'),
-              icon: DrawableResourceAndroidBitmap('ic_stop'),
+              icon: const DrawableResourceAndroidBitmap('ic_stop'),
               showsUserInterface: false,
             ),
           AndroidNotificationAction(
             'toggle',
             AppI18n.t('web_tile_toggle'),
-            icon: DrawableResourceAndroidBitmap('ic_refresh'),
+            icon: const DrawableResourceAndroidBitmap('ic_refresh'),
             showsUserInterface: false,
           ),
         ],

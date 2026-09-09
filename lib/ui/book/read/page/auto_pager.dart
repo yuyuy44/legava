@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'entities/page_direction.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/helpers/config/read_book_config.dart';
-import 'package:legava_flutter/res/values/app_colors.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart'; // ThemeConfig.getAccentColor
 import 'package:legava_flutter/utils/canvasrecorder/canvas_recorder.dart';
 
 /// 自动翻页 - 对应原 Android 项目的 AutoPager.kt
@@ -61,7 +61,9 @@ class AutoPager {
       _scheduleEInkPageTurn();
     } else {
       // 普通模式：进度条动画
-      _paint.color = AppColors.accent; // 对应原项目 Line 37: ThemeStore.accentColor
+      // 原先取 AppColors.accent（固定 #AD1457），不跟随用户选择的主题色；
+      // 注释本身写的就是 ThemeStore.accentColor，改为动态读取。
+      _paint.color = Color(ThemeConfig.getAccentColor());
       lastTimeMillis = DateTime.now().millisecondsSinceEpoch;
       _ensureVsync();
       _startProgressAnimation();

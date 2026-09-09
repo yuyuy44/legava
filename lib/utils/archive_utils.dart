@@ -104,7 +104,7 @@ class ArchiveUtils {
 
     // archive 4.x: 先编码为 tar，再 gzip 压缩
     final tarBytes = TarEncoder().encode(archive);
-    final gzipped = GZipEncoder().encode(tarBytes);
+    final gzipped = const GZipEncoder().encode(tarBytes);
     await File(tarGzPath).writeAsBytes(gzipped);
   }
 
@@ -130,7 +130,7 @@ class ArchiveUtils {
   /// 解压 TAR.GZ
   static Future<void> unTarGz(String tarGzPath, String destPath) async {
     final bytes = await File(tarGzPath).readAsBytes();
-    final gzipArchive = GZipDecoder().decodeBytes(bytes);
+    final gzipArchive = const GZipDecoder().decodeBytes(bytes);
     final archive = TarDecoder().decodeBytes(gzipArchive);
 
     // 确保目标目录存在
@@ -198,14 +198,14 @@ class ArchiveUtils {
 
   /// 压缩字节数组为 GZIP
   static Uint8List gzipBytes(Uint8List data) {
-    final encoder = GZipEncoder();
+    const encoder = GZipEncoder();
     final compressed = encoder.encode(data);
     return Uint8List.fromList(compressed);
   }
 
   /// 解压 GZIP 字节数组
   static Uint8List ungzipBytes(Uint8List data) {
-    final decoder = GZipDecoder();
+    const decoder = GZipDecoder();
     final decompressed = decoder.decodeBytes(data);
     return Uint8List.fromList(decompressed);
   }
@@ -344,7 +344,7 @@ class ArchiveUtils {
     if (fileName.endsWith('.zip')) {
       archive = ZipDecoder().decodeBytes(bytes);
     } else if (fileName.endsWith('.tar.gz') || fileName.endsWith('.tgz')) {
-      final gzipBytes = GZipDecoder().decodeBytes(bytes);
+      final gzipBytes = const GZipDecoder().decodeBytes(bytes);
       archive = TarDecoder().decodeBytes(gzipBytes);
     } else if (fileName.endsWith('.tar')) {
       archive = TarDecoder().decodeBytes(bytes);

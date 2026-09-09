@@ -158,15 +158,15 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(
+                            const Icon(
                               Icons.add_photo_alternate,
                               size: 48,
                               color: Colors.grey,
                             ),
-                            SizedBox(height: 8),
+                            const SizedBox(height: 8),
                             Text(
                               'click_select_cover'.getString(context),
-                              style: TextStyle(color: Colors.grey),
+                              style: const TextStyle(color: Colors.grey),
                             ),
                           ],
                         ),
@@ -180,7 +180,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
               controller: _nameController,
               decoration: InputDecoration(
                 labelText: 'group_name'.getString(context),
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -190,7 +190,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
               initialValue: _bookSort,
               decoration: InputDecoration(
                 labelText: 'sort_method'.getString(context),
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
               ),
               items: [
                 DropdownMenuItem(value: -1, child: Text('manual'.getString(context))),

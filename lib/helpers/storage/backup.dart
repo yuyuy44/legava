@@ -139,7 +139,7 @@ class Backup {
   static bool shouldBackup() {
     final lastBackup = LocalConfig.lastBackup;
     final now = DateTime.now().millisecondsSinceEpoch;
-    final oneDayInMillis = 24 * 60 * 60 * 1000; // 1天的毫秒数
+    const oneDayInMillis = 24 * 60 * 60 * 1000; // 1天的毫秒数
 
     return lastBackup + oneDayInMillis < now;
   }

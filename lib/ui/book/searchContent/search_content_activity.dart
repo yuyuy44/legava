@@ -198,7 +198,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                       ),
                     ),
                   if (pIsLoading && totalChapters > 0)
-                    SizedBox(
+                    const SizedBox(
                       width: 16,
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),

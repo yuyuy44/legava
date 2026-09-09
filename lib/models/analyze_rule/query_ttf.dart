@@ -191,7 +191,7 @@ class QueryTTF {
         case 0:
           f.glyphIdArray = reader.readUInt8Array(f.length - 6);
           // 记录 unicode->glyphId 映射表
-          final unicodeInclusive = 0;
+          const unicodeInclusive = 0;
           final unicodeExclusive = f.glyphIdArray!.length;
           for (var unicode = unicodeInclusive; unicode < unicodeExclusive; unicode++) {
             if (f.glyphIdArray![unicode] == 0) continue;

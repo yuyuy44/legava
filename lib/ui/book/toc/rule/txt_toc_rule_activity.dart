@@ -164,8 +164,8 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
                 value: 'enable_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.check_circle),
-                    SizedBox(width: 8),
+                    const Icon(Icons.check_circle),
+                    const SizedBox(width: 8),
                     Text('enable_selected'.getString(context)),
                   ],
                 ),
@@ -175,8 +175,8 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
                 value: 'disable_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.block),
-                    SizedBox(width: 8),
+                    const Icon(Icons.block),
+                    const SizedBox(width: 8),
                     Text('disable_selected'.getString(context)),
                   ],
                 ),
@@ -186,8 +186,8 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
                 value: 'export_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.file_upload),
-                    SizedBox(width: 8),
+                    const Icon(Icons.file_upload),
+                    const SizedBox(width: 8),
                     Text('export_selected'.getString(context)),
                   ],
                 ),

@@ -56,7 +56,7 @@ class UmdUtils {
 
   /// 解压缩zip的byte[]（使用 ZLib）
   static Uint8List decompress(Uint8List compress) {
-    final decoder = const ZLibDecoder();
+    const decoder = ZLibDecoder();
     final decompressed = decoder.decodeBytes(compress);
     return Uint8List.fromList(decompressed);
   }

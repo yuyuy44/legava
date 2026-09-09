@@ -9,7 +9,8 @@ library;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/constants/app_const.dart'; // AppConst
+import 'package:legava_flutter/constants/app_const.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// URL 选项回调接口
 abstract class UrlOptionCallback {
@@ -90,7 +91,7 @@ class _UrlOptionDialogState extends State<UrlOptionDialog> {
                   const Spacer(),
                   TextButton(
                     onPressed: _saveOptions,
-                    child: const Text('OK'),
+                    child: Text(AppI18n.t('ok')),
                   ),
                 ],
               ),
@@ -108,7 +109,7 @@ class _UrlOptionDialogState extends State<UrlOptionDialog> {
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       controlAffinity: ListTileControlAffinity.leading,
-                      title: const Text('useWebView'),
+                      title: Text(AppI18n.t('use_web_view')),
                       value: _useWebView,
                       onChanged: (value) {
                         setState(() {

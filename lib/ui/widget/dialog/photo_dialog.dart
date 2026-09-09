@@ -145,7 +145,7 @@ class _PhotoDialogState extends ConsumerState<PhotoDialog> {
   Widget _buildImage() {
     // 加载中状态
     if (_isLoading) {
-      return Center(child: CircularProgressIndicator(color: Colors.white));
+      return const Center(child: CircularProgressIndicator(color: Colors.white));
     }
 
     // 错误状态
@@ -154,16 +154,16 @@ class _PhotoDialogState extends ConsumerState<PhotoDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.error_outline, color: Colors.white, size: 64),
+            const Icon(Icons.error_outline, color: Colors.white, size: 64),
             const SizedBox(height: 16),
-            Text('load_failed'.getString(context), style: TextStyle(color: Colors.white, fontSize: 16)),
+            Text('load_failed'.getString(context), style: const TextStyle(color: Colors.white, fontSize: 16)),
             if (_errorMessage != null) ...[
               const SizedBox(height: 8),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 32),
                 child: Text(
                   _errorMessage!,
-                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -182,9 +182,9 @@ class _PhotoDialogState extends ConsumerState<PhotoDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.error_outline, color: Colors.white, size: 64),
+              const Icon(Icons.error_outline, color: Colors.white, size: 64),
               const SizedBox(height: 16),
-              Text('load_failed'.getString(context), style: TextStyle(color: Colors.white, fontSize: 16)),
+              Text('load_failed'.getString(context), style: const TextStyle(color: Colors.white, fontSize: 16)),
             ],
           ),
         );

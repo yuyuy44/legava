@@ -35,8 +35,8 @@ class BookmarkActivity extends ConsumerWidget {
                 value: 'export_json',
                 child: Row(
                   children: [
-                    Icon(Icons.file_download),
-                    SizedBox(width: 8),
+                    const Icon(Icons.file_download),
+                    const SizedBox(width: 8),
                     Text('export_as_json'.getString(context)),
                   ],
                 ),
@@ -45,8 +45,8 @@ class BookmarkActivity extends ConsumerWidget {
                 value: 'export_md',
                 child: Row(
                   children: [
-                    Icon(Icons.description),
-                    SizedBox(width: 8),
+                    const Icon(Icons.description),
+                    const SizedBox(width: 8),
                     Text('export_as_markdown'.getString(context)),
                   ],
                 ),

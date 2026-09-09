@@ -242,7 +242,7 @@ void main() {
       final searchRule = SearchRule(checkKeyWord: 'test');
       final exploreRule = ExploreRule();
       final bookInfoRule = BookInfoRule();
-      final tocRule = TocRule();
+      const tocRule = TocRule();
       final contentRule = ContentRule();
       final source1 = BookSource(
         bookSourceUrl: 'https://example.com',

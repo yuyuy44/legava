@@ -221,7 +221,7 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
 
   /// 选择并保存封面图片（对应原项目 Line 170-188）
   Future<void> _pickAndSaveCover(String preferenceKey) async {
-    final typeGroup = XTypeGroup(
+    const typeGroup = XTypeGroup(
       label: 'Images',
       extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp'],
     );

@@ -45,7 +45,7 @@ Future<void> testContentProcessor() async {
   final processor1 = ContentProcessor.get(book);
   await processor1.init();
 
-  final rawContent1 = '''这是第一章的内容。
+  const rawContent1 = '''这是第一章的内容。
 这是一段测试文本。
 包含多个段落。
 
@@ -74,7 +74,7 @@ Future<void> testContentProcessor() async {
   print('📝 测试2: 去除重复标题');
   print('----------------------------------------');
 
-  final contentWithTitle = '''测试书籍 第一章 开始
+  const contentWithTitle = '''测试书籍 第一章 开始
 这是正文内容，标题应该被去除。
 真正的正文从这里开始。''';
 
@@ -103,7 +103,7 @@ Future<void> testContentProcessor() async {
   // 设置转换为简体
   AppConfig.instance.chineseConverterType = 1;
 
-  final traditionalContent = '這是一個繁體內容測試。\n應該轉換為簡體。';
+  const traditionalContent = '這是一個繁體內容測試。\n應該轉換為簡體。';
 
   final result3 = await processor1.getContent(
     book,
@@ -129,7 +129,7 @@ Future<void> testContentProcessor() async {
   print('📝 测试4: 段落缩进');
   print('----------------------------------------');
 
-  final multiParagraphContent = '''第一段内容。
+  const multiParagraphContent = '''第一段内容。
 第二段内容。
 第三段内容。''';
 
@@ -158,7 +158,7 @@ Future<void> testContentProcessor() async {
   print('📝 测试5: 替换规则处理');
   print('----------------------------------------');
 
-  final contentWithReplace = '''这是测试内容。
+  const contentWithReplace = '''这是测试内容。
 需要被替换的文本。
 另一段测试。''';
 

@@ -470,7 +470,7 @@ class SourceRule {
 
   /// 解析JSON字符串（严格模式）
   Map<String, String>? _parseJson(String jsonStr) {
-    final dynamic result = JsonDecoder().convert(jsonStr);
+    final dynamic result = const JsonDecoder().convert(jsonStr);
     if (result is Map) {
       return result.map(
         (key, value) => MapEntry(key.toString(), value.toString()),

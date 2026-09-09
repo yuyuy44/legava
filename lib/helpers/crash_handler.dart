@@ -489,7 +489,7 @@ class CrashHandler {
       if (!await crashDir.exists()) return;
 
       final exceedTime = DateTime.now().subtract(
-        Duration(days: logRetentionDays),
+        const Duration(days: logRetentionDays),
       );
       final exceedTimeMillis = exceedTime.millisecondsSinceEpoch;
 

@@ -86,7 +86,7 @@ class _GroupManageDialogState extends State<GroupManageDialog> {
                     controller: _newGroupNameController,
                     decoration: InputDecoration(
                       labelText: 'new_group_name'.getString(context),
-                      border: OutlineInputBorder(),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                 ),
@@ -158,7 +158,7 @@ class _GroupManageDialogState extends State<GroupManageDialog> {
             controller: controller,
             decoration: InputDecoration(
               labelText: 'new_name'.getString(context),
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
             ),
           ),
           actions: [

@@ -858,7 +858,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     _timer = null;
     _timeMinute = 0;
     _player.stop();
-    state = AudioPlayState();
+    state = const AudioPlayState();
   }
 
   /// 初始化书籍（对应原项目 AudioPlay.initBook）

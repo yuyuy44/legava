@@ -157,15 +157,15 @@ void main() {
 
   group('ExploreKind', () {
     test('default constructor has empty title', () {
-      final kind = ExploreKind();
+      const kind = ExploreKind();
       expect(kind.title, '');
       expect(kind.url, isNull);
       expect(kind.style, isNull);
     });
 
     test('custom constructor values', () {
-      final style = FlexChildStyle(layoutFlexGrow: 1.0);
-      final kind = ExploreKind(title: '玄幻', url: 'xuanhuan', style: style);
+      const style = FlexChildStyle(layoutFlexGrow: 1.0);
+      const kind = ExploreKind(title: '玄幻', url: 'xuanhuan', style: style);
       expect(kind.title, '玄幻');
       expect(kind.url, 'xuanhuan');
       expect(kind.style, isNotNull);
@@ -173,28 +173,28 @@ void main() {
     });
 
     test('getStyle returns default when style is null', () {
-      final kind = ExploreKind(title: 'test');
+      const kind = ExploreKind(title: 'test');
       final style = kind.getStyle();
       expect(style.layoutFlexGrow, 0.0);
       expect(style.layoutFlexShrink, 1.0);
     });
 
     test('getStyle returns custom style when set', () {
-      final customStyle = FlexChildStyle(layoutFlexGrow: 2.0);
-      final kind = ExploreKind(title: 'test', style: customStyle);
+      const customStyle = FlexChildStyle(layoutFlexGrow: 2.0);
+      const kind = ExploreKind(title: 'test', style: customStyle);
       final style = kind.getStyle();
       expect(style.layoutFlexGrow, 2.0);
     });
 
     test('copyWith preserves values', () {
-      final kind = ExploreKind(title: '玄幻', url: 'xh');
+      const kind = ExploreKind(title: '玄幻', url: 'xh');
       final copied = kind.copyWith(title: '武侠');
       expect(copied.title, '武侠');
       expect(copied.url, 'xh');
     });
 
     test('toJson fromJson round-trip', () {
-      final kind = ExploreKind(title: '玄幻', url: 'xuanhuan');
+      const kind = ExploreKind(title: '玄幻', url: 'xuanhuan');
       final json = kind.toJson();
       final restored = ExploreKind.fromJson(json);
       expect(restored.title, kind.title);
@@ -202,7 +202,7 @@ void main() {
     });
 
     test('toString contains title and url', () {
-      final kind = ExploreKind(title: 'test', url: 'url');
+      const kind = ExploreKind(title: 'test', url: 'url');
       expect(kind.toString(), contains('test'));
       expect(kind.toString(), contains('url'));
     });

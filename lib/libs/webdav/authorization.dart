@@ -43,7 +43,7 @@ class Authorization {
   factory Authorization.fromServerId(int serverId) {
     // 注意：由于这是同步 factory，无法直接使用 await
     // 调用者需要先异步获取 WebDavConfig，然后使用另一个构造函数
-    throw WebDavException('请使用 Authorization.fromConfig() 异步方法');
+    throw const WebDavException('请使用 Authorization.fromConfig() 异步方法');
   }
 
   /// 从服务器ID异步构造（Flutter 优化版本）
@@ -54,14 +54,14 @@ class Authorization {
     final server = await appDb.serverDao.get(serverId);
 
     if (server == null) {
-      throw WebDavException('Unexpected WebDav Authorization - 服务器不存在');
+      throw const WebDavException('Unexpected WebDav Authorization - 服务器不存在');
     }
 
     // 获取 WebDavConfig（对应原项目 getWebDavConfig()）
     final webDavConfig = server.getWebDavConfig();
 
     if (webDavConfig == null) {
-      throw WebDavException('Unexpected WebDav Authorization - WebDav配置为空');
+      throw const WebDavException('Unexpected WebDav Authorization - WebDav配置为空');
     }
 
     // 创建 Authorization（对应原项目 constructor(webDavConfig: WebDavConfig)）

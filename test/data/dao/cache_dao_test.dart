@@ -34,7 +34,7 @@ void main() {
 
     test('returns CachesCompanion for existing key', () async {
       await cacheDao.insert(
-        cache: CachesCompanion(
+        cache: const CachesCompanion(
           key: Value('test_key'),
           value: Value('test_value'),
           deadline: Value(0),
@@ -51,12 +51,12 @@ void main() {
     test('returns correct entry when multiple entries exist', () async {
       await cacheDao.insert(
         cachesList: [
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('key_a'),
             value: Value('value_a'),
             deadline: Value(0),
           ),
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('key_b'),
             value: Value('value_b'),
             deadline: Value(100),
@@ -73,7 +73,7 @@ void main() {
 
     test('returns null after entry is deleted', () async {
       await cacheDao.insert(
-        cache: CachesCompanion(
+        cache: const CachesCompanion(
           key: Value('temp_key'),
           value: Value('temp_value'),
           deadline: Value(0),
@@ -93,7 +93,7 @@ void main() {
   group('insert', () {
     test('inserts a single cache entry', () async {
       await cacheDao.insert(
-        cache: CachesCompanion(
+        cache: const CachesCompanion(
           key: Value('single_key'),
           value: Value('single_value'),
           deadline: Value(0),
@@ -108,7 +108,7 @@ void main() {
 
     test('insert overwrites existing entry (upsert behavior)', () async {
       await cacheDao.insert(
-        cache: CachesCompanion(
+        cache: const CachesCompanion(
           key: Value('upsert_key'),
           value: Value('old_value'),
           deadline: Value(0),
@@ -116,7 +116,7 @@ void main() {
       );
 
       await cacheDao.insert(
-        cache: CachesCompanion(
+        cache: const CachesCompanion(
           key: Value('upsert_key'),
           value: Value('new_value'),
           deadline: Value(999),
@@ -132,17 +132,17 @@ void main() {
     test('inserts multiple entries at once', () async {
       await cacheDao.insert(
         cachesList: [
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('multi_1'),
             value: Value('value_1'),
             deadline: Value(0),
           ),
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('multi_2'),
             value: Value('value_2'),
             deadline: Value(100),
           ),
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('multi_3'),
             value: Value('value_3'),
             deadline: Value(200),
@@ -157,13 +157,13 @@ void main() {
 
     test('insert with both cache and cachesList inserts all', () async {
       await cacheDao.insert(
-        cache: CachesCompanion(
+        cache: const CachesCompanion(
           key: Value('single'),
           value: Value('single_val'),
           deadline: Value(0),
         ),
         cachesList: [
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('batch_1'),
             value: Value('batch_val_1'),
             deadline: Value(0),
@@ -177,7 +177,7 @@ void main() {
 
     test('insert with empty cachesList does nothing extra', () async {
       await cacheDao.insert(
-        cache: CachesCompanion(
+        cache: const CachesCompanion(
           key: Value('only_single'),
           value: Value('only_val'),
           deadline: Value(0),
@@ -203,7 +203,7 @@ void main() {
   group('getWithDeadline', () {
     test('returns value when deadline is 0 (no expiration)', () async {
       await cacheDao.insert(
-        cache: CachesCompanion(
+        cache: const CachesCompanion(
           key: Value('no_expire'),
           value: Value('persistent_value'),
           deadline: Value(0),
@@ -216,7 +216,7 @@ void main() {
 
     test('returns value when deadline is in the future', () async {
       await cacheDao.insert(
-        cache: CachesCompanion(
+        cache: const CachesCompanion(
           key: Value('future_expire'),
           value: Value('future_value'),
           deadline: Value(10000),
@@ -229,7 +229,7 @@ void main() {
 
     test('returns null when deadline is in the past', () async {
       await cacheDao.insert(
-        cache: CachesCompanion(
+        cache: const CachesCompanion(
           key: Value('past_expire'),
           value: Value('expired_value'),
           deadline: Value(1000),
@@ -251,7 +251,7 @@ void main() {
         // deadline == now means deadline is NOT bigger than now, and deadline != 0
         // So the condition (deadline == 0 | deadline > now) is false
         await cacheDao.insert(
-          cache: CachesCompanion(
+          cache: const CachesCompanion(
             key: Value('exact_boundary'),
             value: Value('boundary_value'),
             deadline: Value(5000),
@@ -265,7 +265,7 @@ void main() {
 
     test('returns value when deadline is exactly one more than now', () async {
       await cacheDao.insert(
-        cache: CachesCompanion(
+        cache: const CachesCompanion(
           key: Value('just_above'),
           value: Value('just_above_value'),
           deadline: Value(5001),
@@ -284,7 +284,7 @@ void main() {
   group('deleteByKey', () {
     test('deletes an existing entry', () async {
       await cacheDao.insert(
-        cache: CachesCompanion(
+        cache: const CachesCompanion(
           key: Value('to_delete'),
           value: Value('delete_value'),
           deadline: Value(0),
@@ -304,12 +304,12 @@ void main() {
     test('only deletes the specified key, not others', () async {
       await cacheDao.insert(
         cachesList: [
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('keep_this'),
             value: Value('keep_value'),
             deadline: Value(0),
           ),
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('delete_this'),
             value: Value('delete_value'),
             deadline: Value(0),
@@ -331,12 +331,12 @@ void main() {
     test('removes expired entries', () async {
       await cacheDao.insert(
         cachesList: [
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('expired_1'),
             value: Value('val_1'),
             deadline: Value(100),
           ),
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('expired_2'),
             value: Value('val_2'),
             deadline: Value(200),
@@ -353,12 +353,12 @@ void main() {
     test('keeps non-expired entries', () async {
       await cacheDao.insert(
         cachesList: [
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('active_1'),
             value: Value('val_1'),
             deadline: Value(1000),
           ),
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('active_2'),
             value: Value('val_2'),
             deadline: Value(0), // no expiration
@@ -374,7 +374,7 @@ void main() {
 
     test('does not remove entries with deadline == 0', () async {
       await cacheDao.insert(
-        cache: CachesCompanion(
+        cache: const CachesCompanion(
           key: Value('no_deadline'),
           value: Value('persistent'),
           deadline: Value(0),
@@ -391,17 +391,17 @@ void main() {
     test('removes only expired entries, keeps valid ones', () async {
       await cacheDao.insert(
         cachesList: [
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('expired'),
             value: Value('expired_val'),
             deadline: Value(100),
           ),
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('valid'),
             value: Value('valid_val'),
             deadline: Value(9000),
           ),
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('no_expire'),
             value: Value('no_expire_val'),
             deadline: Value(0),
@@ -425,17 +425,17 @@ void main() {
     test('removes entries matching v_{key}_* pattern', () async {
       await cacheDao.insert(
         cachesList: [
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('v_source1_var1'),
             value: Value('val1'),
             deadline: Value(0),
           ),
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('v_source1_var2'),
             value: Value('val2'),
             deadline: Value(0),
           ),
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('v_source2_var1'),
             value: Value('val3'),
             deadline: Value(0),
@@ -453,7 +453,7 @@ void main() {
 
     test('removes entry matching userInfo_{key}', () async {
       await cacheDao.insert(
-        cache: CachesCompanion(
+        cache: const CachesCompanion(
           key: Value('userInfo_mySource'),
           value: Value('user_info_val'),
           deadline: Value(0),
@@ -467,7 +467,7 @@ void main() {
 
     test('removes entry matching loginHeader_{key}', () async {
       await cacheDao.insert(
-        cache: CachesCompanion(
+        cache: const CachesCompanion(
           key: Value('loginHeader_mySource'),
           value: Value('login_header_val'),
           deadline: Value(0),
@@ -481,7 +481,7 @@ void main() {
 
     test('removes entry matching sourceVariable_{key}', () async {
       await cacheDao.insert(
-        cache: CachesCompanion(
+        cache: const CachesCompanion(
           key: Value('sourceVariable_mySource'),
           value: Value('source_var_val'),
           deadline: Value(0),
@@ -496,12 +496,12 @@ void main() {
     test('does not remove unrelated entries', () async {
       await cacheDao.insert(
         cachesList: [
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('other_key'),
             value: Value('other_val'),
             deadline: Value(0),
           ),
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('v_source1_var1'),
             value: Value('source_val'),
             deadline: Value(0),
@@ -518,27 +518,27 @@ void main() {
     test('removes all matching patterns at once', () async {
       await cacheDao.insert(
         cachesList: [
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('v_src_x'),
             value: Value('1'),
             deadline: Value(0),
           ),
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('userInfo_src'),
             value: Value('2'),
             deadline: Value(0),
           ),
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('loginHeader_src'),
             value: Value('3'),
             deadline: Value(0),
           ),
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('sourceVariable_src'),
             value: Value('4'),
             deadline: Value(0),
           ),
-          CachesCompanion(
+          const CachesCompanion(
             key: Value('unrelated'),
             value: Value('5'),
             deadline: Value(0),

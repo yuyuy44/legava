@@ -46,9 +46,9 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.rule, size: 64, color: Colors.grey),
-            SizedBox(height: 16),
-            Text('no_replace_rule'.getString(context), style: TextStyle(fontSize: 18, color: Colors.grey)),
+            const Icon(Icons.rule, size: 64, color: Colors.grey),
+            const SizedBox(height: 16),
+            Text('no_replace_rule'.getString(context), style: const TextStyle(fontSize: 18, color: Colors.grey)),
           ],
         ),
       );

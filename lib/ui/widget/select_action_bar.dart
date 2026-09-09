@@ -12,7 +12,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart';
-import 'package:legava_flutter/res/values/app_strings.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/color_utils.dart';
 
 /// 选择操作栏回调（对齐原项目 Line 120-127）
@@ -78,14 +78,15 @@ class SelectActionBar extends StatelessWidget {
     final accentColor = Color(ThemeConfig.getAccentColor());
 
     // 对齐原项目 Line 82-104: upCountView
+    //
+    // 原先取 AppStrings 里硬编码的英文串再手工按 %1$d 替换，
+    // 不走 i18n 所以永远显示英文。改为使用 i18n 资源并复用
+    // AppI18n.format 做参数替换（支持 %1$s / %1$d 位置参数）。
     final isAllSelected = selectCount > 0 && selectCount >= allCount;
-    final String selectAllText = isAllSelected
-        ? AppStrings.selectCancelCount
-            .replaceAll('%1\$d', '$selectCount')
-            .replaceAll('%2\$d', '$allCount')
-        : AppStrings.selectAllCount
-            .replaceAll('%1\$d', '$selectCount')
-            .replaceAll('%2\$d', '$allCount');
+    final String selectAllText = AppI18n.format(
+      AppI18n.t(isAllSelected ? 'select_cancel_count' : 'select_all_count'),
+      [selectCount, allCount],
+    );
 
     // 对齐原项目 Line 103: setMenuClickable(selectCount > 0)
     final isClickable = selectCount > 0;

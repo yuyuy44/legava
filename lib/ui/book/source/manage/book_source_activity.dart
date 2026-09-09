@@ -1127,7 +1127,7 @@ class _BookSourceManageScreenState
             controller: controller,
             decoration: InputDecoration(
               hintText: 'input_search_keyword'.getString(context),
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
             ),
           ),
           actions: [
@@ -1459,7 +1459,7 @@ class _BookSourceManageScreenState
                 controller: controller,
                 decoration: InputDecoration(
                   hintText: 'input_group_name_hint'.getString(context),
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
               ),
               // 显示已有分组供选择（对应原项目 editView.setFilterValues(groups.toList())）
@@ -1541,7 +1541,7 @@ class _BookSourceManageScreenState
                 controller: controller,
                 decoration: InputDecoration(
                   hintText: 'input_group_name_hint'.getString(context),
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
               ),
               // 显示已有分组供选择（对应原项目 editView.setFilterValues(groups.toList())）

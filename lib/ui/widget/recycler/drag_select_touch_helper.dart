@@ -1009,7 +1009,7 @@ class _DragSelectReorderableListViewState
 
     final localPosition = renderBox.globalToLocal(globalPosition);
     final height = renderBox.size.height;
-    final hotZone = 80.0;
+    const hotZone = 80.0;
 
     if (localPosition.dy < hotZone) {
       _scrollVelocity = -1.0 * (1 - localPosition.dy / hotZone);

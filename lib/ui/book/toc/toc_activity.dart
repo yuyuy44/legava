@@ -404,12 +404,12 @@ class _TocScreenState extends ConsumerState<TocScreen>
         canPop: false,
         child: Dialog(
           child: Padding(
-            padding: EdgeInsets.all(20),
+            padding: const EdgeInsets.all(20),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CircularProgressIndicator(),
-                SizedBox(width: 20),
+                const CircularProgressIndicator(),
+                const SizedBox(width: 20),
                 Text('updating_toc'.getString(context)),
               ],
             ),

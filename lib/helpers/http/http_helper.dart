@@ -15,6 +15,7 @@ import 'dart:io'; // HttpClient
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart'; // IOHttpClientAdapter
 import 'package:socks5_proxy/socks_client.dart'; // SOCKS5 代理客户端
+import '../../helpers/config/app_config.dart'; // AppConfig（读取是否信任任意证书）
 import '../concurrent_rate_limiter.dart'; // ConcurrentRateLimiter
 import 'cookie_jar_wrapper.dart'; // Cookie 管理封装
 import 'decompress_interceptor.dart'; // HTTP 响应解压拦截器
@@ -38,7 +39,8 @@ class HttpHelper {
 
   /// 漫画进度回调（对应原项目 ProgressResponseBody.LISTENER）
   /// key: url, value: 进度回调
-  final Map<String, void Function(int received, int total)> _mangaProgressListeners = {};
+  final Map<String, void Function(int received, int total)>
+  _mangaProgressListeners = {};
 
   /// 漫画速率限制器（对应原项目 ReadManga.rateLimiter）
   ConcurrentRateLimiter? _mangaRateLimiter;
@@ -60,6 +62,20 @@ class HttpHelper {
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
+  /// HTTPS 证书校验回调
+  ///
+  /// 原实现在 4 处 HttpClient 上无条件写死 `=> true`，等同于全局关闭 TLS 校验，
+  /// 任何书源/代理都可以被中间人替换内容，且用户无从关闭。
+  /// 改为受 AppConfig.allowInsecureHttps 控制：默认开启以兼容自签名证书的书源，
+  /// 用户可在「其他设置」中关闭以恢复严格校验。
+  static bool _badCertificateCallback(
+    X509Certificate cert,
+    String host,
+    int port,
+  ) {
+    return AppConfig.instance.allowInsecureHttps;
+  }
+
   /// 初始化 Dio
   void _initDio() {
     // 创建 Cookie Jar 包装器
@@ -68,9 +84,9 @@ class HttpHelper {
     // 创建 Dio 实例
     _dio = Dio(
       BaseOptions(
-        connectTimeout: Duration(milliseconds: defaultTimeout),
-        sendTimeout: Duration(milliseconds: defaultTimeout),
-        receiveTimeout: Duration(milliseconds: readTimeout),
+        connectTimeout: const Duration(milliseconds: defaultTimeout),
+        sendTimeout: const Duration(milliseconds: defaultTimeout),
+        receiveTimeout: const Duration(milliseconds: readTimeout),
         followRedirects: true,
         maxRedirects: 5,
         headers: {
@@ -116,25 +132,31 @@ class HttpHelper {
           // 在 SSL 握手失败（HandshakeException）或连接被拒绝时自动重试
           // Windows 上 SChannel SSL 实现与 Android BoringSSL 行为不同，
           // 某些服务器首次握手会被主动断开，重试可成功
-          final isRetryableError = error.error is HandshakeException ||
+          final isRetryableError =
+              error.error is HandshakeException ||
               error.error is SocketException ||
               error.type == DioExceptionType.connectionError;
 
-          final retryCount = (error.requestOptions.extra['retryCount'] as int?) ?? 0;
+          final retryCount =
+              (error.requestOptions.extra['retryCount'] as int?) ?? 0;
 
           if (isRetryableError && retryCount < 3) {
             error.requestOptions.extra['retryCount'] = retryCount + 1;
             // 短暂等待后重试
-            await Future.delayed(Duration(milliseconds: 500 * (retryCount + 1)));
+            await Future.delayed(
+              Duration(milliseconds: 500 * (retryCount + 1)),
+            );
             try {
               final response = await _dio.fetch(error.requestOptions);
               return handler.resolve(response);
             } catch (e) {
-              return handler.next(DioException(
-                requestOptions: error.requestOptions,
-                error: e,
-                type: DioExceptionType.connectionError,
-              ));
+              return handler.next(
+                DioException(
+                  requestOptions: error.requestOptions,
+                  error: e,
+                  type: DioExceptionType.connectionError,
+                ),
+              );
             }
           }
 
@@ -144,12 +166,14 @@ class HttpHelper {
       ),
     );
 
-    // 配置 SSL（允许不安全连接，用于开发）
-    // 对齐原项目 unsafeTrustManager：badCertificateCallback = (cert, host, port) => true
+    // 配置 SSL
+    // 对齐原项目 unsafeTrustManager，但改为读取用户配置：
+    // 原先无条件信任所有证书，用户无法关闭。现在由 AppConfig.allowInsecureHttps
+    // 控制，默认开启以兼容自签名证书的书源，可在「其他设置」中关闭。
     // 使用 createHttpClient（dio 5.x 推荐API）替代已废弃的 onHttpClientCreate
     (_dio.httpClientAdapter as IOHttpClientAdapter).createHttpClient = () {
       final client = HttpClient();
-      client.badCertificateCallback = (cert, host, port) => true;
+      client.badCertificateCallback = _badCertificateCallback;
       return client;
     };
   }
@@ -208,7 +232,9 @@ class HttpHelper {
           final listener = _mangaProgressListeners[url];
           if (listener != null) {
             final contentLength = response.headers.value('content-length');
-            final total = contentLength != null ? int.tryParse(contentLength) ?? 0 : 0;
+            final total = contentLength != null
+                ? int.tryParse(contentLength) ?? 0
+                : 0;
             // 通知下载完成（对应原项目 ProgressResponseBody 读取完毕后的回调）
             listener(total, total);
           }
@@ -239,11 +265,12 @@ class HttpHelper {
     );
 
     // 配置 SSL（同主 Dio，使用 createHttpClient 替代已废弃的 onHttpClientCreate）
-    (_dioManga!.httpClientAdapter as IOHttpClientAdapter).createHttpClient = () {
-      final client = HttpClient();
-      client.badCertificateCallback = (cert, host, port) => true;
-      return client;
-    };
+    (_dioManga!.httpClientAdapter as IOHttpClientAdapter).createHttpClient =
+        () {
+          final client = HttpClient();
+          client.badCertificateCallback = _badCertificateCallback;
+          return client;
+        };
 
     return _dioManga!;
   }
@@ -654,7 +681,7 @@ class HttpHelper {
           };
 
           // SSL 配置
-          client.badCertificateCallback = (cert, host, port) => true;
+          client.badCertificateCallback = _badCertificateCallback;
 
           return client;
         },
@@ -677,7 +704,7 @@ class HttpHelper {
           SocksTCPClient.assignToHttpClient(client, [settings]);
 
           // SSL 配置
-          client.badCertificateCallback = (cert, host, port) => true;
+          client.badCertificateCallback = _badCertificateCallback;
 
           return client;
         },

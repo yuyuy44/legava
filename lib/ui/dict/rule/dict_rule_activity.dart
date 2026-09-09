@@ -114,8 +114,8 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
                 value: 'enable_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.check_circle),
-                    SizedBox(width: 8),
+                    const Icon(Icons.check_circle),
+                    const SizedBox(width: 8),
                     Text('enable_selected'.getString(context)),
                   ],
                 ),
@@ -125,8 +125,8 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
                 value: 'disable_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.block),
-                    SizedBox(width: 8),
+                    const Icon(Icons.block),
+                    const SizedBox(width: 8),
                     Text('disable_selected'.getString(context)),
                   ],
                 ),
@@ -136,8 +136,8 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
                 value: 'export_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.file_upload),
-                    SizedBox(width: 8),
+                    const Icon(Icons.file_upload),
+                    const SizedBox(width: 8),
                     Text('export_selected'.getString(context)),
                   ],
                 ),
@@ -346,7 +346,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
               children: [
                 Text(
                   'dict_rule_description'.getString(context),
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
                 Text('rule_format_label'.getString(context)),
@@ -374,7 +374,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
     try {
       // 生成 JSON 数据（对应原项目 GSON.toJson(adapter.selection)）
       final jsonList = _selectedRules.map((rule) => rule.toJson()).toList();
-      final jsonStr = JsonEncoder.withIndent('  ').convert(jsonList);
+      final jsonStr = const JsonEncoder.withIndent('  ').convert(jsonList);
 
       // 使用 file_selector 选择保存位置（对应原项目 exportResult.launch）
       const fileName = 'exportDictRule.json';

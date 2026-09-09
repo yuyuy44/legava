@@ -106,7 +106,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
             controller: controller,
             decoration: InputDecoration(
               hintText: 'input_search_keyword'.getString(context),
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
             ),
           ),
           actions: [
@@ -198,7 +198,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
                           controller: bookTextController,
                           decoration: InputDecoration(
                             labelText: 'bookmark_text'.getString(context),
-                            border: OutlineInputBorder(),
+                            border: const OutlineInputBorder(),
                           ),
                           maxLines: 3,
                         ),
@@ -208,7 +208,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
                           controller: contentController,
                           decoration: InputDecoration(
                             labelText: 'bookmark_content'.getString(context),
-                            border: OutlineInputBorder(),
+                            border: const OutlineInputBorder(),
                           ),
                           maxLines: 5,
                         ),

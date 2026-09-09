@@ -639,7 +639,7 @@ class ChapterProvider {
 
     // 设置最后一页高度
     final textPage = textPages.last;
-    final endPadding = 20.0;
+    const endPadding = 20.0;
     final durYPadding = durY + endPadding;
 
     if (textPage.height < durYPadding) {

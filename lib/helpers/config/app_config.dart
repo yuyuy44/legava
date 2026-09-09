@@ -181,8 +181,7 @@ class AppConfig {
 
   /// 全屏布局（对应原项目 AppConfig.readBodyToLh）
   bool get readBodyToLh => prefs.getBool(PreferKey.readBodyToLh) ?? true;
-  set readBodyToLh(bool value) =>
-      prefs.setBool(PreferKey.readBodyToLh, value);
+  set readBodyToLh(bool value) => prefs.setBool(PreferKey.readBodyToLh, value);
 
   /// 刘海屏适配（对应原项目 AppConfig.paddingDisplayCutouts）
   bool get paddingDisplayCutouts =>
@@ -192,8 +191,7 @@ class AppConfig {
 
   /// 中文排版（对应原项目 AppConfig.useZhLayout）
   bool get useZhLayout => prefs.getBool(PreferKey.useZhLayout) ?? false;
-  set useZhLayout(bool value) =>
-      prefs.setBool(PreferKey.useZhLayout, value);
+  set useZhLayout(bool value) => prefs.setBool(PreferKey.useZhLayout, value);
 
   /// 两端对齐（对应原项目 AppConfig.textFullJustify）
   bool get textFullJustify => prefs.getBool(PreferKey.textFullJustify) ?? true;
@@ -209,8 +207,7 @@ class AppConfig {
   /// 屏幕超时（对应原项目 AppConfig.keepLight）
   /// "0" = 默认, "1" = 常亮, "2" = 阅读时常亮
   String get keepLight => prefs.getString(PreferKey.keepLight) ?? '0';
-  set keepLight(String value) =>
-      prefs.setString(PreferKey.keepLight, value);
+  set keepLight(String value) => prefs.setString(PreferKey.keepLight, value);
 
   /// 显示亮度视图（对应原项目 AppConfig.showBrightnessView）
   bool get showBrightnessView =>
@@ -295,9 +292,16 @@ class AppConfig {
   /// 如果所有区域都没有配置菜单（值为0），则自动恢复中间区域为菜单，
   /// 并显示 toast 提示用户。
   void detectClickArea() {
-    if (clickActionTL * clickActionTC * clickActionTR
-        * clickActionML * clickActionMC * clickActionMR
-        * clickActionBL * clickActionBC * clickActionBR != 0) {
+    if (clickActionTL *
+            clickActionTC *
+            clickActionTR *
+            clickActionML *
+            clickActionMC *
+            clickActionMR *
+            clickActionBL *
+            clickActionBC *
+            clickActionBR !=
+        0) {
       clickActionMC = 0;
       // 对应原项目: appCtx.toastOnUi("当前没有配置菜单区域,自动恢复中间区域为菜单.")
       AppLog().put('当前没有配置菜单区域,自动恢复中间区域为菜单.', toast: true);
@@ -374,6 +378,16 @@ class AppConfig {
   /// 是否使用Cronet网络引擎
   bool get isCronet => prefs.getBool(PreferKey.cronet) ?? false;
   set isCronet(bool value) => prefs.setBool(PreferKey.cronet, value);
+
+  /// 是否信任任意 HTTPS 证书（对应原项目 unsafeTrustManager）
+  ///
+  /// 开启时 `badCertificateCallback` 恒为 true，HTTPS 不再校验服务端证书，
+  /// 存在中间人风险。默认开启是为了兼容大量使用自签名/过期证书的书源；
+  /// 注重安全可在「其他设置」中关闭，但这类书源将访问失败。
+  bool get allowInsecureHttps =>
+      prefs.getBool(PreferKey.allowInsecureHttps) ?? true;
+  set allowInsecureHttps(bool value) =>
+      prefs.setBool(PreferKey.allowInsecureHttps, value);
 
   /// 是否使用抗锯齿
   bool get useAntiAlias => prefs.getBool(PreferKey.antiAlias) ?? true;
@@ -780,8 +794,7 @@ class AppConfig {
       prefs.setBool(PreferKey.tocCountWords, value);
 
   /// 目录是否使用替换规则（对应原项目 AppConfig.tocUiUseReplace）
-  bool get tocUiUseReplace =>
-      prefs.getBool(PreferKey.tocUiUseReplace) ?? false;
+  bool get tocUiUseReplace => prefs.getBool(PreferKey.tocUiUseReplace) ?? false;
   set tocUiUseReplace(bool value) =>
       prefs.setBool(PreferKey.tocUiUseReplace, value);
 
@@ -914,8 +927,7 @@ class AppConfig {
       prefs.setInt(PreferKey.mangaPreDownloadNum, value);
 
   /// 漫画自动翻页速度（对应原项目 AppConfig.mangaAutoPageSpeed）
-  int get mangaAutoPageSpeed =>
-      prefs.getInt(PreferKey.mangaAutoPageSpeed) ?? 3;
+  int get mangaAutoPageSpeed => prefs.getInt(PreferKey.mangaAutoPageSpeed) ?? 3;
   set mangaAutoPageSpeed(int value) =>
       prefs.setInt(PreferKey.mangaAutoPageSpeed, value);
 
@@ -982,8 +994,7 @@ class AppConfig {
   /// 保存标签页位置（对应原项目 AppConfig.saveTabPosition）
   ///
   /// 原项目为 Int 类型，存储书架 Tab 的位置索引，默认 0
-  int get saveTabPosition =>
-      prefs.getInt(PreferKey.saveTabPosition) ?? 0;
+  int get saveTabPosition => prefs.getInt(PreferKey.saveTabPosition) ?? 0;
   set saveTabPosition(int value) =>
       prefs.setInt(PreferKey.saveTabPosition, value);
 
@@ -1107,8 +1118,7 @@ class AppConfig {
       prefs.setBool('changeSourceLoadInfo', value);
 
   /// 换源时加载目录（对应原项目 AppConfig.changeSourceLoadToc）
-  bool get changeSourceLoadToc =>
-      prefs.getBool('changeSourceLoadToc') ?? false;
+  bool get changeSourceLoadToc => prefs.getBool('changeSourceLoadToc') ?? false;
   set changeSourceLoadToc(bool value) =>
       prefs.setBool('changeSourceLoadToc', value);
 
@@ -1160,8 +1170,7 @@ class AppConfig {
       prefs.setBool(PreferKey.parallelExportBook, value);
 
   /// 导出到WebDAV（对应原项目 AppConfig.exportToWebDav）
-  bool get exportToWebDav =>
-      prefs.getBool(PreferKey.exportToWebDav) ?? false;
+  bool get exportToWebDav => prefs.getBool(PreferKey.exportToWebDav) ?? false;
   set exportToWebDav(bool value) =>
       prefs.setBool(PreferKey.exportToWebDav, value);
 
@@ -1280,8 +1289,7 @@ class AppConfig {
 
   /// 亮度面板位置（对应原项目 AppConfig.brightnessVwPos Line 599-602）
   /// true = 左侧, false = 右侧
-  bool get brightnessVwPos =>
-      prefs.getBool(PreferKey.brightnessVwPos) ?? true;
+  bool get brightnessVwPos => prefs.getBool(PreferKey.brightnessVwPos) ?? true;
   set brightnessVwPos(bool value) =>
       prefs.setBool(PreferKey.brightnessVwPos, value);
 
@@ -1304,6 +1312,7 @@ class AppConfig {
     if (value < 10) return 0x7FFFFFFF;
     return value;
   }
+
   set sourceEditMaxLine(int value) {
     // 对应原项目: if (value < 10) return
     if (value < 10) return;
@@ -1311,8 +1320,7 @@ class AppConfig {
   }
 
   /// 是否启用Web服务（对应原项目 AppConfig.webServiceEnable）
-  bool get webServiceEnable =>
-      prefs.getBool(PreferKey.webService) ?? false;
+  bool get webServiceEnable => prefs.getBool(PreferKey.webService) ?? false;
   set webServiceEnable(bool value) =>
       prefs.setBool(PreferKey.webService, value);
 
@@ -1356,7 +1364,7 @@ class AppConfig {
   ///
   /// 语言切换时更新此 ValueNotifier，触发 MaterialApp 重建，
   /// 无需重启应用即可应用新语言（对应原项目 appCtx.restart() 的替代方案）
-  final ValueNotifier<Locale> localeNotifier = ValueNotifier(Locale('zh'));
+  final ValueNotifier<Locale> localeNotifier = ValueNotifier(const Locale('zh'));
 
   /// 主题变更通知器（用于 MaterialApp 重建以应用新主题）
   ///
@@ -1407,8 +1415,7 @@ class AppConfig {
 
   /// 添加到文本上下文菜单（对应原项目 AppConfig.processText）
   bool get processText => prefs.getBool(PreferKey.processText) ?? true;
-  set processText(bool value) =>
-      prefs.setBool(PreferKey.processText, value);
+  set processText(bool value) => prefs.setBool(PreferKey.processText, value);
 
   // ==================== 主题背景图片 ====================
 
@@ -1438,8 +1445,7 @@ class AppConfig {
   }
 
   /// 夜间背景图片模糊度（对应原项目 PreferKey.bgImageNBlurring）
-  int get bgImageNBlurring =>
-      prefs.getInt(PreferKey.bgImageNBlurring) ?? 0;
+  int get bgImageNBlurring => prefs.getInt(PreferKey.bgImageNBlurring) ?? 0;
   set bgImageNBlurring(int value) =>
       prefs.setInt(PreferKey.bgImageNBlurring, value);
 
@@ -1465,15 +1471,13 @@ class AppConfig {
   set fontScale(int value) => prefs.setInt(PreferKey.fontScale, value);
 
   /// 本地密码（对应原项目 AppConfig.localPassword）
-  String get localPassword =>
-      prefs.getString(PreferKey.localPassword) ?? '';
+  String get localPassword => prefs.getString(PreferKey.localPassword) ?? '';
   set localPassword(String value) =>
       prefs.setString(PreferKey.localPassword, value);
 
   /// 剪贴板监听导入（Flutter 新增功能，原项目无此功能）
   /// 开启后，应用回到前台时检查剪贴板内容是否为书源/订阅源等链接（xxx.json），自动弹出导入窗口
-  bool get clipboardImport =>
-      prefs.getBool(PreferKey.clipboardImport) ?? false;
+  bool get clipboardImport => prefs.getBool(PreferKey.clipboardImport) ?? false;
   set clipboardImport(bool value) =>
       prefs.setBool(PreferKey.clipboardImport, value);
 }

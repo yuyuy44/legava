@@ -339,7 +339,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('type_label'.getString(context), style: TextStyle(fontSize: 13)),
+        Text('type_label'.getString(context), style: const TextStyle(fontSize: 13)),
         DropdownButton<int>(
           value: state.bookSourceType,
           isDense: true,

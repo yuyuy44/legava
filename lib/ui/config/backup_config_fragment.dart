@@ -199,7 +199,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(AppI18n.t('jianguoyun_limit_tip')),
-            duration: Duration(seconds: 5),
+            duration: const Duration(seconds: 5),
           ),
         );
       }
@@ -269,7 +269,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
 
   /// 从本地恢复
   Future<void> _restoreFromLocal() async {
-    final typeGroup = XTypeGroup(label: 'ZIP files', extensions: ['zip']);
+    const typeGroup = XTypeGroup(label: 'ZIP files', extensions: ['zip']);
     final file = await openFile(acceptedTypeGroups: [typeGroup]);
 
     if (file != null && mounted) {
@@ -303,7 +303,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
 
   /// 导入旧版本备份（对应原项目 Line 103-107）
   Future<void> _importOldBackup() async {
-    final typeGroup = XTypeGroup(label: 'JSON files', extensions: ['json']);
+    const typeGroup = XTypeGroup(label: 'JSON files', extensions: ['json']);
     final file = await openFile(acceptedTypeGroups: [typeGroup]);
 
     if (file != null && mounted) {
@@ -399,7 +399,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
 
   /// 备份忽略设置（对应原项目 Line 246-258）
   Future<void> _showBackupIgnoreDialog() async {
-    final ignoreKeys = BackupConfig.ignoreKeys;
+    const ignoreKeys = BackupConfig.ignoreKeys;
     final ignoreTitles = BackupConfig.ignoreTitle;
     final checkedItems = List<bool>.generate(
       ignoreKeys.length,

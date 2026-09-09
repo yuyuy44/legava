@@ -228,7 +228,7 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
                       controller: _nameController,
                       decoration: InputDecoration(
                         labelText: 'name'.getString(context),
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -239,7 +239,7 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
                       decoration: InputDecoration(
                         labelText: 'url_rule_label'.getString(context),
                         hintText: 'please_input_search_url_rule'.getString(context),
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
                       ),
                       maxLines: 3,
                     ),
@@ -251,7 +251,7 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
                       decoration: InputDecoration(
                         labelText: 'show_rule_label'.getString(context),
                         hintText: 'please_input_show_rule'.getString(context),
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
                       ),
                       maxLines: 5,
                     ),

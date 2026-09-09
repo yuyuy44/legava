@@ -87,7 +87,7 @@ abstract class HorizontalPageDelegate extends PageDelegate {
 
     final tipColor = _getTipColor();
     final tipDividerColor = _getTipDividerColor();
-    final rowHeight = 20.0;
+    const rowHeight = 20.0;
 
     // ---- 绘制 Header ----
     if (showHeader) {

@@ -186,7 +186,7 @@ class CheckSourceService {
   /// 等待所有正在运行的任务完成
   Future<void> _waitForRunningTasks() async {
     while (_runningCount > 0) {
-      await Future.delayed(Duration(milliseconds: 100));
+      await Future.delayed(const Duration(milliseconds: 100));
     }
   }
 
@@ -223,7 +223,7 @@ class CheckSourceService {
   Future<void> _processNextTask() async {
     // 如果已达到并发上限，等待
     if (_runningCount >= _concurrentCount) {
-      await Future.delayed(Duration(milliseconds: 100));
+      await Future.delayed(const Duration(milliseconds: 100));
       if (_isRunning) {
         await _processNextTask();
       }
@@ -244,7 +244,7 @@ class CheckSourceService {
     if (nextIndex == -1 || !_isRunning) {
       // 等待所有正在运行的任务完成
       while (_runningCount > 0 && _isRunning) {
-        await Future.delayed(Duration(milliseconds: 100));
+        await Future.delayed(const Duration(milliseconds: 100));
       }
       _isRunning = false;
       unawaited(WakelockPlus.disable());

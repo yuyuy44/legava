@@ -632,7 +632,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
   /// 选择背景图片（对应原项目 ThemeConfigFragment.setBgFromUri Line 339-357）
   Future<void> _pickBgImage(bool isNight) async {
-    final typeGroup = XTypeGroup(
+    const typeGroup = XTypeGroup(
       label: 'Images',
       extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp'],
     );

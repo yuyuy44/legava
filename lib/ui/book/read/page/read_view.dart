@@ -985,7 +985,7 @@ class _ReadViewState extends ConsumerState<ReadView>
         width: _handleSize * 2,
         height: _handleSize * 2,
       ),
-      Radius.circular(_handleSize),
+      const Radius.circular(_handleSize),
     );
     return handleRect.contains(Offset(x, y));
   }
@@ -1001,7 +1001,7 @@ class _ReadViewState extends ConsumerState<ReadView>
         width: _handleSize * 2,
         height: _handleSize * 2,
       ),
-      Radius.circular(_handleSize),
+      const Radius.circular(_handleSize),
     );
     return handleRect.contains(Offset(x, y));
   }

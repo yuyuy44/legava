@@ -117,7 +117,7 @@ final List<EditFieldDef> contentFieldDefs = [
   EditFieldDef(key: 'content', label: AppI18n.t('content_rule'), maxLines: 3),
   EditFieldDef(key: 'title', label: AppI18n.t('title_rule')),
   EditFieldDef(key: 'nextContentUrl', label: AppI18n.t('next_page_url_rule')),
-  EditFieldDef(key: 'webJs', label: 'WebView JS', maxLines: 2),
+  const EditFieldDef(key: 'webJs', label: 'WebView JS', maxLines: 2),
   EditFieldDef(key: 'sourceRegex', label: AppI18n.t('source_regex')),
   EditFieldDef(key: 'replaceRegex', label: AppI18n.t('replace_rule'), maxLines: 3),
   EditFieldDef(key: 'imageStyle', label: AppI18n.t('image_style')),

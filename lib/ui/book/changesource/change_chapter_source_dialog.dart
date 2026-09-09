@@ -417,7 +417,7 @@ class _ChangeChapterSourceDialogState
                       state.selectedGroup.isEmpty
                           ? 'all'.getString(context)
                           : '(${state.selectedGroup})',
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 12,
                       ),
                     ),

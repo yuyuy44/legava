@@ -416,7 +416,7 @@ $script
   /// 如果 URI 无效，尝试在书籍保存目录中查找文件
   Future<Uri> getLocalUri() async {
     if (!isLocal) {
-      throw NoStackTraceException('不是本地书籍');
+      throw const NoStackTraceException('不是本地书籍');
     }
 
     // 检查缓存

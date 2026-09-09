@@ -60,7 +60,7 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
                 controller: _nameController,
                 decoration: InputDecoration(
                   labelText: 'server_name'.getString(context),
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
@@ -76,7 +76,7 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
                 initialValue: 0, // Server.TYPE.WEBDAV
                 decoration: InputDecoration(
                   labelText: 'server_type'.getString(context),
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 items: const [
                   DropdownMenuItem(value: 0, child: Text('WebDAV')),
@@ -88,7 +88,7 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
               // WebDAV URL
               TextFormField(
                 controller: _urlController,
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   labelText: 'URL',
                   hintText: 'https://example.com/webdav',
                   border: OutlineInputBorder(),
@@ -107,7 +107,7 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
                 controller: _usernameController,
                 decoration: InputDecoration(
                   labelText: 'username'.getString(context),
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 16),
@@ -117,7 +117,7 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
                 controller: _passwordController,
                 decoration: InputDecoration(
                   labelText: 'password'.getString(context),
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 obscureText: true,
               ),

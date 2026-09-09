@@ -132,12 +132,19 @@ class AnalyzeByXPath {
   }
   
   /// 执行XPath查询
+  ///
+  /// 注意：[xml.XmlNode.xpath] 来自 `package:xml/xpath.dart`，在 xml 7.x 中仍被
+  /// 标记为 experimental API。本项目为获得 XPath 3.1 能力而依赖它
+  /// （版本约束与 dependency_overrides 见 pubspec.yaml 中 xml 相关条目）。
+  ///
+  /// 升级 xml 时需重点复核此处：若该扩展被移除或签名变更，会在此处直接编译报错
+  /// （而非静默降级），配合下面的 try/catch 兜底，风险是可控且可观测的。
   Iterable<xml.XmlNode>? _getResult(String xPath) {
     try {
       if (_element != null) {
-        return _element!.xpath(xPath);
+        return _element!.xpath(xPath); // ignore: experimental_member_use
       } else if (_document != null) {
-        return _document!.xpath(xPath);
+        return _document!.xpath(xPath); // ignore: experimental_member_use
       }
       return null;
     } catch (e) {

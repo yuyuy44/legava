@@ -66,7 +66,7 @@ class IntentHelp {
     }
 
     try {
-      final intent = AndroidIntent(action: 'com.android.settings.TTS_SETTINGS');
+      const intent = AndroidIntent(action: 'com.android.settings.TTS_SETTINGS');
       await intent.launch();
       return true;
     } catch (e) {
@@ -92,7 +92,7 @@ class IntentHelp {
     }
 
     try {
-      final intent = AndroidIntent(
+      const intent = AndroidIntent(
         action: 'android.settings.MANAGE_UNKNOWN_APP_SOURCES',
       );
       await intent.launch();

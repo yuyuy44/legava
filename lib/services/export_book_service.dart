@@ -647,7 +647,7 @@ class ExportBookService {
       archive.addFile(mimetypeFile);
 
       // 2. 创建 META-INF/container.xml
-      final containerXml = '''<?xml version="1.0" encoding="UTF-8"?>
+      const containerXml = '''<?xml version="1.0" encoding="UTF-8"?>
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
   <rootfiles>
     <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>

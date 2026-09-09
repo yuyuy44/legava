@@ -37,13 +37,18 @@ class _RssArticlesAdapter1State extends State<RssArticlesAdapter1> {
   @override
   Widget build(BuildContext context) {
     if (widget.articles.isEmpty) {
+      // 用主题 outline 色替代固定的 Colors.grey，保证深色模式下对比度
+      final outline = Theme.of(context).colorScheme.outline;
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.rss_feed, size: 64, color: Colors.grey),
+            Icon(Icons.rss_feed, size: 64, color: outline),
             const SizedBox(height: 16),
-            Text('no_rss_articles'.getString(context), style: const TextStyle(fontSize: 18, color: Colors.grey)),
+            Text(
+              'no_rss_articles'.getString(context),
+              style: TextStyle(fontSize: 18, color: outline),
+            ),
           ],
         ),
       );
@@ -93,10 +98,12 @@ class _RssArticlesAdapter1State extends State<RssArticlesAdapter1> {
                     return Container(
                       width: double.infinity,
                       height: 220,
-                      color: Colors.grey[200],
-                      child: const Icon(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerHighest,
+                      child: Icon(
                         Icons.broken_image,
-                        color: Colors.grey,
+                        color: Theme.of(context).colorScheme.outline,
                       ),
                     );
                   },
@@ -111,7 +118,8 @@ class _RssArticlesAdapter1State extends State<RssArticlesAdapter1> {
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
-                color: article.read ? Colors.grey : Colors.black87,
+                // 原先未读固定 black87：深色模式下深色标题在深色背景上几乎不可见
+                color: _titleColor(context, article.read),
               ),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -123,9 +131,11 @@ class _RssArticlesAdapter1State extends State<RssArticlesAdapter1> {
               padding: const EdgeInsets.only(top: 10, left: 12, right: 12),
               child: Text(
                 article.pubDate!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
-                  color: Colors.grey,
+                  color: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.color?.withValues(alpha: 0.6),
                 ),
                 maxLines: 1,
               ),
@@ -138,5 +148,16 @@ class _RssArticlesAdapter1State extends State<RssArticlesAdapter1> {
         ],
       ),
     );
+  }
+
+  /// 文章标题颜色：未读用主题正文色，已读降低不透明度以示区分
+  ///
+  /// 原先未读固定 Colors.black87、已读固定 Colors.grey，
+  /// 两者在深色模式下都缺乏足够对比度。
+  Color _titleColor(BuildContext context, bool read) {
+    final base =
+        Theme.of(context).textTheme.bodyLarge?.color ??
+        Theme.of(context).colorScheme.onSurface;
+    return read ? base.withValues(alpha: 0.5) : base;
   }
 }

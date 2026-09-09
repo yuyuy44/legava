@@ -328,7 +328,7 @@ class _CodeViewWithSyntaxHighlightState
     final painter = TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(
+        style: const TextStyle(
           fontFamily: 'monospace',
           fontSize: 14,
         ),
@@ -381,7 +381,7 @@ class _CodeViewWithSyntaxHighlightState
                 enableSyntaxHighlight: true,
                 onChanged: widget.onChanged,
                 // 滚动条自动隐藏（仅在滚动时显示，不始终占用空间）
-                scrollbarDecoration: ScrollbarDecoration(
+                scrollbarDecoration: const ScrollbarDecoration(
                   thumbVisibility: false,
                   thickness: 6,
                   showLineNumberIndicator: false,

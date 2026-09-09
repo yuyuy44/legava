@@ -124,13 +124,13 @@ class _VerificationCodeDialogState
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.error_outline,
                             color: Colors.red,
                             size: 48,
                           ),
                           const SizedBox(height: 8),
-                          Text('load_failed'.getString(context), style: TextStyle(color: Colors.red)),
+                          Text('load_failed'.getString(context), style: const TextStyle(color: Colors.red)),
                         ],
                       ),
                     );

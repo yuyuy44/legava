@@ -145,20 +145,26 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   /// - BOOKSHELF_REFRESH → 整体刷新（对应原项目 booksAdapter.notifyDataSetChanged()）
   /// - RECREATE → 布局变更后重建界面
   void _setupEventListeners() {
-    _eventUnsubscribes.add(observeEvent(EventBus.upBookShelf, (data) {
-      // 对应原项目 observeEvent<String>(EventBus.UP_BOOKSHELF) { booksAdapter.notification(it) }
-      // data 为 bookUrl，局部刷新对应书籍
-      _refreshBookByBookUrl(data);
-    }));
-    _eventUnsubscribes.add(observeEvent(EventBus.bookshelfRefresh, (data) {
-      // 对应原项目 observeEvent(EventBus.BOOKSHELF_REFRESH) { booksAdapter.notifyDataSetChanged() }
-      ref.read(bookshelfProvider.notifier).loadBooks();
-    }));
-    _eventUnsubscribes.add(observeEvent(EventBus.recreate, (_) {
-      if (!mounted) return;
-      // 布局变更后重建界面（对应原项目 recreate()）
-      setState(() {});
-    }));
+    _eventUnsubscribes.add(
+      observeEvent(EventBus.upBookShelf, (data) {
+        // 对应原项目 observeEvent<String>(EventBus.UP_BOOKSHELF) { booksAdapter.notification(it) }
+        // data 为 bookUrl，局部刷新对应书籍
+        _refreshBookByBookUrl(data);
+      }),
+    );
+    _eventUnsubscribes.add(
+      observeEvent(EventBus.bookshelfRefresh, (data) {
+        // 对应原项目 observeEvent(EventBus.BOOKSHELF_REFRESH) { booksAdapter.notifyDataSetChanged() }
+        ref.read(bookshelfProvider.notifier).loadBooks();
+      }),
+    );
+    _eventUnsubscribes.add(
+      observeEvent(EventBus.recreate, (_) {
+        if (!mounted) return;
+        // 布局变更后重建界面（对应原项目 recreate()）
+        setState(() {});
+      }),
+    );
   }
 
   /// 局部刷新单本书（对应原项目 BaseBooksAdapter.notification(bookUrl)）
@@ -197,7 +203,10 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
         latestChapterTime: book.latestChapterTime,
         lastCheckCount: book.lastCheckCount,
         group: book.group,
-        fileMissing: ref.read(bookshelfProvider).missingFileUrls.contains(book.bookUrl),
+        fileMissing: ref
+            .read(bookshelfProvider)
+            .missingFileUrls
+            .contains(book.bookUrl),
       );
       setState(() {
         _currentBooks[index] = updatedItem;
@@ -239,16 +248,13 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     if (!AppConfig.instance.showLastUpdateTime) {
       return;
     }
-    _lastUpdateTimeTimer = Timer.periodic(
-      const Duration(seconds: 30),
-      (_) {
-        if (mounted) {
-          // 仅自增 tick 触发时间文本的 ValueListenableBuilder 局部重建，
-          // 避免整页 setState 导致整个书架重建。
-          _updateTimeTick.value = _updateTimeTick.value + 1;
-        }
-      },
-    );
+    _lastUpdateTimeTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) {
+        // 仅自增 tick 触发时间文本的 ValueListenableBuilder 局部重建，
+        // 避免整页 setState 导致整个书架重建。
+        _updateTimeTick.value = _updateTimeTick.value + 1;
+      }
+    });
   }
 
   /// 获取混合列表项（对应原项目 getItems）
@@ -279,25 +285,35 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     final allBooks = bookshelfState.books;
 
     if (_currentGroupId == BookGroup.idRoot) {
-      _currentBooks = _mapBooks(allBooks, missingFileUrls: bookshelfState.missingFileUrls);
+      _currentBooks = _mapBooks(
+        allBooks,
+        missingFileUrls: bookshelfState.missingFileUrls,
+      );
       _enableRefresh = true;
     } else {
-      _currentBooks = _mapBooks(allBooks.where((book) {
-        if (_currentGroupId == BookGroup.idLocal) {
-          return book.isLocal;
-        } else if (_currentGroupId == BookGroup.idAudio) {
-          return book.isType(BookType.audio);
-        } else if (_currentGroupId == BookGroup.idError) {
-          return book.isType(BookType.updateError);
-        } else if (_currentGroupId == BookGroup.idNetNone) {
-          final sumGroupId = _getSumGroupId();
-          return !book.isType(BookType.audio) && !book.isLocal && (sumGroupId & book.group) == 0;
-        } else if (_currentGroupId == BookGroup.idLocalNone) {
-          final sumGroupId = _getSumGroupId();
-          return !book.isType(BookType.audio) && book.isLocal && (sumGroupId & book.group) == 0;
-        }
-        return (book.group & _currentGroupId) > 0;
-      }), missingFileUrls: bookshelfState.missingFileUrls);
+      _currentBooks = _mapBooks(
+        allBooks.where((book) {
+          if (_currentGroupId == BookGroup.idLocal) {
+            return book.isLocal;
+          } else if (_currentGroupId == BookGroup.idAudio) {
+            return book.isType(BookType.audio);
+          } else if (_currentGroupId == BookGroup.idError) {
+            return book.isType(BookType.updateError);
+          } else if (_currentGroupId == BookGroup.idNetNone) {
+            final sumGroupId = _getSumGroupId();
+            return !book.isType(BookType.audio) &&
+                !book.isLocal &&
+                (sumGroupId & book.group) == 0;
+          } else if (_currentGroupId == BookGroup.idLocalNone) {
+            final sumGroupId = _getSumGroupId();
+            return !book.isType(BookType.audio) &&
+                book.isLocal &&
+                (sumGroupId & book.group) == 0;
+          }
+          return (book.group & _currentGroupId) > 0;
+        }),
+        missingFileUrls: bookshelfState.missingFileUrls,
+      );
 
       final group = _bookGroups.firstWhere(
         (g) => g.groupId == _currentGroupId,
@@ -311,23 +327,30 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   }
 
   /// 将 Book 列表映射为 BookItem 列表
-  List<BookItem> _mapBooks(Iterable<Book> books, {Set<String>? missingFileUrls}) {
-    return books.map((book) => BookItem(
-      bookUrl: book.bookUrl,
-      name: book.name,
-      author: book.author,
-      coverUrl: book.getDisplayCover(),
-      durChapterIndex: book.durChapterIndex,
-      totalChapterNum: book.totalChapterNum,
-      isLocal: book.isLocal,
-      durChapterTitle: book.durChapterTitle,
-      latestChapterTitle: book.latestChapterTitle,
-      durChapterTime: book.durChapterTime,
-      latestChapterTime: book.latestChapterTime,
-      lastCheckCount: book.lastCheckCount,
-      group: book.group,
-      fileMissing: missingFileUrls?.contains(book.bookUrl) ?? false,
-    )).toList();
+  List<BookItem> _mapBooks(
+    Iterable<Book> books, {
+    Set<String>? missingFileUrls,
+  }) {
+    return books
+        .map(
+          (book) => BookItem(
+            bookUrl: book.bookUrl,
+            name: book.name,
+            author: book.author,
+            coverUrl: book.getDisplayCover(),
+            durChapterIndex: book.durChapterIndex,
+            totalChapterNum: book.totalChapterNum,
+            isLocal: book.isLocal,
+            durChapterTitle: book.durChapterTitle,
+            latestChapterTitle: book.latestChapterTitle,
+            durChapterTime: book.durChapterTime,
+            latestChapterTime: book.latestChapterTime,
+            lastCheckCount: book.lastCheckCount,
+            group: book.group,
+            fileMissing: missingFileUrls?.contains(book.bookUrl) ?? false,
+          ),
+        )
+        .toList();
   }
 
   /// 点击分组项（对应原项目 onItemClick -> BookGroup -> groupId = item.groupId）
@@ -426,7 +449,9 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     // 跳过初始化: _previousBooksLength == 0 时不调整, 仅记录状态
     if (_previousBooksLength == 0) {
       _previousBooksLength = newBooks.length;
-      _previousBookUrls = newBooks.map((b) => b.bookUrl).toList(growable: false);
+      _previousBookUrls = newBooks
+          .map((b) => b.bookUrl)
+          .toList(growable: false);
       _previousGroupId = _currentGroupId;
       return;
     }
@@ -434,7 +459,9 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     // 分组切换: 重置状态, 避免跨分组误判为顶部插入
     if (_previousGroupId != _currentGroupId) {
       _previousBooksLength = newBooks.length;
-      _previousBookUrls = newBooks.map((b) => b.bookUrl).toList(growable: false);
+      _previousBookUrls = newBooks
+          .map((b) => b.bookUrl)
+          .toList(growable: false);
       _previousGroupId = _currentGroupId;
       return;
     }
@@ -447,8 +474,9 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
       // 检测顶部插入: 新列表前 insertedCount 项 bookUrl 不在旧列表中
       final oldUrlsSet = Set<String>.from(_previousBookUrls);
       final newTopItems = newBooks.sublist(0, insertedCount);
-      final isTopInsert =
-          newTopItems.every((b) => !oldUrlsSet.contains(b.bookUrl));
+      final isTopInsert = newTopItems.every(
+        (b) => !oldUrlsSet.contains(b.bookUrl),
+      );
 
       if (isTopInsert) {
         // 使用 addPostFrameCallback 确保 scrollController 已 attached 且布局已完成
@@ -525,10 +553,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
       appBar: AppBar(
         title: Text(_getTitle()),
         leading: _currentGroupId != BookGroup.idRoot
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back),
-                onPressed: back,
-              )
+            ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: back)
             : null,
         actions: [
           // 搜索按钮（对应原项目 BaseBookshelfFragment: menu_search -> startActivity<SearchActivity>()）
@@ -537,9 +562,9 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
             icon: const Icon(Icons.search),
             tooltip: 'search'.getString(context),
             onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const SearchScreen()),
-              );
+              Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const SearchScreen()));
             },
           ),
           PopupMenuButton<String>(
@@ -602,7 +627,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   await bookshelfVm.exportBookshelf(bookList, (filePath) async {
                     final messenger = ScaffoldMessenger.of(context);
                     try {
-                      final suggestedName = 'bookshelf.json';
+                      const suggestedName = 'bookshelf.json';
                       final location = await getSaveLocation(
                         suggestedName: suggestedName,
                         acceptedTypeGroups: [
@@ -618,12 +643,22 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                       await sourceFile.copy(destFile.path);
                       if (!mounted) return;
                       messenger.showSnackBar(
-                        SnackBar(content: Text(AppI18n.tFormat('export_success_path_arg', [destFile.path]))),
+                        SnackBar(
+                          content: Text(
+                            AppI18n.tFormat('export_success_path_arg', [
+                              destFile.path,
+                            ]),
+                          ),
+                        ),
                       );
                     } catch (e) {
                       if (!mounted) return;
                       messenger.showSnackBar(
-                        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+                        SnackBar(
+                          content: Text(
+                            AppI18n.tFormat('export_failed_arg', [e]),
+                          ),
+                        ),
                       );
                     }
                   });
@@ -645,67 +680,111 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               PopupMenuItem(
                 value: 'update_toc',
                 child: Row(
-                  children: [Icon(Icons.refresh, color: _menuIconColor), const SizedBox(width: 8), Text('update_toc'.getString(context))],
+                  children: [
+                    const Icon(Icons.refresh, color: _menuIconColor),
+                    const SizedBox(width: 8),
+                    Text('update_toc'.getString(context)),
+                  ],
                 ),
               ),
               PopupMenuItem(
                 value: 'add_local',
                 child: Row(
-                  children: [Icon(Icons.add, color: _menuIconColor), const SizedBox(width: 8), Text('book_local'.getString(context))],
+                  children: [
+                    const Icon(Icons.add, color: _menuIconColor),
+                    const SizedBox(width: 8),
+                    Text('book_local'.getString(context)),
+                  ],
                 ),
               ),
               PopupMenuItem(
                 value: 'remote',
                 child: Row(
-                  children: [Icon(Icons.add, color: _menuIconColor), const SizedBox(width: 8), Text('remote_book'.getString(context))],
+                  children: [
+                    const Icon(Icons.add, color: _menuIconColor),
+                    const SizedBox(width: 8),
+                    Text('remote_book'.getString(context)),
+                  ],
                 ),
               ),
               PopupMenuItem(
                 value: 'add_url',
                 child: Row(
-                  children: [Icon(Icons.add_link, color: _menuIconColor), const SizedBox(width: 8), Text('add_url'.getString(context))],
+                  children: [
+                    const Icon(Icons.add_link, color: _menuIconColor),
+                    const SizedBox(width: 8),
+                    Text('add_url'.getString(context)),
+                  ],
                 ),
               ),
               PopupMenuItem(
                 value: 'manage',
                 child: Row(
-                  children: [Icon(Icons.sort, color: _menuIconColor), const SizedBox(width: 8), Text('bookshelf_management'.getString(context))],
+                  children: [
+                    const Icon(Icons.sort, color: _menuIconColor),
+                    const SizedBox(width: 8),
+                    Text('bookshelf_management'.getString(context)),
+                  ],
                 ),
               ),
               PopupMenuItem(
                 value: 'download',
                 child: Row(
-                  children: [Icon(Icons.download, color: _menuIconColor), const SizedBox(width: 8), Text('cache_export'.getString(context))],
+                  children: [
+                    const Icon(Icons.download, color: _menuIconColor),
+                    const SizedBox(width: 8),
+                    Text('cache_export'.getString(context)),
+                  ],
                 ),
               ),
               PopupMenuItem(
                 value: 'group_manage',
                 child: Row(
-                  children: [Icon(Icons.groups, color: _menuIconColor), const SizedBox(width: 8), Text('group_manage'.getString(context))],
+                  children: [
+                    const Icon(Icons.groups, color: _menuIconColor),
+                    const SizedBox(width: 8),
+                    Text('group_manage'.getString(context)),
+                  ],
                 ),
               ),
               PopupMenuItem(
                 value: 'layout',
                 child: Row(
-                  children: [Icon(Icons.view_quilt, color: _menuIconColor), const SizedBox(width: 8), Text('bookshelf_layout'.getString(context))],
+                  children: [
+                    const Icon(Icons.view_quilt, color: _menuIconColor),
+                    const SizedBox(width: 8),
+                    Text('bookshelf_layout'.getString(context)),
+                  ],
                 ),
               ),
               PopupMenuItem(
                 value: 'export',
                 child: Row(
-                  children: [Icon(Icons.upload, color: _menuIconColor), const SizedBox(width: 8), Text('export_bookshelf'.getString(context))],
+                  children: [
+                    const Icon(Icons.upload, color: _menuIconColor),
+                    const SizedBox(width: 8),
+                    Text('export_bookshelf'.getString(context)),
+                  ],
                 ),
               ),
               PopupMenuItem(
                 value: 'import',
                 child: Row(
-                  children: [Icon(Icons.file_download, color: _menuIconColor), const SizedBox(width: 8), Text('import_bookshelf'.getString(context))],
+                  children: [
+                    const Icon(Icons.file_download, color: _menuIconColor),
+                    const SizedBox(width: 8),
+                    Text('import_bookshelf'.getString(context)),
+                  ],
                 ),
               ),
               PopupMenuItem(
                 value: 'log',
                 child: Row(
-                  children: [Icon(Icons.info_outline, color: _menuIconColor), const SizedBox(width: 8), Text('log'.getString(context))],
+                  children: [
+                    const Icon(Icons.info_outline, color: _menuIconColor),
+                    const SizedBox(width: 8),
+                    Text('log'.getString(context)),
+                  ],
                 ),
               ),
             ],
@@ -713,15 +792,24 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
         ],
       ),
       body: items.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.book, size: 64, color: Colors.grey),
-                  const SizedBox(height: 16),
-                  Text('bookshelf_empty'.getString(context), style: const TextStyle(fontSize: 18, color: Colors.grey)),
-                ],
-              ),
+          ? Builder(
+              // 用主题 outline 色替代固定的 Colors.grey，保证深色模式下对比度
+              builder: (context) {
+                final outline = Theme.of(context).colorScheme.outline;
+                return Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.book, size: 64, color: outline),
+                      const SizedBox(height: 16),
+                      Text(
+                        'bookshelf_empty'.getString(context),
+                        style: TextStyle(fontSize: 18, color: outline),
+                      ),
+                    ],
+                  ),
+                );
+              },
             )
           : RefreshIndicator(
               // 对应原项目 binding.refreshLayout.setColorSchemeColors(accentColor)
@@ -753,14 +841,20 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     }
 
     if (_currentGroupId == BookGroup.idRoot) {
-      _currentBooks = _mapBooks(allBooks, missingFileUrls: bookshelfState.missingFileUrls);
+      _currentBooks = _mapBooks(
+        allBooks,
+        missingFileUrls: bookshelfState.missingFileUrls,
+      );
     } else {
-      _currentBooks = _mapBooks(allBooks.where((book) {
-        if (_currentGroupId == BookGroup.idLocal) {
-          return book.isLocal;
-        }
-        return (book.group & _currentGroupId) > 0;
-      }), missingFileUrls: bookshelfState.missingFileUrls);
+      _currentBooks = _mapBooks(
+        allBooks.where((book) {
+          if (_currentGroupId == BookGroup.idLocal) {
+            return book.isLocal;
+          }
+          return (book.group & _currentGroupId) > 0;
+        }),
+        missingFileUrls: bookshelfState.missingFileUrls,
+      );
     }
     books = _currentBooks;
 
@@ -788,7 +882,10 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
           final item = items[index];
           if (item is BookGroup) {
             // 分组项不可拖拽
-            return _buildGroupListItem(item, key: ValueKey('group_${item.groupId}'));
+            return _buildGroupListItem(
+              item,
+              key: ValueKey('group_${item.groupId}'),
+            );
           } else if (item is BookItem) {
             // 书籍项可拖拽（对应原项目 ItemTouchCallback.isCanDrag）
             return ReorderableDragStartListener(
@@ -830,7 +927,8 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     final screenWidth = MediaQuery.sizeOf(context).width;
     const crossAxisSpacing = 4.0;
     final cellWidth =
-        (screenWidth - (crossAxisCount - 1) * crossAxisSpacing) / crossAxisCount;
+        (screenWidth - (crossAxisCount - 1) * crossAxisSpacing) /
+        crossAxisCount;
     const textHeight = 42.0; // 12 * 2 * 1.2 + 4 * 2 = 36.8, 增加 buffer 至 42
     final imageHeight = cellWidth * 7 / 5;
     return cellWidth / (imageHeight + textHeight);
@@ -978,13 +1076,25 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                       cacheWidth: 100,
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) => Container(
-                        color: Colors.grey[200],
-                        child: const Icon(Icons.folder, size: 36, color: Colors.grey),
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerHighest,
+                        child: Icon(
+                          Icons.folder,
+                          size: 36,
+                          color: Theme.of(context).colorScheme.outline,
+                        ),
                       ),
                     )
                   : Container(
-                      color: Colors.grey[200],
-                      child: const Icon(Icons.folder, size: 36, color: Colors.grey),
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerHighest,
+                      child: Icon(
+                        Icons.folder,
+                        size: 36,
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
                     ),
             ),
             const SizedBox(width: 12),
@@ -1000,7 +1110,10 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 ),
               ),
             ),
-            const Icon(Icons.chevron_right, color: Colors.grey),
+            Icon(
+              Icons.chevron_right,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ],
         ),
       ),
@@ -1024,16 +1137,28 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                     ),
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) => Container(
-                      color: Colors.grey[200],
-                      child: const Center(
-                        child: Icon(Icons.folder, size: 48, color: Colors.grey),
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerHighest,
+                      child: Center(
+                        child: Icon(
+                          Icons.folder,
+                          size: 48,
+                          color: Theme.of(context).colorScheme.outline,
+                        ),
                       ),
                     ),
                   )
                 : Container(
-                    color: Colors.grey[200],
-                    child: const Center(
-                      child: Icon(Icons.folder, size: 48, color: Colors.grey),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.surfaceContainerHighest,
+                    child: Center(
+                      child: Icon(
+                        Icons.folder,
+                        size: 48,
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
                     ),
                   ),
           ),
@@ -1121,7 +1246,10 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                       top: 2,
                       right: 2,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 3,
+                          vertical: 1,
+                        ),
                         decoration: BoxDecoration(
                           color: Theme.of(context).colorScheme.error,
                           borderRadius: BorderRadius.circular(8),
@@ -1130,7 +1258,9 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                         child: Text(
                           '${book.unreadChapterNum}',
                           style: const TextStyle(
-                            color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
                           ),
                           textAlign: TextAlign.center,
                         ),
@@ -1151,7 +1281,9 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 15,
-                      color: book.hasUpdate ? Color(ThemeConfig.getAccentColor()) : null,
+                      color: book.hasUpdate
+                          ? Color(ThemeConfig.getAccentColor())
+                          : null,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -1159,7 +1291,10 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                     book.author,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, color: Colors.grey),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   if (readProgress.isNotEmpty)
@@ -1179,7 +1314,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                         fontSize: 12,
                         color: book.hasUpdate
                             ? Color(ThemeConfig.getAccentColor())
-                            : Colors.grey,
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -1191,7 +1326,12 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                         return Text(
                           _formatTime(book.latestChapterTime),
                           maxLines: 1,
-                          style: const TextStyle(fontSize: 11, color: Colors.grey),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                          ),
                         );
                       },
                     ),
@@ -1199,7 +1339,9 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   if (showWaitUpCount && book.lastCheckCount > 0) ...[
                     const SizedBox(height: 2),
                     Text(
-                      AppI18n.tFormat('chapters_pending_update_arg', [book.lastCheckCount]),
+                      AppI18n.tFormat('chapters_pending_update_arg', [
+                        book.lastCheckCount,
+                      ]),
                       maxLines: 1,
                       style: TextStyle(
                         fontSize: 11,
@@ -1252,7 +1394,10 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                     top: 4,
                     right: 4,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: Theme.of(context).colorScheme.error,
                         borderRadius: BorderRadius.circular(10),
@@ -1261,7 +1406,9 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                       child: Text(
                         '${book.unreadChapterNum}',
                         style: const TextStyle(
-                          color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -1306,8 +1453,12 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               style: TextStyle(
                 fontSize: 12,
                 height: 1.2,
-                fontWeight: book.hasUpdate ? FontWeight.bold : FontWeight.normal,
-                color: book.hasUpdate ? Color(ThemeConfig.getAccentColor()) : null,
+                fontWeight: book.hasUpdate
+                    ? FontWeight.bold
+                    : FontWeight.normal,
+                color: book.hasUpdate
+                    ? Color(ThemeConfig.getAccentColor())
+                    : null,
               ),
             ),
           ),

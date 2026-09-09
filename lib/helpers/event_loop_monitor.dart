@@ -146,7 +146,7 @@ class EventLoopMonitor {
       // 对应原项目: withContext(dispatcher) { delay(3000) }
       // 使用 Future.delayed 模拟后台任务的延迟
       await Future.delayed(const Duration(milliseconds: 100)).timeout(
-        Duration(milliseconds: backgroundTimeoutMs),
+        const Duration(milliseconds: backgroundTimeoutMs),
         onTimeout: () {
           // 后台任务超时（仅记录，不输出）
         },

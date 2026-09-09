@@ -431,7 +431,7 @@ class TocNotifier extends StateNotifier<TocState> {
             .map((bookmark) => bookmark.toJson())
             .toList();
 
-        content = JsonEncoder.withIndent('  ').convert({
+        content = const JsonEncoder.withIndent('  ').convert({
           'bookName': book.name,
           'bookAuthor': book.author,
           'bookmarks': bookmarksJson,

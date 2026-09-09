@@ -90,7 +90,7 @@ void main() {
     });
 
     test('Exception message contains details', () {
-      final exception = const RegexTimeoutException('替换超时(3000ms)');
+      const exception = RegexTimeoutException('替换超时(3000ms)');
       expect(exception.toString(), contains('替换超时'));
     });
   });

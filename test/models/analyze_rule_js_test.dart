@@ -68,7 +68,7 @@ void main() {
     });
 
     test('JavaScript with JSON parsing', () {
-      final jsonContent = '{"name": "Legado", "version": "3.0"}';
+      const jsonContent = '{"name": "Legado", "version": "3.0"}';
       analyzeRule.setContent(jsonContent); // 同步方法
 
       // 解析JSON并提取字段

@@ -30,7 +30,7 @@ class RssJsExtensions {
     if (context != null && context is BuildContext) {
       Navigator.of(
         context,
-      ).push(MaterialPageRoute(builder: (context) => SearchScreen()));
+      ).push(MaterialPageRoute(builder: (context) => const SearchScreen()));
     }
   }
 

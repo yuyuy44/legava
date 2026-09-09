@@ -2388,7 +2388,7 @@ class AnalyzeRule {
   /// 原项目使用 withTimeout(1800000) 实现超时，Flutter 使用 _coroutineTimeout 替代
   Future<void> reGetBook() async {
     if (!_preUpdateJs) {
-      throw NoStackTraceException('只能在 preUpdateJs 中调用');
+      throw const NoStackTraceException('只能在 preUpdateJs 中调用');
     }
     final bookSource = _source is BookSource ? _source as BookSource : null;
     final book = _ruleData is Book ? _ruleData as Book : null;

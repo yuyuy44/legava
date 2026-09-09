@@ -38,7 +38,7 @@ void main() {
     // ==================== setContent 测试 ====================
 
     test('setContent sets HTML content', () {
-      final html = '<div class="title">标题</div>';
+      const html = '<div class="title">标题</div>';
       analyzer.setContent(html);
 
       // 通过 getString 验证内容已设置
@@ -47,7 +47,7 @@ void main() {
     });
 
     test('setContent sets JSON content', () {
-      final json = '{"title": "标题", "author": "作者"}';
+      const json = '{"title": "标题", "author": "作者"}';
       analyzer.setContent(json);
 
       final result = analyzer.getString('@json:\$.title');
@@ -59,7 +59,7 @@ void main() {
     });
 
     test('setContent with baseUrl', () {
-      final html = '<a href="/page/1">链接</a>';
+      const html = '<a href="/page/1">链接</a>';
       analyzer.setContent(html, baseUrl: 'https://example.com');
 
       // CSS 选择器获取的是元素文本内容
@@ -70,7 +70,7 @@ void main() {
     // ==================== getString 测试 ====================
 
     test('getString with CSS selector', () {
-      final html = '<div class="title">测试标题</div>';
+      const html = '<div class="title">测试标题</div>';
       analyzer.setContent(html);
 
       final result = analyzer.getString('@css:.title');
@@ -78,7 +78,7 @@ void main() {
     });
 
     test('getString with XPath', () {
-      final html = '<div><span class="author">作者名</span></div>';
+      const html = '<div><span class="author">作者名</span></div>';
       analyzer.setContent(html);
 
       final result = analyzer.getString('@xpath://span[@class="author"]');
@@ -86,7 +86,7 @@ void main() {
     });
 
     test('getString with JSONPath', () {
-      final json = '{"book": {"name": "书名"}}';
+      const json = '{"book": {"name": "书名"}}';
       analyzer.setContent(json);
 
       final result = analyzer.getString('@json:\$.book.name');
@@ -94,7 +94,7 @@ void main() {
     });
 
     test('getString with Regex', () {
-      final text = '第123章 标题';
+      const text = '第123章 标题';
       analyzer.setContent(text);
 
       // 正则返回所有匹配组，用换行分隔
@@ -119,7 +119,7 @@ void main() {
     test('getString with custom content parameter', () {
       analyzer.setContent('<div>原始内容</div>');
 
-      final customContent = '<div class="custom">自定义内容</div>';
+      const customContent = '<div class="custom">自定义内容</div>';
       final result = analyzer.getString(
         '@css:.custom',
         mContent: customContent,
@@ -130,7 +130,7 @@ void main() {
     // ==================== getStringList 测试 ====================
 
     test('getStringList with CSS selector', () {
-      final html = '''
+      const html = '''
         <ul>
           <li class="item">项目1</li>
           <li class="item">项目2</li>
@@ -148,7 +148,7 @@ void main() {
     });
 
     test('getStringList with JSON array', () {
-      final json = '{"items": ["项1", "项2", "项3"]}';
+      const json = '{"items": ["项1", "项2", "项3"]}';
       analyzer.setContent(json);
 
       final result = analyzer.getStringList('@json:\$.items[*]');
@@ -166,7 +166,7 @@ void main() {
     // ==================== getElement 测试 ====================
 
     test('getElement returns element object', () {
-      final html = '<div id="container"><p>段落</p></div>';
+      const html = '<div id="container"><p>段落</p></div>';
       analyzer.setContent(html);
 
       final result = analyzer.getElement('@css:#container');
@@ -183,7 +183,7 @@ void main() {
     // ==================== getElements 测试 ====================
 
     test('getElements returns list of elements', () {
-      final html = '''
+      const html = '''
         <ul>
           <li>项目1</li>
           <li>项目2</li>
@@ -197,7 +197,7 @@ void main() {
     });
 
     test('getElements returns empty list for no matches', () {
-      final html = '<div>内容</div>';
+      const html = '<div>内容</div>';
       analyzer.setContent(html);
 
       final result = analyzer.getElements('@css:.not-exist');
@@ -276,7 +276,7 @@ void main() {
     // ==================== URL 转换测试 ====================
 
     test('getString with isUrl converts relative URL to absolute', () {
-      final html = '<a href="/page/1">链接</a>';
+      const html = '<a href="/page/1">链接</a>';
       analyzer.setContent(html, baseUrl: 'https://example.com');
 
       // getString 返回的是文本内容，isUrl 会将文本转换为绝对 URL
@@ -287,7 +287,7 @@ void main() {
     });
 
     test('getString with isUrl handles protocol-relative URL', () {
-      final html = '<a href="//cdn.example.com/file.js">脚本</a>';
+      const html = '<a href="//cdn.example.com/file.js">脚本</a>';
       analyzer.setContent(html);
 
       // 获取的是文本内容，不是 href 属性
@@ -296,7 +296,7 @@ void main() {
     });
 
     test('getString with isUrl keeps absolute URL unchanged', () {
-      final html = '<a href="https://other.com/page">外部链接</a>';
+      const html = '<a href="https://other.com/page">外部链接</a>';
       analyzer.setContent(html);
 
       // 获取的是文本内容
@@ -307,7 +307,7 @@ void main() {
     // ==================== 规则组合测试 ====================
 
     test('getString with chained rules using &&', () {
-      final html = '''
+      const html = '''
         <div class="wrapper">
           <div class="title">章节标题</div>
         </div>
@@ -323,7 +323,7 @@ void main() {
     });
 
     test('getString with replace regex', () {
-      final html = '<div class="price">价格：￥99.00</div>';
+      const html = '<div class="price">价格：￥99.00</div>';
       analyzer.setContent(html);
 
       // 提取后替换掉"价格：￥"

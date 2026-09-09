@@ -580,10 +580,10 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
 
         // 如果没有任务，等待 1 秒（对应原项目 Line 141-143）
         if (!hasTask) {
-          await Future.delayed(Duration(seconds: 1));
+          await Future.delayed(const Duration(seconds: 1));
         } else {
           // 短暂延迟，避免 CPU 占用过高
-          await Future.delayed(Duration(milliseconds: 100));
+          await Future.delayed(const Duration(milliseconds: 100));
         }
 
         // 如果活跃下载数达到上限，等待其中一个完成
@@ -808,7 +808,7 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
 
         // 14. 错误重试延迟（对应原项目 L269-280: delay(1000)）
         // 出现错误等待一秒后重新加入待下载列表
-        await Future.delayed(Duration(seconds: 1));
+        await Future.delayed(const Duration(seconds: 1));
 
         // 15. 错误后置处理（对应原项目 onPostError）
         task.onPostError(chapter, retryCount);

@@ -173,7 +173,7 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
     // 对应原项目 BookGroupDao.kt Line 73-74
     // update book_groups set show = 1 where groupId = :groupId
     await (update(bookGroups)..where((t) => t.groupId.equals(groupId))).write(
-      BookGroupsCompanion(show: const Value(1)),
+      const BookGroupsCompanion(show: Value(1)),
     );
   }
 

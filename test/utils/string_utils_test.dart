@@ -55,7 +55,7 @@ void main() {
       });
 
       test('round-trip half to full to half', () {
-        final original = 'Hello 123';
+        const original = 'Hello 123';
         final full = StringUtils.halfToFull(original);
         final half = StringUtils.fullToHalf(full);
         expect(half, original);

@@ -47,15 +47,21 @@ linter:
     - always_declare_return_types
     # 不可变 Widget 的构造函数应为 const
     - prefer_const_constructors_in_immutables
+    - prefer_const_constructors
+    - prefer_const_declarations
 
-    # ==================== 待启用（已评估，违规量仍大）====================
-    # 下面这些规则揭示的问题真实存在，但当前违规过多，
-    # 建议随专项改造分批清理后再启用，避免一次性引入海量告警。
+    # ==================== 待启用（已评估，暂不启用）====================
     #
-    # - avoid_slow_async_io            # 258 处：dart:io 的同步 IO。
-    #                                  #   注意：helpers/rule_big_data_help.dart 的同步 IO 是
-    #                                  #   JS 书源同步桥接的架构约束，不可改，需 ignore_for_file。
-    # - unawaited_futures              # 176 处：未等待的 Future，异常会被静默吞掉
-    # - prefer_const_constructors      # 446 处：可 const 却未 const 的构造调用
-    # - prefer_const_declarations      # 105 处：可 final/const 的局部变量
+    # - unawaited_futures              # 176 处：未等待的 Future，异常会被静默吞掉。
+    #                                  #   注意：dart fix 对此规则没有自动修复器；且需逐个判断
+    #                                  #   是「故意不等待」还是「遗漏等待」，机械改写会改变时序。
     # - discarded_futures              # 1004 处：丢弃 Future 返回值（含大量"故意不等待"）
+    #
+    # - avoid_slow_async_io            # 258 处：dart:io 同步 IO。**刻意不启用**，原因：
+    #                                  #   1) helpers/rule_big_data_help.dart（42 处）是 JS 书源
+    #                                  #      的同步桥接，JS 调用 Dart 时无法 await，改异步会
+    #                                  #      破坏书源规则；
+    #                                  #   2) utils/file_utils.dart（50 处）改异步是 API 破坏性
+    #                                  #      变更，会波及全部调用方；
+    #                                  #   3) 其余多为小文件读写，实际开销在微秒级。
+    #                                  #   因此该规则的告警信噪比低，暂不启用。

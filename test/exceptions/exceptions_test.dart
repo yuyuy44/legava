@@ -31,7 +31,7 @@ void main() {
     });
 
     test('implements Exception', () {
-      expect(NoStackTraceException(), isA<Exception>());
+      expect(const NoStackTraceException(), isA<Exception>());
     });
   });
 
@@ -42,7 +42,7 @@ void main() {
     });
 
     test('extends NoStackTraceException', () {
-      expect(TocEmptyException('test'), isA<NoStackTraceException>());
+      expect(const TocEmptyException('test'), isA<NoStackTraceException>());
     });
 
     test('toString with message', () {
@@ -52,7 +52,7 @@ void main() {
 
     test('can be caught as NoStackTraceException', () {
       try {
-        throw TocEmptyException('test');
+        throw const TocEmptyException('test');
       } on NoStackTraceException catch (e) {
         expect(e, isA<TocEmptyException>());
       }
@@ -71,7 +71,7 @@ void main() {
     });
 
     test('extends NoStackTraceException', () {
-      expect(RegexTimeoutException(), isA<NoStackTraceException>());
+      expect(const RegexTimeoutException(), isA<NoStackTraceException>());
     });
 
     test('toString with default message', () {
@@ -92,7 +92,7 @@ void main() {
     });
 
     test('extends NoStackTraceException', () {
-      expect(NoBooksDirException(), isA<NoStackTraceException>());
+      expect(const NoBooksDirException(), isA<NoStackTraceException>());
     });
   });
 
@@ -108,7 +108,7 @@ void main() {
     });
 
     test('extends NoStackTraceException', () {
-      expect(InvalidBooksDirException(), isA<NoStackTraceException>());
+      expect(const InvalidBooksDirException(), isA<NoStackTraceException>());
     });
   });
 
@@ -124,7 +124,7 @@ void main() {
     });
 
     test('extends NoStackTraceException', () {
-      expect(EmptyFileException(), isA<NoStackTraceException>());
+      expect(const EmptyFileException(), isA<NoStackTraceException>());
     });
   });
 
@@ -135,7 +135,7 @@ void main() {
     });
 
     test('extends NoStackTraceException', () {
-      expect(ContentEmptyException('test'), isA<NoStackTraceException>());
+      expect(const ContentEmptyException('test'), isA<NoStackTraceException>());
     });
   });
 
@@ -147,7 +147,7 @@ void main() {
     });
 
     test('extends NoStackTraceException', () {
-      expect(ConcurrentException('test', 100), isA<NoStackTraceException>());
+      expect(const ConcurrentException('test', 100), isA<NoStackTraceException>());
     });
 
     test('toString includes waitTime', () {

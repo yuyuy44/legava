@@ -54,7 +54,7 @@ class JsonUtils {
 
   /// 将对象转换为格式化的 JSON 字符串
   static String toJsonPretty(dynamic obj) {
-    return JsonEncoder.withIndent('  ').convert(obj);
+    return const JsonEncoder.withIndent('  ').convert(obj);
   }
 
   /// 将 JSON Map 的 camelCase 键名转换为 snake_case（递归处理嵌套 Map）

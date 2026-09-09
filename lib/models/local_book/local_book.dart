@@ -1389,7 +1389,7 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
         archive = ZipDecoder().decodeBytes(bytes);
       } else if (fileName.endsWith('.tar.gz') || fileName.endsWith('.tgz')) {
         // ✅ TAR.GZ格式 - 先GZIP解压，再TAR解压
-        final gzipBytes = GZipDecoder().decodeBytes(bytes);
+        final gzipBytes = const GZipDecoder().decodeBytes(bytes);
         archive = TarDecoder().decodeBytes(gzipBytes);
       } else if (fileName.endsWith('.tar')) {
         // ✅ TAR格式 - 直接使用TarDecoder

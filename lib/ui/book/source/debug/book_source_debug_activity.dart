@@ -158,31 +158,31 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('book_source_debug'.getString(context), style: TextStyle(fontWeight: FontWeight.bold)),
-              SizedBox(height: 8),
+              Text('book_source_debug'.getString(context), style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
               Text('debug_search_hint_bullet'.getString(context)),
-              SelectableText('system_demo_label'.getString(context), style: TextStyle(fontFamily: 'monospace')),
-              SizedBox(height: 4),
+              SelectableText('system_demo_label'.getString(context), style: const TextStyle(fontFamily: 'monospace')),
+              const SizedBox(height: 4),
               Text('debug_explore_hint_bullet'.getString(context)),
               SelectableText(
                 'yuepiao_demo_url'.getString(context),
-                style: TextStyle(fontFamily: 'monospace'),
+                style: const TextStyle(fontFamily: 'monospace'),
               ),
-              SizedBox(height: 4),
+              const SizedBox(height: 4),
               Text('debug_detail_hint_bullet'.getString(context)),
-              SelectableText(
+              const SelectableText(
                 '  https://m.qidian.com/book/1015609210',
                 style: TextStyle(fontFamily: 'monospace'),
               ),
-              SizedBox(height: 4),
+              const SizedBox(height: 4),
               Text('debug_toc_hint_bullet'.getString(context)),
-              SelectableText(
+              const SelectableText(
                 '  ++https://www.zhaishuyuan.com/read/30394',
                 style: TextStyle(fontFamily: 'monospace'),
               ),
-              SizedBox(height: 4),
+              const SizedBox(height: 4),
               Text('debug_content_hint_bullet'.getString(context)),
-              SelectableText(
+              const SelectableText(
                 '  --https://www.zhaishuyuan.com/chapter/30394/20940996',
                 style: TextStyle(fontFamily: 'monospace'),
               ),

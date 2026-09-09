@@ -105,7 +105,7 @@ mixin BaseSource on JsExtensions {
     if (loginJs.startsWith('@js:')) {
       return loginJs.substring(4);
     } else if (loginJs.startsWith('<js>') && loginJs.contains('</js>')) {
-      final start = 4;
+      const start = 4;
       final end = loginJs.lastIndexOf('</js>');
       if (end > start) {
         return loginJs.substring(start, end);
@@ -160,7 +160,7 @@ if(typeof login=='function'){
           jsonStr = evalJS(jsonStr.substring(4)).toString();
         } else if (jsonStr.toLowerCase().startsWith('<js>') &&
             jsonStr.contains('</js>')) {
-          final start = 4;
+          const start = 4;
           final end = jsonStr.lastIndexOf('<');
           if (end > start) {
             jsonStr = evalJS(jsonStr.substring(start, end)).toString();
@@ -263,7 +263,7 @@ if(typeof login=='function'){
     try {
       // 对应原项目 Line 170-172: AES 解密
       // 原项目: val key = AppConst.androidId.encodeToByteArray(0, 16)
-      final keyString = AppConst.appTag; // 使用 appTag 作为密钥替代 androidId
+      const keyString = AppConst.appTag; // 使用 appTag 作为密钥替代 androidId
       final keyBytes = Uint8List.fromList(utf8.encode(keyString));
       // 确保密钥长度为 16 字节
       final key = keyBytes.length >= 16
@@ -307,7 +307,7 @@ if(typeof login=='function'){
     try {
       // 对应原项目 Line 188-190: AES 加密
       // 原项目: val key = (AppConst.androidId).encodeToByteArray(0, 16)
-      final keyString = AppConst.appTag; // 使用 appTag 作为密钥替代 androidId
+      const keyString = AppConst.appTag; // 使用 appTag 作为密钥替代 androidId
       final keyBytes = Uint8List.fromList(utf8.encode(keyString));
       // 确保密钥长度为 16 字节
       final key = keyBytes.length >= 16

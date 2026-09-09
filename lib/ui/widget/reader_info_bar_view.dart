@@ -123,7 +123,7 @@ class _InfoBarPainter extends CustomPainter {
     // 计算内边距（对齐原项目 Line 72-78）
     const insetStart = 10.0;
     const insetEnd = 10.0;
-    final insetTop = insetStart < insetEnd ? insetStart : insetEnd;
+    const insetTop = insetStart < insetEnd ? insetStart : insetEnd;
 
     // 计算内部可用尺寸（对齐原项目 Line 66-69）
     final innerHeight = size.height - insetTop;

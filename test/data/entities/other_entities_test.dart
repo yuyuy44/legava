@@ -493,7 +493,7 @@ void main() {
 
   group('BookProgress', () {
     test('constructor values', () {
-      final progress = BookProgress(
+      const progress = BookProgress(
         name: '书名',
         author: '作者',
         durChapterIndex: 5,
@@ -510,22 +510,22 @@ void main() {
     });
 
     test('equality compares all fields', () {
-      final p1 = BookProgress(name: '书名', author: '作者', durChapterIndex: 5, durChapterPos: 100, durChapterTime: 200);
-      final p2 = BookProgress(name: '书名', author: '作者', durChapterIndex: 5, durChapterPos: 100, durChapterTime: 200);
-      final p3 = BookProgress(name: '书名', author: '作者', durChapterIndex: 6, durChapterPos: 100, durChapterTime: 200);
+      const p1 = BookProgress(name: '书名', author: '作者', durChapterIndex: 5, durChapterPos: 100, durChapterTime: 200);
+      const p2 = BookProgress(name: '书名', author: '作者', durChapterIndex: 5, durChapterPos: 100, durChapterTime: 200);
+      const p3 = BookProgress(name: '书名', author: '作者', durChapterIndex: 6, durChapterPos: 100, durChapterTime: 200);
       expect(p1 == p2, true);
       expect(p1 == p3, false);
     });
 
     test('copyWith', () {
-      final progress = BookProgress(name: '书名', author: '作者', durChapterIndex: 5, durChapterPos: 100, durChapterTime: 200);
+      const progress = BookProgress(name: '书名', author: '作者', durChapterIndex: 5, durChapterPos: 100, durChapterTime: 200);
       final copied = progress.copyWith(durChapterIndex: 10);
       expect(copied.name, '书名');
       expect(copied.durChapterIndex, 10);
     });
 
     test('toString contains fields', () {
-      final progress = BookProgress(name: '书名', author: '作者', durChapterIndex: 5, durChapterPos: 100, durChapterTime: 200);
+      const progress = BookProgress(name: '书名', author: '作者', durChapterIndex: 5, durChapterPos: 100, durChapterTime: 200);
       final str = progress.toString();
       expect(str, contains('书名'));
       expect(str, contains('5'));
@@ -534,22 +534,22 @@ void main() {
 
   group('BookChapterReview', () {
     test('default values', () {
-      final review = BookChapterReview();
+      const review = BookChapterReview();
       expect(review.bookId, 0);
       expect(review.chapterId, 0);
       expect(review.summaryUrl, '');
     });
 
     test('equality compares all fields', () {
-      final r1 = BookChapterReview(bookId: 1, chapterId: 2, summaryUrl: 'url');
-      final r2 = BookChapterReview(bookId: 1, chapterId: 2, summaryUrl: 'url');
-      final r3 = BookChapterReview(bookId: 1, chapterId: 3, summaryUrl: 'url');
+      const r1 = BookChapterReview(bookId: 1, chapterId: 2, summaryUrl: 'url');
+      const r2 = BookChapterReview(bookId: 1, chapterId: 2, summaryUrl: 'url');
+      const r3 = BookChapterReview(bookId: 1, chapterId: 3, summaryUrl: 'url');
       expect(r1 == r2, true);
       expect(r1 == r3, false);
     });
 
     test('copyWith', () {
-      final review = BookChapterReview(bookId: 1, chapterId: 2);
+      const review = BookChapterReview(bookId: 1, chapterId: 2);
       final copied = review.copyWith(chapterId: 5);
       expect(copied.bookId, 1);
       expect(copied.chapterId, 5);

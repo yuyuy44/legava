@@ -1181,7 +1181,7 @@ class _ContentTextViewPainter extends CustomPainter {
 
   /// 绘制选择手柄（对应原项目 ic_cursor_left / ic_cursor_right）
   void _drawSelectionHandles(Canvas canvas) {
-    final handleRadius = ContentTextView.handleRadius;
+    const handleRadius = ContentTextView.handleRadius;
 
     // 绘制起始手柄（左侧，对应原项目 cursorLeft）
     if (startHandlePosition != null) {

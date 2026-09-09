@@ -385,7 +385,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                               state.selectedGroup.isEmpty
                                   ? 'all'.getString(context)
                                   : '(${state.selectedGroup})',
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 12,
                               ),
                             ),
@@ -474,7 +474,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                     ),
                   ),
                   if (state.isLoading)
-                    SizedBox(
+                    const SizedBox(
                       width: 16,
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
@@ -630,7 +630,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
             children: [
               // 全部书源（对应原项目 R.string.all_source）
               ListTile(
-                leading: Radio<String>(value: ''),
+                leading: const Radio<String>(value: ''),
                 title: Text('all_source'.getString(context)),
                 onTap: () {
                   Navigator.pop(context);

@@ -1610,7 +1610,7 @@ class AnalyzeUrl {
 
     try {
       final base64Str = match.group(2) ?? '';
-      final bytes = Base64Decoder().convert(base64Str);
+      final bytes = const Base64Decoder().convert(base64Str);
       return bytes;
     } catch (e) {
       LogUtils.e('解析 data URI 失败', tag: 'AnalyzeUrl', error: e);

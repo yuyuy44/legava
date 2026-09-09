@@ -691,7 +691,7 @@ ${AppI18n.t('problem_description_label')}
     }
 
     // 使用 Flutter 的 Clipboard API
-    Clipboard.setData(ClipboardData(text: wechatId));
+    Clipboard.setData(const ClipboardData(text: wechatId));
 
     if (context.mounted) {
       _showToast(

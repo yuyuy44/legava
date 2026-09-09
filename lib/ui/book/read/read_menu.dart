@@ -699,7 +699,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
 
     return Container(
       decoration: isEInkMode
-          ? BoxDecoration(
+          ? const BoxDecoration(
               color: Colors.white,
               border: Border(bottom: BorderSide(color: Colors.black, width: 1)),
             )
@@ -1103,7 +1103,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
     // 对应原项目 ll_bottom_bg，仅此区域有背景色，无 padding（原项目 ll_bottom_bg 无垂直 padding）
     return Container(
       decoration: isEInkMode
-          ? BoxDecoration(
+          ? const BoxDecoration(
               color: Colors.white,
               border: Border(top: BorderSide(color: Colors.black, width: 1)),
             )

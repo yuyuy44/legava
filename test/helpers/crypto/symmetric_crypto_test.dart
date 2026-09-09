@@ -19,7 +19,7 @@ void main() {
       ]); // 8 bytes for DES
       final crypto = SymmetricCrypto('DES/CBC/PKCS7', key);
 
-      final plaintext = 'Hello, DES!';
+      const plaintext = 'Hello, DES!';
       final encrypted = crypto.encrypt(plaintext);
       final decrypted = crypto.decrypt(encrypted);
 
@@ -40,7 +40,7 @@ void main() {
       final crypto = SymmetricCrypto('DES/ECB/NoPadding', key);
 
       // NoPadding requires data to be multiple of block size (8 bytes)
-      final plaintext = '12345678'; // Exactly 8 bytes
+      const plaintext = '12345678'; // Exactly 8 bytes
       final encrypted = crypto.encrypt(plaintext);
       final decrypted = crypto.decrypt(encrypted);
 
@@ -51,7 +51,7 @@ void main() {
       final key = Uint8List.fromList([1, 2, 3, 4, 5, 6, 7, 8]);
       final crypto = SymmetricCrypto('DES/CBC/PKCS7', key);
 
-      final plaintext = 'Test Base64';
+      const plaintext = 'Test Base64';
       final encryptedBase64 = crypto.encryptBase64(plaintext);
       final decrypted = crypto.decrypt(encryptedBase64);
 
@@ -62,7 +62,7 @@ void main() {
       final key = Uint8List.fromList([1, 2, 3, 4, 5, 6, 7, 8]);
       final crypto = SymmetricCrypto('DES/CBC/PKCS7', key);
 
-      final plaintext = 'Test Hex';
+      const plaintext = 'Test Hex';
       final encryptedHex = crypto.encryptHex(plaintext);
       final decrypted = crypto.decrypt(encryptedHex);
 
@@ -101,7 +101,7 @@ void main() {
       ]); // 24 bytes for 3DES
       final crypto = SymmetricCrypto('DESede/CBC/PKCS7', key);
 
-      final plaintext = 'Hello, 3DES!';
+      const plaintext = 'Hello, 3DES!';
       final encrypted = crypto.encrypt(plaintext);
       final decrypted = crypto.decrypt(encrypted);
 
@@ -129,7 +129,7 @@ void main() {
       ]); // 16 bytes for 3DES
       final crypto = SymmetricCrypto('DESede/ECB/PKCS7', key);
 
-      final plaintext = 'Test 3DES ECB';
+      const plaintext = 'Test 3DES ECB';
       final encrypted = crypto.encrypt(plaintext);
       final decrypted = crypto.decrypt(encrypted);
 
@@ -165,7 +165,7 @@ void main() {
       ]);
       final crypto = SymmetricCrypto('DESede/CBC/PKCS7', key);
 
-      final plaintext = 'Test 3DES Base64';
+      const plaintext = 'Test 3DES Base64';
       final encryptedBase64 = crypto.encryptBase64(plaintext);
       final decrypted = crypto.decrypt(encryptedBase64);
 
@@ -201,7 +201,7 @@ void main() {
       ]);
       final crypto = SymmetricCrypto('DESede/CBC/PKCS7', key);
 
-      final plaintext = 'Test 3DES Hex';
+      const plaintext = 'Test 3DES Hex';
       final encryptedHex = crypto.encryptHex(plaintext);
       final decrypted = crypto.decrypt(encryptedHex);
 
@@ -231,7 +231,7 @@ void main() {
       ]); // 16 bytes for AES
       final crypto = SymmetricCrypto('AES/CBC/PKCS7', key);
 
-      final plaintext = 'Hello, AES!';
+      const plaintext = 'Hello, AES!';
       final encrypted = crypto.encrypt(plaintext);
       final decrypted = crypto.decrypt(encrypted);
 

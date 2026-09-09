@@ -200,7 +200,7 @@ class TextChapterLayout {
 
       // 完成最后一页
       final textPage = pendingTextPage;
-      final endPadding = 20.0;
+      const endPadding = 20.0;
       final durYPadding = durY + endPadding;
       if (textPage.height < durYPadding) {
         textPage.height = durYPadding;

@@ -33,7 +33,7 @@ void main() {
         index: 0,
       );
 
-      final content = '这是测试内容';
+      const content = '这是测试内容';
 
       // 保存文本
       await BookHelp.saveText(book, chapter, content);
@@ -216,7 +216,7 @@ void main() {
       // 原项目 AppPattern.imgPattern 要求 src 值必须被引号包裹（['"]），
       // 因此无引号的 src 不会被匹配，这与原 Android 项目行为一致。
       // 这里同时验证无引号场景不会产生误匹配。
-      final content = '''
+      const content = '''
         <p>这是一段文字</p>
         <img src="https://example.com/image1.jpg" />
         <p>更多文字</p>
@@ -252,7 +252,7 @@ void main() {
         index: 0,
       );
 
-      final content = '<p>只有文字，没有图片</p>';
+      const content = '<p>只有文字，没有图片</p>';
 
       final imageUrls = BookHelp.extractImageUrls(chapter, content);
 

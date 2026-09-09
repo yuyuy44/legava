@@ -208,7 +208,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   late final ReadRecordDao _readRecordDao; // 阅读记录DAO
   final CacheBookNotifier _cacheBookNotifier = CacheBookNotifier();
 
-  ReadBookNotifier() : super(ReadBookState()) {
+  ReadBookNotifier() : super(const ReadBookState()) {
     _bookDao = appDb.bookDao;
     _chapterDao = appDb.bookChapterDao;
     _readRecordDao = appDb.readRecordDao;

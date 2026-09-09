@@ -244,8 +244,8 @@ class _MainActivityState extends ConsumerState<MainActivity>
           child: AlertDialog(
             content: Row(
               children: [
-                CircularProgressIndicator(),
-                SizedBox(width: 16),
+                const CircularProgressIndicator(),
+                const SizedBox(width: 16),
                 Text(AppI18n.t('reading')),
               ],
             ),

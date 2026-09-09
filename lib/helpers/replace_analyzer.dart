@@ -76,7 +76,7 @@ class ReplaceAnalyzer {
       rule.pattern = JsonExtensions.getString(parsed, 'regex');
       
       if (rule.pattern.isEmpty) {
-        throw NoStackTraceException('格式不对：pattern 不能为空');
+        throw const NoStackTraceException('格式不对：pattern 不能为空');
       }
       
       rule.name = JsonExtensions.getString(parsed, 'replaceSummary');

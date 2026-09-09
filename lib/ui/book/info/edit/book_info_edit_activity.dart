@@ -35,6 +35,24 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
   int _selectedType = 0; // 0=text, 1=audio, 2=image
   bool _initialized = false;
 
+  /// 表单初始值快照，用于判断是否有未保存改动
+  String? _initialName;
+  String? _initialAuthor;
+  String? _initialCoverUrl;
+  String? _initialIntro;
+  int? _initialType;
+
+  /// 是否存在未保存的改动
+  bool get _hasChanges {
+    // 书籍尚未加载完成时无从比较，视为无改动
+    if (_initialName == null) return false;
+    return _nameController.text != _initialName ||
+        _authorController.text != _initialAuthor ||
+        _coverUrlController.text != _initialCoverUrl ||
+        _introController.text != _initialIntro ||
+        _selectedType != _initialType;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -63,24 +81,34 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
       _initialized = true;
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('book_info_edit'.getString(context)),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.save),
-            tooltip: 'action_save'.getString(context),
-            onPressed: state.isLoading ? null : _saveData,
-          ),
-        ],
+    return PopScope(
+      // 有未保存改动时先拦截返回，交由确认对话框决定，
+      // 避免用户改了书名/简介后误触返回键直接丢失编辑内容。
+      canPop: !_hasChanges,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          _showExitConfirmDialog();
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('book_info_edit'.getString(context)),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.save),
+              tooltip: 'action_save'.getString(context),
+              onPressed: state.isLoading ? null : _saveData,
+            ),
+          ],
+        ),
+        body: state.isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : state.error != null
+            ? Center(child: Text(AppI18n.tFormat('error_arg', [state.error])))
+            : state.book == null
+            ? Center(child: Text('book_not_found'.getString(context)))
+            : _buildForm(state.book!),
       ),
-      body: state.isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : state.error != null
-          ? Center(child: Text(AppI18n.tFormat('error_arg', [state.error])))
-          : state.book == null
-          ? Center(child: Text('book_not_found'.getString(context)))
-          : _buildForm(state.book!),
     );
   }
 
@@ -98,6 +126,40 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
       _selectedType = 1;
     } else {
       _selectedType = 0;
+    }
+
+    // 记录初始值，供返回时判断是否有未保存改动
+    _initialName = _nameController.text;
+    _initialAuthor = _authorController.text;
+    _initialCoverUrl = _coverUrlController.text;
+    _initialIntro = _introController.text;
+    _initialType = _selectedType;
+  }
+
+  /// 有未保存改动时返回键的确认（与书源编辑页行为一致）
+  Future<void> _showExitConfirmDialog() async {
+    final shouldExit = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(AppI18n.t('exit')),
+        content: Text(AppI18n.t('exit_no_save')),
+        actions: [
+          // "否" - 退出页面
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(AppI18n.t('no')),
+          ),
+          // "是" - 留下继续编辑
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(AppI18n.t('yes')),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldExit == true && mounted) {
+      Navigator.of(context).pop();
     }
   }
 
@@ -192,14 +254,20 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
                   ),
                   DropdownButton<int>(
                     value: _selectedType,
-                    underline: Container(
-                      height: 1,
-                      color: Colors.grey,
-                    ),
+                    underline: Container(height: 1, color: Colors.grey),
                     items: [
-                      DropdownMenuItem(value: 0, child: Text('text_type'.getString(context))),
-                      DropdownMenuItem(value: 1, child: Text('audio'.getString(context))),
-                      DropdownMenuItem(value: 2, child: Text('image_type'.getString(context))),
+                      DropdownMenuItem(
+                        value: 0,
+                        child: Text('text_type'.getString(context)),
+                      ),
+                      DropdownMenuItem(
+                        value: 1,
+                        child: Text('audio'.getString(context)),
+                      ),
+                      DropdownMenuItem(
+                        value: 2,
+                        child: Text('image_type'.getString(context)),
+                      ),
                     ],
                     onChanged: (value) {
                       if (value != null) {
@@ -367,9 +435,9 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
       ).showSnackBar(SnackBar(content: Text(AppI18n.t('save_success'))));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('save_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('save_failed_arg', [e]))),
+      );
     }
   }
 
@@ -430,14 +498,16 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
       });
 
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.t('cover_image_selected'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.t('cover_image_selected'))),
+      );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('select_image_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.tFormat('select_image_failed_arg', [e])),
+        ),
+      );
     }
   }
 }

@@ -82,10 +82,10 @@ class CoverPageDelegate extends HorizontalPageDelegate {
     canvas.translate(dx, 0);
 
     // 复用 _shadowPaint，仅更新 shader（避免每帧创建新 Paint）
-    _shadowPaint.shader = LinearGradient(
+    _shadowPaint.shader = const LinearGradient(
       begin: Alignment.centerLeft,
       end: Alignment.centerRight,
-      colors: [const Color(0x66111111), const Color(0x00000000)],
+      colors: [Color(0x66111111), Color(0x00000000)],
     ).createShader(Rect.fromLTWH(0, 0, 30, viewHeight.toDouble()));
 
     canvas.drawRect(

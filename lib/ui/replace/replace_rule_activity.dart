@@ -136,8 +136,8 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'group_manage',
                 child: Row(
                   children: [
-                    Icon(Icons.settings),
-                    SizedBox(width: 8),
+                    const Icon(Icons.settings),
+                    const SizedBox(width: 8),
                     Text('group_manage'.getString(context)),
                   ],
                 ),
@@ -147,8 +147,8 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'group_null',
                 child: Row(
                   children: [
-                    Icon(Icons.folder_off),
-                    SizedBox(width: 8),
+                    const Icon(Icons.folder_off),
+                    const SizedBox(width: 8),
                     Text('no_group'.getString(context)),
                   ],
                 ),
@@ -245,8 +245,8 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'enable_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.check_circle),
-                    SizedBox(width: 8),
+                    const Icon(Icons.check_circle),
+                    const SizedBox(width: 8),
                     Text('enable_selected'.getString(context)),
                   ],
                 ),
@@ -256,8 +256,8 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'disable_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.block),
-                    SizedBox(width: 8),
+                    const Icon(Icons.block),
+                    const SizedBox(width: 8),
                     Text('disable_selected'.getString(context)),
                   ],
                 ),
@@ -267,8 +267,8 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'top_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.vertical_align_top),
-                    SizedBox(width: 8),
+                    const Icon(Icons.vertical_align_top),
+                    const SizedBox(width: 8),
                     Text('top_selected'.getString(context)),
                   ],
                 ),
@@ -278,8 +278,8 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'bottom_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.vertical_align_bottom),
-                    SizedBox(width: 8),
+                    const Icon(Icons.vertical_align_bottom),
+                    const SizedBox(width: 8),
                     Text('bottom_selected'.getString(context)),
                   ],
                 ),
@@ -289,8 +289,8 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'export_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.file_upload),
-                    SizedBox(width: 8),
+                    const Icon(Icons.file_upload),
+                    const SizedBox(width: 8),
                     Text('export_selected'.getString(context)),
                   ],
                 ),
@@ -300,8 +300,8 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'del_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.delete),
-                    SizedBox(width: 8),
+                    const Icon(Icons.delete),
+                    const SizedBox(width: 8),
                     Text('delete_selected'.getString(context)),
                   ],
                 ),
@@ -604,7 +604,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
     try {
       // 生成 JSON 数据（对应原项目 GSON.toJson(adapter.selection)）
       final jsonList = _selected.map((rule) => rule.toJson()).toList();
-      final jsonStr = JsonEncoder.withIndent('  ').convert(jsonList);
+      final jsonStr = const JsonEncoder.withIndent('  ').convert(jsonList);
 
       // 使用 file_selector 选择保存位置（对应原项目 exportResult.launch）
       const fileName = 'exportReplaceRule.json';

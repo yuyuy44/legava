@@ -42,7 +42,7 @@ void main() {
       test('returns Future that completes after task finishes', () async {
         var completed = false;
         final future = executor.execute(() async {
-          await Future<void>.delayed(Duration(milliseconds: 10));
+          await Future<void>.delayed(const Duration(milliseconds: 10));
         });
         // Before awaiting, the task may or may not have completed
         await future;
@@ -213,15 +213,15 @@ void main() {
 
         // Submit all at once, they should still execute in order
         final f1 = executor.execute(() async {
-          await Future<void>.delayed(Duration(milliseconds: 30));
+          await Future<void>.delayed(const Duration(milliseconds: 30));
           order.add(1);
         });
         final f2 = executor.execute(() async {
-          await Future<void>.delayed(Duration(milliseconds: 20));
+          await Future<void>.delayed(const Duration(milliseconds: 20));
           order.add(2);
         });
         final f3 = executor.execute(() async {
-          await Future<void>.delayed(Duration(milliseconds: 10));
+          await Future<void>.delayed(const Duration(milliseconds: 10));
           order.add(3);
         });
 

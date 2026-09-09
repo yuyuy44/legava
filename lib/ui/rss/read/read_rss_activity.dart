@@ -24,12 +24,12 @@ import 'package:legava_flutter/ui/login/source_login_activity.dart';
 import 'package:legava_flutter/ui/rss/favorites/rss_favorites_dialog.dart';
 import 'package:legava_flutter/ui/rss/read/read_rss_view_model.dart';
 import 'package:legava_flutter/ui/rss/read/visible_web_view.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/network_utils.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava_flutter/helpers/webview_env.dart';
-
 /// RSS 阅读主页面
 class ReadRssActivity extends ConsumerStatefulWidget {
   final String origin;
@@ -297,14 +297,16 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                         // 对齐原项目 ContextExtensions.kt:354:
                         //   toastOnUi(e.localizedMessage ?: "open url error")
                         messenger.showSnackBar(
-                          const SnackBar(content: Text('open url error')),
+                          SnackBar(
+                            content: Text(AppI18n.t('open_url_error')),
+                          ),
                         );
                       }
                     } else {
                       if (!mounted) return;
                       // 对齐原项目 ReadRssActivity.kt:184: toastOnUi("url null")
                       messenger.showSnackBar(
-                        const SnackBar(content: Text('url null')),
+                        SnackBar(content: Text(AppI18n.t('url_is_empty'))),
                       );
                     }
                     break;

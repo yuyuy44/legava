@@ -70,7 +70,7 @@ void main() {
 
   group('AnalyzeByXPath Tests', () {
     test('Parse HTML and extract text', () {
-      final html = '''
+      const html = '''
         <div class="books">
           <h2 class="title">三体</h2>
           <span class="author">刘慈欣</span>
@@ -84,7 +84,7 @@ void main() {
     });
 
     test('Extract multiple texts', () {
-      final html = '''
+      const html = '''
         <ul>
           <li class="item">Item 1</li>
           <li class="item">Item 2</li>
@@ -102,7 +102,7 @@ void main() {
     });
 
     test('Combined rules with &&', () {
-      final html = '''
+      const html = '''
         <div>
           <h1>Title</h1>
           <p>Description</p>
@@ -121,7 +121,7 @@ void main() {
 
   group('AnalyzeByJSonPath Tests', () {
     test('Parse JSON and extract field', () {
-      final json = '''
+      const json = '''
         {
           "book": {
             "title": "三体",
@@ -137,7 +137,7 @@ void main() {
     });
 
     test('Extract array elements', () {
-      final json = '''
+      const json = '''
         {
           "books": [
             {"title": "三体"},
@@ -157,7 +157,7 @@ void main() {
     });
 
     test('Get object', () {
-      final json = '''
+      const json = '''
         {
           "book": {
             "title": "三体",
@@ -176,7 +176,7 @@ void main() {
 
   group('AnalyzeByJSoup Tests', () {
     test('CSS selector - extract text', () {
-      final html = '''
+      const html = '''
         <div class="books">
           <h2 class="title">三体</h2>
         </div>
@@ -189,7 +189,7 @@ void main() {
     });
 
     test('CSS selector - extract attribute', () {
-      final html = '''
+      const html = '''
         <a href="/book/123" class="link">详情</a>
       ''';
 
@@ -200,7 +200,7 @@ void main() {
     });
 
     test('CSS selector - extract HTML', () {
-      final html = '''
+      const html = '''
         <div class="content">
           <p>Paragraph 1</p>
           <p>Paragraph 2</p>
@@ -215,7 +215,7 @@ void main() {
     });
 
     test('Combined rules with &&', () {
-      final html = '''
+      const html = '''
         <div>
           <h1>Title</h1>
           <span class="author">Author</span>
@@ -280,7 +280,7 @@ void main() {
   group('Integration Tests', () {
     test('Complete book source parsing flow', () async {
       // Simulate a complete parsing flow
-      final searchJson = '''
+      const searchJson = '''
         {
           "books": [
             {"id": "1", "title": "三体", "author": "刘慈欣"},
@@ -299,7 +299,7 @@ void main() {
       expect(titles[0], '三体');
 
       // Simulate detail page HTML
-      final detailHtml = '''
+      const detailHtml = '''
         <div class="book-detail">
           <h1 class="title">三体</h1>
           <span class="author">刘慈欣</span>

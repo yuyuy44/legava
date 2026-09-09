@@ -641,7 +641,7 @@ class HttpReadAloudService extends BaseReadAloudController {
     final audioFile = await _getSpeakFile(fileName);
     // 对应原项目 R.raw.silent_sound
     // 使用标准的静音 MP3 数据
-    final silentMp3Base64 =
+    const silentMp3Base64 =
         'SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2LjEwMAAAAAAAAAAAAAAA//tQxAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABMYXZjNTguMTM0LjEwMAAAAAAAAAAAAAAA//sQxAADwAABpAAAAAAAAASW5mbwAAAA8AAAAEAAABIADAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDV1dXV1dXV1dXV1dXV1dXV1dXV1dXV6urq6urq6urq6urq6urq6urq6urq6v//////////////////////////////////8AAAAATGF2YzU4LjEzNA==';
     final silentMp3Bytes = base64Decode(silentMp3Base64);
     await audioFile.writeAsBytes(silentMp3Bytes, flush: true);

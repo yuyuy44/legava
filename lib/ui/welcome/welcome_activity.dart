@@ -172,7 +172,7 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                     // 左侧竖线装饰（对应原项目 vw_title_line: 6dp宽，accent颜色）
                     Container(
                       width: 6,
-                      constraints: BoxConstraints(
+                      constraints: const BoxConstraints(
                         // 与标题文字高度对齐（49sp * 2行 + 行间距）
                         minHeight: 49 * 2.2,
                       ),

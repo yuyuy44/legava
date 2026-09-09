@@ -200,7 +200,7 @@ void main() {
       });
 
       test('preserves img tags in output', () {
-        final html = '<p>Hello</p><img src="https://example.com/img.jpg"/>';
+        const html = '<p>Hello</p><img src="https://example.com/img.jpg"/>';
         final result = HtmlFormatter.formatKeepImg(html);
         expect(result, contains('<img'));
         expect(result, contains('src='));
@@ -208,7 +208,7 @@ void main() {
       });
 
       test('removes script and style tags but keeps img', () {
-        final html =
+        const html =
             '<style>.x{}</style><p>Text</p><img src="https://example.com/pic.png"/><script>alert(1)</script>';
         final result = HtmlFormatter.formatKeepImg(html);
         expect(result, contains('Text'));
@@ -220,7 +220,7 @@ void main() {
       });
 
       test('resolves relative img URL with redirectUrl', () {
-        final html = '<img src="/images/photo.jpg"/>';
+        const html = '<img src="/images/photo.jpg"/>';
         final result = HtmlFormatter.formatKeepImg(
           html,
           redirectUrl: 'https://example.com/page',
@@ -229,13 +229,13 @@ void main() {
       });
 
       test('keeps absolute img URL unchanged', () {
-        final html = '<img src="https://cdn.example.com/img.png"/>';
+        const html = '<img src="https://cdn.example.com/img.png"/>';
         final result = HtmlFormatter.formatKeepImg(html);
         expect(result, contains('https://cdn.example.com/img.png'));
       });
 
       test('handles protocol-relative img URL', () {
-        final html = '<img src="//cdn.example.com/img.png"/>';
+        const html = '<img src="//cdn.example.com/img.png"/>';
         final result = HtmlFormatter.formatKeepImg(
           html,
           redirectUrl: 'https://example.com/page',
@@ -244,19 +244,19 @@ void main() {
       });
 
       test('handles img with single-quoted src', () {
-        final html = "<img src='https://example.com/img.jpg'>";
+        const html = "<img src='https://example.com/img.jpg'>";
         final result = HtmlFormatter.formatKeepImg(html);
         expect(result, contains('https://example.com/img.jpg'));
       });
 
       test('handles img with unquoted src', () {
-        final html = '<img src=https://example.com/img.jpg>';
+        const html = '<img src=https://example.com/img.jpg>';
         final result = HtmlFormatter.formatKeepImg(html);
         expect(result, contains('https://example.com/img.jpg'));
       });
 
       test('handles multiple img tags', () {
-        final html =
+        const html =
             '<img src="https://a.com/1.jpg"/><p>text</p><img src="https://b.com/2.png"/>';
         final result = HtmlFormatter.formatKeepImg(html);
         expect(result, contains('https://a.com/1.jpg'));
@@ -266,14 +266,14 @@ void main() {
 
       test('handles img with param pattern (comma + curly brace)', () {
         // The regex extracts src up to the comma, then appends the param after
-        final html = '<img src="https://example.com/img.jpg,{"width":200}">';
+        const html = '<img src="https://example.com/img.jpg,{"width":200}">';
         final result = HtmlFormatter.formatKeepImg(html);
         // The URL part should be extracted and resolved
         expect(result, contains('https://example.com/img.jpg'));
       });
 
       test('handles Chinese content with img', () {
-        final html = '<p>你好世界</p><img src="https://example.com/图片.jpg"/>';
+        const html = '<p>你好世界</p><img src="https://example.com/图片.jpg"/>';
         final result = HtmlFormatter.formatKeepImg(html);
         expect(result, contains('你好世界'));
         expect(result, contains('<img'));
@@ -348,7 +348,7 @@ void main() {
       });
 
       test('formatKeepImg handles HTML with no img tags', () {
-        final html = '<p>Hello</p><div>World</div>';
+        const html = '<p>Hello</p><div>World</div>';
         final result = HtmlFormatter.formatKeepImg(html);
         expect(result, contains('Hello'));
         expect(result, contains('World'));
@@ -356,7 +356,7 @@ void main() {
       });
 
       test('formatKeepImg handles img tag with no src', () {
-        final html = '<img alt="no source">';
+        const html = '<img alt="no source">';
         final result = HtmlFormatter.formatKeepImg(html);
         // Should not crash; img without src is preserved as-is by _formatNotImg
         expect(result, isNotNull);

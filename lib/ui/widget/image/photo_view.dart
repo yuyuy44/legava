@@ -66,7 +66,7 @@ class PhotoView extends StatelessWidget {
       loadStateChanged: (state) {
         switch (state.extendedImageLoadState) {
           case LoadState.loading:
-            return Center(child: CircularProgressIndicator());
+            return const Center(child: CircularProgressIndicator());
           case LoadState.completed:
             return state.completedWidget;
           case LoadState.failed:

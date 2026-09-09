@@ -145,6 +145,18 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           onTap: () => _showUserAgentDialog(),
         ),
 
+        // 允许不安全的 HTTPS（对应原项目 unsafeTrustManager）
+        SwitchListTile(
+          title: Text('allow_insecure_https'.getString(context)),
+          subtitle: Text('allow_insecure_https_summary'.getString(context)),
+          value: AppConfig.instance.allowInsecureHttps,
+          onChanged: (value) {
+            setState(() {
+              AppConfig.instance.allowInsecureHttps = value;
+            });
+          },
+        ),
+
         // Web服务唤醒锁（对应原项目 XML Line 71-75）
         SwitchListTile(
           title: Text('web_service_wake_lock'.getString(context)),

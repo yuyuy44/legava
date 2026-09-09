@@ -50,18 +50,17 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
   /// 若父级提供了 updateTimeTick，则用 ValueListenableBuilder 局部重建，
   /// 避免每 30 秒触发整页 setState；否则退化为静态 Text。
   Widget _buildLastUpdateTime(int timestamp) {
-    final text = Text(
-      _formatTime(timestamp),
-      style: const TextStyle(fontSize: 13, color: Colors.grey),
+    // 使用主题次要文本色：固定的 Colors.grey 在深色模式下与背景对比度过低
+    final style = TextStyle(
+      fontSize: 13,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
+    final text = Text(_formatTime(timestamp), style: style);
     final tick = widget.updateTimeTick;
     if (tick == null) return text;
     return ValueListenableBuilder<int>(
       valueListenable: tick,
-      builder: (context, _, _) => Text(
-        _formatTime(timestamp),
-        style: const TextStyle(fontSize: 13, color: Colors.grey),
-      ),
+      builder: (context, _, _) => Text(_formatTime(timestamp), style: style),
     );
   }
 
@@ -83,12 +82,7 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
       onLongPress: () => widget.callback.longClickBook(book),
       child: Container(
         // 对应原项目：封面 marginStart=16dp, marginTop=16dp, marginBottom=12dp
-        padding: const EdgeInsets.only(
-          left: 16,
-          top: 16,
-          right: 16,
-          bottom: 8,
-        ),
+        padding: const EdgeInsets.only(left: 16, top: 16, right: 16, bottom: 8),
         // 底部分隔线（对应原项目列表项之间的视觉分隔）
         decoration: BoxDecoration(
           border: Border(
@@ -181,7 +175,10 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                       // BadgeView 未读章节数（对应原项目 fl_has_new 中的 BadgeView，在书名右侧）
                       if (showUnread && book.unreadChapterNum > 0)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 3,
+                            vertical: 1,
+                          ),
                           decoration: BoxDecoration(
                             color: Theme.of(context).colorScheme.error,
                             borderRadius: BorderRadius.circular(8),
@@ -205,17 +202,27 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                     padding: const EdgeInsets.only(top: 2),
                     child: Row(
                       children: [
-                        const Icon(Icons.person_outline, size: 14, color: Colors.grey),
+                        Icon(
+                          Icons.person_outline,
+                          size: 14,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
                             book.author,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 13, color: Colors.grey),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
-                        if (showLastUpdateTime && book.latestChapterTime > 0) ...[
+                        if (showLastUpdateTime &&
+                            book.latestChapterTime > 0) ...[
                           const SizedBox(width: 8),
                           _buildLastUpdateTime(book.latestChapterTime),
                         ],
@@ -238,7 +245,9 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                   if (showWaitUpCount && book.lastCheckCount > 0)
                     _buildInfoRow(
                       Icons.update_outlined,
-                      AppI18n.tFormat('chapters_pending_update_arg', [book.lastCheckCount]),
+                      AppI18n.tFormat('chapters_pending_update_arg', [
+                        book.lastCheckCount,
+                      ]),
                       color: Theme.of(context).colorScheme.error,
                     ),
                 ],
@@ -252,18 +261,22 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
 
   /// 构建带图标的文字行（对应原项目每行前的 iv_author/iv_read/iv_last 图标）
   Widget _buildInfoRow(IconData icon, String text, {Color? color}) {
+    // 未指定颜色时用主题次要文本色，避免固定的 Colors.grey 在深色模式下
+    // 与背景对比度不足
+    final effectiveColor =
+        color ?? Theme.of(context).colorScheme.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.only(top: 2),
       child: Row(
         children: [
-          Icon(icon, size: 14, color: color ?? Colors.grey),
+          Icon(icon, size: 14, color: effectiveColor),
           const SizedBox(width: 4),
           Expanded(
             child: Text(
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13, color: color ?? Colors.grey),
+              style: TextStyle(fontSize: 13, color: effectiveColor),
             ),
           ),
         ],

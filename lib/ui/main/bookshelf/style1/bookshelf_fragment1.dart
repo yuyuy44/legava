@@ -275,7 +275,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   await bookshelfVm.exportBookshelf(bookList, (filePath) async {
                     final messenger = ScaffoldMessenger.of(context);
                     try {
-                      final suggestedName = 'bookshelf.json';
+                      const suggestedName = 'bookshelf.json';
                       final location = await getSaveLocation(
                         suggestedName: suggestedName,
                         acceptedTypeGroups: [
@@ -319,7 +319,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 value: 'update_toc',
                 child: Row(
                   children: [
-                    Icon(Icons.refresh, color: _menuIconColor),
+                    const Icon(Icons.refresh, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('update_toc'.getString(context)),
                   ],
@@ -329,7 +329,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 value: 'add_local',
                 child: Row(
                   children: [
-                    Icon(Icons.add, color: _menuIconColor),
+                    const Icon(Icons.add, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('book_local'.getString(context)),
                   ],
@@ -339,7 +339,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 value: 'remote',
                 child: Row(
                   children: [
-                    Icon(Icons.add, color: _menuIconColor),
+                    const Icon(Icons.add, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('remote_book'.getString(context)),
                   ],
@@ -349,7 +349,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 value: 'add_url',
                 child: Row(
                   children: [
-                    Icon(Icons.add_link, color: _menuIconColor),
+                    const Icon(Icons.add_link, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('add_url'.getString(context)),
                   ],
@@ -359,7 +359,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 value: 'manage',
                 child: Row(
                   children: [
-                    Icon(Icons.sort, color: _menuIconColor),
+                    const Icon(Icons.sort, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('bookshelf_management'.getString(context)),
                   ],
@@ -369,7 +369,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 value: 'download',
                 child: Row(
                   children: [
-                    Icon(Icons.download, color: _menuIconColor),
+                    const Icon(Icons.download, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('cache_export'.getString(context)),
                   ],
@@ -379,7 +379,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 value: 'group_manage',
                 child: Row(
                   children: [
-                    Icon(Icons.groups, color: _menuIconColor),
+                    const Icon(Icons.groups, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('group_manage'.getString(context)),
                   ],
@@ -389,7 +389,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 value: 'layout',
                 child: Row(
                   children: [
-                    Icon(Icons.view_quilt, color: _menuIconColor),
+                    const Icon(Icons.view_quilt, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('bookshelf_layout'.getString(context)),
                   ],
@@ -399,7 +399,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 value: 'export',
                 child: Row(
                   children: [
-                    Icon(Icons.upload, color: _menuIconColor),
+                    const Icon(Icons.upload, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('export_bookshelf'.getString(context)),
                   ],
@@ -409,7 +409,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 value: 'import',
                 child: Row(
                   children: [
-                    Icon(Icons.file_download, color: _menuIconColor),
+                    const Icon(Icons.file_download, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('import_bookshelf'.getString(context)),
                   ],
@@ -419,7 +419,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 value: 'log',
                 child: Row(
                   children: [
-                    Icon(Icons.info_outline, color: _menuIconColor),
+                    const Icon(Icons.info_outline, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('log'.getString(context)),
                   ],

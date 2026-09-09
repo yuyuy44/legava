@@ -55,7 +55,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
   /// 目标 0 是精确值（minScrollExtent），单次 animateTo 即可平滑到达。
   void _scrollToTop() {
     if (!_scrollController.hasClients) return;
-    final target = 0.0;
+    const target = 0.0;
     _scrollController.animateTo(
       target,
       duration: Duration(

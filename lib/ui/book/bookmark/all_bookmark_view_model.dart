@@ -116,7 +116,7 @@ class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
 
       // 转换为 JSON
       final jsonList = bookmarks.map((b) => b.toJson()).toList();
-      final jsonString = JsonEncoder.withIndent('  ').convert(jsonList);
+      final jsonString = const JsonEncoder.withIndent('  ').convert(jsonList);
 
       // 写入文件
       final file = File(filePath);

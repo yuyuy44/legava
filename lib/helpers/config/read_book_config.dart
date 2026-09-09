@@ -1695,7 +1695,7 @@ class Config {
       }
     } catch (_) {
       // 解析失败，返回默认背景色（对应原项目 Line 729: 返回默认背景）
-      return BgDrawableInfo(color: 0xFFEEEEEE);
+      return const BgDrawableInfo(color: 0xFFEEEEEE);
     }
   }
 

@@ -234,7 +234,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(FilePickerIcon.getHome(), size: 20),
-                    const Text(' root'),
+                    Text(' ${AppI18n.t('root_dir')}'),
                     const Icon(Icons.chevron_right, size: 16),
                   ],
                 ),

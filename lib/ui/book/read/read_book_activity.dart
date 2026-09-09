@@ -2549,7 +2549,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('url_copied'.getString(context)),
-        duration: Duration(seconds: 1),
+        duration: const Duration(seconds: 1),
       ),
     );
   }
@@ -2900,7 +2900,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(AppI18n.t('progress_covered')),
-          duration: Duration(seconds: 1),
+          duration: const Duration(seconds: 1),
         ),
       );
     }

@@ -283,7 +283,7 @@ void main() {
 
   group('String Extensions - Edge Cases', () {
     test('Null safety for all methods', () {
-      final nullStr = null as String?;
+      const nullStr = null as String?;
       
       expect(nullStr.safeTrim(), isNull);
       expect(nullStr.isAbsUrl(), isFalse);

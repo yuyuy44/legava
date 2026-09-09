@@ -796,7 +796,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                     // 启动文件选择器（对应原项目 Line 255-258）
                     final selectedPath = await showDialog<String>(
                       context: dialogContext,
-                      builder: (pickerContext) => FilePickerDialog(
+                      builder: (pickerContext) => const FilePickerDialog(
                         mode: HandleFileContract.file, // 文件模式
                         allowExtensions: ['txt', 'json'], // 允许的文件扩展名
                       ),

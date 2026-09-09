@@ -183,7 +183,7 @@ class StringUtils {
 
     try {
       final bytes = utf8.encode(str);
-      final compressed = archive.GZipEncoder().encode(bytes);
+      final compressed = const archive.GZipEncoder().encode(bytes);
       return base64.encode(compressed);
     } catch (e) {
       return null;
@@ -194,7 +194,7 @@ class StringUtils {
   static String? gzipUncompress(String str) {
     try {
       final compressed = base64.decode(str);
-      final bytes = archive.GZipDecoder().decodeBytes(compressed);
+      final bytes = const archive.GZipDecoder().decodeBytes(compressed);
       return utf8.decode(bytes);
     } catch (e) {
       return null;

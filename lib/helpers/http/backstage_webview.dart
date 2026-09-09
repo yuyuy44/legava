@@ -437,7 +437,7 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
   ///
   /// 对应原项目: withTimeout(60000L)
   void _setupTimeout() {
-    _timeoutTimer = Timer(Duration(milliseconds: BackstageWebView.timeout), () {
+    _timeoutTimer = Timer(const Duration(milliseconds: BackstageWebView.timeout), () {
       if (!_isCompleted) {
         _isCompleted = true;
         widget.webView._destroy();
@@ -610,7 +610,7 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
           retryCount++;
           // 对应原项目: mHandler.postDelayed(this@EvalJsRunnable, 1000)
           _jsEvalTimer?.cancel();
-          _jsEvalTimer = Timer(Duration(milliseconds: 1000), tryExecute);
+          _jsEvalTimer = Timer(const Duration(milliseconds: 1000), tryExecute);
         } catch (e) {
           widget.webView._callback?.onError(e);
           widget.webView._destroy();

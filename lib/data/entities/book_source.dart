@@ -273,7 +273,7 @@ class BookSource with JsExtensions, BaseSource {
 
   /// 获取目录规则
   TocRule getTocRule() {
-    return ruleToc ?? TocRule();
+    return ruleToc ?? const TocRule();
   }
 
   /// 获取内容规则

@@ -193,7 +193,7 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
 
   /// 选择并保存启动页背景图片（对应原项目 Line 194-211）
   Future<void> _pickAndSaveCover(bool isDayMode) async {
-    final typeGroup = XTypeGroup(
+    const typeGroup = XTypeGroup(
       label: 'Images',
       extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp'],
     );

@@ -5,7 +5,7 @@ import 'package:legava_flutter/models/analyze_rule/analyze_by_jsoup.dart';
 void main() {
   group('CSS Attribute Extraction Tests', () {
     test('Extract href attribute', () {
-      final html = '<a href="/page/1">链接</a>';
+      const html = '<a href="/page/1">链接</a>';
       final analyzer = AnalyzeByJSoup(html);
 
       // 需要传入 cssMode: true，因为 a@href 是 CSS 选择器+属性名格式
@@ -14,7 +14,7 @@ void main() {
     });
 
     test('Extract src attribute', () {
-      final html = '<img src="https://example.com/img.jpg" />';
+      const html = '<img src="https://example.com/img.jpg" />';
       final analyzer = AnalyzeByJSoup(html);
 
       final result = analyzer.getString('img@src', cssMode: true);
@@ -22,7 +22,7 @@ void main() {
     });
 
     test('Extract alt attribute', () {
-      final html = '<img src="test.jpg" alt="测试图片" />';
+      const html = '<img src="test.jpg" alt="测试图片" />';
       final analyzer = AnalyzeByJSoup(html);
 
       final result = analyzer.getString('img@alt', cssMode: true);
@@ -30,7 +30,7 @@ void main() {
     });
 
     test('Extract title attribute', () {
-      final html = '<div title="标题文本">内容</div>';
+      const html = '<div title="标题文本">内容</div>';
       final analyzer = AnalyzeByJSoup(html);
 
       final result = analyzer.getString('div@title', cssMode: true);
@@ -38,7 +38,7 @@ void main() {
     });
 
     test('Extract HTML content', () {
-      final html = '<div><p>段落</p></div>';
+      const html = '<div><p>段落</p></div>';
       final analyzer = AnalyzeByJSoup(html);
 
       final result = analyzer.getString('div@html', cssMode: true);
@@ -46,7 +46,7 @@ void main() {
     });
 
     test('Extract inner HTML', () {
-      final html = '<div><p>段落</p></div>';
+      const html = '<div><p>段落</p></div>';
       final analyzer = AnalyzeByJSoup(html);
 
       // innerHtml 属性在 _getResultLast 中没有专门处理（只有 html），
@@ -56,7 +56,7 @@ void main() {
     });
 
     test('Default to text extraction', () {
-      final html = '<div class="title">标题</div>';
+      const html = '<div class="title">标题</div>';
       final analyzer = AnalyzeByJSoup(html);
 
       // 不指定属性，默认提取文本，需要 cssMode: true
@@ -65,7 +65,7 @@ void main() {
     });
 
     test('Explicit text extraction', () {
-      final html = '<div class="title">标题</div>';
+      const html = '<div class="title">标题</div>';
       final analyzer = AnalyzeByJSoup(html);
 
       final result = analyzer.getString('.title@text', cssMode: true);
@@ -73,7 +73,7 @@ void main() {
     });
 
     test('Extract multiple hrefs', () {
-      final html = '''
+      const html = '''
         <a href="/link1">链接1</a>
         <a href="/link2">链接2</a>
         <a href="/link3">链接3</a>
@@ -85,7 +85,7 @@ void main() {
     });
 
     test('Custom attribute extraction', () {
-      final html = '<div data-id="12345">内容</div>';
+      const html = '<div data-id="12345">内容</div>';
       final analyzer = AnalyzeByJSoup(html);
 
       final result = analyzer.getString('div@data-id', cssMode: true);
@@ -93,7 +93,7 @@ void main() {
     });
 
     test('Attribute not found returns null', () {
-      final html = '<div>内容</div>';
+      const html = '<div>内容</div>';
       final analyzer = AnalyzeByJSoup(html);
 
       final result = analyzer.getString('div@nonexistent', cssMode: true);
@@ -101,7 +101,7 @@ void main() {
     });
 
     test('Complex selector with attribute', () {
-      final html = '''
+      const html = '''
         <div class="book-list">
           <a class="book-link" href="/book/1">书名1</a>
           <a class="book-link" href="/book/2">书名2</a>
@@ -114,7 +114,7 @@ void main() {
     });
 
     test('OwnText extraction (direct text only)', () {
-      final html = '<div>直接文本<span>子元素文本</span></div>';
+      const html = '<div>直接文本<span>子元素文本</span></div>';
       final analyzer = AnalyzeByJSoup(html);
 
       final result = analyzer.getString('div@owntext', cssMode: true);
@@ -122,7 +122,7 @@ void main() {
     });
 
     test('TextNodes extraction (all text nodes)', () {
-      final html = '<div>文本1<span>文本2</span>文本3</div>';
+      const html = '<div>文本1<span>文本2</span>文本3</div>';
       final analyzer = AnalyzeByJSoup(html);
 
       // textNodes 只提取直属文本节点，不包含子元素中的文本

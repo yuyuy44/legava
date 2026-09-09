@@ -176,7 +176,7 @@ class VideoPlayerHelper {
 
     final aspectRatio = controller.value.aspectRatio;
     // 假设高度为720，计算宽度
-    final height = 720;
+    const height = 720;
     final width = (height * aspectRatio).round();
 
     return {'width': width, 'height': height};

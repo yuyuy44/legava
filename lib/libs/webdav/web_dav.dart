@@ -87,7 +87,7 @@ class WebDav {
     final serverId = analyzeUrl.serverID;
 
     if (serverId == null) {
-      throw WebDavException('没有serverID');
+      throw const WebDavException('没有serverID');
     }
 
     // 获取 Authorization（对应原项目 Authorization(id)）
@@ -237,7 +237,7 @@ class WebDav {
     try {
       final file = File(localPath);
       if (!await file.exists()) {
-        throw WebDavException('文件不存在');
+        throw const WebDavException('文件不存在');
       }
 
       // 使用流式上传（writeFile），适合大文件且内存友好

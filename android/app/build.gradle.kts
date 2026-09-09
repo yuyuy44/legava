@@ -8,6 +8,9 @@ plugins {
 android {
     namespace = "io.legava.app"
     compileSdk = flutter.compileSdkVersion
+    // 沿用 Flutter 官方推荐的 NDK 版本。若本机未安装该版本，AGP 会通过
+    // sdkmanager 自动下载（需已接受 SDK 许可）；离线环境可改为
+    // `ndkVersion = "<本机已安装版本>"`。
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -30,19 +33,14 @@ android {
         versionName = flutter.versionName
     }
 
-    // 按 ABI 分包。
-    // 本项目通过 media_kit / pdfrx(PDFium) / sqlite3 / flutter_js 引入了大量 .so，
-    // 原生库是 APK 体积的主要来源；不打分包时每个用户都要下载全部架构的库。
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            include("armeabi-v7a", "arm64-v8a", "x86_64")
-            // 不额外产出包含全部架构的通用包（体积回到未分包水平）。
-            // 如需上架应用商店，可使用 flutter build appbundle 交给商店分发。
-            isUniversalApk = false
-        }
-    }
+    // 关于 ABI 分包：
+    // 不要在 gradle 里配置 splits.abi —— Flutter 会默认注入 ndk.abiFilters，
+    // 两者同时存在会直接报错
+    // ("Conflicting configuration ... in ndk abiFilters cannot be present
+    //  when splits abi filters are set")。
+    // 需要分包请使用官方参数：flutter build apk --split-per-abi
+    // 本项目通过 media_kit / pdfrx(PDFium) / sqlite3 / flutter_js 引入大量 .so，
+    // 原生库是体积主要来源，发布时建议加该参数。
 
     buildTypes {
         release {
