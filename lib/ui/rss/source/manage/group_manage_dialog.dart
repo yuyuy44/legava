@@ -71,7 +71,9 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
         title: Text('add_group'.getString(context)),
         content: TextField(
           controller: controller,
-          decoration: InputDecoration(hintText: 'group_name'.getString(context)),
+          decoration: InputDecoration(
+            hintText: 'group_name'.getString(context),
+          ),
           autofocus: true,
         ),
         actions: [
@@ -113,7 +115,9 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
         title: Text('group_edit'.getString(context)),
         content: TextField(
           controller: controller,
-          decoration: InputDecoration(hintText: 'group_name'.getString(context)),
+          decoration: InputDecoration(
+            hintText: 'group_name'.getString(context),
+          ),
           autofocus: true,
         ),
         actions: [
@@ -221,11 +225,9 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
             width: 32,
             height: 4,
             decoration: BoxDecoration(
-              color: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.color
-                  ?.withValues(alpha: 0.4),
+              color: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.color?.withValues(alpha: 0.4),
               borderRadius: BorderRadius.circular(2),
             ),
           ),

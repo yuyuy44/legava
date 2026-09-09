@@ -12,14 +12,14 @@ dependencies:
     sdk: flutter
 
   # ==================== 状态管理 ====================
-  flutter_riverpod: ^3.4.2 # Riverpod状态管理
-  riverpod_annotation: ^4.0.6 # Riverpod注解
+  flutter_riverpod: ^3.4.3 # Riverpod状态管理
+  riverpod_annotation: ^4.0.7 # Riverpod注解
   # 现状：69 个 provider 全部手写，注解尚未实际使用。
   # 保留理由：这是待推进的改造项（迁移后可获得 autoDispose 与更少的样板代码），
   # 属于「计划使用」而非「无用依赖」，不应按未引用清理。
 
   # ==================== 路由管理 ====================
-  go_router: ^17.5.0 # 声明式路由（支持 deep links）
+  go_router: ^18.0.1 # 声明式路由（支持 deep links）
 
   # ==================== 国际化 ====================
   flutter_localizations: # Flutter SDK 国际化支持（系统组件翻译）
@@ -28,7 +28,7 @@ dependencies:
 
   # ==================== 数据库 ====================
   # Drift - 类型安全的 SQLite ORM（跨平台支持更好）
-  drift: ^2.34.3 # 类型安全的数据库层
+  drift: ^2.34.4 # 类型安全的数据库层
   drift_flutter: ^0.3.1
   sqlite3_flutter_libs: ^0.6.0+eol # SQLite 原生库
   # 虽无 import 'package:sqlite3/...'，但 NativeDatabase 在桌面端依赖它的 FFI 绑定。
@@ -39,7 +39,7 @@ dependencies:
   # ==================== 网络请求 ====================
   shelf: ^1.4.2
   shelf_multipart: ^2.0.1 # multipart/form-data 支持（文件上传）
-  dio: ^5.11.0 # HTTP客户端
+  dio: ^5.11.1 # HTTP客户端
   http: ^1.6.0 # HTTP基础库（兼容旧代码）
   cookie_jar: ^4.0.9 # Cookie管理（helpers/http/cookie_jar_wrapper.dart 使用）
   socks5_proxy: ^2.1.1 # SOCKS5 代理支持
@@ -49,7 +49,7 @@ dependencies:
 
   # ==================== 数据解析 ====================
   # HTML/XML
-  html: ^0.15.6 # HTML解析
+  html: ^0.15.7 # HTML解析
   xml: ^7.0.1 # XML解析（XPath 3.1 需要 7.x；webdav_client_plus 2.0.0 亦依赖 ^7.0.1）
 
   # JSON
@@ -62,15 +62,15 @@ dependencies:
   path: ^1.9.1 # 路径处理
   path_provider: ^2.1.6 # 路径提供者
   share_plus: ^13.3.0 # 文件分享
-  archive: ^4.1.0 # 压缩/解压
+  archive: ^4.2.0 # 压缩/解压
   async: ^2.13.1 # 异步工具（CancelableOperation）
   semaphore: ^1.0.1 # 并发控制（LocalSemaphore）
-  permission_handler: ^13.0.1 # 权限管理
+  permission_handler: ^13.0.2 # 权限管理
   android_intent_plus: ^6.1.0
-  home_widget: ^0.9.3 # iOS/Android 桌面小组件和快捷方式
+  home_widget: ^0.9.4 # iOS/Android 桌面小组件和快捷方式
   quick_actions: ^1.1.0 # 主屏幕快捷方式
   open_file: ^4.0.0 # 打开文件（跨平台文件查看器）
-  mime: ^2.0.0 # MIME 类型检测
+  mime: ^2.1.0 # MIME 类型检测
 
   # ==================== 本地存储 ====================
   shared_preferences: ^2.5.5 # 偏好设置存储
@@ -84,7 +84,7 @@ dependencies:
   shimmer: ^4.0.0 # 骨架屏加载
 
   # 图片
-  cached_network_image: ^3.4.1 # 网络图片缓存
+  cached_network_image: ^4.0.0 # 网络图片缓存
   extended_image: ^10.1.0 # 图片查看器（替代 photo_view，支持缩放/手势/缓存）
   image: ^4.9.2 # 图片处理
   flutter_svg: ^2.3.0 # SVG 渲染（对应原项目 com.caverock.androidsvg）
@@ -107,12 +107,12 @@ dependencies:
   flutter_markdown_plus: ^1.0.12 # Markdown渲染（更新日志，替代 flutter_markdown）
 
   # ==================== 简繁转换 ====================
-  flutter_open_chinese_convert: ^0.9.0 # OpenCC 简繁转换（原生平台插件）
+  flutter_open_chinese_convert: ^1.0.0 # OpenCC 简繁转换（原生平台插件）
 
   # ==================== 网络和电池监听 ====================
   connectivity_plus: ^7.3.1 # 网络连接状态监听
   battery_plus: ^7.1.1 # 电池状态监听
-  wakelock_plus: ^1.7.0 # 保持屏幕常亮（防止自动锁屏）
+  wakelock_plus: ^1.8.0 # 保持屏幕常亮（防止自动锁屏）
   app_links: ^7.2.1 # App Links / Deep Links（系统级分享）
   screen_brightness: ^2.1.11 # 屏幕亮度调节（跨平台）
 
@@ -149,13 +149,13 @@ dependencies:
 
   # 电子书格式
   epub_plus: ^5.1.0 # EPUB解析（活跃维护，替代epubx）
-  pdfrx: ^2.4.7 # PDF渲染（跨平台，基于PDFium）
+  pdfrx: ^2.6.1 # PDF渲染（跨平台，基于PDFium）
 
   # ==================== JS引擎（书源规则）====================
   flutter_js: ^0.8.7 # JavaScript引擎（支持Flutter）
 
   # ==================== 代码编辑器 ====================
-  code_forge: ^10.12.0
+  code_forge: ^10.14.0
   re_highlight: ^0.0.3 # 语法高亮库（code_forge 依赖，显式声明消除警告）
 
   # ==================== 通知 ====================
@@ -208,10 +208,10 @@ dev_dependencies:
   flutter_lints: ^6.0.0 # Lint规则
 
   # ==================== 代码生成 ====================
-  build_runner: ^2.16.0 # 代码生成器
+  build_runner: ^2.16.1 # 代码生成器
   json_serializable: ^6.14.1 # JSON序列化生成
-  riverpod_generator: ^4.0.8 # Riverpod代码生成（与 riverpod_annotation 配套，见上方状态管理说明）
-  drift_dev: ^2.34.5 # Drift 代码生成器
+  riverpod_generator: ^4.0.9 # Riverpod代码生成（与 riverpod_annotation 配套，见上方状态管理说明）
+  drift_dev: ^2.34.6 # Drift 代码生成器
 
 flutter:
   uses-material-design: true

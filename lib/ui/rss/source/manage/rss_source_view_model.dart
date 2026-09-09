@@ -5,8 +5,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/rss_source.dart';
+import 'package:legava_flutter/data/repository/rss_source_repository.dart';
 import 'package:legava_flutter/helpers/default_data.dart';
 import 'package:legava_flutter/helpers/source/source_help.dart';
 import 'package:legava_flutter/models/debug.dart';
@@ -14,7 +14,12 @@ import 'package:legava_flutter/utils/file_utils.dart';
 
 /// 订阅源管理 ViewModel
 class RssSourceViewModel extends StateNotifier<void> {
-  RssSourceViewModel() : super(null);
+  RssSourceViewModel({RssSourceRepository? repository})
+    : _sources = repository ?? RssSourceRepository(),
+      super(null);
+
+  /// 订阅源仓储（可在测试中注入替身）
+  final RssSourceRepository _sources;
 
   /// 置顶源（对应原项目 Line 23-32）
   Future<void> topSource(List<RssSource> sources) async {
@@ -24,14 +29,14 @@ class RssSourceViewModel extends StateNotifier<void> {
     sources.sort((a, b) => a.customOrder.compareTo(b.customOrder));
 
     // 获取 minCustomOrder - 1（对应原项目 Line 26）
-    final minOrder = await appDb.rssSourceDao.minOrder;
+    final minOrder = await _sources.minOrder;
     final newMinOrder = minOrder - 1;
 
     // 批量更新（对应原项目 Line 27-30，单事务批量更新避免 N+1 事务开销）
     for (var i = 0; i < sources.length; i++) {
       sources[i].customOrder = newMinOrder - i;
     }
-    await appDb.rssSourceDao.updateRssSource(rssSourcesList: sources);
+    await _sources.update(rssSourcesList: sources);
   }
 
   /// 置底源（对应原项目 Line 34-43）
@@ -42,14 +47,14 @@ class RssSourceViewModel extends StateNotifier<void> {
     sources.sort((a, b) => a.customOrder.compareTo(b.customOrder));
 
     // 获取 maxCustomOrder + 1（对应原项目 Line 37）
-    final maxOrder = await appDb.rssSourceDao.maxOrder;
+    final maxOrder = await _sources.maxOrder;
     final newMaxOrder = maxOrder + 1;
 
     // 批量更新（对应原项目 Line 38-41，单事务批量更新避免 N+1 事务开销）
     for (var i = 0; i < sources.length; i++) {
       sources[i].customOrder = newMaxOrder + i;
     }
-    await appDb.rssSourceDao.updateRssSource(rssSourcesList: sources);
+    await _sources.update(rssSourcesList: sources);
   }
 
   /// 删除源（对应原项目 Line 45-49）
@@ -66,7 +71,7 @@ class RssSourceViewModel extends StateNotifier<void> {
 
     try {
       // 获取所有无分组的订阅源（对应原项目 appDb.rssSourceDao.noGroup）
-      final noGroupSources = await appDb.rssSourceDao.noGroup;
+      final noGroupSources = await _sources.noGroup();
 
       // 将这些源的分组设置为指定分组
       for (final source in noGroupSources) {
@@ -75,9 +80,7 @@ class RssSourceViewModel extends StateNotifier<void> {
 
       // 批量更新
       if (noGroupSources.isNotEmpty) {
-        await appDb.rssSourceDao.updateRssSource(
-          rssSourcesList: noGroupSources,
-        );
+        await _sources.update(rssSourcesList: noGroupSources);
       }
     } catch (e) {
       Debug.log(msg: '添加分组失败: $e', print: false);
@@ -89,7 +92,7 @@ class RssSourceViewModel extends StateNotifier<void> {
   Future<void> upGroup(String oldGroupName, String? newGroupName) async {
     try {
       // 获取指定分组的源（对应原项目 appDb.rssSourceDao.getByGroup）
-      final sources = await appDb.rssSourceDao.getByGroup(oldGroupName);
+      final sources = await _sources.getByGroup(oldGroupName);
 
       for (final source in sources) {
         final groups = source.sourceGroup?.split(',') ?? [];
@@ -102,7 +105,7 @@ class RssSourceViewModel extends StateNotifier<void> {
       }
 
       if (sources.isNotEmpty) {
-        await appDb.rssSourceDao.updateRssSource(rssSourcesList: sources);
+        await _sources.update(rssSourcesList: sources);
       }
     } catch (e) {
       Debug.log(msg: '更新分组失败: $e', print: false);
@@ -114,7 +117,7 @@ class RssSourceViewModel extends StateNotifier<void> {
   Future<void> delGroup(String groupName) async {
     try {
       // 获取指定分组的源（对应原项目 appDb.rssSourceDao.getByGroup）
-      final sources = await appDb.rssSourceDao.getByGroup(groupName);
+      final sources = await _sources.getByGroup(groupName);
 
       for (final source in sources) {
         final groups = source.sourceGroup?.split(',') ?? [];
@@ -124,7 +127,7 @@ class RssSourceViewModel extends StateNotifier<void> {
       }
 
       if (sources.isNotEmpty) {
-        await appDb.rssSourceDao.updateRssSource(rssSourcesList: sources);
+        await _sources.update(rssSourcesList: sources);
       }
     } catch (e) {
       Debug.log(msg: '删除分组失败: $e', print: false);
@@ -133,22 +136,22 @@ class RssSourceViewModel extends StateNotifier<void> {
 
   /// 获取分组列表（对应原项目 Line 66-68）
   Future<List<String>> getGroups() async {
-    return await appDb.rssSourceDao.flowGroups().first;
+    return await _sources.watchGroups().first;
   }
 
   /// 更新源
   Future<void> update(List<RssSource> sources) async {
     // 批量更新（单事务，避免逐条 await 的 N 次事务开销）
-    await appDb.rssSourceDao.updateRssSource(rssSourcesList: sources);
+    await _sources.update(rssSourcesList: sources);
   }
 
   /// 重新排序
   Future<void> upOrder() async {
-    final sources = await appDb.rssSourceDao.all;
+    final sources = await _sources.all();
     for (var i = 0; i < sources.length; i++) {
       sources[i].customOrder = i + 1;
     }
-    await appDb.rssSourceDao.updateRssSource(rssSourcesList: sources);
+    await _sources.update(rssSourcesList: sources);
   }
 
   /// 启用选中
@@ -157,7 +160,7 @@ class RssSourceViewModel extends StateNotifier<void> {
     for (final source in sources) {
       source.enabled = true;
     }
-    await appDb.rssSourceDao.updateRssSource(rssSourcesList: sources);
+    await _sources.update(rssSourcesList: sources);
   }
 
   /// 禁用选中
@@ -166,7 +169,7 @@ class RssSourceViewModel extends StateNotifier<void> {
     for (final source in sources) {
       source.enabled = false;
     }
-    await appDb.rssSourceDao.updateRssSource(rssSourcesList: sources);
+    await _sources.update(rssSourcesList: sources);
   }
 
   /// 导出选中的 RSS 源到文件（对应原项目 Line 83-95）
@@ -209,7 +212,7 @@ class RssSourceViewModel extends StateNotifier<void> {
     for (final source in sources) {
       source.addGroup(group);
     }
-    await appDb.rssSourceDao.updateRssSource(rssSourcesList: sources);
+    await _sources.update(rssSourcesList: sources);
   }
 
   /// 从分组移除（对应原项目 RssSourceViewModel.selectionRemoveFromGroups）
@@ -222,7 +225,7 @@ class RssSourceViewModel extends StateNotifier<void> {
     for (final source in sources) {
       source.removeGroup(group);
     }
-    await appDb.rssSourceDao.updateRssSource(rssSourcesList: sources);
+    await _sources.update(rssSourcesList: sources);
   }
 
   /// 导入默认 RSS 源（对应原项目 Line 155-159）
@@ -235,7 +238,7 @@ class RssSourceViewModel extends StateNotifier<void> {
   Future<void> disable(RssSource rssSource) async {
     // 对应原项目: rssSource.enabled = false; appDb.rssSourceDao.update(rssSource)
     rssSource.enabled = false;
-    await appDb.rssSourceDao.updateRssSource(rssSource: rssSource);
+    await _sources.update(rssSource: rssSource);
   }
 }
 

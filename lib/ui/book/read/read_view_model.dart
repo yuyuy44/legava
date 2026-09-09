@@ -1,8 +1,9 @@
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter/foundation.dart'; // debugPrint
-import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/book.dart';
 import 'package:legava_flutter/data/entities/book_chapter.dart';
+import 'package:legava_flutter/data/repository/book_repository.dart';
+import 'package:legava_flutter/data/repository/book_source_repository.dart';
 import 'package:legava_flutter/helpers/book/book_help.dart'; // BookHelp
 import 'package:legava_flutter/helpers/book/content_processor.dart'; // ContentProcessor
 import 'package:legava_flutter/models/local_book/local_book.dart'; // LocalBookUtils
@@ -54,7 +55,18 @@ class ReadState {
 ///
 /// 整合 ReadBook 模型、ContentProcessor、WebBook 等模块，提供完整的阅读功能
 class ReadViewModel extends StateNotifier<ReadState> {
-  ReadViewModel() : super(const ReadState());
+  ReadViewModel({
+    BookRepository? repository,
+    BookSourceRepository? sourceRepository,
+  }) : _books = repository ?? BookRepository(),
+       _sources = sourceRepository ?? BookSourceRepository(),
+       super(const ReadState());
+
+  /// 书籍仓储
+  final BookRepository _books;
+
+  /// 书源仓储
+  final BookSourceRepository _sources;
 
   /// 初始化阅读配置（对应原项目 ReadBookViewModel.initReadBookConfig Line 72-79）
   Future<void> initReadConfig(String? bookUrl) async {
@@ -65,10 +77,10 @@ class ReadViewModel extends StateNotifier<ReadState> {
 
       if (bookUrl == null || bookUrl.isEmpty) {
         // 获取最后阅读的书籍（对应原项目 Line 75）
-        book = await appDb.bookDao.getLastReadBook();
+        book = await _books.lastRead();
       } else {
         // 根据 URL 获取书籍（对应原项目 Line 76）
-        book = await appDb.bookDao.getBook(bookUrl);
+        book = await _books.findByUrl(bookUrl);
       }
 
       if (book != null) {
@@ -104,9 +116,8 @@ class ReadViewModel extends StateNotifier<ReadState> {
       try {
         final chapters = await LocalBookUtils.getChapterList(book);
         // 先删除旧章节，再插入新章节（对应原项目 delByBook + insert）
-        await appDb.bookChapterDao.deleteByBook(book.bookUrl);
-        await appDb.bookChapterDao.insertChapter(chaptersList: chapters);
-        await appDb.bookDao.updateBookDirect(book);
+        await _books.replaceChapters(bookUrl: book.bookUrl, chapters: chapters);
+        await _books.insertDirect(book);
         return true;
       } catch (e) {
         debugPrint('LoadTocError: $e');
@@ -115,7 +126,7 @@ class ReadViewModel extends StateNotifier<ReadState> {
     }
     // 网络书籍：通过书源加载目录（对应原项目 Line 212-232）
     // 获取书源（对应原项目 ReadBook.bookSource）
-    final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
+    final bookSource = await _sources.findByKey(book.origin);
     if (bookSource == null) {
       // 没有书源，无法加载目录，对应原项目 ReadBook.bookSource?.let 为空时直接 return true
       return true;
@@ -132,15 +143,17 @@ class ReadViewModel extends StateNotifier<ReadState> {
       );
       // 根据书籍 URL 是否变化决定更新策略（对应原项目 Line 217-222）
       if (oldBook.bookUrl == book.bookUrl) {
-        await appDb.bookDao.updateBookDirect(book);
+        await _books.insertDirect(book);
       } else {
         // bookUrl 变化：replace 旧书籍并更新缓存文件夹
-        await appDb.bookDao.replaceBook(oldBook, book);
+        await _books.replace(oldBook, book);
         await BookHelp.updateCacheFolder(oldBook, book);
       }
       // 删除旧章节并插入新章节（对应原项目 Line 223-224）
-      await appDb.bookChapterDao.deleteByBook(oldBook.bookUrl);
-      await appDb.bookChapterDao.insertChapter(chaptersList: chapterList);
+      await _books.replaceChapters(
+        bookUrl: oldBook.bookUrl,
+        chapters: chapterList,
+      );
       return true;
     } catch (e) {
       // 对应原项目 onFailure: ReadBook.upMsg(context.getString(R.string.error_load_toc))
@@ -152,7 +165,7 @@ class ReadViewModel extends StateNotifier<ReadState> {
   /// 加载章节（从数据库读取，如果为空则重新解析）
   Future<void> _loadChapters(Book book) async {
     try {
-      var chapters = await appDb.bookChapterDao.getChapterList(book.bookUrl);
+      var chapters = await _books.chapterList(book.bookUrl);
 
       // 对应原项目：if (ReadBook.chapterSize == 0) loadChapterListAwait(book)
       if (chapters.isEmpty) {
@@ -161,7 +174,7 @@ class ReadViewModel extends StateNotifier<ReadState> {
           state = state.copyWith(error: AppI18n.t('error_load_toc'));
           return;
         }
-        chapters = await appDb.bookChapterDao.getChapterList(book.bookUrl);
+        chapters = await _books.chapterList(book.bookUrl);
       }
 
       state = state.copyWith(chapters: chapters);
@@ -275,7 +288,7 @@ class ReadViewModel extends StateNotifier<ReadState> {
         durChapterTime: DateTime.now().millisecondsSinceEpoch,
       );
 
-      await appDb.bookDao.updateBook(book: updatedBook);
+      await _books.update(updatedBook);
 
       // 更新状态中的书籍对象
       state = state.copyWith(book: updatedBook);

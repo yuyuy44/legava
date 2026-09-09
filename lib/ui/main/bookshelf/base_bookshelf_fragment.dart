@@ -19,6 +19,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'; // ProviderScope, Build
 import 'package:legava_flutter/constants/app_log.dart'; // AppLog
 import 'package:legava_flutter/constants/event_bus.dart'; // EventBus, postEvent
 import 'package:legava_flutter/data/app_database.dart'; // appDb
+import 'package:legava_flutter/data/repository/book_repository.dart';
+import 'package:legava_flutter/data/repository/book_source_repository.dart';
 import 'package:legava_flutter/data/entities/book.dart'; // Book
 import 'package:legava_flutter/data/entities/book_group.dart'; // BookGroup
 import 'package:legava_flutter/data/entities/book_source.dart'; // BookSource
@@ -84,6 +86,12 @@ abstract class BaseBookshelfFragmentCallback {
 /// }
 /// ```
 mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
+  /// 书籍仓储
+  final BookRepository _books = BookRepository();
+
+  /// 书源仓储
+  final BookSourceRepository _sources = BookSourceRepository();
+
   /// 分组 ID（对应原项目 Line 76: abstract val groupId: Long）
   late int groupId;
 
@@ -140,7 +148,12 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
       hideWaitDialog(context);
     } else {
       // 进度 >= 0，显示对话框
-      showWaitDialog(context, message: AppI18n.tFormat('add_book_progress_arg', [state.addBookProgress]));
+      showWaitDialog(
+        context,
+        message: AppI18n.tFormat('add_book_progress_arg', [
+          state.addBookProgress,
+        ]),
+      );
     }
   }
 
@@ -213,9 +226,9 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
   ///
   /// 跳转到本地书籍导入页面，从本地文件选择器添加书籍
   void addLocalBook() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const ImportBookScreen()),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const ImportBookScreen()));
   }
 
   /// 扫描二维码添加书籍（对应原项目 menu_add_scan — 调用扫码插件）
@@ -254,9 +267,9 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
         // JSON 数组：通过 JSON 导入书架（对应原项目 importBookshelfByJson）
         await viewModel.importBookshelfByJson(text);
         if (!ctx.mounted) return;
-        ScaffoldMessenger.of(ctx).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('import_success'))),
-        );
+        ScaffoldMessenger.of(
+          ctx,
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('import_success'))));
       } else {
         // 无法识别的内容
         if (!ctx.mounted) return;
@@ -267,9 +280,9 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
     } catch (e) {
       if (!ctx.mounted) return;
       hideWaitDialog(ctx);
-      ScaffoldMessenger.of(
-        ctx,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('scan_add_failed_arg', [e]))));
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('scan_add_failed_arg', [e]))),
+      );
     }
   }
 
@@ -289,7 +302,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
 
     try {
       // 获取有 bookUrlPattern 的书源（对应原项目 Line 41-43）
-      final hasBookUrlPattern = await appDb.bookSourceDao.hasBookUrlPattern;
+      final patternSources = await _sources.bookUrlPatternSources();
 
       // 分割 URL（支持多行输入）
       final urls = bookUrls.split('\n');
@@ -299,7 +312,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
         if (bookUrl.isEmpty) continue;
 
         // 检查书籍是否已存在（对应原项目 Line 48-51）
-        final existingBook = await appDb.bookDao.getBook(bookUrl);
+        final existingBook = await _books.findByUrl(bookUrl);
         if (existingBook != null) {
           successCount++;
           continue;
@@ -310,24 +323,25 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
         if (baseUrl == null) continue;
 
         // 查找匹配的书源（对应原项目 Line 53-66）
-        BookSource? source = await appDb.bookSourceDao.getBookSourceAddBook(
-          baseUrl,
-        );
+        BookSource? source = await _sources.findForAddBook(baseUrl);
 
         if (source == null) {
           // 尝试匹配 bookUrlPattern（对应原项目 Line 55-64）
-          for (final bookSourcePart in hasBookUrlPattern) {
+          //
+          // 原先这里先取 hasBookUrlPattern（不含 pattern 字段），再逐个
+          // `bookSourcePart.getBookSource()` 回查整行 —— 候选书源有多少个
+          // 就有多少次全行查询。改为一次取回含 pattern 的精简数据后，
+          // 匹配过程零数据库访问（与 bookshelf_view_model 的做法一致）。
+          for (final patternSource in patternSources) {
+            final pattern = patternSource.bookUrlPattern;
+            if (pattern == null || pattern.isEmpty) continue;
             try {
-              final bs = await bookSourcePart.getBookSource();
-              if (bs != null &&
-                  bs.bookUrlPattern != null &&
-                  bs.bookUrlPattern!.isNotEmpty &&
-                  RegExp(bs.bookUrlPattern!).hasMatch(bookUrl)) {
-                source = bs;
-                break;
+              if (RegExp(pattern).hasMatch(bookUrl)) {
+                source = await _sources.findByKey(patternSource.bookSourceUrl);
+                if (source != null) break;
               }
             } catch (_) {
-              // 忽略异常
+              // 忽略无效的正则表达式
             }
           }
         }
@@ -346,10 +360,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
           await WebBook.getBookInfoAwait(source, book);
 
           // 检查是否已有同名书籍（对应原项目 Line 75-84）
-          final dbBook = await appDb.bookDao.getBookByNameAuthor(
-            book.name,
-            book.author,
-          );
+          final dbBook = await _books.findByNameAuthor(book.name, book.author);
 
           if (dbBook != null) {
             // 迁移书籍（对应原项目 Line 77-80）
@@ -359,20 +370,15 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
             // 迁移旧书籍配置到新书籍
             await dbBook.migrateTo(book, toc);
 
-            // 保存新书籍
-            await appDb.bookDao.insertBook(book: book);
-
-            // 保存章节目录
-            await appDb.bookChapterDao.insertChapter(chaptersList: toc);
+            // 保存新书籍与章节目录（原子操作）
+            await _books.addToShelf(book, chapters: toc);
           } else {
             // 设置 order 并保存（对应原项目 Line 82-83）
-            final minOrder = await appDb.bookDao.minOrder;
+            final minOrder = await _books.minOrder;
             book.order = minOrder - 1;
             // 获取章节列表（对应原项目 Line 82-84）
             final toc = await WebBook.getChapterListAwait(source, book);
-            await appDb.bookDao.insertBook(book: book);
-            // 保存章节列表（对应原项目 Line 84）
-            await appDb.bookChapterDao.insertChapter(chaptersList: toc);
+            await _books.addToShelf(book, chapters: toc);
           }
 
           successCount++;
@@ -389,7 +395,9 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            successCount > 0 ? 'success'.getString(context) : AppI18n.t('add_book_url_failed'),
+            successCount > 0
+                ? 'success'.getString(context)
+                : AppI18n.t('add_book_url_failed'),
           ),
         ),
       );
@@ -397,9 +405,9 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
       // 错误处理（对应原项目 Line 95-96）
       AppLog().put('添加网址出错\n$e', error: e, toast: true);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('add_book_url_error_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('add_book_url_error_arg', [e]))),
+      );
     } finally {
       // 完成后设置进度为 -1（对应原项目 Line 98）
       _updateAddBookProgress(-1);
@@ -463,10 +471,9 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                           vertical: 8,
                         ),
                       ),
-                      items: LocalizedAppArrays.groupStyle
-                          .asMap()
-                          .entries
-                          .map((entry) {
+                      items: LocalizedAppArrays.groupStyle.asMap().entries.map((
+                        entry,
+                      ) {
                         return DropdownMenuItem<int>(
                           value: entry.key,
                           child: Text(entry.value),
@@ -556,7 +563,9 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                                   // bookshelfLayout: 0=列表, 1=网格3列, 2=网格4列, 3=网格5列, 4=网格6列
                                   RadioListTile<int>(
                                     value: 0,
-                                    title: Text('layout_list'.getString(context)),
+                                    title: Text(
+                                      'layout_list'.getString(context),
+                                    ),
                                     dense: true,
                                     contentPadding: EdgeInsets.zero,
                                   ),
@@ -816,9 +825,13 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                       } catch (e) {
                         // 显示错误信息
                         if (!dialogContext.mounted) return;
-                        ScaffoldMessenger.of(
-                          dialogContext,
-                        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('read_file_failed_arg', [e]))));
+                        ScaffoldMessenger.of(dialogContext).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              AppI18n.tFormat('read_file_failed_arg', [e]),
+                            ),
+                          ),
+                        );
                       }
                     }
                   },
@@ -840,9 +853,13 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                     } catch (e) {
                       // 显示错误信息
                       if (!dialogContext.mounted) return;
-                      ScaffoldMessenger.of(
-                        dialogContext,
-                      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e]))));
+                      ScaffoldMessenger.of(dialogContext).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            AppI18n.tFormat('import_failed_arg', [e]),
+                          ),
+                        ),
+                      );
                     }
                   },
                   child: Text('ok'.getString(context)),
@@ -1045,7 +1062,11 @@ class BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(AppI18n.tFormat('adding_books_progress_arg', [state.addBookProgress])),
+                    Text(
+                      AppI18n.tFormat('adding_books_progress_arg', [
+                        state.addBookProgress,
+                      ]),
+                    ),
                     const SizedBox(height: 8),
                     const LinearProgressIndicator(),
                   ],

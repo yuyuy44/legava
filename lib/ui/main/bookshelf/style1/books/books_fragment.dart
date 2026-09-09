@@ -88,19 +88,17 @@ class BooksFragmentState extends ConsumerState<BooksFragment> {
   /// 每30秒刷新一次最后更新时间
   void _startLastUpdateTimeJob() {
     _lastUpdateTimeTimer?.cancel();
-    if (!AppConfig.instance.showLastUpdateTime || widget.style != BookshelfStyle.list) {
+    if (!AppConfig.instance.showLastUpdateTime ||
+        widget.style != BookshelfStyle.list) {
       return;
     }
-    _lastUpdateTimeTimer = Timer.periodic(
-      const Duration(seconds: 30),
-      (_) {
-        if (mounted) {
-          // 仅自增 tick 触发时间文本的 ValueListenableBuilder 局部重建，
-          // 避免整页 setState 导致整个书架重建。
-          _updateTimeTick.value = _updateTimeTick.value + 1;
-        }
-      },
-    );
+    _lastUpdateTimeTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) {
+        // 仅自增 tick 触发时间文本的 ValueListenableBuilder 局部重建，
+        // 避免整页 setState 导致整个书架重建。
+        _updateTimeTick.value = _updateTimeTick.value + 1;
+      }
+    });
   }
 
   /// 下拉刷新回调（对应原项目 SwipeRefreshLayout.onRefresh -> activityViewModel.upToc）
@@ -127,8 +125,10 @@ class BooksFragmentState extends ConsumerState<BooksFragment> {
           children: [
             const Icon(Icons.book, size: 64, color: Colors.grey),
             const SizedBox(height: 16),
-            Text('bookshelf_empty'.getString(context),
-                style: const TextStyle(fontSize: 18, color: Colors.grey)),
+            Text(
+              'bookshelf_empty'.getString(context),
+              style: const TextStyle(fontSize: 18, color: Colors.grey),
+            ),
           ],
         ),
       );

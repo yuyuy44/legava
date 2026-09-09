@@ -10,7 +10,8 @@ import 'dart:async'; // StreamSubscription
 import 'package:async/async.dart'; // CancelableOperation
 import 'package:path_provider/path_provider.dart'; // getApplicationDocumentsDirectory
 import 'package:semaphore/semaphore.dart'; // LocalSemaphore
-import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/repository/book_repository.dart';
+import 'package:legava_flutter/data/repository/book_source_repository.dart';
 import 'package:legava_flutter/data/entities/book.dart';
 import 'package:legava_flutter/data/entities/book_source.dart'; // BookSource
 import 'package:legava_flutter/utils/string_extensions.dart'; // cnCompare
@@ -71,7 +72,18 @@ class BookshelfState {
 
 /// 书架 ViewModel（对应原项目 BookshelfViewModel）
 class BookshelfViewModel extends StateNotifier<BookshelfState> {
-  BookshelfViewModel() : super(const BookshelfState());
+  BookshelfViewModel({
+    BookRepository? repository,
+    BookSourceRepository? sourceRepository,
+  }) : _books = repository ?? BookRepository(),
+       _sources = sourceRepository ?? BookSourceRepository(),
+       super(const BookshelfState());
+
+  /// 书籍仓储
+  final BookRepository _books;
+
+  /// 书源仓储
+  final BookSourceRepository _sources;
 
   CancelableOperation<int>? addBookJob;
 
@@ -93,8 +105,8 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
     _bookStreamSubscription?.cancel();
     final groupId = state.groupId;
     final stream = groupId == -1
-        ? appDb.bookDao.flowAll()
-        : appDb.bookDao.flowByGroup(groupId);
+        ? _books.watchAll()
+        : _books.watchByGroup(groupId);
     _bookStreamSubscription = stream.listen((books) async {
       // 获取排序方式（优先使用分组自定义排序，否则使用全局排序）
       final bookSort = await AppConfig.instance.getBookSortByGroupId(groupId);
@@ -232,7 +244,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
     try {
       // 根据分组获取书籍（使用一次性查询，避免 Stream.first 可能的卡死问题）
       final groupId = state.groupId;
-      final books = await appDb.bookDao.getByGroup(groupId);
+      final books = await _books.getByGroup(groupId);
 
       // 获取排序方式（优先使用分组自定义排序，否则使用全局排序）
       final bookSort = await AppConfig.instance.getBookSortByGroupId(groupId);
@@ -265,7 +277,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   /// 添加书籍（对应原项目 BookDao.insert）
   Future<void> addBook(Book book) async {
     try {
-      await appDb.bookDao.insertBook(book: book);
+      await _books.insert(book);
       // watch 流会自动刷新书架，无需手动触发 EventBus
     } catch (e) {
       state = state.copyWith(
@@ -277,8 +289,8 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   /// 删除书籍（对应原项目 BookDao.delete）
   Future<void> deleteBook(Book book) async {
     try {
-      await appDb.bookDao.deleteBook(book: book);
-      await appDb.bookChapterDao.deleteByBook(book.bookUrl);
+      // 书籍与章节必须一起删除，级联由 Repository 保证（drift 无外键约束）
+      await _books.removeFromShelf(book);
       if (book.isLocal) {
         await BookHelp.clearCacheByBook(book);
       }
@@ -294,7 +306,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   /// 更新书籍（对应原项目 BookDao.update）
   Future<void> updateBook(Book book) async {
     try {
-      await appDb.bookDao.updateBook(book: book);
+      await _books.update(book);
       // 不需要手动调用 loadBooks()，startListening() 的数据库 Stream 会自动刷新
       postEvent(EventBus.upBookShelf, null); // 发出刷新事件
     } catch (e) {
@@ -307,7 +319,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   /// 搜索书籍（对应原项目 BookDao.search）
   Future<List<Book>> searchBooks(String keyword) async {
     try {
-      return await appDb.bookDao.flowSearch(keyword).first;
+      return await _books.watchSearch(keyword).first;
     } catch (e) {
       state = state.copyWith(error: AppI18n.tFormat('search_failed_arg', [e]));
       return [];
@@ -317,7 +329,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   /// 根据 URL 获取书籍（对应原项目 BookDao.getByUrl）
   Future<Book?> getBookByUrl(String bookUrl) async {
     try {
-      return await appDb.bookDao.getBook(bookUrl);
+      return await _books.findByUrl(bookUrl);
     } catch (e) {
       state = state.copyWith(
         error: AppI18n.tFormat('get_books_failed_arg', [e]),
@@ -335,7 +347,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       for (var i = 0; i < reorderedBooks.length; i++) {
         reorderedBooks[i].order = i;
       }
-      await appDb.bookDao.updateBook(booksList: reorderedBooks);
+      await _books.updateAll(reorderedBooks);
     } catch (e) {
       state = state.copyWith(
         error: AppI18n.tFormat('update_sort_failed_arg', [e]),
@@ -394,7 +406,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
     // 此处若改用 hasBookUrlPattern，由于 BookSourcePart 不含 pattern，
     // 匹配时就不得不对每个候选书源再查一次整行 —— 复杂度为
     // O(URL 数 × 书源数) 次全行查询。改为本查询后匹配过程零数据库访问。
-    final patternSources = await appDb.bookSourceDao.bookUrlPatternSources;
+    final patternSources = await _sources.bookUrlPatternSources();
 
     // 分割 URL 列表（对应原项目 Line 44）
     final urls = bookUrls.split('\n');
@@ -404,7 +416,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       if (bookUrl.isEmpty) continue;
 
       // 检查书籍是否已存在（对应原项目 Line 48-51）
-      final existingBook = await appDb.bookDao.getBook(bookUrl);
+      final existingBook = await _books.findByUrl(bookUrl);
       if (existingBook != null) {
         // 书籍已存在，增加计数
         continue;
@@ -415,9 +427,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       if (baseUrl == null) continue;
 
       // 尝试获取书源（对应原项目 Line 53）
-      BookSource? source = await appDb.bookSourceDao.getBookSourceAddBook(
-        baseUrl,
-      );
+      BookSource? source = await _sources.findForAddBook(baseUrl);
 
       // 如果未找到，尝试匹配 bookUrlPattern（对应原项目 Line 54-65）
       if (source == null) {
@@ -427,9 +437,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
           try {
             // 检查 bookUrlPattern 是否匹配（对应原项目 Line 58）
             if (RegExp(pattern).hasMatch(bookUrl)) {
-              source = await appDb.bookSourceDao.getBookSource(
-                patternSource.bookSourceUrl,
-              );
+              source = await _sources.findByKey(patternSource.bookSourceUrl);
               if (source != null) break;
             }
           } catch (_) {
@@ -454,27 +462,23 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
 
         // 检查是否已有同名书籍（对应原项目 Line 75）
         final dbBook =
-            await appDb.bookDao.hasByNameAuthor(bookInfo.name, bookInfo.author)
-            ? await appDb.bookDao.getBookByNameAuthor(
-                bookInfo.name,
-                bookInfo.author,
-              )
+            await _books.existsByNameAuthor(bookInfo.name, bookInfo.author)
+            ? await _books.findByNameAuthor(bookInfo.name, bookInfo.author)
             : null;
 
         if (dbBook != null) {
           // 书籍已存在，迁移数据（对应原项目 Line 77-80）
           final toc = await WebBook.getChapterListAwait(source, bookInfo);
           await dbBook.migrateTo(bookInfo, toc);
-          await appDb.bookDao.insertBook(book: bookInfo);
-          await appDb.bookChapterDao.insertChapter(chaptersList: toc);
+          await _books.addToShelf(bookInfo, chapters: toc);
         } else {
           // 新书籍，设置 order 并保存（对应原项目 Line 82-84）
-          final minOrder = await appDb.bookDao.minOrder;
+          final minOrder = await _books.minOrder;
           bookInfo.order = minOrder - 1;
           // 获取章节列表（对应原项目 Line 82-84）
           final toc = await WebBook.getChapterListAwait(source, bookInfo);
           await bookInfo.save();
-          await appDb.bookChapterDao.insertChapter(chaptersList: toc);
+          await _books.saveChapters(toc);
         }
 
         // 增加成功计数（对应原项目 Line 85-86）
@@ -539,7 +543,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   Future<void> _importBookshelfByJson(String json, int groupId) async {
     try {
       // 获取所有启用的书源（对应原项目 Line 158）
-      final bookSourceParts = await appDb.bookSourceDao.allEnabledPart;
+      final bookSourceParts = await _sources.allEnabledPart();
 
       // 创建信号量控制并发（对应原项目 Line 159）
       final semaphore = LocalSemaphore(AppConfig.instance.threadCount);
@@ -557,7 +561,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
         final author = bookInfo['author'] ?? '';
 
         // 如果名称为空或书籍已存在，则跳过（对应原项目 Line 163-165）
-        if (name.isEmpty || await appDb.bookDao.hasByNameAuthor(name, author)) {
+        if (name.isEmpty || await _books.existsByNameAuthor(name, author)) {
           continue;
         }
 
@@ -570,9 +574,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
             if (foundBook != null) break;
 
             // 获取完整的 BookSource
-            final source = await appDb.bookSourceDao.getBookSource(
-              part.bookSourceUrl,
-            );
+            final source = await _sources.findByKey(part.bookSourceUrl);
             if (source == null) continue;
 
             // 在单个书源中精确搜索

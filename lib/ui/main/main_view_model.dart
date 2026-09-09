@@ -11,6 +11,7 @@ import 'package:legava_flutter/constants/app_log.dart';
 import 'package:legava_flutter/constants/book_type.dart'; // BookType
 import 'package:legava_flutter/constants/event_bus.dart'; // EventBus, postEvent
 import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/repository/book_repository.dart';
 import 'package:legava_flutter/data/entities/book.dart'; // Book
 import 'package:legava_flutter/data/entities/book_source.dart'; // BookSource
 import 'package:legava_flutter/data/entities/http_tts.dart';
@@ -42,11 +43,16 @@ class MainState {
 
 /// 主界面 ViewModel
 class MainViewModel extends StateNotifier<MainState> {
-  MainViewModel() : super(const MainState()) {
+  MainViewModel({BookRepository? books})
+    : _books = books ?? BookRepository(),
+      super(const MainState()) {
     _threadCount = AppConfig.instance.threadCount;
     _poolSize = min(_threadCount, AppConst.maxThread);
     _init();
   }
+
+  /// 书籍仓储（可在测试中注入替身）
+  final BookRepository _books;
 
   /// 线程数（对应原项目 threadCount）
   int _threadCount = 16;
@@ -85,7 +91,7 @@ class MainViewModel extends StateNotifier<MainState> {
   Future<void> _deleteNotShelfBook() async {
     try {
       // 调用 BookDao.deleteNotShelfBook（对应原项目 Line 245）
-      await appDb.bookDao.deleteNotShelfBook();
+      await _books.deleteNotOnShelf();
     } catch (e) {
       // 原项目无对应日志
     }
@@ -144,7 +150,7 @@ class MainViewModel extends StateNotifier<MainState> {
   Future<void> upAllBookToc() async {
     try {
       // 获取需要更新的书籍列表（对应原项目 Line 92: appDb.bookDao.hasUpdateBooks）
-      final books = await appDb.bookDao.getHasUpdateBooks();
+      final books = await _books.hasUpdateBooks();
 
       if (books.isEmpty) {
         return;
@@ -298,7 +304,7 @@ class MainViewModel extends StateNotifier<MainState> {
     Book? book;
     try {
       // 1. 获取书籍信息（对应原项目 Line 150）
-      book = await appDb.bookDao.getBook(bookUrl);
+      book = await _books.findByUrl(bookUrl);
       if (book == null) {
         return;
       }
@@ -309,7 +315,7 @@ class MainViewModel extends StateNotifier<MainState> {
         // 如果书源不存在，标记为更新错误（对应原项目 Line 152-157）
         if (!book.isType(BookType.updateError)) {
           book.addType([BookType.updateError]);
-          await appDb.bookDao.updateBook(book: book);
+          await _books.update(book);
         }
         return;
       }
@@ -338,16 +344,16 @@ class MainViewModel extends StateNotifier<MainState> {
       // 8. 更新数据库（对应原项目 Line 169-174）
       if (book.bookUrl == bookUrl) {
         // bookUrl 未变化，直接更新
-        await appDb.bookDao.updateBook(book: book);
+        await _books.update(book);
       } else {
         // bookUrl 变化，需要替换并更新缓存文件夹
-        await appDb.bookDao.replaceBook(oldBook, book);
+        await _books.replace(oldBook, book);
         await BookHelp.updateCacheFolder(oldBook, book);
       }
 
       // 9. 删除旧章节并插入新章节（对应原项目 Line 175-176）
-      await appDb.bookChapterDao.deleteByBook(bookUrl);
-      await appDb.bookChapterDao.insertChapter(chaptersList: toc);
+      // 两步必须一起完成，否则旧章节会残留；原子性由 Repository 保证
+      await _books.replaceChapters(bookUrl: bookUrl, chapters: toc);
 
       // 10. 通知 ReadBook 章节列表已更新（对应原项目 Line 177: ReadBook.onChapterListUpdated）
       ReadBookNotifier.instance?.onChapterListUpdated(book);
@@ -361,10 +367,10 @@ class MainViewModel extends StateNotifier<MainState> {
       // 这里可能因为时间太长书籍信息已经更改,所以重新获取
       // 对应原项目 Line 183: appDb.bookDao.getBook(book.bookUrl)
       // 使用 book.bookUrl（可能已被 WebBook 修改）而非传入的 bookUrl
-      final currentBook = await appDb.bookDao.getBook(book?.bookUrl ?? bookUrl);
+      final currentBook = await _books.findByUrl(book?.bookUrl ?? bookUrl);
       if (currentBook != null) {
         currentBook.addType([BookType.updateError]);
-        await appDb.bookDao.updateBook(book: currentBook);
+        await _books.update(currentBook);
       }
     }
   }
@@ -372,7 +378,7 @@ class MainViewModel extends StateNotifier<MainState> {
   /// 同步书籍信息（对应原项目 BookExtensions.kt Line 238-251: sync）
   Future<void> _syncBook(Book newBook, Book oldBook) async {
     // 从数据库获取当前书籍的最新信息（对应原项目 Line 239）
-    final curBook = await appDb.bookDao.getBook(oldBook.bookUrl);
+    final curBook = await _books.findByUrl(oldBook.bookUrl);
     if (curBook == null) {
       return;
     }
@@ -389,7 +395,7 @@ class MainViewModel extends StateNotifier<MainState> {
       final replaceRules = contentProcessor.getTitleReplaceRules();
 
       // 获取章节并更新标题（对应原项目 Line 245-247）
-      final chapter = await appDb.bookChapterDao.getChapterByIndex(
+      final chapter = await _books.chapterByIndex(
         newBook.bookUrl,
         newBook.durChapterIndex,
       );
@@ -480,17 +486,19 @@ class MainViewModel extends StateNotifier<MainState> {
     // 不等待，对应原项目 cacheBookJob 在后台运行
     unawaited(
       Future.wait([
-        // 子任务1: 工作状态循环（对应原项目 Line 216-222）
-        _workingStateLoop(cacheBookNotifier),
-        // 子任务2: 启动缓存处理任务（对应原项目 Line 223: CacheBook.startProcessJob(upTocPool)）
-        cacheBookNotifier.startProcessJob(),
-      ]).then((_) {
-        // 任务完成后重置标志
-        _isCacheBookRunning = false;
-      }).catchError((e) {
-        _isCacheBookRunning = false;
-        AppLog().put('缓存书籍出错\n$e', error: e);
-      }),
+            // 子任务1: 工作状态循环（对应原项目 Line 216-222）
+            _workingStateLoop(cacheBookNotifier),
+            // 子任务2: 启动缓存处理任务（对应原项目 Line 223: CacheBook.startProcessJob(upTocPool)）
+            cacheBookNotifier.startProcessJob(),
+          ])
+          .then((_) {
+            // 任务完成后重置标志
+            _isCacheBookRunning = false;
+          })
+          .catchError((e) {
+            _isCacheBookRunning = false;
+            AppLog().put('缓存书籍出错\n$e', error: e);
+          }),
     );
   }
 

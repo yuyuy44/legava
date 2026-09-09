@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/book_group.dart';
+import 'package:legava_flutter/data/repository/book_group_repository.dart';
+import 'package:legava_flutter/data/repository/book_repository.dart';
 import 'package:legava_flutter/utils/app_i18n.dart';
 
 /// 分组管理状态
@@ -30,10 +31,15 @@ class GroupState {
 
 /// 分组管理 Notifier（对应原项目 GroupViewModel）
 class GroupViewModel extends StateNotifier<GroupState> {
-  final _bookGroupDao = appDb.bookGroupDao;
-  final _bookDao = appDb.bookDao;
+  final BookGroupRepository _bookGroupDao;
+  final BookRepository _bookDao;
 
-  GroupViewModel() : super(const GroupState()) {
+  GroupViewModel({
+    BookGroupRepository? groupRepository,
+    BookRepository? bookRepository,
+  }) : _bookGroupDao = groupRepository ?? BookGroupRepository(),
+       _bookDao = bookRepository ?? BookRepository(),
+       super(const GroupState()) {
     loadGroups();
   }
 
@@ -42,7 +48,7 @@ class GroupViewModel extends StateNotifier<GroupState> {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      final groupList = await _bookGroupDao.all;
+      final groupList = await _bookGroupDao.all();
       // 按 order 排序
       groupList.sort((a, b) => a.order.compareTo(b.order));
 
@@ -59,7 +65,7 @@ class GroupViewModel extends StateNotifier<GroupState> {
   Future<void> updateGroups(List<BookGroup> groups) async {
     try {
       for (final group in groups) {
-        await _bookGroupDao.updateBookGroup(bookGroup: group);
+        await _bookGroupDao.update(bookGroup: group);
       }
 
       // 重新加载
@@ -81,7 +87,7 @@ class GroupViewModel extends StateNotifier<GroupState> {
       final groupId = await _bookGroupDao.getUnusedId();
 
       // 获取最大 order
-      final maxOrder = await _bookGroupDao.maxOrder;
+      final maxOrder = await _bookGroupDao.maxOrder();
 
       final bookGroup = BookGroup(
         groupId: groupId,
@@ -95,12 +101,12 @@ class GroupViewModel extends StateNotifier<GroupState> {
       // 对应原项目 GroupViewModel.kt Line 35:
       // appDb.bookGroupDao.getByID(groupId) ?: appDb.bookDao.removeGroup(groupId)
       // 如果分组不存在（getByID 返回 null），则清理书籍中对该分组的引用
-      final existingGroup = await _bookGroupDao.getByID(groupId);
+      final existingGroup = await _bookGroupDao.findById(groupId);
       if (existingGroup == null) {
         await _bookDao.removeGroup(groupId);
       }
 
-      await _bookGroupDao.insertBookGroup(bookGroup: bookGroup);
+      await _bookGroupDao.insert(bookGroup: bookGroup);
 
       // 重新加载
       await loadGroups();
@@ -112,7 +118,7 @@ class GroupViewModel extends StateNotifier<GroupState> {
   /// 删除分组（对应原项目 delGroup）
   Future<void> deleteGroup(BookGroup bookGroup) async {
     try {
-      await _bookGroupDao.deleteBookGroup(bookGroup: bookGroup);
+      await _bookGroupDao.remove(bookGroup: bookGroup);
 
       // 移除所有书籍的该分组
       await _bookDao.removeGroup(bookGroup.groupId);
@@ -134,7 +140,7 @@ class GroupViewModel extends StateNotifier<GroupState> {
       // 更新每个分组的 order
       for (var i = 0; i < reorderedGroups.length; i++) {
         reorderedGroups[i].order = i + 1;
-        await _bookGroupDao.updateBookGroup(bookGroup: reorderedGroups[i]);
+        await _bookGroupDao.update(bookGroup: reorderedGroups[i]);
       }
 
       state = state.copyWith(groupList: reorderedGroups);

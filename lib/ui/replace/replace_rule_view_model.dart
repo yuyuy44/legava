@@ -3,8 +3,9 @@ library;
 
 import 'dart:async';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/replace_rule.dart';
+import 'package:legava_flutter/data/repository/replace_rule_repository.dart';
+import 'package:legava_flutter/data/repository/repository_providers.dart';
 import 'package:legava_flutter/models/debug.dart';
 import 'package:legava_flutter/utils/app_i18n.dart'; // Debug
 
@@ -45,9 +46,16 @@ class ReplaceRuleState {
 }
 
 /// 替换规则 ViewModel
+///
+/// 职责收敛后本类只负责：订阅数据源 → 维护 UI 状态 → 把领域操作委派给
+/// [ReplaceRuleRepository] → 捕获异常并转成用户可读的 i18n 文案。
+/// 排序/分组等纯领域计算已下沉至 Repository，不在 ViewModel 内做算术。
 class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   StreamSubscription<List<ReplaceRule>>? _rulesSubscription;
   StreamSubscription<List<String>>? _groupsSubscription;
+
+  /// 数据仓库（可在测试中注入替身）
+  final ReplaceRuleRepository _repository;
 
   /// 当前查询模式
   ReplaceRuleQueryMode _queryMode = ReplaceRuleQueryMode.all;
@@ -58,7 +66,9 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 分组搜索关键字
   String _groupSearchKey = '';
 
-  ReplaceRuleViewModel() : super(const ReplaceRuleState()) {
+  ReplaceRuleViewModel({ReplaceRuleRepository? repository})
+    : _repository = repository ?? ReplaceRuleRepository(),
+      super(const ReplaceRuleState()) {
     // 初始化时监听全部规则
     _subscribeRules();
   }
@@ -77,22 +87,22 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
     Stream<List<ReplaceRule>> stream;
     switch (_queryMode) {
       case ReplaceRuleQueryMode.search:
-        stream = appDb.replaceRuleDao.flowSearch(_searchKey);
+        stream = _repository.watchSearch(_searchKey);
         break;
       case ReplaceRuleQueryMode.noGroup:
-        stream = appDb.replaceRuleDao.flowNoGroup();
+        stream = _repository.watchNoGroup();
         break;
       case ReplaceRuleQueryMode.groupSearch:
-        stream = appDb.replaceRuleDao.flowGroupSearch(_groupSearchKey);
+        stream = _repository.watchGroupSearch(_groupSearchKey);
         break;
       case ReplaceRuleQueryMode.enabled:
-        stream = appDb.replaceRuleDao.flowEnabled();
+        stream = _repository.watchEnabled();
         break;
       case ReplaceRuleQueryMode.disabled:
-        stream = appDb.replaceRuleDao.flowDisabled();
+        stream = _repository.watchDisabled();
         break;
       case ReplaceRuleQueryMode.all:
-        stream = appDb.replaceRuleDao.flowAll();
+        stream = _repository.watchAll();
         break;
     }
 
@@ -105,45 +115,55 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 更新替换规则
   Future<void> update(ReplaceRule rule) async {
     try {
-      await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
+      await _repository.save(rule);
     } catch (e) {
-      Debug.log(msg: AppI18n.tFormat('update_replace_rule_failed_arg', [e]), print: false);
+      Debug.log(
+        msg: AppI18n.tFormat('update_replace_rule_failed_arg', [e]),
+        print: false,
+      );
     }
   }
 
   /// 批量更新替换规则
   Future<void> updateBatch(List<ReplaceRule> rules) async {
     try {
-      await appDb.replaceRuleDao.updateReplaceRule(replaceRulesList: rules);
+      await _repository.saveAll(rules);
     } catch (e) {
-      Debug.log(msg: AppI18n.tFormat('batch_update_replace_rule_failed_arg', [e]), print: false);
+      Debug.log(
+        msg: AppI18n.tFormat('batch_update_replace_rule_failed_arg', [e]),
+        print: false,
+      );
     }
   }
 
   /// 删除替换规则
   Future<void> delete(ReplaceRule rule) async {
     try {
-      await appDb.replaceRuleDao.deleteReplaceRule(replaceRule: rule);
+      await _repository.remove(rule);
     } catch (e) {
-      Debug.log(msg: AppI18n.tFormat('delete_replace_rule_failed_arg', [e]), print: false);
+      Debug.log(
+        msg: AppI18n.tFormat('delete_replace_rule_failed_arg', [e]),
+        print: false,
+      );
     }
   }
 
   /// 批量删除替换规则
   Future<void> deleteBatch(List<ReplaceRule> rules) async {
     try {
-      await appDb.replaceRuleDao.deleteReplaceRule(replaceRulesList: rules);
+      await _repository.removeAll(rules);
     } catch (e) {
-      Debug.log(msg: AppI18n.tFormat('batch_delete_replace_rule_failed_arg', [e]), print: false);
+      Debug.log(
+        msg: AppI18n.tFormat('batch_delete_replace_rule_failed_arg', [e]),
+        print: false,
+      );
     }
   }
 
   /// 置顶单个规则
   Future<void> toTop(ReplaceRule rule) async {
     try {
-      final minOrder = await appDb.replaceRuleDao.minOrder ?? 0;
-      rule.order = minOrder - 1;
-      await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
+      await _repository.moveToTop(rule);
     } catch (e) {
       Debug.log(msg: AppI18n.tFormat('top_rule_failed_arg', [e]), print: false);
     }
@@ -152,57 +172,43 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 置顶选中规则
   Future<void> topSelect(List<ReplaceRule> rules) async {
     try {
-      final minOrder = await appDb.replaceRuleDao.minOrder ?? 0;
-      var newOrder = minOrder - rules.length;
-
-      // 先在内存中修改所有规则，再批量更新（单事务，避免逐条 await 的 N 次事务开销）
-      for (final rule in rules) {
-        newOrder++;
-        rule.order = newOrder;
-      }
-      await appDb.replaceRuleDao.updateReplaceRule(replaceRulesList: rules);
+      await _repository.moveSelectionToTop(rules);
     } catch (e) {
-      Debug.log(msg: AppI18n.tFormat('top_selected_rule_failed_arg', [e]), print: false);
+      Debug.log(
+        msg: AppI18n.tFormat('top_selected_rule_failed_arg', [e]),
+        print: false,
+      );
     }
   }
 
   /// 置底单个规则
   Future<void> toBottom(ReplaceRule rule) async {
     try {
-      final maxOrder = await appDb.replaceRuleDao.maxOrder ?? 0;
-      rule.order = maxOrder + 1;
-      await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
+      await _repository.moveToBottom(rule);
     } catch (e) {
-      Debug.log(msg: AppI18n.tFormat('bottom_rule_failed_arg', [e]), print: false);
+      Debug.log(
+        msg: AppI18n.tFormat('bottom_rule_failed_arg', [e]),
+        print: false,
+      );
     }
   }
 
   /// 置底选中规则
   Future<void> bottomSelect(List<ReplaceRule> rules) async {
     try {
-      var maxOrder = await appDb.replaceRuleDao.maxOrder ?? 0;
-
-      // 先在内存中修改所有规则，再批量更新（单事务，避免逐条 await 的 N 次事务开销）
-      for (final rule in rules) {
-        rule.order = maxOrder;
-        maxOrder++;
-      }
-      await appDb.replaceRuleDao.updateReplaceRule(replaceRulesList: rules);
+      await _repository.moveSelectionToBottom(rules);
     } catch (e) {
-      Debug.log(msg: AppI18n.tFormat('bottom_selected_rule_failed_arg', [e]), print: false);
+      Debug.log(
+        msg: AppI18n.tFormat('bottom_selected_rule_failed_arg', [e]),
+        print: false,
+      );
     }
   }
 
   /// 重新排序
   Future<void> upOrder() async {
     try {
-      final allRules = await appDb.replaceRuleDao.all;
-
-      // 批量更新避免 N+1 事务开销
-      for (var i = 0; i < allRules.length; i++) {
-        allRules[i].order = i + 1;
-      }
-      await appDb.replaceRuleDao.updateReplaceRule(replaceRulesList: allRules);
+      await _repository.normalizeOrder();
     } catch (e) {
       Debug.log(msg: AppI18n.tFormat('reorder_failed_arg', [e]), print: false);
     }
@@ -213,54 +219,36 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 将规则从 oldIndex 移动到 newIndex，并更新所有规则的 order
   Future<void> reorder(int oldIndex, int newIndex) async {
     try {
-      final allRules = await appDb.replaceRuleDao.all;
-
-      if (oldIndex < 0 ||
-          oldIndex >= allRules.length ||
-          newIndex < 0 ||
-          newIndex >= allRules.length) {
-        return;
-      }
-
-      // 移动元素
-      final item = allRules.removeAt(oldIndex);
-      allRules.insert(newIndex, item);
-
-      // 更新所有规则的 order（批量更新避免 N+1 事务开销）
-      for (var i = 0; i < allRules.length; i++) {
-        allRules[i].order = i + 1;
-      }
-      await appDb.replaceRuleDao.updateReplaceRule(replaceRulesList: allRules);
+      await _repository.reorder(oldIndex, newIndex);
     } catch (e) {
-      Debug.log(msg: AppI18n.tFormat('drag_sort_failed_arg', [e]), print: false);
+      Debug.log(
+        msg: AppI18n.tFormat('drag_sort_failed_arg', [e]),
+        print: false,
+      );
     }
   }
 
   /// 启用选中规则
   Future<void> enableSelection(List<ReplaceRule> rules) async {
     try {
-      final updatedRules = rules
-          .map((rule) => rule.copyWith(isEnabled: true))
-          .toList();
-      await appDb.replaceRuleDao.updateReplaceRule(
-        replaceRulesList: updatedRules,
-      );
+      await _repository.setEnabled(rules, enabled: true);
     } catch (e) {
-      Debug.log(msg: AppI18n.tFormat('enable_selected_rule_failed_arg', [e]), print: false);
+      Debug.log(
+        msg: AppI18n.tFormat('enable_selected_rule_failed_arg', [e]),
+        print: false,
+      );
     }
   }
 
   /// 禁用选中规则
   Future<void> disableSelection(List<ReplaceRule> rules) async {
     try {
-      final updatedRules = rules
-          .map((rule) => rule.copyWith(isEnabled: false))
-          .toList();
-      await appDb.replaceRuleDao.updateReplaceRule(
-        replaceRulesList: updatedRules,
-      );
+      await _repository.setEnabled(rules, enabled: false);
     } catch (e) {
-      Debug.log(msg: AppI18n.tFormat('disable_selected_rule_failed_arg', [e]), print: false);
+      Debug.log(
+        msg: AppI18n.tFormat('disable_selected_rule_failed_arg', [e]),
+        print: false,
+      );
     }
   }
 
@@ -272,61 +260,36 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 添加分组
   Future<void> addGroup(String group) async {
     try {
-      final noGroupRules = await appDb.replaceRuleDao.noGroup;
-
-      final updatedRules = noGroupRules
-          .map((rule) => rule.copyWith(group: group))
-          .toList();
-      await appDb.replaceRuleDao.updateReplaceRule(
-        replaceRulesList: updatedRules,
-      );
+      await _repository.assignGroupToNoGroup(group);
     } catch (e) {
-      Debug.log(msg: AppI18n.tFormat('add_group_failed_arg', [e]), print: false);
+      Debug.log(
+        msg: AppI18n.tFormat('add_group_failed_arg', [e]),
+        print: false,
+      );
     }
   }
 
   /// 更新分组
   Future<void> upGroup(String oldGroup, String? newGroup) async {
     try {
-      final rules = await appDb.replaceRuleDao.getByGroup(oldGroup);
-
-      final updatedRules = rules.map((rule) {
-        final groups =
-            rule.group?.split(',').where((g) => g.isNotEmpty).toSet() ?? {};
-        groups.remove(oldGroup);
-
-        if (newGroup != null && newGroup.isNotEmpty) {
-          groups.add(newGroup);
-        }
-
-        return rule.copyWith(group: groups.join(','));
-      }).toList();
-
-      await appDb.replaceRuleDao.updateReplaceRule(
-        replaceRulesList: updatedRules,
-      );
+      await _repository.renameGroup(oldGroup, newGroup);
     } catch (e) {
-      Debug.log(msg: AppI18n.tFormat('update_group_failed_arg', [e]), print: false);
+      Debug.log(
+        msg: AppI18n.tFormat('update_group_failed_arg', [e]),
+        print: false,
+      );
     }
   }
 
   /// 删除分组
   Future<void> delGroup(String group) async {
     try {
-      final rules = await appDb.replaceRuleDao.getByGroup(group);
-
-      final updatedRules = rules.map((rule) {
-        final groups =
-            rule.group?.split(',').where((g) => g.isNotEmpty).toSet() ?? {};
-        groups.remove(group);
-        return rule.copyWith(group: groups.join(','));
-      }).toList();
-
-      await appDb.replaceRuleDao.updateReplaceRule(
-        replaceRulesList: updatedRules,
-      );
+      await _repository.removeGroup(group);
     } catch (e) {
-      Debug.log(msg: AppI18n.tFormat('delete_group_failed_arg', [e]), print: false);
+      Debug.log(
+        msg: AppI18n.tFormat('delete_group_failed_arg', [e]),
+        print: false,
+      );
     }
   }
 
@@ -371,21 +334,28 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 获取所有分组（一次性查询，非实时）
   Future<List<String>> getGroups() async {
     try {
-      return await appDb.replaceRuleDao.getAllGroups();
+      return await _repository.allGroups();
     } catch (e) {
-      Debug.log(msg: AppI18n.tFormat('get_groups_failed_arg', [e]), print: false);
+      Debug.log(
+        msg: AppI18n.tFormat('get_groups_failed_arg', [e]),
+        print: false,
+      );
       return [];
     }
   }
 
   /// 流式获取所有分组（实时监听分组变化）
   Stream<List<String>> flowGroups() {
-    return appDb.replaceRuleDao.flowGroups();
+    return _repository.watchGroups();
   }
 }
 
 /// ReplaceRuleViewModel Provider
+///
+/// 仓储由 [replaceRuleRepositoryProvider] 注入，便于测试时整体替换成内存实现。
 final replaceRuleViewModelProvider =
     StateNotifierProvider<ReplaceRuleViewModel, ReplaceRuleState>(
-      (ref) => ReplaceRuleViewModel(),
+      (ref) => ReplaceRuleViewModel(
+        repository: ref.read(replaceRuleRepositoryProvider),
+      ),
     );

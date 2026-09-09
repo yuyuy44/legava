@@ -55,7 +55,8 @@ class BookshelfFragment1 extends ConsumerStatefulWidget {
 }
 
 class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
-    with BaseBookshelfFragmentMixin<BookshelfFragment1>,
+    with
+        BaseBookshelfFragmentMixin<BookshelfFragment1>,
         TickerProviderStateMixin {
   // 弹窗菜单图标颜色（统一灰色，提取为 static const 避免重复分配）
   static const Color _menuIconColor = Color(0xFF595757);
@@ -96,8 +97,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     books = widget.initialBooks ?? [];
 
     // 读取保存的 Tab 位置
-    _savedTabPosition =
-        AppConfig.instance.prefs.getInt('saveTabPosition') ?? 0;
+    _savedTabPosition = AppConfig.instance.prefs.getInt('saveTabPosition') ?? 0;
 
     // 初始化分组数据
     initBookGroupData();
@@ -118,10 +118,12 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     _eventUnsubscribe = observeEvent(EventBus.upBookShelf, (data) {
       ref.read(bookshelfProvider.notifier).loadBooks();
     });
-    _eventUnsubscribes.add(observeEvent(EventBus.recreate, (_) {
-      if (!mounted) return;
-      setState(() {});
-    }));
+    _eventUnsubscribes.add(
+      observeEvent(EventBus.recreate, (_) {
+        if (!mounted) return;
+        setState(() {});
+      }),
+    );
   }
 
   @override
@@ -170,7 +172,10 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     }
 
     // 确保保存的位置不超出范围
-    final initialIndex = _savedTabPosition.clamp(0, tabCount > 0 ? tabCount - 1 : 0);
+    final initialIndex = _savedTabPosition.clamp(
+      0,
+      tabCount > 0 ? tabCount - 1 : 0,
+    );
 
     _tabController = TabController(
       length: tabCount,
@@ -209,9 +214,9 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
             icon: const Icon(Icons.search),
             tooltip: 'search'.getString(context),
             onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const SearchScreen()),
-              );
+              Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const SearchScreen()));
             },
           ),
           // 更多菜单（对应原项目 Toolbar overflow 按钮，tooltip 为"更多选项"）
@@ -291,12 +296,22 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                       await sourceFile.copy(destFile.path);
                       if (!mounted) return;
                       messenger.showSnackBar(
-                        SnackBar(content: Text(AppI18n.tFormat('export_success_path_arg', [destFile.path]))),
+                        SnackBar(
+                          content: Text(
+                            AppI18n.tFormat('export_success_path_arg', [
+                              destFile.path,
+                            ]),
+                          ),
+                        ),
                       );
                     } catch (e) {
                       if (!mounted) return;
                       messenger.showSnackBar(
-                        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+                        SnackBar(
+                          content: Text(
+                            AppI18n.tFormat('export_failed_arg', [e]),
+                          ),
+                        ),
                       );
                     }
                   });
@@ -439,8 +454,8 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 controller: _tabController,
                 isScrollable: true, // 对应原项目 TabLayout.MODE_SCROLLABLE
                 tabAlignment: TabAlignment.start,
-                indicatorSize:
-                    TabBarIndicatorSize.label, // 对应原项目 isTabIndicatorFullWidth = false
+                indicatorSize: TabBarIndicatorSize
+                    .label, // 对应原项目 isTabIndicatorFullWidth = false
                 dividerHeight: 0, // 无分割线（对应原项目 tabBackground = transparent）
                 indicatorColor: Color(ThemeConfig.getAccentColor()),
                 labelColor: primaryTextColor,
@@ -476,7 +491,11 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
   List<Widget> _buildTabViews(BookshelfState bookshelfState) {
     return _bookGroups.map((group) {
       // 根据分组过滤书籍
-      final filteredBooks = _filterBooksByGroup(bookshelfState.books, group.groupId, missingFileUrls: bookshelfState.missingFileUrls);
+      final filteredBooks = _filterBooksByGroup(
+        bookshelfState.books,
+        group.groupId,
+        missingFileUrls: bookshelfState.missingFileUrls,
+      );
 
       // 更新 mixin 中的 books 和 groupId
       if (_tabController != null &&
@@ -532,7 +551,11 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
   }
 
   /// 根据分组过滤书籍（对应原项目 BookDao.flowByGroup）
-  List<BookItem> _filterBooksByGroup(List<Book> allBooks, int groupId, {Set<String>? missingFileUrls}) {
+  List<BookItem> _filterBooksByGroup(
+    List<Book> allBooks,
+    int groupId, {
+    Set<String>? missingFileUrls,
+  }) {
     // 缓存检查：输入未变化时直接返回缓存结果，避免每次 build 重复过滤+映射
     if (!identical(_cacheBooksRef, allBooks) ||
         !identical(_cacheMissingFileUrlsRef, missingFileUrls) ||
@@ -558,45 +581,57 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
       filtered = allBooks.where((book) => book.isType(BookType.audio)).toList();
     } else if (groupId == BookGroup.idError) {
       // 更新失败分组
-      filtered = allBooks.where((book) => book.isType(BookType.updateError)).toList();
+      filtered = allBooks
+          .where((book) => book.isType(BookType.updateError))
+          .toList();
     } else if (groupId == BookGroup.idNetNone) {
       // 网络未分组
       final sumGroupId = _getSumGroupId();
-      filtered = allBooks.where((book) =>
-        !book.isType(BookType.audio) &&
-        !book.isLocal &&
-        (sumGroupId & book.group) == 0
-      ).toList();
+      filtered = allBooks
+          .where(
+            (book) =>
+                !book.isType(BookType.audio) &&
+                !book.isLocal &&
+                (sumGroupId & book.group) == 0,
+          )
+          .toList();
     } else if (groupId == BookGroup.idLocalNone) {
       // 本地未分组
       final sumGroupId = _getSumGroupId();
-      filtered = allBooks.where((book) =>
-        !book.isType(BookType.audio) &&
-        book.isLocal &&
-        (sumGroupId & book.group) == 0
-      ).toList();
+      filtered = allBooks
+          .where(
+            (book) =>
+                !book.isType(BookType.audio) &&
+                book.isLocal &&
+                (sumGroupId & book.group) == 0,
+          )
+          .toList();
     } else {
       // 用户分组（groupId >= 0，使用位运算）
       filtered = allBooks.where((book) => (book.group & groupId) > 0).toList();
     }
 
-    final result = filtered.map((book) => BookItem(
-      bookUrl: book.bookUrl,
-      name: book.name,
-      author: book.author,
-      coverUrl: book.getDisplayCover(),
-      durChapterIndex: book.durChapterIndex,
-      totalChapterNum: book.totalChapterNum,
-      isLocal: book.isLocal,
-      durChapterTitle: book.durChapterTitle,
-      latestChapterTitle: book.latestChapterTitle,
-      durChapterTime: book.durChapterTime,
-      latestChapterTime: book.latestChapterTime,
-      lastCheckCount: book.lastCheckCount,
-      group: book.group,
-      order: book.order,
-      fileMissing: missingFileUrls?.contains(book.bookUrl) ?? false,
-    )).toList();
+    final result = filtered
+        .map(
+          (book) => BookItem(
+            bookUrl: book.bookUrl,
+            name: book.name,
+            author: book.author,
+            coverUrl: book.getDisplayCover(),
+            durChapterIndex: book.durChapterIndex,
+            totalChapterNum: book.totalChapterNum,
+            isLocal: book.isLocal,
+            durChapterTitle: book.durChapterTitle,
+            latestChapterTitle: book.latestChapterTitle,
+            durChapterTime: book.durChapterTime,
+            latestChapterTime: book.latestChapterTime,
+            lastCheckCount: book.lastCheckCount,
+            group: book.group,
+            order: book.order,
+            fileMissing: missingFileUrls?.contains(book.bookUrl) ?? false,
+          ),
+        )
+        .toList();
     _filterCache[groupId] = result;
     return result;
   }
@@ -665,7 +700,11 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     if (_tabController != null && _tabController!.index < _bookGroups.length) {
       final group = _bookGroups[_tabController!.index];
       final bookshelfState = ref.read(bookshelfProvider);
-      final count = _filterBooksByGroup(bookshelfState.books, group.groupId, missingFileUrls: bookshelfState.missingFileUrls).length;
+      final count = _filterBooksByGroup(
+        bookshelfState.books,
+        group.groupId,
+        missingFileUrls: bookshelfState.missingFileUrls,
+      ).length;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${group.groupName}($count)'),

@@ -8,7 +8,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:file_selector/file_selector.dart';
-import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/repository/rss_source_repository.dart';
 import 'package:legava_flutter/data/entities/rss_source.dart';
 import 'package:legava_flutter/ui/association/import_rss_source_dialog.dart';
 import 'package:legava_flutter/ui/qrcode/qrcode_result.dart';
@@ -35,6 +35,10 @@ class RssSourceActivity extends ConsumerStatefulWidget {
 class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     implements RssSourceCallback {
   final _searchController = TextEditingController();
+
+  /// 订阅源仓储（命名为 _repository 以避开已存在的 _sources 列表字段）
+  final RssSourceRepository _repository = RssSourceRepository();
+
   List<RssSource> _sources = [];
   Set<String> _selectedSourceUrls = {}; // 选中的源URL集合（使用sourceUrl作为唯一标识）
   // 原项目默认进入选择模式（dragSelectTouchHelper.activeSlideSelect()），
@@ -68,20 +72,20 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
 
     Stream<List<RssSource>> stream;
     if (_currentSearchKey.isEmpty) {
-      stream = appDb.rssSourceDao.flowAll();
+      stream = _repository.watchAll();
     } else if (_currentSearchKey == AppI18n.t('enabled')) {
-      stream = appDb.rssSourceDao.flowEnabled();
+      stream = _repository.watchEnabled();
     } else if (_currentSearchKey == AppI18n.t('disabled')) {
-      stream = appDb.rssSourceDao.flowDisabled();
+      stream = _repository.watchDisabled();
     } else if (_currentSearchKey == AppI18n.t('need_login')) {
-      stream = appDb.rssSourceDao.flowLogin();
+      stream = _repository.watchLogin();
     } else if (_currentSearchKey == AppI18n.t('no_group')) {
-      stream = appDb.rssSourceDao.flowNoGroup();
+      stream = _repository.watchNoGroup();
     } else if (_currentSearchKey.startsWith('group:')) {
       final group = _currentSearchKey.substring(6);
-      stream = appDb.rssSourceDao.flowGroupSearch(group);
+      stream = _repository.watchGroupSearch(group);
     } else {
-      stream = appDb.rssSourceDao.flowSearch(_currentSearchKey);
+      stream = _repository.watchSearch(_currentSearchKey);
     }
 
     _sourcesSubscription = stream.listen((sources) {
@@ -108,130 +112,145 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         }
       },
       child: Scaffold(
-      appBar: AppBar(
-        // 对齐原项目 app:title="@string/rss_source" (values-zh: "订阅源")
-        title: Text('rss_source'.getString(context)),
-        actions: [
-          // 分组按钮（对应原项目 menu_group showAsAction="always"）
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.group),
-            tooltip: 'group'.getString(context),
-            onSelected: _handleGroupAction,
-            itemBuilder: (context) => [
-              // 分组管理（对应原项目 menu_group_manage -> R.string.group_manage = "分组管理"）
-              PopupMenuItem(
-                value: 'group_manage',
-                child: Text('group_manage'.getString(context)),
-              ),
-              const PopupMenuDivider(),
-              // 固定分组过滤（对应原项目菜单中的分组子菜单）
-              // R.string.enabled = "已启用"
-              PopupMenuItem(
-                value: 'filter_enabled',
-                child: Text('enabled'.getString(context)),
-              ),
-              // R.string.disabled = "已禁用"
-              PopupMenuItem(
-                value: 'filter_disabled',
-                child: Text('disabled'.getString(context)),
-              ),
-              // R.string.need_login = "需要登录"
-              PopupMenuItem(
-                value: 'filter_need_login',
-                child: Text('need_login'.getString(context)),
-              ),
-              // R.string.no_group = "未分组"
-              PopupMenuItem(
-                value: 'filter_no_group',
-                child: Text('no_group'.getString(context)),
-              ),
-              // 动态分组列表（对应原项目 source_group）
-              if (_groups.isNotEmpty) const PopupMenuDivider(),
-              ..._groups.map(
-                (group) => PopupMenuItem(
-                  value: 'filter_group:$group',
-                  child: Text(group),
+        appBar: AppBar(
+          // 对齐原项目 app:title="@string/rss_source" (values-zh: "订阅源")
+          title: Text('rss_source'.getString(context)),
+          actions: [
+            // 分组按钮（对应原项目 menu_group showAsAction="always"）
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.group),
+              tooltip: 'group'.getString(context),
+              onSelected: _handleGroupAction,
+              itemBuilder: (context) => [
+                // 分组管理（对应原项目 menu_group_manage -> R.string.group_manage = "分组管理"）
+                PopupMenuItem(
+                  value: 'group_manage',
+                  child: Text('group_manage'.getString(context)),
                 ),
-              ),
-            ],
-          ),
-          // 更多操作菜单（对应原项目 rss_source.xml showAsAction="never"）
-          PopupMenuButton<String>(
-            onSelected: _onMenuSelected,
-            itemBuilder: (context) => [
-              // R.string.add_rss_source = "新建订阅源"
-              PopupMenuItem(value: 'add', child: Text('add_rss_source'.getString(context))),
-              // R.string.import_local = "本地导入"
-              PopupMenuItem(value: 'import_local', child: Text('import_local'.getString(context))),
-              // R.string.import_on_line = "网络导入"
-              PopupMenuItem(value: 'import_online', child: Text('import_on_line'.getString(context))),
-              // R.string.import_by_qr_code = "二维码导入"
-              PopupMenuItem(value: 'import_qr', child: Text('import_by_qr_code'.getString(context))),
-              // R.string.import_default_rule = "导入默认规则"
-              PopupMenuItem(value: 'import_default', child: Text('import_default_rule'.getString(context))),
-              // R.string.help = "帮助"
-              PopupMenuItem(value: 'help', child: Text('help'.getString(context))),
-            ],
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // 搜索框（对应原项目 view_search.xml 嵌入 TitleBar）
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: TextField(
-              controller: _searchController,
-              // R.string.search_rss_source = "搜索订阅源"
-              decoration: InputDecoration(
-                hintText: 'search_rss_source'.getString(context),
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _searchController.clear();
-                          _isSearching = false;
-                          _listenSourcesStream();
-                        },
-                      )
-                    : null,
-              ),
-              onChanged: (value) {
-                _isSearching = value.isNotEmpty;
-                _listenSourcesStream(searchKey: value.isEmpty ? null : value);
-              },
+                const PopupMenuDivider(),
+                // 固定分组过滤（对应原项目菜单中的分组子菜单）
+                // R.string.enabled = "已启用"
+                PopupMenuItem(
+                  value: 'filter_enabled',
+                  child: Text('enabled'.getString(context)),
+                ),
+                // R.string.disabled = "已禁用"
+                PopupMenuItem(
+                  value: 'filter_disabled',
+                  child: Text('disabled'.getString(context)),
+                ),
+                // R.string.need_login = "需要登录"
+                PopupMenuItem(
+                  value: 'filter_need_login',
+                  child: Text('need_login'.getString(context)),
+                ),
+                // R.string.no_group = "未分组"
+                PopupMenuItem(
+                  value: 'filter_no_group',
+                  child: Text('no_group'.getString(context)),
+                ),
+                // 动态分组列表（对应原项目 source_group）
+                if (_groups.isNotEmpty) const PopupMenuDivider(),
+                ..._groups.map(
+                  (group) => PopupMenuItem(
+                    value: 'filter_group:$group',
+                    child: Text(group),
+                  ),
+                ),
+              ],
             ),
-          ),
-          // 源列表（对应原项目 Line 180-193）
-          Expanded(
-            child: _sources.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(
-                        // R.string.rss_source_empty = "RSS 源目前为空！"
-                        'rss_source_empty'.getString(context),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
-                              ?.color
-                              ?.withValues(alpha: 0.54),
+            // 更多操作菜单（对应原项目 rss_source.xml showAsAction="never"）
+            PopupMenuButton<String>(
+              onSelected: _onMenuSelected,
+              itemBuilder: (context) => [
+                // R.string.add_rss_source = "新建订阅源"
+                PopupMenuItem(
+                  value: 'add',
+                  child: Text('add_rss_source'.getString(context)),
+                ),
+                // R.string.import_local = "本地导入"
+                PopupMenuItem(
+                  value: 'import_local',
+                  child: Text('import_local'.getString(context)),
+                ),
+                // R.string.import_on_line = "网络导入"
+                PopupMenuItem(
+                  value: 'import_online',
+                  child: Text('import_on_line'.getString(context)),
+                ),
+                // R.string.import_by_qr_code = "二维码导入"
+                PopupMenuItem(
+                  value: 'import_qr',
+                  child: Text('import_by_qr_code'.getString(context)),
+                ),
+                // R.string.import_default_rule = "导入默认规则"
+                PopupMenuItem(
+                  value: 'import_default',
+                  child: Text('import_default_rule'.getString(context)),
+                ),
+                // R.string.help = "帮助"
+                PopupMenuItem(
+                  value: 'help',
+                  child: Text('help'.getString(context)),
+                ),
+              ],
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            // 搜索框（对应原项目 view_search.xml 嵌入 TitleBar）
+            Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: TextField(
+                controller: _searchController,
+                // R.string.search_rss_source = "搜索订阅源"
+                decoration: InputDecoration(
+                  hintText: 'search_rss_source'.getString(context),
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _searchController.text.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear),
+                          onPressed: () {
+                            _searchController.clear();
+                            _isSearching = false;
+                            _listenSourcesStream();
+                          },
+                        )
+                      : null,
+                ),
+                onChanged: (value) {
+                  _isSearching = value.isNotEmpty;
+                  _listenSourcesStream(searchKey: value.isEmpty ? null : value);
+                },
+              ),
+            ),
+            // 源列表（对应原项目 Line 180-193）
+            Expanded(
+              child: _sources.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(
+                          // R.string.rss_source_empty = "RSS 源目前为空！"
+                          'rss_source_empty'.getString(context),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Theme.of(context).textTheme.bodyMedium?.color
+                                ?.withValues(alpha: 0.54),
+                          ),
                         ),
                       ),
-                    ),
-                  )
-                : _buildSelectionListView(),
-          ),
-          // 选择操作栏（对应原项目 activity_rss_source.xml SelectActionBar）
-          // 原项目 SelectActionBar 始终显示（dragSelectTouchHelper.activeSlideSelect()）
-          _buildSelectActionBar(),
-        ],
+                    )
+                  : _buildSelectionListView(),
+            ),
+            // 选择操作栏（对应原项目 activity_rss_source.xml SelectActionBar）
+            // 原项目 SelectActionBar 始终显示（dragSelectTouchHelper.activeSlideSelect()）
+            _buildSelectActionBar(),
+          ],
+        ),
+        // 原项目无 FAB，添加功能通过菜单项 menu_add 触发
       ),
-      // 原项目无 FAB，添加功能通过菜单项 menu_add 触发
-    ),
     );
   }
 
@@ -308,11 +327,20 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
                 },
                 itemBuilder: (context) => [
                   // R.string.to_top = "置顶"
-                  PopupMenuItem(value: 'top', child: Text('to_top'.getString(context))),
+                  PopupMenuItem(
+                    value: 'top',
+                    child: Text('to_top'.getString(context)),
+                  ),
                   // R.string.to_bottom = "置底"
-                  PopupMenuItem(value: 'bottom', child: Text('to_bottom'.getString(context))),
+                  PopupMenuItem(
+                    value: 'bottom',
+                    child: Text('to_bottom'.getString(context)),
+                  ),
                   // R.string.delete = "删除"
-                  PopupMenuItem(value: 'del', child: Text('delete'.getString(context))),
+                  PopupMenuItem(
+                    value: 'del',
+                    child: Text('delete'.getString(context)),
+                  ),
                 ],
               ),
             ],
@@ -365,23 +393,50 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       // 对应原项目 R.menu.rss_source_sel
       actions: [
         // R.string.enable_selection = "启用所选"
-        PopupMenuItem(value: 'enable', child: Text('enable_selection'.getString(context))),
+        PopupMenuItem(
+          value: 'enable',
+          child: Text('enable_selection'.getString(context)),
+        ),
         // R.string.disable_selection = "禁用所选"
-        PopupMenuItem(value: 'disable', child: Text('disable_selection'.getString(context))),
+        PopupMenuItem(
+          value: 'disable',
+          child: Text('disable_selection'.getString(context)),
+        ),
         // R.string.add_group = "添加分组"
-        PopupMenuItem(value: 'add_group', child: Text('add_group'.getString(context))),
+        PopupMenuItem(
+          value: 'add_group',
+          child: Text('add_group'.getString(context)),
+        ),
         // R.string.remove_group = "移除分组"
-        PopupMenuItem(value: 'remove_group', child: Text('remove_group'.getString(context))),
+        PopupMenuItem(
+          value: 'remove_group',
+          child: Text('remove_group'.getString(context)),
+        ),
         // R.string.selection_to_top = "置顶所选"
-        PopupMenuItem(value: 'top', child: Text('selection_to_top'.getString(context))),
+        PopupMenuItem(
+          value: 'top',
+          child: Text('selection_to_top'.getString(context)),
+        ),
         // R.string.selection_to_bottom = "置底所选"
-        PopupMenuItem(value: 'bottom', child: Text('selection_to_bottom'.getString(context))),
+        PopupMenuItem(
+          value: 'bottom',
+          child: Text('selection_to_bottom'.getString(context)),
+        ),
         // R.string.export_selection = "导出所选"
-        PopupMenuItem(value: 'export', child: Text('export_selection'.getString(context))),
+        PopupMenuItem(
+          value: 'export',
+          child: Text('export_selection'.getString(context)),
+        ),
         // R.string.share_selected_source = "分享选中源"
-        PopupMenuItem(value: 'share', child: Text('share_selected_source'.getString(context))),
+        PopupMenuItem(
+          value: 'share',
+          child: Text('share_selected_source'.getString(context)),
+        ),
         // R.string.check_selected_interval = "选中所选区间"
-        PopupMenuItem(value: 'check_interval', child: Text('check_selected_interval'.getString(context))),
+        PopupMenuItem(
+          value: 'check_interval',
+          child: Text('check_selected_interval'.getString(context)),
+        ),
       ],
       onActionSelected: _onSelectionMenuSelected,
       callback: SelectActionBarCallback(
@@ -403,7 +458,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   /// 监听分组列表数据变化（对应原项目 initGroupFlow）
   void _listenGroupsStream() {
     _groupsSubscription?.cancel();
-    _groupsSubscription = appDb.rssSourceDao.flowGroups().listen((groups) {
+    _groupsSubscription = _repository.watchGroups().listen((groups) {
       if (mounted) {
         setState(() {
           _groups = groups;
@@ -508,9 +563,11 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
           );
         } catch (e) {
           if (!mounted) return;
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_help_file_failed', [e]))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(AppI18n.tFormat('load_help_file_failed', [e])),
+            ),
+          );
         }
         break;
     }
@@ -753,9 +810,9 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         _listenSourcesStream();
       case 'bottom':
         // 对应原项目 menu_bottom -> callBack.toBottom(source)
-        await ref
-            .read(rssSourceViewModelProvider.notifier)
-            .bottomSource([source]);
+        await ref.read(rssSourceViewModelProvider.notifier).bottomSource([
+          source,
+        ]);
         _listenSourcesStream();
       case 'del':
         // 对应原项目 menu_del -> callBack.del(source)
@@ -848,7 +905,9 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
           context: context,
           builder: (context) => AlertDialog(
             title: Text('draw'.getString(context)),
-            content: Text('${'sure_del'.getString(context)}\n${source.sourceName}'),
+            content: Text(
+              '${'sure_del'.getString(context)}\n${source.sourceName}',
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(false),
@@ -873,7 +932,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   /// 切换启用状态
   Future<void> _toggleEnabled(RssSource source, bool enabled) async {
     source.enabled = enabled;
-    await appDb.rssSourceDao.updateRssSource(rssSource: source);
+    await _repository.update(rssSource: source);
     _listenSourcesStream();
   }
 
@@ -946,9 +1005,9 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('file_select_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('file_select_failed_arg', [e]))),
+      );
     }
   }
 
@@ -991,13 +1050,15 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         final destFile = File(outputFile.path);
         await destFile.writeAsBytes(bytes);
 
-        messenger.showSnackBar(SnackBar(content: Text(AppI18n.t('export_success'))));
+        messenger.showSnackBar(
+          SnackBar(content: Text(AppI18n.t('export_success'))),
+        );
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+      );
     }
   }
 
@@ -1019,13 +1080,16 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
 
       // 分享文件（对应原项目 share(it)）
       await SharePlus.instance.share(
-        ShareParams(files: [XFile(file.path)], subject: AppI18n.t('rss_source')),
+        ShareParams(
+          files: [XFile(file.path)],
+          subject: AppI18n.t('rss_source'),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('share_failed_with_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('share_failed_with_arg', [e]))),
+      );
     }
   }
 
@@ -1046,24 +1110,28 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
           .toList();
 
       // 删除旧的默认源（对应原项目 Line 124）
-      await appDb.rssSourceDao.deleteDefault();
+      await _repository.deleteDefault();
 
       // 插入新的默认源（对应原项目 Line 125）
-      await appDb.rssSourceDao.insertRssSource(rssSourcesList: defaultSources);
+      await _repository.insert(rssSourcesList: defaultSources);
 
       if (!mounted) return;
 
       // 刷新列表
       _listenSourcesStream();
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.t('tip_imported_default_source'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.t('tip_imported_default_source'))),
+      );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('tip_import_default_source_failed_with_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppI18n.tFormat('tip_import_default_source_failed_with_arg', [e]),
+          ),
+        ),
+      );
     }
   }
 }
