@@ -65,7 +65,9 @@ class _TocScreenState extends ConsumerState<TocScreen>
                   hintText: 'search'.getString(context),
                   border: InputBorder.none,
                   hintStyle: TextStyle(
-                    color: Theme.of(context).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
+                    color: Theme.of(
+                      context,
+                    ).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
                   ),
                 ),
                 style: TextStyle(
@@ -144,7 +146,8 @@ class _TocScreenState extends ConsumerState<TocScreen>
               // （primaryTextColor，基于 primaryColor 计算）。当 primaryColor 偏深而弹出
               // 背景为 backgroundColor（偏浅）时，图标会渲染成浅色背景上的浅色 → 看不清。
               // 显式按弹出菜单背景（popupMenuTheme.color）计算对比色修复。
-              final popupBg = Theme.of(context).popupMenuTheme.color ??
+              final popupBg =
+                  Theme.of(context).popupMenuTheme.color ??
                   Theme.of(context).colorScheme.surface;
               final menuIconColor = ColorUtils.getPrimaryTextColor(
                 ColorUtils.isColorLight(popupBg),
@@ -353,7 +356,8 @@ class _TocScreenState extends ConsumerState<TocScreen>
 
       // 使用替换规则（对应原项目 Line 149-153，checkable 切换）
       case 'use_replace':
-        AppConfig.instance.tocUiUseReplace = !AppConfig.instance.tocUiUseReplace;
+        AppConfig.instance.tocUiUseReplace =
+            !AppConfig.instance.tocUiUseReplace;
         // 对应原项目: clearDisplayTitle() + upChapterList(searchView?.query?.toString())
         notifier.clearDisplayTitle();
         final useReplaceQuery = _searchController.text;
@@ -445,6 +449,4 @@ class _TocScreenState extends ConsumerState<TocScreen>
       }
     }
   }
-
 }
-

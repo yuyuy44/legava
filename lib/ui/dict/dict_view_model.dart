@@ -58,10 +58,7 @@ class DictViewModel extends StateNotifier<DictState> {
 
     // 空词校验
     if (word.trim().isEmpty) {
-      state = state.copyWith(
-        dictResult: null,
-        isLoading: false,
-      );
+      state = state.copyWith(dictResult: null, isLoading: false);
       return;
     }
 

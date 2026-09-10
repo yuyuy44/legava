@@ -13,9 +13,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'book_group_repository.dart';
 import 'book_repository.dart';
 import 'book_source_repository.dart';
+import 'dict_rule_repository.dart';
 import 'http_tts_repository.dart';
+import 'keyboard_assists_repository.dart';
 import 'replace_rule_repository.dart';
+import 'rss_article_repository.dart';
 import 'rss_source_repository.dart';
+import 'rss_star_repository.dart';
+import 'search_book_repository.dart';
+import 'txt_toc_rule_repository.dart';
 
 /// 书籍仓储
 final bookRepositoryProvider = Provider<BookRepository>((ref) {
@@ -45,4 +51,36 @@ final bookGroupRepositoryProvider = Provider<BookGroupRepository>((ref) {
 /// HTTP TTS 仓储
 final httpTtsRepositoryProvider = Provider<HttpTtsRepository>((ref) {
   return HttpTtsRepository();
+});
+
+/// TXT 目录规则仓储
+final txtTocRuleRepositoryProvider = Provider<TxtTocRuleRepository>((ref) {
+  return TxtTocRuleRepository();
+});
+
+/// 词典规则仓储
+final dictRuleRepositoryProvider = Provider<DictRuleRepository>((ref) {
+  return DictRuleRepository();
+});
+
+/// 键盘辅助仓储
+final keyboardAssistsRepositoryProvider = Provider<KeyboardAssistsRepository>((
+  ref,
+) {
+  return KeyboardAssistsRepository();
+});
+
+/// RSS 收藏仓储
+final rssStarRepositoryProvider = Provider<RssStarRepository>((ref) {
+  return RssStarRepository();
+});
+
+/// 搜索结果仓储
+final searchBookRepositoryProvider = Provider<SearchBookRepository>((ref) {
+  return SearchBookRepository();
+});
+
+/// RSS 文章仓储
+final rssArticleRepositoryProvider = Provider<RssArticleRepository>((ref) {
+  return RssArticleRepository();
 });

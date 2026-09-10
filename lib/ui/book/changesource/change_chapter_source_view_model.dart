@@ -211,7 +211,10 @@ class ChangeChapterSourceViewModel
           .toList();
 
       if (otherSources.isEmpty) {
-        state = state.copyWith(isLoading: false, error: AppI18n.t('no_other_source_available'));
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.t('no_other_source_available'),
+        );
         return;
       }
 
@@ -235,22 +238,25 @@ class ChangeChapterSourceViewModel
         }
 
         final bookSource = source as BookSource;
-        final future = _searchSource(
-          bookSource,
-          book.name,
-          book.author,
-          checkAuthor,
-        ).whenComplete(() {
-          semaphore.release();
-          completedCount++;
-          if (!_isStopped) {
-            state = state.copyWith(
-              progress: completedCount,
-              progressText:
-                  AppI18n.tFormat('search_progress_found_searched_arg', [_searchBooks.length, completedCount, totalSources]),
-            );
-          }
-        });
+        final future =
+            _searchSource(
+              bookSource,
+              book.name,
+              book.author,
+              checkAuthor,
+            ).whenComplete(() {
+              semaphore.release();
+              completedCount++;
+              if (!_isStopped) {
+                state = state.copyWith(
+                  progress: completedCount,
+                  progressText: AppI18n.tFormat(
+                    'search_progress_found_searched_arg',
+                    [_searchBooks.length, completedCount, totalSources],
+                  ),
+                );
+              }
+            });
 
         futures.add(future);
       }
@@ -263,14 +269,19 @@ class ChangeChapterSourceViewModel
         state = state.copyWith(
           isLoading: false,
           searchResults: sorted,
-          progressText: AppI18n.tFormat('search_complete_found_count_arg', [_searchBooks.length]),
+          progressText: AppI18n.tFormat('search_complete_found_count_arg', [
+            _searchBooks.length,
+          ]),
         );
 
         // 搜索完成回调（对应原项目 searchFinishCallback）
         searchFinishCallback?.call(_searchBooks.isEmpty);
       }
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('search_failed_arg', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('search_failed_arg', [e]),
+      );
       AppLog().put('ChangeChapterSource: 搜索异常', error: e);
     }
   }
@@ -424,10 +435,10 @@ class ChangeChapterSourceViewModel
       final endTime = DateTime.now().millisecondsSinceEpoch;
 
       final searchBook = book.toSearchBook().copyWith(
-            chapterWordCountText: pair.second,
-            chapterWordCount: pair.first,
-            respondTime: endTime - startTime,
-          );
+        chapterWordCountText: pair.second,
+        chapterWordCount: pair.first,
+        respondTime: endTime - startTime,
+      );
       _onSearchSuccess(searchBook);
     } catch (e) {
       // 忽略加载字数的错误
@@ -461,15 +472,32 @@ class ChangeChapterSourceViewModel
       if (oldBook != null) {
         final contentProcessor = await ContentProcessor.getAsync(oldBook);
         final processedContent = await contentProcessor.getContent(
-          oldBook, bookChapter, content, includeTitle: false,
+          oldBook,
+          bookChapter,
+          content,
+          includeTitle: false,
         );
         content = processedContent.textList.join('\n');
       }
 
       final len = content.length;
-      return _IntStringPair(len, AppI18n.tFormat('word_count_chapter_arg', [chapterIndex + 1, title, len]));
+      return _IntStringPair(
+        len,
+        AppI18n.tFormat('word_count_chapter_arg', [
+          chapterIndex + 1,
+          title,
+          len,
+        ]),
+      );
     } catch (e) {
-      return _IntStringPair(-1, AppI18n.tFormat('word_count_chapter_failed_arg', [chapterIndex + 1, title, e.toString()]));
+      return _IntStringPair(
+        -1,
+        AppI18n.tFormat('word_count_chapter_failed_arg', [
+          chapterIndex + 1,
+          title,
+          e.toString(),
+        ]),
+      );
     }
   }
 
@@ -682,7 +710,10 @@ class ChangeChapterSourceViewModel
       results.removeWhere((s) => s.origin == searchBook.origin);
       state = state.copyWith(searchResults: results);
     } catch (e) {
-      AppLog().put('ChangeChapterSource: 禁用书源失败 - ${searchBook.origin}', error: e);
+      AppLog().put(
+        'ChangeChapterSource: 禁用书源失败 - ${searchBook.origin}',
+        error: e,
+      );
     }
   }
 
@@ -699,7 +730,10 @@ class ChangeChapterSourceViewModel
       // 对齐原项目架构：del 不在此处调用 autoChangeSource，
       // 由 UI 层（ChangeChapterSourceDialog）在删除当前源后判断并执行换源回调。
     } catch (e) {
-      AppLog().put('ChangeChapterSource: 删除书源失败 - ${searchBook.origin}', error: e);
+      AppLog().put(
+        'ChangeChapterSource: 删除书源失败 - ${searchBook.origin}',
+        error: e,
+      );
     }
   }
 
@@ -714,7 +748,9 @@ class ChangeChapterSourceViewModel
           final result = await getToc(book);
           if (result.isSuccess && result.data != null) {
             return AutoChangeSourceResult(
-              book, result.data!.first, result.data!.second,
+              book,
+              result.data!.first,
+              result.data!.second,
             );
           }
         }
@@ -809,10 +845,7 @@ class ChangeChapterSourceViewModel
       final result = await getToc(book);
       if (!result.isSuccess || result.data == null) {
         // 获取目录出错，隐藏 TOC 面板（对应原项目 binding.clToc.gone()）
-        state = state.copyWith(
-          tocVisible: false,
-          loadingToc: false,
-        );
+        state = state.copyWith(tocVisible: false, loadingToc: false);
         AppLog().put('单章换源获取目录出错', error: result.error, toast: true);
         return;
       }
@@ -835,10 +868,7 @@ class ChangeChapterSourceViewModel
       );
     } catch (e) {
       // 获取目录出错，隐藏 TOC 面板（对应原项目 binding.clToc.gone()）
-      state = state.copyWith(
-        tocVisible: false,
-        loadingToc: false,
-      );
+      state = state.copyWith(tocVisible: false, loadingToc: false);
       AppLog().put('单章换源获取目录出错\n$e', error: e, toast: true);
     }
   }
@@ -894,7 +924,9 @@ class ChangeChapterSourceViewModel
 
       state = state.copyWith(isLoading: false, error: null);
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('replace_content_failed_arg', [e]));
+      state = state.copyWith(
+        error: AppI18n.tFormat('replace_content_failed_arg', [e]),
+      );
       AppLog().put('ChangeChapterSource: 替换内容失败', error: e);
     }
   }
@@ -943,17 +975,19 @@ class ChangeChapterSourceViewModel
       await _searchSource(source, book.name, book.author, checkAuthor);
 
       final sorted = _sortSearchResults(_searchBooks);
+      state = state.copyWith(isLoading: false, searchResults: sorted);
+    } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        searchResults: sorted,
+        error: AppI18n.tFormat('search_failed_arg', [e]),
       );
-    } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('search_failed_arg', [e]));
     }
   }
 
   /// 刷新列表（对应原项目 startRefreshList）
-  Future<void> startRefreshList({bool onlyRefreshNoWordCountBook = false}) async {
+  Future<void> startRefreshList({
+    bool onlyRefreshNoWordCountBook = false,
+  }) async {
     _isStopped = false;
 
     final searchBookList = <SearchBook>[];
@@ -1005,8 +1039,10 @@ class ChangeChapterSourceViewModel
       final source = await bookSourceDao.getBookSource(searchBook.origin);
       if (source == null) return;
 
-      await _loadBookInfo(source, searchBook.toBook())
-          .timeout(const Duration(seconds: 60));
+      await _loadBookInfo(
+        source,
+        searchBook.toBook(),
+      ).timeout(const Duration(seconds: 60));
     } catch (e) {
       // 忽略刷新错误
     }

@@ -6,6 +6,7 @@ import 'package:legava_flutter/data/entities/book.dart';
 import 'package:legava_flutter/data/entities/book_chapter.dart';
 import 'package:legava_flutter/data/entities/book_source.dart';
 import 'package:legava_flutter/data/entities/search_book.dart';
+import 'package:legava_flutter/data/repository/search_book_repository.dart';
 import 'package:legava_flutter/helpers/book/book_help.dart';
 import 'package:legava_flutter/helpers/book/content_processor.dart';
 import 'package:legava_flutter/helpers/concurrent_rate_limiter.dart';
@@ -83,9 +84,11 @@ class ChangeSourceState {
 
 /// 换源 Notifier（对应原项目 ChangeBookSourceViewModel）
 class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
+  // 注：bookDao / bookSourceDao 仍有多处旧调用，留给后续轮次一并迁移，
+  // 避免本轮把改动范围扩大到难以验证的程度。
   final bookDao = appDb.bookDao;
   final bookSourceDao = appDb.bookSourceDao;
-  final searchBookDao = appDb.searchBookDao;
+  final searchBookDao = SearchBookRepository();
 
   /// 是否已停止搜索
   bool _isStopped = false;
@@ -120,7 +123,10 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
     try {
       final book = await bookDao.getBook(bookUrl);
       if (book == null) {
-        state = state.copyWith(isLoading: false, error: AppI18n.t('book_not_found'));
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.t('book_not_found'),
+        );
         return;
       }
 
@@ -163,7 +169,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
     try {
       // 1. 清空旧数据（对应原项目 startSearch 中 clear 逻辑）
       if (_searchBooks.isNotEmpty) {
-        await searchBookDao.deleteSearchBook(searchBookList: _searchBooks);
+        await searchBookDao.remove(searchBookList: _searchBooks);
         _searchBooks.clear();
       }
       _tocMap.clear();
@@ -227,21 +233,19 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
         }
 
         // 启动搜索任务
-        final future = _searchSource(
-          source,
-          bookName,
-          bookAuthor,
-        ).whenComplete(() {
-          semaphore.release();
-          completedCount++;
-          // 更新进度（对应原项目 onEachIndexed）
-          if (!_isStopped) {
-            state = state.copyWith(
-              searchedCount: completedCount,
-              currentSourceName: source.bookSourceName,
-            );
-          }
-        });
+        final future = _searchSource(source, bookName, bookAuthor).whenComplete(
+          () {
+            semaphore.release();
+            completedCount++;
+            // 更新进度（对应原项目 onEachIndexed）
+            if (!_isStopped) {
+              state = state.copyWith(
+                searchedCount: completedCount,
+                currentSourceName: source.bookSourceName,
+              );
+            }
+          },
+        );
 
         futures.add(future);
       }
@@ -321,7 +325,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
   /// 搜索成功回调（对应原项目 SourceCallback.searchSuccess）
   void _onSearchSuccess(SearchBook searchBook) {
     searchBook.releaseHtmlData();
-    searchBookDao.insertSearchBook(searchBookList: [searchBook]);
+    searchBookDao.insert(searchBookList: [searchBook]);
 
     final screenKey = state.screenKey;
     if (screenKey.isEmpty || searchBook.name.contains(screenKey)) {
@@ -421,10 +425,10 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       final endTime = DateTime.now().millisecondsSinceEpoch;
 
       final searchBook = book.toSearchBook().copyWith(
-            chapterWordCountText: pair.second,
-            chapterWordCount: pair.first,
-            respondTime: endTime - startTime,
-          );
+        chapterWordCountText: pair.second,
+        chapterWordCount: pair.first,
+        respondTime: endTime - startTime,
+      );
       _onSearchSuccess(searchBook);
     } catch (e) {
       // 忽略加载字数的错误
@@ -458,7 +462,10 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       if (oldBook != null) {
         final contentProcessor = await ContentProcessor.getAsync(oldBook);
         final processedContent = await contentProcessor.getContent(
-          oldBook, bookChapter, content, includeTitle: false,
+          oldBook,
+          bookChapter,
+          content,
+          includeTitle: false,
         );
         content = processedContent.textList.join('\n');
       }
@@ -624,7 +631,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
   Future<void> deleteSource(SearchBook searchBook) async {
     try {
       await SourceHelp.deleteBookSource(searchBook.origin);
-      await searchBookDao.deleteSearchBook(searchBook: searchBook);
+      await searchBookDao.remove(searchBook: searchBook);
 
       // 从搜索结果中移除
       _searchBooks.remove(searchBook);
@@ -639,7 +646,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
   /// 自动换源（对应原项目 autoChangeSource）
   /// 删除当前源后自动寻找同类型源并切换
   Future<Result<Pair<Book, Pair<List<BookChapter>, BookSource>>>?>
-      autoChangeSource(int? bookType) async {
+  autoChangeSource(int? bookType) async {
     try {
       for (final searchBook in _searchBooks) {
         if (searchBook.type == bookType) {
@@ -702,7 +709,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
         respondTime: 0,
         variable: '{}',
       );
-      await searchBookDao.deleteSearchBook(searchBook: oldSearchBook);
+      await searchBookDao.remove(searchBook: oldSearchBook);
 
       // 5. 更新状态
       state = state.copyWith(book: newBook, isLoading: false);
@@ -768,7 +775,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
 
       // 更新 SearchBook 的 originOrder（对应原项目 searchBook.originOrder = newOrder; appDb.searchBookDao.update(searchBook)）
       searchBook.originOrder = newOrder;
-      await searchBookDao.updateSearchBook(searchBook: searchBook);
+      await searchBookDao.update(searchBook: searchBook);
 
       // 重新排序搜索结果
       final results = List<SearchBook>.from(state.searchResults);
@@ -794,7 +801,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
 
       // 更新 SearchBook 的 originOrder
       searchBook.originOrder = newOrder;
-      await searchBookDao.updateSearchBook(searchBook: searchBook);
+      await searchBookDao.update(searchBook: searchBook);
 
       // 重新排序搜索结果
       final results = List<SearchBook>.from(state.searchResults);
@@ -918,10 +925,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       await _searchSource(source, book.name, book.author);
 
       final sorted = _sortSearchResults(_searchBooks);
-      state = state.copyWith(
-        isLoading: false,
-        searchResults: sorted,
-      );
+      state = state.copyWith(isLoading: false, searchResults: sorted);
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
@@ -931,7 +935,9 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
   }
 
   /// 刷新列表（对应原项目 startRefreshList）
-  Future<void> startRefreshList({bool onlyRefreshNoWordCountBook = false}) async {
+  Future<void> startRefreshList({
+    bool onlyRefreshNoWordCountBook = false,
+  }) async {
     _isStopped = false;
 
     final searchBookList = <SearchBook>[];
@@ -984,8 +990,10 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       final source = await bookSourceDao.getBookSource(searchBook.origin);
       if (source == null) return;
 
-      await _loadBookInfo(source, searchBook.toBook())
-          .timeout(const Duration(seconds: 60));
+      await _loadBookInfo(
+        source,
+        searchBook.toBook(),
+      ).timeout(const Duration(seconds: 60));
     } catch (e) {
       // 忽略刷新错误（对应原项目 mapParallelSafe）
     }

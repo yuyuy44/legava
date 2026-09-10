@@ -10,7 +10,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/data/app_database.dart'; // appDb
+import 'package:legava_flutter/data/repository/keyboard_assists_repository.dart';
 import 'package:legava_flutter/data/entities/keyboard_assist.dart'; // KeyboardAssist
 import 'package:legava_flutter/constants/app_log.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -26,6 +26,11 @@ class KeyboardAssistsConfig extends StatefulWidget {
 class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
   List<KeyboardAssist> _assists = [];
   bool _isLoading = true;
+
+  /// 键盘辅助仓储
+  final KeyboardAssistsRepository _assistsRepository =
+      KeyboardAssistsRepository();
+
   StreamSubscription<List<KeyboardAssist>>? _subscription;
 
   @override
@@ -51,7 +56,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
   ///   }
   /// }
   void _subscribeToData() {
-    _subscription = appDb.keyboardAssistsDao.flowAll().listen(
+    _subscription = _assistsRepository.watchAll().listen(
       (assists) {
         if (!mounted) return;
         setState(() {
@@ -112,19 +117,15 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
               if (assist == null) {
                 // 新增（对齐原项目 Line 112-114）
                 // newKeyboardAssist.serialNo = appDb.keyboardAssistsDao.maxSerialNo + 1
-                final maxSerialNo = await appDb.keyboardAssistsDao.maxSerialNo;
+                final maxSerialNo = await _assistsRepository.maxSerialNo;
                 newAssist.serialNo = maxSerialNo + 1;
-                await appDb.keyboardAssistsDao.insertKeyboardAssist(
-                  assist: newAssist,
-                );
+                await _assistsRepository.insert(assist: newAssist);
               } else {
                 // 更新（对齐原项目 Line 115-119）
                 newAssist.serialNo = assist.serialNo;
                 // 对应原项目：先 delete 再 insert，需 await 确保原子性
-                await appDb.keyboardAssistsDao.deleteKeyboardAssist(assist: assist);
-                await appDb.keyboardAssistsDao.insertKeyboardAssist(
-                  assist: newAssist,
-                );
+                await _assistsRepository.remove(assist: assist);
+                await _assistsRepository.insert(assist: newAssist);
               }
 
               if (!mounted) return;
@@ -141,7 +142,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
   /// 删除按键（对齐原项目 Line 154-160）
   Future<void> _deleteKey(KeyboardAssist assist) async {
     // 对应原项目 appDb.keyboardAssistsDao.delete(keyboardAssist)
-    await appDb.keyboardAssistsDao.deleteKeyboardAssist(assist: assist);
+    await _assistsRepository.remove(assist: assist);
     // 数据变化由 flowAll 流式监听自动更新 UI，无需手动刷新
   }
 
@@ -167,7 +168,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
   /// 保存重排序后的数据（对齐原项目 Line 174-176）
   Future<void> _saveReorderedData() async {
     // appDb.keyboardAssistsDao.update(*getItems().toTypedArray())
-    await appDb.keyboardAssistsDao.updateKeyboardAssist(assistList: _assists);
+    await _assistsRepository.update(assistList: _assists);
   }
 
   @override
@@ -195,7 +196,10 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.add, color: Theme.of(context).appBarTheme.foregroundColor),
+                    icon: Icon(
+                      Icons.add,
+                      color: Theme.of(context).appBarTheme.foregroundColor,
+                    ),
                     onPressed: () => _editKey(null),
                     tooltip: 'add'.getString(context),
                   ),

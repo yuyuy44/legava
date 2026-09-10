@@ -11,6 +11,7 @@ class ChapterListAdapter extends StatelessWidget {
   final bool hasCache;
   final List<ReplaceRule>? titleReplaceRules;
   final bool useReplace;
+
   /// 预计算的显示标题（对应原项目 ChapterListAdapter.displayTitleMap）
   final String? displayTitle;
   final VoidCallback? onTap;
@@ -33,17 +34,18 @@ class ChapterListAdapter extends StatelessWidget {
     // 缓存 Theme 一次，避免 8 次重复调用（对应原项目 ViewBinding 直接引用资源色）
     final theme = Theme.of(context);
     final isVipLocked = chapter.isVip && !chapter.isPay;
-    final showWordCount = AppConfig.instance.tocCountWords &&
+    final showWordCount =
+        AppConfig.instance.tocCountWords &&
         chapter.wordCount != null &&
         chapter.wordCount!.isNotEmpty &&
         !chapter.isVolume;
-    final showTag = chapter.tag != null &&
-        chapter.tag!.isNotEmpty &&
-        !chapter.isVolume;
+    final showTag =
+        chapter.tag != null && chapter.tag!.isNotEmpty && !chapter.isVolume;
 
     // 获取显示标题（对应原项目 ChapterListAdapter.getDisplayTitle）
     // 优先使用预计算的 displayTitle，否则使用 chapter.getDisplayTitle
-    final title = displayTitle ??
+    final title =
+        displayTitle ??
         chapter.getDisplayTitle(
           replaceRules: titleReplaceRules,
           useReplace: useReplace,

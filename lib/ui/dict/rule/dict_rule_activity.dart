@@ -73,18 +73,30 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
             onSelected: _handleMenuAction,
             itemBuilder: (context) => [
               // 对应原项目 menu_import_local
-              PopupMenuItem(value: 'import_local', child: Text('import_local_file'.getString(context))),
+              PopupMenuItem(
+                value: 'import_local',
+                child: Text('import_local_file'.getString(context)),
+              ),
               // 对应原项目 menu_import_onLine
-              PopupMenuItem(value: 'import_online', child: Text('import_on_line'.getString(context))),
+              PopupMenuItem(
+                value: 'import_online',
+                child: Text('import_on_line'.getString(context)),
+              ),
               // 对应原项目 menu_import_qr
-              PopupMenuItem(value: 'import_qr', child: Text('import_by_qr_code'.getString(context))),
+              PopupMenuItem(
+                value: 'import_qr',
+                child: Text('import_by_qr_code'.getString(context)),
+              ),
               // 对应原项目 menu_import_default
               PopupMenuItem(
                 value: 'import_default',
                 child: Text('import_default_rule'.getString(context)),
               ),
               // 对应原项目 menu_help
-              PopupMenuItem(value: 'help', child: Text('help'.getString(context))),
+              PopupMenuItem(
+                value: 'help',
+                child: Text('help'.getString(context)),
+              ),
             ],
           ),
         ],
@@ -262,9 +274,9 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e]))),
+      );
     }
   }
 
@@ -305,9 +317,9 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('qr_scan_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('qr_scan_failed_arg', [e]))),
+      );
     }
   }
 
@@ -329,8 +341,11 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       // 显示文本对话框（对应原项目 TextDialog）
       showDialog(
         context: context,
-        builder: (context) =>
-            TextDialog(title: 'help'.getString(context), content: mdText, mode: TextDialogMode.md),
+        builder: (context) => TextDialog(
+          title: 'help'.getString(context),
+          content: mdText,
+          mode: TextDialogMode.md,
+        ),
       );
     } catch (e) {
       if (!mounted) return;
@@ -397,13 +412,19 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('export_success_path_copied_arg', [outputLocation.path]))),
+        SnackBar(
+          content: Text(
+            AppI18n.tFormat('export_success_path_copied_arg', [
+              outputLocation.path,
+            ]),
+          ),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+      );
     }
   }
 

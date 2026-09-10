@@ -286,7 +286,20 @@ class _MainActivityState extends ConsumerState<MainActivity>
       await _showImportDialogByType(importType, url);
       // 导入流程完成：_lastCheckedClipboard 已在检测到变化时设置，无需重复赋值
     } catch (e) {
-      debugPrint('剪贴板检查失败: $e');
+      // Windows 上 OpenClipboard 会因其他进程正持有剪贴板而瞬时失败：
+      //   PlatformException(Clipboard error, Unable to open clipboard, 5, null)
+      // 错误码 5 = ERROR_ACCESS_DENIED。这是可自愈的瞬态错误：finally 会复位
+      // _isCheckingClipboard，下次定时器触发即自动重试，功能完全不受影响。
+      //
+      // 因此此处只做日志降噪，**不对功能做任何禁用或平台跳过**。
+      const transientMarkers = [
+        'Unable to open clipboard',
+        'ERROR_ACCESS_DENIED',
+      ];
+      final message = e.toString();
+      if (!transientMarkers.any(message.contains)) {
+        debugPrint('剪贴板检查失败: $e');
+      }
     } finally {
       _isCheckingClipboard = false;
     }

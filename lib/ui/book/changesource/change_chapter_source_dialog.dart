@@ -77,7 +77,11 @@ class _ChangeChapterSourceDialogState
               context: context,
               builder: (context) => AlertDialog(
                 title: Text('search_result_empty'.getString(context)),
-                content: Text(AppI18n.tFormat('search_empty_switch_all_group', [searchGroup])),
+                content: Text(
+                  AppI18n.tFormat('search_empty_switch_all_group', [
+                    searchGroup,
+                  ]),
+                ),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
@@ -138,8 +142,7 @@ class _ChangeChapterSourceDialogState
               _buildTitleBar(state, notifier),
 
               // 进度条（对应原项目 refreshProgressBar）
-              if (state.isLoading)
-                const LinearProgressIndicator(),
+              if (state.isLoading) const LinearProgressIndicator(),
 
               // 搜索栏（对应原项目 initSearchView / menu_screen SearchView）
               _buildSearchBar(state, notifier),
@@ -218,13 +221,11 @@ class _ChangeChapterSourceDialogState
                       itemCount: state.tocList.length,
                       itemBuilder: (context, index) {
                         final chapter = state.tocList[index];
-                        final isCurrentChapter =
-                            index == state.durChapterIndex;
+                        final isCurrentChapter = index == state.durChapterIndex;
                         return ChangeChapterTocAdapter(
                           chapter: chapter,
                           isCurrentChapter: isCurrentChapter,
-                          onTap: () =>
-                              _onTocChapterClick(chapter, state),
+                          onTap: () => _onTocChapterClick(chapter, state),
                         );
                       },
                     ),
@@ -258,80 +259,78 @@ class _ChangeChapterSourceDialogState
               ],
             ),
           )
-      : state.error != null
-      ? Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(AppI18n.tFormat('error_arg', [state.error])),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () => notifier.retrySearch(),
-                child: Text('retry'.getString(context)),
-              ),
-            ],
-          ),
-        )
-      : displayResults.isEmpty
-      ? Center(child: Text('no_search_results'.getString(context)))
-      : ListView.builder(
-          controller: _scrollController,
-          itemCount: displayResults.length,
-          itemBuilder: (context, index) {
-            final searchBook = displayResults[index];
-            final isChecked =
-                searchBook.origin == state.currentSourceUrl;
-            final bookScore = SourceConfig.getBookScore(
-              searchBook.origin,
-              searchBook.name,
-              searchBook.author,
-            );
+        : state.error != null
+        ? Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(AppI18n.tFormat('error_arg', [state.error])),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () => notifier.retrySearch(),
+                  child: Text('retry'.getString(context)),
+                ),
+              ],
+            ),
+          )
+        : displayResults.isEmpty
+        ? Center(child: Text('no_search_results'.getString(context)))
+        : ListView.builder(
+            controller: _scrollController,
+            itemCount: displayResults.length,
+            itemBuilder: (context, index) {
+              final searchBook = displayResults[index];
+              final isChecked = searchBook.origin == state.currentSourceUrl;
+              final bookScore = SourceConfig.getBookScore(
+                searchBook.origin,
+                searchBook.name,
+                searchBook.author,
+              );
 
-            return ChangeSourceAdapter(
-              searchBook: searchBook,
-              isChecked: isChecked,
-              bookScore: bookScore,
-              onTap: () => _onSelectSource(searchBook),
-              onLongPress: () =>
-                  _showLongPressMenu(searchBook),
-              onViewSource: () {
-                Navigator.pop(context);
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (context) => BookSourceEditActivity(
-                      bookSourceUrl: searchBook.origin,
+              return ChangeSourceAdapter(
+                searchBook: searchBook,
+                isChecked: isChecked,
+                bookScore: bookScore,
+                onTap: () => _onSelectSource(searchBook),
+                onLongPress: () => _showLongPressMenu(searchBook),
+                onViewSource: () {
+                  Navigator.pop(context);
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => BookSourceEditActivity(
+                        bookSourceUrl: searchBook.origin,
+                      ),
                     ),
-                  ),
-                );
-              },
-              onEditSource: () {
-                Navigator.pop(context);
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (context) => BookSourceEditActivity(
-                      bookSourceUrl: searchBook.origin,
+                  );
+                },
+                onEditSource: () {
+                  Navigator.pop(context);
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => BookSourceEditActivity(
+                        bookSourceUrl: searchBook.origin,
+                      ),
                     ),
-                  ),
-                );
-              },
-              onTopSource: () {
-                notifier.topSource(searchBook);
-              },
-              onBottomSource: () {
-                notifier.bottomSource(searchBook);
-              },
-              onSetScore: (score) {
-                SourceConfig.setBookScore(
-                  searchBook.origin,
-                  searchBook.name,
-                  searchBook.author,
-                  score,
-                );
-                setState(() {});
-              },
-            );
-          },
-        );
+                  );
+                },
+                onTopSource: () {
+                  notifier.topSource(searchBook);
+                },
+                onBottomSource: () {
+                  notifier.bottomSource(searchBook);
+                },
+                onSetScore: (score) {
+                  SourceConfig.setBookScore(
+                    searchBook.origin,
+                    searchBook.name,
+                    searchBook.author,
+                    score,
+                  );
+                  setState(() {});
+                },
+              );
+            },
+          );
   }
 
   /// 构建标题栏（对应原项目 toolBar）
@@ -343,9 +342,7 @@ class _ChangeChapterSourceDialogState
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.primaryContainer,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(12),
-        ),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
       ),
       child: Row(
         children: [
@@ -364,7 +361,9 @@ class _ChangeChapterSourceDialogState
           // 开始/停止搜索按钮（对应原项目 menu_start_stop）
           IconButton(
             icon: Icon(state.isLoading ? Icons.stop : Icons.refresh),
-            tooltip: state.isLoading ? 'stop'.getString(context) : 'refresh'.getString(context),
+            tooltip: state.isLoading
+                ? 'stop'.getString(context)
+                : 'refresh'.getString(context),
             onPressed: () => notifier.startOrStopSearch(),
           ),
           // 菜单按钮（对应原项目 toolBar menu）
@@ -417,9 +416,7 @@ class _ChangeChapterSourceDialogState
                       state.selectedGroup.isEmpty
                           ? 'all'.getString(context)
                           : '(${state.selectedGroup})',
-                      style: const TextStyle(
-                        fontSize: 12,
-                      ),
+                      style: const TextStyle(fontSize: 12),
                     ),
                   ],
                 ),
@@ -484,10 +481,7 @@ class _ChangeChapterSourceDialogState
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
         border: Border(
-          top: BorderSide(
-            color: Theme.of(context).dividerColor,
-            width: 0.5,
-          ),
+          top: BorderSide(color: Theme.of(context).dividerColor, width: 0.5),
         ),
       ),
       child: Row(
@@ -517,10 +511,7 @@ class _ChangeChapterSourceDialogState
             ),
             tooltip: 'go_to_top'.getString(context),
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(
-              minWidth: 36,
-              minHeight: 36,
-            ),
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
             onPressed: () {
               final controller = state.tocVisible
                   ? _tocScrollController
@@ -543,10 +534,7 @@ class _ChangeChapterSourceDialogState
             ),
             tooltip: 'go_to_bottom'.getString(context),
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(
-              minWidth: 36,
-              minHeight: 36,
-            ),
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
             onPressed: () {
               final controller = state.tocVisible
                   ? _tocScrollController
@@ -579,12 +567,10 @@ class _ChangeChapterSourceDialogState
             !AppConfig().changeSourceLoadWordCount;
         break;
       case 'load_info':
-        AppConfig().changeSourceLoadInfo =
-            !AppConfig().changeSourceLoadInfo;
+        AppConfig().changeSourceLoadInfo = !AppConfig().changeSourceLoadInfo;
         break;
       case 'load_toc':
-        AppConfig().changeSourceLoadToc =
-            !AppConfig().changeSourceLoadToc;
+        AppConfig().changeSourceLoadToc = !AppConfig().changeSourceLoadToc;
         break;
       case 'source_manage':
         Navigator.of(context).pushNamed('/book/source/manage');
@@ -717,8 +703,9 @@ class _ChangeChapterSourceDialogState
               ),
               title: Text(
                 'delete_source'.getString(context),
-                style:
-                    TextStyle(color: Theme.of(this.context).colorScheme.error),
+                style: TextStyle(
+                  color: Theme.of(this.context).colorScheme.error,
+                ),
               ),
               onTap: () async {
                 // 提前捕获 Navigator/ScaffoldMessenger，避免跨 await 使用 BuildContext
@@ -739,7 +726,9 @@ class _ChangeChapterSourceDialogState
                 if (widget.bookUrl == searchBook.bookUrl) {
                   // bookType 使用被删除源的 type（与原项目 oldBook.type 语义一致：
                   // 查找同类型的其他源作为替代）
-                  final result = await notifier.autoChangeSource(searchBook.type);
+                  final result = await notifier.autoChangeSource(
+                    searchBook.type,
+                  );
                   if (!mounted) return;
                   if (result != null) {
                     // 对应原项目 callBack?.changeTo(source, book, toc)
@@ -756,7 +745,11 @@ class _ChangeChapterSourceDialogState
                     navigator.pop(true);
                   } else {
                     messenger.showSnackBar(
-                      SnackBar(content: Text(AppI18n.t('no_same_type_source_available'))),
+                      SnackBar(
+                        content: Text(
+                          AppI18n.t('no_same_type_source_available'),
+                        ),
+                      ),
                     );
                   }
                 }
@@ -863,9 +856,7 @@ class _ChangeChapterSourceDialogState
           // 估算每项高度 48.0，滚动到目标位置
           final offset = scrollToIndex * 48.0;
           final maxExtent = _tocScrollController.position.maxScrollExtent;
-          _tocScrollController.jumpTo(
-            offset.clamp(0.0, maxExtent),
-          );
+          _tocScrollController.jumpTo(offset.clamp(0.0, maxExtent));
         }
       });
     }
@@ -888,10 +879,7 @@ class _ChangeChapterSourceDialogState
 
     try {
       // 获取章节内容（对应原项目 viewModel.getContent）
-      final content = await notifier.clickChapter(
-        bookChapter,
-        nextChapterUrl,
-      );
+      final content = await notifier.clickChapter(bookChapter, nextChapterUrl);
 
       if (!mounted) return;
 
@@ -905,24 +893,26 @@ class _ChangeChapterSourceDialogState
         // 通知阅读器更新内容（对应原项目 callBack?.replaceContent(it)）
         widget.onContentReplaced?.call(content);
 
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('change_source_success'.getString(context))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('change_source_success'.getString(context))),
+        );
       } else {
         // 获取内容失败
         notifier.hideToc();
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.t('cannot_get_content'))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('cannot_get_content'))),
+        );
       }
     } catch (e) {
       // 获取内容出错（对应原项目 error: { msg -> ... toastOnUi(msg) }）
       notifier.hideToc();
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('change_source_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.tFormat('change_source_failed_arg', [e])),
+        ),
+      );
     }
   }
 
@@ -936,5 +926,4 @@ class _ChangeChapterSourceDialogState
     }
     return null;
   }
-
 }

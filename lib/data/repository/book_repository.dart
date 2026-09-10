@@ -148,16 +148,14 @@ class BookRepository {
     String key,
     int start,
     int end,
-  ) =>
-      _chapters.searchWithRange(bookUrl, key, start, end);
+  ) => _chapters.searchWithRange(bookUrl, key, start, end);
 
   /// 取指定范围的章节列表
   Future<List<BookChapter>> chapterListWithRange(
     String bookUrl,
     int start,
     int end,
-  ) =>
-      _chapters.getChapterListWithRange(bookUrl, start, end);
+  ) => _chapters.getChapterListWithRange(bookUrl, start, end);
 
   /// 直接批量写入章节（不走 upsert 校验）
   Future<void> saveChaptersDirect(List<BookChapter> chapters) =>
@@ -172,8 +170,7 @@ class BookRepository {
     String bookUrl,
     String url,
     String wordCount,
-  ) =>
-      _chapters.upWordCount(bookUrl, url, wordCount);
+  ) => _chapters.upWordCount(bookUrl, url, wordCount);
 
   // ==================== 基础写入 ====================
 

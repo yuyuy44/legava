@@ -63,9 +63,11 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
       _scrollToCurrentChapter(bookmarks);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_bookmark_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.tFormat('load_bookmark_failed_arg', [e])),
+        ),
+      );
     }
   }
 
@@ -171,9 +173,13 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
                           await _loadBookmarks();
                         } catch (e) {
                           if (!context.mounted) return;
-                          ScaffoldMessenger.of(
-                            context,
-                          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('save_failed', [e]))));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                AppI18n.tFormat('save_failed', [e]),
+                              ),
+                            ),
+                          );
                         }
                       },
                     ),
@@ -235,9 +241,13 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
                             await _loadBookmarks();
                           } catch (e) {
                             if (!context.mounted) return;
-                            ScaffoldMessenger.of(
-                              context,
-                            ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('delete_failed', [e]))));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  AppI18n.tFormat('delete_failed', [e]),
+                                ),
+                              ),
+                            );
                           }
                         },
                         icon: const Icon(Icons.delete),
@@ -280,7 +290,10 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
           children: [
             const Icon(Icons.bookmark_border, size: 64, color: Colors.grey),
             const SizedBox(height: 16),
-            Text('no_bookmark'.getString(context), style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              'no_bookmark'.getString(context),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 8),
             // 搜索按钮
             TextButton.icon(

@@ -54,9 +54,18 @@ class ChangeChapterSourceAdapter extends StatelessWidget {
   static final Color _greyShade500 = Colors.grey.shade500;
   static final Color _greyShade600 = Colors.grey.shade600;
   static final Color _greyShade700 = Colors.grey.shade700;
-  static final TextStyle _authorStyle = TextStyle(fontSize: 14, color: _greyShade600);
-  static final TextStyle _lastChapterStyle = TextStyle(fontSize: 13, color: _greyShade700);
-  static final TextStyle _originStyle = TextStyle(fontSize: 12, color: _greyShade500);
+  static final TextStyle _authorStyle = TextStyle(
+    fontSize: 14,
+    color: _greyShade600,
+  );
+  static final TextStyle _lastChapterStyle = TextStyle(
+    fontSize: 13,
+    color: _greyShade700,
+  );
+  static final TextStyle _originStyle = TextStyle(
+    fontSize: 12,
+    color: _greyShade500,
+  );
 
   const ChangeChapterSourceAdapter({
     super.key,
@@ -112,10 +121,7 @@ class ChangeChapterSourceAdapter extends StatelessWidget {
                   const SizedBox(height: 4),
 
                   // 作者
-                  Text(
-                    item.author,
-                    style: _authorStyle,
-                  ),
+                  Text(item.author, style: _authorStyle),
                   const SizedBox(height: 4),
 
                   // 最新章节
@@ -146,7 +152,9 @@ class ChangeChapterSourceAdapter extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(
-                        AppI18n.tFormat('response_time_arg', [item.respondTime]),
+                        AppI18n.tFormat('response_time_arg', [
+                          item.respondTime,
+                        ]),
                         style: _originStyle,
                       ),
                     ),
@@ -239,7 +247,10 @@ class ChangeChapterSourceAdapter extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.delete, color: Colors.red),
-              title: Text('delete_source'.getString(context), style: const TextStyle(color: Colors.red)),
+              title: Text(
+                'delete_source'.getString(context),
+                style: const TextStyle(color: Colors.red),
+              ),
               onTap: () {
                 Navigator.pop(context);
                 callback.deleteSource(searchBook);

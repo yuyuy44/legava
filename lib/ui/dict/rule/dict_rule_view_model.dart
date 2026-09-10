@@ -2,8 +2,8 @@
 library;
 
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/dict_rule.dart';
+import 'package:legava_flutter/data/repository/dict_rule_repository.dart';
 import 'package:legava_flutter/models/debug.dart'; // Debug
 import 'package:legava_flutter/helpers/default_data.dart'; // DefaultData
 import 'package:legava_flutter/constants/app_log.dart';
@@ -26,13 +26,18 @@ class DictRuleState {
 
 /// 词典规则 ViewModel
 class DictRuleViewModel extends StateNotifier<DictRuleState> {
-  DictRuleViewModel() : super(const DictRuleState());
+  DictRuleViewModel({DictRuleRepository? repository})
+    : _rules = repository ?? DictRuleRepository(),
+      super(const DictRuleState());
+
+  /// 词典规则仓储（可在测试中注入替身）
+  final DictRuleRepository _rules;
 
   /// 加载所有词典规则
   Future<void> loadRules() async {
     try {
       state = state.copyWith(isLoading: true);
-      final rules = await appDb.dictRuleDao.all;
+      final rules = await _rules.all();
       state = state.copyWith(rules: rules, isLoading: false);
     } catch (e) {
       AppLog().put('加载词典规则失败', error: e);
@@ -43,7 +48,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
   /// 更新词典规则（对应原项目 Line 14-22）
   Future<void> update(DictRule dictRule) async {
     try {
-      await appDb.dictRuleDao.updateDictRule(dictRule: dictRule);
+      await _rules.update(dictRule: dictRule);
     } catch (e) {
       final msg = AppI18n.tFormat('update_dict_rule_error_arg', [e]);
       Debug.log(msg: msg, print: false);
@@ -53,7 +58,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
   /// 批量更新词典规则
   Future<void> updateAll(List<DictRule> rules) async {
     try {
-      await appDb.dictRuleDao.updateDictRule(dictRuleList: rules);
+      await _rules.update(dictRuleList: rules);
     } catch (e) {
       final msg = AppI18n.tFormat('batch_update_dict_rule_error_arg', [e]);
       Debug.log(msg: msg, print: false);
@@ -63,7 +68,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
   /// 删除词典规则（对应原项目 Line 24-32）
   Future<void> delete(DictRule dictRule) async {
     try {
-      await appDb.dictRuleDao.deleteDictRule(dictRule: dictRule);
+      await _rules.remove(dictRule: dictRule);
     } catch (e) {
       final msg = AppI18n.tFormat('delete_dict_rule_error_arg', [e]);
       Debug.log(msg: msg, print: false);
@@ -73,7 +78,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
   /// 批量删除词典规则
   Future<void> deleteAll(List<DictRule> rules) async {
     try {
-      await appDb.dictRuleDao.deleteDictRule(dictRuleList: rules);
+      await _rules.remove(dictRuleList: rules);
     } catch (e) {
       final msg = AppI18n.tFormat('batch_delete_dict_rule_error_arg', [e]);
       Debug.log(msg: msg, print: false);
@@ -83,11 +88,11 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
   /// 更新排序号（对应原项目 Line 34-42）
   Future<void> upSortNumber() async {
     try {
-      final rules = await appDb.dictRuleDao.all;
+      final rules = await _rules.all();
       for (int i = 0; i < rules.length; i++) {
         rules[i] = rules[i].copyWith(sortNumber: i + 1);
       }
-      await appDb.dictRuleDao.insertDictRule(dictRuleList: rules);
+      await _rules.insert(dictRuleList: rules);
     } catch (e) {
       final msg = AppI18n.tFormat('update_sort_number_error_arg', [e]);
       Debug.log(msg: msg, print: false);
@@ -100,7 +105,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
       final updatedRules = rules.map((rule) {
         return rule.copyWith(enabled: true);
       }).toList();
-      await appDb.dictRuleDao.insertDictRule(dictRuleList: updatedRules);
+      await _rules.insert(dictRuleList: updatedRules);
     } catch (e) {
       final msg = AppI18n.tFormat('enable_rule_error_arg', [e]);
       Debug.log(msg: msg, print: false);
@@ -113,7 +118,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
       final updatedRules = rules.map((rule) {
         return rule.copyWith(enabled: false);
       }).toList();
-      await appDb.dictRuleDao.insertDictRule(dictRuleList: updatedRules);
+      await _rules.insert(dictRuleList: updatedRules);
     } catch (e) {
       final msg = AppI18n.tFormat('disable_rule_error_arg', [e]);
       Debug.log(msg: msg, print: false);
@@ -123,7 +128,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
   /// 拖拽排序（对应原项目 DictRuleAdapter.swap + onClearView）
   Future<void> reorder(int oldIndex, int newIndex) async {
     try {
-      final allRules = await appDb.dictRuleDao.all;
+      final allRules = await _rules.all();
 
       if (oldIndex < 0 ||
           oldIndex >= allRules.length ||
@@ -140,9 +145,12 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
       for (var i = 0; i < allRules.length; i++) {
         allRules[i] = allRules[i].copyWith(sortNumber: i + 1);
       }
-      await appDb.dictRuleDao.updateDictRule(dictRuleList: allRules);
+      await _rules.update(dictRuleList: allRules);
     } catch (e) {
-      Debug.log(msg: AppI18n.tFormat('drag_sort_failed_arg', [e]), print: false);
+      Debug.log(
+        msg: AppI18n.tFormat('drag_sort_failed_arg', [e]),
+        print: false,
+      );
     }
   }
 

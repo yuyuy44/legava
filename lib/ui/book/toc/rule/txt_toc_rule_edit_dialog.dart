@@ -51,7 +51,11 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
           children: [
             // 标题栏
             AppBar(
-              title: Text(widget.rule == null ? 'new_rule'.getString(context) : 'edit_rule'.getString(context)),
+              title: Text(
+                widget.rule == null
+                    ? 'new_rule'.getString(context)
+                    : 'edit_rule'.getString(context),
+              ),
               actions: [
                 // 保存按钮
                 IconButton(
@@ -167,9 +171,9 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
     try {
       RegExp(rule);
     } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('regex_format_error_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('regex_format_error_arg', [e]))),
+      );
       return;
     }
 
@@ -226,14 +230,14 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
       await Clipboard.setData(ClipboardData(text: jsonString));
 
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('rule_copied_to_clipboard'.getString(context))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('rule_copied_to_clipboard'.getString(context))),
+      );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('copy_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('copy_failed_arg', [e]))),
+      );
     }
   }
 
@@ -246,9 +250,9 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
 
       if (text == null || text.isEmpty) {
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('clipboard_empty'.getString(context))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('clipboard_empty'.getString(context))),
+        );
         return;
       }
 
@@ -256,9 +260,9 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
       final jsonData = jsonDecode(text);
       if (jsonData is! Map<String, dynamic>) {
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('wrong_format'.getString(context))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('wrong_format'.getString(context))),
+        );
         return;
       }
 
@@ -280,9 +284,9 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
       ).showSnackBar(SnackBar(content: Text('rule_pasted'.getString(context))));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('paste_failed', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('paste_failed', [e]))),
+      );
     }
   }
 
@@ -292,16 +296,18 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
     final exampleText = _exampleController.text.trim();
 
     if (ruleText.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('please_input_regex_first'.getString(context))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('please_input_regex_first'.getString(context))),
+      );
       return;
     }
 
     if (exampleText.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('please_input_example_first'.getString(context))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('please_input_example_first'.getString(context)),
+        ),
+      );
       return;
     }
 
@@ -315,9 +321,9 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
       if (!mounted) return;
 
       if (matches.isEmpty) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('no_match_found'.getString(context))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('no_match_found'.getString(context))),
+        );
       } else {
         // 显示匹配结果
         final matchResults = matches
@@ -325,7 +331,10 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
               final matchedText = exampleText.substring(m.start, m.end);
               // 如果有捕获组，显示第一个捕获组
               if (m.groupCount > 0 && m.group(1) != null) {
-                return AppI18n.tFormat('full_match_with_group_arg', [m.group(1), matchedText]);
+                return AppI18n.tFormat('full_match_with_group_arg', [
+                  m.group(1),
+                  matchedText,
+                ]);
               }
               return AppI18n.tFormat('match_text_arg', [matchedText]);
             })
@@ -335,7 +344,9 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
-            title: Text(AppI18n.tFormat('found_matches_count_arg', [matches.length])),
+            title: Text(
+              AppI18n.tFormat('found_matches_count_arg', [matches.length]),
+            ),
             content: SingleChildScrollView(child: Text(matchResults)),
             actions: [
               TextButton(
@@ -348,9 +359,9 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('regex_error_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('regex_error_arg', [e]))),
+      );
     }
   }
 }

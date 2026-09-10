@@ -25,8 +25,10 @@ class TocState {
   final bool isLoading;
   final String? error;
   final int? currentChapterIndex;
+
   /// 已缓存章节文件名集合（对应原项目 ChapterListAdapter.cacheFileNames）
   final Set<String> cacheFileNames;
+
   /// 章节标题替换映射（对应原项目 ChapterListAdapter.displayTitleMap）
   final Map<String, String> displayTitleMap;
 
@@ -80,7 +82,10 @@ class TocNotifier extends StateNotifier<TocState> {
       // 1. 加载书籍信息
       final book = await _bookDao.getBook(bookUrl);
       if (book == null) {
-        state = state.copyWith(isLoading: false, error: AppI18n.t('book_not_found'));
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.t('book_not_found'),
+        );
         AppLog().put('Toc: 未找到书籍 - bookUrl: $bookUrl');
         return;
       }
@@ -110,7 +115,10 @@ class TocNotifier extends StateNotifier<TocState> {
       // 6. 异步更新显示标题（对应原项目 upDisplayTitles）
       await _updateDisplayTitles(chapterList, 0);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_failed_arg', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('load_failed_arg', [e]),
+      );
       AppLog().put('Toc: 加载异常', error: e, toast: true);
     }
   }
@@ -129,13 +137,17 @@ class TocNotifier extends StateNotifier<TocState> {
   }
 
   /// 更新显示标题映射（对应原项目 ChapterListAdapter.upDisplayTitles）
-  Future<void> _updateDisplayTitles(List<BookChapter> chapters, int startIndex) async {
+  Future<void> _updateDisplayTitles(
+    List<BookChapter> chapters,
+    int startIndex,
+  ) async {
     final book = state.book;
     if (book == null) return;
 
     final contentProcessor = await ContentProcessor.getAsync(book);
     final replaceRules = contentProcessor.getTitleReplaceRules();
-    final useReplace = AppConfig.instance.tocUiUseReplace && book.getUseReplaceRule();
+    final useReplace =
+        AppConfig.instance.tocUiUseReplace && book.getUseReplaceRule();
 
     final newMap = Map<String, String>.from(state.displayTitleMap);
 
@@ -213,7 +225,10 @@ class TocNotifier extends StateNotifier<TocState> {
 
       AppLog().put('Toc: 目录刷新成功 - ${newChapterList.length} 章');
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('refresh_failed_arg', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('refresh_failed_arg', [e]),
+      );
       AppLog().put('Toc: 刷新目录异常', error: e, toast: true);
     }
   }
@@ -275,7 +290,10 @@ class TocNotifier extends StateNotifier<TocState> {
       await refreshToc();
       return null;
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('update_toc_failed_arg', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('update_toc_failed_arg', [e]),
+      );
       AppLog().put('Toc: 更新目录异常', error: e, toast: true);
       return e is Exception ? e : Exception(e.toString());
     }
@@ -331,7 +349,10 @@ class TocNotifier extends StateNotifier<TocState> {
       // 更新显示标题
       await _updateDisplayTitles(chapterList, 0);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('search_failed', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('search_failed', [e]),
+      );
       AppLog().put('Toc: 搜索章节异常', error: e, toast: true);
     }
   }
@@ -355,7 +376,10 @@ class TocNotifier extends StateNotifier<TocState> {
 
       state = state.copyWith(bookmarkList: bookmarkList, isLoading: false);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('search_failed', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('search_failed', [e]),
+      );
       AppLog().put('Toc: 搜索书签异常', error: e, toast: true);
     }
   }
@@ -383,9 +407,9 @@ class TocNotifier extends StateNotifier<TocState> {
   Future<void> exportBookmarks(BuildContext context, bool asMarkdown) async {
     final book = state.book;
     if (book == null || state.bookmarkList.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.t('no_bookmark_to_export'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.t('no_bookmark_to_export'))),
+      );
       return;
     }
 
@@ -419,8 +443,12 @@ class TocNotifier extends StateNotifier<TocState> {
 
         for (final bookmark in state.bookmarkList) {
           buffer.writeln('#### ${bookmark.chapterName}\n');
-          buffer.writeln(AppI18n.tFormat('original_text_arg', [bookmark.bookText]));
-          buffer.writeln(AppI18n.tFormat('summary_text_arg', [bookmark.content]));
+          buffer.writeln(
+            AppI18n.tFormat('original_text_arg', [bookmark.bookText]),
+          );
+          buffer.writeln(
+            AppI18n.tFormat('summary_text_arg', [bookmark.content]),
+          );
         }
 
         content = buffer.toString();
@@ -451,9 +479,9 @@ class TocNotifier extends StateNotifier<TocState> {
     } catch (e) {
       AppLog().put('Toc: 导出书签失败', error: e, toast: true);
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+      );
     }
   }
 

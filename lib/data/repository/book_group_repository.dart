@@ -54,34 +54,16 @@ class BookGroupRepository {
   // ==================== 写入 ====================
 
   /// 新增分组（支持单个 / 批量）
-  Future<void> insert({
-    BookGroup? bookGroup,
-    List<BookGroup>? bookGroupList,
-  }) =>
-      _dao.insertBookGroup(
-        bookGroup: bookGroup,
-        bookGroupList: bookGroupList,
-      );
+  Future<void> insert({BookGroup? bookGroup, List<BookGroup>? bookGroupList}) =>
+      _dao.insertBookGroup(bookGroup: bookGroup, bookGroupList: bookGroupList);
 
   /// 更新分组（支持单个 / 批量）
-  Future<void> update({
-    BookGroup? bookGroup,
-    List<BookGroup>? bookGroupList,
-  }) =>
-      _dao.updateBookGroup(
-        bookGroup: bookGroup,
-        bookGroupList: bookGroupList,
-      );
+  Future<void> update({BookGroup? bookGroup, List<BookGroup>? bookGroupList}) =>
+      _dao.updateBookGroup(bookGroup: bookGroup, bookGroupList: bookGroupList);
 
   /// 删除分组（支持单个 / 批量）
-  Future<void> remove({
-    BookGroup? bookGroup,
-    List<BookGroup>? bookGroupList,
-  }) =>
-      _dao.deleteBookGroup(
-        bookGroup: bookGroup,
-        bookGroupList: bookGroupList,
-      );
+  Future<void> remove({BookGroup? bookGroup, List<BookGroup>? bookGroupList}) =>
+      _dao.deleteBookGroup(bookGroup: bookGroup, bookGroupList: bookGroupList);
 
   /// 启用 / 禁用分组显示
   Future<void> setEnabled(int groupId) => _dao.enableGroup(groupId);

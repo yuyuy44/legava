@@ -108,9 +108,9 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('save_failed', [e]))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.tFormat('save_failed', [e]))),
+        );
       }
     }
   }
@@ -124,9 +124,9 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
     Clipboard.setData(ClipboardData(text: json));
 
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('copied_to_clipboard'.getString(context))));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('copied_to_clipboard'.getString(context))),
+    );
   }
 
   /// 从剪贴板粘贴规则（对应原项目 Line 105-118）
@@ -137,9 +137,9 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
 
       if (data == null || data.text == null || data.text!.isEmpty) {
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('clipboard_no_content'.getString(context))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('clipboard_no_content'.getString(context))),
+        );
         return;
       }
 
@@ -157,14 +157,14 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
         _showRuleController.text = rule.showRule;
       });
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('paste_success'.getString(context))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('paste_success'.getString(context))),
+      );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('wrong_format'.getString(context))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('wrong_format'.getString(context))),
+      );
     }
   }
 
@@ -191,19 +191,28 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
                 const Spacer(),
                 // 保存按钮
                 IconButton(
-                  icon: Icon(Icons.save, color: Theme.of(context).appBarTheme.foregroundColor),
+                  icon: Icon(
+                    Icons.save,
+                    color: Theme.of(context).appBarTheme.foregroundColor,
+                  ),
                   tooltip: 'action_save'.getString(context),
                   onPressed: _saveRule,
                 ),
                 // 复制按钮
                 IconButton(
-                  icon: Icon(Icons.copy, color: Theme.of(context).appBarTheme.foregroundColor),
+                  icon: Icon(
+                    Icons.copy,
+                    color: Theme.of(context).appBarTheme.foregroundColor,
+                  ),
                   tooltip: 'copy_label'.getString(context),
                   onPressed: _copyRule,
                 ),
                 // 粘贴按钮
                 IconButton(
-                  icon: Icon(Icons.paste, color: Theme.of(context).appBarTheme.foregroundColor),
+                  icon: Icon(
+                    Icons.paste,
+                    color: Theme.of(context).appBarTheme.foregroundColor,
+                  ),
                   tooltip: 'paste_label'.getString(context),
                   onPressed: _pasteRule,
                 ),
@@ -238,7 +247,9 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
                       controller: _urlRuleController,
                       decoration: InputDecoration(
                         labelText: 'url_rule_label'.getString(context),
-                        hintText: 'please_input_search_url_rule'.getString(context),
+                        hintText: 'please_input_search_url_rule'.getString(
+                          context,
+                        ),
                         border: const OutlineInputBorder(),
                       ),
                       maxLines: 3,

@@ -51,7 +51,9 @@ class ChangeSourceAdapter extends StatelessWidget {
                   child: Icon(
                     Icons.thumb_up,
                     size: 16,
-                    color: bookScore > 0 ? Colors.red : Theme.of(context).hintColor,
+                    color: bookScore > 0
+                        ? Colors.red
+                        : Theme.of(context).hintColor,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -61,7 +63,9 @@ class ChangeSourceAdapter extends StatelessWidget {
                   child: Icon(
                     Icons.thumb_down,
                     size: 16,
-                    color: bookScore < 0 ? Colors.blue.shade300 : Theme.of(context).hintColor,
+                    color: bookScore < 0
+                        ? Colors.blue.shade300
+                        : Theme.of(context).hintColor,
                   ),
                 ),
               ],
@@ -124,7 +128,9 @@ class ChangeSourceAdapter extends StatelessWidget {
                   if (searchBook.respondTime >= 0) ...[
                     const SizedBox(height: 2),
                     Text(
-                      AppI18n.tFormat('response_time_arg', [searchBook.respondTime]),
+                      AppI18n.tFormat('response_time_arg', [
+                        searchBook.respondTime,
+                      ]),
                       style: TextStyle(
                         fontSize: 12,
                         color: Theme.of(context).hintColor,

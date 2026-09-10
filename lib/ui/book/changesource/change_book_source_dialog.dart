@@ -127,7 +127,9 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
             context: context,
             builder: (context) => AlertDialog(
               title: Text('search_result_empty'.getString(context)),
-              content: Text(AppI18n.tFormat('search_empty_switch_all_group', [searchGroup])),
+              content: Text(
+                AppI18n.tFormat('search_empty_switch_all_group', [searchGroup]),
+              ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
@@ -235,12 +237,18 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
         // 关闭对话框（对应原项目 onSuccess?.invoke() -> dismissAllowingStateLoss()）
         navigator.pop(true);
 
-        messenger.showSnackBar(SnackBar(content: Text('change_source_success'.getString(context))));
+        messenger.showSnackBar(
+          SnackBar(content: Text('change_source_success'.getString(context))),
+        );
       } else {
         // 获取目录失败（对应原项目 AppLog.put("换源获取目录出错\n$it", it, true)）
         AppLog().put('换源获取目录出错\n${result.error}', error: result.error);
         messenger.showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('change_source_failed_arg', [result.error]))),
+          SnackBar(
+            content: Text(
+              AppI18n.tFormat('change_source_failed_arg', [result.error]),
+            ),
+          ),
         );
       }
     } catch (e) {
@@ -248,7 +256,11 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
       if (!mounted) return;
       hideWaitDialog(context);
       AppLog().put('换源获取目录出错\n$e', error: e);
-      messenger.showSnackBar(SnackBar(content: Text(AppI18n.tFormat('change_source_failed_arg', [e]))));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.tFormat('change_source_failed_arg', [e])),
+        ),
+      );
     }
   }
 
@@ -385,9 +397,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                               state.selectedGroup.isEmpty
                                   ? 'all'.getString(context)
                                   : '(${state.selectedGroup})',
-                              style: const TextStyle(
-                                fontSize: 12,
-                              ),
+                              style: const TextStyle(fontSize: 12),
                             ),
                           ],
                         ),
@@ -468,7 +478,9 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                     child: Text(
                       state.progressText.isNotEmpty
                           ? state.progressText
-                          : AppI18n.tFormat('found_result_count_arg', [state.searchResults.length]),
+                          : AppI18n.tFormat('found_result_count_arg', [
+                              state.searchResults.length,
+                            ]),
                       style: Theme.of(context).textTheme.bodySmall,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -495,7 +507,9 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                     _scrollToCurrentSource();
                   },
                   child: Text(
-                    AppI18n.tFormat('current_arg', [widget.currentBook.originName]),
+                    AppI18n.tFormat('current_arg', [
+                      widget.currentBook.originName,
+                    ]),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: ColorUtils.getPrimaryTextColor(
                         Theme.of(context).brightness == Brightness.light,
@@ -740,7 +754,9 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                   builder: (context) => AlertDialog(
                     title: Text('tip'.getString(context)),
                     content: Text(
-                      AppI18n.tFormat('confirm_delete_arg', [searchBook.originName]),
+                      AppI18n.tFormat('confirm_delete_arg', [
+                        searchBook.originName,
+                      ]),
                     ),
                     actions: [
                       TextButton(
@@ -767,8 +783,9 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                 // 删除的是当前正在使用的源时，自动换源
                 if (widget.currentBook.bookUrl == searchBook.bookUrl) {
                   // 提前捕获本地化字符串，避免 async 后使用 BuildContext
-                  final noSourceMsg =
-                      'no_available_same_type_source'.getString(this.context);
+                  final noSourceMsg = 'no_available_same_type_source'.getString(
+                    this.context,
+                  );
                   final result = await notifier.autoChangeSource(
                     widget.currentBook.type,
                   );

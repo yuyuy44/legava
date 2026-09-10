@@ -36,7 +36,9 @@ class BookmarkAdapter extends StatelessWidget {
             // 章节名称
             Text(
               bookmark.chapterName,
-              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -49,7 +51,9 @@ class BookmarkAdapter extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   bookmark.bookText,
-                  style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: Colors.grey.shade600,
+                  ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -61,7 +65,9 @@ class BookmarkAdapter extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   bookmark.content,
-                  style: theme.textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontStyle: FontStyle.italic,
+                  ),
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                 ),

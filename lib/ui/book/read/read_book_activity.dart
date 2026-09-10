@@ -151,17 +151,18 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     }
   }
 
-  /// 当前阅读状态的**非响应式**快照
+  /// 当前阅读状态（**响应式**）
   ///
-  /// 供事件回调与命令式方法读取。这里刻意使用 ref.read：
-  /// 原先是 ref.watch，而在回调执行期间调用 ref.watch 会给本 Widget 注册一个
-  /// 针对整个 ReadBookState 的长期监听 —— 用户只要有过一次交互，后续翻页、
-  /// 进度保存、TTS 段落等高频变更都会导致整页（含 ReadView）重建。
+  /// 这里必须是 [WidgetRef.watch] 而非 `read`：本 getter 同时被 build 路径与事件
+  /// 回调使用，而阅读页的**初次内容渲染依赖它建立订阅**。
   ///
-  /// 需要随状态更新的 UI 片段请显式使用
-  /// `ref.watch(readBookProvider.select((s) => s.xxx))`，见 build() 与
-  /// buildReadMenu()。
-  ReadBookState get _readState => ref.read(readBookProvider);
+  /// 曾经为减少重建将其改为 `ref.read`，结果内容加载完成后没有任何订阅能触发
+  /// 本页重建，`curPageWidget` 停留在首次构建时的空 TextPage，表现为进入阅读页
+  /// 一直显示「数据加载中...」、翻页后才出内容。故保留 watch。
+  ///
+  /// 若后续要做重建优化，务必在 build 路径上显式订阅内容就绪相关字段
+  /// （如 `curTextChapter`），不能简单地把这里的 watch 去掉。
+  ReadBookState get _readState => ref.watch(readBookProvider);
   late final ReadBookNotifier _readNotifier;
 
   bool get _isAutoPage => _autoPager?.isRunning ?? false;

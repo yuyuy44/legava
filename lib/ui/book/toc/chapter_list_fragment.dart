@@ -93,30 +93,29 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToCurrentChapter());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _scrollToCurrentChapter(),
+    );
 
     // Listen to SAVE_CONTENT event (corresponds to ChapterListFragment.observeLiveBus L101-118)
     // When chapter content is saved, update ViewModel.cacheFileNames
-    _saveContentSub = eventBus.listen(
-      event_bus.EventBus.saveContent,
-      (data) {
-        if (data is! Map) return;
-        final eventBook = data['book'];
-        final chapter = data['chapter'];
-        if (eventBook is! Book || chapter is! BookChapter) return;
+    _saveContentSub = eventBus.listen(event_bus.EventBus.saveContent, (data) {
+      if (data is! Map) return;
+      final eventBook = data['book'];
+      final chapter = data['chapter'];
+      if (eventBook is! Book || chapter is! BookChapter) return;
 
-        // Check if it's the current book
-        final currentBook = ref.read(tocViewModelProvider).book;
-        if (currentBook == null || eventBook.bookUrl != currentBook.bookUrl) {
-          return;
-        }
+      // Check if it's the current book
+      final currentBook = ref.read(tocViewModelProvider).book;
+      if (currentBook == null || eventBook.bookUrl != currentBook.bookUrl) {
+        return;
+      }
 
-        // Add cache file name (corresponds to adapter.cacheFileNames.add)
-        ref.read(tocViewModelProvider.notifier).addCacheFileName(
-          chapter.getFileName(),
-        );
-      },
-    );
+      // Add cache file name (corresponds to adapter.cacheFileNames.add)
+      ref
+          .read(tocViewModelProvider.notifier)
+          .addCacheFileName(chapter.getFileName());
+    });
   }
 
   @override
@@ -263,8 +262,9 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
                   _scrollController.animateTo(
                     target,
                     duration: Duration(
-                      milliseconds:
-                          _scrollDuration(target - _scrollController.offset),
+                      milliseconds: _scrollDuration(
+                        target - _scrollController.offset,
+                      ),
                     ),
                     curve: Curves.easeOut,
                   );
@@ -279,7 +279,9 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
                   // "${book.durChapterTitle}(${book.durChapterIndex + 1}/${book.simulatedTotalChapterNum()})"
                   book != null
                       ? '${book.durChapterTitle}(${durChapterIndex + 1}/${book.simulatedTotalChapterNum()})'
-                      : AppI18n.tFormat('chapter_index_arg', [durChapterIndex + 1]),
+                      : AppI18n.tFormat('chapter_index_arg', [
+                          durChapterIndex + 1,
+                        ]),
                   style: TextStyle(fontSize: 12, color: btc),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

@@ -56,9 +56,9 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
     } catch (e) {
       if (!mounted) return;
       // 错误处理：显示错误信息
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_rule_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('load_rule_failed_arg', [e]))),
+      );
     }
   }
 
@@ -158,18 +158,24 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
             children: [
               TextField(
                 controller: nameController,
-                decoration: InputDecoration(labelText: 'rule_name_label'.getString(context)),
+                decoration: InputDecoration(
+                  labelText: 'rule_name_label'.getString(context),
+                ),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: ruleController,
-                decoration: InputDecoration(labelText: 'regex_expression'.getString(context)),
+                decoration: InputDecoration(
+                  labelText: 'regex_expression'.getString(context),
+                ),
                 maxLines: 3,
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: exampleController,
-                decoration: InputDecoration(labelText: 'example_text'.getString(context)),
+                decoration: InputDecoration(
+                  labelText: 'example_text'.getString(context),
+                ),
                 maxLines: 2,
               ),
             ],
@@ -184,9 +190,11 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                 if (nameController.text.isEmpty ||
                     ruleController.text.isEmpty) {
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text('name_and_rule_empty'.getString(context))));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('name_and_rule_empty'.getString(context)),
+                    ),
+                  );
                   return;
                 }
 
@@ -207,9 +215,11 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                   await _loadRules();
                 } catch (e) {
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('save_failed', [e]))));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(AppI18n.tFormat('save_failed', [e])),
+                    ),
+                  );
                 }
               },
               child: Text('action_save'.getString(context)),
@@ -245,9 +255,11 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                 await _loadRules();
               } catch (e) {
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('delete_failed', [e]))));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(AppI18n.tFormat('delete_failed', [e])),
+                  ),
+                );
               }
             },
             child: Text('yes'.getString(context)),
@@ -272,18 +284,24 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
             children: [
               TextField(
                 controller: nameController,
-                decoration: InputDecoration(labelText: 'rule_name_label'.getString(context)),
+                decoration: InputDecoration(
+                  labelText: 'rule_name_label'.getString(context),
+                ),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: ruleController,
-                decoration: InputDecoration(labelText: 'regex_expression'.getString(context)),
+                decoration: InputDecoration(
+                  labelText: 'regex_expression'.getString(context),
+                ),
                 maxLines: 3,
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: exampleController,
-                decoration: InputDecoration(labelText: 'example_text_optional'.getString(context)),
+                decoration: InputDecoration(
+                  labelText: 'example_text_optional'.getString(context),
+                ),
                 maxLines: 2,
               ),
             ],
@@ -298,9 +316,11 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                 if (nameController.text.isEmpty ||
                     ruleController.text.isEmpty) {
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text('name_and_rule_empty'.getString(context))));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('name_and_rule_empty'.getString(context)),
+                    ),
+                  );
                   return;
                 }
 
@@ -324,9 +344,11 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                   await _loadRules();
                 } catch (e) {
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('add_failed_arg', [e]))));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(AppI18n.tFormat('add_failed_arg', [e])),
+                    ),
+                  );
                 }
               },
               child: Text('add'.getString(context)),

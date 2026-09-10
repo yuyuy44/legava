@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/app_database.dart';
 import 'package:legava_flutter/data/entities/txt_toc_rule.dart';
+import 'package:legava_flutter/data/repository/txt_toc_rule_repository.dart';
 import 'package:legava_flutter/helpers/default_data.dart';
 
 /// TXT 目录规则状态
@@ -34,16 +34,21 @@ class TxtTocRuleState {
 
 /// TXT 目录规则 Notifier - 对应原 Android 项目的 TxtTocRuleViewModel.kt
 class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
-  TxtTocRuleViewModel() : super(const TxtTocRuleState()) {
+  TxtTocRuleViewModel({TxtTocRuleRepository? repository})
+    : _rules = repository ?? TxtTocRuleRepository(),
+      super(const TxtTocRuleState()) {
     _loadRules();
   }
+
+  /// 目录规则仓储（可在测试中注入替身）
+  final TxtTocRuleRepository _rules;
 
   /// 加载规则列表
   Future<void> _loadRules() async {
     state = state.copyWith(isLoading: true);
 
     try {
-      final allRules = await appDb.txtTocRuleDao.all;
+      final allRules = await _rules.all();
 
       // 根据搜索关键字过滤
       final filteredRules = state.searchKey.isEmpty
@@ -72,7 +77,7 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   /// 保存规则（对应原项目 save 方法，Line 11-15）
   Future<void> save(TxtTocRule rule) async {
     try {
-      await appDb.txtTocRuleDao.insertTxtTocRule(rule: rule);
+      await _rules.insert(rule: rule);
       await _loadRules();
     } catch (e) {
       // 错误处理
@@ -83,7 +88,7 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   Future<void> delete(List<TxtTocRule> rules) async {
     try {
       // 批量删除（单事务，避免逐条 await 的 N 次事务开销）
-      await appDb.txtTocRuleDao.deleteTxtTocRule(ruleList: rules);
+      await _rules.remove(ruleList: rules);
       await _loadRules();
     } catch (e) {
       // 错误处理
@@ -94,7 +99,7 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   Future<void> update(List<TxtTocRule> rules) async {
     try {
       // 批量更新（单事务，避免逐条 await 的 N 次事务开销）
-      await appDb.txtTocRuleDao.updateTxtTocRule(ruleList: rules);
+      await _rules.update(ruleList: rules);
       await _loadRules();
     } catch (e) {
       // 错误处理
@@ -114,13 +119,13 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   /// 置顶规则（对应原项目 toTop 方法，Line 35-43）
   Future<void> toTop(List<TxtTocRule> rules) async {
     try {
-      final minOrder = await appDb.txtTocRuleDao.minOrder;
+      final minOrder = await _rules.minOrder;
       // 先在内存中生成所有更新规则，再批量更新（单事务，避免逐条 await 的 N 次事务开销）
       final updatedRules = <TxtTocRule>[];
       for (var i = 0; i < rules.length; i++) {
         updatedRules.add(rules[i].copyWith(serialNumber: minOrder - 1 - i));
       }
-      await appDb.txtTocRuleDao.updateTxtTocRule(ruleList: updatedRules);
+      await _rules.update(ruleList: updatedRules);
       await _loadRules();
     } catch (e) {
       // 错误处理
@@ -130,13 +135,13 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   /// 置底规则（对应原项目 toBottom 方法，Line 45-53）
   Future<void> toBottom(List<TxtTocRule> rules) async {
     try {
-      final maxOrder = await appDb.txtTocRuleDao.maxOrder;
+      final maxOrder = await _rules.maxOrder;
       // 先在内存中生成所有更新规则，再批量更新（单事务，避免逐条 await 的 N 次事务开销）
       final updatedRules = <TxtTocRule>[];
       for (var i = 0; i < rules.length; i++) {
         updatedRules.add(rules[i].copyWith(serialNumber: maxOrder + 1 + i));
       }
-      await appDb.txtTocRuleDao.updateTxtTocRule(ruleList: updatedRules);
+      await _rules.update(ruleList: updatedRules);
       await _loadRules();
     } catch (e) {
       // 错误处理
@@ -146,13 +151,13 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   /// 重新排序（对应原项目 upOrder 方法，Line 55-63）
   Future<void> reorder() async {
     try {
-      final rules = await appDb.txtTocRuleDao.all;
+      final rules = await _rules.all();
       // 先在内存中生成所有更新规则，再批量更新（单事务，避免逐条 await 的 N 次事务开销）
       final updatedRules = <TxtTocRule>[];
       for (var i = 0; i < rules.length; i++) {
         updatedRules.add(rules[i].copyWith(serialNumber: i + 1));
       }
-      await appDb.txtTocRuleDao.updateTxtTocRule(ruleList: updatedRules);
+      await _rules.update(ruleList: updatedRules);
       await _loadRules();
     } catch (e) {
       // 错误处理
@@ -164,7 +169,7 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
     try {
       // 先在内存中生成所有启用规则，再批量插入（单事务，避免逐条 await 的 N 次事务开销）
       final enabledRules = rules.map((r) => r.copyWith(enable: true)).toList();
-      await appDb.txtTocRuleDao.insertTxtTocRule(ruleList: enabledRules);
+      await _rules.insert(ruleList: enabledRules);
       await _loadRules();
     } catch (e) {
       // 错误处理
@@ -175,8 +180,10 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   Future<void> disableSelection(List<TxtTocRule> rules) async {
     try {
       // 先在内存中生成所有禁用规则，再批量插入（单事务，避免逐条 await 的 N 次事务开销）
-      final disabledRules = rules.map((r) => r.copyWith(enable: false)).toList();
-      await appDb.txtTocRuleDao.insertTxtTocRule(ruleList: disabledRules);
+      final disabledRules = rules
+          .map((r) => r.copyWith(enable: false))
+          .toList();
+      await _rules.insert(ruleList: disabledRules);
       await _loadRules();
     } catch (e) {
       // 错误处理

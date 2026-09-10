@@ -149,10 +149,9 @@ class _DictRuleItem extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          color: Theme.of(context)
-              .colorScheme
-              .surfaceContainerHighest
-              .withValues(alpha: 0.5),
+          color: Theme.of(
+            context,
+          ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
           // 对应原项目 LinearLayout padding=8dp
           padding: const EdgeInsets.all(8.0),
           child: Row(
@@ -189,8 +188,10 @@ class _DictRuleItem extends StatelessWidget {
                 onPressed: onEdit,
                 tooltip: 'edit'.getString(context),
                 padding: const EdgeInsets.all(6.0),
-                constraints:
-                    const BoxConstraints(minWidth: 36.0, minHeight: 36.0),
+                constraints: const BoxConstraints(
+                  minWidth: 36.0,
+                  minHeight: 36.0,
+                ),
               ),
               // 对应原项目 iv_delete (36dp x 36dp, padding=6dp)
               IconButton(
@@ -198,8 +199,10 @@ class _DictRuleItem extends StatelessWidget {
                 onPressed: onDelete,
                 tooltip: 'action_del'.getString(context),
                 padding: const EdgeInsets.all(6.0),
-                constraints:
-                    const BoxConstraints(minWidth: 36.0, minHeight: 36.0),
+                constraints: const BoxConstraints(
+                  minWidth: 36.0,
+                  minHeight: 36.0,
+                ),
               ),
             ],
           ),
