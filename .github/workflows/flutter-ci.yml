@@ -1,0 +1,31 @@
+name: Flutter CI
+
+# 在推送与 PR 时自动跑测试，作为回归门禁（守护「阅读页卡在数据加载中」等修复）
+on:
+  push:
+    branches: [main, master, dev]
+  pull_request:
+
+jobs:
+  test:
+    name: Flutter Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.2'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run tests
+        # --concurrency=1 串行执行：规避仓库内遗留「文件库」DAO 测试在并行下争抢同一
+        # legado.db 文件锁。本次新增的测试（test/test_helper.dart -> initDriftDatabase(inMemory:true)）
+        # 全部使用内存库，彼此隔离、天然无文件锁冲突，可安全并行。
+        run: flutter test --concurrency=1

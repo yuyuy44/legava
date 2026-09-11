@@ -57,49 +57,64 @@ AppDatabase get driftDb {
 /// 初始化 Drift 数据库
 ///
 /// 对应原项目 AppDatabase.kt Line 60-67:
-Future<void> initDriftDatabase() async {
+///
+/// [inMemory] 为 true 时使用纯内存数据库（不落盘、不产生任何文件），
+/// 仅用于测试/无文件副作用场景；生产调用保持默认 false。
+Future<void> initDriftDatabase({bool inMemory = false}) async {
   AppLog().put('正在初始化 Drift 数据库');
 
-  // 获取数据库文件路径
-  // 所有平台统一使用 <base_dir>/data/db/legado.db（结构化存储）
-  Directory baseDir;
-  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-    // 桌面平台：使用可执行文件所在目录
-    final executablePath = Platform.resolvedExecutable;
-    baseDir = Directory(p.dirname(executablePath));
+  if (inMemory) {
+    // 测试/无副作用场景：纯内存数据库，不创建任何文件
+    AppLog().put('使用内存数据库（无文件副作用）');
+    _driftDb = AppDatabase(
+      NativeDatabase.memory(
+        setup: (rawDb) {
+          rawDb.execute('PRAGMA journal_mode=WAL');
+          rawDb.execute('PRAGMA busy_timeout=5000');
+        },
+      ),
+    );
   } else {
-    // 移动平台：使用应用支持目录
-    baseDir = await getApplicationSupportDirectory();
+    // 获取数据库文件路径
+    // 所有平台统一使用 <base_dir>/data/db/legado.db（结构化存储）
+    Directory baseDir;
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      // 桌面平台：使用可执行文件所在目录
+      final executablePath = Platform.resolvedExecutable;
+      baseDir = Directory(p.dirname(executablePath));
+    } else {
+      // 移动平台：使用应用支持目录
+      baseDir = await getApplicationSupportDirectory();
+    }
+
+    // 统一使用 data/db 子目录
+    final dbDir = Directory(p.join(baseDir.path, 'data', 'db'));
+
+    // 确保目录存在
+    if (!await dbDir.exists()) {
+      await dbDir.create(recursive: true);
+    }
+
+    final dbFile = File(p.join(dbDir.path, 'legado.db'));
+
+    AppLog().put('数据库文件路径: ${dbFile.path}');
+
+    // 使用 NativeDatabase.createInBackground 将数据库操作放到后台 Isolate
+    // 这是 Drift 官方推荐方案，解决：
+    // 1. SQLite 同步 I/O 不阻塞 UI 线程
+    // 2. .watch() 流与写入操作在不同线程，避免死锁
+    // 3. 支持 readPool 多读线程，长查询不阻塞短查询
+    _driftDb = AppDatabase(
+      NativeDatabase.createInBackground(
+        dbFile,
+        setup: (rawDb) {
+          rawDb.execute('PRAGMA journal_mode=WAL');
+          rawDb.execute('PRAGMA busy_timeout=5000');
+        },
+        readPool: 2,
+      ),
+    );
   }
-
-  // 统一使用 data/db 子目录
-  final dbDir = Directory(p.join(baseDir.path, 'data', 'db'));
-
-  // 确保目录存在
-  if (!await dbDir.exists()) {
-    await dbDir.create(recursive: true);
-  }
-
-  final dbFile = File(p.join(dbDir.path, 'legado.db'));
-
-  AppLog().put('数据库文件路径: ${dbFile.path}');
-
-  // 使用 NativeDatabase.createInBackground 将数据库操作放到后台 Isolate
-  // 这是 Drift 官方推荐方案，解决：
-  // 1. SQLite 同步 I/O 不阻塞 UI 线程
-  // 2. .watch() 流与写入操作在不同线程，避免死锁
-  // 3. 支持 readPool 多读线程，长查询不阻塞短查询
-  final database = NativeDatabase.createInBackground(
-    dbFile,
-    setup: (rawDb) {
-      rawDb.execute('PRAGMA journal_mode=WAL');
-      rawDb.execute('PRAGMA busy_timeout=5000');
-    },
-    readPool: 2,
-  );
-
-  // 初始化 Drift 数据库
-  _driftDb = AppDatabase(database);
 
   AppLog().put('Drift 数据库初始化完成');
   AppLog().put('数据库版本: ${driftDb.schemaVersion}');
