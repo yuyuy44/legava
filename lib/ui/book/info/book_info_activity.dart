@@ -1,3 +1,5 @@
+library;
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -42,6 +44,8 @@ import '../changesource/change_book_source_dialog.dart';
 import '../group/group_select_dialog.dart';
 import 'book_info_view_model.dart';
 import 'edit/book_info_edit_activity.dart'; // BookInfoEditActivity
+
+part 'book_info_activity_parts.dart';
 
 /// 书籍详情界面 - 对应原 Android 项目的 BookInfoActivity
 class BookInfoActivity extends ConsumerStatefulWidget {
@@ -590,13 +594,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                           // 长按封面查看大图（对应原项目 ivCover.setOnLongClickListener → PhotoDialog）
                           final coverUrl = book.getDisplayCover();
                           if (coverUrl != null && coverUrl.isNotEmpty) {
-                            showDialog(
-                              context: context,
-                              builder: (context) => PhotoDialog(
-                                src: coverUrl,
-                                sourceOrigin: book.origin,
-                              ),
-                            );
+                            _showCoverPreviewImpl(context, coverUrl, book.origin);
                           }
                         },
                         child: Container(
@@ -787,34 +785,17 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   }
 
   /// 处理菜单操作（对应原项目 onCompatOptionsItemSelected）
-  void _handleMenuAction(String action, Book book) {
+  Future<void> _handleMenuAction(String action, Book book) async {
     final notifier = ref.read(bookInfoProvider.notifier);
     switch (action) {
       case 'upload':
         // 对应原项目 BookInfoActivity menu_upload
         if (book.origin.startsWith(BookType.webDavTag)) {
           // 已有远程URL，弹出确认对话框
-          showDialog<bool>(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              title: Text('dialog_title'.getString(context)),
-              content: Text('confirm_upload'.getString(context)),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  child: Text('cancel'.getString(context)),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(true),
-                  child: Text('confirm'.getString(context)),
-                ),
-              ],
-            ),
-          ).then((confirmed) {
-            if (confirmed == true) {
-              _uploadBook(book);
-            }
-          });
+          final confirmed = await _confirmUploadImpl(context);
+          if (confirmed == true) {
+            _uploadBook(book);
+          }
         } else {
           // 没有远程URL，直接上传
           _uploadBook(book);
@@ -898,10 +879,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         break;
       case 'log':
         // 对应原项目 menu_log Line 257
-        showDialog(
-          context: context,
-          builder: (context) => const AppLogDialog(),
-        );
+        _showAppLogImpl(context);
         break;
     }
   }
@@ -909,31 +887,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   /// 上传书籍到WebDav（对应原项目 BookInfoActivity.upLoadBook）
   Future<void> _uploadBook(Book book) async {
     // 显示加载对话框
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => PopScope(
-        canPop: false,
-        child: Center(
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const CircularProgressIndicator(),
-                  const SizedBox(height: 16),
-                  Text(
-                    AppI18n.t('uploading'),
-                    style: Theme.of(ctx).textTheme.titleMedium,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+    _showUploadingDialogImpl(context);
 
     try {
       final bookWebDav = AppWebDav().defaultBookWebDav;
@@ -963,37 +917,8 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   }
 
   /// 换封面（对应原项目 ivCover.setOnClickListener Line 423-428 + coverChangeTo Line 735-743）
-  ///
-  /// 原项目逻辑:
-  ///   ivCover.setOnClickListener -> showDialogFragment(ChangeCoverDialog(name, author))
-  ///   coverChangeTo(coverUrl) -> book.customCoverUrl = coverUrl; showCover(book);
-  ///                             if (inBookshelf) saveBook(book)
-  ///   showCover(book) -> ivCover.load(getDisplayCover()) + bgBook.loadBlur(getDisplayCover())
-  ///
-  /// Flutter 端在选中封面后:
-  ///   1. updateCover 设置 customCoverUrl + 触发 state 刷新 + 条件落库
-  ///   2. 调用 CoverImageView.reload() 和 BlurCoverViewState.reload()
-  ///      清除图片缓存并强制重新加载，对应原项目 showCover(book) 重新加载封面与模糊大背景
-  void _changeCover(Book book) {
-    showDialog(
-      context: context,
-      builder: (context) => ChangeCoverDialog(
-        bookName: book.name,
-        bookAuthor: book.author,
-        onCoverSelected: (coverUrl) async {
-          // 对应原项目 coverChangeTo: customCoverUrl + showCover + saveBook
-          if (!mounted) return;
-          await ref.read(bookInfoProvider.notifier).updateCover(coverUrl);
-          if (!mounted) return;
-          // 对应原项目 showCover(book): 重新加载封面图片和模糊大背景
-          await Future.wait([
-            _coverKey.currentState?.reload() ?? Future<void>.value(),
-            _blurKey.currentState?.reload() ?? Future<void>.value(),
-          ]);
-        },
-      ),
-    );
-  }
+  void _changeCover(Book book) =>
+      _showChangeCoverDialogImpl(context: context, book: book, state: this);
 
   /// 分享书籍（对应原项目 menu_share_it）
   ///
@@ -1009,150 +934,21 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   }
 
   /// 显示分享二维码对话框（对应原项目 ContextExtensions.shareWithQr）
-  ///
-  /// 原项目逻辑:
-  ///   使用 QRCodeUtils.createQRCode 生成二维码 bitmap
-  ///   保存为 qr.png 到 externalCacheDir
-  ///   通过 FileProvider 分享图片, 弹出 chooser
-  /// Flutter 实现:
-  ///   使用 PrettyQrView.data 渲染二维码
-  ///   通过 RenderRepaintBoundary 转换为 PNG 图片
-  ///   保存到临时目录后通过 share_plus 分享
-  void _showShareQrDialog(String data, String title) {
-    final qrKey = GlobalKey();
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('share'.getString(dialogContext)),
-        content: SizedBox(
-          width: 200,
-          height: 200,
-          child: RepaintBoundary(
-            key: qrKey,
-            child: PrettyQrView.data(
-              data: data,
-              decoration: const PrettyQrDecoration(
-                shape: PrettyQrSmoothSymbol(roundFactor: 0),
-              ),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text('close'.getString(dialogContext)),
-          ),
-          TextButton(
-            onPressed: () async {
-              final navigator = Navigator.of(dialogContext);
-              final messenger = ScaffoldMessenger.of(context);
-              try {
-                await SharePlus.instance.share(
-                  ShareParams(text: data, title: title),
-                );
-                if (!mounted) return;
-                navigator.pop();
-              } catch (e) {
-                if (!mounted) return;
-                messenger.showSnackBar(
-                  SnackBar(content: Text(AppI18n.tFormat('share_failed_with_arg', [e]))),
-                );
-              }
-            },
-            child: Text('share_text'.getString(dialogContext)),
-          ),
-          TextButton(
-            onPressed: () async {
-              final navigator = Navigator.of(dialogContext);
-              final messenger = ScaffoldMessenger.of(context);
-              try {
-                final boundary =
-                    qrKey.currentContext?.findRenderObject()
-                        as RenderRepaintBoundary?;
-                if (boundary == null) {
-                  if (!mounted) return;
-                  messenger.showSnackBar(
-                    SnackBar(content: Text(AppI18n.t('cannot_generate_qr'))),
-                  );
-                  return;
-                }
-                final image = await boundary.toImage(pixelRatio: 3.0);
-                final byteData = await image.toByteData(
-                  format: ui.ImageByteFormat.png,
-                );
-                final pngBytes = byteData?.buffer.asUint8List();
-                if (pngBytes == null || pngBytes.isEmpty) {
-                  if (!mounted) return;
-                  messenger.showSnackBar(
-                    SnackBar(content: Text(AppI18n.t('text_too_long_for_qr'))),
-                  );
-                  return;
-                }
-                final tempDir = await getTemporaryDirectory();
-                final file = File('${tempDir.path}/qr.png');
-                await file.writeAsBytes(pngBytes);
-                await SharePlus.instance.share(
-                  ShareParams(
-                    files: [XFile(file.path)],
-                    text: data,
-                    subject: title,
-                  ),
-                );
-                if (!mounted) return;
-                navigator.pop();
-              } catch (e) {
-                if (!mounted) return;
-                messenger.showSnackBar(
-                  SnackBar(content: Text(AppI18n.tFormat('share_failed_with_arg', [e]))),
-                );
-              }
-            },
-            child: Text('share_qr'.getString(dialogContext)),
-          ),
-        ],
-      ),
-    );
-  }
+  void _showShareQrDialog(String data, String title) =>
+      _showShareQrDialogImpl(
+        context: context,
+        data: data,
+        title: title,
+        state: this,
+      );
 
   /// 设置源变量（对应原项目 menu_set_source_variable）
-  void _setSourceVariable() {
-    final source = ref.read(bookInfoProvider).bookSource;
-    if (source == null) return;
-
-    showDialog(
-      context: context,
-      builder: (context) => VariableDialog(
-        title: 'set_source_variable'.getString(context),
-        variableKey: source.bookSourceUrl,
-        variable: source.getVariable(),
-        comment: source.getDisplayVariableComment(
-          'source_variable_js_hint'.getString(context),
-        ),
-        callback: _SourceVariableCallback(ref),
-      ),
-    );
-  }
+  void _setSourceVariable() =>
+      _showSourceVariableDialogImpl(context: context, state: this);
 
   /// 设置书籍变量（对应原项目 menu_set_book_variable）
-  ///
-  /// 原项目使用语义化 API: book.getCustomVariable() / book.putCustomVariable(variable)
-  void _setBookVariable(Book book) {
-    final source = ref.read(bookInfoProvider).bookSource;
-    if (source == null) return;
-
-    showDialog(
-      context: context,
-      builder: (context) => VariableDialog(
-        title: 'set_book_variable'.getString(context),
-        variableKey: book.bookUrl,
-        variable: book.getCustomVariable(),
-        comment: source.getDisplayVariableComment(
-          'book_variable_js_hint'.getString(context),
-        ),
-        callback: _BookVariableCallback(ref, book),
-      ),
-    );
-  }
+  void _setBookVariable(Book book) =>
+      _setBookVariableDialogImpl(context: context, state: this, book: book);
 
   /// 加入/移出书架（对应原项目 BookInfoActivity.kt:448-462 tvShelf.setOnClickListener）
   ///
@@ -1179,53 +975,12 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   }
 
   /// WebFile 下载选择弹窗（对应原项目 showWebFileDownloadAlert Line 626-671）
-  ///
-  /// 展示可下载的 WebFile 列表，由用户选择后按文件类型分支处理：
-  /// - 受支持文件（txt/epub/umd/pdf 等）：直接导入为本地书籍
-  /// - 压缩包（zip/rar/7z）：解压后选择条目导入
-  /// - 其他：弹窗提示并允许通过"打开方式"调用系统打开
-  ///
-  /// [onClick] 导入成功后的回调（对应原项目 onClick: ((Book) -> Unit)?）
-  void _showWebFileDownloadAlert({void Function(Book)? onClick}) {
-    final state = ref.read(bookInfoProvider);
-    final webFiles = state.webFiles;
-    if (webFiles.isEmpty) {
-      // 对应原项目: toastOnUi("Unexpected webFileData")
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Unexpected webFileData')));
-      return;
-    }
-
-    // 对应原项目: selector(R.string.download_and_import_file, webFiles) { ... }
-    showModalBottomSheet(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                'download_and_import_file_action'.getString(context),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-            const Divider(height: 1),
-            ...webFiles.map(
-              (webFile) => ListTile(
-                title: Text(webFile.name),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  _handleWebFileSelect(webFile, onClick: onClick);
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  void _showWebFileDownloadAlert({void Function(Book)? onClick}) =>
+      _showWebFileDownloadAlertImpl(
+        context: context,
+        state: this,
+        onClick: onClick,
+      );
 
   /// 处理 WebFile 选择（对应原项目 showWebFileDownloadAlert 内 if/else if/else 分支）
   ///
@@ -1272,115 +1027,28 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
             },
           );
     } else {
-      // 不支持的文件类型（对应原项目 alert(title=draw, message=file_not_supported) { neutralButton(open_fun) ... noButton() }）
-      await showDialog(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text('draw'.getString(context)),
-          content: Text(
-            AppI18n.tFormat('unsupported_file_type_with_name', [webFile.name]),
-          ),
-          actions: [
-            // 对应原项目 noButton()
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text('no'.getString(context)),
-            ),
-            // 对应原项目 neutralButton(R.string.open_fun) { importOrDownloadWebFile<Uri>(webFile) { openFileUri(it, "*/*") } }
-            TextButton(
-              onPressed: () async {
-                Navigator.of(dialogContext).pop();
-                await ref
-                    .read(bookInfoProvider.notifier)
-                    .importOrDownloadWebFile<String>(
-                      webFile,
-                      success: (filePath) async {
-                        // 对应原项目 openFileUri(it, "*/*")
-                        final result = await OpenFile.open(filePath);
-                        if (!mounted) return;
-                        if (result.type != ResultType.done) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                AppI18n.tFormat('open_failed_with_arg', [
-                                  result.message,
-                                ]),
-                              ),
-                            ),
-                          );
-                        }
-                      },
-                    );
-              },
-              child: Text('open_fun'.getString(context)),
-            ),
-          ],
-        ),
-      );
+      // 不支持的文件类型（对应原项目 alert(title=draw, message=file_not_supported) ...）
+      await _showUnsupportedFileDialogImpl(context, webFile, this);
     }
   }
 
   /// 解压后选择书籍弹窗（对应原项目 showDecompressFileImportAlert Line 673-690）
-  ///
-  /// [archiveFilePath] 已下载到本地的压缩包路径
-  /// [fileNames] 压缩包内受支持的书籍文件名列表
-  /// [onSuccess] 选择并导入成功后的回调
   void _showDecompressFileImportAlert(
     String archiveFilePath,
     List<String> fileNames,
     void Function(Book)? onSuccess,
-  ) {
-    if (fileNames.isEmpty) {
-      // 对应原项目: toastOnUi(R.string.unsupport_archivefile_entry)
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('no_archive_entries'.getString(context))));
-      return;
-    }
-
-    // 对应原项目: selector(R.string.import_select_book, fileNames) { ... }
-    showModalBottomSheet(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                'import_select_book'.getString(context),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-            const Divider(height: 1),
-            ...fileNames.map(
-              (name) => ListTile(
-                title: Text(name),
-                onTap: () async {
-                  Navigator.of(sheetContext).pop();
-                  // 对应原项目: viewModel.importArchiveBook(archiveFileUri, name) { success?.invoke(it) }
-                  await ref
-                      .read(bookInfoProvider.notifier)
-                      .importArchiveBook(
-                        archiveFilePath,
-                        name,
-                        success: (book) => onSuccess?.call(book),
-                      );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  ) =>
+      _showDecompressFileImportAlertImpl(
+        context: context,
+        state: this,
+        archiveFilePath: archiveFilePath,
+        fileNames: fileNames,
+        onSuccess: onSuccess,
+      );
 
   /// 分组选择（对应原项目 tvChangeGroup.setOnClickListener）
   Future<void> _changeGroup(Book book) async {
-    final result = await showDialog<int>(
-      context: context,
-      builder: (context) => GroupSelectDialog(groupId: book.group),
-    );
+    final result = await _showGroupSelectDialogImpl(context, book);
 
     if (result != null && mounted) {
       book.group = result;
@@ -1431,100 +1099,11 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     );
   }
 
-  Future<void> _confirmDelete(Book book) async {
-    // 对应原项目 BookInfoActivity.deleteBook Line 580-618
-    if (LocalConfig.bookInfoDeleteAlert) {
-      // 显示确认对话框（带删除原文件选项）
-      bool deleteOriginal = LocalConfig.deleteBookOriginal;
+  Future<void> _confirmDelete(Book book) =>
+      _confirmDeleteImpl(context: context, book: book, state: this);
 
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
-            title: Text('draw'.getString(context)),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('sure_del'.getString(context)),
-                // 对于本地书籍显示"同时删除原文件"选项（对应原项目 Line 586-596）
-                if (book.isLocal)
-                  CheckboxListTile(
-                    value: deleteOriginal,
-                    title: Text('delete_original_file'.getString(context)),
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    onChanged: (value) {
-                      setDialogState(() {
-                        deleteOriginal = value ?? false;
-                      });
-                    },
-                  ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text('no'.getString(context)),
-              ),
-              TextButton(
-                onPressed: () {
-                  // 保存删除原文件选项（对应原项目 Line 606-608）
-                  if (book.isLocal) {
-                    LocalConfig.deleteBookOriginal = deleteOriginal;
-                  }
-                  Navigator.pop(context, true);
-                },
-                child: Text('yes'.getString(context)),
-              ),
-            ],
-          ),
-        ),
-      );
-
-      if (confirmed == true && mounted) {
-        await ref
-            .read(bookInfoProvider.notifier)
-            .deleteBook(
-              deleteOriginal: book.isLocal
-                  ? LocalConfig.deleteBookOriginal
-                  : false,
-            );
-        if (mounted) {
-          // 对应原项目 BookInfoActivity.kt:611-612
-          // setResult(RESULT_OK); finish()
-          // 传递 true 让调用方（书架）刷新
-          Navigator.pop(context, true);
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.t('deleted'))));
-        }
-      }
-    } else {
-      // 不显示确认提示，直接删除（对应原项目 Line 614-617）
-      await ref
-          .read(bookInfoProvider.notifier)
-          .deleteBook(
-            deleteOriginal: book.isLocal
-                ? LocalConfig.deleteBookOriginal
-                : false,
-          );
-      if (mounted) {
-        // 对应原项目 setResult(RESULT_OK); finish()
-        Navigator.pop(context, true);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.t('deleted'))));
-      }
-    }
-  }
-
-  void _changeSource(Book book) {
-    showDialog(
-      context: context,
-      builder: (context) => ChangeSourceDialog(currentBook: book),
-    );
-  }
+  void _changeSource(Book book) =>
+      _showChangeSourceDialogImpl(context: context, book: book);
 
   /// 查看目录（对应原项目 BookInfoActivity.kt:480-496 tvTocView.setOnClickListener）
   ///

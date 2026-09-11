@@ -42,6 +42,8 @@ import 'explore/explore_page.dart';
 import 'rss/rss_page.dart';
 import 'my/my_page.dart';
 
+part 'main_activity_parts.dart';
+
 /// 主界面标签页定义
 enum MainTab {
   bookshelf('bookshelf', Icons.book),
@@ -209,25 +211,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
       if (!mounted) return;
 
       // 1. 弹出确认对话框
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text('import_prompt'.getString(context)),
-          content: Text(
-            AppI18n.tFormat('clipboard_import_url_prompt_arg', [url]),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text('cancel'.getString(context)),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text('confirm'.getString(context)),
-            ),
-          ],
-        ),
-      );
+      final confirmed = await _confirmClipboardImportImpl(context, url);
 
       if (confirmed != true) {
         // 用户主动取消：_lastCheckedClipboard 已在检测到变化时设置，直接返回
@@ -236,22 +220,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
       if (!mounted) return;
 
       // 2. 显示 loading 对话框（正在读取网址）
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => PopScope(
-          canPop: false,
-          child: AlertDialog(
-            content: Row(
-              children: [
-                const CircularProgressIndicator(),
-                const SizedBox(width: 16),
-                Text(AppI18n.t('reading')),
-              ],
-            ),
-          ),
-        ),
-      );
+      _showReadingLoadingDialogImpl(context);
 
       // 3. 读取网址并检查类型
       String? importType;
@@ -319,22 +288,12 @@ class _MainActivityState extends ConsumerState<MainActivity>
   }
 
   /// 显示剪贴板导入的消息框（对应"不符合条件弹出消息框"）
-  void _showClipboardImportMessage(String message) {
-    if (!mounted) return;
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('dialog_title'.getString(context)),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
-      ),
-    );
-  }
+  void _showClipboardImportMessage(String message) =>
+      _showClipboardImportMessageImpl(
+        context: context,
+        message: message,
+        state: this,
+      );
 
   /// 根据导入类型显示对应的导入对话框
   ///
@@ -370,7 +329,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
     }
 
     if (!mounted) return;
-    await showDialog(context: context, builder: (context) => dialog!);
+    await _showImportDialogImpl(context, dialog);
   }
 
   /// 导入阅读配置（对应 OnLineImportActivity._importReadConfig）
@@ -382,19 +341,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
       if (bytes != null && mounted) {
         await notifier.importReadConfig(bytes);
         if (!mounted) return;
-        showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text('success'.getString(context)),
-            content: Text(AppI18n.t('import_layout_success')),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text('confirm'.getString(context)),
-              ),
-            ],
-          ),
-        );
+        _showImportSuccessDialogImpl(context);
       }
     } catch (e) {
       _showClipboardImportMessage(AppI18n.tFormat('import_failed_arg', [e]));
@@ -589,14 +536,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
         helpText = AppI18n.t('welcome_to_reading_app');
       }
       if (!mounted) return;
-      await showDialog(
-        context: context,
-        builder: (context) => TextDialog(
-          title: 'help'.getString(context),
-          content: helpText,
-          mode: TextDialogMode.md,
-        ),
-      );
+      await _showHelpDialogImpl(context, helpText);
     } else if (!kDebugMode) {
       // 非 DEBUG 模式，显示更新日志（对应原项目 updateLog.md）
       String logText;
@@ -606,70 +546,13 @@ class _MainActivityState extends ConsumerState<MainActivity>
         logText = AppI18n.t('no_update_log');
       }
       if (!mounted) return;
-      await showDialog(
-        context: context,
-        builder: (context) => TextDialog(
-          title: 'update_log'.getString(context),
-          content: logText,
-          mode: TextDialogMode.md,
-        ),
-      );
+      await _showUpdateLogDialogImpl(context, logText);
     }
   }
 
   /// 设置本地密码（对应原项目 setLocalPassword Line 249-271）
-  ///
-  /// 首次启动时弹出设置密码对话框
-  Future<void> _setLocalPassword() async {
-    if (LocalConfig.password != null) return;
-    if (!mounted) return;
-
-    final passwordController = TextEditingController();
-
-    await showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          title: Text('set_local_password'.getString(context)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('set_local_password_summary'.getString(context)),
-              const SizedBox(height: 16),
-              TextField(
-                controller: passwordController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  hintText: 'password',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                LocalConfig.password = '';
-                Navigator.of(context).pop();
-              },
-              child: Text('cancel'.getString(context)),
-            ),
-            TextButton(
-              onPressed: () {
-                LocalConfig.password = passwordController.text;
-                Navigator.of(context).pop();
-              },
-              child: Text('confirm'.getString(context)),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    passwordController.dispose();
-  }
+  Future<void> _setLocalPassword() =>
+      _setLocalPasswordImpl(context: context, state: this);
 
   /// 后台加载任务（对应原项目 MainViewModel.postLoad Line 227-235）
   ///
@@ -686,97 +569,12 @@ class _MainActivityState extends ConsumerState<MainActivity>
   }
 
   /// 隐私协议对话框（对应原项目 privacyPolicy Line 200-216）
-  ///
-  /// 首次启动时弹出隐私协议，用户必须同意才能继续
-  Future<bool> _privacyPolicy() async {
-    if (LocalConfig.privacyPolicyOk) return true;
-
-    // 加载隐私协议内容
-    String privacyPolicyText;
-    try {
-      privacyPolicyText = await rootBundle.loadString(
-        'assets/docs/privacyPolicy.md',
-      );
-    } catch (e) {
-      // 如果加载失败，使用默认文本
-      privacyPolicyText = AppI18n.t('privacy_policy_default');
-    }
-
-    if (!mounted) return false;
-
-    final result = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          title: Text('privacy_policy'.getString(context)),
-          content: SizedBox(
-            width: MediaQuery.of(context).size.width * 0.8,
-            height: 400,
-            child: SingleChildScrollView(
-              child: MarkdownBody(
-                data: privacyPolicyText,
-                selectable: true,
-                styleSheet: MarkdownStyleSheet.fromTheme(
-                  Theme.of(context),
-                ).copyWith(p: const TextStyle(fontFamily: 'monospace')),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text('refuse'.getString(context)),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text('agree'.getString(context)),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (result == true) {
-      LocalConfig.privacyPolicyOk = true;
-      return true;
-    } else {
-      // 拒绝隐私协议，退出应用（对应原项目 finish()）
-      SystemNavigator.pop();
-      return false;
-    }
-  }
+  Future<bool> _privacyPolicy() =>
+      _privacyPolicyImpl(context: context, state: this);
 
   /// 崩溃日志提示（对应原项目 notifyAppCrash）
-  void _notifyAppCrash() {
-    if (!LocalConfig.appCrash) return;
-    LocalConfig.appCrash = false;
-    if (!mounted) return;
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('draw'.getString(context)),
-        content: Text('crash_open_log_prompt'.getString(context)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text('no'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              showDialog(
-                context: context,
-                builder: (_) => const AppLogDialog(),
-              );
-            },
-            child: Text('yes'.getString(context)),
-          ),
-        ],
-      ),
-    );
-  }
+  void _notifyAppCrash() =>
+      _notifyAppCrashImpl(context: context, state: this);
 
   /// WebDav 备份同步检查（对应原项目 backupSync）
   Future<void> _backupSync() async {
@@ -791,29 +589,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
           const Duration(minutes: 1).inMilliseconds) {
         LocalConfig.lastBackup = lastModify;
         if (!mounted) return;
-        showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text('restore'.getString(context)),
-            content: Text(
-              'webdav_after_local_restore_confirm'.getString(context),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text('cancel'.getString(context)),
-              ),
-              TextButton(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  final name = lastBackupFile['name'] as String? ?? '';
-                  ref.read(mainViewModelProvider.notifier).restoreWebDav(name);
-                },
-                child: Text('confirm'.getString(context)),
-              ),
-            ],
-          ),
-        );
+        _showBackupRestoreDialogImpl(context, lastBackupFile, this);
       }
     } catch (e) {
       // 忽略备份同步错误

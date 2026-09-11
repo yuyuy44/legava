@@ -39,6 +39,7 @@ import 'config/config_activity.dart'; // 配置/设置页面
 import 'about/about_activity.dart'; // 关于页面
 import 'replace/replace_rule_activity.dart'; // 替换规则页面
 import 'file/file_manage_activity.dart'; // 文件管理页面
+import 'download/download_activity.dart'; // 下载管理页面
 import 'login/source_login_activity.dart'; // 登录页面
 import 'qrcode/qrcode_activity.dart'; // 二维码页面
 import 'welcome/welcome_activity.dart'; // 欢迎页面
@@ -238,6 +239,13 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const FileManageActivity(),
     ),
 
+    // 下载管理页面（对应原项目 DownloadActivity）
+    GoRoute(
+      path: '/download',
+      name: 'download',
+      builder: (context, state) => const DownloadActivity(),
+    ),
+
     // 登录页面
     GoRoute(
       path: '/login',
@@ -360,6 +368,9 @@ extension RouterExtension on BuildContext {
 
   /// 导航到文件管理页面
   void goToFile() => go('/file');
+
+  /// 导航到下载管理页面
+  void goToDownload() => go('/download');
 
   /// 导航到登录页面
   ///

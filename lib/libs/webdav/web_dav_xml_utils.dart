@@ -56,7 +56,9 @@ class WebDavXmlUtils {
           final hrefElement = response.findElements('${nsPrefix}href').firstOrNull;
           if (hrefElement == null) continue;
 
-          var href = hrefElement.value?.trim() ?? '';
+          // XmlElement.value 对元素恒为 null（只有 text/attribute 节点才有 value），
+          // 必须用 innerText 取文本内容，否则 href 恒为空。
+          var href = hrefElement.innerText.trim();
           href = URLDecoder.decode(href, encoding: utf8);
 
           // 移除末尾斜杠并提取文件名
@@ -76,36 +78,41 @@ class WebDavXmlUtils {
 
           // 获取displayname
           String displayName;
+          // 属性嵌套在 propstat/prop 之下，findElements 只搜直接子元素会漏掉，
+          // 必须用 findAllElements 递归查找。
           final displayNameElement =
-              response.findElements('${nsPrefix}displayname').firstOrNull;
-          if (displayNameElement != null &&
-              displayNameElement.value != null &&
-              displayNameElement.value!.isNotEmpty) {
-            displayName = URLDecoder.decode(displayNameElement.value!.trim(),
-                encoding: utf8);
+              response.findAllElements('${nsPrefix}displayname').firstOrNull;
+          final displayNameText = displayNameElement?.innerText.trim() ?? '';
+          if (displayNameText.isNotEmpty) {
+            displayName = URLDecoder.decode(displayNameText, encoding: utf8);
           } else {
             displayName = fileName;
           }
 
           // 获取contentType
           final contentTypeElement =
-              response.findElements('${nsPrefix}getcontenttype').firstOrNull;
-          final contentType = contentTypeElement?.value?.trim() ?? '';
+              response.findAllElements('${nsPrefix}getcontenttype').firstOrNull;
+          final contentType = contentTypeElement?.innerText.trim() ?? '';
 
           // 获取resourceType
+          // resourcetype 必须保留 innerXml：判目录依赖 <collection/> 这类子元素标签，
+          // 而 innerText 对自闭合元素为空，会导致目录被误判为文件。
           final resourceTypeElement =
-              response.findElements('${nsPrefix}resourcetype').firstOrNull;
+              response.findAllElements('${nsPrefix}resourcetype').firstOrNull;
           final resourceType = resourceTypeElement?.innerXml.trim() ?? '';
 
           // 获取size
           final sizeElement =
-              response.findElements('${nsPrefix}getcontentlength').firstOrNull;
-          final size = sizeElement != null ? int.tryParse(sizeElement.value ?? '') ?? 0 : 0;
+              response.findAllElements('${nsPrefix}getcontentlength').firstOrNull;
+          final size = sizeElement != null
+              ? int.tryParse(sizeElement.innerText.trim()) ?? 0
+              : 0;
 
           // 获取lastModify
           final lastModifyElement =
-              response.findElements('${nsPrefix}getlastmodified').firstOrNull;
-          final lastModify = _parseLastModified(lastModifyElement?.value?.trim());
+              response.findAllElements('${nsPrefix}getlastmodified').firstOrNull;
+          final lastModify =
+              _parseLastModified(lastModifyElement?.innerText.trim());
 
           // 构建完整URL
           var fullUrl = _getAbsoluteUrl(normalizedBaseUrl, href);
@@ -229,17 +236,20 @@ class WebDavXmlUtils {
       final document = XmlDocument.parse(errorXml);
 
       // 查找异常信息
-      final exceptionElement = document.findElements('exception').firstOrNull ??
-          document.findElements('s:exception').firstOrNull;
-      final messageElement = document.findElements('message').firstOrNull ??
-          document.findElements('s:message').firstOrNull;
+      // findElements 只搜直接子元素，而错误信息位于根元素内部，需递归查找
+      final exceptionElement = document.findAllElements('exception').firstOrNull ??
+          document.findAllElements('s:exception').firstOrNull;
+      final messageElement = document.findAllElements('message').firstOrNull ??
+          document.findAllElements('s:message').firstOrNull;
 
-      if (messageElement != null && messageElement.value != null && messageElement.value!.isNotEmpty) {
-        return messageElement.value!.trim();
+      final messageText = messageElement?.innerText.trim() ?? '';
+      if (messageText.isNotEmpty) {
+        return messageText;
       }
 
-      if (exceptionElement != null && exceptionElement.value != null && exceptionElement.value!.isNotEmpty) {
-        return exceptionElement.value!.trim();
+      final exceptionText = exceptionElement?.innerText.trim() ?? '';
+      if (exceptionText.isNotEmpty) {
+        return exceptionText;
       }
     } catch (e) {
       // XML解析失败，尝试简单提取
@@ -257,9 +267,9 @@ class WebDavXmlUtils {
   static bool isObjectNotFoundError(String errorXml) {
     try {
       final document = XmlDocument.parse(errorXml);
-      final exceptionElement = document.findElements('exception').firstOrNull ??
-          document.findElements('s:exception').firstOrNull;
-      return exceptionElement?.value?.trim() == 'ObjectNotFound';
+      final exceptionElement = document.findAllElements('exception').firstOrNull ??
+          document.findAllElements('s:exception').firstOrNull;
+      return exceptionElement?.innerText.trim() == 'ObjectNotFound';
     } catch (e) {
       return errorXml.contains('ObjectNotFound');
     }
@@ -311,14 +321,65 @@ class WebDavXmlUtils {
     return '$baseUrl$href';
   }
 
+  /// RFC 1123 月份缩写（WebDAV 的 getlastmodified 使用英文月份）
+  static const Map<String, int> _rfc1123Months = {
+    'jan': 1,
+    'feb': 2,
+    'mar': 3,
+    'apr': 4,
+    'may': 5,
+    'jun': 6,
+    'jul': 7,
+    'aug': 8,
+    'sep': 9,
+    'oct': 10,
+    'nov': 11,
+    'dec': 12,
+  };
+
+  /// 解析 RFC 1123 日期（WebDAV getlastmodified 的标准格式）
+  ///
+  /// 例：`Mon, 01 Jan 2024 00:00:00 GMT`；无法解析时返回 0。
+  static int _parseRfc1123(String value) {
+    final parts = value.trim().split(RegExp(r'\s+'));
+    if (parts.length < 4) return 0;
+
+    final day = int.tryParse(parts[1]);
+    final month = _rfc1123Months[parts[2].toLowerCase()];
+    final year = int.tryParse(parts[3]);
+    if (day == null || month == null || year == null) return 0;
+
+    var hour = 0;
+    var minute = 0;
+    var second = 0;
+    if (parts.length > 4) {
+      final timeParts = parts[4].split(':');
+      if (timeParts.length >= 2) {
+        hour = int.tryParse(timeParts[0]) ?? 0;
+        minute = int.tryParse(timeParts[1]) ?? 0;
+        second = timeParts.length > 2 ? int.tryParse(timeParts[2]) ?? 0 : 0;
+      }
+    }
+
+    // WebDAV 的 GMT 即 UTC
+    return DateTime.utc(year, month, day, hour, minute, second)
+        .millisecondsSinceEpoch;
+  }
+
   /// 解析最后修改时间
   static int _parseLastModified(String? lastModifiedStr) {
     if (lastModifiedStr == null || lastModifiedStr.isEmpty) {
       return 0;
     }
 
+    // WebDAV 的 getlastmodified 采用 RFC 1123 格式
+    // （如 Mon, 01 Jan 2024 00:00:00 GMT），而 DateTime.parse 只接受 ISO 8601，
+    // 无法解析该格式，若不单独处理则修改时间会静默退化为 0。
+    final rfc1123 = _parseRfc1123(lastModifiedStr);
+    if (rfc1123 != 0) return rfc1123;
+
     try {
-      // RFC 1123格式
+      // ISO 8601 等格式
       final dateTime = DateTime.parse(lastModifiedStr);
       return dateTime.millisecondsSinceEpoch;
     } catch (e) {

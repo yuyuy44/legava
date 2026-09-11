@@ -1,3 +1,5 @@
+library;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart';
@@ -35,6 +37,8 @@ import '../toc/toc_activity.dart'; // TocScreen
 import '../toc/toc_activity_result.dart'; // TocActivityResult
 import 'dart:async'; // Timer
 import 'dart:convert'; // jsonDecode
+
+part 'read_manga_activity_parts.dart';
 
 /// 漫画阅读界面 - 对应原 Android 项目的 ReadMangaActivity
 class ReadMangaActivity extends ConsumerStatefulWidget {
@@ -467,31 +471,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
 
     // 4. 显示加入书架提示对话框（对应原项目 Line 790-801）
     if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(AppI18n.t('nb_file_add_shelf')),
-        content: Text(AppI18n.tFormat('check_add_to_bookshelf', [book.name])),
-        actions: [
-          // noButton（对应原项目 Line 799）
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _removeFromBookshelfAndExit();
-            },
-            child: Text(AppI18n.t('cancel')),
-          ),
-          // okButton（对应原项目 Line 793-798）
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _addToBookshelf();
-            },
-            child: Text(AppI18n.t('confirm')),
-          ),
-        ],
-      ),
-    );
+    await _showAddToShelfDialogImpl(context: context, state: this, book: book);
   }
 
   /// 加入书架（对应原项目 okButton Line 793-798）
@@ -1583,29 +1563,8 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   }
 
   /// 长按章节名/URL 弹出打开方式选择（对应原项目 chapterViewLongClickListener Line 189-200）
-  Future<void> _showOpenMethodDialog() async {
-    final useBrowser = AppConfig.instance.readUrlInBrowser;
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(AppI18n.t('open_fun')),
-        content: Text(AppI18n.t('use_browser_open')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(AppI18n.t('confirm')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(AppI18n.t('cancel')),
-          ),
-        ],
-      ),
-    );
-    if (result == true) {
-      AppConfig.instance.readUrlInBrowser = !useBrowser;
-    }
-  }
+  Future<void> _showOpenMethodDialog() =>
+      _showOpenMethodDialogImpl(context: context, state: this);
 
   /// String 扩展：对齐原项目 String.substringBefore
   String _substringBefore(String str, String separator) {
@@ -1735,57 +1694,9 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   }
 
   /// 显示预下载数量对话框（对应原项目 menu_pre_manga_number Line 496-498）
-  void _showPreMangaNumberDialog() {
-    final currentValue = AppConfig.instance.mangaPreDownloadNum;
-    showDialog<int>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('pre_download_count'.getString(context)),
-        content: StatefulBuilder(
-          builder: (context, setState) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  AppI18n.tFormat('current_value_pages', ['$currentValue']),
-                ),
-                Slider(
-                  value: currentValue.toDouble(),
-                  min: 0,
-                  max: 30,
-                  divisions: 30,
-                  label: '$currentValue',
-                  onChanged: (value) {
-                    setState(() {});
-                  },
-                  onChangeEnd: (value) {
-                    // 值在 onEnd 时更新
-                  },
-                ),
-              ],
-            );
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('cancel'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context, currentValue);
-            },
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
-      ),
-    ).then((value) {
-      if (value != null) {
-        AppConfig.instance.mangaPreDownloadNum = value;
-        if (mounted) setState(() {});
-      }
-    });
-  }
+  void _showPreMangaNumberDialog() =>
+      _showPreMangaNumberDialogImpl(context: context, state: this);
+
 
   /// 切换自动翻页（对应原项目 menu_enable_auto_page Line 516-525）
   void _toggleAutoPage() {
@@ -1837,56 +1748,8 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   }
 
   /// 显示自动翻页速度对话框（对应原项目 menu_manga_auto_page_speed Line 527-539）
-  void _showMangaAutoPageSpeedDialog() {
-    final currentValue = AppConfig.instance.mangaAutoPageSpeed;
-    int tempValue = currentValue;
-    showDialog<int>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('setting_manga_auto_page_speed'.getString(context)),
-        content: StatefulBuilder(
-          builder: (context, setDialogState) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(AppI18n.tFormat('speed_value', ['$tempValue'])),
-                Slider(
-                  value: tempValue.toDouble(),
-                  min: 1,
-                  max: 10,
-                  divisions: 9,
-                  label: '$tempValue',
-                  onChanged: (value) {
-                    setDialogState(() {
-                      tempValue = value.toInt();
-                    });
-                  },
-                ),
-              ],
-            );
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('cancel'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, tempValue),
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
-      ),
-    ).then((value) {
-      if (value != null) {
-        AppConfig.instance.mangaAutoPageSpeed = value;
-        if (_enableAutoPage) {
-          _startAutoPageTimer();
-        }
-        if (mounted) setState(() {});
-      }
-    });
-  }
+  void _showMangaAutoPageSpeedDialog() =>
+      _showMangaAutoPageSpeedDialogImpl(context: context, state: this);
 
   /// 切换横向翻页吸附（对应原项目 menu_disable_horizontal_page_snap Line 592-600）
   void _toggleHorizontalPageSnap() {
@@ -1911,29 +1774,8 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   }
 
   /// 显示颜色滤镜对话框（对应原项目 menu_manga_color_filter Line 553-556）
-  void _showMangaColorFilterDialog() {
-    _toggleMenu();
-    final configJson = AppConfig.instance.mangaColorFilter;
-    final initialConfig = configJson.isNotEmpty
-        ? MangaColorFilterConfig.fromJson(configJson)
-        : MangaColorFilterConfig();
-    // 对齐铁律：所有设置弹窗使用 showModalBottomSheet + DraggableSheet
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      constraints: const BoxConstraints(maxWidth: double.infinity),
-      builder: (context) => MangaColorFilterDialog(
-        initialConfig: initialConfig,
-        onConfigChanged: (config) {
-          // 实时更新颜色滤镜（对应原项目 Callback.updateColorFilter）
-          // 同时更新窗口亮度（对应原项目 updateColorFilter 中调用 updateWindowBrightness）
-          updateWindowBrightness(config.l);
-          if (mounted) setState(() {});
-        },
-      ),
-    );
-  }
+  void _showMangaColorFilterDialog() =>
+      _showMangaColorFilterDialogImpl(context: context, state: this);
 
   /// 切换隐藏漫画标题（对应原项目 menu_hide_manga_title Line 573-577）
   void _toggleHideMangaTitle() {
@@ -1961,26 +1803,8 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   }
 
   /// 显示电子墨水设置对话框（对应原项目 menu_epaper_manga_setting Line 588-590）
-  void _showEpaperMangaSettingDialog() {
-    _toggleMenu();
-    // 对齐铁律：所有设置弹窗使用 showModalBottomSheet + DraggableSheet
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      constraints: const BoxConstraints(maxWidth: double.infinity),
-      builder: (context) => MangaEpaperDialog(
-        onThresholdChanged: (value) {
-          // 实时更新电子墨水阈值（对应原项目 Callback.updateEepaper Line 853-855）
-          // 原项目逻辑: mAdapter.updateThreshold(value)
-          // Flutter 中通过更新 _mangaEInkThreshold 触发 ColorFilter.matrix 重新计算
-          setState(() {
-            _mangaEInkThreshold = value;
-          });
-        },
-      ),
-    );
-  }
+  void _showEpaperMangaSettingDialog() =>
+      _showEpaperMangaSettingDialogImpl(context: context, state: this);
 
   /// 切换灰度模式（对应原项目 menu_gray_manga Line 615-622）
   void _toggleGrayManga() {
@@ -2013,49 +1837,10 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   }
 
   /// 显示漫画设置对话框（对应原项目 Line 45-47, 540-543）
-  void _showMangaSettings() {
-    // 对齐铁律：所有设置弹窗使用 showModalBottomSheet + DraggableSheet
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      constraints: const BoxConstraints(maxWidth: double.infinity),
-      builder: (context) => const MangaFooterSettingDialog(),
-    );
-  }
+  void _showMangaSettings() => _showMangaSettingsImpl(context: context, state: this);
 
   /// 换源（对应原项目 Line 53）
-  Future<void> _changeSource() async {
-    _toggleMenu();
-    final book = ref.read(readMangaProvider).book;
-    if (book == null) return;
-
-    // 显示换源对话框（对应原项目 Line 53）
-    final result = await showDialog<Book>(
-      context: context,
-      builder: (context) => ChangeSourceDialog(currentBook: book),
-    );
-
-    if (!mounted) return;
-
-    if (result != null) {
-      // 检查新书源是否为漫画源（对应原项目 changeTo Line 445-452）
-      // 原项目逻辑: if (book.isImage) { viewModel.changeTo(book, toc) } else { toastOnUi("所选择的源不是漫画源") }
-      if (result.isImage) {
-        // 用户选择了新书源，重新加载（对应原项目 changeTo Line 447-448）
-        // 原项目无 SnackBar 提示，仅切换显示 flLoading 后调用 changeTo
-        final notifier = ref.read(readMangaProvider.notifier);
-        await notifier.openBook(result);
-      } else {
-        // 所选源不是漫画源（对应原项目 Line 450: toastOnUi("所选择的源不是漫画源")）
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(
-          SnackBar(content: Text('manga_not_source'.getString(context))),
-        );
-      }
-    }
-  }
+  Future<void> _changeSource() => _changeSourceImpl(context: context, state: this);
 
   /// 显示加载动画（对应原项目 showLoading Line 418-422）
   void _showLoading() {
@@ -2159,32 +1944,18 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   /// 云端进度同步弹窗（对应原项目 ReadMangaActivity.sureNewProgress Line 407-416）
   ///
   /// WebDAV 进度冲突时弹出确认对话框，用户选择是否使用服务器进度
-  void sureNewProgress(BookProgress progress) {
-    if (!mounted) return;
+  void sureNewProgress(BookProgress progress) =>
+      _sureNewProgressImpl(context: context, state: this, progress: progress);
 
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(AppI18n.t('sync_book_progress_t')),
-        content: Text(
-          AppI18n.tFormat('cloud_progress_ahead', [
-            progress.durChapterIndex + 1,
-          ]),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(AppI18n.t('cancel')),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              ref.read(readMangaProvider.notifier).setProgress(progress);
-            },
-            child: Text(AppI18n.t('jump')),
-          ),
-        ],
-      ),
-    );
+  /// 供分片文件在回调中触发重建（避免在 part 中直接调用受保护的 setState）
+  void _requestRebuild() {
+    if (mounted) setState(() {});
+  }
+
+  /// 实时更新电子墨水阈值并重绘（对应原项目 Callback.updateEepaper Line 853-855）
+  void _setMangaEInkThreshold(int value) {
+    setState(() {
+      _mangaEInkThreshold = value;
+    });
   }
 }

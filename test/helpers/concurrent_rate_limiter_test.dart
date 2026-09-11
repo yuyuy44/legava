@@ -159,6 +159,24 @@ void main() {
   });
 
   // ===========================================================================
+  // ConcurrentRateLimiter - many distinct sources (LRU cap regression)
+  // ===========================================================================
+  group('ConcurrentRateLimiter - many distinct sources', () {
+    test('handles many distinct sources without error', () async {
+      // 频率模式且首次调用成功，用于填充静态记录表，验证 LRU 重构不破坏功能
+      for (var i = 0; i < 50; i++) {
+        final source = BookSource(
+          bookSourceUrl: 'test_lru_source_$i',
+          concurrentRate: '10/10000',
+        );
+        final limiter = ConcurrentRateLimiter(source);
+        final record = await limiter.getConcurrentRecord();
+        expect(record, isNotNull, reason: '第 $i 个源应成功获取并发记录');
+      }
+    });
+  });
+
+  // ===========================================================================
   // ConcurrentRateLimiter - fixed interval mode (concurrentRate = "1000")
   // _fetchStart and _calculateWaitTime are private, tested indirectly
   // ===========================================================================

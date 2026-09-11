@@ -14,6 +14,7 @@ import 'package:legava_flutter/ui/book/bookmark/all_bookmark_activity.dart'; // 
 import 'package:legava_flutter/ui/config/config_activity.dart'; // ConfigActivity
 import 'package:legava_flutter/ui/config/config_tag.dart'; // ConfigTag
 import 'package:legava_flutter/ui/file/file_manage_activity.dart'; // FileManageActivity
+import 'package:legava_flutter/ui/download/download_activity.dart'; // DownloadActivity
 import 'package:legava_flutter/ui/about/read_record_activity.dart'; // ReadRecordActivity
 import 'package:legava_flutter/ui/about/about_activity.dart'; // AboutActivity
 import 'package:legava_flutter/ui/widget/dialog/text_dialog.dart'; // TextDialog, TextDialogMode
@@ -127,6 +128,17 @@ class _MyPageState extends ConsumerState<MyPage> {
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const DictRuleActivity()),
+              );
+            },
+          ),
+
+          // 下载管理（查看/取消/打开下载任务，对应原项目 DownloadActivity）
+          ListTile(
+            leading: const Icon(Icons.download_outlined),
+            title: Text('download_manage'.getString(context)),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const DownloadActivity()),
               );
             },
           ),

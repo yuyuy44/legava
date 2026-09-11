@@ -12,8 +12,8 @@
 /// // UMD
 /// final umdBook = UmdParse.parse('path/to/book.umd');
 ///
-/// // MOBI (待实现)
-/// // final mobiBook = MobiBook(file);
+/// // MOBI
+/// final mobiBook = MobiBook(file);
 /// ```
 library;
 
@@ -23,5 +23,5 @@ export 'webdav/webdav.dart';
 // UMD模块
 export 'umd/umd.dart';
 
-// MOBI模块（待实现）
-// export 'libs/mobi.dart';
+// MOBI模块（libs/mobi/，40 个文件，已实现并接线）
+export 'mobi/mobi.dart';

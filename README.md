@@ -4,13 +4,14 @@
 
 ## 📚 项目文档
 
-所有技术文档和说明都存放在 [docs/](./docs/) 文件夹中：
+各模块说明文档随模块存放（暂无统一的 `docs/` 目录）：
 
-- [📖 文档索引](./docs/README.md) - 完整文档目录
-- [🚀 快速开始](./docs/QUICK_START.md) - 快速入门指南
-- [📦 依赖管理](./docs/DEPENDENCIES_CATALOG.md) - 依赖包分类说明
-- [🏗️ 架构报告](./docs/MODEL_LAYER_FINAL_REPORT.md) - 各层实现报告
-- [📊 项目状态](./docs/PROJECT_STATUS.md) - 当前开发进度
+- [📦 数据层](./lib/data/README.md) - Entities / DAOs / Database
+- [🧩 第三方库封装](./lib/libs/README.md) - UMD / MOBI / WebDAV
+- [🌐 WebDAV 模块](./lib/libs/webdav/README.md) - WebDAV 客户端实现
+- [📱 UI 模块](./lib/ui/README.md) - 界面模块与路由
+- [🎨 资源模块](./lib/res/README.md) - 字符串 / 颜色 / 主题等资源
+- [📄 UMD 模块](./lib/libs/umd/README.md) - UMD 解析实现
 
 ## 🎯 项目特性
 
@@ -49,7 +50,6 @@ flutter run
 
 ```
 legava_flutter/
-├── docs/              # 📚 项目文档（所有说明文档）
 ├── lib/               # 💻 源代码
 │   ├── data/         # 数据层（Entities, DAOs, Database）
 │   ├── models/       # 业务层（Models）
@@ -74,4 +74,4 @@ legava_flutter/
 
 ---
 
-**详细文档请查看**: [docs/README.md](./docs/README.md)
+**模块文档**: [数据层](./lib/data/README.md) · [第三方库](./lib/libs/README.md) · [UI](./lib/ui/README.md) · [资源](./lib/res/README.md)

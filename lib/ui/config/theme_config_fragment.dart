@@ -24,6 +24,8 @@ import 'config_activity.dart';
 import 'config_tag.dart';
 import 'theme_list_dialog.dart';
 
+part 'theme_config_fragment_parts.dart';
+
 /// 主题设置 Fragment
 class ThemeConfigFragment extends ConsumerStatefulWidget {
   const ThemeConfigFragment({super.key});
@@ -372,94 +374,14 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
     bool isPrimary,
     bool isBackground, {
     bool isNight = false,
-  }) {
-    // 获取当前颜色
-    int currentColor;
-    if (isNight) {
-      if (isPrimary) {
-        currentColor = AppConfig.instance.colorPrimaryNight;
-      } else if (isBackground) {
-        currentColor = AppConfig.instance.colorBackgroundNight;
-      } else {
-        currentColor = AppConfig.instance.colorBottomBackgroundNight;
-      }
-    } else {
-      if (isPrimary) {
-        currentColor = AppConfig.instance.colorPrimary;
-      } else if (isBackground) {
-        currentColor = AppConfig.instance.colorBackground;
-      } else {
-        currentColor = AppConfig.instance.colorBottomBackground;
-      }
-    }
-
-    Color pickerColor = Color(currentColor);
-
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: Text(_getColorPickerTitle(isPrimary, isBackground, isNight)),
-          content: SingleChildScrollView(
-            child: ColorPicker(
-              pickerColor: pickerColor,
-              onColorChanged: (Color color) {
-                pickerColor = color;
-              },
-              labelTypes: const [],
-              pickerAreaHeightPercent: 0.8,
-            ),
-          ),
-          actions: [
-            TextButton(
-              child: Text('cancel'.getString(context)),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-            TextButton(
-              child: Text('confirm'.getString(context)),
-              onPressed: () {
-                // 颜色校验（对应原项目 ThemeConfigFragment Line 83-101）
-                if (!isPrimary && isBackground) {
-                  if (!isNight) {
-                    // 日间背景不能太暗
-                    if (!_isColorLight(pickerColor.toARGB32())) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'day_bg_not_too_dark'.getString(context),
-                          ),
-                        ),
-                      );
-                      return;
-                    }
-                  } else {
-                    // 夜间背景不能太亮
-                    if (_isColorLight(pickerColor.toARGB32())) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'night_bg_not_too_bright'.getString(context),
-                          ),
-                        ),
-                      );
-                      return;
-                    }
-                  }
-                }
-                _saveColor(
-                  isPrimary,
-                  isBackground,
-                  isNight,
-                  pickerColor.toARGB32(),
-                );
-                Navigator.of(context).pop();
-              },
-            ),
-          ],
-        );
-      },
-    );
-  }
+  }) =>
+      _showColorPickerImpl(
+        context: context,
+        state: this,
+        isPrimary: isPrimary,
+        isBackground: isBackground,
+        isNight: isNight,
+      );
 
   /// 判断颜色是否为亮色（对应原项目 ColorUtils.isColorLight）
   bool _isColorLight(int color) {
@@ -528,107 +450,12 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
   }
 
   /// 选择背景图片操作（对应原项目 ThemeConfigFragment.selectBgAction Line 238-274）
-  void _selectBgAction(bool isNight) {
-    final currentBgPath = isNight
-        ? AppConfig.instance.bgImageN
-        : AppConfig.instance.bgImage;
-
-    final actions = [AppI18n.t('bg_image_blur'), AppI18n.t('select_image')];
-    if (currentBgPath != null && currentBgPath.isNotEmpty) {
-      actions.add(AppI18n.t('delete'));
-    }
-
-    showModalBottomSheet(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: actions.asMap().entries.map((entry) {
-            return ListTile(
-              title: Text(entry.value),
-              onTap: () {
-                Navigator.pop(context);
-                switch (entry.key) {
-                  case 0:
-                    _alertImageBlurring(isNight);
-                    break;
-                  case 1:
-                    _pickBgImage(isNight);
-                    break;
-                  case 2:
-                    // 删除背景图片
-                    setState(() {
-                      if (isNight) {
-                        AppConfig.instance.bgImageN = null;
-                      } else {
-                        AppConfig.instance.bgImage = null;
-                      }
-                    });
-                    _upTheme(isNight);
-                    break;
-                }
-              },
-            );
-          }).toList(),
-        ),
-      ),
-    );
-  }
+  void _selectBgAction(bool isNight) =>
+      _selectBgActionImpl(context: context, state: this, isNight: isNight);
 
   /// 显示背景图片模糊度设置对话框（对应原项目 ThemeConfigFragment.alertImageBlurring Line 276-302）
-  void _alertImageBlurring(bool isNight) {
-    final blurringKey = isNight;
-    int currentValue = blurringKey
-        ? AppConfig.instance.bgImageNBlurring
-        : AppConfig.instance.bgImageBlurring;
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('bg_image_blur'.getString(context)),
-        content: StatefulBuilder(
-          builder: (context, setDialogState) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Slider(
-                  value: currentValue.toDouble(),
-                  min: 0,
-                  max: 25,
-                  divisions: 25,
-                  label: '$currentValue',
-                  onChanged: (value) {
-                    setDialogState(() => currentValue = value.round());
-                  },
-                ),
-                Text(AppI18n.tFormat('blurriness_arg', [currentValue])),
-              ],
-            );
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('cancel'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () {
-              setState(() {
-                if (isNight) {
-                  AppConfig.instance.bgImageNBlurring = currentValue;
-                } else {
-                  AppConfig.instance.bgImageBlurring = currentValue;
-                }
-              });
-              _upTheme(isNight);
-              Navigator.pop(context);
-            },
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
-      ),
-    );
-  }
+  void _alertImageBlurring(bool isNight) =>
+      _alertImageBlurringImpl(context: context, state: this, isNight: isNight);
 
   /// 选择背景图片（对应原项目 ThemeConfigFragment.setBgFromUri Line 339-357）
   Future<void> _pickBgImage(bool isNight) async {
@@ -692,155 +519,12 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
   }
 
   /// 保存主题配置（对应原项目 ThemeConfigFragment.alertSaveTheme Line 215-236）
-  Future<void> _alertSaveTheme(bool isNight) async {
-    final controller = TextEditingController();
-    try {
-      await showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text('theme_name'.getString(context)),
-          content: TextField(
-            controller: controller,
-            decoration: const InputDecoration(hintText: 'name'),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text('cancel'.getString(context)),
-            ),
-            TextButton(
-              onPressed: () {
-                final themeName = controller.text.trim();
-                if (themeName.isNotEmpty) {
-                  if (isNight) {
-                    theme_config_helper.ThemeConfig.addConfig(
-                      theme_config_helper.Config(
-                        themeName: themeName,
-                        isNightTheme: true,
-                        primaryColor:
-                            '#${AppConfig.instance.colorPrimaryNight.toRadixString(16).padLeft(8, '').substring(2)}',
-                        accentColor:
-                            '#${AppConfig.instance.colorAccentNight.toRadixString(16).padLeft(8, '').substring(2)}',
-                        backgroundColor:
-                            '#${AppConfig.instance.colorBackgroundNight.toRadixString(16).padLeft(8, '').substring(2)}',
-                        bottomBackground:
-                            '#${AppConfig.instance.colorBottomBackgroundNight.toRadixString(16).padLeft(8, '').substring(2)}',
-                      ),
-                    );
-                  } else {
-                    theme_config_helper.ThemeConfig.addConfig(
-                      theme_config_helper.Config(
-                        themeName: themeName,
-                        isNightTheme: false,
-                        primaryColor:
-                            '#${AppConfig.instance.colorPrimary.toRadixString(16).padLeft(8, '').substring(2)}',
-                        accentColor:
-                            '#${AppConfig.instance.colorAccent.toRadixString(16).padLeft(8, '').substring(2)}',
-                        backgroundColor:
-                            '#${AppConfig.instance.colorBackground.toRadixString(16).padLeft(8, '').substring(2)}',
-                        bottomBackground:
-                            '#${AppConfig.instance.colorBottomBackground.toRadixString(16).padLeft(8, '').substring(2)}',
-                      ),
-                    );
-                  }
-                  theme_config_helper.ThemeConfig.save();
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          AppI18n.tFormat('theme_saved_arg', [themeName]),
-                        ),
-                      ),
-                    );
-                  }
-                }
-                Navigator.pop(context);
-              },
-              child: Text('confirm'.getString(context)),
-            ),
-          ],
-        ),
-      );
-    } finally {
-      controller.dispose();
-    }
-  }
+  Future<void> _alertSaveTheme(bool isNight) =>
+      _alertSaveThemeImpl(context: context, state: this, isNight: isNight);
 
   /// 显示工具栏高度设置对话框（对应原项目 ThemeConfigFragment barElevation Line 169-181）
-  void _showElevationDialog() {
-    int selectedValue = AppConfig.instance.elevation;
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('navigation_bar_shadow'.getString(context)),
-        content: StatefulBuilder(
-          builder: (context, setDialogState) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.remove),
-                      onPressed: () {
-                        if (selectedValue > 0) {
-                          setDialogState(() => selectedValue--);
-                        }
-                      },
-                    ),
-                    Container(
-                      width: 80,
-                      alignment: Alignment.center,
-                      child: Text(
-                        '$selectedValue',
-                        style: const TextStyle(fontSize: 24),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.add),
-                      onPressed: () {
-                        if (selectedValue < 32) {
-                          setDialogState(() => selectedValue++);
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ],
-            );
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              // 恢复默认值（对应原项目 setCustomButton）
-              setState(() {
-                AppConfig.instance.elevation = 3;
-              });
-              postEvent('RECREATE', '');
-              Navigator.pop(context);
-            },
-            child: Text('default_label'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('cancel'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () {
-              setState(() {
-                AppConfig.instance.elevation = selectedValue;
-              });
-              postEvent('RECREATE', '');
-              Navigator.pop(context);
-            },
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
-      ),
-    );
-  }
+  void _showElevationDialog() =>
+      _showElevationDialogImpl(context: context, state: this);
 
   /// 获取当前图标描述
   String _getLauncherIconSummary() {
@@ -858,222 +542,15 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
   }
 
   /// 显示图标选择对话框（对应原项目 IconListPreference）
-  void _showLauncherIconDialog() {
-    final launcherIconHelp = LauncherIconHelp();
-
-    // 平台不支持时显示提示
-    if (!launcherIconHelp.isSupported()) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(launcherIconHelp.getUnsupportedReason())),
-      );
-      return;
-    }
-
-    final currentIcon = AppConfig.instance.launcherIcon ?? 'ic_launcher';
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('change_app_icon'.getString(context)),
-        content: SizedBox(
-          width: 300,
-          child: GridView.builder(
-            shrinkWrap: true,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 4,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-            ),
-            itemCount: LauncherIconHelp.availableIcons.length,
-            itemBuilder: (_, index) {
-              final iconInfo = LauncherIconHelp.availableIcons[index];
-              final isSelected = iconInfo.key == currentIcon;
-              return InkWell(
-                onTap: () async {
-                  // 对应原项目 LauncherIconHelp.changeIcon(icon)
-                  final success = await launcherIconHelp.changeIcon(
-                    iconInfo.key,
-                  );
-                  if (!mounted) return;
-                  if (success) {
-                    // 保存选择到配置（对应原项目 PreferKey.launcherIcon）
-                    AppConfig.instance.launcherIcon = iconInfo.key;
-                    Navigator.pop(this.context);
-                    setState(() {});
-                    ScaffoldMessenger.of(this.context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          AppI18n.tFormat('icon_changed_to_arg', [
-                            iconInfo.name,
-                          ]),
-                        ),
-                      ),
-                    );
-                  } else {
-                    ScaffoldMessenger.of(this.context).showSnackBar(
-                      SnackBar(content: Text(AppI18n.t('icon_change_failed'))),
-                    );
-                  }
-                },
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(
-                      // 对齐原项目: 选中态边框色 = accentColor
-                      color: isSelected
-                          ? Color(
-                              theme_config_helper.ThemeConfig.getAccentColor(),
-                            )
-                          : Colors.transparent,
-                      width: 2,
-                    ),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      // 图标预览
-                      Builder(
-                        builder: (context) {
-                          // 根据背景颜色亮度选择图标颜色，避免浅色背景上白色图标不可见
-                          final iconBgColor = iconInfo.key == 'ic_launcher'
-                              ? const Color(0xFF4D4D4D)
-                              : iconInfo.key == 'Launcher1'
-                              ? const Color(0xFFFDD835)
-                              : iconInfo.key == 'Launcher2'
-                              ? const Color(0xFFFAFAFA)
-                              : iconInfo.key == 'Launcher3'
-                              ? const Color(0xFFFFFFFF)
-                              : iconInfo.key == 'Launcher4'
-                              ? const Color(0xFF495867)
-                              : iconInfo.key == 'Launcher5'
-                              ? const Color(0xFFFAFAFA)
-                              : const Color(0xFFEFEFEF);
-                          final iconColor = ColorUtils.isColorLight(iconBgColor)
-                              ? Colors.black
-                              : Colors.white;
-                          return Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
-                              color: iconBgColor,
-                            ),
-                            child: Icon(
-                              Icons.menu_book_rounded,
-                              color: iconColor,
-                              size: 24,
-                            ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        iconInfo.name,
-                        style: TextStyle(
-                          fontSize: 11,
-                          // 对齐原项目: 选中态文字色 = accentColor
-                          color: isSelected
-                              ? Color(
-                                  theme_config_helper
-                                      .ThemeConfig.getAccentColor(),
-                                )
-                              : null,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('cancel'.getString(context)),
-          ),
-        ],
-      ),
-    );
-  }
+  void _showLauncherIconDialog() =>
+      _showLauncherIconDialogImpl(context: context, state: this);
 
   /// 显示字体缩放设置对话框（对应原项目 ThemeConfigFragment fontScale Line 183-195）
-  void _showFontScaleDialog() {
-    int selectedValue = AppConfig.instance.fontScale;
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('font_size'.getString(context)),
-        content: StatefulBuilder(
-          builder: (context, setDialogState) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.remove),
-                      onPressed: () {
-                        if (selectedValue > 8) {
-                          setDialogState(() => selectedValue--);
-                        }
-                      },
-                    ),
-                    Container(
-                      width: 80,
-                      alignment: Alignment.center,
-                      child: Text(
-                        selectedValue == 0
-                            ? AppI18n.t('flow_sys')
-                            : '${(selectedValue / 10).toStringAsFixed(1)}x',
-                        style: const TextStyle(fontSize: 20),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.add),
-                      onPressed: () {
-                        if (selectedValue < 16) {
-                          setDialogState(() => selectedValue++);
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ],
-            );
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              // 恢复默认值（对应原项目 setCustomButton）
-              setState(() {
-                AppConfig.instance.fontScale = 0;
-              });
-              postEvent('RECREATE', '');
-              Navigator.pop(context);
-            },
-            child: Text('default_label'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('cancel'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () {
-              setState(() {
-                AppConfig.instance.fontScale = selectedValue;
-              });
-              postEvent('RECREATE', '');
-              Navigator.pop(context);
-            },
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
-      ),
-    );
+  void _showFontScaleDialog() =>
+      _showFontScaleDialogImpl(context: context, state: this);
+
+  /// 供分片文件在回调中触发重建（避免在 part 中直接调用受保护的 setState）
+  void _requestRebuild() {
+    if (mounted) setState(() {});
   }
 }

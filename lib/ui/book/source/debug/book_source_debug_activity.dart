@@ -1,3 +1,5 @@
+library;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +7,8 @@ import 'package:legava_flutter/helpers/config/theme_config.dart';
 import 'package:legava_flutter/ui/qrcode/qrcode_result.dart';
 import 'package:legava_flutter/utils/app_i18n.dart';
 import 'book_source_debug_view_model.dart';
+
+part 'book_source_debug_activity_parts.dart';
 
 /// 书源调试页面 - 对应原 Android 项目的 BookSourceDebugActivity.kt
 class BookSourceDebugScreen extends ConsumerStatefulWidget {
@@ -123,81 +127,11 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
   }
 
   /// 显示源码对话框（对应原项目 showDialogFragment(TextDialog("html", src))）
-  void _showSourceDialog(String title, String content) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: SingleChildScrollView(
-            child: SelectableText(
-              content.isEmpty ? 'no_data_label'.getString(context) : content,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text('close'.getString(context)),
-          ),
-        ],
-      ),
-    );
-  }
+  void _showSourceDialog(String title, String content) =>
+      _showSourceDialogImpl(state: this, title: title, content: content);
 
   /// 显示帮助对话框（对应原项目 showHelp("debugHelp")）
-  void _showHelpDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('help'.getString(context)),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('book_source_debug'.getString(context), style: const TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Text('debug_search_hint_bullet'.getString(context)),
-              SelectableText('system_demo_label'.getString(context), style: const TextStyle(fontFamily: 'monospace')),
-              const SizedBox(height: 4),
-              Text('debug_explore_hint_bullet'.getString(context)),
-              SelectableText(
-                'yuepiao_demo_url'.getString(context),
-                style: const TextStyle(fontFamily: 'monospace'),
-              ),
-              const SizedBox(height: 4),
-              Text('debug_detail_hint_bullet'.getString(context)),
-              const SelectableText(
-                '  https://m.qidian.com/book/1015609210',
-                style: TextStyle(fontFamily: 'monospace'),
-              ),
-              const SizedBox(height: 4),
-              Text('debug_toc_hint_bullet'.getString(context)),
-              const SelectableText(
-                '  ++https://www.zhaishuyuan.com/read/30394',
-                style: TextStyle(fontFamily: 'monospace'),
-              ),
-              const SizedBox(height: 4),
-              Text('debug_content_hint_bullet'.getString(context)),
-              const SelectableText(
-                '  --https://www.zhaishuyuan.com/chapter/30394/20940996',
-                style: TextStyle(fontFamily: 'monospace'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text('dialog_confirm'.getString(context)),
-          ),
-        ],
-      ),
-    );
-  }
+  void _showHelpDialog() => _showHelpDialogImpl(state: this);
 
   /// 显示发现分类选择器（对应原项目 textFx.onLongClick selector）
   void _showExploreKindSelector() {

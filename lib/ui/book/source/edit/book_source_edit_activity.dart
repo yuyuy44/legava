@@ -30,6 +30,8 @@ import 'package:share_plus/share_plus.dart';
 import 'book_source_edit_adapter.dart';
 import 'book_source_edit_view_model.dart';
 
+part 'book_source_edit_activity_parts.dart';
+
 /// 书源编辑界面 - 对应原 Android 项目的 BookSourceEditActivity.kt
 class BookSourceEditActivity extends ConsumerStatefulWidget {
   final String? bookSourceUrl; // null 表示新建
@@ -707,100 +709,8 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
   }
 
   /// 二维码分享（对应原项目 menu_share_qr）
-  void _shareSourceQr(BookSourceEditViewModel notifier) {
-    try {
-      final source = notifier.buildCurrentSource();
-      final jsonStr = jsonEncode(source.toJson());
-
-      final qrKey = GlobalKey();
-
-      showDialog(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text('book_source_qr'.getString(context)),
-          content: SizedBox(
-            width: 200,
-            height: 200,
-            child: RepaintBoundary(
-              key: qrKey,
-              child: PrettyQrView.data(
-                data: jsonStr,
-                decoration: const PrettyQrDecoration(
-                  shape: PrettyQrSmoothSymbol(roundFactor: 0),
-                ),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text('close'.getString(context)),
-            ),
-            TextButton(
-              onPressed: () async {
-                final navigator = Navigator.of(dialogContext);
-                final messenger = ScaffoldMessenger.of(context);
-                try {
-                  final boundary =
-                      qrKey.currentContext?.findRenderObject()
-                          as RenderRepaintBoundary?;
-                  if (boundary == null) {
-                    if (!mounted) return;
-                    messenger.showSnackBar(
-                      SnackBar(
-                        content: Text('cannot_generate_qr'.getString(context)),
-                      ),
-                    );
-                    return;
-                  }
-                  final image = await boundary.toImage(pixelRatio: 3.0);
-                  final byteData = await image.toByteData(
-                    format: ui.ImageByteFormat.png,
-                  );
-                  final pngBytes = byteData?.buffer.asUint8List();
-                  if (pngBytes == null || pngBytes.isEmpty) {
-                    if (!mounted) return;
-                    messenger.showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'qr_image_generate_failed'.getString(context),
-                        ),
-                      ),
-                    );
-                    return;
-                  }
-                  final tempDir = await getTemporaryDirectory();
-                  final file = File('${tempDir.path}/qr_code.png');
-                  await file.writeAsBytes(pngBytes);
-                  await SharePlus.instance.share(
-                    ShareParams(
-                      files: [XFile(file.path)],
-                      subject: source.bookSourceName,
-                    ),
-                  );
-                  if (!mounted) return;
-                  navigator.pop();
-                } catch (e) {
-                  if (!mounted) return;
-                  messenger.showSnackBar(
-                    SnackBar(
-                      content: Text(AppI18n.tFormat('share_failed_arg', [e])),
-                    ),
-                  );
-                }
-              },
-              child: Text('share'.getString(context)),
-            ),
-          ],
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('generate_qr_failed_arg', [e]))),
-      );
-    }
-  }
+  void _shareSourceQr(BookSourceEditViewModel notifier) =>
+      _shareSourceQrImpl(state: this, notifier: notifier);
 
   /// 退出确认对话框（对应原项目 finish() Line 213-226）
   ///
@@ -810,31 +720,8 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
   ///     positiveButton(R.string.yes)     // "是" - 留下继续编辑
   ///     negativeButton(R.string.no) { super.finish() }  // "否" - 退出
   ///   }
-  Future<void> _showExitConfirmDialog() async {
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(AppI18n.t('exit')),
-        content: Text(AppI18n.t('exit_no_save')),
-        actions: [
-          // negativeButton "否" - 退出页面
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(AppI18n.t('no')),
-          ),
-          // positiveButton "是" - 留下继续编辑
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(AppI18n.t('yes')),
-          ),
-        ],
-      ),
-    );
-
-    if (result == true && mounted) {
-      Navigator.of(context).pop();
-    }
-  }
+  Future<void> _showExitConfirmDialog() =>
+      _showExitConfirmDialogImpl(state: this);
 
   // ==================== KeyboardToolCallback 实现 ====================
 

@@ -39,7 +39,20 @@ class ConcurrentException implements Exception {
 class ConcurrentRateLimiter {
   final BaseSource? source;
 
+  /// 并发记录表。
+  ///
+  /// 按 [BaseSource.getKey]（书源唯一标识）累积。历史上曾被审计指出"全文无 remove/clear、
+  /// 按 sourceKey 无限增长"——实际上常驻条目数被用户的书源总数天然上界约束，并不会在单次会话内
+  /// 随请求无限膨胀。此处仍加一个宽松的容量上限（[maxConcurrentRecords]），超出时淘汰最久未使用的
+  /// 记录（LRU），作为长连接 App 的兜底，避免极端多书源场景下常驻内存持续增长。
+  // 默认 Map 字面量即为 LinkedHashMap（保持插入顺序），`keys.first` 即最久未使用项，
+  // 正好用于 LRU 淘汰。
   static final Map<String, ConcurrentRecord> _concurrentRecordMap = {};
+
+  /// [_concurrentRecordMap] 的容量上限。
+  ///
+  /// 正常用户的书源数量远低于此值，淘汰逻辑几乎不会触发；仅作为长尾兜底。
+  static const int maxConcurrentRecords = 4096;
 
   // 用于同步的锁对象 - 对应原项目的 synchronized
   static final _mapLock = Object();
@@ -67,6 +80,15 @@ class ConcurrentRateLimiter {
       fetchRecord = _concurrentRecordMap[sourceKey];
       if (fetchRecord == null) {
         fetchRecord = ConcurrentRecord(rateIndex > 0, DateTime.now().millisecondsSinceEpoch, 1);
+        _concurrentRecordMap[sourceKey] = fetchRecord!;
+        // 容量兜底：超出上限时淘汰最久未使用的记录（LinkedHashMap 迭代首元素即最旧）
+        while (_concurrentRecordMap.length > maxConcurrentRecords &&
+            _concurrentRecordMap.isNotEmpty) {
+          _concurrentRecordMap.remove(_concurrentRecordMap.keys.first);
+        }
+      } else {
+        // 访问已有记录，移动到末尾标记为最近使用（LRU）
+        _concurrentRecordMap.remove(sourceKey);
         _concurrentRecordMap[sourceKey] = fetchRecord!;
       }
     });

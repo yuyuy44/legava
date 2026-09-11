@@ -24,6 +24,8 @@ import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+part 'rss_source_activity_parts.dart';
+
 /// 订阅源管理主页面
 class RssSourceActivity extends ConsumerStatefulWidget {
   const RssSourceActivity({super.key});
@@ -620,105 +622,21 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
 
       case 'add_group':
         // 添加分组（对应原项目 Line 158 selectionAddToGroups）
-        // alert(titleResource = R.string.add_group) -> R.string.add_group = "添加分组"
         final selectedSources = _getSelectedSources();
         if (selectedSources.isEmpty) return;
-
-        // 显示添加分组对话框
-        final controller = TextEditingController();
-        final navigator = Navigator.of(context);
-        final messenger = ScaffoldMessenger.of(context);
-        final titleAddGroup = AppI18n.t('add_group');
-        final hintGroupName = AppI18n.t('group_name');
-        final cancelText = AppI18n.t('cancel');
-        final confirmText = AppI18n.t('confirm');
-        final addedToGroupText = AppI18n.t('tip_added_to_group');
-
-        showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(titleAddGroup),
-            content: TextField(
-              controller: controller,
-              // R.string.group_name = "分组名称"
-              decoration: InputDecoration(hintText: hintGroupName),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => navigator.pop(),
-                child: Text(cancelText),
-              ),
-              ElevatedButton(
-                onPressed: () async {
-                  final group = controller.text.trim();
-                  if (group.isNotEmpty) {
-                    navigator.pop();
-                    await ref
-                        .read(rssSourceViewModelProvider.notifier)
-                        .selectionAddToGroups(selectedSources, group);
-                    if (!mounted) return;
-                    _listenSourcesStream();
-                    messenger.showSnackBar(
-                      SnackBar(content: Text(addedToGroupText)),
-                    );
-                  }
-                },
-                child: Text(confirmText),
-              ),
-            ],
-          ),
+        _showAddGroupDialogImpl(
+          state: this,
+          selectedSources: selectedSources,
         );
         break;
 
       case 'remove_group':
         // 移除分组（对应原项目 Line 159 selectionRemoveFromGroups）
-        // alert(titleResource = R.string.remove_group) -> R.string.remove_group = "移除分组"
         final selectedSources = _getSelectedSources();
         if (selectedSources.isEmpty) return;
-
-        // 显示移除分组对话框
-        final controller = TextEditingController();
-        final navigator = Navigator.of(context);
-        final messenger = ScaffoldMessenger.of(context);
-        final titleRemoveGroup = AppI18n.t('remove_group');
-        final hintGroupName = AppI18n.t('group_name');
-        final cancelText = AppI18n.t('cancel');
-        final confirmText = AppI18n.t('confirm');
-        final removedFromGroupText = AppI18n.t('tip_removed_from_group');
-
-        showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(titleRemoveGroup),
-            content: TextField(
-              controller: controller,
-              // R.string.group_name = "分组名称"
-              decoration: InputDecoration(hintText: hintGroupName),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => navigator.pop(),
-                child: Text(cancelText),
-              ),
-              ElevatedButton(
-                onPressed: () async {
-                  final group = controller.text.trim();
-                  if (group.isNotEmpty) {
-                    navigator.pop();
-                    await ref
-                        .read(rssSourceViewModelProvider.notifier)
-                        .selectionRemoveFromGroups(selectedSources, group);
-                    if (!mounted) return;
-                    _listenSourcesStream();
-                    messenger.showSnackBar(
-                      SnackBar(content: Text(removedFromGroupText)),
-                    );
-                  }
-                },
-                child: Text(confirmText),
-              ),
-            ],
-          ),
+        _showRemoveGroupDialogImpl(
+          state: this,
+          selectedSources: selectedSources,
         );
         break;
 
@@ -876,52 +794,14 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   /// 显示删除确认对话框（对应原项目 delSourceDialog()）
   /// alert(titleResource = R.string.draw, messageResource = R.string.sure_del)
   /// R.string.draw = "提醒", R.string.sure_del = "是否确认删除？"
-  Future<bool> _showDeleteConfirmDialog() async {
-    return await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text('draw'.getString(context)),
-            content: Text('sure_del'.getString(context)),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: Text('no'.getString(context)),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: Text('yes'.getString(context)),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-  }
+  Future<bool> _showDeleteConfirmDialog() =>
+      _showDeleteConfirmDialogImpl(context: context);
 
   /// 确认删除（对应原项目 del(source: RssSource) Line 382-390）
   /// alert(R.string.draw) { setMessage(R.string.sure_del + "\n" + source.sourceName) }
   /// R.string.draw = "提醒", R.string.sure_del = "是否确认删除？"
-  Future<bool> _confirmDelete(RssSource source) async {
-    return await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text('draw'.getString(context)),
-            content: Text(
-              '${'sure_del'.getString(context)}\n${source.sourceName}',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: Text('no'.getString(context)),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: Text('yes'.getString(context)),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-  }
+  Future<bool> _confirmDelete(RssSource source) =>
+      _confirmDeleteImpl(context: context, source: source);
 
   /// 删除源
   Future<void> _deleteSource(RssSource source) async {

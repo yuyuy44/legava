@@ -1,0 +1,81 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:legava_flutter/constants/app_log.dart';
+import 'package:legava_flutter/data/app_database_schema.dart';
+import 'package:legava_flutter/data/database_migrations.dart';
+
+AppDatabase createTestDb() => AppDatabase(NativeDatabase.memory());
+
+/// 已知被跨版本迁移覆盖、从未作为 schemaVersion 发布的版本号。
+///
+/// 依据：原版 DatabaseMigrations.kt 中是 `Migration(15, 17)`（见该文件
+/// L16 的迁移列表与 L73 的定义），即版本 16 从未发布过，
+/// 用户的数据库不可能处于 16，因此不存在 16 的迁移分支属于预期行为。
+const Set<int> kSkippedVersions = {16};
+
+void main() {
+  group('DatabaseMigrations 迁移链完整性', () {
+    late AppDatabase db;
+
+    setUp(() {
+      db = createTestDb();
+      AppLog().clear();
+    });
+
+    tearDown(() async {
+      await db.close();
+      AppLog().clear();
+    });
+
+    test('版本 10 → 77 每个版本都有迁移路径（不落到 default 静默放行）', () async {
+      // DatabaseMigrations.migrate() 以 switch (fromVersion) 分派。
+      // 未覆盖的版本会落到 default：仅记一条日志、不抛异常。
+      // 这会让「表结构与实体字段不一致」的问题潜伏，后续查询以难以定位的方式崩溃，
+      // 因此这里显式断言每个版本都有迁移分支。
+      final missing = <int>[];
+
+      for (var version = 10; version <= 77; version++) {
+        AppLog().clear();
+        try {
+          await DatabaseMigrations.migrate(db, version, version + 1);
+        } catch (_) {
+          // 抛异常说明确实进入了具体的迁移分支（该版本已被覆盖），
+          // 只是其 SQL 面向旧 schema，在当前最新 schema 的内存库上不兼容。
+          // 这属于预期现象，不代表缺少迁移路径，故跳过。
+          continue;
+        }
+
+        final hitDefault = AppLog().logs.any(
+          (entry) => entry.message.contains('未覆盖的版本'),
+        );
+        if (hitDefault && !kSkippedVersions.contains(version)) {
+          missing.add(version);
+        }
+      }
+
+      expect(
+        missing,
+        isEmpty,
+        reason: '以下版本没有迁移分支，会静默放行导致表结构与实体不一致: $missing',
+      );
+    });
+
+    test('当前 schemaVersion 与迁移链末端一致', () async {
+      expect(db.schemaVersion, 78, reason: 'schemaVersion 与迁移链末端应保持同步');
+
+      // 末端 77 → 78 必须已覆盖，否则升级到最新版的库会出现结构不一致
+      AppLog().clear();
+      try {
+        await DatabaseMigrations.migrate(db, 77, 78);
+      } catch (_) {
+        // 同上：抛异常说明已进入 77→78 的具体迁移分支
+      }
+
+      expect(
+        AppLog().logs.any((entry) => entry.message.contains('未覆盖的版本')),
+        isFalse,
+        reason: '77→78 缺少迁移分支',
+      );
+    });
+  });
+}

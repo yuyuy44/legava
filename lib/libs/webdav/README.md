@@ -120,10 +120,10 @@ final error = WebDavXmlUtils.parseError(errorXml);
 - ✅ `_checkResult()`方法 - 100%
 - ✅ XML响应解析（通过WebDavXmlUtils）
 
-**待实现** (标记TODO):
-- ⏳ `downloadTo()` - 下载到本地文件
-- ⏳ `downloadInputStream()` - 下载返回Stream
-- ⏳ `fromPath()` - 从路径构造（需要AnalyzeUrl）
+**已完成**（此前标记 TODO，实际已实现）:
+- ✅ `downloadTo()` - 下载到本地文件（web_dav.dart L280）
+- ✅ `downloadInputStream()` - 下载返回Stream（web_dav.dart L304）
+- ✅ `fromPath()` - 从路径构造（web_dav.dart L84）
 
 **依赖**:
 - `http` - HTTP客户端
@@ -192,9 +192,9 @@ webDav.dispose();
 | uploadFile() (PUT) | ✅ 完整实现 | ✅ 完整实现 | ✅ 100% |
 | delete() (DELETE) | ✅ 完整实现 | ✅ 完整实现 | ✅ 100% |
 | checkResult() | ✅ 完整实现 | ✅ 完整实现 | ✅ 100% |
-| downloadTo() | ✅ 完整实现 | ⏳ TODO | 🚧 待实现 |
-| downloadInputStream() | ✅ 完整实现 | ⏳ TODO | 🚧 待实现 |
-| fromPath() | ✅ 完整实现 | ⏳ TODO | 🚧 待实现 |
+| downloadTo() | ✅ 完整实现 | ✅ 完整实现 | ✅ 100% |
+| downloadInputStream() | ✅ 完整实现 | ✅ 完整实现 | ✅ 100% |
+| fromPath() | ✅ 完整实现 | ✅ 完整实现 | ✅ 100% |
 
 **总体进度**: 5个文件，4个完成，1个92%，平均完成度约90%
 

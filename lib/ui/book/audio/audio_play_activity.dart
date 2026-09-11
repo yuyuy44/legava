@@ -1,3 +1,5 @@
+library;
+
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,6 +22,8 @@ import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/event_bus_extensions.dart';
 import 'package:legava_flutter/utils/throttle.dart';
 import '../changesource/change_book_source_dialog.dart'; // ChangeSourceDialog
+
+part 'audio_play_activity_parts.dart';
 
 /// 音频播放界面 - 对应原 Android 项目的 AudioPlayActivity
 class AudioPlayActivity extends ConsumerStatefulWidget {
@@ -778,49 +782,8 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
   }
 
   /// 显示加入书架提示对话框（对应原项目 AudioPlayActivity.finish 中的 alert）
-  void _showAddToShelfDialog() {
-    final book = ref.read(audioPlayProvider).book;
-    if (book == null) return;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('add_to_bookshelf'.getString(context)),
-        content: Text(
-          AppI18n.tFormat('add_to_bookshelf_confirm_arg', [book.name]),
-        ),
-        actions: [
-          // 不加入（对应原项目 noButton -> viewModel.removeFromBookshelf { super.finish() }）
-          TextButton(
-            onPressed: () async {
-              Navigator.of(ctx).pop();
-              await ref
-                  .read(audioPlayViewModelProvider.notifier)
-                  .removeFromBookshelf();
-              if (mounted) {
-                Navigator.of(context).pop();
-              }
-            },
-            child: Text('not_add'.getString(context)),
-          ),
-          // 加入书架（对应原项目 okButton -> book.removeType(notShelf); book.save(); inBookshelf=true）
-          TextButton(
-            onPressed: () async {
-              Navigator.of(ctx).pop();
-              book.removeType([BookType.notShelf]);
-              await appDb.bookDao.updateBook(book: book);
-              _inBookshelf = true;
-              if (mounted) {
-                setState(() {});
-              }
-            },
-            child: Text('add'.getString(context)),
-          ),
-        ],
-      ),
-    );
-  }
-
+  void _showAddToShelfDialog() =>
+      _showAddToShelfDialogImpl(context: context, state: this);
   /// 打开章节目录（对应原项目 ivChapter.setOnClickListener -> tocActivityResult.launch）
   void _openToc() {
     final book = ref.read(audioPlayProvider).book;
@@ -843,51 +806,11 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
   }
 
   /// 显示定时关闭对话框（对应原项目 TimerSliderPopup）
-  ///
-  /// 使用 Slider 实时调整定时时间，滑动时立即调用 AudioPlay.setTimer
-  Future<void> _showTimerDialog() async {
-    final notifier = ref.read(audioPlayProvider.notifier);
-    var minutes = notifier.timeMinute;
-
-    await showDialog(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) {
-          return AlertDialog(
-            title: Text('timer_off'.getString(context)),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  AppI18n.tFormat('minutes_arg', [minutes]),
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                // 对应原项目 TimerSliderPopup 的 SeekBar，max = 180
-                Slider(
-                  value: minutes.toDouble(),
-                  max: 180,
-                  divisions: 180,
-                  // 对应原项目 onProgressChanged: if (fromUser) AudioPlay.setTimer(progress)
-                  // 滑动时实时调用 setTimer，无需点击"确定"
-                  onChanged: (value) {
-                    setState(() {
-                      minutes = value.toInt();
-                    });
-                    notifier.setTimer(minutes);
-                  },
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text('close'.getString(context)),
-              ),
-            ],
-          );
-        },
-      ),
-    );
+  Future<void> _showTimerDialog() =>
+      _showTimerDialogImpl(context: context, state: this);
+  /// 供分片文件触发重建（避免在 part 中直接调用受保护的 setState）
+  void _requestRebuild() {
+    if (mounted) setState(() {});
   }
 
   /// 换源（对应原项目 AudioPlayActivity.onCompatOptionsItemSelected Line 113）

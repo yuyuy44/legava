@@ -65,6 +65,14 @@ class NumberPickerDialog {
     // 确保初始值在范围内
     final clampedValue = initialValue.clamp(minValue, maxValue);
 
+    // 通过 GlobalKey 持有选择器状态，供「确定」按钮读取当前值。
+    //
+    // 不能对 AlertDialog 的 context 使用 findAncestorStateOfType：
+    // _NumberPickerWidget 位于 AlertDialog.content，是 dialog context 的**后代**，
+    // 而 findAncestorStateOfType 只向上查找，必然返回 null，
+    // 会导致点击「确定」时 callBack 不被调用。
+    final pickerKey = GlobalKey<_NumberPickerWidgetState>();
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -72,6 +80,7 @@ class NumberPickerDialog {
         content: SizedBox(
           height: 200,
           child: _NumberPickerWidget(
+            key: pickerKey,
             minValue: minValue,
             maxValue: maxValue,
             initialValue: clampedValue,
@@ -97,11 +106,9 @@ class NumberPickerDialog {
           // 确定按钮（对齐原项目 Line 54-60）
           TextButton(
             onPressed: () {
-              final pickerState = context
-                  .findAncestorStateOfType<_NumberPickerWidgetState>();
-              if (pickerState != null) {
-                callBack?.call(pickerState.currentValue);
-              }
+              // 通过 GlobalKey 读取选择器的当前值；若尚未挂载则退回钳制后的初始值
+              final pickerState = pickerKey.currentState;
+              callBack?.call(pickerState?.currentValue ?? clampedValue);
               Navigator.of(context).pop();
             },
             child: Text('sure'.getString(context)),
@@ -119,6 +126,7 @@ class _NumberPickerWidget extends StatefulWidget {
   final int initialValue;
 
   const _NumberPickerWidget({
+    super.key,
     required this.minValue,
     required this.maxValue,
     required this.initialValue,

@@ -1,3 +1,5 @@
+library;
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -19,6 +21,8 @@ import 'package:legava_flutter/utils/color_utils.dart';
 
 import 'search_scope.dart'; // SearchScope
 import 'search_scope_dialog.dart'; // SearchScopeDialog
+
+part 'book_search_activity_parts.dart';
 
 /// 书籍搜索界面 - 对应原 Android 项目的 SearchActivity
 class SearchScreen extends ConsumerStatefulWidget {
@@ -386,29 +390,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   void _showEmptyResultDialog(
     String message, {
     required VoidCallback onConfirm,
-  }) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('search_result_empty'.getString(context)),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('no'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              onConfirm();
-            },
-            child: Text('yes'.getString(context)),
-          ),
-        ],
-      ),
-    );
-  }
-
+  }) =>
+      _showEmptyResultDialogImpl(
+        context: context,
+        message: message,
+        onConfirm: onConfirm,
+      );
   Future<void> _saveSearchHistory(String keyword) async {
     try {
       // 检查是否已存在
@@ -444,42 +431,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     }
   }
 
-  void _clearHistory() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('clear_history'.getString(context)),
-        content: Text('sure_clear_search_history'.getString(context)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('cancel'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () async {
-              final navigator = Navigator.of(context);
-              try {
-                // 从数据库删除所有搜索历史
-                await appDb.searchKeywordDao.deleteAll();
-
-                if (mounted) {
-                  setState(() {
-                    _searchHistory.clear();
-                  });
-                  navigator.pop();
-                }
-              } catch (e) {
-                debugPrint('清除搜索历史失败: $e');
-                if (mounted) {
-                  navigator.pop();
-                }
-              }
-            },
-            child: Text('clear'.getString(context)),
-          ),
-        ],
-      ),
-    );
+  void _clearHistory() => _clearHistoryImpl(context: context, state: this);
+  /// 供分片文件触发重建（避免在 part 中直接调用受保护的 setState）
+  void _requestRebuild() {
+    if (mounted) setState(() {});
   }
 
   /// 删除单条搜索历史（对应原项目 HistoryKeyAdapter.onLongClick -> deleteHistory）

@@ -14,9 +14,21 @@ dependencies:
   # ==================== 状态管理 ====================
   flutter_riverpod: ^3.4.3 # Riverpod状态管理
   riverpod_annotation: ^4.0.7 # Riverpod注解
-  # 现状：69 个 provider 全部手写，注解尚未实际使用。
-  # 保留理由：这是待推进的改造项（迁移后可获得 autoDispose 与更少的样板代码），
-  # 属于「计划使用」而非「无用依赖」，不应按未引用清理。
+  # 状态：已启动并按模块推进（不再是「尚未使用」）。
+  #   已完成：仓储层 12 个（lib/data/repository/repository_providers.dart）。
+  #   剩余  ：67 个 Notifier/StateNotifier provider，分布在 62 个 *_view_model.dart。
+  # 兼容性：riverpod_annotation 4.0.7 + riverpod 3.4.3 已实测可配合，生成正常。
+  #
+  # 迁移约定（务必遵守，皆为实操踩坑总结）：
+  # 1. 命名对齐：生成名为「函数/类名 + Provider」，如 bookRepository ->
+  #    bookRepositoryProvider、MainViewModel -> mainViewModelProvider，
+  #    与现有手写名一致，故调用方通常零改动——迁移前应核对此一致性。
+  # 2. 生命周期：原手写 Provider 为非自动释放，迁移须用
+  #    @Riverpod(keepAlive: true) 保持行为不变；默认的 autoDispose 会让
+  #    每次重新监听都重建实例，属行为变更。
+  # 3. 重新生成代码必须全量执行 `dart run build_runner build`：
+  #    加 --build-filter 会删除其它未重新生成的 .g.dart（含 drift 的
+  #    app_database_schema.g.dart），导致上千个编译错误。
 
   # ==================== 路由管理 ====================
   go_router: ^18.0.1 # 声明式路由（支持 deep links）
@@ -79,9 +91,6 @@ dependencies:
   # ==================== UI组件 ====================
   # 基础组件
   flutter_colorpicker: ^1.1.0 # 颜色选择器
-  # 骨架屏目前尚未落地（全仓库 0 处使用，也没有替代实现），属于待实现的加载态优化。
-  # 保留依赖，待接入书架/发现页等列表的加载占位。
-  shimmer: ^4.0.0 # 骨架屏加载
 
   # 图片
   cached_network_image: ^4.0.0 # 网络图片缓存
@@ -174,6 +183,9 @@ dependencies:
 # 以下依赖此前在 dependencies 中声明但零引用，经逐项核对**功能已被现有实现覆盖
 # 或项目并不需要**后移除。若要重新引入，请先确认下面的前提已不成立。
 #
+# shimmer                  全仓库 0 处使用（骨架屏未落地且无替代实现）。属纯 UX 增强、
+#                          非功能必需，且无明确排期；收尾阶段不引入无法视觉验证的 UI
+#                          改动。若后续确要为书架/发现页接入骨架屏，重新引入即可。
 # cupertino_icons          全仓库 0 处 CupertinoIcons，图标统一使用 Material Icons。
 # dio_cookie_manager       已由自定义拦截器替代（helpers/http/http_cookie_interceptor.dart）。
 #                          原因见 http_helper.dart：该包在 onResponse 中调用

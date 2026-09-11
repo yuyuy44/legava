@@ -31,6 +31,8 @@ import 'package:legava_flutter/ui/widget/select_action_bar.dart';
 import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/string_extensions.dart';
 
+part 'bookshelf_manage_activity_parts.dart';
+
 /// 书架管理（对应原项目 BookshelfManageActivity）
 class BookshelfManageActivity extends ConsumerStatefulWidget {
   /// 分组 ID（对应原项目 intent.getLongExtra("groupId", -1)）
@@ -522,120 +524,11 @@ class _BookshelfManageActivityState
     );
   }
 
-  Future<void> _confirmDeleteBooks(List<Book> books) async {
-    // 对应原项目 BookshelfManageActivity.alertDelSelection
-    // 检查是否有本地书籍
-    final hasLocalBook = books.any((book) => book.isLocal);
-    bool deleteOriginal = LocalConfig.deleteBookOriginal;
+  Future<void> _confirmDeleteBooks(List<Book> books) =>
+      _confirmDeleteBooksImpl(state: this, books: books);
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text('delete'.getString(dialogContext)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(AppI18n.tFormat('confirm_delete_count_arg', [books.length])),
-              // 对于本地书籍显示"删除原文件"选项（对应原项目 Line 325-341）
-              if (hasLocalBook)
-                CheckboxListTile(
-                  value: deleteOriginal,
-                  title: Text('delete_original_file'.getString(dialogContext)),
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  onChanged: (value) {
-                    setDialogState(() {
-                      deleteOriginal = value ?? false;
-                    });
-                  },
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text('cancel'.getString(dialogContext)),
-            ),
-            TextButton(
-              onPressed: () {
-                // 保存删除原文件选项（对应原项目 Line 338）
-                if (hasLocalBook) {
-                  LocalConfig.deleteBookOriginal = deleteOriginal;
-                }
-                Navigator.pop(dialogContext, true);
-              },
-              child: Text('confirm'.getString(dialogContext)),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (confirmed != true) return;
-    await _vm.deleteBooks(books, deleteOriginal: hasLocalBook ? LocalConfig.deleteBookOriginal : false);
-    _vm.setSelectAll(false, _displayBooks);
-    // 删除后刷新书架
-    if (mounted) {
-      ref.read(bookshelfProvider.notifier).loadBooks();
-    }
-  }
-
-  Future<void> _confirmDeleteBook(Book book) async {
-    // 对应原项目 BookshelfManageActivity.deleteBook Line 375-404
-    bool deleteOriginal = LocalConfig.deleteBookOriginal;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text('delete'.getString(dialogContext)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(AppI18n.tFormat('confirm_delete_book_arg', [book.name])),
-              // 对于本地书籍显示"删除原文件"选项（对应原项目 Line 382-396）
-              if (book.isLocal)
-                CheckboxListTile(
-                  value: deleteOriginal,
-                  title: Text('delete_original_file'.getString(dialogContext)),
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  onChanged: (value) {
-                    setDialogState(() {
-                      deleteOriginal = value ?? false;
-                    });
-                  },
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text('cancel'.getString(dialogContext)),
-            ),
-            TextButton(
-              onPressed: () {
-                // 保存删除原文件选项（对应原项目 Line 399-401）
-                if (book.isLocal) {
-                  LocalConfig.deleteBookOriginal = deleteOriginal;
-                }
-                Navigator.pop(dialogContext, true);
-              },
-              child: Text('confirm'.getString(dialogContext)),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (confirmed != true) return;
-    await _vm.deleteBook(book, deleteOriginal: book.isLocal ? LocalConfig.deleteBookOriginal : false);
-    // 删除后刷新书架
-    if (mounted) {
-      ref.read(bookshelfProvider.notifier).loadBooks();
-    }
-  }
+  Future<void> _confirmDeleteBook(Book book) =>
+      _confirmDeleteBookImpl(state: this, book: book);
 
   void _openBook(Book book) {
     if (AppConfig.instance.openBookInfoByClickTitle) {

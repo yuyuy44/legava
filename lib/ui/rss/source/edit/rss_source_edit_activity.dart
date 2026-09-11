@@ -26,6 +26,8 @@ import 'package:share_plus/share_plus.dart';
 import 'package:legava_flutter/ui/widget/keyboard/keyboard_tool_pop.dart';
 import 'rss_source_edit_view_model.dart';
 
+part 'rss_source_edit_activity_parts.dart';
+
 /// 订阅源编辑主页面
 class RssSourceEditActivity extends ConsumerStatefulWidget {
   final String? sourceUrl; // null 表示新建
@@ -352,30 +354,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   /// alert(R.string.exit, R.string.exit_no_save) { yesButton {}; noButton { super.finish() } }
   /// R.string.exit = "退出", R.string.exit_no_save = "尚未保存，是否继续编辑"
   /// R.string.yes = "是"（无动作，继续编辑）, R.string.no = "否"（退出）
-  void _showExitConfirmDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('exit'.getString(context)),
-        content: Text('exit_no_save'.getString(context)),
-        actions: [
-          // 否（退出页面）
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              Navigator.of(this.context).pop(false);
-            },
-            child: Text('no'.getString(context)),
-          ),
-          // 是（继续编辑，仅关闭对话框）
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text('yes'.getString(context)),
-          ),
-        ],
-      ),
-    );
-  }
+  void _showExitConfirmDialog() =>
+      _showExitConfirmDialogImpl(state: this);
 
   @override
   Widget build(BuildContext context) {
@@ -1138,97 +1118,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
 
       case 'share_qr':
         // 二维码分享（对应原项目 Line 153-157）
-        final source = _getSourceFromUI();
-        final jsonStr = jsonEncode(source.toJson());
-
-        if (!mounted) return;
-
-        // 创建 GlobalKey 用于捕获 Widget
-        final qrKey = GlobalKey();
-
-        // 显示二维码对话框
-        showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            // R.string.share_rss_source = "分享 RSS 源"
-            title: Text('share_rss_source'.getString(context)),
-            content: SizedBox(
-              width: 200,
-              height: 200,
-              child: RepaintBoundary(
-                key: qrKey,
-                child: PrettyQrView.data(
-                  data: jsonStr,
-                  decoration: const PrettyQrDecoration(
-                    shape: PrettyQrSmoothSymbol(roundFactor: 0),
-                  ),
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text('close'.getString(context)),
-              ),
-              TextButton(
-                onPressed: () async {
-                  // 分享二维码图片
-                  // 提前捕获 Navigator 和 messenger
-                  final navigator = Navigator.of(context);
-                  final messenger = ScaffoldMessenger.of(context);
-
-                  try {
-                    // 将 Widget 转换为图片
-                    final boundary =
-                        qrKey.currentContext?.findRenderObject()
-                            as RenderRepaintBoundary?;
-                    if (boundary == null) {
-                      if (!mounted) return;
-                      messenger.showSnackBar(
-                        SnackBar(content: Text(AppI18n.t('cannot_generate_qr'))),
-                      );
-                      return;
-                    }
-
-                    final image = await boundary.toImage(pixelRatio: 3.0);
-                    final byteData = await image.toByteData(
-                      format: ImageByteFormat.png,
-                    );
-                    final pngBytes = byteData?.buffer.asUint8List();
-
-                    if (pngBytes == null || pngBytes.isEmpty) {
-                      if (!mounted) return;
-                      messenger.showSnackBar(
-                        SnackBar(content: Text(AppI18n.t('tip_qr_image_failed'))),
-                      );
-                      return;
-                    }
-
-                    // 保存到临时文件
-                    final tempDir = await getTemporaryDirectory();
-                    final file = File('${tempDir.path}/qr_code.png');
-                    await file.writeAsBytes(pngBytes);
-
-                    // 分享图片
-                    await SharePlus.instance.share(
-                      ShareParams(
-                        files: [XFile(file.path)],
-                        subject: source.sourceName,
-                      ),
-                    );
-
-                    if (!mounted) return;
-                    navigator.pop();
-                  } catch (e) {
-                    if (!mounted) return;
-                    messenger.showSnackBar(SnackBar(content: Text(AppI18n.tFormat('share_failed_with_arg', [e]))));
-                  }
-                },
-                child: Text('share'.getString(context)),
-              ),
-            ],
-          ),
-        );
+        _shareSourceQrImpl(state: this);
         break;
 
       case 'help':

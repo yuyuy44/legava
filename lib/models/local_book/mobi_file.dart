@@ -347,13 +347,16 @@ class MobiFile implements BaseLocalBookParse {
   String? _getContentKF6(KF6Book kf6Book, BookChapter chapter) {
     if (chapter.isVolume && chapter.url.startsWith('skip:')) return '';
 
-    var section = kf6Book.getSectionByHref(chapter.url.split(':').last);
+    // url 形如 "序号:filepos:数值"，需取第一个冒号之后的完整 href
+    // （KF6 的 section href 为 filepos:数值，含冒号，不能简单 split(':').last）
+    final href = chapter.url.substring(chapter.url.indexOf(':') + 1);
+    var section = kf6Book.getSectionByHref(href);
     if (section == null) return null;
 
-    final nextSectionHref = chapter
-        .getVariable('nextUrl')
-        .split(':')
-        .lastOrNull;
+    final nextRaw = chapter.getVariable('nextUrl');
+    final nextSectionHref = nextRaw.isNotEmpty
+        ? nextRaw.substring(nextRaw.indexOf(':') + 1)
+        : '';
 
     final sb = StringBuffer();
     sb.write(kf6Book.getSectionText(section));
@@ -372,8 +375,15 @@ class MobiFile implements BaseLocalBookParse {
 
     // 删除title标签（对应原项目 soup.select("title").remove()）
     soup.querySelectorAll('title').forEach((e) => e.remove());
-    // 删除隐藏元素（对应原项目 soup.select("[style*=display:none]").remove()）
-    soup.querySelectorAll('[style*=display:none]').forEach((e) => e.remove());
+    // 删除隐藏元素（html 包不支持 *= 子串属性选择器，改为按 style 属性过滤）
+    soup
+        .querySelectorAll('[style]')
+        .where((e) {
+          final style = e.attributes['style'] ?? '';
+          return style.toLowerCase().contains('display:none');
+        })
+        .toList()
+        .forEach((e) => e.remove());
 
     // 处理img[recindex]属性（对应原项目 Line 210-213）
     // KF6内容中img标签使用recindex属性引用图片，需转换为src属性
@@ -392,21 +402,23 @@ class MobiFile implements BaseLocalBookParse {
   String? _getContentKF8(KF8Book kf8Book, BookChapter chapter) {
     if (chapter.isVolume && chapter.url.startsWith('skip:')) return '';
 
-    var section = kf8Book.getSectionByHref(chapter.url.split(':').last);
+    // url 形如 "序号:kindle:pos:fid:...:off:..."，需取第一个冒号之后的完整 href
+    final href = chapter.url.substring(chapter.url.indexOf(':') + 1);
+    var section = kf8Book.getSectionByHref(href);
     if (section == null) return null;
 
-    final nextSectionHref = chapter
-        .getVariable('nextUrl')
-        .split(':')
-        .lastOrNull;
+    final nextRaw = chapter.getVariable('nextUrl');
+    final nextSectionHref = nextRaw.isNotEmpty
+        ? nextRaw.substring(nextRaw.indexOf(':') + 1)
+        : '';
     KF8Pos? nextPos;
 
-    if (nextSectionHref != null) {
+    if (nextSectionHref.isNotEmpty) {
       nextPos = kf8Book.parsePosURI(nextSectionHref);
     }
 
     final sb = StringBuffer();
-    sb.write(kf8Book.getTextByHref(chapter.url, nextSectionHref ?? ''));
+    sb.write(kf8Book.getTextByHref(href, nextSectionHref));
 
     while (true) {
       // 检查是否到达下一个章节位置
@@ -434,8 +446,15 @@ class MobiFile implements BaseLocalBookParse {
 
     // 删除title标签（对应原项目 soup.select("title").remove()）
     soup.querySelectorAll('title').forEach((e) => e.remove());
-    // 删除隐藏元素（对应原项目 soup.select("[style*=display:none]").remove()）
-    soup.querySelectorAll('[style*=display:none]').forEach((e) => e.remove());
+    // 删除隐藏元素（html 包不支持 *= 子串属性选择器，改为按 style 属性过滤）
+    soup
+        .querySelectorAll('[style]')
+        .where((e) {
+          final style = e.attributes['style'] ?? '';
+          return style.toLowerCase().contains('display:none');
+        })
+        .toList()
+        .forEach((e) => e.remove());
 
     return _format(soup.outerHtml);
   }

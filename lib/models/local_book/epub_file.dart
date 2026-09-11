@@ -364,8 +364,14 @@ class EpubFile implements BaseLocalBookParse {
         // title标签中的内容不需要显示在正文中，去除（对应原项目 Line 161）
         element.querySelectorAll('title').forEach((e) => e.remove());
         // 去除隐藏元素（对应原项目 Line 162）
+        // html 包的 querySelectorAll 不支持 *= 子串属性选择器，改为按 style 属性过滤
         element
-            .querySelectorAll('[style*=display:none]')
+            .querySelectorAll('[style]')
+            .where((e) {
+              final style = e.attributes['style'] ?? '';
+              return style.toLowerCase().contains('display:none');
+            })
+            .toList()
             .forEach((e) => e.remove());
         // img[src="cover.jpeg"] 去重（对应原项目 Line 163-165）
         final coverImgs = element.querySelectorAll('img[src="cover.jpeg"]');
@@ -538,9 +544,11 @@ class EpubFile implements BaseLocalBookParse {
       }
 
       // 更新作者（对应原项目 Line 294-297）
+      // epub_plus 的 EpubMetadataCreator 字段为 creator（未覆写 toString()）
       final authors = metadata?.creators ?? [];
       if (authors.isNotEmpty) {
-        _book.author = authors.first.toString().replaceAll(RegExp(r'^, |, $'), '');
+        _book.author =
+            (authors.first.creator ?? '').replaceAll(RegExp(r'^, |, $'), '');
       }
 
       // 更新简介（对应原项目 Line 299-306）

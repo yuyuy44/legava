@@ -1,3 +1,5 @@
+library;
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -72,6 +74,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../toc/toc_activity.dart';
 import '../toc/toc_activity_result.dart';
+
+part 'read_book_activity_parts.dart';
 
 /// 阅读界面 - 对应原 Android 项目的 ReadBookActivity.kt
 class ReadBookActivity extends BaseReadBookActivity {
@@ -528,7 +532,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
             fit: StackFit.expand,
             children: [
               if (localFileError)
-                _buildLocalFileErrorView()
+                _buildLocalFileErrorView(
+                  context: context,
+                  book: _readState.book,
+                  msg: _readState.msg,
+                  onClose: _closeBookWithError,
+                )
               else
                 buildReadContent(context),
               if (_showMenu && !_isShowingSearchResult)
@@ -643,85 +652,21 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (book == null) return;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('nb_file_add_shelf'.getString(context)),
-        content: Text(AppI18n.tFormat('check_add_to_bookshelf', [book.name])),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              // 不加入书架，从书架移除并退出（对应原项目 noButton -> viewModel.removeFromBookshelf { super.finish() }）
-              _readNotifier.removeFromBookshelf();
-              Navigator.of(context).pop();
-            },
-            child: Text('do_not_add'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              // 加入书架但不退出（对应原项目 okButton -> book.removeType(notShelf); book.save(); inBookshelf=true）
-              book.removeType([BookType.notShelf]);
-              _readNotifier.addToBookshelf();
-              // 对应原项目: ReadBook.inBookshelf = true; 不调用 finish()
-              setState(() {});
-            },
-            child: Text('add_short'.getString(context)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 本地书籍文件错误界面（文件被删除或无法访问时显示）
-  ///
-  /// 原项目通过 ReadBook.msg 将错误信息渲染为页面文本，无专门错误界面和关闭按钮。
-  /// Flutter 优化：提供专用错误界面 + 关闭按钮，提升用户体验。
-  Widget _buildLocalFileErrorView() {
-    final book = _readState.book;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.broken_image_outlined,
-              size: 80,
-              color: Theme.of(context).colorScheme.outline,
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'book_file_not_exists'.getString(context),
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              _readState.msg ?? 'book_file_inaccessible'.getString(context),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.outline,
-              ),
-            ),
-            if (book != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                book.bookUrl,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.outline,
-                ),
-              ),
-            ],
-            const SizedBox(height: 32),
-            FilledButton.icon(
-              onPressed: _closeBookWithError,
-              icon: const Icon(Icons.close),
-              label: Text('close'.getString(context)),
-            ),
-          ],
-        ),
+      builder: (ctx) => _buildAddToShelfDialog(
+        dialogContext: ctx,
+        book: book,
+        // 不加入书架，从书架移除并退出 (对应原项目 noButton -> viewModel.removeFromBookshelf { super.finish() })
+        onDoNotAdd: () {
+          _readNotifier.removeFromBookshelf();
+          Navigator.of(context).pop();
+        },
+        // 加入书架但不退出 (对应原项目 okButton -> book.removeType(notShelf); book.save(); inBookshelf=true)
+        onAdd: () {
+          book.removeType([BookType.notShelf]);
+          _readNotifier.addToBookshelf();
+          // 对应原项目: ReadBook.inBookshelf = true; 不调用 finish()
+          setState(() {});
+        },
       ),
     );
   }
@@ -1264,19 +1209,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     // 弹出确认对话框（对应原项目 ReadBookActivity.payAction）
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('chapter_pay_label'.getString(context)),
-        content: Text(chapter.title),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text('cancel'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
+      builder: (ctx) => _buildChapterPayConfirmDialog(
+        dialogContext: ctx,
+        chapterTitle: chapter.title,
       ),
     );
     if (confirmed != true || !mounted) return;
@@ -1535,15 +1470,6 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     SharePlus.instance.share(ShareParams(text: text));
   }
 
-  /// 检查是否为绝对 URL
-  bool _isAbsUrl(String text) {
-    final urlPattern = RegExp(
-      r'^(https?|ftp)://[^\s/$.?#].[^\s]*$',
-      caseSensitive: false,
-    );
-    return urlPattern.hasMatch(text);
-  }
-
   // ========== 生效替换规则对话框（对应原项目 EffectiveReplacesDialog） ==========
 
   void _showEffectiveReplacesDialog() {
@@ -1679,7 +1605,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (curTextChapter == null) return;
 
     // 计算搜索结果在页面中的位置（对应原项目 viewModel.searchResultPositions）
-    final positions = _searchResultPositions(curTextChapter, result);
+    final positions = _searchResultPositionsOf(
+      curTextChapter,
+      result,
+      _searchContentQuery,
+    );
     final pageIndex = positions[0];
     final lineIndex = positions[1];
     final charIndex = positions[2];
@@ -1736,82 +1666,6 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     );
   }
 
-  /// 计算搜索结果在文本章节中的位置（对应原项目 ReadBookViewModel.searchResultPositions）
-  ///
-  /// 返回 [pageIndex, lineIndex, charIndex, addLine, charIndex2]
-  /// - pageIndex: 页面索引
-  /// - lineIndex: 行索引
-  /// - charIndex: 起始字符索引
-  /// - addLine: 0=同行, 1=下一行, -1=下一页
-  /// - charIndex2: 结束字符索引（跨行/跨页时使用）
-  List<int> _searchResultPositions(
-    dynamic curTextChapter,
-    SearchResult result,
-  ) {
-    try {
-      final pageIndex = curTextChapter.getPageIndexByCharIndex(
-        result.queryIndexInChapter,
-      );
-      // 获取页面中的行和字符位置
-      final page = curTextChapter.getPage(pageIndex);
-      if (page == null) return [pageIndex, 0, 0, 0, 0];
-
-      final queryLength = _searchContentQuery.length;
-      // 在页面文本中查找搜索关键词的位置
-      int charIndex = result.queryIndexInChapter;
-      int lineIndex = 0;
-
-      // 遍历页面行找到搜索结果所在的行
-      final lines = page.lines;
-      int accumulatedChars = 0;
-      for (int i = 0; i < lines.length; i++) {
-        final line = lines[i];
-        final lineLength = (line.charSize as num).toInt();
-        if (accumulatedChars + lineLength > charIndex) {
-          lineIndex = i;
-          charIndex = charIndex - accumulatedChars;
-          break;
-        }
-        accumulatedChars += lineLength;
-      }
-
-      // 判断搜索结果是否跨行
-      final currentLine = lineIndex < lines.length ? lines[lineIndex] : null;
-      final remainingCharsInLine = currentLine != null
-          ? (currentLine.charSize as num).toInt() - charIndex
-          : 0;
-
-      if (remainingCharsInLine >= queryLength) {
-        // 同一行内
-        return [pageIndex, lineIndex, charIndex, 0, 0];
-      } else if (lineIndex + 1 < lines.length) {
-        // 跨下一行
-        return [
-          pageIndex,
-          lineIndex,
-          charIndex,
-          1,
-          queryLength - remainingCharsInLine,
-        ];
-      } else {
-        // 跨页
-        return [
-          pageIndex,
-          lineIndex,
-          charIndex,
-          -1,
-          queryLength - remainingCharsInLine,
-        ];
-      }
-    } catch (_) {
-      // 降级：仅使用页面索引
-      final pageIndex = curTextChapter.getPageIndexByCharIndex(
-        result.queryIndexInChapter,
-      );
-      return [pageIndex, 0, 0, 0, 0];
-    }
-  }
-
   void _exitSearchMode() {
     setState(() {
       _isShowingSearchResult = false;
@@ -1840,29 +1694,18 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       // 首次询问，弹出确认对话框
       showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text('dialog_title'.getString(context)),
-          content: Text('restore_search_position'.getString(context)),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                // 不恢复，清除保存的进度
-                _readNotifier.clearLastBookProgress();
-                _confirmRestoreProcess = false;
-              },
-              child: Text('do_not_restore'.getString(context)),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                _confirmRestoreProcess = true;
-                // 恢复启动全文搜索前的进度
-                _readNotifier.restoreLastBookProgress();
-              },
-              child: Text('restore'.getString(context)),
-            ),
-          ],
+        builder: (ctx) => _buildRestoreBookProgressDialog(
+          dialogContext: ctx,
+          onDoNotRestore: () {
+            // 不恢复，清除保存的进度
+            _readNotifier.clearLastBookProgress();
+            _confirmRestoreProcess = false;
+          },
+          onRestore: () {
+            _confirmRestoreProcess = true;
+            // 恢复启动全文搜索前的进度
+            _readNotifier.restoreLastBookProgress();
+          },
         ),
       );
     }
@@ -1876,26 +1719,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (progress is! BookProgress) return;
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('sync_book_progress_t'.getString(context)),
-        content: Text(
-          AppI18n.tFormat('cloud_progress_ahead', [
-            progress.durChapterIndex + 1,
-          ]),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('cancel'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _readNotifier.setProgress(progress);
-            },
-            child: Text('jump'.getString(context)),
-          ),
-        ],
+      builder: (ctx) => _buildSyncBookProgressDialog(
+        dialogContext: ctx,
+        progress: progress,
+        onJump: () => _readNotifier.setProgress(progress),
       ),
     );
   }
@@ -2141,102 +1968,14 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     }
   }
 
-  /// 构建图片查看器中的图片，统一处理加载态与失败态
-  ///
-  /// 三种来源（网络 / base64 / 本地文件）此前都没有 errorBuilder，
-  /// 遇到坏链或缺失文件会一直显示空白，用户无法区分「还在加载」和「加载失败」。
-  Widget _buildPreviewImage(String src, int cacheWidth, int cacheHeight) {
-    ImageProvider provider;
-    if (src.startsWith('http')) {
-      provider = NetworkImage(src);
-    } else if (src.startsWith('data:')) {
-      provider = MemoryImage(_decodeBase64Image(src));
-    } else {
-      provider = FileImage(File(src));
-    }
 
-    return Image(
-      // ResizeImage 限制解码尺寸，避免全分辨率解码浪费内存
-      image: ResizeImage(provider, width: cacheWidth, height: cacheHeight),
-      fit: BoxFit.contain,
-      // 解码完成前显示进度，避免大图加载时长时间空白
-      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-        if (wasSynchronouslyLoaded || frame != null) return child;
-        return const SizedBox(
-          height: 120,
-          child: Center(child: CircularProgressIndicator()),
-        );
-      },
-      errorBuilder: (context, error, stackTrace) {
-        final theme = Theme.of(context);
-        return SizedBox(
-          height: 120,
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.broken_image_outlined,
-                  size: 40,
-                  color: theme.colorScheme.outline,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'manga_image_load_failed'.getString(context),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.outline,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
 
   /// 显示图片查看对话框（对应原项目 PhotoDialog）
   void _showPhotoDialog(String src) {
     showDialog(
       context: context,
-      builder: (ctx) {
-        // 计算显示区域物理像素尺寸，用于限制解码尺寸避免全分辨率解码浪费内存
-        // （对应原项目 Glide 自动降采样到 View 尺寸）
-        final mq = MediaQuery.of(ctx);
-        final dpr = mq.devicePixelRatio;
-        final cacheWidth = (mq.size.width * dpr).round();
-        final cacheHeight = (mq.size.height * 0.7 * dpr).round();
-        return Dialog(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 图片显示
-              ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: mq.size.height * 0.7),
-                // 三种来源共用加载态与失败态：
-                // 此前均无 errorBuilder，坏链图片会永远停在空白，
-                // 用户无法区分「还在加载」和「加载失败」。
-                child: _buildPreviewImage(src, cacheWidth, cacheHeight),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text('close'.getString(context)),
-              ),
-            ],
-          ),
-        );
-      },
+      builder: (ctx) => _buildPhotoDialog(dialogContext: ctx, src: src),
     );
-  }
-
-  /// 解码 Base64 图片数据
-  Uint8List _decodeBase64Image(String dataUrl) {
-    try {
-      final base64Data = dataUrl.split(',').last;
-      return base64Decode(base64Data);
-    } catch (e) {
-      return Uint8List(0);
-    }
   }
 
   /// 保存图片（对应原项目 viewModel.saveImage）
@@ -2264,7 +2003,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       if (src.startsWith('http')) {
         await HttpHelper().dio.download(src, filePath);
       } else if (src.startsWith('data:')) {
-        final bytes = _decodeBase64Image(src);
+        final bytes = _decodeBase64ImageBytes(src);
         final file = File(filePath);
         await file.writeAsBytes(bytes);
       } else {
@@ -2581,42 +2320,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('download_chapter'.getString(context)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              AppI18n.tFormat('current_chapter_label', [
-                chapterList[durIndex].title,
-              ]),
-            ),
-            Text(AppI18n.tFormat('total_chapters_count', [chapterList.length])),
-            const SizedBox(height: 16),
-            Text('select_download_range'.getString(context)),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _startCache(book, durIndex, lastIndex);
-            },
-            child: Text('download_after_chapter'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _startCache(book, 0, lastIndex);
-            },
-            child: Text('menu_download_all'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('cancel'.getString(context)),
-          ),
-        ],
+      builder: (ctx) => _buildDownloadRangeDialog(
+        dialogContext: ctx,
+        currentChapterTitle: chapterList[durIndex].title,
+        totalChapters: chapterList.length,
+        onDownloadAfter: () => _startCache(book, durIndex, lastIndex),
+        onDownloadAll: () => _startCache(book, 0, lastIndex),
       ),
     );
   }
@@ -2669,51 +2378,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     // 显示模拟阅读配置对话框
     showDialog(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text('simulated_reading_label'.getString(context)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                AppI18n.tFormat('auto_page_every_seconds', [
-                  _simulatedReadingSpeed,
-                ]),
-              ),
-              const SizedBox(height: 16),
-              Slider(
-                value: _simulatedReadingSpeed.toDouble(),
-                min: 1.0,
-                max: 60.0,
-                divisions: 59,
-                label: AppI18n.tFormat('seconds_label', [
-                  _simulatedReadingSpeed,
-                ]),
-                onChanged: (value) {
-                  setDialogState(() => _simulatedReadingSpeed = value.toInt());
-                },
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'auto_page_tip'.getString(context),
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text('cancel'.getString(context)),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                _startSimulatedReading();
-              },
-              child: Text('start'.getString(context)),
-            ),
-          ],
-        ),
+      builder: (ctx) => _buildSimulatedReadingDialog(
+        dialogContext: ctx,
+        getSpeed: () => _simulatedReadingSpeed,
+        onSpeedChanged: (value) => _simulatedReadingSpeed = value,
+        onStart: _startSimulatedReading,
       ),
     );
   }
@@ -2799,52 +2468,31 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
     showDialog(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text('select_charset'.getString(context)),
-        children: charsetOptions.map((charset) {
-          final isSelected = charset == currentCharset;
-          return SimpleDialogOption(
-            onPressed: () async {
-              Navigator.of(ctx).pop();
-              if (charset != currentCharset) {
-                book.charset = charset;
-                await appDb.bookDao.updateBook(book: book);
-                // 重新加载当前章节内容以应用新编码
-                _readNotifier.loadContentAwait(
-                  _readState.durChapterIndex,
-                  upContent: true,
-                  resetPageOffset: false,
-                );
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      AppI18n.tFormat('charset_switched_reloading', [charset]),
-                    ),
-                    duration: const Duration(seconds: 1),
-                  ),
-                );
-              }
-            },
-            child: Row(
-              children: [
-                Icon(
-                  isSelected
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
-                  size: 20,
+      builder: (ctx) => _buildCharsetSelectDialog(
+        dialogContext: ctx,
+        charsetOptions: charsetOptions,
+        currentCharset: currentCharset,
+        onSelect: (charset) async {
+          if (charset != currentCharset) {
+            book.charset = charset;
+            await appDb.bookDao.updateBook(book: book);
+            // 重新加载当前章节内容以应用新编码
+            _readNotifier.loadContentAwait(
+              _readState.durChapterIndex,
+              upContent: true,
+              resetPageOffset: false,
+            );
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  AppI18n.tFormat('charset_switched_reloading', [charset]),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  charset,
-                  style: isSelected
-                      ? const TextStyle(fontWeight: FontWeight.bold)
-                      : null,
-                ),
-              ],
-            ),
-          );
-        }).toList(),
+                duration: const Duration(seconds: 1),
+              ),
+            );
+          }
+        },
       ),
     );
   }
@@ -2930,29 +2578,25 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     ];
     showDialog(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text('image_style'.getString(context)),
-        children: List.generate(imgStyles.length, (index) {
-          return SimpleDialogOption(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              final book = _readState.book;
-              if (book == null) return;
-              book.setImageStyle(imgStyles[index]);
-              if (imgStyles[index] == Book.imgStyleSingle) {
-                // 切换图片样式single后，自动切换为覆盖模式（对应原项目 setPageAnim(0)）
-                book.setPageAnim(0);
-                ReadBookConfig.durConfig.setCurPageAnim(0);
-              }
-              _readNotifier.loadContentAwait(
-                _readState.durChapterIndex,
-                upContent: true,
-                resetPageOffset: false,
-              );
-            },
-            child: Text(styleNames[index]),
+      builder: (ctx) => _buildImageStyleDialog(
+        dialogContext: ctx,
+        imgStyles: imgStyles,
+        styleNames: styleNames,
+        onSelect: (index) {
+          final book = _readState.book;
+          if (book == null) return;
+          book.setImageStyle(imgStyles[index]);
+          if (imgStyles[index] == Book.imgStyleSingle) {
+            // 切换图片样式single后，自动切换为覆盖模式（对应原项目 setPageAnim(0)）
+            book.setPageAnim(0);
+            ReadBookConfig.durConfig.setCurPageAnim(0);
+          }
+          _readNotifier.loadContentAwait(
+            _readState.durChapterIndex,
+            upContent: true,
+            resetPageOffset: false,
           );
-        }),
+        },
       ),
     );
   }
@@ -2994,29 +2638,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     // 对应原项目 showHelp("readMenuHelp")
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('read_help'.getString(context)),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('read_help_tap_middle'.getString(context)),
-              Text('read_help_swipe_page'.getString(context)),
-              Text('read_help_long_press_text'.getString(context)),
-              Text('read_help_volume_keys'.getString(context)),
-              Text('read_help_top_title'.getString(context)),
-              Text('read_help_source_button'.getString(context)),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
-      ),
+      builder: (ctx) => _buildReadMenuHelpDialog(dialogContext: ctx),
     );
   }
 
@@ -3044,22 +2666,4 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       }
     });
   }
-}
-
-class _TextActionMenuCallback implements TextActionMenuCallback {
-  final _ReadBookActivityState _activity;
-
-  _TextActionMenuCallback(this._activity);
-
-  @override
-  String get selectedText => _activity._readViewSelectedText();
-
-  @override
-  bool onMenuItemSelected(TextAction action) {
-    _activity._onTextAction(action);
-    return true;
-  }
-
-  @override
-  void onMenuActionFinally() {}
 }

@@ -15,6 +15,8 @@ import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:file_selector/file_selector.dart';
 import 'dart:io';
 
+part 'backup_config_fragment_parts.dart';
+
 /// 备份设置页面
 class BackupConfigFragment extends ConsumerStatefulWidget {
   const BackupConfigFragment({super.key});
@@ -57,29 +59,8 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
   }
 
   /// 显示帮助（对应原项目 showHelp）
-  Future<void> _showHelp(String fileName) async {
-    try {
-      final mdText = await DefaultAssetBundle.of(
-        context,
-      ).loadString('assets/web/help/md/$fileName.md');
-      if (!mounted) return;
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text('help'.getString(context)),
-          content: SingleChildScrollView(child: Text(mdText)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text('confirm'.getString(context)),
-            ),
-          ],
-        ),
-      );
-    } catch (e) {
-      // 帮助文件不存在时忽略
-    }
-  }
+  Future<void> _showHelp(String fileName) =>
+      _showHelpImpl(state: this, fileName: fileName);
 
   /// 加载配置
   Future<void> _loadConfig() async {
@@ -232,30 +213,10 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
         // WebDav 恢复失败时弹出对话框提示，提供本地恢复选项（对应原项目 BackupConfigFragment.kt Line 330-341）
         // 原项目: alert { setTitle(R.string.restore); setMessage(...); okButton { restoreFromLocal() }; cancelButton() }
         // okButton 文案 = android.R.string.ok = "确认"
-        showDialog(
+        _showWebDavRestoreErrorDialogImpl(
           context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: Text('restore'.getString(context)),
-            content: Text(
-              AppI18n.tFormat('webdav_error_restore_from_local_arg', [e]),
-            ),
-            actions: [
-              // cancelButton（对应原项目 cancelButton()，android.R.string.cancel = "取消"）
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: Text('cancel'.getString(context)),
-              ),
-              // okButton（对应原项目 okButton()，android.R.string.ok = "确认"）
-              // 点击确认后执行 restoreFromLocal()
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(dialogContext);
-                  _restoreFromLocal();
-                },
-                child: Text('confirm'.getString(context)),
-              ),
-            ],
-          ),
+          state: this,
+          error: e,
         );
       }
     } finally {
@@ -346,108 +307,23 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
     required String hint,
     bool obscureText = false,
     required ValueChanged<String> onSave,
-  }) async {
-    final controller = TextEditingController(text: currentValue);
-    String? result;
-    try {
-      result = await showDialog<String>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(title),
-          content: TextField(
-            controller: controller,
-            obscureText: obscureText,
-            decoration: InputDecoration(hintText: hint),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text('cancel'.getString(context)),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, controller.text),
-              child: Text('confirm'.getString(context)),
-            ),
-          ],
-        ),
+  }) =>
+      _editWebDavFieldImpl(
+        state: this,
+        title: title,
+        currentValue: currentValue,
+        hint: hint,
+        obscureText: obscureText,
+        onSave: onSave,
       );
-    } finally {
-      controller.dispose();
-    }
-
-    final value = result;
-    if (value != null && mounted) {
-      setState(() {
-        onSave(value);
-      });
-      // 保存后重新初始化 WebDav 连接（对应原项目 BackupConfigFragment.kt Line 182-185）
-      try {
-        await AppWebDav().upConfig();
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppI18n.tFormat('webdav_config_update_failed_arg', [e]),
-              ),
-            ),
-          );
-        }
-      }
-    }
-  }
 
   /// 备份忽略设置（对应原项目 Line 246-258）
-  Future<void> _showBackupIgnoreDialog() async {
-    const ignoreKeys = BackupConfig.ignoreKeys;
-    final ignoreTitles = BackupConfig.ignoreTitle;
-    final checkedItems = List<bool>.generate(
-      ignoreKeys.length,
-      (index) => BackupConfig.ignoreConfig[ignoreKeys[index]] ?? false,
-    );
+  Future<void> _showBackupIgnoreDialog() =>
+      _showBackupIgnoreDialogImpl(context: context);
 
-    await showDialog<List<bool>>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: Text('restore_ignore'.getString(context)),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: List.generate(
-                ignoreKeys.length,
-                (index) => CheckboxListTile(
-                  title: Text(ignoreTitles[index]),
-                  value: checkedItems[index],
-                  onChanged: (value) {
-                    // 直接修改配置（对应原项目 Line 252）
-                    setState(() {
-                      checkedItems[index] = value ?? false;
-                      BackupConfig.ignoreConfig[ignoreKeys[index]] =
-                          value ?? false;
-                    });
-                  },
-                ),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text('cancel'.getString(context)),
-            ),
-            TextButton(
-              onPressed: () {
-                // 保存配置（对应原项目 Line 254-256）
-                BackupConfig.saveIgnoreConfig();
-                Navigator.pop(context);
-              },
-              child: Text('confirm'.getString(context)),
-            ),
-          ],
-        ),
-      ),
-    );
+  /// 供分片文件在回调中触发重建（避免在 part 中直接调用受保护的 setState）
+  void _requestRebuild() {
+    if (mounted) setState(() {});
   }
 
   @override

@@ -1,3 +1,5 @@
+library;
+
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -28,6 +30,8 @@ import 'package:legava_flutter/ui/config/check_source_config_dialog.dart'; // Ch
 import 'package:legava_flutter/models/debug.dart';
 import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // Debug
+
+part 'book_source_activity_parts.dart';
 
 /// 书源管理界面 - 对应原 Android 项目的 BookSourceActivity.kt
 class BookSourceManageScreen extends ConsumerStatefulWidget {
@@ -778,172 +782,19 @@ class _BookSourceManageScreenState
   }
 
   /// 显示书源操作菜单（对应原项目 BookSourceAdapter.showMenu Line 164-206）
+  /// 显示书源操作菜单（对应原项目 BookSourceAdapter.showMenu Line 164-206）
   void _showSourceActions(
     BuildContext context,
     BookSourcePart source,
     BookSourceManageNotifier notifier,
     BookSourceManageState state,
-  ) {
-    // 置顶/置底仅在手动排序时显示（对应原项目 Line 168-170）
-    final isDefaultSort = state.sortType == BookSourceSort.defaultSort;
-
-    showModalBottomSheet(
-      context: context,
-      // 修复：将 builder 参数命名为 sheetContext，避免遮蔽外层 context
-      // 外层 context 是 _showSourceActions 的 BuildContext 参数（State 的 context），
-      // 在 Navigator.pop(sheetContext) 关闭底部菜单后，仍需使用外层 context
-      // 调用 showDialog / Navigator.push / context.mounted 等。
-      // 若使用 builder: (context) => 会遮蔽外层 context，pop 后 sheet context
-      // 已销毁，导致后续 showDialog / Navigator.push 失败（书源无法删除/登录/搜索/调试）。
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 置顶（对应原项目 menu_top，仅在手动排序时显示）
-            if (isDefaultSort)
-              ListTile(
-                leading: const Icon(Icons.vertical_align_top),
-                title: Text('to_top'.getString(context)),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  if (state.sortAscending) {
-                    notifier.topSource([source]);
-                  } else {
-                    notifier.bottomSource([source]);
-                  }
-                },
-              ),
-            // 置底（对应原项目 menu_bottom，仅在手动排序时显示）
-            if (isDefaultSort)
-              ListTile(
-                leading: const Icon(Icons.vertical_align_bottom),
-                title: Text('to_bottom'.getString(context)),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  if (state.sortAscending) {
-                    notifier.bottomSource([source]);
-                  } else {
-                    notifier.topSource([source]);
-                  }
-                },
-              ),
-            // 登录（对应原项目 menu_login，仅在 hasLoginUrl 时显示）
-            if (source.hasLoginUrl)
-              ListTile(
-                leading: const Icon(Icons.login),
-                title: Text('login'.getString(context)),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  // 跳转到书源登录页面（对应原项目 SourceLoginActivity）
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => SourceLoginActivity(
-                        sourceKey: source.bookSourceUrl,
-                        sourceType: 'bookSource',
-                      ),
-                    ),
-                  );
-                },
-              ),
-            // 搜索（对应原项目 menu_search）
-            ListTile(
-              leading: const Icon(Icons.search),
-              title: Text('action_search'.getString(context)),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                // 跳转到搜索页面（对应原项目 SearchActivity + SearchScope）
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => SearchScreen(
-                      searchScope: SearchScope.fromBookSourcePart(
-                        source,
-                      ).toString(),
-                    ),
-                  ),
-                );
-              },
-            ),
-            // 调试
-            ListTile(
-              leading: const Icon(Icons.bug_report),
-              title: Text('debug'.getString(context)),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => BookSourceDebugScreen(
-                      bookSourceUrl: source.bookSourceUrl,
-                    ),
-                  ),
-                );
-              },
-            ),
-            // 启用/禁用发现（对应原项目 menu_enable_explore）
-            if (source.hasExploreUrl)
-              ListTile(
-                leading: Icon(
-                  source.enabledExplore ? Icons.explore_off : Icons.explore,
-                ),
-                title: Text(
-                  source.enabledExplore
-                      ? 'disable_explore'.getString(context)
-                      : 'enable_explore'.getString(context),
-                ),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  notifier.enableExploreSources(!source.enabledExplore, [
-                    source,
-                  ]);
-                },
-              ),
-            // 删除
-            ListTile(
-              leading: const Icon(Icons.delete),
-              title: Text('action_del'.getString(context)),
-              onTap: () async {
-                Navigator.pop(sheetContext);
-                // 对应原项目 BookSourceActivity.del Line 709-716
-                // alert(R.string.draw) { setMessage(R.string.sure_del + "\n" + bookSource.bookSourceName) ... }
-                final confirmed = await showDialog<bool>(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: Text('draw'.getString(context)),
-                    content: Text(
-                      AppI18n.tFormat('confirm_delete_with_name', [
-                        source.bookSourceName,
-                      ]),
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        child: Text('no'.getString(context)),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.pop(context, true),
-                        child: Text('yes'.getString(context)),
-                      ),
-                    ],
-                  ),
-                );
-
-                if (confirmed == true && context.mounted) {
-                  await notifier.deleteSources([source]);
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('deleted'.getString(context))),
-                    );
-                  }
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  ) =>
+      _showSourceActionsImpl(
+        context: context,
+        source: source,
+        notifier: notifier,
+        vmState: state,
+      );
 
   /// 显示导入书源对话框（对应原项目 showImportDialog Line 587-615）
   Future<void> _showImportDialog(BuildContext context) async {
@@ -1119,44 +970,7 @@ class _BookSourceManageScreenState
     final controller = TextEditingController(text: CheckSource.keyword);
 
     try {
-      final keyword = await showDialog<String>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text('check_book_source'.getString(context)),
-          content: TextField(
-            controller: controller,
-            decoration: InputDecoration(
-              hintText: 'input_search_keyword'.getString(context),
-              border: const OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            // 校验配置按钮（对应原项目 neutralButton(R.string.check_source_config) Line 521）
-            TextButton(
-              onPressed: () {
-                // 打开校验配置对话框（对应原项目 showDialogFragment<CheckSourceConfig>()）
-                Navigator.pop(dialogContext);
-                _showCheckSourceConfigDialog();
-              },
-              child: Text('check_config'.getString(context)),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, null),
-              child: Text('cancel'.getString(context)),
-            ),
-            TextButton(
-              onPressed: () {
-                // 保存关键词配置
-                CheckSource.keyword = controller.text;
-                CheckSource.putConfig();
-                Navigator.pop(dialogContext, controller.text);
-              },
-              child: Text('start_check'.getString(context)),
-            ),
-          ],
-        ),
-      );
-
+      final keyword = await _showCheckKeywordDialogImpl(context: context, controller: controller, state: this);
       if (keyword == null || !context.mounted) return;
 
       // 3. 设置回调监听进度（亮屏由 CheckSourceService 自行管理）
@@ -1387,42 +1201,11 @@ class _BookSourceManageScreenState
         break;
       case 'delete':
         if (selectedSources.isEmpty) return;
-        // 批量删除（带确认对话框）
-        // 对应原项目 BookSourceActivity.onClickSelectBarMainAction Line 429-433
-        // alert(titleResource = R.string.draw, messageResource = R.string.sure_del) { yesButton { ... }; noButton() }
-        final confirmed = await showDialog<bool>(
+        await _confirmBatchDeleteImpl(
           context: context,
-          builder: (context) => AlertDialog(
-            title: Text('draw'.getString(context)),
-            content: Text('del_msg'.getString(context)),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text('no'.getString(context)),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text('yes'.getString(context)),
-              ),
-            ],
-          ),
+          notifier: notifier,
+          selectedSources: selectedSources,
         );
-
-        if (confirmed == true && context.mounted) {
-          await notifier.deleteSources(selectedSources);
-          if (!context.mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppI18n.tFormat('deleted_count_sources', [
-                  selectedSources.length,
-                ]),
-              ),
-            ),
-          );
-          // 退出多选模式
-          notifier.exitMultiSelectMode();
-        }
         break;
     }
   }
@@ -1448,52 +1231,7 @@ class _BookSourceManageScreenState
 
     // 显示分组名称输入对话框（对应原项目 selectionAddToGroups）
     try {
-      final groupName = await showDialog<String>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text('add_to_group_action'.getString(context)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: controller,
-                decoration: InputDecoration(
-                  hintText: 'input_group_name_hint'.getString(context),
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-              // 显示已有分组供选择（对应原项目 editView.setFilterValues(groups.toList())）
-              if (state.groups.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                const Divider(),
-                Text('existing_groups'.getString(context)),
-                Wrap(
-                  spacing: 8,
-                  children: state.groups.map((group) {
-                    return ActionChip(
-                      label: Text(group),
-                      onPressed: () {
-                        controller.text = group;
-                      },
-                    );
-                  }).toList(),
-                ),
-              ],
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, null),
-              child: Text('cancel'.getString(context)),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, controller.text),
-              child: Text('confirm'.getString(context)),
-            ),
-          ],
-        ),
-      );
-
+      final groupName = await _showAddToGroupDialogImpl(context: context, controller: controller, vmState: state);
       if (groupName == null || groupName.isEmpty || !context.mounted) return;
 
       // 执行添加到分组操作
@@ -1530,52 +1268,7 @@ class _BookSourceManageScreenState
 
     // 显示分组名称输入对话框（对应原项目 selectionRemoveFromGroups）
     try {
-      final groupName = await showDialog<String>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text('remove_from_group'.getString(context)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: controller,
-                decoration: InputDecoration(
-                  hintText: 'input_group_name_hint'.getString(context),
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-              // 显示已有分组供选择（对应原项目 editView.setFilterValues(groups.toList())）
-              if (state.groups.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                const Divider(),
-                Text('existing_groups'.getString(context)),
-                Wrap(
-                  spacing: 8,
-                  children: state.groups.map((group) {
-                    return ActionChip(
-                      label: Text(group),
-                      onPressed: () {
-                        controller.text = group;
-                      },
-                    );
-                  }).toList(),
-                ),
-              ],
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, null),
-              child: Text('cancel'.getString(context)),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, controller.text),
-              child: Text('confirm'.getString(context)),
-            ),
-          ],
-        ),
-      );
-
+      final groupName = await _showRemoveFromGroupDialogImpl(context: context, controller: controller, vmState: state);
       if (groupName == null || groupName.isEmpty || !context.mounted) return;
 
       // 执行从分组移除操作

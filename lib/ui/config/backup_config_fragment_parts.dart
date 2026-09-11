@@ -1,0 +1,177 @@
+part of 'backup_config_fragment.dart';
+
+// 本文件为母文件的内联组件/弹窗拆分（part of），与母文件同属同一 library。
+// 原 BackupConfigFragment 中的内联 showDialog/AlertDialog/StatefulBuilder 块，
+// 抽成同一 library 的顶层私有函数 (part of)，减少母文件行数。
+// 约定：统一命名参数；跨 await 的 context 改用 state.context / state.mounted 以规避
+// use_build_context_synchronously；setState 经 state._requestRebuild() 调用；
+// TextEditingController 在 finally 中 dispose；StatefulBuilder 的局部状态内置。
+
+/// 显示帮助（对应原项目 showHelp）
+Future<void> _showHelpImpl({
+  required _BackupConfigFragmentState state,
+  required String fileName,
+}) async {
+  try {
+    final mdText = await DefaultAssetBundle.of(
+      state.context,
+    ).loadString('assets/web/help/md/$fileName.md');
+    if (!state.mounted) return;
+    showDialog(
+      context: state.context,
+      builder: (context) => AlertDialog(
+        title: Text('help'.getString(context)),
+        content: SingleChildScrollView(child: Text(mdText)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('confirm'.getString(context)),
+          ),
+        ],
+      ),
+    );
+  } catch (e) {
+    // 帮助文件不存在时忽略
+  }
+}
+
+/// WebDav 恢复失败时弹出对话框，提供本地恢复选项
+/// （对应原项目 BackupConfigFragment.kt Line 330-341 的 catch 块 alert）
+void _showWebDavRestoreErrorDialogImpl({
+  required BuildContext context,
+  required _BackupConfigFragmentState state,
+  required Object error,
+}) {
+  showDialog(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text('restore'.getString(context)),
+      content: Text(
+        AppI18n.tFormat('webdav_error_restore_from_local_arg', [error]),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: Text('cancel'.getString(context)),
+        ),
+        TextButton(
+          onPressed: () {
+            Navigator.pop(dialogContext);
+            state._restoreFromLocal();
+          },
+          child: Text('confirm'.getString(context)),
+        ),
+      ],
+    ),
+  );
+}
+
+/// 编辑单个 WebDav 字段（对应原项目 EditTextPreference）
+Future<void> _editWebDavFieldImpl({
+  required _BackupConfigFragmentState state,
+  required String title,
+  required String currentValue,
+  required String hint,
+  bool obscureText = false,
+  required ValueChanged<String> onSave,
+}) async {
+  final controller = TextEditingController(text: currentValue);
+  String? result;
+  try {
+    result = await showDialog<String>(
+      context: state.context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          obscureText: obscureText,
+          decoration: InputDecoration(hintText: hint),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text('cancel'.getString(state.context)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: Text('confirm'.getString(state.context)),
+          ),
+        ],
+      ),
+    );
+  } finally {
+    controller.dispose();
+  }
+
+  final value = result;
+  if (value != null && state.mounted) {
+    onSave(value);
+    state._requestRebuild();
+    // 保存后重新初始化 WebDav 连接（对应原项目 BackupConfigFragment.kt Line 182-185）
+    try {
+      await AppWebDav().upConfig();
+    } catch (e) {
+      if (state.mounted) {
+        ScaffoldMessenger.of(state.context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppI18n.tFormat('webdav_config_update_failed_arg', [e]),
+            ),
+          ),
+        );
+      }
+    }
+  }
+}
+
+/// 备份忽略设置（对应原项目 Line 246-258）
+Future<void> _showBackupIgnoreDialogImpl({required BuildContext context}) async {
+  const ignoreKeys = BackupConfig.ignoreKeys;
+  final ignoreTitles = BackupConfig.ignoreTitle;
+  final checkedItems = List<bool>.generate(
+    ignoreKeys.length,
+    (index) => BackupConfig.ignoreConfig[ignoreKeys[index]] ?? false,
+  );
+
+  await showDialog<List<bool>>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: Text('restore_ignore'.getString(context)),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: List.generate(
+              ignoreKeys.length,
+              (index) => CheckboxListTile(
+                title: Text(ignoreTitles[index]),
+                value: checkedItems[index],
+                onChanged: (value) {
+                  // 直接修改配置（对应原项目 Line 252）
+                  setState(() {
+                    checkedItems[index] = value ?? false;
+                    BackupConfig.ignoreConfig[ignoreKeys[index]] = value ?? false;
+                  });
+                },
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('cancel'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () {
+              // 保存配置（对应原项目 Line 254-256）
+              BackupConfig.saveIgnoreConfig();
+              Navigator.pop(context);
+            },
+            child: Text('confirm'.getString(context)),
+          ),
+        ],
+      ),
+    ),
+  );
+}

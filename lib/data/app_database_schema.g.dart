@@ -15050,7 +15050,16 @@ class $$BooksTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$BooksTable, Book>(table),
+                  BaseReferences<_$AppDatabase, $BooksTable, Book>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -15281,7 +15290,16 @@ class $$BookGroupsTableTableManager
                 bookSort: bookSort,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$BookGroupsTable, BookGroup>(table),
+                  BaseReferences<_$AppDatabase, $BookGroupsTable, BookGroup>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -15997,7 +16015,16 @@ class $$BookSourcesTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$BookSourcesTable, BookSource>(table),
+                  BaseReferences<_$AppDatabase, $BookSourcesTable, BookSource>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -16409,7 +16436,16 @@ class $$ChaptersTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$ChaptersTable, Chapter>(table),
+                  BaseReferences<_$AppDatabase, $ChaptersTable, Chapter>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -16762,7 +16798,16 @@ class $$ReplaceRulesTableTableManager
                 sortOrder: sortOrder,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$ReplaceRulesTable, ReplaceRule>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ReplaceRulesTable,
+                    ReplaceRule
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -17221,7 +17266,16 @@ class $$SearchBooksTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$SearchBooksTable, SearchBook>(table),
+                  BaseReferences<_$AppDatabase, $SearchBooksTable, SearchBook>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -17387,7 +17441,16 @@ class $$SearchKeywordsTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$SearchKeywordsTable, SearchKeyword>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $SearchKeywordsTable,
+                    SearchKeyword
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -17523,7 +17586,16 @@ class $$CookiesTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$CookiesTable, Cooky>(table),
+                  BaseReferences<_$AppDatabase, $CookiesTable, Cooky>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -18332,7 +18404,16 @@ class $$RssSourcesTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$RssSourcesTable, RssSource>(table),
+                  BaseReferences<_$AppDatabase, $RssSourcesTable, RssSource>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -18585,7 +18666,16 @@ class $$BookmarksTableTableManager
                 content: content,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$BookmarksTable, Bookmark>(table),
+                  BaseReferences<_$AppDatabase, $BookmarksTable, Bookmark>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -18917,7 +19007,16 @@ class $$RssArticlesTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$RssArticlesTable, RssArticle>(table),
+                  BaseReferences<_$AppDatabase, $RssArticlesTable, RssArticle>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -19100,7 +19199,16 @@ class $$RssReadRecordsTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$RssReadRecordsTable, RssReadRecord>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $RssReadRecordsTable,
+                    RssReadRecord
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -19413,7 +19521,16 @@ class $$RssStarsTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$RssStarsTable, RssStar>(table),
+                  BaseReferences<_$AppDatabase, $RssStarsTable, RssStar>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -19625,7 +19742,16 @@ class $$TxtTocRulesTableTableManager
                 enable: enable,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$TxtTocRulesTable, TxtTocRule>(table),
+                  BaseReferences<_$AppDatabase, $TxtTocRulesTable, TxtTocRule>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -19806,7 +19932,16 @@ class $$ReadRecordsTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$ReadRecordsTable, ReadRecord>(table),
+                  BaseReferences<_$AppDatabase, $ReadRecordsTable, ReadRecord>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -20143,7 +20278,16 @@ class $$HttpTTSTableTableManager
                 lastUpdateTime: lastUpdateTime,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$HttpTTSTable, HttpTTSData>(table),
+                  BaseReferences<_$AppDatabase, $HttpTTSTable, HttpTTSData>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -20299,7 +20443,16 @@ class $$CachesTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$CachesTable, Cache>(table),
+                  BaseReferences<_$AppDatabase, $CachesTable, Cache>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -20529,7 +20682,16 @@ class $$RuleSubsTableTableManager
                 update: update,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$RuleSubsTable, RuleSub>(table),
+                  BaseReferences<_$AppDatabase, $RuleSubsTable, RuleSub>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -20725,7 +20887,16 @@ class $$DictRulesTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$DictRulesTable, DictRule>(table),
+                  BaseReferences<_$AppDatabase, $DictRulesTable, DictRule>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -20909,7 +21080,16 @@ class $$KeyboardAssistsTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$KeyboardAssistsTable, KeyboardAssist>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $KeyboardAssistsTable,
+                    KeyboardAssist
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -21102,7 +21282,16 @@ class $$ServersTableTableManager
                 sortNumber: sortNumber,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$ServersTable, Server>(table),
+                  BaseReferences<_$AppDatabase, $ServersTable, Server>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),

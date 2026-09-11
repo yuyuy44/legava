@@ -9,22 +9,31 @@
 * **about** - 关于界面
 * **association** - 导入书源/RSS/替换规则界面
 * **book/audio** - 音频播放界面
-* **book/arrange** - 书架整理界面
+* **book/bookmark** - 书签界面
+* **book/cache** - 缓存管理界面（书架"下载"入口跳转至此）
+* **book/changecover** - 封面换源界面
+* **book/changesource** - 换源界面
+* **book/explore** - 发现界面
+* **book/group** - 分组界面
+* **book/import** - 书籍导入界面（本地/远程导入）
 * **book/info** - 书籍信息查看
+* **book/manage** - 书架整理/管理界面
+* **book/manga** - 漫画阅读界面
 * **book/read** - 书籍阅读界面
 * **book/search** - 搜索书籍界面
+* **book/searchContent** - 全文搜索界面
 * **book/source** - 书源界面
-* **book/changeCover** - 封面换源界面
-* **book/changeSource** - 换源界面
 * **book/toc** - 目录界面
-* **book/download** - 下载界面
-* **book/explore** - 发现界面
-* **book/local** - 书籍导入界面
-* **document** - 文件选择界面（对应原项目 file 模块）
+* **browser** - 浏览器 / WebView 界面
 * **config** - 配置界面
+* **dict** - 字典规则界面
+* **download** - 下载管理界面（文件下载任务，入口在"我的"页）
+* **file** - 文件管理界面
+* **font** - 字体选择界面
+* **login** - 书源登录界面
 * **main** - 主界面
-* **qrCode** - 二维码扫描界面（对应 qrcode 模块）
-* **replaceRule** - 替换净化界面（对应 replace 模块）
+* **qrcode** - 二维码扫描界面
+* **replace** - 替换净化界面
 * **rss/article** - 订阅条目界面
 * **rss/read** - 订阅阅读界面
 * **rss/source** - 订阅源界面

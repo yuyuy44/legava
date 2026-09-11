@@ -376,6 +376,22 @@ class _ReadViewState extends ConsumerState<ReadView>
     pageFactory = TextPageFactory(_readBookDataSource);
     _pageFactoryReady = true;
     upPageAnim();
+
+    // 首次进入时主动同步一次内容。
+    //
+    // 原因：内容刷新原先只依赖 ref.listen 的「状态变化」事件。若打开的是近期读过的
+    // 书，curTextChapter 在 ReadView 挂载前就已就绪，不会产生 previous→next 的
+    // 变化，listen 不触发，PageView 会一直停留在 initState 创建的空 TextPage，
+    // 表现为进入阅读页始终显示「数据加载中...」，只有翻页（durPageIndex 变化）后才
+    // 显示正文；退出再进入又会复发。
+    //
+    // 延到首帧后执行：此处位于 LayoutBuilder.builder 内，curPageWidget 尚未入树，
+    // curPageKey.currentState 仍为 null，同步调用 setContent 无效。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        upContent(resetPageOffset: true);
+      }
+    });
   }
 
   /// 更新翻页动画（对应原项目 Line 522-558）
