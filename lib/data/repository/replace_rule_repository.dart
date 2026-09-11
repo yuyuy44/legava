@@ -87,6 +87,10 @@ class ReplaceRuleRepository {
   Future<void> insert(ReplaceRule rule) =>
       _dao.insertReplaceRule(replaceRule: rule);
 
+  /// 批量新增规则（单事务）
+  Future<void> insertAll(List<ReplaceRule> rules) =>
+      _dao.insertReplaceRule(replaceRulesList: rules);
+
   /// 保存单条规则
   Future<void> save(ReplaceRule rule) =>
       _dao.updateReplaceRule(replaceRule: rule);
@@ -127,8 +131,13 @@ class ReplaceRuleRepository {
     if (rules.isEmpty) return;
     var cursor = await minOrder - rules.length;
     // 先在内存中算好 order，再一次批量写回：避免 N 次独立事务
+    //
+    // 用后置自增：起始值 minOrder-len，依次得到
+    // (minOrder-len) … (minOrder-1)，全部严格小于当前最小值，不会与既有
+    // order 撞号。原实现用前置自增，会得到 (minOrder-len+1) … (minOrder)，
+    // 末位恰好等于原最小 order，造成两条规则排序值相同。
     final updated = rules
-        .map((rule) => rule.copyWith(order: ++cursor))
+        .map((rule) => rule.copyWith(order: cursor++))
         .toList(growable: false);
     await saveAll(updated);
   }
@@ -142,7 +151,9 @@ class ReplaceRuleRepository {
   /// 多个规则批量置底（保持传入顺序）
   Future<void> moveSelectionToBottom(List<ReplaceRule> rules) async {
     if (rules.isEmpty) return;
-    var cursor = await maxOrder;
+    // 起始值取 maxOrder + 1：确保新 order 严格大于当前最大值，
+    // 否则首条会与原最大 order 撞号（原实现即如此）。
+    var cursor = await maxOrder + 1;
     final updated = rules
         .map((rule) => rule.copyWith(order: cursor++))
         .toList(growable: false);

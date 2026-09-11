@@ -227,6 +227,10 @@ class BookSourceRepository {
       _dao.deleteBookSources(sources);
 
   /// 启用 / 禁用书源
+  ///
+  /// [bookSourceUrl] 与 [bookSourcesList] **必须至少提供一个**：两者都为 null 时
+  /// 底层 DAO 既不走单条更新也不走批量更新，不会执行任何 SQL（静默 no-op），
+  /// 调用方若忽略这一点会误以为操作已生效。
   Future<void> setEnabled({
     String? bookSourceUrl,
     required bool enable,
