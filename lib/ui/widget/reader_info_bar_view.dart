@@ -223,16 +223,20 @@ class _InfoBarPainter extends CustomPainter {
     final textStrokePainter = TextPainter(
       text: textStrokeSpan,
       textDirection: TextDirection.ltr,
+      // 必须在 layout() 之前设置：layout 之后再改 textAlign 会使文本几何失效，
+      // 随后的 paint() 会抛出「geometry was not yet calculated」。
+      textAlign: textPainter.textAlign,
     );
     textStrokePainter.layout();
-    textStrokePainter.textAlign = textPainter.textAlign;
     textStrokePainter.paint(canvas, textOffset);
     canvas.restore();
-    // 再绘制填充
+    // 再绘制填充。上面修改过 textAlign，必须重新布局后再绘制，
+    // 否则 paint() 会因文本几何失效而抛异常。
+    textPainter.layout();
     textPainter.paint(canvas, textOffset);
 
     // 绘制时间文本描边+填充（对齐原项目 Line 117-122）
-    timePainter.textAlign = TextAlign.right;
+    // textAlign 已在构造时指定为 right，此处不重复赋值，避免使文本几何失效
     final timeX = size.width - insetEnd;
     final timeOffset = Offset(timeX, baseY);
     // 先绘制描边

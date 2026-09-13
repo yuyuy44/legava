@@ -214,6 +214,9 @@ dev_dependencies:
   # test/ 下直接 import 'package:test/test.dart'，需显式声明，
   # 否则 analyzer 报 depend_on_referenced_packages。
   test: ^1.25.0 # 单元测试基础库
+  # 同理：测试里直接 import 'package:fake_async/fake_async.dart'，
+  # 用于可控地推进 Timer（防抖 / 节流等时间相关用例），也需显式声明。
+  fake_async: ^1.3.3 # 虚拟时间（测试 Timer 逻辑）
   mocktail: ^1.0.2 # Mock测试库
 
   # ==================== 代码质量 ====================

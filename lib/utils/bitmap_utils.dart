@@ -6,6 +6,19 @@ import 'package:image/image.dart' as img;
 ///
 /// 提供图片转换、缩放、格式转换等功能
 class BitmapUtils {
+  /// 安全解码图片
+  ///
+  /// `image` 包对部分畸形数据（如被截断的字节流）会**抛出异常**而不是返回 null
+  /// （例如 PSD 解码器在读取文件头时会越界）。这里统一捕获，
+  /// 保证损坏或尚未解密的图片字节不会让调用方崩溃。
+  static img.Image? _decode(Uint8List imageData) {
+    try {
+      return img.decodeImage(imageData);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// 将图片数据转换为 Base64 字符串
   static String toBase64(Uint8List imageData) {
     return base64Encode(imageData);
@@ -22,7 +35,7 @@ class BitmapUtils {
 
   /// 调整图片质量
   static Uint8List adjustQuality(Uint8List imageData, int quality) {
-    final image = img.decodeImage(imageData);
+    final image = _decode(imageData);
     if (image == null) return imageData;
 
     // quality 范围 0-100
@@ -32,7 +45,7 @@ class BitmapUtils {
 
   /// 转换图片格式（JPEG -> PNG 等）
   static Uint8List convertFormat(Uint8List imageData, {bool toPng = false}) {
-    final image = img.decodeImage(imageData);
+    final image = _decode(imageData);
     if (image == null) return imageData;
 
     if (toPng) {
@@ -44,7 +57,7 @@ class BitmapUtils {
 
   /// 计算图片宽高比
   static double? getAspectRatio(Uint8List imageData) {
-    final image = img.decodeImage(imageData);
+    final image = _decode(imageData);
     if (image == null) return null;
 
     return image.width / image.height;
@@ -75,7 +88,7 @@ class BitmapUtils {
   /// - 计算 RGB 平均值
   /// - 每个通道 +3 偏移（避免过暗）
   static int? getDominantColor(Uint8List imageData) {
-    final image = img.decodeImage(imageData);
+    final image = _decode(imageData);
     if (image == null) return null;
 
     final width = image.width;

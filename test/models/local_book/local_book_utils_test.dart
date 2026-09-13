@@ -21,14 +21,14 @@ void main() {
 
   const tocPattern = r'^\s*第[一二三四五六七八九十百千0-9]+章';
 
-  Future<File> _writeTemp(String content, String ext) async {
+  Future<File> writeTemp(String content, String ext) async {
     final dir = await Directory.systemTemp.createTemp('legado_disp_');
     final file = File('${dir.path}/book.$ext');
     await file.writeAsString(content);
     return file;
   }
 
-  Book _book(String path, {String tocUrl = tocPattern}) => Book(
+  Book book0(String path, {String tocUrl = tocPattern}) => Book(
         bookUrl: path,
         originName: 'book.${path.split('.').last}',
         type: BookType.text | BookType.local,
@@ -49,14 +49,14 @@ void main() {
     });
 
     test('.txt 路由到 TextFile 且后处理正确', () async {
-      final file = await _writeTemp(
+      final file = await writeTemp(
         '序章内容。\n\n'
         '第一章 风云初起\n清风徐来，水波不兴。\n'
         '第二章 暗流涌动\n明月几时有，把酒问青天。\n'
         '第三章 决战之巅\n剑气纵横三万里。\n',
         'txt',
       );
-      final book = _book(file.path);
+      final book = book0(file.path);
 
       final chapters = await LocalBookUtils.getChapterList(book);
 
@@ -79,11 +79,11 @@ void main() {
 
     test('未知扩展名回退到默认 TXT 解析', () async {
       // .xyz 不在 switch 分支中，应走 default -> TextFile
-      final file = await _writeTemp(
+      final file = await writeTemp(
         '楔子。\n\n第一章 开端\n山雨欲来风满楼。\n第二章 转折\n风起云涌。\n',
         'xyz',
       );
-      final book = _book(file.path);
+      final book = book0(file.path);
 
       final chapters = await LocalBookUtils.getChapterList(book);
 

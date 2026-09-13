@@ -6,6 +6,8 @@
 /// - 支持选中状态变化监听
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:legava_flutter/helpers/config/theme_config.dart';
 
@@ -74,6 +76,11 @@ class _SmoothCheckBoxState extends State<SmoothCheckBox>
 
   bool _tickDrawing = false;
 
+  /// 勾选标记的延时绘制定时器。
+  /// 必须持有引用：原先使用 Future.delayed，dispose 时无法取消，
+  /// widget 销毁后定时器仍挂起，既泄漏也会导致 widget 测试失败。
+  Timer? _tickDelayTimer;
+
   @override
   void initState() {
     super.initState();
@@ -131,6 +138,7 @@ class _SmoothCheckBoxState extends State<SmoothCheckBox>
 
   @override
   void dispose() {
+    _tickDelayTimer?.cancel();
     _scaleController.dispose();
     _floorScaleController.dispose();
     super.dispose();
@@ -160,7 +168,9 @@ class _SmoothCheckBoxState extends State<SmoothCheckBox>
 
   void _startCheckedAnimation() {
     _scaleController.forward().then((_) {
-      Future.delayed(Duration(milliseconds: widget.duration), () {
+      // 用可取消的 Timer 替代 Future.delayed，使其能在 dispose 中被取消
+      _tickDelayTimer?.cancel();
+      _tickDelayTimer = Timer(Duration(milliseconds: widget.duration), () {
         if (mounted) {
           setState(() {
             _tickDrawing = true;
