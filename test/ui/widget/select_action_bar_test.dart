@@ -10,120 +10,186 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
-    // AppConfig 走 SharedPreferences，测试中用内存实现替代平台通道
     SharedPreferences.setMockInitialValues({});
     await AppConfig.instance.init();
     initTestI18n();
   });
 
-  /// 包裹成可渲染的最小应用
-  Widget buildBar({
+  Widget buildBar(SelectActionBar bar) {
+    return MaterialApp(home: Scaffold(body: bar));
+  }
+
+  SelectActionBar buildSample({
     int selectCount = 0,
-    int allCount = 0,
-    String mainActionText = '删除',
+    int allCount = 10,
     List<PopupMenuEntry<String>>? actions,
-    ValueChanged<String>? onActionSelected,
-    ValueChanged<bool>? onSelectAll,
-    VoidCallback? onRevertSelection,
-    VoidCallback? onMainAction,
+    _Recorder? recorder,
   }) {
-    return MaterialApp(
-      home: Scaffold(
-        bottomNavigationBar: SelectActionBar(
-          selectCount: selectCount,
-          allCount: allCount,
-          mainActionText: mainActionText,
-          actions: actions,
-          onActionSelected: onActionSelected,
-          callback: SelectActionBarCallback(
-            onSelectAll: onSelectAll ?? (_) {},
-            onRevertSelection: onRevertSelection ?? () {},
-            onClickSelectBarMainAction: onMainAction,
-          ),
-        ),
+    final r = recorder ?? _Recorder();
+    return SelectActionBar(
+      selectCount: selectCount,
+      allCount: allCount,
+      mainActionText: '删除',
+      actions: actions,
+      callback: SelectActionBarCallback(
+        onSelectAll: (v) => r.selectAll = v,
+        onRevertSelection: () => r.revertCount++,
+        onClickSelectBarMainAction: () => r.mainCount++,
       ),
     );
   }
 
-  group('SelectActionBar', () {
-    testWidgets('渲染主操作文案与计数', (tester) async {
-      await tester.pumpWidget(buildBar(selectCount: 3, allCount: 10));
+  group('SelectActionBar 选中态', () {
+    testWidgets('未选中时复选框未勾选', (tester) async {
+      await tester.pumpWidget(buildBar(buildSample(selectCount: 0)));
+
+      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+    });
+
+    testWidgets('全部选中时复选框勾选', (tester) async {
+      await tester
+          .pumpWidget(buildBar(buildSample(selectCount: 10, allCount: 10)));
+
+      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+    });
+
+    testWidgets('部分选中时复选框未勾选', (tester) async {
+      await tester
+          .pumpWidget(buildBar(buildSample(selectCount: 5, allCount: 10)));
+
+      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+    });
+
+    testWidgets('全选与取消全选的文案不同', (tester) async {
+      await tester.pumpWidget(buildBar(buildSample(selectCount: 0)));
+      final partial = tester.widget<Text>(
+        find.descendant(
+          of: find.byType(SelectActionBar),
+          matching: find.byType(Text),
+        ).first,
+      );
+
+      await tester
+          .pumpWidget(buildBar(buildSample(selectCount: 10, allCount: 10)));
+      final all = tester.widget<Text>(
+        find.descendant(
+          of: find.byType(SelectActionBar),
+          matching: find.byType(Text),
+        ).first,
+      );
+
+      expect(all.data, isNot(partial.data),
+          reason: '全选态应切换为「取消全选」文案');
+    });
+  });
+
+  group('SelectActionBar 未选中时禁用操作', () {
+    testWidgets('未选中时反选按钮禁用', (tester) async {
+      await tester.pumpWidget(buildBar(buildSample(selectCount: 0)));
+
+      // find.byIcon 命中的是 Icon，需上溯到 IconButton 才能取 onPressed
+      final btn = tester.widget<IconButton>(find.ancestor(
+        of: find.byIcon(Icons.swap_horiz),
+        matching: find.byType(IconButton),
+      ));
+      expect(btn.onPressed, isNull);
+    });
+
+    testWidgets('未选中时主操作按钮禁用', (tester) async {
+      await tester.pumpWidget(buildBar(buildSample(selectCount: 0)));
+
+      final btn =
+          tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+      expect(btn.onPressed, isNull, reason: '无选中项时不应允许执行批量操作');
+    });
+
+    testWidgets('未选中时更多菜单禁用', (tester) async {
+      await tester.pumpWidget(buildBar(buildSample(
+        selectCount: 0,
+        actions: const [PopupMenuItem<String>(value: 'a', child: Text('A'))],
+      )));
+
+      // PopupMenuButton 是泛型，byType 必须带类型参数
+      final menu = tester.widget<PopupMenuButton<String>>(
+        find.byType(PopupMenuButton<String>),
+      );
+      expect(menu.enabled, isFalse);
+    });
+  });
+
+  group('SelectActionBar 回调', () {
+    testWidgets('点击复选框触发全选回调', (tester) async {
+      final recorder = _Recorder();
+      await tester
+          .pumpWidget(buildBar(buildSample(selectCount: 0, recorder: recorder)));
+
+      await tester.tap(find.byType(Checkbox));
+      await tester.pump();
+
+      expect(recorder.selectAll, isTrue);
+    });
+
+    testWidgets('全选态下点击复选框触发取消全选', (tester) async {
+      final recorder = _Recorder();
+      await tester.pumpWidget(
+          buildBar(buildSample(selectCount: 10, allCount: 10, recorder: recorder)));
+
+      await tester.tap(find.byType(Checkbox));
+      await tester.pump();
+
+      expect(recorder.selectAll, isFalse);
+    });
+
+    testWidgets('选中后点击反选触发回调', (tester) async {
+      final recorder = _Recorder();
+      await tester.pumpWidget(
+          buildBar(buildSample(selectCount: 3, recorder: recorder)));
+
+      await tester.tap(find.byIcon(Icons.swap_horiz));
+      await tester.pump();
+
+      expect(recorder.revertCount, 1);
+    });
+
+    testWidgets('选中后点击主操作触发回调', (tester) async {
+      final recorder = _Recorder();
+      await tester.pumpWidget(
+          buildBar(buildSample(selectCount: 3, recorder: recorder)));
+
+      await tester.tap(find.byType(ElevatedButton));
+      await tester.pump();
+
+      expect(recorder.mainCount, 1);
+    });
+
+    testWidgets('渲染主操作文案', (tester) async {
+      await tester.pumpWidget(buildBar(buildSample(selectCount: 1)));
 
       expect(find.text('删除'), findsOneWidget);
     });
+  });
 
-    testWidgets('未全选时显示「全选」且含选中数与总数', (tester) async {
-      await tester.pumpWidget(buildBar(selectCount: 3, allCount: 10));
+  group('SelectActionBar 更多菜单', () {
+    testWidgets('未传 actions 时不显示菜单', (tester) async {
+      await tester.pumpWidget(buildBar(buildSample(selectCount: 1)));
 
-      // 计数文案形如「全选（3/10）」，由 i18n 提供并替换 %1$d / %2$d
-      final text = find
-          .byWidgetPredicate((w) => w is Text && w.data?.contains('3') == true)
-          .evaluate()
-          .map((e) => (e.widget as Text).data)
-          .join(' ');
-
-      expect(text, contains('3'));
-      expect(text, contains('10'));
+      expect(find.byIcon(Icons.more_vert), findsNothing);
     });
 
-    testWidgets('全选时切换为「取消全选」文案', (tester) async {
-      await tester.pumpWidget(buildBar(selectCount: 10, allCount: 10));
+    testWidgets('传入 actions 时显示菜单', (tester) async {
+      await tester.pumpWidget(buildBar(buildSample(
+        selectCount: 1,
+        actions: const [PopupMenuItem<String>(value: 'a', child: Text('A'))],
+      )));
 
-      final allTexts = tester
-          .widgetList<Text>(find.byType(Text))
-          .map((t) => t.data ?? '')
-          .join(' ');
-
-      // i18n 未初始化时 t() 返回 key 本身；初始化后应为译文，
-      // 两种情况都不应再出现硬编码英文 'Select all'
-      expect(allTexts, isNot(contains('Select all(')));
-      expect(allTexts, isNot(contains('Cancel select all(')));
-    });
-
-    testWidgets('点击主操作按钮触发回调', (tester) async {
-      var mainActionCalled = false;
-      await tester.pumpWidget(
-        buildBar(
-          selectCount: 1,
-          allCount: 5,
-          onMainAction: () => mainActionCalled = true,
-        ),
-      );
-
-      await tester.tap(find.text('删除'));
-      await tester.pump();
-
-      expect(mainActionCalled, isTrue);
-    });
-
-    testWidgets('未选中时主操作不可点（selectCount == 0）', (tester) async {
-      var mainActionCalled = false;
-      await tester.pumpWidget(
-        buildBar(
-          selectCount: 0,
-          allCount: 5,
-          onMainAction: () => mainActionCalled = true,
-        ),
-      );
-
-      await tester.tap(find.text('删除'));
-      await tester.pump();
-
-      expect(mainActionCalled, isFalse);
-    });
-
-    testWidgets('传入 actions 时渲染菜单按钮', (tester) async {
-      await tester.pumpWidget(
-        buildBar(
-          selectCount: 1,
-          allCount: 5,
-          actions: const [
-            PopupMenuItem<String>(value: 'top', child: Text('置顶')),
-          ],
-        ),
-      );
-
-      expect(find.byType(PopupMenuButton<String>), findsOneWidget);
+      expect(find.byIcon(Icons.more_vert), findsOneWidget);
     });
   });
+}
+
+/// 记录回调的测试用实现
+class _Recorder {
+  bool? selectAll;
+  int revertCount = 0;
+  int mainCount = 0;
 }
