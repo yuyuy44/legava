@@ -2363,6 +2363,7 @@
   "task_status_not_resumable": "Task status does not allow resume",
   "temp_book": "Temporary book",
   "test": "Test",
+  "test_result": "Test result",
   "test_rule": "Test rule",
   "test_text_can_not_be_empty": "Test text cannot be empty",
   "text": "Text",

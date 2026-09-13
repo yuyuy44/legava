@@ -2363,6 +2363,7 @@
   "task_status_not_resumable": "Trạng thái tác vụ không cho phép tiếp tục",
   "temp_book": "Sách tạm thời",
   "test": "Kiểm tra",
+  "test_result": "Test result",
   "test_rule": "Test rule",
   "test_text_can_not_be_empty": "Văn bản kiểm tra không được trống",
   "text": "Văn bản",

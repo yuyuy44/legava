@@ -276,7 +276,7 @@ Future<void> _showWebFileDownloadAlertImpl({
   final webFiles = state.ref.read(bookInfoProvider).webFiles;
   if (webFiles.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Unexpected webFileData')),
+      SnackBar(content: Text('unknown_error'.getString(context))),
     );
     return;
   }

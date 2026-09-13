@@ -24,9 +24,10 @@ import 'dart:async';
 
 import 'package:code_forge/code_forge.dart';
 import 'package:flutter/material.dart';
-import 'package:re_highlight/languages/dart.dart';
 import 'package:re_highlight/styles/atom-one-light.dart';
 import 'package:re_highlight/styles/vs2015.dart';
+
+import 'lang_legado.dart';
 
 /// 代码视图组件
 ///
@@ -376,7 +377,7 @@ class _CodeViewState extends State<CodeView> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return CodeForge(
       controller: _controller,
-      language: langDart, // 使用 Dart 语言（支持 JS/JSON 语法）
+      language: langLegado, // Legado 规则 + Dart(JS/JSON) 语法
       editorTheme: isDark ? vs2015Theme : atomOneLightTheme,
       readOnly: widget.disableEdit,
       scrollbarDecoration: widget.scrollbarDecoration,

@@ -2363,6 +2363,7 @@
   "task_status_not_resumable": "任务状态不允许恢复",
   "temp_book": "临时书籍",
   "test": "测试",
+  "test_result": "测试结果",
   "test_rule": "测试规则",
   "test_text_can_not_be_empty": "测试文本不能为空",
   "text": "文字",

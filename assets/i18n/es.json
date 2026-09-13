@@ -2363,6 +2363,7 @@
   "task_status_not_resumable": "El estado de la tarea no permite reanudar",
   "temp_book": "Libro temporal",
   "test": "测试",
+  "test_result": "Test result",
   "test_rule": "Test rule",
   "test_text_can_not_be_empty": "El texto de prueba no puede estar vacío",
   "text": "Texto",

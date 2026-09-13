@@ -476,7 +476,7 @@ void _showTestResultDialogImpl({
   showDialog(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('result'),
+      title: Text('test_result'.getString(ctx)),
       content: SelectableText(result),
       actions: [
         TextButton(
