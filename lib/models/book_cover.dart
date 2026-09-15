@@ -464,6 +464,19 @@ class BookCover {
   /// - `ImageFiltered` 应用 `ImageFilter.blur(sigma=25)` 高斯模糊
   ///   （对应原项目 BlurTransformation(25)）
   /// - `RepaintBoundary` 隔离重绘范围，避免父级 rebuild 时重复计算
+  /// 模糊半径，对齐原项目 `BlurTransformation(25)`
+  ///
+  /// 原项目链路：BlurTransformation(25) → Bitmap.stackBlur(25) →
+  /// `Toolkit.blur(bitmap, radius = 25)`（RenderScript 语义，radius 取值 0..25）。
+  static const double _blurRadius = 25.0;
+
+  /// 高斯标准差，由 [_blurRadius] 换算而来
+  ///
+  /// RenderScript 的 radius 表示模糊「半径」，内部按 `sigma = radius / 3`
+  /// 生成高斯核；而 Flutter 的 `ImageFilter.blur` 参数是标准差 sigma。
+  /// 二者不是同一个量，不能把 radius 直接当作 sigma 传入。
+  static const double _blurSigma = _blurRadius / 3;
+
   static Widget _buildBlurWidget(
     ImageProvider imageProvider, {
     double? width,
@@ -488,18 +501,21 @@ class BookCover {
     );
 
     // 应用模糊效果（对应原项目 BlurTransformation(25)）
-    // 原项目使用 RenderScript Toolkit.blur(bitmap, radius=25)
-    // RenderScript ScriptIntrinsicBlur.setRadius(radius) 的 radius 即高斯模糊 sigma
-    // 范围 0..25, 故 sigma=25 与原项目一致
-    // tileMode: TileMode.clamp 对齐 RenderScript 的边缘重复模式，
-    // 确保图片边缘的模糊效果自然，不会出现透明边缘
+    //
+    // 原项目对位图做 Toolkit.blur(radius=25)（RenderScript 语义，radius 为
+    // 模糊半径）；Flutter 的 ImageFilter.blur 取高斯标准差 sigma。
+    // 两者不同名：此前直接传 sigma=25 使模糊强度约为原项目的 3 倍，
+    // 背景糊到看不出封面内容，故按 sigma = radius / 3 换算（见 _blurSigma）。
+    // tileMode: TileMode.clamp 确保边缘模糊自然，不出现透明边。
+    // 注意：给 child 确定尺寸。ImageFiltered 不向 child 传递紧约束，
+    // 若 child 尺寸解析为 0，模糊结果会被裁剪成空（背景完全不可见）。
     final blurredImage = ImageFiltered(
       imageFilter: ui.ImageFilter.blur(
-        sigmaX: 25,
-        sigmaY: 25,
+        sigmaX: _blurSigma,
+        sigmaY: _blurSigma,
         tileMode: TileMode.clamp,
       ),
-      child: imageWidget,
+      child: SizedBox.expand(child: imageWidget),
     );
 
     // 外层裁剪（对齐原项目 ImageView 边界 + Glide CenterCrop 的硬边界效果）

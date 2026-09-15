@@ -531,6 +531,19 @@ abstract class HorizontalPageDelegate extends PageDelegate {
           // 对应原项目 Line 56-58: onAnimStart(defaultAnimationSpeed)
           // 原项目 UP 时直接启动动画，不检查 isMoved
           // 因为即使没有移动，也需要执行回弹/停止动画
+          //
+          // 边界修复（首页继续前翻 / 末页继续后翻）：
+          // _onScroll 在 !hasPrev() / !hasNext() 时会提前 return，setDirection 未被
+          // 调用，mDirection 仍是 none。若此时照常 onAnimStart，会以 none 方向启动
+          // 一次约整屏宽的动画；而子类 onDraw 在 none 下虽不绘制页面内容，却会先
+          // 绘制整屏不透明背景，视觉上就是"闪一下背景色"的抖动。
+          // 原项目 onDraw 在 NONE 时两个分支都不进、且无背景绘制，故无此现象。
+          if (mDirection == PageDirection.none) {
+            isMoved = false;
+            isRunning = false;
+            isStarted = false;
+            return;
+          }
           onAnimStart(300);
           break;
       }

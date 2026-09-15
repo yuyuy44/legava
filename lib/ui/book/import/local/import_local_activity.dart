@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
@@ -13,6 +14,7 @@ import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/ui/book/read/open_read_book.dart';
 import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/archive_utils.dart';
+import 'package:legava_flutter/ui/widget/book_file_drop_target.dart'; // 外部文件拖入
 
 /// 路径栈条目 - 用于目录导航时保存上下文
 class _PathEntry {
@@ -130,20 +132,31 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('import_local_book'.getString(context)),
-        actions: _buildMenuActions(),
-        bottom: _rootPath != null ? _buildPathBar() : null,
+    // 支持从外部（文件管理器 / 其他 App）拖入文件导入，桌面与移动端均可用。
+    // 与书架页共用 BookFileDropTarget，保证两处拖放行为一致。
+    return BookFileDropTarget(
+      // 导入完成后重载当前目录，使新导入的文件立即可见
+      // （修复：此前拖入成功后列表不刷新）
+      onImported: (_) async {
+        if (_currentDirPath.isNotEmpty) {
+          await _loadDirectory(_currentDirPath);
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('import_local_book'.getString(context)),
+          actions: _buildMenuActions(),
+          bottom: _rootPath != null ? _buildPathBar() : null,
+        ),
+        body: _isImporting
+            ? _buildImportingView()
+            : _isEmpty
+                ? _buildEmptyView()
+                : _buildFileListView(),
+        bottomNavigationBar: _isEmpty || _isImporting
+            ? null
+            : _buildSelectActionBar(),
       ),
-      body: _isImporting
-          ? _buildImportingView()
-          : _isEmpty
-          ? _buildEmptyView()
-          : _buildFileListView(),
-      bottomNavigationBar: _isEmpty || _isImporting
-          ? null
-          : _buildSelectActionBar(),
     );
   }
 

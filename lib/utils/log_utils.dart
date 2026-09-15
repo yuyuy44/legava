@@ -16,7 +16,11 @@ import '../helpers/config/app_config.dart';
 /// 4. 自动清理 7 天前日志
 /// 5. 记录设备信息
 class LogUtils {
-  static const String _defaultTag = 'Legado';
+  /// 默认日志标签 —— 使用本应用名称 `legava`
+  ///
+  /// developer.log 的 name 会作为日志前缀输出（形如 `[legava] xxx`）。
+  /// 此前沿用原项目的 'Legado'，与本应用不符，故更正。
+  static const String _defaultTag = 'legava';
 
   /// 时间格式（对应原项目 TIME_PATTERN）
   static const String timePattern = 'yy-MM-dd HH:mm:ss.SSS';

@@ -786,6 +786,7 @@
   "downloading": "đang tải xuống",
   "drag_sort_failed_arg": "Drag sort failed: %s",
   "draw": "Cảnh báo",
+  "drop_file_to_import": "Thả để nhập sách",
   "dur_pos": "Vị trí hiện tại：",
   "duration_days_format": "%d ngày",
   "duration_hours_format": "%d giờ",

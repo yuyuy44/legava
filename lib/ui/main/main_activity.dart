@@ -38,6 +38,7 @@ import 'package:legava_flutter/ui/association/on_line_import_view_model.dart';
 import 'package:legava_flutter/ui/widget/dialog/text_dialog.dart';
 import 'main_view_model.dart';
 import 'bookshelf/base_bookshelf_fragment.dart';
+import 'package:legava_flutter/ui/widget/book_file_drop_target.dart'; // 拖放导入
 import 'explore/explore_page.dart';
 import 'rss/rss_page.dart';
 import 'my/my_page.dart';
@@ -371,7 +372,11 @@ class _MainActivityState extends ConsumerState<MainActivity>
   ///
   /// 注意：不能使用 const 构造，因为 BookshelfPageWidget 需要传入 GlobalKey
   List<Widget> get _visiblePages {
-    final pages = <Widget>[BookshelfPageWidget(key: _bookshelfKey)];
+    // 书架页支持从外部（文件管理器 / 其他 App）拖入书籍文件导入，
+    // 与本地导入页共用 BookFileDropTarget，拖放行为完全一致。
+    final pages = <Widget>[
+      BookFileDropTarget(child: BookshelfPageWidget(key: _bookshelfKey)),
+    ];
     if (AppConfig.instance.showDiscovery) {
       pages.add(const ExplorePage());
     }

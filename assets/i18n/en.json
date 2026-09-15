@@ -786,6 +786,7 @@
   "downloading": "downloading",
   "drag_sort_failed_arg": "Drag sort failed: %s",
   "draw": "Warning",
+  "drop_file_to_import": "Drop to import book",
   "dur_pos": "Current location：",
   "duration_days_format": "%dd",
   "duration_hours_format": "%dh",

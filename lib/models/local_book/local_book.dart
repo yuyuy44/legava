@@ -500,10 +500,38 @@ class LocalBookUtils {
         await appDb.bookDao.insertBook(book: book);
       }
 
+      // 11. 加载目录并填充「最新章节」
+      // 注意：upBookInfo 只解析封面/简介等元信息，不涉及章节列表，
+      // 若不在此处加载目录，书架上该书的最新章节会一直为空，
+      // 必须打开书籍详情后才会显示。
+      book = await _refreshLatestChapter(book);
+
       return book;
     } catch (e) {
       AppLog().put('ImportFile Error', error: e);
       rethrow;
+    }
+  }
+
+  /// 加载目录并用最后一章填充「最新章节」，返回更新后的书籍
+  ///
+  /// [upBookInfo] 不解析章节列表，故导入后需单独加载一次目录，
+  /// 使书架能直接显示最新章节，而不必等用户打开书籍。
+  ///
+  /// 目录加载失败不应影响导入结果，因此捕获异常后原样返回。
+  static Future<Book> _refreshLatestChapter(Book book) async {
+    try {
+      final chapters = await getChapterList(book);
+      if (chapters.isEmpty) return book;
+
+      final updated = book.copyWith(
+        latestChapterTitle: chapters.last.title,
+        totalChapterNum: chapters.length,
+      );
+      await appDb.bookDao.updateBook(book: updated);
+      return updated;
+    } catch (e) {
+      return book;
     }
   }
 

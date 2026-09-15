@@ -786,6 +786,7 @@
   "downloading": "下载中",
   "drag_sort_failed_arg": "Drag sort failed: %s",
   "draw": "Warning",
+  "drop_file_to_import": "ドロップしてインポート",
   "dur_pos": "Current location：",
   "duration_days_format": "%d日",
   "duration_hours_format": "%d時間",

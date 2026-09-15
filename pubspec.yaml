@@ -177,33 +177,7 @@ dependencies:
 
   # ==================== 远程同步 ====================
   webdav_client_plus: ^2.0.0 # WebDAV客户端（流式上传/下载、进度回调、ACL/Locking 等完整协议支持）
-
-# ==================== 已评估并移除的依赖（勿重复引入）====================
-#
-# 以下依赖此前在 dependencies 中声明但零引用，经逐项核对**功能已被现有实现覆盖
-# 或项目并不需要**后移除。若要重新引入，请先确认下面的前提已不成立。
-#
-# shimmer                  全仓库 0 处使用（骨架屏未落地且无替代实现）。属纯 UX 增强、
-#                          非功能必需，且无明确排期；收尾阶段不引入无法视觉验证的 UI
-#                          改动。若后续确要为书架/发现页接入骨架屏，重新引入即可。
-# cupertino_icons          全仓库 0 处 CupertinoIcons，图标统一使用 Material Icons。
-# dio_cookie_manager       已由自定义拦截器替代（helpers/http/http_cookie_interceptor.dart）。
-#                          原因见 http_helper.dart：该包在 onResponse 中调用
-#                          saveFromResponse，遇到 Expires=session 这类非法日期会抛
-#                          HttpException，中断整个响应链。cookie_jar 仍在直接使用。
-# rss_dart                 RSS 解析为 models/rss/ 下基于 xml 的自研实现（388 行）。
-#                          该库按固定结构解析，无法支持 rss_parser_by_rule.dart 所需的
-#                          「书源规则驱动」解析模式。
-# uuid                     业务代码无生成 UUID 的需求；js_extensions 中的自研 uuid()
-#                          仅用于向 JS 书源暴露 API（对齐原项目 JsExtensions）。
-# just_audio_background    后台播放已采用 audio_service + audio_session（59 处引用），
-#                          与 just_audio_background 是互斥的两套方案。
-# timezone                 全仓库无 zonedSchedule / TZDateTime，即无定时通知需求。
-# flutter_slidable         滑动操作由 Flutter 内置 Dismissible 实现（28 处）。
-# flutter_multi_select_items 多选由内置 Checkbox（114 处）+ 自研 MultiSelect 实现。
-# flutter_context_menu     长按菜单由内置 showMenu 实现。
-# =========================================================================
-
+  super_drag_and_drop: 0.10.0-dev.2
 dependency_overrides:
   xml: ^7.0.1 # 强制升级 xml 至 7.x，获取 XPath 3.1 支持（epub_plus 声明 ^6.4.0，实际用到的 API 在 7.x 全部兼容）
 

@@ -17,6 +17,7 @@ import 'package:legava_flutter/ui/login/source_login_activity.dart';
 import 'package:legava_flutter/utils/app_i18n.dart';
 import 'package:legava_flutter/utils/color_utils.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/ui/widget/skeleton.dart'; // 骨架屏（加载占位）
 import 'explore_view_model.dart';
 
 /// 发现页面
@@ -180,15 +181,16 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
         ],
       ),
       body: state.sources.isEmpty
-          ? Center(
-              child: state.isLoading
-                  ? const CircularProgressIndicator()
-                  // 对应原项目: tvEmptyMsg.isGone = it.isNotEmpty() || searchView.query.isNotEmpty()
-                  // 仅在无搜索关键字且列表为空时显示空提示
-                  : (state.searchKey == null || state.searchKey!.isEmpty)
+          ? (state.isLoading
+              // 加载中：用骨架屏预示列表布局（替代原来的转圈指示）
+              ? const SkeletonList()
+              // 对应原项目: tvEmptyMsg.isGone = it.isNotEmpty() || searchView.query.isNotEmpty()
+              // 仅在无搜索关键字且列表为空时显示空提示
+              : Center(
+                  child: (state.searchKey == null || state.searchKey!.isEmpty)
                       ? Text('no_explore_source'.getString(context))
                       : const SizedBox.shrink(),
-            )
+                ))
           : ListView.builder(
               controller: _scrollController,
               itemCount: state.sources.length,

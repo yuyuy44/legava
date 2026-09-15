@@ -786,6 +786,7 @@
   "downloading": "下載中",
   "drag_sort_failed_arg": "拖拽排序失敗: %s",
   "draw": "提醒",
+  "drop_file_to_import": "鬆開即可匯入書籍",
   "dur_pos": "當前位置：",
   "duration_days_format": "%d天",
   "duration_hours_format": "%d小時",

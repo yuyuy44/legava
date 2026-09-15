@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:legava_flutter/data/entities/book_chapter.dart';
 import 'package:legava_flutter/data/entities/replace_rule.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart';
 
 /// 章节列表项 - 对应原 Android 项目的 item_chapter_list.xml
 class ChapterListAdapter extends StatelessWidget {
@@ -11,6 +9,19 @@ class ChapterListAdapter extends StatelessWidget {
   final bool hasCache;
   final List<ReplaceRule>? titleReplaceRules;
   final bool useReplace;
+
+  /// 目录是否显示字数
+  ///
+  /// 由调用方统一读取 AppConfig 后传入。原实现在 build 内直接读
+  /// `AppConfig.instance.tocCountWords`（即 prefs.getBool）：滚动时每帧要构建
+  /// 十余个 item，等于每帧十余次 prefs 读取，是长目录滚动掉帧的主因。
+  final bool tocCountWords;
+
+  /// 当前章节的强调色
+  ///
+  /// 同样由调用方统一读取：[ThemeConfig.getAccentColor] 内部需读 3 次 prefs，
+  /// 放在 build 内会让每个 item 都重复读取。
+  final Color accentColor;
 
   /// 预计算的显示标题（对应原项目 ChapterListAdapter.displayTitleMap）
   final String? displayTitle;
@@ -22,6 +33,8 @@ class ChapterListAdapter extends StatelessWidget {
     required this.chapter,
     required this.isCurrentChapter,
     required this.hasCache,
+    required this.tocCountWords,
+    required this.accentColor,
     this.titleReplaceRules,
     this.useReplace = true,
     this.displayTitle,
@@ -35,7 +48,7 @@ class ChapterListAdapter extends StatelessWidget {
     final theme = Theme.of(context);
     final isVipLocked = chapter.isVip && !chapter.isPay;
     final showWordCount =
-        AppConfig.instance.tocCountWords &&
+        tocCountWords &&
         chapter.wordCount != null &&
         chapter.wordCount!.isNotEmpty &&
         !chapter.isVolume;
@@ -97,9 +110,7 @@ class ChapterListAdapter extends StatelessWidget {
                           : FontWeight.normal,
                       // 对应原项目 ChapterListAdapter.kt:132
                       // tvChapterName.setTextColor(context.accentColor)
-                      color: isCurrentChapter
-                          ? Color(ThemeConfig.getAccentColor())
-                          : null,
+                      color: isCurrentChapter ? accentColor : null,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -152,7 +163,7 @@ class ChapterListAdapter extends StatelessWidget {
                   size: 24,
                   // 对应原项目 ChapterListAdapter.kt:194-197
                   // ivChecked 保留原 tint (accentColor)
-                  color: Color(ThemeConfig.getAccentColor()),
+                  color: accentColor,
                 ),
               )
             else if (!hasCache)

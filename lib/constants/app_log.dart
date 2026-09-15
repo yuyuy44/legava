@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter/material.dart'; // Text, Alignment
 import 'package:toastification/toastification.dart'; // Toast提示（全平台）
 import '../helpers/config/app_config.dart'; // AppConfig配置
+import '../utils/log_utils.dart'; // LogUtils（文件日志持久化）
 
 /// 日志条目
 class LogEntry {
@@ -44,7 +45,7 @@ class AppLog {
   /// 对应原项目: AppLog.put() L17-35
   ///
   /// 原项目行为：
-  /// 1. 调用 `LogUtils.d` 持久化到磁盘文件（Flutter 端未实现文件持久化，仅保留内存列表）
+  /// 1. 调用 `LogUtils.d` 持久化到磁盘文件（受 AppConfig.recordLog 开关控制）
   /// 2. 在 `BuildConfig.DEBUG` 模式下调用 `Log.e` 输出到控制台（仅 DEBUG 模式）
   /// 3. 不输出堆栈信息（堆栈信息只在 `putNotSave` 中通过 `Log.e` 输出）
   ///
@@ -84,15 +85,14 @@ class AppLog {
     );
     _logs.insert(0, entry);
 
-    // 对应原项目 BuildConfig.DEBUG 下的 Log.e 输出
-    // 仅在 DEBUG 模式下输出到控制台，避免 release 模式下产生噪声
-    if (kDebugMode) {
-      if (error == null) {
-        debugPrint('[AppLog] $message');
-      } else {
-        debugPrint('[AppLog] $message\n$error');
-      }
-    }
+    // 持久化到磁盘并输出控制台（对应原项目 AppLog.put 调用 LogUtils.d）。
+    // LogUtils 已实现按天建文件、7 天自动清理；是否真正落盘由
+    // AppConfig.recordLog 决定（见 LogUtils._fileLogEnabled）。
+    //
+    // 注意：此处**不要**再额外 debugPrint —— LogUtils.d 内部已通过
+    // developer.log 输出过一次，否则同一条日志会在控制台出现两遍
+    // （[AppLog] 与 [Legado] 各一份）。
+    LogUtils.d(error == null ? message : '$message\n$error');
   }
 
   /// 记录日志（不保存到持久化存储）
@@ -100,7 +100,7 @@ class AppLog {
   /// 对应原项目: AppLog.putNotSave() L38-51
   ///
   /// 与 [put] 的关键区别（对齐原项目）：
-  /// - [put] 调用 `LogUtils.d` 持久化日志到磁盘（Flutter 用 print 模拟）
+  /// - [put] 调用 `LogUtils.d` 持久化日志到磁盘
   /// - [putNotSave] **不**调用 `LogUtils.d`，仅保留内存列表和 DEBUG 输出
   ///
   /// [message] 日志消息

@@ -7,8 +7,10 @@ list(APPEND FLUTTER_PLUGIN_LIST
   flutter_js
   flutter_localization
   gtk
+  irondash_engine_context
   media_kit_video
   open_file_linux
+  super_native_extensions
   url_launcher_linux
 )
 
