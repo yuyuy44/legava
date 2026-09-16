@@ -222,12 +222,19 @@ class ConcurrentRateLimiter {
   }
 }
 
-/// 简单的锁工具函数 - 模拟 Kotlin 的 synchronized
+/// 模拟 Kotlin 的 synchronized —— 占位实现
 ///
-/// Dart 是单线程的，但在 isolate 之间需要同步
-/// 这里使用简单的互斥锁实现
+/// **注意：本函数并不加锁**，只是直接执行 [block]。
+///
+/// 这在当前用法下是安全的，因为：
+/// 1. 本项目运行在单个 isolate 内，事件循环串行执行；
+/// 2. [block] 的类型是同步的 `T Function()`，其中不含 `await`，
+///    因此执行期间不会被其它任务打断；
+/// 3. 现有三处调用（_concurrentRecordMap 读写、_calculateWaitTime、
+///    frequency 自减）都是纯同步操作。
+///
+/// **若将来需要在临界区内 `await`，必须改用真正的异步锁**
+/// （如 `synchronized` 包的 `Lock`），否则会产生 check-then-act 竞态。
 T lock<T>(Object lockObject, T Function() block) {
-  // 在单线程环境下，直接执行
-  // 如果需要真正的并发控制，应使用 Isolate 或 Compute
   return block();
 }

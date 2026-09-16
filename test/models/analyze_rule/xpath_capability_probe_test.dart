@@ -24,7 +24,9 @@ void main() {
     test('text() 取文本节点 —— 应正常（XmlText 是 XmlNode）', () {
       final r = doc.xpath('//title/text()');
       expect(r.length, 2);
-      expect(r.first.innerText, '第一本');
+      // XmlText extends XmlData，文本内容在其 value 字段。
+      // 注意：不要用 innerText（它取的是"后代文本"，对文本节点返回空串）。
+      expect((r.first as XmlText).value, '第一本');
     });
 
     test('@属性取值 —— 应正常（XmlAttribute 是 XmlNode）', () {

@@ -4,12 +4,12 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   file_selector_linux
-  flutter_js
   flutter_localization
   gtk
   irondash_engine_context
   media_kit_video
   open_file_linux
+  quickjs_engine
   super_native_extensions
   url_launcher_linux
 )

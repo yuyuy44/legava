@@ -8,7 +8,7 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter_js/flutter_js.dart'; // JavascriptRuntime
+import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
 import '../models/analyze_rule/query_ttf.dart';
 import './js_extensions.dart';
 

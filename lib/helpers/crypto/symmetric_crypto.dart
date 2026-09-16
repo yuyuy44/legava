@@ -21,11 +21,20 @@ class SymmetricCrypto {
   final String algorithm;
   final Uint8List? key;
 
+  /// 初始化向量（可选）
+  ///
+  /// 对齐原项目 `JsEncodeUtils.createSymmetricCrypto(transformation, key, iv)`：
+  /// 原项目在 iv 非空时调用 `setIv(iv)`，否则不设置（交由 Hutool/JCE 决定）。
+  /// 此处同样：传入则使用；未传入（null）时沿用全零 IV，
+  /// 以保证既有调用（目前为 ECB，不使用 IV）行为不变。
+  final Uint8List? iv;
+
   /// 构造函数
   ///
   /// [algorithm] 算法名称，如 "AES/ECB/PKCS7"
   /// [key] 密钥字节数组
-  SymmetricCrypto(this.algorithm, this.key);
+  /// [iv] 初始化向量，CBC/CFB/OFB 模式使用；ECB 忽略
+  SymmetricCrypto(this.algorithm, this.key, [this.iv]);
 
   /// 加密数据（字节数组）
   Uint8List encryptBytes(Uint8List data) {
@@ -176,30 +185,20 @@ class SymmetricCrypto {
       return KeyParameter(key!);
     }
 
-    // CBC 模式（需要IV）
-    if (mode == 'CBC') {
-      // 注意：此处沿用全零 IV 是**刻意保持现状**，不要轻易改为随机 IV。
+    // CBC/CFB/OFB 模式（需要IV）—— 三者的参数构造完全相同，合并处理
+    if (mode == 'CBC' || mode == 'CFB' || mode == 'OFB') {
+      // 优先使用外部传入的 IV（对齐原项目 setIv）；
+      // 未提供时沿用全零，以保证既有调用行为不变。
       //
-      // 原项目基于 Hutool 的 SymmetricCrypto(algorithm, key)（未传 IV），
+      // 注：原项目基于 Hutool 的 SymmetricCrypto(algorithm, key)（未传 IV）时，
       // 其 AES 分支在 iv==null 时不设置 IvParameterSpec，实际交由 JCE 处理，
-      // 行为与此处并不完全等价，尚未实测比对。
-      // 另：本类当前仅被 base_source.dart 以 'AES/ECB/PKCS7' 调用，
-      // ECB 不使用 IV，即该分支目前并不会被触发。
-      // 若将来要支持带 IV 的模式，应先用原项目的真实数据做加解密互通验证。
-      final iv = Uint8List(ivLength);
-      return ParametersWithIV(KeyParameter(key!), iv);
-    }
-
-    // CFB 模式
-    if (mode == 'CFB') {
-      final iv = Uint8List(ivLength);
-      return ParametersWithIV(KeyParameter(key!), iv);
-    }
-
-    // OFB 模式
-    if (mode == 'OFB') {
-      final iv = Uint8List(ivLength);
-      return ParametersWithIV(KeyParameter(key!), iv);
+      // 与"全零"并不等价。但本类当前仅被 base_source.dart 以
+      // 'AES/ECB/PKCS7' 调用（ECB 不使用 IV），该分支尚未被触发，
+      // 故保持现状；若将来启用带 IV 的模式，应先用真实数据做互通验证。
+      final ivBytes = (iv != null && iv!.length >= ivLength)
+          ? Uint8List.fromList(iv!.sublist(0, ivLength))
+          : Uint8List(ivLength);
+      return ParametersWithIV(KeyParameter(key!), ivBytes);
     }
 
     // 不支持的模式
@@ -343,9 +342,13 @@ class SymmetricCrypto {
       ivLength = 16;
     }
 
-    final iv = Uint8List(ivLength);
+    // 优先使用外部传入的 IV（对齐原项目 setIv）；
+    // 未提供时沿用全零，以保证既有调用（ECB）行为不变。
+    final ivBytes = (iv != null && iv!.length >= ivLength)
+        ? Uint8List.fromList(iv!.sublist(0, ivLength))
+        : Uint8List(ivLength);
     return PaddedBlockCipherParameters(
-      ParametersWithIV(KeyParameter(key!), iv),
+      ParametersWithIV(KeyParameter(key!), ivBytes),
       null,
     );
   }

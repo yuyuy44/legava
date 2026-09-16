@@ -16,6 +16,8 @@ import 'package:crypto/crypto.dart' as crypto_lib;
 import 'package:encrypter_plus/encrypter_plus.dart' as encrypt_lib;
 // AsymmetricCrypto
 import 'crypto/sign.dart' as crypto_sign; // Sign
+// 对称加密统一委托给 helpers/crypto/symmetric_crypto.dart（原项目只有一个实现类）
+import 'crypto/symmetric_crypto.dart' as crypto_sym;
 
 /// JS 加解密工具类
 ///
@@ -207,29 +209,43 @@ class SymmetricCrypto {
 
   SymmetricCrypto(this.transformation, this.key, [this.iv]);
 
+  /// 底层实现：统一委托给 helpers/crypto/symmetric_crypto.dart
+  ///
+  /// 原项目只有 `SymmetricCryptoAndroid` 一个对称加密实现，供 BaseSource 与
+  /// JsEncodeUtils 共用。此处不再维护第二份加解密逻辑，避免两份实现行为分歧
+  /// （原实现还存在 iv 未透传、仅支持 AES 等问题）。
+  crypto_sym.SymmetricCrypto get _impl => crypto_sym.SymmetricCrypto(
+        _normalizeTransformation(transformation),
+        _toUint8List(key),
+        iv == null ? null : _toUint8List(iv),
+      );
+
+  /// 归一化 transformation：Java 风格填充名 -> pointycastle 名称
+  ///
+  /// 调用方常写 "AES/CBC/PKCS7Padding"（Java 习惯），而底层
+  /// PaddedBlockCipher 需要 "AES/CBC/PKCS7"。
+  /// PKCS5Padding 与 PKCS7 在 AES 下等价，统一映射为 PKCS7。
+  static String _normalizeTransformation(String t) {
+    final parts = t.split('/');
+    if (parts.length < 2) {
+      throw ArgumentError('Invalid transformation format: $t');
+    }
+    final algo = parts[0];
+    final mode = parts[1].toUpperCase();
+    var padding = parts.length > 2 ? parts[2] : 'PKCS7';
+    final p = padding.toUpperCase();
+    if (p.contains('PKCS7') || p.contains('PKCS5')) {
+      padding = 'PKCS7';
+    }
+    return '$algo/$mode/$padding';
+  }
+
   /// 解密为字节数组
   Uint8List decrypt(dynamic data) {
     final dataBytes = _decodeData(data);
 
     try {
-      // 解析 transformation (例如: "AES/CBC/PKCS7Padding")
-      final parts = transformation.split('/');
-      if (parts.length < 3) {
-        throw ArgumentError('Invalid transformation format: $transformation');
-      }
-
-      final algorithm = parts[0].toUpperCase(); // AES, DES, DESede
-      final mode = parts[1].toUpperCase(); // CBC, ECB, CFB, OFB
-      final padding = parts[2]; // PKCS7Padding, NoPadding
-
-      // 创建加密器
-      final encrypter = _createEncrypter(algorithm, mode, padding);
-
-      // 解密
-      final encrypted = encrypt_lib.Encrypted(dataBytes);
-      final decrypted = encrypter.decrypt(encrypted);
-
-      return Uint8List.fromList(decrypted.codeUnits);
+      return _impl.decryptBytes(dataBytes);
     } catch (e) {
       throw Exception('SymmetricCrypto.decrypt() failed: $e');
     }
@@ -246,24 +262,7 @@ class SymmetricCrypto {
     final dataBytes = _encodeData(data);
 
     try {
-      // 解析 transformation
-      final parts = transformation.split('/');
-      if (parts.length < 3) {
-        throw ArgumentError('Invalid transformation format: $transformation');
-      }
-
-      final algorithm = parts[0].toUpperCase();
-      final mode = parts[1].toUpperCase();
-      final padding = parts[2];
-
-      // 创建加密器
-      final encrypter = _createEncrypter(algorithm, mode, padding);
-
-      // 加密（encrypt 包直接接受字符串）
-      final plainText = utf8.decode(dataBytes);
-      final encrypted = encrypter.encrypt(plainText);
-
-      return Uint8List.fromList(encrypted.bytes);
+      return _impl.encryptBytes(dataBytes);
     } catch (e) {
       throw Exception('SymmetricCrypto.encrypt() failed: $e');
     }
@@ -279,58 +278,6 @@ class SymmetricCrypto {
   String encryptHex(dynamic data) {
     final bytes = encrypt(data);
     return _bytesToHex(bytes);
-  }
-
-  /// 创建加密器（使用 pointycastle）
-  ///
-  /// **AES**: 使用 encrypter_plus（简洁 API）
-  /// **DES/3DES**: 使用 pointycastle 底层 API（完整控制）
-  encrypt_lib.Encrypter _createEncrypter(
-    String algorithm,
-    String mode,
-    String padding,
-  ) {
-    // 映射密钥
-    final keyBytes = _toUint8List(key);
-    final keyObj = encrypt_lib.Key(keyBytes);
-
-    // 根据算法创建加密器
-    switch (algorithm) {
-      case 'AES':
-        return encrypt_lib.Encrypter(
-          encrypt_lib.AES(keyObj, mode: _getAesMode(mode)),
-        );
-      case 'DES':
-      case 'DESEDE':
-      case '3DES':
-        // DES/3DES 使用 pointycastle 底层 API
-        throw UnsupportedError(
-          '$algorithm 需要使用 lib/helpers/crypto/symmetric_crypto.dart\n'
-          '请使用: SymmetricCrypto("$algorithm/$mode/$padding", keyBytes)',
-        );
-      default:
-        throw UnsupportedError('Unsupported algorithm: $algorithm');
-    }
-  }
-
-  /// 获取 AES 模式
-  encrypt_lib.AESMode _getAesMode(String mode) {
-    switch (mode) {
-      case 'CBC':
-        return encrypt_lib.AESMode.cbc;
-      case 'ECB':
-        return encrypt_lib.AESMode.ecb;
-      case 'CFB64':
-      case 'CFB':
-        return encrypt_lib.AESMode.cfb64;
-      case 'OFB64':
-      case 'OFB':
-        return encrypt_lib.AESMode.ofb64;
-      case 'CTR':
-        return encrypt_lib.AESMode.ctr;
-      default:
-        throw UnsupportedError('Unsupported AES mode: $mode');
-    }
   }
 
   /// 解码输入数据

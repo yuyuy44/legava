@@ -167,7 +167,11 @@ dependencies:
   pdfrx: ^2.6.1 # PDF渲染（跨平台，基于PDFium）
 
   # ==================== JS引擎（书源规则）====================
-  flutter_js: ^0.8.7 # JavaScript引擎（支持Flutter）
+  # JavaScript 引擎：QuickJS-NG 0.14.0（2026），全平台统一。
+  # 是 flutter_js 的 API 兼容 fork，替换了后者中 2021 年的 QuickJS
+  # 以及 iOS/macOS 上的 JavaScriptCore（两者行为不一致，易出现
+  # "Android 正常、iOS 异常"）。已通过全量测试验证，旧的 flutter_js 已移除。
+  quickjs_engine: ^0.1.5
 
   # ==================== 代码编辑器 ====================
   code_forge: ^10.14.0

@@ -9,7 +9,8 @@ import 'dart:async';
 import 'dart:convert'; // jsonEncode
 import 'dart:collection';
 
-import 'package:flutter_js/flutter_js.dart'; // JavascriptRuntime, QuickJsRuntime2
+import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime, QuickJsRuntime2
+import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 
 import 'package:html/dom.dart' as html;
 import 'package:html/parser.dart' as parser;
@@ -1452,7 +1453,9 @@ class AnalyzeRule {
     if (_jsRuntime != null) return;
 
     // 创建QuickJsRuntime2（同步引擎）
-    _jsRuntime = getJavascriptRuntime(forceJavascriptCoreOnAndroid: false);
+    // 走 JsEngineManager.createRuntime()，确保与别处一致地具备
+    // XMLHttpRequest + fetch 能力。
+    _jsRuntime = JsEngineManager.createRuntime();
 
     // 同步注册JsExtensions
     final jsExt = _source != null

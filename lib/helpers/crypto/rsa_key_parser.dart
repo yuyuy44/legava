@@ -3,6 +3,7 @@
 /// 用于解析PEM/DER格式的RSA公钥和私钥
 library;
 
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:asn1lib/asn1lib.dart';
 import 'package:pointycastle/export.dart';
@@ -161,32 +162,17 @@ class RsaKeyParser {
 
   // ==================== 内部方法 ====================
 
-  /// Base64解码（支持标准Base64）
+  /// Base64解码
+  ///
+  /// 改用 [dart:convert] 的 [base64]（原手写解码器已移除）。
+  /// PEM 中常含换行，且 padding 可能缺失，故先清理空白并补齐 `=`。
   static Uint8List _base64Decode(String input) {
-    const String base64Chars =
-        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-
-    // 移除填充
-    input = input.replaceAll('=', '');
-
-    final bytes = <int>[];
-    var buffer = 0;
-    var bitsLeft = 0;
-
-    for (final char in input.runes) {
-      final index = base64Chars.indexOf(String.fromCharCode(char));
-      if (index == -1) continue;
-
-      buffer = (buffer << 6) | index;
-      bitsLeft += 6;
-
-      if (bitsLeft >= 8) {
-        bitsLeft -= 8;
-        bytes.add((buffer >> bitsLeft) & 0xFF);
-      }
+    var s = input.replaceAll(RegExp(r'\s'), '');
+    final remainder = s.length % 4;
+    if (remainder > 0) {
+      s = s.padRight(s.length + (4 - remainder), '=');
     }
-
-    return Uint8List.fromList(bytes);
+    return base64.decode(s);
   }
 
   /// 字节数组转BigInt（大端序）

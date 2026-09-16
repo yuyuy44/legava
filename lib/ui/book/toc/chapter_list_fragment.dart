@@ -35,11 +35,13 @@ class ChapterListFragment extends ConsumerStatefulWidget {
 class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
   final _scrollController = ScrollController();
 
-  /// super_sliver_list 的列表控制器：支持按 index 跳转/动画定位。
+  /// super_sliver_list 的列表控制器：支持按 index 定位。
   ///
   /// 官方 ScrollController 只能按像素滚动，而章节项高度可变（字数/标签行条件
   /// 显示），此前只能以 `index * 60.0` 估算像素，并靠循环修正 maxScrollExtent。
-  /// 改用 animateToItem 后可直接按章节序号定位，无需任何像素换算。
+  /// 现在可直接按章节序号定位，无需任何像素换算。
+  ///
+  /// 对应原项目 `UpLinearLayoutManager.scrollToPositionWithOffset(...)`。
   final _listController = ListController();
 
   bool _hasScrolledToCurrent = false;
@@ -47,41 +49,41 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
   // SAVE_CONTENT event subscription (corresponds to ChapterListFragment.observeLiveBus)
   StreamSubscription? _saveContentSub;
 
-  /// 计算滚动动画时长（对齐原项目 RecyclerView LinearSmoothScroller 的匀速行为）
-  ///
-  /// 原项目使用 LinearSmoothScroller 以固定像素/秒速率匀速滚动，时长与距离成正比。
-  /// Flutter 端若对超大距离使用固定短时长（如 300ms），animateTo 的目标速度会
-  /// 超出 ScrollPhysics 的最大 fling 速度，被弹道模拟分段钳制，表现为"卡顿、分次滚动"。
-  /// 此处按固定速率计算时长并限定上下限，保证长距离滚动连贯流畅。
-  int _scrollDuration(double distance) {
-    const pixelsPerSecond = 5000.0;
-    final ms = (distance.abs() / pixelsPerSecond * 1000).round();
-    return ms.clamp(250, 6000);
-  }
-
-  /// 动画定位到指定章节
-  ///
-  /// 使用 super_sliver_list 的 [ListController.animateToItem]：即便目标项在视口外、
-  /// 尚未构建或布局，也能可靠滚过去。相比原先用 `index * 60.0` 估算像素、
-  /// 再循环 10 次修正 maxScrollExtent 的做法，既精确又无需任何像素换算。
+  /// 过渡动画时长上限（ms）
+  /// 定位到指定章节（瞬时，无动画）
   ///
   /// [alignment] 0.0 = 目标项顶部对齐视口顶部，1.0 = 底部对齐视口底部。
-  void _animateToIndex(int index, {double alignment = 0.0}) {
-    if (!_scrollController.hasClients) return;
-    final count = ref.read(tocViewModelProvider).chapterList.length;
-    if (count == 0) return;
+  ///
+  /// **对齐原项目**：`ChapterListFragment` 的三个定位入口均使用
+  /// `UpLinearLayoutManager.scrollToPositionWithOffset(...)`，为瞬时定位，
+  /// **没有任何滚动动画**。故本端同样瞬时定位，不加过渡。
+  ///
+  /// 另注：不使用 `ListController.animateToItem`——它是 fire-and-forget，
+  /// 内部 Ticker 无法释放，会在滚动中退出页面时触发断言。瞬时定位则完全
+  /// 不存在该问题。
+  void _jumpToIndex(int index, {double alignment = 0.0}) {
+    final target = _resolveIndex(index);
+    if (target == null) return;
 
-    _listController.animateToItem(
-      index: index.clamp(0, count - 1),
+    _listController.jumpToItem(
+      index: target,
       scrollController: _scrollController,
       alignment: alignment,
-      duration: (distance) => Duration(milliseconds: _scrollDuration(distance)),
-      curve: (distance) => Curves.easeOut,
     );
   }
 
+  /// 按序号定位到章节的公共前置检查
+  int? _resolveIndex(int index) {
+    if (!_scrollController.hasClients) return null;
+    final count = ref.read(tocViewModelProvider).chapterList.length;
+    if (count == 0) return null;
+    return index.clamp(0, count - 1);
+  }
+
+
+
   /// 滚动到顶部
-  void _scrollToTop() => _animateToIndex(0);
+  void _scrollToTop() => _jumpToIndex(0);
 
   /// 滚动到底部
   ///
@@ -89,7 +91,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
   void _scrollToBottom() {
     final count = ref.read(tocViewModelProvider).chapterList.length;
     if (count == 0) return;
-    _animateToIndex(count - 1, alignment: 1.0);
+    _jumpToIndex(count - 1, alignment: 1.0);
   }
 
   @override
@@ -137,7 +139,9 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
         index < tocState.chapterList.length &&
         _scrollController.hasClients) {
       _hasScrolledToCurrent = true;
-      _animateToIndex(index);
+      // 首次进入目录是自动定位，用无动画版本：
+      // 用户在动画进行中关闭页面会触发 Ticker 泄漏断言（详见 _jumpToIndex）。
+      _jumpToIndex(index);
     }
   }
 
@@ -254,7 +258,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
             child: GestureDetector(
               onTap: () {
                 // Click to scroll to current chapter
-                _animateToIndex(durChapterIndex);
+                _jumpToIndex(durChapterIndex);
               },
               child: Container(
                 height: 36,

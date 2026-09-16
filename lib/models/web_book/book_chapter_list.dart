@@ -15,7 +15,7 @@ import '../../helpers/book/content_processor.dart'; // 添加 ContentProcessor
 import '../../helpers/config/app_config.dart'; // 添加 AppConfig
 import '../../utils/chinese_utils.dart'; // 添加 ChineseUtils
 import '../debug.dart'; // 添加 Debug
-import 'package:flutter_js/flutter_js.dart'; // 添加 JavascriptRuntime
+import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager.createRuntime
 import 'package:semaphore/semaphore.dart'; // LocalSemaphore
 import '../../utils/app_i18n.dart'; // AppI18n
 
@@ -165,9 +165,9 @@ class BookChapterListParser {
     final formatJs = tocRule.formatJs;
     if (formatJs != null && formatJs.isNotEmpty) {
       try {
-        final jsRuntime = getJavascriptRuntime(
-          forceJavascriptCoreOnAndroid: false,
-        );
+        // 走 JsEngineManager.createRuntime()，确保与别处一致地具备
+        // XMLHttpRequest + fetch 能力。
+        final jsRuntime = JsEngineManager.createRuntime();
 
         var gInt = 0; // 全局计数器（对应原项目 Line 138）
 

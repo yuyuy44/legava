@@ -38,19 +38,14 @@ class UrlUtils {
   }
 
   /// 解码查询参数
+  ///
+  /// 使用 [Uri.splitQueryString]（Dart 内置）。原手写实现有两个缺陷：
+  /// 1. `pair.split('=')` 后要求长度恰为 2，导致**值中含 `=` 的参数整条丢失**
+  ///    （如 `token=a=b` 会被丢弃）
+  /// 2. 未处理 `+`，而按 application/x-www-form-urlencoded 约定 `+` 表示空格
   static Map<String, String> decodeQueryParams(String query) {
-    final result = <String, String>{};
-    if (query.isEmpty) return result;
-    
-    final pairs = query.split('&');
-    for (final pair in pairs) {
-      final parts = pair.split('=');
-      if (parts.length == 2) {
-        result[Uri.decodeComponent(parts[0])] = Uri.decodeComponent(parts[1]);
-      }
-    }
-    
-    return result;
+    if (query.isEmpty) return <String, String>{};
+    return Uri.splitQueryString(query);
   }
 
   /// 检查是否为有效的 URL

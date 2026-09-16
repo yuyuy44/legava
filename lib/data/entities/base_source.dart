@@ -15,7 +15,7 @@ library;
 
 import 'dart:convert';
 import 'dart:typed_data';
-import 'package:flutter_js/flutter_js.dart'; // JavascriptRuntime
+import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
 import '../../constants/app_log.dart';
 import '../../helpers/js_extensions.dart';
 import '../../helpers/cache_manager.dart'; // cacheGet, cachePut, cacheDelete
@@ -396,28 +396,30 @@ if(typeof login=='function'){
       // 对应原项目: 使用 RhinoScriptEngine.eval(jsStr, scope)
       // Flutter 实现: 使用 JsEngineManager 创建临时引擎并执行
 
-      // 创建 JS 引擎管理器（同步）
-      final manager = JsEngineManager.createSync();
-
-      // 创建配置好的 JS 引擎，注入 source 对象
-      final engine = manager.createEngine(getKey(), source: this);
-
       // 对应原项目 Line 247: bindings.apply(bindingsConfig)
-      // 应用调用方传入的额外 bindings
-      if (bindingsConfig != null) {
-        bindingsConfig(engine);
-      }
+      // 使用 withEngine：执行完自动释放 QuickJS 运行时。
+      //
+      // 原项目 Rhino 使用 Context.enter().use { }（用完即关）；此前本端
+      // 每次 evalJS 都新建引擎却从不释放，而 getJavascriptRuntime()
+      // 每次都创建新的 QuickJS 运行时（Android 上另分配 1MB 栈），
+      // 书源规则调用频繁时内存持续增长。
+      //
+      // 此处只返回 result.stringResult（已转换为 Dart String），
+      // 不持有引擎引用，因此在 finally 中释放是安全的。
+      return JsEngineManager.withEngine(
+        (engine) {
+          if (bindingsConfig != null) {
+            bindingsConfig(engine);
+          }
 
-      // 执行 JS 代码
-      final result = engine.evaluate(jsStr);
-
-      // 解析结果
-      if (result.isError) {
-        throw Exception('JS 执行错误: ${result.stringResult}');
-      }
-
-      // 返回结果（可能是字符串、数字、对象等）
-      return result.stringResult;
+          final result = engine.evaluate(jsStr);
+          if (result.isError) {
+            throw Exception('JS 执行错误: ${result.stringResult}');
+          }
+          return result.stringResult;
+        },
+        source: this,
+      );
     } catch (e) {
       // evalJS 执行失败，rethrow（原项目无日志，直接抛出）
       rethrow;
