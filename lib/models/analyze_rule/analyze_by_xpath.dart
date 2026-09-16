@@ -135,14 +135,49 @@ class AnalyzeByXPath {
   Iterable<xml.XmlNode>? _getResult(String xPath) {
     try {
       if (_element != null) {
-        return _element!.xpath(xPath);
+        // 注：xml 的 XPath 支持仍标为实验性，但语法层面是完整的 XPath 3.1 实现。
+        // 行为边界由 test/models/analyze_rule/xpath_capability_probe_test.dart 固化，
+        // 升级 xml 包时该测试会捕获变化。
+        return _element!.xpath(xPath); // ignore: experimental_member_use
       } else if (_document != null) {
-        return _document!.xpath(xPath);
+        return _document!.xpath(xPath); // ignore: experimental_member_use
       }
       return null;
     } catch (e) {
       return null;
     }
+  }
+
+  /// 执行XPath求值，返回未经过滤的原始结果序列
+  ///
+  /// xml 包的 `xpath()` 内部有 `.whereType<XmlNode>()`，会丢弃
+  /// `string()` / `count()` 等返回的标量，使这类表达式静默返回空。
+  /// `xpathEvaluate()` 不做该过滤，可拿到标量。
+  /// 原项目（Java XPath）支持返回标量，此处对齐之。
+  XPathSequence? _evaluate(String xPath) {
+    try {
+      if (_element != null) {
+        return _element!.xpathEvaluate(xPath); // ignore: experimental_member_use
+      } else if (_document != null) {
+        return _document!.xpathEvaluate(xPath); // ignore: experimental_member_use
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 若XPath结果为标量（非节点），返回其字符串；否则返回 null
+  ///
+  /// 返回 null 表示"结果含节点或为空"，调用方应继续走原节点逻辑，
+  /// 以此保证既有规则的行为完全不变。
+  String? _evaluateAsScalar(String xPath) {
+    final seq = _evaluate(xPath);
+    if (seq == null || seq.isEmpty) return null;
+    // 只要含节点，就交回原逻辑处理，避免改变现有行为
+    if (seq.any((o) => o is xml.XmlNode)) return null;
+    final text = seq.map((o) => o.toString()).join().trim();
+    return text.isEmpty ? null : text;
   }
   
   /// 获取元素列表
@@ -197,6 +232,10 @@ class AnalyzeByXPath {
     final rules = ruleAnalyzer.splitRule(['&&', '||', '%%']);
     
     if (rules.length == 1) {
+      // 同 getString：标量结果直接作为单元素返回
+      final scalar = _evaluateAsScalar(xPath);
+      if (scalar != null) return [scalar];
+
       final nodes = _getResult(xPath);
       if (nodes != null) {
         for (final node in nodes) {
@@ -206,6 +245,12 @@ class AnalyzeByXPath {
               result.add(text);
             }
           } else if (node is xml.XmlText) {
+            final text = node.value.trim();
+            if (text.isNotEmpty) {
+              result.add(text);
+            }
+          } else if (node is xml.XmlAttribute) {
+            // 同 getString：属性取其值
             final text = node.value.trim();
             if (text.isNotEmpty) {
               result.add(text);
@@ -254,12 +299,21 @@ class AnalyzeByXPath {
     final rules = ruleAnalyzer.splitRule(['&&', '||']);
     
     if (rules.length == 1) {
+      // 优先按标量取值：对齐原项目对 string()/count() 等的支持。
+      // 非标量（节点）结果为 null，继续走下方原有逻辑。
+      final scalar = _evaluateAsScalar(rule);
+      if (scalar != null) return scalar;
+
       final nodes = _getResult(rule);
       if (nodes != null && nodes.isNotEmpty) {
         final texts = nodes.map((node) {
           if (node is xml.XmlElement) {
             return node.innerText.trim();
           } else if (node is xml.XmlText) {
+            return node.value.trim();
+          } else if (node is xml.XmlAttribute) {
+            // 对齐原项目：`//a/@href` 这类表达式应取属性值，
+            // 此前 XmlAttribute 未处理，会返回空串导致取值失败。
             return node.value.trim();
           }
           return '';

@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:super_sliver_list/super_sliver_list.dart';
 import 'package:legava_flutter/constants/event_bus.dart' as event_bus;
 import 'package:legava_flutter/data/entities/book.dart';
 import 'package:legava_flutter/data/entities/book_chapter.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart';
 import 'package:legava_flutter/utils/color_utils.dart';
 import 'package:legava_flutter/utils/event_bus_extensions.dart';
 import 'package:legava_flutter/utils/app_i18n.dart';
@@ -34,6 +34,14 @@ class ChapterListFragment extends ConsumerStatefulWidget {
 
 class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
   final _scrollController = ScrollController();
+
+  /// super_sliver_list 的列表控制器：支持按 index 跳转/动画定位。
+  ///
+  /// 官方 ScrollController 只能按像素滚动，而章节项高度可变（字数/标签行条件
+  /// 显示），此前只能以 `index * 60.0` 估算像素，并靠循环修正 maxScrollExtent。
+  /// 改用 animateToItem 后可直接按章节序号定位，无需任何像素换算。
+  final _listController = ListController();
+
   bool _hasScrolledToCurrent = false;
 
   // SAVE_CONTENT event subscription (corresponds to ChapterListFragment.observeLiveBus)
@@ -48,86 +56,40 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
   int _scrollDuration(double distance) {
     const pixelsPerSecond = 5000.0;
     final ms = (distance.abs() / pixelsPerSecond * 1000).round();
-    return ms.clamp(250, _maxScrollDuration);
+    return ms.clamp(250, 6000);
   }
 
-  /// 滚动动画时长上限（ms）
+  /// 动画定位到指定章节
   ///
-  /// 原为 6000ms —— 长目录会连续滚 6 秒，观感上就像"卡住"。
-  /// [ScrollController.animateTo] 走 DrivenScrollActivity，是精确补间，
-  /// 不受 fling 物理速度限制，因此缩短时长只会提高每秒像素数，
-  /// 不会像 fling 那样被弹道模拟分段钳制。
-  static const int _maxScrollDuration = 1200;
+  /// 使用 super_sliver_list 的 [ListController.animateToItem]：即便目标项在视口外、
+  /// 尚未构建或布局，也能可靠滚过去。相比原先用 `index * 60.0` 估算像素、
+  /// 再循环 10 次修正 maxScrollExtent 的做法，既精确又无需任何像素换算。
+  ///
+  /// [alignment] 0.0 = 目标项顶部对齐视口顶部，1.0 = 底部对齐视口底部。
+  void _animateToIndex(int index, {double alignment = 0.0}) {
+    if (!_scrollController.hasClients) return;
+    final count = ref.read(tocViewModelProvider).chapterList.length;
+    if (count == 0) return;
 
-  /// 直接瞬移的距离阈值（约 3000 章，按 ~50px/章估算）
-  ///
-  /// 仅用于极端超大目录：此时即便 1.2 秒的动画也需每帧滚动上万像素。
-  /// 常规书籍（数百至两三千章）一律走平滑动画。
-  /// 调大可让更多书籍保留动画（有掉帧风险），调小则更干脆。
-  static const double _jumpDistanceThreshold = 150000.0;
+    _listController.animateToItem(
+      index: index.clamp(0, count - 1),
+      scrollController: _scrollController,
+      alignment: alignment,
+      duration: (distance) => Duration(milliseconds: _scrollDuration(distance)),
+      curve: (distance) => Curves.easeOut,
+    );
+  }
 
   /// 滚动到顶部
-  ///
-  /// 目标 0 是精确值（minScrollExtent）。
-  void _scrollToTop() {
-    if (!_scrollController.hasClients) return;
-    _scrollToTarget(0.0, Curves.easeOut);
-  }
+  void _scrollToTop() => _animateToIndex(0);
 
   /// 滚动到底部
   ///
-  /// **关键**：章节项高度可变（对齐原项目 item_chapter_list.xml 的 wrap_content：
-  /// 字数/标签行条件显示），ListView.builder 懒加载下 `maxScrollExtent` 是基于已构建
-  /// item 的估算值，滚动过程中会随 item 构建逐步增大。单次 `animateTo(maxScrollExtent)`
-  /// 只能到达调用时刻的估算值，未到真实底部就停止 → 用户需多次点击 → "分次滚动"。
-  ///
-  /// 修复：循环动画至更新后的 maxScrollExtent，直到 remaining ≤ 1 真正到达底部。
-  /// 各段使用 Curves.linear 且按固定 pps 计算时长，相邻段速度一致可无缝衔接，
-  /// 视觉上呈一次连贯滚动而非分段。最多重试 10 次防止异常死循环。
-  Future<void> _scrollToBottom() async {
-    if (!_scrollController.hasClients) return;
-    for (int i = 0; i < 10; i++) {
-      if (!_scrollController.hasClients) return;
-      final maxExtent = _scrollController.position.maxScrollExtent;
-      final remaining = maxExtent - _scrollController.offset;
-      if (remaining <= 1) break;
-      await _scrollToTarget(maxExtent, Curves.linear);
-      // 瞬移后需等待一帧，让 ListView 构建出新位置的 item 并修正
-      // maxScrollExtent，下一轮才能基于最新值继续逼近真实底部。
-      await WidgetsBinding.instance.endOfFrame;
-      if (!_scrollController.hasClients) return;
-    }
-  }
-
-  /// 滚动到指定位置：距离在阈值内走平滑动画，超出则直接瞬移
-  Future<void> _scrollToTarget(double target, Curve curve) async {
-    final position = _scrollController.position;
-    final distance = (target - position.pixels).abs();
-
-    // 超长距离：直接瞬移，不做动画。
-    //
-    // 长距离 animateTo 若要在合理时长内走完，每帧需滚动上千像素、构建数十个
-    // item，远超一帧预算 → 掉帧（这正是"超长目录卡顿"的根因）。
-    //
-    // 曾尝试"先 jumpTo 到距目标一屏、再平滑滚完剩余距离"：但 jumpTo 会触发
-    // ListView 重建远端 item 并修正 maxScrollExtent，使后续 animateTo 的起点
-    // 与目标双双失效 —— 无论用 Duration.zero 还是 endOfFrame 等待，动画都
-    // 会卡住或直接消失。故超长距离改为直接瞬移：
-    // "回到顶部/底部"本质是定位需求，瞬移最可靠且绝不会卡。
-    if (distance > _jumpDistanceThreshold) {
-      position.jumpTo(
-        target.clamp(position.minScrollExtent, position.maxScrollExtent),
-      );
-      return;
-    }
-
-    if (distance <= 1) return;
-
-    await _scrollController.animateTo(
-      target,
-      duration: Duration(milliseconds: _scrollDuration(distance)),
-      curve: curve,
-    );
+  /// 用 alignment = 1.0 让最后一项的底部与视口底部对齐，确保完整露出。
+  void _scrollToBottom() {
+    final count = ref.read(tocViewModelProvider).chapterList.length;
+    if (count == 0) return;
+    _animateToIndex(count - 1, alignment: 1.0);
   }
 
   @override
@@ -161,6 +123,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
   @override
   void dispose() {
     _saveContentSub?.cancel();
+    _listController.dispose(); // ListController 继承 ChangeNotifier，需释放
     _scrollController.dispose();
     super.dispose();
   }
@@ -174,8 +137,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
         index < tocState.chapterList.length &&
         _scrollController.hasClients) {
       _hasScrolledToCurrent = true;
-      // 同样走 _scrollToTarget：目录很长时当前章节可能在极远处
-      unawaited(_scrollToTarget(index * 60.0, Curves.easeOut));
+      _animateToIndex(index);
     }
   }
 
@@ -202,19 +164,14 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
     final displayTitleMap = tocState.displayTitleMap;
     final currentChapterIndex = tocState.currentChapterIndex;
 
-    // 配置项在此统一读取一次，再传给列表项。
-    // 若由每个 item 的 build 各自读取，滚动时每帧构建十余个 item
-    // 就等于每帧十余次 prefs 读取 —— 这是长目录滚动掉帧的主因。
-    final tocCountWords = AppConfig.instance.tocCountWords;
-    final accentColor = Color(ThemeConfig.getAccentColor());
-
     return Column(
       children: [
         // Chapter list
         Expanded(
           child: chapters.isEmpty
               ? _buildEmptyView(context)
-              : ListView.builder(
+              : SuperListView.builder(
+                  listController: _listController,
                   controller: _scrollController,
                   itemCount: chapters.length,
                   addAutomaticKeepAlives: false,
@@ -234,8 +191,6 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
                       chapter: chapter,
                       isCurrentChapter: isCurrent,
                       hasCache: hasCache,
-                      tocCountWords: tocCountWords,
-                      accentColor: accentColor,
                       displayTitle: displayTitle,
                       onTap: () => _openChapter(chapter, currentChapterIndex),
                       onLongPress: () {
@@ -299,11 +254,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
             child: GestureDetector(
               onTap: () {
                 // Click to scroll to current chapter
-                if (_scrollController.hasClients) {
-                  unawaited(
-                    _scrollToTarget(durChapterIndex * 60.0, Curves.easeOut),
-                  );
-                }
+                _animateToIndex(durChapterIndex);
               },
               child: Container(
                 height: 36,

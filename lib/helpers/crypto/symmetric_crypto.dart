@@ -178,7 +178,14 @@ class SymmetricCrypto {
 
     // CBC 模式（需要IV）
     if (mode == 'CBC') {
-      // 使用全零IV（与原项目Hutool默认行为一致）
+      // 注意：此处沿用全零 IV 是**刻意保持现状**，不要轻易改为随机 IV。
+      //
+      // 原项目基于 Hutool 的 SymmetricCrypto(algorithm, key)（未传 IV），
+      // 其 AES 分支在 iv==null 时不设置 IvParameterSpec，实际交由 JCE 处理，
+      // 行为与此处并不完全等价，尚未实测比对。
+      // 另：本类当前仅被 base_source.dart 以 'AES/ECB/PKCS7' 调用，
+      // ECB 不使用 IV，即该分支目前并不会被触发。
+      // 若将来要支持带 IV 的模式，应先用原项目的真实数据做加解密互通验证。
       final iv = Uint8List(ivLength);
       return ParametersWithIV(KeyParameter(key!), iv);
     }

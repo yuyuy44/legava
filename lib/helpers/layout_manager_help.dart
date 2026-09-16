@@ -65,7 +65,11 @@ class LayoutManagerHelp {
     Clip clipBehavior = Clip.hardEdge,
   }) {
     return ListView.builder(
-      scrollCacheExtent: ScrollCacheExtent.pixels(cacheExtent!),
+      // cacheExtent 可空：未指定时传 null 以使用框架默认，
+      // 原先的 cacheExtent! 会在调用方不传该参数时抛空指针。
+      scrollCacheExtent: cacheExtent == null
+          ? null
+          : ScrollCacheExtent.pixels(cacheExtent),
       key: key,
       scrollDirection: scrollDirection,
       reverse: reverse,
@@ -178,7 +182,11 @@ class LayoutManagerHelp {
     Clip clipBehavior = Clip.hardEdge,
   }) {
     return GridView.builder(
-      scrollCacheExtent: ScrollCacheExtent.pixels(cacheExtent!),
+      // cacheExtent 可空：未指定时传 null 以使用框架默认，
+      // 原先的 cacheExtent! 会在调用方不传该参数时抛空指针。
+      scrollCacheExtent: cacheExtent == null
+          ? null
+          : ScrollCacheExtent.pixels(cacheExtent),
       key: key,
       scrollDirection: scrollDirection,
       reverse: reverse,
@@ -237,7 +245,11 @@ class LayoutManagerHelp {
     Clip clipBehavior = Clip.hardEdge,
   }) {
     return GridView.builder(
-      scrollCacheExtent: ScrollCacheExtent.pixels(cacheExtent!),
+      // cacheExtent 可空：未指定时传 null 以使用框架默认，
+      // 原先的 cacheExtent! 会在调用方不传该参数时抛空指针。
+      scrollCacheExtent: cacheExtent == null
+          ? null
+          : ScrollCacheExtent.pixels(cacheExtent),
       key: key,
       scrollDirection: scrollDirection,
       reverse: reverse,

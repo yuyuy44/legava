@@ -92,6 +92,12 @@ dependencies:
   # 基础组件
   flutter_colorpicker: ^1.1.0 # 颜色选择器
 
+  # 列表
+  # 官方 SliverList 在「大量 item + 高度可变」场景下快速滚动时性能显著劣化。
+  # 目录页章节数可达数千，且项高不固定（字数/标签行条件显示），
+  # 故使用 super_sliver_list 的 drop-in 替代，并借其 animateToItem 按 index 定位。
+  super_sliver_list: ^0.4.1 # 高性能长列表（可变高度 + 按 index 跳转/动画）
+
   # 图片
   cached_network_image: ^4.0.0 # 网络图片缓存
   extended_image: ^10.1.0 # 图片查看器（替代 photo_view，支持缩放/手势/缓存）
