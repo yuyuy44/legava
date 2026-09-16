@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:super_sliver_list/super_sliver_list.dart';
 import 'package:legava_flutter/constants/app_log.dart';
 import 'package:legava_flutter/constants/event_bus.dart';
 import 'package:legava_flutter/data/entities/book.dart';
@@ -30,6 +31,9 @@ class ChangeSourceDialog extends ConsumerStatefulWidget {
 class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+
+  /// 按序号定位用（对应原项目 LinearLayoutManager.scrollToPositionWithOffset）
+  final ListController _listController = ListController();
   bool _checkAuthor = true; // 是否检查作者
   bool _loadInfo = false; // 是否加载详情
   bool _loadToc = false; // 是否加载目录
@@ -70,6 +74,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
   @override
   void dispose() {
     _searchController.dispose();
+    _listController.dispose(); // ListController 继承 ChangeNotifier，需释放
     _scrollController.dispose();
     for (final unsubscribe in _eventUnsubscribes) {
       unsubscribe();
@@ -99,15 +104,20 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
     final index = state.searchResults.indexWhere(
       (s) => s.origin == widget.currentBook.origin,
     );
-    if (index >= 0 && _scrollController.hasClients) {
-      // 滚动到当前源位置（对应原项目 scrollToPositionWithOffset）
-      final offset = index * 72.0; // 估算每项高度
-      _scrollController.animateTo(
-        offset,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
-      );
-    }
+    if (index < 0 || !_scrollController.hasClients) return;
+
+    // 对齐原项目 scrollToDurSource()：
+    // (layoutManager as LinearLayoutManager).scrollToPositionWithOffset(index, 60.dpToPx())
+    // —— 瞬时、按序号定位，且目标项顶部距视口顶部留 60 逻辑像素。
+    // 原实现用 `index * 72.0` 估算像素并加 300ms 动画，既不准也不符合原项目。
+    _listController.jumpToItem(
+      index: index,
+      scrollController: _scrollController,
+      alignment: 0.0,
+    );
+    // jumpToItem(alignment: 0) 使项顶部贴齐视口顶部；再上移 60 还原原项目的偏移
+    final pos = _scrollController.position;
+    pos.jumpTo((pos.pixels - 60.0).clamp(pos.minScrollExtent, pos.maxScrollExtent));
   }
 
   /// 开始搜索（对应原项目 startSearch）
@@ -547,7 +557,8 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                     )
                   : state.searchResults.isEmpty
                   ? Center(child: Text('no_search_results'.getString(context)))
-                  : ListView.builder(
+                  : SuperListView.builder(
+                      listController: _listController,
                       controller: _scrollController,
                       itemCount: state.searchResults.length,
                       itemBuilder: (context, index) {

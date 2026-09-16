@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:super_sliver_list/super_sliver_list.dart';
 import 'toc_view_model.dart';
 import 'bookmark_adapter.dart';
 import 'package:legava_flutter/data/app_database.dart';
@@ -19,6 +20,10 @@ class BookmarkFragment extends ConsumerStatefulWidget {
 
 class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
   final _scrollController = ScrollController();
+
+  /// 按序号定位用（对应原项目 mLayoutManager.scrollToPositionWithOffset）
+  final _listController = ListController();
+
   String? _searchKey; // 搜索关键词
 
   @override
@@ -30,6 +35,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
 
   @override
   void dispose() {
+    _listController.dispose(); // ListController 继承 ChangeNotifier，需释放
     _scrollController.dispose();
     super.dispose();
   }
@@ -83,13 +89,16 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
       scrollPos = i;
     }
 
-    // 延迟滚动，确保列表已渲染
+    // 延迟定位，确保列表已渲染
+    // 对齐原项目：mLayoutManager.scrollToPositionWithOffset(scrollPos, 0)
+    // —— 瞬时、按序号定位。原实现用 `scrollPos * 80.0` 估算像素并加 300ms
+    // 动画，既不准确也不符合原项目。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients && scrollPos < bookmarks.length) {
-        _scrollController.animateTo(
-          scrollPos * 80.0, // 估算每项高度
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
+        _listController.jumpToItem(
+          index: scrollPos,
+          scrollController: _scrollController,
+          alignment: 0.0,
         );
       }
     });
@@ -344,7 +353,8 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
         ),
         // 书签列表
         Expanded(
-          child: ListView.builder(
+          child: SuperListView.builder(
+            listController: _listController,
             controller: _scrollController,
             itemCount: bookmarks.length,
             itemBuilder: (context, index) {

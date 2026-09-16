@@ -310,12 +310,10 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                     tooltip: 'jump_to_top'.getString(context),
                     padding: EdgeInsets.zero,
                     onPressed: () {
+                      // 对齐原项目 ivSearchContentTop:
+                      // mLayoutManager.scrollToPositionWithOffset(0, 0) —— 瞬时
                       if (_scrollController.hasClients) {
-                        _scrollController.animateTo(
-                          0,
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeOut,
-                        );
+                        _scrollController.jumpTo(0);
                       }
                     },
                   ),
@@ -329,12 +327,11 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                     tooltip: 'jump_to_bottom'.getString(context),
                     padding: EdgeInsets.zero,
                     onPressed: () {
+                      // 对齐原项目 ivSearchContentBottom:
+                      // scrollToPositionWithOffset(itemCount - 1, 0) —— 瞬时
                       if (_scrollController.hasClients) {
-                        final maxScroll = _scrollController.position.maxScrollExtent;
-                        _scrollController.animateTo(
-                          maxScroll,
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeOut,
+                        _scrollController.jumpTo(
+                          _scrollController.position.maxScrollExtent,
                         );
                       }
                     },

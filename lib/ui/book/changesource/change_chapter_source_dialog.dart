@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:super_sliver_list/super_sliver_list.dart';
 import 'package:legava_flutter/data/entities/book_chapter.dart';
 import 'package:legava_flutter/data/entities/search_book.dart';
 import 'package:legava_flutter/helpers/config/app_config.dart';
@@ -51,6 +52,9 @@ class _ChangeChapterSourceDialogState
   final ScrollController _scrollController = ScrollController();
   final ScrollController _tocScrollController = ScrollController();
   final FocusNode _searchFocusNode = FocusNode();
+
+  /// 按序号定位用（对应原项目 LinearLayoutManager.scrollToPositionWithOffset）
+  final ListController _listController = ListController();
 
   /// 保存 ChangeChapterSourceViewModel 引用，用于 dispose 中安全访问
   /// （对应 Riverpod 规范：dispose 中不可使用 ref）
@@ -106,6 +110,7 @@ class _ChangeChapterSourceDialogState
   @override
   void dispose() {
     _searchController.dispose();
+    _listController.dispose(); // ListController 继承 ChangeNotifier，需释放
     _scrollController.dispose();
     _tocScrollController.dispose();
     _searchFocusNode.dispose();
@@ -275,7 +280,8 @@ class _ChangeChapterSourceDialogState
           )
         : displayResults.isEmpty
         ? Center(child: Text('no_search_results'.getString(context)))
-        : ListView.builder(
+        : SuperListView.builder(
+            listController: _listController,
             controller: _scrollController,
             itemCount: displayResults.length,
             itemBuilder: (context, index) {
@@ -513,15 +519,12 @@ class _ChangeChapterSourceDialogState
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
             onPressed: () {
+              // 对齐原项目 ivTop: recyclerView.scrollToPosition(0) —— 瞬时
               final controller = state.tocVisible
                   ? _tocScrollController
                   : _scrollController;
               if (controller.hasClients) {
-                controller.animateTo(
-                  0,
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeInOut,
-                );
+                controller.jumpTo(0);
               }
             },
           ),
@@ -536,15 +539,13 @@ class _ChangeChapterSourceDialogState
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
             onPressed: () {
+              // 对齐原项目 ivBottom:
+              // recyclerView.scrollToPosition(adapter.itemCount - 1) —— 瞬时
               final controller = state.tocVisible
                   ? _tocScrollController
                   : _scrollController;
               if (controller.hasClients) {
-                controller.animateTo(
-                  controller.position.maxScrollExtent,
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeInOut,
-                );
+                controller.jumpTo(controller.position.maxScrollExtent);
               }
             },
           ),
@@ -822,15 +823,18 @@ class _ChangeChapterSourceDialogState
     final index = displayResults.indexWhere(
       (s) => s.origin == state.currentSourceUrl,
     );
-    if (index >= 0 && _scrollController.hasClients) {
-      // 滚动到当前源位置（对应原项目 scrollToPositionWithOffset）
-      final offset = index * 72.0; // 估算每项高度
-      _scrollController.animateTo(
-        offset,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
-      );
-    }
+    if (index < 0 || !_scrollController.hasClients) return;
+
+    // 对齐原项目：scrollToPositionWithOffset(index, 60.dpToPx())
+    // —— 瞬时、按序号，目标项顶部距视口顶部留 60 逻辑像素。
+    // 原实现 `index * 72.0` 估算 + 300ms 动画，既不准也不符原项目。
+    _listController.jumpToItem(
+      index: index,
+      scrollController: _scrollController,
+      alignment: 0.0,
+    );
+    final pos = _scrollController.position;
+    pos.jumpTo((pos.pixels - 60.0).clamp(pos.minScrollExtent, pos.maxScrollExtent));
   }
 
   /// 选择书源 -> 打开 TOC 面板（对应原项目 openToc）
