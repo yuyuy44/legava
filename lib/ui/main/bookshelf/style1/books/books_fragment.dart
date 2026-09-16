@@ -75,7 +75,14 @@ class BooksFragmentState extends ConsumerState<BooksFragment> {
   }
 
   void gotoTop() {
-    if (_scrollController.hasClients) {
+    // 对应原项目 BooksFragment.gotoTop()：区分 EInk 模式
+    // EInk 使用 scrollToPosition（jumpTo，瞬时，减少刷新），
+    // 非 EInk 使用 smoothScrollToPosition（animateTo）。
+    // 同仓库 bookshelf_fragment2.dart 已正确实现，此处为补齐遗漏。
+    if (!_scrollController.hasClients) return;
+    if (AppConfig.instance.isEInkMode) {
+      _scrollController.jumpTo(0);
+    } else {
       _scrollController.animateTo(
         0,
         duration: const Duration(milliseconds: 300),

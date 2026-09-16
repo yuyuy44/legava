@@ -212,6 +212,9 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
                       ),
                     ),
                   )
+                // 原项目 RemoteBookActivity 用 refreshProgressBar 表达加载，
+                // 刷新走菜单项。此处**保留下拉刷新**：手势刷新更符合移动端习惯，
+                // 属合理且更优的增强，予以保留。
                 : RefreshIndicator(
                     onRefresh: () async => _upPath(),
                     child: ListView.builder(

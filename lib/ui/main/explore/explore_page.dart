@@ -180,12 +180,12 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
           ),
         ],
       ),
+      // 原项目 ExploreFragment.kt:167 只有 tvEmptyMsg 文本提示，无加载态。
+      // 此处**保留骨架屏**：加载中预示列表布局，观感优于空白或仅文本，
+      // 属合理且更优的增强，不必强制对齐原项目。
       body: state.sources.isEmpty
           ? (state.isLoading
-              // 加载中：用骨架屏预示列表布局（替代原来的转圈指示）
               ? const SkeletonList()
-              // 对应原项目: tvEmptyMsg.isGone = it.isNotEmpty() || searchView.query.isNotEmpty()
-              // 仅在无搜索关键字且列表为空时显示空提示
               : Center(
                   child: (state.searchKey == null || state.searchKey!.isEmpty)
                       ? Text('no_explore_source'.getString(context))

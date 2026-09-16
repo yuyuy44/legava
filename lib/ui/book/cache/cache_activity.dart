@@ -351,6 +351,9 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                 final cacheBookMap = ref.watch(
                   cacheBookProvider.select((s) => s.cacheBookMap),
                 );
+                // 原项目 CacheActivity 无下拉刷新（数据由流驱动更新）。
+                // 此处**保留 RefreshIndicator**：下拉刷新是移动端标准交互，
+                // 便于用户主动触发重载，属合理且更优的增强，予以保留。
                 return RefreshIndicator(
                   onRefresh: () => notifier.loadBooks(),
                   child: ListView.separated(

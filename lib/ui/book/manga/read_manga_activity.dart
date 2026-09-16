@@ -1737,14 +1737,32 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     );
   }
 
-  /// 启动自动滚动定时器（对应原项目 autoScrollTimer）
+  /// 自动滚动的节拍间隔
+  static const int _autoScrollTickMs = 50;
+
+  /// 启动自动滚动定时器（对应原项目 autoScrollTimer / ScrollTimer）
+  ///
+  /// 速率对齐原项目 `ReadMangaActivity.scrollBy(distance)`：
+  /// `time = ceil(16f / distance * 10000)` 毫秒内滚动 10000px
+  ///   ⇒ 速率 = distance / 16（px/ms），其中 distance 即 [AppConfig.mangaAutoPageSpeed]。
+  ///
+  /// 原实现写死 `2px / 50ms`（0.04 px/ms），与该设置脱钩：
+  /// 默认速度 3 时应为 0.1875 px/ms，实际慢约 4.7 倍，且用户调整速度**完全无效**。
   void _startAutoScrollTimer() {
     _autoScrollTimer?.cancel();
-    _autoScrollTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
-      if (_scrollController.hasClients) {
-        _scrollController.jumpTo(_scrollController.offset + 2);
-      }
-    });
+
+    final speed = AppConfig.instance.mangaAutoPageSpeed;
+    if (speed <= 0) return; // 速度为 0 则不滚动
+
+    final pixelsPerTick = (speed / 16.0) * _autoScrollTickMs;
+    _autoScrollTimer = Timer.periodic(
+      const Duration(milliseconds: _autoScrollTickMs),
+      (_) {
+        if (_scrollController.hasClients) {
+          _scrollController.jumpTo(_scrollController.offset + pixelsPerTick);
+        }
+      },
+    );
   }
 
   /// 显示自动翻页速度对话框（对应原项目 menu_manga_auto_page_speed Line 527-539）

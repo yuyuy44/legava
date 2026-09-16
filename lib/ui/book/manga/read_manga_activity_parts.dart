@@ -170,6 +170,11 @@ void _showMangaAutoPageSpeedDialogImpl({
       if (state._enableAutoPage) {
         state._startAutoPageTimer();
       }
+      // 自动滚动的速率同样由该设置决定，改速度后需重启才生效。
+      // 原实现只重启了自动翻页定时器，导致滚动中调速无效。
+      if (state._enableAutoScroll) {
+        state._startAutoScrollTimer();
+      }
       state._requestRebuild();
     }
   });

@@ -173,6 +173,10 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
         // Chapter list
         Expanded(
           child: chapters.isEmpty
+              // 原项目布局无空状态视图（chapter_list_empty 仅用于
+              // TocEmptyException 与 Toast）。此处**保留空状态页**：
+              // 空目录时给出明确图示与文案，体验优于一片空白，
+              // 属合理且更优的增强，不必强制对齐原项目。
               ? _buildEmptyView(context)
               : SuperListView.builder(
                   listController: _listController,
@@ -306,7 +310,10 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
     );
   }
 
-  // Build empty view
+  /// 空目录时的占位视图
+  ///
+  /// 原项目无此视图（布局中只有列表与底部栏），但空目录时一片空白
+  /// 体验较差。保留本视图作为合理增强，不做强制对齐。
   Widget _buildEmptyView(BuildContext context) {
     return Center(
       child: Column(
