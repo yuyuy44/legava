@@ -1740,14 +1740,24 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   /// 自动滚动的节拍间隔
   static const int _autoScrollTickMs = 50;
 
-  /// 启动自动滚动定时器（对应原项目 autoScrollTimer / ScrollTimer）
+  /// 启动自动滚动（对齐原项目 ScrollTimer）
   ///
-  /// 速率对齐原项目 `ReadMangaActivity.scrollBy(distance)`：
-  /// `time = ceil(16f / distance * 10000)` 毫秒内滚动 10000px
-  ///   ⇒ 速率 = distance / 16（px/ms），其中 distance 即 [AppConfig.mangaAutoPageSpeed]。
+  /// 原项目**并非定时器**，而是链式平滑滚动：
+  /// `isEnabled` → `startScroll()` → `scrollBy(distance)`
+  /// → `smoothScrollBy(10000, 10000, linear, ceil(16/speed*10000)ms)`
+  /// → 滚动停下时 `onScrollStateChanged(IDLE)` 再次触发，如此循环。
   ///
-  /// 原实现写死 `2px / 50ms`（0.04 px/ms），与该设置脱钩：
-  /// 默认速度 3 时应为 0.1875 px/ms，实际慢约 4.7 倍，且用户调整速度**完全无效**。
+  /// 速率 = 10000px / (16/speed × 10000)ms = **speed / 16 (px/ms)**，
+  /// 其中 speed 即 [AppConfig.mangaAutoPageSpeed]。
+  ///
+  /// 此处用 Timer 驱动等价的短段：每 [_autoScrollTickMs] 以 `animateTo`
+  /// 平滑推进对应像素（而非 `jumpTo` 瞬时跳变），既保持相同速率，
+  /// 又得到与原项目一致的连续平滑观感。
+  ///
+  /// 曾用 `jumpTo` 逐段跳变：速率虽同为 speed/16，但每 50ms 跳约 9px
+  /// 在视觉上是"一跳一跳"，不如原项目平滑。
+  /// 另：原实现写死 `2px / 50ms`（0.04 px/ms），与该设置脱钩，
+  /// 默认速度 3 时应为 0.1875 px/ms，实际慢约 4.7 倍，且调速**完全无效**。
   void _startAutoScrollTimer() {
     _autoScrollTimer?.cancel();
 
@@ -1758,9 +1768,16 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     _autoScrollTimer = Timer.periodic(
       const Duration(milliseconds: _autoScrollTickMs),
       (_) {
-        if (_scrollController.hasClients) {
-          _scrollController.jumpTo(_scrollController.offset + pixelsPerTick);
-        }
+        if (!_scrollController.hasClients) return;
+        final position = _scrollController.position;
+        // 对齐原项目 scrollBy 的 `canScroll(1)` 检查：已到底则停止
+        if (position.pixels >= position.maxScrollExtent - 0.5) return;
+        _scrollController.animateTo(
+          (position.pixels + pixelsPerTick)
+              .clamp(position.minScrollExtent, position.maxScrollExtent),
+          duration: const Duration(milliseconds: _autoScrollTickMs),
+          curve: Curves.linear,
+        );
       },
     );
   }
