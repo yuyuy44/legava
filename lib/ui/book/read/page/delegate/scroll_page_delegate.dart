@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:legava_flutter/data/entities/book.dart';
+import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/ui/book/read/page/provider/chapter_provider.dart';
 import 'horizontal_page_delegate.dart';
 
@@ -89,7 +90,11 @@ class ScrollPageDelegate extends HorizontalPageDelegate {
   double _flingVelocityY = 0.0; // 像素/秒
 
   // 对应原项目 noAnim 标志
-  bool noAnim = false;
+  //
+  // 原为恒 false 的实例字段（全仓无任何赋值），导致用户开启
+  // AppConfig.noAnimScrollPage 开关后**完全无效**。
+  // 改为直接读 prefs，与其他设置保持"prefs 为唯一数据源"的一致口径。
+  bool get noAnim => AppConfig.instance.noAnimScrollPage;
 
   // 对应原项目 slopSquare = readView.pageSlopSquare2
   int get _slopSquare => readView.slopSquare2;

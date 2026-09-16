@@ -227,10 +227,19 @@ class ReadBookConfig {
   // ==================== 阅读方向 ====================
 
   /// 正文是否从左到右阅读
-  bool readBodyToLh = true;
+  ///
+  /// 原为实例字段缓存，需靠一个从未被调用的初始化方法刷新
+  /// → 用户在设置里打开开关也**永远不生效**。
+  /// 改为与同文件其他排版字段（如 [textBottomJustify]）一致的 prefs 读写，
+  /// 统一以 prefs 为唯一数据源。
+  bool get readBodyToLh => _prefs.getBool(PreferKey.readBodyToLh) ?? true;
+  set readBodyToLh(bool value) => _prefs.setBool(PreferKey.readBodyToLh, value);
 
   /// 是否使用中文排版布局
-  bool useZhLayout = false;
+  ///
+  /// 同 [readBodyToLh]，原为永不刷新的实例字段缓存，已改为 prefs 读写。
+  bool get useZhLayout => _prefs.getBool(PreferKey.useZhLayout) ?? false;
+  set useZhLayout(bool value) => _prefs.setBool(PreferKey.useZhLayout, value);
 
   // ==================== 字体相关 ====================
 
@@ -621,27 +630,17 @@ class ReadBookConfig {
 
   // ==================== 工具方法 ====================
 
-  /// 初始化默认值
-  void initDefaults() {
-    readBodyToLh = _prefs.getBool(PreferKey.readBodyToLh) ?? true;
-    useZhLayout = _prefs.getBool(PreferKey.useZhLayout) ?? false;
-  }
-
-  /// 保存阅读方向配置
-  void saveReadDirection() {
-    _prefs.setBool(PreferKey.readBodyToLh, readBodyToLh);
-    _prefs.setBool(PreferKey.useZhLayout, useZhLayout);
-  }
-
   /// 保存配置到文件（对应原项目 Line 119-132）
   Future<void> save() async {
     await saveConfigList();
   }
 
   /// 重置为默认配置
+  ///
+  /// 配置均已改为直接读写 prefs，清空后各 getter 会自动回落到各自的
+  /// 默认值，无需再单独初始化。
   void resetToDefaults() {
     _prefs.clear();
-    initDefaults();
   }
 
   // ==================== 配置文件管理（对应原项目的 initConfigs/initShareConfig）====================

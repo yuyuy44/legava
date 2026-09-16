@@ -250,8 +250,9 @@ class AppConfig {
   /// "1" = 强制双页
   /// "2" = 横屏时自动双页
   /// "3" = 横屏或平板时自动双页
+  /// 默认值对齐原项目 pref_config_read.xml:52（android:defaultValue="0" = 单页）
   String get doublePageHorizontal =>
-      prefs.getString(PreferKey.doublePageHorizontal) ?? '2';
+      prefs.getString(PreferKey.doublePageHorizontal) ?? '0';
   set doublePageHorizontal(String value) =>
       prefs.setString(PreferKey.doublePageHorizontal, value);
 
@@ -316,8 +317,9 @@ class AppConfig {
       prefs.setBool(PreferKey.volumeKeyPage, value);
 
   /// 朗读时音量键翻页（对应原项目 PreferKey.volumeKeyPageOnPlay）
+  /// 默认值对齐原项目 pref_config_read.xml:105（defaultValue="false"）
   bool get volumeKeyPageOnPlay =>
-      prefs.getBool(PreferKey.volumeKeyPageOnPlay) ?? true;
+      prefs.getBool(PreferKey.volumeKeyPageOnPlay) ?? false;
   set volumeKeyPageOnPlay(bool value) =>
       prefs.setBool(PreferKey.volumeKeyPageOnPlay, value);
 
@@ -741,7 +743,8 @@ class AppConfig {
       prefs.setBool('pauseReadAloudWhilePhoneCalls', value);
 
   /// 朗读时保持唤醒（对应原项目 AppConfig.readAloudWakeLock Line 68-70）
-  bool get readAloudWakeLock => prefs.getBool('readAloudWakeLock') ?? true;
+  /// 默认值对齐原项目 pref_config_aloud.xml:24（defaultValue="false"）
+  bool get readAloudWakeLock => prefs.getBool('readAloudWakeLock') ?? false;
   set readAloudWakeLock(bool value) =>
       prefs.setBool('readAloudWakeLock', value);
 

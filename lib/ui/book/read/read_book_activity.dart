@@ -276,6 +276,13 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         if (needsRebuild) {
           setState(() {});
         }
+        // 屏幕方向（screenOrientation）与屏幕常亮（keep_light）原本只在阅读页
+        // initState 时应用一次：改完设置后不发任何事件，必须退出重进才生效
+        // （keep_light 虽已监听 EventBus.keepLight，但全仓无人发送该事件）。
+        // 两者都只是"读取当前设置重新应用"，属幂等操作，故每次配置刷新时重算，
+        // 代价仅是一次 SystemChrome 调用与计时器重启，使设置即时生效。
+        setOrientation();
+        _upScreenTimeOut();
       }
     });
     // 监听朗读状态事件 - 对应原项目 ReadBookActivity.observeLiveBus ALOUD_STATE Line 1657-1667
@@ -581,6 +588,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (_showMenu) return false;
     // 不在书架中且开启加入书架提示时，不能直接退出（需弹窗确认）
     if (_needAddToShelfAlert()) return false;
+    // 禁用返回键：菜单不可见时完全不响应返回键
+    // 对应原项目 ReadBookActivity.kt:288
+    //   if (getPrefBoolean("disableReturnKey") && !menuLayoutIsVisible) return
+    // 此时 [_handleBackPress] 各分支均不命中，故什么都不做 —— 与原项目一致。
+    // 菜单可见时不拦（原项目 `!menuLayoutIsVisible` 同义），仍先关闭菜单。
+    if (AppConfig.instance.disableReturnKey && !_showMenu) return false;
     return true;
   }
 

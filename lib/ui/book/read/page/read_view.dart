@@ -306,10 +306,24 @@ class _ReadViewState extends ConsumerState<ReadView>
     return false;
   }
 
-  // 滑动距离阈值 - 使用 18 替代原来的 8，解决 Windows 鼠标抖动误判
-  // 对应 Flutter 的 kTouchSlop (18 logical pixels)
+  /// 默认滑动距离阈值
+  ///
+  /// 取值 18（等价 Flutter kTouchSlop），此处有意不用更小的 8：
+  /// 用于解决 Windows 鼠标抖动导致的误判翻页。
+  static const int _defaultTouchSlop = 18;
+
+  // 滑动距离阈值
+  //
+  // 对齐原项目 ReadView.upPageSlopSquare()：
+  //   pageSlopSquare = if (pageTouchSlop == 0) slopSquare else pageTouchSlop
+  // 即 0 表示沿用默认阈值，否则使用用户设定值。
+  // 此前本 getter 恒为默认值，完全没读 AppConfig.pageTouchSlop，
+  // 导致「滑动翻页阈值」设置项形同虚设。
   @override
-  int get slopSquare => 18;
+  int get slopSquare {
+    final custom = AppConfig.instance.pageTouchSlop;
+    return custom > 0 ? custom : _defaultTouchSlop;
+  }
 
   // 滑动距离阈值平方 - 对应原项目 ReadView.pageSlopSquare2
   // 用于 deltaX² + deltaY² > slopSquare2 的比较
