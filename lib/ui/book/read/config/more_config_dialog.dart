@@ -34,13 +34,18 @@ class MoreConfigDialog extends StatefulWidget {
 class _MoreConfigDialogState extends State<MoreConfigDialog> {
   // ==================== 下拉选择项定义 ====================
 
-  /// 屏幕方向选项（对应原项目 screen_direction_title / screen_direction_value）
+  /// 屏幕方向选项（对应原项目 arrays.xml screen_direction_title）
+  ///
+  /// 原数组依次为：screen_unspecified / screen_portrait / screen_landscape /
+  /// screen_sensor / screen_portrait_reversed。
+  /// 此前 3、4 项用了自造的 follow_sensor / reverse_portrait，i18n 中并不存在，
+  /// 下拉会直接显示原始 key 字符串；改回原项目同名 key 即可复用既有译文。
   static const _screenOrientationOptions = [
-    _Option(key: '0', label: 'flow_sys'),
+    _Option(key: '0', label: 'screen_unspecified'),
     _Option(key: '1', label: 'screen_portrait'),
     _Option(key: '2', label: 'screen_landscape'),
-    _Option(key: '3', label: 'follow_sensor'),
-    _Option(key: '4', label: 'reverse_portrait'),
+    _Option(key: '3', label: 'screen_sensor'),
+    _Option(key: '4', label: 'screen_portrait_reversed'),
   ];
 
   /// 屏幕超时选项（对应原项目 screen_time_out / screen_time_out_value）
