@@ -236,7 +236,8 @@ flutter:
     - assets/defaultData/httpTTS.json
     - assets/defaultData/keyboardAssists.json
     - assets/defaultData/readConfig.json
-    - assets/defaultData/rssSources.json
+    # rssSources.json 已移除：默认订阅源改为网络两级获取
+    # （见 DefaultData.defaultRssSourceIndexUrl），不再随包内置
     - assets/defaultData/themeConfig.json
     - assets/defaultData/txtTocRule.json
     # 隐私协议

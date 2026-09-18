@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:legava/data/repository/rss_source_repository.dart';
+import 'package:legava/helpers/default_data.dart';
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/ui/association/import_rss_source_dialog.dart';
 import 'package:legava/ui/qrcode/qrcode_result.dart';
@@ -974,20 +975,32 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   }
 
   /// 导入默认源（对应原项目 RssSourceViewModel.importDefault）
+  ///
+  /// 默认源不再取自本地 assets，而是通过网络两级获取：
+  /// 索引地址 -> 默认源链接 -> 订阅源数据，见
+  /// [DefaultData.defaultRssSourceIndexUrl]（当前置空，故暂无源可导）。
   Future<void> _importDefaultSources() async {
     try {
-      // 读取默认源数据文件（对应原项目 Line 82-86）
-      final jsonString = await DefaultAssetBundle.of(
-        context,
-      ).loadString('assets/defaultData/rssSources.json');
+      final result = await DefaultData.fetchDefaultRssSources();
 
       if (!mounted) return;
 
-      // 解析 JSON（对应原项目 GSON.fromJsonArray）
-      final List<dynamic> jsonList = jsonDecode(jsonString);
-      final defaultSources = jsonList
-          .map((json) => RssSource.fromJson(json as Map<String, dynamic>))
-          .toList();
+      // 第一级获取（索引地址）失败 / 内容为空 / 未配置 —— 提示确切原因，
+      // 而不是笼统的「暂无默认源」，否则无法判断是没配置还是网络问题。
+      if (result.hasError) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t(result.errorKey!))),
+        );
+        return;
+      }
+
+      final defaultSources = result.sources;
+      if (defaultSources.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('tip_no_default_source'))),
+        );
+        return;
+      }
 
       // 删除旧的默认源（对应原项目 Line 124）
       await _repository.deleteDefault();

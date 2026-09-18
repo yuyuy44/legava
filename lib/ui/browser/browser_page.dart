@@ -180,19 +180,16 @@ class _BrowserPageState extends State<BrowserPage> {
               ),
           ],
         ),
+        // 「返回上一页」统一由 leading 承担。
+        // 原先在 actions 里另放了一个 arrow_back，与 AppBar 默认返回箭头
+        // 重复，界面上出现两个「←」；现在只保留这一个，行为是回退
+        // WebView 历史（不是退出页面）。
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          tooltip: AppI18n.t('prev_page'),
+          onPressed: _goBack,
+        ),
         actions: [
-          // 返回上一页（功能增强：与「关闭」明确区分，仅回退 WebView 历史）
-          IconButton(
-            icon: const Icon(Icons.arrow_back),
-            tooltip: AppI18n.t('prev_page'),
-            onPressed: _goBack,
-          ),
-          // 关闭：完全退出页面（不回退历史，直接出栈）
-          IconButton(
-            icon: const Icon(Icons.close),
-            tooltip: AppI18n.t('close'),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
           // 收藏（仅影响浏览器功能区的收藏）
           IconButton(
             icon: Icon(
@@ -301,6 +298,16 @@ class _BrowserPageState extends State<BrowserPage> {
             },
             onReceivedError: (controller, request, error) {
               if (!mounted) return;
+              // 只对主框架（网页文档本身）显示错误层。
+              //
+              // 图片、脚本、接口等子资源失败不应打扰用户：Android WebView 上
+              // 常见 net::ERR_BLOCKED_BY_ORB（Opaque Response Blocking ——
+              // Chrome 对 no-cors 且响应带 nosniff、MIME 又非可渲染类型时
+              // 的拦截），这类错误几乎每次点击链接都会触发。此前不加区分，
+              // 导致「用外部浏览器打开」频繁弹出，实际页面本身是好的。
+              if (request.isForMainFrame != true) {
+                return;
+              }
               setState(() {
                 _isLoading = false;
                 _errorMessage = error.description;
@@ -352,6 +359,15 @@ class _BrowserPageState extends State<BrowserPage> {
               ),
             ),
         ],
+      ),
+      // 右下角悬浮关闭按钮（与 RSS 阅读页 read_rss_activity.dart 保持一致）。
+      // 职责划分：AppBar leading 的「←」回退 WebView 历史，
+      // 这里的关闭是完全退出页面（不回退历史，直接出栈）。
+      floatingActionButton: FloatingActionButton.small(
+        heroTag: 'browser_close',
+        onPressed: () => Navigator.of(context).pop(),
+        tooltip: AppI18n.t('close'),
+        child: const Icon(Icons.close),
       ),
     );
   }

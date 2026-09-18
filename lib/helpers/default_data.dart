@@ -21,6 +21,7 @@ import '../data/entities/keyboard_assist.dart';
 import '../data/entities/rss_source.dart';
 import '../data/entities/txt_toc_rule.dart';
 import '../models/book_cover.dart'; // CoverRule
+import 'http/http_helper.dart'; // HttpHelper：默认订阅源走网络获取
 import 'config/local_config.dart';
 import 'config/read_book_config.dart' as read_config;
 import 'config/theme_config.dart' as theme_config;
@@ -166,33 +167,112 @@ class DefaultData {
     }
   }
 
-  /// 获取默认订阅源列表
+  /// 默认订阅源的索引地址
   ///
-  /// 对应原项目: DefaultData.rssSources L81-87
-  /// 原项目使用 getOrDefault(emptyList())，加载失败时返回空列表
-  static Future<List<RssSource>> get rssSources async {
-    if (_rssSourcesCache != null) return _rssSourcesCache!;
+  /// 获取分两级（与原项目直接读本地 assets 不同）：
+  ///   1. 请求本地址，得到「默认源链接」列表
+  ///   2. 再逐个请求这些链接，得到真正的订阅源数据
+  ///
+  /// **暂时置空**：为空时不导入任何默认订阅源。后续填入真实地址即可生效。
+  // TODO(默认源): 填入默认订阅源的索引地址（第一级），其响应为「默认源链接」
+  // 列表的 JSON 数组；各链接再返回订阅源数组。地址就绪前导入功能为空操作。
+  static const String defaultRssSourceIndexUrl = '';
 
-    try {
-      final jsonString = await rootBundle.loadString(
-        'assets/defaultData/rssSources.json',
+  /// 获取默认订阅源列表（走网络，见 [defaultRssSourceIndexUrl]）
+  ///
+  /// 供启动时自动导入使用；需要向用户反馈失败原因时请改用
+  /// [fetchDefaultRssSources]，它会在结果中携带 [DefaultRssFetchResult.errorKey]。
+  static Future<List<RssSource>> get rssSources async =>
+      (await fetchDefaultRssSources()).sources;
+
+  /// 通过网络获取默认订阅源
+  ///
+  /// 流程：索引地址 -> 默认源链接列表 -> 逐个读取得到订阅源。
+  ///
+  /// 索引地址返回 JSON 数组，元素可以是链接字符串，也可以是含 `url` 字段的对象。
+  /// 单个源链接返回订阅源对象的 JSON 数组（沿用原先 rssSources.json 的结构）。
+  ///
+  /// 返回 [DefaultRssFetchResult]：
+  /// - 第一级（索引）未配置 / 请求失败 / 内容为空，都会给出对应的 errorKey，
+  ///   便于界面提示确切原因，而不是笼统的「暂无默认源」；
+  /// - 第二级（单个源链接）失败只记录日志并跳过，不影响其余源。
+  static Future<DefaultRssFetchResult> fetchDefaultRssSources() async {
+    if (_rssSourcesCache != null) {
+      return DefaultRssFetchResult(sources: _rssSourcesCache!);
+    }
+
+    // 索引地址尚未配置：不导入任何默认源
+    if (defaultRssSourceIndexUrl.isEmpty) {
+      AppLog().put('默认订阅源索引地址未配置，跳过导入');
+      _rssSourcesCache = <RssSource>[];
+      return DefaultRssFetchResult(
+        sources: _rssSourcesCache!,
+        errorKey: 'tip_default_source_not_configured',
       );
+    }
 
-      final List<dynamic> jsonList = jsonDecode(jsonString);
-      _rssSourcesCache = jsonList.map((e) => RssSource.fromJson(e)).toList();
+    final result = <RssSource>[];
+    try {
+      // 1. 索引地址 -> 默认源链接列表
+      final indexResponse = await HttpHelper().get(defaultRssSourceIndexUrl);
+      final indexBody = indexResponse.body;
+      if (indexBody == null || indexBody.isEmpty) {
+        // 第一级拿到空内容：明确告知，避免被误认为「暂无默认源」
+        AppLog().put('默认订阅源索引地址返回内容为空: $defaultRssSourceIndexUrl');
+        _rssSourcesCache = <RssSource>[];
+        return DefaultRssFetchResult(
+          sources: _rssSourcesCache!,
+          errorKey: 'tip_default_source_index_empty',
+        );
+      }
 
-      return _rssSourcesCache!;
+      final urls = <String>[];
+      final decodedIndex = jsonDecode(indexBody);
+      if (decodedIndex is List) {
+        for (final item in decodedIndex) {
+          if (item is String && item.isNotEmpty) {
+            urls.add(item);
+          } else if (item is Map && item['url'] is String) {
+            urls.add(item['url'] as String);
+          }
+        }
+      }
+
+      // 2. 逐个读取默认源链接 -> 订阅源
+      for (final url in urls) {
+        try {
+          final response = await HttpHelper().get(url);
+          final body = response.body;
+          if (body == null || body.isEmpty) continue;
+          final decoded = jsonDecode(body);
+          if (decoded is List) {
+            for (final item in decoded) {
+              if (item is Map) {
+                result.add(RssSource.fromJson(Map<String, dynamic>.from(item)));
+              }
+            }
+          }
+        } catch (e) {
+          AppLog().put('读取默认订阅源链接失败: $url', error: e);
+        }
+      }
     } catch (e, stackTrace) {
       AppLog().put(
-        'DefaultData.rssSources 加载 assets/defaultData/rssSources.json 失败',
+        'DefaultData.fetchDefaultRssSources 获取默认订阅源失败',
         error: e,
       );
-      AppLog().putDebug(
-        'DefaultData.rssSources 堆栈信息',
-        error: stackTrace,
+      AppLog().putDebug('DefaultData.fetchDefaultRssSources 堆栈信息',
+          error: stackTrace);
+      // 第一级请求失败（网络异常、DNS、证书、解析失败等）
+      _rssSourcesCache = <RssSource>[];
+      return DefaultRssFetchResult(
+        sources: _rssSourcesCache!,
+        errorKey: 'tip_default_source_index_failed',
       );
-      return [];
     }
+
+    _rssSourcesCache = result;
+    return DefaultRssFetchResult(sources: result);
   }
 
   /// 获取默认封面规则
@@ -395,4 +475,20 @@ class DefaultData {
     final data = await dictRules;
     await appDb.dictRuleDao.insertDictRule(dictRuleList: data);
   }
+}
+
+/// 默认订阅源的拉取结果
+///
+/// [errorKey] 为 null 表示成功；否则是失败原因对应的 i18n key，
+/// 供界面提示确切原因（见 [DefaultData.fetchDefaultRssSources]）。
+class DefaultRssFetchResult {
+  /// 拉取到的订阅源（失败时为空列表）
+  final List<RssSource> sources;
+
+  /// 失败原因的 i18n key，为 null 表示无错误
+  final String? errorKey;
+
+  const DefaultRssFetchResult({required this.sources, this.errorKey});
+
+  bool get hasError => errorKey != null;
 }

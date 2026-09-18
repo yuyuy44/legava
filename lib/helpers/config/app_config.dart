@@ -1392,6 +1392,9 @@ class AppConfig {
       case 'zh':
       case 'zh_rCN':
         return const Locale('zh');
+      // 'tw' 是原项目 R.array.language_value 中的取值（auto/zh/tw/en），
+      // 必须一并识别，否则按原项目值设置的繁体中文会退化成简体。
+      case 'tw':
       case 'zh_rTW':
         return const Locale('zh', 'TW');
       case 'zh_rHK':
@@ -1408,9 +1411,42 @@ class AppConfig {
         return const Locale('es');
       case 'auto':
       default:
-        // 跟随系统，返回简体中文作为兜底
-        return const Locale('zh');
+        // 跟随系统：原先固定返回简体中文，等于「跟随系统」形同虚设
+        return _resolveSystemLocale();
     }
+  }
+
+  /// 解析「跟随系统」应使用的 Locale
+  ///
+  /// 读取系统语言，命中受支持语言则使用之；否则回退到默认语言。
+  /// 这样 auto 才真正跟随系统，而不是一律显示简体中文。
+  static Locale _resolveSystemLocale() {
+    final system = PlatformDispatcher.instance.locale;
+    const supported = <Locale>[
+      Locale('en'),
+      Locale('zh'),
+      Locale('zh', 'TW'),
+      Locale('zh', 'HK'),
+      Locale('ja'),
+      Locale('vi'),
+      Locale('pt'),
+      Locale('es'),
+    ];
+    // 先找语言+地区都匹配的
+    for (final locale in supported) {
+      if (locale.languageCode == system.languageCode &&
+          locale.countryCode != null &&
+          locale.countryCode == system.countryCode) {
+        return locale;
+      }
+    }
+    // 再退而求其次：只匹配语言
+    for (final locale in supported) {
+      if (locale.languageCode == system.languageCode) {
+        return locale;
+      }
+    }
+    return const Locale('en');
   }
 
   /// 添加到文本上下文菜单（对应原项目 AppConfig.processText）

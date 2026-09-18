@@ -1,5 +1,10 @@
 name: Sync Web UI to Flutter
 
+# 对齐原项目 legado/modules/web 的构建方式：
+#   pnpm build = vue-tsc(type-check) + vite build + node scripts/sync.js
+# 其中 scripts/sync.js 负责把产物同步到 assets/web/vue，
+# 且它内部通过 process.env.GITHUB_ENV 判断，仅在 Actions 环境才复制
+# ——本地 pnpm build 不会污染 assets。本工作流不再手写 rm/mkdir/cp。
 on:
   push:
     branches: [main, master]
@@ -11,74 +16,76 @@ jobs:
   sync-web-ui:
     name: Sync Web UI to Flutter
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0  # 获取完整历史，用于检测文件变更
-      
+          fetch-depth: 0  # 获取完整历史，便于溯源
+
+      # 原项目 modules/web/package.json 的 engines 要求 pnpm >=9，
+      # 故此处使用 pnpm 而非 npm。
+      # 必须固定与本地一致的大版本（本地为 12.4.2）。
+      # 原因：放行构建脚本的 dangerouslyAllowAllBuilds / onlyBuiltDependencies
+      # 是 pnpm 10+ 才从 pnpm-workspace.yaml 读取的设置，pnpm 9 不认，
+      # 会导致 ERR_PNPM_IGNORED_BUILDS 而使工作流失败。
+      # 同时可避免新版 pnpm 改动 lock 格式导致 lockfileVersion 不兼容。
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: modules/web/package-lock.json
-      
+          cache: 'pnpm'
+          # pnpm workspace 根位于仓库根，lock 文件也在根
+          cache-dependency-path: pnpm-lock.yaml
+
+      # 在 workspace 根安装（依赖与 lock 均在根，不要再 cd 进 modules/web）
       - name: Install dependencies
-        run: |
-          cd modules/web
-          npm ci
-      
-      - name: Build Web UI
-        run: |
-          cd modules/web
-          npm run build-only
-      
-      - name: Sync to Flutter assets
-        run: |
-          # 删除旧的 vue 目录
-          rm -rf legava/assets/web/vue
-          
-          # 创建新目录
-          mkdir -p legava/assets/web/vue
-          
-          # 复制构建产物
-          cp -r modules/web/dist/* legava/assets/web/vue/
-          
-          echo "✓ Web UI synced successfully"
-      
+        run: pnpm install --frozen-lockfile
+
+      # 这一步同时完成：类型检查 → vite 构建到 modules/web/dist
+      # → sync.js 复制 dist 到仓库根的 assets/web/vue。
+      - name: Build Web UI and sync to Flutter assets
+        working-directory: modules/web
+        run: pnpm build
+
       - name: Verify sync
         run: |
           echo "Files in Flutter assets:"
-          ls -lah legava/assets/web/vue/
+          ls -lah assets/web/vue/
           echo ""
           echo "Total files:"
-          find legava/assets/web/vue/ -type f | wc -l
+          find assets/web/vue/ -type f | wc -l
           echo ""
           echo "Total size:"
-          du -sh legava/assets/web/vue/
-      
+          du -sh assets/web/vue/
+
       - name: Commit and push changes
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
           commit_message: "chore: sync Web UI to Flutter assets [skip ci]"
-          file_pattern: legava/assets/web/vue/**
+          # 产物位于仓库根的 assets/web/vue（原先误写成 legava/assets/web/vue，
+          # 多了一层，导致提交到错误位置）
+          file_pattern: assets/web/vue/**
           commit_user_name: github-actions[bot]
           commit_user_email: github-actions[bot]@users.noreply.github.com
           commit_author: github-actions[bot] <github-actions[bot]@users.noreply.github.com>
           skip_dirty_check: false
-      
+
       - name: Summary
         if: always()
         run: |
           echo "## Web UI Sync Summary" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "- **Source**: modules/web/dist/" >> $GITHUB_STEP_SUMMARY
-          echo "- **Destination**: legava/assets/web/vue/" >> $GITHUB_STEP_SUMMARY
+          echo "- **Destination**: assets/web/vue/" >> $GITHUB_STEP_SUMMARY
           echo "- **Status**: ${{ job.status }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          
+
           if [ "${{ job.status }}" == "success" ]; then
             echo "✅ Web UI successfully synced to Flutter project" >> $GITHUB_STEP_SUMMARY
           else

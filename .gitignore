@@ -33,6 +33,11 @@ migrate_working_dir/
 /build/
 /coverage/
 
+# Node / pnpm
+# modules/web 是前端子模块，pnpm workspace 根位于仓库根，
+# 依赖因此装在仓库根的 node_modules（modules/web/.gitignore 另覆盖了子目录）。
+/node_modules/
+
 
 # Development scripts (automation tools)
 scripts/

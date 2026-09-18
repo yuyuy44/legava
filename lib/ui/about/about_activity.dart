@@ -619,10 +619,14 @@ class _AboutActivityState extends State<AboutActivity> {
   ///
   /// 暂未被调用（评分入口已禁用），但保留实现以备恢复：
   /// 恢复时把 AppBar 评分按钮的 onPressed 改回 () => _openStoreRating(context)。
+  // TODO(入口恢复): 商店评分链接仍为空（见下方 url），需补齐后重新启用入口；
+  // 长期不启用则应删除本方法与其 ignore 标记。
   // ignore: unused_element
   Future<void> _openStoreRating(BuildContext context) async {
     try {
       // 评分链接待配置（下方 url 为 TODO），故 packageName 暂未使用
+      // TODO(入口恢复): 商店链接就绪后，packageName 应参与拼接评分地址，
+      // 届时移除本 ignore 标记。
       // ignore: unused_local_variable
       final packageName = await PackageInfo.fromPlatform().then((i) => i.packageName);
 
@@ -732,6 +736,8 @@ ${AppI18n.t('problem_description_label')}
   ///
   /// 暂未被调用（分享入口已禁用），但保留实现以备恢复：
   /// 恢复时把 AppBar 分享按钮的 onPressed 改回 () => _shareApp(context)。
+  // TODO(入口恢复): 决定是否重新启用分享入口；长期不启用应删除本方法及
+  // 其 ignore 标记，避免死代码堆积。
   // ignore: unused_element
   Future<void> _shareApp(BuildContext context) async {
     try {

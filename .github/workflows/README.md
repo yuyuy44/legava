@@ -30,10 +30,10 @@ git push
 GitHub Actions 触发
     ↓
 1. Checkout 代码
-2. Setup Node.js 20
-3. npm ci (安装依赖)
-4. npm run build-only (构建 Web UI)
-5. 复制 dist/* → legava/assets/web/vue/
+2. Setup pnpm 9（对齐 package.json 的 engines: pnpm >=9）
+3. pnpm install --no-frozen-lockfile
+4. pnpm build → vue-tsc 类型检查 + vite build + scripts/sync.js
+5. sync.js 自动复制 dist/* → assets/web/vue/（仅在 Actions 环境执行）
 6. 验证同步结果
 7. 自动提交并推送
     ↓
@@ -48,8 +48,12 @@ GitHub Actions 触发
 - `.github/workflows/sync_web_ui.yml` - GitHub Actions 配置
 
 ### **相关脚本**
-- `scripts/sync_web_ui.ps1` - 本地手动同步脚本（PowerShell）
-- `scripts/sync_web_ui.bat` - 本地手动同步脚本（Windows Batch，可选）
+- `modules/web/scripts/sync.js` - 产物同步脚本，由 `pnpm build` 末尾调用。
+  它内部检测 `process.env.GITHUB_ENV`，**仅在 Actions 环境复制文件**，
+  因此本地 `pnpm build` 不会污染 assets（沿用原项目设计）。
+- `scripts/run_tests.ps1` / `scripts/run_tests.sh` - Flutter 测试脚本
+
+> 注：早期文档提到的 `scripts/sync_web_ui.ps1` / `.bat` 实际并不存在，已移除。
 
 ---
 
@@ -123,11 +127,16 @@ node-version: '20'
 
 ### **缓存优化**
 ```yaml
-cache: 'npm'
-cache-dependency-path: modules/web/package-lock.json
+cache: 'pnpm'
+cache-dependency-path: modules/web/package.json
 ```
 
 加速依赖安装，减少构建时间。
+
+> 仓库尚未提交 `pnpm-lock.yaml`，暂以 `package.json` 作为缓存键。
+> 建议在本地执行 `cd modules/web && pnpm install` 生成并提交 `pnpm-lock.yaml`，
+> 然后把该路径改为 `modules/web/pnpm-lock.yaml`、安装命令恢复为
+> `pnpm install --frozen-lockfile`，以获得可复现构建。
 
 ---
 
@@ -150,7 +159,7 @@ commit_message: "chore: sync Web UI to Flutter assets [skip ci]"
 ## Web UI Sync Summary
 
 - **Source**: modules/web/dist/
-- **Destination**: legava/assets/web/vue/
+- **Destination**: assets/web/vue/
 - **Status**: success
 
 ✅ Web UI successfully synced to Flutter project
@@ -167,8 +176,8 @@ commit_message: "chore: sync Web UI to Flutter assets [skip ci]"
 **解决**：
 ```bash
 cd modules/web
-npm run type-check  # 检查类型错误
-npm run lint:fix    # 修复代码风格
+pnpm type-check   # 检查类型错误
+pnpm lint:fix     # 修复代码风格
 ```
 
 ---
@@ -179,7 +188,7 @@ npm run lint:fix    # 修复代码风格
 
 **解决**：
 1. 检查 `GITHUB_TOKEN` 权限
-2. 确认路径正确：`legava/assets/web/vue/`
+2. 确认路径正确：`assets/web/vue/`
 3. 查看工作流日志
 
 ---
@@ -197,11 +206,12 @@ npm run lint:fix    # 修复代码风格
 
 | 特性 | 原项目 (legado) | Flutter 项目 (legava) |
 |------|----------------|------------------------------|
-| **触发方式** | `npm run build` | GitHub Actions |
-| **同步脚本** | `scripts/sync.js` | `.github/workflows/sync_web_ui.yml` |
-| **目标路径** | `app/src/main/assets/web/vue/` | `legava/assets/web/vue/` |
+| **包管理器** | pnpm (>=9) | pnpm 9（已对齐） |
+| **构建命令** | `pnpm build`（= type-check + vite build + sync.js） | `pnpm build`（已对齐） |
+| **同步脚本** | `modules/web/scripts/sync.js` | 同一脚本，仅将产物路径改为 Flutter 结构 |
+| **目标路径** | `app/src/main/assets/web/vue/` | `assets/web/vue/` |
 | **自动提交** | ✅ (CI/CD 中) | ✅ (git-auto-commit-action) |
-| **本地脚本** | ❌ | ✅ (`scripts/sync_web_ui.ps1`) |
+| **本地脚本** | ❌ | ❌（sync.js 检测到非 CI 环境会自动跳过） |
 
 ---
 

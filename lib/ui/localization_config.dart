@@ -9,6 +9,8 @@
 /// - 按需加载语言数据（由 flutter_localization 自动管理）
 library;
 
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -68,10 +70,23 @@ class AppLocalizationsConfig {
   static void init({Locale defaultLocale = const Locale('en')}) {
     final localization = FlutterLocalization.instance;
 
+    // 初始语言代码需带上地区（如 zh_TW / zh_HK），否则 zh_TW 会退化成 zh，
+    // 启动时加载的是简体而 locale 却是繁体，两者不一致。
+    // 未注册的地区组合则回退到纯语言代码。
+    var initCode = defaultLocale.languageCode;
+    final countryCode = defaultLocale.countryCode;
+    if (countryCode != null && countryCode.isNotEmpty) {
+      final tag = '${defaultLocale.languageCode}_$countryCode';
+      if (_registeredLanguageCodes.contains(tag)) initCode = tag;
+    }
+    if (!_registeredLanguageCodes.contains(initCode)) {
+      initCode = defaultLocale.languageCode;
+    }
+
     // 配置所有语言的 JSON 文件路径（对齐原项目 res/values-* 目录）
     // flutter_localization 会自动按需加载和缓存
     localization.init(
-      initLanguageCode: defaultLocale.languageCode,
+      initLanguageCode: initCode,
       source: LocalizationSource.jsonAsset,
       jsonLocales: const [
         JsonLocale('en', AppLocaleAssets.en),
@@ -85,23 +100,88 @@ class AppLocalizationsConfig {
       ],
     );
 
-    // 设置 intl 的默认 locale
+    // 设置 intl 的默认 locale。
+    // 注意原先拼成 '${languageCode}_${countryCode ?? ''}'，当 countryCode
+    // 为 null 会得到 'zh_' 这类尾部带下划线的非法值，故仅在有地区时才拼接。
+    final cc = defaultLocale.countryCode;
     Intl.defaultLocale =
-        '${defaultLocale.languageCode}_${defaultLocale.countryCode ?? ''}';
+        (cc != null && cc.isNotEmpty)
+            ? '${defaultLocale.languageCode}_$cc'
+            : defaultLocale.languageCode;
+  }
+
+  /// 已注册给 flutter_localization 的语言代码（与 [init] 中的 jsonLocales 一致）
+  static const Set<String> _registeredLanguageCodes = {
+    'en',
+    'zh',
+    'zh_TW',
+    'zh_HK',
+    'ja',
+    'vi',
+    'pt',
+    'es',
+  };
+
+  /// 把设置项里的语言代码规范化为 flutter_localization 注册的代码
+  ///
+  /// 设置项沿用原项目 Android 资源目录命名（values-zh-rTW → 'zh_rTW'），
+  /// 而 [init] 注册给 flutter_localization 的是 'zh_TW'，两者不一致。
+  /// 直接透传会让 translate() 在内部列表中找不到元素并抛出
+  /// `StateError (Bad state: No element)`——即切换「简体/繁体中文」时崩溃的原因。
+  static String _normalizeLanguageCode(String code) {
+    switch (code) {
+      case 'zh_rCN':
+        return 'zh';
+      case 'zh_rTW':
+        return 'zh_TW';
+      case 'zh_rHK':
+        return 'zh_HK';
+      default:
+        return code;
+    }
   }
 
   /// 切换语言（对齐原项目 PreferKey.language 变更后的重启逻辑）
   ///
-  /// [languageCode] 语言代码（如 'zh', 'en'）
+  /// [languageCode] 设置项中的语言代码（'auto' / 'zh' / 'zh_rTW' / 'en' …）
   ///
   /// 注意：调用此方法后会自动触发 onTranslatedLanguage 回调
   /// 需要在 main.dart 中设置回调并调用 setState() 重建 UI
+  /// 解析「跟随系统」(auto) 对应的实际语言代码
+  ///
+  /// 读取系统语言并匹配已注册语言；未命中则回退到默认语言。
+  /// 交由本方法处理，可避免调用方把 auto 写死成某个具体语言。
+  static String _resolveAutoLanguageCode() {
+    final system = PlatformDispatcher.instance.locale;
+    // 先尝试精确匹配「语言_地区」（如 zh_TW / zh_HK）
+    final countryCode = system.countryCode;
+    if (countryCode != null && countryCode.isNotEmpty) {
+      final tag = '${system.languageCode}_$countryCode';
+      if (_registeredLanguageCodes.contains(tag)) return tag;
+    }
+    if (_registeredLanguageCodes.contains(system.languageCode)) {
+      return system.languageCode;
+    }
+    return defaultLocale.languageCode;
+  }
+
   static void changeLanguage(String languageCode) {
+    var code = languageCode;
+    // 'auto' 在这里解析为系统语言，调用方无需（也不应）自行写死
+    if (code == 'auto' || code.isEmpty) {
+      code = _resolveAutoLanguageCode();
+    }
+    code = _normalizeLanguageCode(code);
+    // 兜底：万一传入未注册的代码，回退到默认语言而不是抛异常
+    if (!_registeredLanguageCodes.contains(code)) {
+      code = defaultLocale.languageCode;
+    }
+
     // 使用 flutter_localization 切换语言（会自动处理加载和缓存）
-    FlutterLocalization.instance.translate(languageCode);
+    FlutterLocalization.instance.translate(code);
 
     // 更新 intl 的默认 locale（保持日期/数字格式化同步）
-    Intl.defaultLocale = languageCode;
+    Intl.defaultLocale = code;
   }
 
   /// 格式化日期（使用 intl）

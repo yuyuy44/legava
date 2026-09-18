@@ -14,6 +14,11 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications 用到 Java 8 的 java.time 等 API，
+        // 在 minSdk 24 上需启用 core library desugaring。未启用时 Gradle 直接报：
+        //   Dependency ':flutter_local_notifications' requires core library
+        //   desugaring to be enabled for :app
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -67,4 +72,9 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // 配合上面的 isCoreLibraryDesugaringEnabled
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

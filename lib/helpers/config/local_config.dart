@@ -113,7 +113,13 @@ class LocalConfig {
 
   /// 是否需要更新RSS书源
   /// 对应原项目 LocalConfig.kt Line 68-69
-  static bool get needUpRssSources => !_isLastVersion(6, 'rssSourceVersion');
+  ///
+  /// 原项目为 6，此处提升到 7：默认订阅源已改为网络获取且索引地址暂未配置
+  /// （见 DefaultData.defaultRssSourceIndexUrl），需要靠版本号递增触发一次
+  /// importDefaultRssSources()，由其中的 deleteDefault() 清除
+  /// 早期版本已写入用户库的 4 个原项目默认源。
+  /// 若不提升版本号，老用户因本地已是 6 而不会触发清理，那 4 个源会残留。
+  static bool get needUpRssSources => !_isLastVersion(7, 'rssSourceVersion');
 
   /// 是否需要更新词典规则
   /// 对应原项目 LocalConfig.kt Line 71-72

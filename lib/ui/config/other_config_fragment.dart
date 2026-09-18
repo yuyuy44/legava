@@ -545,13 +545,22 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
   }
 
   /// 显示语言选择对话框（对应原项目 XML Line 5-10）
+  ///
+  /// 原项目 R.array.language 只提供 auto/zh/tw/en 四项，但 res/values-*
+  /// 实际有 8 种语言资源。既然 ja / vi / pt / es / zh_rHK 的翻译文件齐备，
+  /// 这里一并提供，否则这些语言虽存在却无从选择。
   void _showLanguageDialog() {
     final languages = [
       (AppI18n.t('flow_sys'), 'auto'),
       (AppI18n.t('chinese_lang'), 'zh'),
       (AppI18n.t('simplified_chinese'), 'zh_rCN'),
       (AppI18n.t('traditional_chinese'), 'zh_rTW'),
+      ('繁體中文（香港）', 'zh_rHK'),
       ('English', 'en'),
+      ('日本語', 'ja'),
+      ('Tiếng Việt', 'vi'),
+      ('Português', 'pt'),
+      ('Español', 'es'),
     ];
 
     showDialog(
@@ -567,8 +576,9 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
                 // 动态切换语言，无需重启应用
                 // AppConfig.language setter 会更新 localeNotifier，
                 // 触发 LegavaApp 重建 MaterialApp 应用新 locale
-                final languageCode = item.$2 == 'auto' ? 'zh' : item.$2;
-                AppLocalizationsConfig.changeLanguage(languageCode);
+                // 直接传设置值：auto 由 changeLanguage 内部解析为系统语言
+                // （原先这里写死成 'zh'，导致「跟随系统」实际总是简体中文）
+                AppLocalizationsConfig.changeLanguage(item.$2);
                 AppConfig.instance.language = item.$2;
               }
             },

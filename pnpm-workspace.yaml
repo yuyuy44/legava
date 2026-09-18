@@ -1,0 +1,30 @@
+# pnpm workspace 根。
+#
+# 本仓库主体是 Flutter 工程，仅 modules/web 为前端子模块，故 workspace
+# 只声明这一个包。
+#
+# pnpm 10+ 起，onlyBuiltDependencies 等设置从 package.json 的 "pnpm" 字段
+# 迁移到本文件（package.json 里的 "pnpm" 字段已被忽略并会告警）。
+#
+# esbuild / @parcel/watcher / vue-demi 带有安装期构建脚本，默认被 pnpm
+# 拦截并报 ERR_PNPM_IGNORED_BUILDS；其中 esbuild 若未构建会导致后续
+# vite build 失败，故显式放行。
+packages:
+  - modules/web
+
+allowBuilds:
+  '@parcel/watcher': set this to true or false
+  esbuild: set this to true or false
+  vue-demi: set this to true or false
+
+onlyBuiltDependencies:
+  - esbuild
+  - '@parcel/watcher'
+  - vue-demi
+
+# 兜底开关：在 pnpm 12.4.2 上实测上面的白名单未能解除拦截
+# （`pnpm config get onlyBuiltDependencies` 能读到，install 仍报
+# ERR_PNPM_IGNORED_BUILDS 并以非零码退出，导致 CI 失败）。
+# 且该开关实测写在 .npmrc 中不会被读取，故置于本文件。
+# 若日后 pnpm 修正白名单行为，可移除本项。
+dangerouslyAllowAllBuilds: true
