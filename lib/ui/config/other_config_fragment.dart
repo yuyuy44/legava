@@ -223,29 +223,10 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           },
         ),
 
-        // Cronet（对应原项目 XML Line 95-99）
-        SwitchListTile(
-          title: const Text('Cronet'),
-          subtitle: Text('pref_cronet_summary'.getString(context)),
-          value: AppConfig.instance.isCronet,
-          onChanged: (value) {
-            setState(() {
-              AppConfig.instance.isCronet = value;
-            });
-          },
-        ),
-
-        // 抗锯齿（对应原项目 XML Line 101-105）
-        SwitchListTile(
-          title: Text('anti_alias'.getString(context)),
-          subtitle: Text('pref_anti_alias_summary'.getString(context)),
-          value: AppConfig.instance.useAntiAlias,
-          onChanged: (value) {
-            setState(() {
-              AppConfig.instance.useAntiAlias = value;
-            });
-          },
-        ),
+        // （已移除）原项目 XML Line 95-105 的 Cronet 与「抗锯齿」两个开关：
+        // - Cronet 是 Android Chromium 网络栈，Flutter 端无对应实现，开关永不生效；
+        // - 「抗锯齿」在 Flutter 端无任何绘制代码读取该配置。
+        // 二者均属「能改但永不生效」的空开关，故移除而非保留。
 
         // 位图缓存大小（对应原项目 XML Line 107-110）
         ListTile(

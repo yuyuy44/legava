@@ -38,8 +38,8 @@ class PreferKey {
   /// 对应原项目 unsafeTrustManager。默认开启是因为书源生态中存在大量
   /// 自签名/过期证书的站点；关闭后这类书源将无法访问。
   static const String allowInsecureHttps = 'allowInsecureHttps';
-  static const String cronet = 'Cronet';
-  static const String antiAlias = 'antiAlias';
+  // （已移除）cronet / antiAlias：对应的设置在 Flutter 端永不生效
+  // （Cronet 无实现、抗锯齿无人读取），已连同 UI 开关一并删除。
   static const String bitmapCacheSize = 'bitmapCacheSize';
   static const String imageRetainNum = 'imageRetainNum';
   static const String preDownloadNum = 'preDownloadNum';

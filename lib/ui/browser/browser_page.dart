@@ -15,6 +15,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/webview_env.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/ui/association/on_line_import_activity.dart';
 
 /// 通用浏览器页面
 ///
@@ -108,6 +109,49 @@ class _BrowserPageState extends State<BrowserPage> {
     }
   }
 
+  /// 显示跳转外部应用确认 SnackBar（对齐 web_view_activity.dart）
+  ///
+  /// 点击非 http/https 链接时提示用户，确认后用外部应用打开。
+  void _showJumpConfirmSnackBar(String url) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppI18n.t('jump_to_other_app')),
+        duration: const Duration(seconds: 10),
+        action: SnackBarAction(
+          label: 'confirm'.getString(context),
+          onPressed: () async {
+            try {
+              final uri = Uri.parse(url);
+              if (await canLaunchUrl(uri)) {
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              }
+            } catch (e) {
+              // 打开失败时忽略（已通过 canLaunchUrl 预判）
+            }
+          },
+        ),
+      ),
+    );
+  }
+
+  /// 返回上一页（仅回退 WebView 历史，不退出页面）
+  ///
+  /// 与「关闭」区分：关闭是完全退出页面，不回退历史。
+  Future<void> _goBack() async {
+    final controller = _controller;
+    if (controller == null) return;
+    if (await controller.canGoBack()) {
+      await controller.goBack();
+      return;
+    }
+    // 已无上一页可回退
+    if (mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('no_prev_page'))));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -137,11 +181,27 @@ class _BrowserPageState extends State<BrowserPage> {
           ],
         ),
         actions: [
+          // 返回上一页（功能增强：与「关闭」明确区分，仅回退 WebView 历史）
+          IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: AppI18n.t('prev_page'),
+            onPressed: _goBack,
+          ),
+          // 关闭：完全退出页面（不回退历史，直接出栈）
+          IconButton(
+            icon: const Icon(Icons.close),
+            tooltip: AppI18n.t('close'),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
           // 收藏（仅影响浏览器功能区的收藏）
           IconButton(
             icon: Icon(
               _isBookmarked ? Icons.star : Icons.star_border,
-              color: _isBookmarked ? theme.colorScheme.primary : null,
+              // 已收藏用琥珀色：原先使用 colorScheme.primary，但在部分主题下
+              // primary 与 AppBar 背景色接近甚至相同，导致切换到「取消收藏」
+              // 后图标几乎与背景融为一体、难以分辨。琥珀色是收藏的通用语义色，
+              // 且对浅色与深色背景都有稳定对比度。
+              color: _isBookmarked ? Colors.amber : null,
             ),
             tooltip: _isBookmarked
                 ? AppI18n.t('remove_bookmark')
@@ -174,9 +234,36 @@ class _BrowserPageState extends State<BrowserPage> {
               useShouldOverrideUrlLoading: true,
               mediaPlaybackRequiresUserGesture: false,
             ),
-            // 本页不拦截任何导航，全部交由 WebView 正常加载
-            shouldOverrideUrlLoading: (controller, navigationAction) async =>
-                NavigationActionPolicy.ALLOW,
+            // 拦截非 http/https 协议（如 weixin://、alipay://、market:// 等
+            // 可跳转其他 App 的链接）。
+            //
+            // 此前本页一律 ALLOW，WebView 会尝试加载这些协议并失败，触发
+            // onReceivedError，进而在页面上叠一层**透明且无法关闭**的错误提示
+            // （该层只在下次 onLoadStart 才清除，因此会一直卡在最上方）。
+            // 现与 web_view_activity.dart 对齐：交由外部处理并 CANCEL。
+            shouldOverrideUrlLoading: (controller, navigationAction) async {
+              final url = navigationAction.request.url;
+              if (url == null) return NavigationActionPolicy.ALLOW;
+              final scheme = url.scheme.toLowerCase();
+              if (scheme == 'http' || scheme == 'https') {
+                return NavigationActionPolicy.ALLOW;
+              }
+              if (scheme == 'legado' || scheme == 'yuedu') {
+                if (mounted) {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          OnLineImportActivity(url: url.toString()),
+                    ),
+                  );
+                }
+                return NavigationActionPolicy.CANCEL;
+              }
+              if (mounted) {
+                _showJumpConfirmSnackBar(url.toString());
+              }
+              return NavigationActionPolicy.CANCEL;
+            },
             // SSL 证书处理：与 RSS 可见 WebView(visible_web_view.dart) 对齐。
             // 某些网络环境（代理/证书拦截）下证书不受信任，不作处理会导致
             // WebView 拒绝加载并退回 about:blank。
@@ -228,27 +315,39 @@ class _BrowserPageState extends State<BrowserPage> {
               child: LinearProgressIndicator(minHeight: 2),
             ),
           if (_errorMessage != null)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.error_outline, size: 40),
-                    const SizedBox(height: 12),
-                    Text(
-                      _errorMessage!,
-                      textAlign: TextAlign.center,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: _openExternal,
-                      icon: const Icon(Icons.open_in_browser),
-                      label: Text(AppI18n.t('open_in_external_browser')),
-                    ),
-                  ],
+            // 铺满不透明背景：原先错误层透明地叠在 WebView 上，网页内容
+            // 仍从下方透出，观感像是一层"去不掉的透明浮层"。
+            ColoredBox(
+              color: theme.scaffoldBackgroundColor,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.error_outline, size: 40),
+                      const SizedBox(height: 12),
+                      Text(
+                        _errorMessage!,
+                        textAlign: TextAlign.center,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: _openExternal,
+                        icon: const Icon(Icons.open_in_browser),
+                        label: Text(AppI18n.t('open_in_external_browser')),
+                      ),
+                      // 关闭提示：原先只能等下一次 onLoadStart 才清除，
+                      // 加载失败后便一直停留在页面最上方且无法关闭。
+                      TextButton.icon(
+                        onPressed: () => setState(() => _errorMessage = null),
+                        icon: const Icon(Icons.close),
+                        label: Text(AppI18n.t('close')),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

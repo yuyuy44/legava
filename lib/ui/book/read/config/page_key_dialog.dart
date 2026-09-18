@@ -16,7 +16,6 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
   late bool _volumeKeyPageOnPlay;
   late bool _keyPageOnLongPress;
   late bool _mouseWheelPage;
-  late bool _backKeyExit;
 
   // 自定义按键码（对应原项目 etPrev / etNext）
   late TextEditingController _prevKeysController;
@@ -34,7 +33,6 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
     _volumeKeyPageOnPlay = config.volumeKeyPageOnPlay;
     _keyPageOnLongPress = config.keyPageOnLongPress;
     _mouseWheelPage = config.mouseWheelPage;
-    _backKeyExit = config.backKeyExit;
 
     // 初始化按键码输入框（对应原项目 Line 30-31）
     _prevKeysController = TextEditingController(
@@ -183,15 +181,8 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
                           AppConfig.instance.mouseWheelPage = value;
                         },
                       ),
-                      SwitchListTile(
-                        title: Text('back_key_exit_title'.getString(context)),
-                        subtitle: Text('back_key_exit_summary'.getString(context)),
-                        value: _backKeyExit,
-                        onChanged: (value) {
-                          setState(() => _backKeyExit = value);
-                          AppConfig.instance.backKeyExit = value;
-                        },
-                      ),
+                      // （已移除）「返回键退出」开关：该设置项在原项目并不存在，
+                      // 且 Flutter 端从未有代码读取它，属能改但永不生效的空开关。
                       const Divider(),
                       // 上一页按键输入框（对应原项目 etPrev Line 30）
                       Padding(

@@ -79,12 +79,42 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
     }
   }
 
+  /// 返回上一页（仅回退 WebView 历史，不退出页面）
+  ///
+  /// 与「关闭」区分：关闭是完全退出页面，不回退历史。
+  Future<void> _goBack() async {
+    final controller = _controller;
+    if (controller == null) return;
+    if (await controller.canGoBack()) {
+      await controller.goBack();
+      return;
+    }
+    // 已无上一页可回退
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('no_prev_page'.getString(context))),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title ?? 'chapter_content'.getString(context)),
         actions: [
+          // 返回上一页（功能增强：与「关闭」明确区分，仅回退 WebView 历史）
+          IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: 'prev_page'.getString(context),
+            onPressed: _goBack,
+          ),
+          // 关闭：完全退出页面（不回退历史，直接出栈）
+          IconButton(
+            icon: const Icon(Icons.close),
+            tooltip: 'close'.getString(context),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
           // 刷新按钮
           IconButton(
             icon: const Icon(Icons.refresh),

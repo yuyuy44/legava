@@ -161,10 +161,28 @@ class _MainActivityState extends ConsumerState<MainActivity>
       // Windows 上 Alt-Tab 切换窗口通常只触发 inactive，不触发 paused/hidden
       // 因此将 inactive 也作为后台标志，确保切回窗口时能触发剪贴板检查
       _hasBeenBackgrounded = true;
+      // 后台停止轮询：既省电，也避免在后台仍与其他进程争抢剪贴板
+      // （Windows 上会抛 OpenClipboard / ERROR_ACCESS_DENIED 瞬态错误）
+      _stopClipboardTimer();
     } else if (state == AppLifecycleState.resumed && _hasBeenBackgrounded) {
+      _startClipboardTimer();
       // 应用从后台回到前台，检查剪贴板
       _checkClipboardForImport();
     }
+  }
+
+  /// 启动剪贴板轮询定时器（重复调用只会重建，不会叠加）
+  void _startClipboardTimer() {
+    _clipboardCheckTimer ??= Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => _checkClipboardForImport(),
+    );
+  }
+
+  /// 停止剪贴板轮询定时器
+  void _stopClipboardTimer() {
+    _clipboardCheckTimer?.cancel();
+    _clipboardCheckTimer = null;
   }
 
   /// 检查剪贴板是否包含可导入的链接（Flutter 新增功能，原项目无此功能）
@@ -176,7 +194,17 @@ class _MainActivityState extends ConsumerState<MainActivity>
   /// 4. 符合条件 -> 弹出对应的导入弹窗；不符合 -> 弹出消息框提示
   Future<void> _checkClipboardForImport() async {
     // 检查功能是否开启
-    if (!AppConfig.instance.clipboardImport) return;
+    if (!AppConfig.instance.clipboardImport) {
+      // 关闭期间清空「已检测内容」记录。
+      //
+      // [_lastCheckedClipboard] 是 static（跨 State 重建、热重载均保留），
+      // 若关闭开关时不清空，则重新打开开关后，剪贴板中仍是上次处理过的
+      // 内容会被下面的 `text == _lastCheckedClipboard` 直接短路，
+      // 表现为「必须重新开关一次才生效」——属系统性 bug，非调试期特有
+      // （热重载保留该变量只是让它更容易被观察到）。
+      _lastCheckedClipboard = null;
+      return;
+    }
 
     // 防止重入：如果正在检查（如等待用户确认对话框），跳过本次定时器触发
     if (_isCheckingClipboard) return;
@@ -506,10 +534,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
     // Windows 等桌面平台 Alt-Tab 切换窗口可能不触发 AppLifecycleState 变化，
     // 因此用定时器主动轮询剪贴板内容变化，确保在所有平台上都能正常工作。
     // 在 _onPostCreate 末尾启动，避免与隐私协议等启动对话框冲突。
-    _clipboardCheckTimer = Timer.periodic(
-      const Duration(seconds: 2),
-      (_) => _checkClipboardForImport(),
-    );
+    _startClipboardTimer();
   }
 
   /// 版本更新日志（对应原项目 upVersion Line 221-244）

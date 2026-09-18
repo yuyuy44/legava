@@ -129,6 +129,18 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                 ],
               ),
               actions: [
+                // 返回上一页（功能增强：与「关闭」明确区分，仅回退 WebView 历史）
+                IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  tooltip: 'prev_page'.getString(context),
+                  onPressed: _goBack,
+                ),
+                // 关闭：完全退出页面（不回退历史，也不保存验证结果）
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  tooltip: 'close'.getString(context),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
                 // 完成按钮（对应原项目 menu_ok，showAsAction="always"，自动保存验证结果或直接关闭）
                 IconButton(icon: const Icon(Icons.check), onPressed: _onOkPressed),
                 // 更多菜单（对应原项目 web_view.xml）
@@ -531,6 +543,23 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('select_folder_save_image_failed_format', [e]))));
+    }
+  }
+
+  /// 返回上一页（仅回退 WebView 历史，不退出页面）
+  ///
+  /// 与「关闭」区分：关闭是完全退出页面，不回退历史。
+  Future<void> _goBack() async {
+    final controller = _controller;
+    if (controller == null) return;
+    if (await controller.canGoBack()) {
+      await controller.goBack();
+      return;
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('no_prev_page'.getString(context))),
+      );
     }
   }
 

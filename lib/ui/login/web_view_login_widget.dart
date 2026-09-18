@@ -34,6 +34,23 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
     super.dispose();
   }
 
+  /// 返回上一页（仅回退 WebView 历史，不退出页面）
+  ///
+  /// 与「关闭」区分：关闭是完全退出页面，不回退历史。
+  Future<void> _goBack() async {
+    final controller = _webViewController;
+    if (controller == null) return;
+    if (await controller.canGoBack()) {
+      await controller.goBack();
+      return;
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('no_prev_page'.getString(context))),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(sourceLoginViewModelProvider);
@@ -47,6 +64,18 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
       appBar: AppBar(
         title: Text('${'login_source'.getString(context)} ${source.getTag()}'),
         actions: [
+          // 返回上一页（功能增强：与「关闭」明确区分，仅回退 WebView 历史）
+          IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: 'prev_page'.getString(context),
+            onPressed: _goBack,
+          ),
+          // 关闭：完全退出页面（不回退历史，直接出栈）
+          IconButton(
+            icon: const Icon(Icons.close),
+            tooltip: 'close'.getString(context),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
           IconButton(
             icon: const Icon(Icons.check),
             onPressed: _checking ? null : _onCheckLogin,

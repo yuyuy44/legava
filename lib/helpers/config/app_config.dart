@@ -367,10 +367,6 @@ class AppConfig {
   set noAnimScrollPage(bool value) =>
       prefs.setBool(PreferKey.noAnimScrollPage, value);
 
-  /// 返回键退出阅读器（对应原项目 PreferKey.backKeyExit）
-  bool get backKeyExit => prefs.getBool('backKeyExit') ?? true;
-  set backKeyExit(bool value) => prefs.setBool('backKeyExit', value);
-
   // ==================== 网络相关 ====================
 
   /// User-Agent
@@ -378,9 +374,8 @@ class AppConfig {
       prefs.getString(PreferKey.userAgent) ?? _getDefaultUserAgent();
   set userAgent(String value) => prefs.setString(PreferKey.userAgent, value);
 
-  /// 是否使用Cronet网络引擎
-  bool get isCronet => prefs.getBool(PreferKey.cronet) ?? false;
-  set isCronet(bool value) => prefs.setBool(PreferKey.cronet, value);
+  // （已移除）Cronet 开关：Cronet 是 Android 的 Chromium 网络栈，
+  // Flutter 端无对应实现，该设置项永不生效，故移除。
 
   /// 是否信任任意 HTTPS 证书（对应原项目 unsafeTrustManager）
   ///
@@ -392,9 +387,8 @@ class AppConfig {
   set allowInsecureHttps(bool value) =>
       prefs.setBool(PreferKey.allowInsecureHttps, value);
 
-  /// 是否使用抗锯齿
-  bool get useAntiAlias => prefs.getBool(PreferKey.antiAlias) ?? true;
-  set useAntiAlias(bool value) => prefs.setBool(PreferKey.antiAlias, value);
+  // （已移除）抗锯齿开关：Flutter 端无任何绘制代码读取该配置，
+  // 属能改但永不生效的空开关，故移除。
 
   // ==================== 主界面设置 ====================
 

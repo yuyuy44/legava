@@ -432,35 +432,11 @@ class ReadBookConfig {
 
   // ==================== 状态栏和导航栏 ====================
 
-  /// 是否显示状态栏
-  bool get showStatusBar => _prefs.getBool('showStatusBar') ?? true;
-  set showStatusBar(bool value) => _prefs.setBool('showStatusBar', value);
-
-  /// 是否显示底部进度条
-  bool get showBottomProgress => _prefs.getBool('showBottomProgress') ?? true;
-  set showBottomProgress(bool value) =>
-      _prefs.setBool('showBottomProgress', value);
-
   /// 文本底部对齐（对应原项目 ReadBookConfig.textBottomJustify Line 238）
   bool get textBottomJustify =>
       _prefs.getBool(PreferKey.textBottomJustify) ?? true;
   set textBottomJustify(bool value) =>
       _prefs.setBool(PreferKey.textBottomJustify, value);
-
-  /// 进度条位置 (0=底部, 1=顶部)
-  int get progressPosition => _prefs.getInt('progressPosition') ?? 0;
-  set progressPosition(int value) => _prefs.setInt('progressPosition', value);
-
-  // ==================== 自动滚动 ====================
-
-  /// 是否启用自动滚动
-  bool get autoScroll => _prefs.getBool('autoScroll') ?? false;
-  set autoScroll(bool value) => _prefs.setBool('autoScroll', value);
-
-  /// 自动滚动速度（像素/秒）
-  double get autoScrollSpeed => _prefs.getDouble('autoScrollSpeed') ?? 50.0;
-  set autoScrollSpeed(double value) =>
-      _prefs.setDouble('autoScrollSpeed', value);
 
   /// 自动阅读速度（秒/页，对应原项目 ReadBookConfig.kt 行 194）
   /// 默认值 10（对应原项目）
@@ -468,12 +444,6 @@ class ReadBookConfig {
   set autoReadSpeed(int value) => _prefs.setInt(PreferKey.autoReadSpeed, value);
 
   // ==================== 亮度调节 ====================
-
-  /// 是否跟随系统亮度
-  bool get followSystemBrightness =>
-      _prefs.getBool('followSystemBrightness') ?? true;
-  set followSystemBrightness(bool value) =>
-      _prefs.setBool('followSystemBrightness', value);
 
   /// 自定义亮度 (0.0-1.0)
   double get brightness => _prefs.getDouble('brightness') ?? 0.5;
@@ -1783,9 +1753,6 @@ class BgDrawableInfo {
   final String? networkUrl;
 
   const BgDrawableInfo({this.color, this.assetPath, this.imagePath, this.networkUrl});
-
-  /// 是否为纯色背景
-  bool get isColor => color != null;
 
   /// 是否为 Assets 图片背景
   bool get isAsset => assetPath != null;
