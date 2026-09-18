@@ -4,9 +4,9 @@ library;
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/entities/book_source_part.dart';
-import 'package:legava_flutter/helpers/source/source_help.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/book_source_part.dart';
+import 'package:legava/helpers/source/source_help.dart';
 
 /// 发现页状态
 class ExploreState {

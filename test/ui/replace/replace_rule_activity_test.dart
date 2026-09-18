@@ -4,13 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:legava_flutter/data/app_database_schema.dart' hide ReplaceRule;
-import 'package:legava_flutter/data/dao/replace_rule_dao.dart';
-import 'package:legava_flutter/data/entities/replace_rule.dart';
-import 'package:legava_flutter/data/repository/replace_rule_repository.dart';
-import 'package:legava_flutter/data/repository/repository_providers.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/ui/replace/replace_rule_activity.dart';
+import 'package:legava/data/app_database_schema.dart' hide ReplaceRule;
+import 'package:legava/data/dao/replace_rule_dao.dart';
+import 'package:legava/data/entities/replace_rule.dart';
+import 'package:legava/data/repository/replace_rule_repository.dart';
+import 'package:legava/data/repository/repository_providers.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/ui/replace/replace_rule_activity.dart';
 
 import '../../helpers/i18n_test_helper.dart';
 

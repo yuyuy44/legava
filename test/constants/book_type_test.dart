@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:legava_flutter/constants/book_type.dart';
+import 'package:legava/constants/book_type.dart';
 import '../helpers/i18n_test_helper.dart';
 
 void main() {

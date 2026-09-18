@@ -6,15 +6,15 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:path/path.dart' as path;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/models/local_book/local_book.dart';
-import 'package:legava_flutter/ui/main/bookshelf/bookshelf_view_model.dart';
-import 'package:legava_flutter/constants/constants.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/ui/book/read/open_read_book.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/utils/archive_utils.dart';
-import 'package:legava_flutter/ui/widget/book_file_drop_target.dart'; // 外部文件拖入
+import 'package:legava/data/app_database.dart';
+import 'package:legava/models/local_book/local_book.dart';
+import 'package:legava/ui/main/bookshelf/bookshelf_view_model.dart';
+import 'package:legava/constants/constants.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/ui/book/read/open_read_book.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/archive_utils.dart';
+import 'package:legava/ui/widget/book_file_drop_target.dart'; // 外部文件拖入
 
 /// 路径栈条目 - 用于目录导航时保存上下文
 class _PathEntry {

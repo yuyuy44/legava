@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/helpers/storage/backup_config.dart';
+import 'package:legava/helpers/storage/backup_config.dart';
 import '../i18n_test_helper.dart';
 
 void main() {

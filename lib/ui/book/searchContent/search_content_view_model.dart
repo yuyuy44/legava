@@ -1,13 +1,13 @@
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/entities/book.dart';
-import 'package:legava_flutter/data/entities/book_chapter.dart';
-import 'package:legava_flutter/helpers/book/book_help.dart'; // BookHelp
-import 'package:legava_flutter/helpers/book/content_processor.dart'; // ContentProcessor
-import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legava_flutter/constants/app_log.dart'; // AppLog
-import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/utils/chinese_utils.dart'; // ChineseUtils
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_chapter.dart';
+import 'package:legava/helpers/book/book_help.dart'; // BookHelp
+import 'package:legava/helpers/book/content_processor.dart'; // ContentProcessor
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava/constants/app_log.dart'; // AppLog
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/chinese_utils.dart'; // ChineseUtils
 import 'search_result.dart';
 
 /// 全文搜索状态

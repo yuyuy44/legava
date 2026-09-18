@@ -1,7 +1,7 @@
 /// 主题枚举 - 对应原 Android 项目的 Theme.kt
 library;
 
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 enum AppTheme {
   /// 深色主题

@@ -17,8 +17,8 @@ import 'dart:typed_data'; // Uint8List
 import 'package:flutter/widgets.dart'; // VoidCallback
 import 'package:path_provider/path_provider.dart'; // getApplicationDocumentsDirectory
 
-import 'package:legava_flutter/constants/app_log.dart';
-import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/data/app_database.dart';
 
 import '../data/entities/book.dart';
 import '../data/entities/book_progress.dart';

@@ -1,9 +1,9 @@
 /// RSS 文章仓储 - 封装 RssArticle 聚合的数据访问
 library;
 
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/dao/rss_article_dao.dart';
-import 'package:legava_flutter/data/entities/rss_article.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/dao/rss_article_dao.dart';
+import 'package:legava/data/entities/rss_article.dart';
 
 /// RSS 文章仓储
 class RssArticleRepository {

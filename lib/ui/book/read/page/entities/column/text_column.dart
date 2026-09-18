@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart'; // Colors, Canvas, Paint
-import 'package:legava_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
-import 'package:legava_flutter/helpers/config/theme_config.dart'; // ThemeConfig
-import 'package:legava_flutter/helpers/paint_pool.dart'; // PaintPool
-import 'package:legava_flutter/ui/book/read/page/provider/chapter_provider.dart'; // ChapterProvider
+import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
+import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig
+import 'package:legava/helpers/paint_pool.dart'; // PaintPool
+import 'package:legava/ui/book/read/page/provider/chapter_provider.dart'; // ChapterProvider
 import 'base_column.dart';
 
 /// 文本列实体 - 对应原 Android 项目的 TextColumn.kt

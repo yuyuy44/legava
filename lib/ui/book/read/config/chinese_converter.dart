@@ -1,4 +1,4 @@
-import 'package:legava_flutter/utils/chinese_utils.dart'; // ChineseUtils
+import 'package:legava/utils/chinese_utils.dart'; // ChineseUtils
 
 /// 中文转换器 - 对应原 Android 项目的 ChineseConverter.kt
 ///

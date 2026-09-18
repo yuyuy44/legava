@@ -9,8 +9,8 @@ library;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/constants/app_const.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/constants/app_const.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// URL 选项回调接口
 abstract class UrlOptionCallback {

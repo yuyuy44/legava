@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'entities/page_direction.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/helpers/config/read_book_config.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart'; // ThemeConfig.getAccentColor
-import 'package:legava_flutter/utils/canvasrecorder/canvas_recorder.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/config/read_book_config.dart';
+import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig.getAccentColor
+import 'package:legava/utils/canvasrecorder/canvas_recorder.dart';
 
 /// 自动翻页 - 对应原 Android 项目的 AutoPager.kt
 ///

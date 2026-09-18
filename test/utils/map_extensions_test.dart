@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/utils/map_extensions.dart';
+import 'package:legava/utils/map_extensions.dart';
 
 void main() {
   group('HashMapStringExtensions.has', () {

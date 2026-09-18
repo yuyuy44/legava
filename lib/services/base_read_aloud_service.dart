@@ -20,13 +20,13 @@ library;
 import 'dart:async';
 import 'package:audio_session/audio_session.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
-import 'package:legava_flutter/constants/app_log.dart';
-import 'package:legava_flutter/constants/app_pattern.dart';
-import 'package:legava_flutter/constants/event_bus.dart' as event_bus;
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/utils/event_bus_extensions.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/ui/book/read/page/entities/text_chapter.dart';
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/constants/app_pattern.dart';
+import 'package:legava/constants/event_bus.dart' as event_bus;
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/utils/event_bus_extensions.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/ui/book/read/page/entities/text_chapter.dart';
 
 /// 朗读状态枚举（对应原项目 Status）
 enum ReadAloudStatus {

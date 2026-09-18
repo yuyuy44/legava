@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/data/entities/search_book.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/utils/color_utils.dart';
+import 'package:legava/data/entities/search_book.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/color_utils.dart';
 
 /// 换源列表项 - 对应原 Android 项目的 item_change_source.xml
 ///

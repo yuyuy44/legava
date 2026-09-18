@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/data/entities/book_source.dart';
-import 'package:legava_flutter/data/entities/rule/toc_rule.dart';
-import 'package:legava_flutter/helpers/rule_big_data_help.dart';
-import 'package:legava_flutter/helpers/source/book_source_extensions.dart';
+import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/data/entities/rule/toc_rule.dart';
+import 'package:legava/helpers/rule_big_data_help.dart';
+import 'package:legava/helpers/source/book_source_extensions.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

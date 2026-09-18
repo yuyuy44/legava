@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:legava_flutter/utils/url_utils.dart';
+import 'package:legava/utils/url_utils.dart';
 
 void main() {
   group('UrlUtils', () {

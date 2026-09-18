@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/utils/custom_export_utils.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/utils/custom_export_utils.dart';
 
 void main() {
   setUp(() async {

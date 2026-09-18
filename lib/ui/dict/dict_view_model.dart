@@ -2,10 +2,10 @@
 library;
 
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/entities/dict_rule.dart';
-import 'package:legava_flutter/models/debug.dart';
-import 'package:legava_flutter/utils/app_i18n.dart'; // Debug
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/dict_rule.dart';
+import 'package:legava/models/debug.dart';
+import 'package:legava/utils/app_i18n.dart'; // Debug
 
 /// 词典状态
 class DictState {

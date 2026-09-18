@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:legava_flutter/ui/book/import/local/import_book.dart';
+import 'package:legava/ui/book/import/local/import_book.dart';
 
 void main() {
   group('ImportBook', () {

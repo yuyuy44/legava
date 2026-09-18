@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/ui/widget/shadow_layout.dart';
+import 'package:legava/ui/widget/shadow_layout.dart';
 
 void main() {
   Widget buildLayout(ShadowLayout layout) {

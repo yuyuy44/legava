@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/entities/book.dart';
-import 'package:legava_flutter/data/entities/book_chapter.dart';
-import 'package:legava_flutter/data/entities/replace_rule.dart';
-import 'package:legava_flutter/helpers/book/content_processor.dart';
-import 'package:legava_flutter/helpers/config/read_book_config.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_chapter.dart';
+import 'package:legava/data/entities/replace_rule.dart';
+import 'package:legava/helpers/book/content_processor.dart';
+import 'package:legava/helpers/config/read_book_config.dart';
 
 import '../../test_helper.dart';
 

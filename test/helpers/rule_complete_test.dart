@@ -4,7 +4,7 @@
 library;
 
 import 'package:test/test.dart';
-import 'package:legava_flutter/helpers/rule_complete.dart';
+import 'package:legava/helpers/rule_complete.dart';
 
 void main() {
   group('RuleComplete.autoComplete - Null & Empty Inputs', () {

@@ -14,7 +14,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/helpers/js_extensions.dart';
+import 'package:legava/helpers/js_extensions.dart';
 
 /// 测试宿主：混入 JsExtensions 后可直接调用其方法。
 ///

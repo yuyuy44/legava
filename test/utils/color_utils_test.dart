@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/utils/color_utils.dart';
+import 'package:legava/utils/color_utils.dart';
 
 void main() {
   group('ColorUtils 文本配色', () {

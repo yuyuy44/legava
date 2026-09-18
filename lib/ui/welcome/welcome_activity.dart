@@ -7,14 +7,14 @@ import 'dart:io';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter/services.dart';
-import 'package:legava_flutter/constants/prefer_key.dart';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart';
-import 'package:legava_flutter/ui/book/read/open_read_book.dart';
-import 'package:legava_flutter/ui/main/main_activity.dart';
+import 'package:legava/constants/prefer_key.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/ui/book/read/open_read_book.dart';
+import 'package:legava/ui/main/main_activity.dart';
 
 /// 欢迎页（启动页）
 class WelcomeActivity extends StatefulWidget {

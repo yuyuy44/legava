@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/entities/txt_toc_rule.dart';
-import 'package:legava_flutter/data/repository/txt_toc_rule_repository.dart';
-import 'package:legava_flutter/helpers/default_data.dart';
+import 'package:legava/data/entities/txt_toc_rule.dart';
+import 'package:legava/data/repository/txt_toc_rule_repository.dart';
+import 'package:legava/helpers/default_data.dart';
 
 /// TXT 目录规则状态
 class TxtTocRuleState {

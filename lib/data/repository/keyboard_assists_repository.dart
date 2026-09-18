@@ -1,9 +1,9 @@
 /// 键盘辅助仓储 - 封装 KeyboardAssist 聚合的数据访问
 library;
 
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/dao/keyboard_assists_dao.dart';
-import 'package:legava_flutter/data/entities/keyboard_assist.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/dao/keyboard_assists_dao.dart';
+import 'package:legava/data/entities/keyboard_assist.dart';
 
 /// 键盘辅助仓储
 class KeyboardAssistsRepository {

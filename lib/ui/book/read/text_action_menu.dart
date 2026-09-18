@@ -4,8 +4,8 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:legava_flutter/constants/prefer_key.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava/constants/prefer_key.dart';
+import 'package:legava/helpers/config/app_config.dart';
 
 /// 文本操作菜单 - 对应原 Android 项目的 TextActionMenu.kt
 ///

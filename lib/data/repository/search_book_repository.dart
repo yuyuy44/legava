@@ -1,9 +1,9 @@
 /// 搜索结果仓储 - 封装 SearchBook 聚合的数据访问
 library;
 
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/dao/search_book_dao.dart';
-import 'package:legava_flutter/data/entities/search_book.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/dao/search_book_dao.dart';
+import 'package:legava/data/entities/search_book.dart';
 
 /// 搜索结果仓储
 class SearchBookRepository {

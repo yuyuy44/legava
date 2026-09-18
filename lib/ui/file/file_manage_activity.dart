@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'package:open_file/open_file.dart';
 // AppStrings
 import 'file_manage_view_model.dart';

@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/helpers/crypto/symmetric_crypto.dart' as crypto;
-import 'package:legava_flutter/helpers/js_encode_utils.dart';
+import 'package:legava/helpers/crypto/symmetric_crypto.dart' as crypto;
+import 'package:legava/helpers/js_encode_utils.dart';
 
 /// 对称加密：IV 支持 + 兼容性回归
 ///

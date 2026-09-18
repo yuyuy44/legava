@@ -5,7 +5,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava/helpers/config/theme_config.dart';
 
 /// 强调色文本视图（对齐原项目 Line 10-21）
 class AccentTextView extends StatelessWidget {

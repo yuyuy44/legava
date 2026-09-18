@@ -5,10 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/entities/dict_rule.dart';
-import 'package:legava_flutter/constants/app_log.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/dict_rule.dart';
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // AppLog
 
 /// 词典规则编辑对话框

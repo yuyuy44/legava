@@ -4,14 +4,14 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/models/book_cover.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/models/book_cover.dart';
 import 'package:file_selector/file_selector.dart';
 import 'dart:io';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/utils/md5_utils.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/md5_utils.dart';
 
 /// 启动页设置 Fragment
 class WelcomeConfigFragment extends ConsumerStatefulWidget {

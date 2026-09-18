@@ -3,9 +3,9 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
-import 'package:legava_flutter/data/entities/rss_article.dart';
-import 'package:legava_flutter/ui/rss/article/base_rss_articles_adapter.dart';
-import 'package:legava_flutter/ui/widget/recycler/load_more_view.dart';
+import 'package:legava/data/entities/rss_article.dart';
+import 'package:legava/ui/rss/article/base_rss_articles_adapter.dart';
+import 'package:legava/ui/widget/recycler/load_more_view.dart';
 
 /// RSS 文章适配器
 class RssArticlesAdapter extends StatefulWidget {

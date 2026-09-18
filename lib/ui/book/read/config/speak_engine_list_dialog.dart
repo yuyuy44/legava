@@ -15,14 +15,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/data/app_database.dart'; // appDb
-import 'package:legava_flutter/data/entities/http_tts.dart'; // HttpTTS
-import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legava_flutter/helpers/default_data.dart'; // DefaultData
-import 'package:legava_flutter/models/read_aloud.dart'; // ReadAloudNotifier, readAloudProvider
-import 'package:legava_flutter/ui/association/import_http_tts_dialog.dart'; // ImportHttpTtsDialog
-import 'package:legava_flutter/ui/login/source_login_dialog.dart'; // SourceLoginDialog
-import 'package:legava_flutter/utils/app_i18n.dart'; // AppI18n
+import 'package:legava/data/app_database.dart'; // appDb
+import 'package:legava/data/entities/http_tts.dart'; // HttpTTS
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava/helpers/default_data.dart'; // DefaultData
+import 'package:legava/models/read_aloud.dart'; // ReadAloudNotifier, readAloudProvider
+import 'package:legava/ui/association/import_http_tts_dialog.dart'; // ImportHttpTtsDialog
+import 'package:legava/ui/login/source_login_dialog.dart'; // SourceLoginDialog
+import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'http_tts_edit_dialog.dart'; // HttpTtsEditDialog
 
 /// HttpTTS 管理列表对话框

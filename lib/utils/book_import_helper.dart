@@ -9,7 +9,7 @@ import 'dart:io';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
-import 'package:legava_flutter/models/local_book/local_book.dart';
+import 'package:legava/models/local_book/local_book.dart';
 
 /// 支持的书籍扩展名（与原项目 ImportBookActivity 一致）
 const List<String> kSupportedBookExtensions = <String>[

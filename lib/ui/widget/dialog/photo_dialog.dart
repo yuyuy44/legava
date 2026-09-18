@@ -10,9 +10,9 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:legava_flutter/models/read_book.dart'; // ReadBook
-import 'package:legava_flutter/helpers/book/book_help.dart'; // BookHelp
-import 'package:legava_flutter/data/app_database.dart'; // appDb
+import 'package:legava/models/read_book.dart'; // ReadBook
+import 'package:legava/helpers/book/book_help.dart'; // BookHelp
+import 'package:legava/data/app_database.dart'; // appDb
 import 'package:flutter_localization/flutter_localization.dart';
 
 /// 图片预览对话框

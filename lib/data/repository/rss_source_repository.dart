@@ -7,9 +7,9 @@
 /// - 不吞异常，交由调用方转成用户可见文案。
 library;
 
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/dao/rss_source_dao.dart';
-import 'package:legava_flutter/data/entities/rss_source.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/dao/rss_source_dao.dart';
+import 'package:legava/data/entities/rss_source.dart';
 
 /// RSS 书源仓储
 class RssSourceRepository {

@@ -11,9 +11,9 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/constants/constants.dart';
-import 'package:legava_flutter/data/entities/book.dart';
-import 'package:legava_flutter/models/local_book/epub_file.dart';
+import 'package:legava/constants/constants.dart';
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/models/local_book/epub_file.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

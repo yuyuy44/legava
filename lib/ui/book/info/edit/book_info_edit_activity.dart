@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/data/entities/book.dart';
-import 'package:legava_flutter/constants/book_type.dart';
-import 'package:legava_flutter/ui/book/changecover/change_cover_dialog.dart';
-import 'package:legava_flutter/helpers/book/book_help.dart'; // BookHelp
-import 'package:legava_flutter/models/read_book.dart'; // readBookProvider
-import 'package:legava_flutter/ui/widget/image/cover_image_view.dart';
-import 'package:legava_flutter/utils/app_i18n.dart'; // AppI18n
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/constants/book_type.dart';
+import 'package:legava/ui/book/changecover/change_cover_dialog.dart';
+import 'package:legava/helpers/book/book_help.dart'; // BookHelp
+import 'package:legava/models/read_book.dart'; // readBookProvider
+import 'package:legava/ui/widget/image/cover_image_view.dart';
+import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'package:image_picker/image_picker.dart'; // ImagePicker
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart'; // getApplicationDocumentsDirectory
 import 'dart:io';
-import 'package:legava_flutter/utils/md5_utils.dart'; // MD5Utils
+import 'package:legava/utils/md5_utils.dart'; // MD5Utils
 import 'book_info_edit_view_model.dart';
 
 /// 书籍编辑页面 - 对应原 Android 项目的 BookInfoEditActivity

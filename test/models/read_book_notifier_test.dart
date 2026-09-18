@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/models/read_book.dart';
-import 'package:legava_flutter/ui/book/read/page/entities/text_chapter.dart';
+import 'package:legava/models/read_book.dart';
+import 'package:legava/ui/book/read/page/entities/text_chapter.dart';
 
 import '../test_helper.dart';
 

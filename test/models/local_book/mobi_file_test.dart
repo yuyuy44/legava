@@ -11,10 +11,10 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/constants/constants.dart';
-import 'package:legava_flutter/data/entities/book.dart';
-import 'package:legava_flutter/helpers/rule_big_data_help.dart';
-import 'package:legava_flutter/models/local_book/mobi_file.dart';
+import 'package:legava/constants/constants.dart';
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/helpers/rule_big_data_help.dart';
+import 'package:legava/models/local_book/mobi_file.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

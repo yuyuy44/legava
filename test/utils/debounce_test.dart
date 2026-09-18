@@ -1,7 +1,7 @@
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/utils/debounce.dart';
+import 'package:legava/utils/debounce.dart';
 
 void main() {
   group('Debounce', () {

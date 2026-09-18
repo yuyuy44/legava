@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/data/entities/search_book.dart';
+import 'package:legava/data/entities/search_book.dart';
 
 /// 封面列表项 - 对应原 Android 项目的 item_cover.xml
 class CoverAdapter extends StatelessWidget {

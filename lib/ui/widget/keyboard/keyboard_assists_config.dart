@@ -10,9 +10,9 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/data/repository/keyboard_assists_repository.dart';
-import 'package:legava_flutter/data/entities/keyboard_assist.dart'; // KeyboardAssist
-import 'package:legava_flutter/constants/app_log.dart';
+import 'package:legava/data/repository/keyboard_assists_repository.dart';
+import 'package:legava/data/entities/keyboard_assist.dart'; // KeyboardAssist
+import 'package:legava/constants/app_log.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 /// 辅助按键配置对话框

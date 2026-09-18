@@ -15,14 +15,14 @@ import 'package:audio_session/audio_session.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import 'package:legava_flutter/constants/constants.dart';
-import 'package:legava_flutter/constants/event_bus.dart' as event_constants;
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/models/analyze_rule/analyze_url.dart';
-import 'package:legava_flutter/models/audio_play.dart';
-import 'package:legava_flutter/services/audio_service_handler.dart';
-import 'package:legava_flutter/utils/event_bus_extensions.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/constants/constants.dart';
+import 'package:legava/constants/event_bus.dart' as event_constants;
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/models/analyze_rule/analyze_url.dart';
+import 'package:legava/models/audio_play.dart';
+import 'package:legava/services/audio_service_handler.dart';
+import 'package:legava/utils/event_bus_extensions.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// 音频播放服务
 ///

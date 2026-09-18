@@ -7,15 +7,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/constants/event_bus.dart';
-import 'package:legava_flutter/constants/prefer_key.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/helpers/direct_link_upload.dart';
-import 'package:legava_flutter/services/web_service.dart';
-import 'package:legava_flutter/ui/config/config_view_model.dart';
-import 'package:legava_flutter/ui/localization_config.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/utils/log_utils.dart';
+import 'package:legava/constants/event_bus.dart';
+import 'package:legava/constants/prefer_key.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/direct_link_upload.dart';
+import 'package:legava/services/web_service.dart';
+import 'package:legava/ui/config/config_view_model.dart';
+import 'package:legava/ui/localization_config.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/log_utils.dart';
 
 import 'check_source_config_dialog.dart';
 

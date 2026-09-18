@@ -10,7 +10,7 @@ library;
 
 import 'dart:async';
 
-import 'package:legava_flutter/constants/event_bus.dart' as event_bus;
+import 'package:legava/constants/event_bus.dart' as event_bus;
 
 /// 事件总线
 class EventBus {

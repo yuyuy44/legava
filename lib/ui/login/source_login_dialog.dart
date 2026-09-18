@@ -4,15 +4,15 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:legava_flutter/constants/app_log.dart'; // AppLog
+import 'package:legava/constants/app_log.dart'; // AppLog
 // AppStrings
-import 'package:legava_flutter/data/entities/rule/row_ui.dart';
-import 'package:legava_flutter/data/entities/rule/flex_child_style.dart';
-import 'package:legava_flutter/ui/about/app_log_dialog.dart';
-import 'package:legava_flutter/utils/js_engine/js_engine_manager.dart'; // JsEngineManager
+import 'package:legava/data/entities/rule/row_ui.dart';
+import 'package:legava/data/entities/rule/flex_child_style.dart';
+import 'package:legava/ui/about/app_log_dialog.dart';
+import 'package:legava/utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 import 'source_login_view_model.dart';
 
 /// 书源登录对话框 - 对应原 Android 项目的 SourceLoginDialog.kt

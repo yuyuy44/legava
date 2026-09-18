@@ -1,5 +1,5 @@
 import 'package:drift/drift.dart';
-import 'package:legava_flutter/data/app_database_schema.dart'
+import 'package:legava/data/app_database_schema.dart'
     show CachesCompanion;
 
 /// 缓存实体类 - 对应原 Android 项目的 Cache.kt

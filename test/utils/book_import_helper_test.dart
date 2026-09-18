@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/utils/book_import_helper.dart';
+import 'package:legava/utils/book_import_helper.dart';
 
 void main() {
   group('isSupportedBookFile', () {

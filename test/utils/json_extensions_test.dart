@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:legava_flutter/utils/json_extensions.dart';
+import 'package:legava/utils/json_extensions.dart';
 
 void main() {
   group('JsonExtensions', () {

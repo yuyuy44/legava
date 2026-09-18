@@ -4,9 +4,9 @@
 /// 不吞异常。
 library;
 
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/dao/http_tts_dao.dart';
-import 'package:legava_flutter/data/entities/http_tts.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/dao/http_tts_dao.dart';
+import 'package:legava/data/entities/http_tts.dart';
 
 /// HTTP TTS 仓储
 class HttpTtsRepository {

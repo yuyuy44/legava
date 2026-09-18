@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:http/http.dart' as http;
-import 'package:legava_flutter/constants/app_log.dart';
-import 'package:legava_flutter/utils/string_extensions.dart';
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/utils/string_extensions.dart';
 
 /// 网络工具类 - 对应原 Android 项目的 NetworkUtils.kt
 class NetworkUtils {

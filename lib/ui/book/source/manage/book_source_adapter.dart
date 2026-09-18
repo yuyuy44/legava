@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/data/entities/book_source_part.dart';
-import 'package:legava_flutter/models/debug.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/data/entities/book_source_part.dart';
+import 'package:legava/models/debug.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// 书源列表项 - 对应原 Android 项目的 BookSourceAdapter.kt
 ///

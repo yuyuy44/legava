@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // Clipboard
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/models/read_book.dart'; // ReadBook, readBookProvider
-import 'package:legava_flutter/helpers/book/book_help.dart'; // BookHelp
-import 'package:legava_flutter/helpers/book/content_processor.dart'; // ContentProcessor
-import 'package:legava_flutter/data/app_database.dart'; // appDb
-import 'package:legava_flutter/data/entities/book_chapter.dart'; // BookChapter
-import 'package:legava_flutter/models/web_book/web_book.dart'; // WebBook
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/models/read_book.dart'; // ReadBook, readBookProvider
+import 'package:legava/helpers/book/book_help.dart'; // BookHelp
+import 'package:legava/helpers/book/content_processor.dart'; // ContentProcessor
+import 'package:legava/data/app_database.dart'; // appDb
+import 'package:legava/data/entities/book_chapter.dart'; // BookChapter
+import 'package:legava/models/web_book/web_book.dart'; // WebBook
+import 'package:legava/utils/app_i18n.dart';
 
 /// 内容编辑对话框 - 对应原 Android 项目的 ContentEditDialog.kt
 ///

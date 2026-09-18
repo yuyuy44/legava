@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/entities/bookmark.dart';
-import 'package:legava_flutter/constants/app_log.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/bookmark.dart';
+import 'package:legava/constants/app_log.dart';
 import 'package:intl/intl.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// 所有书签状态
 class AllBookmarkState {

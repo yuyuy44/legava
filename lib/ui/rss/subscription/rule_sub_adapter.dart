@@ -3,8 +3,8 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
-import 'package:legava_flutter/data/entities/rule_sub.dart';
-import 'package:legava_flutter/ui/widget/text/accent_bg_text_view.dart';
+import 'package:legava/data/entities/rule_sub.dart';
+import 'package:legava/ui/widget/text/accent_bg_text_view.dart';
 
 /// 规则订阅适配器回调接口
 abstract class RuleSubCallback {

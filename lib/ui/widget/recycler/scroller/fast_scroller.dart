@@ -12,8 +12,8 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart';
-import 'package:legava_flutter/utils/color_utils.dart';
+import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/utils/color_utils.dart';
 import 'fast_scroll_state_change_listener.dart';
 
 /// Section 索引器接口（对齐原项目 Line 540-546）

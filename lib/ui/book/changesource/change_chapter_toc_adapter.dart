@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/data/entities/book_chapter.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart';
-import 'package:legava_flutter/utils/color_utils.dart';
+import 'package:legava/data/entities/book_chapter.dart';
+import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/utils/color_utils.dart';
 
 /// 章节换源目录列表项 - 对应原 Android 项目的 ChangeChapterTocAdapter
 class ChangeChapterTocAdapter extends StatelessWidget {

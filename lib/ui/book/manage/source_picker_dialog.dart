@@ -2,10 +2,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/entities/book_source.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// 书源选择对话框（对应原项目 SourcePickerDialog）
 class SourcePickerDialog extends ConsumerStatefulWidget {

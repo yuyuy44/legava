@@ -10,13 +10,13 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
-import 'package:legava_flutter/constants/event_bus.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/helpers/config/read_book_config.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart';
-import 'package:legava_flutter/ui/book/read/page/provider/chapter_provider.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/utils/color_utils.dart';
+import 'package:legava/constants/event_bus.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/config/read_book_config.dart';
+import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/ui/book/read/page/provider/chapter_provider.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/color_utils.dart';
 
 import 'click_action_config_dialog.dart';
 import 'draggable_sheet.dart';

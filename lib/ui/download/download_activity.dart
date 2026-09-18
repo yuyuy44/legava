@@ -6,9 +6,9 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/models/download_view_model.dart';
-import 'package:legava_flutter/services/download_service.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/models/download_view_model.dart';
+import 'package:legava/services/download_service.dart';
 
 /// 下载管理页面
 class DownloadActivity extends ConsumerStatefulWidget {

@@ -2,7 +2,7 @@
 ///
 /// 使用示例：
 /// ```dart
-/// import 'package:legava_flutter/libs/webdav.dart';
+/// import 'package:legava/libs/webdav.dart';
 ///
 /// final auth = Authorization(username: 'user', password: 'pass');
 /// final webDav = WebDav('https://dav.example.com/', auth);

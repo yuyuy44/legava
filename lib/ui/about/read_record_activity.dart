@@ -11,8 +11,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:go_router/go_router.dart';
-import 'package:legava_flutter/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
+import 'package:legava/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/read_record_show.dart';
 import '../../helpers/config/app_config.dart';

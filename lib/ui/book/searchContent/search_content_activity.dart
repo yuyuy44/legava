@@ -2,12 +2,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/constants/event_bus.dart' as event_bus;
-import 'package:legava_flutter/data/entities/book.dart';
-import 'package:legava_flutter/data/entities/book_chapter.dart';
-import 'package:legava_flutter/ui/widget/popup_action.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/utils/event_bus_extensions.dart';
+import 'package:legava/constants/event_bus.dart' as event_bus;
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_chapter.dart';
+import 'package:legava/ui/widget/popup_action.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/event_bus_extensions.dart';
 import 'search_content_view_model.dart';
 import 'search_result.dart';
 

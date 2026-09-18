@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/ui/widget/recycler/divider_no_last.dart';
+import 'package:legava/ui/widget/recycler/divider_no_last.dart';
 
 void main() {
   group('noLastDivider', () {

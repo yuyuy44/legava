@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/helpers/http/request_method.dart';
+import 'package:legava/helpers/http/request_method.dart';
 
 void main() {
   group('RequestMethod', () {

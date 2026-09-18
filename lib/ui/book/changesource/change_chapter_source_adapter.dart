@@ -9,9 +9,9 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
-import 'package:legava_flutter/data/entities/search_book.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/data/entities/search_book.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// 章节换源适配器回调接口
 abstract class ChangeChapterSourceCallback {

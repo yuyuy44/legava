@@ -1,6 +1,6 @@
 import '../entities/text_page.dart';
 import '../api/data_source.dart'; // 导入统一的 DataSource 接口
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// 文本页工厂 - 对应原 Android 项目的 TextPageFactory.kt
 class TextPageFactory {

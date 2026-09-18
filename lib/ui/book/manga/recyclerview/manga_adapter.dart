@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 import '../entities/base_manga_page.dart';
 import '../entities/reader_loading.dart';
 import '../entities/epaper_transformation.dart';

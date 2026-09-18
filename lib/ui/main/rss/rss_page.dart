@@ -8,16 +8,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'rss_view_model.dart';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/entities/rss_source.dart';
-import 'package:legava_flutter/ui/rss/source/manage/rss_source_activity.dart';
-import 'package:legava_flutter/ui/rss/source/edit/rss_source_edit_activity.dart';
-import 'package:legava_flutter/ui/rss/read/read_rss_activity.dart';
-import 'package:legava_flutter/ui/rss/article/rss_sort_activity.dart';
-import 'package:legava_flutter/ui/rss/favorites/rss_favorites_activity.dart';
-import 'package:legava_flutter/ui/rss/subscription/rule_sub_activity.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/utils/color_utils.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/rss_source.dart';
+import 'package:legava/ui/rss/source/manage/rss_source_activity.dart';
+import 'package:legava/ui/rss/source/edit/rss_source_edit_activity.dart';
+import 'package:legava/ui/rss/read/read_rss_activity.dart';
+import 'package:legava/ui/rss/article/rss_sort_activity.dart';
+import 'package:legava/ui/rss/favorites/rss_favorites_activity.dart';
+import 'package:legava/ui/rss/subscription/rule_sub_activity.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/color_utils.dart';
 
 /// RSS 订阅页面
 ///

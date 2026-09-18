@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:json_annotation/json_annotation.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 import '../../helpers/js_extensions.dart'; // JsExtensions
 import '../../utils/result.dart'; // Result

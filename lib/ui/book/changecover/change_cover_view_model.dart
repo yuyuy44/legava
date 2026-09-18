@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/constants/app_const.dart';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/entities/search_book.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/models/web_book/web_book.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/constants/app_const.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/search_book.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/models/web_book/web_book.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'package:collection/collection.dart'; // firstOrNull
 
 /// 封面更换状态

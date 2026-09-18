@@ -1,9 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legava_flutter/helpers/intent_help.dart';
-import 'package:legava_flutter/utils/app_i18n.dart'; // IntentHelp
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava/helpers/intent_help.dart';
+import 'package:legava/utils/app_i18n.dart'; // IntentHelp
 import 'speak_engine_dialog.dart'; // SpeakEngineDialog
 
 /// 朗读配置对话框 - 对应原 Android 项目的 ReadAloudConfigDialog.kt

@@ -4,7 +4,7 @@
 ///
 /// 使用示例：
 /// ```dart
-/// import 'package:legava_flutter/libs.dart';
+/// import 'package:legava/libs.dart';
 ///
 /// // WebDAV
 /// final webDav = WebDav(url, auth);

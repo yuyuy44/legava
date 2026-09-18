@@ -5,8 +5,8 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// 等待对话框
 class WaitDialog extends StatelessWidget {

@@ -13,7 +13,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:extended_image/extended_image.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// 照片查看器组件
 class PhotoView extends StatelessWidget {

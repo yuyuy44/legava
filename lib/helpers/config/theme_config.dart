@@ -12,12 +12,12 @@ import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
-import 'package:legava_flutter/constants/app_log.dart';
-import 'package:legava_flutter/constants/event_bus.dart';
-import 'package:legava_flutter/constants/prefer_key.dart';
-import 'package:legava_flutter/constants/theme.dart' as theme_const;
-import 'package:legava_flutter/models/book_cover.dart';
-import 'package:legava_flutter/utils/color_utils.dart';
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/constants/event_bus.dart';
+import 'package:legava/constants/prefer_key.dart';
+import 'package:legava/constants/theme.dart' as theme_const;
+import 'package:legava/models/book_cover.dart';
+import 'package:legava/utils/color_utils.dart';
 import 'app_config.dart';
 
 /// 主题配置管理器（单例）

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/helpers/html_formatter.dart';
+import 'package:legava/helpers/html_formatter.dart';
 
 /// HtmlFormatter 单元测试
 ///

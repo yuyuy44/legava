@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/utils/a_cache.dart';
+import 'package:legava/utils/a_cache.dart';
 
 const MethodChannel _pathProviderChannel =
     MethodChannel('plugins.flutter.io/path_provider');

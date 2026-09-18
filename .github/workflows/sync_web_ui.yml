@@ -38,32 +38,32 @@ jobs:
       - name: Sync to Flutter assets
         run: |
           # 删除旧的 vue 目录
-          rm -rf legado_flutter/assets/web/vue
+          rm -rf legava/assets/web/vue
           
           # 创建新目录
-          mkdir -p legado_flutter/assets/web/vue
+          mkdir -p legava/assets/web/vue
           
           # 复制构建产物
-          cp -r modules/web/dist/* legado_flutter/assets/web/vue/
+          cp -r modules/web/dist/* legava/assets/web/vue/
           
           echo "✓ Web UI synced successfully"
       
       - name: Verify sync
         run: |
           echo "Files in Flutter assets:"
-          ls -lah legado_flutter/assets/web/vue/
+          ls -lah legava/assets/web/vue/
           echo ""
           echo "Total files:"
-          find legado_flutter/assets/web/vue/ -type f | wc -l
+          find legava/assets/web/vue/ -type f | wc -l
           echo ""
           echo "Total size:"
-          du -sh legado_flutter/assets/web/vue/
+          du -sh legava/assets/web/vue/
       
       - name: Commit and push changes
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
           commit_message: "chore: sync Web UI to Flutter assets [skip ci]"
-          file_pattern: legado_flutter/assets/web/vue/**
+          file_pattern: legava/assets/web/vue/**
           commit_user_name: github-actions[bot]
           commit_user_email: github-actions[bot]@users.noreply.github.com
           commit_author: github-actions[bot] <github-actions[bot]@users.noreply.github.com>
@@ -75,7 +75,7 @@ jobs:
           echo "## Web UI Sync Summary" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "- **Source**: modules/web/dist/" >> $GITHUB_STEP_SUMMARY
-          echo "- **Destination**: legado_flutter/assets/web/vue/" >> $GITHUB_STEP_SUMMARY
+          echo "- **Destination**: legava/assets/web/vue/" >> $GITHUB_STEP_SUMMARY
           echo "- **Status**: ${{ job.status }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           

@@ -9,11 +9,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:legava_flutter/constants/app_log.dart';
-import 'package:legava_flutter/helpers/http/cookie_store.dart';
-import 'package:legava_flutter/utils/network_utils.dart';
-import 'package:legava_flutter/ui/association/on_line_import_activity.dart';
-import 'package:legava_flutter/helpers/webview_env.dart';
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/helpers/http/cookie_store.dart';
+import 'package:legava/utils/network_utils.dart';
+import 'package:legava/ui/association/on_line_import_activity.dart';
+import 'package:legava/helpers/webview_env.dart';
 
 /// 章节 WebView 页面
 class ChapterWebViewPage extends StatefulWidget {

@@ -9,7 +9,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava/helpers/config/theme_config.dart';
 
 /// 平滑复选框
 class SmoothCheckBox extends StatefulWidget {

@@ -3,32 +3,32 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/constants/app_log.dart'; // AppLog
-import 'package:legava_flutter/constants/app_pattern.dart';
-import 'package:legava_flutter/constants/book_type.dart';
-import 'package:legava_flutter/constants/event_bus.dart'; // postEvent
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/dao/book_chapter_dao.dart';
-import 'package:legava_flutter/data/dao/book_dao.dart';
-import 'package:legava_flutter/data/dao/book_source_dao.dart';
-import 'package:legava_flutter/data/entities/book.dart';
-import 'package:legava_flutter/data/entities/book_chapter.dart';
-import 'package:legava_flutter/data/entities/book_source.dart';
-import 'package:legava_flutter/exceptions/no_books_dir_exception.dart';
-import 'package:legava_flutter/helpers/book/book_extensions.dart';
-import 'package:legava_flutter/helpers/book/book_help.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/models/analyze_rule/analyze_url.dart';
-import 'package:legava_flutter/models/book_cover.dart'; // BookCover
-import 'package:legava_flutter/models/local_book/local_book.dart';
-import 'package:legava_flutter/models/read_book.dart';
-import 'package:legava_flutter/models/web_book/web_book.dart';
-import 'package:legava_flutter/ui/book/manga/read_manga_view_model.dart'
+import 'package:legava/constants/app_log.dart'; // AppLog
+import 'package:legava/constants/app_pattern.dart';
+import 'package:legava/constants/book_type.dart';
+import 'package:legava/constants/event_bus.dart'; // postEvent
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/dao/book_chapter_dao.dart';
+import 'package:legava/data/dao/book_dao.dart';
+import 'package:legava/data/dao/book_source_dao.dart';
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_chapter.dart';
+import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/exceptions/no_books_dir_exception.dart';
+import 'package:legava/helpers/book/book_extensions.dart';
+import 'package:legava/helpers/book/book_help.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/models/analyze_rule/analyze_url.dart';
+import 'package:legava/models/book_cover.dart'; // BookCover
+import 'package:legava/models/local_book/local_book.dart';
+import 'package:legava/models/read_book.dart';
+import 'package:legava/models/web_book/web_book.dart';
+import 'package:legava/ui/book/manga/read_manga_view_model.dart'
     as manga_vm;
-import 'package:legava_flutter/utils/app_i18n.dart'; // AppI18n
-import 'package:legava_flutter/utils/archive_utils.dart';
-import 'package:legava_flutter/utils/convert_extensions.dart';
-import 'package:legava_flutter/utils/url_utils.dart';
+import 'package:legava/utils/app_i18n.dart'; // AppI18n
+import 'package:legava/utils/archive_utils.dart';
+import 'package:legava/utils/convert_extensions.dart';
+import 'package:legava/utils/url_utils.dart';
 
 /// 书籍详情状态
 class BookInfoState {

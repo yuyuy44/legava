@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/data/entities/server.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/data/entities/server.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'server_config_view_model.dart';
 
 /// 服务器配置对话框 - 对应原 Android 项目的 ServerConfigDialog

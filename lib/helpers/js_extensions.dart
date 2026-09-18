@@ -20,7 +20,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as path;
 
-import 'package:legava_flutter/constants/app_log.dart';
+import 'package:legava/constants/app_log.dart';
 import '../models/analyze_rule/analyze_url.dart';
 import '../models/analyze_rule/query_ttf.dart';
 import '../ui/app_router.dart';

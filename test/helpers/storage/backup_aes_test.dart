@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:test/test.dart';
-import 'package:legava_flutter/helpers/storage/backup_aes.dart';
+import 'package:legava/helpers/storage/backup_aes.dart';
 
 void main() {
   group('BackupAES', () {

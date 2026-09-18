@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:test/test.dart';
-import 'package:legava_flutter/helpers/crypto/rsa_key_parser.dart';
-import 'package:legava_flutter/helpers/crypto/asymmetric_crypto.dart';
-import 'package:legava_flutter/helpers/crypto/sign.dart';
+import 'package:legava/helpers/crypto/rsa_key_parser.dart';
+import 'package:legava/helpers/crypto/asymmetric_crypto.dart';
+import 'package:legava/helpers/crypto/sign.dart';
 
 void main() {
   group('RsaKeyParser', () {

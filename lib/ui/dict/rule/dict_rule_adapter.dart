@@ -2,8 +2,8 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/data/entities/dict_rule.dart';
-import 'package:legava_flutter/ui/widget/recycler/drag_select_touch_helper.dart';
+import 'package:legava/data/entities/dict_rule.dart';
+import 'package:legava/ui/widget/recycler/drag_select_touch_helper.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 /// 词典规则适配器回调接口

@@ -3,8 +3,8 @@ library;
 
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/constants/app_log.dart';
-import 'package:legava_flutter/utils/font_loader_service.dart'; // FontLoaderService
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/utils/font_loader_service.dart'; // FontLoaderService
 
 /// 字体项数据模型
 class FontItem {

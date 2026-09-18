@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/ui/widget/text/scroll_text_view.dart';
+import 'package:legava/ui/widget/text/scroll_text_view.dart';
 
 void main() {
   Widget buildView(ScrollTextView view) {

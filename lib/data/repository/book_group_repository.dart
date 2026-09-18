@@ -4,9 +4,9 @@
 /// 不吞异常。
 library;
 
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/dao/book_group_dao.dart';
-import 'package:legava_flutter/data/entities/book_group.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/dao/book_group_dao.dart';
+import 'package:legava/data/entities/book_group.dart';
 
 /// 书籍分组仓储
 class BookGroupRepository {

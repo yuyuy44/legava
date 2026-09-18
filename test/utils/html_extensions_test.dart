@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:legava_flutter/utils/html_extensions.dart';
+import 'package:legava/utils/html_extensions.dart';
 
 void main() {
   group('HtmlExtensions', () {

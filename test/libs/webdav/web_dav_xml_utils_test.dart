@@ -6,9 +6,9 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/libs/webdav/authorization.dart';
-import 'package:legava_flutter/libs/webdav/web_dav_file.dart';
-import 'package:legava_flutter/libs/webdav/web_dav_xml_utils.dart';
+import 'package:legava/libs/webdav/authorization.dart';
+import 'package:legava/libs/webdav/web_dav_file.dart';
+import 'package:legava/libs/webdav/web_dav_xml_utils.dart';
 
 /// 构造 PROPFIND 多状态响应
 String _multistatus(String body) => '''<?xml version="1.0" encoding="utf-8"?>

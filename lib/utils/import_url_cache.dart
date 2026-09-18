@@ -1,7 +1,7 @@
 /// 导入 URL 历史记录缓存（对应原项目 ACache importRecordKey）
 library;
 
-import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava/helpers/config/app_config.dart';
 
 /// Import URL history cache (对应原项目 ACache importRecordKey)
 class ImportUrlCache {

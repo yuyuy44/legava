@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 import '../entities/base_manga_page.dart';
 
 /// 页面类型枚举

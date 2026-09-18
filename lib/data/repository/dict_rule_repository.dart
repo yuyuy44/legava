@@ -4,9 +4,9 @@
 /// 不吞异常。
 library;
 
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/dao/dict_rule_dao.dart';
-import 'package:legava_flutter/data/entities/dict_rule.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/dao/dict_rule_dao.dart';
+import 'package:legava/data/entities/dict_rule.dart';
 
 /// 词典规则仓储
 class DictRuleRepository {

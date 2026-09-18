@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/utils/system_utils.dart';
+import 'package:legava/utils/system_utils.dart';
 
 void main() {
   group('SystemUtils', () {

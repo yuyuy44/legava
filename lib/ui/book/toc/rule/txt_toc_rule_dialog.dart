@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/entities/txt_toc_rule.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/txt_toc_rule.dart';
+import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 /// TXT 目录规则对话框 - 对应原 Android 项目的 TxtTocRuleDialog

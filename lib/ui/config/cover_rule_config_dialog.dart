@@ -4,7 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/models/book_cover.dart';
+import 'package:legava/models/book_cover.dart';
 
 /// 封面规则配置对话框
 class CoverRuleConfigDialog extends ConsumerStatefulWidget {

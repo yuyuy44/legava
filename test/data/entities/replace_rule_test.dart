@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:legava_flutter/data/entities/replace_rule.dart';
+import 'package:legava/data/entities/replace_rule.dart';
 
 void main() {
   group('ReplaceRule', () {

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legava_flutter/helpers/config/theme_config.dart'; // ThemeConfig
-import 'package:legava_flutter/constants/event_bus.dart' as event_bus; // EventBus, postEvent
-import 'package:legava_flutter/utils/color_utils.dart'; // ColorUtils
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig
+import 'package:legava/constants/event_bus.dart' as event_bus; // EventBus, postEvent
+import 'package:legava/utils/color_utils.dart'; // ColorUtils
 import 'dart:convert'; // jsonDecode, jsonEncode
 import '../../read/config/draggable_sheet.dart'; // DraggableSheet
 import 'manga_footer_config.dart';

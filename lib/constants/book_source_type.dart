@@ -1,7 +1,7 @@
 /// 书源类型常量 - 对应原 Android 项目的 BookSourceType.kt
 library;
 
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 class BookSourceType {
   // 0 文本

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/data/entities/book_chapter.dart';
-import 'package:legava_flutter/helpers/rule_big_data_help.dart';
+import 'package:legava/data/entities/book_chapter.dart';
+import 'package:legava/helpers/rule_big_data_help.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

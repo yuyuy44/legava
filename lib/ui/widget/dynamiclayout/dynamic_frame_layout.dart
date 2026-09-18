@@ -8,7 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava/helpers/config/theme_config.dart';
 import 'view_switcher.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 

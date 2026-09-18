@@ -8,8 +8,8 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart';
-import 'package:legava_flutter/utils/color_utils.dart';
+import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/utils/color_utils.dart';
 
 /// 强调色背景文本视图（对齐原项目 Line 14-52）
 class AccentBgTextView extends StatefulWidget {

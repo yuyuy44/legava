@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/models/analyze_rule/analyze_by_xpath.dart';
+import 'package:legava/models/analyze_rule/analyze_by_xpath.dart';
 
 /// XPath 标量支持 + 兼容性回归
 ///

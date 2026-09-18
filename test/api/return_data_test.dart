@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/api/return_data.dart';
+import 'package:legava/api/return_data.dart';
 import '../helpers/i18n_test_helper.dart';
 
 void main() {

@@ -4,7 +4,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/helpers/book/content_help.dart';
+import 'package:legava/helpers/book/content_help.dart';
 
 void main() {
   group('ContentHelp - Kotlin vs Flutter 对比测试', () {

@@ -6,14 +6,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/constants/event_bus.dart' as event_bus_constants;
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart'
+import 'package:legava/constants/event_bus.dart' as event_bus_constants;
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/config/theme_config.dart'
     as theme_config_helper;
-import 'package:legava_flutter/ui/about/app_log_dialog.dart';
-import 'package:legava_flutter/ui/widget/dialog/text_dialog.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/utils/event_bus_extensions.dart';
+import 'package:legava/ui/about/app_log_dialog.dart';
+import 'package:legava/ui/widget/dialog/text_dialog.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/event_bus_extensions.dart';
 import 'config_tag.dart';
 import 'other_config_fragment.dart';
 import 'theme_config_fragment.dart';

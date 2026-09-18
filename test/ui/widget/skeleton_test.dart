@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/ui/widget/skeleton.dart';
+import 'package:legava/ui/widget/skeleton.dart';
 
 void main() {
   Widget buildApp(Widget child) =>

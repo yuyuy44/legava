@@ -6,7 +6,7 @@ library;
 import 'dart:io';
 import 'dart:convert'; // jsonEncode, jsonDecode
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava/data/app_database.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart'; // 路径提供者
 import 'package:archive/archive_io.dart'; // 压缩/解压库

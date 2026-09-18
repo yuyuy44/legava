@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/ui/widget/text/accent_text_view.dart';
-import 'package:legava_flutter/ui/widget/text/primary_text_view.dart';
-import 'package:legava_flutter/ui/widget/text/secondary_text_view.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/ui/widget/text/accent_text_view.dart';
+import 'package:legava/ui/widget/text/primary_text_view.dart';
+import 'package:legava/ui/widget/text/secondary_text_view.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -8,7 +8,7 @@
 library;
 
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/http_tts.dart';
 import '../../utils/json_utils.dart';

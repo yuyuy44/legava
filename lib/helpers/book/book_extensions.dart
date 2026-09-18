@@ -4,8 +4,8 @@ library;
 import 'dart:io';
 import 'dart:convert'; // jsonEncode
 
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/entities/book_source.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/book_source.dart';
 
 import '../../data/entities/book.dart';
 import '../../constants/book_type.dart';

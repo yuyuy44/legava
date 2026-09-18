@@ -22,7 +22,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:go_router/go_router.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 // Screens - 已迁移到 ui/book 模块
 import 'main/main_activity.dart'; // 主界面（4个标签页）

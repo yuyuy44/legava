@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/ui/widget/title_bar.dart';
+import 'package:legava/ui/widget/title_bar.dart';
 
 void main() {
   Widget buildBar(AppTitleBar bar) {

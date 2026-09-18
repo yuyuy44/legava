@@ -1,9 +1,9 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/data/app_database_schema.dart' hide HttpTTS;
-import 'package:legava_flutter/data/dao/http_tts_dao.dart';
-import 'package:legava_flutter/data/entities/http_tts.dart';
-import 'package:legava_flutter/data/repository/http_tts_repository.dart';
+import 'package:legava/data/app_database_schema.dart' hide HttpTTS;
+import 'package:legava/data/dao/http_tts_dao.dart';
+import 'package:legava/data/entities/http_tts.dart';
+import 'package:legava/data/repository/http_tts_repository.dart';
 
 AppDatabase createTestDb() => AppDatabase(NativeDatabase.memory());
 

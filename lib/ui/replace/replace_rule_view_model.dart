@@ -3,11 +3,11 @@ library;
 
 import 'dart:async';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/entities/replace_rule.dart';
-import 'package:legava_flutter/data/repository/replace_rule_repository.dart';
-import 'package:legava_flutter/data/repository/repository_providers.dart';
-import 'package:legava_flutter/models/debug.dart';
-import 'package:legava_flutter/utils/app_i18n.dart'; // Debug
+import 'package:legava/data/entities/replace_rule.dart';
+import 'package:legava/data/repository/replace_rule_repository.dart';
+import 'package:legava/data/repository/repository_providers.dart';
+import 'package:legava/models/debug.dart';
+import 'package:legava/utils/app_i18n.dart'; // Debug
 
 /// 替换规则查询模式
 enum ReplaceRuleQueryMode {

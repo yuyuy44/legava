@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/data/entities/book.dart';
-import 'package:legava_flutter/ui/book/read/page/api/data_source.dart';
-import 'package:legava_flutter/ui/book/read/page/delegate/cover_page_delegate.dart';
-import 'package:legava_flutter/ui/book/read/page/page_view.dart';
-import 'package:legava_flutter/ui/book/read/page/entities/page_direction.dart';
-import 'package:legava_flutter/ui/book/read/page/entities/text_page.dart';
-import 'package:legava_flutter/ui/book/read/page/entities/text_chapter.dart';
-import 'package:legava_flutter/ui/book/read/page/provider/text_page_factory.dart';
-import 'package:legava_flutter/ui/book/read/page/read_view_state_interface.dart';
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/ui/book/read/page/api/data_source.dart';
+import 'package:legava/ui/book/read/page/delegate/cover_page_delegate.dart';
+import 'package:legava/ui/book/read/page/page_view.dart';
+import 'package:legava/ui/book/read/page/entities/page_direction.dart';
+import 'package:legava/ui/book/read/page/entities/text_page.dart';
+import 'package:legava/ui/book/read/page/entities/text_chapter.dart';
+import 'package:legava/ui/book/read/page/provider/text_page_factory.dart';
+import 'package:legava/ui/book/read/page/read_view_state_interface.dart';
 
 void main() {
   group('HorizontalPageDelegate 边界手势（防抖动）', () {

@@ -2,7 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/ui/app_router.dart'; // navigatorKey
+import 'package:legava/ui/app_router.dart'; // navigatorKey
 import 'qrcode_activity.dart'; // QrCodeActivity
 
 /// 二维码扫码结果契约

@@ -10,9 +10,9 @@
 /// 以便保留原有的 i18n 错误信息文案。
 library;
 
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/dao/replace_rule_dao.dart';
-import 'package:legava_flutter/data/entities/replace_rule.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/dao/replace_rule_dao.dart';
+import 'package:legava/data/entities/replace_rule.dart';
 
 /// 替换规则仓储
 class ReplaceRuleRepository {

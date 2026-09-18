@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/data/entities/book.dart';
-import 'package:legava_flutter/helpers/rule_big_data_help.dart';
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/helpers/rule_big_data_help.dart';
 
 void main() {
   // 初始化 Flutter binding（用于 path_provider 等平台插件）

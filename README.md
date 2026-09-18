@@ -37,7 +37,7 @@
 ```bash
 # 克隆项目
 git clone <repository-url>
-cd legava_flutter
+cd legava
 
 # 安装依赖
 flutter pub get
@@ -49,7 +49,7 @@ flutter run
 ## 📁 项目结构
 
 ```
-legava_flutter/
+legava/
 ├── lib/               # 💻 源代码
 │   ├── data/         # 数据层（Entities, DAOs, Database）
 │   ├── models/       # 业务层（Models）

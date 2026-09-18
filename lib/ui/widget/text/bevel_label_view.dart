@@ -8,8 +8,8 @@ library;
 
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart';
-import 'package:legava_flutter/utils/color_utils.dart';
+import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/utils/color_utils.dart';
 
 /// 斜角标签模式枚举（对齐原项目 Line 26-33）
 enum BevelLabelMode {

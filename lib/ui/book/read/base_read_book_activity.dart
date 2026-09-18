@@ -3,11 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wakelock_plus/wakelock_plus.dart'; // 保持屏幕常亮
 import 'read_view_model.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legava_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
-import 'package:legava_flutter/constants/event_bus.dart'; // EventBus, postEvent
-import 'package:legava_flutter/receivers/time_battery_receiver.dart'; // TimeBatteryReceiver
-import 'package:legava_flutter/utils/color_utils.dart'; // ColorUtils
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
+import 'package:legava/constants/event_bus.dart'; // EventBus, postEvent
+import 'package:legava/receivers/time_battery_receiver.dart'; // TimeBatteryReceiver
+import 'package:legava/utils/color_utils.dart'; // ColorUtils
 
 /// 基础阅读器界面 - 对应原 Android 项目的 BaseReadBookActivity
 ///

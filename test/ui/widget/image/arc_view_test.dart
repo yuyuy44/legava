@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/ui/widget/image/arc_view.dart';
+import 'package:legava/ui/widget/image/arc_view.dart';
 
 void main() {
   Widget buildArc(ArcView view) {

@@ -136,7 +136,7 @@ final error = WebDavXmlUtils.parseError(errorXml);
 ### 基本用法
 
 ```dart
-import 'package:legado_flutter/libs/webdav.dart';
+import 'package:legava/libs/webdav.dart';
 
 // 创建授权
 final auth = Authorization(

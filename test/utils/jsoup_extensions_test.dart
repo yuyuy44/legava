@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' show parse;
 
-import 'package:legava_flutter/utils/jsoup_extensions.dart';
+import 'package:legava/utils/jsoup_extensions.dart';
 
 void main() {
   dom.Element bodyOf(String html) => parse(html).body!;

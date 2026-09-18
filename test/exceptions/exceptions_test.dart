@@ -1,12 +1,12 @@
 import 'package:test/test.dart';
-import 'package:legava_flutter/exceptions/no_stack_trace_exception.dart';
-import 'package:legava_flutter/exceptions/toc_empty_exception.dart';
-import 'package:legava_flutter/exceptions/regex_timeout_exception.dart';
-import 'package:legava_flutter/exceptions/no_books_dir_exception.dart';
-import 'package:legava_flutter/exceptions/invalid_books_dir_exception.dart';
-import 'package:legava_flutter/exceptions/empty_file_exception.dart';
-import 'package:legava_flutter/exceptions/content_empty_exception.dart';
-import 'package:legava_flutter/exceptions/concurrent_exception.dart';
+import 'package:legava/exceptions/no_stack_trace_exception.dart';
+import 'package:legava/exceptions/toc_empty_exception.dart';
+import 'package:legava/exceptions/regex_timeout_exception.dart';
+import 'package:legava/exceptions/no_books_dir_exception.dart';
+import 'package:legava/exceptions/invalid_books_dir_exception.dart';
+import 'package:legava/exceptions/empty_file_exception.dart';
+import 'package:legava/exceptions/content_empty_exception.dart';
+import 'package:legava/exceptions/concurrent_exception.dart';
 
 void main() {
   group('NoStackTraceException', () {

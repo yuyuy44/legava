@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
-import 'package:legava_flutter/constants/event_bus.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/helpers/config/read_book_config.dart';
-import 'package:legava_flutter/utils/color_utils.dart';
+import 'package:legava/constants/event_bus.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/config/read_book_config.dart';
+import 'package:legava/utils/color_utils.dart';
 
 /// 边距配置对话框 - 对应原 Android 项目的 PaddingConfigDialog.kt
 ///

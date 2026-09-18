@@ -24,7 +24,7 @@ lib/libs/umd/
 ### 基本用法
 
 ```dart
-import 'package:legado_flutter/libs/umd.dart';
+import 'package:legava/libs/umd.dart';
 
 // 解析 UMD 文件
 final umdBook = UmdParse.parse('path/to/book.umd');
@@ -51,7 +51,7 @@ if (umdBook != null) {
 ### 高级用法
 
 ```dart
-import 'package:legado_flutter/libs/umd.dart';
+import 'package:legava/libs/umd.dart';
 
 // 直接使用 UmdReader
 final umdBook = UmdReader.read('path/to/book.umd');
@@ -210,9 +210,9 @@ UMD (Universal Mobile Device) 是一种专有的电子书格式，主要用于�
 
 ## 🎯 使用场景
 
-本模块主要用于 `legado_flutter` 项目的本地书籍解析功能：
+本模块主要用于 `legava` 项目的本地书籍解析功能：
 
-- [lib/models/local_book/umd_file.dart](file://c:/Users/yuyuy/Desktop/legado/legado_flutter/lib/models/local_book/umd_file.dart) - UMD 格式书籍解析器
+- [lib/models/local_book/umd_file.dart](file://c:/Users/yuyuy/Desktop/legado/legava/lib/models/local_book/umd_file.dart) - UMD 格式书籍解析器
 
 ## 📝 更新记录
 

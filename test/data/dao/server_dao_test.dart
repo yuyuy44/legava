@@ -1,8 +1,8 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/data/app_database_schema.dart';
-import 'package:legava_flutter/data/dao/server_dao.dart';
-import 'package:legava_flutter/data/entities/server.dart' as s;
+import 'package:legava/data/app_database_schema.dart';
+import 'package:legava/data/dao/server_dao.dart';
+import 'package:legava/data/entities/server.dart' as s;
 
 AppDatabase createTestDb() => AppDatabase(NativeDatabase.memory());
 

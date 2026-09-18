@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/data/entities/bookmark.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/data/entities/bookmark.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'bookmark_view_model.dart';
 import 'bookmark_dialog.dart';
 

@@ -5,7 +5,7 @@
 /// 数值>=8和老版本类型区分开
 library;
 
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 class BookType {
   /// 8 文本

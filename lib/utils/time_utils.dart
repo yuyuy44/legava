@@ -1,5 +1,5 @@
 import 'package:intl/intl.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// 时间工具类 - 对应原 Android 项目的 TimeUtils.kt
 class TimeUtils {

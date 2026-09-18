@@ -13,7 +13,7 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:legava_flutter/constants/app_log.dart';
+import 'package:legava/constants/app_log.dart';
 import '../../constants/prefer_key.dart';
 import '../../utils/bitmap_utils.dart';
 import '../../utils/zip_utils.dart';

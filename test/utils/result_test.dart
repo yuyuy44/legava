@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:legava_flutter/utils/result.dart';
+import 'package:legava/utils/result.dart';
 
 void main() {
   group('Result', () {

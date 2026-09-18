@@ -10,10 +10,10 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/utils/color_utils.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/color_utils.dart';
 
 /// 选择操作栏回调（对齐原项目 Line 120-127）
 class SelectActionBarCallback {

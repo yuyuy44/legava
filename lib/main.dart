@@ -2,19 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:code_forge/code_forge.dart' show RustLib; // RustLib（code_forge 的 FFI 初始化）
-import 'package:legava_flutter/constants/app_const.dart';
-import 'package:legava_flutter/helpers/book/book_help.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/helpers/config/local_config.dart'; // 本地配置
-import 'package:legava_flutter/helpers/config/read_book_config.dart';
-import 'package:legava_flutter/helpers/config/source_config.dart'; // SourceConfig
-import 'package:legava_flutter/helpers/config/theme_config.dart';
-import 'package:legava_flutter/helpers/crash_handler.dart';
-import 'package:legava_flutter/helpers/default_data.dart';
-import 'package:legava_flutter/helpers/rule_big_data_help.dart';
-import 'package:legava_flutter/helpers/source/source_help.dart';
-import 'package:legava_flutter/helpers/storage/backup.dart';
-import 'package:legava_flutter/legava_app.dart';
+import 'package:legava/constants/app_const.dart';
+import 'package:legava/helpers/book/book_help.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/config/local_config.dart'; // 本地配置
+import 'package:legava/helpers/config/read_book_config.dart';
+import 'package:legava/helpers/config/source_config.dart'; // SourceConfig
+import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/helpers/crash_handler.dart';
+import 'package:legava/helpers/default_data.dart';
+import 'package:legava/helpers/rule_big_data_help.dart';
+import 'package:legava/helpers/source/source_help.dart';
+import 'package:legava/helpers/storage/backup.dart';
+import 'package:legava/legava_app.dart';
 import 'package:video_player_media_kit/video_player_media_kit.dart';
 import 'package:talker_riverpod_logger/talker_riverpod_logger.dart'; // Talker Riverpod 日志
 import 'package:flutter_localization/flutter_localization.dart'; // flutter_localization

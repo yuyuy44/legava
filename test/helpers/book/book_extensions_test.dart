@@ -3,10 +3,10 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:legava_flutter/data/entities/book.dart';
-import 'package:legava_flutter/helpers/book/book_extensions.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/constants/book_type.dart';
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/helpers/book/book_extensions.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/constants/book_type.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

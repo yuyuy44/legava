@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/utils/encoder_utils.dart';
+import 'package:legava/utils/encoder_utils.dart';
 
 void main() {
   group('EncoderUtils Tests', () {

@@ -10,12 +10,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:charset/charset.dart';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/entities/txt_toc_rule.dart';
-import 'package:legava_flutter/helpers/default_data.dart';
-import 'package:legava_flutter/utils/encoding_detect.dart';
-import 'package:legava_flutter/utils/utf8_bom_utils.dart';
-import 'package:legava_flutter/utils/app_i18n.dart'; // AppI18n
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/txt_toc_rule.dart';
+import 'package:legava/helpers/default_data.dart';
+import 'package:legava/utils/encoding_detect.dart';
+import 'package:legava/utils/utf8_bom_utils.dart';
+import 'package:legava/utils/app_i18n.dart'; // AppI18n
 
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';

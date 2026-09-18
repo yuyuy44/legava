@@ -3,7 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
-import 'package:legava_flutter/data/entities/rss_star.dart';
+import 'package:legava/data/entities/rss_star.dart';
 
 /// RSS 收藏适配器回调接口
 abstract class RssFavoritesCallback {

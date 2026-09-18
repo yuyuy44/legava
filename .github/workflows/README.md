@@ -33,7 +33,7 @@ GitHub Actions 触发
 2. Setup Node.js 20
 3. npm ci (安装依赖)
 4. npm run build-only (构建 Web UI)
-5. 复制 dist/* → legado_flutter/assets/web/vue/
+5. 复制 dist/* → legava/assets/web/vue/
 6. 验证同步结果
 7. 自动提交并推送
     ↓
@@ -79,7 +79,7 @@ git push
 
 ```powershell
 # 在推送到 GitHub 之前，先在本地测试
-cd legado_flutter
+cd legava
 .\scripts\sync_web_ui.ps1
 ```
 
@@ -150,7 +150,7 @@ commit_message: "chore: sync Web UI to Flutter assets [skip ci]"
 ## Web UI Sync Summary
 
 - **Source**: modules/web/dist/
-- **Destination**: legado_flutter/assets/web/vue/
+- **Destination**: legava/assets/web/vue/
 - **Status**: success
 
 ✅ Web UI successfully synced to Flutter project
@@ -179,7 +179,7 @@ npm run lint:fix    # 修复代码风格
 
 **解决**：
 1. 检查 `GITHUB_TOKEN` 权限
-2. 确认路径正确：`legado_flutter/assets/web/vue/`
+2. 确认路径正确：`legava/assets/web/vue/`
 3. 查看工作流日志
 
 ---
@@ -195,11 +195,11 @@ npm run lint:fix    # 修复代码风格
 
 ## 📊 与原项目对比
 
-| 特性 | 原项目 (legado) | Flutter 项目 (legado_flutter) |
+| 特性 | 原项目 (legado) | Flutter 项目 (legava) |
 |------|----------------|------------------------------|
 | **触发方式** | `npm run build` | GitHub Actions |
 | **同步脚本** | `scripts/sync.js` | `.github/workflows/sync_web_ui.yml` |
-| **目标路径** | `app/src/main/assets/web/vue/` | `legado_flutter/assets/web/vue/` |
+| **目标路径** | `app/src/main/assets/web/vue/` | `legava/assets/web/vue/` |
 | **自动提交** | ✅ (CI/CD 中) | ✅ (git-auto-commit-action) |
 | **本地脚本** | ❌ | ✅ (`scripts/sync_web_ui.ps1`) |
 

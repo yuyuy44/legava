@@ -2,8 +2,8 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/utils/import_url_cache.dart';
-import 'package:legava_flutter/utils/string_extensions.dart';
+import 'package:legava/utils/import_url_cache.dart';
+import 'package:legava/utils/string_extensions.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 /// 导入 URL 对话框（对应原项目 showImportDialog）

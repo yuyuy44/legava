@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/entities/book_group.dart';
-import 'package:legava_flutter/data/repository/book_group_repository.dart';
-import 'package:legava_flutter/data/repository/book_repository.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/data/entities/book_group.dart';
+import 'package:legava/data/repository/book_group_repository.dart';
+import 'package:legava/data/repository/book_repository.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// 分组管理状态
 class GroupState {

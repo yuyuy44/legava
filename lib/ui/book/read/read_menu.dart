@@ -3,11 +3,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/helpers/config/read_book_config.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart';
-import 'package:legava_flutter/ui/widget/popup_action.dart';
-import 'package:legava_flutter/utils/color_utils.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/config/read_book_config.dart';
+import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/ui/widget/popup_action.dart';
+import 'package:legava/utils/color_utils.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 
 /// 阅读菜单 - 对应原 Android 项目的 ReadMenu.kt

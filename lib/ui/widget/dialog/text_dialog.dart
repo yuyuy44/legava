@@ -12,12 +12,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart';
-import 'package:legava_flutter/helpers/webview_env.dart';
-import 'package:legava_flutter/utils/color_utils.dart';
+import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/helpers/webview_env.dart';
+import 'package:legava/utils/color_utils.dart';
 import '../../association/on_line_import_activity.dart';
 import 'package:flutter_localization/flutter_localization.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// 文本模式枚举（对齐原项目 Line 30-32）
 enum TextDialogMode {

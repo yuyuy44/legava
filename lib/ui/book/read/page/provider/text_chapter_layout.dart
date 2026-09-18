@@ -9,8 +9,8 @@ import '../entities/column/image_column.dart'; // ImageColumn
 import 'layout_progress_listener.dart';
 import 'chapter_provider.dart'; // ChapterProvider
 import 'zh_layout.dart'; // ZhLayout
-import 'package:legava_flutter/data/entities/book.dart'; // Book
-import 'package:legava_flutter/models/image_provider.dart'; // ImageProviderManager
+import 'package:legava/data/entities/book.dart'; // Book
+import 'package:legava/models/image_provider.dart'; // ImageProviderManager
 
 /// FontMetrics - 对应 Android 的 android.graphics.Paint.FontMetrics
 ///

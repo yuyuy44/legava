@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'base_column.dart';
-import 'package:legava_flutter/helpers/paint_pool.dart';
-import 'package:legava_flutter/ui/book/read/page/provider/chapter_provider.dart';
-import 'package:legava_flutter/helpers/config/read_book_config.dart';
+import 'package:legava/helpers/paint_pool.dart';
+import 'package:legava/ui/book/read/page/provider/chapter_provider.dart';
+import 'package:legava/helpers/config/read_book_config.dart';
 
 /// 评论按钮列 - 对应原 Android 项目的 ReviewColumn.kt
 ///

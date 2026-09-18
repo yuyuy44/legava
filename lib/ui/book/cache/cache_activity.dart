@@ -3,18 +3,18 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/constants/event_bus.dart';
-import 'package:legava_flutter/data/entities/book.dart';
-import 'package:legava_flutter/data/entities/book_chapter.dart';
-import 'package:legava_flutter/helpers/book/book_extensions.dart'; // tryParesExportFileName, getExportFileName
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/models/cache_book.dart';
-import 'package:legava_flutter/services/export_book_service.dart';
-import 'package:legava_flutter/ui/about/app_log_dialog.dart';
-import 'package:legava_flutter/ui/widget/popup_action.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/utils/color_utils.dart';
-import 'package:legava_flutter/utils/custom_export_utils.dart'; // enableCustomExport, verificationField
+import 'package:legava/constants/event_bus.dart';
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_chapter.dart';
+import 'package:legava/helpers/book/book_extensions.dart'; // tryParesExportFileName, getExportFileName
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/models/cache_book.dart';
+import 'package:legava/services/export_book_service.dart';
+import 'package:legava/ui/about/app_log_dialog.dart';
+import 'package:legava/ui/widget/popup_action.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/color_utils.dart';
+import 'package:legava/utils/custom_export_utils.dart'; // enableCustomExport, verificationField
 
 import '../../file/file_picker_dialog.dart';
 import '../../file/handle_file_contract.dart';

@@ -85,7 +85,7 @@ DropdownButton<String>(
 ### 运行脚本
 
 ```bash
-cd c:\Users\yuyuy\Desktop\legado\legado_flutter
+cd c:\Users\yuyuy\Desktop\legado\legava
 python scripts/generate_res_from_xml.py
 ```
 
@@ -277,7 +277,7 @@ git pull
 ### 步骤 2：运行生成脚本
 
 ```bash
-cd c:\Users\yuyuy\Desktop\legado\legado_flutter
+cd c:\Users\yuyuy\Desktop\legado\legava
 python scripts/generate_res_from_xml.py
 ```
 

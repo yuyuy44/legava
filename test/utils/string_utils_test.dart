@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:legava_flutter/utils/string_utils.dart';
+import 'package:legava/utils/string_utils.dart';
 
 void main() {
   group('StringUtils', () {

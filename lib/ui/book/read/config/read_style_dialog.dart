@@ -1,17 +1,17 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
-import 'package:legava_flutter/constants/event_bus.dart';
-import 'package:legava_flutter/constants/page_anim.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/helpers/config/read_book_config.dart';
-import 'package:legava_flutter/ui/book/read/config/bg_text_config_dialog.dart';
-import 'package:legava_flutter/ui/book/read/config/draggable_sheet.dart';
-import 'package:legava_flutter/ui/book/read/config/padding_config_dialog.dart';
-import 'package:legava_flutter/ui/book/read/config/tip_config_dialog.dart';
-import 'package:legava_flutter/ui/font/font_select_dialog.dart';
-import 'package:legava_flutter/utils/chinese_utils.dart';
-import 'package:legava_flutter/utils/color_utils.dart';
+import 'package:legava/constants/event_bus.dart';
+import 'package:legava/constants/page_anim.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/config/read_book_config.dart';
+import 'package:legava/ui/book/read/config/bg_text_config_dialog.dart';
+import 'package:legava/ui/book/read/config/draggable_sheet.dart';
+import 'package:legava/ui/book/read/config/padding_config_dialog.dart';
+import 'package:legava/ui/book/read/config/tip_config_dialog.dart';
+import 'package:legava/ui/font/font_select_dialog.dart';
+import 'package:legava/utils/chinese_utils.dart';
+import 'package:legava/utils/color_utils.dart';
 
 /// 阅读样式对话框 - 对应原 Android 项目的 ReadStyleDialog.kt
 ///

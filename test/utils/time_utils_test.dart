@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:legava_flutter/utils/time_utils.dart';
+import 'package:legava/utils/time_utils.dart';
 import '../helpers/i18n_test_helper.dart';
 
 void main() {

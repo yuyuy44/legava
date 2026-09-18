@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:archive/archive.dart' as archive;
 import 'package:intl/intl.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// 字符串工具类 - 对应原 Android 项目的 StringUtils.kt
 class StringUtils {

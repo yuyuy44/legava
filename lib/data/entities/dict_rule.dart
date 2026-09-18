@@ -1,6 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
-import 'package:legava_flutter/models/analyze_rule/analyze_url.dart';
-import 'package:legava_flutter/models/analyze_rule/analyze_rule_tool.dart';
+import 'package:legava/models/analyze_rule/analyze_url.dart';
+import 'package:legava/models/analyze_rule/analyze_rule_tool.dart';
 import '../../utils/json_utils.dart';
 
 part 'dict_rule.g.dart';

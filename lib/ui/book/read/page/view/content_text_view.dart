@@ -13,9 +13,9 @@ import '../entities/text_page.dart';
 import '../provider/text_page_factory.dart';
 import '../delegate/page_delegate.dart';
 import '../provider/chapter_provider.dart'; // ChapterProvider
-import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legava_flutter/data/entities/bookmark.dart'; // Bookmark
-import 'package:legava_flutter/models/read_book.dart'; // ReadBookNotifier
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava/data/entities/bookmark.dart'; // Bookmark
+import 'package:legava/models/read_book.dart'; // ReadBookNotifier
 
 /// 内容文本视图 - 对应原 Android 项目的 ContentTextView.kt
 ///

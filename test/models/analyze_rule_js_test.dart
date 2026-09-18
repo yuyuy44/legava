@@ -4,8 +4,8 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/data/entities/book_source.dart';
-import 'package:legava_flutter/models/analyze_rule/analyze_rule_tool.dart';
+import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/models/analyze_rule/analyze_rule_tool.dart';
 import '../helpers/test_setup.dart';
 
 void main() {

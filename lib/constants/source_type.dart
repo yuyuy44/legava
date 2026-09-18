@@ -1,7 +1,7 @@
 /// 源类型常量 - 对应原 Android 项目的 SourceType.kt
 library;
 
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 class SourceType {
   /// 书源

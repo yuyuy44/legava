@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/ui/widget/code/lang_legado.dart';
+import 'package:legava/ui/widget/code/lang_legado.dart';
 import 'package:re_highlight/re_highlight.dart';
 
 void main() {

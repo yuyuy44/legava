@@ -1,21 +1,21 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/entities/book.dart';
-import 'package:legava_flutter/data/entities/book_chapter.dart';
-import 'package:legava_flutter/data/entities/book_source.dart';
-import 'package:legava_flutter/data/entities/search_book.dart';
-import 'package:legava_flutter/data/repository/search_book_repository.dart';
-import 'package:legava_flutter/helpers/book/book_help.dart';
-import 'package:legava_flutter/helpers/book/content_processor.dart';
-import 'package:legava_flutter/helpers/concurrent_rate_limiter.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/helpers/config/source_config.dart';
-import 'package:legava_flutter/helpers/source/source_help.dart';
-import 'package:legava_flutter/models/web_book/web_book.dart';
-import 'package:legava_flutter/constants/app_log.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_chapter.dart';
+import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/data/entities/search_book.dart';
+import 'package:legava/data/repository/search_book_repository.dart';
+import 'package:legava/helpers/book/book_help.dart';
+import 'package:legava/helpers/book/content_processor.dart';
+import 'package:legava/helpers/concurrent_rate_limiter.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/config/source_config.dart';
+import 'package:legava/helpers/source/source_help.dart';
+import 'package:legava/models/web_book/web_book.dart';
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// 换源状态
 class ChangeSourceState {

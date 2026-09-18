@@ -2,12 +2,12 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart'; // Clipboard, VoidCallback
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/entities/http_tts.dart'; // HttpTTS
-import 'package:legava_flutter/data/app_database.dart'; // appDb
+import 'package:legava/data/entities/http_tts.dart'; // HttpTTS
+import 'package:legava/data/app_database.dart'; // appDb
 // ReadAloud
-import 'package:legava_flutter/constants/event_bus.dart' as event_bus;
-import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/utils/event_bus_extensions.dart';
+import 'package:legava/constants/event_bus.dart' as event_bus;
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/event_bus_extensions.dart';
 
 /// HTTP TTS 编辑 ViewModel - 对应原 Android 项目的 HttpTtsEditViewModel.kt
 class HttpTtsEditViewModel extends StateNotifier<HttpTTS?> {

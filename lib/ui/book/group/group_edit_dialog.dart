@@ -1,11 +1,11 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
-import 'package:legava_flutter/data/entities/book_group.dart';
-import 'package:legava_flutter/ui/file/file_picker_dialog.dart';
-import 'package:legava_flutter/ui/file/handle_file_contract.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/utils/md5_utils.dart';
+import 'package:legava/data/entities/book_group.dart';
+import 'package:legava/ui/file/file_picker_dialog.dart';
+import 'package:legava/ui/file/handle_file_contract.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/md5_utils.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 

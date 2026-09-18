@@ -3,16 +3,16 @@ import 'dart:io';
 
 import 'package:async/async.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/constants/app_log.dart';
-import 'package:legava_flutter/constants/book_type.dart';
-import 'package:legava_flutter/constants/event_bus.dart';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/entities/book.dart';
-import 'package:legava_flutter/data/entities/book_source.dart';
-import 'package:legava_flutter/helpers/book/book_help.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/models/local_book/local_book.dart';
-import 'package:legava_flutter/models/web_book/web_book.dart';
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/constants/book_type.dart';
+import 'package:legava/constants/event_bus.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/helpers/book/book_help.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/models/local_book/local_book.dart';
+import 'package:legava/models/web_book/web_book.dart';
 
 /// 书架管理状态
 class BookshelfManageState {

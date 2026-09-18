@@ -2,9 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/data/entities/book_group.dart';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/data/entities/book_group.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'group_edit_dialog.dart';
 
 /// 分组管理对话框 - 对应原 Android 项目的 GroupManageDialog.kt

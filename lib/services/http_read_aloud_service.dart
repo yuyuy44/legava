@@ -20,15 +20,15 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
-import 'package:legava_flutter/data/entities/http_tts.dart';
-import 'package:legava_flutter/models/analyze_rule/analyze_url.dart';
-import 'package:legava_flutter/helpers/http/str_response.dart';
-import 'package:legava_flutter/utils/md5_utils.dart';
-import 'package:legava_flutter/constants/app_pattern.dart';
-import 'package:legava_flutter/constants/app_log.dart';
-import 'package:legava_flutter/constants/event_bus.dart' as event_bus;
-import 'package:legava_flutter/utils/event_bus_extensions.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava/data/entities/http_tts.dart';
+import 'package:legava/models/analyze_rule/analyze_url.dart';
+import 'package:legava/helpers/http/str_response.dart';
+import 'package:legava/utils/md5_utils.dart';
+import 'package:legava/constants/app_pattern.dart';
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/constants/event_bus.dart' as event_bus;
+import 'package:legava/utils/event_bus_extensions.dart';
+import 'package:legava/helpers/config/app_config.dart';
 import 'base_read_aloud_service.dart' show BaseReadAloudController;
 
 /// HTTP朗读服务

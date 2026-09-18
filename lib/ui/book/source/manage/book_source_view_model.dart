@@ -2,13 +2,13 @@ import 'dart:async'; // StreamSubscription
 import 'dart:convert'; // JsonEncoder
 import 'dart:io'; // File
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/entities/book_source.dart';
-import 'package:legava_flutter/data/entities/book_source_part.dart';
-import 'package:legava_flutter/constants/app_log.dart'; // AppLog
-import 'package:legava_flutter/utils/network_utils.dart'; // NetworkUtils.getSubDomainOrNull
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/data/entities/book_source_part.dart';
+import 'package:legava/constants/app_log.dart'; // AppLog
+import 'package:legava/utils/network_utils.dart'; // NetworkUtils.getSubDomainOrNull
 import 'package:path_provider/path_provider.dart';
-import 'package:legava_flutter/utils/app_i18n.dart'; // getTemporaryDirectory
+import 'package:legava/utils/app_i18n.dart'; // getTemporaryDirectory
 import 'book_source_sort.dart';
 
 /// 书源管理状态

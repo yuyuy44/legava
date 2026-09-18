@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/models/analyze_rule/analyze_url.dart';
+import 'package:legava/models/analyze_rule/analyze_url.dart';
 import '../helpers/test_setup.dart';
 
 void main() {

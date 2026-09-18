@@ -8,8 +8,8 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/utils/color_utils.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/utils/color_utils.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 /// 详细 SeekBar（对齐原项目 DetailSeekBar.kt + view_detail_seek_bar.xml）

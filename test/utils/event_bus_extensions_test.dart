@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/utils/event_bus_extensions.dart';
+import 'package:legava/utils/event_bus_extensions.dart';
 
 void main() {
   group('EventBus', () {

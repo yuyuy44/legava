@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/data/entities/book.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/ui/book/audio/audio_play_activity.dart';
-import 'package:legava_flutter/ui/book/manga/read_manga_activity.dart';
-import 'package:legava_flutter/ui/book/read/read_book_activity.dart';
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/ui/book/audio/audio_play_activity.dart';
+import 'package:legava/ui/book/manga/read_manga_activity.dart';
+import 'package:legava/ui/book/read/read_book_activity.dart';
 
 /// 打开文本阅读器（对应原项目 startActivity\<ReadBookActivity\>）
 Future<void> openReadBook(

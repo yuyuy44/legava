@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/helpers/http/cookie_store.dart';
+import 'package:legava/helpers/http/cookie_store.dart';
 
 void main() {
   late CookieStore cookieStore;

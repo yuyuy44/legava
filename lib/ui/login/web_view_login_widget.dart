@@ -4,13 +4,13 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart'; // url_launcher
 // AppStrings
-import 'package:legava_flutter/helpers/http/cookie_store.dart'; // cookieStore
-import 'package:legava_flutter/utils/network_utils.dart'; // NetworkUtils
-import 'package:legava_flutter/helpers/webview_env.dart';
+import 'package:legava/helpers/http/cookie_store.dart'; // cookieStore
+import 'package:legava/utils/network_utils.dart'; // NetworkUtils
+import 'package:legava/helpers/webview_env.dart';
 import 'source_login_view_model.dart';
 
 /// WebView 登录组件

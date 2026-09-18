@@ -2,11 +2,11 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/helpers/book/content_processor.dart';
-import 'package:legava_flutter/data/entities/book.dart';
-import 'package:legava_flutter/data/entities/book_chapter.dart'
+import 'package:legava/helpers/book/content_processor.dart';
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_chapter.dart'
     as chapter_entities;
-import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava/helpers/config/app_config.dart';
 
 /// 运行ContentProcessor测试
 Future<void> testContentProcessor() async {

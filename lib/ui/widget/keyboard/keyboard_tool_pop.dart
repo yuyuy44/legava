@@ -12,9 +12,9 @@ library;
 import 'dart:async'; // StreamSubscription
 
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/constants/app_log.dart'; // AppLog
-import 'package:legava_flutter/data/app_database.dart'; // appDb
-import 'package:legava_flutter/data/entities/keyboard_assist.dart'; // KeyboardAssist
+import 'package:legava/constants/app_log.dart'; // AppLog
+import 'package:legava/data/app_database.dart'; // appDb
+import 'package:legava/data/entities/keyboard_assist.dart'; // KeyboardAssist
 
 import 'keyboard_assists_config.dart';
 import 'package:flutter_localization/flutter_localization.dart';

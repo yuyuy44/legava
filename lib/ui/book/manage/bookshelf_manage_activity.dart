@@ -9,27 +9,27 @@ import 'package:file_selector/file_selector.dart' as fs;
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/constants/app_log.dart';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/entities/book.dart';
-import 'package:legava_flutter/data/entities/book_group.dart';
-import 'package:legava_flutter/data/entities/book_source.dart';
-import 'package:legava_flutter/helpers/book/book_extensions.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/helpers/config/local_config.dart';
-import 'package:legava_flutter/ui/book/group/group_manage_dialog.dart';
-import 'package:legava_flutter/ui/book/group/group_select_dialog.dart';
-import 'package:legava_flutter/ui/main/bookshelf/bookshelf_view_model.dart';
-import 'package:legava_flutter/ui/book/info/book_info_activity.dart';
-import 'package:legava_flutter/ui/book/manage/book_adapter.dart';
-import 'package:legava_flutter/ui/book/manage/bookshelf_manage_view_model.dart';
-import 'package:legava_flutter/ui/book/manage/source_picker_dialog.dart';
-import 'package:legava_flutter/ui/widget/dialog/wait_dialog.dart';
-import 'package:legava_flutter/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
-import 'package:legava_flutter/ui/widget/recycler/drag_select_touch_helper.dart'; // DragSelectReorderableListView
-import 'package:legava_flutter/ui/widget/select_action_bar.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/utils/string_extensions.dart';
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_group.dart';
+import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/helpers/book/book_extensions.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/config/local_config.dart';
+import 'package:legava/ui/book/group/group_manage_dialog.dart';
+import 'package:legava/ui/book/group/group_select_dialog.dart';
+import 'package:legava/ui/main/bookshelf/bookshelf_view_model.dart';
+import 'package:legava/ui/book/info/book_info_activity.dart';
+import 'package:legava/ui/book/manage/book_adapter.dart';
+import 'package:legava/ui/book/manage/bookshelf_manage_view_model.dart';
+import 'package:legava/ui/book/manage/source_picker_dialog.dart';
+import 'package:legava/ui/widget/dialog/wait_dialog.dart';
+import 'package:legava/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
+import 'package:legava/ui/widget/recycler/drag_select_touch_helper.dart'; // DragSelectReorderableListView
+import 'package:legava/ui/widget/select_action_bar.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/string_extensions.dart';
 
 part 'bookshelf_manage_activity_parts.dart';
 

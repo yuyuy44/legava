@@ -1,19 +1,19 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart'; // WidgetsBinding
-import 'package:legava_flutter/constants/app_log.dart';
-import 'package:legava_flutter/constants/app_pattern.dart'; // AppPattern
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/constants/app_pattern.dart'; // AppPattern
 // AppLog
-import 'package:legava_flutter/constants/event_bus.dart'; // EventBus, postEvent
-import 'package:legava_flutter/data/entities/book.dart';
-import 'package:legava_flutter/data/entities/book_chapter.dart';
-import 'package:legava_flutter/helpers/book/book_content.dart'; // BookContent
-import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legava_flutter/helpers/config/read_book_config.dart';
-import 'package:legava_flutter/models/image_provider.dart'; // ImageProviderManager
-import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/utils/font_loader_service.dart'; // FontLoaderService
-import 'package:legava_flutter/utils/system_utils.dart'; // SystemUtils
+import 'package:legava/constants/event_bus.dart'; // EventBus, postEvent
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_chapter.dart';
+import 'package:legava/helpers/book/book_content.dart'; // BookContent
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava/helpers/config/read_book_config.dart';
+import 'package:legava/models/image_provider.dart'; // ImageProviderManager
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/font_loader_service.dart'; // FontLoaderService
+import 'package:legava/utils/system_utils.dart'; // SystemUtils
 
 import '../entities/column/base_column.dart'; // BaseColumn
 import '../entities/column/image_column.dart'; // ImageColumn

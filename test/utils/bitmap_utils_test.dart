@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/utils/bitmap_utils.dart';
+import 'package:legava/utils/bitmap_utils.dart';
 
 void main() {
   Uint8List bytes(List<int> data) => Uint8List.fromList(data);

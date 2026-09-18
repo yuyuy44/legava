@@ -24,7 +24,7 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 import '../../helpers/config/app_config.dart';
 import '../../helpers/config/theme_config.dart';
 import '../../helpers/crash_handler.dart';

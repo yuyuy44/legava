@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/entities/book.dart';
-import 'package:legava_flutter/data/entities/book_chapter.dart';
-import 'package:legava_flutter/data/entities/bookmark.dart';
-import 'package:legava_flutter/constants/app_log.dart';
-import 'package:legava_flutter/constants/event_bus.dart' as event_bus;
-import 'package:legava_flutter/helpers/book/book_help.dart';
-import 'package:legava_flutter/helpers/book/content_processor.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/models/local_book/local_book.dart';
-import 'package:legava_flutter/models/web_book/web_book.dart';
-import 'package:legava_flutter/utils/event_bus_extensions.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_chapter.dart';
+import 'package:legava/data/entities/bookmark.dart';
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/constants/event_bus.dart' as event_bus;
+import 'package:legava/helpers/book/book_help.dart';
+import 'package:legava/helpers/book/content_processor.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/models/local_book/local_book.dart';
+import 'package:legava/models/web_book/web_book.dart';
+import 'package:legava/utils/event_bus_extensions.dart';
 import 'package:file_selector/file_selector.dart';
 import 'dart:io';
 import 'dart:convert';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// 目录页状态
 class TocState {

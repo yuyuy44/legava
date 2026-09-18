@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:legava_flutter/data/entities/book_group.dart';
+import 'package:legava/data/entities/book_group.dart';
 import '../../helpers/i18n_test_helper.dart';
 
 void main() {

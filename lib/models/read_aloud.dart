@@ -11,9 +11,9 @@ library;
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/entities/http_tts.dart';
-import 'package:legava_flutter/utils/app_i18n.dart'; // AppI18n
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/http_tts.dart';
+import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import '../constants/app_log.dart';
 import '../helpers/config/app_config.dart';
 import '../services/tts_read_aloud_service.dart';

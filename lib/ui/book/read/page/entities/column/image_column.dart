@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/helpers/paint_pool.dart';
+import 'package:legava/helpers/paint_pool.dart';
 import 'base_column.dart';
 
 /// 图片列实体 - 对应原 Android 项目的 ImageColumn.kt

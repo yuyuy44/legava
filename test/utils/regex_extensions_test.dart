@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/utils/regex_extensions.dart';
+import 'package:legava/utils/regex_extensions.dart';
 
 void main() {
   group('RegexExtensions ID Card Validation Tests', () {

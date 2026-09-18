@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/data/entities/txt_toc_rule.dart';
+import 'package:legava/data/entities/txt_toc_rule.dart';
 
 /// TXT 目录规则列表项 - 对应原 Android 项目的 TxtTocRuleAdapter.kt
 ///

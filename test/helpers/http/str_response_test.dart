@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/helpers/http/str_response.dart';
+import 'package:legava/helpers/http/str_response.dart';
 
 void main() {
   group('StrResponse', () {

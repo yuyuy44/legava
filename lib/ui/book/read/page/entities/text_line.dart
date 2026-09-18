@@ -2,14 +2,14 @@ import 'package:flutter/material.dart'; // Canvas
 import 'column/base_column.dart';
 import 'column/text_column.dart';
 import 'text_page.dart';
-import 'package:legava_flutter/utils/canvasrecorder/canvas_recorder.dart'; // CanvasRecorder
-import 'package:legava_flutter/ui/book/read/page/provider/chapter_provider.dart'; // ChapterProvider
-import 'package:legava_flutter/ui/book/read/page/provider/text_chapter_layout.dart'; // FontMetrics
-import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legava_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
-import 'package:legava_flutter/helpers/config/theme_config.dart'; // ThemeConfig
-import 'package:legava_flutter/helpers/paint_pool.dart'; // PaintPool
-import 'package:legava_flutter/models/read_book.dart'; // ReadBookNotifier (对应原项目 ReadBook)
+import 'package:legava/utils/canvasrecorder/canvas_recorder.dart'; // CanvasRecorder
+import 'package:legava/ui/book/read/page/provider/chapter_provider.dart'; // ChapterProvider
+import 'package:legava/ui/book/read/page/provider/text_chapter_layout.dart'; // FontMetrics
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
+import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig
+import 'package:legava/helpers/paint_pool.dart'; // PaintPool
+import 'package:legava/models/read_book.dart'; // ReadBookNotifier (对应原项目 ReadBook)
 
 /// 文本行实体 - 对应原 Android 项目的 TextLine.kt
 class TextLine {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/ui/widget/image/image_button.dart';
+import 'package:legava/ui/widget/image/image_button.dart';
 
 void main() {
   /// 包裹成可渲染的最小应用

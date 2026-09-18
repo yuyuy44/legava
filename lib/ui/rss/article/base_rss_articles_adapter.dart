@@ -1,7 +1,7 @@
 /// RSS 文章适配器回调接口 - 对应原项目的 BaseRssArticlesAdapter.CallBack
 library;
 
-import 'package:legava_flutter/data/entities/rss_article.dart';
+import 'package:legava/data/entities/rss_article.dart';
 
 /// RSS 文章适配器回调接口
 abstract class RssArticlesCallback {

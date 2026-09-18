@@ -13,9 +13,9 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:path_provider/path_provider.dart';
 import 'package:html/parser.dart' as html_parser;
-import 'package:legava_flutter/constants/app_log.dart';
-import 'package:legava_flutter/utils/app_i18n.dart'; // AppI18n
-import 'package:legava_flutter/helpers/html_formatter.dart';
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/utils/app_i18n.dart'; // AppI18n
+import 'package:legava/helpers/html_formatter.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import 'base_local_book_parse.dart';

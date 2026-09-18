@@ -4,16 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/constants/app_pattern.dart'; // archiveFileRegex
-import 'package:legava_flutter/data/app_database.dart'; // appDb
-import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legava_flutter/helpers/config/local_config.dart'; // LocalConfig
-import 'package:legava_flutter/models/local_book/local_book.dart'; // LocalBookUtils
-import 'package:legava_flutter/models/remote/remote_book.dart';
-import 'package:legava_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
-import 'package:legava_flutter/ui/widget/dialog/text_dialog.dart'; // TextDialog
-import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/utils/archive_utils.dart'; // ArchiveUtils
+import 'package:legava/constants/app_pattern.dart'; // archiveFileRegex
+import 'package:legava/data/app_database.dart'; // appDb
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava/helpers/config/local_config.dart'; // LocalConfig
+import 'package:legava/models/local_book/local_book.dart'; // LocalBookUtils
+import 'package:legava/models/remote/remote_book.dart';
+import 'package:legava/ui/about/app_log_dialog.dart'; // AppLogDialog
+import 'package:legava/ui/widget/dialog/text_dialog.dart'; // TextDialog
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/archive_utils.dart'; // ArchiveUtils
 import 'package:path/path.dart' as path;
 
 import '../../read/read_book_activity.dart';

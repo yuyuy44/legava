@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/data/entities/search_book.dart';
-import 'package:legava_flutter/constants/book_type.dart';
-import 'package:legava_flutter/helpers/rule_big_data_help.dart';
+import 'package:legava/data/entities/search_book.dart';
+import 'package:legava/constants/book_type.dart';
+import 'package:legava/helpers/rule_big_data_help.dart';
 import '../../helpers/i18n_test_helper.dart';
 
 void main() {

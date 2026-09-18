@@ -8,8 +8,8 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart';
-import 'package:legava_flutter/utils/color_utils.dart';
+import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/utils/color_utils.dart';
 
 /// 徽章视图（对齐原项目 Line 28-236）
 class BadgeView extends StatefulWidget {

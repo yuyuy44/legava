@@ -1,9 +1,9 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/data/app_database_schema.dart'
+import 'package:legava/data/app_database_schema.dart'
     hide ReadRecord;
-import 'package:legava_flutter/data/dao/read_record_dao.dart';
-import 'package:legava_flutter/data/entities/read_record.dart';
+import 'package:legava/data/dao/read_record_dao.dart';
+import 'package:legava/data/entities/read_record.dart';
 
 AppDatabase createTestDb() {
   return AppDatabase(NativeDatabase.memory());

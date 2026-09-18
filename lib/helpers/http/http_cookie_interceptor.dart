@@ -2,10 +2,10 @@
 library;
 
 import 'package:dio/dio.dart';
-import 'package:legava_flutter/helpers/cache_manager.dart';
-import 'package:legava_flutter/helpers/http/cookie_manager.dart';
-import 'package:legava_flutter/helpers/http/cookie_store.dart';
-import 'package:legava_flutter/utils/network_utils.dart';
+import 'package:legava/helpers/cache_manager.dart';
+import 'package:legava/helpers/http/cookie_manager.dart';
+import 'package:legava/helpers/http/cookie_store.dart';
+import 'package:legava/utils/network_utils.dart';
 
 /// 请求时合并 CookieStore / 会话 Cookie；响应时写入域级 Cookie
 ///

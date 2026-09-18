@@ -6,21 +6,21 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/entities/book_source.dart';
-import 'package:legava_flutter/data/entities/rule/toc_rule.dart';
-import 'package:legava_flutter/exceptions/no_stack_trace_exception.dart';
-import 'package:legava_flutter/helpers/config/source_config.dart';
-import 'package:legava_flutter/helpers/crash_handler.dart';
-import 'package:legava_flutter/helpers/http/cookie_store.dart';
-import 'package:legava_flutter/helpers/http/http_helper.dart';
-import 'package:legava_flutter/helpers/rule_complete.dart';
-import 'package:legava_flutter/helpers/source/book_source_extensions.dart';
-import 'package:legava_flutter/helpers/source/source_help.dart';
-import 'package:legava_flutter/helpers/storage/import_old_data.dart';
-import 'package:legava_flutter/models/shared_js_scope.dart';
-import 'package:legava_flutter/ui/app_router.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/data/entities/rule/toc_rule.dart';
+import 'package:legava/exceptions/no_stack_trace_exception.dart';
+import 'package:legava/helpers/config/source_config.dart';
+import 'package:legava/helpers/crash_handler.dart';
+import 'package:legava/helpers/http/cookie_store.dart';
+import 'package:legava/helpers/http/http_helper.dart';
+import 'package:legava/helpers/rule_complete.dart';
+import 'package:legava/helpers/source/book_source_extensions.dart';
+import 'package:legava/helpers/source/source_help.dart';
+import 'package:legava/helpers/storage/import_old_data.dart';
+import 'package:legava/models/shared_js_scope.dart';
+import 'package:legava/ui/app_router.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// 编辑字段定义
 class EditFieldDef {

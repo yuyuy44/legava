@@ -1,5 +1,5 @@
-name: legava_flutter
-description: "新阅 - Flutter版"
+name: legava
+description: "新阅 - Flutter开发的小说阅读器"
 publish_to: "none"
 version: 1.0.0+1
 
@@ -79,7 +79,7 @@ dependencies:
   semaphore: ^1.0.1 # 并发控制（LocalSemaphore）
   permission_handler: ^13.0.2 # 权限管理
   android_intent_plus: ^6.1.0
-  home_widget: ^0.9.4 # iOS/Android 桌面小组件和快捷方式
+  home_widget: ^0.10.0 # iOS/Android 桌面小组件和快捷方式
   quick_actions: ^1.1.0 # 主屏幕快捷方式
   open_file: ^4.0.0 # 打开文件（跨平台文件查看器）
   mime: ^2.1.0 # MIME 类型检测

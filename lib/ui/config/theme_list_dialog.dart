@@ -7,9 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'dart:convert';
 import 'package:share_plus/share_plus.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart'
+import 'package:legava/helpers/config/theme_config.dart'
     as theme_config_helper;
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// 主题列表对话框
 class ThemeListDialog extends ConsumerStatefulWidget {

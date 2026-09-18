@@ -9,12 +9,12 @@ library;
 
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/data/entities/book_source.dart';
-import 'package:legava_flutter/data/entities/rss_article.dart';
-import 'package:legava_flutter/data/entities/rss_source.dart';
-import 'package:legava_flutter/models/rss/rss_parser_default.dart';
-import 'package:legava_flutter/models/rss/rss_parser_by_rule.dart';
-import 'package:legava_flutter/models/analyze_rule/rule_data.dart';
+import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/data/entities/rss_article.dart';
+import 'package:legava/data/entities/rss_source.dart';
+import 'package:legava/models/rss/rss_parser_default.dart';
+import 'package:legava/models/rss/rss_parser_by_rule.dart';
+import 'package:legava/models/analyze_rule/rule_data.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

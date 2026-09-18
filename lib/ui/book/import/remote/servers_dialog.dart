@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/data/entities/server.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/data/entities/server.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'server_config_dialog.dart';
 import 'servers_view_model.dart';
 

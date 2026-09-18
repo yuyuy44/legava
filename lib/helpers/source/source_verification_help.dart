@@ -14,7 +14,7 @@
 library;
 
 import 'dart:async';
-import 'package:legava_flutter/constants/app_log.dart'; // AppLog
+import 'package:legava/constants/app_log.dart'; // AppLog
 import '../../data/app_database.dart'; // 导入 appDb 全局变量
 import '../../ui/app_router.dart';
 import '../cache_manager.dart';

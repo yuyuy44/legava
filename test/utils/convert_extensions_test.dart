@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 import 'package:test/test.dart';
-import 'package:legava_flutter/utils/convert_extensions.dart';
+import 'package:legava/utils/convert_extensions.dart';
 
 void main() {
   group('ConvertUtils', () {

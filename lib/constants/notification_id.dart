@@ -3,7 +3,7 @@
 /// 通知ID不能重复，统一规划通知ID
 library;
 
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 class NotificationId {
   /// 朗读服务

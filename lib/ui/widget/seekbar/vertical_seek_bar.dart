@@ -10,7 +10,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava/helpers/config/theme_config.dart';
 import 'seek_bar_change_listener.dart';
 
 /// 垂直 SeekBar（对齐原项目 Line 20-346）

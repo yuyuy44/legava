@@ -2,12 +2,12 @@
 library;
 
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/entities/dict_rule.dart';
-import 'package:legava_flutter/data/repository/dict_rule_repository.dart';
-import 'package:legava_flutter/models/debug.dart'; // Debug
-import 'package:legava_flutter/helpers/default_data.dart'; // DefaultData
-import 'package:legava_flutter/constants/app_log.dart';
-import 'package:legava_flutter/utils/app_i18n.dart'; // AppLog
+import 'package:legava/data/entities/dict_rule.dart';
+import 'package:legava/data/repository/dict_rule_repository.dart';
+import 'package:legava/models/debug.dart'; // Debug
+import 'package:legava/helpers/default_data.dart'; // DefaultData
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/utils/app_i18n.dart'; // AppLog
 
 /// 词典规则状态
 class DictRuleState {

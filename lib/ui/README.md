@@ -61,7 +61,7 @@
    - ViewModel 使用 `xxx_view_model.dart`
 
 2. **导入路径**：
-   - 超过 3 层 `../` 时，使用 `package:legado_flutter/...` 绝对路径
+   - 超过 3 层 `../` 时，使用 `package:legava/...` 绝对路径
 
 3. **BuildContext 安全**：
    - async/await 后必须检查 `if (!mounted) return;`

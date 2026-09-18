@@ -13,9 +13,9 @@ import 'package:flutter_localization/flutter_localization.dart'; // getString �
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
-import 'package:legava_flutter/ui/main/bookshelf/bookshelf_view_model.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/utils/book_import_helper.dart';
+import 'package:legava/ui/main/bookshelf/bookshelf_view_model.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/book_import_helper.dart';
 
 /// 拖入书籍文件的容器
 class BookFileDropTarget extends ConsumerStatefulWidget {

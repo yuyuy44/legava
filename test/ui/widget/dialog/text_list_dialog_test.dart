@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/ui/widget/dialog/text_list_dialog.dart';
+import 'package:legava/ui/widget/dialog/text_list_dialog.dart';
 
 void main() {
   Widget buildDialog(TextListDialog dialog) {

@@ -3,10 +3,10 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/ui/file/file_picker_dialog.dart';
-import 'package:legava_flutter/ui/file/handle_file_contract.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/ui/file/file_picker_dialog.dart';
+import 'package:legava/ui/file/handle_file_contract.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// 导入书籍基类 - 对应原 Android 项目的 BaseImportBookActivity
 abstract class BaseImportBookActivity extends ConsumerStatefulWidget {

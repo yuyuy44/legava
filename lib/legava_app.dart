@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // flutter_localization
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/ui/app_router.dart';
-import 'package:legava_flutter/ui/theme_adapter.dart';
-import 'package:legava_flutter/ui/localization_config.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/ui/app_router.dart';
+import 'package:legava/ui/theme_adapter.dart';
+import 'package:legava/ui/localization_config.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'package:toastification/toastification.dart'; // ToastificationWrapper（全平台 Toast 支持）
 
 /// 新阅 应用主 Widget

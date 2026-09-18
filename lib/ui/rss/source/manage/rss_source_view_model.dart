@@ -5,12 +5,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/data/entities/rss_source.dart';
-import 'package:legava_flutter/data/repository/rss_source_repository.dart';
-import 'package:legava_flutter/helpers/default_data.dart';
-import 'package:legava_flutter/helpers/source/source_help.dart';
-import 'package:legava_flutter/models/debug.dart';
-import 'package:legava_flutter/utils/file_utils.dart';
+import 'package:legava/data/entities/rss_source.dart';
+import 'package:legava/data/repository/rss_source_repository.dart';
+import 'package:legava/helpers/default_data.dart';
+import 'package:legava/helpers/source/source_help.dart';
+import 'package:legava/models/debug.dart';
+import 'package:legava/utils/file_utils.dart';
 
 /// 订阅源管理 ViewModel
 class RssSourceViewModel extends StateNotifier<void> {

@@ -6,29 +6,29 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_selector/file_selector.dart'; // 文件选择器
 import 'package:share_plus/share_plus.dart'; // 分享
-import 'package:legava_flutter/ui/widget/dialog/import_url_dialog.dart'; // 导入URL对话框
-import 'package:legava_flutter/ui/widget/dialog/text_dialog.dart'; // TextDialog
-import 'package:legava_flutter/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
-import 'package:legava_flutter/ui/widget/recycler/drag_select_touch_helper.dart'; // DragSelectReorderableListView
-import 'package:legava_flutter/helpers/config/local_config.dart'; // LocalConfig
+import 'package:legava/ui/widget/dialog/import_url_dialog.dart'; // 导入URL对话框
+import 'package:legava/ui/widget/dialog/text_dialog.dart'; // TextDialog
+import 'package:legava/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
+import 'package:legava/ui/widget/recycler/drag_select_touch_helper.dart'; // DragSelectReorderableListView
+import 'package:legava/helpers/config/local_config.dart'; // LocalConfig
 import 'book_source_view_model.dart';
 import 'book_source_sort.dart';
 import '../edit/book_source_edit_activity.dart'; // 书源编辑页面
-import 'package:legava_flutter/ui/association/import_book_source_dialog.dart'; // 导入书源对话框
-import 'package:legava_flutter/data/app_database.dart'; // appDb
+import 'package:legava/ui/association/import_book_source_dialog.dart'; // 导入书源对话框
+import 'package:legava/data/app_database.dart'; // appDb
 import 'group_manage_dialog.dart'; // 分组管理对话框
-import 'package:legava_flutter/models/check_source.dart'; // CheckSource
-import 'package:legava_flutter/services/check_source_service.dart'; // checkSourceService
+import 'package:legava/models/check_source.dart'; // CheckSource
+import 'package:legava/services/check_source_service.dart'; // checkSourceService
 import '../debug/book_source_debug_activity.dart'; // 书源调试页面
 import 'book_source_adapter.dart'; // BookSourceItem
-import 'package:legava_flutter/ui/login/source_login_activity.dart'; // 书源登录
-import 'package:legava_flutter/ui/book/search/search_scope.dart'; // SearchScope
-import 'package:legava_flutter/ui/book/search/book_search_activity.dart'; // SearchScreen
-import 'package:legava_flutter/data/entities/book_source_part.dart'; // BookSourcePart
-import 'package:legava_flutter/ui/qrcode/qrcode_result.dart'; // QrCodeResult
-import 'package:legava_flutter/ui/config/check_source_config_dialog.dart'; // CheckSourceConfigDialog
-import 'package:legava_flutter/models/debug.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/ui/login/source_login_activity.dart'; // 书源登录
+import 'package:legava/ui/book/search/search_scope.dart'; // SearchScope
+import 'package:legava/ui/book/search/book_search_activity.dart'; // SearchScreen
+import 'package:legava/data/entities/book_source_part.dart'; // BookSourcePart
+import 'package:legava/ui/qrcode/qrcode_result.dart'; // QrCodeResult
+import 'package:legava/ui/config/check_source_config_dialog.dart'; // CheckSourceConfigDialog
+import 'package:legava/models/debug.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // Debug
 
 part 'book_source_activity_parts.dart';

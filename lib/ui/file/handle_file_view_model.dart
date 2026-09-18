@@ -4,9 +4,9 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/constants/app_log.dart';
-import 'package:legava_flutter/utils/json_utils.dart';
-import 'package:legava_flutter/helpers/direct_link_upload.dart'; // DirectLinkUpload
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/utils/json_utils.dart';
+import 'package:legava/helpers/direct_link_upload.dart'; // DirectLinkUpload
 
 /// 文件处理状态
 class HandleFileState {

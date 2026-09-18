@@ -8,14 +8,14 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/constants/app_log.dart'; // AppLog
-import 'package:legava_flutter/data/entities/dict_rule.dart';
-import 'package:legava_flutter/ui/association/import_dict_rule_dialog.dart';
-import 'package:legava_flutter/ui/qrcode/qrcode_result.dart';
-import 'package:legava_flutter/ui/widget/dialog/import_url_dialog.dart';
-import 'package:legava_flutter/ui/widget/dialog/text_dialog.dart';
-import 'package:legava_flutter/ui/widget/select_action_bar.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/constants/app_log.dart'; // AppLog
+import 'package:legava/data/entities/dict_rule.dart';
+import 'package:legava/ui/association/import_dict_rule_dialog.dart';
+import 'package:legava/ui/qrcode/qrcode_result.dart';
+import 'package:legava/ui/widget/dialog/import_url_dialog.dart';
+import 'package:legava/ui/widget/dialog/text_dialog.dart';
+import 'package:legava/ui/widget/select_action_bar.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 import 'dict_rule_adapter.dart';

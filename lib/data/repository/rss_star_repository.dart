@@ -1,9 +1,9 @@
 /// RSS 收藏仓储 - 封装 RssStar 聚合的数据访问
 library;
 
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/dao/rss_star_dao.dart';
-import 'package:legava_flutter/data/entities/rss_star.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/dao/rss_star_dao.dart';
+import 'package:legava/data/entities/rss_star.dart';
 
 /// RSS 收藏仓储
 class RssStarRepository {

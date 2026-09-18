@@ -3,7 +3,7 @@
 /// 用于播放、朗读等状态管理
 library;
 
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 class Status {
   // 停止

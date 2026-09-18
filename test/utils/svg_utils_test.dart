@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/utils/svg_utils.dart';
+import 'package:legava/utils/svg_utils.dart';
 
 void main() {
   group('SvgSize', () {

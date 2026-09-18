@@ -5,12 +5,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:file_selector/file_selector.dart';
-import 'package:legava_flutter/constants/app_log.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/utils/string_extensions.dart';
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/utils/string_extensions.dart';
 // AppStrings
 import 'font_adapter.dart';
 

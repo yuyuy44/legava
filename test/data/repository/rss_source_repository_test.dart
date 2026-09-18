@@ -1,9 +1,9 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/data/app_database_schema.dart' hide RssSource;
-import 'package:legava_flutter/data/dao/rss_source_dao.dart';
-import 'package:legava_flutter/data/entities/rss_source.dart';
-import 'package:legava_flutter/data/repository/rss_source_repository.dart';
+import 'package:legava/data/app_database_schema.dart' hide RssSource;
+import 'package:legava/data/dao/rss_source_dao.dart';
+import 'package:legava/data/entities/rss_source.dart';
+import 'package:legava/data/repository/rss_source_repository.dart';
 
 AppDatabase createTestDb() => AppDatabase(NativeDatabase.memory());
 

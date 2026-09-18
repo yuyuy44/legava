@@ -1,8 +1,8 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/data/app_database_schema.dart' hide ReplaceRule;
-import 'package:legava_flutter/data/dao/replace_rule_dao.dart';
-import 'package:legava_flutter/data/entities/replace_rule.dart';
+import 'package:legava/data/app_database_schema.dart' hide ReplaceRule;
+import 'package:legava/data/dao/replace_rule_dao.dart';
+import 'package:legava/data/entities/replace_rule.dart';
 
 AppDatabase createTestDb() {
   return AppDatabase(NativeDatabase.memory());

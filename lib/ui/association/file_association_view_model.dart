@@ -9,7 +9,7 @@ library;
 
 import 'dart:io';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 import '../../data/entities/book.dart';
 import '../../models/local_book/local_book.dart';
 import 'base_association_view_model.dart';

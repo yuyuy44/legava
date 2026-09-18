@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/utils/regex_extensions.dart';
-import 'package:legava_flutter/models/analyze_rule/analyze_by_jsoup.dart';
+import 'package:legava/utils/regex_extensions.dart';
+import 'package:legava/models/analyze_rule/analyze_by_jsoup.dart';
 
 void main() {
   group('CSS Attribute Extraction Tests', () {

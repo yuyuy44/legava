@@ -10,8 +10,8 @@
 library;
 
 import 'package:audio_service/audio_service.dart';
-import 'package:legava_flutter/constants/app_log.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 import '../receivers/media_button_receiver.dart';
 // ReadAloudNotifier

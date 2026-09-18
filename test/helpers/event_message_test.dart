@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:legava_flutter/helpers/event_message.dart';
+import 'package:legava/helpers/event_message.dart';
 
 void main() {
   group('EventMessage', () {

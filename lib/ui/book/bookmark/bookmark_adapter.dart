@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:legava_flutter/data/entities/bookmark.dart';
+import 'package:legava/data/entities/bookmark.dart';
 
 /// 书签列表项回调接口
 abstract class BookmarkAdapterCallback {

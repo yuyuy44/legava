@@ -11,8 +11,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/constants/app_log.dart'; // AppLog
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/constants/app_log.dart'; // AppLog
+import 'package:legava/utils/app_i18n.dart';
 import '../models/read_book.dart'; // ReadBook Model
 import '../data/entities/book.dart'; // Book
 import 'book/read/read_book_activity.dart';

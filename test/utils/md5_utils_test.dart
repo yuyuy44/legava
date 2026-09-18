@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:legava_flutter/utils/md5_utils.dart';
+import 'package:legava/utils/md5_utils.dart';
 
 void main() {
   group('MD5Utils', () {

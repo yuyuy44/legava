@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/services/web_service.dart';
+import 'package:legava/services/web_service.dart';
 import 'package:shelf/shelf.dart' as shelf;
 
 void main() {

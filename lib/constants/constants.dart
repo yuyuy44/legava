@@ -2,7 +2,7 @@
 ///
 /// 使用方式：
 /// ```dart
-/// import 'package:legava_flutter/constants/constants.dart';
+/// import 'package:legava/constants/constants.dart';
 ///
 /// // 使用常量
 /// final type = BookSourceType.defaultType;

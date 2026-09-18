@@ -13,8 +13,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'str_response.dart';
 import 'cookie_store.dart';
-import 'package:legava_flutter/utils/network_utils.dart';
-import 'package:legava_flutter/helpers/webview_env.dart';
+import 'package:legava/utils/network_utils.dart';
+import 'package:legava/helpers/webview_env.dart';
 
 /// 回调接口 - 对应原项目的 abstract class Callback
 abstract class BackstageWebViewCallback {

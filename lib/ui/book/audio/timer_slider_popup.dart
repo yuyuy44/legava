@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava_flutter/models/audio_play.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/models/audio_play.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// 定时关闭弹出窗口 - 对应原 Android 项目的 TimerSliderPopup
 class TimerSliderPopup {

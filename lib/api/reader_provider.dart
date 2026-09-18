@@ -36,7 +36,7 @@ import 'controller/rss_source_controller.dart'; // RssSourceController
 /// - ✅ 易于调试和测试
 /// - ✅ 可被任何 HTTP 客户端访问
 ///
-/// **已实现**：见 [lib/api/controller/](file://c:/Users/yuyuy/Desktop/legado/legado_flutter/lib/api/controller/)
+/// **已实现**：见 [lib/api/controller/](file://c:/Users/yuyuy/Desktop/legado/legava/lib/api/controller/)
 ///
 /// ## 与原项目的映射关系
 ///
@@ -63,8 +63,8 @@ import 'controller/rss_source_controller.dart'; // RssSourceController
 /// ## 参考实现
 ///
 /// - Android 原生实现：[ReaderProvider.kt](file://c:/Users/yuyuy/Desktop/legado/legado/app/src/main/java/io/legado/app/api/ReaderProvider.kt)
-/// - Flutter HTTP API：[lib/api/controller/](file://c:/Users/yuyuy/Desktop/legado/legado_flutter/lib/api/controller/)
-/// - Web Service：[lib/services/web_service.dart](file://c:/Users/yuyuy/Desktop/legado/legado_flutter/lib/services/web_service.dart)
+/// - Flutter HTTP API：[lib/api/controller/](file://c:/Users/yuyuy/Desktop/legado/legava/lib/api/controller/)
+/// - Web Service：[lib/services/web_service.dart](file://c:/Users/yuyuy/Desktop/legado/legava/lib/services/web_service.dart)
 class ReaderProvider {
   /// 私有构造函数，防止实例化
   ReaderProvider._();

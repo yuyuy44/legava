@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/utils/js_engine/js_engine_manager.dart';
-import 'package:legava_flutter/utils/js_engine/fetch_polyfill.dart';
+import 'package:legava/utils/js_engine/js_engine_manager.dart';
+import 'package:legava/utils/js_engine/fetch_polyfill.dart';
 import '../../helpers/test_setup.dart'; // setupDllPath
 
 /// JS 引擎测试需先预加载 native 库：`flutter test` 运行在 Dart VM，

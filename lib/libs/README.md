@@ -93,7 +93,7 @@ lib/libs/
 
 **使用示例**:
 ```dart
-import 'package:legado_flutter/libs/umd.dart';
+import 'package:legava/libs/umd.dart';
 
 final umdBook = UmdParse.parse('path/to/book.umd');
 if (umdBook != null) {

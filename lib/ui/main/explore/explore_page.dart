@@ -4,20 +4,20 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
-import 'package:legava_flutter/constants/event_bus.dart';
-import 'package:legava_flutter/data/entities/book_source_part.dart';
-import 'package:legava_flutter/data/entities/rule/explore_kind.dart';
-import 'package:legava_flutter/data/entities/rule/flex_child_style.dart';
-import 'package:legava_flutter/helpers/source/book_source_extensions.dart';
-import 'package:legava_flutter/ui/book/explore/explore_activity.dart';
-import 'package:legava_flutter/ui/book/search/book_search_activity.dart';
-import 'package:legava_flutter/ui/book/search/search_scope.dart';
-import 'package:legava_flutter/ui/book/source/edit/book_source_edit_activity.dart';
-import 'package:legava_flutter/ui/login/source_login_activity.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/utils/color_utils.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/ui/widget/skeleton.dart'; // 骨架屏（加载占位）
+import 'package:legava/constants/event_bus.dart';
+import 'package:legava/data/entities/book_source_part.dart';
+import 'package:legava/data/entities/rule/explore_kind.dart';
+import 'package:legava/data/entities/rule/flex_child_style.dart';
+import 'package:legava/helpers/source/book_source_extensions.dart';
+import 'package:legava/ui/book/explore/explore_activity.dart';
+import 'package:legava/ui/book/search/book_search_activity.dart';
+import 'package:legava/ui/book/search/search_scope.dart';
+import 'package:legava/ui/book/source/edit/book_source_edit_activity.dart';
+import 'package:legava/ui/login/source_login_activity.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/color_utils.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/ui/widget/skeleton.dart'; // 骨架屏（加载占位）
 import 'explore_view_model.dart';
 
 /// 发现页面

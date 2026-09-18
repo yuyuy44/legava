@@ -1,7 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'dart:convert';
 import 'dart:collection'; // LinkedHashSet
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'book.dart';
 import '../../models/analyze_rule/rule_data_interface.dart';
 import '../../constants/constants.dart';

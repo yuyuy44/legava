@@ -4,7 +4,7 @@ library;
 import 'dart:io';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'handle_file_contract.dart';
 
 /// 文件选择器状态

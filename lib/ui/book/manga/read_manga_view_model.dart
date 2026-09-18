@@ -1,19 +1,19 @@
 import 'dart:io'; // File
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/constants/app_log.dart'; // AppLog
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/entities/book.dart';
-import 'package:legava_flutter/data/entities/book_chapter.dart';
-import 'package:legava_flutter/data/entities/book_progress.dart';
-import 'package:legava_flutter/helpers/app_webdav.dart';
-import 'package:legava_flutter/helpers/book/book_help.dart'; // BookHelp
-import 'package:legava_flutter/models/web_book/web_book.dart'; // WebBook
-import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legava_flutter/models/read_manga.dart'; // ReadMangaNotifier
-import 'package:legava_flutter/constants/book_type.dart'; // BookType
-import 'package:legava_flutter/ui/app_router.dart'; // navigatorKey
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/constants/app_log.dart'; // AppLog
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_chapter.dart';
+import 'package:legava/data/entities/book_progress.dart';
+import 'package:legava/helpers/app_webdav.dart';
+import 'package:legava/helpers/book/book_help.dart'; // BookHelp
+import 'package:legava/models/web_book/web_book.dart'; // WebBook
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava/models/read_manga.dart'; // ReadMangaNotifier
+import 'package:legava/constants/book_type.dart'; // BookType
+import 'package:legava/ui/app_router.dart'; // navigatorKey
+import 'package:legava/utils/app_i18n.dart';
 
 /// 漫画阅读状态
 class ReadMangaState {

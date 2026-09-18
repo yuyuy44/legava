@@ -1,14 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legava_flutter/helpers/source/source_help.dart';
-import 'package:legava_flutter/helpers/source/source_verification_help.dart';
-import 'package:legava_flutter/models/analyze_rule/analyze_url.dart';
-import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava/helpers/source/source_help.dart';
+import 'package:legava/helpers/source/source_verification_help.dart';
+import 'package:legava/models/analyze_rule/analyze_url.dart';
+import 'package:legava/data/app_database.dart';
 import 'package:http/http.dart' as http;
-import 'package:legava_flutter/utils/a_cache.dart';
-import 'package:legava_flutter/constants/app_const.dart';
-import 'package:legava_flutter/utils/app_i18n.dart';
+import 'package:legava/utils/a_cache.dart';
+import 'package:legava/constants/app_const.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// WebView 状态
 class WebViewState {

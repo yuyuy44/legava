@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava_flutter/utils/string_extensions.dart';
+import 'package:legava/utils/string_extensions.dart';
 
 void main() {
   group('String Extensions - Null Safety', () {

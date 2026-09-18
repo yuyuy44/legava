@@ -8,8 +8,8 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:legava_flutter/constants/app_const.dart';
-import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava/constants/app_const.dart';
+import 'package:legava/data/app_database.dart';
 
 import '../../constants/book_type.dart';
 import '../../data/entities/book.dart';

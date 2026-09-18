@@ -10,12 +10,12 @@ import 'dart:collection'; // LinkedHashMap
 
 import 'package:drift/drift.dart'; // Value
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/app_database_schema.dart'
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/app_database_schema.dart'
     show CachesCompanion; // Drift generated companion class
-import 'package:legava_flutter/utils/a_cache.dart';
-import 'package:legava_flutter/utils/log_utils.dart'; // LogUtils
-import 'package:legava_flutter/utils/string_extensions.dart'; // memorySize()
+import 'package:legava/utils/a_cache.dart';
+import 'package:legava/utils/log_utils.dart'; // LogUtils
+import 'package:legava/utils/string_extensions.dart'; // memorySize()
 import '../data/entities/cache.dart';
 
 // ==================== LruCache 实现（对应原项目 androidx.collection.LruCache）====================

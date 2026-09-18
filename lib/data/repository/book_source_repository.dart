@@ -11,10 +11,10 @@
 /// 异常约定：不吞异常，交由调用方（ViewModel/UI）转成用户可见文案。
 library;
 
-import 'package:legava_flutter/data/app_database.dart';
-import 'package:legava_flutter/data/dao/book_source_dao.dart';
-import 'package:legava_flutter/data/entities/book_source.dart';
-import 'package:legava_flutter/data/entities/book_source_part.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/dao/book_source_dao.dart';
+import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/data/entities/book_source_part.dart';
 
 /// 书源仓储
 class BookSourceRepository {

@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:legava_flutter/utils/utf8_bom_utils.dart';
+import 'package:legava/utils/utf8_bom_utils.dart';
 
 void main() {
   Uint8List bytes(List<int> data) => Uint8List.fromList(data);
