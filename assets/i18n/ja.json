@@ -288,6 +288,7 @@
   "browser": "Browser",
   "browser_settings": "ブラウザ設定",
   "search_bar_position": "検索バーの位置",
+  "search_or_enter_url": "検索またはURLを入力",
   "browser_no_bookmarks": "ブックマークはまだありません。ブラウザページで追加できます。",
   "search_engine": "検索エンジン",
   "custom": "カスタム",

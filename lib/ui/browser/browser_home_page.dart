@@ -6,6 +6,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/browser/browser_page.dart';
 
@@ -25,9 +26,6 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
 
   /// 搜索框位置（top / bottom）
   late String _searchBarPosition;
-
-  /// 收藏项固定宽度（窄），超出以省略号结尾
-  static const double _bookmarkWidth = 132.0;
 
   /// 搜索引擎显示名
   static const Map<String, String> _engineNames = {
@@ -302,7 +300,7 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
               controller: _searchController,
               style: const TextStyle(fontSize: 14),
               decoration: InputDecoration(
-                hintText: 'search'.getString(context),
+                hintText: 'search_or_enter_url'.getString(context),
                 isDense: true,
                 filled: true,
                 fillColor: theme.colorScheme.surface,
@@ -344,6 +342,9 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
   }
 
   /// 收藏区域（为空时显示占位）
+  ///
+  /// 采用与 Chrome / Safari 类似的图标网格：每项为「圆形站点图标 + 名称」，
+  /// 内容居中，网格整体自左向右排布。
   Widget _buildBookmarks(ThemeData theme) {
     if (_bookmarks.isEmpty) {
       return Center(
@@ -373,72 +374,123 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
       );
     }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (var i = 0; i < _bookmarks.length; i++)
-            _buildBookmarkItem(theme, i),
-        ],
-      ),
+    // 分区标题，贴近 Chrome / Safari 的「快捷方式 / 收藏夹」分区
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          child: Text(
+            'bookmark'.getString(context),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.75),
+            ),
+          ),
+        ),
+        Expanded(
+          child: GridView.builder(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              // 每列最大宽度：窄屏约 3~4 列，宽屏自动多列，贴近浏览器快捷方式网格
+              maxCrossAxisExtent: 96,
+              mainAxisExtent: 96,
+              crossAxisSpacing: 4,
+              mainAxisSpacing: 8,
+            ),
+            itemCount: _bookmarks.length,
+            itemBuilder: (context, index) => _buildBookmarkItem(theme, index),
+          ),
+        ),
+      ],
     );
   }
 
-  /// 单个收藏项：固定宽度，显示标题信息 + 网址（均超长以省略号结尾）
+  /// 站点图标地址：优先 favicon
+  static String _faviconUrl(String url) {
+    try {
+      final uri = Uri.parse(url);
+      if (uri.host.isEmpty) return '';
+      return '${uri.scheme.isEmpty ? 'https' : uri.scheme}://${uri.host}/favicon.ico';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// 取网址主机部分（副标题用，比完整 URL 简洁）
+  static String _hostOf(String url) {
+    try {
+      final host = Uri.parse(url).host;
+      return host.isEmpty ? url : host;
+    } catch (_) {
+      return url;
+    }
+  }
+
+  /// 单个收藏项：圆形图标 + 名称 + 主机，内容居中
   Widget _buildBookmarkItem(ThemeData theme, int index) {
     final item = _bookmarks[index];
     final name = item['name'] ?? '';
     final url = item['url'] ?? '';
+    final favicon = _faviconUrl(url);
 
-    return SizedBox(
-      width: _bookmarkWidth,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: () => _openUrl(url, title: name.isNotEmpty ? name : null),
-        // 长按删除
-        onLongPress: () => _confirmRemove(index),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.language, size: 14),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      name.isNotEmpty ? name : url,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                  ),
-                ],
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => _openUrl(url, title: name.isNotEmpty ? name : null),
+      // 长按删除
+      onLongPress: () => _confirmRemove(index),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: theme.colorScheme.surfaceContainerHighest,
               ),
-              const SizedBox(height: 4),
-              Text(
-                url,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: theme.textTheme.bodySmall?.color?.withValues(
-                    alpha: 0.65,
-                  ),
+              clipBehavior: Clip.antiAlias,
+              child: favicon.isEmpty
+                  ? Icon(
+                      Icons.language,
+                      size: 22,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    )
+                  : CachedNetworkImage(
+                      imageUrl: favicon,
+                      fit: BoxFit.cover,
+                      // 取不到 favicon 时回退通用图标，不留空白
+                      errorWidget: (context, url, error) => Icon(
+                        Icons.language,
+                        size: 22,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              name.isNotEmpty ? name : _hostOf(url),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12),
+            ),
+            Text(
+              _hostOf(url),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 10,
+                color: theme.textTheme.bodySmall?.color?.withValues(
+                  alpha: 0.55,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

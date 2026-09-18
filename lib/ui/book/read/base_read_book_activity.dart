@@ -102,26 +102,27 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
     bool toolBarHide = true,
     bool useBgMeanColor = false,
   }) {
-    // Flutter 中使用 SystemChrome 控制系统 UI
-    if (toolBarHide && ReadBookConfig.instance.hideNavigationBar) {
-      // 隐藏导航栏
+    // 对齐原项目 BaseReadBookActivity.upSystemUiVisibility(L161-195)：
+    //   insetsController.hide(navigationBars) / hide(statusBars) 是**相互独立**的两次调用。
+    //
+    // 此前写成两段 if-else 且各调一次 setEnabledSystemUIMode：后一次会**整体覆盖**前一次，
+    // 且 overlays:[top] 与 [bottom] 互斥（指定其一即隐藏另一），导致两个开关互相打架——
+    // 例如都不隐藏时最终只剩 statusBar，导航栏反而消失，表现为「开关逻辑相反」。
+    // 现改为按两个标志一次性决定 overlays。
+    final hideStatus = toolBarHide && ReadBookConfig.instance.hideStatusBar;
+    final hideNav = toolBarHide && ReadBookConfig.instance.hideNavigationBar;
+    final overlays = <SystemUiOverlay>[
+      // 不隐藏才加入对应 overlay（与 insetsController.show(...) 等价）
+      if (!hideStatus) SystemUiOverlay.top,
+      if (!hideNav) SystemUiOverlay.bottom,
+    ];
+    if (overlays.isEmpty) {
+      // 两者都隐藏
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     } else {
-      // 显示导航栏
       SystemChrome.setEnabledSystemUIMode(
         SystemUiMode.manual,
-        overlays: [SystemUiOverlay.bottom],
-      );
-    }
-
-    if (toolBarHide && ReadBookConfig.instance.hideStatusBar) {
-      // 隐藏状态栏
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    } else {
-      // 显示状态栏
-      SystemChrome.setEnabledSystemUIMode(
-        SystemUiMode.manual,
-        overlays: [SystemUiOverlay.top],
+        overlays: overlays,
       );
     }
 

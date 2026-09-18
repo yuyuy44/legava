@@ -288,6 +288,7 @@
   "browser": "Browser",
   "browser_settings": "Ajustes del navegador",
   "search_bar_position": "Posición de la barra de búsqueda",
+  "search_or_enter_url": "Busca o introduce una URL",
   "browser_no_bookmarks": "Sin marcadores. Pulsa la estrella en la página del navegador para añadir.",
   "search_engine": "Motor de búsqueda",
   "custom": "Personalizado",
