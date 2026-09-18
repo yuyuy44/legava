@@ -474,7 +474,7 @@
   "click_turn_page": "点击翻页",
   "clipboard_empty": "剪贴板为空",
   "clipboard_empty_or_invalid_format": "剪贴板为空或格式不对",
-  "clipboard_import_s": "回到应用时检查剪贴板，若为书源/订阅源等链接则弹出导入窗口",
+  "clipboard_import_s": "实时检查剪贴板，若为书源/订阅源等链接则弹出导入窗口",
   "clipboard_import_t": "剪贴板监听导入",
   "clipboard_import_url_prompt_arg": "检测到剪贴板内容: %s\n是否导入？",
   "clipboard_no_content": "剪贴板没有内容",

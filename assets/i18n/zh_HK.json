@@ -474,7 +474,7 @@
   "click_turn_page": "點擊翻頁",
   "clipboard_empty": "剪貼板為空",
   "clipboard_empty_or_invalid_format": "剪貼簿為空或格式不對",
-  "clipboard_import_s": "回到應用時檢查剪貼簿，若為書源/訂閱源等連結則彈出匯入視窗",
+  "clipboard_import_s": "即時檢查剪貼簿，若為書源/訂閱源等連結則彈出匯入視窗",
   "clipboard_import_t": "剪貼簿監聽匯入",
   "clipboard_import_url_prompt_arg": "偵測到剪貼簿內容: %s\n是否匯入？",
   "clipboard_no_content": "剪貼板没有内容",

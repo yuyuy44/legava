@@ -474,7 +474,7 @@
   "click_turn_page": "Chạm màn hình lật trang",
   "clipboard_empty": "Clipboard is empty",
   "clipboard_empty_or_invalid_format": "Clipboard trống hoặc định dạng không đúng",
-  "clipboard_import_s": "Kiểm tra clipboard khi quay lại ứng dụng, nếu là liên kết nguồn sách/nguồn đăng ký thì sẽ hiện cửa sổ nhập",
+  "clipboard_import_s": "Kiểm tra clipboard theo thời gian thực, nếu là liên kết nguồn sách/nguồn đăng ký thì sẽ hiện cửa sổ nhập",
   "clipboard_import_t": "Lắng nghe nhập từ clipboard",
   "clipboard_import_url_prompt_arg": "Phát hiện nội dung clipboard: %s\nNhập?",
   "clipboard_no_content": "Clipboard has no content",

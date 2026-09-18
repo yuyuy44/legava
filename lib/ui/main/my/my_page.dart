@@ -163,6 +163,20 @@ class _MyPageState extends ConsumerState<MyPage> {
             ),
           ),
 
+          // 剪贴板监听导入（Flutter 新增功能，原项目无此功能）
+          // 原位于「其他设置」页，按需要移至本页 Web 服务下方。
+          SwitchListTile(
+            secondary: const Icon(Icons.content_paste_go),
+            title: Text('clipboard_import_t'.getString(context)),
+            subtitle: Text('clipboard_import_s'.getString(context)),
+            value: AppConfig.instance.clipboardImport,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.clipboardImport = value;
+              });
+            },
+          ),
+
           // "设置"分组标题（对应原项目 PreferenceCategory title="设置"）
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),

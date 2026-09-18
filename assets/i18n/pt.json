@@ -474,7 +474,7 @@
   "click_turn_page": "Toque a tela para virar página",
   "clipboard_empty": "Clipboard is empty",
   "clipboard_empty_or_invalid_format": "Área de transferência vazia ou formato inválido",
-  "clipboard_import_s": "Verificar a área de transferência ao retornar ao app, se for um link de fonte de livro/fonte RSS, uma janela de importação aparecerá",
+  "clipboard_import_s": "Verificar a área de transferência em tempo real, se for um link de fonte de livro/fonte RSS, uma janela de importação aparecerá",
   "clipboard_import_t": "Escuta de importação da área de transferência",
   "clipboard_import_url_prompt_arg": "Conteúdo da área de transferência detectado: %s\nImportar?",
   "clipboard_no_content": "Clipboard has no content",

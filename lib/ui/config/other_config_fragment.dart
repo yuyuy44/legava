@@ -507,17 +507,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           },
         ),
 
-        // 剪贴板监听导入（Flutter 新增功能，原项目无此功能）
-        SwitchListTile(
-          title: Text('clipboard_import_t'.getString(context)),
-          subtitle: Text('clipboard_import_s'.getString(context)),
-          value: AppConfig.instance.clipboardImport,
-          onChanged: (value) {
-            setState(() {
-              AppConfig.instance.clipboardImport = value;
-            });
-          },
-        ),
+        // 剪贴板监听导入开关已移至「我的」页 Web 服务下方
       ],
     );
   }

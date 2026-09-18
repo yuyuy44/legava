@@ -259,7 +259,7 @@ class PreferKey {
   static const String localPassword = 'localPassword';
 
   /// 剪贴板监听导入（Flutter 新增功能，原项目无此功能）
-  /// 当应用回到前台时，检查剪贴板内容是否为书源/订阅源等链接（xxx.json），自动弹出导入窗口
+  /// 实时检查剪贴板内容是否为书源/订阅源等链接（xxx.json），自动弹出导入窗口
   static const String clipboardImport = 'clipboardImport';
 
   /// 浏览器功能区的搜索引擎（Flutter 新增功能，原项目无此功能）

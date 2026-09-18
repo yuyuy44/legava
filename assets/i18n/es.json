@@ -474,7 +474,7 @@
   "click_turn_page": "Toque la pantalla para pasar página",
   "clipboard_empty": "Clipboard is empty",
   "clipboard_empty_or_invalid_format": "Portapapeles vacío o formato inválido",
-  "clipboard_import_s": "Verificar el portapapeles al volver a la aplicación, si es un enlace de fuente de libro/fuente RSS, aparecerá una ventana de importación",
+  "clipboard_import_s": "Verificar el portapapeles en tiempo real, si es un enlace de fuente de libro/fuente RSS, aparecerá una ventana de importación",
   "clipboard_import_t": "Escucha de importación del portapapeles",
   "clipboard_import_url_prompt_arg": "Contenido del portapapeles detectado: %s\n¿Importar?",
   "clipboard_no_content": "Clipboard has no content",

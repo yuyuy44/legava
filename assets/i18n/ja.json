@@ -474,7 +474,7 @@
   "click_turn_page": "Tap screen to turn page",
   "clipboard_empty": "Clipboard is empty",
   "clipboard_empty_or_invalid_format": "Clipboard is empty or invalid format",
-  "clipboard_import_s": "Check clipboard when returning to the app, if it is a book source/rss source link, an import window will pop up",
+  "clipboard_import_s": "Check clipboard in real time, if it is a book source/rss source link, an import window will pop up",
   "clipboard_import_t": "Clipboard import listening",
   "clipboard_import_url_prompt_arg": "クリップボードの内容を検出: %s\nインポートしますか？",
   "clipboard_no_content": "Clipboard has no content",

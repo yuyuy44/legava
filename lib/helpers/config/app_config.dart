@@ -1476,7 +1476,7 @@ class AppConfig {
       prefs.setString(PreferKey.localPassword, value);
 
   /// 剪贴板监听导入（Flutter 新增功能，原项目无此功能）
-  /// 开启后，应用回到前台时检查剪贴板内容是否为书源/订阅源等链接（xxx.json），自动弹出导入窗口
+  /// 开启后实时检查剪贴板内容是否为书源/订阅源等链接（xxx.json），自动弹出导入窗口
   bool get clipboardImport => prefs.getBool(PreferKey.clipboardImport) ?? false;
   set clipboardImport(bool value) =>
       prefs.setBool(PreferKey.clipboardImport, value);
