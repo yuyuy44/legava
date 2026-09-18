@@ -75,20 +75,22 @@ class _AboutActivityState extends State<AboutActivity> {
         title: Text('about'.getString(context)),
         actions: [
           // 分享菜单（对应原项目 about.xml menu_share_it，showAsAction="always"）
+          //
+          // 暂时禁用：onPressed: null 使按钮呈禁用态（置灰且不可点击）。
+          // 待分享内容/渠道确认后再启用（恢复为 () => _shareApp(context)）。
           IconButton(
             icon: const Icon(Icons.share),
             tooltip: 'share'.getString(context),
-            onPressed: () {
-              _shareApp(context);
-            },
+            onPressed: null,
           ),
           // 评分菜单（对应原项目 about.xml menu_scoring，showAsAction="always"）
+          //
+          // 暂时禁用：应用商店评分链接尚未配置（_openStoreRating 内为 TODO），
+          // 点击无实际效果，故先置为不可点击。
           IconButton(
             icon: const Icon(Icons.star),
             tooltip: 'scoring'.getString(context),
-            onPressed: () {
-              _openStoreRating(context);
-            },
+            onPressed: null,
           ),
         ],
       ),
@@ -175,27 +177,29 @@ class _AboutActivityState extends State<AboutActivity> {
 
           _buildSection(context, 'contact'.getString(context), [
             // 联系开发者（平台特定）
+            //
+            // 暂时禁用：联系方式尚未确定，故置为不可点击（enabled: false）。
+            // 恢复时改回 enabled: Platform.isAndroid || Platform.isIOS。
             _buildListAdapter(
               context,
               title: 'contact_developer'.getString(context),
-              subtitle: Platform.isAndroid || Platform.isIOS
-                  ? 'click_to_send_email'.getString(context)
-                  : 'only_support_mobile'.getString(context),
-              enabled: Platform.isAndroid || Platform.isIOS,
+              subtitle: 'only_support_mobile'.getString(context),
+              enabled: false,
               onTap: () {
-                if (Platform.isAndroid || Platform.isIOS) {
-                  _sendEmail(context);
-                }
+                _sendEmail(context);
               },
             ),
             // 关注公众号（对应原项目 gzGzh）
             // 对齐原项目 AboutActivity.kt: 使用 ForegroundColorSpan 精确高亮文本中"公众号"部分
             // TODO: 原作者信息已清除，新项目所有者可在此配置自己的公众号名称
+            //
+            // 暂时禁用：公众号未配置（subtitle 亦提示未配置），点击无意义。
             _buildListAdapter(
               context,
               title: 'follow_official_account'.getString(context),
               subtitle: 'official_account_not_configured'.getString(context),
               highlightSubstring: 'not_configured'.getString(context),
+              enabled: false,
               onTap: () => _copyWeChatId(context),
             ),
           ]),
@@ -464,14 +468,30 @@ class _AboutActivityState extends State<AboutActivity> {
           content: SizedBox(
             width: double.maxFinite,
             height: 400,
-            child: MarkdownBody(
-              data: content,
-              selectable: true,
-              styleSheet: MarkdownStyleSheet(
-                p: const TextStyle(fontSize: 14),
-                h1: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                h2: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                h3: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+            // MarkdownBody 自身不提供滚动，直接放进固定高度的 SizedBox 时，
+            // 内容超出即溢出（开源许可文本远超一屏，实测溢出 8324px）。
+            // 故用 SingleChildScrollView 包裹，使其在限定高度内可滚动。
+            child: SingleChildScrollView(
+              child: MarkdownBody(
+                data: content,
+                selectable: true,
+                // 关闭内部收缩 wrap，避免与外层滚动产生布局冲突
+                shrinkWrap: true,
+                styleSheet: MarkdownStyleSheet(
+                  p: const TextStyle(fontSize: 14),
+                  h1: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  h2: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  h3: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
             ),
           ),
@@ -596,18 +616,25 @@ class _AboutActivityState extends State<AboutActivity> {
   }
 
   /// 打开应用商店评分
+  ///
+  /// 暂未被调用（评分入口已禁用），但保留实现以备恢复：
+  /// 恢复时把 AppBar 评分按钮的 onPressed 改回 () => _openStoreRating(context)。
+  // ignore: unused_element
   Future<void> _openStoreRating(BuildContext context) async {
     try {
-      final packageInfo = await PackageInfo.fromPlatform();
-      final packageName = packageInfo.packageName;
+      // 评分链接待配置（下方 url 为 TODO），故 packageName 暂未使用
+      // ignore: unused_local_variable
+      final packageName = await PackageInfo.fromPlatform().then((i) => i.packageName);
 
+
+      //TODO: 应用商店评分页面
       String url;
       if (Platform.isAndroid) {
         // Google Play 评分页面
-        url = 'https://play.google.com/store/apps/details?id=$packageName';
+        url = '';
       } else if (Platform.isIOS) {
         // App Store 评分页面
-        url = 'https://apps.apple.com/app/id$packageName?action=write-review';
+        url = '';
       } else {
         if (context.mounted) {
           _showToast(context, 'rating_only_mobile'.getString(context));
@@ -702,6 +729,10 @@ ${AppI18n.t('problem_description_label')}
   }
 
   /// 分享应用
+  ///
+  /// 暂未被调用（分享入口已禁用），但保留实现以备恢复：
+  /// 恢复时把 AppBar 分享按钮的 onPressed 改回 () => _shareApp(context)。
+  // ignore: unused_element
   Future<void> _shareApp(BuildContext context) async {
     try {
       final packageInfo = await PackageInfo.fromPlatform();

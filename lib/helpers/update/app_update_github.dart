@@ -46,9 +46,10 @@ class AppUpdateGitHub implements AppUpdateInterface {
   Future<List<AppReleaseInfo>> _getLatestRelease() async {
     // 确定 API URL（对应原项目的 if-else）
     final checkVariant = await _checkVariant;
+    //TODO: lastReleaseUrl
     final lastReleaseUrl = checkVariant.isBeta()
-        ? 'https://api.github.com/repos/gedoor/legado/releases/tags/beta'
-        : 'https://api.github.com/repos/gedoor/legado/releases/latest';
+        ? ''
+        : '';
 
     // 发送 HTTP 请求（对应原项目 okHttpClient.newCallResponse）
     final response = await http

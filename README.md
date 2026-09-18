@@ -1,6 +1,8 @@
 # 新阅 Legava
 
-新阅（Legava）的 Flutter 跨平台实现，参考原项目 [Legado](https://github.com/gedoor/legado) 的设计思路与功能。
+新阅（Legava）的 Flutter 跨平台实现，参考项目 [Legado](https://github.com/gedoor/legado) 的设计思路与功能。
+
+**本项目仅供学习交流，请勿用于商业和非法用途。**
 
 ## 📚 项目文档
 
@@ -26,11 +28,22 @@
 
 ## 🛠️ 技术栈
 
-- **框架**: Flutter 3.x
-- **状态管理**: Riverpod
-- **数据库**: SQLite (sqflite)
-- **网络**: Dio + HTTP
+- **框架**: Flutter 3.47 / Dart 3.12（`environment.sdk: ^3.12.2`）
+- **状态管理**: Riverpod（`flutter_riverpod` + `riverpod_annotation`）
+- **数据库**: **Drift**（类型安全 SQLite ORM，非 sqflite）+ `sqlite3_flutter_libs`
+- **网络**: Dio + HTTP（含 SOCKS5 代理）
+- **路由**: go_router
+- **电子书解析**: `epub_plus`(EPUB) / `pdfrx`(PDF) / 自研 UMD、MOBI
+- **JS 引擎**: `quickjs_engine`（书源规则，全平台统一）
 - **UI**: Material Design 3
+
+> 数据层含代码生成（Drift / Riverpod / json_serializable）。
+> 生成的 `.g.dart` 已提交仓库，**拉取即可直接构建**；
+> 若改动了带注解的模型，需重新生成（务必全量执行，勿加 `--build-filter`，
+> 否则会删除其他未重新生成的 `.g.dart`）：
+> ```bash
+> dart run build_runner build
+> ```
 
 ## 📦 快速开始
 
@@ -45,6 +58,25 @@ flutter pub get
 # 运行项目
 flutter run
 ```
+
+### 质量门禁
+
+```bash
+flutter analyze lib     # 静态检查
+flutter test            # 单元测试（--concurrency=1 用于规避文件库锁冲突）
+```
+
+### 各平台构建
+
+| 平台 | 命令 | 产物 |
+|---|---|---|
+| Windows | `flutter build windows --release` | `build/windows/x64/runner/Release/` |
+| Android | `flutter build apk --debug`（需 JDK 17） | `build/app/outputs/flutter-apk/app-debug.apk` |
+| iOS（无证书） | `flutter build ios --release --no-codesign` | `build/ios/archive/Runner.xcarchive` |
+
+> iOS 的 `--no-codesign` 会跳过 IPA 打包（该步骤才需要签名证书），
+> 仅产出未签名的 `.xcarchive`，因此在无证书环境下也能构建。
+> Android 构建要求 JDK 17（AGP 8.11 + `JavaVersion.VERSION_17`）。
 
 ## 📁 项目结构
 

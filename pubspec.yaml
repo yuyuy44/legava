@@ -189,7 +189,11 @@ dependencies:
   webdav_client_plus: ^2.0.0 # WebDAV客户端（流式上传/下载、进度回调、ACL/Locking 等完整协议支持）
   super_drag_and_drop: 0.10.0-dev.2
 dependency_overrides:
-  xml: ^7.0.1 # 强制升级 xml 至 7.x，获取 XPath 3.1 支持（epub_plus 声明 ^6.4.0，实际用到的 API 在 7.x 全部兼容）
+  # 必需：epub_plus 5.1.0 的约束是 xml ">=6.4.0 <7.0.0"（明确排除 7.x，且该包已
+  # 10 个月未更新），而本项目需要 xml 7.x 的 XPath 3.1（书源规则）且
+  # webdav_client_plus 2.0.0 亦依赖 ^7.0.1。二者无法共存，故必须 override。
+  # 已验证：epub_plus 实际用到的 xml API 在 7.x 全部兼容（全量测试 3118 passed）。
+  xml: ^7.0.1
 
 dev_dependencies:
   # ==================== 测试 ====================

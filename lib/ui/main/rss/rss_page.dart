@@ -16,6 +16,7 @@ import 'package:legava/ui/rss/read/read_rss_activity.dart';
 import 'package:legava/ui/rss/article/rss_sort_activity.dart';
 import 'package:legava/ui/rss/favorites/rss_favorites_activity.dart';
 import 'package:legava/ui/rss/subscription/rule_sub_activity.dart';
+import 'package:legava/ui/browser/browser_home_page.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 
@@ -136,7 +137,11 @@ class _RssPageState extends ConsumerState<RssPage> {
                 color: searchTextColor.withValues(alpha: 0.6),
               ),
               // 对应原项目 searchHintIcon = ic_search_hint
-              prefixIcon: Icon(Icons.search, size: 16, color: searchTextColor.withValues(alpha: 0.7)),
+              prefixIcon: Icon(
+                Icons.search,
+                size: 16,
+                color: searchTextColor.withValues(alpha: 0.7),
+              ),
               prefixIconConstraints: const BoxConstraints(
                 minWidth: 28,
                 minHeight: 0,
@@ -148,7 +153,11 @@ class _RssPageState extends ConsumerState<RssPage> {
                         _searchKey = '';
                         _upRssFlowJob();
                       },
-                      child: Icon(Icons.clear, size: 16, color: searchTextColor.withValues(alpha: 0.7)),
+                      child: Icon(
+                        Icons.clear,
+                        size: 16,
+                        color: searchTextColor.withValues(alpha: 0.7),
+                      ),
                     )
                   : null,
               suffixIconConstraints: const BoxConstraints(
@@ -225,71 +234,81 @@ class _RssPageState extends ConsumerState<RssPage> {
       ),
       // 对应原项目 fragment_rss.xml: GridLayoutManager + spanCount=4
       // 原项目固定 4 列网格,无布局切换功能
-      body: _buildGridView(notifier),
+      // 入口固定、网格滚动：规则订阅与浏览器入口始终可见，
+      // 仅订阅源网格随内容滚动，避免项目多时入口被推出视野。
+      body: Column(
+        children: [
+          _buildRuleSubEntry(),
+          _buildBrowserEntry(),
+          Expanded(child: _buildGridView(notifier)),
+        ],
+      ),
     );
   }
 
   /// 构建网格视图（对应原项目 fragment_rss.xml: GridLayoutManager + spanCount=4）
   Widget _buildGridView(RssViewModel notifier) {
     // 使用 LayoutBuilder 获取实际可用宽度，避免 MediaQuery.sizeOf 与实际不一致
-    return LayoutBuilder(builder: (context, constraints) {
-      // 动态计算 childAspectRatio，对应原项目 item_rss.xml: height=wrap_content
-      // 原项目 item 高度: padding(16) + icon(50) + marginTop(16) + text(2行13sp≈34) + padding(16) = 132dp
-      // Flutter 文字渲染含 ascent/descent 度量, 实际高度略大于 13*行高*2,
-      // 增加 buffer 至 142.0 以避免 overflow
-      final availableWidth = constraints.maxWidth - 16 - 24; // sliver padding(8*2) + cross spacing(8*3)
-      final cellWidth = availableWidth / 4;
-      const itemHeight = 142.0; // padding(32) + icon(50) + spacing(16) + text(34) + buffer(10)
-      final childAspectRatio = cellWidth / itemHeight;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 动态计算 childAspectRatio，对应原项目 item_rss.xml: height=wrap_content
+        // 原项目 item 高度: padding(16) + icon(50) + marginTop(16) + text(2行13sp≈34) + padding(16) = 132dp
+        // Flutter 文字渲染含 ascent/descent 度量, 实际高度略大于 13*行高*2,
+        // 增加 buffer 至 142.0 以避免 overflow
+        final availableWidth =
+            constraints.maxWidth -
+            16 -
+            24; // sliver padding(8*2) + cross spacing(8*3)
+        final cellWidth = availableWidth / 4;
+        const itemHeight =
+            142.0; // padding(32) + icon(50) + spacing(16) + text(34) + buffer(10)
+        final childAspectRatio = cellWidth / itemHeight;
 
-      return CustomScrollView(
-        slivers: [
-          // 规则订阅入口（对应原项目 addHeaderView）
-          SliverToBoxAdapter(child: _buildRuleSubEntry()),
-          const SliverPadding(padding: EdgeInsets.only(top: 4)),
-          // 空状态提示（对应原项目 tv_empty_msg: R.string.rss_source_empty）
-          // 原项目 visibility=gone, 仅在数据为空时显示
-          if (_sources.isEmpty)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Center(
-                  child: Text(
-                    'rss_source_empty'.getString(context),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.54),
+        return CustomScrollView(
+          slivers: [
+            // 空状态提示（对应原项目 tv_empty_msg: R.string.rss_source_empty）
+            // 原项目 visibility=gone, 仅在数据为空时显示
+            if (_sources.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Center(
+                    child: Text(
+                      'rss_source_empty'.getString(context),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Theme.of(
+                          context,
+                        ).textTheme.bodyMedium?.color?.withValues(alpha: 0.54),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            )
-          else
-            // 订阅源网格（对应原项目 GridLayoutManager spanCount=4）
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              sliver: SliverGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 4, // 对应原项目 spanCount=4
-                  childAspectRatio: childAspectRatio,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 8,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
+              )
+            else
+              // 订阅源网格（对应原项目 GridLayoutManager spanCount=4）
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                sliver: SliverGrid(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4, // 对应原项目 spanCount=4
+                    childAspectRatio: childAspectRatio,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
+                  ),
+                  delegate: SliverChildBuilderDelegate((context, index) {
                     final source = _sources[index];
                     return RepaintBoundary(
                       child: _buildRssSourceGridItem(source, notifier),
                     );
-                  },
-                  childCount: _sources.length,
+                  }, childCount: _sources.length),
                 ),
               ),
-            ),
-        ],
-      );
-    });
+          ],
+        );
+      },
+    );
   }
 
   /// 构建订阅源网格项（对应原项目 item_rss.xml）
@@ -323,7 +342,11 @@ class _RssPageState extends ConsumerState<RssPage> {
                             color: Colors.grey,
                           ),
                         )
-                      : const Icon(Icons.rss_feed, size: 30, color: Colors.grey),
+                      : const Icon(
+                          Icons.rss_feed,
+                          size: 30,
+                          color: Colors.grey,
+                        ),
                 ),
               ),
               const SizedBox(height: 16),
@@ -337,7 +360,9 @@ class _RssPageState extends ConsumerState<RssPage> {
                 style: TextStyle(
                   fontSize: 13,
                   // 对齐 @color/secondaryText = #8a000000 (54% black)
-                  color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.54),
+                  color: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.color?.withValues(alpha: 0.54),
                 ),
               ),
             ],
@@ -387,12 +412,50 @@ class _RssPageState extends ConsumerState<RssPage> {
     );
   }
 
+  /// 构建浏览器入口（Flutter 新增）
+  ///
+  /// 风格与「规则订阅」入口保持一致：左侧图标 + 右侧名称。
+  /// 点击进入浏览器主页，搜索区域与网址收藏都在该页面内，
+  /// 从而避免功能区挤占订阅源网格的展示空间。
+  Widget _buildBrowserEntry() {
+    return InkWell(
+      onTap: () {
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const BrowserHomePage()));
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
+              ),
+              child: const Icon(Icons.language, size: 24),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                'browser'.getString(context),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 15),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// 显示长按菜单（对应原项目 RssAdapter.showMenu + rss_main_item.xml）
   /// 使用长按位置定位菜单，使菜单显示在项目附近
-  void _showItemMenu(
-      RssSource source, RssViewModel notifier, Offset position) {
-    final overlay =
-        Overlay.of(context).context.findRenderObject() as RenderBox;
+  void _showItemMenu(RssSource source, RssViewModel notifier, Offset position) {
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final RelativeRect relativeRect = RelativeRect.fromRect(
       Rect.fromPoints(position, position),
       Offset.zero & overlay.size,
@@ -406,9 +469,15 @@ class _RssPageState extends ConsumerState<RssPage> {
         // 编辑（对应原项目 menu_edit, R.string.edit）
         PopupMenuItem(value: 'edit', child: Text('edit'.getString(context))),
         // 禁用源（对应原项目 menu_disable, R.string.disable_source）
-        PopupMenuItem(value: 'disable', child: Text('disable_source'.getString(context))),
+        PopupMenuItem(
+          value: 'disable',
+          child: Text('disable_source'.getString(context)),
+        ),
         // 删除（对应原项目 menu_del, R.string.delete）
-        PopupMenuItem(value: 'delete', child: Text('delete'.getString(context))),
+        PopupMenuItem(
+          value: 'delete',
+          child: Text('delete'.getString(context)),
+        ),
       ],
     ).then((value) {
       if (value == null || !mounted) return;
@@ -447,7 +516,9 @@ class _RssPageState extends ConsumerState<RssPage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('draw'.getString(context)),
-        content: Text(AppI18n.tFormat('confirm_delete_with_name', [source.sourceName])),
+        content: Text(
+          AppI18n.tFormat('confirm_delete_with_name', [source.sourceName]),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -455,7 +526,10 @@ class _RssPageState extends ConsumerState<RssPage> {
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text('delete'.getString(context), style: const TextStyle(color: Colors.red)),
+            child: Text(
+              'delete'.getString(context),
+              style: const TextStyle(color: Colors.red),
+            ),
           ),
         ],
       ),
@@ -510,15 +584,17 @@ class _RssPageState extends ConsumerState<RssPage> {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('open_url_unable_arg', [url]))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppI18n.tFormat('open_url_unable_arg', [url])),
+          ),
+        );
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('open_url_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('open_url_failed_arg', [e]))),
+      );
     }
   }
 }

@@ -5,6 +5,7 @@
 /// 使用 SharedPreferences 存储应用级别的配置
 library;
 
+import 'dart:convert';
 import 'dart:ui' show Brightness, Locale, PlatformDispatcher;
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
@@ -1367,7 +1368,9 @@ class AppConfig {
   ///
   /// 语言切换时更新此 ValueNotifier，触发 MaterialApp 重建，
   /// 无需重启应用即可应用新语言（对应原项目 appCtx.restart() 的替代方案）
-  final ValueNotifier<Locale> localeNotifier = ValueNotifier(const Locale('zh'));
+  final ValueNotifier<Locale> localeNotifier = ValueNotifier(
+    const Locale('zh'),
+  );
 
   /// 主题变更通知器（用于 MaterialApp 重建以应用新主题）
   ///
@@ -1483,4 +1486,81 @@ class AppConfig {
   bool get clipboardImport => prefs.getBool(PreferKey.clipboardImport) ?? false;
   set clipboardImport(bool value) =>
       prefs.setBool(PreferKey.clipboardImport, value);
+
+  // ==================== 浏览器功能区（Flutter 新增，原项目无此功能）====================
+
+  /// 浏览器功能区使用的搜索引擎
+  ///
+  /// 取值见 [kSearchEngines]；默认 baidu（百度）。
+  String get browserSearchEngine =>
+      prefs.getString(PreferKey.browserSearchEngine) ?? 'baidu';
+  set browserSearchEngine(String value) =>
+      prefs.setString(PreferKey.browserSearchEngine, value);
+
+  /// 可选搜索引擎（名称 -> 搜索 URL 模板，`%s` 为关键词占位符）
+  static const Map<String, String> kSearchEngines = {
+    'baidu': 'https://www.baidu.com/s?wd=%s',
+    'bing': 'https://www.bing.com/search?q=%s',
+    'google': 'https://www.google.com/search?q=%s',
+    'duckduckgo': 'https://duckduckgo.com/?q=%s',
+    'sogou': 'https://www.sogou.com/web?query=%s',
+    'so360': 'https://www.so.com/s?q=%s',
+  };
+
+  /// 自定义搜索引擎的 URL 模板（当 browserSearchEngine == 'custom' 时使用）
+  ///
+  /// 需包含 `%s` 作为关键词占位符，例如 `https://www.baidu.com/s?wd=%s`。
+  String get customSearchEngineUrl =>
+      prefs.getString(PreferKey.customSearchEngineUrl) ?? '';
+  set customSearchEngineUrl(String value) =>
+      prefs.setString(PreferKey.customSearchEngineUrl, value);
+
+  /// 是否用系统外部浏览器打开（false 为应用内 WebView）
+  ///
+  /// 兜底选项：应用内 WebView 依赖平台 Web 引擎（Windows 需 WebView2），
+  /// 个别环境不可用，此时可切换为外部浏览器。
+  bool get browserUseExternal =>
+      prefs.getBool(PreferKey.browserUseExternal) ?? false;
+  set browserUseExternal(bool value) =>
+      prefs.setBool(PreferKey.browserUseExternal, value);
+
+  /// 浏览器页面搜索框位置（top=顶部，bottom=底部），默认顶部
+  String get browserSearchBarPosition =>
+      prefs.getString(PreferKey.browserSearchBarPosition) ?? 'top';
+  set browserSearchBarPosition(String value) =>
+      prefs.setString(PreferKey.browserSearchBarPosition, value);
+
+  /// 当前生效的搜索引擎 URL 模板
+  ///
+  /// custom 时若未填写或不含占位符，回落为百度（避免生成无效 URL）。
+  String get searchEngineUrl {
+    if (browserSearchEngine == 'custom') {
+      final custom = customSearchEngineUrl;
+      if (custom.contains('%s')) return custom;
+      return kSearchEngines['baidu']!;
+    }
+    return kSearchEngines[browserSearchEngine] ?? kSearchEngines['baidu']!;
+  }
+
+  /// 网址收藏
+  ///
+  /// 元素形如 {'name': ..., 'url': ...}。**无默认收藏**，未设置时为空列表；
+  /// 收藏由用户在浏览器页点击「收藏」添加，或在本区域长按删除。
+  List<Map<String, String>> get browserBookmarks {
+    final raw = prefs.getString(PreferKey.browserBookmarks);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final list = jsonDecode(raw);
+      if (list is! List) return const [];
+      return list
+          .map((e) => Map<String, String>.from(e as Map))
+          .where((e) => (e['url'] ?? '').isNotEmpty)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  set browserBookmarks(List<Map<String, String>> value) =>
+      prefs.setString(PreferKey.browserBookmarks, jsonEncode(value));
 }

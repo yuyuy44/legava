@@ -1,14 +1,17 @@
 name: Flutter CI
 
-# 在推送与 PR 时自动跑测试，作为回归门禁（守护「阅读页卡在数据加载中」等修复）
+# 测试：push 与 PR 均触发（快速回归门禁）
+# 构建：仅 push 到主分支或手动触发时执行（三个平台构建耗时较长，PR 阶段不必跑）
 on:
   push:
     branches: [main, master, dev]
   pull_request:
+  workflow_dispatch:
 
 jobs:
+  # ==================== 测试与静态检查（门禁） ====================
   test:
-    name: Flutter Test
+    name: Test & Analyze
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -17,15 +20,139 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.47.2'
+          flutter-version: '3.47.4'
           channel: stable
           cache: true
 
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Analyze
+        run: flutter analyze lib
+
       - name: Run tests
         # --concurrency=1 串行执行：规避仓库内遗留「文件库」DAO 测试在并行下争抢同一
-        # legado.db 文件锁。本次新增的测试（test/test_helper.dart -> initDriftDatabase(inMemory:true)）
-        # 全部使用内存库，彼此隔离、天然无文件锁冲突，可安全并行。
+        # legado.db 文件锁。test/test_helper.dart 新增用例均使用内存库
+        # （initDriftDatabase(inMemory:true)），彼此隔离、天然无文件锁冲突。
         run: flutter test --concurrency=1
+
+  # ==================== Windows 构建 ====================
+  build-windows:
+    name: Build Windows
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.4'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build
+        run: flutter build windows --release
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: build/windows/x64/runner/Release/
+          if-no-files-found: warn
+
+  # ==================== Android 构建 ====================
+  build-android:
+    name: Build Android
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # AGP 8.11 + Gradle 9.x 要求 JDK 17（app/build.gradle.kts 中
+      # sourceCompatibility/targetCompatibility 均为 VERSION_17）
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: gradle
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.4'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # debug 构建使用自动生成的 debug keystore，无需配置签名
+      - name: Build APK (debug)
+        run: flutter build apk --debug
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: warn
+
+  # ==================== iOS 构建（无证书） ====================
+  build-ios:
+    name: Build iOS (unsigned)
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.4'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # Flutter 插件通过 CocoaPods 集成，必须先 pod install
+      - name: Install CocoaPods dependencies
+        run: |
+          cd ios
+          pod install
+
+      # --release --no-codesign 无需任何签名证书，依据 Flutter 源码
+      # (packages/flutter_tools/lib/src/commands/build_ios.dart:512)：
+      #   if (!shouldCodesign) {
+      #     printStatus('Codesigning disabled with --no-codesign, skipping IPA.');
+      #     return xcarchiveResult;
+      #   }
+      # 即遇到 --no-codesign 会直接跳过 IPA 打包步骤（IPA 导出才需要签名），
+      # 仅产出 .xcarchive。对真机构建只打印一条 Warning（产物无法安装到设备），
+      # 不会失败。
+      #
+      # 不使用 --simulator：模拟器产物为 x86_64 且与发布架构不一致，
+      # release+no-codesign 更贴近真实发布构建。
+      - name: Build (release, unsigned)
+        run: flutter build ios --release --no-codesign
+
+      # 产物路径见 flutter_tools/lib/src/ios/application_package.dart:147-150
+      #   archiveBundleOutputPath = build/ios/archive/Runner.xcarchive
+      # 未签名的 Runner.app 位于其内：Products/Applications/Runner.app
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-release-unsigned-xcarchive
+          path: build/ios/archive/Runner.xcarchive
+          if-no-files-found: warn

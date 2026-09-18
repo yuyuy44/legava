@@ -261,4 +261,21 @@ class PreferKey {
   /// 剪贴板监听导入（Flutter 新增功能，原项目无此功能）
   /// 当应用回到前台时，检查剪贴板内容是否为书源/订阅源等链接（xxx.json），自动弹出导入窗口
   static const String clipboardImport = 'clipboardImport';
+
+  /// 浏览器功能区的搜索引擎（Flutter 新增功能，原项目无此功能）
+  /// 取值见 AppConfig.browserSearchEngine（默认 baidu）
+  static const String browserSearchEngine = 'browserSearchEngine';
+
+  /// 浏览器功能区的网址收藏（Flutter 新增功能，原项目无此功能）
+  /// 以 JSON 数组字符串存储，元素为 {name, url}
+  static const String browserBookmarks = 'browserBookmarks';
+
+  /// 浏览器功能区的自定义搜索引擎 URL 模板（需含 %s 占位符）
+  static const String customSearchEngineUrl = 'customSearchEngineUrl';
+
+  /// 浏览器功能区的打开方式（false=应用内 WebView，true=外部浏览器）
+  static const String browserUseExternal = 'browserUseExternal';
+
+  /// 浏览器页面搜索框位置（top=顶部，bottom=底部）
+  static const String browserSearchBarPosition = 'browserSearchBarPosition';
 }
