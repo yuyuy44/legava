@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.Display
+import com.ryanheise.audioservice.AudioServicePlugin
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -22,6 +23,30 @@ class MainActivity : FlutterActivity() {
 
     private val CHANNEL = "com.legava.flutter/platform"
     private val SCREEN_EVENT_CHANNEL = "com.legava.flutter/screen_status"
+
+    /**
+     * 复用 audio_service 的共享 FlutterEngine。
+     *
+     * audio_service 在 onAttachedToActivity 时会校验当前 binaryMessenger
+     * 是否就是 AudioServicePlugin.getFlutterEngine() 返回的 DartExecutor：
+     *   wrongEngineDetected = (binaryMessenger != sharedEngine.dartExecutor)
+     * 若 MainActivity 沿用默认行为自建 engine，两者不同，随后
+     * AudioService.init() 会抛出
+     *   "The Activity class declared in your AndroidManifest.xml is wrong
+     *    or has not provided the correct FlutterEngine..."。
+     *
+     * 因此这里必须返回插件缓存的那个 engine（id: audio_service_engine）。
+     * 注意：返回共享 engine 后 configureFlutterEngine() 仍会被调用，
+     * 下方 MethodChannel / EventChannel 的注册不受影响。
+     */
+    override fun provideFlutterEngine(context: Context): FlutterEngine =
+        AudioServicePlugin.getFlutterEngine(context)
+
+    /**
+     * 共享 engine 由 AudioServicePlugin 管理，不应随 Activity 销毁，
+     * 否则退到后台再回来时后台音频会失效。
+     */
+    override fun shouldDestroyEngineWithHost(): Boolean = false
 
     private var screenReceiver: BroadcastReceiver? = null
     private var screenEventSink: EventChannel.EventSink? = null

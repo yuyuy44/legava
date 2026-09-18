@@ -14,6 +14,12 @@
     
     <!-- 安装未知来源应用权限（APK 自动安装） -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- 音频服务（audio_service）所需：朗读时保持前台服务与唤醒锁 -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Android 14 (API 34) 起前台服务需声明具体类型 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     
     <application
         android:label="新阅"
@@ -88,6 +94,25 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="text/plain"/>
             </intent-filter>
+        </activity>
+        <!-- audio_service 0.18+ 要求：通知点击恢复播放时启动的 Activity。
+             缺少此声明会在 AudioService.init() 时抛出
+             PlatformException("The Activity class declared in your
+             AndroidManifest.xml is wrong or has not provided the correct
+             FlutterEngine...")，即「音频服务初始化失败」。 -->
+        <activity
+            android:name="com.ryanheise.audioservice.AudioServiceActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
         </activity>
         <!-- 备选图标 Activity-Alias（对应原项目 Launcher1~Launcher6）-->
         <!-- dynamic_app_icon_flutter_plus 通过启用/禁用这些 alias 实现换图标 -->

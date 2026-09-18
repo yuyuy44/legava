@@ -513,18 +513,35 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
   }
 
   /// 获取语言名称
+  ///
+  /// 各国语言**一律用其自身的语言显示**（自称），不随当前应用语言变化：
+  /// 否则在英文界面下会看到 "Chinese" / "Japanese" 这类译名，
+  /// 用户反而更难辨认自己的母语。
+  ///
+  /// 唯一例外是「跟随系统」(auto)，该项是描述「行为」而非某个语言，
+  /// 因此需要跟随当前界面语言。
   String _getLanguageName(String code) {
     switch (code) {
       case 'auto':
         return AppI18n.t('flow_sys');
       case 'zh':
-        return AppI18n.t('chinese_lang');
+        return '中文';
       case 'zh_rCN':
-        return AppI18n.t('simplified_chinese');
+        return '简体中文';
       case 'zh_rTW':
-        return AppI18n.t('traditional_chinese');
+        return '繁體中文';
+      case 'zh_rHK':
+        return '繁體中文（香港）';
       case 'en':
         return 'English';
+      case 'ja':
+        return '日本語';
+      case 'vi':
+        return 'Tiếng Việt';
+      case 'pt':
+        return 'Português';
+      case 'es':
+        return 'Español';
       default:
         return code;
     }
@@ -550,42 +567,44 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
   /// 实际有 8 种语言资源。既然 ja / vi / pt / es / zh_rHK 的翻译文件齐备，
   /// 这里一并提供，否则这些语言虽存在却无从选择。
   void _showLanguageDialog() {
-    final languages = [
-      (AppI18n.t('flow_sys'), 'auto'),
-      (AppI18n.t('chinese_lang'), 'zh'),
-      (AppI18n.t('simplified_chinese'), 'zh_rCN'),
-      (AppI18n.t('traditional_chinese'), 'zh_rTW'),
-      ('繁體中文（香港）', 'zh_rHK'),
-      ('English', 'en'),
-      ('日本語', 'ja'),
-      ('Tiếng Việt', 'vi'),
-      ('Português', 'pt'),
-      ('Español', 'es'),
+    // 只声明语言代码，显示名称统一由 _getLanguageName 提供，
+    // 避免列表与名称两处维护产生不一致。
+    const languageCodes = [
+      'auto',
+      'zh',
+      'zh_rCN',
+      'zh_rTW',
+      'zh_rHK',
+      'en',
+      'ja',
+      'vi',
+      'pt',
+      'es',
     ];
 
     showDialog(
       context: context,
       builder: (context) => SimpleDialog(
         title: Text('language'.getString(context)),
-        children: languages.map((item) {
+        children: languageCodes.map((code) {
           return SimpleDialogOption(
             onPressed: () {
               Navigator.pop(context);
-              final changed = AppConfig.instance.language != item.$2;
+              final changed = AppConfig.instance.language != code;
               if (changed) {
                 // 动态切换语言，无需重启应用
                 // AppConfig.language setter 会更新 localeNotifier，
                 // 触发 LegavaApp 重建 MaterialApp 应用新 locale
                 // 直接传设置值：auto 由 changeLanguage 内部解析为系统语言
                 // （原先这里写死成 'zh'，导致「跟随系统」实际总是简体中文）
-                AppLocalizationsConfig.changeLanguage(item.$2);
-                AppConfig.instance.language = item.$2;
+                AppLocalizationsConfig.changeLanguage(code);
+                AppConfig.instance.language = code;
               }
             },
             child: Row(
               children: [
-                Expanded(child: Text(item.$1)),
-                if (AppConfig.instance.language == item.$2)
+                Expanded(child: Text(_getLanguageName(code))),
+                if (AppConfig.instance.language == code)
                   const Icon(Icons.check, size: 20),
               ],
             ),
