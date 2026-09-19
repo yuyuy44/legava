@@ -116,13 +116,15 @@ void main() async {
   // rootBundle.loadString 的平台通道，导致 rootBundle.loadString 在 drift 查询后永久阻塞。
   // 在 drift 初始化之前预加载，可确保 _coverRuleCache 等缓存已设置，
   // 后续 getCoverRule 调用时直接从内存缓存返回，不再触发 rootBundle.loadString。
-  await DefaultData.coverRule;
-  await DefaultData.dictRules;
-  await DefaultData.httpTTS;
-  // 预加载默认封面图片字节（避免 AssetImage 触发 rootBundle.load 被 drift 阻塞）
-  await BookCover.preloadDefaultCover();
-  // 预加载图片加载错误占位图字节（同上原因）
-  await ImageProviderManager.preloadErrorImage();
+  // 这 5 项彼此无依赖，原先串行 await 会把耗时逐项累加；改为并行等待。
+  // 仍必须在下面的 drift 初始化之前完成（原因见上方注释）。
+  await Future.wait([
+    DefaultData.coverRule,
+    DefaultData.dictRules,
+    DefaultData.httpTTS,
+    BookCover.preloadDefaultCover(),
+    ImageProviderManager.preloadErrorImage(),
+  ]);
 
   // 初始化 Drift 数据库
   await initDriftDatabase();
@@ -138,17 +140,13 @@ void main() async {
   _cleanupTempDirsOnStartup();
 
   // 异步执行初始化任务（对应原项目 App.kt 的 Coroutine.async）
+  // 音频服务与 WebView 环境也移入此处：二者都不是首屏渲染所必需
+  // （分别只在「朗读」和「打开 WebView」时才用到），原先放在 runApp 之前
+  // 会实打实地拖慢启动。
   _initAsyncTasks();
 
   // 初始化 MediaButtonReceiver 回调注入
   _initMediaButtonCallbacks();
-
-  // 初始化音频服务（支持物理媒体按钮和系统通知栏）
-  // 对应原项目 BaseReadAloudService.initMediaSession()
-  await _initAudioService();
-
-  // 初始化 WebViewEnvironment（Windows/macOS 平台共享环境，避免多实例崩溃）
-  await WebViewEnv.getInstance();
 
   runApp(
     ProviderScope(
@@ -360,6 +358,14 @@ void _initAsyncTasks() {
 
       // 异步初始化任务（对应原项目 App.kt Line 81-120）
       // 注意：以下任务为非阻塞后台任务，不影响应用启动
+
+      // 0. 音频服务与 WebView 环境：原先在 runApp 之前同步 await，会直接
+      //    拖慢启动。二者都不是首屏渲染所必需——音频服务只在朗读时用到，
+      //    WebView 环境只在打开 WebView 时用到（且 getInstance() 幂等，
+      //    延后到首次打开时再创建同样安全）。
+      //    音频服务排在最前，因为用户进入书籍后可能较快触发朗读。
+      await _initAudioService();
+      await WebViewEnv.getInstance();
 
       // 1. LogUtils.init() - 日志系统初始化（文件日志）
       // 对应原项目 App.kt Line 82-84: LogUtils.init(appCtx)

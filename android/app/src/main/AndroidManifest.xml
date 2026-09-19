@@ -95,6 +95,29 @@
                 <data android:mimeType="text/plain"/>
             </intent-filter>
         </activity>
+        <!-- audio_service 0.18+ 要求的后台服务。
+             该插件自带的 AndroidManifest.xml 是空的，不会通过 manifest merge
+             注入，必须由应用声明，否则 AudioService.init() 会抛
+             PlatformException("Unable to bind to AudioService. Please ensure
+             you have declared a <service> element ...")。 -->
+        <service
+            android:name="com.ryanheise.audioservice.AudioService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <!-- 媒体按钮（耳机线控、锁屏控件）接收器 -->
+        <receiver
+            android:name="com.ryanheise.audioservice.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
         <!-- audio_service 0.18+ 要求：通知点击恢复播放时启动的 Activity。
              缺少此声明会在 AudioService.init() 时抛出
              PlatformException("The Activity class declared in your

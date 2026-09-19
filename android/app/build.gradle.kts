@@ -7,7 +7,10 @@ plugins {
 
 android {
     namespace = "io.legava.app"
-    compileSdk = flutter.compileSdkVersion
+    // 显式指定为 37：permission_handler_android 需要编译到 SDK 37，
+    // 而 flutter.compileSdkVersion 当前是 36，会导致该插件编译失败。
+    // （SDK 向后兼容，编译到更高版本不会影响运行范围。）
+    compileSdk = 37
     // 沿用 Flutter 官方推荐的 NDK 版本。若本机未安装该版本，AGP 会通过
     // sdkmanager 自动下载（需已接受 SDK 许可）；离线环境可改为
     // `ndkVersion = "<本机已安装版本>"`。
