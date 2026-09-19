@@ -7,8 +7,14 @@
 # 无证书构建（CI）用法：
 #   flutter build ios --no-codesign --debug
 
-# 与 Runner.xcodeproj 的 IPHONEOS_DEPLOYMENT_TARGET 对齐
-platform :ios, '13.0'
+# 与 Runner.xcodeproj 的 IPHONEOS_DEPLOYMENT_TARGET 对齐。
+#
+# 15.0 是 Flutter 3.47.4 模板 Podfile 的取值（见
+# <flutter-sdk>/packages/flutter_tools/templates/cocoapods/Podfile-ios）。
+# 此前为 13.0，低于 Flutter 引擎 pod 的要求，CI 上 pod install 会报
+# "CocoaPods could not find compatible versions for pod \"Flutter\" ...
+#  required a higher minimum deployment target"。
+platform :ios, '15.0'
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
