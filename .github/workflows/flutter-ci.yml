@@ -31,7 +31,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -78,7 +78,7 @@ jobs:
       # 缓存 native assets 构建产物（Rust 交叉编译产物），
       # 避免每次运行都重新编译，显著缩短后续构建时间。
       - name: Cache native assets build
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .dart_tool/hooks_runner
           key: ${{ runner.os }}-native-assets-${{ hashFiles('pubspec.lock') }}
@@ -107,7 +107,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -142,7 +142,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # AGP 8.11 + Gradle 9.x 要求 JDK 17（app/build.gradle.kts 中
       # sourceCompatibility/targetCompatibility 均为 VERSION_17）
@@ -204,7 +204,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
