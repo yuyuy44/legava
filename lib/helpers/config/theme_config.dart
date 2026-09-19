@@ -27,10 +27,10 @@ class ThemeConfig {
 
   /// 获取配置文件基础目录
   ///
-  /// 桌面平台（Windows/Linux/macOS）：使用可执行文件所在目录下的 config 子目录
+  /// 桌面平台（Windows/macOS）：使用可执行文件所在目录下的 config 子目录
   /// 移动平台（Android/iOS）：使用应用文档目录下的 legado/config 子目录
   static Future<String> get _configBaseDir async {
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    if (Platform.isWindows || Platform.isMacOS) {
       final executablePath = Platform.resolvedExecutable;
       return path.join(path.dirname(executablePath), 'config');
     } else {

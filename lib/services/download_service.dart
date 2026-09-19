@@ -380,9 +380,6 @@ class DownloadService {
       } else if (Platform.isMacOS) {
         // macOS: 使用open命令
         await Process.run('open', [task.savePath]);
-      } else if (Platform.isLinux) {
-        // Linux: 使用xdg-open
-        await Process.run('xdg-open', [task.savePath]);
       } else if (Platform.isAndroid || Platform.isIOS) {
         // 移动端：需要url_launcher或其他插件
       } else {

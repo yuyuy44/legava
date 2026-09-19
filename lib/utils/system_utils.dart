@@ -50,7 +50,6 @@ class SystemUtils {
     if (kIsWeb) return 'Web';
     if (Platform.isWindows) return 'Windows';
     if (Platform.isMacOS) return 'macOS';
-    if (Platform.isLinux) return 'Linux';
     if (Platform.isAndroid) return 'Android';
     if (Platform.isIOS) return 'iOS';
     return 'Unknown';
@@ -63,7 +62,7 @@ class SystemUtils {
 
   /// 是否为桌面平台
   static bool get isDesktop {
-    return Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+    return Platform.isWindows || Platform.isMacOS;
   }
 
   /// 是否为 Web 平台

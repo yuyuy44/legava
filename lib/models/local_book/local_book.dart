@@ -397,7 +397,7 @@ class LocalBookUtils {
   ///
   /// 优先使用用户配置的 `defaultBookTreeUri`（对应原项目 AppConfig.defaultBookTreeUri），
   /// 未配置时回退到平台默认路径：
-  /// - 桌面平台（Windows/Linux/macOS）：可执行文件所在目录下的 book 子目录
+  /// - 桌面平台（Windows/macOS）：可执行文件所在目录下的 book 子目录
   /// - 移动平台：应用文档目录下的 book 子目录
   static Future<Directory> _getBooksSaveDir() async {
     final defaultBookTreeUri = AppConfig.instance.prefs
@@ -413,7 +413,7 @@ class LocalBookUtils {
 
     // 使用平台默认路径
     Directory booksDir;
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    if (Platform.isWindows || Platform.isMacOS) {
       // 桌面平台：可执行文件所在目录下的 book 子目录
       final executablePath = Platform.resolvedExecutable;
       booksDir = Directory(path.join(path.dirname(executablePath), 'book'));

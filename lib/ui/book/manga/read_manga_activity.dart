@@ -1951,7 +1951,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   /// [brightness] 亮度值 0-255
   Future<void> updateWindowBrightness(int brightness) async {
     // 桌面平台不支持 ScreenBrightness
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) return;
+    if (Platform.isWindows || Platform.isMacOS) return;
     try {
       final normalizedBrightness = brightness.toDouble() / 255.0;
       final clampedBrightness = normalizedBrightness.clamp(0.0, 1.0);
@@ -1966,7 +1966,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   /// 重置窗口亮度为系统默认（对应原项目退出阅读器时恢复亮度）
   Future<void> resetWindowBrightness() async {
     // 桌面平台不支持 ScreenBrightness
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) return;
+    if (Platform.isWindows || Platform.isMacOS) return;
     try {
       await ScreenBrightness().resetApplicationScreenBrightness();
     } catch (e) {

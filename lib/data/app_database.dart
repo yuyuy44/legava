@@ -78,7 +78,7 @@ Future<void> initDriftDatabase({bool inMemory = false}) async {
     // 获取数据库文件路径
     // 所有平台统一使用 <base_dir>/data/db/legado.db（结构化存储）
     Directory baseDir;
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    if (Platform.isWindows || Platform.isMacOS) {
       // 桌面平台：使用可执行文件所在目录
       final executablePath = Platform.resolvedExecutable;
       baseDir = Directory(p.dirname(executablePath));

@@ -80,7 +80,7 @@ class ShortCuts {
         // 调用原生代码构建快捷方式
         await _channel.invokeMethod('buildShortcuts', shortcuts);
       }
-      // Windows/Linux/macOS 不支持快捷方式
+      // Windows/macOS 不支持快捷方式
     } on PlatformException {
       // 快捷方式构建失败（原项目无日志）
     } catch (_) {

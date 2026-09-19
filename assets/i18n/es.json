@@ -1104,7 +1104,6 @@
   "http_tts_not_array": "HttpTTS.fromJsonArrayString análisis fallido: JSON no es un array",
   "http_tts_not_object": "HttpTTS.fromJsonString análisis fallido: JSON no es un objeto",
   "icon_change_failed": "Error al cambiar icono, verifique si el dispositivo lo soporta",
-  "icon_change_unsupported_linux": "icon_change_unsupported_linux",
   "icon_change_unsupported_macos": "icon_change_unsupported_macos",
   "icon_change_unsupported_platform": "icon_change_unsupported_platform",
   "icon_change_unsupported_windows": "icon_change_unsupported_windows",

@@ -1104,7 +1104,6 @@
   "http_tts_not_array": "HttpTTS.fromJsonArrayString 解析失败: JSON 不是数组",
   "http_tts_not_object": "HttpTTS.fromJsonString 解析失败: JSON 不是对象",
   "icon_change_failed": "图标更换失败，请检查设备是否支持",
-  "icon_change_unsupported_linux": "icon_change_unsupported_linux",
   "icon_change_unsupported_macos": "icon_change_unsupported_macos",
   "icon_change_unsupported_platform": "icon_change_unsupported_platform",
   "icon_change_unsupported_windows": "icon_change_unsupported_windows",

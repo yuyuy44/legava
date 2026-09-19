@@ -89,11 +89,11 @@ class ConfigViewModel extends StateNotifier<ConfigState> {
   /// 此方法仅在 clearWebViewData 等真正需要重启的场景使用。
   ///
   /// 平台差异：
-  /// - Desktop (Windows/Linux/macOS): 使用 Process.start 重新启动
+  /// - Desktop (Windows/macOS): 使用 Process.start 重新启动
   /// - Android/iOS: 使用 SystemNavigator.pop() 优雅退出（而非 exit(0)）
   void restartApp() {
     // 对于桌面平台，可以尝试重新启动
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    if (Platform.isWindows || Platform.isMacOS) {
       try {
         // 获取当前可执行文件路径
         final executable = Platform.resolvedExecutable;

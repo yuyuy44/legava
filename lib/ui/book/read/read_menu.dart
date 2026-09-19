@@ -434,7 +434,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
   /// 加载当前亮度
   Future<void> _loadBrightness() async {
     // 桌面平台不支持 ScreenBrightness
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    if (Platform.isWindows || Platform.isMacOS) {
       final readBrightness = AppConfig.instance.readBrightness;
       if (mounted) {
         _brightnessNotifier.value = readBrightness / 255.0;
@@ -465,7 +465,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
   /// 启动系统亮度监听
   void _startSystemBrightnessListener() {
     // 桌面平台不支持 ScreenBrightness
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) return;
+    if (Platform.isWindows || Platform.isMacOS) return;
     _systemBrightnessSubscription?.cancel();
     _systemBrightnessSubscription = ScreenBrightness()
         .onSystemScreenBrightnessChanged
@@ -490,7 +490,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
     // 仅更新 ValueNotifier 触发 Slider 局部重建，避免整页 setState
     _brightnessNotifier.value = value;
     // 桌面平台不支持 ScreenBrightness
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) return;
+    if (Platform.isWindows || Platform.isMacOS) return;
     try {
       await ScreenBrightness().setApplicationScreenBrightness(value);
     } catch (e) {

@@ -35,11 +35,11 @@ bool isSupportedBookFile(String filePath) {
 
 /// 获取内部存储的书籍存放目录
 ///
-/// 桌面平台（Windows/Linux/macOS）：可执行文件所在目录下的 `book` 子目录
+/// 桌面平台（Windows/macOS）：可执行文件所在目录下的 `book` 子目录
 /// 移动平台：应用文档目录下的 `book` 子目录
 Future<Directory> getInternalBooksDir() async {
   final Directory booksDir;
-  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+  if (Platform.isWindows || Platform.isMacOS) {
     final executablePath = Platform.resolvedExecutable;
     booksDir = Directory(path.join(path.dirname(executablePath), 'book'));
   } else {

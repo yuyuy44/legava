@@ -156,8 +156,6 @@ class LauncherIconHelp {
       return AppI18n.t('icon_change_unsupported_windows');
     } else if (Platform.isMacOS) {
       return AppI18n.t('icon_change_unsupported_macos');
-    } else if (Platform.isLinux) {
-      return AppI18n.t('icon_change_unsupported_linux');
     } else {
       return AppI18n.t('icon_change_unsupported_platform');
     }

@@ -431,7 +431,7 @@ class CrashHandler {
   /// 对应原项目: L156-167
   Future<void> _saveToCacheDirectory(String crashLog, String fileName) async {
     try {
-      // Windows/Linux/macOS 不支持 getExternalCacheDirectories，直接使用临时目录
+      // Windows/macOS 不支持 getExternalCacheDirectories，直接使用临时目录
       if (!Platform.isAndroid && !Platform.isIOS) {
         final tempDir = await getTemporaryDirectory();
         await _writeCrashLog(tempDir.path, crashLog, fileName);
@@ -476,7 +476,7 @@ class CrashHandler {
   /// 对应原项目: L158-163
   Future<void> _cleanupOldLogs() async {
     try {
-      // Windows/Linux/macOS 不支持 getExternalCacheDirectories，跳过清理
+      // Windows/macOS 不支持 getExternalCacheDirectories，跳过清理
       if (!Platform.isAndroid && !Platform.isIOS) {
         return;
       }

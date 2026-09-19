@@ -100,7 +100,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
       alignment: Alignment.bottomCenter,
       child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxHeight: (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
+            maxHeight: (Platform.isWindows || Platform.isMacOS)
                 ? MediaQuery.of(context).size.height / 2
                 : double.infinity,
           ),
