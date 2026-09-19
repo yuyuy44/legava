@@ -164,7 +164,7 @@ dependencies:
 
   # 电子书格式
   epub_plus: ^5.1.0 # EPUB解析（活跃维护，替代epubx）
-  pdfrx: ^2.6.1 # PDF渲染（跨平台，基于PDFium）
+  pdfrx: ^2.6.5 # PDF渲染（跨平台，基于PDFium）
 
   # ==================== JS引擎（书源规则）====================
   # JavaScript 引擎：QuickJS-NG 0.14.0（2026），全平台统一。
