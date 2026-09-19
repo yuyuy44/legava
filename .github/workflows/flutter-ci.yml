@@ -40,29 +40,40 @@ jobs:
           channel: stable
           cache: true
 
-      # 编译 quickjs 的 native 库：test_setup.dart 会从 pub cache 里的
-      # quickjs_engine 包中查找并 DynamicLibrary.open 该 DLL，
-      # runner 默认不携带预编译产物，需先执行包自带的编译脚本。
-      # （本机 flutter test 能过，正是因为本地已执行过该脚本。）
+      - name: Install dependencies
+        run: flutter pub get
+
+      # 编译 quickjs 的 native 库。
+      # test_setup.dart 会显式 DynamicLibrary.open 该 DLL，而 runner 上
+      # 没有预编译产物，必须执行包自带的编译脚本。
+      #
+      # 两点关键：
+      # 1) 必须放在 pub get 之后 —— 依赖此时才下载完成；
+      # 2) 包路径从 .dart_tool/package_config.json 读取（该文件记录了每个包
+      #    的真实绝对路径），而不是去猜 pub cache 的目录：GitHub runner 的
+      #    pub cache 并不在 LOCALAPPDATA\Pub\Cache 这类常规位置。
       - name: Build quickjs native library
         shell: pwsh
         run: |
-          $dirs = @("$env:LOCALAPPDATA\Pub\Cache", "$env:APPDATA\Pub\Cache", "$env:USERPROFILE\.pub-cache")
-          $qjs = $null
-          foreach ($d in $dirs) {
-            if (-not $d -or -not (Test-Path $d)) { continue }
-            $qjs = Get-ChildItem $d -Directory -Recurse -Filter "quickjs_engine-*" -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($qjs) { break }
+          $cfgPath = '.dart_tool/package_config.json'
+          if (-not (Test-Path $cfgPath)) {
+            Write-Host "::warning::package_config.json not found at $cfgPath"
+            exit 0
           }
-          if ($qjs) {
-            Write-Host "Building quickjs native library from: $($qjs.FullName)"
-            & pwsh "$($qjs.FullName)\tool\build_native.ps1"
+          $cfg = Get-Content $cfgPath -Raw | ConvertFrom-Json
+          $pkg = $cfg.packages | Where-Object { $_.name -eq 'quickjs_engine' } | Select-Object -First 1
+          if (-not $pkg) {
+            Write-Host "::warning::quickjs_engine not found in package_config"
+            exit 0
+          }
+          $root = $pkg.rootUri -replace '^file:///',''
+          $script = Join-Path $root 'tool/build_native.ps1'
+          if (Test-Path $script) {
+            Write-Host "Building quickjs native library from: $script"
+            & pwsh $script
           } else {
-            Write-Host "::warning::quickjs_engine package not found in pub cache"
+            Write-Host "::warning::build script not found: $script"
           }
-
-      - name: Install dependencies
-        run: flutter pub get
 
       # 缓存 native assets 构建产物（Rust 交叉编译产物），
       # 避免每次运行都重新编译，显著缩短后续构建时间。
