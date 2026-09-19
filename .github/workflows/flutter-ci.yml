@@ -37,8 +37,27 @@ jobs:
           channel: stable
           cache: true
 
+      # flutter test 会触发 native assets 构建（无法禁用——
+      # irondash_engine_context / pdfium_dart / sqlite3 / super_native_extensions
+      # 都要求启用该特性）。其中 super_native_extensions 的 Linux 目标依赖
+      # gtk / glib，缺失这些系统库会以 "Building native assets failed" 失败。
+      - name: Install Linux native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libglib2.0-dev pkg-config
+
       - name: Install dependencies
         run: flutter pub get
+
+      # 缓存 native assets 构建产物（Rust 交叉编译产物），
+      # 避免每次运行都重新编译，显著缩短后续构建时间。
+      - name: Cache native assets build
+        uses: actions/cache@v4
+        with:
+          path: .dart_tool/hooks_runner
+          key: ${{ runner.os }}-native-assets-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-native-assets-
 
       - name: Analyze
         run: flutter analyze lib
