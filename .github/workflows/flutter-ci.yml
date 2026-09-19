@@ -25,7 +25,10 @@ jobs:
   # ==================== 测试与静态检查（门禁） ====================
   test:
     name: Test & Analyze
-    runs-on: ubuntu-latest
+    # 本项目不支持 Linux，测试因此在 Windows 上进行。
+    # 另：flutter test 依赖 quickjs 的 native 库（test_setup.dart 会显式
+    # DynamicLibrary.open），该库在 Linux 上不存在，是此前 24 个用例失败的根源。
+    runs-on: windows-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,14 +40,26 @@ jobs:
           channel: stable
           cache: true
 
-      # flutter test 会触发 native assets 构建（无法禁用——
-      # irondash_engine_context / pdfium_dart / sqlite3 / super_native_extensions
-      # 都要求启用该特性）。其中 super_native_extensions 的 Linux 目标依赖
-      # gtk / glib，缺失这些系统库会以 "Building native assets failed" 失败。
-      - name: Install Linux native build dependencies
+      # 编译 quickjs 的 native 库：test_setup.dart 会从 pub cache 里的
+      # quickjs_engine 包中查找并 DynamicLibrary.open 该 DLL，
+      # runner 默认不携带预编译产物，需先执行包自带的编译脚本。
+      # （本机 flutter test 能过，正是因为本地已执行过该脚本。）
+      - name: Build quickjs native library
+        shell: pwsh
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libglib2.0-dev pkg-config
+          $dirs = @("$env:LOCALAPPDATA\Pub\Cache", "$env:APPDATA\Pub\Cache", "$env:USERPROFILE\.pub-cache")
+          $qjs = $null
+          foreach ($d in $dirs) {
+            if (-not $d -or -not (Test-Path $d)) { continue }
+            $qjs = Get-ChildItem $d -Directory -Recurse -Filter "quickjs_engine-*" -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($qjs) { break }
+          }
+          if ($qjs) {
+            Write-Host "Building quickjs native library from: $($qjs.FullName)"
+            & pwsh "$($qjs.FullName)\tool\build_native.ps1"
+          } else {
+            Write-Host "::warning::quickjs_engine package not found in pub cache"
+          }
 
       - name: Install dependencies
         run: flutter pub get
