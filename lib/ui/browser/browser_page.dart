@@ -41,6 +41,23 @@ class _BrowserPageState extends State<BrowserPage> {
   bool _isLoading = true;
   String? _errorMessage;
 
+  /// 是否可后退 / 前进（用于禁用左下角导航按钮，而不是点击后才提示）
+  bool _canGoBack = false;
+  bool _canGoForward = false;
+
+  /// 刷新导航按钮可用状态
+  Future<void> _updateNavState() async {
+    final controller = _controller;
+    if (controller == null) return;
+    final back = await controller.canGoBack();
+    final forward = await controller.canGoForward();
+    if (!mounted) return;
+    setState(() {
+      _canGoBack = back;
+      _canGoForward = forward;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -142,13 +159,7 @@ class _BrowserPageState extends State<BrowserPage> {
     if (controller == null) return;
     if (await controller.canGoBack()) {
       await controller.goBack();
-      return;
-    }
-    // 已无上一页可回退
-    if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.t('no_prev_page'))));
+      await _updateNavState();
     }
   }
 
@@ -158,6 +169,7 @@ class _BrowserPageState extends State<BrowserPage> {
     if (controller == null) return;
     if (await controller.canGoForward()) {
       await controller.goForward();
+      await _updateNavState();
     }
   }
 
@@ -171,15 +183,17 @@ class _BrowserPageState extends State<BrowserPage> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // 无上一页/下一页时置灰不可点（onPressed 为 null 即禁用），
+          // 不再依赖点击后弹提示——弹窗会出现在底部，正好挡住本按钮组。
           IconButton(
             icon: const Icon(Icons.arrow_back),
             tooltip: AppI18n.t('prev_page'),
-            onPressed: _goBack,
+            onPressed: _canGoBack ? _goBack : null,
           ),
           IconButton(
             icon: const Icon(Icons.arrow_forward),
             tooltip: AppI18n.t('next_page'),
-            onPressed: _goForward,
+            onPressed: _canGoForward ? _goForward : null,
           ),
           IconButton(
             icon: const Icon(Icons.history),
@@ -365,6 +379,8 @@ class _BrowserPageState extends State<BrowserPage> {
               });
             },
             onLoadStop: (controller, url) {
+              // 页面加载完成后刷新「后退/前进」可用性，使按钮正确启用或置灰
+              _updateNavState();
               // 注意：getTitle() 可能抛异常（如平台不支持），此前直接 await
               // 会跳过 setState，导致 _isLoading 永远为 true（表现为一直加载）。
               // 故先无条件结束加载态，标题再单独异步获取。
