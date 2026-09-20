@@ -80,9 +80,8 @@ flutter run
 | Android | `flutter build apk --debug`（需 JDK 17） | `build/app/outputs/flutter-apk/app-debug.apk` |
 | iOS（无证书） | `flutter build ios --release --no-codesign` | `build/ios/archive/Runner.xcarchive` |
 
-> iOS 的 `--no-codesign` 会跳过 IPA 打包（该步骤才需要签名证书），
-> 仅产出未签名的 `.xcarchive`，因此在无证书环境下也能构建。
-> Android 构建要求 JDK 17（AGP 8.11 + `JavaVersion.VERSION_17`）。
+> **构建环境**：Android 需 JDK 17（AGP 8.11 + `JavaVersion.VERSION_17`），
+> iOS 需 Xcode + CocoaPods，Windows 需 Visual Studio 生成工具。
 
 ## 📁 项目结构
 
