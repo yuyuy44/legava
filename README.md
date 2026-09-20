@@ -36,9 +36,10 @@
 | iOS | iOS 15.0 | Xcode + CocoaPods；无证书时可构建未签名包 | `Runner.xcarchive`（未签名，无法安装） |
 | Windows | Windows 10 | Visual Studio 生成工具 | Release 目录（打包为 zip） |
 
-> **不支持 Linux**：平台代码已移除，CI 也不在 Linux 上执行测试
-> （`flutter test` 依赖的 quickjs 原生库没有 Linux 版本）。
-> `macos/` 与 `web/` 目录虽保留，但未做适配，构建未经验证。
+> **不支持 Linux / macOS / Web**：三个平台的脚手架目录均已移除
+> （Linux 上 `flutter test` 依赖的 quickjs 原生库没有对应版本）。
+> 将来若要适配，用 `flutter create --platforms=macos,web .` 即可重新生成脚手架；
+> 代码中的 `Platform.isMacOS` 分支保留，届时可直接生效。
 
 ## 🛠️ 技术栈
 
@@ -104,11 +105,9 @@ legava/
 │   ├── libs/         # 第三方库封装（UMD/MOBI/WebDAV）
 │   ├── ui/           # 表现层（Screens, Widgets）
 │   └── utils/        # 工具类
-├── android/          # ✅ Android 平台代码（已适配）
-├── ios/              # ✅ iOS 平台代码（已适配）
-├── windows/          # ✅ Windows 平台代码（已适配）
-├── macos/            # ⚠️ macOS 平台代码（未适配，构建未验证）
-└── web/              # ⚠️ Web 平台代码（未适配，构建未验证）
+├── android/          # Android 平台代码
+├── ios/              # iOS 平台代码
+└── windows/          # Windows 平台代码
 ```
 
 ## 🔗 相关链接
