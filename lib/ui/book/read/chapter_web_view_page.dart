@@ -198,10 +198,12 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
       await controller.goBack();
       return;
     }
-    // 已无上一页可回退
+    // 已无上一页可回退（按钮已置灰，正常不会走到这里）
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('no_prev_page'.getString(context))),
+      AppToast.show(
+        context,
+        'no_prev_page'.getString(context),
+        bottomMargin: 56,
       );
     }
   }

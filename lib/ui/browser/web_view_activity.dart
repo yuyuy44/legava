@@ -498,15 +498,11 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
         directory.path,
         onSuccess: (msg) {
           if (!mounted) return;
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(msg)));
+          AppToast.show(context, msg, bottomMargin: 56);
         },
         onError: (msg) {
           if (!mounted) return;
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(msg)));
+          AppToast.show(context, msg, bottomMargin: 56);
         },
       );
     } catch (e) {
@@ -531,15 +527,11 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
         selectedPath,
         onSuccess: (msg) {
           if (!mounted) return;
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(msg)));
+          AppToast.show(context, msg, bottomMargin: 56);
         },
         onError: (msg) {
           if (!mounted) return;
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(msg)));
+          AppToast.show(context, msg, bottomMargin: 56);
         },
       );
     } catch (e) {

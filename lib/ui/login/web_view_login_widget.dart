@@ -254,22 +254,17 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
                   // 原项目: binding.root.longSnackbar(R.string.jump_to_another_app, R.string.confirm) { context?.openUrl(url) }
                   final scaffoldMessenger = ScaffoldMessenger.of(context);
 
-                  scaffoldMessenger.showSnackBar(
-                    SnackBar(
-                      content: Text(AppI18n.t('jump_to_other_app')),
-                      action: SnackBarAction(
-                        label: 'confirm'.getString(context),
-                        onPressed: () {
-                          // 关闭 SnackBar
-                          scaffoldMessenger.hideCurrentSnackBar();
-
-                          // 打开外部 URL（对应原项目 context?.openUrl(url)）
-                          // Flutter 中使用 url_launcher 包
-                          _openExternalUrl(uri.toString());
-                        },
-                      ),
-                      duration: const Duration(seconds: 5),
-                    ),
+                  AppToast.showActionMessenger(
+                    scaffoldMessenger,
+                    message: AppI18n.t('jump_to_other_app'),
+                    actionLabel: 'confirm'.getString(context),
+                    duration: const Duration(seconds: 5),
+                    bottomMargin: 56,
+                    onAction: () {
+                      // 打开外部 URL（对应原项目 context?.openUrl(url)）
+                      // Flutter 中使用 url_launcher 包
+                      _openExternalUrl(uri.toString());
+                    },
                   );
 
                   return NavigationActionPolicy.CANCEL;
@@ -312,8 +307,10 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
 
     // 显示提示
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('check_host_cookie'.getString(context))),
+      AppToast.show(
+        context,
+        'check_host_cookie'.getString(context),
+        bottomMargin: 56,
       );
     }
 
@@ -374,16 +371,20 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
         if (mounted) {
-          ScaffoldMessenger.of(
+          AppToast.show(
             context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.t('cannot_open_this_link'))));
+            AppI18n.t('cannot_open_this_link'),
+            bottomMargin: 56,
+          );
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
+        AppToast.show(
           context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('open_link_failed_format', [e]))));
+          AppI18n.tFormat('open_link_failed_format', [e]),
+          bottomMargin: 56,
+        );
       }
     }
   }

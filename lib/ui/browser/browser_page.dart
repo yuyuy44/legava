@@ -14,6 +14,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/webview_env.dart';
+import 'package:legava/utils/app_toast.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/ui/association/on_line_import_activity.dart';
 
@@ -98,14 +99,12 @@ class _BrowserPageState extends State<BrowserPage> {
 
     if (!mounted) return;
     setState(() {});
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          existingIndex >= 0
-              ? AppI18n.t('removed_from_bookmarks')
-              : AppI18n.t('added_to_bookmarks'),
-        ),
-      ),
+    AppToast.show(
+      context,
+      existingIndex >= 0
+          ? AppI18n.t('removed_from_bookmarks')
+          : AppI18n.t('added_to_bookmarks'),
+      bottomMargin: 56,
     );
   }
 
@@ -119,8 +118,10 @@ class _BrowserPageState extends State<BrowserPage> {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${AppI18n.t('open_failed')}: $e')),
+        AppToast.show(
+          context,
+          '${AppI18n.t('open_failed')}: $e',
+          bottomMargin: 56,
         );
       }
     }
@@ -130,24 +131,22 @@ class _BrowserPageState extends State<BrowserPage> {
   ///
   /// 点击非 http/https 链接时提示用户，确认后用外部应用打开。
   void _showJumpConfirmSnackBar(String url) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(AppI18n.t('jump_to_other_app')),
-        duration: const Duration(seconds: 10),
-        action: SnackBarAction(
-          label: 'confirm'.getString(context),
-          onPressed: () async {
-            try {
-              final uri = Uri.parse(url);
-              if (await canLaunchUrl(uri)) {
-                await launchUrl(uri, mode: LaunchMode.externalApplication);
-              }
-            } catch (e) {
-              // 打开失败时忽略（已通过 canLaunchUrl 预判）
-            }
-          },
-        ),
-      ),
+    AppToast.showActionContext(
+      context,
+      message: AppI18n.t('jump_to_other_app'),
+      actionLabel: 'confirm'.getString(context),
+      duration: const Duration(seconds: 10),
+      bottomMargin: 56,
+      onAction: () async {
+        try {
+          final uri = Uri.parse(url);
+          if (await canLaunchUrl(uri)) {
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+          }
+        } catch (e) {
+          // 打开失败时忽略（已通过 canLaunchUrl 预判）
+        }
+      },
     );
   }
 
