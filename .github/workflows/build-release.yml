@@ -94,15 +94,19 @@ jobs:
       - name: Package installer (Inno Setup)
         shell: pwsh
         run: |
+          # 注意必须用 ${env:ProgramFiles(x86)} 括号形式：
+          # $env:ProgramFiles(x86) 会被解析成变量 $env:ProgramFiles 拼接字面量 "(x86)"，
+          # 结果路径错误、iscc 始终找不到（此前正是因此失败）。
+          $pf86 = ${env:ProgramFiles(x86)}
           $candidates = @(
-            "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe",
+            "$pf86\Inno Setup 6\ISCC.exe",
             "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
           )
           $iscc = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
           if (-not $iscc) {
             Write-Host "iscc not found, installing via chocolatey..."
             choco install innosetup -y --no-progress
-            $iscc = "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe"
+            $iscc = "$pf86\Inno Setup 6\ISCC.exe"
           }
           if (-not (Test-Path $iscc)) {
             Write-Host "::error::Inno Setup 仍不可用: $iscc"
