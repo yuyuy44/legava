@@ -25,7 +25,11 @@ class RssSortActivity extends ConsumerStatefulWidget {
 }
 
 class _RssSortActivityState extends ConsumerState<RssSortActivity>
-    with SingleTickerProviderStateMixin {
+    // 用 TickerProviderStateMixin 而非 SingleTickerProviderStateMixin：
+    // 本页的 TabController 会随排序列表变化而重建，每次重建都会创建新的
+    // Ticker，Single 版本不允许多个 Ticker，会抛
+    // "multiple tickers were created"。
+    with TickerProviderStateMixin {
   // 改为 nullable 避免 LateInitializationError（dispose 时可能未初始化）
   TabController? _tabController;
   List<Pair<String, String>> _sortList = [];
@@ -64,6 +68,8 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
           .map((entry) => Pair(entry.key, entry.value))
           .toList();
       if (_sortList.isNotEmpty) {
+        // 重建前先释放旧 controller，避免残留 Ticker 累积
+        _tabController?.dispose();
         _tabController = TabController(length: _sortList.length, vsync: this);
       } else {
         _tabController = null;
