@@ -24,9 +24,8 @@
 - ✅ RSS订阅功能
 - ✅ WebDAV云端同步
 - ✅ 系统事件监听（网络/电量/媒体按钮/分享）
-- ✅ 跨平台支持（Android / iOS / Windows）
 
-## 🎯 支持平台
+## 📱 支持平台
 
 当前**已适配并验证构建**的平台：
 
@@ -93,38 +92,24 @@ flutter test            # 单元测试（--concurrency=1 用于规避文件库�
 > 仅产出未签名的 `.xcarchive`，因此在无证书环境下也能构建。
 > Android 构建要求 JDK 17（AGP 8.11 + `JavaVersion.VERSION_17`）。
 
-## 🚀 发布版本
-
-版本号以 `pubspec.yaml` 的 `version` 为**唯一数据源**——Android
-（`flutter.versionName` / `flutter.versionCode`）、iOS
-（`$(FLUTTER_BUILD_NAME)` / `$(FLUTTER_BUILD_NUMBER)`）、Windows
-均在构建时从它读取，无需逐个平台维护。
-
-```bash
-# 1. 更新版本（build number 自动自增；也可显式指定 1.0.1+5）
-.\scripts\bump_version.ps1 1.0.1
-
-# 2. 提交、打标签、推送
-git add pubspec.yaml && git commit -m 'chore: bump version to 1.0.1'
-git tag -a v1.0.1 -m 'v1.0.1'
-git push && git push origin v1.0.1
-```
-
-推送 `v*` 标签会自动构建三平台并创建 GitHub Release（含产物）。
-一步到位可加参数：`.\scripts\bump_version.ps1 1.0.1 -Tag -Push`
-
 ## 📁 项目结构
 
 ```
 legava/
 ├── lib/               # 💻 源代码
+│   ├── api/          # 接口定义
+│   ├── constants/    # 常量（偏好设置 key 等）
 │   ├── data/         # 数据层（Entities, DAOs, Database）
-│   ├── models/       # 业务层（Models）
-│   ├── services/     # 服务层（Services）
-│   ├── receivers/    # 系统事件监听（网络/电量/媒体按钮/分享）
+│   ├── exceptions/   # 自定义异常
+│   ├── helpers/      # 辅助类（配置、缓存、Web 环境等）
 │   ├── libs/         # 第三方库封装（UMD/MOBI/WebDAV）
+│   ├── models/       # 业务层（Models）
+│   ├── receivers/    # 系统事件监听（网络/电量/媒体按钮/分享）
+│   ├── res/          # 资源（字符串/颜色/主题）
+│   ├── services/     # 服务层（Services）
 │   ├── ui/           # 表现层（Screens, Widgets）
-│   └── utils/        # 工具类
+│   ├── utils/        # 工具类
+│   └── web/          # Web 相关
 ├── android/          # Android 平台代码
 ├── ios/              # iOS 平台代码
 └── windows/          # Windows 平台代码
@@ -132,6 +117,7 @@ legava/
 
 ## 🔗 相关链接
 
+- [Releases](https://github.com/yuyuy44/legava/releases) - 各平台预构建产物
 - [原项目 Legado](https://github.com/gedoor/legado) - Android 版开源阅读（参考实现）
 - [Flutter官方文档](https://docs.flutter.dev/)
 - [Riverpod文档](https://riverpod.dev/)
