@@ -237,7 +237,12 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
-          zip -q -r ios-release-unsigned.ipa Payload
+          # 必须用 ditto 而非 zip -r：
+          # zip 默认**跟随符号链接**把它存成实体文件，会破坏 macOS .app
+          # bundle 的内部结构，导致 TrollStore 用 ldid 签名 Runner.app 时报
+          # "Unknown header magic" 而安装失败（exit 175）。
+          # ditto 会正确保留符号链接与资源分支，是打 IPA 的标准做法。
+          ditto -c -k --sequesterRsrc --keepParent Payload ios-release-unsigned.ipa
           rm -rf Payload
           ls -lh ios-release-unsigned.ipa
       - name: Upload artifact
