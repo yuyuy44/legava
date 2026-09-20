@@ -117,7 +117,23 @@ jobs:
             exit 1
           }
           Write-Host "Using ISCC: $iscc"
-          & $iscc "windows\installer.iss" "/DArch=${{ matrix.arch }}" "/DMyAppVersion=${{ steps.ver.outputs.version }}"
+
+          # 简体中文语言文件：Inno Setup 自带的 Languages 目录里没有
+          # ChineseSimplified.isl（实测 6.7.1 报 "Couldn't open include file"），
+          # 需单独下载到脚本同目录；下载失败则回退英文，避免构建失败。
+          $isl = "windows\ChineseSimplified.isl"
+          $langArgs = @("/DLangName=chinesesimplified", "/DLangFile=ChineseSimplified.isl")
+          if (-not (Test-Path $isl)) {
+            try {
+              Invoke-WebRequest -Uri "https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/ChineseSimplified.isl" -OutFile $isl -ErrorAction Stop
+              Write-Host "已下载简体中文语言文件"
+            } catch {
+              Write-Host "::warning::中文语言文件下载失败，回退英文安装界面"
+              $langArgs = @("/DLangName=english", "/DLangFile=compiler:Default.isl")
+            }
+          }
+
+          & $iscc "windows\installer.iss" "/DArch=${{ matrix.arch }}" "/DMyAppVersion=${{ steps.ver.outputs.version }}" $langArgs
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::error::ISCC 编译失败 (exit=$LASTEXITCODE)"
             exit $LASTEXITCODE

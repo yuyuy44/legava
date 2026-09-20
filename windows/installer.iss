@@ -53,8 +53,18 @@ PrivilegesRequiredOverridesAllowed=dialog
   ArchitecturesInstallIn64BitMode=x64compatible
 #endif
 
+; 语言：默认简体中文，但语言文件可能不存在（Inno Setup 6.7.1 自带的
+; Languages 目录中并无 ChineseSimplified.isl），此时由 CI 下载；
+; 下载失败则回退英文，故这里用参数传入而非写死。
+#ifndef LangName
+  #define LangName "chinesesimplified"
+#endif
+#ifndef LangFile
+  #define LangFile "compiler:Default.isl"
+#endif
+
 [Languages]
-Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+Name: "{#LangName}"; MessagesFile: {#LangFile}
 
 [Tasks]
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务:"; Flags: unchecked
