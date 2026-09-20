@@ -128,19 +128,14 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                     ),
                 ],
               ),
+              // 关闭按钮固定在左上角，与其他 webview 页面统一。
+              // 页面内的后退/前进/历史移至左下角按钮组。
+              leading: IconButton(
+                icon: const Icon(Icons.close),
+                tooltip: 'close'.getString(context),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
               actions: [
-                // 返回上一页（功能增强：与「关闭」明确区分，仅回退 WebView 历史）
-                IconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  tooltip: 'prev_page'.getString(context),
-                  onPressed: _goBack,
-                ),
-                // 关闭：完全退出页面（不回退历史，也不保存验证结果）
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  tooltip: 'close'.getString(context),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
                 // 完成按钮（对应原项目 menu_ok，showAsAction="always"，自动保存验证结果或直接关闭）
                 IconButton(icon: const Icon(Icons.check), onPressed: _onOkPressed),
                 // 更多菜单（对应原项目 web_view.xml）
