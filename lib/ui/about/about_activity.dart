@@ -45,6 +45,15 @@ class AboutActivity extends StatefulWidget {
 class _AboutActivityState extends State<AboutActivity> {
   String _versionName = '';
 
+  // ==================== 项目相关链接 ====================
+  // 原项目这些信息指向 gedoor/legado；本项目为独立仓库，故填入自己的地址。
+  static const String _repoUrl = 'https://github.com/yuyuy44/legava';
+  static const String _releasesUrl =
+      'https://github.com/yuyuy44/legava/releases';
+  static const String _contributorsUrl =
+      'https://github.com/yuyuy44/legava/graphs/contributors';
+  static const String _developerUrl = 'https://github.com/yuyuy44';
+
   @override
   void initState() {
     super.initState();
@@ -106,6 +115,30 @@ class _AboutActivityState extends State<AboutActivity> {
             title: 'contributors'.getString(context),
             subtitle: 'view_contributors_list'.getString(context),
             onTap: () => _openContributorsUrl(context),
+          ),
+          const Divider(height: 1),
+          // 开发者主页
+          _buildListAdapter(
+            context,
+            title: 'developer'.getString(context),
+            subtitle: 'github.com/yuyuy44',
+            onTap: () => _openUrl(context, _developerUrl),
+          ),
+          const Divider(height: 1),
+          // 源代码仓库
+          _buildListAdapter(
+            context,
+            title: 'source_code'.getString(context),
+            subtitle: 'github.com/yuyuy44/legava',
+            onTap: () => _openUrl(context, _repoUrl),
+          ),
+          const Divider(height: 1),
+          // 发布地址（各平台预构建产物）
+          _buildListAdapter(
+            context,
+            title: 'release_page'.getString(context),
+            subtitle: 'github.com/yuyuy44/legava/releases',
+            onTap: () => _openUrl(context, _releasesUrl),
           ),
           const Divider(height: 1),
           _buildListAdapter(
@@ -428,18 +461,9 @@ class _AboutActivityState extends State<AboutActivity> {
     }
   }
 
-  /// 打开贡献者页面
-  Future<void> _openContributorsUrl(BuildContext context) async {
-    // TODO: 原作者信息已清除，新项目所有者可在此填写自己的贡献者页面 URL
-    const url = '';
-    if (url.isEmpty) {
-      if (context.mounted) {
-        _showToast(context, 'contributors_link_not_configured'.getString(context));
-      }
-      return;
-    }
+  /// 用外部浏览器打开指定链接
+  Future<void> _openUrl(BuildContext context, String url) async {
     final uri = Uri.parse(url);
-
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else {
@@ -447,6 +471,11 @@ class _AboutActivityState extends State<AboutActivity> {
         _showToast(context, 'cannot_open_link'.getString(context));
       }
     }
+  }
+
+  /// 打开贡献者页面
+  Future<void> _openContributorsUrl(BuildContext context) async {
+    await _openUrl(context, _contributorsUrl);
   }
 
   /// 显示 Markdown 文件

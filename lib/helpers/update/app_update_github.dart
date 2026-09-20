@@ -22,6 +22,18 @@ class AppUpdateGitHub implements AppUpdateInterface {
 
   AppUpdateGitHub._();
 
+  /// GitHub 最新 Release 的 API 地址
+  ///
+  /// 返回**单个** release 对象（含 assets 数组），与 GithubRelease.fromJson
+  /// 的解析结构对应，故使用 /releases/latest 而非 /releases（后者是数组）。
+  ///
+  /// 注意：AppReleaseInfo.Asset.isValid 仅接受
+  /// contentType == 'application/vnd.android.package-archive'，
+  /// 即该更新检查实际只对 Android APK 生效；Windows / iOS 的 zip 产物
+  /// 不会被识别为可更新项。
+  static const String _latestReleaseUrl =
+      'https://api.github.com/repos/yuyuy44/legava/releases/latest';
+
   /// 检查的版本变体
   ///
   /// 对应原项目: private val checkVariant: AppVariant
@@ -46,10 +58,12 @@ class AppUpdateGitHub implements AppUpdateInterface {
   Future<List<AppReleaseInfo>> _getLatestRelease() async {
     // 确定 API URL（对应原项目的 if-else）
     final checkVariant = await _checkVariant;
-    //TODO: lastReleaseUrl
+    // GitHub Releases API：返回单个 release 对象（含 assets 数组），
+    // 与 GithubRelease.fromJson 的解析结构一致。
+    // beta 变体暂无独立发布渠道，暂指向同一地址。
     final lastReleaseUrl = checkVariant.isBeta()
-        ? ''
-        : '';
+        ? _latestReleaseUrl
+        : _latestReleaseUrl;
 
     // 发送 HTTP 请求（对应原项目 okHttpClient.newCallResponse）
     final response = await http
