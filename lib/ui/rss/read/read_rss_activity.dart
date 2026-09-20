@@ -160,6 +160,18 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             _pageTitle ?? widget.title ?? 'rss_read'.getString(context),
           ),
           actions: [
+            // 返回上一页 / 关闭：与浏览器页（browser_page.dart）保持一致的
+            // 按钮布局与顺序，避免两处 WebView 界面操作方式不统一。
+            IconButton(
+              icon: const Icon(Icons.arrow_back),
+              tooltip: 'prev_page'.getString(context),
+              onPressed: _goBack,
+            ),
+            IconButton(
+              icon: const Icon(Icons.close),
+              tooltip: 'close'.getString(context),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
             // 刷新按钮（对应原项目 menu_rss_refresh, showAsAction="always"）
             // 原项目逻辑：refresh { webView.reload() }，即使有内容也会 reload WebView
             IconButton(
@@ -877,6 +889,23 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
           );
         }
         return NavigationActionPolicy.CANCEL;
+    }
+  }
+
+  /// 返回上一页（仅回退 WebView 历史，不退出页面）
+  ///
+  /// 与「关闭」区分：关闭是完全退出页面，不回退历史。
+  Future<void> _goBack() async {
+    final controller = _webViewController;
+    if (controller == null) return;
+    if (await controller.canGoBack()) {
+      await controller.goBack();
+      return;
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('no_prev_page'.getString(context))));
     }
   }
 

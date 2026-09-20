@@ -334,8 +334,33 @@ class _BrowserPageState extends State<BrowserPage> {
                     children: [
                       const Icon(Icons.error_outline, size: 40),
                       const SizedBox(height: 12),
+                      // 原先直接把 WebView 的原始错误描述（多为英文，如
+                      // "The operation couldn't be completed..."）顶在
+                      // 「用外部浏览器打开」上方，对用户基本无意义。
+                      // 改为：本地化的主提示 + 出错地址 + 原始详情（弱化处理）。
+                      Text(
+                        AppI18n.t('load_failed'),
+                        style: theme.textTheme.titleMedium,
+                        textAlign: TextAlign.center,
+                      ),
+                      if (_currentUrl != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          _currentUrl!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                      const SizedBox(height: 8),
                       Text(
                         _errorMessage!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                         textAlign: TextAlign.center,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
