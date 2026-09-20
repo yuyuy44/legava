@@ -5,31 +5,37 @@
 /// **注意**：Legado 目前没有 iOS 版本，此助手仅作为架构预留
 library;
 
+import 'package:url_launcher/url_launcher.dart';
+
 import '../update/app_update.dart';
 
 /// iOS 更新助手
 class IOSUpdateHelper {
-  /// 打开 App Store
+  /// 发布页面地址（与关于页「发布地址」一致）
+  static const String _releasesUrl =
+      'https://github.com/yuyuy44/legava/releases';
+
+  /// 引导用户到发布页面获取新版本
   ///
   /// 对应原项目：无（原项目为纯 Android，无 iOS 实现）
   ///
   /// **iOS 平台限制**：
-  /// - iOS 不允许侧载（sideloading）APK/IPA 文件
-  /// - 只能通过 App Store 分发应用
-  /// - 无法直接下载安装包并安装
+  /// - iOS 不允许侧载（sideloading），无法下载安装包后直接安装
+  /// - 只能通过 App Store 分发，而本项目并未上架
+  /// - CI 产出的 iOS 包是**未签名**的，本身也无法安装到设备
   ///
-  /// **当前状态**：
-  /// Legado 尚未发布 iOS 版本，因此此方法会抛出异常
+  /// **当前实现**：
+  /// 因此不做静默更新，而是打开 Releases 页面，由用户自行获取。
+  /// 此前这里是直接抛异常，导致 iOS 上一旦检测到更新、点击即报错。
   ///
   /// [updateInfo] 更新信息（包含版本号、下载链接等）
   static Future<void> openAppStore(UpdateInfo updateInfo) async {
-    // 平台差异：Legado 发布 iOS 版本后，从配置中获取 App Store ID 并实现跳转逻辑
-    // 当前 Legado 没有 iOS 版本，这是跨项目级的外部限制
-
-    throw Exception(
-      'iOS 版本暂未发布到 App Store\n'
-      '当前仅支持 Android 和 Windows 平台',
-    );
+    final uri = Uri.parse(_releasesUrl);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+      return;
+    }
+    throw Exception('无法打开发布页面');
 
     /*
     // 未来实现示例（当 Legado 发布 iOS 版本时）:

@@ -26,9 +26,11 @@ class WindowsUpdateHelper {
       // 可选：自动打开文件所在目录
       await _openFolder(filePath);
 
+      // Windows 产物是 zip（见 build-release.yml: windows-release.zip），
+      // 并非 exe/msi 安装包，双击无法直接安装，需解压后覆盖。
       throw Exception(
-        '安装包已下载到:\n$filePath\n\n'
-        '请手动双击文件进行安装',
+        '新版本已下载到:\n$filePath\n\n'
+        '请解压后覆盖到当前安装目录',
       );
     } catch (e) {
       throw Exception('Windows 更新失败: $e');
