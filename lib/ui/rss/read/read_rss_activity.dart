@@ -305,17 +305,19 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                         if (!mounted) return;
                         // 对齐原项目 ContextExtensions.kt:354:
                         //   toastOnUi(e.localizedMessage ?: "open url error")
-                        messenger.showSnackBar(
-                          SnackBar(
-                            content: Text(AppI18n.t('open_url_error')),
-                          ),
+                        AppToast.showMessenger(
+                          messenger,
+                          AppI18n.t('open_url_error'),
+                          bottomMargin: 56,
                         );
                       }
                     } else {
                       if (!mounted) return;
                       // 对齐原项目 ReadRssActivity.kt:184: toastOnUi("url null")
-                      messenger.showSnackBar(
-                        SnackBar(content: Text(AppI18n.t('url_is_empty'))),
+                      AppToast.showMessenger(
+                        messenger,
+                        AppI18n.t('url_is_empty'),
+                        bottomMargin: 56,
                       );
                     }
                     break;
@@ -556,8 +558,10 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       final directory = await getDownloadsDirectory();
       if (directory == null) {
         if (!mounted) return;
-        messenger.showSnackBar(
-          SnackBar(content: Text('cannot_get_download_dir'.getString(context))),
+        AppToast.showMessenger(
+          messenger,
+          'cannot_get_download_dir'.getString(context),
+          bottomMargin: 56,
         );
         return;
       }
@@ -577,37 +581,29 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         await file.writeAsBytes(bytes);
       } else {
         if (!mounted) return;
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text('unsupported_image_format'.getString(context)),
-          ),
+        AppToast.showMessenger(
+          messenger,
+          'unsupported_image_format'.getString(context),
+          bottomMargin: 56,
         );
         return;
       }
 
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'save_image_success_with_arg'
-                .getString(context)
-                .replaceAll('%s', fileName),
-          ),
-        ),
+      AppToast.showMessenger(
+        messenger,
+        'save_image_success_with_arg'.getString(context).replaceAll('%s', fileName),
+        bottomMargin: 56,
       );
     } catch (e) {
       AppLog().put(
         'save_image_failed_with_arg'.getString(context).replaceAll('%s', '$e'),
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'save_image_failed_with_arg'
-                .getString(context)
-                .replaceAll('%s', '$e'),
-          ),
-        ),
+      AppToast.show(
+        context,
+        'save_image_failed_with_arg'.getString(context).replaceAll('%s', '$e'),
+        bottomMargin: 56,
       );
     }
   }
@@ -863,25 +859,21 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         //   }
         // 使用 SnackBar + action 替代 AlertDialog，对齐原项目 longSnackbar 行为
         if (mounted) {
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text(
-                '${'jump_to_another_app'.getString(context)}\n$uri',
-              ),
-              duration: const Duration(seconds: 10),
-              action: SnackBarAction(
-                label: 'confirm'.getString(context),
-                onPressed: () async {
-                  final parsedUri = Uri.tryParse(uri.toString());
-                  if (parsedUri != null) {
-                    await launchUrl(
-                      parsedUri,
-                      mode: LaunchMode.externalApplication,
-                    );
-                  }
-                },
-              ),
-            ),
+          AppToast.showActionMessenger(
+            messenger,
+            message: '${'jump_to_another_app'.getString(context)}\n$uri',
+            actionLabel: 'confirm'.getString(context),
+            duration: const Duration(seconds: 10),
+            bottomMargin: 56,
+            onAction: () async {
+              final parsedUri = Uri.tryParse(uri.toString());
+              if (parsedUri != null) {
+                await launchUrl(
+                  parsedUri,
+                  mode: LaunchMode.externalApplication,
+                );
+              }
+            },
           );
         }
         return NavigationActionPolicy.CANCEL;
@@ -1108,16 +1100,14 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
           // 解码失败使用原始文件名
         }
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(fileName),
-            action: SnackBarAction(
-              label: 'action_download'.getString(context),
-              onPressed: () {
-                DownloadService().startDownload(urlStr, fileName: fileName);
-              },
-            ),
-          ),
+        AppToast.showActionContext(
+          context,
+          message: fileName,
+          actionLabel: 'action_download'.getString(context),
+          bottomMargin: 56,
+          onAction: () {
+            DownloadService().startDownload(urlStr, fileName: fileName);
+          },
         );
       },
     );

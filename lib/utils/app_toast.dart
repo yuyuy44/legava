@@ -32,19 +32,37 @@ class AppToast {
     Duration duration = defaultDuration,
     double bottomMargin = 12,
   }) {
-    _showSnackBar(
-      context,
-      SnackBar(
-        content: Text(message),
-        duration: duration,
-        behavior: SnackBarBehavior.floating,
-        margin: EdgeInsets.only(
-          left: 12,
-          right: 12,
-          bottom: bottomMargin,
-        ),
-      ),
+    _showSnackBar(context, _buildSnackBar(message, duration, bottomMargin));
+  }
+
+  /// 构造统一的 SnackBar（floating 样式，避免贴底遮挡工具栏）
+  static SnackBar _buildSnackBar(
+    String message,
+    Duration duration,
+    double bottomMargin,
+  ) {
+    return SnackBar(
+      content: Text(message),
+      duration: duration,
+      behavior: SnackBarBehavior.floating,
+      margin: EdgeInsets.only(left: 12, right: 12, bottom: bottomMargin),
     );
+  }
+
+  /// 使用已捕获的 ScaffoldMessengerState 显示消息
+  ///
+  /// 许多调用点在 await 之前先捕获 `final messenger = ScaffoldMessenger.of(context)`，
+  /// 以避免异步完成后 context 失效。这类调用改用本方法，可保留原有的
+  /// 异步安全写法，同时享受统一的位置与样式。
+  static void showMessenger(
+    ScaffoldMessengerState messenger,
+    String message, {
+    Duration duration = defaultDuration,
+    double bottomMargin = 12,
+  }) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(_buildSnackBar(message, duration, bottomMargin));
   }
 
   /// 显示带操作按钮的消息（如「确认」「撤销」）
@@ -71,6 +89,49 @@ class AppToast {
           label: actionLabel,
           onPressed: onAction,
         ),
+      ),
+    );
+  }
+
+  /// 使用已捕获的 ScaffoldMessengerState 显示带操作按钮的消息
+  static void showActionMessenger(
+    ScaffoldMessengerState messenger, {
+    required String message,
+    required String actionLabel,
+    required VoidCallback onAction,
+    Duration duration = defaultDuration,
+    double bottomMargin = 12,
+  }) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: duration,
+          behavior: SnackBarBehavior.floating,
+          margin: EdgeInsets.only(left: 12, right: 12, bottom: bottomMargin),
+          action: SnackBarAction(label: actionLabel, onPressed: onAction),
+        ),
+      );
+  }
+
+  /// 使用 context 显示带操作按钮的消息
+  static void showActionContext(
+    BuildContext context, {
+    required String message,
+    required String actionLabel,
+    required VoidCallback onAction,
+    Duration duration = defaultDuration,
+    double bottomMargin = 12,
+  }) {
+    _showSnackBar(
+      context,
+      SnackBar(
+        content: Text(message),
+        duration: duration,
+        behavior: SnackBarBehavior.floating,
+        margin: EdgeInsets.only(left: 12, right: 12, bottom: bottomMargin),
+        action: SnackBarAction(label: actionLabel, onPressed: onAction),
       ),
     );
   }
