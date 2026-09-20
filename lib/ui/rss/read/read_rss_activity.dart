@@ -367,7 +367,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             // 关闭按钮在左上角（AppBar leading），与浏览器页保持一致。
             Positioned(
               left: 12,
-              bottom: 12,
+              // 抬高到 SnackBar 之上（SnackBar 走 overlay，无法用层级覆盖）
+              bottom: 72,
               child: _buildNavButtonBar(context),
             ),
             // 页面加载进度条（对应原项目 progressBar，accentColor 着色，加载完成时隐藏）

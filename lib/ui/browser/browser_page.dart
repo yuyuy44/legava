@@ -421,7 +421,10 @@ class _BrowserPageState extends State<BrowserPage> {
           // 关闭按钮在左上角（AppBar leading），与 RSS 阅读页保持一致。
           Positioned(
             left: 12,
-            bottom: 12,
+            // 抬高到 SnackBar 之上：SnackBar 经 overlay 显示，永远盖在普通
+            // Widget 上方（无法用 z-index 解决），默认高度约 48 加边距，
+            // 故留出 72 的间距，避免各类提示遮挡本按钮组。
+            bottom: 72,
             child: _buildNavButtonBar(context),
           ),
           if (_isLoading)

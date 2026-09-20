@@ -338,7 +338,8 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
           // 关闭按钮在左上角（AppBar leading），与浏览器页 / RSS 页统一。
           Positioned(
             left: 12,
-            bottom: 12,
+            // 抬高到 SnackBar 之上（SnackBar 走 overlay，无法用层级覆盖）
+            bottom: 72,
             child: _buildNavButtonBar(context),
           ),
         ],
