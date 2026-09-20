@@ -43,7 +43,21 @@ require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelpe
 flutter_ios_podfile_setup
 
 target 'Runner' do
-  use_frameworks!
+  # 必须用静态链接。
+  #
+  # quickjs_engine 在 iOS 上通过 DynamicLibrary.process() 查找 JS 引擎符号
+  # （见该包 lib/quickjs/ffi.dart：非 Android/Windows/Linux 分支走 process()），
+  # 这要求符号位于**主可执行文件**中。
+  #
+  # 若用默认的 use_frameworks!（动态 framework），符号被装进各自 framework，
+  # 主进程里找不到，运行时报 "Fail to look up ..."，JS 引擎不可用，
+  # 表现为 iOS 上 RSS 与书源探索全部空白。
+  #
+  # :linkage => :static 让 pod 以静态 framework 链接进主进程，符号即可被
+  # process() 找到。相比直接给单个 pod 设 MACH_O_TYPE=staticlib，
+  # 这是 CocoaPods 官方支持的做法，不会破坏 .app bundle 结构
+  # （后者会导致 TrollStore 安装时 ldid 报 Unknown header magic）。
+  use_frameworks! :linkage => :static
   use_modular_headers!
 
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))

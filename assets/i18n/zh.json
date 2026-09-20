@@ -1461,6 +1461,7 @@
   "new_version": "新版本",
   "next_chapter": "下一章",
   "next_page": "下一页",
+  "history": "历史记录",
   "next_page_key": "下一页按键",
   "next_page_url_rule": "下一页URL规则",
   "next_paragraph_failed": "下一段落失败: %s",

@@ -159,19 +159,14 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
           title: Text(
             _pageTitle ?? widget.title ?? 'rss_read'.getString(context),
           ),
+          // 关闭按钮固定在左上角（替代默认的返回箭头）：
+          // 页面内的前进/后退移至左下角按钮组，与浏览器页统一。
+          leading: IconButton(
+            icon: const Icon(Icons.close),
+            tooltip: 'close'.getString(context),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
           actions: [
-            // 返回上一页 / 关闭：与浏览器页（browser_page.dart）保持一致的
-            // 按钮布局与顺序，避免两处 WebView 界面操作方式不统一。
-            IconButton(
-              icon: const Icon(Icons.arrow_back),
-              tooltip: 'prev_page'.getString(context),
-              onPressed: _goBack,
-            ),
-            IconButton(
-              icon: const Icon(Icons.close),
-              tooltip: 'close'.getString(context),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
             // 刷新按钮（对应原项目 menu_rss_refresh, showAsAction="always"）
             // 原项目逻辑：refresh { webView.reload() }，即使有内容也会 reload WebView
             IconButton(
@@ -366,6 +361,13 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             else
               // 加载中
               const Center(child: CircularProgressIndicator()),
+            // 左下角导航按钮组：后退 / 前进 / 历史记录
+            // 关闭按钮在左上角（AppBar leading），与浏览器页保持一致。
+            Positioned(
+              left: 12,
+              bottom: 12,
+              child: _buildNavButtonBar(context),
+            ),
             // 页面加载进度条（对应原项目 progressBar，accentColor 着色，加载完成时隐藏）
             if (_loadingProgress > 0 && _loadingProgress < 100)
               Positioned(
@@ -907,6 +909,97 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         context,
       ).showSnackBar(SnackBar(content: Text('no_prev_page'.getString(context))));
     }
+  }
+
+  /// 左下角导航按钮组：后退 / 前进 / 历史记录
+  ///
+  /// 关闭按钮在左上角（AppBar leading），页面内的导航放这里，
+  /// 与浏览器页（browser_page.dart）保持一致的布局约定。
+  Widget _buildNavButtonBar(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      elevation: 4,
+      borderRadius: BorderRadius.circular(24),
+      color: theme.colorScheme.surfaceContainerHighest,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: 'prev_page'.getString(context),
+            onPressed: _goBack,
+          ),
+          IconButton(
+            icon: const Icon(Icons.arrow_forward),
+            tooltip: 'next_page'.getString(context),
+            onPressed: _goForward,
+          ),
+          IconButton(
+            icon: const Icon(Icons.history),
+            tooltip: 'history'.getString(context),
+            onPressed: () => _showHistory(context),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 前进（仅前进 WebView 历史，不退出页面）
+  Future<void> _goForward() async {
+    final controller = _webViewController;
+    if (controller == null) return;
+    if (await controller.canGoForward()) {
+      await controller.goForward();
+    }
+  }
+
+  /// 显示浏览历史，点击可跳转到对应条目
+  Future<void> _showHistory(BuildContext context) async {
+    final controller = _webViewController;
+    if (controller == null) return;
+
+    final history = await controller.getCopyBackForwardList();
+    final items = history?.list ?? [];
+    if (!context.mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('history'.getString(dialogContext)),
+        content: items.isEmpty
+            ? const SizedBox.shrink()
+            : SizedBox(
+                width: double.maxFinite,
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: items.length,
+                  itemBuilder: (itemContext, index) {
+                    final item = items[index];
+                    final title = (item.title?.isNotEmpty ?? false)
+                        ? item.title!
+                        : (item.url?.toString() ?? '');
+                    return ListTile(
+                      title: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () {
+                        Navigator.pop(dialogContext);
+                        controller.goTo(historyItem: item);
+                      },
+                    );
+                  },
+                ),
+              ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text('close'.getString(dialogContext)),
+          ),
+        ],
+      ),
+    );
   }
 
   /// 构建 HTML 内容 WebView（对应原项目使用 WebView 加载 HTML 内容）
