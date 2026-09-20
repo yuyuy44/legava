@@ -91,7 +91,11 @@ jobs:
       #
       # iscc 并不保证在 PATH 中（且不一定预装），故先按常见路径查找，
       # 找不到再用 chocolatey 安装。此前直接调用 iscc 因此失败。
+      # continue-on-error：安装包失败不应阻断便携包发布。
+      # 待拿到完整日志定位 ISCC 报错后，再改回 fail-fast。
       - name: Package installer (Inno Setup)
+        id: installer
+        continue-on-error: true
         shell: pwsh
         run: |
           # 注意必须用 ${env:ProgramFiles(x86)} 括号形式：
@@ -127,7 +131,9 @@ jobs:
           path: windows-${{ matrix.arch }}-portable.zip
           if-no-files-found: error
 
+      # 仅在上一步成功时上传安装包
       - name: Upload installer exe
+        if: steps.installer.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: windows-${{ matrix.arch }}-installer
