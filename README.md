@@ -36,9 +36,8 @@
 | Windows | Windows 10 | Visual Studio 生成工具 | Release 目录（打包为 zip） |
 
 > **不支持 Linux / macOS / Web**：三个平台的脚手架目录均已移除
-> （Linux 上 `flutter test` 依赖的 quickjs 原生库没有对应版本）。
-> 将来若要适配，用 `flutter create --platforms=macos,web .` 即可重新生成脚手架；
-> 代码中的 `Platform.isMacOS` 分支保留，届时可直接生效。
+> （Linux 缺少 quickjs 原生库支持）。
+> 将来若要适配，用 `flutter create --platforms=macos,web .` 重新生成脚手架即可。
 
 ## 🛠️ 技术栈
 
@@ -71,13 +70,6 @@ flutter pub get
 
 # 运行项目
 flutter run
-```
-
-### 质量门禁
-
-```bash
-flutter analyze lib     # 静态检查
-flutter test            # 单元测试（--concurrency=1 用于规避文件库锁冲突）
 ```
 
 ### 各平台构建
@@ -121,7 +113,3 @@ legava/
 - [原项目 Legado](https://github.com/gedoor/legado) - Android 版开源阅读（参考实现）
 - [Flutter官方文档](https://docs.flutter.dev/)
 - [Riverpod文档](https://riverpod.dev/)
-
----
-
-**模块文档**: [数据层](./lib/data/README.md) · [第三方库](./lib/libs/README.md) · [UI](./lib/ui/README.md) · [资源](./lib/res/README.md)
