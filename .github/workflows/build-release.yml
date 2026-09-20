@@ -87,11 +87,34 @@ jobs:
         shell: pwsh
         run: Compress-Archive -Path "build/windows/${{ matrix.arch }}/runner/Release/*" -DestinationPath "windows-${{ matrix.arch }}-portable.zip"
 
-      # 安装包：Inno Setup（runner 已预装 iscc），向导为简体中文且允许自定义安装路径
+      # 安装包：Inno Setup（向导为简体中文、允许自定义安装路径）
+      #
+      # iscc 并不保证在 PATH 中（且不一定预装），故先按常见路径查找，
+      # 找不到再用 chocolatey 安装。此前直接调用 iscc 因此失败。
       - name: Package installer (Inno Setup)
         shell: pwsh
         run: |
-          iscc "windows\installer.iss" "/DArch=${{ matrix.arch }}" "/DMyAppVersion=${{ steps.ver.outputs.version }}"
+          $candidates = @(
+            "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+          )
+          $iscc = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+          if (-not $iscc) {
+            Write-Host "iscc not found, installing via chocolatey..."
+            choco install innosetup -y --no-progress
+            $iscc = "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe"
+          }
+          if (-not (Test-Path $iscc)) {
+            Write-Host "::error::Inno Setup 仍不可用: $iscc"
+            exit 1
+          }
+          Write-Host "Using ISCC: $iscc"
+          & $iscc "windows\installer.iss" "/DArch=${{ matrix.arch }}" "/DMyAppVersion=${{ steps.ver.outputs.version }}"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::ISCC 编译失败 (exit=$LASTEXITCODE)"
+            exit $LASTEXITCODE
+          }
+          Get-ChildItem dist -Force | ForEach-Object { $_.FullName }
 
       - name: Upload portable zip
         uses: actions/upload-artifact@v4
