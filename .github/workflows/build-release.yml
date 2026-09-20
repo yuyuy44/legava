@@ -129,34 +129,12 @@ jobs:
       - name: Build (release, unsigned)
         run: flutter build ios --release --no-codesign
 
-      # 诊断：产物路径随 Flutter 版本变化，先打印实际结构再打包。
-      # 此前硬编码 build/ios/archive/Runner.xcarchive 并不存在（旧工作流用的
-      # if-no-files-found: warn 把该问题静默掩盖了），故此处不再假定路径。
-      - name: Inspect build output
-        if: always()
-        run: |
-          echo "=== build/ios (maxdepth 3) ==="
-          find build/ios -maxdepth 3 2>/dev/null || echo "(build/ios not found)"
-
-      # 按优先级定位实际产物，避免依赖某个固定路径
+      # Flutter 3.47 下产物为 build/ios/iphoneos/Runner.app（约 82MB），
+      # 并非旧版本的 build/ios/archive/Runner.xcarchive —— 后者在本版本
+      # 根本不存在（旧工作流用 if-no-files-found: warn 静默掩盖了该问题，
+      # 改为 zip 打包后才暴露成硬失败）。路径已由实际构建日志确认。
       - name: Package
-        run: |
-          for candidate in \
-            "build/ios/archive/Runner.xcarchive" \
-            "build/ios/iphoneos/Runner.app" \
-            "build/ios/iphoneos/Runner.xcarchive"; do
-            if [ -e "$candidate" ]; then
-              SRC="$candidate"
-              break
-            fi
-          done
-          if [ -z "${SRC:-}" ]; then
-            echo "::error::未找到 iOS 构建产物，已尝试 archive/Runner.xcarchive 与 iphoneos/Runner.app"
-            find build/ios -maxdepth 4 2>/dev/null || true
-            exit 1
-          fi
-          echo "Packaging: $SRC"
-          ditto -c -k --sequesterRsrc --keepParent "$SRC" ios-release-unsigned.zip
+        run: ditto -c -k --sequesterRsrc --keepParent build/ios/iphoneos/Runner.app ios-release-unsigned.zip
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:

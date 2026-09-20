@@ -32,7 +32,7 @@
 | 平台 | 最低版本 | 构建要求 | 产物 |
 |---|---|---|---|
 | Android | Android 7.0（API 24，minSdk 24） | JDK 17、Android SDK（compileSdk 37） | `app-debug.apk` |
-| iOS | iOS 15.0 | Xcode + CocoaPods | `Runner.xcarchive` |
+| iOS | iOS 15.0 | Xcode + CocoaPods | `Runner.app` |
 | Windows | Windows 10 | Visual Studio 生成工具 | Release 目录（打包为 zip） |
 
 > **不支持 Linux / macOS / Web**：三个平台的脚手架目录均已移除
@@ -78,7 +78,7 @@ flutter run
 |---|---|---|
 | Windows | `flutter build windows --release` | `build/windows/x64/runner/Release/` |
 | Android | `flutter build apk --debug`（需 JDK 17） | `build/app/outputs/flutter-apk/app-debug.apk` |
-| iOS（无证书） | `flutter build ios --release --no-codesign` | `build/ios/archive/Runner.xcarchive` |
+| iOS（无证书） | `flutter build ios --release --no-codesign` | `build/ios/iphoneos/Runner.app` |
 
 ## 📁 项目结构
 
