@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants/app_log.dart';
 import '../../constants/prefer_key.dart';
 import '../../data/app_database.dart';
+import 'file_preferences.dart';
 
 /// 应用配置管理器（单例）
 class AppConfig {
@@ -25,8 +26,18 @@ class AppConfig {
   SharedPreferences? _prefs;
 
   /// 初始化配置
+  ///
+  /// 桌面平台（Windows/macOS）使用 [FilePreferences]：数据写在可执行文件
+  /// 所在目录的 config/prefs.json，与数据库（data/db）、书籍（book）一致地
+  /// 随程序目录走。
+  ///
+  /// 若沿用 shared_preferences，它固定写入 %APPDATA%\<包名>（Windows），
+  /// 路径只由包名决定、与 exe 位置无关，会导致调试版与发布版共享同一份
+  /// 配置（表现为发布版里出现调试时的数据）。
   Future<void> init() async {
-    _prefs = await SharedPreferences.getInstance();
+    _prefs = FilePreferences.shouldUse
+        ? await FilePreferences.create()
+        : await SharedPreferences.getInstance();
   }
 
   /// 获取SharedPreferences实例

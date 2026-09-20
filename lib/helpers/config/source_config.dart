@@ -10,6 +10,7 @@
 library;
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'file_preferences.dart';
 
 /// 书源配置类
 /// 对应原项目 Kotlin object SourceConfig
@@ -18,8 +19,14 @@ class SourceConfig {
   static SharedPreferences? _prefs;
 
   /// 初始化（必须在应用启动时调用）
+  ///
+  /// 桌面平台使用 [FilePreferences]，与 AppConfig 共用同一实例
+  /// （数据随可执行文件目录走），避免配置落到 %APPDATA% 与
+  /// 调试版/发布版共享。
   static Future<void> init() async {
-    _prefs = await SharedPreferences.getInstance();
+    _prefs = FilePreferences.shouldUse
+        ? await FilePreferences.create()
+        : await SharedPreferences.getInstance();
   }
 
   /// 获取SharedPreferences实例
