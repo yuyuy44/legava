@@ -50,18 +50,23 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
     });
   }
 
-  /// 左下角导航按钮组：后退 / 前进 / 历史记录
-  Widget _buildNavButtonBar(BuildContext context) {
+  /// 底部导航工具栏：后退 / 前进 / 历史记录
+  ///
+  /// 作为 Scaffold 的 bottomNavigationBar，占据独立空间（内容区自动上移），
+  /// 不遮挡内容；按钮靠左排列。
+  Widget _buildNavToolbar(BuildContext context) {
     final theme = Theme.of(context);
-    return Material(
-      elevation: 4,
-      borderRadius: BorderRadius.circular(24),
-      color: theme.colorScheme.surfaceContainerHighest,
+    return Container(
+      height: 48,
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border(top: BorderSide(color: theme.dividerColor)),
+      ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
+          const SizedBox(width: 8),
           // 无上一页/下一页时置灰不可点，不再点击后弹提示
-          // （提示在底部会遮挡本按钮组）
+          // （提示出现在底部会遮挡工具栏）
           IconButton(
             icon: const Icon(Icons.arrow_back),
             tooltip: 'prev_page'.getString(context),
@@ -290,15 +295,12 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
                 Theme.of(context).primaryColor,
               ),
             ),
-          // 左下角导航按钮组：后退 / 前进 / 历史记录
-          Positioned(
-            left: 12,
-            // 抬高到 SnackBar 之上（SnackBar 走 overlay，无法用层级覆盖）
-            bottom: 72,
-            child: _buildNavButtonBar(context),
-          ),
+          // 导航按钮组已改为底部工具栏（见下方 bottomNavigationBar），
+          // 不再悬浮在内容之上。
         ],
       ),
+      // 导航作为底部工具栏：占独立空间，内容区自动上移，不遮挡内容。
+      bottomNavigationBar: _buildNavToolbar(context),
     );
   }
 
