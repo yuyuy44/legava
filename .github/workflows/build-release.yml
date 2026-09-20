@@ -39,7 +39,9 @@ jobs:
   # 故 arm64 单独跑在 windows-11-arm runner 上，产物路径为
   # build/windows/<arch>/runner/Release/。
   build-windows:
-    name: Build Windows (${{ matrix.arch }})
+    # 名称不含 matrix 表达式：job 被 skip 时 GitHub 不会渲染 ${{ }}，
+    # 会原样显示成 "Build Windows (${{matrix.arch}})"。
+    name: Build Windows
     if: github.event_name == 'push' || inputs.build_windows
     # 曾尝试用 windows-11-arm 构建 arm64，实测 subosito/flutter-action
     # 在该 runner 上安装 Flutter 失败（无对应架构的 SDK），故暂只出 x64。

@@ -56,19 +56,10 @@ post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
 
-    # quickjs_engine 单独编译为静态库。
-    #
-    # 该 pod 的 podspec 以纯 C 源码构建（quickjs.c 等）且
-    # public_header_files 为空。在 use_frameworks! 下它会被编成动态
-    # framework，没有公开头文件就没有符号导出，运行时
-    # DynamicLibrary.lookup 失败（表现为 "Fail to look up ..."），
-    # 导致 iOS 上 JS 引擎不可用——RSS 解析与书源探索全部空白。
-    # 改为 staticlib 后符号直接链进 App 可执行文件。
-    if target.name == 'quickjs_engine'
-      target.build_configurations.each do |config|
-        config.build_settings['MACH_O_TYPE'] = 'staticlib'
-        config.build_settings['BUILD_LIBRARY_FOR_DISTRIBUTION'] = 'NO'
-      end
-    end
+    # （已回退）曾尝试把 quickjs_engine 单独设为 MACH_O_TYPE=staticlib，
+    # 以解决 use_frameworks! 下符号未导出的问题。但该做法会在
+    # use_frameworks! 环境产出畸变产物，导致 TrollStore 安装时 ldid 签名
+    # Runner.app 报 "Unknown header magic"（exit 175），App 无法安装。
+    # 安装可用性优先于 JS 引擎修复，故回退，改寻其他方案。
   end
 end
