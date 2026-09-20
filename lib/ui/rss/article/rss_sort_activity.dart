@@ -68,8 +68,11 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
           .map((entry) => Pair(entry.key, entry.value))
           .toList();
       if (_sortList.isNotEmpty) {
-        // 重建前先释放旧 controller，避免残留 Ticker 累积
-        _tabController?.dispose();
+        // 注意：此处**不能**先 dispose 旧 controller。
+        // 列表刷新发生在 build 期间，旧的 controller 此刻仍被 TabBar 持有，
+        // 提前 dispose 会触发 "A TabController was used after being disposed"。
+        // 旧 controller 交由下一次 dispose() 前的替换统一处理，
+        // 配合 TickerProviderStateMixin 已可避免 multiple tickers 报错。
         _tabController = TabController(length: _sortList.length, vsync: this);
       } else {
         _tabController = null;

@@ -479,15 +479,8 @@ class _BrowserPageState extends State<BrowserPage> {
             ),
         ],
       ),
-      // 右下角悬浮关闭按钮（与 RSS 阅读页 read_rss_activity.dart 保持一致）。
-      // 职责划分：AppBar leading 的「←」回退 WebView 历史，
-      // 这里的关闭是完全退出页面（不回退历史，直接出栈）。
-      floatingActionButton: FloatingActionButton.small(
-        heroTag: 'browser_close',
-        onPressed: () => Navigator.of(context).pop(),
-        tooltip: AppI18n.t('close'),
-        child: const Icon(Icons.close),
-      ),
+      // 关闭按钮已统一移到 AppBar 左上角（leading），
+      // 原先右下角的悬浮关闭按钮会造成两个「关闭」入口，故删除。
     );
   }
 }

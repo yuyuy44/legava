@@ -386,17 +386,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
               ),
           ],
         ),
-        // 增强功能（原项目不存在）：右下角悬浮关闭按钮
-        // 原项目仅通过系统返回键退出，Flutter 在桌面端无系统返回键，故添加此按钮
-        // 使用默认 endFloat 位置（右下角悬浮），避免与 AppBar actions 区域重叠
-        floatingActionButton: FloatingActionButton.small(
-          heroTag: 'rss_read_close',
-          onPressed: () {
-            Navigator.of(context).pop();
-          },
-          tooltip: 'close'.getString(context),
-          child: const Icon(Icons.close),
-        ),
+        // 关闭按钮已移到 AppBar 左上角（leading），
+        // 原先右下角的悬浮关闭按钮造成两个「关闭」入口，故删除。
       ),
     );
   }
