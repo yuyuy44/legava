@@ -31,11 +31,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # ==================== Windows ====================
+  # ==================== Windows（x64 / arm64）====================
+  #
+  # Flutter 的 Windows 目标架构由**构建机**决定（flutter_tools
+  # build_windows.dart: 按 hostPlatform 选择 windows-x64 / windows-arm64），
+  # 且没有命令行参数可覆盖，因此无法在 x64 机器上交叉编译 arm64。
+  # 故 arm64 单独跑在 windows-11-arm runner 上，产物路径为
+  # build/windows/<arch>/runner/Release/。
   build-windows:
-    name: Build Windows
+    name: Build Windows (${{ matrix.arch }})
     if: github.event_name == 'push' || inputs.build_windows
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+          - arch: arm64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
@@ -45,18 +59,51 @@ jobs:
           cache: true
       - name: Install dependencies
         run: flutter pub get
+
       - name: Build
         run: flutter build windows --release
 
-      # Release 只能附带文件，目录需先打包
-      - name: Package
+      - name: Inspect build output
+        if: always()
         shell: pwsh
-        run: Compress-Archive -Path 'build/windows/x64/runner/Release/*' -DestinationPath 'windows-release.zip'
-      - name: Upload artifact
+        run: Get-ChildItem build/windows -Recurse -Depth 2 | Select-Object -First 20 -ExpandProperty FullName
+
+      # 版本号：打标签时取标签，否则取 pubspec
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like 'refs/tags/*') {
+            $v = $env:GITHUB_REF_NAME -replace '^v',''
+          } else {
+            $v = ((Select-String -Path pubspec.yaml -Pattern '^version:').Line -replace 'version:\s*','' -replace '\+.*','').Trim()
+          }
+          Write-Host "Version: $v"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$v"
+
+      # 便携包：直接压缩 Release 目录
+      - name: Package portable zip
+        shell: pwsh
+        run: Compress-Archive -Path "build/windows/${{ matrix.arch }}/runner/Release/*" -DestinationPath "windows-${{ matrix.arch }}-portable.zip"
+
+      # 安装包：Inno Setup（runner 已预装 iscc），向导为简体中文且允许自定义安装路径
+      - name: Package installer (Inno Setup)
+        shell: pwsh
+        run: |
+          iscc "windows\installer.iss" "/DArch=${{ matrix.arch }}" "/DMyAppVersion=${{ steps.ver.outputs.version }}"
+
+      - name: Upload portable zip
         uses: actions/upload-artifact@v4
         with:
-          name: windows-release
-          path: windows-release.zip
+          name: windows-${{ matrix.arch }}-portable
+          path: windows-${{ matrix.arch }}-portable.zip
+          if-no-files-found: error
+
+      - name: Upload installer exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}-installer
+          path: dist/legava-${{ matrix.arch }}-setup.exe
           if-no-files-found: error
 
   # ==================== Android ====================

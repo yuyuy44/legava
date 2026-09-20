@@ -6,13 +6,13 @@ name: Flutter CI
 # - 本地提交前本就会跑 flutter analyze 与 flutter test，CI 重复跑意义不大；
 # - Windows runner 按 2x 计费，每次推送都跑会持续消耗额度。
 #
-# 触发方式：
-# - 需要时在 Actions 页面手动触发；
-# - 推送 v* 标签（准备发布）时自动跑一次，作为发布前的质量门禁。
+# 触发方式：仅在 Actions 页面手动触发。
+#
+# 此前推送 v* 标签也会自动跑，但发布流程里 analyze/test 本就在本地执行过，
+# 每次发布都跑一遍意义不大、还拖慢发布，故移除标签触发。
+# 需要验证时在 Actions 页面手动运行即可。
 on:
   workflow_dispatch:
-  push:
-    tags: ['v*']
 
 # 同一分支连续触发时取消尚未结束的旧运行，避免排队空耗额度。
 concurrency:
