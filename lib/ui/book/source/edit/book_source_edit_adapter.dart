@@ -227,8 +227,11 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
               minDisplayLines: _minDisplayLines,
               onChanged: (value) {
                 widget.onValueChanged(editEntity.key, value);
-                // 触发重建以重新计算高度（TextPainter 会测量实际行数）
-                setState(() {});
+                // 注意：此处**不要** setState。
+                // 父级重建会连带重建整个列表项，导致 CodeView 重新创建、
+                // 选区丢失，表现为「选中文字时高亮不停闪烁、无法选中」。
+                // 高度重算改由 _CodeViewWithSyntaxHighlight 内部监听
+                // 控制器变化后自行 setState（只重建自身，选区得以保留）。
               },
               onFocusChanged: () {
                 widget.onFocusChanged?.call(editEntity.key);
@@ -287,6 +290,12 @@ class _CodeViewWithSyntaxHighlightState
     super.initState();
     _focusNode = FocusNode();
     _focusNode.addListener(_onFocusChange);
+    // 监听文本变化以重算高度：只重建本组件，避免父级重建导致选区丢失
+    widget.controller.addListener(_onControllerChanged);
+  }
+
+  void _onControllerChanged() {
+    if (mounted) setState(() {});
   }
 
   void _onFocusChange() {
@@ -299,6 +308,7 @@ class _CodeViewWithSyntaxHighlightState
   void dispose() {
     _focusNode.removeListener(_onFocusChange);
     _focusNode.dispose();
+    widget.controller.removeListener(_onControllerChanged);
     super.dispose();
   }
 
