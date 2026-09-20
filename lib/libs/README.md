@@ -50,9 +50,9 @@ lib/libs/
 
 **文件清单**:
 - ✅ `web_dav_exception.dart` - WebDAV异常类
-- ⏳ `web_dav.dart` - WebDAV客户端（TODO）
-- ⏳ `web_dav_file.dart` - WebDAV文件模型（TODO）
-- ⏳ `authorization.dart` - 授权管理（TODO）
+- ✅ `web_dav.dart` - WebDAV客户端（已实现）
+- ✅ `web_dav_file.dart` - WebDAV文件模型（已实现）
+- ✅ `authorization.dart` - 授权管理（已实现）
 
 **功能特性**:
 - WebDAV协议完整实现（PROPFIND, MKCOL, PUT, DELETE等）

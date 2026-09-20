@@ -64,7 +64,7 @@
 
 ```bash
 # 克隆项目
-git clone <repository-url>
+git clone https://github.com/yuyuy44/legava.git
 cd legava
 
 # 安装依赖
@@ -92,6 +92,26 @@ flutter test            # 单元测试（--concurrency=1 用于规避文件库�
 > iOS 的 `--no-codesign` 会跳过 IPA 打包（该步骤才需要签名证书），
 > 仅产出未签名的 `.xcarchive`，因此在无证书环境下也能构建。
 > Android 构建要求 JDK 17（AGP 8.11 + `JavaVersion.VERSION_17`）。
+
+## 🚀 发布版本
+
+版本号以 `pubspec.yaml` 的 `version` 为**唯一数据源**——Android
+（`flutter.versionName` / `flutter.versionCode`）、iOS
+（`$(FLUTTER_BUILD_NAME)` / `$(FLUTTER_BUILD_NUMBER)`）、Windows
+均在构建时从它读取，无需逐个平台维护。
+
+```bash
+# 1. 更新版本（build number 自动自增；也可显式指定 1.0.1+5）
+.\tool\bump_version.ps1 1.0.1
+
+# 2. 提交、打标签、推送
+git add pubspec.yaml && git commit -m 'chore: bump version to 1.0.1'
+git tag -a v1.0.1 -m 'v1.0.1'
+git push && git push origin v1.0.1
+```
+
+推送 `v*` 标签会自动构建三平台并创建 GitHub Release（含产物）。
+一步到位可加参数：`.\tool\bump_version.ps1 1.0.1 -Tag -Push`
 
 ## 📁 项目结构
 
