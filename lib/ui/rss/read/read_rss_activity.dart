@@ -30,6 +30,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/helpers/webview_env.dart';
+import 'package:legava/utils/app_toast.dart';
 /// RSS 阅读主页面
 class ReadRssActivity extends ConsumerStatefulWidget {
   final String origin;
@@ -254,9 +255,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                     ),
                   );
                 } else {
-                  ScaffoldMessenger.of(this.context).showSnackBar(
-                    SnackBar(content: Text(nullUrlMsg)),
-                  );
+                  AppToast.show(this.context, nullUrlMsg, bottomMargin: 56);
                 }
               },
               tooltip: 'share'.getString(context),
@@ -666,8 +665,10 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       final directory = await getDownloadsDirectory();
       if (directory == null) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('cannot_get_download_dir'.getString(context))),
+        AppToast.show(
+          context,
+          'cannot_get_download_dir'.getString(context),
+          bottomMargin: 56,
         );
         return;
       }
