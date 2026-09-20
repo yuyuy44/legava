@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/data/entities/book_source_part.dart';
 import 'package:legava/models/debug.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -178,24 +179,43 @@ class BookSourceItem extends StatelessWidget {
                               ),
                             ),
                           // 启用状态开关（对应原项目 swt_enabled）
-                          Switch(
-                            value: source.enabled,
-                            onChanged: onEnabledChanged,
+                          //
+                          // 原用默认尺寸（含较大的触控外边距），与后面两个按钮
+                          // 一起把书名区域挤得过窄。这里缩小整体尺寸并收紧
+                          // 触控目标，为文本让出空间。
+                          Transform.scale(
+                            scale: 0.75,
+                            child: Switch(
+                              value: source.enabled,
+                              onChanged: onEnabledChanged,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                            ),
                           ),
                           // 编辑按钮（对应原项目 iv_edit）
-                          IconButton(
-                            icon: const Icon(Icons.edit, size: 20),
-                            onPressed: onEdit,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
+                          //
+                          // 原先 padding 与 constraints 都清零，图标紧贴难点击；
+                          // 改为固定 36x36 的点击区域，既保证可点又不浪费宽度。
+                          SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: IconButton(
+                              icon: const Icon(Icons.edit, size: 20),
+                              onPressed: onEdit,
+                              padding: EdgeInsets.zero,
+                              tooltip: 'edit'.getString(context),
+                            ),
                           ),
-                          const SizedBox(width: 8),
                           // 更多操作按钮（对应原项目 iv_menu_more）
-                          IconButton(
-                            icon: const Icon(Icons.more_vert, size: 20),
-                            onPressed: onMoreActions,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
+                          SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: IconButton(
+                              icon: const Icon(Icons.more_vert, size: 20),
+                              onPressed: onMoreActions,
+                              padding: EdgeInsets.zero,
+                              tooltip: 'more_options'.getString(context),
+                            ),
                           ),
                           // 进度条（对应原项目 iv_progressBar）
                           if (showProgressBar)
