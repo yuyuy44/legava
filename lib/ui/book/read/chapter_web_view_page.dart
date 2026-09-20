@@ -102,19 +102,14 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title ?? 'chapter_content'.getString(context)),
+        // 关闭按钮固定在左上角，与浏览器页 / RSS 阅读页统一。
+        // 页面内的后退/前进/历史移至左下角按钮组。
+        leading: IconButton(
+          icon: const Icon(Icons.close),
+          tooltip: 'close'.getString(context),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
         actions: [
-          // 返回上一页（功能增强：与「关闭」明确区分，仅回退 WebView 历史）
-          IconButton(
-            icon: const Icon(Icons.arrow_back),
-            tooltip: 'prev_page'.getString(context),
-            onPressed: _goBack,
-          ),
-          // 关闭：完全退出页面（不回退历史，直接出栈）
-          IconButton(
-            icon: const Icon(Icons.close),
-            tooltip: 'close'.getString(context),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
           // 刷新按钮
           IconButton(
             icon: const Icon(Icons.refresh),

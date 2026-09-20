@@ -356,6 +356,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                 },
                 onPageFinished: (pageUrl) {
                   _updatePageTitle();
+                  // 页面加载完成后刷新「后退/前进」可用性
+                  _updateNavState();
                 },
               )
             else
@@ -885,6 +887,23 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     }
   }
 
+  /// 是否可后退 / 前进（用于禁用左下角导航按钮，而不是点击后才提示）
+  bool _canGoBack = false;
+  bool _canGoForward = false;
+
+  /// 刷新导航按钮可用状态
+  Future<void> _updateNavState() async {
+    final controller = _webViewController;
+    if (controller == null) return;
+    final back = await controller.canGoBack();
+    final forward = await controller.canGoForward();
+    if (!mounted) return;
+    setState(() {
+      _canGoBack = back;
+      _canGoForward = forward;
+    });
+  }
+
   /// 返回上一页（仅回退 WebView 历史，不退出页面）
   ///
   /// 与「关闭」区分：关闭是完全退出页面，不回退历史。
@@ -893,12 +912,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     if (controller == null) return;
     if (await controller.canGoBack()) {
       await controller.goBack();
-      return;
-    }
-    if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('no_prev_page'.getString(context))));
+      await _updateNavState();
     }
   }
 
@@ -915,15 +929,17 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // 无上一页/下一页时置灰不可点（onPressed 为 null 即禁用），
+          // 不再点击后弹提示——弹窗在底部，会挡住本按钮组。
           IconButton(
             icon: const Icon(Icons.arrow_back),
             tooltip: 'prev_page'.getString(context),
-            onPressed: _goBack,
+            onPressed: _canGoBack ? _goBack : null,
           ),
           IconButton(
             icon: const Icon(Icons.arrow_forward),
             tooltip: 'next_page'.getString(context),
-            onPressed: _goForward,
+            onPressed: _canGoForward ? _goForward : null,
           ),
           IconButton(
             icon: const Icon(Icons.history),
@@ -941,6 +957,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     if (controller == null) return;
     if (await controller.canGoForward()) {
       await controller.goForward();
+      await _updateNavState();
     }
   }
 
