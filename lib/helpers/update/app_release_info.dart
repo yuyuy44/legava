@@ -224,7 +224,7 @@ class Asset {
   /// 按**文件名**而非 content-type 判定：GitHub 对 zip 可能返回
   /// `application/zip` 或 `application/x-zip-compressed`，并不稳定；
   /// 而构建产物命名固定，见 .github/workflows/build-release.yml：
-  ///   android-debug.apk / windows-release.zip / ios-release-unsigned.zip
+  ///   android-debug.apk / windows-release.zip / ios-release-unsigned.ipa
   bool get isValidForCurrentPlatform {
     if (state != 'uploaded') return false;
     final lower = name.toLowerCase();
@@ -235,7 +235,8 @@ class Asset {
       return lower.contains('windows') && lower.endsWith('.zip');
     }
     if (Platform.isIOS) {
-      return lower.contains('ios') && lower.endsWith('.zip');
+      // iOS 产物为 .ipa（iOS 标准分发格式，内含 Payload/*.app）
+      return lower.contains('ios') && lower.endsWith('.ipa');
     }
     return false;
   }

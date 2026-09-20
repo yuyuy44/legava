@@ -126,20 +126,34 @@ jobs:
 
       # --release --no-codesign 无需签名证书：Flutter 会跳过 IPA 打包
       # （该步骤才需要证书），仅产出未签名的 .xcarchive。
-      - name: Build (release, unsigned)
-        run: flutter build ios --release --no-codesign
+      # iOS 的标准分发格式是 .ipa（内含 Payload/*.app）而非 .app 目录，
+      # 故这里用 build ipa 而非 build ios。
+      # --no-codesign：CI 无签名证书，产出未签名 IPA（无法安装到设备，
+      # 但格式与其它渠道一致，便于后续用证书重新签名或分发）。
+      - name: Build IPA (unsigned)
+        run: flutter build ipa --release --no-codesign
 
-      # Flutter 3.47 下产物为 build/ios/iphoneos/Runner.app（约 82MB），
-      # 并非旧版本的 build/ios/archive/Runner.xcarchive —— 后者在本版本
-      # 根本不存在（旧工作流用 if-no-files-found: warn 静默掩盖了该问题，
-      # 改为 zip 打包后才暴露成硬失败）。路径已由实际构建日志确认。
-      - name: Package
-        run: ditto -c -k --sequesterRsrc --keepParent build/ios/iphoneos/Runner.app ios-release-unsigned.zip
+      # 诊断：IPA 文件名随 app 名称变化，先确认实际产物
+      - name: Inspect build output
+        if: always()
+        run: find build/ios/ipa -maxdepth 1 2>/dev/null || echo "(no build/ios/ipa)"
+
+      # 统一重命名为固定文件名，便于后续 Release 收集
+      - name: Rename IPA
+        run: |
+          IPA=$(find build/ios/ipa -maxdepth 1 -name '*.ipa' 2>/dev/null | head -1)
+          if [ -z "$IPA" ]; then
+            echo "::error::未找到 IPA 产物"
+            find build/ios -maxdepth 3 -name '*.ipa' 2>/dev/null || true
+            exit 1
+          fi
+          echo "Found IPA: $IPA"
+          cp "$IPA" ios-release-unsigned.ipa
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: ios-release-unsigned
-          path: ios-release-unsigned.zip
+          path: ios-release-unsigned.ipa
           if-no-files-found: error
 
   # ==================== 发布 Release（仅打标签时） ====================
