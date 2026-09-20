@@ -366,14 +366,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             else
               // 加载中
               const Center(child: CircularProgressIndicator()),
-            // 左下角导航按钮组：后退 / 前进 / 历史记录
-            // 关闭按钮在左上角（AppBar leading），与浏览器页保持一致。
-            Positioned(
-              left: 12,
-              // 抬高到 SnackBar 之上（SnackBar 走 overlay，无法用层级覆盖）
-              bottom: 72,
-              child: _buildNavButtonBar(context),
-            ),
+            // 导航按钮组已改为底部工具栏（见 Scaffold.bottomNavigationBar），
+            // 不再悬浮在内容之上。
             // 页面加载进度条（对应原项目 progressBar，accentColor 着色，加载完成时隐藏）
             if (_loadingProgress > 0 && _loadingProgress < 100)
               Positioned(
@@ -394,6 +388,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         ),
         // 关闭按钮已移到 AppBar 左上角（leading），
         // 原先右下角的悬浮关闭按钮造成两个「关闭」入口，故删除。
+        // 导航作为底部工具栏：占独立空间，内容区自动上移，不遮挡内容。
+        bottomNavigationBar: _buildNavToolbar(context),
       ),
     );
   }
@@ -920,21 +916,23 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     }
   }
 
-  /// 左下角导航按钮组：后退 / 前进 / 历史记录
+  /// 底部导航工具栏：后退 / 前进 / 历史记录
   ///
-  /// 关闭按钮在左上角（AppBar leading），页面内的导航放这里，
-  /// 与浏览器页（browser_page.dart）保持一致的布局约定。
-  Widget _buildNavButtonBar(BuildContext context) {
+  /// 作为 Scaffold 的 bottomNavigationBar，占据独立空间（内容区自动上移），
+  /// 不遮挡正文；按钮靠左排列。与浏览器页保持一致。
+  Widget _buildNavToolbar(BuildContext context) {
     final theme = Theme.of(context);
-    return Material(
-      elevation: 4,
-      borderRadius: BorderRadius.circular(24),
-      color: theme.colorScheme.surfaceContainerHighest,
+    return Container(
+      height: 48,
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border(top: BorderSide(color: theme.dividerColor)),
+      ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
+          const SizedBox(width: 8),
           // 无上一页/下一页时置灰不可点（onPressed 为 null 即禁用），
-          // 不再点击后弹提示——弹窗在底部，会挡住本按钮组。
+          // 不再点击后弹提示——提示出现在底部会遮挡工具栏。
           IconButton(
             icon: const Icon(Icons.arrow_back),
             tooltip: 'prev_page'.getString(context),
