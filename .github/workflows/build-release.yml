@@ -41,14 +41,15 @@ jobs:
   build-windows:
     name: Build Windows (${{ matrix.arch }})
     if: github.event_name == 'push' || inputs.build_windows
+    # 曾尝试用 windows-11-arm 构建 arm64，实测 subosito/flutter-action
+    # 在该 runner 上安装 Flutter 失败（无对应架构的 SDK），故暂只出 x64。
+    # 待 ARM64 runner 支持 Flutter 后再加回该架构。
     strategy:
       fail-fast: false
       matrix:
         include:
           - arch: x64
             runner: windows-latest
-          - arch: arm64
-            runner: windows-11-arm
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
@@ -173,29 +174,23 @@ jobs:
 
       # --release --no-codesign 无需签名证书：Flutter 会跳过 IPA 打包
       # （该步骤才需要证书），仅产出未签名的 .xcarchive。
-      # iOS 的标准分发格式是 .ipa（内含 Payload/*.app）而非 .app 目录，
-      # 故这里用 build ipa 而非 build ios。
-      # --no-codesign：CI 无签名证书，产出未签名 IPA（无法安装到设备，
-      # 但格式与其它渠道一致，便于后续用证书重新签名或分发）。
-      - name: Build IPA (unsigned)
-        run: flutter build ipa --release --no-codesign
+      - name: Build app bundle (unsigned)
+        run: flutter build ios --release --no-codesign
 
-      # 诊断：IPA 文件名随 app 名称变化，先确认实际产物
-      - name: Inspect build output
-        if: always()
-        run: find build/ios/ipa -maxdepth 1 2>/dev/null || echo "(no build/ios/ipa)"
-
-      # 统一重命名为固定文件名，便于后续 Release 收集
-      - name: Rename IPA
+      # 按 IPA 标准结构手动打包。
+      #
+      # iOS 的分发格式是 .ipa（本质是 zip，内含 Payload/*.app）。
+      # 但 `flutter build ipa --no-codesign` 实测**不会产出 IPA**：
+      # IPA 的导出步骤依赖签名，无证书时该步被跳过（命令返回成功但无产物），
+      # 这一点已由 CI 日志确认。故改回收集 .app，再自行打包成未签名 IPA——
+      # 结构与真 IPA 一致，只是未签名，无法直接安装到设备。
+      - name: Package unsigned IPA
         run: |
-          IPA=$(find build/ios/ipa -maxdepth 1 -name '*.ipa' 2>/dev/null | head -1)
-          if [ -z "$IPA" ]; then
-            echo "::error::未找到 IPA 产物"
-            find build/ios -maxdepth 3 -name '*.ipa' 2>/dev/null || true
-            exit 1
-          fi
-          echo "Found IPA: $IPA"
-          cp "$IPA" ios-release-unsigned.ipa
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -q -r ios-release-unsigned.ipa Payload
+          rm -rf Payload
+          ls -lh ios-release-unsigned.ipa
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
