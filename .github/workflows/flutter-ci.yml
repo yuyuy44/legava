@@ -1,28 +1,25 @@
 name: Flutter CI
 
-# 测试：push 与 PR 均触发（快速回归门禁）
-# 构建：仅 push 到主分支或手动触发时执行（三个平台构建耗时较长，PR 阶段不必跑）
+# 质量门禁：静态检查 + 单元测试（与三平台构建分离，见 build-release.yml）。
+#
+# 默认不在日常 push / PR 时自动执行：
+# - 本地提交前本就会跑 flutter analyze 与 flutter test，CI 重复跑意义不大；
+# - Windows runner 按 2x 计费，每次推送都跑会持续消耗额度。
+#
+# 触发方式：
+# - 需要时在 Actions 页面手动触发；
+# - 推送 v* 标签（准备发布）时自动跑一次，作为发布前的质量门禁。
 on:
-  push:
-    branches: [main, master, dev]
-    # 推送 v* 标签时（视为准备发布）额外执行三平台构建
-    tags: ['v*']
-  pull_request:
   workflow_dispatch:
-    inputs:
-      build_platforms:
-        description: '构建 Windows / Android / iOS 三平台产物（耗时长、消耗额度多，默认不勾选）'
-        type: boolean
-        default: false
+  push:
+    tags: ['v*']
 
-# 同一分支连续推送时，取消尚未结束的旧运行。
-# 避免连推几次后旧任务仍在排队，白白消耗 Actions 额度。
+# 同一分支连续触发时取消尚未结束的旧运行，避免排队空耗额度。
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # ==================== 测试与静态检查（门禁） ====================
   test:
     name: Test & Analyze
     # 本项目不支持 Linux，测试因此在 Windows 上进行。
@@ -93,156 +90,3 @@ jobs:
         # legado.db 文件锁。test/test_helper.dart 新增用例均使用内存库
         # （initDriftDatabase(inMemory:true)），彼此隔离、天然无文件锁冲突。
         run: flutter test --concurrency=1
-
-  # ==================== Windows 构建 ====================
-  build-windows:
-    name: Build Windows
-    needs: test
-    # 三平台构建默认不跑：仅「手动触发并勾选 build_platforms」或
-    # 「推送 v* 标签」时才执行。日常 push / PR 只跑上面的 test
-    # （ubuntu，1x 计费），避免 macOS runner(10x) 频繁消耗额度。
-    if: >-
-      github.event_name != 'pull_request' &&
-      (github.event.inputs.build_platforms == 'true' || startsWith(github.ref, 'refs/tags/'))
-    runs-on: windows-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.47.4'
-          channel: stable
-          cache: true
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Build
-        run: flutter build windows --release
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: windows-release
-          path: build/windows/x64/runner/Release/
-          if-no-files-found: warn
-
-  # ==================== Android 构建 ====================
-  build-android:
-    name: Build Android
-    needs: test
-    # 三平台构建默认不跑：仅「手动触发并勾选 build_platforms」或
-    # 「推送 v* 标签」时才执行。日常 push / PR 只跑上面的 test
-    # （ubuntu，1x 计费），避免 macOS runner(10x) 频繁消耗额度。
-    if: >-
-      github.event_name != 'pull_request' &&
-      (github.event.inputs.build_platforms == 'true' || startsWith(github.ref, 'refs/tags/'))
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      # AGP 8.11 + Gradle 9.x 要求 JDK 17（app/build.gradle.kts 中
-      # sourceCompatibility/targetCompatibility 均为 VERSION_17）
-      - name: Setup JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-          cache: gradle
-
-      # 本项目经 media_kit / pdfrx 等引入大量原生库，构建期 AGP 需要
-      # 下载 NDK / CMake 等 SDK 组件。若许可未接受会直接失败：
-      #   "Failed to install the following Android SDK packages as some
-      #    licences have not been accepted"
-      # runner 镜像通常已预接受，此处显式兜底（`|| true` 避免无 sdkmanager 时中断）。
-      - name: Accept Android SDK licenses
-        run: |
-          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
-            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          fi
-          yes | "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/tools/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.47.4'
-          channel: stable
-          cache: true
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      # super_native_extensions(0.10.0-dev.2) 通过 native_toolchain_rust
-      # 编译 Rust 代码，构建期会自行 rustup 安装 4 个 Android 目标架构
-      # 并交叉编译，因此这一步明显慢于普通 Flutter 工程（本地实测约 16 分钟）。
-      # runner 镜像预装 Rust，无需额外安装；job 默认超时 360 分钟足够。
-      #
-      # debug 构建使用自动生成的 debug keystore，无需配置签名
-      - name: Build APK (debug)
-        run: flutter build apk --debug
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: android-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
-          if-no-files-found: warn
-
-  # ==================== iOS 构建（无证书） ====================
-  build-ios:
-    name: Build iOS (unsigned)
-    needs: test
-    # 三平台构建默认不跑：仅「手动触发并勾选 build_platforms」或
-    # 「推送 v* 标签」时才执行。日常 push / PR 只跑上面的 test
-    # （ubuntu，1x 计费），避免 macOS runner(10x) 频繁消耗额度。
-    if: >-
-      github.event_name != 'pull_request' &&
-      (github.event.inputs.build_platforms == 'true' || startsWith(github.ref, 'refs/tags/'))
-    runs-on: macos-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.47.4'
-          channel: stable
-          cache: true
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      # Flutter 插件通过 CocoaPods 集成，必须先 pod install
-      - name: Install CocoaPods dependencies
-        run: |
-          cd ios
-          pod install
-
-      # --release --no-codesign 无需任何签名证书，依据 Flutter 源码
-      # (packages/flutter_tools/lib/src/commands/build_ios.dart:512)：
-      #   if (!shouldCodesign) {
-      #     printStatus('Codesigning disabled with --no-codesign, skipping IPA.');
-      #     return xcarchiveResult;
-      #   }
-      # 即遇到 --no-codesign 会直接跳过 IPA 打包步骤（IPA 导出才需要签名），
-      # 仅产出 .xcarchive。对真机构建只打印一条 Warning（产物无法安装到设备），
-      # 不会失败。
-      #
-      # 不使用 --simulator：模拟器产物为 x86_64 且与发布架构不一致，
-      # release+no-codesign 更贴近真实发布构建。
-      - name: Build (release, unsigned)
-        run: flutter build ios --release --no-codesign
-
-      # 产物路径见 flutter_tools/lib/src/ios/application_package.dart:147-150
-      #   archiveBundleOutputPath = build/ios/archive/Runner.xcarchive
-      # 未签名的 Runner.app 位于其内：Products/Applications/Runner.app
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ios-release-unsigned-xcarchive
-          path: build/ios/archive/Runner.xcarchive
-          if-no-files-found: warn

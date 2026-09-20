@@ -1,0 +1,167 @@
+name: Build & Release
+
+# 三平台构建，并在推送 v* 标签时自动发布 GitHub Release。
+#
+# 与 flutter-ci.yml（质量门禁）分离：构建耗时长、计费倍率高
+# （macOS 为 10x），不应与快速门禁混在同一个工作流里。
+#
+# 触发方式：
+# - 手动：在 Actions 页面勾选要构建的平台（默认三项）
+# - 自动：推送 v* 标签时全量构建，并自动创建 Release、附上产物
+on:
+  workflow_dispatch:
+    inputs:
+      build_windows:
+        description: '构建 Windows'
+        type: boolean
+        default: true
+      build_android:
+        description: '构建 Android'
+        type: boolean
+        default: true
+      build_ios:
+        description: '构建 iOS（无签名）'
+        type: boolean
+        default: true
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ==================== Windows ====================
+  build-windows:
+    name: Build Windows
+    if: github.event_name == 'push' || inputs.build_windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.4'
+          channel: stable
+          cache: true
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Build
+        run: flutter build windows --release
+
+      # Release 只能附带文件，目录需先打包
+      - name: Package
+        shell: pwsh
+        run: Compress-Archive -Path 'build/windows/x64/runner/Release/*' -DestinationPath 'windows-release.zip'
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: windows-release.zip
+          if-no-files-found: error
+
+  # ==================== Android ====================
+  build-android:
+    name: Build Android
+    if: github.event_name == 'push' || inputs.build_android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # AGP 8.11 + Gradle 9.x 要求 JDK 17
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: gradle
+
+      # 构建期 AGP 需下载 NDK / CMake，许可未接受会直接失败。
+      # runner 镜像通常已预接受，此处显式兜底。
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          fi
+          yes | "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/tools/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.4'
+          channel: stable
+          cache: true
+      - name: Install dependencies
+        run: flutter pub get
+
+      # super_native_extensions 通过 native_toolchain_rust 交叉编译 Rust
+      # （4 个 Android 架构），此步明显慢于普通 Flutter 工程。
+      # debug 构建使用自动生成的 debug keystore，无需签名配置。
+      - name: Build APK (debug)
+        run: flutter build apk --debug
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+
+  # ==================== iOS（无证书） ====================
+  build-ios:
+    name: Build iOS (unsigned)
+    if: github.event_name == 'push' || inputs.build_ios
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.4'
+          channel: stable
+          cache: true
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Install CocoaPods dependencies
+        run: |
+          cd ios
+          pod install
+
+      # --release --no-codesign 无需签名证书：Flutter 会跳过 IPA 打包
+      # （该步骤才需要证书），仅产出未签名的 .xcarchive。
+      - name: Build (release, unsigned)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package
+        run: ditto -c -k --sequesterRsrc --keepParent build/ios/archive/Runner.xcarchive ios-release-unsigned.xcarchive.zip
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-release-unsigned-xcarchive
+          path: ios-release-unsigned.xcarchive.zip
+          if-no-files-found: error
+
+  # ==================== 发布 Release（仅打标签时） ====================
+  release:
+    name: Create Release
+    needs: [build-windows, build-android, build-ios]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      # 将各子目录中的产物扁平化到 release-assets/
+      - name: Collect assets
+        run: |
+          mkdir -p release-assets
+          find artifacts -type f -exec cp {} release-assets/ \;
+          ls -lh release-assets
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true
+          draft: false
