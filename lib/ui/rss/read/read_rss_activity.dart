@@ -263,6 +263,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             ),
             // 更多菜单（对应原项目 showAsAction="never" 的菜单项）
             PopupMenuButton<String>(
+              // 必须显式指定：PopupMenuButton 不会继承 AppBar 的 iconTheme，
+              // 未设置时图标用默认色（黑），与同排其它按钮（白）不一致。
+              iconColor: Theme.of(context).appBarTheme.foregroundColor,
               itemBuilder: (context) => [
                 // 浏览器打开（对应原项目 Line 164-167）
                 PopupMenuItem(
