@@ -79,6 +79,110 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
     }
   }
 
+  /// 是否可后退 / 前进（用于禁用导航按钮，而不是点击后才提示）
+  bool _canGoBack = false;
+  bool _canGoForward = false;
+
+  Future<void> _updateNavState() async {
+    final controller = _controller;
+    if (controller == null) return;
+    final back = await controller.canGoBack();
+    final forward = await controller.canGoForward();
+    if (!mounted) return;
+    setState(() {
+      _canGoBack = back;
+      _canGoForward = forward;
+    });
+  }
+
+  Future<void> _goForward() async {
+    final controller = _controller;
+    if (controller == null) return;
+    if (await controller.canGoForward()) {
+      await controller.goForward();
+      await _updateNavState();
+    }
+  }
+
+  /// 左下角导航按钮组：后退 / 前进 / 历史记录
+  Widget _buildNavButtonBar(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      elevation: 4,
+      borderRadius: BorderRadius.circular(24),
+      color: theme.colorScheme.surfaceContainerHighest,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // 无上一页/下一页时置灰不可点（onPressed 为 null 即禁用），
+          // 不再点击后弹提示——弹窗在底部，会挡住本按钮组。
+          IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: 'prev_page'.getString(context),
+            onPressed: _canGoBack ? _goBack : null,
+          ),
+          IconButton(
+            icon: const Icon(Icons.arrow_forward),
+            tooltip: 'next_page'.getString(context),
+            onPressed: _canGoForward ? _goForward : null,
+          ),
+          IconButton(
+            icon: const Icon(Icons.history),
+            tooltip: 'history'.getString(context),
+            onPressed: () => _showHistory(context),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 显示浏览历史，点击可跳转到对应条目
+  Future<void> _showHistory(BuildContext context) async {
+    final controller = _controller;
+    if (controller == null) return;
+    final history = await controller.getCopyBackForwardList();
+    final items = history?.list ?? [];
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('history'.getString(dialogContext)),
+        content: items.isEmpty
+            ? const SizedBox.shrink()
+            : SizedBox(
+                width: double.maxFinite,
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: items.length,
+                  itemBuilder: (itemContext, index) {
+                    final item = items[index];
+                    final title = (item.title?.isNotEmpty ?? false)
+                        ? item.title!
+                        : (item.url?.toString() ?? '');
+                    return ListTile(
+                      title: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () {
+                        Navigator.pop(dialogContext);
+                        controller.goTo(historyItem: item);
+                      },
+                    );
+                  },
+                ),
+              ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text('close'.getString(dialogContext)),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// 返回上一页（仅回退 WebView 历史，不退出页面）
   ///
   /// 与「关闭」区分：关闭是完全退出页面，不回退历史。
@@ -172,6 +276,8 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
             },
             onProgressChanged: (controller, progress) {
               _progressNotifier.value = progress / 100;
+              // 加载完成后刷新「后退/前进」可用性，使按钮正确启用或置灰
+              if (progress >= 100) _updateNavState();
             },
             onReceivedError: (controller, request, error) {
               debugPrint('ChapterWebViewPage - 加载错误: ${error.description}');
@@ -227,6 +333,13 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
                 backgroundColor: Colors.transparent,
               );
             },
+          ),
+          // 左下角导航按钮组：后退 / 前进 / 历史记录
+          // 关闭按钮在左上角（AppBar leading），与浏览器页 / RSS 页统一。
+          Positioned(
+            left: 12,
+            bottom: 12,
+            child: _buildNavButtonBar(context),
           ),
         ],
       ),
