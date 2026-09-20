@@ -102,7 +102,7 @@ flutter test            # 单元测试（--concurrency=1 用于规避文件库�
 
 ```bash
 # 1. 更新版本（build number 自动自增；也可显式指定 1.0.1+5）
-.\tool\bump_version.ps1 1.0.1
+.\scripts\bump_version.ps1 1.0.1
 
 # 2. 提交、打标签、推送
 git add pubspec.yaml && git commit -m 'chore: bump version to 1.0.1'
@@ -111,7 +111,7 @@ git push && git push origin v1.0.1
 ```
 
 推送 `v*` 标签会自动构建三平台并创建 GitHub Release（含产物）。
-一步到位可加参数：`.\tool\bump_version.ps1 1.0.1 -Tag -Push`
+一步到位可加参数：`.\scripts\bump_version.ps1 1.0.1 -Tag -Push`
 
 ## 📁 项目结构
 

@@ -40,8 +40,15 @@ migrate_working_dir/
 
 
 # Development scripts (automation tools)
-scripts/
+# 忽略目录内容而非目录本身，以便下方对需入库的脚本加例外。
+# `**/scripts/*` 用于覆盖任意层级（如 modules/web/scripts）；
+# 只写 `scripts/*` 因含中间斜杠，按 gitignore 规则仅匹配仓库根目录。
+scripts/*
+**/scripts/*
 tool/
+
+# 例外：版本发布脚本是项目公共资产（README「发布版本」章节有引用），需入库
+!scripts/bump_version.ps1
 
 # Symbolication related
 app.*.symbols
