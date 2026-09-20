@@ -124,6 +124,8 @@ void _showSourceActionsImpl({
           // 删除
           ListTile(
             leading: const Icon(Icons.delete),
+            // 原先缺少 title，只有图标没有文字（表现为「删除」文本消失）
+            title: Text('action_del'.getString(context)),
             onTap: () async {
               Navigator.pop(sheetContext);
               // 对应原项目 BookSourceActivity.del Line 709-716

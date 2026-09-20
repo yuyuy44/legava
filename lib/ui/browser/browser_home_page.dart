@@ -24,6 +24,9 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
   /// 网址收藏
   List<Map<String, String>> _bookmarks = [];
 
+  /// 搜索/地址栏历史
+  List<String> _searchHistory = [];
+
   /// 搜索框位置（top / bottom）
   late String _searchBarPosition;
 
@@ -44,6 +47,7 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     super.initState();
     _searchBarPosition = AppConfig.instance.browserSearchBarPosition;
     _bookmarks = AppConfig.instance.browserBookmarks;
+    _searchHistory = AppConfig.instance.browserSearchHistory;
   }
 
   @override
@@ -67,6 +71,7 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
   void _go() {
     final input = _searchController.text.trim();
     if (input.isEmpty) return;
+    _addSearchHistory(input);
     FocusScope.of(context).unfocus();
 
     if (_looksLikeUrl(input)) {
@@ -89,6 +94,70 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     );
     if (!mounted) return;
     setState(() => _bookmarks = AppConfig.instance.browserBookmarks);
+  }
+
+  /// 追加一条搜索/地址栏历史（去重后置于最前，超出上限自动截断）
+  void _addSearchHistory(String input) {
+    final list = AppConfig.instance.browserSearchHistory.toList();
+    list.removeWhere((e) => e == input);
+    list.insert(0, input);
+    AppConfig.instance.browserSearchHistory = list;
+    if (mounted) setState(() => _searchHistory = list);
+  }
+
+  /// 清空搜索历史
+  Future<void> _clearSearchHistory() async {
+    AppConfig.instance.browserSearchHistory = const [];
+    if (mounted) setState(() => _searchHistory = []);
+  }
+
+  /// 显示搜索历史对话框（可点击填充地址栏，并可一键清空）
+  Future<void> _showSearchHistory() async {
+    // 用内存中的 _searchHistory：initState 载入、增删时同步更新
+    final history = _searchHistory;
+    if (!mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('history'.getString(dialogContext)),
+        content: history.isEmpty
+            ? const SizedBox.shrink()
+            : SizedBox(
+                width: double.maxFinite,
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: history.length,
+                  itemBuilder: (itemContext, index) => ListTile(
+                    title: Text(
+                      history[index],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onTap: () {
+                      Navigator.pop(dialogContext);
+                      _searchController.text = history[index];
+                      if (mounted) setState(() {});
+                      _go();
+                    },
+                  ),
+                ),
+              ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await _clearSearchHistory();
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+            },
+            child: Text('clear'.getString(dialogContext)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text('close'.getString(dialogContext)),
+          ),
+        ],
+      ),
+    );
   }
 
   /// 清除输入并关闭键盘
@@ -322,6 +391,12 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
               keyboardType: TextInputType.url,
               onSubmitted: (_) => _go(),
             ),
+          ),
+          // 历史记录入口：查看/复用历史输入，并可在弹窗内一键清空
+          IconButton(
+            icon: const Icon(Icons.history),
+            tooltip: 'history'.getString(context),
+            onPressed: _showSearchHistory,
           ),
           const SizedBox(width: 4),
           IconButton(

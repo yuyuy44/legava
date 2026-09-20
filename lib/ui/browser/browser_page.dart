@@ -152,6 +152,94 @@ class _BrowserPageState extends State<BrowserPage> {
     }
   }
 
+  /// 前进（仅前进 WebView 历史，不退出页面）
+  Future<void> _goForward() async {
+    final controller = _controller;
+    if (controller == null) return;
+    if (await controller.canGoForward()) {
+      await controller.goForward();
+    }
+  }
+
+  /// 左下角导航按钮组：后退 / 前进 / 历史记录
+  Widget _buildNavButtonBar(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      elevation: 4,
+      borderRadius: BorderRadius.circular(24),
+      color: theme.colorScheme.surfaceContainerHighest,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: AppI18n.t('prev_page'),
+            onPressed: _goBack,
+          ),
+          IconButton(
+            icon: const Icon(Icons.arrow_forward),
+            tooltip: AppI18n.t('next_page'),
+            onPressed: _goForward,
+          ),
+          IconButton(
+            icon: const Icon(Icons.history),
+            tooltip: AppI18n.t('history'),
+            onPressed: () => _showHistory(context),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 显示浏览历史，点击可跳转到对应条目
+  Future<void> _showHistory(BuildContext context) async {
+    final controller = _controller;
+    if (controller == null) return;
+
+    final history = await controller.getCopyBackForwardList();
+    final items = history?.list ?? [];
+    if (!context.mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(AppI18n.t('history')),
+        content: items.isEmpty
+            ? const SizedBox.shrink()
+            : SizedBox(
+                width: double.maxFinite,
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: items.length,
+                  itemBuilder: (itemContext, index) {
+                    final item = items[index];
+                    final title = (item.title?.isNotEmpty ?? false)
+                        ? item.title!
+                        : (item.url?.toString() ?? '');
+                    return ListTile(
+                      title: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () {
+                        Navigator.pop(dialogContext);
+                        controller.goTo(historyItem: item);
+                      },
+                    );
+                  },
+                ),
+              ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(AppI18n.t('close')),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -180,14 +268,13 @@ class _BrowserPageState extends State<BrowserPage> {
               ),
           ],
         ),
-        // 「返回上一页」统一由 leading 承担。
-        // 原先在 actions 里另放了一个 arrow_back，与 AppBar 默认返回箭头
-        // 重复，界面上出现两个「←」；现在只保留这一个，行为是回退
-        // WebView 历史（不是退出页面）。
+        // 左上角固定为「关闭」（直接退出页面，不回退历史）。
+        // 页面内的后退/前进/历史统一放在左下角按钮组，与 RSS 阅读页一致，
+        // 避免 AppBar 上出现多个方向图标造成歧义。
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          tooltip: AppI18n.t('prev_page'),
-          onPressed: _goBack,
+          icon: const Icon(Icons.close),
+          tooltip: AppI18n.t('close'),
+          onPressed: () => Navigator.of(context).pop(),
         ),
         actions: [
           // 收藏（仅影响浏览器功能区的收藏）
@@ -313,6 +400,13 @@ class _BrowserPageState extends State<BrowserPage> {
                 _errorMessage = error.description;
               });
             },
+          ),
+          // 左下角导航按钮组：后退 / 前进 / 历史记录
+          // 关闭按钮在左上角（AppBar leading），与 RSS 阅读页保持一致。
+          Positioned(
+            left: 12,
+            bottom: 12,
+            child: _buildNavButtonBar(context),
           ),
           if (_isLoading)
             const Positioned(

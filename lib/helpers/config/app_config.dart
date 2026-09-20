@@ -1583,6 +1583,33 @@ class AppConfig {
     return kSearchEngines[browserSearchEngine] ?? kSearchEngines['baidu']!;
   }
 
+  /// 浏览器搜索/地址栏历史
+  ///
+  /// 按「最近在前」保存用户输入过的网址或关键词，最多
+  /// [kMaxBrowserSearchHistory] 条。由用户在浏览器页点击「清除历史」清空。
+  List<String> get browserSearchHistory {
+    final raw = prefs.getString('browserSearchHistory');
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final list = jsonDecode(raw);
+      if (list is! List) return const [];
+      return list
+          .map((e) => e.toString())
+          .where((e) => e.trim().isNotEmpty)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  set browserSearchHistory(List<String> value) => prefs.setString(
+        'browserSearchHistory',
+        jsonEncode(value.take(kMaxBrowserSearchHistory).toList()),
+      );
+
+  /// 搜索历史保留条数上限
+  static const int kMaxBrowserSearchHistory = 30;
+
   /// 网址收藏
   ///
   /// 元素形如 {'name': ..., 'url': ...}。**无默认收藏**，未设置时为空列表；

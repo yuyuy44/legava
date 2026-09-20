@@ -102,6 +102,15 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
                 // 对齐原项目 RssSortActivity.kt:48:
                 //   binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
                 indicatorColor: Color(ThemeConfig.getAccentColor()),
+                // 原先未指定 labelColor，文字色取主题默认值，在部分主题下
+                // 与 AppBar 背景接近、几乎融为一体。这里显式使用 AppBar 的
+                // 前景色（与标题一致、必定可读），未选中项用透明度区分。
+                labelColor:
+                    Theme.of(context).appBarTheme.foregroundColor ?? Colors.white,
+                unselectedLabelColor: (Theme.of(context).appBarTheme
+                            .foregroundColor ??
+                        Colors.white)
+                    .withValues(alpha: 0.7),
                 tabs: _sortList.map((pair) => Tab(text: pair.first)).toList(),
               )
             : null,
