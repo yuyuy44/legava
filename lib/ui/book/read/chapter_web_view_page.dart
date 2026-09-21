@@ -13,6 +13,7 @@ import 'package:legava/constants/app_log.dart';
 import 'package:legava/helpers/http/cookie_store.dart';
 import 'package:legava/utils/network_utils.dart';
 import 'package:legava/utils/app_toast.dart';
+import 'package:legava/models/download.dart';
 import 'package:legava/ui/association/on_line_import_activity.dart';
 import 'package:legava/helpers/webview_env.dart';
 
@@ -256,6 +257,9 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
               allowsInlineMediaPlayback: true,
               iframeAllow: "camera; microphone",
               iframeAllowFullscreen: true,
+              // 必须开启并配合 onDownloadStartRequest：否则点击网页中的下载
+              // 链接时 WebView 会当作普通导航加载，显示「无法访问此页面」。
+              useOnDownloadStart: true,
             ),
             onWebViewCreated: (controller) {
               _controller = controller;
@@ -286,6 +290,36 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
               _progressNotifier.value = progress / 100;
               // 加载完成后刷新「后退/前进」可用性，使按钮正确启用或置灰
               if (progress >= 100) _updateNavState();
+            },
+            // 下载网页中的资源（对应原项目 setDownloadListener）
+            onDownloadStartRequest: (controller, request) async {
+              final downloadUrl = request.url.toString();
+              if (!mounted) return;
+              final fileName =
+                  Uri.tryParse(downloadUrl)?.pathSegments.lastOrNull ??
+                  downloadUrl;
+              AppToast.showActionContext(
+                context,
+                message: fileName,
+                actionLabel: 'action_download'.getString(context),
+                duration: const Duration(seconds: 10),
+                bottomMargin: 56,
+                onAction: () {
+                  Download().start(
+                    url: downloadUrl,
+                    fileName: fileName,
+                    onProgress: (progress) {
+                      AppLog().put('章节页: 下载进度 $progress%');
+                    },
+                    onComplete: (path) {
+                      AppLog().put('章节页: 下载完成 $path');
+                    },
+                    onError: (error) {
+                      AppLog().put('章节页: 下载失败 $error');
+                    },
+                  );
+                },
+              );
             },
             onReceivedError: (controller, request, error) {
               debugPrint('ChapterWebViewPage - 加载错误: ${error.description}');
