@@ -15,6 +15,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/webview_env.dart';
 import 'package:legava/utils/app_toast.dart';
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/models/download.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/ui/association/on_line_import_activity.dart';
 
@@ -335,7 +337,41 @@ class _BrowserPageState extends State<BrowserPage> {
               // 只设开关而缺回调会导致导航被吞、最终退回 about:blank。
               useShouldOverrideUrlLoading: true,
               mediaPlaybackRequiresUserGesture: false,
+              // 必须开启并配合 onDownloadStartRequest：否则点击网页中的下载
+              // 链接时，WebView 会把它当作普通导航去加载，最终显示
+              // 「无法访问此页面」而不是触发下载。
+              useOnDownloadStart: true,
             ),
+            // 下载网页中的资源（对应原项目 setDownloadListener）
+            onDownloadStartRequest: (controller, request) async {
+              final downloadUrl = request.url.toString();
+              if (!mounted) return;
+              final fileName =
+                  Uri.tryParse(downloadUrl)?.pathSegments.lastOrNull ??
+                  downloadUrl;
+              AppToast.showActionContext(
+                context,
+                message: fileName,
+                actionLabel: 'action_download'.getString(context),
+                duration: const Duration(seconds: 10),
+                bottomMargin: 56,
+                onAction: () {
+                  Download().start(
+                    url: downloadUrl,
+                    fileName: fileName,
+                    onProgress: (progress) {
+                      AppLog().put('浏览器: 下载进度 $progress%');
+                    },
+                    onComplete: (path) {
+                      AppLog().put('浏览器: 下载完成 $path');
+                    },
+                    onError: (error) {
+                      AppLog().put('浏览器: 下载失败 $error');
+                    },
+                  );
+                },
+              );
+            },
             // 拦截非 http/https 协议（如 weixin://、alipay://、market:// 等
             // 可跳转其他 App 的链接）。
             //
