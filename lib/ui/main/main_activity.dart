@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -180,9 +181,19 @@ class _MainActivityState extends ConsumerState<MainActivity>
   }
 
   /// 停止剪贴板轮询定时器
+  ///
+  /// **桌面端不停止**。Windows/macOS 上切走窗口通常只触发 inactive，而切回时
+  /// 又经常不触发 resumed——一旦在这里停止，定时器可能再也无法恢复，表现为
+  /// 「复制后不弹窗，必须点击一下窗口才弹」。桌面端后台读取剪贴板会抛
+  /// OpenClipboard 瞬态错误，由 _checkClipboardForImport 的 try/catch 兜住，
+  /// 不影响运行。
+  ///
+  /// 移动端仍停止以省电。
   void _stopClipboardTimer() {
-    _clipboardCheckTimer?.cancel();
-    _clipboardCheckTimer = null;
+    if (Platform.isAndroid || Platform.isIOS) {
+      _clipboardCheckTimer?.cancel();
+      _clipboardCheckTimer = null;
+    }
   }
 
   /// 检查剪贴板是否包含可导入的链接（Flutter 新增功能，原项目无此功能）
