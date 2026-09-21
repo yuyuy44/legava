@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/helpers/http/cookie_store.dart';
 import 'package:legava/utils/network_utils.dart';
+import 'package:legava/utils/app_toast.dart';
 import 'package:legava/ui/association/on_line_import_activity.dart';
 import 'package:legava/helpers/webview_env.dart';
 

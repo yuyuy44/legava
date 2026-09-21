@@ -8,6 +8,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_toast.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -392,30 +393,28 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                 }
                 if (!mounted) return;
                 // 对应原项目 binding.llView.longSnackbar(fileName, getString(R.string.action_download)) { Download.start(...) }
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(fileName),
-                    duration: const Duration(seconds: 10),
-                    action: SnackBarAction(
-                      label: 'action_download'.getString(context),
-                      onPressed: () {
-                        // 对应原项目 Download.start(this, downloadUrl, fileName)
-                        Download().start(
-                          url: downloadUrl,
-                          fileName: fileName,
-                          onProgress: (progress) {
-                            AppLog().put('WebView: 下载进度 $progress%');
-                          },
-                          onComplete: (path) {
-                            AppLog().put('WebView: 下载完成 $path');
-                          },
-                          onError: (error) {
-                            AppLog().put('WebView: 下载失败 $error');
-                          },
-                        );
+                AppToast.showActionContext(
+                  context,
+                  message: fileName,
+                  actionLabel: 'action_download'.getString(context),
+                  duration: const Duration(seconds: 10),
+                  bottomMargin: 56,
+                  onAction: () {
+                    // 对应原项目 Download.start(this, downloadUrl, fileName)
+                    Download().start(
+                      url: downloadUrl,
+                      fileName: fileName,
+                      onProgress: (progress) {
+                        AppLog().put('WebView: 下载进度 $progress%');
                       },
-                    ),
-                  ),
+                      onComplete: (path) {
+                        AppLog().put('WebView: 下载完成 $path');
+                      },
+                      onError: (error) {
+                        AppLog().put('WebView: 下载失败 $error');
+                      },
+                    );
+                  },
                 );
               },
               // 对应原项目 onReceivedSslError handler?.proceed() Line 334-341
@@ -488,7 +487,11 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       final directory = await getDownloadsDirectory();
       if (directory == null) {
         if (!mounted) return;
-        messenger.showSnackBar(SnackBar(content: Text(AppI18n.t('no_download_dir'))));
+        AppToast.showMessenger(
+          messenger,
+          AppI18n.t('no_download_dir'),
+          bottomMargin: 56,
+        );
         return;
       }
 
@@ -508,9 +511,11 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
     } catch (e) {
       AppLog().put('保存图片失败: $e');
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      AppToast.show(
         context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('save_image_failed_format', [e]))));
+        AppI18n.tFormat('save_image_failed_format', [e]),
+        bottomMargin: 56,
+      );
     }
   }
 
@@ -537,9 +542,11 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
     } catch (e) {
       AppLog().put('选择文件夹保存图片失败: $e');
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      AppToast.show(
         context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('select_folder_save_image_failed_format', [e]))));
+        AppI18n.tFormat('select_folder_save_image_failed_format', [e]),
+        bottomMargin: 56,
+      );
     }
   }
 
@@ -664,9 +671,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       return;
     }
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('no_prev_page'.getString(context))),
-      );
+      AppToast.show(context, 'no_prev_page'.getString(context), bottomMargin: 56);
     }
   }
 
@@ -698,31 +703,31 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
   /// 原项目逻辑: binding.root.longSnackbar(R.string.jump_to_another_app, R.string.confirm) { openUrl(url) }
   /// Flutter 中使用 SnackBar 实现长按提示，用户点击"确认"后用外部浏览器打开
   void _showJumpConfirmSnackBar(String url) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(AppI18n.t('jump_to_other_app')),
-        duration: const Duration(seconds: 10),
-        action: SnackBarAction(
-          label: 'confirm'.getString(context),
-          onPressed: () async {
-            // 对应原项目 openUrl(url)
-            try {
-              final uri = Uri.parse(url);
-              if (await canLaunchUrl(uri)) {
-                await launchUrl(uri, mode: LaunchMode.externalApplication);
-              } else {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(AppI18n.tFormat('cannot_open_link_format', [url]))),
-                  );
-                }
-              }
-            } catch (e) {
-              AppLog().put('WebView: 打开外部链接失败: $e');
+    AppToast.showActionContext(
+      context,
+      message: AppI18n.t('jump_to_other_app'),
+      actionLabel: 'confirm'.getString(context),
+      duration: const Duration(seconds: 10),
+      bottomMargin: 56,
+      onAction: () async {
+        // 对应原项目 openUrl(url)
+        try {
+          final uri = Uri.parse(url);
+          if (await canLaunchUrl(uri)) {
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+          } else {
+            if (mounted) {
+              AppToast.show(
+                context,
+                AppI18n.tFormat('cannot_open_link_format', [url]),
+                bottomMargin: 56,
+              );
             }
-          },
-        ),
-      ),
+          }
+        } catch (e) {
+          AppLog().put('WebView: 打开外部链接失败: $e');
+        }
+      },
     );
   }
 
@@ -738,16 +743,20 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
             await launchUrl(uri, mode: LaunchMode.externalApplication);
           } else {
             if (mounted) {
-              ScaffoldMessenger.of(
+              AppToast.show(
                 context,
-              ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('cannot_open_url_format', [url]))));
+                AppI18n.tFormat('cannot_open_url_format', [url]),
+                bottomMargin: 56,
+              );
             }
           }
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(
+            AppToast.show(
               context,
-            ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('open_browser_failed_format', [e]))));
+              AppI18n.tFormat('open_browser_failed_format', [e]),
+              bottomMargin: 56,
+            );
           }
         }
         break;
@@ -757,9 +766,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
         final url = _currentUrl.isNotEmpty ? _currentUrl : widget.url;
         await Clipboard.setData(ClipboardData(text: url));
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.t('url_copied'))));
+          AppToast.show(context, AppI18n.t('url_copied'), bottomMargin: 56);
         }
         break;
 
@@ -777,16 +784,20 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
             enable: false,
           );
           if (mounted) {
-            ScaffoldMessenger.of(
+            AppToast.show(
               context,
-            ).showSnackBar(SnackBar(content: Text(AppI18n.t('source_disabled'))));
+              AppI18n.t('source_disabled'),
+              bottomMargin: 56,
+            );
             Navigator.of(context).pop();
           }
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(
+            AppToast.show(
               context,
-            ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('disable_source_failed_format', [e]))));
+              AppI18n.tFormat('disable_source_failed_format', [e]),
+              bottomMargin: 56,
+            );
           }
         }
         break;
@@ -815,16 +826,20 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
           try {
             await SourceHelp.deleteSource(widget.sourceKey, 0);
             if (mounted) {
-              ScaffoldMessenger.of(
+              AppToast.show(
                 context,
-              ).showSnackBar(SnackBar(content: Text(AppI18n.t('source_deleted'))));
+                AppI18n.t('source_deleted'),
+                bottomMargin: 56,
+              );
               Navigator.of(context).pop();
             }
           } catch (e) {
             if (mounted) {
-              ScaffoldMessenger.of(
+              AppToast.show(
                 context,
-              ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('delete_source_failed_format', [e]))));
+                AppI18n.tFormat('delete_source_failed_format', [e]),
+                bottomMargin: 56,
+              );
             }
           }
         }
@@ -941,9 +956,11 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
     } catch (e) {
       AppLog().put('WebView: 自动保存验证结果失败: $e');
       if (mounted) {
-        ScaffoldMessenger.of(
+        AppToast.show(
           context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('auto_save_failed_format', [e]))));
+          AppI18n.tFormat('auto_save_failed_format', [e]),
+          bottomMargin: 56,
+        );
       }
     }
   }
