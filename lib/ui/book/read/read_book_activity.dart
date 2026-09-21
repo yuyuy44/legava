@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/app_const.dart';
 import 'package:legava/constants/book_type.dart';
 import 'package:legava/constants/app_log.dart';
+import 'package:legava/helpers/download_path_helper.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book.dart';
@@ -68,7 +69,6 @@ import 'package:legava/utils/a_cache.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/debounce.dart';
 import 'package:legava/utils/network_utils.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -1999,15 +1999,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     try {
       String? saveDir = dirPath;
       if (saveDir == null || saveDir.isEmpty) {
-        final directory = await getDownloadsDirectory();
-        if (directory == null) {
-          if (!mounted) return;
-          messenger.showSnackBar(
-            SnackBar(content: Text(AppI18n.t('cannot_get_download_dir'))),
-          );
-          return;
-        }
-        saveDir = directory.path;
+        saveDir = (await DownloadPathHelper.getDownloadDir()).path;
       }
 
       final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';

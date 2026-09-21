@@ -11,6 +11,8 @@ import 'package:legava/constants/event_bus.dart';
 import 'package:legava/constants/prefer_key.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/direct_link_upload.dart';
+import 'package:legava/helpers/download_path_helper.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:legava/services/web_service.dart';
 import 'package:legava/ui/config/config_view_model.dart';
 import 'package:legava/ui/localization_config.dart';
@@ -177,6 +179,21 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           subtitle: Text('book_tree_uri_s'.getString(context)),
           trailing: const Icon(Icons.folder),
           onTap: () => _showBookTreeUriDialog(),
+        ),
+
+        // 下载保存目录（Flutter 新增：原项目固定用系统下载目录）
+        ListTile(
+          title: Text('download_path_title'.getString(context)),
+          subtitle: FutureBuilder<String>(
+            future: _downloadPathDisplay(),
+            builder: (context, snapshot) => Text(
+              snapshot.data ?? 'download_path_default'.getString(context),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          trailing: const Icon(Icons.folder),
+          onTap: () => _showDownloadPathDialog(),
         ),
 
         // 书源编辑最大行数（对应原项目 XML Line 82-84）
@@ -828,6 +845,63 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
   /// 供分片文件在回调中触发重建（避免在 part 中直接调用受保护的 setState）
   void _requestRebuild() {
+    if (mounted) setState(() {});
+  }
+
+  /// 设置项中显示的下载目录：用户自定义则用自定义值，否则显示默认位置
+  Future<String> _downloadPathDisplay() async {
+    final custom = AppConfig.instance.downloadPath;
+    if (custom != null && custom.trim().isNotEmpty) return custom.trim();
+    return DownloadPathHelper.defaultDownloadPath();
+  }
+
+  /// 选择下载保存目录
+  Future<void> _showDownloadPathDialog() async {
+    final current = await _downloadPathDisplay();
+
+    if (!mounted) return;
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('download_path_title'.getString(dialogContext)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('download_path_summary'.getString(dialogContext)),
+            const SizedBox(height: 8),
+            Text(
+              current,
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          // 恢复默认：清除自定义值，回到 exe 目录下 download / 系统下载目录
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, ''),
+            child: Text('restore_default'.getString(dialogContext)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text('cancel'.getString(dialogContext)),
+          ),
+          TextButton(
+            onPressed: () async {
+              final path = await getDirectoryPath();
+              if (dialogContext.mounted) Navigator.pop(dialogContext, path);
+            },
+            child: Text('select_folder_to_save'.getString(dialogContext)),
+          ),
+        ],
+      ),
+    );
+
+    if (selected == null) return;
+    AppConfig.instance.downloadPath = selected.isEmpty ? null : selected;
     if (mounted) setState(() {});
   }
 }

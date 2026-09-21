@@ -1610,6 +1610,24 @@ class AppConfig {
   /// 搜索历史保留条数上限
   static const int kMaxBrowserSearchHistory = 30;
 
+  /// 下载保存目录
+  ///
+  /// 为 null / 空时使用默认位置：
+  /// - 桌面端（Windows/macOS）：可执行文件所在目录下的 `download` 子目录
+  ///   （与其它数据一样随程序走，保持便携化）
+  /// - 移动端：系统下载目录
+  ///
+  /// 用户可在「其他设置」中自定义；自定义路径不存在时会自动创建。
+  String? get downloadPath => prefs.getString('downloadPath');
+
+  set downloadPath(String? value) {
+    if (value == null || value.isEmpty) {
+      prefs.remove('downloadPath');
+    } else {
+      prefs.setString('downloadPath', value);
+    }
+  }
+
   /// 网址收藏
   ///
   /// 元素形如 {'name': ..., 'url': ...}。**无默认收藏**，未设置时为空列表；

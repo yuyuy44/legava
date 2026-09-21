@@ -9,11 +9,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/app_toast.dart';
+import 'package:legava/helpers/download_path_helper.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:file_selector/file_selector.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/http/cookie_store.dart';
@@ -483,17 +483,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
   /// 保存图片到下载目录（对应原项目 saveImage Line 67-84）
   Future<void> _saveImage(String webPic) async {
     try {
-      final messenger = ScaffoldMessenger.of(context);
-      final directory = await getDownloadsDirectory();
-      if (directory == null) {
-        if (!mounted) return;
-        AppToast.showMessenger(
-          messenger,
-          AppI18n.t('no_download_dir'),
-          bottomMargin: 56,
-        );
-        return;
-      }
+      final directory = await DownloadPathHelper.getDownloadDir();
 
       // 对应原项目 viewModel.saveImage(webPic)
       await _viewModel.saveImage(

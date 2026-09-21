@@ -7,9 +7,9 @@ import 'dart:async';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
 import '../helpers/http/http_helper.dart';
 import '../utils/app_i18n.dart';
+import '../helpers/download_path_helper.dart';
 
 /// 下载进度事件（用于Stream）
 class DownloadProgressEvent {
@@ -229,11 +229,8 @@ class DownloadService {
       // 确定文件名
       final taskFileName = fileName.isNotEmpty ? fileName : path.basename(url);
 
-      // 获取下载目录（对应原项目 Environment.DIRECTORY_DOWNLOADS）
-      final downloadsDir = await getDownloadsDirectory();
-      if (downloadsDir == null) {
-        throw Exception('无法获取下载目录');
-      }
+      // 获取下载目录（用户可配置，桌面端默认 exe 目录下的 download）
+      final downloadsDir = await DownloadPathHelper.getDownloadDir();
 
       final savePath = path.join(downloadsDir.path, taskFileName);
 

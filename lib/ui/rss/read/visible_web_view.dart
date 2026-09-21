@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/helpers/http/cookie_store.dart';
@@ -19,6 +18,7 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/network_utils.dart';
 import 'package:legava/ui/association/on_line_import_activity.dart';
 import 'package:legava/helpers/webview_env.dart';
+import 'package:legava/helpers/download_path_helper.dart';
 
 /// 可见的 WebView 组件
 class VisibleWebView extends StatefulWidget {
@@ -214,12 +214,8 @@ class _VisibleWebViewState extends State<VisibleWebView> {
   Future<void> _saveImage(String webPic) async {
     try {
       final messenger = ScaffoldMessenger.of(context);
-      final directory = await getDownloadsDirectory();
-      if (directory == null) {
-        if (!mounted) return;
-        messenger.showSnackBar(SnackBar(content: Text('cannot_get_download_dir'.getString(context))));
-        return;
-      }
+      final directory = await DownloadPathHelper.getDownloadDir();
+      if (!mounted) return;
 
       final fileName =
           '${DateTime.now().millisecondsSinceEpoch}.jpg';

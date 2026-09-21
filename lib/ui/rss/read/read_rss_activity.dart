@@ -26,11 +26,11 @@ import 'package:legava/ui/rss/read/read_rss_view_model.dart';
 import 'package:legava/ui/rss/read/visible_web_view.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/network_utils.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/helpers/webview_env.dart';
 import 'package:legava/utils/app_toast.dart';
+import 'package:legava/helpers/download_path_helper.dart';
 /// RSS 阅读主页面
 class ReadRssActivity extends ConsumerStatefulWidget {
   final String origin;
@@ -555,16 +555,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   Future<void> _saveImage(String webPic) async {
     try {
       final messenger = ScaffoldMessenger.of(context);
-      final directory = await getDownloadsDirectory();
-      if (directory == null) {
-        if (!mounted) return;
-        AppToast.showMessenger(
-          messenger,
-          'cannot_get_download_dir'.getString(context),
-          bottomMargin: 56,
-        );
-        return;
-      }
+      final directory = await DownloadPathHelper.getDownloadDir();
 
       final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
       final filePath = '${directory.path}${Platform.pathSeparator}$fileName';
@@ -657,17 +648,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     // 提前捕获本地化字符串，避免 async 后使用 BuildContext
     final selectFolderLabel = 'select_folder_to_save'.getString(context);
     try {
-      // 使用下载目录作为默认保存位置
-      final directory = await getDownloadsDirectory();
-      if (directory == null) {
-        if (!mounted) return;
-        AppToast.show(
-          context,
-          'cannot_get_download_dir'.getString(context),
-          bottomMargin: 56,
-        );
-        return;
-      }
+      // 实际保存位置由 _saveImage 统一走 DownloadPathHelper 解析
       await _saveImage(webPic);
     } catch (e) {
       AppLog().put('$selectFolderLabel: $e');
