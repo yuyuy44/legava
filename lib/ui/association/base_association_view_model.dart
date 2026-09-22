@@ -6,13 +6,15 @@
 library;
 
 import 'dart:io';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
 import '../../utils/json_extensions.dart'; // JsonExtensions
 
 /// 基础关联 Notifier
-abstract class BaseAssociationViewModel<T> extends StateNotifier<T> {
-  BaseAssociationViewModel(super.state);
+///
+/// 原为 `abstract class BaseAssociationViewModel<T> extends StateNotifier<T>`。
+/// 注解式 Notifier 要求被标注的类 `extends _$Xxx`（单继承），无法再继承泛型基类，
+/// 因此改为 mixin 由具体子类 `with` 混入。本基类不读写 `state`，故无需约束 `on`。
+mixin BaseAssociationViewModel {
 
   /// 导入 JSON 文件
   ///

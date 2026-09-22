@@ -96,7 +96,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       // setQuery(key, true) → 填充搜索框并立即搜索
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          _performSearch(widget.query!.trim());
+          unawaited(_performSearch(widget.query!.trim()));
         }
       });
     }
@@ -136,7 +136,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       return;
     }
     if (!_isSearching && _searchController.text.trim().isNotEmpty && _hasMore) {
-      _performSearch('');
+      unawaited(_performSearch(''));
     }
   }
 
@@ -145,7 +145,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   /// 监听书架变化，当书架变化时局部刷新已显示搜索结果的 "isInBookshelf" 标记。
   /// 原项目通过 flowAll().mapLatest 监听书架变化，Flutter 使用 Stream.listen 实现。
   void _subscribeBookshelfKeys() {
-    _bookshelfKeysSubscription?.cancel();
+    unawaited(_bookshelfKeysSubscription?.cancel());
     _bookshelfKeysSubscription = appDb.bookDao
         .flowAll()
         .map((books) {
@@ -182,8 +182,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   /// 统一更新搜索历史和书架搜索结果（对应原项目 upHistory Line 374-390）
   void upHistory(String? key) {
     // 取消之前的订阅
-    _historySubscription?.cancel();
-    _bookshelfSubscription?.cancel();
+    unawaited(_historySubscription?.cancel());
+    unawaited(_bookshelfSubscription?.cancel());
     _historySubscription = null;
     _bookshelfSubscription = null;
 
@@ -243,7 +243,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       //   viewModel.searchKey = ""
       //   viewModel.search(searchKey)
       // 在搜索开始前保存，避免搜索过程中页面关闭导致历史丢失）
-      _saveSearchHistory(searchKey);
+      unawaited(_saveSearchHistory(searchKey));
 
       setState(() {
         _isSearching = true;
@@ -335,7 +335,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                 setState(() {
                   _isSearching = true;
                 });
-                _performSearch(searchKey);
+                unawaited(_performSearch(searchKey));
               },
             );
           } else {
@@ -348,7 +348,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                 setState(() {
                   _isSearching = true;
                 });
-                _performSearch(searchKey);
+                unawaited(_performSearch(searchKey));
               },
             );
           }
@@ -463,13 +463,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
 
     if (currentQuery == key) {
       // 当前搜索框文字与关键字相同，直接搜索
-      _performSearch(key);
+      unawaited(_performSearch(key));
     } else {
       // 检查书架中是否有同名书籍
       final books = await appDb.bookDao.findByName([key]);
       if (books.isEmpty) {
         // 书架无同名，直接搜索
-        _performSearch(key);
+        unawaited(_performSearch(key));
       } else {
         // 书架有同名，仅填充不搜索
         setState(() {
@@ -535,7 +535,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
           IconButton(
             icon: const Icon(Icons.search),
             onPressed: () {
-              _performSearch(_searchController.text);
+              unawaited(_performSearch(_searchController.text));
             },
           ),
           // 菜单（对应原项目 book_search.xml 菜单项 + onMenuOpened 动态分组）
@@ -613,7 +613,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                   });
                 } else if (_hasMore) {
                   // 搜索完成后继续下一页（对应原项目 viewModel.search("")）
-                  _performSearch('');
+                  unawaited(_performSearch(''));
                 }
               },
               // 对应原项目 activity_book_search.xml: fabSize=mini, backgroundTintList=accentColor
@@ -632,7 +632,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
         // 对应原项目 setQuery(it, true)：切换精确搜索后自动重新搜索
         final query = _searchController.text.trim();
         if (query.isNotEmpty) {
-          _performSearch(query);
+          unawaited(_performSearch(query));
         }
         setState(() {});
         break;
@@ -652,10 +652,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
         break;
       case 'log':
         // 日志（对应原项目 menu_log -> AppLogDialog）
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (context) => const AppLogDialog(),
-        );
+        ));
         break;
       default:
         // 动态分组菜单项处理（对应原项目 onCompatOptionsItemSelected else 分支）
@@ -732,7 +732,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
 
   /// 显示搜索范围对话框（对应原项目 alertSearchScope）
   void _showSearchScopeDialog() {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => SearchScopeDialog(
         currentScope: _searchScope,
@@ -742,7 +742,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
           });
         },
       ),
-    );
+    ));
   }
 
   Widget _buildHistoryView() {
@@ -805,12 +805,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
             return InkWell(
               onLongPress: () {
                 // 长按删除单条历史（对应原项目 HistoryKeyAdapter.onLongClick -> deleteHistory）
-                _deleteHistory(keyword);
+                unawaited(_deleteHistory(keyword));
               },
               child: ActionChip(
                 label: Text(keyword),
                 onPressed: () {
-                  _searchHistoryClick(keyword);
+                  unawaited(_searchHistoryClick(keyword));
                 },
               ),
             );
@@ -1114,10 +1114,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     _searchController.dispose();
     _searchFocusNode.dispose();
     _scrollController.dispose();
-    _historySubscription?.cancel();
-    _bookshelfSubscription?.cancel();
-    _bookshelfKeysSubscription?.cancel();
-    _groupsSubscription?.cancel();
+    unawaited(_historySubscription?.cancel());
+    unawaited(_bookshelfSubscription?.cancel());
+    unawaited(_bookshelfKeysSubscription?.cancel());
+    unawaited(_groupsSubscription?.cancel());
     super.dispose();
   }
 }

@@ -1,4 +1,3 @@
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/constants/book_type.dart';
 import 'package:legava/constants/event_bus.dart' as event_bus;
@@ -9,6 +8,8 @@ import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/models/web_book/web_book.dart';
 import 'package:legava/models/audio_play.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'audio_play_view_model.g.dart';
 
 /// 音频播放状态
 class AudioPlayActivityState {
@@ -49,11 +50,14 @@ class AudioPlayActivityState {
 }
 
 /// 音频播放 Notifier（对应原项目 AudioPlayViewModel）
-class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
+@Riverpod(keepAlive: true)
+class AudioPlayViewModel extends _$AudioPlayViewModel {
   final _bookDao = appDb.bookDao;
   final _bookChapterDao = appDb.bookChapterDao;
 
-  AudioPlayViewModel() : super(const AudioPlayActivityState());
+  @override
+
+  AudioPlayActivityState build() => const AudioPlayActivityState();
 
   /// 初始化数据（对应原项目 initData）
   Future<void> initData(String bookUrl, {bool inBookshelf = true}) async {
@@ -243,7 +247,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
       final simulatedSize = book.getReadSimulating()
           ? book.simulatedTotalChapterNum()
           : cList.length;
-      audioNotifier.state = audioNotifier.state.copyWith(
+      audioNotifier.updateChapterSize(
         chapterSize: cList.length,
         simulatedChapterSize: simulatedSize,
       );
@@ -255,8 +259,4 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
   }
 }
 
-/// Provider
-final audioPlayViewModelProvider =
-    StateNotifierProvider<AudioPlayViewModel, AudioPlayActivityState>(
-      (ref) => AudioPlayViewModel(),
-    );
+

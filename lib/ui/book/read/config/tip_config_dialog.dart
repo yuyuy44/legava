@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/constants/event_bus.dart';
@@ -714,7 +715,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
     );
     Color selectedColor = initialColor;
 
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
@@ -806,7 +807,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
           ],
         ),
       ),
-    );
+    ));
   }
 
   /// 解析颜色字符串
@@ -907,7 +908,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
     int currentValue,
     ValueChanged<int> onChanged,
   ) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (ctx) {
         return AlertDialog(
@@ -942,7 +943,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
           ),
         );
       },
-    );
+    ));
   }
 
   /// 获取颜色标签
@@ -957,7 +958,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
 
   /// 保存配置（对应原项目保存配置逻辑）
   void _saveConfig() {
-    ReadBookConfig.saveConfigList();
+    unawaited(ReadBookConfig.saveConfigList());
     postEvent(EventBus.upConfig, [2]);
   }
 }

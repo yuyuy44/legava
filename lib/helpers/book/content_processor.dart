@@ -466,13 +466,13 @@ class ContentProcessor {
   /// 异步更新替换规则（用于超时情况）
   void _updateReplaceRuleAsync(replace_rule.ReplaceRule rule) {
     // 异步执行，不阻塞当前流程
-    Future.microtask(() async {
+    unawaited(Future.microtask(() async {
       try {
         // 使用 appDb 全局变量（对齐原项目）
         await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
       } catch (e) {
         AppLog().put('更新替换规则失败', error: e);
       }
-    });
+    }));
   }
 }

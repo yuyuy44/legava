@@ -5,6 +5,7 @@
 /// 对应原项目: io.legado.app.ui.browser.WebViewActivity
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -91,7 +92,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
     }
     // 退出全屏模式，恢复系统 UI
     if (_isFullScreen) {
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     }
     _controller?.dispose();
     super.dispose();
@@ -336,7 +337,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                   _progress = progress / 100;
                 });
                 // 加载完成后刷新「后退/前进」可用性
-                if (progress >= 100) _updateNavState();
+                if (progress >= 100) unawaited(_updateNavState());
               },
               shouldOverrideUrlLoading: (controller, navigationAction) async {
                 final url = navigationAction.request.url;
@@ -401,7 +402,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                   bottomMargin: 56,
                   onAction: () {
                     // 对应原项目 Download.start(this, downloadUrl, fileName)
-                    Download().start(
+                    unawaited(Download().start(
                       url: downloadUrl,
                       fileName: fileName,
                       onProgress: (progress) {
@@ -413,7 +414,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                       onError: (error) {
                         AppLog().put('WebView: 下载失败 $error');
                       },
-                    );
+                    ));
                   },
                 );
               },
@@ -436,7 +437,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                         InAppWebViewHitTestResultType
                             .SRC_IMAGE_ANCHOR_TYPE) {
                   // 对应原项目 selector 弹出选择对话框
-                  showModalBottomSheet(
+                  unawaited(showModalBottomSheet(
                     context: context,
                     builder: (sheetContext) => SafeArea(
                       child: Column(
@@ -448,7 +449,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                             title: Text('save_image'.getString(context)),
                             onTap: () {
                               Navigator.pop(sheetContext);
-                              _saveImage(imgSrc);
+                              unawaited(_saveImage(imgSrc));
                             },
                           ),
                           // 对应原项目 SelectItem(getString(R.string.select_folder), "selectFolder")
@@ -457,13 +458,13 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                             title: Text('select_folder'.getString(context)),
                             onTap: () {
                               Navigator.pop(sheetContext);
-                              _selectFolderAndSave(imgSrc);
+                              unawaited(_selectFolderAndSave(imgSrc));
                             },
                           ),
                         ],
                       ),
                     ),
-                  );
+                  ));
                 }
               },
             ),
@@ -633,7 +634,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                       ),
                       onTap: () {
                         Navigator.pop(dialogContext);
-                        controller.goTo(historyItem: item);
+                        unawaited(controller.goTo(historyItem: item));
                       },
                     );
                   },
@@ -677,7 +678,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
     if (_controller != null) {
       final canGoBack = await _controller!.canGoBack();
       if (canGoBack) {
-        _controller!.goBack();
+        unawaited(_controller!.goBack());
         return;
       }
     }
@@ -860,10 +861,10 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
     // 对应原项目 toggleSystemBar(!isFullScreen)
     if (_isFullScreen) {
       // 全屏模式：隐藏系统状态栏和导航栏
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     } else {
       // 非全屏模式：恢复系统 UI
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     }
   }
 

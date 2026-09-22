@@ -1,6 +1,7 @@
 /// 词典规则编辑对话框 - 对应原 Android 项目的 DictRuleEditDialog.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
@@ -32,7 +33,7 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
   @override
   void initState() {
     super.initState();
-    _loadRule();
+    unawaited(_loadRule());
   }
 
   @override
@@ -121,7 +122,7 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
     final json = jsonEncode(rule.toJson());
 
     // 复制到剪贴板（对应原项目 context.sendToClip）
-    Clipboard.setData(ClipboardData(text: json));
+    unawaited(Clipboard.setData(ClipboardData(text: json)));
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

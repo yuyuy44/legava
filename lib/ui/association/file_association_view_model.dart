@@ -8,11 +8,13 @@
 library;
 
 import 'dart:io';
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:legava/utils/app_i18n.dart';
 import '../../data/entities/book.dart';
 import '../../models/local_book/local_book.dart';
 import 'base_association_view_model.dart';
+
+part 'file_association_view_model.g.dart';
 
 /// 文件关联状态
 class FileAssociationState {
@@ -65,9 +67,11 @@ class FileAssociationState {
 }
 
 /// 文件关联 ViewModel
-class FileAssociationViewModel
-    extends BaseAssociationViewModel<FileAssociationState> {
-  FileAssociationViewModel() : super(const FileAssociationState());
+@Riverpod(keepAlive: true)
+class FileAssociationViewModel extends _$FileAssociationViewModel
+    with BaseAssociationViewModel {
+  @override
+  FileAssociationState build() => const FileAssociationState();
 
   /// 导入成功回调（实现父类抽象方法）
   ///
@@ -194,9 +198,3 @@ class FileAssociationViewModel
     }
   }
 }
-
-/// Provider
-final fileAssociationProvider =
-    StateNotifierProvider<FileAssociationViewModel, FileAssociationState>(
-      (ref) => FileAssociationViewModel(),
-    );

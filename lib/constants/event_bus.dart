@@ -167,8 +167,8 @@ final Map<String, StreamController<dynamic>> _eventStreams = {};
 /// 发送事件（对应原项目 postEvent）
 ///
 /// [tag] 事件标签
-/// [event] 事件数据
-void postEvent(String tag, dynamic event) {
+/// [event] 事件数据，可省略（纯通知型事件无需载荷）
+void postEvent(String tag, [dynamic event]) {
   final controller = _eventStreams.putIfAbsent(
     tag,
     () => StreamController<dynamic>.broadcast(),
@@ -195,7 +195,7 @@ void Function() observeEvent(String tag, void Function(dynamic) onData) {
 
   // 返回取消订阅函数
   return () {
-    subscription.cancel();
+    unawaited(subscription.cancel());
   };
 }
 
@@ -212,7 +212,7 @@ StreamController<dynamic> getEventController(String tag) {
 /// 取消所有事件监听
 void disposeEventBus() {
   for (final controller in _eventStreams.values) {
-    controller.close();
+    unawaited(controller.close());
   }
   _eventStreams.clear();
 }

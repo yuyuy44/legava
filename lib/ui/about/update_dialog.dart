@@ -53,7 +53,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
 
   @override
   void dispose() {
-    _progressSub?.cancel();
+    unawaited(_progressSub?.cancel());
     super.dispose();
   }
 
@@ -165,7 +165,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
       if (!mounted) return;
       _showSnackBar('${AppI18n.t('download_error')}: $e');
     } finally {
-      _progressSub?.cancel();
+      unawaited(_progressSub?.cancel());
       _progressSub = null;
       if (mounted) {
         setState(() => _downloading = false);

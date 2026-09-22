@@ -9,6 +9,7 @@
 /// - 支持长按编辑分组
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -92,7 +93,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
   void initState() {
     super.initState();
     // 保存 BookshelfNotifier 引用，避免在 dispose 中使用 ref（Riverpod 规范）
-    _bookshelfNotifier = ref.read(bookshelfProvider.notifier);
+    _bookshelfNotifier = ref.read(bookshelfViewModelProvider.notifier);
     groupId = 0;
     books = widget.initialBooks ?? [];
 
@@ -107,16 +108,16 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
 
     // 首次加载书架数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(bookshelfProvider.notifier).loadBooks();
+      unawaited(ref.read(bookshelfViewModelProvider.notifier).loadBooks());
       // 启动数据库实时监听（对应原项目 BookDao.flowByGroup 的 Flowable 订阅）
-      ref.read(bookshelfProvider.notifier).startListening();
+      ref.read(bookshelfViewModelProvider.notifier).startListening();
     });
   }
 
   /// 设置事件监听器
   void _setupEventListeners() {
     _eventUnsubscribe = observeEvent(EventBus.upBookShelf, (data) {
-      ref.read(bookshelfProvider.notifier).loadBooks();
+      unawaited(ref.read(bookshelfViewModelProvider.notifier).loadBooks());
     });
     _eventUnsubscribes.add(
       observeEvent(EventBus.recreate, (_) {
@@ -146,12 +147,12 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     if (_tabController != null && !_tabController!.indexIsChanging) {
       // 保存选中位置（对应原项目 AppConfig.saveTabPosition = tab.position）
       final position = _tabController!.index;
-      AppConfig.instance.prefs.setInt('saveTabPosition', position);
+      unawaited(AppConfig.instance.prefs.setInt('saveTabPosition', position));
       // 更新 ViewModel 的 groupId，使分组自定义排序生效
       // （对应原项目 BooksFragment 中通过 group.getRealBookSort() 获取排序方式）
       if (position < _bookGroups.length) {
         final groupId = _bookGroups[position].groupId;
-        ref.read(bookshelfProvider.notifier).setGroupId(groupId);
+        ref.read(bookshelfViewModelProvider.notifier).setGroupId(groupId);
       }
     }
   }
@@ -190,7 +191,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
   @override
   Widget build(BuildContext context) {
     // 通过 ref.watch 监听书架数据变化
-    final bookshelfState = ref.watch(bookshelfProvider);
+    final bookshelfState = ref.watch(bookshelfViewModelProvider);
 
     // 对齐原项目 TitleBar 布局：
     // TitleBar 继承 AppBarLayout（垂直 LinearLayout）：
@@ -248,7 +249,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   configBookshelf();
                   break;
                 case 'group_manage':
-                  GroupManageDialog.show(context);
+                  unawaited(GroupManageDialog.show(context));
                   break;
                 case 'add_local':
                   Navigator.of(context).push(
@@ -273,7 +274,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   );
                   break;
                 case 'export':
-                  final bookshelfVm = ref.read(bookshelfProvider.notifier);
+                  final bookshelfVm = ref.read(bookshelfViewModelProvider.notifier);
                   final bookList = await appDb.bookDao.getBooksByBookUrls(
                     books.map((e) => e.bookUrl).toList(),
                   );
@@ -320,10 +321,10 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   importBookshelfAlert(groupId);
                   break;
                 case 'log':
-                  showDialog(
+                  unawaited(showDialog(
                     context: context,
                     builder: (_) => const AppLogDialog(),
-                  );
+                  ));
                   break;
               }
             },
@@ -660,7 +661,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
 
   /// 显示分组编辑对话框（对应原项目 GroupEditDialog）
   void _showGroupEditDialog(BookGroup group) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (dialogContext) => GroupEditDialog(
         group: group,
@@ -686,7 +687,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
           }
         },
       ),
-    );
+    ));
   }
 
   /// Tab 再次选中回调（对应原项目 onTabReselected）
@@ -699,7 +700,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     // 对应原项目 onTabReselected: toast 显示分组名称和书籍数量
     if (_tabController != null && _tabController!.index < _bookGroups.length) {
       final group = _bookGroups[_tabController!.index];
-      final bookshelfState = ref.read(bookshelfProvider);
+      final bookshelfState = ref.read(bookshelfViewModelProvider);
       final count = _filterBooksByGroup(
         bookshelfState.books,
         group.groupId,
@@ -729,13 +730,15 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     if (groups.isEmpty) {
       // 对应原项目 appDb.bookGroupDao.enableGroup(BookGroup.IdAll)
       // fire-and-forget 但捕获异常避免静默丢失（对齐原项目 launch{} 协程异常处理）
-      () async {
-        try {
-          await appDb.bookGroupDao.enableGroup(BookGroup.idAll);
-        } catch (e) {
-          debugPrint('enableGroup failed: $e');
-        }
-      }();
+      unawaited(
+        () async {
+          try {
+            await appDb.bookGroupDao.enableGroup(BookGroup.idAll);
+          } catch (e) {
+            debugPrint('enableGroup failed: $e');
+          }
+        }(),
+      );
       return;
     }
 
@@ -751,7 +754,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
   @override
   void upSort() {
     // 对应原项目 Line 108-110: 重新加载书籍并排序
-    ref.read(bookshelfProvider.notifier).loadBooks();
+    unawaited(ref.read(bookshelfViewModelProvider.notifier).loadBooks());
   }
 }
 

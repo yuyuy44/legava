@@ -7,13 +7,14 @@
 /// - 导入到数据库
 library;
 
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/rss_source.dart';
 import '../../helpers/config/app_config.dart';
 import '../../utils/json_extensions.dart'; // JsonExtensions
-import 'association_import_helper.dart';
+import 'association_import_helper.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'import_rss_source_view_model.g.dart';
 
 /// 订阅源项（包含选择状态）
 class RssSourceAdapter {
@@ -73,8 +74,10 @@ class ImportRssSourceState {
 }
 
 /// 导入订阅源 Notifier
-class ImportRssSourceViewModel extends StateNotifier<ImportRssSourceState> {
-  ImportRssSourceViewModel() : super(const ImportRssSourceState());
+@Riverpod(keepAlive: true)
+class ImportRssSourceViewModel extends _$ImportRssSourceViewModel {
+  @override
+  ImportRssSourceState build() => const ImportRssSourceState();
 
   String? groupName;
   bool isAddGroup = false;
@@ -334,8 +337,4 @@ class ImportRssSourceViewModel extends StateNotifier<ImportRssSourceState> {
   }
 }
 
-/// ImportRssSource Provider
-final importRssSourceProvider =
-    StateNotifierProvider<ImportRssSourceViewModel, ImportRssSourceState>((ref) {
-      return ImportRssSourceViewModel();
-    });
+

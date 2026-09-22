@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -32,9 +33,9 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
 
     // 初始化
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
+      unawaited(ref
           .read(exploreViewModelProvider.notifier)
-          .init(widget.sourceUrl, widget.exploreUrl, widget.exploreName);
+          .init(widget.sourceUrl, widget.exploreUrl, widget.exploreName));
     });
 
     // 监听滚动到底部
@@ -55,7 +56,7 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
   void _loadMore() {
     final state = ref.read(exploreViewModelProvider);
     if (!state.isLoading && state.loadMoreStatus != LoadMoreStatus.noMore) {
-      ref.read(exploreViewModelProvider.notifier).loadMore();
+      unawaited(ref.read(exploreViewModelProvider.notifier).loadMore());
     }
   }
 

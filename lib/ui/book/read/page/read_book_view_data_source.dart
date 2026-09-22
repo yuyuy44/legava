@@ -7,6 +7,7 @@ import 'package:legava/models/read_book.dart';
 import 'api/data_source.dart';
 import 'entities/text_chapter.dart';
 
+import 'dart:async';
 /// 将 [readBookProvider] 适配为 [TextPageFactory] 所需的 [DataSource]
 class ReadBookViewDataSource implements DataSource {
   final WidgetRef ref;
@@ -54,11 +55,11 @@ class ReadBookViewDataSource implements DataSource {
   }) {
     // 对应原项目 ReadBook.moveToNextChapter
     // 异步切换到下一章，章节加载完成后刷新视图
-    _notifier.moveToNextChapter(upContent, upContentInPlace: upContentInPlace).then((_) {
+    unawaited(_notifier.moveToNextChapter(upContent, upContentInPlace: upContentInPlace).then((_) {
       if (upContent) {
         onUpContent(resetPageOffset: false);
       }
-    });
+    }));
   }
 
   @override
@@ -68,11 +69,11 @@ class ReadBookViewDataSource implements DataSource {
   }) {
     // 对应原项目 ReadBook.moveToPrevChapter
     // 异步切换到上一章，章节加载完成后刷新视图
-    _notifier.moveToPrevChapter(upContent, upContentInPlace: upContentInPlace).then((_) {
+    unawaited(_notifier.moveToPrevChapter(upContent, upContentInPlace: upContentInPlace).then((_) {
       if (upContent) {
         onUpContent(resetPageOffset: false);
       }
-    });
+    }));
   }
 
   @override

@@ -4,6 +4,7 @@
 /// 对应原项目的 help/exoplayer/ExoPlayerHelper.kt
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'package:video_player/video_player.dart';
 
@@ -67,7 +68,7 @@ class VideoPlayerHelper {
   ///
   /// [controller] 要释放的控制器
   static void disposeController(VideoPlayerController controller) {
-    controller.dispose();
+    unawaited(controller.dispose());
   }
 
   /// 批量释放多个播放器资源
@@ -75,7 +76,7 @@ class VideoPlayerHelper {
   /// [controllers] 控制器列表
   static void disposeControllers(List<VideoPlayerController> controllers) {
     for (final controller in controllers) {
-      controller.dispose();
+      unawaited(controller.dispose());
     }
   }
 

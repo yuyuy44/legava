@@ -680,7 +680,7 @@ class JsBridge {
         // 注册 Dart 异步回调
         _engine.onMessage(name, (dynamic args) {
           // 启动异步操作，完成后通过 evaluate 解析 Promise
-          callback(args).then((result) {
+          unawaited(callback(args).then((result) {
             final resultStr = result?.toString() ?? '';
             try {
               _engine.evaluate(
@@ -706,7 +706,7 @@ class JsBridge {
                 );
               } catch (_) {}
             }
-          });
+          }));
         });
 
         // 在 JS 中创建返回 Promise 的异步函数

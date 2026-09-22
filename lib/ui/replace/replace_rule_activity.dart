@@ -52,17 +52,17 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
 
   @override
   void dispose() {
-    _groupsSubscription?.cancel();
+    unawaited(_groupsSubscription?.cancel());
     _searchController.dispose();
     // 对应原项目 onDestroy Line 314-317: ContentProcessor.upReplaceRules()
     // 原项目调用伴生对象的静态方法更新所有处理器的替换规则
-    ContentProcessor.updateAllReplaceRules();
+    unawaited(ContentProcessor.updateAllReplaceRules());
     super.dispose();
   }
 
   /// 实时监听分组数据变化（对应原项目 observeGroupData）
   void _listenGroupsStream() {
-    _groupsSubscription?.cancel();
+    unawaited(_groupsSubscription?.cancel());
     _groupsSubscription =
         ref.read(replaceRuleViewModelProvider.notifier).flowGroups().listen((groups) {
       if (mounted) {
@@ -352,10 +352,10 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
         if (!mounted) return;
 
         if (result != null && result.isNotEmpty) {
-          showDialog(
+          unawaited(showDialog(
             context: context,
             builder: (context) => ImportReplaceRuleDialog(source: result),
-          );
+          ));
         }
         break;
 
@@ -477,10 +477,10 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
 
     if (url != null && url.isNotEmpty) {
       // 显示导入对话框
-      showDialog(
+      unawaited(showDialog(
         context: context,
         builder: (context) => ImportReplaceRuleDialog(source: url),
-      );
+      ));
     }
   }
 
@@ -501,10 +501,10 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       if (file != null) {
         // 获取文件路径并显示导入对话框
         final uri = file.path;
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (context) => ImportReplaceRuleDialog(source: uri),
-        );
+        ));
       }
     } catch (e) {
       if (!mounted) return;
@@ -525,11 +525,11 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       if (!mounted) return;
 
       // 显示文本对话框（对应原项目 showDialogFragment(TextDialog(getString(R.string.help), mdText, TextDialog.Mode.MD))）
-      showDialog(
+      unawaited(showDialog(
         context: context,
         builder: (context) =>
             TextDialog(title: 'help'.getString(context), content: mdText, mode: TextDialogMode.md),
-      );
+      ));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -641,7 +641,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
 
   @override
   void update(ReplaceRule rule) {
-    ref.read(replaceRuleViewModelProvider.notifier).update(rule);
+    unawaited(ref.read(replaceRuleViewModelProvider.notifier).update(rule));
   }
 
   @override
@@ -666,7 +666,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       ),
     );
     if (confirmed == true) {
-      ref.read(replaceRuleViewModelProvider.notifier).delete(rule);
+      unawaited(ref.read(replaceRuleViewModelProvider.notifier).delete(rule));
     }
   }
 
@@ -683,22 +683,22 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
 
   @override
   void toTop(ReplaceRule rule) {
-    ref.read(replaceRuleViewModelProvider.notifier).toTop(rule);
+    unawaited(ref.read(replaceRuleViewModelProvider.notifier).toTop(rule));
   }
 
   @override
   void toBottom(ReplaceRule rule) {
-    ref.read(replaceRuleViewModelProvider.notifier).toBottom(rule);
+    unawaited(ref.read(replaceRuleViewModelProvider.notifier).toBottom(rule));
   }
 
   @override
   void upOrder() {
-    ref.read(replaceRuleViewModelProvider.notifier).upOrder();
+    unawaited(ref.read(replaceRuleViewModelProvider.notifier).upOrder());
   }
 
   @override
   void reorder(int oldIndex, int newIndex) {
-    ref.read(replaceRuleViewModelProvider.notifier).reorder(oldIndex, newIndex);
+    unawaited(ref.read(replaceRuleViewModelProvider.notifier).reorder(oldIndex, newIndex));
   }
 
   @override

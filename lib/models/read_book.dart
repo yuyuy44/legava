@@ -7,11 +7,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../constants/constants.dart';
-import '../constants/event_bus.dart' as event_bus;
 import '../data/app_database.dart';
 import '../data/dao/book_chapter_dao.dart';
 import '../data/dao/book_dao.dart';
@@ -32,7 +31,6 @@ import '../models/web_book/web_book.dart'; // WebBook - 网络书籍内容获取
 import '../services/audio_service_handler.dart'; // 音频服务处理器
 import '../ui/book/read/page/entities/text_chapter.dart';
 import '../ui/book/read/page/provider/chapter_provider.dart';
-import '../utils/event_bus_extensions.dart';
 import 'local_book/epub_file.dart';
 import 'local_book/local_book.dart'; // LocalBookUtils
 import 'local_book/mobi_file.dart';
@@ -40,6 +38,8 @@ import 'local_book/pdf_file.dart';
 // Riverpod Ref
 import 'local_book/text_file.dart';
 import 'local_book/umd_file.dart';
+
+part 'read_book.g.dart';
 
 /// 阅读状态枚举
 enum ReadStatus {
@@ -202,17 +202,15 @@ class ReadBookState {
 }
 
 /// 阅读器Notifier
-class ReadBookNotifier extends StateNotifier<ReadBookState> {
-  late final BookDao _bookDao;
-  late final BookChapterDao _chapterDao;
-  late final ReadRecordDao _readRecordDao; // 阅读记录DAO
+@Riverpod(keepAlive: true)
+class ReadBookNotifier extends _$ReadBookNotifier {
+  BookDao get _bookDao => appDb.bookDao;
+  BookChapterDao get _chapterDao => appDb.bookChapterDao;
+  ReadRecordDao get _readRecordDao => appDb.readRecordDao; // 阅读记录DAO
   final CacheBookNotifier _cacheBookNotifier = CacheBookNotifier();
 
-  ReadBookNotifier() : super(const ReadBookState()) {
-    _bookDao = appDb.bookDao;
-    _chapterDao = appDb.bookChapterDao;
-    _readRecordDao = appDb.readRecordDao;
-  }
+  @override
+  ReadBookState build() => const ReadBookState();
 
   // 全局音频服务处理器引用
   static LegavaAudioHandler? _audioHandler;
@@ -299,20 +297,20 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     try {
       // 加载章节列表
       await loadChapterList(book.bookUrl);
-      if (!mounted) return;
+      if (!ref.mounted) return;
 
       // 加载章节内容
       await loadChapterContent(chapterIndex);
-      if (!mounted) return;
+      if (!ref.mounted) return;
 
       // 更新阅读时间
       book.durChapterTime = DateTime.now().millisecondsSinceEpoch;
       await _bookDao.updateBook(book: book);
-      if (!mounted) return;
+      if (!ref.mounted) return;
 
       state = state.copyWith(status: ReadStatus.reading);
     } catch (e) {
-      if (!mounted) rethrow;
+      if (!ref.mounted) rethrow;
       state = state.copyWith(status: ReadStatus.error, error: AppI18n.tFormat('open_book_failed_arg', [e]));
     }
   }
@@ -535,7 +533,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
     // 保存阅读进度（对应原项目 Line 427）
     // 原项目在后台线程执行，Flutter 中使用 fire-and-forget
-    saveProgress();
+    unawaited(saveProgress());
   }
 
   /// 设置页面索引（对应原项目 ReadBook.setPageIndex Line 430-435）
@@ -551,7 +549,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     state = state.copyWith(durPageIndex: index, durChapterPos: pos);
 
     // 保存阅读进度（对应原项目 Line 433: saveRead(true)）
-    saveProgress();
+    unawaited(saveProgress());
 
     // 通知页面变化（对应原项目 Line 434: curPageChanged(true)）
     _onPageChanged();
@@ -607,7 +605,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     _readStartTime = now;
 
     // 异步保存到数据库（对应原项目 Line 293: appDb.readRecordDao.insert）
-    _saveReadRecord();
+    unawaited(_saveReadRecord());
   }
 
   /// 保存阅读记录到数据库
@@ -634,13 +632,13 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     final preDownloadNum = AppConfig.instance.preDownloadNum;
     if (preDownloadNum < 2) {
       // 如果预下载数量小于 2，则更新目录
-      upToc();
+      unawaited(upToc());
       return;
     }
 
     // 启动后台预下载任务（对应原项目 Line 935-956）
     // 使用 fire-and-forget 模式，不阻塞 UI
-    startPreDownloadTask();
+    unawaited(startPreDownloadTask());
   }
 
   /// 章节列表更新后的回调（对应原项目 ReadBook.kt Line 966-981: onChapterListUpdated）
@@ -671,12 +669,12 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     }
 
     // 通知 UI 更新菜单视图（对应原项目 Line 974: callBack?.upMenuView()）
-    eventBus.emit(event_bus.EventBus.updateReadActionBar);
+    postEvent(EventBus.updateReadActionBar);
 
     // 如果没有正在阅读，清除文本章节；否则加载内容（对应原项目 Line 975-979）
     // Flutter 中始终加载内容，因为使用 Riverpod 管理状态
     if (loadContent) {
-      loadChapterContent(newChapterIndex);
+      unawaited(loadChapterContent(newChapterIndex));
     }
 
     // 更新章节索引
@@ -761,7 +759,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     clearExpiredChapterLoadingJob(true);
 
     // 取消预下载任务（_cancelAllDownloads 会完成队列中等待的 completer 并清空）
-    cancelPreDownloadTask();
+    unawaited(cancelPreDownloadTask());
     // 兜底: 即使预下载 completer 已失效, 也确保下载队列被清空, 防止槽位等待者泄漏
     _cancelAllDownloads();
 
@@ -950,7 +948,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       durChapterPos: nextPagePos,
       durPageIndex: state.durPageIndex + 1,
     );
-    saveProgress(pageChanged: true);
+    unawaited(saveProgress(pageChanged: true));
     _onPageChanged();
     return true;
   }
@@ -973,7 +971,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       durChapterPos: prevPagePos,
       durPageIndex: state.durPageIndex - 1,
     );
-    saveProgress(pageChanged: true);
+    unawaited(saveProgress(pageChanged: true));
     _onPageChanged();
     return true;
   }
@@ -1005,7 +1003,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         'textContent': textContent,
       };
 
-      eventBus.emit(event_bus.EventBus.readAloudPlay, eventData);
+      postEvent(EventBus.readAloudPlay, eventData);
 
       // 更新朗读通知（播放状态）
       _updateReadAloudNotification(isPlaying: true);
@@ -1151,7 +1149,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       await loadContentAwait(state.durChapterIndex, upContent: true);
     } else {
       // 已加载，刷新视图（对应原项目 callBack?.upContent()）
-      eventBus.emit(event_bus.EventBus.upContent);
+      postEvent(EventBus.upContent);
     }
 
     // 下一章节
@@ -1214,7 +1212,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
     if (state.durChapterIndex != progress.durChapterIndex ||
         state.durChapterPos != progress.durChapterPos) {
-      eventBus.emit(event_bus.EventBus.showLoading);
+      postEvent(EventBus.showLoading);
 
       if (progress.durChapterIndex == state.durChapterIndex) {
         final pageIndex =
@@ -1226,7 +1224,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
           durChapterPos: progress.durChapterPos,
           durPageIndex: pageIndex,
         );
-        eventBus.emit(event_bus.EventBus.upContent);
+        postEvent(EventBus.upContent);
       } else {
         state = state.copyWith(
           durChapterIndex: progress.durChapterIndex,
@@ -1307,7 +1305,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     state.curTextChapter?.clearSearchResult();
     state.prevTextChapter?.clearSearchResult();
     state.nextTextChapter?.clearSearchResult();
-    eventBus.emit(event_bus.EventBus.upContent);
+    postEvent(EventBus.upContent);
   }
 
   /// 上传阅读进度（对应原项目 ReadBook.uploadProgress Line 237-247）
@@ -1828,7 +1826,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       // 发送 SOURCE_CHANGED 事件通知（对应原项目 postEvent(EventBus.SOURCE_CHANGED, book.bookUrl)）
       // 已取消时不发送事件，避免 stale changeTo 干扰新会话
       if (!myCompleter.isCompleted) {
-        eventBus.emit(event_bus.EventBus.sourceChanged, book.bookUrl);
+        postEvent(EventBus.sourceChanged, book.bookUrl);
       }
       // 只有自己仍是当前的 _changeSourceCompleter 时才置 null,
       // 避免清除新的 _autoChangeSource 设置的 _changeSourceCompleter
@@ -1949,7 +1947,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       }
 
       // 内容加载完成（对应原项目 contentLoadFinishAwait Line 76）
-      if (!mounted) return;
+      if (!ref.mounted) return;
       await _contentLoadFinish(
         book,
         chapter,
@@ -1962,7 +1960,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       // 执行成功回调
       success?.call();
     } catch (e) {
-      if (!mounted) rethrow;
+      if (!ref.mounted) rethrow;
       // 对齐原项目 loadContentAwait catch:
       //   AppLog.put("加载正文出错\n${e.localizedMessage}")
       // 原项目不设置 error 状态，仅记录 AppLog。原始异常不显示给用户。
@@ -2353,7 +2351,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
         // 7.5 插入新的章节列表（对应原项目 Line 882）
         await _chapterDao.insertChapter(chaptersList: newChapterList);
-        if (!mounted) return;
+        if (!ref.mounted) return;
 
         // 7.6 更新章节列表并通知（对应原项目 onChapterListUpdated(book, false)）
         onChapterListUpdated(book, loadContent: false);
@@ -2370,7 +2368,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         state = state.copyWith(chapterList: newChapterList);
       }
     } catch (e) {
-      if (!mounted) return;
+      if (!ref.mounted) return;
     }
   }
 
@@ -2462,11 +2460,11 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     try {
       final textChapter =
           await _buildTextChapter(book, chapter, content);
-      if (!mounted) return;
+      if (!ref.mounted) return;
 
       // 使用锁保护 TextChapter 赋值（对应原项目 withLock）
       await lock.withLock(() async {
-        if (!mounted) return;
+        if (!ref.mounted) return;
 
         // 赋值 TextChapter（对应原项目 _assignTextChapter）
         _assignTextChapter(effectiveIndex, textChapter);
@@ -2489,7 +2487,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
             clearMsg: true,
           );
           await saveProgress();
-          if (!mounted) return;
+          if (!ref.mounted) return;
           _updateReadAloudNotification(isPlaying: false);
 
           // 当前章节加载完成后自动加载前后章节（对应原项目 loadContent 逻辑）
@@ -2507,7 +2505,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         }
       });
     } catch (e) {
-      if (!mounted) rethrow;
+      if (!ref.mounted) rethrow;
       // 对齐原项目 contentLoadFinish Line 769-774:
       //   onError { if (it is CancellationException) return; AppLog.put(...); toastOnUi(...) }
       // 原项目加载失败时不设置 msg, 仅记录日志和 toast。
@@ -2660,7 +2658,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       if (book.isLocal) {
         await BookHelp.clearCacheByBook(book);
       }
-      event_bus.postEvent(event_bus.EventBus.upBookShelf, book.bookUrl);
+      postEvent(EventBus.upBookShelf, book.bookUrl);
     } catch (e) {
       AppLog().put('删除书籍失败', error: e);
       rethrow;
@@ -2743,10 +2741,3 @@ class BookChapterResult {
 
   BookChapterResult({required this.book, required this.toc});
 }
-
-/// ReadBook Provider
-final readBookProvider = StateNotifierProvider<ReadBookNotifier, ReadBookState>(
-  (ref) {
-    return ReadBookNotifier();
-  },
-);

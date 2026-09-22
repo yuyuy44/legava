@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,7 +38,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
 
     // 初始化 Notifier
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(tocViewModelProvider.notifier).loadBook(widget.bookUrl);
+      unawaited(ref.read(tocProvider.notifier).loadBook(widget.bookUrl));
     });
   }
 
@@ -50,8 +51,8 @@ class _TocScreenState extends ConsumerState<TocScreen>
 
   @override
   Widget build(BuildContext context) {
-    final tocState = ref.watch(tocViewModelProvider);
-    final notifier = ref.read(tocViewModelProvider.notifier);
+    final tocState = ref.watch(tocProvider);
+    final notifier = ref.read(tocProvider.notifier);
 
     return Scaffold(
       appBar: AppBar(
@@ -77,9 +78,9 @@ class _TocScreenState extends ConsumerState<TocScreen>
                   // 实时搜索（对应原项目 onQueryTextChange）
                   final tabIndex = _tabController.index;
                   if (tabIndex == 0) {
-                    notifier.searchChapters(value);
+                    unawaited(notifier.searchChapters(value));
                   } else {
-                    notifier.searchBookmarks(value);
+                    unawaited(notifier.searchBookmarks(value));
                   }
                 },
               )
@@ -134,11 +135,11 @@ class _TocScreenState extends ConsumerState<TocScreen>
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
             tooltip: 'more_options'.getString(context),
             onSelected: (value) {
-              _onMenuSelected(value, notifier);
+              unawaited(_onMenuSelected(value, notifier));
             },
             itemBuilder: (context) {
               final isBookmarkTab = _tabController.index == 1;
-              final book = ref.read(tocViewModelProvider).book;
+              final book = ref.read(tocProvider).book;
               final isLocalTxt = book?.isLocalTxt ?? false;
 
               // 弹出菜单图标颜色：按弹出菜单背景亮度计算对比色，保证可见。
@@ -297,7 +298,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
               controller: _tabController,
               children: [
                 // 章节列表标签页 - 对应原项目 ChapterListFragment
-                // ChapterListFragment 通过 tocViewModelProvider 共享状态,
+                // ChapterListFragment 通过 tocProvider 共享状态,
                 // 点击章节时直接 Navigator.pop(context, TocActivityResult)
                 const ChapterListFragment(),
                 // 书签标签页 - 对应 BookmarkFragment
@@ -314,7 +315,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
     switch (value) {
       // 目录正则规则（对应原项目 Line 129-131）
       case 'toc_regex':
-        final book = ref.read(tocViewModelProvider).book;
+        final book = ref.read(tocProvider).book;
         final result = await showDialog<String>(
           context: context,
           builder: (context) => TxtTocRuleDialog(tocRegex: book?.tocUrl),
@@ -328,7 +329,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
 
       // 分割长章节（对应原项目 Line 133-139，checkable 切换）
       case 'split_long_chapter':
-        final book = ref.read(tocViewModelProvider).book;
+        final book = ref.read(tocProvider).book;
         if (book != null) {
           final newValue = !book.getSplitLongChapter();
           book.setSplitLongChapter(newValue);
@@ -376,21 +377,21 @@ class _TocScreenState extends ConsumerState<TocScreen>
 
       // 导出书签
       case 'export_bookmark':
-        notifier.exportBookmarks(context, false);
+        unawaited(notifier.exportBookmarks(context, false));
         break;
 
       // 导出为 Markdown
       case 'export_md':
-        notifier.exportBookmarks(context, true);
+        unawaited(notifier.exportBookmarks(context, true));
         break;
 
       // 日志（对应原项目 Line 168: showDialogFragment<AppLogDialog>()）
       case 'log':
         if (mounted) {
-          showDialog(
+          unawaited(showDialog(
             context: context,
             builder: (context) => const AppLogDialog(),
-          );
+          ));
         }
         break;
     }
@@ -401,7 +402,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
   /// 显示等待对话框，调用 upBookAndToc，完成后隐藏对话框并通知 ReadBook
   Future<void> _upBookAndToc(Book book, TocNotifier notifier) async {
     // 显示等待对话框（对应原项目 waitDialog.show()）
-    showDialog(
+    unawaited(showDialog(
       context: context,
       barrierDismissible: false,
       builder: (context) => PopScope(
@@ -420,7 +421,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
           ),
         ),
       ),
-    );
+    ));
 
     try {
       // 调用 upBookAndToc（对应原项目 viewModel.upBookTocRule(book) { ... }）

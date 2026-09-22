@@ -5,8 +5,9 @@ library;
 
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/entities/book_source.dart';
@@ -16,11 +17,12 @@ import '../../data/app_database.dart';
 import '../../helpers/book/book_help.dart'; // BookHelp
 import '../../helpers/config/app_config.dart'; // AppConfig
 import '../../helpers/app_webdav.dart'; // AppWebDav
-import '../../constants/event_bus.dart' as event_bus; // EventBus
-import '../../utils/event_bus_extensions.dart'; // eventBus
+import '../../constants/event_bus.dart'; // EventBus
 import '../../constants/app_log.dart'; // AppLog
 import '../../utils/app_i18n.dart'; // AppI18n
 import 'web_book/web_book.dart';
+
+part 'read_manga.g.dart';
 
 /// 漫画页面（对应原项目 MangaPage）
 class MangaPage {
@@ -192,7 +194,8 @@ class ReadMangaState {
 }
 
 /// 漫画阅读器Notifier
-class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
+@Riverpod(keepAlive: true)
+class ReadMangaNotifier extends _$ReadMangaNotifier {
   /// 当前书源
   BookSource? _bookSource;
 
@@ -237,7 +240,12 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
   int _activeDownloads = 0;
   final List<Completer<void>> _downloadQueue = [];
 
-  ReadMangaNotifier() : super(const ReadMangaState());
+  @override
+  ReadMangaState build() {
+    // 全局实例原本在 provider 的 create 回调里赋值，改到这里（对应原项目 ReadManga 单例）
+    ReadMangaNotifier._instance = this;
+    return const ReadMangaState();
+  }
 
   /// 加载章节内容（对应原项目 ReadManga.loadContent Line 175-189）
   ///
@@ -568,7 +576,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       state = state.copyWith(durChapterPos: state.durChapterPos + 1);
     } else {
       // 加载下一章
-      loadNextChapter();
+      unawaited(loadNextChapter());
     }
   }
 
@@ -578,7 +586,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       state = state.copyWith(durChapterPos: state.durChapterPos - 1);
     } else {
       // 加载上一章
-      loadPrevChapter();
+      unawaited(loadPrevChapter());
     }
   }
 
@@ -736,10 +744,10 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
     state = state.copyWith(durChapterPos: index);
 
     // 通知 UI 更新内容（对应原项目 mCallback?.upContent()）
-    eventBus.emit(event_bus.EventBus.upContent);
+    postEvent(EventBus.upContent);
 
     // 保存阅读进度（对应原项目 Line 427）
-    saveProgress();
+    unawaited(saveProgress());
   }
 
   /// 加载或更新内容（对应原项目 ReadManga.loadOrUpContent Line 161-173）
@@ -815,14 +823,14 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
         (state.durChapterIndex != progress.durChapterIndex ||
             state.durChapterPos != progress.durChapterPos)) {
       // 显示加载动画（对应原项目 Line 541）
-      eventBus.emit(event_bus.EventBus.showLoading);
+      postEvent(EventBus.showLoading);
 
       if (progress.durChapterIndex == state.durChapterIndex) {
         // 同一章节，只更新位置（对应原项目 Line 542-544）
         state = state.copyWith(durChapterPos: progress.durChapterPos);
 
         // 刷新内容（对应原项目 Line 544）
-        eventBus.emit(event_bus.EventBus.upContent);
+        postEvent(EventBus.upContent);
       } else {
         // 不同章节，更新章节和位置（对应原项目 Line 545-548）
         state = state.copyWith(
@@ -907,7 +915,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
     _readStartTime = now;
 
     // 异步保存到数据库（对应原项目 Line 138: appDb.readRecordDao.insert）
-    _saveReadRecord();
+    unawaited(_saveReadRecord());
   }
 
   /// 保存阅读记录到数据库
@@ -948,12 +956,12 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
     final preDownloadNum = AppConfig().preDownloadNum;
     if (preDownloadNum < 2) {
       // 如果预下载数量小于 2，则更新目录
-      upToc();
+      unawaited(upToc());
       return;
     }
 
     // 启动后台预下载任务（对应原项目 Line 386-407）
-    startPreDownloadTask();
+    unawaited(startPreDownloadTask());
   }
 
   /// 启动后台预下载任务（对应原项目 ReadManga.preDownload Line 386-407）
@@ -1056,7 +1064,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
 
     // 检查是否超出章节范围（对应原项目 Line 419-422）
     if (index > state.chapterSize - 1) {
-      upToc();
+      unawaited(upToc());
       return;
     }
 
@@ -1272,9 +1280,9 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
     if (loadContent) {
       // 重新加载当前章节、前一章、后一章
       clearMangaChapter();
-      this.loadContent(state.durChapterIndex);
-      this.loadContent(state.durChapterIndex + 1);
-      this.loadContent(state.durChapterIndex - 1);
+      unawaited(this.loadContent(state.durChapterIndex));
+      unawaited(this.loadContent(state.durChapterIndex + 1));
+      unawaited(this.loadContent(state.durChapterIndex - 1));
     } else {
       clearMangaChapter();
     }
@@ -1341,9 +1349,3 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
 }
 
 /// ReadManga Provider
-final readMangaProvider =
-    StateNotifierProvider<ReadMangaNotifier, ReadMangaState>((ref) {
-      final notifier = ReadMangaNotifier();
-      ReadMangaNotifier._instance = notifier; // 设置全局实例
-      return notifier;
-    });

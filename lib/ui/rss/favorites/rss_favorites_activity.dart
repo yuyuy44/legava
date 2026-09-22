@@ -33,14 +33,14 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
 
   @override
   void dispose() {
-    _groupsSubscription?.cancel();
+    unawaited(_groupsSubscription?.cancel());
     _tabController.dispose();
     super.dispose();
   }
 
   /// 监听分组数据变化，使用 Stream 替代 .first
   void _listenGroupsStream() {
-    _groupsSubscription?.cancel();
+    unawaited(_groupsSubscription?.cancel());
     _groupsSubscription = appDb.rssStarDao.flowGroups().listen((groups) {
       if (mounted) {
         // 先移除旧监听器再销毁旧 TabController，避免在 setState 内操作
@@ -178,9 +178,9 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
             },
             onSelected: (value) {
               if (value == 'delete_group') {
-                _deleteGroup();
+                unawaited(_deleteGroup());
               } else if (value == 'delete_all') {
-                _deleteAll();
+                unawaited(_deleteAll());
               }
             },
           ),

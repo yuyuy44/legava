@@ -1,6 +1,7 @@
 /// 词典对话框 - 对应原 Android 项目的 DictDialog.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -37,7 +38,7 @@ class _DictDialogState extends ConsumerState<DictDialog>
 
     // 初始化数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(dictViewModelProvider.notifier).initData().then((_) {
+      unawaited(ref.read(dictViewModelProvider.notifier).initData().then((_) {
         final state = ref.read(dictViewModelProvider);
         if (state.enabledRules.isNotEmpty && mounted) {
           // 释放旧的 TabController，避免资源泄漏
@@ -52,7 +53,7 @@ class _DictDialogState extends ConsumerState<DictDialog>
           // 首个词典自动查询 - 显式传入索引 0，绕过 indexIsChanging 检查
           _onTabSelected(0);
         }
-      });
+      }));
     });
   }
 
@@ -71,7 +72,7 @@ class _DictDialogState extends ConsumerState<DictDialog>
     final tabIndex = explicitIndex ?? _tabController.index;
     if (tabIndex < state.enabledRules.length) {
       final dictRule = state.enabledRules[tabIndex];
-      ref.read(dictViewModelProvider.notifier).dict(dictRule, widget.word);
+      unawaited(ref.read(dictViewModelProvider.notifier).dict(dictRule, widget.word));
     }
   }
 

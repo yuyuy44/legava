@@ -1,11 +1,13 @@
 /// 文件选择器 ViewModel - 对应原 Android 项目的 FilePickerViewModel.kt
 library;
 
+import 'dart:async';
 import 'dart:io';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:legava/utils/app_i18n.dart';
-import 'handle_file_contract.dart';
+import 'handle_file_contract.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'file_picker_view_model.g.dart';
 
 /// 文件选择器状态
 class FilePickerState {
@@ -37,8 +39,10 @@ class FilePickerState {
 }
 
 /// 文件选择器 ViewModel
-class FilePickerViewModel extends StateNotifier<FilePickerState> {
-  FilePickerViewModel() : super(const FilePickerState());
+@Riverpod(keepAlive: true)
+class FilePickerViewModel extends _$FilePickerViewModel {
+  @override
+  FilePickerState build() => const FilePickerState();
 
   /// 子目录列表（用于路径导航）
   final List<Directory> _subDocs = [];
@@ -147,7 +151,7 @@ class FilePickerViewModel extends StateNotifier<FilePickerState> {
   /// 进入子目录
   void enterDirectory(Directory dir) {
     _subDocs.add(dir);
-    upFiles(dir);
+    unawaited(upFiles(dir));
   }
 
   /// 返回上一级目录
@@ -155,26 +159,22 @@ class FilePickerViewModel extends StateNotifier<FilePickerState> {
     if (_subDocs.isNotEmpty) {
       _subDocs.removeLast();
     }
-    upFiles(lastDir ?? state.rootDoc);
+    unawaited(upFiles(lastDir ?? state.rootDoc));
   }
 
   /// 跳转到指定路径位置
   void jumpToPosition(int position) {
     if (position >= 0 && position < _subDocs.length) {
       _subDocs.removeRange(position, _subDocs.length);
-      upFiles(_subDocs.lastOrNull ?? state.rootDoc);
+      unawaited(upFiles(_subDocs.lastOrNull ?? state.rootDoc));
     }
   }
 
   /// 回到根目录
   void goToRoot() {
     _subDocs.clear();
-    upFiles(state.rootDoc);
+    unawaited(upFiles(state.rootDoc));
   }
 }
 
-/// FilePickerViewModel Provider
-final filePickerViewModelProvider =
-    StateNotifierProvider<FilePickerViewModel, FilePickerState>(
-      (ref) => FilePickerViewModel(),
-    );
+

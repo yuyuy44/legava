@@ -1,8 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:async/async.dart';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/constants/book_type.dart';
 import 'package:legava/constants/event_bus.dart';
@@ -13,6 +13,8 @@ import 'package:legava/helpers/book/book_help.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/models/local_book/local_book.dart';
 import 'package:legava/models/web_book/web_book.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'bookshelf_manage_view_model.g.dart';
 
 /// 书架管理状态
 class BookshelfManageState {
@@ -54,18 +56,21 @@ class BookshelfManageState {
 }
 
 /// 书架管理 Notifier（对应原项目 BookshelfManageViewModel）
-class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
+@Riverpod(keepAlive: true)
+class BookshelfManageViewModel extends _$BookshelfManageViewModel {
   final _bookDao = appDb.bookDao;
   final _bookChapterDao = appDb.bookChapterDao;
 
   /// 批量换源任务（对应原项目 batchChangeSourceCoroutine）
   CancelableOperation<void>? batchChangeSourceJob;
 
-  BookshelfManageViewModel() : super(const BookshelfManageState());
+  @override
+
+  BookshelfManageState build() => const BookshelfManageState();
 
   /// 取消批量换源（对应原项目 waitDialog.setOnCancelListener）
   void cancelBatchChangeSource() {
-    batchChangeSourceJob?.cancel();
+    unawaited(batchChangeSourceJob?.cancel());
     batchChangeSourceJob = null;
     state = state.copyWith(
       isBatchChangingSource: false,
@@ -163,7 +168,7 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
   Future<void> changeSource(List<Book> books, BookSource source) async {
     if (state.isBatchChangingSource) return;
 
-    batchChangeSourceJob?.cancel();
+    unawaited(batchChangeSourceJob?.cancel());
     batchChangeSourceJob = CancelableOperation<void>.fromFuture(
       _changeSourceInternal(books, source),
     );
@@ -310,8 +315,4 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
   }
 }
 
-/// Provider
-final bookshelfManageProvider =
-    StateNotifierProvider<BookshelfManageViewModel, BookshelfManageState>(
-      (ref) => BookshelfManageViewModel(),
-    );
+

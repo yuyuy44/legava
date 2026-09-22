@@ -4,6 +4,7 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/book/read/page/provider/chapter_provider.dart';
 import 'horizontal_page_delegate.dart';
 
+import 'dart:async';
 /// 简单的速度追踪器 - 对应原 Android 项目的 VelocityTracker
 ///
 /// 记录最近 N 个触摸点及其时间戳，计算 Y 方向速度
@@ -253,10 +254,10 @@ class ScrollPageDelegate extends HorizontalPageDelegate {
 
     isRunning = true;
     isStarted = true;
-    _flingController!.forward().then((_) {
+    unawaited(_flingController!.forward().then((_) {
       // 动画结束 - 对应原项目 computeScroll 中 scroller 不再 computeScrollOffset 的情况
       _onFlingComplete();
-    });
+    }));
   }
 
   /// 惯性滚动每帧回调 - 对应原项目 computeScroll Line 99-101

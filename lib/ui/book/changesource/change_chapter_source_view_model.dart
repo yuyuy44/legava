@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
@@ -15,6 +14,8 @@ import 'package:legava/helpers/source/source_help.dart';
 import 'package:legava/models/web_book/web_book.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'change_chapter_source_view_model.g.dart';
 
 /// 章节换源状态（对应原项目 ChangeChapterSourceViewModel）
 class ChangeChapterSourceState {
@@ -106,8 +107,8 @@ class ChangeChapterSourceState {
 }
 
 /// 章节换源 Notifier（对应原项目 ChangeChapterSourceViewModel，继承自 ChangeBookSourceViewModel）
-class ChangeChapterSourceViewModel
-    extends StateNotifier<ChangeChapterSourceState> {
+@Riverpod(keepAlive: true)
+class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
   final bookDao = appDb.bookDao;
   final bookSourceDao = appDb.bookSourceDao;
   final bookChapterDao = appDb.bookChapterDao;
@@ -138,7 +139,9 @@ class ChangeChapterSourceViewModel
   /// 搜索结果列表（对应原项目 searchBooks: Collections.synchronizedList）
   final List<SearchBook> _searchBooks = [];
 
-  ChangeChapterSourceViewModel() : super(const ChangeChapterSourceState());
+  @override
+
+  ChangeChapterSourceState build() => const ChangeChapterSourceState();
 
   /// 初始化章节信息（对应原项目 initData Line 18-26）
   Future<void> initChapter(String bookUrl, int chapterIndex) async {
@@ -336,7 +339,7 @@ class ChangeChapterSourceViewModel
   /// 搜索成功回调（对应原项目 SourceCallback.searchSuccess）
   void _onSearchSuccess(SearchBook searchBook) {
     searchBook.releaseHtmlData();
-    searchBookDao.insertSearchBook(searchBookList: [searchBook]);
+    unawaited(searchBookDao.insertSearchBook(searchBookList: [searchBook]));
 
     final screenKey = state.screenKey;
     if (screenKey.isEmpty || searchBook.name.contains(screenKey)) {
@@ -584,7 +587,7 @@ class ChangeChapterSourceViewModel
     } else {
       final book = state.book;
       if (book != null) {
-        _searchOtherSources(book);
+        unawaited(_searchOtherSources(book));
       }
     }
   }
@@ -1117,9 +1120,4 @@ class AutoChangeSourceResult {
   AutoChangeSourceResult(this.book, this.toc, this.source);
 }
 
-/// Provider
-final changeChapterSourceProvider =
-    StateNotifierProvider<
-      ChangeChapterSourceViewModel,
-      ChangeChapterSourceState
-    >((ref) => ChangeChapterSourceViewModel());
+

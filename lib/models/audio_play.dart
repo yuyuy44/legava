@@ -5,21 +5,21 @@ library;
 
 import 'dart:async';
 import 'dart:math';
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../data/entities/book.dart';
 import '../data/entities/book_chapter.dart';
 import '../data/entities/book_source.dart';
 import '../constants/constants.dart';
-import '../constants/event_bus.dart' as event_constants;
-import '../utils/event_bus_extensions.dart';
 import '../services/audio_service_handler.dart'; // 音频服务处理器（通知栏）
 import '../data/app_database.dart'; // 添加 AppDatabase
 import '../models/web_book/web_book.dart'; // WebBook.getContentAwait
 import '../helpers/config/app_config.dart'; // AppConfig.audioPlayUseWakeLock
 import '../helpers/book/content_processor.dart'; // ContentProcessor
 import '../utils/app_i18n.dart'; // AppI18n
+
+part 'audio_play.g.dart';
 
 /// 播放模式枚举
 enum PlayMode {
@@ -191,7 +191,8 @@ class AudioPlayState {
 }
 
 /// 音频播放Notifier
-class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
+@Riverpod(keepAlive: true)
+class AudioPlayNotifier extends _$AudioPlayNotifier {
   // 全局音频服务处理器引用（仅用于通知栏更新）
   static LegavaAudioHandler? _audioHandler;
 
@@ -216,6 +217,17 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
   /// 由 [AudioPlayService] 注册，在 `_player.stream.completed` 触发时、
   /// 自动下一曲之前调用，用于取消进度上报并保存最终位置。
   void Function()? _onPlaybackEnded;
+
+  /// 更新章节数量（对应原项目 AudioPlay.chapterSize / simulatedChapterSize）
+  ///
+  /// 供外部模块调用：直接读写 `state` 是 StateNotifier 的受保护成员，
+  /// 外部赋值在其他 notifier 迁移到 Riverpod Notifier 后会不合法。
+  void updateChapterSize({required int chapterSize, required int simulatedChapterSize}) {
+    state = state.copyWith(
+      chapterSize: chapterSize,
+      simulatedChapterSize: simulatedChapterSize,
+    );
+  }
 
   /// 注册播放错误回调（由 AudioPlayService.onCreate 调用）
   void setOnError(void Function(String error)? callback) {
@@ -255,23 +267,45 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     _audioHandler = handler;
   }
 
-  AudioPlayNotifier() : super(const AudioPlayState()) {
-    _initPlayerListeners();
+  @override
+  AudioPlayState build() {
+    // 原 provider 里设置的全局单例，改到 build() 内（保证外部访问时序不变）
+    _instance = this;
+    // 原构造函数 body：回调内会写 state，延迟到下一个 microtask 再注册
+    unawaited(Future.microtask(() {
+      _initPlayerListeners();
+    }));
+    // 原 dispose()：Notifier 无 dispose 可覆写，改为注册销毁回调
+    ref.onDispose(() {
+      unawaited(_positionSub?.cancel());
+      unawaited(_durationSub?.cancel());
+      unawaited(_playingSub?.cancel());
+      unawaited(_bufferSub?.cancel());
+      unawaited(_completedSub?.cancel());
+      unawaited(_errorSub?.cancel());
+      _timer?.cancel();
+      _updateWakeLock(false);
+      unawaited(_player.dispose());
+      if (_instance == this) {
+        _instance = null;
+      }
+    });
+    return const AudioPlayState();
   }
 
   /// 初始化 Player 流监听
   void _initPlayerListeners() {
     // 监听播放位置
     _positionSub = _player.stream.position.listen((position) {
-      if (!mounted) return;
+      if (!ref.mounted) return;
       final positionMs = position.inMilliseconds;
       state = state.copyWith(
         currentPosition: positionMs / 1000.0,
         durChapterPos: positionMs,
       );
       // 发送音频进度事件（对应原项目 AudioPlay.audioProgress）
-      eventBus.emit(
-        event_constants.EventBus.audioProgress,
+      postEvent(
+        EventBus.audioProgress,
         positionMs,
       );
       // 播放位置变更时自动保存进度（对应原项目 playPositionChanged，节流3秒）
@@ -284,40 +318,40 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
 
     // 监听总时长
     _durationSub = _player.stream.duration.listen((duration) {
-      if (!mounted) return;
+      if (!ref.mounted) return;
       final durationMs = duration.inMilliseconds;
       state = state.copyWith(duration: durationMs / 1000.0);
       // 保存章节音频总时长（对应原项目 saveDurChapter）
       if (durationMs > 0) {
-        saveDurChapter(durationMs);
+        unawaited(saveDurChapter(durationMs));
       }
     });
 
     // 监听播放/暂停状态
     _playingSub = _player.stream.playing.listen((playing) {
-      if (!mounted) return;
+      if (!ref.mounted) return;
       if (playing) {
         state = state.copyWith(status: Status.play, isLoading: false);
         // 发送音频状态事件（对应原项目 AudioPlay.audioState）
-        eventBus.emit(event_constants.EventBus.audioState, Status.play);
+        postEvent(EventBus.audioState, Status.play);
       } else {
         if (state.isLoading) return;
         state = state.copyWith(status: Status.pause);
         // 发送音频状态事件
-        eventBus.emit(event_constants.EventBus.audioState, Status.pause);
+        postEvent(EventBus.audioState, Status.pause);
       }
     });
 
     // 监听缓冲进度
     _bufferSub = _player.stream.buffer.listen((buffer) {
-      if (!mounted) return;
+      if (!ref.mounted) return;
       final duration = state.duration;
       if (duration > 0) {
         final progress = (buffer.inMilliseconds / 1000.0 / duration * 100).toInt();
         state = state.copyWith(bufferProgress: progress.clamp(0, 100));
         // 发送音频缓冲进度事件（对应原项目 AudioPlay.audioBufferProgress）
-        eventBus.emit(
-          event_constants.EventBus.audioBufferProgress,
+        postEvent(
+          EventBus.audioBufferProgress,
           progress.clamp(0, 100),
         );
       }
@@ -325,17 +359,17 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
 
     // 监听播放完成（对应原项目 onPlaybackStateChanged STATE_ENDED）
     _completedSub = _player.stream.completed.listen((completed) {
-      if (!mounted || !completed) return;
+      if (!ref.mounted || !completed) return;
       // 先通知 AudioPlayService 保存最终位置并取消进度上报
       // （对应原项目 Line 352-353: upPlayProgressJob?.cancel() + playPositionChanged）
       _onPlaybackEnded?.call();
       // 播放完成，自动下一曲（对应原项目 Line 354: AudioPlay.next()）
-      next();
+      unawaited(next());
     });
 
     // 监听播放错误（对应原项目 onPlayerError(error: PlaybackException)）
     _errorSub = _player.stream.error.listen((error) {
-      if (!mounted) return;
+      if (!ref.mounted) return;
       _onPlayerError?.call(error);
     });
   }
@@ -407,7 +441,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     if (now - _lastSavePositionTime < 3000) return;
     _lastSavePositionTime = now;
     state = state.copyWith(durChapterPos: position);
-    saveRead();
+    unawaited(saveRead());
   }
 
   /// 保存阅读进度到数据库（对应原项目 saveRead）
@@ -462,7 +496,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
   void _contentLoadFinish(BookChapter chapter, String content) {
     if (chapter.index == state.book?.durChapterIndex) {
       state = state.copyWith(currentPlayUrl: content);
-      _upPlayUrl();
+      unawaited(_upPlayUrl());
     }
   }
 
@@ -502,9 +536,9 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     );
 
     // 发送事件（对应原项目 postEvent）
-    eventBus.emit(event_constants.EventBus.audioSubTitle, title);
-    eventBus.emit(event_constants.EventBus.audioSize, durAudioSize);
-    eventBus.emit(event_constants.EventBus.audioProgress, state.durChapterPos);
+    postEvent(EventBus.audioSubTitle, title);
+    postEvent(EventBus.audioSize, durAudioSize);
+    postEvent(EventBus.audioProgress, state.durChapterPos);
   }
 
   // ==================== adjustProgress 拖动进度 ====================
@@ -516,7 +550,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
       durChapterPos: position,
       currentPosition: position / 1000.0,
     );
-    saveRead();
+    unawaited(saveRead());
     await _player.seek(Duration(milliseconds: position));
   }
 
@@ -609,7 +643,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     if (playUrl == null || playUrl.isEmpty) return;
 
     state = state.copyWith(isLoading: true, error: null);
-    eventBus.emit(event_constants.EventBus.audioState, Status.stop);
+    postEvent(EventBus.audioState, Status.stop);
 
     try {
       // 对应原项目 exoPlayer.setMediaItem(analyzeUrl.getMediaItem())
@@ -620,7 +654,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
       _updateWakeLock(true);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: AppI18n.tFormat('play_failed', [e]));
-      eventBus.emit(event_constants.EventBus.audioState, Status.stop);
+      postEvent(EventBus.audioState, Status.stop);
     }
   }
 
@@ -633,7 +667,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
 
       state = state.copyWith(status: Status.pause);
       // 发送音频状态事件
-      eventBus.emit(event_constants.EventBus.audioState, Status.pause);
+      postEvent(EventBus.audioState, Status.pause);
 
       // 更新通知栏
       _updateAudioPlayNotification(isPlaying: false);
@@ -652,7 +686,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
 
       state = state.copyWith(status: Status.stop, currentPosition: 0.0);
       // 发送音频状态事件
-      eventBus.emit(event_constants.EventBus.audioState, Status.stop);
+      postEvent(EventBus.audioState, Status.stop);
 
       // WakeLock：停止时释放屏幕常亮
       _updateWakeLock(false);
@@ -667,7 +701,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     try {
       await _player.stop();
       state = state.copyWith(status: Status.stop);
-      eventBus.emit(event_constants.EventBus.audioState, Status.stop);
+      postEvent(EventBus.audioState, Status.stop);
     } catch (e) {
       // ignore
     }
@@ -834,7 +868,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     }
 
     state = state.copyWith(speed: speed);
-    _player.setRate(speed);
+    unawaited(_player.setRate(speed));
   }
 
   /// 更新播放进度
@@ -857,7 +891,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     _timer?.cancel();
     _timer = null;
     _timeMinute = 0;
-    _player.stop();
+    unawaited(_player.stop());
     state = const AudioPlayState();
   }
 
@@ -865,7 +899,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
   Future<void> initBook(Book book) async {
     final isSameBook = state.book?.bookUrl == book.bookUrl;
     if (isSameBook) {
-      upData(book);
+      unawaited(upData(book));
     } else {
       await resetData(book);
     }
@@ -945,7 +979,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     await upDurChapter();
 
     // 发送缓冲进度事件（对应原项目 postEvent(AUDIO_BUFFER_PROGRESS, 0)）
-    eventBus.emit(event_constants.EventBus.audioBufferProgress, 0);
+    postEvent(EventBus.audioBufferProgress, 0);
   }
 
   /// 设置定时器（对应原项目 AudioPlay.setTimer）
@@ -989,26 +1023,13 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
         state = state.copyWith(timeMinute: _timeMinute);
 
         if (_timeMinute == 0) {
-          pause();
+          unawaited(pause());
           timer.cancel();
         }
       }
     });
   }
 
-  @override
-  void dispose() {
-    _positionSub?.cancel();
-    _durationSub?.cancel();
-    _playingSub?.cancel();
-    _bufferSub?.cancel();
-    _completedSub?.cancel();
-    _errorSub?.cancel();
-    _timer?.cancel();
-    _updateWakeLock(false);
-    _player.dispose();
-    super.dispose();
-  }
 
   /// 更新 WakeLock 状态（对应原项目 wakeLock.acquire/release）
   ///
@@ -1016,9 +1037,9 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
   void _updateWakeLock(bool isPlaying) {
     if (!AppConfig.instance.audioPlayUseWakeLock) return;
     if (isPlaying) {
-      WakelockPlus.enable();
+      unawaited(WakelockPlus.enable());
     } else {
-      WakelockPlus.disable();
+      unawaited(WakelockPlus.disable());
     }
   }
 }
@@ -1053,11 +1074,3 @@ extension PlayModeExtension on PlayMode {
     }
   }
 }
-
-/// AudioPlay Provider
-final audioPlayProvider =
-    StateNotifierProvider<AudioPlayNotifier, AudioPlayState>((ref) {
-      final notifier = AudioPlayNotifier();
-      AudioPlayNotifier._instance = notifier; // 设置全局实例
-      return notifier;
-    });

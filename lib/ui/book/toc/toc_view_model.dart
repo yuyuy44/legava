@@ -1,21 +1,22 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/data/entities/bookmark.dart';
 import 'package:legava/constants/app_log.dart';
-import 'package:legava/constants/event_bus.dart' as event_bus;
+import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/book/book_help.dart';
 import 'package:legava/helpers/book/content_processor.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/models/local_book/local_book.dart';
 import 'package:legava/models/web_book/web_book.dart';
-import 'package:legava/utils/event_bus_extensions.dart';
 import 'package:file_selector/file_selector.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'toc_view_model.g.dart';
 
 /// 目录页状态
 class TocState {
@@ -67,12 +68,15 @@ class TocState {
 }
 
 /// 目录页 Notifier（对应原项目 TocViewModel）
-class TocNotifier extends StateNotifier<TocState> {
+@Riverpod(keepAlive: true)
+class TocNotifier extends _$TocNotifier {
   final _bookDao = appDb.bookDao;
   final _chapterDao = appDb.bookChapterDao;
   final _bookmarkDao = appDb.bookmarkDao;
 
-  TocNotifier() : super(const TocState());
+  @override
+
+  TocState build() => const TocState();
 
   /// 加载书籍和章节列表
   Future<void> loadBook(String bookUrl) async {
@@ -208,7 +212,7 @@ class TocNotifier extends StateNotifier<TocState> {
 
       // 通知 ReadBook 章节列表已更新（对应原项目 ReadBook.onChapterListUpdated(book) Line 45）
       // 通过 EventBus 发送通知，阅读页监听此事件后刷新章节列表
-      eventBus.emit(event_bus.EventBus.upBookShelf, book.bookUrl);
+      postEvent(EventBus.upBookShelf, book.bookUrl);
 
       // 加载缓存文件列表
       final cacheFileNames = await _loadCacheFileNames(book);
@@ -400,7 +404,7 @@ class TocNotifier extends StateNotifier<TocState> {
 
   /// 清空搜索
   void clearSearch() {
-    loadBook(state.book?.bookUrl ?? '');
+    unawaited(loadBook(state.book?.bookUrl ?? ''));
   }
 
   /// 导出书签（对应原项目 saveBookmark / saveBookmarkMd Line 83-123）
@@ -535,7 +539,4 @@ class TocNotifier extends StateNotifier<TocState> {
   }
 }
 
-/// Toc Provider
-final tocViewModelProvider = StateNotifierProvider<TocNotifier, TocState>(
-  (ref) => TocNotifier(),
-);
+

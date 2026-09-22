@@ -578,3 +578,833 @@ Widget _buildPhotoDialog({
     ),
   );
 }
+
+// ===================== 图片长按操作（对应原项目 onImageLongPress / popupAction） =====================
+// 从 _ReadBookActivityState 抽出：onImageLongPress、_handleImageAction、
+// _saveImageWithCachedPath、_selectImageDir、_showPhotoDialog、_saveImage。
+// 仍属同一 library，可直接访问状态的私有成员（_popupAction / _readNotifier）。
+// 约定：跨 await 的 context 统一用 state.context / state.mounted，规避
+// use_build_context_synchronously。
+
+/// 图片长按弹出操作菜单（对应原项目 ReadBookActivity.onImageLongPress Line 1386-1424）
+///
+/// 原项目使用 PopupAction 显示菜单项：查看、刷新、保存、菜单、选择文件夹
+/// 布局对齐 popup_action.xml: LinearLayout(padding=5dp) + RecyclerView(FlexboxLayoutManager)
+void _onImageLongPressImpl({
+  required _ReadBookActivityState state,
+  required double x,
+  required double y,
+  required String src,
+}) {
+  // 对应原项目: popupAction.dismiss() 后重新创建（避免 OverlayEntry 复用问题）
+  state._popupAction?.dismiss();
+  state._popupAction = PopupAction(
+    context: state.context,
+    // 对应原项目 PopupAction.setItems
+    items: [
+      SelectItem(title: 'see'.getString(state.context), value: 'show'),
+      SelectItem(title: 'refresh'.getString(state.context), value: 'refresh'),
+      SelectItem(title: 'action_save'.getString(state.context), value: 'save'),
+      SelectItem(title: 'menu'.getString(state.context), value: 'menu'),
+      SelectItem(
+        title: 'select_folder'.getString(state.context),
+        value: 'selectFolder',
+      ),
+    ],
+    // 对应原项目 popupAction.onActionClick
+    onActionClick: (value) =>
+        _handleImageActionImpl(state: state, action: value, src: src),
+  );
+  // 对齐原项目 showAtLocation(readView, Gravity.BOTTOM | LEFT, x, rootHeight + navBarHeight - y)
+  // Flutter 中通过 screenHeight - y 计算弹窗顶部位置（BOTTOM gravity 的 y 是从底部算起）
+  final screenHeight = MediaQuery.of(state.context).size.height;
+  state._popupAction!.show(position: Offset(x, screenHeight - y));
+}
+
+/// 处理图片操作（对应原项目 popupAction.onActionClick Line 1397-1415）
+void _handleImageActionImpl({
+  required _ReadBookActivityState state,
+  required String action,
+  required String src,
+}) {
+  switch (action) {
+    case 'show':
+      // 对应原项目: showDialogFragment(PhotoDialog(src))
+      _showPhotoDialogImpl(state: state, src: src);
+      break;
+    case 'refresh':
+      // 对应原项目: viewModel.refreshImage(src)
+      unawaited(state._readNotifier.refreshImage(src));
+      break;
+    case 'save':
+      // 对应原项目 Line 1401-1410: 读 ACache 缓存路径
+      // 路径为空则启动 selectImageDir 选择文件夹，有值则直接保存
+      unawaited(_saveImageWithCachedPathImpl(state: state, src: src));
+      break;
+    case 'menu':
+      // 对应原项目: showActionMenu()
+      state.showActionMenu();
+      break;
+    case 'selectFolder':
+      // 对应原项目: selectImageDir.launch()
+      unawaited(_selectImageDirImpl(state: state));
+      break;
+  }
+}
+
+/// 保存图片（读缓存路径，对齐原项目 Line 1401-1410 save 分支）
+///
+/// 缓存路径为空则先选目录再保存，有值则直接保存到该路径
+Future<void> _saveImageWithCachedPathImpl({
+  required _ReadBookActivityState state,
+  required String src,
+}) async {
+  final cache = await ACache.get();
+  final path = await cache.getAsString(AppConst.imagePathKey);
+  if (path == null || path.isEmpty) {
+    // 对应原项目: selectImageDir.launch { value = src }
+    await _selectImageDirImpl(state: state, src: src);
+  } else {
+    // 对应原项目: viewModel.saveImage(src, Uri.parse(path))
+    await _saveImageImpl(state: state, src: src, dirPath: path);
+  }
+}
+
+/// 选择图片保存文件夹（对应原项目 selectImageDir Line 207-212）
+///
+/// 选择后保存路径到 ACache(imagePathKey)，若传入 [src] 则同时保存图片
+Future<void> _selectImageDirImpl({
+  required _ReadBookActivityState state,
+  String? src,
+}) async {
+  // 对应原项目 HandleFileContract: 使用 file_selector 选目录
+  final String? selectedPath = await getDirectoryPath();
+  if (selectedPath == null) return;
+  // 对应原项目: ACache.get().put(AppConst.imagePathKey, uri.toString())
+  final cache = await ACache.get();
+  await cache.put(AppConst.imagePathKey, selectedPath);
+  // 对应原项目: viewModel.saveImage(it.value, uri)
+  if (src != null) {
+    await _saveImageImpl(state: state, src: src, dirPath: selectedPath);
+  }
+}
+
+/// 显示图片查看对话框（对应原项目 PhotoDialog）
+void _showPhotoDialogImpl({
+  required _ReadBookActivityState state,
+  required String src,
+}) {
+  unawaited(
+    showDialog(
+      context: state.context,
+      builder: (ctx) => _buildPhotoDialog(dialogContext: ctx, src: src),
+    ),
+  );
+}
+
+/// 保存图片（对应原项目 viewModel.saveImage）
+///
+/// [dirPath] 指定保存目录，为空时使用系统下载目录（对应原项目未指定 uri 的默认行为）
+Future<void> _saveImageImpl({
+  required _ReadBookActivityState state,
+  required String src,
+  String? dirPath,
+}) async {
+  // 先取 messenger，避免跨 await 后再用 context（use_build_context_synchronously）
+  final messenger = ScaffoldMessenger.of(state.context);
+  try {
+    String? saveDir = dirPath;
+    if (saveDir == null || saveDir.isEmpty) {
+      saveDir = (await DownloadPathHelper.getDownloadDir()).path;
+    }
+
+    final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
+    final filePath = '$saveDir${Platform.pathSeparator}$fileName';
+
+    if (src.startsWith('http')) {
+      await HttpHelper().dio.download(src, filePath);
+    } else if (src.startsWith('data:')) {
+      final bytes = _decodeBase64ImageBytes(src);
+      final file = File(filePath);
+      await file.writeAsBytes(bytes);
+    } else {
+      if (!state.mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text(AppI18n.t('unsupported_image_format'))),
+      );
+      return;
+    }
+
+    if (!state.mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          AppI18n.tFormat('save_image_success_with_arg', [fileName]),
+        ),
+      ),
+    );
+  } catch (e) {
+    if (!state.mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(AppI18n.tFormat('save_image_failed_with_arg', [e])),
+      ),
+    );
+  }
+}
+
+// ===================== 按键/鼠标滚轮/音量键翻页 =====================
+// 从 _ReadBookActivityState 抽出：_handleKeyEvent、_onPointerSignal、_volumeKeyPage、
+// _handleKeyPage、_keyPageDebounce、_keyPage、_isPrevKey、_isNextKey。
+// 对应原项目 ReadBookActivity.onKeyDown/onKeyUp/onGenericMotionEvent。
+// 该组内聚且自洽：只有 _handleKeyEvent / _onPointerSignal 被外部（build / initState）引用，
+// 其余 6 个仅组内互调，故母文件只保留这两个的委派。
+
+/// 全局按键处理（对应原项目 onKeyDown/onKeyUp）
+bool _handleKeyEventImpl({
+  required _ReadBookActivityState state,
+  required KeyEvent event,
+}) {
+  if (event is KeyUpEvent) {
+    if (event.logicalKey == LogicalKeyboardKey.audioVolumeUp ||
+        event.logicalKey == LogicalKeyboardKey.audioVolumeDown) {
+      if (AppConfig.instance.volumeKeyPage) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  if (event is! KeyDownEvent && event is! KeyRepeatEvent) return false;
+
+  final isLongPress = event is KeyRepeatEvent;
+
+  if (state.menuLayoutIsVisible) return false;
+
+  if (_isPrevKeyImpl(state: state, key: event.logicalKey)) {
+    _handleKeyPageImpl(state: state, direction: PageDirection.prev, longPress: isLongPress);
+    return true;
+  }
+  if (_isNextKeyImpl(state: state, key: event.logicalKey)) {
+    _handleKeyPageImpl(state: state, direction: PageDirection.next, longPress: isLongPress);
+    return true;
+  }
+
+  if (event.logicalKey == LogicalKeyboardKey.audioVolumeUp) {
+    if (_volumeKeyPageImpl(
+      state: state,
+      direction: PageDirection.prev,
+      longPress: isLongPress,
+    )) {
+      return true;
+    }
+  }
+  if (event.logicalKey == LogicalKeyboardKey.audioVolumeDown) {
+    if (_volumeKeyPageImpl(
+      state: state,
+      direction: PageDirection.next,
+      longPress: isLongPress,
+    )) {
+      return true;
+    }
+  }
+
+  if (event.logicalKey == LogicalKeyboardKey.pageUp ||
+      event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+    _handleKeyPageImpl(state: state, direction: PageDirection.prev, longPress: isLongPress);
+    return true;
+  }
+  if (event.logicalKey == LogicalKeyboardKey.pageDown ||
+      event.logicalKey == LogicalKeyboardKey.arrowRight ||
+      event.logicalKey == LogicalKeyboardKey.space) {
+    _handleKeyPageImpl(state: state, direction: PageDirection.next, longPress: isLongPress);
+    return true;
+  }
+
+  return false;
+}
+
+/// 鼠标滚轮翻页（对应原项目 onGenericMotionEvent）
+void _onPointerSignalImpl({
+  required _ReadBookActivityState state,
+  required PointerSignalEvent event,
+}) {
+  if (event is! PointerScrollEvent) return;
+  if (state.menuLayoutIsVisible || !AppConfig.instance.mouseWheelPage) return;
+
+  if (event.scrollDelta.dy > 0) {
+    _keyPageDebounceImpl(state: state, direction: PageDirection.next, mouseWheel: true);
+  } else if (event.scrollDelta.dy < 0) {
+    _keyPageDebounceImpl(state: state, direction: PageDirection.prev, mouseWheel: true);
+  }
+}
+
+/// 音量键翻页
+bool _volumeKeyPageImpl({
+  required _ReadBookActivityState state,
+  required PageDirection direction,
+  required bool longPress,
+}) {
+  if (!AppConfig.instance.volumeKeyPage) return false;
+  if (!AppConfig.instance.volumeKeyPageOnPlay &&
+      state.ref.read(readAloudProvider).isSpeaking) {
+    return false;
+  }
+  if (direction == PageDirection.none) return true;
+  _handleKeyPageImpl(state: state, direction: direction, longPress: longPress);
+  return true;
+}
+
+/// 按配置决定「长按连翻」还是「防抖翻页」
+void _handleKeyPageImpl({
+  required _ReadBookActivityState state,
+  required PageDirection direction,
+  required bool longPress,
+}) {
+  if (AppConfig.instance.keyPageOnLongPress) {
+    _keyPageImpl(state: state, direction: direction);
+  } else {
+    _keyPageDebounceImpl(state: state, direction: direction, longPress: longPress);
+  }
+}
+
+/// 翻页防抖（鼠标滚轮用 trailing 节流，键鼠按键用 leading 节流）
+void _keyPageDebounceImpl({
+  required _ReadBookActivityState state,
+  required PageDirection direction,
+  bool mouseWheel = false,
+  bool longPress = false,
+}) {
+  if (longPress) return;
+
+  final wait = mouseWheel ? 200 : 600;
+  final leading = !mouseWheel;
+  final trailing = mouseWheel;
+
+  state._nextPageDebounce.wait = wait;
+  state._nextPageDebounce.leading = leading;
+  state._nextPageDebounce.trailing = trailing;
+  state._prevPageDebounce.wait = wait;
+  state._prevPageDebounce.leading = leading;
+  state._prevPageDebounce.trailing = trailing;
+
+  switch (direction) {
+    case PageDirection.next:
+      state._nextPageDebounce.call(
+        () => _keyPageImpl(state: state, direction: PageDirection.next),
+      );
+    case PageDirection.prev:
+      state._prevPageDebounce.call(
+        () => _keyPageImpl(state: state, direction: PageDirection.prev),
+      );
+    default:
+      break;
+  }
+}
+
+/// 真正执行翻页
+void _keyPageImpl({
+  required _ReadBookActivityState state,
+  required PageDirection direction,
+}) {
+  try {
+    (state._readViewKey.currentState as dynamic).keyTurnPage(direction);
+  } catch (e) {
+    // 原先为空 catch：键盘翻页一旦失败用户完全无感知，只会觉得「按键没用」。
+    // 翻页是高频操作，不宜弹 Toast，改为记录日志便于排查。
+    AppLog().put('键盘翻页失败: direction=$direction', error: e);
+  }
+}
+
+/// 是否为用户自定义的「上一页」按键
+bool _isPrevKeyImpl({
+  required _ReadBookActivityState state,
+  required LogicalKeyboardKey key,
+}) {
+  final prevKeysStr = AppConfig.instance.prevKeys;
+  if (prevKeysStr == null || prevKeysStr.isEmpty) return false;
+  return prevKeysStr.split(',').contains(key.keyId.toString());
+}
+
+/// 是否为用户自定义的「下一页」按键
+bool _isNextKeyImpl({
+  required _ReadBookActivityState state,
+  required LogicalKeyboardKey key,
+}) {
+  final nextKeysStr = AppConfig.instance.nextKeys;
+  if (nextKeysStr == null || nextKeysStr.isEmpty) return false;
+  return nextKeysStr.split(',').contains(key.keyId.toString());
+}
+
+// ===================== 内容搜索（对应原项目 openSearchActivity / searchContentActivity） =====================
+// 从 _ReadBookActivityState 抽出：_openSearchActivity、_enterSearchMode、_navigateSearch、
+// _skipToSearch、_jumpToPosition、_exitSearchMode。
+// 外部（build / 菜单回调）只引用 openSearchActivity、_navigateSearch、_exitSearchMode，
+// 母文件保留这三个的委派，其余仅组内互调的方法已移除。
+
+/// 打开搜索页并把结果带回阅读页
+Future<void> _openSearchActivityImpl({
+  required _ReadBookActivityState state,
+  required String? keyword,
+  required void Function(void Function()) apply,
+}) async {
+  final book = state._readState.book;
+  if (book == null) return;
+
+  final searchNotifier = state.ref.read(searchContentProvider.notifier);
+  await searchNotifier.initBook(book.bookUrl);
+
+  if (!state.mounted) return;
+  final result = await Navigator.push<SearchResult>(
+    state.context,
+    MaterialPageRoute(
+      builder: (_) => SearchContentScreen(bookUrl: book.bookUrl),
+    ),
+  );
+
+  if (!state.mounted || result == null) return;
+  await _enterSearchModeImpl(state: state, first: result, apply: apply);
+}
+
+/// 进入搜索结果模式：填充结果列表并跳到首条
+Future<void> _enterSearchModeImpl({
+  required _ReadBookActivityState state,
+  required SearchResult first,
+  /// [State.setState] 是受保护成员，不能在类外调用，
+  /// 故由母文件把引用传进来（在 State 类内取 tear-off 是合法的）。
+  required void Function(void Function()) apply,
+}) async {
+  final searchNotifier = state.ref.read(searchContentProvider.notifier);
+  final searchState = state.ref.read(searchContentProvider);
+
+  var list = searchState.searchResults;
+  if (list.isEmpty && first.query.isNotEmpty) {
+    await searchNotifier.searchContent(first.query);
+    list = state.ref.read(searchContentProvider).searchResults;
+  }
+  if (list.isEmpty) {
+    list = [first];
+  }
+
+  var index = list.indexWhere(
+    (r) =>
+        r.chapterIndex == first.chapterIndex &&
+        r.queryIndexInChapter == first.queryIndexInChapter,
+  );
+  if (index < 0) index = 0;
+
+  apply(() {
+    state._searchResults = list;
+    state._searchResultIndex = index;
+    state._searchContentQuery = first.query;
+    state._isShowingSearchResult = true;
+    state._showMenu = false;
+    state.bottomDialog = 0;
+  });
+
+  await _skipToSearchImpl(state: state, result: list[index]);
+}
+
+/// 在搜索结果间前后导航
+void _navigateSearchImpl({
+  required _ReadBookActivityState state,
+  required int delta,
+  required void Function(void Function()) apply,
+}) {
+  final newIndex = state._searchResultIndex + delta;
+  if (newIndex < 0 || newIndex >= state._searchResults.length) return;
+  apply(() => state._searchResultIndex = newIndex);
+  unawaited(_skipToSearchImpl(state: state, result: state._searchResults[newIndex]));
+}
+
+/// 跳到指定搜索结果（可能跨章，跨章时先打开章节）
+Future<void> _skipToSearchImpl({
+  required _ReadBookActivityState state,
+  required SearchResult result,
+}) async {
+  state._readNotifier.saveCurrentBookProgress();
+  if (result.chapterIndex != state._readState.durChapterIndex) {
+    await state._readNotifier.openChapter(
+      result.chapterIndex,
+      success: () {
+        _jumpToPositionImpl(state: state, result: result);
+      },
+    );
+  } else {
+    _jumpToPositionImpl(state: state, result: result);
+  }
+}
+
+/// 跳转到搜索结果的精确字符位置（对应原项目 ReadBookActivity.jumpToPosition Line 1519-1543）
+///
+/// 原项目逻辑：
+/// 1. 获取搜索结果在文本章节中的位置（pageIndex, lineIndex, charIndex）
+/// 2. 跳转到对应页面
+/// 3. 使用 selectStartMoveIndex/selectEndMoveIndex 进行字符级选中高亮
+void _jumpToPositionImpl({
+  required _ReadBookActivityState state,
+  required SearchResult result,
+}) {
+  final curTextChapter = state._readState.curTextChapter;
+  if (curTextChapter == null) return;
+
+  // 计算搜索结果在页面中的位置（对应原项目 viewModel.searchResultPositions）
+  final positions = _searchResultPositionsOf(
+    curTextChapter,
+    result,
+    state._searchContentQuery,
+  );
+  final pageIndex = positions[0];
+  final lineIndex = positions[1];
+  final charIndex = positions[2];
+  final addLine = positions[3];
+  final charIndex2 = positions[4];
+
+  state._readNotifier.skipToPage(
+    pageIndex,
+    success: () {
+      state._isSelectingSearchResult = true;
+      try {
+        // 对应原项目 binding.readView.curPage.selectStartMoveIndex(0, lineIndex, charIndex)
+        (state._readViewKey.currentState as dynamic)?.curPage?.selectStartMoveIndex(
+          TextPos(
+            relativePagePos: 0,
+            lineIndex: lineIndex,
+            columnIndex: charIndex,
+          ),
+        );
+        // 对应原项目 selectEndMoveIndex 逻辑
+        if (addLine == 0) {
+          // 同一行内选中
+          (state._readViewKey.currentState as dynamic)?.curPage?.selectEndMoveIndex(
+            TextPos(
+              relativePagePos: 0,
+              lineIndex: lineIndex,
+              columnIndex: charIndex + state._searchContentQuery.length - 1,
+            ),
+          );
+        } else if (addLine == 1) {
+          // 跨下一行选中
+          (state._readViewKey.currentState as dynamic)?.curPage?.selectEndMoveIndex(
+            TextPos(
+              relativePagePos: 0,
+              lineIndex: lineIndex + 1,
+              columnIndex: charIndex2,
+            ),
+          );
+        } else if (addLine == -1) {
+          // 跨页选中
+          (state._readViewKey.currentState as dynamic)?.curPage?.selectEndMoveIndex(
+            TextPos(
+              relativePagePos: 1,
+              lineIndex: 0,
+              columnIndex: charIndex2,
+            ),
+          );
+        }
+      } catch (_) {
+        // 平台限制：[ContentTextView] selectStartMoveIndex/selectEndMoveIndex 字符级定位需要底层支持
+      }
+      state._isSelectingSearchResult = false;
+    },
+  );
+}
+
+/// 退出搜索结果模式并取消文本选择
+void _exitSearchModeImpl({
+  required _ReadBookActivityState state,
+  required void Function(void Function()) apply,
+}) {
+  apply(() {
+    state._isShowingSearchResult = false;
+    state._searchResults = [];
+    state._searchResultIndex = 0;
+    state._searchContentQuery = '';
+  });
+  state._readNotifier.clearSearchResult();
+  // 对应原项目 exitSearchMenu Line 1232-1240: 取消文本选择
+  try {
+    (state._readViewKey.currentState as dynamic)?.cancelSelect(true);
+  } catch (_) {}
+}
+
+// ===================== 文本处理菜单回调（对应原项目 menu_set_charset / menu_reverse_content / menu_del_ruby_tag / menu_del_h_tag） =====================
+// 从 _ReadBookActivityState 抽出：_setCharset、_reverseContent、_delRubyTag、_delHTag。
+// 四个都是菜单回调，母文件仍保留同名委派。
+
+/// 编码设置 - 对应原项目 menu_set_charset（本地书籍）
+void _setCharsetImpl({
+  required _ReadBookActivityState state,
+  required void Function(void Function()) apply,
+}) {
+  apply(() => state._showMenu = false);
+  final book = state._readState.book;
+  if (book == null) return;
+  if (!book.isLocalTxt) {
+    ScaffoldMessenger.of(state.context).showSnackBar(
+      SnackBar(content: Text(AppI18n.t('only_local_txt_support_charset'))),
+    );
+    return;
+  }
+
+  // 编码选项列表（对应原项目 CharsetDialog）
+  final charsetOptions = [
+    'UTF-8',
+    'GBK',
+    'GB18030',
+    'GB2312',
+    'Big5',
+    'ISO-8859-1',
+    'Windows-1252',
+  ];
+  final currentCharset = book.charset ?? 'UTF-8';
+
+  unawaited(
+    showDialog(
+      context: state.context,
+      builder: (ctx) => _buildCharsetSelectDialog(
+        dialogContext: ctx,
+        charsetOptions: charsetOptions,
+        currentCharset: currentCharset,
+        onSelect: (charset) async {
+          if (charset != currentCharset) {
+            book.charset = charset;
+            await appDb.bookDao.updateBook(book: book);
+            // 重新加载当前章节内容以应用新编码
+            unawaited(
+              state._readNotifier.loadContentAwait(
+                state._readState.durChapterIndex,
+                upContent: true,
+                resetPageOffset: false,
+              ),
+            );
+            if (!state.mounted) return;
+            ScaffoldMessenger.of(state.context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  AppI18n.tFormat('charset_switched_reloading', [charset]),
+                ),
+                duration: const Duration(seconds: 1),
+              ),
+            );
+          }
+        },
+      ),
+    ),
+  );
+}
+
+/// 倒序内容 - 对应原项目 menu_reverse_content
+void _reverseContentImpl({
+  required _ReadBookActivityState state,
+  required void Function(void Function()) apply,
+}) {
+  apply(() => state._showMenu = false);
+  final book = state._readState.book;
+  if (book == null) return;
+  unawaited(state._readNotifier.reverseContent(book));
+}
+
+/// 删除 ruby 标签 - 对应原项目 menu_del_ruby_tag
+void _delRubyTagImpl({
+  required _ReadBookActivityState state,
+  required void Function(void Function()) apply,
+}) {
+  apply(() => state._showMenu = false);
+  final book = state._readState.book;
+  if (book == null) return;
+  if (book.getDelTag(Book.rubyTag)) {
+    book.removeDelTag(Book.rubyTag);
+  } else {
+    book.addDelTag(Book.rubyTag);
+  }
+  unawaited(state._readNotifier.refreshContentAll());
+}
+
+/// 删除 h 标签 - 对应原项目 menu_del_h_tag
+void _delHTagImpl({
+  required _ReadBookActivityState state,
+  required void Function(void Function()) apply,
+}) {
+  apply(() => state._showMenu = false);
+  final book = state._readState.book;
+  if (book == null) return;
+  if (book.getDelTag(Book.hTag)) {
+    book.removeDelTag(Book.hTag);
+  } else {
+    book.addDelTag(Book.hTag);
+  }
+  unawaited(state._readNotifier.refreshContentAll());
+}
+
+// ===================== 缓存下载 & 模拟阅读 =====================
+// 从 _ReadBookActivityState 抽出：_downloadChapters、_startCache、
+// _simulatedReading、_startSimulatedReading、_stopSimulatedReading。
+// _downloadChapters / _simulatedReading 是菜单回调，其余仅组内互调。
+// 注意：模拟阅读的三个字段（_simulatedReadingTimer / _isSimulatedReading /
+// _simulatedReadingSpeed）仍定义在母文件的 State 上，这里通过 state 读写。
+
+/// 下载 - 对应原项目 menu_download（对应原项目 CacheBook.start）
+void _downloadChaptersImpl({
+  required _ReadBookActivityState state,
+  required void Function(void Function()) apply,
+  required Future<void> Function(Book book, int start, int end) startCache,
+}) {
+  apply(() => state._showMenu = false);
+  final book = state._readState.book;
+  if (book == null) return;
+  if (book.isLocal) {
+    ScaffoldMessenger.of(state.context).showSnackBar(
+      SnackBar(content: Text(AppI18n.t('local_book_no_need_download'))),
+    );
+    return;
+  }
+
+  final chapterList = state._readState.chapterList;
+  if (chapterList.isEmpty) {
+    ScaffoldMessenger.of(state.context).showSnackBar(
+      SnackBar(content: Text(AppI18n.t('chapter_list_empty_manga'))),
+    );
+    return;
+  }
+
+  // 显示下载范围选择对话框（对应原项目 DownloadDialog）
+  final durIndex = state._readState.durChapterIndex;
+  final lastIndex = book.lastChapterIndex;
+
+  unawaited(
+    showDialog(
+      context: state.context,
+      builder: (ctx) => _buildDownloadRangeDialog(
+        dialogContext: ctx,
+        currentChapterTitle: chapterList[durIndex].title,
+        totalChapters: chapterList.length,
+        onDownloadAfter: () => startCache(book, durIndex, lastIndex),
+        onDownloadAll: () => startCache(book, 0, lastIndex),
+      ),
+    ),
+  );
+}
+
+/// 启动缓存下载（对应原项目 CacheBook.start）
+Future<void> _startCacheImpl({
+  required _ReadBookActivityState state,
+  required Book book,
+  required int start,
+  required int end,
+}) async {
+  final cacheBookNotifier = state.ref.read(cacheBookProvider.notifier);
+  final task = await cacheBookNotifier.getOrCreateByBookUrl(book.bookUrl);
+  if (task != null) {
+    await cacheBookNotifier.addDownload(book.bookUrl, start, end);
+    await cacheBookNotifier.startProcessJob();
+    if (state.mounted) {
+      ScaffoldMessenger.of(state.context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppI18n.tFormat('start_caching_from_to', [
+              book.name,
+              start + 1,
+              end + 1,
+            ]),
+          ),
+        ),
+      );
+    }
+  } else {
+    if (state.mounted) {
+      ScaffoldMessenger.of(state.context).showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.t('cannot_create_cache_task_check_source')),
+        ),
+      );
+    }
+  }
+}
+
+/// 模拟阅读 - 对应原项目 menu_simulated_reading（自动翻页+计时）
+void _simulatedReadingImpl({
+  required _ReadBookActivityState state,
+  required void Function(void Function()) apply,
+}) {
+  apply(() => state._showMenu = false);
+
+  if (state._isSimulatedReading) {
+    _stopSimulatedReadingImpl(state: state, apply: apply);
+    return;
+  }
+
+  // 显示模拟阅读配置对话框
+  unawaited(
+    showDialog(
+      context: state.context,
+      builder: (ctx) => _buildSimulatedReadingDialog(
+        dialogContext: ctx,
+        getSpeed: () => state._simulatedReadingSpeed,
+        onSpeedChanged: (value) => state._simulatedReadingSpeed = value,
+        onStart: () => _startSimulatedReadingImpl(state: state, apply: apply),
+      ),
+    ),
+  );
+}
+
+/// 开始模拟阅读（对应原项目 Timer 定时翻页）
+void _startSimulatedReadingImpl({
+  required _ReadBookActivityState state,
+  required void Function(void Function()) apply,
+}) {
+  state._isSimulatedReading = true;
+  // 保持屏幕常亮
+  state._screenTimeOut = -1;
+  state.screenOffTimerStart();
+
+  state._simulatedReadingTimer?.cancel();
+  state._simulatedReadingTimer = Timer.periodic(
+    Duration(seconds: state._simulatedReadingSpeed),
+    (_) {
+      if (!state.mounted) {
+        _stopSimulatedReadingImpl(state: state, apply: apply);
+        return;
+      }
+      // 自动翻到下一页（对应原项目 ReadBook.moveToNextPage）
+      try {
+        (state._readViewKey.currentState as dynamic).keyTurnPage(
+          PageDirection.next,
+        );
+      } catch (_) {}
+    },
+  );
+
+  apply(() {});
+  ScaffoldMessenger.of(state.context).showSnackBar(
+    SnackBar(
+      content: Text(
+        AppI18n.tFormat('simulated_reading_started', [
+          state._simulatedReadingSpeed,
+        ]),
+      ),
+      duration: const Duration(seconds: 2),
+    ),
+  );
+}
+
+/// 停止模拟阅读
+void _stopSimulatedReadingImpl({
+  required _ReadBookActivityState state,
+  required void Function(void Function()) apply,
+}) {
+  state._simulatedReadingTimer?.cancel();
+  state._simulatedReadingTimer = null;
+  state._isSimulatedReading = false;
+  // 恢复屏幕超时设置
+  state._upScreenTimeOut();
+  if (state.mounted) {
+    apply(() {});
+    ScaffoldMessenger.of(state.context).showSnackBar(
+      SnackBar(
+        content: Text(AppI18n.t('auto_page_stopped')),
+        duration: const Duration(seconds: 1),
+      ),
+    );
+  }
+}

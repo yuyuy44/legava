@@ -13,6 +13,7 @@ import 'package:legava/data/entities/search_book.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/app_i18n.dart';
 
+import 'dart:async';
 /// 章节换源适配器回调接口
 abstract class ChangeChapterSourceCallback {
   /// 旧书籍 URL（用于标记当前使用的书源）
@@ -207,7 +208,7 @@ class ChangeChapterSourceAdapter extends StatelessWidget {
 
   /// 显示长按菜单
   void _showMenu(BuildContext context, SearchBook searchBook) {
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet(
       context: context,
       builder: (context) => SafeArea(
         child: Column(
@@ -259,6 +260,6 @@ class ChangeChapterSourceAdapter extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ));
   }
 }

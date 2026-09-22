@@ -1,6 +1,7 @@
 /// 书源检测配置对话框 - 对应原 Android 项目的 CheckSourceConfig.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -175,13 +176,13 @@ class _CheckSourceConfigDialogState
     CheckSource.checkContent = _checkContent;
 
     // 3. 调用 putConfig() 保存配置到缓存（对应原项目 Line 98）
-    CheckSource.putConfig();
+    unawaited(CheckSource.putConfig());
 
     // 4. 保存到 SharedPreferences（对应原项目 Line 99）
-    AppConfig.instance.prefs.setString(
+    unawaited(AppConfig.instance.prefs.setString(
       PreferKey.checkSource,
       CheckSource.summary,
-    );
+    ));
 
     Navigator.pop(context);
   }

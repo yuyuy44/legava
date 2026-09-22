@@ -1,8 +1,11 @@
-import 'package:flutter_riverpod/legacy.dart';
+import 'dart:async';
 import 'package:legava/data/entities/book_group.dart';
 import 'package:legava/data/repository/book_group_repository.dart';
 import 'package:legava/data/repository/book_repository.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/data/repository/repository_providers.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'group_view_model.g.dart';
 
 /// 分组管理状态
 class GroupState {
@@ -30,17 +33,17 @@ class GroupState {
 }
 
 /// 分组管理 Notifier（对应原项目 GroupViewModel）
-class GroupViewModel extends StateNotifier<GroupState> {
-  final BookGroupRepository _bookGroupDao;
-  final BookRepository _bookDao;
-
-  GroupViewModel({
-    BookGroupRepository? groupRepository,
-    BookRepository? bookRepository,
-  }) : _bookGroupDao = groupRepository ?? BookGroupRepository(),
-       _bookDao = bookRepository ?? BookRepository(),
-       super(const GroupState()) {
-    loadGroups();
+@Riverpod(keepAlive: true)
+class GroupViewModel extends _$GroupViewModel {
+  BookGroupRepository get _bookGroupDao => ref.read(bookGroupRepositoryProvider);
+  BookRepository get _bookDao => ref.read(bookRepositoryProvider);
+  @override
+  GroupState build() {
+    // 原构造函数 body：build() 期间不允许读写 state，延迟到下一个 microtask
+    unawaited(Future.microtask(() {
+      unawaited(loadGroups());
+    }));
+    return const GroupState();
   }
 
   /// 加载所有分组
@@ -150,8 +153,4 @@ class GroupViewModel extends StateNotifier<GroupState> {
   }
 }
 
-/// Group ViewModel Provider
-final groupViewModelProvider =
-    StateNotifierProvider<GroupViewModel, GroupState>(
-      (ref) => GroupViewModel(),
-    );
+

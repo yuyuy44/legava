@@ -1,13 +1,14 @@
 /// 书源调试 ViewModel - 对应原 Android 项目的 BookSourceDebugModel.kt
 library;
 
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/data/entities/rule/explore_kind.dart';
 import 'package:legava/models/debug.dart';
 import 'package:legava/helpers/source/book_source_extensions.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'book_source_debug_view_model.g.dart';
 
 /// 调试日志项
 class DebugLogItem {
@@ -91,8 +92,17 @@ class BookSourceDebugState {
 }
 
 /// 书源调试 Notifier
-class BookSourceDebugNotifier extends StateNotifier<BookSourceDebugState> {
-  BookSourceDebugNotifier() : super(const BookSourceDebugState());
+@Riverpod(keepAlive: true)
+class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
+  @override
+  BookSourceDebugState build() {
+    // Notifier 没有可覆写的 dispose，清理逻辑改为注册到 ref 生命周期
+    ref.onDispose(() {
+      // 对应原项目 onCleared 中 Debug.cancelDebug(true)
+      Debug.cancelDebug(destroy: true);
+    });
+    return const BookSourceDebugState();
+  }
 
   /// 初始化调试（对应原项目 viewModel.init Line 50-52）
   Future<BookSource?> init(String? bookSourceUrl) async {
@@ -288,12 +298,6 @@ class BookSourceDebugNotifier extends StateNotifier<BookSourceDebugState> {
     state = state.copyWith(logs: []);
   }
 
-  @override
-  void dispose() {
-    // 对应原项目 onCleared 中 Debug.cancelDebug(true)
-    Debug.cancelDebug(destroy: true);
-    super.dispose();
-  }
 }
 
 /// Debug 回调实现
@@ -314,8 +318,4 @@ class _DebugCallback implements Callback {
   }
 }
 
-/// Provider
-final bookSourceDebugProvider =
-    StateNotifierProvider<BookSourceDebugNotifier, BookSourceDebugState>(
-      (ref) => BookSourceDebugNotifier(),
-    );
+

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -69,29 +70,29 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
     switch (AppConfig.instance.screenOrientation) {
       case '0':
         // 不锁定（跟随系统）
-        SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+        unawaited(SystemChrome.setPreferredOrientations(DeviceOrientation.values));
         break;
       case '1':
         // 竖屏
-        SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+        unawaited(SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]));
         break;
       case '2':
         // 横屏
-        SystemChrome.setPreferredOrientations([
+        unawaited(SystemChrome.setPreferredOrientations([
           DeviceOrientation.landscapeLeft,
-        ]);
+        ]));
         break;
       case '3':
         // 传感器（自动旋转）
-        SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+        unawaited(SystemChrome.setPreferredOrientations(DeviceOrientation.values));
         break;
       case '4':
         // 反向竖屏
-        SystemChrome.setPreferredOrientations([DeviceOrientation.portraitDown]);
+        unawaited(SystemChrome.setPreferredOrientations([DeviceOrientation.portraitDown]));
         break;
       default:
         // 默认不锁定
-        SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+        unawaited(SystemChrome.setPreferredOrientations(DeviceOrientation.values));
         break;
     }
   }
@@ -118,12 +119,12 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
     ];
     if (overlays.isEmpty) {
       // 两者都隐藏
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     } else {
-      SystemChrome.setEnabledSystemUIMode(
+      unawaited(SystemChrome.setEnabledSystemUIMode(
         SystemUiMode.manual,
         overlays: overlays,
-      );
+      ));
     }
 
     // 设置状态栏样式
@@ -175,24 +176,24 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
     // Flutter 中使用 SystemChrome 控制刘海屏适配
     if (ReadBookConfig.instance.readBodyToLh) {
       // 允许内容延伸到刘海区域（对应 LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES）
-      SystemChrome.setEnabledSystemUIMode(
+      unawaited(SystemChrome.setEnabledSystemUIMode(
         SystemUiMode.edgeToEdge,
         overlays: [SystemUiOverlay.top, SystemUiOverlay.bottom],
-      );
+      ));
     } else {
       // 不允许内容延伸到刘海区域（对应 LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER）
-      SystemChrome.setEnabledSystemUIMode(
+      unawaited(SystemChrome.setEnabledSystemUIMode(
         SystemUiMode.manual,
         overlays: [SystemUiOverlay.top, SystemUiOverlay.bottom],
-      );
+      ));
     }
   }
 
   /// 获取阅读状态
-  ReadState get readState => ref.read(readProvider);
+  ReadState get readState => ref.read(readViewModelProvider);
 
   /// 获取阅读 Notifier
-  ReadViewModel get readNotifier => ref.read(readProvider.notifier);
+  ReadViewModel get readNotifier => ref.read(readViewModelProvider.notifier);
 
   @override
   void initState() {
@@ -217,7 +218,7 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
     // 注销时间和电量监听器（对应原项目 onPause 中 unregisterReceiver）
     _timeBatteryReceiver.unRegister();
     // 恢复默认屏幕方向
-    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    unawaited(SystemChrome.setPreferredOrientations(DeviceOrientation.values));
     super.dispose();
   }
 

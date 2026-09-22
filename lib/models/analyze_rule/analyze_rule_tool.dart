@@ -1627,18 +1627,18 @@ class AnalyzeRule {
 
   /// 触发异步缓存读取（fire-and-forget，结果写入内存供下次同步读取）
   void _triggerAsyncCacheGet(String key) {
-    cacheGet(key)
+    unawaited(cacheGet(key)
         .then((value) {
           if (value != null && value.isNotEmpty) {
             cachePutMemory(key, value);
           }
         })
-        .catchError((_) {});
+        .catchError((_) {}));
   }
 
   /// 触发异步缓存删除（fire-and-forget）
   void _triggerAsyncCacheDelete(String key) {
-    cacheDelete(key).catchError((_) {});
+    unawaited(cacheDelete(key).catchError((_) {}));
   }
 
   // ==================== result 元素桥接方法 ====================

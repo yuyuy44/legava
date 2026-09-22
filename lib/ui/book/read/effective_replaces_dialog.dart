@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,7 +31,7 @@ class _EffectiveReplacesDialogState
   @override
   void initState() {
     super.initState();
-    _loadEffectiveRules();
+    unawaited(_loadEffectiveRules());
   }
 
   /// 加载有效替换规则（对应原项目 Line 58-63）

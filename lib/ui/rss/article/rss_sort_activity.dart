@@ -1,6 +1,7 @@
 /// RSS 排序页面 - 对应原项目的 RssSortActivity.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,7 +40,7 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
     super.initState();
     // 初始化 ViewModel
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(rssSortViewModelProvider.notifier).initData(widget.url);
+      unawaited(ref.read(rssSortViewModelProvider.notifier).initData(widget.url));
     });
   }
 
@@ -90,7 +91,7 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
         state.rssSource != null &&
         _tabController == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _upFragments();
+        unawaited(_upFragments());
       });
     }
 
@@ -120,6 +121,9 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
         actions: [
           // 更多菜单（对应原项目 rss_articles.xml，所有菜单项 showAsAction="never"）
           PopupMenuButton<String>(
+            // 必须显式指定：PopupMenuButton 不会继承 AppBar 的 iconTheme，
+            // 未设置时图标取默认色（黑），与同排其它按钮（白）不一致。
+            iconColor: Theme.of(context).appBarTheme.foregroundColor,
             onSelected: _onMenuSelected,
             itemBuilder: (context) => [
               if (state.rssSource?.loginUrl != null &&
@@ -193,7 +197,7 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
         // 获取变量值
         final variableValue = rssSource.getVariable();
 
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (context) => VariableDialog(
             title: 'set_source_variable'.getString(context),
@@ -202,7 +206,7 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
             comment: 'source_variable_js_hint'.getString(context),
             callback: _VariableDialogCallbackImpl(rssSource),
           ),
-        );
+        ));
         break;
 
       case 'edit_source':
@@ -233,15 +237,15 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
       case 'read_record':
         // 阅读记录（对应原项目 Line 94-96: showDialogFragment<ReadRecordDialog>()）
         if (!mounted) return;
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (_) => const ReadRecordDialog(),
-        );
+        ));
         break;
 
       case 'switch_layout':
         // 切换布局（对应原项目 Line 89-92）
-        notifier.switchLayout();
+        unawaited(notifier.switchLayout());
         await _upFragments();
         break;
 

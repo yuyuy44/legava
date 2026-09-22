@@ -316,7 +316,7 @@ class WebService {
 
         server.listen((HttpRequest request) async {
           // 每次请求调用 serveWebService 保持服务活跃（对应原项目 WebService.serve()）
-          serveWebService();
+          unawaited(serveWebService());
 
           if (WebSocketTransformer.isUpgradeRequest(request)) {
             final webSocket = await WebSocketTransformer.upgrade(request);
@@ -390,7 +390,7 @@ class WebService {
   Future<shelf.Response> _handleHttpRequest(shelf.Request request) async {
     try {
       // 每次请求调用 serveWebService 保持服务活跃（对应原项目 WebService.serve()）
-      serveWebService();
+      unawaited(serveWebService());
 
       final uri = '/${request.url.path}';
       final method = request.method.toUpperCase();
@@ -564,7 +564,7 @@ class WebService {
         _handleBookSearchWebSocket(webSocket);
         break;
       default:
-        webSocket.close();
+        unawaited(webSocket.close());
         break;
     }
   }
@@ -592,7 +592,7 @@ class WebService {
           // 解析 JSON 消息（对应原项目 Line 49-73）
           if (!_isJson(message)) {
             webSocket.add(AppI18n.t('web_data_must_be_json'));
-            webSocket.close(1000, AppI18n.t('web_debug_end'));
+            unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
             return;
           }
 
@@ -602,7 +602,7 @@ class WebService {
 
           if (tag == null || tag.isEmpty || key == null || key.isEmpty) {
             webSocket.add(AppI18n.t('web_param_cannot_empty'));
-            webSocket.close(1000, AppI18n.t('web_debug_end'));
+            unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
             return;
           }
 
@@ -614,12 +614,12 @@ class WebService {
             await Debug.startDebugBook(bookSource, key);
           } else {
             webSocket.add(AppI18n.tFormat('web_book_source_not_exists_arg', [tag]));
-            webSocket.close(1000, AppI18n.t('web_debug_end'));
+            unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
           }
         } catch (e) {
           AppLog().put('书源调试错误', error: e);
           webSocket.add(AppI18n.tFormat('web_debug_error_arg', [e]));
-          webSocket.close(1000, AppI18n.t('web_debug_end'));
+          unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
         }
       },
       onDone: () {
@@ -657,7 +657,7 @@ class WebService {
           // 解析 JSON 消息（对应原项目 Line 49-68）
           if (!_isJson(message)) {
             webSocket.add(AppI18n.t('web_data_must_be_json'));
-            webSocket.close(1000, AppI18n.t('web_debug_end'));
+            unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
             return;
           }
 
@@ -666,7 +666,7 @@ class WebService {
 
           if (tag == null || tag.isEmpty) {
             webSocket.add(AppI18n.t('web_param_cannot_empty'));
-            webSocket.close(1000, AppI18n.t('web_debug_end'));
+            unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
             return;
           }
 
@@ -678,12 +678,12 @@ class WebService {
             await Debug.startDebugRss(rssSource);
           } else {
             webSocket.add(AppI18n.tFormat('web_rss_source_not_exists_arg', [tag]));
-            webSocket.close(1000, AppI18n.t('web_debug_end'));
+            unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
           }
         } catch (e) {
           AppLog().put('订阅源调试错误', error: e);
           webSocket.add(AppI18n.tFormat('web_debug_error_arg', [e]));
-          webSocket.close(1000, AppI18n.t('web_debug_end'));
+          unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
         }
       },
       onDone: () {
@@ -719,7 +719,7 @@ class WebService {
           // 解析 JSON 消息（对应原项目 Line 54-72）
           if (!_isJson(message)) {
             webSocket.add(AppI18n.t('web_data_must_be_json'));
-            webSocket.close(1000, 'Search finish');
+            unawaited(webSocket.close(1000, 'Search finish'));
             return;
           }
 
@@ -728,7 +728,7 @@ class WebService {
 
           if (key == null || key.isEmpty) {
             webSocket.add(AppI18n.t('web_keyword_cannot_empty'));
-            webSocket.close(1000, 'Search finish');
+            unawaited(webSocket.close(1000, 'Search finish'));
             return;
           }
 
@@ -767,7 +767,7 @@ class WebService {
 
           if (sourceParts.isEmpty) {
             webSocket.add(AppI18n.t('web_no_available_source'));
-            webSocket.close(1000, 'Search finish');
+            unawaited(webSocket.close(1000, 'Search finish'));
             return;
           }
 
@@ -775,10 +775,10 @@ class WebService {
           await searchModel.search(key, sourceParts);
 
           // 搜索完成（对应原项目 Line 70）
-          webSocket.close(1000, 'Search finish');
+          unawaited(webSocket.close(1000, 'Search finish'));
         } catch (e) {
           AppLog().put('书籍搜索错误', error: e);
-          webSocket.close(1000, 'Search finish');
+          unawaited(webSocket.close(1000, 'Search finish'));
         }
       },
       onDone: () {
@@ -1915,7 +1915,7 @@ class _BookSourceDebugCallback implements Callback {
         // 调试结束时关闭连接（对应原项目 Line 92-95）
         if (state == -1 || state == 1000) {
           Debug.cancelDebug(destroy: true);
-          webSocket.close(1000, AppI18n.t('web_debug_end'));
+          unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
         }
       }
     } catch (e) {
@@ -1945,7 +1945,7 @@ class _RssSourceDebugCallback implements Callback {
         // 调试结束时关闭连接（对应原项目 Line 87-90）
         if (state == -1 || state == 1000) {
           Debug.cancelDebug(destroy: true);
-          webSocket.close(1000, AppI18n.t('web_debug_end'));
+          unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
         }
       }
     } catch (e) {

@@ -236,11 +236,11 @@ class FileUtils {
     if (c == null) return;
     try {
       if (c is IOSink) {
-        c.close();
+        unawaited(c.close());
       } else if (c is StreamSubscription) {
-        c.cancel();
+        unawaited(c.cancel());
       } else if (c is StreamSink) {
-        c.close();
+        unawaited(c.close());
       }
     } catch (_) {}
   }

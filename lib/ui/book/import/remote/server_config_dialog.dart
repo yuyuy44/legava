@@ -6,6 +6,7 @@ import 'package:legava/data/entities/server.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'server_config_view_model.dart';
 
+import 'dart:async';
 /// 服务器配置对话框 - 对应原 Android 项目的 ServerConfigDialog
 class ServerConfigDialog extends ConsumerStatefulWidget {
   final int? serverId;
@@ -28,9 +29,9 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
     super.initState();
     // 初始化时加载服务器配置
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
-          .read(serverConfigProvider(widget.serverId).notifier)
-          .init(widget.serverId);
+      unawaited(ref
+          .read(serverConfigViewModelProvider(widget.serverId).notifier)
+          .init(widget.serverId));
     });
   }
 
@@ -45,7 +46,7 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(serverConfigProvider(widget.serverId));
+    final state = ref.watch(serverConfigViewModelProvider(widget.serverId));
 
     return AlertDialog(
       title: Text('server_config'.getString(context)),
@@ -166,7 +167,7 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
 
     try {
       await ref
-          .read(serverConfigProvider(widget.serverId).notifier)
+          .read(serverConfigViewModelProvider(widget.serverId).notifier)
           .save(server);
       if (!mounted) return;
       Navigator.of(context).pop();

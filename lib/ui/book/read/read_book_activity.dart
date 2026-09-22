@@ -215,7 +215,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
               upSystemUiVisibility();
               break;
             case 1: // upBg
-              ReadBookConfig.upBg();
+              unawaited(ReadBookConfig.upBg());
               needsRebuild = true;
               break;
             case 2: // upStyle
@@ -224,12 +224,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
               break;
             case 5: // loadContent
               if (_readState.isInitFinish) {
-                _readNotifier.loadContentAwait(
+                unawaited(_readNotifier.loadContentAwait(
                   _readState.durChapterIndex,
                   upContent: true,
                   resetPageOffset: false,
                   forceReload: true,
-                );
+                ));
               }
               break;
             case 6: // upContent
@@ -255,12 +255,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
               ChapterProvider.upLayout();
               // 布局变化可能影响 doublePage，需要重新加载内容
               if (_readState.isInitFinish) {
-                _readNotifier.loadContentAwait(
+                unawaited(_readNotifier.loadContentAwait(
                   _readState.durChapterIndex,
                   upContent: true,
                   resetPageOffset: false,
                   forceReload: true,
-                );
+                ));
               }
               break;
             case 11: // upUnderline
@@ -335,7 +335,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       final currentBook = _readState.book;
       if (currentBook != null &&
           (bookUrl == null || bookUrl == currentBook.bookUrl)) {
-        _readNotifier.loadChapterList(currentBook.bookUrl);
+        unawaited(_readNotifier.loadChapterList(currentBook.bookUrl));
       }
     });
     // 监听时间变化事件 - 对应原项目 observeEvent<String>(EventBus.TIME_CHANGED) { readView.upTime() }
@@ -362,7 +362,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _focusNode.requestFocus();
-      _initRead();
+      unawaited(_initRead());
     });
   }
 
@@ -373,9 +373,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     // 初始化背景平均颜色（对应原项目 ReadView.init Line 123: upBg()）
     // 原项目在 ReadView 构造时即调用 upBg() 计算 bgMeanColor，
     // Flutter 需在此处异步调用，完成后触发重建以应用正确背景色
-    ReadBookConfig.upBg().then((_) {
+    unawaited(ReadBookConfig.upBg().then((_) {
       if (mounted) setState(() {});
-    });
+    }));
 
     Book? book = widget.book;
     final url = widget.bookUrl ?? book?.bookUrl;
@@ -393,7 +393,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _upScreenTimeOut();
 
     // 检查 WebDAV 可用性（对应原项目 upMenu 中 AppWebDav.isOk 检查）
-    _checkWebDavAvailable();
+    unawaited(_checkWebDavAvailable());
 
     // 标记刚初始化数据（对应原项目 justInitData = true）
     _justInitData = true;
@@ -431,7 +431,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _backupTimer?.cancel();
     _networkChangedListener.unRegister();
     autoPageStop();
-    _readNotifier.saveProgress();
+    unawaited(_readNotifier.saveProgress());
     // 对应原项目 onDestroy Line 1620: ReadBook.unregister(this) -> releaseAndCancel()
     // 退出阅读页面时取消所有后台任务(章节加载/预下载/下载队列), 防止退出后旧任务
     // 继续运行修改 state, 导致重开同一本书时卡死。releaseAndCancel 不清空 state
@@ -439,12 +439,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     // 用 Future 延迟到 widget tree 卸载完成后执行: Riverpod 禁止在 dispose 等
     // 生命周期中修改 provider 状态(releaseAndCancel 内 state=... 会触发通知),
     // 官方推荐用 Future(() {...}) 延迟修改。
-    Future(() => _readNotifier.releaseAndCancel());
+    unawaited(Future(() => _readNotifier.releaseAndCancel()));
     // 对应原项目 onDestroy Line 1619: popupAction.dismiss()
     _popupAction?.dismiss();
     _popupAction = null;
     // 对应原项目 onDestroy Line 1625-1627: Backup.autoBack(this)
-    Backup.autoBack();
+    unawaited(Backup.autoBack());
     super.dispose();
   }
 
@@ -456,9 +456,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       // 对应原项目 onPause Line 362-381
       autoPageStop();
       _backupTimer?.cancel();
-      _readNotifier.saveProgress();
+      unawaited(_readNotifier.saveProgress());
       // 对应原项目 onPause Line 377-379: if (!BuildConfig.DEBUG) { Backup.autoBack(this) }
-      Backup.autoBack();
+      unawaited(Backup.autoBack());
       // 对应原项目 onPause Line 381: networkChangedListener.unRegister()
       _networkChangedListener.unRegister();
       _justInitData = false;
@@ -466,10 +466,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       // 对应原项目 onResume Line 333-360
       if (_bookChanged) {
         _bookChanged = false;
-        _readNotifier.initBookForRead(
+        unawaited(_readNotifier.initBookForRead(
           _readState.book!,
           inBookshelf: widget.inBookshelf,
-        );
+        ));
         _justInitData = true;
       }
       // 对应原项目 onResume Line 352-359: 网络监听，当从无网切换到网络环境时同步进度
@@ -480,11 +480,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
             await NetworkUtils.isAvailable() &&
             !_justInitData &&
             widget.inBookshelf) {
-          _readNotifier.syncProgress(
+          unawaited(_readNotifier.syncProgress(
             newProgressAction: (progress) {
               if (mounted) sureNewProgress(progress);
             },
-          );
+          ));
         }
       };
     }
@@ -523,10 +523,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
           if (_isShowingSearchResult) {
             _exitSearchMode();
           }
-          _readNotifier.saveProgress();
+          unawaited(_readNotifier.saveProgress());
           return;
         }
-        _handleBackPress();
+        unawaited(_handleBackPress());
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle(
@@ -663,25 +663,25 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void _showAddToShelfDialog() {
     final book = _readState.book;
     if (book == null) return;
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (ctx) => _buildAddToShelfDialog(
         dialogContext: ctx,
         book: book,
         // 不加入书架，从书架移除并退出 (对应原项目 noButton -> viewModel.removeFromBookshelf { super.finish() })
         onDoNotAdd: () {
-          _readNotifier.removeFromBookshelf();
+          unawaited(_readNotifier.removeFromBookshelf());
           Navigator.of(context).pop();
         },
         // 加入书架但不退出 (对应原项目 okButton -> book.removeType(notShelf); book.save(); inBookshelf=true)
         onAdd: () {
           book.removeType([BookType.notShelf]);
-          _readNotifier.addToBookshelf();
+          unawaited(_readNotifier.addToBookshelf());
           // 对应原项目: ReadBook.inBookshelf = true; 不调用 finish()
           setState(() {});
         },
       ),
-    );
+    ));
   }
 
   /// 关闭出错的书籍（本地文件不存在时的关闭逻辑）
@@ -689,7 +689,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     final book = _readState.book;
     // 不在书架中（临时阅读），从书架移除后退出
     if (!widget.inBookshelf && book != null) {
-      _readNotifier.removeFromBookshelf();
+      unawaited(_readNotifier.removeFromBookshelf());
     }
     if (mounted) {
       Navigator.of(context).pop();
@@ -754,11 +754,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         _focusNode.requestFocus();
       },
       onPreviousChapter: () {
-        _readNotifier.moveToPrevChapter(false, toLast: false);
+        unawaited(_readNotifier.moveToPrevChapter(false, toLast: false));
         setState(() => _showMenu = false);
       },
       onNextChapter: () {
-        _readNotifier.moveToNextChapter(false);
+        unawaited(_readNotifier.moveToNextChapter(false));
         setState(() => _showMenu = false);
       },
       // 按页模式跳转（对应原项目 ReadBook.skipToPage）
@@ -768,7 +768,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       // 按章节模式跳转（对应原项目 callBack.skipToChapter）
       onSkipToChapter: (chapterIndex) {
         _readNotifier.saveCurrentBookProgress();
-        _readNotifier.loadContentAwait(chapterIndex, upContent: true);
+        unawaited(_readNotifier.loadContentAwait(chapterIndex, upContent: true));
       },
       // 当前章节页数和页码（对应原项目 curTextChapter.pageSize / durPageIndex）
       pageSize: menu.pageSize,
@@ -851,7 +851,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     AppConfig.instance.isNightTheme = !AppConfig.instance.isNightTheme;
     // 对应原项目: ThemeConfig.applyDayNight(context) -> postEvent(EventBus.UP_CONFIG, arrayListOf(0,1,2))
     // 更新背景平均颜色（夜间/日间切换后背景色变化）
-    ReadBookConfig.upBg();
+    unawaited(ReadBookConfig.upBg());
     // 对应原项目 EventBus.UP_CONFIG 事件：0=upSystemUiVisibility, 1=upBg, 2=upStyle
     // 通过 setState 重建界面，ReadView/ReadMenu 会根据 ReadBookConfig.durConfig 读取新的夜间/日间配置
     setState(() {});
@@ -863,16 +863,16 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void _openReplaceRule() {
     setState(() => _showMenu = false);
     // 对应原项目菜单中的"替换"按钮，打开替换规则管理页面
-    Navigator.push(
+    unawaited(Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const ReplaceRuleActivity()),
     ).then((result) {
       // 对应原项目 replaceActivity 结果回调 Line 172-177
       if (result == true && mounted) {
         // 替换规则编辑后刷新（对应原项目 viewModel.replaceRuleChanged()）
-        _readNotifier.replaceRuleChanged();
+        unawaited(_readNotifier.replaceRuleChanged());
       }
-    });
+    }));
   }
 
   @override
@@ -881,13 +881,13 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     final book = _readState.book;
     if (book == null) return;
     book.setUseReplaceRule(!book.getUseReplaceRule());
-    _readNotifier.saveProgress();
+    unawaited(_readNotifier.saveProgress());
     // 重新加载内容以应用替换规则变化
-    _readNotifier.loadContentAwait(
+    unawaited(_readNotifier.loadContentAwait(
       _readState.durChapterIndex,
       upContent: true,
       resetPageOffset: false,
-    );
+    ));
   }
 
   // ========== 章节URL打开（对应原项目 ReadMenu.kt 章节名点击用浏览器打开） ==========
@@ -925,7 +925,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     setState(() => _showMenu = false);
     final book = _readState.book;
     if (book == null) return;
-    Navigator.push(
+    unawaited(Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => BookInfoActivity(name: book.name, author: book.author),
@@ -938,9 +938,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         Navigator.of(context).pop();
       } else {
         // 重新加载内容（对应原项目 ReadBook.loadOrUpContent()）
-        _readNotifier.loadOrUpContent();
+        unawaited(_readNotifier.loadOrUpContent());
       }
-    });
+    }));
   }
 
   // ========== 换源对话框（对应原项目 ReadBookActivity Line 456-475 ChangeBookSourceDialog/ChangeChapterSourceDialog） ==========
@@ -950,15 +950,15 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     setState(() => _showMenu = false);
     final book = _readState.book;
     if (book == null || book.isLocal) return;
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (_) => ChangeSourceDialog(currentBook: book),
     ).then((result) {
       // 换源对话框关闭后，如果换源成功，重新加载内容
       if (result == true && mounted) {
-        _readNotifier.loadOrUpContent();
+        unawaited(_readNotifier.loadOrUpContent());
       }
-    });
+    }));
   }
 
   /// 打开章节换源对话框 - 对应原项目 menu_chapter_change_source
@@ -968,17 +968,17 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (book == null || book.isLocal) return;
     final chapter = _readState.currentChapter;
     if (chapter == null) return;
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (_) => ChangeChapterSourceDialog(
         bookUrl: book.bookUrl,
         chapterIndex: chapter.index,
         chapterTitle: chapter.title,
         onContentReplaced: (content) {
-          replaceContent(content);
+          unawaited(replaceContent(content));
         },
       ),
-    );
+    ));
   }
 
   /// 换源后切换处理（对应原项目 ReadBookActivity.changeTo Line 1084-1100）
@@ -1033,7 +1033,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     // 对应原项目 showDialogFragment<ReadStyleDialog>()，底部弹出
     // constraints 突破 showModalBottomSheet 在宽屏上默认 maxWidth=640 的限制，
     // 对齐原项目 setLayout(MATCH_PARENT, WRAP_CONTENT) 全屏宽行为
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -1041,7 +1041,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       enableDrag: true,
       constraints: const BoxConstraints(maxWidth: double.infinity),
       builder: (_) => const ReadStyleDialog(),
-    );
+    ));
   }
 
   // ========== 更多设置对话框（对应原项目 showMoreSetting Line 1215-1217） ==========
@@ -1050,7 +1050,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     // 对应原项目 showDialogFragment<MoreConfigDialog>()，底部弹出
     // constraints 突破 showModalBottomSheet 在宽屏上默认 maxWidth=640 的限制，
     // 对齐原项目 setLayout(MATCH_PARENT, ...) 全屏宽行为
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -1058,14 +1058,14 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       enableDrag: true,
       constraints: const BoxConstraints(maxWidth: double.infinity),
       builder: (_) => const MoreConfigDialog(),
-    );
+    ));
   }
 
   // ========== 自动翻页（对应原项目 autoPage Line 1127-1137 / autoPageStop Line 1139-1146） ==========
 
   void _autoPage() {
     // 对应原项目: ReadAloud.stop(this)
-    ref.read(readAloudProvider.notifier).stop();
+    unawaited(ref.read(readAloudProvider.notifier).stop());
     if (_isAutoPage) {
       autoPageStop();
     } else {
@@ -1087,14 +1087,14 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     // 如果已有底部弹窗显示, 不再弹出
     if (bottomDialog > 0) return;
     bottomDialog = bottomDialog + 1;
-    showDialog<void>(
+    unawaited(showDialog<void>(
       context: context,
       builder: (_) => AutoReadDialog(callBack: _autoReadCallBack),
     ).then((_) {
       // 对应原项目 AutoReadDialog.onDismiss: bottomDialog--
       if (!mounted) return;
       bottomDialog = bottomDialog - 1;
-    });
+    }));
   }
 
   // ========== 朗读对话框（对应原项目 showReadAloudDialog Line 1120-1122 / onClickReadAloud Line 1326-1377） ==========
@@ -1102,10 +1102,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void _showReadAloudDialog() {
     // 对应原项目: showDialogFragment<ReadAloudDialog>()
     setState(() => _showMenu = false);
-    showDialog<void>(
+    unawaited(showDialog<void>(
       context: context,
       builder: (_) => ReadAloudDialog(callBack: _readAloudCallBack),
-    );
+    ));
   }
 
   Future<void> _onClickReadAloud() async {
@@ -1134,14 +1134,14 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     final book = _readState.book;
     if (book == null) return;
 
-    Navigator.push<TocActivityResult>(
+    unawaited(Navigator.push<TocActivityResult>(
       context,
       MaterialPageRoute(builder: (_) => TocScreen(bookUrl: book.bookUrl)),
     ).then((result) {
       if (result != null && mounted) {
-        _readNotifier.openChapter(result.index);
+        unawaited(_readNotifier.openChapter(result.index));
       }
-    });
+    }));
   }
 
   // ========== 书源操作（对应原项目 openSourceEditActivity Line 1148-1153 / showLogin Line 1265-1272 / disableSource Line 1201-1203） ==========
@@ -1167,7 +1167,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     setState(() => _showMenu = false);
     final bookSource = _readState.bookSource;
     if (bookSource == null) return;
-    Navigator.push(
+    unawaited(Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) =>
@@ -1177,11 +1177,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       // 对应原项目 sourceEditActivity 结果回调 Line 164-170
       if (result == true && mounted) {
         // 书源编辑后更新（对应原项目 viewModel.upBookSource { upMenuView() }）
-        _readNotifier.upBookSource(() {
+        unawaited(_readNotifier.upBookSource(() {
           if (mounted) setState(() {});
-        });
+        }));
       }
-    });
+    }));
   }
 
   Future<void> _disableSource() async {
@@ -1266,7 +1266,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         );
       } else if (result.toLowerCase() == 'true') {
         // 购买成功，刷新目录和内容
-        _readNotifier.loadChapterList(book.bookUrl);
+        unawaited(_readNotifier.loadChapterList(book.bookUrl));
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(AppI18n.t('purchase_success'))));
@@ -1341,7 +1341,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     bookmark.chapterName = page.title;
     bookmark.bookText = page.text.trim();
 
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => BookmarkDialog(
         bookmark: bookmark,
@@ -1356,7 +1356,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
           ).showSnackBar(SnackBar(content: Text(AppI18n.t('bookmark_saved'))));
         },
       ),
-    );
+    ));
   }
 
   // ========== 文本选择操作菜单（对应原项目 showTextActionMenu / TextActionMenu.CallBack） ==========
@@ -1397,7 +1397,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     switch (action) {
       case TextAction.copy:
         if (selectedText.isNotEmpty) {
-          Clipboard.setData(ClipboardData(text: selectedText));
+          unawaited(Clipboard.setData(ClipboardData(text: selectedText)));
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('copied_to_clipboard'.getString(context)),
@@ -1413,7 +1413,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         addBookmark();
         break;
       case TextAction.aloud:
-        _readNotifier.readAloud();
+        unawaited(_readNotifier.readAloud());
         break;
       case TextAction.dict:
         _showDictDialog();
@@ -1423,7 +1423,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         openSearchActivity(selectedText);
         break;
       case TextAction.browser:
-        _openSelectedTextInBrowser();
+        unawaited(_openSelectedTextInBrowser());
         break;
       case TextAction.share:
         _shareSelectedText();
@@ -1434,10 +1434,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void _showDictDialog() {
     final selectedText = _readViewSelectedText();
     if (selectedText.isEmpty) return;
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (_) => DictDialog(word: selectedText),
-    );
+    ));
   }
 
   /// 在浏览器中搜索选中文本 - 对应原项目 menu_browser
@@ -1480,16 +1480,16 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void _shareSelectedText() {
     final text = _readViewSelectedText();
     if (text.isEmpty) return;
-    SharePlus.instance.share(ShareParams(text: text));
+    unawaited(SharePlus.instance.share(ShareParams(text: text)));
   }
 
   // ========== 生效替换规则对话框（对应原项目 EffectiveReplacesDialog） ==========
 
   void _showEffectiveReplacesDialog() {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (_) => const EffectiveReplacesDialog(),
-    );
+    ));
   }
 
   /// 打开替换规则编辑页面并预填选中文字（对应原项目 ReadBookActivity Line 866-883 menu_replace）
@@ -1532,165 +1532,23 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   @override
   void openSearchActivity(String? keyword) {
-    unawaited(_openSearchActivity(keyword));
-  }
-
-  Future<void> _openSearchActivity(String? keyword) async {
-    final book = _readState.book;
-    if (book == null) return;
-
-    final searchNotifier = ref.read(searchContentViewModelProvider.notifier);
-    await searchNotifier.initBook(book.bookUrl);
-
-    if (!mounted) return;
-    final result = await Navigator.push<SearchResult>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => SearchContentScreen(bookUrl: book.bookUrl),
-      ),
+    unawaited(
+      _openSearchActivityImpl(state: this, keyword: keyword, apply: setState),
     );
-
-    if (!mounted || result == null) return;
-    await _enterSearchMode(result);
   }
 
-  Future<void> _enterSearchMode(SearchResult first) async {
-    final searchNotifier = ref.read(searchContentViewModelProvider.notifier);
-    final searchState = ref.read(searchContentViewModelProvider);
-
-    var list = searchState.searchResults;
-    if (list.isEmpty && first.query.isNotEmpty) {
-      await searchNotifier.searchContent(first.query);
-      list = ref.read(searchContentViewModelProvider).searchResults;
-    }
-    if (list.isEmpty) {
-      list = [first];
-    }
-
-    var index = list.indexWhere(
-      (r) =>
-          r.chapterIndex == first.chapterIndex &&
-          r.queryIndexInChapter == first.queryIndexInChapter,
-    );
-    if (index < 0) index = 0;
-
-    setState(() {
-      _searchResults = list;
-      _searchResultIndex = index;
-      _searchContentQuery = first.query;
-      _isShowingSearchResult = true;
-      _showMenu = false;
-      bottomDialog = 0;
-    });
-
-    await _skipToSearch(list[index]);
-  }
-
-  void _navigateSearch(int delta) {
-    final newIndex = _searchResultIndex + delta;
-    if (newIndex < 0 || newIndex >= _searchResults.length) return;
-    setState(() => _searchResultIndex = newIndex);
-    _skipToSearch(_searchResults[newIndex]);
-  }
-
-  Future<void> _skipToSearch(SearchResult result) async {
-    _readNotifier.saveCurrentBookProgress();
-    if (result.chapterIndex != _readState.durChapterIndex) {
-      await _readNotifier.openChapter(
-        result.chapterIndex,
-        success: () {
-          _jumpToPosition(result);
-        },
-      );
-    } else {
-      _jumpToPosition(result);
-    }
-  }
-
-  /// 跳转到搜索结果的精确字符位置（对应原项目 ReadBookActivity.jumpToPosition Line 1519-1543）
+  /// 在搜索结果间前后导航
   ///
-  /// 原项目逻辑：
-  /// 1. 获取搜索结果在文本章节中的位置（pageIndex, lineIndex, charIndex）
-  /// 2. 跳转到对应页面
-  /// 3. 使用 selectStartMoveIndex/selectEndMoveIndex 进行字符级选中高亮
-  void _jumpToPosition(SearchResult result) {
-    final curTextChapter = _readState.curTextChapter;
-    if (curTextChapter == null) return;
-
-    // 计算搜索结果在页面中的位置（对应原项目 viewModel.searchResultPositions）
-    final positions = _searchResultPositionsOf(
-      curTextChapter,
-      result,
-      _searchContentQuery,
-    );
-    final pageIndex = positions[0];
-    final lineIndex = positions[1];
-    final charIndex = positions[2];
-    final addLine = positions[3];
-    final charIndex2 = positions[4];
-
-    _readNotifier.skipToPage(
-      pageIndex,
-      success: () {
-        _isSelectingSearchResult = true;
-        try {
-          // 对应原项目 binding.readView.curPage.selectStartMoveIndex(0, lineIndex, charIndex)
-          (_readViewKey.currentState as dynamic)?.curPage?.selectStartMoveIndex(
-            TextPos(
-              relativePagePos: 0,
-              lineIndex: lineIndex,
-              columnIndex: charIndex,
-            ),
-          );
-          // 对应原项目 selectEndMoveIndex 逻辑
-          if (addLine == 0) {
-            // 同一行内选中
-            (_readViewKey.currentState as dynamic)?.curPage?.selectEndMoveIndex(
-              TextPos(
-                relativePagePos: 0,
-                lineIndex: lineIndex,
-                columnIndex: charIndex + _searchContentQuery.length - 1,
-              ),
-            );
-          } else if (addLine == 1) {
-            // 跨下一行选中
-            (_readViewKey.currentState as dynamic)?.curPage?.selectEndMoveIndex(
-              TextPos(
-                relativePagePos: 0,
-                lineIndex: lineIndex + 1,
-                columnIndex: charIndex2,
-              ),
-            );
-          } else if (addLine == -1) {
-            // 跨页选中
-            (_readViewKey.currentState as dynamic)?.curPage?.selectEndMoveIndex(
-              TextPos(
-                relativePagePos: 1,
-                lineIndex: 0,
-                columnIndex: charIndex2,
-              ),
-            );
-          }
-        } catch (_) {
-          // 平台限制：[ContentTextView] selectStartMoveIndex/selectEndMoveIndex 字符级定位需要底层支持
-        }
-        _isSelectingSearchResult = false;
-      },
-    );
+  /// 整个「内容搜索」链路已抽到 `read_book_activity_parts.dart`，见 [_navigateSearchImpl]
+  void _navigateSearch(int delta) {
+    _navigateSearchImpl(state: this, delta: delta, apply: setState);
   }
 
+  /// 退出搜索结果模式并取消文本选择
+  ///
+  /// 实现见 `read_book_activity_parts.dart` 的 [_exitSearchModeImpl]
   void _exitSearchMode() {
-    setState(() {
-      _isShowingSearchResult = false;
-      _searchResults = [];
-      _searchResultIndex = 0;
-      _searchContentQuery = '';
-    });
-    _readNotifier.clearSearchResult();
-    // 对应原项目 exitSearchMenu Line 1232-1240: 取消文本选择
-    try {
-      (_readViewKey.currentState as dynamic)?.cancelSelect(true);
-    } catch (_) {}
+    _exitSearchModeImpl(state: this, apply: setState);
   }
 
   /// 恢复到全文搜索/进度条跳转前的位置（对应原项目 ReadBookActivity.restoreLastBookProcess Line 1243-1263）
@@ -1702,10 +1560,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void restoreLastBookProcess() {
     if (_confirmRestoreProcess == true) {
       // 用户之前选择恢复，直接恢复
-      _readNotifier.restoreLastBookProgress();
+      unawaited(_readNotifier.restoreLastBookProgress());
     } else if (_confirmRestoreProcess == null) {
       // 首次询问，弹出确认对话框
-      showDialog<void>(
+      unawaited(showDialog<void>(
         context: context,
         builder: (ctx) => _buildRestoreBookProgressDialog(
           dialogContext: ctx,
@@ -1717,10 +1575,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
           onRestore: () {
             _confirmRestoreProcess = true;
             // 恢复启动全文搜索前的进度
-            _readNotifier.restoreLastBookProgress();
+            unawaited(_readNotifier.restoreLastBookProgress());
           },
         ),
-      );
+      ));
     }
     // confirmRestoreProcess == false: 不恢复，不做任何操作
   }
@@ -1730,14 +1588,14 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   @override
   void sureNewProgress(dynamic progress) {
     if (progress is! BookProgress) return;
-    showDialog<void>(
+    unawaited(showDialog<void>(
       context: context,
       builder: (ctx) => _buildSyncBookProgressDialog(
         dialogContext: ctx,
         progress: progress,
         onJump: () => _readNotifier.setProgress(progress),
       ),
-    );
+    ));
   }
 
   // ========== 系统UI可见性（对应原项目 upSystemUiVisibility） ==========
@@ -1782,7 +1640,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void screenOffTimerStart() {
     // 对应原项目 ReadBookActivity.screenOffTimerStart Line 1711-1726
     // 原项目使用 handler.post { ... } 异步执行，Flutter 同样异步调用以保持一致
-    _doScreenOffTimerStart();
+    unawaited(_doScreenOffTimerStart());
   }
 
   /// 实际执行屏幕超时逻辑（对应原项目 screenOffTimerStart 的 handler.post { ... } 体内逻辑）
@@ -1800,7 +1658,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         await keepScreenOn(true);
         _screenOffTimer?.cancel();
         _screenOffTimer = Timer(Duration(milliseconds: _screenTimeOut), () {
-          keepScreenOn(false);
+          unawaited(keepScreenOn(false));
         });
       } else {
         // t <= 0：用户偏好时间小于系统息屏时间，不保持亮屏（对应原项目 keepScreenOn(false)）
@@ -1845,7 +1703,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     required bool upContent,
     required bool upContentInPlace,
   }) {
-    _readNotifier.moveToNextChapter(false, upContentInPlace: upContentInPlace);
+    unawaited(_readNotifier.moveToNextChapter(false, upContentInPlace: upContentInPlace));
   }
 
   @override
@@ -1853,11 +1711,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     required bool upContent,
     required bool upContentInPlace,
   }) {
-    _readNotifier.moveToPrevChapter(
+    unawaited(_readNotifier.moveToPrevChapter(
       false,
       toLast: false,
       upContentInPlace: upContentInPlace,
-    );
+    ));
   }
 
   @override
@@ -1873,12 +1731,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     required bool resetPageOffset,
     bool forceReload = false,
   }) {
-    _readNotifier.loadContentAwait(
+    unawaited(_readNotifier.loadContentAwait(
       chapterIndex,
       upContent: upContent,
       resetPageOffset: resetPageOffset,
       forceReload: forceReload,
-    );
+    ));
   }
 
   @override
@@ -1895,288 +1753,41 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   /// 图片长按弹出操作菜单（对应原项目 ReadBookActivity.onImageLongPress Line 1386-1424）
   ///
-  /// 原项目使用 PopupAction 显示菜单项：查看、刷新、保存、菜单、选择文件夹
-  /// 布局对齐 popup_action.xml: LinearLayout(padding=5dp) + RecyclerView(FlexboxLayoutManager)
+  /// 原项目使用 PopupAction 显示菜单项：查看、刷新、保存、菜单、选择文件夹。
+  /// 整个「图片操作」链路（菜单 / 刷新 / 保存 / 选目录 / 查看大图）已抽到
+  /// `read_book_activity_parts.dart`，见 [_onImageLongPressImpl]。
   @override
   void onImageLongPress(double x, double y, String src) {
-    // 对应原项目: popupAction.dismiss() 后重新创建（避免 OverlayEntry 复用问题）
-    _popupAction?.dismiss();
-    _popupAction = PopupAction(
-      context: context,
-      // 对应原项目 PopupAction.setItems
-      items: [
-        SelectItem(title: 'see'.getString(context), value: 'show'),
-        SelectItem(title: 'refresh'.getString(context), value: 'refresh'),
-        SelectItem(title: 'action_save'.getString(context), value: 'save'),
-        SelectItem(title: 'menu'.getString(context), value: 'menu'),
-        SelectItem(
-          title: 'select_folder'.getString(context),
-          value: 'selectFolder',
-        ),
-      ],
-      // 对应原项目 popupAction.onActionClick
-      onActionClick: (value) => _handleImageAction(value, src),
-    );
-    // 对齐原项目 showAtLocation(readView, Gravity.BOTTOM | LEFT, x, rootHeight + navBarHeight - y)
-    // Flutter 中通过 screenHeight - y 计算弹窗顶部位置（BOTTOM gravity 的 y 是从底部算起）
-    final screenHeight = MediaQuery.of(context).size.height;
-    _popupAction!.show(position: Offset(x, screenHeight - y));
-  }
-
-  /// 处理图片操作（对应原项目 popupAction.onActionClick Line 1397-1415）
-  void _handleImageAction(String action, String src) {
-    switch (action) {
-      case 'show':
-        // 对应原项目: showDialogFragment(PhotoDialog(src))
-        _showPhotoDialog(src);
-        break;
-      case 'refresh':
-        // 对应原项目: viewModel.refreshImage(src)
-        _readNotifier.refreshImage(src);
-        break;
-      case 'save':
-        // 对应原项目 Line 1401-1410: 读 ACache 缓存路径
-        // 路径为空则启动 selectImageDir 选择文件夹，有值则直接保存
-        _saveImageWithCachedPath(src);
-        break;
-      case 'menu':
-        // 对应原项目: showActionMenu()
-        showActionMenu();
-        break;
-      case 'selectFolder':
-        // 对应原项目: selectImageDir.launch()
-        _selectImageDir();
-        break;
-    }
-  }
-
-  /// 保存图片（读缓存路径，对齐原项目 Line 1401-1410 save 分支）
-  ///
-  /// 缓存路径为空则先选目录再保存，有值则直接保存到该路径
-  Future<void> _saveImageWithCachedPath(String src) async {
-    final cache = await ACache.get();
-    final path = await cache.getAsString(AppConst.imagePathKey);
-    if (path == null || path.isEmpty) {
-      // 对应原项目: selectImageDir.launch { value = src }
-      await _selectImageDir(src: src);
-    } else {
-      // 对应原项目: viewModel.saveImage(src, Uri.parse(path))
-      await _saveImage(src, dirPath: path);
-    }
-  }
-
-  /// 选择图片保存文件夹（对应原项目 selectImageDir Line 207-212）
-  ///
-  /// 选择后保存路径到 ACache(imagePathKey)，若传入 [src] 则同时保存图片
-  Future<void> _selectImageDir({String? src}) async {
-    // 对应原项目 HandleFileContract: 使用 file_selector 选目录
-    final String? selectedPath = await getDirectoryPath();
-    if (selectedPath == null) return;
-    // 对应原项目: ACache.get().put(AppConst.imagePathKey, uri.toString())
-    final cache = await ACache.get();
-    await cache.put(AppConst.imagePathKey, selectedPath);
-    // 对应原项目: viewModel.saveImage(it.value, uri)
-    if (src != null) {
-      await _saveImage(src, dirPath: selectedPath);
-    }
-  }
-
-
-
-  /// 显示图片查看对话框（对应原项目 PhotoDialog）
-  void _showPhotoDialog(String src) {
-    showDialog(
-      context: context,
-      builder: (ctx) => _buildPhotoDialog(dialogContext: ctx, src: src),
-    );
-  }
-
-  /// 保存图片（对应原项目 viewModel.saveImage）
-  ///
-  /// [dirPath] 指定保存目录，为空时使用系统下载目录（对应原项目未指定 uri 的默认行为）
-  Future<void> _saveImage(String src, {String? dirPath}) async {
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      String? saveDir = dirPath;
-      if (saveDir == null || saveDir.isEmpty) {
-        saveDir = (await DownloadPathHelper.getDownloadDir()).path;
-      }
-
-      final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final filePath = '$saveDir${Platform.pathSeparator}$fileName';
-
-      if (src.startsWith('http')) {
-        await HttpHelper().dio.download(src, filePath);
-      } else if (src.startsWith('data:')) {
-        final bytes = _decodeBase64ImageBytes(src);
-        final file = File(filePath);
-        await file.writeAsBytes(bytes);
-      } else {
-        if (!mounted) return;
-        messenger.showSnackBar(
-          SnackBar(content: Text(AppI18n.t('unsupported_image_format'))),
-        );
-        return;
-      }
-
-      if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            AppI18n.tFormat('save_image_success_with_arg', [fileName]),
-          ),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(AppI18n.tFormat('save_image_failed_with_arg', [e])),
-        ),
-      );
-    }
+    _onImageLongPressImpl(state: this, x: x, y: y, src: src);
   }
 
   // ========== 按键/鼠标滚轮/音量键翻页（对应原项目 ReadBookActivity.onKeyDown/onKeyUp/onGenericMotionEvent） ==========
 
+  /// 全局按键处理（对应原项目 onKeyDown/onKeyUp）
+  ///
+  /// 整个「按键/鼠标滚轮/音量键翻页」链路已抽到 `read_book_activity_parts.dart`，
+  /// 见 [_handleKeyEventImpl]。
   bool _handleKeyEvent(KeyEvent event) {
-    if (event is KeyUpEvent) {
-      if (event.logicalKey == LogicalKeyboardKey.audioVolumeUp ||
-          event.logicalKey == LogicalKeyboardKey.audioVolumeDown) {
-        if (AppConfig.instance.volumeKeyPage) {
-          return true;
-        }
-      }
-      return false;
-    }
-
-    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return false;
-
-    final isLongPress = event is KeyRepeatEvent;
-
-    if (menuLayoutIsVisible) return false;
-
-    if (_isPrevKey(event.logicalKey)) {
-      _handleKeyPage(PageDirection.prev, isLongPress);
-      return true;
-    }
-    if (_isNextKey(event.logicalKey)) {
-      _handleKeyPage(PageDirection.next, isLongPress);
-      return true;
-    }
-
-    if (event.logicalKey == LogicalKeyboardKey.audioVolumeUp) {
-      if (_volumeKeyPage(PageDirection.prev, isLongPress)) return true;
-    }
-    if (event.logicalKey == LogicalKeyboardKey.audioVolumeDown) {
-      if (_volumeKeyPage(PageDirection.next, isLongPress)) return true;
-    }
-
-    if (event.logicalKey == LogicalKeyboardKey.pageUp ||
-        event.logicalKey == LogicalKeyboardKey.arrowLeft) {
-      _handleKeyPage(PageDirection.prev, isLongPress);
-      return true;
-    }
-    if (event.logicalKey == LogicalKeyboardKey.pageDown ||
-        event.logicalKey == LogicalKeyboardKey.arrowRight ||
-        event.logicalKey == LogicalKeyboardKey.space) {
-      _handleKeyPage(PageDirection.next, isLongPress);
-      return true;
-    }
-
-    return false;
+    return _handleKeyEventImpl(state: this, event: event);
   }
 
+  /// 鼠标滚轮翻页（对应原项目 onGenericMotionEvent）
+  ///
+  /// 实现见 `read_book_activity_parts.dart` 的 [_onPointerSignalImpl]
   void _onPointerSignal(PointerSignalEvent event) {
-    if (event is! PointerScrollEvent) return;
-    if (menuLayoutIsVisible || !AppConfig.instance.mouseWheelPage) return;
-
-    if (event.scrollDelta.dy > 0) {
-      _keyPageDebounce(PageDirection.next, mouseWheel: true);
-    } else if (event.scrollDelta.dy < 0) {
-      _keyPageDebounce(PageDirection.prev, mouseWheel: true);
-    }
-  }
-
-  bool _volumeKeyPage(PageDirection direction, bool longPress) {
-    if (!AppConfig.instance.volumeKeyPage) return false;
-    if (!AppConfig.instance.volumeKeyPageOnPlay &&
-        ref.read(readAloudProvider).isSpeaking) {
-      return false;
-    }
-    if (direction == PageDirection.none) return true;
-    _handleKeyPage(direction, longPress);
-    return true;
-  }
-
-  void _handleKeyPage(PageDirection direction, bool longPress) {
-    if (AppConfig.instance.keyPageOnLongPress) {
-      _keyPage(direction);
-    } else {
-      _keyPageDebounce(direction, longPress: longPress);
-    }
-  }
-
-  void _keyPageDebounce(
-    PageDirection direction, {
-    bool mouseWheel = false,
-    bool longPress = false,
-  }) {
-    if (longPress) return;
-
-    final wait = mouseWheel ? 200 : 600;
-    final leading = !mouseWheel;
-    final trailing = mouseWheel;
-
-    _nextPageDebounce.wait = wait;
-    _nextPageDebounce.leading = leading;
-    _nextPageDebounce.trailing = trailing;
-    _prevPageDebounce.wait = wait;
-    _prevPageDebounce.leading = leading;
-    _prevPageDebounce.trailing = trailing;
-
-    switch (direction) {
-      case PageDirection.next:
-        _nextPageDebounce.call(() => _keyPage(PageDirection.next));
-      case PageDirection.prev:
-        _prevPageDebounce.call(() => _keyPage(PageDirection.prev));
-      default:
-        break;
-    }
-  }
-
-  void _keyPage(PageDirection direction) {
-    try {
-      (_readViewKey.currentState as dynamic).keyTurnPage(direction);
-    } catch (e) {
-      // 原先为空 catch：键盘翻页一旦失败用户完全无感知，只会觉得「按键没用」。
-      // 翻页是高频操作，不宜弹 Toast，改为记录日志便于排查。
-      AppLog().put('键盘翻页失败: direction=$direction', error: e);
-    }
-  }
-
-  bool _isPrevKey(LogicalKeyboardKey key) {
-    final prevKeysStr = AppConfig.instance.prevKeys;
-    if (prevKeysStr == null || prevKeysStr.isEmpty) return false;
-    return prevKeysStr.split(',').contains(key.keyId.toString());
-  }
-
-  bool _isNextKey(LogicalKeyboardKey key) {
-    final nextKeysStr = AppConfig.instance.nextKeys;
-    if (nextKeysStr == null || nextKeysStr.isEmpty) return false;
-    return nextKeysStr.split(',').contains(key.keyId.toString());
+    _onPointerSignalImpl(state: this, event: event);
   }
 
   void _showContentEditDialog() {
     if (!mounted) return;
     setState(() => _showMenu = false);
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => const ContentEditDialog(),
     ).then((result) {
       // 对应原项目 replaceContent 回调 Line 1102-1106
       // ContentEditDialog 保存后自动重新加载内容
-    });
+    }));
   }
 
   /// 保存编辑后的内容到缓存并重新加载当前章节（对应原项目 ReadBookActivity.replaceContent Line 1102-1106）
@@ -2213,11 +1824,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     setState(() => _showMenu = false);
     final book = _readState.book;
     if (book == null) return;
-    _readNotifier.loadContentAwait(
+    unawaited(_readNotifier.loadContentAwait(
       _readState.durChapterIndex,
       upContent: true,
       resetPageOffset: false,
-    );
+    ));
   }
 
   /// 刷新后续章节 - 对应原项目 menu_refresh_after Line 490-500
@@ -2225,7 +1836,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     setState(() => _showMenu = false);
     final book = _readState.book;
     if (book == null) return;
-    _readNotifier.refreshContentAfter();
+    unawaited(_readNotifier.refreshContentAfter());
   }
 
   /// 刷新全部 - 对应原项目 menu_refresh_all Line 502-511
@@ -2233,20 +1844,20 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     setState(() => _showMenu = false);
     final book = _readState.book;
     if (book == null) return;
-    _readNotifier.refreshContentAll();
+    unawaited(_readNotifier.refreshContentAll());
   }
 
   /// 翻页动画配置 - 对应原项目 menu_page_anim Line 560-563
   void _showPageAnimConfig() {
     setState(() => _showMenu = false);
     // 打开阅读样式对话框的翻页动画部分
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       constraints: const BoxConstraints(maxWidth: double.infinity),
       builder: (_) => const ReadStyleDialog(),
-    );
+    ));
   }
 
   /// 重新分段 - 对应原项目 menu_re_segment Line 528-532
@@ -2254,11 +1865,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     final book = _readState.book;
     if (book == null) return;
     book.setReSegment(!book.getReSegment());
-    _readNotifier.loadContentAwait(
+    unawaited(_readNotifier.loadContentAwait(
       _readState.durChapterIndex,
       upContent: true,
       resetPageOffset: false,
-    );
+    ));
   }
 
   /// 更新目录 - 对应原项目 menu_update_toc Line 516-525
@@ -2266,7 +1877,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     setState(() => _showMenu = false);
     final book = _readState.book;
     if (book == null) return;
-    _readNotifier.loadChapterList(book.bookUrl);
+    unawaited(_readNotifier.loadChapterList(book.bookUrl));
   }
 
   /// 繁简转换 - 对应原项目 ChineseConverter
@@ -2275,11 +1886,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     final type = AppConfig.instance.chineseConverterType;
     AppConfig.instance.chineseConverterType = (type + 1) % 3;
     // 重新加载当前章节内容以应用繁简转换
-    _readNotifier.loadContentAwait(
+    unawaited(_readNotifier.loadContentAwait(
       _readState.durChapterIndex,
       upContent: true,
       resetPageOffset: false,
-    );
+    ));
   }
 
   /// 复制章节URL - 对应原项目 ReadMenu 章节URL长按
@@ -2289,7 +1900,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (chapter == null) return;
     final url = chapter.url;
     if (url.isEmpty) return;
-    Clipboard.setData(ClipboardData(text: url));
+    unawaited(Clipboard.setData(ClipboardData(text: url)));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -2299,257 +1910,86 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     );
   }
 
-  /// 下载 - 对应原项目 menu_download（对应原项目 CacheBook.start）
-  void _downloadChapters() {
-    setState(() => _showMenu = false);
-    final book = _readState.book;
-    if (book == null) return;
-    if (book.isLocal) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('local_book_no_need_download'))),
-      );
-      return;
-    }
-
-    final chapterList = _readState.chapterList;
-    if (chapterList.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('chapter_list_empty_manga'))),
-      );
-      return;
-    }
-
-    // 显示下载范围选择对话框（对应原项目 DownloadDialog）
-    final durIndex = _readState.durChapterIndex;
-    final lastIndex = book.lastChapterIndex;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => _buildDownloadRangeDialog(
-        dialogContext: ctx,
-        currentChapterTitle: chapterList[durIndex].title,
-        totalChapters: chapterList.length,
-        onDownloadAfter: () => _startCache(book, durIndex, lastIndex),
-        onDownloadAll: () => _startCache(book, 0, lastIndex),
-      ),
-    );
-  }
-
-  /// 启动缓存下载（对应原项目 CacheBook.start）
-  Future<void> _startCache(Book book, int start, int end) async {
-    final cacheBookNotifier = ref.read(cacheBookProvider.notifier);
-    final task = await cacheBookNotifier.getOrCreateByBookUrl(book.bookUrl);
-    if (task != null) {
-      await cacheBookNotifier.addDownload(book.bookUrl, start, end);
-      await cacheBookNotifier.startProcessJob();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppI18n.tFormat('start_caching_from_to', [
-                book.name,
-                start + 1,
-                end + 1,
-              ]),
-            ),
-          ),
-        );
-      }
-    } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppI18n.t('cannot_create_cache_task_check_source')),
-          ),
-        );
-      }
-    }
-  }
-
   // 模拟阅读定时器（对应原项目 menu_simulated_reading）
+  //
+  // 这三个字段留在母文件：模拟阅读的实现已抽到 `_parts.dart`，但状态本身仍属于 State，
+  // 由 impl 通过 `state._xxx` 读写（同一 library，私有成员可访问）。
   Timer? _simulatedReadingTimer;
   bool _isSimulatedReading = false;
   int _simulatedReadingSpeed = 5; // 秒/页
 
-  /// 模拟阅读 - 对应原项目 menu_simulated_reading（自动翻页+计时）
-  void _simulatedReading() {
-    setState(() => _showMenu = false);
-
-    if (_isSimulatedReading) {
-      _stopSimulatedReading();
-      return;
-    }
-
-    // 显示模拟阅读配置对话框
-    showDialog(
-      context: context,
-      builder: (ctx) => _buildSimulatedReadingDialog(
-        dialogContext: ctx,
-        getSpeed: () => _simulatedReadingSpeed,
-        onSpeedChanged: (value) => _simulatedReadingSpeed = value,
-        onStart: _startSimulatedReading,
-      ),
+  /// 下载 - 对应原项目 menu_download（对应原项目 CacheBook.start）
+  ///
+  /// 实现见 `read_book_activity_parts.dart` 的 [_downloadChaptersImpl]
+  void _downloadChapters() {
+    _downloadChaptersImpl(
+      state: this,
+      apply: setState,
+      startCache: _startCacheImplWrapper,
     );
   }
 
-  /// 开始模拟阅读（对应原项目 Timer 定时翻页）
-  void _startSimulatedReading() {
-    _isSimulatedReading = true;
-    // 保持屏幕常亮
-    _screenTimeOut = -1;
-    screenOffTimerStart();
+  /// [_downloadChaptersImpl] 需要的缓存启动回调（转发到 [_startCacheImpl]）
+  Future<void> _startCacheImplWrapper(Book book, int start, int end) {
+    return _startCacheImpl(state: this, book: book, start: start, end: end);
+  }
 
-    _simulatedReadingTimer?.cancel();
-    _simulatedReadingTimer = Timer.periodic(
-      Duration(seconds: _simulatedReadingSpeed),
-      (_) {
-        if (!mounted) {
-          _stopSimulatedReading();
-          return;
-        }
-        // 自动翻到下一页（对应原项目 ReadBook.moveToNextPage）
-        try {
-          (_readViewKey.currentState as dynamic).keyTurnPage(
-            PageDirection.next,
-          );
-        } catch (_) {}
-      },
-    );
-
-    setState(() {});
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          AppI18n.tFormat('simulated_reading_started', [
-            _simulatedReadingSpeed,
-          ]),
-        ),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+  /// 模拟阅读 - 对应原项目 menu_simulated_reading（自动翻页+计时）
+  ///
+  /// 实现见 `read_book_activity_parts.dart` 的 [_simulatedReadingImpl]
+  void _simulatedReading() {
+    _simulatedReadingImpl(state: this, apply: setState);
   }
 
   /// 停止模拟阅读
+  ///
+  /// 实现见 `read_book_activity_parts.dart` 的 [_stopSimulatedReadingImpl]
   void _stopSimulatedReading() {
-    _simulatedReadingTimer?.cancel();
-    _simulatedReadingTimer = null;
-    _isSimulatedReading = false;
-    // 恢复屏幕超时设置
-    _upScreenTimeOut();
-    if (mounted) {
-      setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppI18n.t('auto_page_stopped')),
-          duration: const Duration(seconds: 1),
-        ),
-      );
-    }
+    _stopSimulatedReadingImpl(state: this, apply: setState);
   }
 
   /// 编码设置 - 对应原项目 menu_set_charset（本地书籍）
+  ///
+  /// 实现见 `read_book_activity_parts.dart` 的 [_setCharsetImpl]
   void _setCharset() {
-    setState(() => _showMenu = false);
-    final book = _readState.book;
-    if (book == null) return;
-    if (!book.isLocalTxt) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('only_local_txt_support_charset'))),
-      );
-      return;
-    }
-
-    // 编码选项列表（对应原项目 CharsetDialog）
-    final charsetOptions = [
-      'UTF-8',
-      'GBK',
-      'GB18030',
-      'GB2312',
-      'Big5',
-      'ISO-8859-1',
-      'Windows-1252',
-    ];
-    final currentCharset = book.charset ?? 'UTF-8';
-
-    showDialog(
-      context: context,
-      builder: (ctx) => _buildCharsetSelectDialog(
-        dialogContext: ctx,
-        charsetOptions: charsetOptions,
-        currentCharset: currentCharset,
-        onSelect: (charset) async {
-          if (charset != currentCharset) {
-            book.charset = charset;
-            await appDb.bookDao.updateBook(book: book);
-            // 重新加载当前章节内容以应用新编码
-            _readNotifier.loadContentAwait(
-              _readState.durChapterIndex,
-              upContent: true,
-              resetPageOffset: false,
-            );
-            if (!mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  AppI18n.tFormat('charset_switched_reloading', [charset]),
-                ),
-                duration: const Duration(seconds: 1),
-              ),
-            );
-          }
-        },
-      ),
-    );
+    _setCharsetImpl(state: this, apply: setState);
   }
 
   /// 倒序内容 - 对应原项目 menu_reverse_content
+  ///
+  /// 实现见 `read_book_activity_parts.dart` 的 [_reverseContentImpl]
   void _reverseContent() {
-    setState(() => _showMenu = false);
-    final book = _readState.book;
-    if (book == null) return;
-    _readNotifier.reverseContent(book);
+    _reverseContentImpl(state: this, apply: setState);
   }
 
   /// 删除ruby标签 - 对应原项目 menu_del_ruby_tag
+  ///
+  /// 实现见 `read_book_activity_parts.dart` 的 [_delRubyTagImpl]
   void _delRubyTag() {
-    setState(() => _showMenu = false);
-    final book = _readState.book;
-    if (book == null) return;
-    if (book.getDelTag(Book.rubyTag)) {
-      book.removeDelTag(Book.rubyTag);
-    } else {
-      book.addDelTag(Book.rubyTag);
-    }
-    _readNotifier.refreshContentAll();
+    _delRubyTagImpl(state: this, apply: setState);
   }
 
   /// 删除h标签 - 对应原项目 menu_del_h_tag
+  ///
+  /// 实现见 `read_book_activity_parts.dart` 的 [_delHTagImpl]
   void _delHTag() {
-    setState(() => _showMenu = false);
-    final book = _readState.book;
-    if (book == null) return;
-    if (book.getDelTag(Book.hTag)) {
-      book.removeDelTag(Book.hTag);
-    } else {
-      book.addDelTag(Book.hTag);
-    }
-    _readNotifier.refreshContentAll();
+    _delHTagImpl(state: this, apply: setState);
   }
 
   /// 获取进度 - 对应原项目 menu_get_progress
   void _getProgress() {
     setState(() => _showMenu = false);
-    _readNotifier.syncProgress(
+    unawaited(_readNotifier.syncProgress(
       newProgressAction: (progress) {
         if (mounted) sureNewProgress(progress);
       },
-    );
+    ));
   }
 
   /// 覆盖进度 - 对应原项目 menu_cover_progress
   void _coverProgress() {
     setState(() => _showMenu = false);
-    _readNotifier.saveProgress();
+    unawaited(_readNotifier.saveProgress());
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -2563,7 +2003,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   /// 移除重复标题 - 对应原项目 menu_same_title_removed
   void _sameTitleRemoved() {
     setState(() => _showMenu = false);
-    _readNotifier.reverseRemoveSameTitle();
+    unawaited(_readNotifier.reverseRemoveSameTitle());
   }
 
   /// 图片样式 - 对应原项目 menu_image_style
@@ -2581,7 +2021,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       'text_wrap'.getString(context),
       'single_page'.getString(context),
     ];
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (ctx) => _buildImageStyleDialog(
         dialogContext: ctx,
@@ -2596,14 +2036,14 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
             book.setPageAnim(0);
             ReadBookConfig.durConfig.setCurPageAnim(0);
           }
-          _readNotifier.loadContentAwait(
+          unawaited(_readNotifier.loadContentAwait(
             _readState.durChapterIndex,
             upContent: true,
             resetPageOffset: false,
-          );
+          ));
         },
       ),
-    );
+    ));
   }
 
   /// 检查 WebDAV 可用性（对应原项目 upMenu 中 AppWebDav.isOk 检查）
@@ -2625,26 +2065,26 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     setState(() => _showMenu = false);
     final book = _readState.book;
     if (book == null) return;
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (_) => TxtTocRuleDialog(tocRegex: book.tocUrl),
-    );
+    ));
   }
 
   /// 日志 - 对应原项目 menu_log
   void _showAppLogDialog() {
     setState(() => _showMenu = false);
-    showDialog(context: context, builder: (_) => const AppLogDialog());
+    unawaited(showDialog(context: context, builder: (_) => const AppLogDialog()));
   }
 
   /// 帮助 - 对应原项目 menu_help -> showHelp("readMenuHelp")
   void _showReadMenuHelp() {
     setState(() => _showMenu = false);
     // 对应原项目 showHelp("readMenuHelp")
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (ctx) => _buildReadMenuHelpDialog(dialogContext: ctx),
-    );
+    ));
   }
 
   /// 启动定时备份任务（对应原项目 ReadBookActivity.startBackupJob Line 1568-1579）

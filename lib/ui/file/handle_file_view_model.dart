@@ -3,10 +3,11 @@ library;
 
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/utils/json_utils.dart';
 import 'package:legava/helpers/direct_link_upload.dart'; // DirectLinkUpload
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'handle_file_view_model.g.dart';
 
 /// 文件处理状态
 class HandleFileState {
@@ -30,8 +31,10 @@ class HandleFileState {
 }
 
 /// 文件处理 ViewModel
-class HandleFileViewModel extends StateNotifier<HandleFileState> {
-  HandleFileViewModel() : super(const HandleFileState());
+@Riverpod(keepAlive: true)
+class HandleFileViewModel extends _$HandleFileViewModel {
+  @override
+  HandleFileState build() => const HandleFileState();
 
   /// 上传文件到直链（对应原项目 Line 18-33）
   ///
@@ -101,8 +104,4 @@ class HandleFileViewModel extends StateNotifier<HandleFileState> {
   }
 }
 
-/// HandleFileViewModel Provider
-final handleFileViewModelProvider =
-    StateNotifierProvider<HandleFileViewModel, HandleFileState>(
-      (ref) => HandleFileViewModel(),
-    );
+

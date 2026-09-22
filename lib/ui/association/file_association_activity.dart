@@ -8,6 +8,7 @@
 /// - 在线导入跳转
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -52,7 +53,7 @@ class _FileAssociationActivityState
     super.initState();
     // 初始化时处理文件
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _handleFileAssociation();
+      unawaited(_handleFileAssociation());
     });
   }
 
@@ -60,7 +61,7 @@ class _FileAssociationActivityState
   void didChangeDependencies() {
     super.didChangeDependencies();
     // 监听 importData 状态变化，显示对应的导入对话框
-    ref.listen(fileAssociationProvider, (previous, next) {
+    ref.listen(fileAssociationViewModelProvider, (previous, next) {
       if (next.importData != null && next.importData != previous?.importData) {
         final entry = next.importData!.entries.first;
         final type = entry.key;
@@ -146,7 +147,7 @@ class _FileAssociationActivityState
   /// 对应原项目: FileAssociationViewModel.dispatchIntent() L19-43
   Future<void> _handleLocalFile(String filePath) async {
     try {
-      final notifier = ref.read(fileAssociationProvider.notifier);
+      final notifier = ref.read(fileAssociationViewModelProvider.notifier);
       await notifier.dispatchIntent(filePath);
 
       // 根据文件类型处理
@@ -215,7 +216,7 @@ class _FileAssociationActivityState
   /// 导入 JSON 文件
   Future<void> _importJsonFile(String filePath) async {
     try {
-      final notifier = ref.read(fileAssociationProvider.notifier);
+      final notifier = ref.read(fileAssociationViewModelProvider.notifier);
       await notifier.importJson(Uri.parse(filePath));
 
       if (!mounted) return;
@@ -255,10 +256,10 @@ class _FileAssociationActivityState
         final defaultDir = appDocDir.path;
 
         // 保存默认目录配置
-        AppConfig.instance.prefs.setString(
+        unawaited(AppConfig.instance.prefs.setString(
           PreferKey.defaultBookTreeUri,
           defaultDir,
-        );
+        ));
       }
 
       // 3. 调用 LocalBookUtils.importFile 导入书籍（对应原项目 Line 153, 177, 195）
@@ -285,7 +286,7 @@ class _FileAssociationActivityState
         // 再关闭 FileAssociationActivity
         Navigator.of(context).pop();
         // 跳转到书籍详情页
-        context.push('/book/${Uri.encodeComponent(book.bookUrl)}');
+        unawaited(context.push('/book/${Uri.encodeComponent(book.bookUrl)}'));
       }
     } catch (e) {
       if (!mounted) return;
@@ -299,7 +300,7 @@ class _FileAssociationActivityState
 
   /// 显示成功对话框
   void _showSuccessDialog(String title, String message) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
@@ -314,7 +315,7 @@ class _FileAssociationActivityState
           ),
         ],
       ),
-    );
+    ));
   }
 
   /// 显示导入对话框
@@ -352,15 +353,15 @@ class _FileAssociationActivityState
     }
 
     // 显示对话框
-    showDialog(context: context, builder: (_) => dialog).then((_) {
+    unawaited(showDialog(context: context, builder: (_) => dialog).then((_) {
       // 对话框关闭后，清空 importData 状态
-      ref.read(fileAssociationProvider.notifier).clearImportData();
-    });
+      ref.read(fileAssociationViewModelProvider.notifier).clearImportData();
+    }));
   }
 
   /// 显示错误对话框
   void _showErrorDialog(String title, String message) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
@@ -375,7 +376,7 @@ class _FileAssociationActivityState
           ),
         ],
       ),
-    );
+    ));
   }
 
   /// 显示目录选择对话框

@@ -28,9 +28,9 @@ class NetworkUtils {
   /// 应在应用启动时调用一次，之后 [isWifiConnectSync] 会自动反映实时状态。
   /// 同时立即触发一次状态查询以初始化缓存。
   static void initWifiConnectListener() {
-    _wifiSubscription?.cancel();
+    unawaited(_wifiSubscription?.cancel());
     // 立即查询一次以初始化缓存
-    isWifiConnect().then((connected) => _isWifiCached = connected);
+    unawaited(isWifiConnect().then((connected) => _isWifiCached = connected));
     _wifiSubscription = Connectivity().onConnectivityChanged.listen((results) {
       _isWifiCached = results.any((result) => result == ConnectivityResult.wifi);
     });
@@ -38,7 +38,7 @@ class NetworkUtils {
 
   /// 释放 WiFi 监听订阅
   static void disposeWifiConnectListener() {
-    _wifiSubscription?.cancel();
+    unawaited(_wifiSubscription?.cancel());
     _wifiSubscription = null;
   }
 

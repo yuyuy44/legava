@@ -5,6 +5,7 @@
 /// 对应原项目: io.legado.app.ui.browser.WebViewActivity
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -42,7 +43,7 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
   void initState() {
     super.initState();
     // 在加载 URL 前注入 Cookie（对应原项目 CookieManager.applyToWebView）
-    _applyCookiesToWebView(widget.url);
+    unawaited(_applyCookiesToWebView(widget.url));
   }
 
   @override
@@ -174,7 +175,7 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
                       ),
                       onTap: () {
                         Navigator.pop(dialogContext);
-                        controller.goTo(historyItem: item);
+                        unawaited(controller.goTo(historyItem: item));
                       },
                     );
                   },
@@ -227,7 +228,7 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: () {
-              _controller?.reload();
+              unawaited(_controller?.reload());
             },
           ),
           // 在浏览器中打开
@@ -289,7 +290,7 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
             onProgressChanged: (controller, progress) {
               _progressNotifier.value = progress / 100;
               // 加载完成后刷新「后退/前进」可用性，使按钮正确启用或置灰
-              if (progress >= 100) _updateNavState();
+              if (progress >= 100) unawaited(_updateNavState());
             },
             // 下载网页中的资源（对应原项目 setDownloadListener）
             onDownloadStartRequest: (controller, request) async {
@@ -305,7 +306,7 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
                 duration: const Duration(seconds: 10),
                 bottomMargin: 56,
                 onAction: () {
-                  Download().start(
+                  unawaited(Download().start(
                     url: downloadUrl,
                     fileName: fileName,
                     onProgress: (progress) {
@@ -317,7 +318,7 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
                     onError: (error) {
                       AppLog().put('章节页: 下载失败 $error');
                     },
-                  );
+                  ));
                 },
               );
             },

@@ -417,11 +417,11 @@ Future<void> _showExportDialogImpl({
                   if (result != null && state.mounted) {
                     AppConfig.instance.exportBookPath = result;
                     if (enableCustomExport()) {
-                      state._showConfigExportSectionDialog(
+                      unawaited(state._showConfigExportSectionDialog(
                         state.context,
                         book,
                         result,
-                      );
+                      ));
                     } else {
                       final notifier = state.ref.read(
                         cacheViewModelProvider.notifier,

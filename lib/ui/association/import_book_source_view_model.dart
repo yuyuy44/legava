@@ -7,14 +7,15 @@
 /// - 导入到数据库
 library;
 
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book_source_part.dart';
 import '../../helpers/config/app_config.dart';
 import '../../utils/json_extensions.dart'; // JsonExtensions
-import 'association_import_helper.dart';
+import 'association_import_helper.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'import_book_source_view_model.g.dart';
 
 /// 书源状态
 enum SourceStatus {
@@ -93,8 +94,10 @@ class ImportBookSourceState {
 }
 
 /// 导入书源 Notifier
-class ImportBookSourceViewModel extends StateNotifier<ImportBookSourceState> {
-  ImportBookSourceViewModel() : super(const ImportBookSourceState());
+@Riverpod(keepAlive: true)
+class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
+  @override
+  ImportBookSourceState build() => const ImportBookSourceState();
 
   String? groupName;
   bool isAddGroup = false;
@@ -445,10 +448,4 @@ class ImportBookSourceViewModel extends StateNotifier<ImportBookSourceState> {
   }
 }
 
-/// ImportBookSource Provider
-final importBookSourceProvider =
-    StateNotifierProvider<ImportBookSourceViewModel, ImportBookSourceState>((
-      ref,
-    ) {
-      return ImportBookSourceViewModel();
-    });
+

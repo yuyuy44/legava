@@ -62,15 +62,15 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
 
   @override
   void dispose() {
-    _sourcesSubscription?.cancel();
-    _groupsSubscription?.cancel();
+    unawaited(_sourcesSubscription?.cancel());
+    unawaited(_groupsSubscription?.cancel());
     _searchController.dispose();
     super.dispose();
   }
 
   /// 监听源列表数据变化，使用 Stream 替代 .first
   void _listenSourcesStream({String? searchKey}) {
-    _sourcesSubscription?.cancel();
+    unawaited(_sourcesSubscription?.cancel());
     _currentSearchKey = searchKey ?? _currentSearchKey;
 
     Stream<List<RssSource>> stream;
@@ -308,7 +308,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
               Switch(
                 value: source.enabled,
                 onChanged: (value) {
-                  _toggleEnabled(source, value);
+                  unawaited(_toggleEnabled(source, value));
                 },
               ),
               // iv_edit（对应原项目编辑图标按钮）
@@ -316,7 +316,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
                 icon: const Icon(Icons.edit, size: 20),
                 tooltip: 'edit'.getString(context),
                 onPressed: () {
-                  _navigateToEdit(source.sourceUrl);
+                  unawaited(_navigateToEdit(source.sourceUrl));
                 },
               ),
               // iv_menu_more（对应原项目更多菜单图标按钮）
@@ -326,7 +326,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
                 tooltip: 'label_more'.getString(context),
                 padding: EdgeInsets.zero,
                 onSelected: (value) {
-                  _onItemMenuSelected(value, source);
+                  unawaited(_onItemMenuSelected(value, source));
                 },
                 itemBuilder: (context) => [
                   // R.string.to_top = "置顶"
@@ -460,7 +460,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
 
   /// 监听分组列表数据变化（对应原项目 initGroupFlow）
   void _listenGroupsStream() {
-    _groupsSubscription?.cancel();
+    unawaited(_groupsSubscription?.cancel());
     _groupsSubscription = _repository.watchGroups().listen((groups) {
       if (mounted) {
         setState(() {
@@ -477,13 +477,13 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         // 分组管理（对应原项目 menu_group_manage）
         // 原项目使用 DialogFragment，Flutter 改用 showModalBottomSheet + DraggableScrollableSheet
         // 对齐项目规范：半屏可拖拽弹窗
-        showModalBottomSheet<void>(
+        unawaited(showModalBottomSheet<void>(
           context: context,
           isScrollControlled: true,
           useSafeArea: false,
           constraints: const BoxConstraints(maxWidth: double.infinity),
           builder: (context) => const GroupManageDialog(),
-        );
+        ));
       case 'filter_enabled':
         // 已启用（对应原项目 menu_enabled_group）
         final label = AppI18n.t('enabled');
@@ -519,7 +519,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     switch (value) {
       case 'add':
         // 添加（对应原项目 menu_add）
-        _navigateToEdit(null);
+        unawaited(_navigateToEdit(null));
         break;
 
       case 'import_local':
@@ -529,7 +529,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
 
       case 'import_online':
         // 在线导入（对应原项目 Line 126, 350-380）
-        _showImportOnlineDialog();
+        unawaited(_showImportOnlineDialog());
         break;
 
       case 'import_qr':
@@ -537,10 +537,10 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         final result = await QrCodeResult.launch(context);
         if (!mounted) return;
         if (result != null && result.isNotEmpty) {
-          showDialog(
+          unawaited(showDialog(
             context: context,
             builder: (context) => ImportRssSourceDialog(source: result),
-          );
+          ));
         }
         break;
 
@@ -556,14 +556,14 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
             context,
           ).loadString('assets/web/help/md/SourceMRssHelp.md');
           if (!mounted) return;
-          showDialog(
+          unawaited(showDialog(
             context: context,
             builder: (context) => TextDialog(
               title: AppI18n.t('help'),
               content: mdText,
               mode: TextDialogMode.md,
             ),
-          );
+          ));
         } catch (e) {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
@@ -592,10 +592,10 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     if (!mounted) return;
 
     if (url != null && url.isNotEmpty) {
-      showDialog(
+      unawaited(showDialog(
         context: context,
         builder: (context) => ImportRssSourceDialog(source: url),
-      );
+      ));
     }
   }
 
@@ -625,20 +625,20 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         // 添加分组（对应原项目 Line 158 selectionAddToGroups）
         final selectedSources = _getSelectedSources();
         if (selectedSources.isEmpty) return;
-        _showAddGroupDialogImpl(
+        unawaited(_showAddGroupDialogImpl(
           state: this,
           selectedSources: selectedSources,
-        );
+        ));
         break;
 
       case 'remove_group':
         // 移除分组（对应原项目 Line 159 selectionRemoveFromGroups）
         final selectedSources = _getSelectedSources();
         if (selectedSources.isEmpty) return;
-        _showRemoveGroupDialogImpl(
+        unawaited(_showRemoveGroupDialogImpl(
           state: this,
           selectedSources: selectedSources,
-        );
+        ));
         break;
 
       case 'top':
@@ -835,28 +835,28 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
 
   @override
   void onEdit(RssSource source) {
-    _navigateToEdit(source.sourceUrl);
+    unawaited(_navigateToEdit(source.sourceUrl));
   }
 
   @override
   void onDelete(RssSource source) {
-    _deleteSource(source);
+    unawaited(_deleteSource(source));
   }
 
   @override
   void onToggleEnabled(RssSource source) {
-    _toggleEnabled(source, !source.enabled);
+    unawaited(_toggleEnabled(source, !source.enabled));
   }
 
   @override
   void onToTop(RssSource source) {
-    ref.read(rssSourceViewModelProvider.notifier).topSource([source]);
+    unawaited(ref.read(rssSourceViewModelProvider.notifier).topSource([source]));
     _listenSourcesStream();
   }
 
   @override
   void onToBottom(RssSource source) {
-    ref.read(rssSourceViewModelProvider.notifier).bottomSource([source]);
+    unawaited(ref.read(rssSourceViewModelProvider.notifier).bottomSource([source]));
     _listenSourcesStream();
   }
 
@@ -879,10 +879,10 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       if (file != null) {
         // 获取文件路径并显示导入对话框
         final uri = file.path;
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (context) => ImportRssSourceDialog(source: uri),
-        );
+        ));
       }
     } catch (e) {
       if (!mounted) return;

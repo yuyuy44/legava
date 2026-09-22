@@ -4,6 +4,8 @@
 /// 原项目 dialog_wait.xml 仅含 ThemeProgressBar + TextView，无按钮
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -61,18 +63,20 @@ Future<void> showWaitDialog(
     onCancel?.call();
   }
 
-  showDialog(
-    context: context,
-    barrierDismissible: false, // 对应原项目 setCanceledOnTouchOutside(false)
-    builder: (dialogContext) => PopScope(
-      // 允许返回键/Escape关闭对话框（对应原项目 setOnCancelListener）
-      canPop: true,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop) {
-          handleCancel();
-        }
-      },
-      child: WaitDialog(message: message),
+  unawaited(
+    showDialog(
+      context: context,
+      barrierDismissible: false, // 对应原项目 setCanceledOnTouchOutside(false)
+      builder: (dialogContext) => PopScope(
+        // 允许返回键/Escape关闭对话框（对应原项目 setOnCancelListener）
+        canPop: true,
+        onPopInvokedWithResult: (didPop, result) {
+          if (didPop) {
+            handleCancel();
+          }
+        },
+        child: WaitDialog(message: message),
+      ),
     ),
   );
 }

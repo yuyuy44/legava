@@ -9,6 +9,7 @@ import 'source_login_view_model.dart';
 import 'source_login_dialog.dart';
 import 'web_view_login_widget.dart';
 
+import 'dart:async';
 /// 书源登录页面
 class SourceLoginActivity extends ConsumerStatefulWidget {
   final String sourceKey;
@@ -32,14 +33,14 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
 
     // 初始化数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
+      unawaited(ref
           .read(sourceLoginViewModelProvider.notifier)
           .initData(key: widget.sourceKey, type: widget.sourceType)
           .then((_) {
             if (mounted) {
               _checkAndShowUI();
             }
-          });
+          }));
     });
   }
 
@@ -62,11 +63,11 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
 
     if (hasLoginUi) {
       // 有自定义登录 UI，显示对话框
-      showDialog(
+      unawaited(showDialog(
         context: context,
         barrierDismissible: false,
         builder: (context) => const SourceLoginDialog(),
-      );
+      ));
     } else {
       // 没有自定义登录 UI，显示 WebView
       // 注意：这里不 push 新页面，而是直接替换当前页面内容

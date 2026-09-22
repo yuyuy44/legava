@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:collection';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/search_book.dart';
 import 'package:legava/models/web_book/web_book.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'explore_view_model.g.dart';
 
 /// 加载更多状态（对应原项目 LoadMoreView 状态）
 enum LoadMoreStatus { loading, noMore, error, hasMore }
@@ -70,7 +71,8 @@ class ExploreState {
 }
 
 /// 发现页 Notifier（对应原项目 ExploreShowViewModel）
-class ExploreViewModel extends StateNotifier<ExploreState> {
+@Riverpod(keepAlive: true)
+class ExploreViewModel extends _$ExploreViewModel {
   final _bookDao = appDb.bookDao;
   final _searchBookDao = appDb.searchBookDao;
   final _bookSourceDao = appDb.bookSourceDao;
@@ -84,8 +86,19 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
   /// 书架数据流订阅（对应原项目 init 中的 flowAll 收集）
   StreamSubscription<List<dynamic>>? _bookshelfSubscription;
 
-  ExploreViewModel() : super(const ExploreState()) {
-    _initBookshelfStream();
+  @override
+  ExploreState build() {
+    // 初始化逻辑原本在构造函数里；Notifier 在 build() 期间不允许读写 state，
+    // 因此延迟到下一个 microtask 执行（时序上仍在首帧之前）
+    unawaited(Future.microtask(() {
+      _initBookshelfStream();
+    }));
+
+    ref.onDispose(() {
+      unawaited(_bookshelfSubscription?.cancel());
+    });
+    return const ExploreState();
+
   }
 
   /// 使用 Stream 监听书架数据变化（对应原项目 init 中的 flowAll + mapLatest + collect）
@@ -101,9 +114,9 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
   /// }
   /// ```
   void _initBookshelfStream() {
-    _bookshelfSubscription?.cancel();
+    unawaited(_bookshelfSubscription?.cancel());
     _bookshelfSubscription = _bookDao.flowAll().listen((books) {
-      if (!mounted) return;
+      if (!ref.mounted) return;
       // 构建书架标识集合（书名-作者、书名、bookUrl），对应原项目 Line 37-45
       // 过滤掉不在书架上的书籍（对应原项目 books.filterNot { it.isNotShelf }）
       final bookshelf = <String>{};
@@ -124,16 +137,11 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
       );
     }, onError: (e) {
       // 对应原项目 Line 46-47: .catch { AppLog.put("发现列表界面获取书籍数据失败\n${it.localizedMessage}", it) }
-      if (!mounted) return;
+      if (!ref.mounted) return;
       AppLog().put('发现列表界面获取书籍数据失败\n${e.toString()}', error: e);
     });
   }
 
-  @override
-  void dispose() {
-    _bookshelfSubscription?.cancel();
-    super.dispose();
-  }
 
   /// 初始化 - 设置书源和发现 URL（对应原项目 initData Line 58-67）
   Future<void> init(
@@ -244,8 +252,4 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
   }
 }
 
-/// Explore ViewModel Provider
-final exploreViewModelProvider =
-    StateNotifierProvider<ExploreViewModel, ExploreState>(
-      (ref) => ExploreViewModel(),
-    );
+

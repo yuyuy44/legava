@@ -39,7 +39,7 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
   @override
   void initState() {
     super.initState();
-    _initWelcomePage();
+    unawaited(_initWelcomePage());
   }
 
   @override
@@ -70,7 +70,7 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
     // 延迟600ms后跳转（对应原项目 postDelayed(600)）
     _timer = Timer(const Duration(milliseconds: 600), () {
       if (!mounted) return;
-      _startMainActivity();
+      unawaited(_startMainActivity());
     });
   }
 
@@ -240,11 +240,11 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                             style: TextStyle(fontSize: 14, color: accentColor),
                             recognizer: TapGestureRecognizer()
                               ..onTap = () {
-                                Clipboard.setData(
+                                unawaited(Clipboard.setData(
                                   ClipboardData(
                                     text: AppI18n.t('official_account'),
                                   ),
-                                );
+                                ));
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(

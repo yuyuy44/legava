@@ -10,6 +10,7 @@
 /// - 确认导入到数据库
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -46,17 +47,17 @@ class _ImportBookSourceDialogState
   @override
   void initState() {
     super.initState();
-    notifier = ref.read(importBookSourceProvider.notifier);
+    notifier = ref.read(importBookSourceViewModelProvider.notifier);
 
     // 自动触发导入
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      notifier.importSource(widget.source);
+      unawaited(notifier.importSource(widget.source));
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(importBookSourceProvider);
+    final state = ref.watch(importBookSourceViewModelProvider);
     final screenWidth = MediaQuery.of(context).size.width;
 
     return Dialog(
@@ -194,7 +195,7 @@ class _ImportBookSourceDialogState
   void _handleMenuSelect(String value) {
     switch (value) {
       case 'new_group':
-        _showCustomGroupDialog();
+        unawaited(_showCustomGroupDialog());
         break;
       case 'select_new':
         notifier.toggleSelectAllNew();
@@ -491,11 +492,11 @@ class _ImportBookSourceDialogState
   /// 确认导入
   Future<void> _confirmImport() async {
     // 显示加载对话框
-    showDialog(
+    unawaited(showDialog(
       context: context,
       barrierDismissible: false,
       builder: (context) => const Center(child: CircularProgressIndicator()),
-    );
+    ));
 
     try {
       await notifier.importSelected();
@@ -504,7 +505,7 @@ class _ImportBookSourceDialogState
         Navigator.of(context).pop(); // 关闭加载对话框
 
         // 显示成功提示
-        final successCount = ref.read(importBookSourceProvider).successCount;
+        final successCount = ref.read(importBookSourceViewModelProvider).successCount;
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('import_success_count_format', [successCount]))));

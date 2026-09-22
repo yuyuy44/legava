@@ -1,6 +1,7 @@
 /// 其他设置页面 - 对应原 Android 项目的 OtherConfigFragment.kt
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -223,10 +224,10 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           title: Text('check_source_config'.getString(context)),
           trailing: const Icon(Icons.settings),
           onTap: () {
-            showDialog(
+            unawaited(showDialog(
               context: context,
               builder: (context) => const CheckSourceConfigDialog(),
-            );
+            ));
           },
         ),
 
@@ -236,7 +237,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           subtitle: Text('direct_link_upload_rule_summary'.getString(context)),
           trailing: const Icon(Icons.chevron_right),
           onTap: () {
-            _showDirectLinkUploadConfig();
+            unawaited(_showDirectLinkUploadConfig());
           },
         ),
 
@@ -508,7 +509,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
             // 注意：原项目 recordLog 仅控制文件日志的 level（INFO/OFF），不影响控制台日志
             // 控制台日志由 BuildConfig.DEBUG 决定（Flutter 对应 kDebugMode）
             // 不能调用 LogUtils.setEnabled(value)，否则会错误地禁用/启用所有控制台日志
-            LogUtils.upLevel();
+            unawaited(LogUtils.upLevel());
           },
         ),
 
@@ -599,7 +600,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
       'es',
     ];
 
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => SimpleDialog(
         title: Text('language'.getString(context)),
@@ -628,7 +629,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           );
         }).toList(),
       ),
-    );
+    ));
   }
 
   /// 显示默认首页选择对话框（对应原项目 XML Line 45-52）
@@ -639,7 +640,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
       (AppI18n.t('rss'), 'rss'),
     ];
 
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => SimpleDialog(
         title: Text('default_home_page_title'.getString(context)),
@@ -661,7 +662,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           );
         }).toList(),
       ),
-    );
+    ));
   }
 
   /// 显示更新目标版本选择对话框（对应原项目 XML Line 161-169）
@@ -673,7 +674,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
       ('BetaA', 'beta_releaseA_version'),
     ];
 
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => SimpleDialog(
         title: Text('update_to_variant_title'.getString(context)),
@@ -695,7 +696,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           );
         }).toList(),
       ),
-    );
+    ));
   }
 
   /// 显示本地密码设置对话框（对应原项目 OtherConfigFragment.alertLocalPassword Line 321-334）
@@ -750,7 +751,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
   ) async {
     final defaultRules = await DirectLinkUpload.defaultRules;
     if (!dialogContext.mounted) return;
-    showDialog(
+    unawaited(showDialog(
       context: dialogContext,
       builder: (ctx) => SimpleDialog(
         title: Text('select_default_rule'.getString(dialogContext)),
@@ -764,7 +765,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           );
         }).toList(),
       ),
-    );
+    ));
   }
 
   /// 复制规则到剪贴板（对应原项目 DirectLinkUploadConfig.menu_copy_rule）
@@ -772,7 +773,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
     final currentConfig = await DirectLinkUpload.getConfig();
     if (currentConfig != null) {
       final json = jsonEncode(currentConfig);
-      Clipboard.setData(ClipboardData(text: json));
+      unawaited(Clipboard.setData(ClipboardData(text: json)));
       if (dialogContext.mounted) {
         ScaffoldMessenger.of(dialogContext).showSnackBar(
           SnackBar(content: Text(AppI18n.t('rule_copied_to_clipboard'))),

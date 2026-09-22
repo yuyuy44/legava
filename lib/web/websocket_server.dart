@@ -3,6 +3,7 @@
 /// 提供 WebSocket 连接，支持书源调试、订阅源调试、书籍搜索
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'socket/book_source_debug_websocket.dart'; // BookSourceDebugWebSocket
@@ -57,7 +58,7 @@ class WebSocketServer {
         BookSearchWebSocket(webSocket);
         break;
       default:
-        webSocket.close();
+        unawaited(webSocket.close());
         break;
     }
   }

@@ -1,6 +1,7 @@
 /// 书源登录对话框 - 对应原 Android 项目的 SourceLoginDialog.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,9 +41,9 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     // 对应原项目 SourceLoginActivity 中 initData(intent)
     if (widget.sourceKey != null && widget.sourceType != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        ref
+        unawaited(ref
             .read(sourceLoginViewModelProvider.notifier)
-            .initData(key: widget.sourceKey!, type: widget.sourceType!);
+            .initData(key: widget.sourceKey!, type: widget.sourceType!));
       });
     }
   }
@@ -489,10 +490,10 @@ if(typeof login=='function'){
         break;
       case 'log':
         // 显示日志对话框（对应原项目 Line 125）
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (context) => const AppLogDialog(),
-        );
+        ));
         break;
     }
   }
@@ -506,7 +507,7 @@ if(typeof login=='function'){
 
     final loginHeader = source.getLoginHeader();
 
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('login_header'.getString(context)),
@@ -516,7 +517,7 @@ if(typeof login=='function'){
             onPressed: () {
               // 复制到剪贴板（对应原项目 Line 119）
               if (loginHeader != null) {
-                Clipboard.setData(ClipboardData(text: loginHeader));
+                unawaited(Clipboard.setData(ClipboardData(text: loginHeader)));
               }
               Navigator.pop(context);
             },
@@ -524,7 +525,7 @@ if(typeof login=='function'){
           ),
         ],
       ),
-    );
+    ));
   }
 
   /// 删除登录 Header（对应原项目 Line 124）

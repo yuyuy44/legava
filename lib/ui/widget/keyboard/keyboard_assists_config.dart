@@ -41,7 +41,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
 
   @override
   void dispose() {
-    _subscription?.cancel();
+    unawaited(_subscription?.cancel());
     super.dispose();
   }
 
@@ -80,7 +80,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
     final keyController = TextEditingController(text: assist?.key ?? '');
     final valueController = TextEditingController(text: assist?.value ?? '');
 
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('assist_keys'.getString(context)),
@@ -136,7 +136,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
           ),
         ],
       ),
-    );
+    ));
   }
 
   /// 删除按键（对齐原项目 Line 154-160）
@@ -162,7 +162,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
     // lifecycleScope.launch(IO) {
     //   appDb.keyboardAssistsDao.update(*getItems().toTypedArray())
     // }
-    _saveReorderedData();
+    unawaited(_saveReorderedData());
   }
 
   /// 保存重排序后的数据（对齐原项目 Line 174-176）

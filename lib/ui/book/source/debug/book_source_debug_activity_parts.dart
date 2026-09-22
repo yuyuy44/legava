@@ -11,7 +11,7 @@ void _showSourceDialogImpl({
   required String title,
   required String content,
 }) {
-  showDialog(
+  unawaited(showDialog(
     context: state.context,
     builder: (context) => AlertDialog(
       title: Text(title),
@@ -31,12 +31,12 @@ void _showSourceDialogImpl({
         ),
       ],
     ),
-  );
+  ));
 }
 
 /// 显示帮助对话框（对应原项目 showHelp("debugHelp")）
 void _showHelpDialogImpl({required _BookSourceDebugScreenState state}) {
-  showDialog(
+  unawaited(showDialog(
     context: state.context,
     builder: (context) => AlertDialog(
       title: Text('help'.getString(context)),
@@ -83,5 +83,5 @@ void _showHelpDialogImpl({required _BookSourceDebugScreenState state}) {
         ),
       ],
     ),
-  );
+  ));
 }

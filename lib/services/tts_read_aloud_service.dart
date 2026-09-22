@@ -16,9 +16,8 @@ import 'dart:async';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/constants/app_pattern.dart';
-import 'package:legava/constants/event_bus.dart' as event_bus;
+import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
-import 'package:legava/utils/event_bus_extensions.dart';
 import 'base_read_aloud_service.dart';
 
 /// TTS状态
@@ -259,7 +258,7 @@ class TtsReadAloudService extends BaseReadAloudController {
     _ttsNextParagraph();
 
     // 完成当前段落后继续朗读下一段
-    _speakNextParagraph();
+    unawaited(_speakNextParagraph());
   }
 
   /// TTS 错误回调（对应原项目 TTSUtteranceListener.onError Line 233-238）
@@ -268,7 +267,7 @@ class TtsReadAloudService extends BaseReadAloudController {
 
     // 对应原项目：出错后跳到下一段
     _ttsNextParagraph();
-    _speakNextParagraph();
+    unawaited(_speakNextParagraph());
   }
 
   /// TTS 进度回调（对应原项目 TTSUtteranceListener.onRangeStart Line 217-231）
@@ -298,7 +297,7 @@ class TtsReadAloudService extends BaseReadAloudController {
       nowSpeak++;
       if (nowSpeak >= contentList.length) {
         // 所有段落朗读完毕，跳转下一章
-        nextChapter();
+        unawaited(nextChapter());
         return;
       }
     } while (contentList[nowSpeak].contains(AppPattern.notReadAloudRegex));
@@ -328,7 +327,7 @@ class TtsReadAloudService extends BaseReadAloudController {
     pause = false;
     needResumeOnAudioFocusGain = false;
     needResumeOnCallStateIdle = false;
-    eventBus.emit(event_bus.EventBus.aloudState, 1); // Status.PLAY
+    postEvent(EventBus.aloudState, 1); // Status.PLAY
 
     // 取消之前的朗读任务
     _speakCompleter?.complete();
@@ -439,7 +438,7 @@ class TtsReadAloudService extends BaseReadAloudController {
     if (abandonFocus) {
       await this.abandonFocus();
     }
-    eventBus.emit(event_bus.EventBus.aloudState, 3); // Status.PAUSE
+    postEvent(EventBus.aloudState, 3); // Status.PAUSE
     uploadProgress();
 
     try {
@@ -457,7 +456,7 @@ class TtsReadAloudService extends BaseReadAloudController {
     pause = false;
     needResumeOnAudioFocusGain = false;
     needResumeOnCallStateIdle = false;
-    eventBus.emit(event_bus.EventBus.aloudState, 1); // Status.PLAY
+    postEvent(EventBus.aloudState, 1); // Status.PLAY
 
     await play();
   }
@@ -582,7 +581,7 @@ class TtsReadAloudService extends BaseReadAloudController {
 
   /// 执行定时逻辑（对应原项目 BaseReadAloudService.doDs Line 401-422）
   void _doDs() {
-    eventBus.emit(event_bus.EventBus.readAloudDs, _timeMinute);
+    postEvent(EventBus.readAloudDs, _timeMinute);
 
     _dsTimer?.cancel();
     _dsTimer = null;
@@ -596,15 +595,15 @@ class TtsReadAloudService extends BaseReadAloudController {
         }
 
         if (_timeMinute == 0) {
-          stopTts();
-          eventBus.emit(event_bus.EventBus.readAloudDs, _timeMinute);
+          unawaited(stopTts());
+          postEvent(EventBus.readAloudDs, _timeMinute);
           timer.cancel();
           _dsTimer = null;
           return;
         }
       }
 
-      eventBus.emit(event_bus.EventBus.readAloudDs, _timeMinute);
+      postEvent(EventBus.readAloudDs, _timeMinute);
     });
   }
 

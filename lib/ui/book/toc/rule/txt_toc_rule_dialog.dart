@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/app_database.dart';
@@ -23,7 +24,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
   @override
   void initState() {
     super.initState();
-    _loadRules();
+    unawaited(_loadRules());
   }
 
   Future<void> _loadRules() async {
@@ -95,7 +96,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                         IconButton(
                           icon: const Icon(Icons.edit),
                           onPressed: () {
-                            _editRule(rule);
+                            unawaited(_editRule(rule));
                           },
                         ),
                         IconButton(
@@ -121,7 +122,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
         ),
         TextButton(
           onPressed: () {
-            _addNewRule();
+            unawaited(_addNewRule());
           },
           child: Text('add'.getString(context)),
         ),
@@ -235,7 +236,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
   }
 
   void _deleteRule(TxtTocRule rule) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('draw'.getString(context)),
@@ -266,7 +267,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
           ),
         ],
       ),
-    );
+    ));
   }
 
   Future<void> _addNewRule() async {

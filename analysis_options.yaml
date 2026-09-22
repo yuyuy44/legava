@@ -49,13 +49,13 @@ linter:
     - prefer_const_constructors_in_immutables
     - prefer_const_constructors
     - prefer_const_declarations
+    # 未等待的 Future：异常会被静默吞掉。2026-09-22 全库收敛至 0 后启用（原 180 处）
+    - unawaited_futures
+    # 丢弃 Future 返回值：同上，原 1002 处，收敛至 0 后启用。
+    # 刻意不等待的场景统一写 unawaited(...)，语义明确且可被工具校验
+    - discarded_futures
 
     # ==================== 待启用（已评估，暂不启用）====================
-    #
-    # - unawaited_futures              # 176 处：未等待的 Future，异常会被静默吞掉。
-    #                                  #   注意：dart fix 对此规则没有自动修复器；且需逐个判断
-    #                                  #   是「故意不等待」还是「遗漏等待」，机械改写会改变时序。
-    # - discarded_futures              # 1004 处：丢弃 Future 返回值（含大量"故意不等待"）
     #
     # - avoid_slow_async_io            # 258 处：dart:io 同步 IO。**刻意不启用**，原因：
     #                                  #   1) helpers/rule_big_data_help.dart（42 处）是 JS 书源

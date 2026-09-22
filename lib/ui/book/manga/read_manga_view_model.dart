@@ -1,6 +1,6 @@
+import 'dart:async';
 import 'dart:io'; // File
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book.dart';
@@ -13,7 +13,9 @@ import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/models/read_manga.dart'; // ReadMangaNotifier
 import 'package:legava/constants/book_type.dart'; // BookType
 import 'package:legava/ui/app_router.dart'; // navigatorKey
-import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'read_manga_view_model.g.dart';
 
 /// 漫画阅读状态
 class ReadMangaState {
@@ -61,11 +63,14 @@ class ReadMangaState {
 }
 
 /// 漫画阅读 Notifier（对应原项目 ReadMangaViewModel）
-class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
+@Riverpod(keepAlive: true)
+class ReadMangaViewModel extends _$ReadMangaViewModel {
   final _bookDao = appDb.bookDao;
   final _bookChapterDao = appDb.bookChapterDao;
 
-  ReadMangaViewModel() : super(const ReadMangaState());
+  @override
+
+  ReadMangaState build() => const ReadMangaState();
 
   /// 初始化数据（对应原项目 initData Line 48-72）
   Future<void> initData(String bookUrl, {bool inBookshelf = true}) async {
@@ -348,7 +353,7 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
         durChapterPos: durChapterPos,
       );
       // 保存阅读进度并加载内容
-      _saveReadAndLoadContent();
+      unawaited(_saveReadAndLoadContent());
     }
   }
 
@@ -497,8 +502,4 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
   }
 }
 
-/// Provider
-final readMangaProvider =
-    StateNotifierProvider<ReadMangaViewModel, ReadMangaState>(
-      (ref) => ReadMangaViewModel(),
-    );
+

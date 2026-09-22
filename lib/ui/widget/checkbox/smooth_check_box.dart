@@ -167,7 +167,7 @@ class _SmoothCheckBoxState extends State<SmoothCheckBox>
   }
 
   void _startCheckedAnimation() {
-    _scaleController.forward().then((_) {
+    unawaited(_scaleController.forward().then((_) {
       // 用可取消的 Timer 替代 Future.delayed，使其能在 dispose 中被取消
       _tickDelayTimer?.cancel();
       _tickDelayTimer = Timer(Duration(milliseconds: widget.duration), () {
@@ -177,18 +177,18 @@ class _SmoothCheckBoxState extends State<SmoothCheckBox>
           });
         }
       });
-    });
+    }));
 
-    _floorScaleController.forward().then((_) {
+    unawaited(_floorScaleController.forward().then((_) {
       _floorScaleController.reverse();
-    });
+    }));
   }
 
   void _startUncheckedAnimation() {
     _scaleController.reverse();
-    _floorScaleController.forward().then((_) {
+    unawaited(_floorScaleController.forward().then((_) {
       _floorScaleController.reverse();
-    });
+    }));
   }
 
   @override

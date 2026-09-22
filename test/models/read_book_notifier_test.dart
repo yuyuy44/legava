@@ -17,8 +17,19 @@ void main() {
   setUp(setUpTestEnv);
   tearDown(tearDownTestEnv);
 
+  /// 经 ProviderContainer 取得已初始化的 [ReadBookNotifier]。
+  ///
+  /// Riverpod 的 Notifier 必须挂载到 container 才能读写 `state`
+  /// （直接 `ReadBookNotifier()` 拿不到 ref，会抛 "uninitialized state"），
+  /// 因此这里复用 [makeReadBookContainer] 提供的 override。
+  ReadBookNotifier makeNotifier() {
+    final container = makeReadBookContainer();
+    addTearDown(container.dispose);
+    return container.read(readBookProvider.notifier);
+  }
+
   test('初始状态：idle 且未就绪', () {
-    final notifier = ReadBookNotifier();
+    final notifier = makeNotifier();
     expect(notifier.state.status, ReadStatus.idle);
     expect(notifier.state.isInitFinish, isFalse);
     // 初始无内容 -> 加载中
@@ -51,7 +62,7 @@ void main() {
   });
 
   test('closeBook 重置为初始 idle 状态', () {
-    final notifier = ReadBookNotifier();
+    final notifier = makeNotifier();
     notifier.state = notifier.state.copyWith(
       isInitFinish: true,
       status: ReadStatus.reading,
@@ -67,13 +78,13 @@ void main() {
   });
 
   test('无章节时翻页返回 false（不越界）', () {
-    final notifier = ReadBookNotifier();
+    final notifier = makeNotifier();
     expect(notifier.moveToNextPage(), isFalse);
     expect(notifier.moveToPrevPage(), isFalse);
   });
 
   test('updateDurChapterPos 更新阅读字符位置', () {
-    final notifier = ReadBookNotifier();
+    final notifier = makeNotifier();
     notifier.updateDurChapterPos(42);
     expect(notifier.state.durChapterPos, 42);
   });

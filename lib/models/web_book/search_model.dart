@@ -4,7 +4,6 @@
 library;
 
 import 'dart:async';
-import 'package:flutter_riverpod/legacy.dart';
 import '../../data/entities/book_source_part.dart';
 import '../../data/entities/search_book.dart';
 import '../../data/app_database.dart'; // appDb
@@ -12,7 +11,9 @@ import '../../exceptions/no_stack_trace_exception.dart'; // NoStackTraceExceptio
 import '../../helpers/config/app_config.dart'; // AppConfig
 import '../../utils/app_i18n.dart'; // AppI18n
 import '../debug.dart'; // Debug
-import 'web_book.dart'; // WebBook
+import 'web_book.dart'; // WebBook
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'search_model.g.dart';
 
 /// 搜索状态
 enum SearchStatus {
@@ -96,7 +97,8 @@ class SearchModelState {
 }
 
 /// 搜索模型Notifier
-class SearchModelNotifier extends StateNotifier<SearchModelState> {
+@Riverpod(keepAlive: true)
+class SearchModelNotifier extends _$SearchModelNotifier {
   /// 当前搜索关键词（用于区分新的搜索和翻页，对应原项目 SearchViewModel 的 keyword 判断逻辑）
   String _currentKeyword = '';
 
@@ -135,7 +137,9 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
   /// 搜索取消回调（对应原项目 SearchModel.CallBack.onSearchCancel）
   Function(Exception?)? onSearchCancel;
 
-  SearchModelNotifier() : super(const SearchModelState());
+  @override
+
+  SearchModelState build() => const SearchModelState();
 
   /// 是否为手动停止搜索
   bool get isManualStop => _isManualStop;
@@ -556,11 +560,7 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
   }
 }
 
-/// SearchModel Provider
-final searchModelProvider =
-    StateNotifierProvider<SearchModelNotifier, SearchModelState>((ref) {
-      return SearchModelNotifier();
-    });
+
 
 /// 异步信号量（控制并发数）
 ///

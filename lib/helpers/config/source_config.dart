@@ -9,6 +9,7 @@
 /// Flutter 平台 shared_preferences 包不支持多文件隔离，此处通过统一键前缀模拟。
 library;
 
+import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'file_preferences.dart';
 
@@ -71,10 +72,10 @@ class SourceConfig {
 
     // 更新书源总评分
     final sourceScore = getSourceScore(origin);
-    prefs.setInt(_sourceScoreKey(origin), sourceScore + newScore);
+    unawaited(prefs.setInt(_sourceScoreKey(origin), sourceScore + newScore));
 
     // 更新书籍评分
-    prefs.setInt(_bookScoreKey(origin, name, author), score);
+    unawaited(prefs.setInt(_bookScoreKey(origin, name, author), score));
   }
 
   /// 获取书籍评分
@@ -119,7 +120,7 @@ class SourceConfig {
 
     // 批量删除
     for (final key in keysToRemove) {
-      prefs.remove(key);
+      unawaited(prefs.remove(key));
     }
   }
 }

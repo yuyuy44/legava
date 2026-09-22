@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -145,13 +146,13 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
 
     if (mounted) {
       // 对应原项目: startActivity<SourceLoginActivity> { putExtra("type", "httpTts"); putExtra("key", httpTts.id.toString()) }
-      showDialog(
+      unawaited(showDialog(
         context: context,
         builder: (context) => SourceLoginDialog(
           sourceKey: httpTts.id.toString(),
           sourceType: 'httpTTS',
         ),
-      );
+      ));
     }
   }
 
@@ -159,7 +160,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
   void _showLoginHeader() {
     final httpTts = _dataFromView();
     final loginHeader = httpTts.getLoginHeader();
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('login_header_label'.getString(context)),
@@ -171,7 +172,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
           ),
         ],
       ),
-    );
+    ));
   }
 
   /// 删除登录Header（对应原项目 R.id.menu_del_login_header）
@@ -265,20 +266,20 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
 
   /// 显示日志（对应原项目 R.id.menu_log -> `showDialogFragment<AppLogDialog>()`）
   void _showLog() {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => const AppLogDialog(),
-    );
+    ));
   }
 
   /// 显示帮助（对应原项目 R.id.menu_help -> showHelp("httpTTSHelp")）
   void _showHelp() {
     try {
-      rootBundle
+      unawaited(rootBundle
           .loadString('assets/web/help/md/httpTTSHelp.md')
           .then((mdText) {
         if (!mounted) return;
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (context) => AlertDialog(
             title: Text(AppI18n.t('help')),
@@ -292,8 +293,8 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
               ),
             ],
           ),
-        );
-      });
+        ));
+      }));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -319,7 +320,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
 
     final hasLoginUrl = _loginUrlController.text.trim().isNotEmpty;
 
-    showMenu<String>(
+    unawaited(showMenu<String>(
       context: context,
       position: position,
       items: [
@@ -345,10 +346,10 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
       if (value == null || !mounted) return;
       switch (value) {
         case 'save':
-          _save();
+          unawaited(_save());
           break;
         case 'login':
-          _login();
+          unawaited(_login());
           break;
         case 'show_login_header':
           _showLoginHeader();
@@ -357,10 +358,10 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
           _deleteLoginHeader();
           break;
         case 'copy_source':
-          _copySource();
+          unawaited(_copySource());
           break;
         case 'paste_source':
-          _pasteSource();
+          unawaited(_pasteSource());
           break;
         case 'log':
           _showLog();
@@ -369,7 +370,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
           _showHelp();
           break;
       }
-    });
+    }));
   }
 
   @override

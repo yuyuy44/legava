@@ -33,7 +33,7 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
   @override
   void initState() {
     super.initState();
-    _loadSources();
+    unawaited(_loadSources());
 
     // 监听搜索输入（带防抖，避免每次按键都查 DB）
     _searchController.addListener(_onSearchChanged);
@@ -99,7 +99,7 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
     if (!mounted) return;
     final cache = _allSourcesCache;
     if (cache == null) {
-      _loadSources(searchKey: searchKey);
+      unawaited(_loadSources(searchKey: searchKey));
       return;
     }
     setState(() {

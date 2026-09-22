@@ -23,6 +23,7 @@
 /// 详见文件中的注释说明。
 library;
 
+import 'dart:async';
 import 'dart:io'; // Platform
 import 'package:flutter/services.dart'; // MethodChannel, MissingPluginException
 import 'package:home_widget/home_widget.dart'; // HomeWidget
@@ -77,11 +78,11 @@ class WebTileService {
   static Future<void> _initializeQuickActions() async {
     try {
       // 设置快捷方式点击回调
-      _quickActions.initialize((String shortcutType) {
+      unawaited(_quickActions.initialize((String shortcutType) {
         if (shortcutType == 'toggle_web_service') {
-          toggle();
+          unawaited(toggle());
         }
-      });
+      }));
 
       // 注册快捷方式
       await _quickActions.setShortcutItems(<ShortcutItem>[
@@ -246,13 +247,13 @@ class WebTileService {
   static void _handleNotificationAction(String action) {
     switch (action) {
       case 'start':
-        start();
+        unawaited(start());
         break;
       case 'stop':
-        stop();
+        unawaited(stop());
         break;
       case 'toggle':
-        toggle();
+        unawaited(toggle());
         break;
       default:
         break;

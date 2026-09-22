@@ -304,7 +304,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _loadBrightness();
+    unawaited(_loadBrightness());
     _loadBrightnessAuto();
     _initAnimations();
     _updateImmersiveColors();
@@ -327,7 +327,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
 
   @override
   void dispose() {
-    _systemBrightnessSubscription?.cancel();
+    unawaited(_systemBrightnessSubscription?.cancel());
     _brightnessNotifier.dispose();
     _draggingProgressNotifier.dispose();
     _topAnimController.dispose();
@@ -466,20 +466,20 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
   void _startSystemBrightnessListener() {
     // 桌面平台不支持 ScreenBrightness
     if (Platform.isWindows || Platform.isMacOS) return;
-    _systemBrightnessSubscription?.cancel();
+    unawaited(_systemBrightnessSubscription?.cancel());
     _systemBrightnessSubscription = ScreenBrightness()
         .onSystemScreenBrightnessChanged
         .listen((double systemBrightness) {
           if (!mounted) return;
           if (_brightnessAuto) {
             _brightnessNotifier.value = systemBrightness;
-            ScreenBrightness().setApplicationScreenBrightness(systemBrightness);
+            unawaited(ScreenBrightness().setApplicationScreenBrightness(systemBrightness));
           }
         });
   }
 
   void _stopSystemBrightnessListener() {
-    _systemBrightnessSubscription?.cancel();
+    unawaited(_systemBrightnessSubscription?.cancel());
     _systemBrightnessSubscription = null;
   }
 
@@ -553,7 +553,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
   /// 显示换源子菜单（对应原项目 book_read_change_source.xml）
   /// 长按换源按钮触发，包含：换源、换章节源
   void _showChangeSourceSubMenu(BuildContext context) {
-    showMenu<String>(
+    unawaited(showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(
         MediaQuery.sizeOf(context).width,
@@ -572,13 +572,13 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
       if (value != null) {
         _handleOptionMenuSelected(value);
       }
-    });
+    }));
   }
 
   /// 显示刷新子菜单（对应原项目 book_read_refresh.xml）
   /// 长按刷新按钮触发，包含：刷新当前、刷新后面、刷新全部
   void _showRefreshSubMenu(BuildContext context) {
-    showMenu<String>(
+    unawaited(showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(
         MediaQuery.sizeOf(context).width,
@@ -595,7 +595,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
       if (value != null) {
         _handleOptionMenuSelected(value);
       }
-    });
+    }));
   }
 
   /// 获取 SeekBar 的当前值（对应原项目 upSeekBar 中的 progress）
@@ -891,7 +891,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
   /// 弹出对话框让用户选择"始终使用浏览器打开"或"使用应用内打开"
   /// 保存选择到 AppConfig.readUrlInBrowser
   void _showChapterViewLongPressDialog() {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('open_fun'.getString(context)),
@@ -915,7 +915,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
           ),
         ],
       ),
-    );
+    ));
   }
 
   /// 构建亮度调节面板（对应原项目 Line 73-119）
@@ -1237,7 +1237,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
 
   /// 显示章节跳转确认对话框（对应原项目 ReadMenu.kt Line 416-428）
   void _showSkipToChapterConfirm(int progress) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('skip_to_chapter_confirm_title'.getString(context)),
@@ -1260,7 +1260,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
           ),
         ],
       ),
-    );
+    ));
   }
 
   /// 构建功能按钮栏（对应原项目 Line 275-464）

@@ -1,6 +1,7 @@
 /// 订阅源调试主页面 - 对应原项目的 RssSourceDebugActivity.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,7 +33,7 @@ class _RssSourceDebugActivityState
           .initData(widget.sourceUrl);
       // 自动启动调试
       if (mounted) {
-        ref.read(rssSourceDebugViewModelProvider.notifier).startDebug();
+        unawaited(ref.read(rssSourceDebugViewModelProvider.notifier).startDebug());
       }
     });
   }
@@ -70,23 +71,23 @@ class _RssSourceDebugActivityState
             onSelected: (value) {
               switch (value) {
                 case 'list_src':
-                  showDialog(
+                  unawaited(showDialog(
                     context: context,
                     builder: (context) => TextDialog(
                       title: 'Html',
                       content: state.listSrc!,
                       mode: TextDialogMode.html,
                     ),
-                  );
+                  ));
                 case 'content_src':
-                  showDialog(
+                  unawaited(showDialog(
                     context: context,
                     builder: (context) => TextDialog(
                       title: 'Html',
                       content: state.contentSrc!,
                       mode: TextDialogMode.html,
                     ),
-                  );
+                  ));
               }
             },
           ),

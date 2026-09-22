@@ -208,30 +208,30 @@ class BackstageWebView {
       if (html != null && html!.isNotEmpty) {
         if (url == null || url!.isEmpty) {
           // webView.loadData(html, "text/html", getEncoding())
-          controller.loadData(
+          unawaited(controller.loadData(
             data: html!,
             mimeType: 'text/html',
             encoding: _getEncoding(),
-          );
+          ));
         } else {
           // webView.loadDataWithBaseURL(url, html, "text/html", getEncoding(), url)
-          controller.loadData(
+          unawaited(controller.loadData(
             data: html!,
             mimeType: 'text/html',
             encoding: _getEncoding(),
             baseUrl: WebUri(url!),
             historyUrl: WebUri(url!),
-          );
+          ));
         }
       } else if (url != null && url!.isNotEmpty) {
         if (headerMap == null) {
           // webView.loadUrl(url!!)
-          controller.loadUrl(urlRequest: URLRequest(url: WebUri(url!)));
+          unawaited(controller.loadUrl(urlRequest: URLRequest(url: WebUri(url!))));
         } else {
           // webView.loadUrl(url!!, headerMap)
-          controller.loadUrl(
+          unawaited(controller.loadUrl(
             urlRequest: URLRequest(url: WebUri(url!), headers: headerMap),
-          );
+          ));
         }
       }
     } catch (e) {
@@ -552,9 +552,9 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
       _jsEvalTimer?.cancel();
       _jsEvalTimer = Timer(Duration(milliseconds: 1000 + widget.webView.delayTime), () {
         if (!mounted) return;
-        controller.evaluateJavascript(
+        unawaited(controller.evaluateJavascript(
           source: 'javascript:${widget.webView.javaScript}',
-        );
+        ));
       });
     }
   }

@@ -3,12 +3,13 @@ import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/bookmark.dart';
 import 'package:legava/ui/file/file_picker_dialog.dart';
 import 'package:legava/ui/file/handle_file_contract.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'bookmark_view_model.g.dart';
 
 /// 所有书签状态
 class BookmarkState {
@@ -36,12 +37,24 @@ class BookmarkState {
 }
 
 /// 所有书签 Notifier（对应原项目 AllBookmarkViewModel）
-class BookmarkViewModel extends StateNotifier<BookmarkState> {
+@Riverpod(keepAlive: true)
+class BookmarkViewModel extends _$BookmarkViewModel {
   final _bookmarkDao = appDb.bookmarkDao;
   StreamSubscription<List<Bookmark>>? _bookmarkSubscription;
 
-  BookmarkViewModel() : super(const BookmarkState()) {
-    _observeBookmarks();
+  @override
+  BookmarkState build() {
+    // 初始化逻辑原本在构造函数里；Notifier 在 build() 期间不允许读写 state，
+    // 因此延迟到下一个 microtask 执行（时序上仍在首帧之前）
+    unawaited(Future.microtask(() {
+      _observeBookmarks();
+    }));
+
+    ref.onDispose(() {
+      unawaited(_bookmarkSubscription?.cancel());
+    });
+    return const BookmarkState();
+
   }
 
   /// 通过 Flow 实时监听书签数据变化
@@ -59,11 +72,6 @@ class BookmarkViewModel extends StateNotifier<BookmarkState> {
     );
   }
 
-  @override
-  void dispose() {
-    _bookmarkSubscription?.cancel();
-    super.dispose();
-  }
 
   /// 加载所有书签（手动刷新用）
   Future<void> loadAllBookmarks() async {
@@ -213,11 +221,7 @@ class BookmarkViewModel extends StateNotifier<BookmarkState> {
   }
 }
 
-/// Bookmark ViewModel Provider
-final bookmarkViewModelProvider =
-    StateNotifierProvider<BookmarkViewModel, BookmarkState>(
-      (ref) => BookmarkViewModel(),
-    );
+
 
 /// 文件选择器回调实现（对应 FilePickerCallbackImpl）
 class _BookmarkFilePickerCallback implements FilePickerCallback {

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/intent_help.dart';
+import 'dart:async';
 import 'package:legava/utils/app_i18n.dart'; // IntentHelp
 import 'speak_engine_dialog.dart'; // SpeakEngineDialog
 
@@ -62,7 +63,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
 
   /// 打开朗读引擎选择对话框（对应原项目 PreferKey.ttsEngine -> SpeakEngineDialog）
   void _openSpeakEngineDialog() {
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -70,7 +71,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
     ).then((_) {
       // 返回后刷新摘要
       if (mounted) setState(() {});
-    });
+    }));
   }
 
   /// 打开系统 TTS 设置（对应原项目 sysTtsConfig -> IntentHelp.openTTSSetting）

@@ -5,6 +5,7 @@
 /// 注意：原项目不提取PDF元数据，仅从文件名推断书名
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/widgets.dart' show WidgetsBinding;
@@ -62,7 +63,7 @@ class PdfFile implements BaseLocalBookParse {
 
   /// 关闭PDF文档（对应原项目 closePdf）
   void _closePdf() {
-    _pdfDocument?.dispose();
+    unawaited(_pdfDocument?.dispose());
     _pdfDocument = null;
   }
 

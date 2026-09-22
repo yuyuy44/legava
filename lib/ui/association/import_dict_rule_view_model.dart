@@ -7,12 +7,13 @@
 /// - 导入到数据库
 library;
 
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/dict_rule.dart';
 import '../../utils/json_utils.dart';
-import 'association_import_helper.dart';
+import 'association_import_helper.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'import_dict_rule_view_model.g.dart';
 
 /// 字典规则项（包含选择状态）
 class DictRuleAdapter {
@@ -80,8 +81,10 @@ class ImportDictRuleState {
 }
 
 /// 导入字典规则 Notifier
-class ImportDictRuleViewModel extends StateNotifier<ImportDictRuleState> {
-  ImportDictRuleViewModel() : super(const ImportDictRuleState());
+@Riverpod(keepAlive: true)
+class ImportDictRuleViewModel extends _$ImportDictRuleViewModel {
+  @override
+  ImportDictRuleState build() => const ImportDictRuleState();
 
   /// 导入字典规则（从 JSON 字符串/URL/URI）
   ///
@@ -254,8 +257,4 @@ class ImportDictRuleViewModel extends StateNotifier<ImportDictRuleState> {
   }
 }
 
-/// Riverpod Provider
-final importDictRuleProvider =
-    StateNotifierProvider<ImportDictRuleViewModel, ImportDictRuleState>(
-      (ref) => ImportDictRuleViewModel(),
-    );
+

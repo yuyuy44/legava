@@ -175,7 +175,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         tooltip: 'sort'.getString(context),
         onSelected: (value) {
           setState(() => _sortMode = value);
-          AppConfig.instance.prefs.setInt(PreferKey.localBookImportSort, value);
+          unawaited(AppConfig.instance.prefs.setInt(PreferKey.localBookImportSort, value));
           _sortFileItems();
         },
         itemBuilder: (context) => [
@@ -226,10 +226,10 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         onSelected: (value) {
           switch (value) {
             case 'scan':
-              _scanFolder();
+              unawaited(_scanFolder());
               break;
             case 'import_file_name':
-              _showImportFileNameDialog();
+              unawaited(_showImportFileNameDialog());
               break;
           }
         },
@@ -632,10 +632,10 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
   void _onItemTap(ImportBookItem item) {
     if (item.isDir) {
       // 进入子目录
-      _enterDir(item);
+      unawaited(_enterDir(item));
     } else if (item.isOnBookShelf) {
       // 已在书架，点击开始阅读 - 对应原项目 startRead
-      _startRead(item);
+      unawaited(_startRead(item));
     } else {
       // 切换选中状态
       setState(() {
@@ -659,7 +659,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
           await appDb.bookDao.updateBook(book: book);
         }
         if (mounted) {
-          openReadBook(context, book: book);
+          unawaited(openReadBook(context, book: book));
         }
       }
     } else {
@@ -712,7 +712,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         });
 
         // 导入期间暂停数据库 watch 监听，避免读写锁竞争
-        ref.read(bookshelfProvider.notifier).stopListening();
+        ref.read(bookshelfViewModelProvider.notifier).stopListening();
 
         for (final file in files) {
           try {
@@ -728,8 +728,8 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         }
 
         // 导入完成后恢复监听并刷新书架
-        ref.read(bookshelfProvider.notifier).startListening();
-        await ref.read(bookshelfProvider.notifier).loadBooks();
+        ref.read(bookshelfViewModelProvider.notifier).startListening();
+        await ref.read(bookshelfViewModelProvider.notifier).loadBooks();
 
         if (mounted) {
           setState(() => _isImporting = false);
@@ -752,7 +752,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         }
       }
     } catch (e) {
-      ref.read(bookshelfProvider.notifier).startListening();
+      ref.read(bookshelfViewModelProvider.notifier).startListening();
       if (mounted) {
         setState(() => _isImporting = false);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1020,7 +1020,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     });
 
     // 导入期间暂停数据库 watch 监听，避免读写锁竞争
-    ref.read(bookshelfProvider.notifier).stopListening();
+    ref.read(bookshelfViewModelProvider.notifier).stopListening();
 
     try {
       for (final item in _selectedItems.toList()) {
@@ -1038,8 +1038,8 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
 
       if (mounted) {
         // 导入完成后恢复监听并刷新书架
-        ref.read(bookshelfProvider.notifier).startListening();
-        await ref.read(bookshelfProvider.notifier).loadBooks();
+        ref.read(bookshelfViewModelProvider.notifier).startListening();
+        await ref.read(bookshelfViewModelProvider.notifier).loadBooks();
 
         setState(() {
           _isImporting = false;
@@ -1069,7 +1069,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       }
     } catch (e) {
       // 外层异常保护：确保恢复监听和重置状态
-      ref.read(bookshelfProvider.notifier).startListening();
+      ref.read(bookshelfViewModelProvider.notifier).startListening();
       if (mounted) {
         setState(() {
           _isImporting = false;

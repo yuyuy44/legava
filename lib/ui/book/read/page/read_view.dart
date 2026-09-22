@@ -676,12 +676,14 @@ class _ReadViewState extends ConsumerState<ReadView>
     final startPos = curPage?.textPage.getPosByLineColumn(line, column) ?? 0;
     // 对应原项目 Line 664: ReadBook.readAloud(startPos = startPos)
     // Flutter 的 ReadAloudNotifier.start 通过 paragraphIndex 传递字符起始位置
-    ref
-        .read(readAloudProvider.notifier)
-        .start(
-          chapterIndex: widget.callBack.durChapterIndex,
-          paragraphIndex: startPos,
-        );
+    unawaited(
+      ref
+          .read(readAloudProvider.notifier)
+          .start(
+            chapterIndex: widget.callBack.durChapterIndex,
+            paragraphIndex: startPos,
+          ),
+    );
   }
 
   /// 获取朗读位置（对应原项目 ReadView.getReadAloudPos Line 678-680）
@@ -813,10 +815,10 @@ class _ReadViewState extends ConsumerState<ReadView>
         );
         break;
       case 5: // 上一朗读段落
-        ref.read(readAloudProvider.notifier).prevParagraph();
+        unawaited(ref.read(readAloudProvider.notifier).prevParagraph());
         break;
       case 6: // 下一朗读段落
-        ref.read(readAloudProvider.notifier).nextParagraph();
+        unawaited(ref.read(readAloudProvider.notifier).nextParagraph());
         break;
       case 7: // 添加书签
         widget.callBack.addBookmark();
@@ -837,7 +839,7 @@ class _ReadViewState extends ConsumerState<ReadView>
         widget.callBack.changeReplaceRuleState();
         break;
       case 13: // 朗读暂停/恢复
-        ref.read(readAloudProvider.notifier).toggle();
+        unawaited(ref.read(readAloudProvider.notifier).toggle());
         break;
       default:
         break;

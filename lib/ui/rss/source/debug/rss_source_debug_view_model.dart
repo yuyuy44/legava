@@ -1,10 +1,11 @@
 /// 订阅源调试 ViewModel - 对应原项目的 RssSourceDebugModel.kt
 library;
 
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/models/debug.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'rss_source_debug_view_model.g.dart';
 
 /// 调试日志项
 class DebugLogItem {
@@ -48,8 +49,17 @@ class RssSourceDebugState {
 }
 
 /// 订阅源调试 ViewModel
-class RssSourceDebugViewModel extends StateNotifier<RssSourceDebugState> {
-  RssSourceDebugViewModel() : super(const RssSourceDebugState());
+@Riverpod(keepAlive: true)
+class RssSourceDebugViewModel extends _$RssSourceDebugViewModel {
+  @override
+  RssSourceDebugState build() {
+    // Notifier 没有可覆写的 dispose，清理逻辑改为注册到 ref 生命周期
+    ref.onDispose(() {
+      // 取消调试（对应原项目 Line 45-48）
+      Debug.cancelDebug(destroy: true);
+    });
+    return const RssSourceDebugState();
+  }
 
   /// 初始化数据（对应原项目 Line 16-24）
   Future<void> initData(String? sourceUrl) async {
@@ -107,12 +117,6 @@ class RssSourceDebugViewModel extends StateNotifier<RssSourceDebugState> {
     state = state.copyWith(logs: []);
   }
 
-  @override
-  void dispose() {
-    // 取消调试（对应原项目 Line 45-48）
-    Debug.cancelDebug(destroy: true);
-    super.dispose();
-  }
 }
 
 /// Debug 回调实现
@@ -127,8 +131,4 @@ class _DebugCallbackImpl implements Callback {
   }
 }
 
-/// 订阅源调试 ViewModel Provider
-final rssSourceDebugViewModelProvider =
-    StateNotifierProvider<RssSourceDebugViewModel, RssSourceDebugState>(
-      (ref) => RssSourceDebugViewModel(),
-    );
+

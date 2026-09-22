@@ -19,13 +19,11 @@ import '../../data/entities/book_chapter.dart';
 import '../../data/app_database.dart'; // appDb
 import '../../constants/constants.dart'; // BookType
 // AppPattern.imgPattern
-import '../../constants/event_bus.dart' as event_bus; // EventBus 常量
 import '../../helpers/config/app_config.dart'; // AppConfig
 import '../../helpers/http/http_helper.dart'; // HttpHelper
 import '../../utils/md5_utils.dart'; // MD5Utils
 import '../../utils/network_utils.dart'; // NetworkUtils.getAbsoluteURL
 import '../../utils/url_utils.dart'; // UrlUtils
-import '../utils/event_bus_extensions.dart'; // eventBus 实例
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 import '../models/web_book/web_book.dart'; // WebBook
 import '../../utils/app_i18n.dart';
@@ -145,12 +143,12 @@ class CacheBookService {
     _isRunning = true;
 
     // 启用 wakelock 防止应用休眠（对应原项目前台服务保持应用运行）
-    WakelockPlus.enable();
+    unawaited(WakelockPlus.enable());
 
     // 定期检查任务状态
     _checkTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       try {
-        _processTasks();
+        unawaited(_processTasks());
       } catch (e) {
         // 异常时调用 stop() 释放 Wakelock，防止永远不释放
         AppLog().put('缓存下载出错', error: e);
@@ -168,7 +166,7 @@ class CacheBookService {
     _checkTimer = null;
 
     // 禁用 wakelock（对应原项目停止前台服务）
-    WakelockPlus.disable();
+    unawaited(WakelockPlus.disable());
   }
 
   /// 添加缓存任务
@@ -273,7 +271,7 @@ class CacheBookService {
         _activeDownloads++;
 
         // 异步下载章节（不等待完成，实现并发）
-        _downloadChapterConcurrent(task, chapter);
+        unawaited(_downloadChapterConcurrent(task, chapter));
       } catch (e) {
         task.failCount++;
         task.error = e.toString();
@@ -604,7 +602,7 @@ class CacheBookService {
       await imageFile.writeAsBytes(bytes, flush: true);
 
       // 9. 发送 EventBus 通知（对应原项目 postEvent(EventBus.SAVE_CONTENT)）
-      eventBus.emit(event_bus.EventBus.saveContent, {
+      postEvent(EventBus.saveContent, {
         'book': book,
         'imageUrl': imageUrl,
       });

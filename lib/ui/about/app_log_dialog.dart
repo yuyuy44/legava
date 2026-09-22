@@ -11,6 +11,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import '../../constants/app_log.dart';
 import '../../utils/log_utils.dart';
 
+import 'dart:async';
 /// 应用日志对话框
 class AppLogDialog extends StatefulWidget {
   const AppLogDialog({super.key});
@@ -77,7 +78,7 @@ class _AppLogDialogState extends State<AppLogDialog> {
 
   /// 显示异常详情
   void _showExceptionDetail(BuildContext context, Object exception) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('exception_details'.getString(context)),
@@ -91,6 +92,6 @@ class _AppLogDialogState extends State<AppLogDialog> {
           ),
         ],
       ),
-    );
+    ));
   }
 }

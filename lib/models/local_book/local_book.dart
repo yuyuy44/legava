@@ -5,7 +5,6 @@ library;
 
 import 'dart:io';
 import 'dart:convert'; // jsonEncode, jsonDecode
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart'; // 路径提供者
@@ -30,7 +29,9 @@ import 'mobi_file.dart'; // MobiFile解析器
 import 'umd_file.dart'; // UmdFile解析器
 import '../../utils/md5_utils.dart'; // MD5Utils
 import '../../utils/file_utils.dart'; // FileUtils
-import '../../utils/app_i18n.dart'; // AppI18n
+import '../../utils/app_i18n.dart'; // AppI18n
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'local_book.g.dart';
 // BaseLocalBookParse接口
 
 /// LocalBook 工具类（静态方法）
@@ -1058,8 +1059,10 @@ class LocalBookState {
 }
 
 /// 本地书籍Notifier
-class LocalBookNotifier extends StateNotifier<LocalBookState> {
-  LocalBookNotifier() : super(const LocalBookState());
+@Riverpod(keepAlive: true)
+class LocalBookNotifier extends _$LocalBookNotifier {
+  @override
+  LocalBookState build() => const LocalBookState();
 
   /// 导入单个文件
   Future<Book?> importFile(String filePath) async {
@@ -1646,8 +1649,4 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
   }
 }
 
-/// LocalBook Provider
-final localBookProvider =
-    StateNotifierProvider<LocalBookNotifier, LocalBookState>((ref) {
-      return LocalBookNotifier();
-    });
+

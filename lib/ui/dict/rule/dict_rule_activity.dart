@@ -1,6 +1,7 @@
 /// 词典规则管理页面 - 对应原 Android 项目的 DictRuleActivity.kt
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -39,7 +40,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
     super.initState();
     // 加载数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadRules();
+      unawaited(_loadRules());
     });
   }
 
@@ -229,29 +230,29 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
   void _handleMenuAction(String action) {
     switch (action) {
       case 'import_local':
-        _importLocalFile();
+        unawaited(_importLocalFile());
         break;
       case 'import_online':
-        _importOnline();
+        unawaited(_importOnline());
         break;
       case 'import_qr':
-        _importQrCode();
+        unawaited(_importQrCode());
         break;
       case 'import_default':
         _importDefault();
         break;
       case 'help':
-        _showHelp();
+        unawaited(_showHelp());
         break;
     }
   }
 
   /// 显示编辑对话框
   void _showEditDialog([String? ruleName]) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => DictRuleEditDialog(ruleName: ruleName),
-    );
+    ));
   }
 
   /// 导入本地文件（对应原项目 Line 129-132）
@@ -268,10 +269,10 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       if (file == null || !mounted) return;
 
       // 显示导入对话框（对应原项目 Line 59）
-      showDialog(
+      unawaited(showDialog(
         context: context,
         builder: (context) => ImportDictRuleDialog(source: file.path),
-      );
+      ));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -295,10 +296,10 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
 
     if (url != null && url.isNotEmpty) {
       // 显示导入对话框（对应原项目 Line 233-235）
-      showDialog(
+      unawaited(showDialog(
         context: context,
         builder: (context) => ImportDictRuleDialog(source: url),
-      );
+      ));
     }
   }
 
@@ -311,10 +312,10 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       if (result == null || !mounted) return;
 
       // 显示导入对话框（对应原项目 Line 55）
-      showDialog(
+      unawaited(showDialog(
         context: context,
         builder: (context) => ImportDictRuleDialog(source: result),
-      );
+      ));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -325,7 +326,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
 
   /// 导入默认规则
   void _importDefault() {
-    ref.read(dictRuleViewModelProvider.notifier).importDefault();
+    unawaited(ref.read(dictRuleViewModelProvider.notifier).importDefault());
   }
 
   /// 显示帮助（对应原项目 Line 137, showHelp("dictRuleHelp")）
@@ -339,18 +340,18 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       if (!mounted) return;
 
       // 显示文本对话框（对应原项目 TextDialog）
-      showDialog(
+      unawaited(showDialog(
         context: context,
         builder: (context) => TextDialog(
           title: 'help'.getString(context),
           content: mdText,
           mode: TextDialogMode.md,
         ),
-      );
+      ));
     } catch (e) {
       if (!mounted) return;
       // 如果帮助文件不存在，显示简单帮助对话框
-      showDialog(
+      unawaited(showDialog(
         context: context,
         builder: (context) => AlertDialog(
           title: Text('dict_rule_help'.getString(context)),
@@ -378,7 +379,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
             ),
           ],
         ),
-      );
+      ));
     }
   }
 
@@ -444,12 +445,12 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
 
   @override
   void update(DictRule rule) {
-    ref.read(dictRuleViewModelProvider.notifier).update(rule);
+    unawaited(ref.read(dictRuleViewModelProvider.notifier).update(rule));
   }
 
   @override
   void delete(DictRule rule) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('draw'.getString(context)),
@@ -461,14 +462,14 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
           ),
           TextButton(
             onPressed: () {
-              ref.read(dictRuleViewModelProvider.notifier).delete(rule);
+              unawaited(ref.read(dictRuleViewModelProvider.notifier).delete(rule));
               Navigator.pop(context);
             },
             child: Text('yes'.getString(context)),
           ),
         ],
       ),
-    );
+    ));
   }
 
   @override
@@ -478,12 +479,12 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
 
   @override
   void upOrder() {
-    ref.read(dictRuleViewModelProvider.notifier).upSortNumber();
+    unawaited(ref.read(dictRuleViewModelProvider.notifier).upSortNumber());
   }
 
   @override
   void reorder(int oldIndex, int newIndex) {
-    ref.read(dictRuleViewModelProvider.notifier).reorder(oldIndex, newIndex);
+    unawaited(ref.read(dictRuleViewModelProvider.notifier).reorder(oldIndex, newIndex));
   }
 
   @override

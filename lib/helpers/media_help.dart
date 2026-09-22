@@ -123,7 +123,7 @@ class MediaHelp {
   void abandonAudioFocus() {
     try {
       // 停用音频会话
-      _audioSession?.setActive(false);
+      unawaited(_audioSession?.setActive(false));
     } catch (e) {
       // 放弃焦点异常
     }

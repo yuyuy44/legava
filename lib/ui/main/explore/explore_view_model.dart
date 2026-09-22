@@ -3,10 +3,11 @@ library;
 
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book_source_part.dart';
 import 'package:legava/helpers/source/source_help.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'explore_view_model.g.dart';
 
 /// 发现页状态
 class ExploreState {
@@ -49,22 +50,35 @@ class ExploreState {
 /// 发现页 ViewModel
 ///
 /// 对应原项目 ExploreViewModel + ExploreFragment 中的数据逻辑
-class ExploreViewModel extends StateNotifier<ExploreState> {
+@Riverpod(keepAlive: true)
+class ExploreViewModel extends _$ExploreViewModel {
   StreamSubscription<List<BookSourcePart>>? _exploreSubscription;
   StreamSubscription<List<String>>? _groupsSubscription;
 
-  ExploreViewModel() : super(const ExploreState()) {
-    _initGroups();
-    _updateExploreData();
+  @override
+  ExploreState build() {
+    // 初始化逻辑原本在构造函数里；Notifier 在 build() 期间不允许读写 state，
+    // 因此延迟到下一个 microtask 执行（时序上仍在首帧之前）
+    unawaited(Future.microtask(() {
+      _initGroups();
+      _updateExploreData();
+    }));
+
+    ref.onDispose(() {
+      unawaited(_exploreSubscription?.cancel());
+      unawaited(_groupsSubscription?.cancel());
+    });
+    return const ExploreState();
+
   }
 
   /// 初始化分组数据监听
   ///
   /// 对应原项目 ExploreFragment.initGroupData()
   void _initGroups() {
-    _groupsSubscription?.cancel();
+    unawaited(_groupsSubscription?.cancel());
     _groupsSubscription = appDb.bookSourceDao.flowExploreGroups().listen((groups) {
-      if (!mounted) return;
+      if (!ref.mounted) return;
       state = state.copyWith(groups: groups);
     });
   }
@@ -73,7 +87,7 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
   ///
   /// 对应原项目 ExploreFragment.upExploreData()
   void _updateExploreData([String? searchKey]) {
-    _exploreSubscription?.cancel();
+    unawaited(_exploreSubscription?.cancel());
 
     Stream<List<BookSourcePart>> stream;
 
@@ -90,14 +104,14 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
     }
 
     _exploreSubscription = stream.listen((sources) {
-      if (!mounted) return;
+      if (!ref.mounted) return;
       state = state.copyWith(
         sources: sources,
         isLoading: false,
         expandedIndex: -1,
       );
     }, onError: (e) {
-      if (!mounted) return;
+      if (!ref.mounted) return;
       state = state.copyWith(error: e.toString(), isLoading: false);
     });
   }
@@ -177,16 +191,6 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
     }
   }
 
-  @override
-  void dispose() {
-    _exploreSubscription?.cancel();
-    _groupsSubscription?.cancel();
-    super.dispose();
-  }
 }
 
-/// ExploreViewModel Provider
-final exploreViewModelProvider =
-    StateNotifierProvider<ExploreViewModel, ExploreState>(
-      (ref) => ExploreViewModel(),
-    );
+

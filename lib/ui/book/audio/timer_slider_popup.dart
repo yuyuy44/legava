@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/models/audio_play.dart';
 import 'package:legava/utils/app_i18n.dart';
 
+import 'dart:async';
 /// 定时关闭弹出窗口 - 对应原 Android 项目的 TimerSliderPopup
 class TimerSliderPopup {
   final BuildContext context;
@@ -13,10 +14,10 @@ class TimerSliderPopup {
 
   /// 显示定时关闭对话框
   void show() {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => _TimerSliderDialog(ref: ref),
-    );
+    ));
   }
 }
 

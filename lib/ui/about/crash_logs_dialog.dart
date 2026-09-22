@@ -6,6 +6,7 @@
 /// - 支持清空日志
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -47,7 +48,7 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
   @override
   void initState() {
     super.initState();
-    _loadCrashLogs();
+    unawaited(_loadCrashLogs());
   }
 
   /// 加载崩溃日志文件列表
@@ -283,7 +284,7 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
       final content = await file.readAsString();
 
       if (mounted) {
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (context) => AlertDialog(
             title: Text(logFile.name),
@@ -299,7 +300,7 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
               ),
             ],
           ),
-        );
+        ));
       }
     } catch (e) {
       if (mounted) {

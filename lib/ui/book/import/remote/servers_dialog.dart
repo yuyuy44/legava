@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,13 +26,13 @@ class _ServersDialogState extends ConsumerState<ServersDialog> {
     _selectedServerId = AppConfig().remoteServerId;
     // 加载服务器列表
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(serversProvider.notifier).loadServers();
+      unawaited(ref.read(serversViewModelProvider.notifier).loadServers());
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final servers = ref.watch(serversProvider);
+    final servers = ref.watch(serversViewModelProvider);
 
     return AlertDialog(
       title: Text('server_config'.getString(context)),
@@ -177,7 +178,7 @@ class _ServersDialogState extends ConsumerState<ServersDialog> {
 
     if (confirmed == true) {
       try {
-        await ref.read(serversProvider.notifier).delete(server);
+        await ref.read(serversViewModelProvider.notifier).delete(server);
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(

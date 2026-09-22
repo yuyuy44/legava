@@ -10,11 +10,13 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../helpers/config/read_book_config.dart';
 import '../../helpers/http/http_helper.dart'; // HttpHelper（对齐原项目 okHttpClient 单例）
 import '../../utils/json_extensions.dart'; // JsonExtensions
 import 'base_association_view_model.dart';
+
+part 'on_line_import_view_model.g.dart';
 
 /// 在线导入状态
 class OnLineImportState {
@@ -35,9 +37,11 @@ class OnLineImportState {
 }
 
 /// 在线导入 ViewModel
-class OnLineImportViewModel
-    extends BaseAssociationViewModel<OnLineImportState> {
-  OnLineImportViewModel() : super(const OnLineImportState());
+@Riverpod(keepAlive: true)
+class OnLineImportViewModel extends _$OnLineImportViewModel
+    with BaseAssociationViewModel {
+  @override
+  OnLineImportState build() => const OnLineImportState();
 
   /// 导入成功回调（实现父类抽象方法）
   ///
@@ -240,9 +244,3 @@ extension StringExtension on String {
     return substring(0, index);
   }
 }
-
-/// Provider
-final onLineImportProvider =
-    StateNotifierProvider<OnLineImportViewModel, OnLineImportState>(
-      (ref) => OnLineImportViewModel(),
-    );

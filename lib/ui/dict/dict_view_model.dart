@@ -1,11 +1,12 @@
 /// 词典 ViewModel - 对应原 Android 项目的 DictViewModel.kt
 library;
 
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/dict_rule.dart';
 import 'package:legava/models/debug.dart';
-import 'package:legava/utils/app_i18n.dart'; // Debug
+import 'package:legava/utils/app_i18n.dart'; // Debug
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'dict_view_model.g.dart';
 
 /// 词典状态
 class DictState {
@@ -33,8 +34,10 @@ class DictState {
 }
 
 /// 词典 ViewModel
-class DictViewModel extends StateNotifier<DictState> {
-  DictViewModel() : super(const DictState());
+@Riverpod(keepAlive: true)
+class DictViewModel extends _$DictViewModel {
+  @override
+  DictState build() => const DictState();
 
   /// 查询版本号，用于取消前次查询（竞态条件处理）
   int _queryVersion = 0;
@@ -84,7 +87,4 @@ class DictViewModel extends StateNotifier<DictState> {
   }
 }
 
-/// DictViewModel Provider
-final dictViewModelProvider = StateNotifierProvider<DictViewModel, DictState>(
-  (ref) => DictViewModel(),
-);
+

@@ -1,13 +1,16 @@
 /// 词典规则 ViewModel - 对应原 Android 项目的 DictRuleViewModel.kt
 library;
 
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/entities/dict_rule.dart';
 import 'package:legava/data/repository/dict_rule_repository.dart';
 import 'package:legava/models/debug.dart'; // Debug
 import 'package:legava/helpers/default_data.dart'; // DefaultData
 import 'package:legava/constants/app_log.dart';
-import 'package:legava/utils/app_i18n.dart'; // AppLog
+import 'package:legava/utils/app_i18n.dart'; // AppLog
+import 'package:legava/data/repository/repository_providers.dart';
+import 'dart:async';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'dict_rule_view_model.g.dart';
 
 /// 词典规则状态
 class DictRuleState {
@@ -25,13 +28,15 @@ class DictRuleState {
 }
 
 /// 词典规则 ViewModel
-class DictRuleViewModel extends StateNotifier<DictRuleState> {
-  DictRuleViewModel({DictRuleRepository? repository})
-    : _rules = repository ?? DictRuleRepository(),
-      super(const DictRuleState());
+@Riverpod(keepAlive: true)
+class DictRuleViewModel extends _$DictRuleViewModel {
+  @override
+  DictRuleState build() {
+    return const DictRuleState();
+  }
 
   /// 词典规则仓储（可在测试中注入替身）
-  final DictRuleRepository _rules;
+  DictRuleRepository get _rules => ref.read(dictRuleRepositoryProvider);
 
   /// 加载所有词典规则
   Future<void> loadRules() async {
@@ -166,8 +171,4 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
   }
 }
 
-/// DictRuleViewModel Provider
-final dictRuleViewModelProvider =
-    StateNotifierProvider<DictRuleViewModel, DictRuleState>(
-      (ref) => DictRuleViewModel(),
-    );
+

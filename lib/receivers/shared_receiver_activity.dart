@@ -11,8 +11,7 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import '../constants/app_log.dart'; // AppLog
 import '../constants/app_pattern.dart'; // AppPattern
-import '../constants/event_bus.dart' as event_constants;
-import '../utils/event_bus_extensions.dart'; // EventBus class + eventBus instance
+import '../constants/event_bus.dart';
 import '../ui/app_router.dart'; // navigatorKey, appRouter
 import '../ui/association/on_line_import_activity.dart'; // OnLineImportActivity
 
@@ -53,7 +52,7 @@ class SharedReceiverActivity {
 
     // 发送事件通知 ReadAloud 服务启动朗读
     // ReadAloud 模型已监听此事件，无需修改
-    eventBus.emit(event_constants.EventBus.readAloudPlay, {
+    postEvent(EventBus.readAloudPlay, {
       'play': true,
       'chapterIndex': 0,
       'paragraphIndex': 0,
@@ -80,12 +79,12 @@ class SharedReceiverActivity {
     );
 
     // 检查初始 link（应用从后台唤醒时）
-    _checkInitialLink();
+    unawaited(_checkInitialLink());
   }
 
   /// 取消注册共享接收器
   static void unRegister() {
-    _linkSubscription?.cancel();
+    unawaited(_linkSubscription?.cancel());
     _linkSubscription = null;
     _appLinks = null;
   }
@@ -118,7 +117,7 @@ class SharedReceiverActivity {
       _navigateToOnLineImport(uri.toString());
     } else {
       // 其他协议，尝试作为文本处理
-      handleSharedText(uri.toString());
+      unawaited(handleSharedText(uri.toString()));
     }
   }
 
@@ -149,6 +148,6 @@ class SharedReceiverActivity {
       return;
     }
 
-    appRouter.push('/search?keyword=${Uri.encodeComponent(keyword)}');
+    unawaited(appRouter.push('/search?keyword=${Uri.encodeComponent(keyword)}'));
   }
 }

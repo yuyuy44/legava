@@ -47,7 +47,7 @@ class BookSearchWebSocket {
 
           if (!_isJson(message)) {
             webSocket.add(AppI18n.t('data_must_be_json'));
-            webSocket.close(1000, 'Search finish');
+            unawaited(webSocket.close(1000, 'Search finish'));
             return;
           }
 
@@ -56,7 +56,7 @@ class BookSearchWebSocket {
 
           if (key == null || key.isEmpty) {
             webSocket.add(AppI18n.t('keyword_can_not_be_empty'));
-            webSocket.close(1000, _searchFinish);
+            unawaited(webSocket.close(1000, _searchFinish));
             return;
           }
 
@@ -65,7 +65,7 @@ class BookSearchWebSocket {
           await _startSearch(key);
         } catch (e) {
           webSocket.add(AppI18n.tFormat('search_error', [e]));
-          webSocket.close(1000, 'Search finish');
+          unawaited(webSocket.close(1000, 'Search finish'));
         }
       },
       onDone: () {
@@ -105,7 +105,7 @@ class BookSearchWebSocket {
 
       if (sources.isEmpty) {
         webSocket.add(AppI18n.t('enabled_source_empty'));
-        webSocket.close(1000, _searchFinish);
+        unawaited(webSocket.close(1000, _searchFinish));
         return;
       }
 
@@ -116,7 +116,7 @@ class BookSearchWebSocket {
       // 搜索完成后会自动关闭连接（在 onSearchFinish 中）
     } catch (e) {
       webSocket.add(AppI18n.tFormat('search_error', [e]));
-      webSocket.close(1000, _searchFinish);
+      unawaited(webSocket.close(1000, _searchFinish));
     }
   }
 

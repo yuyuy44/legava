@@ -131,7 +131,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
       _upHomePage();
       _registerEventListeners();
       // 对应原项目 onPostCreate
-      _onPostCreate();
+      unawaited(_onPostCreate());
     });
   }
 
@@ -145,10 +145,10 @@ class _MainActivityState extends ConsumerState<MainActivity>
     }
     _eventUnsubscribes.clear();
     // 对应原项目 onDestroy: 清除无效缓存
-    BookHelp.clearInvalidCache();
+    unawaited(BookHelp.clearInvalidCache());
     // 对应原项目 onDestroy: 自动备份（非 DEBUG 模式）
     // 原项目方法名为 autoBack（对应原项目 Backup.kt Line 104）
-    Backup.autoBack();
+    unawaited(Backup.autoBack());
     super.dispose();
   }
 
@@ -168,7 +168,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
     } else if (state == AppLifecycleState.resumed && _hasBeenBackgrounded) {
       _startClipboardTimer();
       // 应用从后台回到前台，检查剪贴板
-      _checkClipboardForImport();
+      unawaited(_checkClipboardForImport());
     }
   }
 
@@ -265,7 +265,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
       // 3. 读取网址并检查类型
       String? importType;
       try {
-        final notifier = ref.read(onLineImportProvider.notifier);
+        final notifier = ref.read(onLineImportViewModelProvider.notifier);
         importType = await notifier.determineType(url);
       } catch (e) {
         // 读取失败（如网络错误、SSL 握手失败等）
@@ -375,7 +375,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
   /// 导入阅读配置（对应 OnLineImportActivity._importReadConfig）
   Future<void> _importReadConfigFromClipboard(String url) async {
     try {
-      final notifier = ref.read(onLineImportProvider.notifier);
+      final notifier = ref.read(onLineImportViewModelProvider.notifier);
       final bytes = await notifier.getBytes(url);
 
       if (bytes != null && mounted) {
@@ -525,20 +525,20 @@ class _MainActivityState extends ConsumerState<MainActivity>
     _notifyAppCrash();
 
     // WebDav 备份同步检查（对应原项目 backupSync）
-    _backupSync();
+    unawaited(_backupSync());
 
     // 自动更新书籍（对应原项目 autoRefreshBook）
     if (AppConfig.instance.autoRefreshBook) {
       Future.delayed(const Duration(seconds: 1), () {
         if (!mounted) return;
-        ref.read(mainViewModelProvider.notifier).upAllBookToc();
+        unawaited(ref.read(mainViewModelProvider.notifier).upAllBookToc());
       });
     }
 
     // 延迟3秒执行后台任务（对应原项目 viewModel.postLoad()）
     Future.delayed(const Duration(seconds: 3), () {
       if (!mounted) return;
-      _postLoad();
+      unawaited(_postLoad());
     });
 
     // 启动剪贴板检查定时器（每 2 秒检查一次）
@@ -705,15 +705,15 @@ class _MainActivityState extends ConsumerState<MainActivity>
     // 2秒内再按返回
     if (_isTtsPaused) {
       // TTS 暂停中则 finish()（对应原项目 finish()）
-      SystemNavigator.pop();
+      unawaited(SystemNavigator.pop());
     } else if (_isTtsRunning) {
       // TTS 运行中则 moveTaskToBack（对应原项目 moveTaskToBack(true)）
       // Flutter 中使用 moveToBackground，需要通过 platform channel 实现
       // 退到后台
-      SystemChannels.platform.invokeMethod('SystemNavigator.pop');
+      unawaited(SystemChannels.platform.invokeMethod('SystemNavigator.pop'));
     } else {
       // 无 TTS 运行，直接退出
-      SystemNavigator.pop();
+      unawaited(SystemNavigator.pop());
     }
     return true;
   }

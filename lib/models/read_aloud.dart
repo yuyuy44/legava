@@ -9,8 +9,7 @@
 library;
 
 import 'dart:async';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/http_tts.dart';
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
@@ -19,9 +18,10 @@ import '../helpers/config/app_config.dart';
 import '../services/tts_read_aloud_service.dart';
 import '../services/http_read_aloud_service.dart';
 import '../services/base_read_aloud_service.dart';
-import '../constants/event_bus.dart' as event_bus;
-import '../utils/event_bus_extensions.dart';
+import '../constants/event_bus.dart';
 import 'read_book.dart';
+
+part 'read_aloud.g.dart';
 
 /// 朗读引擎类型（对应原项目 ReadAloud.aloudClass 的选择结果）
 enum ReadAloudEngineType {
@@ -110,12 +110,10 @@ class ReadAloudState {
 ///
 /// 对应原项目 ReadAloud.kt
 /// 根据当前 ttsEngine 配置自动选择 TTS/HTTP 朗读引擎
-class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
+@Riverpod(keepAlive: true)
+class ReadAloudNotifier extends _$ReadAloudNotifier {
   /// 事件订阅者（用于清理）
-  StreamSubscription<dynamic>? _subscription;
-
-  /// Riverpod Ref 引用，用于读取 ReadBook Provider 的当前状态
-  final Ref _ref;
+  void Function()? _subscription;
 
   /// 全局单例实例（用于非 Riverpod 上下文访问，如 CrashHandler）
   ///
@@ -127,14 +125,27 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
   /// 供 CrashHandler 等外部模块在崩溃时安全停止朗读
   static ReadAloudNotifier? get instanceOrNull => _instance;
 
-  ReadAloudNotifier(this._ref) : super(const ReadAloudState()) {
+  @override
+  ReadAloudState build() {
     _instance = this;
-    _registerEventListeners();
+    // 原构造函数 body：事件回调内会写 state，延迟到下一个 microtask 再注册
+    unawaited(Future.microtask(() {
+      _registerEventListeners();
+    }));
+    // 原 dispose()：Notifier 无 dispose 可覆写，改为注册销毁回调
+    ref.onDispose(() {
+      _subscription?.call();
+      _subscription = null;
+      if (_instance == this) {
+        _instance = null;
+      }
+    });
+    return const ReadAloudState();
   }
 
   /// 注册事件监听器（对应原项目 BaseReadAloudService.observeLiveBus Line 171-177）
   void _registerEventListeners() {
-    _subscription = eventBus.listen(event_bus.EventBus.readAloudPlay, (data) {
+    _subscription = observeEvent(EventBus.readAloudPlay, (data) {
       if (data is Map<String, dynamic>) {
         final play = data['play'] as bool? ?? true;
         final chapterIndex = data['chapterIndex'] as int? ?? 0;
@@ -142,26 +153,16 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
         final textContent = data['textContent'] as String?;
 
         if (play) {
-          start(
+          unawaited(start(
             chapterIndex: chapterIndex,
             paragraphIndex: paragraphIndex,
             textContent: textContent,
-          );
+          ));
         } else {
-          pause();
+          unawaited(pause());
         }
       }
     });
-  }
-
-  @override
-  void dispose() {
-    super.dispose();
-    _subscription?.cancel();
-    _subscription = null;
-    if (_instance == this) {
-      _instance = null;
-    }
   }
 
   // ==================== 引擎选择（对应原项目 ReadAloud.getReadAloudClass） ====================
@@ -170,7 +171,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
   ///
   /// 原项目：val ttsEngine get() = ReadBook.book?.getTtsEngine() ?: AppConfig.ttsEngine
   String? get _currentTtsEngine {
-    final readBookState = _ref.read(readBookProvider);
+    final readBookState = ref.read(readBookProvider);
     // 对应原项目 Book.getTtsEngine()，优先使用书籍配置，否则使用全局配置
     return readBookState.book?.config.ttsEngine ?? AppConfig.instance.ttsEngine;
   }
@@ -304,7 +305,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
         );
       }
 
-      event_bus.postEvent(event_bus.EventBus.aloudState, 1);
+      postEvent(EventBus.aloudState, 1);
     } catch (e) {
       state = state.copyWith(isSpeaking: false, error: AppI18n.tFormat('start_aloud_failed', [e]));
       AppLog().put('启动朗读服务出错\n$e', error: e);
@@ -319,7 +320,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
     int paragraphIndex,
   ) async {
     try {
-      final readBookState = _ref.read(readBookProvider);
+      final readBookState = ref.read(readBookProvider);
 
       if (readBookState.chapterContent == null ||
           readBookState.chapterContent!.isEmpty) {
@@ -342,7 +343,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
       state = state.copyWith(isSpeaking: false);
 
-      event_bus.postEvent(event_bus.EventBus.aloudState, 2); // Status.STOP
+      postEvent(EventBus.aloudState, 2); // Status.STOP
     } catch (e) {
       state = state.copyWith(error: AppI18n.tFormat('stop_aloud_failed', [e]));
     }
@@ -384,7 +385,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
       state = state.copyWith(isSpeaking: false);
 
-      event_bus.postEvent(event_bus.EventBus.aloudState, 3); // Status.PAUSE
+      postEvent(EventBus.aloudState, 3); // Status.PAUSE
     } catch (e) {
       state = state.copyWith(error: AppI18n.tFormat('pause_aloud_failed', [e]));
     }
@@ -400,7 +401,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
       state = state.copyWith(isSpeaking: true);
 
-      event_bus.postEvent(event_bus.EventBus.aloudState, 1); // Status.PLAY
+      postEvent(EventBus.aloudState, 1); // Status.PLAY
     } catch (e) {
       state = state.copyWith(
         error: AppI18n.tFormat('resume_read_aloud_failed', [e]),
@@ -486,7 +487,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
     try {
       if (state.engineType == ReadAloudEngineType.systemTts) {
         final ttsService = TtsReadAloudService();
-        ttsService.setPitch(pitch);
+        unawaited(ttsService.setPitch(pitch));
       }
       // HTTP TTS 不支持音调调整
     } catch (e) {
@@ -499,7 +500,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
   /// 设置TTS引擎
   void setTtsEngine(String? engine) {
     state = state.copyWith(ttsEngine: engine);
-    upReadAloudClass();
+    unawaited(upReadAloudClass());
   }
 
   /// 设置定时关闭（对应原项目 ReadAloud.setTimer Line 128-135）
@@ -519,9 +520,3 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
     state = const ReadAloudState();
   }
 }
-
-/// ReadAloud Provider
-final readAloudProvider =
-    StateNotifierProvider<ReadAloudNotifier, ReadAloudState>((ref) {
-      return ReadAloudNotifier(ref);
-    });

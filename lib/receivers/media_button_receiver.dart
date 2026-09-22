@@ -9,8 +9,7 @@ library;
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../helpers/config/app_config.dart';
-import '../constants/event_bus.dart' as constants;
-import '../utils/event_bus_extensions.dart';
+import '../constants/event_bus.dart';
 import '../helpers/lifecycle_help.dart';
 
 /// 媒体按钮事件类型（对应原项目 KeyEvent）
@@ -181,7 +180,7 @@ class MediaButtonReceiver {
 
     if (hasAnyActivity) {
       // 6. 如果有界面存在，发送事件通知
-      eventBus.emit(constants.EventBus.mediaButton, true);
+      postEvent(EventBus.mediaButton, true);
       return;
     }
 
@@ -251,7 +250,7 @@ class MediaButtonReceiver {
             await onReadBookLoadContent!(false, () {
               // 加载完成后开始朗读
               if (onReadBookReadAloud != null) {
-                onReadBookReadAloud!();
+                unawaited(onReadBookReadAloud!());
               }
             });
           }

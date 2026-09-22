@@ -7,6 +7,7 @@
 /// - Toolbar 菜单：禁用书源、删除书源
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,7 +53,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
     // 初始化数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref
-          .read(openUrlConfirmProvider.notifier)
+          .read(openUrlConfirmViewModelProvider.notifier)
           .initData(
             uri: widget.uri,
             mimeType: widget.mimeType,
@@ -65,7 +66,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(openUrlConfirmProvider);
+    final state = ref.watch(openUrlConfirmViewModelProvider);
 
     return AlertDialog(
       title: Row(
@@ -73,13 +74,13 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
           Expanded(child: Text('open_url_confirm'.getString(context))),
           PopupMenuButton<String>(
             onSelected: (result) {
-              final notifier = ref.read(openUrlConfirmProvider.notifier);
+              final notifier = ref.read(openUrlConfirmViewModelProvider.notifier);
               switch (result) {
                 case 'disable':
-                  _disableSource(notifier);
+                  unawaited(_disableSource(notifier));
                   break;
                 case 'delete':
-                  _confirmDelete(notifier);
+                  unawaited(_confirmDelete(notifier));
                   break;
               }
             },
@@ -177,7 +178,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
   ///
   /// 对应原项目: OpenUrlConfirmDialog.onMenuAdapterClick(R.id.menu_delete_source) L112-122
   Future<void> _confirmDelete(OpenUrlConfirmViewModel notifier) async {
-    final state = ref.read(openUrlConfirmProvider);
+    final state = ref.read(openUrlConfirmViewModelProvider);
 
     final confirmed = await showDialog<bool>(
       context: context,

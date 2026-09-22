@@ -1,14 +1,17 @@
 /// 配置 ViewModel - 对应原 Android 项目的 ConfigViewModel.kt
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/helpers/app_webdav.dart';
 import 'package:legava/helpers/book/book_help.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:path_provider/path_provider.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'config_view_model.g.dart';
 
 /// 配置状态
 class ConfigState {
@@ -16,8 +19,10 @@ class ConfigState {
 }
 
 /// 配置 ViewModel
-class ConfigViewModel extends StateNotifier<ConfigState> {
-  ConfigViewModel() : super(const ConfigState());
+@Riverpod(keepAlive: true)
+class ConfigViewModel extends _$ConfigViewModel {
+  @override
+  ConfigState build() => const ConfigState();
 
   /// 更新 WebDav 配置（对应原项目 Line 18-22）
   Future<void> upWebDavConfig() async {
@@ -98,7 +103,7 @@ class ConfigViewModel extends StateNotifier<ConfigState> {
         // 获取当前可执行文件路径
         final executable = Platform.resolvedExecutable;
         // 启动新进程
-        Process.start(executable, []);
+        unawaited(Process.start(executable, []));
         // 退出当前进程
         exit(0);
       } catch (e) {
@@ -109,13 +114,8 @@ class ConfigViewModel extends StateNotifier<ConfigState> {
       // 移动平台：使用 SystemNavigator.pop() 优雅退出
       // 比 exit(0) 更安全，允许 Flutter 引擎正常清理资源
       // exit(0) 会立即终止进程，可能导致数据丢失
-      SystemNavigator.pop();
+      unawaited(SystemNavigator.pop());
     }
   }
 }
 
-/// ConfigViewModel Provider
-final configViewModelProvider =
-    StateNotifierProvider<ConfigViewModel, ConfigState>(
-      (ref) => ConfigViewModel(),
-    );

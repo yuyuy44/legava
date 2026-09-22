@@ -5,6 +5,7 @@
 /// 使用 SharedPreferences 存储应用级别的配置
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' show Brightness, Locale, PlatformDispatcher;
 
@@ -78,9 +79,9 @@ class AppConfig {
   set isNightTheme(bool value) {
     if (isNightTheme != value) {
       if (value) {
-        prefs.setString(PreferKey.themeMode, '2');
+        unawaited(prefs.setString(PreferKey.themeMode, '2'));
       } else {
-        prefs.setString(PreferKey.themeMode, '1');
+        unawaited(prefs.setString(PreferKey.themeMode, '1'));
       }
     }
   }
@@ -92,9 +93,9 @@ class AppConfig {
   String? get launcherIcon => prefs.getString(PreferKey.launcherIcon);
   set launcherIcon(String? value) {
     if (value == null || value.isEmpty || value == 'ic_launcher') {
-      prefs.remove(PreferKey.launcherIcon);
+      unawaited(prefs.remove(PreferKey.launcherIcon));
     } else {
-      prefs.setString(PreferKey.launcherIcon, value);
+      unawaited(prefs.setString(PreferKey.launcherIcon, value));
     }
   }
 
@@ -166,9 +167,9 @@ class AppConfig {
 
   set remoteServerId(int? value) {
     if (value == null) {
-      prefs.remove('remoteServerId');
+      unawaited(prefs.remove('remoteServerId'));
     } else {
-      prefs.setInt('remoteServerId', value);
+      unawaited(prefs.setInt('remoteServerId', value));
     }
   }
 
@@ -351,9 +352,9 @@ class AppConfig {
   String? get prevKeys => prefs.getString(PreferKey.prevKeys);
   set prevKeys(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove(PreferKey.prevKeys);
+      unawaited(prefs.remove(PreferKey.prevKeys));
     } else {
-      prefs.setString(PreferKey.prevKeys, value);
+      unawaited(prefs.setString(PreferKey.prevKeys, value));
     }
   }
 
@@ -362,9 +363,9 @@ class AppConfig {
   String? get nextKeys => prefs.getString(PreferKey.nextKeys);
   set nextKeys(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove(PreferKey.nextKeys);
+      unawaited(prefs.remove(PreferKey.nextKeys));
     } else {
-      prefs.setString(PreferKey.nextKeys, value);
+      unawaited(prefs.setString(PreferKey.nextKeys, value));
     }
   }
 
@@ -433,9 +434,9 @@ class AppConfig {
   String? get welcomeImage => prefs.getString(PreferKey.welcomeImage);
   set welcomeImage(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove(PreferKey.welcomeImage);
+      unawaited(prefs.remove(PreferKey.welcomeImage));
     } else {
-      prefs.setString(PreferKey.welcomeImage, value);
+      unawaited(prefs.setString(PreferKey.welcomeImage, value));
     }
   }
 
@@ -443,9 +444,9 @@ class AppConfig {
   String? get welcomeImageDark => prefs.getString(PreferKey.welcomeImageDark);
   set welcomeImageDark(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove(PreferKey.welcomeImageDark);
+      unawaited(prefs.remove(PreferKey.welcomeImageDark));
     } else {
-      prefs.setString(PreferKey.welcomeImageDark, value);
+      unawaited(prefs.setString(PreferKey.welcomeImageDark, value));
     }
   }
 
@@ -488,9 +489,9 @@ class AppConfig {
   String? get defaultCover => prefs.getString(PreferKey.defaultCover);
   set defaultCover(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove(PreferKey.defaultCover);
+      unawaited(prefs.remove(PreferKey.defaultCover));
     } else {
-      prefs.setString(PreferKey.defaultCover, value);
+      unawaited(prefs.setString(PreferKey.defaultCover, value));
     }
   }
 
@@ -498,9 +499,9 @@ class AppConfig {
   String? get defaultCoverDark => prefs.getString(PreferKey.defaultCoverDark);
   set defaultCoverDark(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove(PreferKey.defaultCoverDark);
+      unawaited(prefs.remove(PreferKey.defaultCoverDark));
     } else {
-      prefs.setString(PreferKey.defaultCoverDark, value);
+      unawaited(prefs.setString(PreferKey.defaultCoverDark, value));
     }
   }
 
@@ -556,9 +557,9 @@ class AppConfig {
   set backupPath(String? value) {
     // 对应原项目 AppConfig.kt 行 198-206: if (value.isNullOrEmpty())
     if (value == null || value.isEmpty) {
-      prefs.remove(PreferKey.backupPath);
+      unawaited(prefs.remove(PreferKey.backupPath));
     } else {
-      prefs.setString(PreferKey.backupPath, value);
+      unawaited(prefs.setString(PreferKey.backupPath, value));
     }
   }
 
@@ -605,9 +606,9 @@ class AppConfig {
   String? get webDavUrl => prefs.getString(PreferKey.webDavUrl);
   set webDavUrl(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove(PreferKey.webDavUrl);
+      unawaited(prefs.remove(PreferKey.webDavUrl));
     } else {
-      prefs.setString(PreferKey.webDavUrl, value);
+      unawaited(prefs.setString(PreferKey.webDavUrl, value));
     }
   }
 
@@ -615,9 +616,9 @@ class AppConfig {
   String? get webDavAccount => prefs.getString(PreferKey.webDavAccount);
   set webDavAccount(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove(PreferKey.webDavAccount);
+      unawaited(prefs.remove(PreferKey.webDavAccount));
     } else {
-      prefs.setString(PreferKey.webDavAccount, value);
+      unawaited(prefs.setString(PreferKey.webDavAccount, value));
     }
   }
 
@@ -625,9 +626,9 @@ class AppConfig {
   String? get webDavPassword => prefs.getString(PreferKey.webDavPassword);
   set webDavPassword(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove(PreferKey.webDavPassword);
+      unawaited(prefs.remove(PreferKey.webDavPassword));
     } else {
-      prefs.setString(PreferKey.webDavPassword, value);
+      unawaited(prefs.setString(PreferKey.webDavPassword, value));
     }
   }
 
@@ -648,9 +649,9 @@ class AppConfig {
   String? get webDavDir => prefs.getString(PreferKey.webDavDir) ?? 'legado';
   set webDavDir(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove(PreferKey.webDavDir);
+      unawaited(prefs.remove(PreferKey.webDavDir));
     } else {
-      prefs.setString(PreferKey.webDavDir, value);
+      unawaited(prefs.setString(PreferKey.webDavDir, value));
     }
   }
 
@@ -726,9 +727,9 @@ class AppConfig {
   String? get ttsEngine => prefs.getString(PreferKey.ttsEngine);
   set ttsEngine(String? value) {
     if (value == null) {
-      prefs.remove(PreferKey.ttsEngine);
+      unawaited(prefs.remove(PreferKey.ttsEngine));
     } else {
-      prefs.setString(PreferKey.ttsEngine, value);
+      unawaited(prefs.setString(PreferKey.ttsEngine, value));
     }
   }
 
@@ -1054,9 +1055,9 @@ class AppConfig {
       prefs.getString(PreferKey.bookImportFileName);
   set bookImportFileName(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove(PreferKey.bookImportFileName);
+      unawaited(prefs.remove(PreferKey.bookImportFileName));
     } else {
-      prefs.setString(PreferKey.bookImportFileName, value);
+      unawaited(prefs.setString(PreferKey.bookImportFileName, value));
     }
   }
 
@@ -1080,9 +1081,9 @@ class AppConfig {
   String? get fontFolder => prefs.getString(PreferKey.fontFolder);
   set fontFolder(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove(PreferKey.fontFolder);
+      unawaited(prefs.remove(PreferKey.fontFolder));
     } else {
-      prefs.setString(PreferKey.fontFolder, value);
+      unawaited(prefs.setString(PreferKey.fontFolder, value));
     }
   }
 
@@ -1188,9 +1189,9 @@ class AppConfig {
       prefs.getString(PreferKey.bookExportFileName);
   set bookExportFileName(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove(PreferKey.bookExportFileName);
+      unawaited(prefs.remove(PreferKey.bookExportFileName));
     } else {
-      prefs.setString(PreferKey.bookExportFileName, value);
+      unawaited(prefs.setString(PreferKey.bookExportFileName, value));
     }
   }
 
@@ -1202,9 +1203,9 @@ class AppConfig {
       prefs.getString(PreferKey.episodeExportFileName);
   set episodeExportFileName(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove(PreferKey.episodeExportFileName);
+      unawaited(prefs.remove(PreferKey.episodeExportFileName));
     } else {
-      prefs.setString(PreferKey.episodeExportFileName, value);
+      unawaited(prefs.setString(PreferKey.episodeExportFileName, value));
     }
   }
 
@@ -1215,9 +1216,9 @@ class AppConfig {
   String? get exportBookPath => prefs.getString('exportBookPath');
   set exportBookPath(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove('exportBookPath');
+      unawaited(prefs.remove('exportBookPath'));
     } else {
-      prefs.setString('exportBookPath', value);
+      unawaited(prefs.setString('exportBookPath', value));
     }
   }
 
@@ -1227,9 +1228,9 @@ class AppConfig {
   String? get defaultBookTreeUri => prefs.getString('defaultBookTreeUri');
   set defaultBookTreeUri(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove('defaultBookTreeUri');
+      unawaited(prefs.remove('defaultBookTreeUri'));
     } else {
-      prefs.setString('defaultBookTreeUri', value);
+      unawaited(prefs.setString('defaultBookTreeUri', value));
     }
   }
 
@@ -1237,9 +1238,9 @@ class AppConfig {
   String? get importBookPath => prefs.getString('importBookPath');
   set importBookPath(String? value) {
     if (value == null) {
-      prefs.remove('importBookPath');
+      unawaited(prefs.remove('importBookPath'));
     } else {
-      prefs.setString('importBookPath', value);
+      unawaited(prefs.setString('importBookPath', value));
     }
   }
 
@@ -1255,9 +1256,9 @@ class AppConfig {
   String? get screenOrientation => prefs.getString(PreferKey.screenOrientation);
   set screenOrientation(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove(PreferKey.screenOrientation);
+      unawaited(prefs.remove(PreferKey.screenOrientation));
     } else {
-      prefs.setString(PreferKey.screenOrientation, value);
+      unawaited(prefs.setString(PreferKey.screenOrientation, value));
     }
   }
 
@@ -1290,9 +1291,9 @@ class AppConfig {
 
   set readBrightness(int value) {
     if (isNightTheme) {
-      prefs.setInt(PreferKey.nightBrightness, value);
+      unawaited(prefs.setInt(PreferKey.nightBrightness, value));
     } else {
-      prefs.setInt(PreferKey.brightness, value);
+      unawaited(prefs.setInt(PreferKey.brightness, value));
     }
   }
 
@@ -1325,7 +1326,7 @@ class AppConfig {
   set sourceEditMaxLine(int value) {
     // 对应原项目: if (value < 10) return
     if (value < 10) return;
-    prefs.setInt(PreferKey.sourceEditMaxLine, value);
+    unawaited(prefs.setInt(PreferKey.sourceEditMaxLine, value));
   }
 
   /// 是否启用Web服务（对应原项目 AppConfig.webServiceEnable）
@@ -1364,7 +1365,7 @@ class AppConfig {
   /// 语言设置（对应原项目 AppConfig.language）
   String get language => prefs.getString(PreferKey.language) ?? 'auto';
   set language(String value) {
-    prefs.setString(PreferKey.language, value);
+    unawaited(prefs.setString(PreferKey.language, value));
     // 通知 MaterialApp 重建以应用新语言
     localeNotifier.value = _getLocaleFromLanguage(value);
   }
@@ -1470,9 +1471,9 @@ class AppConfig {
   String? get bgImage => prefs.getString(PreferKey.bgImage);
   set bgImage(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove(PreferKey.bgImage);
+      unawaited(prefs.remove(PreferKey.bgImage));
     } else {
-      prefs.setString(PreferKey.bgImage, value);
+      unawaited(prefs.setString(PreferKey.bgImage, value));
     }
   }
 
@@ -1485,9 +1486,9 @@ class AppConfig {
   String? get bgImageN => prefs.getString(PreferKey.bgImageN);
   set bgImageN(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove(PreferKey.bgImageN);
+      unawaited(prefs.remove(PreferKey.bgImageN));
     } else {
-      prefs.setString(PreferKey.bgImageN, value);
+      unawaited(prefs.setString(PreferKey.bgImageN, value));
     }
   }
 
@@ -1622,9 +1623,9 @@ class AppConfig {
 
   set downloadPath(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove('downloadPath');
+      unawaited(prefs.remove('downloadPath'));
     } else {
-      prefs.setString('downloadPath', value);
+      unawaited(prefs.setString('downloadPath', value));
     }
   }
 

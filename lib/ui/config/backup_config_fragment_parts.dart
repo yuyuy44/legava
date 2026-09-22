@@ -17,7 +17,7 @@ Future<void> _showHelpImpl({
       state.context,
     ).loadString('assets/web/help/md/$fileName.md');
     if (!state.mounted) return;
-    showDialog(
+    unawaited(showDialog(
       context: state.context,
       builder: (context) => AlertDialog(
         title: Text('help'.getString(context)),
@@ -29,7 +29,7 @@ Future<void> _showHelpImpl({
           ),
         ],
       ),
-    );
+    ));
   } catch (e) {
     // 帮助文件不存在时忽略
   }
@@ -42,7 +42,7 @@ void _showWebDavRestoreErrorDialogImpl({
   required _BackupConfigFragmentState state,
   required Object error,
 }) {
-  showDialog(
+  unawaited(showDialog(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: Text('restore'.getString(context)),
@@ -57,13 +57,13 @@ void _showWebDavRestoreErrorDialogImpl({
         TextButton(
           onPressed: () {
             Navigator.pop(dialogContext);
-            state._restoreFromLocal();
+            unawaited(state._restoreFromLocal());
           },
           child: Text('confirm'.getString(context)),
         ),
       ],
     ),
-  );
+  ));
 }
 
 /// 编辑单个 WebDav 字段（对应原项目 EditTextPreference）
@@ -165,7 +165,7 @@ Future<void> _showBackupIgnoreDialogImpl({required BuildContext context}) async 
           TextButton(
             onPressed: () {
               // 保存配置（对应原项目 Line 254-256）
-              BackupConfig.saveIgnoreConfig();
+              unawaited(BackupConfig.saveIgnoreConfig());
               Navigator.pop(context);
             },
             child: Text('confirm'.getString(context)),

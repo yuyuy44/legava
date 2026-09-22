@@ -1,6 +1,7 @@
 /// 文件处理活动页面 - 对应原 Android 项目的 HandleFileActivity.kt
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -56,7 +57,7 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
     // 移到 initState 避免在 build() 中使用 addPostFrameCallback（项目规范）
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (ModalRoute.of(context)?.isCurrent == true) {
-        _showSelectMenu();
+        unawaited(_showSelectMenu());
       }
     });
   }
@@ -217,25 +218,25 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
 
   /// 显示 App 目录选择器
   void _showAppDirectoryPicker() {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => FilePickerDialog(
         mode: HandleFileContract.dir,
         callback: FilePickerCallbackImpl((path) => _returnResult(path ?? '')),
       ),
-    );
+    ));
   }
 
   /// 显示 App 文件选择器
   void _showAppFilePicker() {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => FilePickerDialog(
         mode: HandleFileContract.file,
         allowExtensions: widget.allowExtensions,
         callback: FilePickerCallbackImpl((path) => _returnResult(path ?? '')),
       ),
-    );
+    ));
   }
 
   /// 显示系统目录选择器（对应原项目 Line 104-114）

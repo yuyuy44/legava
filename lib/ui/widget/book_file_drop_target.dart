@@ -162,7 +162,7 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
 
     // 导入期间暂停数据库 watch 监听，避免读写锁竞争
     // （与文件选择器导入流程保持一致）
-    ref.read(bookshelfProvider.notifier).stopListening();
+    ref.read(bookshelfViewModelProvider.notifier).stopListening();
 
     var failCount = 0;
     for (final filePath in paths) {
@@ -180,8 +180,8 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
       }
     }
 
-    ref.read(bookshelfProvider.notifier).startListening();
-    await ref.read(bookshelfProvider.notifier).loadBooks();
+    ref.read(bookshelfViewModelProvider.notifier).startListening();
+    await ref.read(bookshelfViewModelProvider.notifier).loadBooks();
 
     if (!mounted) return;
 

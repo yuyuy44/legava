@@ -1,7 +1,10 @@
-import 'package:flutter_riverpod/legacy.dart';
+import 'dart:async';
 import 'package:legava/data/entities/txt_toc_rule.dart';
 import 'package:legava/data/repository/txt_toc_rule_repository.dart';
 import 'package:legava/helpers/default_data.dart';
+import 'package:legava/data/repository/repository_providers.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'txt_toc_rule_view_model.g.dart';
 
 /// TXT 目录规则状态
 class TxtTocRuleState {
@@ -33,15 +36,19 @@ class TxtTocRuleState {
 }
 
 /// TXT 目录规则 Notifier - 对应原 Android 项目的 TxtTocRuleViewModel.kt
-class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
-  TxtTocRuleViewModel({TxtTocRuleRepository? repository})
-    : _rules = repository ?? TxtTocRuleRepository(),
-      super(const TxtTocRuleState()) {
-    _loadRules();
+@Riverpod(keepAlive: true)
+class TxtTocRuleViewModel extends _$TxtTocRuleViewModel {
+  @override
+  TxtTocRuleState build() {
+    // 原构造函数 body：build() 期间不允许读写 state，延迟到下一个 microtask
+    unawaited(Future.microtask(() {
+      unawaited(_loadRules());
+    }));
+    return const TxtTocRuleState();
   }
 
   /// 目录规则仓储（可在测试中注入替身）
-  final TxtTocRuleRepository _rules;
+  TxtTocRuleRepository get _rules => ref.read(txtTocRuleRepositoryProvider);
 
   /// 加载规则列表
   Future<void> _loadRules() async {
@@ -58,11 +65,11 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
                   rule.rule.contains(state.searchKey);
             }).toList();
 
-      if (!mounted) return;
+      if (!ref.mounted) return;
 
       state = state.copyWith(rules: filteredRules, isLoading: false);
     } catch (e) {
-      if (!mounted) return;
+      if (!ref.mounted) return;
 
       state = state.copyWith(isLoading: false);
     }
@@ -251,7 +258,4 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   }
 }
 
-final txtTocRuleViewModelProvider =
-    StateNotifierProvider<TxtTocRuleViewModel, TxtTocRuleState>(
-      (ref) => TxtTocRuleViewModel(),
-    );
+

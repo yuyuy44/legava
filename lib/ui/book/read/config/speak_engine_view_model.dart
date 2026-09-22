@@ -1,11 +1,18 @@
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:flutter_tts/flutter_tts.dart'; // FlutterTts
 import 'package:legava/helpers/default_data.dart'; // DefaultData
 import 'package:legava/utils/app_i18n.dart';
 
+part 'speak_engine_view_model.g.dart';
+
 /// 朗读引擎 ViewModel - 对应原 Android 项目的 SpeakEngineViewModel.kt
-class SpeakEngineViewModel extends StateNotifier<void> {
-  SpeakEngineViewModel() : super(null);
+///
+/// 原为 `StateNotifier<void>`：只作为服务容器（暴露 getSysEngines / importDefault），
+/// 不持有状态。迁移到注解式 Notifier 后同样不持有状态，`build()` 返回 void。
+@Riverpod(keepAlive: true)
+class SpeakEngineViewModel extends _$SpeakEngineViewModel {
+  @override
+  void build() {}
 
   /// 获取系统 TTS 引擎列表（对应原项目 Line 10-15）
   ///
@@ -34,9 +41,3 @@ class SpeakEngineViewModel extends StateNotifier<void> {
     await DefaultData.importDefaultHttpTts();
   }
 }
-
-final speakEngineProvider = StateNotifierProvider<SpeakEngineViewModel, void>((
-  ref,
-) {
-  return SpeakEngineViewModel();
-});

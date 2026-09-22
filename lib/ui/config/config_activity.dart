@@ -6,14 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava/constants/event_bus.dart' as event_bus_constants;
+import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart'
     as theme_config_helper;
 import 'package:legava/ui/about/app_log_dialog.dart';
 import 'package:legava/ui/widget/dialog/text_dialog.dart';
 import 'package:legava/utils/app_i18n.dart';
-import 'package:legava/utils/event_bus_extensions.dart';
 import 'config_tag.dart';
 import 'other_config_fragment.dart';
 import 'theme_config_fragment.dart';
@@ -33,14 +32,14 @@ class ConfigActivity extends ConsumerStatefulWidget {
 }
 
 class _ConfigActivityState extends ConsumerState<ConfigActivity> {
-  StreamSubscription? _recreateSubscription;
+  void Function()? _recreateSubscription;
 
   @override
   void initState() {
     super.initState();
     // 监听 RECREATE 事件（对应原项目 ConfigActivity.observeLiveBus 中的 RECREATE 监听）
-    _recreateSubscription = eventBus.listen(
-      event_bus_constants.EventBus.recreate,
+    _recreateSubscription = observeEvent(
+      EventBus.recreate,
       (_) {
         if (mounted) {
           setState(() {});
@@ -51,7 +50,7 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
 
   @override
   void dispose() {
-    _recreateSubscription?.cancel();
+    _recreateSubscription?.call();
     super.dispose();
   }
 
@@ -143,10 +142,10 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
             ],
             onSelected: (value) {
               if (value == 'log') {
-                showDialog(
+                unawaited(showDialog(
                   context: context,
                   builder: (context) => const AppLogDialog(),
-                );
+                ));
               }
             },
           ),
@@ -163,11 +162,11 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
         'assets/web/help/md/webDavHelp.md',
       );
       if (!mounted) return;
-      showDialog(
+      unawaited(showDialog(
         context: context,
         builder: (context) =>
             TextDialog(title: 'help'.getString(context), content: mdText, mode: TextDialogMode.md),
-      );
+      ));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(

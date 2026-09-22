@@ -5,7 +5,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../constants/app_log.dart';
 import '../../data/entities/book.dart';
@@ -14,11 +14,12 @@ import '../../data/entities/book_source.dart';
 import '../../data/app_database.dart';
 import '../../helpers/book/book_help.dart';
 import '../../helpers/config/app_config.dart';
-import '../../constants/event_bus.dart' as event_bus;
-import '../utils/event_bus_extensions.dart';
+import '../../constants/event_bus.dart';
 import '../utils/app_i18n.dart'; // AppI18n
 import 'read_book.dart';
 import 'web_book/web_book.dart';
+
+part 'cache_book.g.dart';
 
 /// 缓存任务状态（对应原项目 waitDownloadSet/onDownloadSet）
 enum CacheStatus {
@@ -266,7 +267,8 @@ class CacheBookState {
 ///
 /// 对齐原项目 `object CacheBook` 单例语义：通过 [instance] 静态 getter
 /// 暴露当前活动实例，供 MainViewModel、ReadBookNotifier 等模块共享状态。
-class CacheBookNotifier extends StateNotifier<CacheBookState> {
+@Riverpod(keepAlive: true)
+class CacheBookNotifier extends _$CacheBookNotifier {
   /// 当前活动实例（对应原项目 CacheBook object 的全局单例）
   static CacheBookNotifier? _instance;
 
@@ -288,17 +290,23 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
   /// 直到 setWorkingState(true) 被调用将其 complete。
   Completer<void>? _workingStateCompleter;
 
-  CacheBookNotifier() : super(CacheBookState()) {
+  @override
+  CacheBookState build() {
     _instance = this;
+    // 原 dispose()：Notifier 无 dispose 可覆写，改为注册销毁回调
+    ref.onDispose(() {
+      if (_instance == this) {
+        _instance = null;
+      }
+    });
+    return CacheBookState();
   }
 
-  @override
-  void dispose() {
-    if (_instance == this) {
-      _instance = null;
-    }
-    super.dispose();
-  }
+  /// 是否有任务正在运行（对外暴露 state.isAnyRunning）
+  ///
+  /// Notifier 的 state 是受保护成员，跨 notifier 直接读会触发
+  /// invalid_use_of_protected_member，统一走此 getter。
+  bool get isAnyRunning => state.isAnyRunning;
 
   /// 设置工作状态（对应原项目 CacheBook.setWorkingState Line 123-125）
   ///
@@ -512,10 +520,10 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
     state = state.copyWith(isRunning: true);
 
     // 启用 wakelock 防止应用休眠（对应原项目 CacheBookService 前台服务）
-    WakelockPlus.enable();
+    unawaited(WakelockPlus.enable());
 
     // 发送下载状态事件（对应原项目 onStart）
-    eventBus.emit(event_bus.EventBus.upDownloadState, '');
+    postEvent(EventBus.upDownloadState, '');
 
     try {
       // 获取并发数（对应原项目 AppConfig.threadCount）
@@ -530,7 +538,7 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
         // 对应原项目 Line 138: workingState.first { it }
         // 工作状态为 false 时暂停（有目录更新时优先更新目录）
         await waitForWorkingState();
-        if (!mounted) return;
+        if (!ref.mounted) return;
 
         var hasTask = false;
 
@@ -561,7 +569,7 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
             activeDownloads.add(completer);
 
             // 并发下载章节（对应原项目 Line 147-149: onEachParallel）
-            _concurrentDownload(
+            unawaited(_concurrentDownload(
               semaphore,
               bookUrl,
               chapterIndex,
@@ -569,7 +577,7 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
               if (!completer.isCompleted) {
                 completer.complete();
               }
-            });
+            }));
           }
         }
 
@@ -601,10 +609,10 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
       state = state.copyWith(isRunning: false);
 
       // 禁用 wakelock（对应原项目停止前台服务）
-      WakelockPlus.disable();
+      unawaited(WakelockPlus.disable());
 
       // 发送下载状态事件（对应原项目 onCompletion）
-      eventBus.emit(event_bus.EventBus.upDownloadState, '');
+      postEvent(EventBus.upDownloadState, '');
     }
   }
 
@@ -685,7 +693,7 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
     // 卷名章节不需要下载正文，发送 SAVE_CONTENT 事件通知 UI 更新缓存状态
     if (chapter.isVolume) {
       // 发送 SAVE_CONTENT 事件（对应原项目 postEvent(EventBus.SAVE_CONTENT, Pair(book, chapter))）
-      eventBus.emit(event_bus.EventBus.saveContent, {
+      postEvent(EventBus.saveContent, {
         'book': task.book,
         'chapter': chapter,
       });
@@ -843,7 +851,7 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
       state = state.copyWith(cacheBookMap: updatedMap4);
 
       // 18. 发送 UP_DOWNLOAD 事件（对应原项目 postEvent(EventBus.UP_DOWNLOAD, book.bookUrl)）
-      eventBus.emit(event_bus.EventBus.upDownload, bookUrl);
+      postEvent(EventBus.upDownload, bookUrl);
     }
   }
 
@@ -879,12 +887,6 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
     );
   }
 }
-
-/// CacheBook Provider
-final cacheBookProvider =
-    StateNotifierProvider<CacheBookNotifier, CacheBookState>((ref) {
-      return CacheBookNotifier();
-    });
 
 /// 简单信号量实现（用于并发控制）
 ///

@@ -1,5 +1,6 @@
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -58,7 +59,7 @@ class _BookSourceManageScreenState
     // 首次帮助提示（对应原项目 Line 154-156: if (!LocalConfig.bookSourcesHelpVersionIsLast) showHelp("SourceMBookHelp")）
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!LocalConfig.bookSourcesHelpVersionIsLast) {
-        _showHelp();
+        unawaited(_showHelp());
       }
     });
   }
@@ -145,7 +146,7 @@ class _BookSourceManageScreenState
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
             tooltip: 'more_options'.getString(context),
             onSelected: (value) {
-              _handleBatchAction(context, value, notifier, state);
+              unawaited(_handleBatchAction(context, value, notifier, state));
             },
             itemBuilder: (context) => [
               PopupMenuItem(
@@ -358,7 +359,7 @@ class _BookSourceManageScreenState
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
             tooltip: 'more_options'.getString(context),
             onSelected: (value) {
-              _handleMenuAction(context, value, ref);
+              unawaited(_handleMenuAction(context, value, ref));
             },
             itemBuilder: (context) => [
               PopupMenuItem(
@@ -511,7 +512,7 @@ class _BookSourceManageScreenState
             // 供 dragHandle 区域的 ReorderableDelayedDragStartListener 使用
             index: index,
             onEnabledChanged: (value) {
-              notifier.enableSources(value, [source]);
+              unawaited(notifier.enableSources(value, [source]));
             },
             onSelectionChanged: (selected) {
               // 点击 CheckBox 切换选中状态（对齐原项目 cbBookSource 点击）
@@ -593,7 +594,7 @@ class _BookSourceManageScreenState
     newSources.insert(adjustedNewIndex, item);
 
     // 更新 customOrder（对应原项目 onClearView）
-    notifier.upOrder(newSources);
+    unawaited(notifier.upOrder(newSources));
   }
 
   /// 获取书源主机名
@@ -630,7 +631,7 @@ class _BookSourceManageScreenState
     switch (action) {
       case 'group_manage':
         // 分组管理（对应原项目 menu_group_manage）
-        _showGroupManageDialog(context, ref);
+        unawaited(_showGroupManageDialog(context, ref));
         break;
       case 'filter_enabled':
         _searchController.text = BookSourceSearchKey.enabled;
@@ -709,7 +710,7 @@ class _BookSourceManageScreenState
         break;
       case 'import':
         // 显示导入对话框（从剪贴板或 URL）
-        _showImportDialog(context);
+        unawaited(_showImportDialog(context));
         break;
       case 'importLocal':
         // 本地文件导入（对应原项目 importDoc Line 111-115）
@@ -727,7 +728,7 @@ class _BookSourceManageScreenState
         break;
       case 'help':
         // 帮助（对应原项目 menu_help → showHelp("SourceMBookHelp")）
-        _showHelp();
+        unawaited(_showHelp());
         break;
     }
   }
@@ -746,11 +747,11 @@ class _BookSourceManageScreenState
       if (!context.mounted) return;
 
       // 显示导入对话框（对应原项目 showDialogFragment(ImportBookSourceDialog(uri.toString()))）
-      showDialog(
+      unawaited(showDialog(
         context: context,
         barrierDismissible: false,
         builder: (context) => ImportBookSourceDialog(source: file.path),
-      );
+      ));
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -768,11 +769,11 @@ class _BookSourceManageScreenState
       if (!context.mounted) return;
 
       // 显示导入对话框（对应原项目 showDialogFragment(ImportBookSourceDialog(it))）
-      showDialog(
+      unawaited(showDialog(
         context: context,
         barrierDismissible: false,
         builder: (context) => ImportBookSourceDialog(source: result),
-      );
+      ));
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -809,11 +810,11 @@ class _BookSourceManageScreenState
 
     if (url != null && url.isNotEmpty && context.mounted) {
       // 显示导入对话框
-      showDialog(
+      unawaited(showDialog(
         context: context,
         barrierDismissible: false,
         builder: (context) => ImportBookSourceDialog(source: url),
-      );
+      ));
     }
   }
 
@@ -1020,10 +1021,10 @@ class _BookSourceManageScreenState
 
   /// 显示校验配置对话框（对应原项目 CheckSourceConfig Line 525-527）
   void _showCheckSourceConfigDialog() {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => const CheckSourceConfigDialog(),
-    );
+    ));
   }
 
   /// 自动筛选失效源（对应原项目 observeLiveBus CHECK_SOURCE_DONE Line 637-643）
@@ -1295,14 +1296,14 @@ class _BookSourceManageScreenState
       if (!mounted) return;
 
       // 显示文本对话框（对应原项目 showDialogFragment(TextDialog(getString(R.string.help), mdText, TextDialog.Mode.MD))）
-      showDialog(
+      unawaited(showDialog(
         context: context,
         builder: (context) => TextDialog(
           title: 'help'.getString(context),
           content: mdText,
           mode: TextDialogMode.md,
         ),
-      );
+      ));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

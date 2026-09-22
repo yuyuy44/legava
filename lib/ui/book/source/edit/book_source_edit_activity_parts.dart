@@ -17,7 +17,7 @@ void _shareSourceQrImpl({
 
     final qrKey = GlobalKey();
 
-    showDialog(
+    unawaited(showDialog(
       context: state.context,
       builder: (dialogContext) => AlertDialog(
         title: Text('book_source_qr'.getString(state.context)),
@@ -98,7 +98,7 @@ void _shareSourceQrImpl({
           ),
         ],
       ),
-    );
+    ));
   } catch (e) {
     if (!state.mounted) return;
     ScaffoldMessenger.of(state.context).showSnackBar(

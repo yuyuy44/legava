@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -62,7 +64,7 @@ void main() {
 
     test('getUrls 会过滤空白项', () {
       // 直接写入含空白片段的数据，验证解析时过滤
-      AppConfig.instance.prefs.setString(key, 'a,,  ,b');
+      unawaited(AppConfig.instance.prefs.setString(key, 'a,,  ,b'));
       expect(ImportUrlCache.getUrls(key), ['a', 'b']);
     });
   });

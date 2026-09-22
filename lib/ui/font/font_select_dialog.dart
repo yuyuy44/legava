@@ -1,6 +1,7 @@
 /// 字体选择对话框 - 对应原 Android 项目的 FontSelectDialog.kt
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -40,7 +41,7 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
   @override
   void initState() {
     super.initState();
-    _loadFonts();
+    unawaited(_loadFonts());
   }
 
   /// 加载字体文件

@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // getString 扩展方法
 import 'package:legava/helpers/config/theme_config.dart';
 
+import 'dart:async';
 /// 加载更多状态枚举
 enum LoadMoreState {
   /// 加载中
@@ -124,7 +125,7 @@ class _LoadMoreViewState extends State<LoadMoreView> {
   }
 
   void _showErrorDialog(BuildContext context) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('error'.getString(context)),
@@ -139,6 +140,6 @@ class _LoadMoreViewState extends State<LoadMoreView> {
           ),
         ],
       ),
-    );
+    ));
   }
 }

@@ -4,6 +4,7 @@
 /// 搜索框位置可在设置中调整为顶部或底部。
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -75,13 +76,13 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     FocusScope.of(context).unfocus();
 
     if (_looksLikeUrl(input)) {
-      _openUrl(input);
+      unawaited(_openUrl(input));
     } else {
       final url = AppConfig.instance.searchEngineUrl.replaceAll(
         '%s',
         Uri.encodeComponent(input),
       );
-      _openUrl(url, title: input);
+      unawaited(_openUrl(url, title: input));
     }
   }
 

@@ -194,7 +194,7 @@ class TtsManager {
     // 启动自动释放定时器（60秒后释放资源）
     _clearTimer?.cancel();
     _clearTimer = Timer(const Duration(seconds: 60), () {
-      clearTts();
+      unawaited(clearTts());
     });
 
     // 通知监听器

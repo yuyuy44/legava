@@ -5,7 +5,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' show min;
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/constants/app_const.dart'; // AppConst
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/constants/book_type.dart'; // BookType
@@ -23,6 +22,9 @@ import 'package:legava/models/cache_book.dart'; // CacheBookNotifier
 import 'package:legava/models/read_book.dart'; // ReadBookNotifier
 import 'package:legava/models/web_book/web_book.dart'; // WebBook
 import 'package:semaphore/semaphore.dart'; // LocalSemaphore
+import 'package:legava/data/repository/repository_providers.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'main_view_model.g.dart';
 
 /// 主界面状态
 class MainState {
@@ -42,17 +44,21 @@ class MainState {
 }
 
 /// 主界面 ViewModel
-class MainViewModel extends StateNotifier<MainState> {
-  MainViewModel({BookRepository? books})
-    : _books = books ?? BookRepository(),
-      super(const MainState()) {
-    _threadCount = AppConfig.instance.threadCount;
-    _poolSize = min(_threadCount, AppConst.maxThread);
-    _init();
+@Riverpod(keepAlive: true)
+class MainViewModel extends _$MainViewModel {
+  @override
+  MainState build() {
+    // 原构造函数 body：build() 期间不允许读写 state，延迟到下一个 microtask
+    unawaited(Future.microtask(() {
+      _threadCount = AppConfig.instance.threadCount;
+      _poolSize = min(_threadCount, AppConst.maxThread);
+      unawaited(_init());
+    }));
+    return const MainState();
   }
 
   /// 书籍仓储（可在测试中注入替身）
-  final BookRepository _books;
+  BookRepository get _books => ref.read(bookRepositoryProvider);
 
   /// 线程数（对应原项目 threadCount）
   int _threadCount = 16;
@@ -199,7 +205,7 @@ class MainViewModel extends StateNotifier<MainState> {
 
     // 启动更新任务（对应原项目 Line 113-115: if (upTocJob == null) startUpTocJob()）
     if (!_isUpTocRunning) {
-      _startUpTocJob();
+      unawaited(_startUpTocJob());
     }
   }
 
@@ -510,7 +516,7 @@ class MainViewModel extends StateNotifier<MainState> {
   /// 通过设置工作状态来控制缓存任务的暂停/恢复。
   Future<void> _workingStateLoop(CacheBookNotifier cacheBookNotifier) async {
     // 对应原项目: while (isActive && CacheBook.isRun)
-    while (cacheBookNotifier.state.isAnyRunning) {
+    while (cacheBookNotifier.isAnyRunning) {
       // 对应原项目 Line 219: CacheBook.setWorkingState(waitUpTocBooks.isEmpty() && onUpTocBooks.isEmpty())
       // 有目录更新任务时暂停缓存（workingState=false），无目录更新时恢复缓存（workingState=true）
       cacheBookNotifier.setWorkingState(
@@ -573,7 +579,4 @@ class MainViewModel extends StateNotifier<MainState> {
   }
 }
 
-/// MainViewModel Provider
-final mainViewModelProvider = StateNotifierProvider<MainViewModel, MainState>(
-  (ref) => MainViewModel(),
-);
+

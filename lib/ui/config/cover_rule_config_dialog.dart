@@ -1,6 +1,7 @@
 /// 封面规则配置对话框 - 对应原 Android 项目的 CoverRuleConfigDialog.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,7 +25,7 @@ class _CoverRuleConfigDialogState extends ConsumerState<CoverRuleConfigDialog> {
   @override
   void initState() {
     super.initState();
-    _loadCoverRule();
+    unawaited(_loadCoverRule());
   }
 
   @override
@@ -134,7 +135,7 @@ class _CoverRuleConfigDialogState extends ConsumerState<CoverRuleConfigDialog> {
       searchUrl: searchUrl,
       coverRule: coverRule,
     );
-    BookCover.saveCoverRuleObj(config);
+    unawaited(BookCover.saveCoverRuleObj(config));
 
     Navigator.pop(context);
   }
@@ -142,7 +143,7 @@ class _CoverRuleConfigDialogState extends ConsumerState<CoverRuleConfigDialog> {
   /// 删除封面规则（对应原项目 Line 50-53）
   void _deleteCoverRule() {
     // 删除封面规则配置（对应原项目 Line 51）
-    BookCover.delCoverRule();
+    unawaited(BookCover.delCoverRule());
 
     Navigator.pop(context);
   }

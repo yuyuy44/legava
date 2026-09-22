@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/data/app_database.dart'; // appDb
@@ -30,7 +31,7 @@ class _SearchScopeDialogState extends State<SearchScopeDialog> {
   @override
   void initState() {
     super.initState();
-    _loadData();
+    unawaited(_loadData());
   }
 
   /// 加载数据
@@ -68,13 +69,13 @@ class _SearchScopeDialogState extends State<SearchScopeDialog> {
       });
       // 从 URL 查找对应的书源（对应原项目 SearchScope.getBookSourceParts Line 109-114）
       final bookSourceUrl = scope.substringAfter('::');
-      appDb.bookSourceDao.getBookSourcePart(bookSourceUrl).then((source) {
+      unawaited(appDb.bookSourceDao.getBookSourcePart(bookSourceUrl).then((source) {
         if (source != null && mounted) {
           setState(() {
             _selectedSource = source;
           });
         }
-      });
+      }));
     } else {
       // 分组模式
       final selectedGroups = scope

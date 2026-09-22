@@ -24,7 +24,7 @@ class NetworkChangedListener {
 
   /// 取消注册监听器
   void unRegister() {
-    _subscription?.cancel();
+    unawaited(_subscription?.cancel());
     _subscription = null;
   }
 

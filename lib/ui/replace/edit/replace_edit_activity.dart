@@ -1,6 +1,7 @@
 /// 编辑替换规则页面 - 对应原 Android 项目的 ReplaceEditActivity.kt
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -93,14 +94,14 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
 
     // 加载数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
+      unawaited(ref
           .read(replaceEditViewModelProvider.notifier)
           .initData(
             id: widget.id,
             pattern: widget.pattern,
             isRegex: widget.isRegex,
             scope: widget.scope,
-          );
+          ));
     });
   }
 
@@ -140,7 +141,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
       canPop: !_hasChanges,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) {
-          _showExitConfirmDialog();
+          unawaited(_showExitConfirmDialog());
         }
       },
       child: Scaffold(
@@ -447,17 +448,17 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
   /// 显示正则帮助（对应原项目 ReplaceEditActivity.helpActions 中的"正则教程"）
   void _showRegexHelp() {
     try {
-      rootBundle.loadString('assets/web/help/md/regexHelp.md').then((mdText) {
+      unawaited(rootBundle.loadString('assets/web/help/md/regexHelp.md').then((mdText) {
         if (!mounted) return;
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (context) => TextDialog(
             title: 'regex_help'.getString(context),
             content: mdText,
             mode: TextDialogMode.md,
           ),
-        );
-      });
+        ));
+      }));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

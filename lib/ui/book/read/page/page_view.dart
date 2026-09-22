@@ -798,7 +798,7 @@ class _PageViewCallBack implements CallBack {
     // 在异步操作前捕获 ScaffoldMessenger，避免跨 async gap 使用 BuildContext
     final scaffoldMessenger = ScaffoldMessenger.of(context);
 
-    showMenu<String>(
+    unawaited(showMenu<String>(
       context: context,
       position: RelativeRect.fromSize(
         Rect.fromLTWH(
@@ -834,7 +834,7 @@ class _PageViewCallBack implements CallBack {
         // Flutter 对应实现为 SharePlus.instance.share(ShareParams(text: ...))
         final selectedText = getSelectedText();
         if (selectedText.isNotEmpty) {
-          SharePlus.instance.share(ShareParams(text: selectedText));
+          unawaited(SharePlus.instance.share(ShareParams(text: selectedText)));
         }
       } else if (value == 'search') {
         // 搜索选中文本（对应原项目 menu_browser）
@@ -876,7 +876,7 @@ class _PageViewCallBack implements CallBack {
           );
         }
       }
-    });
+    }));
   }
 
   /// 检查是否为绝对 URL - 对应原项目 StringUtils.isAbsUrl
@@ -917,7 +917,7 @@ class _PageViewCallBack implements CallBack {
   @override
   void onImageClick(String imageUrl) {
     // 显示图片预览对话框（对应原项目 PhotoDialog）
-    showDialog(
+    unawaited(showDialog(
       context: pageViewState.context,
       builder: (context) => Dialog(
         backgroundColor: Colors.black,
@@ -957,7 +957,7 @@ class _PageViewCallBack implements CallBack {
           ),
         ),
       ),
-    );
+    ));
   }
 
   @override
@@ -1087,12 +1087,12 @@ class _ReadBookDataSource implements DataSource {
     // 原项目：moveToNextChapter 会将 nextTextChapter 提升为 curTextChapter
     // 如果 nextTextChapter 为 null，则异步加载
     // 加载完成后通过回调 upContent 刷新视图
-    ref.read(readBookProvider.notifier).moveToNextChapter(false).then((_) {
+    unawaited(ref.read(readBookProvider.notifier).moveToNextChapter(false).then((_) {
       // 章节加载完成后刷新内容（对应原项目 loadContentAwait 中的 upContent 回调）
       if (upContent) {
         this.upContent(resetPageOffset: false);
       }
-    });
+    }));
   }
 
   @override
@@ -1102,11 +1102,11 @@ class _ReadBookDataSource implements DataSource {
   }) {
     // 对应原项目 ReadBook.moveToPrevChapter Line 393-420
     // 异步切换到上一章
-    ref.read(readBookProvider.notifier).moveToPrevChapter(false).then((_) {
+    unawaited(ref.read(readBookProvider.notifier).moveToPrevChapter(false).then((_) {
       if (upContent) {
         this.upContent(resetPageOffset: false);
       }
-    });
+    }));
   }
 
   @override

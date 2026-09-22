@@ -11,7 +11,7 @@ void _showSourceActionsImpl({
 }) {
   final isDefaultSort = vmState.sortType == BookSourceSort.defaultSort;
 
-  showModalBottomSheet(
+  unawaited(showModalBottomSheet(
     context: context,
     // 修复：将 builder 参数命名为 sheetContext，避免遮蔽外层 context
     // 外层 context 是 _showSourceActions 的 BuildContext 参数（State 的 context），
@@ -31,9 +31,9 @@ void _showSourceActionsImpl({
               onTap: () {
                 Navigator.pop(sheetContext);
                 if (vmState.sortAscending) {
-                  notifier.topSource([source]);
+                  unawaited(notifier.topSource([source]));
                 } else {
-                  notifier.bottomSource([source]);
+                  unawaited(notifier.bottomSource([source]));
                 }
               },
             ),
@@ -45,9 +45,9 @@ void _showSourceActionsImpl({
               onTap: () {
                 Navigator.pop(sheetContext);
                 if (vmState.sortAscending) {
-                  notifier.bottomSource([source]);
+                  unawaited(notifier.bottomSource([source]));
                 } else {
-                  notifier.topSource([source]);
+                  unawaited(notifier.topSource([source]));
                 }
               },
             ),
@@ -118,7 +118,7 @@ void _showSourceActionsImpl({
               ),
               onTap: () {
                 Navigator.pop(sheetContext);
-                notifier.enableExploreSources(!source.enabledExplore, [source]);
+                unawaited(notifier.enableExploreSources(!source.enabledExplore, [source]));
               },
             ),
           // 删除
@@ -165,7 +165,7 @@ void _showSourceActionsImpl({
         ],
       ),
     ),
-  );
+  ));
 }
 
 /// 显示校验关键词输入对话框（对应原项目 Line 500-523）
@@ -205,7 +205,7 @@ Future<String?> _showCheckKeywordDialogImpl({
           onPressed: () {
             // 保存关键词配置
             CheckSource.keyword = controller.text;
-            CheckSource.putConfig();
+            unawaited(CheckSource.putConfig());
             Navigator.pop(dialogContext, controller.text);
           },
           child: Text('start_check'.getString(context)),

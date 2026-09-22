@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -51,7 +52,7 @@ class _GroupSelectDialogState extends ConsumerState<GroupSelectDialog> {
                     _groups.insert(newIndex, item);
                   });
                   // 更新顺序
-                  notifier.updateGroupOrder(_groups);
+                  unawaited(notifier.updateGroupOrder(_groups));
                 },
                 itemBuilder: (context, index) {
                   final group = _groups[index];
@@ -107,7 +108,7 @@ class _GroupSelectDialogState extends ConsumerState<GroupSelectDialog> {
 
   /// 显示添加分组对话框
   void _showAddDialog(BuildContext context, GroupViewModel notifier) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => GroupEditDialog(
         onSave: (groupName, bookSort, enableRefresh, cover) async {
@@ -122,7 +123,7 @@ class _GroupSelectDialogState extends ConsumerState<GroupSelectDialog> {
           navigator.pop();
         },
       ),
-    );
+    ));
   }
 
   /// 显示编辑分组对话框
@@ -131,7 +132,7 @@ class _GroupSelectDialogState extends ConsumerState<GroupSelectDialog> {
     BookGroup group,
     GroupViewModel notifier,
   ) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => GroupEditDialog(
         group: group,
@@ -154,6 +155,6 @@ class _GroupSelectDialogState extends ConsumerState<GroupSelectDialog> {
           navigator.pop();
         },
       ),
-    );
+    ));
   }
 }

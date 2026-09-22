@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../constants/source_type.dart';
 import 'open_url_confirm_dialog.dart';
 
+import 'dart:async';
 /// 打开 URL 确认 Activity
 class OpenUrlConfirmActivity extends ConsumerStatefulWidget {
   /// URL
@@ -53,7 +54,7 @@ class _OpenUrlConfirmActivityState
     if (widget.uri != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        showDialog(
+        unawaited(showDialog(
           context: context,
           barrierDismissible: false,
           builder: (dialogContext) => OpenUrlConfirmDialog(
@@ -63,7 +64,7 @@ class _OpenUrlConfirmActivityState
             sourceName: widget.sourceName ?? '',
             sourceType: widget.sourceType,
           ),
-        );
+        ));
       });
     }
   }

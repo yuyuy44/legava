@@ -1,7 +1,6 @@
 import 'dart:async'; // StreamSubscription
 import 'dart:convert'; // JsonEncoder
 import 'dart:io'; // File
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/data/entities/book_source_part.dart';
@@ -9,7 +8,9 @@ import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/utils/network_utils.dart'; // NetworkUtils.getSubDomainOrNull
 import 'package:path_provider/path_provider.dart';
 import 'package:legava/utils/app_i18n.dart'; // getTemporaryDirectory
-import 'book_source_sort.dart';
+import 'book_source_sort.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'book_source_view_model.g.dart';
 
 /// 书源管理状态
 class BookSourceManageState {
@@ -81,7 +82,8 @@ class BookSourceSearchKey {
 }
 
 /// 书源管理 Notifier（对应原项目 BookSourceViewModel）
-class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
+@Riverpod(keepAlive: true)
+class BookSourceManageNotifier extends _$BookSourceManageNotifier {
   final _bookSourceDao = appDb.bookSourceDao;
   StreamSubscription<List<BookSourcePart>>? _sourceSubscription;
   StreamSubscription<List<String>>? _groupsSubscription;
@@ -93,24 +95,30 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
   /// 拖拽排序后直接更新 state，避免 DB 流触发的全量重建导致 UI 卡死
   bool _isReordering = false;
 
-  BookSourceManageNotifier() : super(const BookSourceManageState()) {
-    _subscribeToSources();
-    _subscribeToGroups();
+  @override
+  BookSourceManageState build() {
+    // 初始化逻辑原本在构造函数里；Notifier 在 build() 期间不允许读写 state，
+    // 因此延迟到下一个 microtask 执行（时序上仍在首帧之前）
+    unawaited(Future.microtask(() {
+      _subscribeToSources();
+      _subscribeToGroups();
+    }));
+
+    ref.onDispose(() {
+      unawaited(_sourceSubscription?.cancel());
+      unawaited(_groupsSubscription?.cancel());
+    });
+    return const BookSourceManageState();
+
   }
 
-  @override
-  void dispose() {
-    _sourceSubscription?.cancel();
-    _groupsSubscription?.cancel();
-    super.dispose();
-  }
 
   /// 订阅分组变化（对应原项目 initLiveDataGroup Line 395-415）
   void _subscribeToGroups() {
-    _groupsSubscription?.cancel();
+    unawaited(_groupsSubscription?.cancel());
     _groupsSubscription = _bookSourceDao.flowGroups().listen(
       (groups) {
-        if (!mounted) return;
+        if (!ref.mounted) return;
         state = state.copyWith(groups: groups);
       },
       onError: (e) {
@@ -121,7 +129,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
 
   /// 订阅数据库变化（对应原项目 upBookSource 中的 flow 方法）
   void _subscribeToSources() {
-    _sourceSubscription?.cancel();
+    unawaited(_sourceSubscription?.cancel());
 
     final stream = _getSearchStream(state.searchKey);
 
@@ -130,7 +138,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       return _sortSources(data, state.sortType, state.sortAscending);
     }).listen(
       (sortedData) {
-        if (!mounted) return;
+        if (!ref.mounted) return;
         // 拖拽排序期间跳过 DB 流触发的全量重载，避免 UI 卡死
         // upOrder 已直接更新 state.sources，无需 DB 流再次刷新
         if (_isReordering) return;
@@ -141,7 +149,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
         state = state.copyWith(sources: sortedData, isLoading: false);
       },
       onError: (e) {
-        if (!mounted) return;
+        if (!ref.mounted) return;
         state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_book_source_failed_arg', [e]));
         AppLog().put('BookSourceManage: 加载书源失败', error: e);
       },
@@ -884,8 +892,4 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
   }
 }
 
-/// Provider
-final bookSourceManageProvider =
-    StateNotifierProvider<BookSourceManageNotifier, BookSourceManageState>(
-      (ref) => BookSourceManageNotifier(),
-    );
+

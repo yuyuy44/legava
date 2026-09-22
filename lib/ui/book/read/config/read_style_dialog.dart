@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -619,7 +620,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
         // 对应原项目：添加新配置后立即打开 BgTextConfigDialog 让用户编辑
         ReadBookConfig.configList.add(Config());
         final newIndex = ReadBookConfig.configList.length - 1;
-        ReadBookConfig.saveConfigList();
+        unawaited(ReadBookConfig.saveConfigList());
         setState(() {});
         _showBgTextConfig(newIndex);
       },
@@ -674,7 +675,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
       'weight_thin'.getString(context),
     ];
     final accentColor = _getAccentColor();
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (ctx) => SimpleDialog(
         title: Text('text_font_weight_converter'.getString(context)),
@@ -710,12 +711,12 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           );
         }).toList(),
       ),
-    );
+    ));
   }
 
   /// 显示字体选择（对应原项目 tvTextFont.setOnClickListener）
   void _showFontSelect() {
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -723,7 +724,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
       builder: (_) => FontSelectDialog(
         callback: _FontSelectCallback(this),
       ),
-    );
+    ));
   }
 
   /// 显示缩进选择（对应原项目 tvTextIndent.setOnClickListener）
@@ -742,7 +743,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
     }
     final accentColor = _getAccentColor();
 
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (ctx) => SimpleDialog(
         title: Text('text_indent'.getString(context)),
@@ -772,7 +773,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           );
         }).toList(),
       ),
-    );
+    ));
   }
 
   /// 构建简繁转换按钮文本（对应原项目 ChineseConverter.upUi）
@@ -810,7 +811,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
     ];
     final currentType = AppConfig.instance.chineseConverterType;
     final accentColor = _getAccentColor();
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (ctx) => SimpleDialog(
         title: Text('chinese_converter'.getString(context)),
@@ -846,7 +847,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           );
         }).toList(),
       ),
-    );
+    ));
   }
 
   /// 显示边距配置（对应原项目 tvPadding.setOnClickListener）
@@ -858,26 +859,26 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
     // 使用 WidgetsBinding 在下一帧打开新对话框，避免 context 失效
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        showModalBottomSheet(
+        unawaited(showModalBottomSheet(
           context: context,
           isScrollControlled: true,
           backgroundColor: Colors.transparent,
           constraints: const BoxConstraints(maxWidth: double.infinity),
           builder: (_) => const PaddingConfigDialog(),
-        );
+        ));
       }
     });
   }
 
   /// 显示提示信息配置（对应原项目 tvTip.setOnClickListener）
   void _showTipConfig() {
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       constraints: const BoxConstraints(maxWidth: double.infinity),
       builder: (_) => const TipConfigDialog(),
-    );
+    ));
   }
 
   /// 设置翻页动画（对应原项目 rgPageAnim.setOnCheckedChangeListener）
@@ -918,13 +919,13 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
     // 对应原项目 dismissAllowingStateLoss() 后 callBack?.showBgTextConfig()
     Navigator.pop(context);
     if (mounted) {
-      showModalBottomSheet(
+      unawaited(showModalBottomSheet(
         context: context,
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
         constraints: const BoxConstraints(maxWidth: double.infinity),
         builder: (_) => BgTextConfigDialog(configIndex: index),
-      );
+      ));
     }
   }
 
@@ -933,7 +934,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   /// 0=upSystemUiVisibility, 1=upBg, 2=upStyle, 5=upContent, 6=upTextSize,
   /// 8=upTextLetterSpacing/lineSpacingExtra/paragraphSpacing, 9=upTextBold
   void _notifyConfigChanged([List<int>? upCodes]) {
-    ReadBookConfig.saveConfigList();
+    unawaited(ReadBookConfig.saveConfigList());
     postEvent(EventBus.upConfig, upCodes ?? [1, 2, 5]);
   }
 

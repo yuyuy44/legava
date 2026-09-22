@@ -1,6 +1,5 @@
 import 'dart:async';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
@@ -12,6 +11,8 @@ import 'package:legava/models/cache_book.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/string_extensions.dart';
 import 'package:legava/constants/app_log.dart';
+
+part 'cache_view_model.g.dart';
 
 /// 缓存管理状态
 class CacheState {
@@ -55,8 +56,8 @@ class CacheState {
 }
 
 /// 缓存管理 Notifier（对应原项目 CacheViewModel）
-class CacheViewModel extends StateNotifier<CacheState> {
-  final Ref _ref;
+@Riverpod(keepAlive: true)
+class CacheViewModel extends _$CacheViewModel {
   final _bookDao = appDb.bookDao;
   final _chapterDao = appDb.bookChapterDao;
   final _bookGroupDao = appDb.bookGroupDao;
@@ -64,9 +65,18 @@ class CacheViewModel extends StateNotifier<CacheState> {
   /// 分组数据流订阅（对应原项目 initGroupData 中的 flowAll + collect）
   StreamSubscription<List<BookGroup>>? _groupSubscription;
 
-  CacheViewModel(this._ref) : super(const CacheState()) {
-    _initGroupStream();
-    loadBooks();
+  @override
+  CacheState build() {
+    // 原构造函数 body：build() 期间不允许读写 state，延迟到下一个 microtask
+    unawaited(Future.microtask(() {
+      _initGroupStream();
+      unawaited(loadBooks());
+    }));
+    // 原 dispose()：Notifier 无 dispose 可覆写，改为注册销毁回调
+    ref.onDispose(() {
+      unawaited(_groupSubscription?.cancel());
+    });
+    return const CacheState();
   }
 
   /// 监听分组数据变化（对应原项目 initGroupData Line 271-282）
@@ -76,7 +86,7 @@ class CacheViewModel extends StateNotifier<CacheState> {
   void _initGroupStream() {
     _groupSubscription = _bookGroupDao.flowAll().listen(
       (groups) {
-        if (!mounted) return;
+        if (!ref.mounted) return;
         state = state.copyWith(groupList: groups);
       },
       onError: (e) {
@@ -84,12 +94,6 @@ class CacheViewModel extends StateNotifier<CacheState> {
         AppLog().put('Cache: 获取分组数据失败', error: e);
       },
     );
-  }
-
-  @override
-  void dispose() {
-    _groupSubscription?.cancel();
-    super.dispose();
   }
 
   /// 加载书籍列表
@@ -193,14 +197,14 @@ class CacheViewModel extends StateNotifier<CacheState> {
   /// 设置分组筛选
   void setGroupFilter(int groupId) {
     state = state.copyWith(selectedGroupId: groupId);
-    loadBooks();
+    unawaited(loadBooks());
   }
 
   /// 开始缓存下载（对应原项目 CacheBook.start）
   ///
   /// [cacheAll] 是否缓存全部章节（true: 从0到lastChapterIndex, false: 从durChapterIndex到lastChapterIndex）
   Future<void> startCacheDownload({bool cacheAll = false}) async {
-    final cacheBookNotifier = _ref.read(cacheBookProvider.notifier);
+    final cacheBookNotifier = ref.read(cacheBookProvider.notifier);
 
     // 确认对话框后执行（对应原项目 sureCacheBook）
     for (final book in state.bookList) {
@@ -225,7 +229,7 @@ class CacheViewModel extends StateNotifier<CacheState> {
 
   /// 停止缓存下载（对应原项目 CacheBook.stop）
   void stopCacheDownload() {
-    final cacheBookNotifier = _ref.read(cacheBookProvider.notifier);
+    final cacheBookNotifier = ref.read(cacheBookProvider.notifier);
     cacheBookNotifier.close();
     state = state.copyWith(isDownloading: false);
   }
@@ -251,14 +255,14 @@ class CacheViewModel extends StateNotifier<CacheState> {
       final cacheChapters = Map<String, Set<String>>.from(state.cacheChapters);
       cacheChapters.remove(bookUrl);
       state = state.copyWith(cacheChapters: cacheChapters);
-      loadCacheFiles([book]);
+      unawaited(loadCacheFiles([book]));
     }
   }
 
   /// 处理 UP_DOWNLOAD_STATE 事件（对应原项目 observeLiveBus UP_DOWNLOAD_STATE）
   void onUpDownloadState() {
     // 检查 CacheBook 是否正在运行
-    final cacheBookState = _ref.read(cacheBookProvider);
+    final cacheBookState = ref.read(cacheBookProvider);
     final isRunning = cacheBookState.isAnyRunning;
     state = state.copyWith(isDownloading: isRunning);
   }
@@ -356,9 +360,3 @@ class CacheViewModel extends StateNotifier<CacheState> {
     return cached / total;
   }
 }
-
-/// Cache ViewModel Provider
-final cacheViewModelProvider =
-    StateNotifierProvider<CacheViewModel, CacheState>(
-      (ref) => CacheViewModel(ref),
-    );

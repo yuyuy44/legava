@@ -3,7 +3,6 @@ library;
 
 import 'dart:convert';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/helpers/cache_manager.dart';
@@ -14,6 +13,8 @@ import 'package:legava/helpers/source/rss_source_extensions.dart';
 import 'package:legava/models/shared_js_scope.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/string_extensions.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'rss_source_edit_view_model.g.dart';
 
 /// 订阅源编辑状态
 class RssSourceEditState {
@@ -41,8 +42,10 @@ class RssSourceEditState {
 }
 
 /// 订阅源编辑 ViewModel
-class RssSourceEditViewModel extends StateNotifier<RssSourceEditState> {
-  RssSourceEditViewModel() : super(const RssSourceEditState());
+@Riverpod(keepAlive: true)
+class RssSourceEditViewModel extends _$RssSourceEditViewModel {
+  @override
+  RssSourceEditState build() => const RssSourceEditState();
 
   /// 初始化数据（对应原项目 Line 28-39）
   Future<void> initData(String? sourceUrl) async {
@@ -308,7 +311,4 @@ class RssSourceEditViewModel extends StateNotifier<RssSourceEditState> {
   }
 }
 
-final rssSourceEditViewModelProvider =
-    StateNotifierProvider<RssSourceEditViewModel, RssSourceEditState>((ref) {
-      return RssSourceEditViewModel();
-    });
+

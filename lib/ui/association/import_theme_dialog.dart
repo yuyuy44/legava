@@ -9,6 +9,7 @@
 /// 注意：原项目未实现 CodeDialog.Callback，因此不支持编辑保存功能
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -47,12 +48,12 @@ class _ImportThemeDialogState extends ConsumerState<ImportThemeDialog> {
   void initState() {
     super.initState();
     // 获取 Notifier 实例
-    notifier = ref.read(importThemeProvider.notifier);
+    notifier = ref.read(importThemeViewModelProvider.notifier);
 
     // 自动触发导入
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.source.isNotEmpty) {
-        notifier.import(widget.source);
+        unawaited(notifier.import(widget.source));
       } else {
         Navigator.of(context).pop();
       }
@@ -107,7 +108,7 @@ class _ImportThemeDialogState extends ConsumerState<ImportThemeDialog> {
   Widget _buildContent() {
     return Consumer(
       builder: (context, ref, child) {
-        final state = ref.watch(importThemeProvider);
+        final state = ref.watch(importThemeViewModelProvider);
 
         // 加载中状态
         if (state.isLoading) {
@@ -205,7 +206,7 @@ class _ImportThemeDialogState extends ConsumerState<ImportThemeDialog> {
 
   /// 显示查看对话框（只读，不可编辑）
   Future<void> _showViewDialog(int index) async {
-    final state = ref.read(importThemeProvider);
+    final state = ref.read(importThemeViewModelProvider);
     final item = state.themes[index];
 
     await showDialog<String>(
@@ -235,7 +236,7 @@ class _ImportThemeDialogState extends ConsumerState<ImportThemeDialog> {
   Widget _buildFooter() {
     return Consumer(
       builder: (context, ref, child) {
-        final state = ref.watch(importThemeProvider);
+        final state = ref.watch(importThemeViewModelProvider);
         final selectCount = state.themes
             .where((item) => item.isSelected)
             .length;

@@ -1,6 +1,7 @@
 /// 文件管理页面 - 对应原 Android 项目的 FileManageActivity.kt
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -38,7 +39,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final state = ref.read(fileManageViewModelProvider);
       if (state.rootDoc != null) {
-        ref.read(fileManageViewModelProvider.notifier).upFiles(state.rootDoc);
+        unawaited(ref.read(fileManageViewModelProvider.notifier).upFiles(state.rootDoc));
       }
     });
   }
@@ -88,7 +89,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     if (_subDocs.isNotEmpty) {
       _subDocs.removeLast();
       final lastDir = _subDocs.isNotEmpty ? _subDocs.last : null;
-      ref.read(fileManageViewModelProvider.notifier).upFiles(lastDir);
+      unawaited(ref.read(fileManageViewModelProvider.notifier).upFiles(lastDir));
     }
   }
 
@@ -224,9 +225,9 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
               onTap: () {
                 _subDocs.clear();
                 final state = ref.read(fileManageViewModelProvider);
-                ref
+                unawaited(ref
                     .read(fileManageViewModelProvider.notifier)
-                    .upFiles(state.rootDoc);
+                    .upFiles(state.rootDoc));
               },
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -248,7 +249,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
           return InkWell(
             onTap: () {
               _subDocs.removeRange(index, _subDocs.length);
-              ref.read(fileManageViewModelProvider.notifier).upFiles(dir);
+              unawaited(ref.read(fileManageViewModelProvider.notifier).upFiles(dir));
             },
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -289,10 +290,10 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
           _gotoLastDir();
         } else if (isDirectory) {
           _subDocs.add(file);
-          ref.read(fileManageViewModelProvider.notifier).upFiles(file);
+          unawaited(ref.read(fileManageViewModelProvider.notifier).upFiles(file));
         } else {
           // 打开文件（对应原项目 Line 178-184）
-          _openFile(file);
+          unawaited(_openFile(file));
         }
       },
       onLongPress: isLastDir
@@ -316,7 +317,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
       offset.dy + size.height,
     );
 
-    showMenu<String>(
+    unawaited(showMenu<String>(
       context: context,
       position: position,
       items: [
@@ -333,9 +334,9 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
       ],
     ).then((value) {
       if (value == 'delete') {
-        _deleteFile(file);
+        unawaited(_deleteFile(file));
       }
-    });
+    }));
   }
 
   /// 删除文件

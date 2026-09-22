@@ -1,5 +1,6 @@
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -502,7 +503,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                         );
                         cacheBookNotifier.stop(book.bookUrl);
                       } else {
-                        _startCacheForBook(book, notifier);
+                        unawaited(_startCacheForBook(book, notifier));
                       }
                     },
                   ),
@@ -578,9 +579,9 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
       );
 
       if (result == 'after') {
-        notifier.startCacheDownload(cacheAll: false);
+        unawaited(notifier.startCacheDownload(cacheAll: false));
       } else if (result == 'all') {
-        notifier.startCacheDownload(cacheAll: true);
+        unawaited(notifier.startCacheDownload(cacheAll: true));
       }
     } finally {
       _isCacheActionBusy = false;
@@ -640,22 +641,22 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
         setState(() {});
         break;
       case 'export_folder':
-        _selectExportFolder(context);
+        unawaited(_selectExportFolder(context));
         break;
       case 'export_file_name':
-        _showExportFileNameDialog(context);
+        unawaited(_showExportFileNameDialog(context));
         break;
       case 'export_type':
         _showExportTypeDialog(context);
         break;
       case 'export_charset':
-        _showCharsetConfigDialog(context);
+        unawaited(_showCharsetConfigDialog(context));
         break;
       case 'log':
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (context) => const AppLogDialog(),
-        );
+        ));
         break;
     }
   }
@@ -682,7 +683,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
 
   /// 显示导出类型选择对话框（对应原项目 showExportTypeConfig）
   void _showExportTypeDialog(BuildContext context) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => _buildExportTypeDialog(
         dialogContext: context,
@@ -692,7 +693,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
           setState(() {});
         },
       ),
-    );
+    ));
   }
 
   /// 显示字符集配置对话框（对应原项目 showCharsetConfig）
@@ -743,11 +744,11 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
   ///
   /// 增强导出选项：字符集选择、替换规则、不包含章节名
   void _showExportAllDialog(BuildContext context, String exportType) {
-    _showExportAllDialogImpl(
+    unawaited(_showExportAllDialogImpl(
       context: context,
       exportType: exportType,
       state: this,
-    );
+    ));
   }
 
   /// 选择导出目录
@@ -758,12 +759,12 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
   ///
   /// 增强导出选项：字符集选择、替换规则、不包含章节名
   void _showExportDialog(BuildContext context, Book book, String exportType) {
-    _showExportDialogImpl(
+    unawaited(_showExportDialogImpl(
       context: context,
       book: book,
       exportType: exportType,
       state: this,
-    );
+    ));
   }
 
   /// 显示自定义导出章节范围配置对话框（对应原项目 configExportSection）

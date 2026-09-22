@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,7 +67,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
 
     // 自动开始搜索
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _startSearch();
+      unawaited(_startSearch());
       _registerEventListeners();
     });
   }
@@ -133,7 +134,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
       if (isEmpty) {
         final searchGroup = AppConfig.instance.searchGroup;
         if (searchGroup.isNotEmpty) {
-          showDialog(
+          unawaited(showDialog(
             context: context,
             builder: (context) => AlertDialog(
               title: Text('search_result_empty'.getString(context)),
@@ -148,13 +149,13 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                 TextButton(
                   onPressed: () {
                     Navigator.pop(context);
-                    notifier.changeToAllGroup();
+                    unawaited(notifier.changeToAllGroup());
                   },
                   child: Text('confirm'.getString(context)),
                 ),
               ],
             ),
-          );
+          ));
         }
       }
     };
@@ -210,14 +211,14 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
     final viewModel = ref.read(changeSourceViewModelProvider.notifier);
 
     // 显示 WaitDialog（对应原项目 waitDialog.setText(R.string.load_toc); waitDialog.show()）
-    showWaitDialog(
+    unawaited(showWaitDialog(
       context,
       message: AppI18n.t('loading_toc'),
       onCancel: () {
         // 对应原项目 waitDialog.setOnCancelListener { coroutine.cancel() }
         _changeSourceCancelled = true;
       },
-    );
+    ));
 
     try {
       // 优先使用缓存中的 Book（对应原项目 viewModel.bookMap[searchBook.primaryStr()] ?: searchBook.toBook()）
@@ -239,7 +240,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
         final source = result.data!.second;
 
         // 调用换源（对应原项目 callBack?.changeTo(source, book, toc)）
-        final bookInfoNotifier = ref.read(bookInfoProvider.notifier);
+        final bookInfoNotifier = ref.read(bookInfoViewModelProvider.notifier);
         await bookInfoNotifier.changeToSource(source, book, toc);
 
         if (!mounted) return;
@@ -459,7 +460,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                       onSubmitted: (value) {
                         // 提交搜索关键词时，如果与书名不同则重新搜索
                         if (value != widget.currentBook.name) {
-                          _startSearch();
+                          unawaited(_startSearch());
                         }
                       },
                       onChanged: (value) {
@@ -598,7 +599,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
           _checkAuthor = !_checkAuthor;
         });
         AppConfig().changeSourceCheckAuthor = _checkAuthor;
-        _startSearch();
+        unawaited(_startSearch());
         break;
       case 'load_word_count':
         setState(() {
@@ -625,7 +626,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
         Navigator.of(context).pushNamed('/book/source/manage');
         break;
       case 'refresh_list':
-        _startSearch();
+        unawaited(_startSearch());
         break;
     }
   }
@@ -635,7 +636,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
     final state = ref.read(changeSourceViewModelProvider);
     final notifier = ref.read(changeSourceViewModelProvider.notifier);
 
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet(
       context: context,
       builder: (context) => SafeArea(
         child: RadioGroup<String>(
@@ -644,9 +645,9 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
             Navigator.pop(context);
             if (value != null) {
               if (value.isEmpty) {
-                notifier.changeToAllGroup();
+                unawaited(notifier.changeToAllGroup());
               } else {
-                notifier.changeGroup(value);
+                unawaited(notifier.changeGroup(value));
               }
             }
           },
@@ -659,7 +660,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                 title: Text('all_source'.getString(context)),
                 onTap: () {
                   Navigator.pop(context);
-                  notifier.changeToAllGroup();
+                  unawaited(notifier.changeToAllGroup());
                 },
               ),
               // 分组列表（对应原项目 groups.forEach）
@@ -669,7 +670,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                   title: Text(group),
                   onTap: () {
                     Navigator.pop(context);
-                    notifier.changeGroup(group);
+                    unawaited(notifier.changeGroup(group));
                   },
                 ),
               ),
@@ -677,7 +678,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
           ),
         ),
       ),
-    );
+    ));
   }
 
   /// 长按菜单（对应原项目 change_source_item.xml PopupMenu）
@@ -686,7 +687,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
   void _showLongPressMenu(SearchBook searchBook) {
     final notifier = ref.read(changeSourceViewModelProvider.notifier);
 
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet(
       context: context,
       builder: (context) => SafeArea(
         child: Column(
@@ -698,7 +699,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
               title: Text('top'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
-                notifier.topSource(searchBook);
+                unawaited(notifier.topSource(searchBook));
               },
             ),
             // 置底（对应原项目 bottomSource）
@@ -707,7 +708,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
               title: Text('bottom'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
-                notifier.bottomSource(searchBook);
+                unawaited(notifier.bottomSource(searchBook));
               },
             ),
             // 编辑源（对应原项目 editSource）
@@ -726,9 +727,9 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                 );
                 // 编辑源后重新搜索该源（对应原项目 viewModel.startSearch(origin)）
                 if (origin != null && mounted) {
-                  ref
+                  unawaited(ref
                       .read(changeSourceViewModelProvider.notifier)
-                      .searchByOrigin(origin);
+                      .searchByOrigin(origin));
                 }
               },
             ),
@@ -739,7 +740,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
               title: Text('disable_book_source'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
-                notifier.disableSource(searchBook);
+                unawaited(notifier.disableSource(searchBook));
               },
             ),
             // 删除书源（对应原项目 deleteSource / del）
@@ -809,7 +810,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                     final source = result.data!.second.second;
                     // 对应原项目 callBack?.changeTo(source, book, toc)
                     final bookInfoNotifier = ref.read(
-                      bookInfoProvider.notifier,
+                      bookInfoViewModelProvider.notifier,
                     );
                     await bookInfoNotifier.changeToSource(source, newBook, toc);
                     if (!mounted) return;
@@ -825,6 +826,6 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
           ],
         ),
       ),
-    );
+    ));
   }
 }

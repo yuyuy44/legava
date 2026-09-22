@@ -22,9 +22,8 @@ import 'package:audio_session/audio_session.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/constants/app_pattern.dart';
-import 'package:legava/constants/event_bus.dart' as event_bus;
+import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
-import 'package:legava/utils/event_bus_extensions.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/ui/book/read/page/entities/text_chapter.dart';
 
@@ -157,7 +156,7 @@ abstract class BaseReadAloudController {
       final session = await AudioSession.instance;
 
       // 配置音频会话（对应原项目 MediaHelp.buildAudioFocusRequestCompat）
-      session.configure(const AudioSessionConfiguration(
+      unawaited(session.configure(const AudioSessionConfiguration(
         avAudioSessionCategory: AVAudioSessionCategory.playback,
         avAudioSessionCategoryOptions:
             AVAudioSessionCategoryOptions.duckOthers,
@@ -171,7 +170,7 @@ abstract class BaseReadAloudController {
           usage: AndroidAudioUsage.media,
         ),
         androidAudioFocusGainType: AndroidAudioFocusGainType.gain,
-      ));
+      )));
 
       // 监听音频中断事件（对应原项目 onAudioFocusChange Line 538-571）
       _audioInterruptionSubscription =
@@ -245,7 +244,7 @@ abstract class BaseReadAloudController {
           AppLog().put('音频焦点暂时丢失并会很快再次获得,暂停朗读');
           if (!pause) {
             needResumeOnAudioFocusGain = true;
-            pauseReadAloud(abandonFocus: false);
+            unawaited(pauseReadAloud(abandonFocus: false));
           }
           break;
         case AudioInterruptionType.duck:
@@ -257,7 +256,7 @@ abstract class BaseReadAloudController {
           // 对应原项目 AUDIOFOCUS_LOSS
           // 长期丢失焦点，直接暂停
           AppLog().put('音频焦点丢失,暂停朗读');
-          pauseReadAloud();
+          unawaited(pauseReadAloud());
           break;
       }
     } else {
@@ -266,7 +265,7 @@ abstract class BaseReadAloudController {
         // 仅在 type 为 pause 时自动恢复（对应原项目可恢复的焦点获取）
         if (event.type == AudioInterruptionType.pause) {
           AppLog().put('音频焦点获得,继续朗读');
-          resumeReadAloud();
+          unawaited(resumeReadAloud());
         } else {
           AppLog().put('音频焦点获得(不可自动恢复)');
         }
@@ -355,7 +354,7 @@ abstract class BaseReadAloudController {
     if (!pause) {
       AppLog().put('来电响铃,暂停朗读');
       needResumeOnCallStateIdle = true;
-      pauseReadAloud();
+      unawaited(pauseReadAloud());
     } else {
       AppLog().put('来电响铃');
     }
@@ -367,7 +366,7 @@ abstract class BaseReadAloudController {
   void onPhoneIdle() {
     if (needResumeOnCallStateIdle) {
       AppLog().put('来电结束,继续朗读');
-      resumeReadAloud();
+      unawaited(resumeReadAloud());
     } else {
       AppLog().put('来电结束');
     }
@@ -385,7 +384,7 @@ abstract class BaseReadAloudController {
   /// ```
   void _onBecomingNoisy(void _) {
     AppLog().put('耳机断开,暂停朗读');
-    pauseReadAloud();
+    unawaited(pauseReadAloud());
   }
 
   // ==================== 核心朗读启动逻辑 ====================
@@ -463,7 +462,7 @@ abstract class BaseReadAloudController {
   ///
   /// [progress] 当前朗读字符位置
   void upTtsProgress(int progress) {
-    eventBus.emit(event_bus.EventBus.ttsProgress, progress);
+    postEvent(EventBus.ttsProgress, progress);
   }
 
   // ==================== 段落导航 ====================
@@ -494,7 +493,7 @@ abstract class BaseReadAloudController {
       await play();
     } else {
       toLast = true;
-      moveToPrevChapter(toLast: true);
+      unawaited(moveToPrevChapter(toLast: true));
     }
   }
 
@@ -544,7 +543,7 @@ abstract class BaseReadAloudController {
   Future<void> prevChapter() async {
     toLast = false;
     _resumeReadAloudInternal();
-    moveToPrevChapter(toLast: false);
+    unawaited(moveToPrevChapter(toLast: false));
   }
 
   /// 下一章（对应原项目 BaseReadAloudService.nextChapter Line 688-695）
@@ -581,7 +580,7 @@ abstract class BaseReadAloudController {
 
   /// 定时器逻辑（对应原项目 BaseReadAloudService.doDs Line 400-422）
   void _doDs() {
-    eventBus.emit(event_bus.EventBus.readAloudDs, timeMinute);
+    postEvent(EventBus.readAloudDs, timeMinute);
     _timer?.cancel();
 
     if (timeMinute > 0) {
@@ -591,13 +590,13 @@ abstract class BaseReadAloudController {
             timeMinute--;
           }
           if (timeMinute == 0) {
-            pauseReadAloud();
-            eventBus.emit(event_bus.EventBus.readAloudDs, timeMinute);
+            unawaited(pauseReadAloud());
+            postEvent(EventBus.readAloudDs, timeMinute);
             _timer?.cancel();
             return;
           }
         }
-        eventBus.emit(event_bus.EventBus.readAloudDs, timeMinute);
+        postEvent(EventBus.readAloudDs, timeMinute);
       });
     }
   }
@@ -609,7 +608,7 @@ abstract class BaseReadAloudController {
     pause = false;
     needResumeOnAudioFocusGain = false;
     needResumeOnCallStateIdle = false;
-    eventBus.emit(event_bus.EventBus.aloudState, 1); // Status.PLAY
+    postEvent(EventBus.aloudState, 1); // Status.PLAY
   }
 
   // ==================== 生命周期管理 ====================
@@ -636,7 +635,7 @@ abstract class BaseReadAloudController {
       AppLog().putDebug('朗读定时 ${AppConfig.instance.ttsTimer} 分钟');
     }
 
-    eventBus.emit(event_bus.EventBus.aloudState, 1); // Status.PLAY
+    postEvent(EventBus.aloudState, 1); // Status.PLAY
     await _onInitialize();
   }
 
@@ -654,7 +653,7 @@ abstract class BaseReadAloudController {
     // 释放音频会话资源（对应原项目 abandonFocus + unregisterReceiver）
     await _disposeAudioSession();
 
-    eventBus.emit(event_bus.EventBus.aloudState, 2); // Status.STOP
+    postEvent(EventBus.aloudState, 2); // Status.STOP
     uploadProgress();
     await _onDispose();
   }

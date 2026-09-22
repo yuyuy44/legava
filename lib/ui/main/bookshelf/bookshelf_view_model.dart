@@ -3,7 +3,6 @@
 /// 负责管理书架上的书籍列表，包括加载、添加、删除、更新等操作
 library;
 
-import 'package:flutter_riverpod/legacy.dart';
 import 'dart:convert'; // jsonDecode, JsonEncoder
 import 'dart:io'; // File
 import 'dart:async'; // StreamSubscription
@@ -24,6 +23,9 @@ import 'package:legava/helpers/http/http_helper.dart'; // HttpHelper
 import 'package:legava/utils/network_utils.dart'; // NetworkUtils.getBaseUrl
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/constants/event_bus.dart'; // EventBus
+import 'package:legava/data/repository/repository_providers.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'bookshelf_view_model.g.dart';
 
 /// 书架状态
 class BookshelfState {
@@ -71,19 +73,22 @@ class BookshelfState {
 }
 
 /// 书架 ViewModel（对应原项目 BookshelfViewModel）
-class BookshelfViewModel extends StateNotifier<BookshelfState> {
-  BookshelfViewModel({
-    BookRepository? repository,
-    BookSourceRepository? sourceRepository,
-  }) : _books = repository ?? BookRepository(),
-       _sources = sourceRepository ?? BookSourceRepository(),
-       super(const BookshelfState());
+@Riverpod(keepAlive: true)
+class BookshelfViewModel extends _$BookshelfViewModel {
+  @override
+  BookshelfState build() {
+    // 原 dispose()：Notifier 无 dispose 可覆写，改为注册销毁回调
+    ref.onDispose(() {
+      unawaited(_bookStreamSubscription?.cancel());
+    });
+    return const BookshelfState();
+  }
 
   /// 书籍仓储
-  final BookRepository _books;
+  BookRepository get _books => ref.read(bookRepositoryProvider);
 
   /// 书源仓储
-  final BookSourceRepository _sources;
+  BookSourceRepository get _sources => ref.read(bookSourceRepositoryProvider);
 
   CancelableOperation<int>? addBookJob;
 
@@ -93,16 +98,10 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   /// 数据库实时监听订阅（对应原项目 BookDao.flowByGroup 的 Flowable 订阅）
   StreamSubscription<List<Book>>? _bookStreamSubscription;
 
-  @override
-  void dispose() {
-    _bookStreamSubscription?.cancel();
-    super.dispose();
-  }
-
   /// 启动数据库实时监听（对应原项目 BookDao.flowByGroup 的 Flowable 订阅）
   /// 当数据库中书籍数据变化时自动刷新书架列表
   void startListening() {
-    _bookStreamSubscription?.cancel();
+    unawaited(_bookStreamSubscription?.cancel());
     final groupId = state.groupId;
     final stream = groupId == -1
         ? _books.watchAll()
@@ -117,13 +116,13 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
         bookSort: bookSort,
       );
       // 异步检查本地书籍文件存在性（不阻塞 UI）
-      _checkLocalBookFiles(sortedBooks);
+      unawaited(_checkLocalBookFiles(sortedBooks));
     });
   }
 
   /// 停止数据库实时监听
   void stopListening() {
-    _bookStreamSubscription?.cancel();
+    unawaited(_bookStreamSubscription?.cancel());
     _bookStreamSubscription = null;
   }
 
@@ -169,13 +168,13 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   void setBookSort(int bookSort) {
     state = state.copyWith(bookSort: bookSort);
     // 排序方式变化时重新加载
-    loadBooks();
+    unawaited(loadBooks());
   }
 
   /// 切换排序方向
   void toggleSortAscending() {
     state = state.copyWith(sortAscending: !state.sortAscending);
-    loadBooks();
+    unawaited(loadBooks());
   }
 
   /// 对书籍列表排序（对应原项目 BooksFragment.upRecyclerData() 排序逻辑）
@@ -259,7 +258,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       );
 
       // 异步检查本地书籍文件存在性（不阻塞 UI）
-      _checkLocalBookFiles(sortedBooks);
+      unawaited(_checkLocalBookFiles(sortedBooks));
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
@@ -367,7 +366,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
 
   /// 取消添加书籍任务（对应原项目 addBookJob?.cancel()）
   void cancelAddBookJob() {
-    addBookJob?.cancel();
+    unawaited(addBookJob?.cancel());
     addBookJob = null;
     updateAddBookProgress(-1);
   }
@@ -669,8 +668,4 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   }
 }
 
-/// Bookshelf Provider（对应原项目 BookshelfViewModel）
-final bookshelfProvider =
-    StateNotifierProvider<BookshelfViewModel, BookshelfState>((ref) {
-      return BookshelfViewModel();
-    });
+

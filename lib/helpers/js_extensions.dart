@@ -37,6 +37,7 @@ import 'http/http_helper.dart';
 import 'http/str_response.dart';
 import 'source/source_verification_help.dart';
 
+import 'dart:async';
 /// JS扩展 Mixin
 mixin JsExtensions {
   /// 获取当前书源（由调用者设置）
@@ -1329,12 +1330,14 @@ mixin JsExtensions {
     }
 
     // 启动 OpenUrlConfirmActivity（对应原项目 Line 994-1000）
-    showOpenUrlConfirm(
-      uri: url,
-      mimeType: mimeType,
-      sourceOrigin: source.getKey?.call() ?? '',
-      sourceName: source.getTag?.call() ?? '',
-      sourceType: source.getSourceType?.call() ?? 1,
+    unawaited(
+      showOpenUrlConfirm(
+        uri: url,
+        mimeType: mimeType,
+        sourceOrigin: source.getKey?.call() ?? '',
+        sourceName: source.getTag?.call() ?? '',
+        sourceType: source.getSourceType?.call() ?? 1,
+      ),
     );
   }
 
@@ -1620,12 +1623,12 @@ mixin JsExtensions {
     String title = '',
     bool useSystemReader = false,
   }) {
-    SourceVerificationHelp.startBrowser(
+    unawaited(SourceVerificationHelp.startBrowser(
       sourceKey: _getSourceKey(),
       sourceName: _getSourceTag(),
       url: url,
       title: title,
-    );
+    ));
   }
 
   /// 启动浏览器并等待结果（对应原项目 JsExtensions.kt L241-251）

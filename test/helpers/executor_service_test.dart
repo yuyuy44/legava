@@ -154,8 +154,8 @@ void main() {
         await Future<void>.delayed(Duration.zero);
 
         // Enqueue more tasks
-        executor.execute(() async {});
-        executor.execute(() async {});
+        unawaited(executor.execute(() async {}));
+        unawaited(executor.execute(() async {}));
 
         expect(executor.queueLength, 2);
 

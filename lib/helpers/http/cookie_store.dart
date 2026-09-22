@@ -5,6 +5,7 @@
 /// 提供域级别的Cookie存储和检索，同时持久化到数据库
 library;
 
+import 'dart:async';
 import 'dart:math';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/cookie.dart' as cookie_entity;
@@ -63,7 +64,7 @@ class CookieStore {
     cachePutMemory('${domain}_cookie', cookie);
 
     // 持久化到数据库（对应原项目 appDb.cookieDao.insert）
-    _persistCookie(domain, cookie);
+    unawaited(_persistCookie(domain, cookie));
   }
 
   /// 异步持久化Cookie到数据库
@@ -209,7 +210,7 @@ class CookieStore {
     cacheDeleteMemory('${domain}_session_cookie');
 
     // 从数据库删除（对应原项目 appDb.cookieDao.delete）
-    _deleteCookieFromDb(domain);
+    unawaited(_deleteCookieFromDb(domain));
   }
 
   /// 异步从数据库删除Cookie
@@ -229,7 +230,7 @@ class CookieStore {
     _lastUpdateMap.clear();
 
     // 清空数据库中的OkHttp Cookie（对应原项目 appDb.cookieDao.deleteOkHttp）
-    _clearDb();
+    unawaited(_clearDb());
   }
 
   /// 异步清空数据库Cookie

@@ -1,12 +1,13 @@
 /// RSS 文章 ViewModel - 对应原项目的 RssArticlesViewModel.kt
 library;
 
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/rss_article.dart';
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/models/rss/rss.dart';
 import 'package:legava/models/debug.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'rss_articles_view_model.g.dart';
 
 /// RSS 文章状态
 class RssArticlesState {
@@ -38,14 +39,17 @@ class RssArticlesState {
 }
 
 /// RSS 文章 ViewModel
-class RssArticlesViewModel extends StateNotifier<RssArticlesState> {
+@Riverpod(keepAlive: true)
+class RssArticlesViewModel extends _$RssArticlesViewModel {
   String sortName = '';
   String sortUrl = '';
   int page = 1;
   int order = DateTime.now().millisecondsSinceEpoch;
   String? nextPageUrl;
 
-  RssArticlesViewModel() : super(const RssArticlesState());
+  @override
+
+  RssArticlesState build() => const RssArticlesState();
 
   /// 初始化
   void init({required String sortName, required String sortUrl}) {
@@ -160,8 +164,4 @@ class RssArticlesViewModel extends StateNotifier<RssArticlesState> {
   }
 }
 
-/// RssArticlesViewModel Provider
-final rssArticlesViewModelProvider =
-    StateNotifierProvider<RssArticlesViewModel, RssArticlesState>(
-      (ref) => RssArticlesViewModel(),
-    );
+

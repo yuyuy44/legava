@@ -2,10 +2,11 @@
 library;
 
 import 'dart:convert';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/replace_rule.dart';
-import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'replace_edit_view_model.g.dart';
 
 /// 编辑替换规则状态
 class ReplaceEditState {
@@ -29,8 +30,10 @@ class ReplaceEditState {
 }
 
 /// 编辑替换规则 ViewModel
-class ReplaceEditViewModel extends StateNotifier<ReplaceEditState> {
-  ReplaceEditViewModel() : super(const ReplaceEditState());
+@Riverpod(keepAlive: true)
+class ReplaceEditViewModel extends _$ReplaceEditViewModel {
+  @override
+  ReplaceEditState build() => const ReplaceEditState();
 
   /// 初始化数据
   Future<void> initData({
@@ -110,8 +113,4 @@ class ReplaceEditViewModel extends StateNotifier<ReplaceEditState> {
   }
 }
 
-/// ReplaceEditViewModel Provider
-final replaceEditViewModelProvider =
-    StateNotifierProvider<ReplaceEditViewModel, ReplaceEditState>(
-      (ref) => ReplaceEditViewModel(),
-    );
+

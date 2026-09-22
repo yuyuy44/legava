@@ -8,7 +8,7 @@ part of 'rss_source_edit_activity.dart';
 
 /// 显示退出未保存确认对话框（对应原项目 RssSourceEditActivity.kt:98-104）
 void _showExitConfirmDialogImpl({required _RssSourceEditActivityState state}) {
-  showDialog(
+  unawaited(showDialog(
     context: state.context,
     builder: (context) => AlertDialog(
       title: Text('exit'.getString(context)),
@@ -29,7 +29,7 @@ void _showExitConfirmDialogImpl({required _RssSourceEditActivityState state}) {
         ),
       ],
     ),
-  );
+  ));
 }
 
 /// 二维码分享（对应原项目 menu_share_qr / 'share_qr' case）
@@ -39,7 +39,7 @@ void _shareSourceQrImpl({required _RssSourceEditActivityState state}) {
 
   final qrKey = GlobalKey();
 
-  showDialog(
+  unawaited(showDialog(
     context: state.context,
     builder: (context) => AlertDialog(
       // R.string.share_rss_source = "分享 RSS 源"
@@ -122,5 +122,5 @@ void _shareSourceQrImpl({required _RssSourceEditActivityState state}) {
         ),
       ],
     ),
-  );
+  ));
 }

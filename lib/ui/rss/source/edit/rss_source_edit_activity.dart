@@ -1,6 +1,7 @@
 /// 订阅源编辑主页面 - 对应原项目的 RssSourceEditActivity.kt
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
@@ -102,9 +103,9 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
 
     // 加载现有源（对应原项目 Line 83-85）
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
+      unawaited(ref
           .read(rssSourceEditViewModelProvider.notifier)
-          .initData(widget.sourceUrl);
+          .initData(widget.sourceUrl));
       // 对应原项目 onPostCreate（Line 88-93）:
       // 若本地规则帮助版本号不是最新，则显示 "ruleHelp" 帮助
       if (!LocalConfig.ruleHelpVersionIsLast) {
@@ -993,7 +994,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         );
         final variable = source.getVariable();
         if (!mounted) return;
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (context) => VariableDialog(
             title: AppI18n.t('set_source_variable'),
@@ -1002,7 +1003,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
             comment: comment,
             callback: _RssSourceVariableCallback(ref),
           ),
-        );
+        ));
         break;
 
       case 'debug':
@@ -1128,14 +1129,14 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
             'assets/web/help/md/ruleHelp.md',
           );
           if (!mounted) return;
-          showDialog(
+          unawaited(showDialog(
             context: context,
             builder: (context) => TextDialog(
               title: AppI18n.t('help'),
               content: mdText,
               mode: TextDialogMode.md,
             ),
-          );
+          ));
         } catch (e) {
           if (!mounted) return;
           ScaffoldMessenger.of(
@@ -1167,10 +1168,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   void onHelpActionSelect(String action) {
     switch (action) {
       case 'urlOption':
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (_) => UrlOptionDialog(callback: _RssUrlOptionCallback(this)),
-        );
+        ));
       case 'ruleHelp':
         _showHelp('ruleHelp');
       case 'jsHelp':
@@ -1178,7 +1179,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       case 'regexHelp':
         _showHelp('regexHelp');
       case 'selectFile':
-        _selectFile();
+        unawaited(_selectFile());
     }
   }
 
@@ -1248,19 +1249,19 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   /// 显示帮助文件（对应原项目 showHelp）
   void _showHelp([String helpName = 'ruleHelp']) {
     try {
-      rootBundle
+      unawaited(rootBundle
           .loadString('assets/web/help/md/$helpName.md')
           .then((mdText) {
         if (!mounted) return;
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (context) => TextDialog(
             title: AppI18n.t('help'),
             content: mdText,
             mode: TextDialogMode.md,
           ),
-        );
-      });
+        ));
+      }));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(

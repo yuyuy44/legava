@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,10 +24,10 @@ class BookmarkActivity extends ConsumerWidget {
             onSelected: (value) {
               switch (value) {
                 case 'export_json':
-                  notifier.exportBookmarks(context);
+                  unawaited(notifier.exportBookmarks(context));
                   break;
                 case 'export_md':
-                  notifier.exportBookmarksMd(context);
+                  unawaited(notifier.exportBookmarksMd(context));
                   break;
               }
             },
@@ -121,7 +122,7 @@ class BookmarkActivity extends ConsumerWidget {
     BookmarkViewModel notifier,
     int position,
   ) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => BookmarkDialog(
         bookmark: bookmark,
@@ -137,6 +138,6 @@ class BookmarkActivity extends ConsumerWidget {
           Navigator.pop(context);
         },
       ),
-    );
+    ));
   }
 }

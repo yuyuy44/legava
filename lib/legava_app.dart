@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // flutter_localization
 import 'package:legava/helpers/config/app_config.dart';
@@ -61,7 +62,7 @@ class _LegavaAppState extends State<LegavaApp> {
     // 使用 flutter_localization 切换语言（会自动触发 onTranslatedLanguage 回调）
     AppLocalizationsConfig.changeLanguage(locale.languageCode);
     // 同步全局 AppI18n 资源（供无 BuildContext 的业务层访问）
-    AppI18n.changeLocale(locale);
+    unawaited(AppI18n.changeLocale(locale));
   }
 
   /// AppConfig.themeNotifier 变化回调

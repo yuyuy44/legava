@@ -8,6 +8,7 @@
 /// - 集成 TextReaderActivity 显示阅读器
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,7 +36,7 @@ class _ReaderWrapperState extends ConsumerState<ReaderWrapper> {
   @override
   void initState() {
     super.initState();
-    _loadBook();
+    unawaited(_loadBook());
   }
 
   Future<void> _loadBook() async {

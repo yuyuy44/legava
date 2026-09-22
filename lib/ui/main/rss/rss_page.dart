@@ -60,8 +60,8 @@ class _RssPageState extends ConsumerState<RssPage> {
 
   @override
   void dispose() {
-    _rssFlowJob?.cancel();
-    _groupsFlowJob?.cancel();
+    unawaited(_rssFlowJob?.cancel());
+    unawaited(_groupsFlowJob?.cancel());
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();
@@ -69,7 +69,7 @@ class _RssPageState extends ConsumerState<RssPage> {
 
   /// 初始化分组数据（对应原项目 initGroupData Line 140-155）
   void _initGroupData() {
-    _groupsFlowJob?.cancel();
+    unawaited(_groupsFlowJob?.cancel());
     _groupsFlowJob = appDb.rssSourceDao.flowEnabledGroups().listen((groups) {
       if (mounted) {
         setState(() {
@@ -82,7 +82,7 @@ class _RssPageState extends ConsumerState<RssPage> {
 
   /// 更新 RSS 数据流（对应原项目 upRssFlowJob Line 157-178）
   void _upRssFlowJob([String? searchKey]) {
-    _rssFlowJob?.cancel();
+    unawaited(_rssFlowJob?.cancel());
 
     Stream<List<RssSource>> stream;
     if (searchKey == null || searchKey.isEmpty) {
@@ -460,7 +460,7 @@ class _RssPageState extends ConsumerState<RssPage> {
       Rect.fromPoints(position, position),
       Offset.zero & overlay.size,
     );
-    showMenu<String>(
+    unawaited(showMenu<String>(
       context: context,
       position: relativeRect,
       items: [
@@ -483,7 +483,7 @@ class _RssPageState extends ConsumerState<RssPage> {
       if (value == null || !mounted) return;
       switch (value) {
         case 'top':
-          notifier.topSource([source]);
+          unawaited(notifier.topSource([source]));
           break;
         case 'edit':
           Navigator.of(context).push(
@@ -494,13 +494,13 @@ class _RssPageState extends ConsumerState<RssPage> {
           );
           break;
         case 'disable':
-          notifier.disable(source);
+          unawaited(notifier.disable(source));
           break;
         case 'delete':
-          _showDeleteConfirmDialog(source, notifier);
+          unawaited(_showDeleteConfirmDialog(source, notifier));
           break;
       }
-    });
+    }));
   }
 
   /// 显示删除确认对话框

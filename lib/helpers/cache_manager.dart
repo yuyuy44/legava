@@ -18,6 +18,7 @@ import 'package:legava/utils/log_utils.dart'; // LogUtils
 import 'package:legava/utils/string_extensions.dart'; // memorySize()
 import '../data/entities/cache.dart';
 
+import 'dart:async';
 // ==================== LruCache 实现（对应原项目 androidx.collection.LruCache）====================
 
 /// LRU 缓存 - 对应原项目的 `androidx.collection.LruCache<K, V>`
@@ -413,14 +414,14 @@ void cachePutSync(String key, dynamic value, {int saveTime = 0}) {
 
   // 第二步：异步写入磁盘（不等待完成）
   // 使用 unawaited future，避免阻塞当前执行流
-  cachePut(key, value, saveTime: saveTime)
+  unawaited(cachePut(key, value, saveTime: saveTime)
       .then((_) {
         // 成功时静默完成
       })
       .catchError((error) {
         // 失败时记录日志，但不影响主流程
         LogUtils.w('cachePutSync 异步写入失败', tag: 'CacheManager', error: error);
-      });
+      }));
 }
 
 /// 获取字符串缓存 - 对应原项目 CacheManager.get() Line 82-88

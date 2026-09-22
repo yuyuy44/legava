@@ -22,6 +22,7 @@ import 'click_action_config_dialog.dart';
 import 'draggable_sheet.dart';
 import 'page_key_dialog.dart';
 
+import 'dart:async';
 class MoreConfigDialog extends StatefulWidget {
   const MoreConfigDialog({
     super.key,
@@ -397,7 +398,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         textColor: textColor,
                         accentColor: accentColor,
                         onTap: () {
-                          showModalBottomSheet(
+                          unawaited(showModalBottomSheet(
                             context: context,
                             isScrollControlled: true,
                             backgroundColor: Colors.transparent,
@@ -405,7 +406,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                                 maxWidth: double.infinity),
                             builder: (context) =>
                                 const ClickActionConfigDialog(),
-                          );
+                          ));
                         },
                       ),
                       // 24. disableReturnKey
@@ -425,14 +426,14 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         textColor: textColor,
                         accentColor: accentColor,
                         onTap: () {
-                          showModalBottomSheet(
+                          unawaited(showModalBottomSheet(
                             context: context,
                             isScrollControlled: true,
                             backgroundColor: Colors.transparent,
                             constraints: const BoxConstraints(
                                 maxWidth: double.infinity),
                             builder: (context) => const PageKeyDialog(),
-                          );
+                          ));
                         },
                       ),
                       // 26. expandTextMenu
@@ -616,7 +617,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
   /// 显示翻页触摸灵敏度对话框（对应原项目 pageTouchSlop Preference）
   void _showPageTouchSlopDialog() {
     int selectedValue = AppConfig.instance.pageTouchSlop;
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('page_touch_slop_dialog_title'.getString(context)),
@@ -656,7 +657,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
           ),
         ],
       ),
-    );
+    ));
   }
 
   /// 显示下拉选择对话框
@@ -668,7 +669,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
     required Color accentColor,
     required ValueChanged<String> onChanged,
   }) {
-    showDialog<void>(
+    unawaited(showDialog<void>(
       context: context,
       builder: (ctx) => SimpleDialog(
         title: Text(title),
@@ -697,7 +698,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
           );
         }).toList(),
       ),
-    );
+    ));
   }
 }
 

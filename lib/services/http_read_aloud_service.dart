@@ -26,8 +26,7 @@ import 'package:legava/helpers/http/str_response.dart';
 import 'package:legava/utils/md5_utils.dart';
 import 'package:legava/constants/app_pattern.dart';
 import 'package:legava/constants/app_log.dart';
-import 'package:legava/constants/event_bus.dart' as event_bus;
-import 'package:legava/utils/event_bus_extensions.dart';
+import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'base_read_aloud_service.dart' show BaseReadAloudController;
 
@@ -120,7 +119,7 @@ class HttpReadAloudService extends BaseReadAloudController {
 
     // 监听播放错误（对应原项目 onPlayerError）
     _errorSub = _audioPlayer!.errorStream.listen((error) {
-      _onPlayerError(error);
+      unawaited(_onPlayerError(error));
     });
 
     // 获取缓存目录
@@ -163,7 +162,7 @@ class HttpReadAloudService extends BaseReadAloudController {
     // 对应原项目 super.play()
     isRun = true;
     pause = false;
-    eventBus.emit(event_bus.EventBus.aloudState, 1); // Status.PLAY
+    postEvent(EventBus.aloudState, 1); // Status.PLAY
 
     // 对应原项目 if (AppConfig.streamReadAloudAudio)
     if (AppConfig.instance.streamReadAloudAudio) {
@@ -185,7 +184,7 @@ class HttpReadAloudService extends BaseReadAloudController {
   Future<void> pauseReadAloud({bool abandonFocus = true}) async {
     // 对应原项目 super.pauseReadAloud(abandonFocus)
     pause = true;
-    eventBus.emit(event_bus.EventBus.aloudState, 3); // Status.PAUSE
+    postEvent(EventBus.aloudState, 3); // Status.PAUSE
     uploadProgress();
 
     _progressUpdateTimer?.cancel();
@@ -199,7 +198,7 @@ class HttpReadAloudService extends BaseReadAloudController {
   Future<void> resumeReadAloud() async {
     // 对应原项目 super.resumeReadAloud()
     pause = false;
-    eventBus.emit(event_bus.EventBus.aloudState, 1); // Status.PLAY
+    postEvent(EventBus.aloudState, 1); // Status.PLAY
 
     try {
       if (pageChanged) {
@@ -272,7 +271,7 @@ class HttpReadAloudService extends BaseReadAloudController {
     }
 
     // 预下载下一章音频
-    _preDownloadAudios();
+    unawaited(_preDownloadAudios());
 
     // 设置播放列表并开始播放
     if (audioSources.isNotEmpty) {
@@ -340,7 +339,7 @@ class HttpReadAloudService extends BaseReadAloudController {
     }
 
     // 预下载下一章音频
-    _preDownloadAudios();
+    unawaited(_preDownloadAudios());
 
     if (audioSources.isNotEmpty) {
       try {
@@ -413,7 +412,7 @@ class HttpReadAloudService extends BaseReadAloudController {
       case ProcessingState.ready:
         // 准备好（对应原项目 Player.STATE_READY）
         if (pause) return;
-        _audioPlayer?.play();
+        unawaited(_audioPlayer?.play());
         _upPlayPos();
         break;
 
@@ -421,7 +420,7 @@ class HttpReadAloudService extends BaseReadAloudController {
         // 结束（对应原项目 Player.STATE_ENDED）
         _playErrorNo = 0;
         _updateNextPos();
-        _audioPlayer?.stop();
+        unawaited(_audioPlayer?.stop());
         break;
     }
   }
@@ -440,7 +439,7 @@ class HttpReadAloudService extends BaseReadAloudController {
     if (nowSpeak < contentList.length - 1) {
       nowSpeak++;
     } else {
-      nextChapter();
+      unawaited(nextChapter());
     }
   }
 

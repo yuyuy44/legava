@@ -7,6 +7,7 @@
 /// 本页只做纯粹的网页浏览，仅接收 url。
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 // String.getString(context) 扩展由 flutter_localization 提供
@@ -244,7 +245,7 @@ class _BrowserPageState extends State<BrowserPage> {
                       ),
                       onTap: () {
                         Navigator.pop(dialogContext);
-                        controller.goTo(historyItem: item);
+                        unawaited(controller.goTo(historyItem: item));
                       },
                     );
                   },
@@ -356,7 +357,7 @@ class _BrowserPageState extends State<BrowserPage> {
                 duration: const Duration(seconds: 10),
                 bottomMargin: 56,
                 onAction: () {
-                  Download().start(
+                  unawaited(Download().start(
                     url: downloadUrl,
                     fileName: fileName,
                     onProgress: (progress) {
@@ -368,7 +369,7 @@ class _BrowserPageState extends State<BrowserPage> {
                     onError: (error) {
                       AppLog().put('浏览器: 下载失败 $error');
                     },
-                  );
+                  ));
                 },
               );
             },
@@ -420,7 +421,7 @@ class _BrowserPageState extends State<BrowserPage> {
             },
             onLoadStop: (controller, url) {
               // 页面加载完成后刷新「后退/前进」可用性，使按钮正确启用或置灰
-              _updateNavState();
+              unawaited(_updateNavState());
               // 注意：getTitle() 可能抛异常（如平台不支持），此前直接 await
               // 会跳过 setState，导致 _isLoading 永远为 true（表现为一直加载）。
               // 故先无条件结束加载态，标题再单独异步获取。
@@ -430,14 +431,16 @@ class _BrowserPageState extends State<BrowserPage> {
                   _currentUrl = url?.toString() ?? _currentUrl;
                 });
               }
-              controller
-                  .getTitle()
-                  .then((title) {
-                    if (mounted && title != null && title.isNotEmpty) {
-                      setState(() => _currentTitle = title);
-                    }
-                  })
-                  .catchError((_) {});
+              unawaited(
+                controller
+                    .getTitle()
+                    .then((title) {
+                      if (mounted && title != null && title.isNotEmpty) {
+                        setState(() => _currentTitle = title);
+                      }
+                    })
+                    .catchError((_) {}),
+              );
             },
             onReceivedError: (controller, request, error) {
               if (!mounted) return;

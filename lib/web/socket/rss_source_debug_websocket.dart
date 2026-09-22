@@ -35,7 +35,7 @@ class RssSourceDebugWebSocket {
 
           if (!_isJson(message)) {
             webSocket.add(AppI18n.t('data_must_be_json'));
-            webSocket.close(1000, AppI18n.t('debug_end'));
+            unawaited(webSocket.close(1000, AppI18n.t('debug_end')));
             return;
           }
 
@@ -44,7 +44,7 @@ class RssSourceDebugWebSocket {
 
           if (tag == null || tag.isEmpty) {
             webSocket.add(AppI18n.t('cannot_empty'));
-            webSocket.close(1000, AppI18n.t('debug_end'));
+            unawaited(webSocket.close(1000, AppI18n.t('debug_end')));
             return;
           }
 
@@ -55,11 +55,11 @@ class RssSourceDebugWebSocket {
             await Debug.startDebugRss(rssSource);
           } else {
             webSocket.add(AppI18n.tFormat('rss_source_not_exists_arg', [tag]));
-            webSocket.close(1000, AppI18n.t('debug_end'));
+            unawaited(webSocket.close(1000, AppI18n.t('debug_end')));
           }
         } catch (e) {
           webSocket.add(AppI18n.tFormat('debug_error', [e]));
-          webSocket.close(1000, AppI18n.t('debug_end'));
+          unawaited(webSocket.close(1000, AppI18n.t('debug_end')));
         }
       },
       onDone: () {
@@ -101,7 +101,7 @@ class _DebugCallback implements Callback {
         webSocket.add(msg);
         if (state == -1 || state == 1000) {
           Debug.cancelDebug(destroy: true);
-          webSocket.close(1000, AppI18n.t('debug_end'));
+          unawaited(webSocket.close(1000, AppI18n.t('debug_end')));
         }
       }
     } catch (e) {

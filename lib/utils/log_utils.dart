@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:io';
 import 'package:flutter/foundation.dart';
@@ -78,7 +79,7 @@ class LogUtils {
       await _createFileHandler();
 
       // 异步清理旧日志（对应原项目 globalExecutor.execute { ... }）
-      Future.microtask(_cleanOldLogs);
+      unawaited(Future.microtask(_cleanOldLogs));
 
       _initialized = true;
     } catch (e) {
@@ -239,7 +240,7 @@ class LogUtils {
     if (!_fileLogEnabled || _currentLogFile == null) return;
 
     // 使用 Future.microtask 异步写入，不阻塞主线程
-    Future.microtask(() async {
+    unawaited(Future.microtask(() async {
       try {
         final timestamp = _formatDate(DateTime.now(), timePattern);
         final logLine = '$timestamp: $tag $message\n';
@@ -251,7 +252,7 @@ class LogUtils {
       } catch (e) {
         // 写入失败静默处理
       }
-    });
+    }));
   }
 
   /// 格式化日期时间

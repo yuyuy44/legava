@@ -7,6 +7,7 @@
 /// - 点击图片放大查看（PhotoDialog）
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,7 +53,7 @@ class _VerificationCodeDialogState
     // 初始化数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref
-          .read(verificationCodeProvider.notifier)
+          .read(verificationCodeViewModelProvider.notifier)
           .initData(
             imageUrl: widget.imageUrl,
             sourceOrigin: widget.sourceOrigin,
@@ -70,8 +71,8 @@ class _VerificationCodeDialogState
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(verificationCodeProvider);
-    final notifier = ref.read(verificationCodeProvider.notifier);
+    final state = ref.watch(verificationCodeViewModelProvider);
+    final notifier = ref.read(verificationCodeViewModelProvider.notifier);
 
     return AlertDialog(
       title: Row(
@@ -79,16 +80,16 @@ class _VerificationCodeDialogState
           Expanded(child: Text('input_verification_code'.getString(context))),
           PopupMenuButton<String>(
             onSelected: (result) {
-              final notifier = ref.read(verificationCodeProvider.notifier);
+              final notifier = ref.read(verificationCodeViewModelProvider.notifier);
               switch (result) {
                 case 'ok':
-                  _submitCode(notifier);
+                  unawaited(_submitCode(notifier));
                   break;
                 case 'disable':
-                  _disableSource(notifier);
+                  unawaited(_disableSource(notifier));
                   break;
                 case 'delete':
-                  _confirmDelete(notifier);
+                  unawaited(_confirmDelete(notifier));
                   break;
               }
             },
@@ -217,10 +218,10 @@ class _VerificationCodeDialogState
   ///
   /// 对应原项目: VerificationCodeDialog.verificationCodeImageView.setOnClickListener L74-76
   void _showImagePreview(String imageUrl) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => PhotoDialog(src: imageUrl),
-    );
+    ));
   }
 
   /// 禁用书源
@@ -245,7 +246,7 @@ class _VerificationCodeDialogState
   ///
   /// 对应原项目: VerificationCodeDialog.onMenuAdapterClick(R.id.menu_delete_source) L135-145
   Future<void> _confirmDelete(VerificationCodeViewModel notifier) async {
-    final state = ref.read(verificationCodeProvider);
+    final state = ref.read(verificationCodeViewModelProvider);
 
     final confirmed = await showDialog<bool>(
       context: context,

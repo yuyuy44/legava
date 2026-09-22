@@ -7,6 +7,7 @@
 /// - 确认导入到数据库
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -46,12 +47,12 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
   void initState() {
     super.initState();
     // 获取 Notifier 实例
-    notifier = ref.read(importHttpTtsProvider.notifier);
+    notifier = ref.read(importHttpTtsViewModelProvider.notifier);
 
     // 自动触发导入
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.source.isNotEmpty) {
-        notifier.import(widget.source);
+        unawaited(notifier.import(widget.source));
       } else {
         Navigator.of(context).pop();
       }
@@ -106,7 +107,7 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
   Widget _buildContent() {
     return Consumer(
       builder: (context, ref, child) {
-        final state = ref.watch(importHttpTtsProvider);
+        final state = ref.watch(importHttpTtsViewModelProvider);
 
         // 加载中状态
         if (state.isLoading) {
@@ -204,7 +205,7 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
 
   /// 显示编辑对话框
   Future<void> _showEditDialog(int index) async {
-    final state = ref.read(importHttpTtsProvider);
+    final state = ref.read(importHttpTtsViewModelProvider);
     final item = state.ttsList[index];
 
     // 创建 TextEditingController
@@ -272,7 +273,7 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
   Widget _buildFooter() {
     return Consumer(
       builder: (context, ref, child) {
-        final state = ref.watch(importHttpTtsProvider);
+        final state = ref.watch(importHttpTtsViewModelProvider);
         final selectCount = state.ttsList
             .where((item) => item.isSelected)
             .length;

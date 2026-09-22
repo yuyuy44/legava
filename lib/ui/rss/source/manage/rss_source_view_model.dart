@@ -4,22 +4,28 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/data/repository/rss_source_repository.dart';
+import 'package:legava/data/repository/repository_providers.dart';
 import 'package:legava/helpers/default_data.dart';
 import 'package:legava/helpers/source/source_help.dart';
 import 'package:legava/models/debug.dart';
 import 'package:legava/utils/file_utils.dart';
 
-/// 订阅源管理 ViewModel
-class RssSourceViewModel extends StateNotifier<void> {
-  RssSourceViewModel({RssSourceRepository? repository})
-    : _sources = repository ?? RssSourceRepository(),
-      super(null);
+part 'rss_source_view_model.g.dart';
 
+/// 订阅源管理 ViewModel
+///
+/// 原为 `StateNotifier<void>`：只作为服务容器（暴露增删置顶置底等方法），
+/// 不持有状态。迁移到注解式 Notifier 后同样不持有状态，`build()` 返回 void。
+@Riverpod(keepAlive: true)
+class RssSourceViewModel extends _$RssSourceViewModel {
   /// 订阅源仓储（可在测试中注入替身）
-  final RssSourceRepository _sources;
+  RssSourceRepository get _sources => ref.read(rssSourceRepositoryProvider);
+
+  @override
+  void build() {}
 
   /// 置顶源（对应原项目 Line 23-32）
   Future<void> topSource(List<RssSource> sources) async {
@@ -241,8 +247,3 @@ class RssSourceViewModel extends StateNotifier<void> {
     await _sources.update(rssSource: rssSource);
   }
 }
-
-final rssSourceViewModelProvider =
-    StateNotifierProvider<RssSourceViewModel, void>((ref) {
-      return RssSourceViewModel();
-    });

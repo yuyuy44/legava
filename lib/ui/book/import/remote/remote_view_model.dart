@@ -1,4 +1,3 @@
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/app_webdav.dart'; // AppWebDav
@@ -9,7 +8,9 @@ import 'package:legava/utils/alphanum_comparator.dart'; // AlphanumComparator
 import 'package:legava/utils/app_i18n.dart';
 
 import 'package:legava/models/local_book/local_book.dart'; // LocalBookUtils
-import 'remote_book_sort.dart';
+import 'remote_book_sort.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'remote_view_model.g.dart';
 
 /// 远程书籍状态
 class RemoteBookState {
@@ -53,7 +54,8 @@ class RemoteBookState {
 }
 
 /// 远程书籍 Notifier - 对应原 Android 项目的 RemoteBookViewModel
-class RemoteBookNotifier extends StateNotifier<RemoteBookState> {
+@Riverpod(keepAlive: true)
+class RemoteBookNotifier extends _$RemoteBookNotifier {
   RemoteBookWebDav? _remoteBookWebDav;
   bool isDefaultWebdav = false;
 
@@ -63,7 +65,9 @@ class RemoteBookNotifier extends StateNotifier<RemoteBookState> {
   /// 当前搜索关键词（对应原项目 onSearchTextChange 的 newText）
   String _searchKey = '';
 
-  RemoteBookNotifier() : super(const RemoteBookState());
+  @override
+
+  RemoteBookState build() => const RemoteBookState();
 
   /// 初始化 WebDAV 配置（对应原项目 initData）
   Future<void> initData() async {
@@ -292,8 +296,4 @@ class RemoteBookNotifier extends StateNotifier<RemoteBookState> {
   }
 }
 
-/// Provider
-final remoteBookProvider =
-    StateNotifierProvider<RemoteBookNotifier, RemoteBookState>(
-      (ref) => RemoteBookNotifier(),
-    );
+

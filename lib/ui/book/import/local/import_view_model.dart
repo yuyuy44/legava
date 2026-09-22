@@ -1,8 +1,9 @@
 import 'dart:io';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'import_book.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'import_view_model.g.dart';
 
 /// 导入书籍状态
 class ImportBookState {
@@ -38,8 +39,10 @@ class ImportBookState {
 }
 
 /// 导入书籍 Notifier - 对应原 Android 项目的 ImportBookViewModel
-class ImportBookNotifier extends StateNotifier<ImportBookState> {
-  ImportBookNotifier() : super(const ImportBookState());
+@Riverpod(keepAlive: true)
+class ImportBookNotifier extends _$ImportBookNotifier {
+  @override
+  ImportBookState build() => const ImportBookState();
 
   /// 加载指定目录的书籍文件
   Future<void> loadDirectory(Directory directory) async {
@@ -216,8 +219,4 @@ class ImportBookNotifier extends StateNotifier<ImportBookState> {
   }
 }
 
-/// ImportBook Notifier Provider
-final importBookViewModelProvider =
-    StateNotifierProvider<ImportBookNotifier, ImportBookState>(
-      (ref) => ImportBookNotifier(),
-    );
+

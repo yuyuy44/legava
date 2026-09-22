@@ -12,6 +12,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
+import 'dart:async';
 /// 数字选择器对话框
 class NumberPickerDialog {
   final BuildContext context;
@@ -73,7 +74,7 @@ class NumberPickerDialog {
     // 会导致点击「确定」时 callBack 不被调用。
     final pickerKey = GlobalKey<_NumberPickerWidgetState>();
 
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: _title != null ? Text(_title!) : null,
@@ -115,7 +116,7 @@ class NumberPickerDialog {
           ),
         ],
       ),
-    );
+    ));
   }
 }
 

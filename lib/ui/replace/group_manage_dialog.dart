@@ -27,13 +27,13 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
 
   @override
   void dispose() {
-    _groupsSubscription?.cancel();
+    unawaited(_groupsSubscription?.cancel());
     super.dispose();
   }
 
   /// 订阅分组 Stream（实时监听分组变化）
   void _subscribeGroups() {
-    _groupsSubscription?.cancel();
+    unawaited(_groupsSubscription?.cancel());
     _groupsSubscription = ref
         .read(replaceRuleViewModelProvider.notifier)
         .flowGroups()

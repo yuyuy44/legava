@@ -170,7 +170,7 @@ class AppFreezeMonitor with WidgetsBindingObserver {
 
   /// 取消注册屏幕状态接收器
   void _unregisterReceiver() {
-    _screenEventSub?.cancel();
+    unawaited(_screenEventSub?.cancel());
     _screenEventSub = null;
     _screenReceiver = null;
   }
@@ -191,7 +191,7 @@ class AppFreezeMonitor with WidgetsBindingObserver {
         }
       },
       onError: (_) {
-        _screenEventSub?.cancel();
+        unawaited(_screenEventSub?.cancel());
         _screenEventSub = null;
       },
     );

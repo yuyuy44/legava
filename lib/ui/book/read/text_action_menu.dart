@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -99,13 +100,13 @@ class TextActionMenu {
   void _onMenuItemSelected(TextAction action) {
     switch (action) {
       case TextAction.copy:
-        Clipboard.setData(ClipboardData(text: selectedText));
+        unawaited(Clipboard.setData(ClipboardData(text: selectedText)));
         break;
       case TextAction.share:
-        SharePlus.instance.share(ShareParams(text: selectedText));
+        unawaited(SharePlus.instance.share(ShareParams(text: selectedText)));
         break;
       case TextAction.browser:
-        _openInBrowser();
+        unawaited(_openInBrowser());
         break;
       // 其他操作由外部 callback 处理
       // 平台差异：原项目在 default 分支处理第三方 app 文本处理菜单（item.intent），
@@ -333,8 +334,8 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
     setState(() {
       if (_contentSelectSpeakMod == 0) {
         _contentSelectSpeakMod = 1;
-        AppConfig.instance.prefs
-            .setInt(PreferKey.contentSelectSpeakMod, 1);
+        unawaited(AppConfig.instance.prefs
+            .setInt(PreferKey.contentSelectSpeakMod, 1));
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('switch_aloud_from_selection'.getString(context)),
@@ -343,8 +344,8 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
         );
       } else {
         _contentSelectSpeakMod = 0;
-        AppConfig.instance.prefs
-            .setInt(PreferKey.contentSelectSpeakMod, 0);
+        unawaited(AppConfig.instance.prefs
+            .setInt(PreferKey.contentSelectSpeakMod, 0));
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('switch_aloud_selection'.getString(context)),

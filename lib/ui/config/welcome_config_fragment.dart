@@ -1,6 +1,7 @@
 /// 启动页设置页面 - 对应原 Android 项目的 WelcomeConfigFragment.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -162,10 +163,10 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
 
     if (currentImage == null || currentImage.isEmpty) {
       // 没有图片，直接选择
-      _pickAndSaveCover(isDayMode);
+      unawaited(_pickAndSaveCover(isDayMode));
     } else {
       // 有图片，显示删除/重新选择选项
-      showDialog(
+      unawaited(showDialog(
         context: context,
         builder: (context) => AlertDialog(
           title: Text('background_image'.getString(context)),
@@ -181,13 +182,13 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
             TextButton(
               onPressed: () {
                 Navigator.pop(context);
-                _pickAndSaveCover(isDayMode);
+                unawaited(_pickAndSaveCover(isDayMode));
               },
               child: Text('reselect'.getString(context)),
             ),
           ],
         ),
-      );
+      ));
     }
   }
 
@@ -271,7 +272,7 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
     }
 
     // 更新默认封面（对应原项目 Line 134, 167）
-    BookCover.updateDefaultCover(null);
+    unawaited(BookCover.updateDefaultCover(null));
 
     setState(() {});
 

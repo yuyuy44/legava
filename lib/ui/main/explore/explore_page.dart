@@ -1,6 +1,7 @@
 /// 发现页面 - 对应原 Android 项目的 ExploreFragment
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -217,7 +218,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     if (kind.url == null || kind.url!.isEmpty) return;
     if (kind.title.startsWith('ERROR:')) {
       // 显示错误详情
-      showDialog(
+      unawaited(showDialog(
         context: context,
         builder: (context) => AlertDialog(
           title: Text('error'.getString(context)),
@@ -229,7 +230,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
             ),
           ],
         ),
-      );
+      ));
       return;
     }
     Navigator.of(context).push(
@@ -252,7 +253,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     ExploreViewModel viewModel,
   ) {
     // 对应原项目 explore_item.xml 的 PopupMenu
-    showMenu<String>(
+    unawaited(showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(
         MediaQuery.of(context).size.width,
@@ -288,7 +289,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
           );
           break;
         case 'top':
-          viewModel.topSource(source);
+          unawaited(viewModel.topSource(source));
           break;
         case 'login':
           Navigator.of(context).push(
@@ -317,7 +318,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
           _showDeleteConfirmDialog(source, viewModel);
           break;
       }
-    });
+    }));
   }
 
   /// 刷新探索分类
@@ -346,7 +347,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     BookSourcePart source,
     ExploreViewModel viewModel,
   ) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('draw'.getString(context)),
@@ -359,13 +360,13 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
           TextButton(
             onPressed: () {
               Navigator.of(context).pop();
-              viewModel.deleteSource(source);
+              unawaited(viewModel.deleteSource(source));
             },
             child: Text('yes'.getString(context)),
           ),
         ],
       ),
-    );
+    ));
   }
 }
 
@@ -400,7 +401,7 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
   void initState() {
     super.initState();
     if (widget.isExpanded) {
-      _loadExploreKinds();
+      unawaited(_loadExploreKinds());
     }
   }
 
@@ -408,7 +409,7 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
   void didUpdateWidget(_ExploreSourceItem oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.isExpanded && !oldWidget.isExpanded) {
-      _loadExploreKinds();
+      unawaited(_loadExploreKinds());
     } else if (!widget.isExpanded && oldWidget.isExpanded) {
       setState(() {
         _exploreKinds = null;

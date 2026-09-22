@@ -16,12 +16,10 @@ import 'package:audio_service/audio_service.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'package:legava/constants/constants.dart';
-import 'package:legava/constants/event_bus.dart' as event_constants;
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/models/analyze_rule/analyze_url.dart';
 import 'package:legava/models/audio_play.dart';
 import 'package:legava/services/audio_service_handler.dart';
-import 'package:legava/utils/event_bus_extensions.dart';
 import 'package:legava/utils/app_i18n.dart';
 
 /// 音频播放服务
@@ -192,7 +190,7 @@ class AudioPlayService {
     _upMediaSessionPlaybackState(isPlaying: false);
 
     // 发送停止状态事件
-    eventBus.emit(event_constants.EventBus.audioState, Status.stop);
+    postEvent(EventBus.audioState, Status.stop);
   }
 
   // ==================== IntentAction 处理（对应原项目 onStartCommand）====================
@@ -233,7 +231,7 @@ class AudioPlayService {
         // 停止播放（对应原项目 IntentAction.stopPlay）
         await audioPlay.stopPlay();
         _upPlayProgressJob?.cancel();
-        eventBus.emit(event_constants.EventBus.audioState, Status.stop);
+        postEvent(EventBus.audioState, Status.stop);
         break;
 
       case IntentAction.pause:
@@ -306,7 +304,7 @@ class AudioPlayService {
 
     try {
       // 发送停止状态（对应原项目 AudioPlay.status = Status.STOP）
-      eventBus.emit(event_constants.EventBus.audioState, Status.stop);
+      postEvent(EventBus.audioState, Status.stop);
       _upPlayProgressJob?.cancel();
 
       final playUrl = audioPlay.currentState.currentPlayUrl;
@@ -401,7 +399,7 @@ class AudioPlayService {
       }
 
       _upMediaSessionPlaybackState(isPlaying: false);
-      eventBus.emit(event_constants.EventBus.audioState, Status.pause);
+      postEvent(EventBus.audioState, Status.pause);
       _upAudioPlayNotification();
     } catch (e) {
       AppLog().put('暂停出错\n$e', error: e);
@@ -428,7 +426,7 @@ class AudioPlayService {
       await audioPlay.play();
       _upPlayProgress();
       _upMediaSessionPlaybackState(isPlaying: true);
-      eventBus.emit(event_constants.EventBus.audioState, Status.play);
+      postEvent(EventBus.audioState, Status.play);
       _upAudioPlayNotification();
     } catch (e) {
       AppLog().put('恢复播放出错\n$e', error: e);
@@ -452,7 +450,7 @@ class AudioPlayService {
     if (audioPlay != null) {
       audioPlay.adjustSpeed(_playSpeed);
     }
-    eventBus.emit(event_constants.EventBus.audioSpeed, _playSpeed);
+    postEvent(EventBus.audioSpeed, _playSpeed);
   }
 
   // ==================== 播放器事件回调（对应原项目 Player.Listener）====================
@@ -463,7 +461,7 @@ class AudioPlayService {
   /// 由 [AudioPlayNotifier._errorSub] 在 `_player.stream.error` 触发时调用。
   void onPlayerError(String error) {
     // 设置 AudioPlay 状态为 stop（对应原项目 AudioPlay.status = Status.STOP）
-    eventBus.emit(event_constants.EventBus.audioState, Status.stop);
+    postEvent(EventBus.audioState, Status.stop);
     // 停止 loading（对应原项目 AudioPlay.upLoading(false)）
     _audioPlay?.upLoading(false);
     // 显示错误信息（对应原项目 toastOnUi(errorMsg)）
@@ -513,7 +511,7 @@ class AudioPlayService {
   /// 每 60 秒检查一次，非暂停状态下递减 timeMinute
   /// timeMinute 到达 0 时自动停止播放
   void doDs() {
-    eventBus.emit(event_constants.EventBus.audioDs, timeMinute);
+    postEvent(EventBus.audioDs, timeMinute);
     _upAudioPlayNotification();
 
     _dsJob?.cancel();
@@ -525,12 +523,12 @@ class AudioPlayService {
         if (timeMinute == 0) {
           // 定时到达，停止播放（对应原项目 AudioPlay.stop()）
           final audioPlay = _audioPlay;
-          audioPlay?.stop();
-          eventBus.emit(event_constants.EventBus.audioDs, timeMinute);
+          unawaited(audioPlay?.stop());
+          postEvent(EventBus.audioDs, timeMinute);
           timer.cancel();
         }
       }
-      eventBus.emit(event_constants.EventBus.audioDs, timeMinute);
+      postEvent(EventBus.audioDs, timeMinute);
       _upAudioPlayNotification();
     });
   }
@@ -552,17 +550,17 @@ class AudioPlayService {
         await _upPlayProgressToDb();
 
         // 发送缓冲进度事件（对应原项目 postEvent(EventBus.AUDIO_BUFFER_PROGRESS, exoPlayer.bufferedPosition)）
-        eventBus.emit(
-          event_constants.EventBus.audioBufferProgress,
+        postEvent(
+          EventBus.audioBufferProgress,
           audioPlay.currentState.bufferProgress,
         );
         // 发送进度事件（对应原项目 postEvent(EventBus.AUDIO_PROGRESS, AudioPlay.durChapterPos)）
-        eventBus.emit(
-          event_constants.EventBus.audioProgress,
+        postEvent(
+          EventBus.audioProgress,
           audioPlay.currentState.durChapterPos,
         );
-        eventBus.emit(
-          event_constants.EventBus.audioSize,
+        postEvent(
+          EventBus.audioSize,
           audioPlay.currentState.durAudioSize,
         );
 
@@ -623,7 +621,7 @@ class AudioPlayService {
     final album = book?.author ?? 'null';
     final durationMs = audioPlay.currentState.durAudioSize;
 
-    _audioHandler!.updateMediaItem(
+    unawaited(_audioHandler!.updateMediaItem(
       MediaItem(
         id: 'audio_play',
         title: title,
@@ -634,7 +632,7 @@ class AudioPlayService {
             ? Uri.tryParse(_coverUrl!)
             : null,
       ),
-    );
+    ));
   }
 
   /// 更新媒体会话播放状态（对应原项目 upMediaSessionPlaybackState(state: Int)）
@@ -808,7 +806,7 @@ class AudioPlayService {
           AppLog().put('音频焦点暂时丢失并会很快再次获得,暂停播放');
           if (!_isPaused) {
             _needResumeOnAudioFocusGain = true;
-            _pause(abandonFocus: false);
+            unawaited(_pause(abandonFocus: false));
           }
           break;
         case AudioInterruptionType.duck:
@@ -820,7 +818,7 @@ class AudioPlayService {
           // 对应原项目 AUDIOFOCUS_LOSS
           // 长期丢失焦点，直接暂停
           AppLog().put('音频焦点丢失,暂停播放');
-          _pause();
+          unawaited(_pause());
           break;
       }
     } else {
@@ -829,7 +827,7 @@ class AudioPlayService {
         // 仅在 type 为 pause 时自动恢复（对应原项目可恢复的焦点获取）
         if (event.type == AudioInterruptionType.pause) {
           AppLog().put('音频焦点获得,继续播放');
-          _resume();
+          unawaited(_resume());
         } else {
           AppLog().put('音频焦点获得(不可自动恢复)');
         }
@@ -845,7 +843,7 @@ class AudioPlayService {
   /// 耳机断开时暂停播放
   void _onBecomingNoisy(void _) {
     AppLog().put('耳机断开,暂停播放');
-    _pause();
+    unawaited(_pause());
   }
 
   // ==================== WakeLock（对应原项目 wakeLock / wifiLock）====================

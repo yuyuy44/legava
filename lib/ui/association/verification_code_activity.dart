@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../constants/source_type.dart';
 import 'verification_code_dialog.dart';
 
+import 'dart:async';
 /// 验证码 Activity
 class VerificationCodeActivity extends ConsumerStatefulWidget {
   /// 图片 URL
@@ -49,7 +50,7 @@ class _VerificationCodeActivityState
     if (widget.imageUrl != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        showDialog(
+        unawaited(showDialog(
           context: context,
           barrierDismissible: false,
           builder: (dialogContext) => VerificationCodeDialog(
@@ -58,7 +59,7 @@ class _VerificationCodeActivityState
             sourceName: widget.sourceName ?? '',
             sourceType: widget.sourceType,
           ),
-        );
+        ));
       });
     }
   }

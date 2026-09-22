@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // Clipboard
 import 'package:flutter_localization/flutter_localization.dart';
@@ -34,7 +35,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
     _contentController = TextEditingController();
     _titleController = TextEditingController();
     _scrollController = ScrollController(); // 初始化 ScrollController
-    _loadContent();
+    unawaited(_loadContent());
   }
 
   @override
@@ -280,7 +281,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
     final content = _contentController.text;
     final fullText = '$title\n$content';
 
-    Clipboard.setData(ClipboardData(text: fullText));
+    unawaited(Clipboard.setData(ClipboardData(text: fullText)));
 
     if (mounted) {
       ScaffoldMessenger.of(
@@ -332,7 +333,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                     ),
                     tooltip: 'action_save'.getString(context),
                     onPressed: () {
-                      _save();
+                      unawaited(_save());
                       Navigator.pop(context);
                     },
                   ),
@@ -345,7 +346,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                     onSelected: (value) {
                       switch (value) {
                         case 'reset':
-                          _loadContent(reset: true);
+                          unawaited(_loadContent(reset: true));
                           break;
                         case 'copy':
                           _copyAll();

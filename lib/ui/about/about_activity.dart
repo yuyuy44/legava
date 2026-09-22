@@ -13,6 +13,7 @@
 /// - Android SAF 支持：通过 MethodChannel('com.legava.app/saf') 实现
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -58,7 +59,7 @@ class _AboutActivityState extends State<AboutActivity> {
   void initState() {
     super.initState();
     _versionName = AppI18n.t('loading_dots');
-    _loadVersionInfo();
+    unawaited(_loadVersionInfo());
   }
 
   /// 加载版本信息
@@ -175,7 +176,7 @@ class _AboutActivityState extends State<AboutActivity> {
               enabled: Platform.isAndroid,
               onTap: () {
                 if (Platform.isAndroid) {
-                  _createHeapDump(context);
+                  unawaited(_createHeapDump(context));
                 }
               },
             ),
@@ -219,7 +220,7 @@ class _AboutActivityState extends State<AboutActivity> {
               subtitle: 'only_support_mobile'.getString(context),
               enabled: false,
               onTap: () {
-                _sendEmail(context);
+                unawaited(_sendEmail(context));
               },
             ),
             // 关注公众号（对应原项目 gzGzh）
@@ -410,7 +411,7 @@ class _AboutActivityState extends State<AboutActivity> {
   /// 对应原项目: AboutFragment.checkUpdate() 调用 AppUpdate.check()
   Future<void> _checkUpdate(BuildContext context) async {
     // 显示加载对话框
-    showDialog(
+    unawaited(showDialog(
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
@@ -422,7 +423,7 @@ class _AboutActivityState extends State<AboutActivity> {
           ],
         ),
       ),
-    );
+    ));
 
     try {
       final gitHubUpdate = AppUpdate.gitHubUpdate;
@@ -440,10 +441,10 @@ class _AboutActivityState extends State<AboutActivity> {
       Navigator.of(context).pop();
 
       // 显示更新对话框（有新版本）
-      showDialog(
+      unawaited(showDialog(
         context: context,
         builder: (context) => UpdateDialog(updateInfo: updateInfo),
-      );
+      ));
     } catch (e) {
       if (!context.mounted) return;
       // 关闭加载对话框
@@ -490,7 +491,7 @@ class _AboutActivityState extends State<AboutActivity> {
 
       if (!context.mounted) return;
 
-      showDialog(
+      unawaited(showDialog(
         context: context,
         builder: (context) => AlertDialog(
           title: Text(title),
@@ -531,10 +532,10 @@ class _AboutActivityState extends State<AboutActivity> {
             ),
           ],
         ),
-      );
+      ));
     } catch (e) {
       if (context.mounted) {
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (context) => AlertDialog(
             title: Text(title),
@@ -553,21 +554,21 @@ class _AboutActivityState extends State<AboutActivity> {
               ),
             ],
           ),
-        );
+        ));
       }
     }
   }
 
   /// 显示崩溃日志
   void _showCrashLogs(BuildContext context) {
-    showDialog(context: context, builder: (context) => const CrashLogsDialog());
+    unawaited(showDialog(context: context, builder: (context) => const CrashLogsDialog()));
   }
 
   /// 保存日志
   Future<void> _saveLog(BuildContext context) async {
     try {
       // 显示加载对话框
-      showDialog(
+      unawaited(showDialog(
         context: context,
         barrierDismissible: false,
         builder: (context) => AlertDialog(
@@ -579,7 +580,7 @@ class _AboutActivityState extends State<AboutActivity> {
             ],
           ),
         ),
-      );
+      ));
 
       // 调用内联的 _saveLogInternal() 方法
       await _saveLogInternal();
@@ -610,7 +611,7 @@ class _AboutActivityState extends State<AboutActivity> {
 
     try {
       // 显示加载对话框
-      showDialog(
+      unawaited(showDialog(
         context: context,
         barrierDismissible: false,
         builder: (context) => AlertDialog(
@@ -622,7 +623,7 @@ class _AboutActivityState extends State<AboutActivity> {
             ],
           ),
         ),
-      );
+      ));
 
       // 调用内联的 _createHeapDumpInternal() 方法
       await _createHeapDumpInternal();
@@ -751,7 +752,7 @@ ${AppI18n.t('problem_description_label')}
     }
 
     // 使用 Flutter 的 Clipboard API
-    Clipboard.setData(const ClipboardData(text: wechatId));
+    unawaited(Clipboard.setData(const ClipboardData(text: wechatId)));
 
     if (context.mounted) {
       _showToast(

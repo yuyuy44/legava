@@ -46,7 +46,7 @@ class _GroupManageDialogState extends State<GroupManageDialog> {
   @override
   void dispose() {
     _newGroupNameController.dispose();
-    _groupsSubscription?.cancel();
+    unawaited(_groupsSubscription?.cancel());
     super.dispose();
   }
 
@@ -118,7 +118,7 @@ class _GroupManageDialogState extends State<GroupManageDialog> {
                         IconButton(
                           icon: const Icon(Icons.edit),
                           onPressed: () {
-                            _showRenameDialog(context, group);
+                            unawaited(_showRenameDialog(context, group));
                           },
                         ),
                         IconButton(

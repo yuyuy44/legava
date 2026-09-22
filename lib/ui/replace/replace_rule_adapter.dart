@@ -1,6 +1,7 @@
 /// 替换规则适配器 - 对应原 Android 项目的 ReplaceRuleAdapter.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:legava/data/entities/replace_rule.dart';
 import 'package:legava/ui/widget/recycler/drag_select_touch_helper.dart';
@@ -195,7 +196,7 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
         break;
       case 'delete':
         // 直接调用 callback.delete（确认对话框由 activity 显示，对齐原项目 ReplaceRuleActivity.delete）
-        widget.callback.delete(rule);
+        unawaited(widget.callback.delete(rule));
         break;
     }
   }

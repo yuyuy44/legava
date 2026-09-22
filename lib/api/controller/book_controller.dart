@@ -1,8 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart'; // ProviderContainer
-
+import '../../bootstrap/app_container.dart'; // appContainer（全局唯一容器）
 import '../../data/app_database.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
@@ -395,18 +394,16 @@ class BookController {
       // ReadBook 进度更新（对应原项目 Line 267-273）
       // 如果当前正在阅读同一本书，则更新 webBookProgress
       try {
-        // 创建 ProviderContainer 实例来访问 Riverpod Provider
-        final container = ProviderContainer();
-        final readBookState = container.read(readBookProvider);
-        final readBookNotifier = container.read(readBookProvider.notifier);
+        // 必须使用全局容器：此处若另起 ProviderContainer()，会得到一个全新的、
+        // 状态为初始值的 ReadBookNotifier（state.book == null），下面的同名判断
+        // 恒为 false，这段同步逻辑等于静默失效。
+        final readBookState = appContainer.read(readBookProvider);
+        final readBookNotifier = appContainer.read(readBookProvider.notifier);
 
         if (readBookState.book?.name == bookProgress.name &&
             readBookState.book?.author == bookProgress.author) {
           readBookNotifier.setWebBookProgress(bookProgress);
         }
-
-        // 释放容器
-        container.dispose();
       } catch (e) {
         // ReadBook 更新失败不影响本地保存（原项目使用 printOnDebug）
       }

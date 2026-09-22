@@ -9,6 +9,7 @@
 /// - 保存搜索记录并跳转到书籍详情页
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -61,7 +62,7 @@ class _AddToBookshelfDialogState extends ConsumerState<AddToBookshelfDialog> {
 
     // 自动开始加载
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadBook(widget.bookUrl);
+      unawaited(_loadBook(widget.bookUrl));
     });
   }
 

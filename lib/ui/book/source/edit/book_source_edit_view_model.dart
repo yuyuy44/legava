@@ -5,7 +5,6 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/data/entities/rule/toc_rule.dart';
@@ -20,7 +19,9 @@ import 'package:legava/helpers/source/source_help.dart';
 import 'package:legava/helpers/storage/import_old_data.dart';
 import 'package:legava/models/shared_js_scope.dart';
 import 'package:legava/ui/app_router.dart';
-import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'book_source_edit_view_model.g.dart';
 
 /// 编辑字段定义
 class EditFieldDef {
@@ -454,8 +455,10 @@ class BookSourceEditState {
 }
 
 /// 书源编辑 Notifier - 对应原 Android 项目的 BookSourceEditViewModel.kt
-class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
-  BookSourceEditViewModel() : super(const BookSourceEditState());
+@Riverpod(keepAlive: true)
+class BookSourceEditViewModel extends _$BookSourceEditViewModel {
+  @override
+  BookSourceEditState build() => const BookSourceEditState();
 
   /// 初始化数据（对应原项目 initData）
   Future<void> initData(String? sourceUrl) async {
@@ -880,7 +883,4 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
   }
 }
 
-final bookSourceEditViewModelProvider =
-    StateNotifierProvider<BookSourceEditViewModel, BookSourceEditState>(
-  (ref) => BookSourceEditViewModel(),
-);
+

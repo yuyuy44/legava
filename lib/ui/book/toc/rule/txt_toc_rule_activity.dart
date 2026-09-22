@@ -1,6 +1,7 @@
 /// TXT 目录规则管理界面 - 对应原 Android 项目的 TxtTocRuleActivity.kt
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -67,7 +68,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
             tooltip: 'more_options'.getString(context),
             onSelected: (value) {
-              _handleMenuAction(value, notifier, state);
+              unawaited(_handleMenuAction(value, notifier, state));
             },
             itemBuilder: (context) => [
               // 本地导入（对应原项目 menu_import_local）
@@ -290,9 +291,9 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
           index: index,
           onEnabledChanged: (value) {
             if (value) {
-              notifier.enableSelection([rule]);
+              unawaited(notifier.enableSelection([rule]));
             } else {
-              notifier.disableSelection([rule]);
+              unawaited(notifier.disableSelection([rule]));
             }
           },
           onSelectionChanged: (selected) {
@@ -362,7 +363,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
         break;
       case 'import_default':
         // 导入默认规则（对应原项目 menu_import_default）
-        notifier.importDefault();
+        unawaited(notifier.importDefault());
         break;
       case 'help':
         // 帮助（对应原项目 menu_help -> showHelp("txtTocRuleHelp")）
@@ -398,24 +399,24 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
 
   /// 显示编辑对话框（对应原项目 showDialogFragment(TxtTocRuleEditDialog)）
   void _showEditDialog(TxtTocRule? rule, TxtTocRuleViewModel notifier) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => TxtTocRuleEditDialog(
         rule: rule,
         onSave: (newRule) {
           if (rule == null) {
-            notifier.save(newRule);
+            unawaited(notifier.save(newRule));
           } else {
-            notifier.update([newRule]);
+            unawaited(notifier.update([newRule]));
           }
         },
       ),
-    );
+    ));
   }
 
   /// 显示规则操作菜单
   void _showRuleActions(TxtTocRule rule, TxtTocRuleViewModel notifier) {
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet(
       context: context,
       builder: (context) => SafeArea(
         child: Column(
@@ -434,7 +435,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
               title: Text('to_top'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
-                notifier.toTop([rule]);
+                unawaited(notifier.toTop([rule]));
               },
             ),
             ListTile(
@@ -442,7 +443,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
               title: Text('to_bottom'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
-                notifier.toBottom([rule]);
+                unawaited(notifier.toBottom([rule]));
               },
             ),
             ListTile(
@@ -456,14 +457,14 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
           ],
         ),
       ),
-    );
+    ));
   }
 
   /// 显示删除确认对话框（对应原项目 del Line 143-151）
   ///
   /// 原项目: alert(R.string.draw) { setMessage(R.string.sure_del + "\n" + name); noButton(); yesButton() }
   void _showDeleteConfirmDialog(TxtTocRule rule, TxtTocRuleViewModel notifier) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('draw'.getString(context)),
@@ -475,14 +476,14 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
           ),
           TextButton(
             onPressed: () {
-              notifier.delete([rule]);
+              unawaited(notifier.delete([rule]));
               Navigator.pop(context);
             },
             child: Text('yes'.getString(context)),
           ),
         ],
       ),
-    );
+    ));
   }
 
   /// 显示网络导入对话框（对应原项目 showImportDialog Line 206-239）

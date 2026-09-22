@@ -127,7 +127,7 @@ class ChapterProvider {
     final fontPath = ReadBookConfig.shareConfig?.textFont ?? '';
     if (fontPath.isNotEmpty) {
       // 启动异步加载，不等待完成
-      FontLoaderService()
+      unawaited(FontLoaderService()
           .loadFont(fontPath)
           .then((fontFamily) {
             if (fontFamily != null) {
@@ -146,7 +146,7 @@ class ChapterProvider {
           })
           .catchError((e) {
             AppLog().put('字体加载失败', error: e);
-          });
+          }));
     }
 
     // 创建 TextPainter

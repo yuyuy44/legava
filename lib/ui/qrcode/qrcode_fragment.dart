@@ -1,6 +1,7 @@
 /// 二维码扫码 Fragment - 对应原 Android 项目的 QrCodeFragment.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'scan_result_callback.dart';
@@ -29,7 +30,7 @@ class _QrCodeFragmentState extends State<QrCodeFragment> {
 
   @override
   void dispose() {
-    controller.dispose();
+    unawaited(controller.dispose());
     super.dispose();
   }
 
@@ -45,7 +46,7 @@ class _QrCodeFragmentState extends State<QrCodeFragment> {
           if (barcode.rawValue != null && barcode.rawValue!.isNotEmpty) {
             _isScanned = true;
             // 停止分析
-            controller.stop();
+            unawaited(controller.stop());
 
             // 回调结果
             widget.callback?.onScanResultCallback(barcode.rawValue);
@@ -61,6 +62,6 @@ class _QrCodeFragmentState extends State<QrCodeFragment> {
     setState(() {
       _isScanned = false;
     });
-    controller.start();
+    unawaited(controller.start());
   }
 }

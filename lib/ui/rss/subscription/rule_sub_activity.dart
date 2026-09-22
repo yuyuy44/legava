@@ -32,13 +32,13 @@ class _RuleSubActivityState extends State<RuleSubActivity>
 
   @override
   void dispose() {
-    _subscriptionsStream?.cancel();
+    unawaited(_subscriptionsStream?.cancel());
     super.dispose();
   }
 
   /// 监听规则订阅数据变化，使用 Stream 替代 .first
   void _listenSubscriptionsStream() {
-    _subscriptionsStream?.cancel();
+    unawaited(_subscriptionsStream?.cancel());
     _subscriptionsStream = appDb.ruleSubDao.flowAll().listen((subs) {
       if (mounted) {
         setState(() {
@@ -152,24 +152,24 @@ class _RuleSubActivityState extends State<RuleSubActivity>
     switch (ruleSub.type) {
       case 0:
         // 导入书源（对应原项目 Line 82-84）
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (context) => ImportBookSourceDialog(source: ruleSub.url),
-        );
+        ));
         break;
       case 1:
         // 导入订阅源（对应原项目 Line 85-87）
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (context) => ImportRssSourceDialog(source: ruleSub.url),
-        );
+        ));
         break;
       case 2:
         // 导入替换规则（对应原项目 Line 88-90）
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (context) => ImportReplaceRuleDialog(source: ruleSub.url),
-        );
+        ));
         break;
     }
   }
@@ -200,7 +200,7 @@ class _RuleSubActivityState extends State<RuleSubActivity>
 
   @override
   void editSubscription(RuleSub ruleSub) {
-    _showEditDialog(ruleSub);
+    unawaited(_showEditDialog(ruleSub));
   }
 
   @override

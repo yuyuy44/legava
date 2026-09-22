@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/data/app_database.dart';
@@ -29,7 +30,7 @@ class _SearchMenuState extends State<SearchMenu> {
   @override
   void initState() {
     super.initState();
-    _loadBook();
+    unawaited(_loadBook());
   }
 
   /// 加载书籍信息

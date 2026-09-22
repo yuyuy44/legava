@@ -1,6 +1,7 @@
 /// 导入 URL 历史记录缓存（对应原项目 ACache importRecordKey）
 library;
 
+import 'dart:async';
 import 'package:legava/helpers/config/app_config.dart';
 
 /// Import URL history cache (对应原项目 ACache importRecordKey)
@@ -26,14 +27,14 @@ class ImportUrlCache {
     urls.insert(0, url);
     // 最多保留20条（对应原项目逻辑）
     if (urls.length > 20) urls.removeRange(20, urls.length);
-    AppConfig.instance.prefs.setString(key, urls.join(','));
+    unawaited(AppConfig.instance.prefs.setString(key, urls.join(',')));
   }
 
   /// 从缓存中删除指定 URL
   static void removeUrl(String key, String url) {
     final urls = getUrls(key);
     urls.remove(url);
-    AppConfig.instance.prefs.setString(key, urls.join(','));
+    unawaited(AppConfig.instance.prefs.setString(key, urls.join(',')));
   }
 
   // 书源便捷方法

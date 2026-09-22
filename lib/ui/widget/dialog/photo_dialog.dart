@@ -7,6 +7,7 @@
 /// - 支持 sourceOrigin 标识
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -37,7 +38,7 @@ class _PhotoDialogState extends ConsumerState<PhotoDialog> {
   @override
   void initState() {
     super.initState();
-    _loadImage();
+    unawaited(_loadImage());
   }
 
   /// 加载图片 - 严格对齐原项目 PhotoDialog.kt Line 42-68

@@ -2,12 +2,13 @@
 library;
 
 import 'dart:async';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/entities/replace_rule.dart';
 import 'package:legava/data/repository/replace_rule_repository.dart';
 import 'package:legava/data/repository/repository_providers.dart';
 import 'package:legava/models/debug.dart';
 import 'package:legava/utils/app_i18n.dart'; // Debug
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'replace_rule_view_model.g.dart';
 
 /// 替换规则查询模式
 enum ReplaceRuleQueryMode {
@@ -50,12 +51,13 @@ class ReplaceRuleState {
 /// 职责收敛后本类只负责：订阅数据源 → 维护 UI 状态 → 把领域操作委派给
 /// [ReplaceRuleRepository] → 捕获异常并转成用户可读的 i18n 文案。
 /// 排序/分组等纯领域计算已下沉至 Repository，不在 ViewModel 内做算术。
-class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
+@Riverpod(keepAlive: true)
+class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
   StreamSubscription<List<ReplaceRule>>? _rulesSubscription;
   StreamSubscription<List<String>>? _groupsSubscription;
 
   /// 数据仓库（可在测试中注入替身）
-  final ReplaceRuleRepository _repository;
+  ReplaceRuleRepository get _repository => ref.read(replaceRuleRepositoryProvider);
 
   /// 当前查询模式
   ReplaceRuleQueryMode _queryMode = ReplaceRuleQueryMode.all;
@@ -65,24 +67,24 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
 
   /// 分组搜索关键字
   String _groupSearchKey = '';
-
-  ReplaceRuleViewModel({ReplaceRuleRepository? repository})
-    : _repository = repository ?? ReplaceRuleRepository(),
-      super(const ReplaceRuleState()) {
-    // 初始化时监听全部规则
-    _subscribeRules();
-  }
-
   @override
-  void dispose() {
-    _rulesSubscription?.cancel();
-    _groupsSubscription?.cancel();
-    super.dispose();
+  ReplaceRuleState build() {
+    // 原构造函数 body：build() 期间不允许读写 state，延迟到下一个 microtask
+    unawaited(Future.microtask(() {
+      // 初始化时监听全部规则
+      _subscribeRules();
+    }));
+    // 原 dispose()：Notifier 无 dispose 可覆写，改为注册销毁回调
+    ref.onDispose(() {
+      unawaited(_rulesSubscription?.cancel());
+      unawaited(_groupsSubscription?.cancel());
+    });
+    return const ReplaceRuleState();
   }
 
   /// 订阅规则 Stream（根据当前查询模式）
   void _subscribeRules() {
-    _rulesSubscription?.cancel();
+    unawaited(_rulesSubscription?.cancel());
 
     Stream<List<ReplaceRule>> stream;
     switch (_queryMode) {
@@ -107,7 +109,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
     }
 
     _rulesSubscription = stream.listen((rules) {
-      if (!mounted) return;
+      if (!ref.mounted) return;
       state = state.copyWith(rules: rules, isLoading: false);
     });
   }
@@ -350,12 +352,4 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   }
 }
 
-/// ReplaceRuleViewModel Provider
-///
-/// 仓储由 [replaceRuleRepositoryProvider] 注入，便于测试时整体替换成内存实现。
-final replaceRuleViewModelProvider =
-    StateNotifierProvider<ReplaceRuleViewModel, ReplaceRuleState>(
-      (ref) => ReplaceRuleViewModel(
-        repository: ref.read(replaceRuleRepositoryProvider),
-      ),
-    );
+

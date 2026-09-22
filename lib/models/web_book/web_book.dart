@@ -12,7 +12,7 @@ library;
 
 import 'dart:async'; // Completer
 
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../constants/app_log.dart'; // AppLog
 import '../../utils/app_i18n.dart'; // AppI18n
@@ -32,6 +32,8 @@ import 'book_chapter_list.dart'; // BookChapterListParser
 import 'book_content.dart'; // BookContentParser
 import 'book_info.dart'; // BookInfoParser
 import 'book_list.dart'; // BookListParser
+
+part 'web_book.g.dart';
 
 /// 网络书籍状态
 class WebBookState {
@@ -94,12 +96,12 @@ class WebBookState {
 }
 
 /// 网络书籍Notifier
-class WebBookNotifier extends StateNotifier<WebBookState> {
-  late final BookSourceDao _sourceDao;
+@Riverpod(keepAlive: true)
+class WebBookNotifier extends _$WebBookNotifier {
+  BookSourceDao get _sourceDao => appDb.bookSourceDao;
 
-  WebBookNotifier() : super(const WebBookState()) {
-    _sourceDao = appDb.bookSourceDao;
-  }
+  @override
+  WebBookState build() => const WebBookState();
 
   /// 搜索书籍
   Future<void> searchBooks(String keyword, {int page = 1}) async {
@@ -642,10 +644,3 @@ class WebBook {
     }
   }
 }
-
-/// WebBook Provider
-final webBookProvider = StateNotifierProvider<WebBookNotifier, WebBookState>((
-  ref,
-) {
-  return WebBookNotifier();
-});

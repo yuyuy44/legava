@@ -200,7 +200,7 @@ class DownloadService {
     _dio.close();
 
     // 关闭进度流
-    _progressController.close();
+    unawaited(_progressController.close());
   }
 
   /// 开始下载（对应原项目 startDownload）
@@ -255,7 +255,7 @@ class DownloadService {
       }
 
       // 开始实际下载
-      _executeDownload(task);
+      unawaited(_executeDownload(task));
 
       return downloadId;
     } catch (e) {
@@ -356,7 +356,7 @@ class DownloadService {
       task.endTime = DateTime.now();
 
       // 打开下载的文件（对应原项目 openDownload）
-      _openDownload(downloadId, task.fileName);
+      unawaited(_openDownload(downloadId, task.fileName));
     }
   }
 
@@ -421,7 +421,7 @@ class DownloadService {
       (t) => t.id == downloadId,
       orElse: () => throw Exception('任务不存在'),
     );
-    _openDownload(downloadId, task.fileName);
+    unawaited(_openDownload(downloadId, task.fileName));
   }
 
   /// 移除任务（对应原项目 removeDownload / IntentAction.stop）

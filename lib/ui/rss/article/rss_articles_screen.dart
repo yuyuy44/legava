@@ -54,7 +54,7 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
       ref
           .read(rssArticlesViewModelProvider.notifier)
           .init(sortName: widget.sortName, sortUrl: widget.sortUrl);
-      _loadArticles();
+      unawaited(_loadArticles());
     });
 
     // 监听滚动（对应原项目 recyclerView.addOnScrollListener）
@@ -63,14 +63,14 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
 
   @override
   void dispose() {
-    _articlesSubscription?.cancel();
+    unawaited(_articlesSubscription?.cancel());
     _scrollController.dispose();
     super.dispose();
   }
 
   /// 监听数据库变化，使用 Stream 替代 .first
   void _listenArticlesStream() {
-    _articlesSubscription?.cancel();
+    unawaited(_articlesSubscription?.cancel());
     final rssSource = widget.rssSource;
     if (rssSource == null) return;
 
@@ -120,7 +120,7 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
       });
       final rssSource = widget.rssSource;
       if (rssSource != null) {
-        ref.read(rssArticlesViewModelProvider.notifier).loadMore(rssSource);
+        unawaited(ref.read(rssArticlesViewModelProvider.notifier).loadMore(rssSource));
       }
     }
   }
@@ -234,9 +234,9 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
   @override
   void readRss(RssArticle rssArticle) {
     // 记录阅读历史（对应原项目 RssSortViewModel.read Line 50-59）
-    ref
+    unawaited(ref
         .read(rssSortViewModelProvider.notifier)
-        .readArticle(link: rssArticle.link, title: rssArticle.title);
+        .readArticle(link: rssArticle.link, title: rssArticle.title));
 
     // 跳转到阅读页面（对应原项目 startActivity<ReadRssActivity> Line 152-156）
     Navigator.of(context).push(

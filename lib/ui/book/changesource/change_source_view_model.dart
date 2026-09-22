@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
@@ -16,6 +15,8 @@ import 'package:legava/helpers/source/source_help.dart';
 import 'package:legava/models/web_book/web_book.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'change_source_view_model.g.dart';
 
 /// 换源状态
 class ChangeSourceState {
@@ -83,7 +84,8 @@ class ChangeSourceState {
 }
 
 /// 换源 Notifier（对应原项目 ChangeBookSourceViewModel）
-class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
+@Riverpod(keepAlive: true)
+class ChangeSourceViewModel extends _$ChangeSourceViewModel {
   // 注：bookDao / bookSourceDao 仍有多处旧调用，留给后续轮次一并迁移，
   // 避免本轮把改动范围扩大到难以验证的程度。
   final bookDao = appDb.bookDao;
@@ -114,7 +116,9 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
   /// 搜索结果列表（对应原项目 searchBooks: Collections.synchronizedList）
   final List<SearchBook> _searchBooks = [];
 
-  ChangeSourceViewModel() : super(const ChangeSourceState());
+  @override
+
+  ChangeSourceState build() => const ChangeSourceState();
 
   /// 初始化 - 加载当前书籍信息和分组列表
   Future<void> init(String bookUrl) async {
@@ -325,7 +329,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
   /// 搜索成功回调（对应原项目 SourceCallback.searchSuccess）
   void _onSearchSuccess(SearchBook searchBook) {
     searchBook.releaseHtmlData();
-    searchBookDao.insert(searchBookList: [searchBook]);
+    unawaited(searchBookDao.insert(searchBookList: [searchBook]));
 
     final screenKey = state.screenKey;
     if (screenKey.isEmpty || searchBook.name.contains(screenKey)) {
@@ -573,7 +577,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
     } else {
       final book = state.book;
       if (book != null) {
-        searchOtherSources(book);
+        unawaited(searchOtherSources(book));
       }
     }
   }
@@ -839,7 +843,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
   void screen(String? key) {
     state = state.copyWith(screenKey: key?.trim() ?? '');
     // 从数据库重新加载搜索结果（对应原项目 getDbSearchBooks）
-    _loadDbSearchBooks();
+    unawaited(_loadDbSearchBooks());
   }
 
   /// 刷新当前源标记（对应原项目 SOURCE_CHANGED 事件处理）
@@ -900,7 +904,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
   /// 刷新搜索结果（对应原项目 refresh）
   /// 返回 true 表示搜索结果为空需要重新搜索
   bool refresh() {
-    _loadDbSearchBooks();
+    unawaited(_loadDbSearchBooks());
     return _searchBooks.isEmpty;
   }
 
@@ -1055,8 +1059,4 @@ class Pair<A, B> {
   Pair(this.first, this.second);
 }
 
-/// ChangeSource Provider
-final changeSourceViewModelProvider =
-    StateNotifierProvider<ChangeSourceViewModel, ChangeSourceState>(
-      (ref) => ChangeSourceViewModel(),
-    );
+

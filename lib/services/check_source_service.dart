@@ -161,7 +161,7 @@ class CheckSourceService {
     onProgress?.call(AppI18n.t('check_source_start'), 0, sources.length);
 
     // 开始处理
-    _processNextTask();
+    unawaited(_processNextTask());
   }
 
   /// 停止服务
@@ -180,7 +180,7 @@ class CheckSourceService {
     }
 
     // 等待所有正在运行的任务完成
-    _waitForRunningTasks();
+    unawaited(_waitForRunningTasks());
   }
 
   /// 等待所有正在运行的任务完成
@@ -214,7 +214,7 @@ class CheckSourceService {
 
       if (nextIndex != -1) {
         _currentIndex = nextIndex;
-        _processNextTask();
+        unawaited(_processNextTask());
       }
     }
   }
@@ -262,13 +262,13 @@ class CheckSourceService {
     _runningCount++;
 
     // 异步执行校验任务
-    _executeCheckTask(task)
+    unawaited(_executeCheckTask(task)
         .then((_) {
           _runningCount--;
 
           // 继续处理下一个任务
           if (_isRunning) {
-            _processNextTask();
+            unawaited(_processNextTask());
           }
         })
         .catchError((e) {
@@ -281,9 +281,9 @@ class CheckSourceService {
 
           // 继续处理下一个任务
           if (_isRunning) {
-            _processNextTask();
+            unawaited(_processNextTask());
           }
-        });
+        }));
   }
 
   /// 执行单个校验任务

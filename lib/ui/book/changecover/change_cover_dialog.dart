@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,9 +44,9 @@ class _ChangeCoverDialogState extends ConsumerState<ChangeCoverDialog> {
     super.initState();
     // 初始化只在 createState 时执行一次，避免 build 中重复调用导致抖动
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
+      unawaited(ref
           .read(changeCoverViewModelProvider.notifier)
-          .init(widget.bookName, widget.bookAuthor);
+          .init(widget.bookName, widget.bookAuthor));
     });
   }
 
@@ -55,7 +56,7 @@ class _ChangeCoverDialogState extends ConsumerState<ChangeCoverDialog> {
     // 原项目 DialogFragment 销毁时 viewModelScope 自动取消所有搜索协程。
     // Flutter StateNotifierProvider 生命周期独立于 widget, 需手动停止搜索,
     // 否则退出页面后搜索任务仍在后台继续运行。
-    ref.read(changeCoverViewModelProvider.notifier).stopSearch();
+    unawaited(ref.read(changeCoverViewModelProvider.notifier).stopSearch());
     super.dispose();
   }
 

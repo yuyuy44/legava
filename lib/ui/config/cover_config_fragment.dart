@@ -1,6 +1,7 @@
 /// 封面设置页面 - 对应原 Android 项目的 CoverConfigFragment.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,10 +49,10 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
             subtitle: Text('cover_rule_summary'.getString(context)),
             trailing: const Icon(Icons.rule),
             onTap: () {
-              showDialog(
+              unawaited(showDialog(
                 context: context,
                 builder: (context) => const CoverRuleConfigDialog(),
-              );
+              ));
             },
           ),
 
@@ -96,7 +97,7 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
             onChanged: (value) {
               setState(() {
                 AppConfig.instance.coverShowName = value;
-                BookCover.updateDefaultCover(null);
+                unawaited(BookCover.updateDefaultCover(null));
               });
             },
           ),
@@ -111,7 +112,7 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
                 ? (value) {
                       setState(() {
                         AppConfig.instance.coverShowAuthor = value;
-                        BookCover.updateDefaultCover(null);
+                        unawaited(BookCover.updateDefaultCover(null));
                       });
                     }
                 : null,
@@ -146,7 +147,7 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
             onChanged: (value) {
               setState(() {
                 AppConfig.instance.coverShowNameN = value;
-                BookCover.updateDefaultCover(null);
+                unawaited(BookCover.updateDefaultCover(null));
               });
             },
           ),
@@ -161,7 +162,7 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
                 ? (value) {
                       setState(() {
                         AppConfig.instance.coverShowAuthorN = value;
-                        BookCover.updateDefaultCover(null);
+                        unawaited(BookCover.updateDefaultCover(null));
                       });
                     }
                 : null,

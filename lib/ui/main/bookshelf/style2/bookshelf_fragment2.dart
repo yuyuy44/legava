@@ -119,7 +119,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   void initState() {
     super.initState();
     // 保存 BookshelfNotifier 引用，避免在 dispose 中使用 ref（Riverpod 规范）
-    _bookshelfNotifier = ref.read(bookshelfProvider.notifier);
+    _bookshelfNotifier = ref.read(bookshelfViewModelProvider.notifier);
     groupId = BookGroup.idRoot;
     books = widget.initialBooks ?? [];
 
@@ -128,9 +128,9 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
 
     // 首次加载书架数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(bookshelfProvider.notifier).loadBooks();
+      unawaited(ref.read(bookshelfViewModelProvider.notifier).loadBooks());
       // 启动数据库实时监听（对应原项目 BookDao.flowByGroup 的 Flowable 订阅）
-      ref.read(bookshelfProvider.notifier).startListening();
+      ref.read(bookshelfViewModelProvider.notifier).startListening();
     });
 
     // 启动最后更新时间定时刷新
@@ -149,13 +149,13 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
       observeEvent(EventBus.upBookShelf, (data) {
         // 对应原项目 observeEvent<String>(EventBus.UP_BOOKSHELF) { booksAdapter.notification(it) }
         // data 为 bookUrl，局部刷新对应书籍
-        _refreshBookByBookUrl(data);
+        unawaited(_refreshBookByBookUrl(data));
       }),
     );
     _eventUnsubscribes.add(
       observeEvent(EventBus.bookshelfRefresh, (data) {
         // 对应原项目 observeEvent(EventBus.BOOKSHELF_REFRESH) { booksAdapter.notifyDataSetChanged() }
-        ref.read(bookshelfProvider.notifier).loadBooks();
+        unawaited(ref.read(bookshelfViewModelProvider.notifier).loadBooks());
       }),
     );
     _eventUnsubscribes.add(
@@ -174,7 +174,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   Future<void> _refreshBookByBookUrl(dynamic bookUrl) async {
     if (bookUrl == null || (bookUrl is String && bookUrl.isEmpty)) {
       // bookUrl 为空，回退到全量刷新
-      ref.read(bookshelfProvider.notifier).loadBooks();
+      unawaited(ref.read(bookshelfViewModelProvider.notifier).loadBooks());
       return;
     }
     final url = bookUrl as String;
@@ -183,7 +183,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     if (!mounted) return;
     if (book == null) {
       // 书籍已被删除，回退到全量刷新
-      ref.read(bookshelfProvider.notifier).loadBooks();
+      unawaited(ref.read(bookshelfViewModelProvider.notifier).loadBooks());
       return;
     }
     // 在 _currentBooks 中查找匹配 bookUrl 的项并更新
@@ -204,7 +204,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
         lastCheckCount: book.lastCheckCount,
         group: book.group,
         fileMissing: ref
-            .read(bookshelfProvider)
+            .read(bookshelfViewModelProvider)
             .missingFileUrls
             .contains(book.bookUrl),
       );
@@ -281,7 +281,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
 
   /// 加载指定分组的书籍
   void _loadBooksForGroup() async {
-    final bookshelfState = ref.read(bookshelfProvider);
+    final bookshelfState = ref.read(bookshelfViewModelProvider);
     final allBooks = bookshelfState.books;
 
     if (_currentGroupId == BookGroup.idRoot) {
@@ -359,13 +359,13 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
       _currentGroupId = group.groupId;
     });
     // 通知 ViewModel 更新 groupId，使排序方式跟随分组独立配置
-    ref.read(bookshelfProvider.notifier).setGroupId(group.groupId);
+    ref.read(bookshelfViewModelProvider.notifier).setGroupId(group.groupId);
     _loadBooksForGroup();
   }
 
   /// 长按分组项（对应原项目 onItemLongClick -> BookGroup -> GroupEditDialog）
   void _onGroupLongClick(BookGroup group) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (dialogContext) => GroupEditDialog(
         group: group,
@@ -391,7 +391,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
           }
         },
       ),
-    );
+    ));
   }
 
   /// 点击书籍项（对应原项目 onItemClick -> Book -> startActivityForBook）
@@ -402,7 +402,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   void _onBookClick(BookItem book) async {
     final fullBook = await appDb.bookDao.getBook(book.bookUrl);
     if (fullBook == null) {
-      ref.read(bookshelfProvider.notifier).loadBooks();
+      unawaited(ref.read(bookshelfViewModelProvider.notifier).loadBooks());
       return;
     }
     if (!mounted) return;
@@ -537,7 +537,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   @override
   Widget build(BuildContext context) {
     // 监听书架数据变化
-    final bookshelfState = ref.watch(bookshelfProvider);
+    final bookshelfState = ref.watch(bookshelfViewModelProvider);
 
     // 更新当前书籍列表
     _updateBooksFromState(bookshelfState);
@@ -595,7 +595,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   configBookshelf();
                   break;
                 case 'group_manage':
-                  GroupManageDialog.show(context);
+                  unawaited(GroupManageDialog.show(context));
                   break;
                 case 'add_local':
                   Navigator.of(context).push(
@@ -620,7 +620,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   );
                   break;
                 case 'export':
-                  final bookshelfVm = ref.read(bookshelfProvider.notifier);
+                  final bookshelfVm = ref.read(bookshelfViewModelProvider.notifier);
                   final bookList = await appDb.bookDao.getBooksByBookUrls(
                     _currentBooks.map((e) => e.bookUrl).toList(),
                   );
@@ -667,10 +667,10 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   importBookshelfAlert(groupId);
                   break;
                 case 'log':
-                  showDialog(
+                  unawaited(showDialog(
                     context: context,
                     builder: (_) => const AppLogDialog(),
-                  );
+                  ));
                   break;
               }
             },
@@ -1032,12 +1032,12 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
 
     // 提取书籍项并更新 order（对应原项目 onClearView 中更新数据库）
     final bookItems = items.whereType<BookItem>().toList();
-    _updateBookOrder(bookItems);
+    unawaited(_updateBookOrder(bookItems));
   }
 
   /// 更新书籍排序顺序到数据库（对应原项目 onClearView 中更新 order 字段）
   Future<void> _updateBookOrder(List<BookItem> bookItems) async {
-    final bookshelfVm = ref.read(bookshelfProvider.notifier);
+    final bookshelfVm = ref.read(bookshelfViewModelProvider.notifier);
     final reorderedBooks = <Book>[];
 
     final bookMap = <String, Book>{};

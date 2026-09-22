@@ -1,9 +1,11 @@
 /// 文件管理 ViewModel - 对应原 Android 项目的 FileManageViewModel.kt
 library;
 
+import 'dart:async';
 import 'dart:io';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'file_manage_view_model.g.dart';
 
 /// 文件管理状态
 class FileManageState {
@@ -39,9 +41,16 @@ class FileManageState {
 }
 
 /// 文件管理 ViewModel
-class FileManageViewModel extends StateNotifier<FileManageState> {
-  FileManageViewModel() : super(const FileManageState()) {
-    _initRootDoc();
+@Riverpod(keepAlive: true)
+class FileManageViewModel extends _$FileManageViewModel {
+  @override
+  FileManageState build() {
+    // 初始化逻辑原本在构造函数里；Notifier 在 build() 期间不允许读写 state，
+    // 因此延迟到下一个 microtask 执行（时序上仍在首帧之前）
+    unawaited(Future.microtask(() {
+      unawaited(_initRootDoc());
+    }));
+    return const FileManageState();
   }
 
   /// 初始化根目录
@@ -56,7 +65,7 @@ class FileManageViewModel extends StateNotifier<FileManageState> {
       state = state.copyWith(rootDoc: rootDoc);
 
       if (rootDoc != null) {
-        upFiles(rootDoc);
+        unawaited(upFiles(rootDoc));
       }
     } catch (e) {
       state = state.copyWith(error: e.toString());
@@ -128,8 +137,4 @@ class FileManageViewModel extends StateNotifier<FileManageState> {
   }
 }
 
-/// FileManageViewModel Provider
-final fileManageViewModelProvider =
-    StateNotifierProvider<FileManageViewModel, FileManageState>(
-      (ref) => FileManageViewModel(),
-    );
+

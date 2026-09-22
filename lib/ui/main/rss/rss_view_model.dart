@@ -1,10 +1,11 @@
 /// RSS ViewModel - 对应原 Android 项目的 RssViewModel.kt
 library;
 
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/rss_source.dart'; // RssSource
 import 'package:legava/helpers/source/source_help.dart'; // SourceHelp
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'rss_view_model.g.dart';
 
 /// RSS 状态
 class RssState {
@@ -19,8 +20,10 @@ class RssState {
 }
 
 /// RSS ViewModel
-class RssViewModel extends StateNotifier<RssState> {
-  RssViewModel() : super(const RssState());
+@Riverpod(keepAlive: true)
+class RssViewModel extends _$RssViewModel {
+  @override
+  RssState build() => const RssState();
 
   /// 置顶 订阅源
   ///
@@ -164,7 +167,4 @@ class RssViewModel extends StateNotifier<RssState> {
   }
 }
 
-/// RssViewModel Provider
-final rssViewModelProvider = StateNotifierProvider<RssViewModel, RssState>(
-  (ref) => RssViewModel(),
-);
+

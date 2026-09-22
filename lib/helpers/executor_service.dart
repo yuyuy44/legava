@@ -58,7 +58,7 @@ class GlobalExecutor {
       ),
     );
 
-    _processQueue();
+    unawaited(_processQueue());
     return completer.future;
   }
 
@@ -90,7 +90,7 @@ class GlobalExecutor {
       ),
     );
 
-    _processQueue();
+    unawaited(_processQueue());
     return completer.future;
   }
 

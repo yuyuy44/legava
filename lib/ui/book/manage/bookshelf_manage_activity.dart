@@ -73,7 +73,7 @@ class _BookshelfManageActivityState
     _currentGroupId = widget.groupId;
     _searchController.addListener(_onSearchChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _initGroupName();
+      unawaited(_initGroupName());
       _subscribeGroups();
       _subscribeBooks();
     });
@@ -81,8 +81,8 @@ class _BookshelfManageActivityState
 
   @override
   void dispose() {
-    _booksSubscription?.cancel();
-    _groupsSubscription?.cancel();
+    unawaited(_booksSubscription?.cancel());
+    unawaited(_groupsSubscription?.cancel());
     _searchController.dispose();
     super.dispose();
   }
@@ -117,7 +117,7 @@ class _BookshelfManageActivityState
   }
 
   void _subscribeBooks() {
-    _booksSubscription?.cancel();
+    unawaited(_booksSubscription?.cancel());
     _booksSubscription = appDb.bookDao
         .flowByGroup(_currentGroupId)
         .listen(
@@ -180,10 +180,10 @@ class _BookshelfManageActivityState
   }
 
   BookshelfManageViewModel get _vm =>
-      ref.read(bookshelfManageProvider.notifier);
+      ref.read(bookshelfManageViewModelProvider.notifier);
 
   List<Book> get _selectedBooks =>
-      ref.watch(bookshelfManageProvider).selectedBooks;
+      ref.watch(bookshelfManageViewModelProvider).selectedBooks;
 
   void _onSearchChanged() => setState(() {});
 
@@ -191,17 +191,17 @@ class _BookshelfManageActivityState
   Widget build(BuildContext context) {
     final displayBooks = _displayBooks;
 
-    ref.listen<BookshelfManageState>(bookshelfManageProvider, (prev, next) {
+    ref.listen<BookshelfManageState>(bookshelfManageViewModelProvider, (prev, next) {
       if (next.isBatchChangingSource &&
           (prev == null || !prev.isBatchChangingSource)) {
         if (!mounted) return;
-        showWaitDialog(
+        unawaited(showWaitDialog(
           context,
           message: next.batchChangeSourceProcess.isEmpty
               ? AppI18n.t('batch_change_source_in_progress')
               : next.batchChangeSourceProcess,
           onCancel: () => _vm.cancelBatchChangeSource(),
-        );
+        ));
       } else if (!next.isBatchChangingSource &&
           prev != null &&
           prev.isBatchChangingSource) {
@@ -212,11 +212,11 @@ class _BookshelfManageActivityState
           next.batchChangeSourceProcess != prev?.batchChangeSourceProcess) {
         if (mounted) {
           hideWaitDialog(context);
-          showWaitDialog(
+          unawaited(showWaitDialog(
             context,
             message: next.batchChangeSourceProcess,
             onCancel: () => _vm.cancelBatchChangeSource(),
-          );
+          ));
         }
       }
     });
@@ -250,9 +250,9 @@ class _BookshelfManageActivityState
             tooltip: 'switch_group'.getString(context),
             onSelected: (value) {
               if (value == 'group_manage') {
-                GroupManageDialog.show(context);
+                unawaited(GroupManageDialog.show(context));
               } else {
-                _switchGroup(value);
+                unawaited(_switchGroup(value));
               }
             },
             itemBuilder: (context) => [
@@ -361,7 +361,7 @@ class _BookshelfManageActivityState
       onDelete: () => _confirmDeleteBook(book),
       onSelectGroup: () {
         _actionBook = book;
-        _selectGroup(_itemGroupRequestCode, book.group);
+        unawaited(_selectGroup(_itemGroupRequestCode, book.group));
       },
       onOpenBook: () => _openBook(book),
     );
@@ -417,7 +417,7 @@ class _BookshelfManageActivityState
         setState(() {});
         break;
       case 'export_source':
-        _exportUsedBookSources();
+        unawaited(_exportUsedBookSources());
         break;
     }
   }
@@ -452,22 +452,22 @@ class _BookshelfManageActivityState
 
     switch (action) {
       case 'delete':
-        _confirmDeleteBooks(selection);
+        unawaited(_confirmDeleteBooks(selection));
         break;
       case 'enable_update':
-        _vm.upCanUpdate(selection, true);
+        unawaited(_vm.upCanUpdate(selection, true));
         break;
       case 'disable_update':
-        _vm.upCanUpdate(selection, false);
+        unawaited(_vm.upCanUpdate(selection, false));
         break;
       case 'add_to_group':
-        _selectGroup(_addToGroupRequestCode, 0);
+        unawaited(_selectGroup(_addToGroupRequestCode, 0));
         break;
       case 'change_source':
         _showChangeSourceDialog(selection);
         break;
       case 'clear_cache':
-        _vm.clearCache(selection);
+        unawaited(_vm.clearCache(selection));
         if (mounted) {
           ScaffoldMessenger.of(
             context,
@@ -514,14 +514,14 @@ class _BookshelfManageActivityState
   }
 
   void _showChangeSourceDialog(List<Book> books) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (_) => SourcePickerDialog(
         onSourceSelected: (BookSource source) {
-          _vm.changeSource(books, source);
+          unawaited(_vm.changeSource(books, source));
         },
       ),
-    );
+    ));
   }
 
   Future<void> _confirmDeleteBooks(List<Book> books) =>

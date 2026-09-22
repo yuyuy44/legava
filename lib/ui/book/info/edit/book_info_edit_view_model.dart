@@ -1,7 +1,8 @@
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'book_info_edit_view_model.g.dart';
 
 /// 书籍编辑状态
 class BookInfoEditState {
@@ -21,8 +22,10 @@ class BookInfoEditState {
 }
 
 /// 书籍编辑 Notifier - 对应原 Android 项目的 BookInfoEditViewModel
-class BookInfoEditViewModel extends StateNotifier<BookInfoEditState> {
-  BookInfoEditViewModel() : super(const BookInfoEditState());
+@Riverpod(keepAlive: true)
+class BookInfoEditViewModel extends _$BookInfoEditViewModel {
+  @override
+  BookInfoEditState build() => const BookInfoEditState();
 
   /// 加载书籍信息
   Future<void> loadBook(String bookUrl) async {
@@ -52,7 +55,7 @@ class BookInfoEditViewModel extends StateNotifier<BookInfoEditState> {
       // 通知 ReadBook 书籍信息已更新（对应原项目 Line 48-51）
       // 注意：由于这是 StateNotifier，无法直接访问 ref
       // 正确的做法是在 Activity 层调用 saveBook 后更新 ReadBook：
-      // final book = await ref.read(bookInfoEditProvider.notifier).saveBook(updatedBook);
+      // final book = await ref.read(bookInfoEditViewModelProvider.notifier).saveBook(updatedBook);
       // if (ref.read(readBookProvider).book?.bookUrl == book.bookUrl) {
       //   ref.read(readBookProvider.notifier).state = ref.read(readBookProvider.notifier).state.copyWith(book: book);
       // }
@@ -73,8 +76,4 @@ class BookInfoEditViewModel extends StateNotifier<BookInfoEditState> {
   }
 }
 
-/// Provider
-final bookInfoEditProvider =
-    StateNotifierProvider<BookInfoEditViewModel, BookInfoEditState>(
-      (ref) => BookInfoEditViewModel(),
-    );
+

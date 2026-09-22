@@ -5,7 +5,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
@@ -18,7 +17,9 @@ import 'package:legava/models/debug.dart';
 import 'package:legava/models/rss/rss.dart'; // 添加 Rss 模块
 import 'package:legava/services/tts_read_aloud_service.dart';
 import 'package:legava/utils/a_cache.dart';
-import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'read_rss_view_model.g.dart';
 
 /// RSS 阅读状态
 class ReadRssState {
@@ -50,7 +51,8 @@ class ReadRssState {
 }
 
 /// RSS 阅读 ViewModel
-class ReadRssViewModel extends StateNotifier<ReadRssState> {
+@Riverpod(keepAlive: true)
+class ReadRssViewModel extends _$ReadRssViewModel {
   RssSource? rssSource;
   RssArticle? rssArticle;
   RssStar? rssStar;
@@ -59,7 +61,9 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
   // TTS 实例（对应原项目 Line 85）
   final TtsReadAloudService _ttsService = TtsReadAloudService();
 
-  ReadRssViewModel() : super(const ReadRssState());
+  @override
+
+  ReadRssState build() => const ReadRssState();
 
   /// 初始化数据
   Future<void> initData({
@@ -84,10 +88,15 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
             await appDb.rssArticleDao.get(origin, link);
 
         final article = rssArticle;
-        if (article == null) return;
-
-        // 如果有描述，直接显示
-        if (article.description != null && article.description!.isNotEmpty) {
+        if (article == null) {
+          // 数据库里查不到该文章（列表页展示的文章可能是网络解析后尚未入库的
+          // 结果），此时原先直接 return，state 既不设 content 也不设 url，
+          // 页面会永久停在「加载中」——表现为打开文章一片空白。
+          // 改为直接用链接加载，与单 url 模式（下方 link == null 分支）行为一致。
+          state = state.copyWith(url: link);
+        } else if (article.description != null &&
+            article.description!.isNotEmpty) {
+          // 如果有描述，直接显示
           state = state.copyWith(content: article.description);
         } else {
           // 否则加载内容（对应原项目 ReadRssViewModel.initData Line 48-53）
@@ -445,7 +454,4 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
   bool get isTtsSpeaking => _ttsService.isSpeaking;
 }
 
-final readRssViewModelProvider =
-    StateNotifierProvider<ReadRssViewModel, ReadRssState>((ref) {
-      return ReadRssViewModel();
-    });
+

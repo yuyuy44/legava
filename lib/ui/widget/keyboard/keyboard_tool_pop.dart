@@ -79,7 +79,7 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
   @override
   void dispose() {
     widget.focusNode.removeListener(_onFocusChange);
-    _assistsSubscription?.cancel();
+    unawaited(_assistsSubscription?.cancel());
     super.dispose();
   }
 
@@ -135,7 +135,7 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
   void _showHelpMenu() {
     final actions = widget.callback.helpActions();
 
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet(
       context: context,
       builder: (context) => ListView(
         children: [
@@ -157,15 +157,15 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
           ),
         ],
       ),
-    );
+    ));
   }
 
   /// 显示配置对话框（对齐原项目 Line 129-131）
   void _showConfigDialog() {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => const KeyboardAssistsConfig(),
-    );
+    ));
   }
 
   @override

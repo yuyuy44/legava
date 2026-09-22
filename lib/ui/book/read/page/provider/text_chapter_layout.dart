@@ -106,7 +106,7 @@ class TextChapterLayout {
 
   /// 取消布局（对应原项目 Line 137-140）
   void cancel() {
-    _channel.close();
+    unawaited(_channel.close());
     _listener = null;
   }
 
@@ -136,7 +136,7 @@ class TextChapterLayout {
 
   /// 布局完成回调（对应原项目 Line 164-174）
   void onCompleted() {
-    _channel.close();
+    unawaited(_channel.close());
     try {
       _listener?.onLayoutComplete();
     } catch (e) {
@@ -148,7 +148,7 @@ class TextChapterLayout {
 
   /// 异常回调（对应原项目 Line 176-190）
   void onException(Exception e) {
-    _channel.close();
+    unawaited(_channel.close());
     exception = e;
     try {
       _listener?.onLayoutException(e);

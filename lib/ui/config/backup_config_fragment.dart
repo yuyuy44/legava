@@ -1,6 +1,7 @@
 /// 备份设置页面 - 对应原 Android 项目的 BackupConfigFragment.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,12 +49,12 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
   @override
   void initState() {
     super.initState();
-    _loadConfig();
+    unawaited(_loadConfig());
     // 首次 WebDav 帮助自动提示（对应原项目 BackupConfigFragment.kt Line 149-151）
     // _isLastVersion 在首次调用时如果版本低于 lastVersion 会返回 false 并自动更新版本号
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!LocalConfig.backupHelpVersionIsLast) {
-        _showHelp('webDavHelp');
+        unawaited(_showHelp('webDavHelp'));
       }
     });
   }

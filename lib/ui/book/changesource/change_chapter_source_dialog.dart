@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -64,12 +65,12 @@ class _ChangeChapterSourceDialogState
   void initState() {
     super.initState();
     // 在 initState 中保存 notifier 引用，dispose 中不可使用 ref
-    _chapterSourceNotifier = ref.read(changeChapterSourceProvider.notifier);
+    _chapterSourceNotifier = ref.read(changeChapterSourceViewModelProvider.notifier);
 
     // 初始化
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final notifier = ref.read(changeChapterSourceProvider.notifier);
-      notifier.initChapter(widget.bookUrl, widget.chapterIndex);
+      final notifier = ref.read(changeChapterSourceViewModelProvider.notifier);
+      unawaited(notifier.initChapter(widget.bookUrl, widget.chapterIndex));
 
       // 设置搜索完成回调（对应原项目 searchFinishCallback）
       notifier.searchFinishCallback = (isEmpty) {
@@ -77,7 +78,7 @@ class _ChangeChapterSourceDialogState
         if (isEmpty) {
           final searchGroup = AppConfig.instance.searchGroup;
           if (searchGroup.isNotEmpty) {
-            showDialog(
+            unawaited(showDialog(
               context: context,
               builder: (context) => AlertDialog(
                 title: Text('search_result_empty'.getString(context)),
@@ -94,13 +95,13 @@ class _ChangeChapterSourceDialogState
                   TextButton(
                     onPressed: () {
                       Navigator.pop(context);
-                      notifier.changeToAllGroup();
+                      unawaited(notifier.changeToAllGroup());
                     },
                     child: Text('confirm'.getString(context)),
                   ),
                 ],
               ),
-            );
+            ));
           }
         }
       };
@@ -122,8 +123,8 @@ class _ChangeChapterSourceDialogState
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(changeChapterSourceProvider);
-    final notifier = ref.read(changeChapterSourceProvider.notifier);
+    final state = ref.watch(changeChapterSourceViewModelProvider);
+    final notifier = ref.read(changeChapterSourceViewModelProvider.notifier);
     final displayResults = notifier.filteredResults;
 
     // 全屏宽度对话框（对应原项目 setLayout(1f, MATCH_PARENT)）
@@ -320,10 +321,10 @@ class _ChangeChapterSourceDialogState
                   );
                 },
                 onTopSource: () {
-                  notifier.topSource(searchBook);
+                  unawaited(notifier.topSource(searchBook));
                 },
                 onBottomSource: () {
-                  notifier.bottomSource(searchBook);
+                  unawaited(notifier.bottomSource(searchBook));
                 },
                 onSetScore: (score) {
                   SourceConfig.setBookScore(
@@ -556,12 +557,12 @@ class _ChangeChapterSourceDialogState
 
   /// 处理菜单操作（对应原项目 onMenuItemClick）
   void _handleMenuAction(String action) {
-    final notifier = ref.read(changeChapterSourceProvider.notifier);
+    final notifier = ref.read(changeChapterSourceViewModelProvider.notifier);
     switch (action) {
       case 'check_author':
         AppConfig().changeSourceCheckAuthor =
             !AppConfig().changeSourceCheckAuthor;
-        notifier.retrySearch();
+        unawaited(notifier.retrySearch());
         break;
       case 'load_word_count':
         AppConfig().changeSourceLoadWordCount =
@@ -577,7 +578,7 @@ class _ChangeChapterSourceDialogState
         Navigator.of(context).pushNamed('/book/source/manage');
         break;
       case 'refresh_list':
-        notifier.refresh();
+        unawaited(notifier.refresh());
         break;
       case 'group':
         _showGroupMenu();
@@ -590,10 +591,10 @@ class _ChangeChapterSourceDialogState
 
   /// 显示分组筛选菜单（对应原项目 upGroupMenu）
   void _showGroupMenu() {
-    final state = ref.read(changeChapterSourceProvider);
-    final notifier = ref.read(changeChapterSourceProvider.notifier);
+    final state = ref.read(changeChapterSourceViewModelProvider);
+    final notifier = ref.read(changeChapterSourceViewModelProvider.notifier);
 
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet(
       context: context,
       builder: (context) => SafeArea(
         child: RadioGroup<String>(
@@ -601,9 +602,9 @@ class _ChangeChapterSourceDialogState
           onChanged: (value) {
             Navigator.pop(context);
             if (value == null || value.isEmpty) {
-              notifier.changeToAllGroup();
+              unawaited(notifier.changeToAllGroup());
             } else {
-              notifier.changeGroup(value);
+              unawaited(notifier.changeGroup(value));
             }
           },
           child: Column(
@@ -615,7 +616,7 @@ class _ChangeChapterSourceDialogState
                 title: Text('all_source'.getString(context)),
                 onTap: () {
                   Navigator.pop(context);
-                  notifier.changeToAllGroup();
+                  unawaited(notifier.changeToAllGroup());
                 },
               ),
               // 分组列表（对应原项目 groups.forEach）
@@ -625,7 +626,7 @@ class _ChangeChapterSourceDialogState
                   title: Text(group),
                   onTap: () {
                     Navigator.pop(context);
-                    notifier.changeGroup(group);
+                    unawaited(notifier.changeGroup(group));
                   },
                 ),
               ),
@@ -633,21 +634,21 @@ class _ChangeChapterSourceDialogState
           ),
         ),
       ),
-    );
+    ));
   }
 
   /// 长按菜单（对应原项目 change_source_item.xml）
   ///
   /// 包含：置顶、置底、编辑源、禁用源、删除源
   void _showLongPressMenu(SearchBook searchBook) {
-    final notifier = ref.read(changeChapterSourceProvider.notifier);
+    final notifier = ref.read(changeChapterSourceViewModelProvider.notifier);
     final bookScore = SourceConfig.getBookScore(
       searchBook.origin,
       searchBook.name,
       searchBook.author,
     );
 
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet(
       context: context,
       builder: (context) => SafeArea(
         child: Column(
@@ -659,7 +660,7 @@ class _ChangeChapterSourceDialogState
               title: Text('to_top'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
-                notifier.topSource(searchBook);
+                unawaited(notifier.topSource(searchBook));
               },
             ),
             // 置底（对应原项目 menu_bottom_source）
@@ -668,7 +669,7 @@ class _ChangeChapterSourceDialogState
               title: Text('to_bottom'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
-                notifier.bottomSource(searchBook);
+                unawaited(notifier.bottomSource(searchBook));
               },
             ),
             // 编辑源（对应原项目 menu_edit_source）
@@ -693,7 +694,7 @@ class _ChangeChapterSourceDialogState
               title: Text('disable_source'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
-                notifier.disableSource(searchBook);
+                unawaited(notifier.disableSource(searchBook));
               },
             ),
             // 删除源（对应原项目 menu_delete_source）
@@ -735,7 +736,7 @@ class _ChangeChapterSourceDialogState
                     // 对应原项目 callBack?.changeTo(source, book, toc)
                     // 章节换源中 changeTo 迁移整本书到新源
                     final bookInfoNotifier = ref.read(
-                      bookInfoProvider.notifier,
+                      bookInfoViewModelProvider.notifier,
                     );
                     await bookInfoNotifier.changeToSource(
                       result.source,
@@ -812,7 +813,7 @@ class _ChangeChapterSourceDialogState
           ],
         ),
       ),
-    );
+    ));
   }
 
   /// 滚动到当前源（对应原项目 scrollToDurSource）
@@ -844,14 +845,14 @@ class _ChangeChapterSourceDialogState
   /// 2. 用户浏览章节列表 -> 点击目标章节
   /// 3. 获取该章节内容并替换
   Future<void> _onSelectSource(SearchBook searchBook) async {
-    final notifier = ref.read(changeChapterSourceProvider.notifier);
+    final notifier = ref.read(changeChapterSourceViewModelProvider.notifier);
 
     // 打开 TOC 面板（对应原项目 openToc）
     await notifier.openToc(searchBook);
 
     // TOC 面板打开后，滚动到当前章节位置附近（durChapterIndex - 5）
     // 对应原项目 binding.recyclerViewToc.scrollToPosition(tocAdapter.durChapterIndex - 5)
-    final state = ref.read(changeChapterSourceProvider);
+    final state = ref.read(changeChapterSourceViewModelProvider);
     if (state.tocVisible && state.tocList.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!_tocScrollController.hasClients) return;
@@ -873,7 +874,7 @@ class _ChangeChapterSourceDialogState
     BookChapter bookChapter,
     ChangeChapterSourceState state,
   ) async {
-    final notifier = ref.read(changeChapterSourceProvider.notifier);
+    final notifier = ref.read(changeChapterSourceViewModelProvider.notifier);
 
     // 获取下一章节的 URL
     final nextChapterUrl = _getNextChapterUrlFromToc(

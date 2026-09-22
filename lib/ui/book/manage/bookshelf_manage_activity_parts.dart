@@ -67,7 +67,7 @@ Future<void> _confirmDeleteBooksImpl({
   state._vm.setSelectAll(false, state._displayBooks);
   // 删除后刷新书架
   if (state.mounted) {
-    state.ref.read(bookshelfProvider.notifier).loadBooks();
+    unawaited(state.ref.read(bookshelfViewModelProvider.notifier).loadBooks());
   }
 }
 
@@ -129,6 +129,6 @@ Future<void> _confirmDeleteBookImpl({
   );
   // 删除后刷新书架
   if (state.mounted) {
-    state.ref.read(bookshelfProvider.notifier).loadBooks();
+    unawaited(state.ref.read(bookshelfViewModelProvider.notifier).loadBooks());
   }
 }

@@ -9,6 +9,7 @@
 /// - 确认导入到数据库
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -50,12 +51,12 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
   void initState() {
     super.initState();
     // 获取 Notifier 实例
-    notifier = ref.read(importRssSourceProvider.notifier);
+    notifier = ref.read(importRssSourceViewModelProvider.notifier);
 
     // 自动触发导入
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.source.isNotEmpty) {
-        notifier.importSource(widget.source);
+        unawaited(notifier.importSource(widget.source));
       } else {
         Navigator.of(context).pop();
       }
@@ -163,7 +164,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
   void _handleMenuSelect(String value) {
     switch (value) {
       case 'new_group':
-        _showCustomGroupDialog();
+        unawaited(_showCustomGroupDialog());
         break;
       case 'keep_name':
         // 切换保持名称选项
@@ -276,7 +277,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
   Widget _buildContent() {
     return Consumer(
       builder: (context, ref, child) {
-        final state = ref.watch(importRssSourceProvider);
+        final state = ref.watch(importRssSourceViewModelProvider);
 
         // 加载中状态
         if (state.isLoading) {
@@ -375,7 +376,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
 
   /// 显示编辑对话框
   Future<void> _showEditDialog(int index) async {
-    final state = ref.read(importRssSourceProvider);
+    final state = ref.read(importRssSourceViewModelProvider);
     final item = state.sources[index];
 
     // 创建 TextEditingController
@@ -443,7 +444,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
   Widget _buildFooter() {
     return Consumer(
       builder: (context, ref, child) {
-        final state = ref.watch(importRssSourceProvider);
+        final state = ref.watch(importRssSourceViewModelProvider);
         final selectCount = state.sources
             .where((item) => item.isSelected)
             .length;

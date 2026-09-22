@@ -5,8 +5,9 @@
 /// - 禁用/删除书源
 library;
 
-import 'package:flutter_riverpod/legacy.dart';
-import '../../helpers/source/source_help.dart'; // SourceHelp
+import '../../helpers/source/source_help.dart'; // SourceHelp
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'verification_code_view_model.g.dart';
 
 /// 验证码对话框状态
 class VerificationCodeState {
@@ -45,8 +46,10 @@ class VerificationCodeState {
 }
 
 /// 验证码对话框 Notifier
-class VerificationCodeViewModel extends StateNotifier<VerificationCodeState> {
-  VerificationCodeViewModel() : super(const VerificationCodeState());
+@Riverpod(keepAlive: true)
+class VerificationCodeViewModel extends _$VerificationCodeViewModel {
+  @override
+  VerificationCodeState build() => const VerificationCodeState();
 
   /// 初始化数据
   void initData({
@@ -92,8 +95,4 @@ class VerificationCodeViewModel extends StateNotifier<VerificationCodeState> {
   }
 }
 
-/// Provider
-final verificationCodeProvider =
-    StateNotifierProvider<VerificationCodeViewModel, VerificationCodeState>(
-      (ref) => VerificationCodeViewModel(),
-    );
+

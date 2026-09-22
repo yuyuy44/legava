@@ -36,7 +36,7 @@ void _showColorPickerImpl({
 
   Color pickerColor = Color(currentColor);
 
-  showDialog(
+  unawaited(showDialog(
     context: context,
     builder: (BuildContext context) {
       return AlertDialog(
@@ -92,7 +92,7 @@ void _showColorPickerImpl({
         ],
       );
     },
-  );
+  ));
 }
 
 /// 选择背景图片操作（对应原项目 ThemeConfigFragment.selectBgAction Line 238-274）
@@ -110,36 +110,38 @@ void _selectBgActionImpl({
     actions.add(AppI18n.t('delete'));
   }
 
-  showModalBottomSheet(
-    context: context,
-    builder: (context) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: actions.asMap().entries.map((entry) {
-          return ListTile(
-            title: Text(entry.value),
-            onTap: () {
-              Navigator.pop(context);
-              switch (entry.key) {
-                case 0:
-                  state._alertImageBlurring(isNight);
-                  break;
-                case 1:
-                  state._pickBgImage(isNight);
-                  break;
-                case 2:
-                  state._requestRebuild();
-                  if (isNight) {
-                    AppConfig.instance.bgImageN = null;
-                  } else {
-                    AppConfig.instance.bgImage = null;
-                  }
-                  state._upTheme(isNight);
-                  break;
-              }
-            },
-          );
-        }).toList(),
+  unawaited(
+    showModalBottomSheet(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: actions.asMap().entries.map((entry) {
+            return ListTile(
+              title: Text(entry.value),
+              onTap: () {
+                Navigator.pop(context);
+                switch (entry.key) {
+                  case 0:
+                    state._alertImageBlurring(isNight);
+                    break;
+                  case 1:
+                    unawaited(state._pickBgImage(isNight));
+                    break;
+                  case 2:
+                    state._requestRebuild();
+                    if (isNight) {
+                      AppConfig.instance.bgImageN = null;
+                    } else {
+                      AppConfig.instance.bgImage = null;
+                    }
+                    state._upTheme(isNight);
+                    break;
+                }
+              },
+            );
+          }).toList(),
+        ),
       ),
     ),
   );
@@ -156,7 +158,7 @@ void _alertImageBlurringImpl({
       ? AppConfig.instance.bgImageNBlurring
       : AppConfig.instance.bgImageBlurring;
 
-  showDialog(
+  unawaited(showDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: Text('bg_image_blur'.getString(context)),
@@ -200,7 +202,7 @@ void _alertImageBlurringImpl({
         ),
       ],
     ),
-  );
+  ));
 }
 
 /// 保存主题配置（对应原项目 ThemeConfigFragment.alertSaveTheme Line 215-236）
@@ -259,7 +261,7 @@ Future<void> _alertSaveThemeImpl({
                     ),
                   );
                 }
-                theme_config_helper.ThemeConfig.save();
+                unawaited(theme_config_helper.ThemeConfig.save());
                 if (state.mounted) {
                   ScaffoldMessenger.of(state.context).showSnackBar(
                     SnackBar(
@@ -288,7 +290,7 @@ void _showElevationDialogImpl({
   required _ThemeConfigFragmentState state,
 }) {
   int selectedValue = AppConfig.instance.elevation;
-  showDialog(
+  unawaited(showDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: Text('navigation_bar_shadow'.getString(context)),
@@ -355,7 +357,7 @@ void _showElevationDialogImpl({
         ),
       ],
     ),
-  );
+  ));
 }
 
 /// 显示图标选择对话框（对应原项目 IconListPreference）
@@ -374,7 +376,7 @@ void _showLauncherIconDialogImpl({
 
   final currentIcon = AppConfig.instance.launcherIcon ?? 'ic_launcher';
 
-  showDialog(
+  unawaited(showDialog(
     context: state.context,
     builder: (context) => AlertDialog(
       title: Text('change_app_icon'.getString(context)),
@@ -484,7 +486,7 @@ void _showLauncherIconDialogImpl({
         ),
       ],
     ),
-  );
+  ));
 }
 
 /// 显示字体缩放设置对话框（对应原项目 ThemeConfigFragment fontScale Line 183-195）
@@ -493,7 +495,7 @@ void _showFontScaleDialogImpl({
   required _ThemeConfigFragmentState state,
 }) {
   int selectedValue = AppConfig.instance.fontScale;
-  showDialog(
+  unawaited(showDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: Text('font_size'.getString(context)),
@@ -562,5 +564,5 @@ void _showFontScaleDialogImpl({
         ),
       ],
     ),
-  );
+  ));
 }

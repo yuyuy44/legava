@@ -532,7 +532,7 @@ class EpubFile implements BaseLocalBookParse {
       }
 
       // 更新封面
-      _upBookCover(false);
+      unawaited(_upBookCover(false));
 
       // 更新书名（对应原项目 book.name = metadata.firstTitle）
       final metadata = epubBook.schema?.package?.metadata;

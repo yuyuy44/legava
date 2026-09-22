@@ -1,4 +1,3 @@
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter/foundation.dart'; // debugPrint
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
@@ -8,7 +7,11 @@ import 'package:legava/helpers/book/book_help.dart'; // BookHelp
 import 'package:legava/helpers/book/content_processor.dart'; // ContentProcessor
 import 'package:legava/models/local_book/local_book.dart'; // LocalBookUtils
 import 'package:legava/models/web_book/web_book.dart'; // WebBook
-import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/data/repository/repository_providers.dart';
+import 'dart:async';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'read_view_model.g.dart';
 
 /// 阅读状态
 class ReadState {
@@ -54,19 +57,18 @@ class ReadState {
 /// 阅读器 Notifier - 对应原 Android 项目的 ReadBookViewModel
 ///
 /// 整合 ReadBook 模型、ContentProcessor、WebBook 等模块，提供完整的阅读功能
-class ReadViewModel extends StateNotifier<ReadState> {
-  ReadViewModel({
-    BookRepository? repository,
-    BookSourceRepository? sourceRepository,
-  }) : _books = repository ?? BookRepository(),
-       _sources = sourceRepository ?? BookSourceRepository(),
-       super(const ReadState());
+@Riverpod(keepAlive: true)
+class ReadViewModel extends _$ReadViewModel {
+  @override
+  ReadState build() {
+    return const ReadState();
+  }
 
   /// 书籍仓储
-  final BookRepository _books;
+  BookRepository get _books => ref.read(bookRepositoryProvider);
 
   /// 书源仓储
-  final BookSourceRepository _sources;
+  BookSourceRepository get _sources => ref.read(bookSourceRepositoryProvider);
 
   /// 初始化阅读配置（对应原项目 ReadBookViewModel.initReadBookConfig Line 72-79）
   Future<void> initReadConfig(String? bookUrl) async {
@@ -309,7 +311,4 @@ class ReadViewModel extends StateNotifier<ReadState> {
   // - 替换规则应用（ReplaceRule）- 见 replace_rule_dao.dart
 }
 
-/// Provider
-final readProvider = StateNotifierProvider<ReadViewModel, ReadState>((ref) {
-  return ReadViewModel();
-});
+

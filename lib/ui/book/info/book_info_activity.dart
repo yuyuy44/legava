@@ -79,18 +79,18 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     super.initState();
     // 初始化数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
-          .read(bookInfoProvider.notifier)
+      unawaited(ref
+          .read(bookInfoViewModelProvider.notifier)
           .initData(
             bookUrl: widget.bookUrl,
             name: widget.name,
             author: widget.author,
-          );
+          ));
     });
     // 监听书籍加载完成后加载分组名称
-    ref.listenManual(bookInfoProvider, (previous, next) {
+    ref.listenManual(bookInfoViewModelProvider, (previous, next) {
       if (next.book != null && previous?.book != next.book) {
-        ref.read(bookInfoProvider.notifier).loadGroup(next.book!.group);
+        unawaited(ref.read(bookInfoViewModelProvider.notifier).loadGroup(next.book!.group));
       }
     });
   }
@@ -103,8 +103,8 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(bookInfoProvider);
-    final notifier = ref.read(bookInfoProvider.notifier);
+    final state = ref.watch(bookInfoViewModelProvider);
+    final notifier = ref.read(bookInfoViewModelProvider.notifier);
 
     if (state.isLoading && state.book == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -121,11 +121,11 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
               const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: () {
-                  notifier.initData(
+                  unawaited(notifier.initData(
                     bookUrl: widget.bookUrl,
                     name: widget.name,
                     author: widget.author,
-                  );
+                  ));
                 },
                 child: Text('retry'.getString(context)),
               ),
@@ -195,7 +195,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
             },
             child: RefreshIndicator(
               onRefresh: () =>
-                  ref.read(bookInfoProvider.notifier).refreshBook(book),
+                  ref.read(bookInfoViewModelProvider.notifier).refreshBook(book),
               // 对应原项目 BookInfoActivity.kt:159
               // refreshLayout.setColorSchemeColors(accentColor)
               color: accentColor,
@@ -646,7 +646,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                             icon: const Icon(Icons.refresh),
                             tooltip: 'refresh'.getString(context),
                             onPressed: () => ref
-                                .read(bookInfoProvider.notifier)
+                                .read(bookInfoViewModelProvider.notifier)
                                 .refreshBook(book),
                             iconSize: 18,
                             padding: EdgeInsets.zero,
@@ -786,7 +786,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
 
   /// 处理菜单操作（对应原项目 onCompatOptionsItemSelected）
   Future<void> _handleMenuAction(String action, Book book) async {
-    final notifier = ref.read(bookInfoProvider.notifier);
+    final notifier = ref.read(bookInfoViewModelProvider.notifier);
     switch (action) {
       case 'upload':
         // 对应原项目 BookInfoActivity menu_upload
@@ -794,18 +794,18 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
           // 已有远程URL，弹出确认对话框
           final confirmed = await _confirmUploadImpl(context);
           if (confirmed == true) {
-            _uploadBook(book);
+            unawaited(_uploadBook(book));
           }
         } else {
           // 没有远程URL，直接上传
-          _uploadBook(book);
+          unawaited(_uploadBook(book));
         }
         break;
       case 'refresh':
-        notifier.refreshBook(book);
+        unawaited(notifier.refreshBook(book));
         break;
       case 'login':
-        final bookSource = ref.read(bookInfoProvider).bookSource;
+        final bookSource = ref.read(bookInfoViewModelProvider).bookSource;
         Navigator.push(
           context,
           MaterialPageRoute(
@@ -817,7 +817,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         );
         break;
       case 'top':
-        notifier.topBook();
+        unawaited(notifier.topBook());
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('set_to_topped'.getString(context))));
@@ -829,24 +829,24 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         _setBookVariable(book);
         break;
       case 'copy_book_url':
-        Clipboard.setData(ClipboardData(text: book.bookUrl));
+        unawaited(Clipboard.setData(ClipboardData(text: book.bookUrl)));
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('book_url_copied'.getString(context))));
         break;
       case 'copy_toc_url':
-        Clipboard.setData(ClipboardData(text: book.tocUrl));
+        unawaited(Clipboard.setData(ClipboardData(text: book.tocUrl)));
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('toc_url_copied'.getString(context))));
         break;
       case 'can_update':
         book.canUpdate = !book.canUpdate;
-        if (ref.read(bookInfoProvider).inBookshelf) {
+        if (ref.read(bookInfoViewModelProvider).inBookshelf) {
           if (!book.canUpdate) {
             book.removeType([BookType.updateError]);
           }
-          notifier.saveBook(book);
+          unawaited(notifier.saveBook(book));
         }
         setState(() {});
         break;
@@ -854,7 +854,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         // 对应原项目 menu_split_long_chapter Line 253-260
         final newSplit = !book.getSplitLongChapter();
         book.setSplitLongChapter(newSplit);
-        notifier.loadBookInfo(book, canReName: false);
+        unawaited(notifier.loadBookInfo(book, canReName: false));
         if (!newSplit) {
           ScaffoldMessenger.of(
             context,
@@ -867,7 +867,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         setState(() {});
         break;
       case 'clear_cache':
-        notifier.clearCache();
+        unawaited(notifier.clearCache());
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('cache_cleared'.getString(context))));
@@ -887,7 +887,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   /// 上传书籍到WebDav（对应原项目 BookInfoActivity.upLoadBook）
   Future<void> _uploadBook(Book book) async {
     // 显示加载对话框
-    _showUploadingDialogImpl(context);
+    unawaited(_showUploadingDialogImpl(context));
 
     try {
       final bookWebDav = AppWebDav().defaultBookWebDav;
@@ -901,7 +901,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       }
       await bookWebDav.upload(book);
       book.lastCheckTime = DateTime.now().millisecondsSinceEpoch;
-      await ref.read(bookInfoProvider.notifier).saveBook(book);
+      await ref.read(bookInfoViewModelProvider.notifier).saveBook(book);
       if (!mounted) return;
       Navigator.of(context).pop(); // 关闭加载对话框
       ScaffoldMessenger.of(
@@ -959,13 +959,13 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   Future<void> _toggleBookshelf(Book book, bool inBookshelf) async {
     if (inBookshelf) {
       // 移出书架
-      _confirmDelete(book);
+      unawaited(_confirmDelete(book));
     } else if (book.isWebFile) {
       // WebFile 类型：弹出下载选择弹窗（对应原项目 if (book.isWebFile) { showWebFileDownloadAlert() }）
       _showWebFileDownloadAlert();
     } else {
       // 加入书架
-      await ref.read(bookInfoProvider.notifier).addToBookshelf();
+      await ref.read(bookInfoViewModelProvider.notifier).addToBookshelf();
       if (mounted) {
         ScaffoldMessenger.of(
           context,
@@ -992,7 +992,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     if (webFile.isSupported) {
       // 受支持文件：直接导入（对应原项目 importOrDownloadWebFile<Book>(webFile) { onClick?.invoke(it) }）
       await ref
-          .read(bookInfoProvider.notifier)
+          .read(bookInfoViewModelProvider.notifier)
           .importOrDownloadWebFile<Book>(
             webFile,
             success: (book) {
@@ -1002,19 +1002,19 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     } else if (webFile.isSupportDecompress) {
       // 压缩文件：先下载再解压选择（对应原项目 importOrDownloadWebFile<Uri>(webFile) { ... }）
       await ref
-          .read(bookInfoProvider.notifier)
+          .read(bookInfoViewModelProvider.notifier)
           .importOrDownloadWebFile<String>(
             webFile,
             success: (archivePath) async {
               // 获取压缩包内文件名列表（对应原项目 viewModel.getArchiveFilesName(uri) { fileNames -> ... }）
               final fileNames = await ref
-                  .read(bookInfoProvider.notifier)
+                  .read(bookInfoViewModelProvider.notifier)
                   .getArchiveFilesName(archivePath);
               if (!mounted) return;
               if (fileNames.length == 1) {
                 // 仅一个条目：直接导入（对应原项目 viewModel.importArchiveBook(uri, fileNames[0]) { onClick?.invoke(it) }）
                 await ref
-                    .read(bookInfoProvider.notifier)
+                    .read(bookInfoViewModelProvider.notifier)
                     .importArchiveBook(
                       archivePath,
                       fileNames[0],
@@ -1054,15 +1054,15 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       book.group = result;
 
       // 如果不在书架且 groupId > 0，自动加入书架（对应原项目 BookInfoActivity 分组选择后自动加入书架逻辑）
-      if (!ref.read(bookInfoProvider).inBookshelf && result > 0) {
-        await ref.read(bookInfoProvider.notifier).addToBookshelf();
+      if (!ref.read(bookInfoViewModelProvider).inBookshelf && result > 0) {
+        await ref.read(bookInfoViewModelProvider.notifier).addToBookshelf();
         if (!mounted) return;
         // 加入书架后再设置分组
         book.group = result;
-        await ref.read(bookInfoProvider.notifier).saveBook(book);
+        await ref.read(bookInfoViewModelProvider.notifier).saveBook(book);
         if (!mounted) return;
         // 重新加载分组名称
-        await ref.read(bookInfoProvider.notifier).loadGroup(result);
+        await ref.read(bookInfoViewModelProvider.notifier).loadGroup(result);
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,
@@ -1071,9 +1071,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         );
         setState(() {});
       } else {
-        await ref.read(bookInfoProvider.notifier).saveBook(book);
+        await ref.read(bookInfoViewModelProvider.notifier).saveBook(book);
         // 重新加载分组名称
-        await ref.read(bookInfoProvider.notifier).loadGroup(result);
+        await ref.read(bookInfoViewModelProvider.notifier).loadGroup(result);
         if (mounted) {
           setState(() {});
         }
@@ -1113,7 +1113,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   /// 3. 在书架时: 直接 openChapterList
   /// 4. 目录页返回结果 null（取消）且不在书架时: delBook 清理
   Future<void> _viewToc() async {
-    final state = ref.read(bookInfoProvider);
+    final state = ref.read(bookInfoViewModelProvider);
     final book = state.book;
     if (book == null) return;
 
@@ -1127,8 +1127,8 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
 
     // 2. 不在书架时先保存（对应原项目 if (!viewModel.inBookshelf) { saveBook + saveChapterList }）
     if (!state.inBookshelf) {
-      await ref.read(bookInfoProvider.notifier).saveBook(book);
-      await ref.read(bookInfoProvider.notifier).saveChapterList();
+      await ref.read(bookInfoViewModelProvider.notifier).saveBook(book);
+      await ref.read(bookInfoViewModelProvider.notifier).saveChapterList();
     }
 
     if (!mounted) return;
@@ -1145,9 +1145,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     if (result != null) {
       // 选择章节后跳转阅读
       await _openReaderAtChapter(result.index, result.chapterPos);
-    } else if (!ref.read(bookInfoProvider).inBookshelf) {
+    } else if (!ref.read(bookInfoViewModelProvider).inBookshelf) {
       // 取消选择且不在书架时，删除书籍清理（对应原项目 if (!viewModel.inBookshelf) { viewModel.delBook() }）
-      await ref.read(bookInfoProvider.notifier).deleteBook();
+      await ref.read(bookInfoViewModelProvider.notifier).deleteBook();
     }
   }
 
@@ -1158,7 +1158,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   /// - readBookResult 回调中调用 viewModel.upBook(intent) 刷新书籍, 并在 RESULT_OK 时
   ///   设置 inBookshelf = true (阅读后书籍已保存到书架)
   Future<void> _openReaderAtChapter(int chapterIndex, int chapterPos) async {
-    final state = ref.read(bookInfoProvider);
+    final state = ref.read(bookInfoViewModelProvider);
     final book = state.book;
     if (book == null) return;
 
@@ -1171,7 +1171,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
 
     // 如果在书架，保存进度（对应原项目 appDb.bookDao.update(book)）
     if (state.inBookshelf) {
-      await ref.read(bookInfoProvider.notifier).saveBook(book);
+      await ref.read(bookInfoViewModelProvider.notifier).saveBook(book);
     }
 
     if (mounted) {
@@ -1182,7 +1182,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       // 但书籍已在书架中, 导致状态不一致
       if (mounted) {
         await ref
-            .read(bookInfoProvider.notifier)
+            .read(bookInfoViewModelProvider.notifier)
             .upBook(name: book.name, author: book.author);
       }
     }
@@ -1195,7 +1195,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   /// - 否则直接 readBook(book)
   /// - readBook 内部: 不在书架时 addType(notShelf) + saveBook + saveChapterList
   void _openReader() async {
-    final state = ref.read(bookInfoProvider);
+    final state = ref.read(bookInfoViewModelProvider);
     final book = state.book;
     if (book == null) return;
 
@@ -1215,7 +1215,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       // 添加 notShelf 标记（对应原项目 Book.addType(BookType.notShelf)）
       book.addType([BookType.notShelf]);
       // 保存书籍和章节列表
-      await ref.read(bookInfoProvider.notifier).saveBook(book);
+      await ref.read(bookInfoViewModelProvider.notifier).saveBook(book);
       if (state.chapterList.isNotEmpty) {
         await appDb.bookChapterDao.insertChapter(
           chaptersList: state.chapterList,
@@ -1228,7 +1228,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       // 阅读返回后刷新书籍信息（对应原项目 readBookResult 回调中 viewModel.upBook(intent)）
       if (mounted) {
         await ref
-            .read(bookInfoProvider.notifier)
+            .read(bookInfoViewModelProvider.notifier)
             .upBook(name: book.name, author: book.author);
       }
     }
@@ -1240,7 +1240,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   /// 编辑页面返回 RESULT_OK 后调用 viewModel.upEditBook() 重新从数据库加载书籍数据，
   /// bookData.observe 触发 showBook() → showCover() 刷新封面。
   Future<void> _editBookInfo() async {
-    final book = ref.read(bookInfoProvider).book;
+    final book = ref.read(bookInfoViewModelProvider).book;
     if (book == null) return;
 
     // 跳转到编辑页面（对应原项目 Line 451-456）
@@ -1256,7 +1256,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     // 编辑返回后重新从数据库加载书籍数据（对应原项目 viewModel.upEditBook()）
     // 这会更新 state.book，触发 CoverImageView.didUpdateWidget → 重绘封面文字（本地书籍）
     if (result == true) {
-      await ref.read(bookInfoProvider.notifier).upEditBook();
+      await ref.read(bookInfoViewModelProvider.notifier).upEditBook();
       // 强制刷新封面图片缓存与模糊大背景（网络图片重新下载，功能增强）
       // 对应原项目 showCover 回调中同时加载 ivCover 和 bg_book
       if (mounted) {
@@ -1276,7 +1276,7 @@ class _SourceVariableCallback implements VariableDialogCallback {
 
   @override
   void setVariable(String key, String? variable) {
-    final source = ref.read(bookInfoProvider).bookSource;
+    final source = ref.read(bookInfoViewModelProvider).bookSource;
     source?.setVariable(variable);
   }
 }
@@ -1295,8 +1295,8 @@ class _BookVariableCallback implements VariableDialogCallback {
   void setVariable(String key, String? variable) {
     book.putCustomVariable(variable);
     // 对应原项目: if (viewModel.inBookshelf) { viewModel.saveBook(it) }
-    if (ref.read(bookInfoProvider).inBookshelf) {
-      ref.read(bookInfoProvider.notifier).saveBook(book);
+    if (ref.read(bookInfoViewModelProvider).inBookshelf) {
+      unawaited(ref.read(bookInfoViewModelProvider.notifier).saveBook(book));
     }
   }
 }

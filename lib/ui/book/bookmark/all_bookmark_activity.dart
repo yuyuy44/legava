@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,7 +27,7 @@ class AllBookmarkActivity extends ConsumerStatefulWidget {
 class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(allBookmarkProvider);
+    final state = ref.watch(allBookmarkViewModelProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -34,7 +35,7 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
         actions: [
           PopupMenuButton<String>(
             onSelected: (value) {
-              _pickDirectoryAndExport(value);
+              unawaited(_pickDirectoryAndExport(value));
             },
             itemBuilder: (context) => [
               PopupMenuItem(
@@ -60,7 +61,7 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () {
-                      ref.read(allBookmarkProvider.notifier).loadAllBookmarks();
+                      unawaited(ref.read(allBookmarkViewModelProvider.notifier).loadAllBookmarks());
                     },
                     child: Text('retry'.getString(context)),
                   ),
@@ -100,7 +101,7 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
 
     if (result != null && mounted) {
       try {
-        final notifier = ref.read(allBookmarkProvider.notifier);
+        final notifier = ref.read(allBookmarkViewModelProvider.notifier);
 
         if (format == 'json') {
           await notifier.exportBookmarkJson(result);
@@ -136,15 +137,15 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
         position: position,
         onJump: () {
           Navigator.of(context).pop();
-          _jumpToBookmark(bookmark);
+          unawaited(_jumpToBookmark(bookmark));
         },
         onDelete: () async {
           Navigator.of(context).pop();
-          await ref.read(allBookmarkProvider.notifier).deleteBookmark(bookmark);
+          await ref.read(allBookmarkViewModelProvider.notifier).deleteBookmark(bookmark);
         },
         onUpdate: (updatedBookmark) async {
           await ref
-              .read(allBookmarkProvider.notifier)
+              .read(allBookmarkViewModelProvider.notifier)
               .updateBookmark(updatedBookmark);
           if (!context.mounted) return;
           Navigator.of(context).pop();
@@ -218,6 +219,6 @@ class _AllBookmarkCallback implements BookmarkAdapterCallback {
 
   @override
   void onItemClick(Bookmark bookmark, int position) {
-    _state._showBookmarkDialog(bookmark, position);
+    unawaited(_state._showBookmarkDialog(bookmark, position));
   }
 }

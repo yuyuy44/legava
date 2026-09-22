@@ -8,7 +8,7 @@ void _showEmptyResultDialogImpl({
   required String message,
   required VoidCallback onConfirm,
 }) {
-  showDialog(
+  unawaited(showDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: Text('search_result_empty'.getString(context)),
@@ -27,7 +27,7 @@ void _showEmptyResultDialogImpl({
         ),
       ],
     ),
-  );
+  ));
 }
 
 /// 清空搜索历史对话框（对应原项目 clearAllHistory）
@@ -35,7 +35,7 @@ Future<void> _clearHistoryImpl({
   required BuildContext context,
   required _SearchScreenState state,
 }) async {
-  showDialog(
+  unawaited(showDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: Text('clear_history'.getString(context)),
@@ -68,5 +68,5 @@ Future<void> _clearHistoryImpl({
         ),
       ],
     ),
-  );
+  ));
 }

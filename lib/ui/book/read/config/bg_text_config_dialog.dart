@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -94,7 +95,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
     // 加载 assets/bg/ 目录下的背景图片文件名
     // 对应原项目 BgTextConfigDialog.kt Line 161-163:
     //   requireContext().assets.list("bg")?.let { adapter.setItems(it.toList()) }
-    _loadAssetBackgrounds();
+    unawaited(_loadAssetBackgrounds());
   }
 
   /// 加载 assets/bg/ 目录下的背景图片文件名
@@ -196,8 +197,8 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
 
   /// 通知配置变更并保存
   void _notifyConfigChanged([List<int>? upCodes]) {
-    ReadBookConfig.saveConfigList();
-    ReadBookConfig.upBg();
+    unawaited(ReadBookConfig.saveConfigList());
+    unawaited(ReadBookConfig.upBg());
     postEvent(EventBus.upConfig, upCodes ?? [1, 2]);
     setState(() {});
   }
@@ -1036,8 +1037,8 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       // 将导入的配置添加到列表并设为当前配置
       ReadBookConfig.configList.add(config);
       ReadBookConfig.styleSelect = ReadBookConfig.configList.length - 1;
-      ReadBookConfig.saveConfigList();
-      ReadBookConfig.upBg();
+      unawaited(ReadBookConfig.saveConfigList());
+      unawaited(ReadBookConfig.upBg());
       postEvent(EventBus.upConfig, [1, 2, 5]);
       if (!mounted) return;
       setState(() {
@@ -1230,34 +1231,36 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       );
       return;
     }
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(AppI18n.t('delete_config')),
-        content: Text(AppI18n.tFormat('confirm_delete_config', [_config.name])),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(AppI18n.t('cancel')),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              ReadBookConfig.configList.removeAt(widget.configIndex);
-              // 调整 styleSelect 索引
-              if (ReadBookConfig.styleSelect >= ReadBookConfig.configList.length) {
-                ReadBookConfig.styleSelect = ReadBookConfig.configList.length - 1;
-              }
-              ReadBookConfig.saveConfigList();
-              ReadBookConfig.upBg();
-              postEvent(EventBus.upConfig, [1, 2, 5]);
-              if (mounted) {
-                Navigator.pop(context); // 关闭 BgTextConfigDialog
-              }
-            },
-            child: Text(AppI18n.t('action_del')),
-          ),
-        ],
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(AppI18n.t('delete_config')),
+          content: Text(AppI18n.tFormat('confirm_delete_config', [_config.name])),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(AppI18n.t('cancel')),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                ReadBookConfig.configList.removeAt(widget.configIndex);
+                // 调整 styleSelect 索引
+                if (ReadBookConfig.styleSelect >= ReadBookConfig.configList.length) {
+                  ReadBookConfig.styleSelect = ReadBookConfig.configList.length - 1;
+                }
+                unawaited(ReadBookConfig.saveConfigList());
+                unawaited(ReadBookConfig.upBg());
+                postEvent(EventBus.upConfig, [1, 2, 5]);
+                if (mounted) {
+                  Navigator.pop(context); // 关闭 BgTextConfigDialog
+                }
+              },
+              child: Text(AppI18n.t('action_del')),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1304,7 +1307,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
     );
     Color selectedColor = currentColor;
 
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
@@ -1396,7 +1399,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
           ],
         ),
       ),
-    );
+    ));
   }
 
   /// 解析颜色字符串

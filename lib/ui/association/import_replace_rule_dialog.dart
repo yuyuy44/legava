@@ -9,6 +9,7 @@
 /// - 确认导入到数据库
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -51,12 +52,12 @@ class _ImportReplaceRuleDialogState
   void initState() {
     super.initState();
     // 获取 Notifier 实例
-    notifier = ref.read(importReplaceRuleProvider.notifier);
+    notifier = ref.read(importReplaceRuleViewModelProvider.notifier);
 
     // 自动触发导入
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.source.isNotEmpty) {
-        notifier.import(widget.source);
+        unawaited(notifier.import(widget.source));
       } else {
         Navigator.of(context).pop();
       }
@@ -140,7 +141,7 @@ class _ImportReplaceRuleDialogState
   void _handleMenuSelect(String value) {
     switch (value) {
       case 'new_group':
-        _showCustomGroupDialog();
+        unawaited(_showCustomGroupDialog());
         break;
       case 'keep_name':
         // 切换保持原名选项
@@ -242,7 +243,7 @@ class _ImportReplaceRuleDialogState
   Widget _buildContent() {
     return Consumer(
       builder: (context, ref, child) {
-        final state = ref.watch(importReplaceRuleProvider);
+        final state = ref.watch(importReplaceRuleViewModelProvider);
 
         // 加载中状态
         if (state.isLoading) {
@@ -347,7 +348,7 @@ class _ImportReplaceRuleDialogState
 
   /// 显示编辑对话框
   Future<void> _showEditDialog(int index) async {
-    final state = ref.read(importReplaceRuleProvider);
+    final state = ref.read(importReplaceRuleViewModelProvider);
     final item = state.rules[index];
 
     // 创建 TextEditingController
@@ -415,7 +416,7 @@ class _ImportReplaceRuleDialogState
   Widget _buildFooter() {
     return Consumer(
       builder: (context, ref, child) {
-        final state = ref.watch(importReplaceRuleProvider);
+        final state = ref.watch(importReplaceRuleViewModelProvider);
         final selectCount = state.rules.where((item) => item.isSelected).length;
         final totalCount = state.rules.length;
         final isSelectAll = selectCount == totalCount && totalCount > 0;

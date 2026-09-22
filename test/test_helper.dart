@@ -54,7 +54,7 @@ class FakeReadBookNotifier extends ReadBookNotifier {}
 ProviderContainer makeReadBookContainer() {
   return ProviderContainer(
     overrides: [
-      readBookProvider.overrideWith((ref) => FakeReadBookNotifier()),
+      readBookProvider.overrideWith(() => FakeReadBookNotifier()),
     ],
   );
 }

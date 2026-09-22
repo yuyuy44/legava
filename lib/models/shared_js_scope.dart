@@ -6,6 +6,7 @@
 /// - LRU 缓存管理（最多 16 个作用域）
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import '../utils/json_extensions.dart';
@@ -217,7 +218,7 @@ class SharedJsScope {
     if (_scopeMap.length >= maxCacheSize && _accessOrder.isNotEmpty) {
       final oldestKey = _accessOrder.removeAt(0);
       final oldestScope = _scopeMap.remove(oldestKey);
-      oldestScope?.dispose();
+      unawaited(oldestScope?.dispose());
     }
 
     _scopeMap[key] = scope;

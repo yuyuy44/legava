@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -69,7 +70,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
   @override
   void dispose() {
     // 对应原项目 onDismiss 中 ReadBookConfig.save()
-    ReadBookConfig.saveConfigList();
+    unawaited(ReadBookConfig.saveConfigList());
     postEvent(EventBus.upConfig, [2, 5]);
     super.dispose();
   }

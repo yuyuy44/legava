@@ -1,10 +1,14 @@
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/server.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'servers_view_model.g.dart';
 
 /// 服务器列表 Notifier - 对应原 Android 项目的 ServersViewModel
-class ServersViewModel extends StateNotifier<List<Server>> {
-  ServersViewModel() : super(const []);
+@Riverpod(keepAlive: true)
+class ServersViewModel extends _$ServersViewModel {
+  @override
+  List<Server> build() => const [];
 
   /// 加载服务器列表
   Future<void> loadServers() async {
@@ -29,7 +33,3 @@ class ServersViewModel extends StateNotifier<List<Server>> {
   }
 }
 
-/// Provider
-final serversProvider = StateNotifierProvider<ServersViewModel, List<Server>>(
-  (ref) => ServersViewModel(),
-);

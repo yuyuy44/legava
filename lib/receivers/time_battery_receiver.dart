@@ -28,11 +28,11 @@ class TimeBatteryReceiver {
 
     // 监听电量变化（对应原项目 ACTION_BATTERY_CHANGED）
     _batterySubscription = _battery.onBatteryStateChanged.listen((state) {
-      _updateBatteryLevel();
+      unawaited(_updateBatteryLevel());
     });
 
     // 立即获取一次当前电量
-    _updateBatteryLevel();
+    unawaited(_updateBatteryLevel());
   }
 
   /// 取消注册监听器
@@ -40,7 +40,7 @@ class TimeBatteryReceiver {
     _timeTimer?.cancel();
     _timeTimer = null;
 
-    _batterySubscription?.cancel();
+    unawaited(_batterySubscription?.cancel());
     _batterySubscription = null;
   }
 

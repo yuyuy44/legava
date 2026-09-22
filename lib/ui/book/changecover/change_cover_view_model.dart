@@ -1,12 +1,15 @@
 import 'dart:async';
-import 'package:flutter_riverpod/legacy.dart';
+
+import 'package:collection/collection.dart'; // firstOrNull
 import 'package:legava/constants/app_const.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/search_book.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/models/web_book/web_book.dart';
 import 'package:legava/utils/app_i18n.dart';
-import 'package:collection/collection.dart'; // firstOrNull
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'change_cover_view_model.g.dart';
 
 /// 封面更换状态
 class ChangeCoverState {
@@ -53,7 +56,8 @@ class ChangeCoverState {
 ///   - search(source): coverUrl 规则检查 -> searchBookAwait(shouldBreak={it>0}).firstOrNull()
 ///                     -> name/author 匹配 + coverUrl 非空 -> insert + searchSuccess
 ///   - threadCount = min(AppConfig.threadCount, MAX_THREAD)
-class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
+@Riverpod(keepAlive: true)
+class ChangeCoverViewModel extends _$ChangeCoverViewModel {
   final _searchBookDao = appDb.searchBookDao;
   final _bookSourceDao = appDb.bookSourceDao;
 
@@ -63,7 +67,8 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
   /// 实际搜索结果（不含默认封面，对应原项目 searchBooks: MutableList< SearchBook >）
   final List<SearchBook> _searchBooks = [];
 
-  ChangeCoverViewModel() : super(const ChangeCoverState());
+  @override
+  ChangeCoverState build() => const ChangeCoverState();
 
   /// 并发线程数（对应原项目 threadCount = min(AppConfig.threadCount, MAX_THREAD)）
   int get _threadCount => AppConfig.instance.threadCount.clamp(1, AppConst.maxThread);
@@ -256,9 +261,3 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
   /// 获取默认封面项（对应原项目 defaultCover）
   SearchBook getDefaultCover() => _defaultCover;
 }
-
-/// ChangeCover ViewModel Provider
-final changeCoverViewModelProvider =
-    StateNotifierProvider<ChangeCoverViewModel, ChangeCoverState>(
-  (ref) => ChangeCoverViewModel(),
-);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -49,7 +50,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
     super.initState();
     // 初始化 WebDAV
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _initData();
+      unawaited(_initData());
     });
   }
 
@@ -67,7 +68,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
       _upPath();
       // 对应原项目 initView 中 showHelp("webDavBookHelp")
       if (!LocalConfig.webDavBookHelpVersionIsLast) {
-        _showHelp('webDavBookHelp');
+        unawaited(_showHelp('webDavBookHelp'));
       }
     } catch (e) {
       if (!mounted) return;
@@ -89,7 +90,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
     _buildPath();
 
     // 加载远程书籍列表
-    ref
+    unawaited(ref
         .read(remoteBookProvider.notifier)
         .loadRemoteBookList(_dirList.isNotEmpty ? _dirList.last.path : null)
         .then((_) {
@@ -98,7 +99,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
               _isLoading = false;
             });
           }
-        });
+        }));
   }
 
   /// 构建路径字符串（对应原项目 Line 173-180）
@@ -278,18 +279,18 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
         _upPath();
         break;
       case 'server_config':
-        _showServersDialog();
+        unawaited(_showServersDialog());
         break;
       case 'help':
         // 对应原项目 menu_help -> showHelp("webDavBookHelp")
-        _showHelp('webDavBookHelp');
+        unawaited(_showHelp('webDavBookHelp'));
         break;
       case 'log':
         // 对应原项目 menu_log -> showDialogFragment<AppLogDialog>()
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (context) => const AppLogDialog(),
-        );
+        ));
         break;
     }
   }
@@ -302,14 +303,14 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
       );
       if (!mounted) return;
       final helpTitle = 'help'.getString(context);
-      showDialog(
+      unawaited(showDialog(
         context: context,
         builder: (context) => TextDialog(
           title: helpTitle,
           content: mdText,
           mode: TextDialogMode.md,
         ),
-      );
+      ));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -387,7 +388,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
       _openDir(book);
     } else if (book.isOnBookShelf) {
       // 已在书架，开始阅读（对应原项目 startRead Line 227-245）
-      _startRead(book);
+      unawaited(_startRead(book));
     } else {
       // 切换选择状态
       ref.read(remoteBookProvider.notifier).toggleSelection(book);
@@ -476,7 +477,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
 
     // 对话框关闭后重新初始化
     if (mounted) {
-      _initData();
+      unawaited(_initData());
     }
   }
 
@@ -546,7 +547,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
 
   /// 显示远程书籍下载提示（对应原项目 showRemoteBookDownloadAlert Line 210-225）
   void _showRemoteBookDownloadAlert(RemoteBook remoteBook) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('draw'.getString(dialogContext)),
@@ -564,13 +565,13 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
                 remoteBook,
               });
               // 下载完成后递归调用 startRead
-              _startRead(remoteBook);
+              unawaited(_startRead(remoteBook));
             },
             child: Text('confirm'.getString(dialogContext)),
           ),
         ],
       ),
-    );
+    ));
   }
 
   /// 处理压缩文件点击（对应原项目 onArchiveFileClick）

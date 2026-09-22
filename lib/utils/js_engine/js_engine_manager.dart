@@ -15,6 +15,7 @@
 /// ```
 library;
 
+import 'dart:async';
 import 'package:quickjs_engine/extensions/xhr.dart'; // enableXhr
 import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
 import '../../helpers/js_bridge.dart';
@@ -142,7 +143,7 @@ class JsEngineManager {
       // TODO: 若将来 dispose 内加入必须执行完的异步清理（如 flush 缓存、
       // 写回磁盘），需改为 await，本方法随之改为 async 并调整调用方。
       // ignore: unawaited_futures
-      manager.dispose();
+      unawaited(manager.dispose());
     }
   }
 }

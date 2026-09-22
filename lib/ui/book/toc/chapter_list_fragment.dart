@@ -1,15 +1,13 @@
-import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
-import 'package:legava/constants/event_bus.dart' as event_bus;
+import 'package:legava/constants/event_bus.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/color_utils.dart';
-import 'package:legava/utils/event_bus_extensions.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'chapter_list_adapter.dart';
 import 'toc_activity_result.dart';
@@ -47,7 +45,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
   bool _hasScrolledToCurrent = false;
 
   // SAVE_CONTENT event subscription (corresponds to ChapterListFragment.observeLiveBus)
-  StreamSubscription? _saveContentSub;
+  void Function()? _saveContentSub;
 
   /// 过渡动画时长上限（ms）
   /// 定位到指定章节（瞬时，无动画）
@@ -75,7 +73,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
   /// 按序号定位到章节的公共前置检查
   int? _resolveIndex(int index) {
     if (!_scrollController.hasClients) return null;
-    final count = ref.read(tocViewModelProvider).chapterList.length;
+    final count = ref.read(tocProvider).chapterList.length;
     if (count == 0) return null;
     return index.clamp(0, count - 1);
   }
@@ -89,7 +87,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
   ///
   /// 用 alignment = 1.0 让最后一项的底部与视口底部对齐，确保完整露出。
   void _scrollToBottom() {
-    final count = ref.read(tocViewModelProvider).chapterList.length;
+    final count = ref.read(tocProvider).chapterList.length;
     if (count == 0) return;
     _jumpToIndex(count - 1, alignment: 1.0);
   }
@@ -103,28 +101,28 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
 
     // Listen to SAVE_CONTENT event (corresponds to ChapterListFragment.observeLiveBus L101-118)
     // When chapter content is saved, update ViewModel.cacheFileNames
-    _saveContentSub = eventBus.listen(event_bus.EventBus.saveContent, (data) {
+    _saveContentSub = observeEvent(EventBus.saveContent, (data) {
       if (data is! Map) return;
       final eventBook = data['book'];
       final chapter = data['chapter'];
       if (eventBook is! Book || chapter is! BookChapter) return;
 
       // Check if it's the current book
-      final currentBook = ref.read(tocViewModelProvider).book;
+      final currentBook = ref.read(tocProvider).book;
       if (currentBook == null || eventBook.bookUrl != currentBook.bookUrl) {
         return;
       }
 
       // Add cache file name (corresponds to adapter.cacheFileNames.add)
       ref
-          .read(tocViewModelProvider.notifier)
+          .read(tocProvider.notifier)
           .addCacheFileName(chapter.getFileName());
     });
   }
 
   @override
   void dispose() {
-    _saveContentSub?.cancel();
+    _saveContentSub?.call();
     _listController.dispose(); // ListController 继承 ChangeNotifier，需释放
     _scrollController.dispose();
     super.dispose();
@@ -133,7 +131,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
   // Scroll to current chapter (corresponds to onListChanged L136-150)
   void _scrollToCurrentChapter() {
     if (_hasScrolledToCurrent) return;
-    final tocState = ref.read(tocViewModelProvider);
+    final tocState = ref.read(tocProvider);
     final index = tocState.currentChapterIndex;
     if (index != null &&
         index < tocState.chapterList.length &&
@@ -160,7 +158,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
 
   @override
   Widget build(BuildContext context) {
-    final tocState = ref.watch(tocViewModelProvider);
+    final tocState = ref.watch(tocProvider);
     final chapters = tocState.chapterList;
     final book = tocState.book;
     final isLocalBook = book?.isLocal ?? false;

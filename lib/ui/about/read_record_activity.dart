@@ -8,6 +8,7 @@
 /// - 支持单条删除记录（对应原项目滑动删除）
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:go_router/go_router.dart';
@@ -40,7 +41,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
   @override
   void initState() {
     super.initState();
-    _loadRecords();
+    unawaited(_loadRecords());
   }
 
   @override
@@ -126,7 +127,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                       onTap: () {
                         _searchController.clear();
                         _searchKeyword = '';
-                        _loadRecords();
+                        unawaited(_loadRecords());
                       },
                       child: const Icon(Icons.clear, size: 16),
                     )
@@ -155,7 +156,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
             // 对应原项目 onQueryTextChange: 从数据库重新查询（对应原项目 initData(newText)）
             onChanged: (value) {
               _searchKeyword = value;
-              _loadRecords();
+              unawaited(_loadRecords());
             },
             // 对应原项目 onQueryTextSubmit: 清除焦点
             onSubmitted: (value) {
@@ -171,11 +172,11 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
             tooltip: 'sort'.getString(context),
             onSelected: (value) {
               // 对应原项目 sortMode = value + LocalConfig.putInt("readRecordSort", value)
-              LocalConfig.prefs.setInt('readRecordSort', value);
+              unawaited(LocalConfig.prefs.setInt('readRecordSort', value));
               setState(() {
                 _sortMode = value;
               });
-              _loadRecords();
+              unawaited(_loadRecords());
             },
             itemBuilder: (context) => [
               // 对应原项目 menu_group_sort: checkableBehavior="single"

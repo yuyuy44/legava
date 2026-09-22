@@ -5,8 +5,9 @@
 /// - 禁用/删除书源
 library;
 
-import 'package:flutter_riverpod/legacy.dart';
-import '../../helpers/source/source_help.dart'; // SourceHelp
+import '../../helpers/source/source_help.dart'; // SourceHelp
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'open_url_confirm_view_model.g.dart';
 
 /// URL 确认对话框状态
 class OpenUrlConfirmState {
@@ -51,8 +52,10 @@ class OpenUrlConfirmState {
 }
 
 /// URL 确认对话框 Notifier
-class OpenUrlConfirmViewModel extends StateNotifier<OpenUrlConfirmState> {
-  OpenUrlConfirmViewModel() : super(const OpenUrlConfirmState());
+@Riverpod(keepAlive: true)
+class OpenUrlConfirmViewModel extends _$OpenUrlConfirmViewModel {
+  @override
+  OpenUrlConfirmState build() => const OpenUrlConfirmState();
 
   /// 初始化数据
   void initData({
@@ -100,8 +103,4 @@ class OpenUrlConfirmViewModel extends StateNotifier<OpenUrlConfirmState> {
   }
 }
 
-/// Provider
-final openUrlConfirmProvider =
-    StateNotifierProvider<OpenUrlConfirmViewModel, OpenUrlConfirmState>(
-      (ref) => OpenUrlConfirmViewModel(),
-    );
+

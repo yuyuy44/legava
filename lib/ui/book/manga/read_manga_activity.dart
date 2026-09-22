@@ -11,9 +11,7 @@ import 'package:screen_brightness/screen_brightness.dart'; // ScreenBrightness
 import 'package:legava/data/entities/book.dart'; // Book
 import 'package:legava/data/entities/book_progress.dart'; // BookProgress
 import 'package:legava/models/read_manga.dart'; // ReadMangaNotifier, readMangaProvider
-import 'package:legava/constants/event_bus.dart'
-    as event_bus; // EventBus
-import 'package:legava/utils/event_bus_extensions.dart'; // eventBus
+import 'package:legava/constants/event_bus.dart'; // EventBus, observeEvent
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/constants/book_type.dart'; // BookType
 import 'package:legava/helpers/book/book_extensions.dart'; // isImage, removeType
@@ -156,7 +154,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
 
     // 初始化（对应原项目 onPostCreate Line 248-252）
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _initData();
+      unawaited(_initData());
     });
 
     // 注册事件监听（对应原项目 ReadManga.register(this) Line 158）
@@ -226,13 +224,13 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
           await NetworkUtils.isAvailable() &&
           !_justInitData &&
           ref.read(readMangaProvider).inBookshelf) {
-        ref
+        unawaited(ref
             .read(readMangaProvider.notifier)
             .syncProgress(
               newProgressAction: (progress) {
                 if (mounted) sureNewProgress(progress);
               },
-            );
+            ));
       }
     };
     // 恢复自动翻页（对应原项目 Line 355-357）
@@ -252,23 +250,23 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
 
     // 保存进度并同步（对应原项目 Line 365-374）
     if (state.inBookshelf) {
-      notifier.saveProgress();
+      unawaited(notifier.saveProgress());
       if (!kDebugMode) {
         if (AppConfig.instance.syncBookProgressPlus) {
-          notifier.syncProgress();
+          unawaited(notifier.syncProgress());
         } else {
-          notifier.uploadProgress();
+          unawaited(notifier.uploadProgress());
         }
       }
     }
 
     // 自动备份（对应原项目 Line 375-377）
     if (!kDebugMode) {
-      Backup.autoBack();
+      unawaited(Backup.autoBack());
     }
 
     // 取消预下载任务（对应原项目 Line 378）
-    notifier.cancelPreDownloadTask();
+    unawaited(notifier.cancelPreDownloadTask());
 
     // 取消网络监听（对应原项目 Line 379）
     _networkChangedListener.unRegister();
@@ -323,31 +321,31 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   /// 注册事件监听器（对应原项目 Callback 接口）
   void _registerEventListeners() {
     // 监听 showLoading 事件（对应原项目 mCallback?.showLoading() Line 418-422）
-    final showLoadingUnsubscribe = eventBus.listen(
-      event_bus.EventBus.showLoading,
+    final showLoadingUnsubscribe = observeEvent(
+      EventBus.showLoading,
       (_) {
         _showLoading();
       },
     );
-    _unsubscribers.add(() => showLoadingUnsubscribe.cancel());
+    _unsubscribers.add(showLoadingUnsubscribe);
 
     // 监听 upContent 事件（对应原项目 mCallback?.upContent() Line 254-290）
-    final upContentUnsubscribe = eventBus.listen(event_bus.EventBus.upContent, (
+    final upContentUnsubscribe = observeEvent(EventBus.upContent, (
       _,
     ) {
       _upContent();
     });
-    _unsubscribers.add(() => upContentUnsubscribe.cancel());
+    _unsubscribers.add(upContentUnsubscribe);
 
     // 监听底部配置更新事件（对应原项目 observeLiveBus Line 182-188）
-    final upMangaConfigUnsubscribe = eventBus.listen(
-      event_bus.EventBus.upMangaConfig,
+    final upMangaConfigUnsubscribe = observeEvent(
+      EventBus.upMangaConfig,
       (_) {
         _loadMangaFooterConfig();
         if (mounted) setState(() {});
       },
     );
-    _unsubscribers.add(() => upMangaConfigUnsubscribe.cancel());
+    _unsubscribers.add(upMangaConfigUnsubscribe);
   }
 
   /// 滚动监听（对应原项目 setPreScrollListener Line 208-226）
@@ -385,7 +383,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     // 检查是否滚动到底部，触发加载更多（对应原项目 loadMoreView）
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 200) {
-      _loadMoreIfNeeded();
+      unawaited(_loadMoreIfNeeded());
     }
   }
 
@@ -416,9 +414,9 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     final state = ref.watch(readMangaProvider);
 
     // 全屏沉浸式（对应原项目 upSystemUiVisibility）
-    SystemChrome.setEnabledSystemUIMode(
+    unawaited(SystemChrome.setEnabledSystemUIMode(
       _isMenuVisible ? SystemUiMode.edgeToEdge : SystemUiMode.immersiveSticky,
-    );
+    ));
 
     // 使用 PopScope 拦截返回键（对应原项目 onBackPressedDispatcher / finish() Line 781-802）
     return PopScope(
@@ -543,7 +541,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
           const SizedBox(height: 16),
           ElevatedButton(
             onPressed: () {
-              _initData();
+              unawaited(_initData());
             },
             // 对齐原项目 activity_manga.xml:91 tv_retry 文案
             child: Text('reload'.getString(context)),
@@ -807,7 +805,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
       onTap: _isLoadingMore
           ? null
           : () {
-              _loadMoreIfNeeded();
+              unawaited(_loadMoreIfNeeded());
             },
       child: Container(
         height: 96,
@@ -1023,7 +1021,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                           tooltip: 'change_origin'.getString(context),
                           onPressed: () {
                             _toggleMenu();
-                            _changeSource();
+                            unawaited(_changeSource());
                           },
                         ),
                         // 刷新按钮（对应原项目 R.id.menu_refresh, showAsAction=always）
@@ -1032,7 +1030,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                           tooltip: 'refresh'.getString(context),
                           onPressed: () {
                             _toggleMenu();
-                            _refreshContent();
+                            unawaited(_refreshContent());
                           },
                         ),
                         // 目录按钮（对应原项目 R.id.menu_catalog, showAsAction=always）
@@ -1364,7 +1362,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                               style: const TextStyle(fontSize: 12),
                               onTap: () {
                                 _toggleMenu();
-                                _changeSource();
+                                unawaited(_changeSource());
                               },
                             ),
                           ],
@@ -1512,9 +1510,9 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     });
     // 对应原项目 upSystemUiVisibility
     if (_isMenuVisible) {
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     } else {
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     }
   }
 
@@ -1586,7 +1584,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     // 如果当前在第一页，加载上一章（对应原项目 ReadManga.moveToPrevChapter）
     if (state.durChapterPos <= 0) {
       if (state.hasPrevChapter) {
-        _prevChapter();
+        unawaited(_prevChapter());
       }
       return;
     }
@@ -1622,7 +1620,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     // 如果当前在最后一页，加载下一章（对应原项目 ReadManga.moveToNextChapter）
     if (state.durChapterPos >= pages.length - 1) {
       if (state.hasNextChapter) {
-        _nextChapter();
+        unawaited(_nextChapter());
       }
       return;
     }
@@ -1819,9 +1817,9 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     });
     AppConfig.instance.hideMangaTitle = _hideMangaTitle;
     // 重新加载内容以应用标题隐藏
-    ref
+    unawaited(ref
         .read(readMangaProvider.notifier)
-        .loadContent(ref.read(readMangaProvider).durChapterIndex);
+        .loadContent(ref.read(readMangaProvider).durChapterIndex));
   }
 
   /// 切换电子墨水模式（对应原项目 menu_epaper_manga Line 579-586）
@@ -1859,16 +1857,16 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     final book = ref.read(readMangaProvider).book;
     if (book == null) return;
 
-    Navigator.push<TocActivityResult>(
+    unawaited(Navigator.push<TocActivityResult>(
       context,
       MaterialPageRoute(builder: (_) => TocScreen(bookUrl: book.bookUrl)),
     ).then((result) {
       if (result != null && mounted) {
         // 跳转到选中的章节（对应原项目 ReadManga.moveToChapter）
         final notifier = ref.read(readMangaProvider.notifier);
-        notifier.jumpToChapter(result.index);
+        unawaited(notifier.jumpToChapter(result.index));
       }
-    });
+    }));
   }
 
   /// 显示漫画设置对话框（对应原项目 Line 45-47, 540-543）

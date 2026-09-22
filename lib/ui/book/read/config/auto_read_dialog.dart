@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -246,16 +247,16 @@ class _AutoReadDialogState extends ConsumerState<AutoReadDialog> {
   /// 原项目逻辑：ReadAloud.upTtsSpeechRate(context)
   /// 如果正在朗读则暂停再恢复
   void _upTtsSpeechRate() {
-    ref.read(readAloudProvider.notifier).upTtsSpeechRate();
+    unawaited(ref.read(readAloudProvider.notifier).upTtsSpeechRate());
   }
 
   /// 打开翻页动画配置（对应原项目 llSetting -> showPageAnimConfig）
   void _openReadStyleDialog() {
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => const ReadStyleDialog(),
-    );
+    ));
   }
 }

@@ -7,6 +7,7 @@ import 'package:legava/ui/book/search/book_search_activity.dart';
 import 'package:legava/ui/association/add_to_bookshelf_dialog.dart';
 import 'package:legava/ui/rss/read/read_rss_activity.dart';
 
+import 'dart:async';
 /// RSS JS 扩展类
 class RssJsExtensions {
   final ReadRssActivity activity;
@@ -39,10 +40,10 @@ class RssJsExtensions {
     // 显示添加到书架对话框
     final context = (activity as dynamic).context;
     if (context != null && context is BuildContext) {
-      showDialog(
+      unawaited(showDialog(
         context: context,
         builder: (context) => AddToBookshelfDialog(bookUrl: bookUrl),
-      );
+      ));
     }
   }
 }

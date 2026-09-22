@@ -82,7 +82,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
 
   @override
   void dispose() {
-    _ttsSubscription?.cancel();
+    unawaited(_ttsSubscription?.cancel());
     super.dispose();
   }
 
@@ -102,11 +102,11 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
     if ((httpTTS.loginUrl?.isNotEmpty ?? false) &&
         (httpTTS.getLoginInfo()?.isEmpty ?? true)) {
       if (mounted) {
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (context) =>
               SourceLoginDialog(sourceKey: id, sourceType: 'httpTTS'),
-        );
+        ));
       }
     }
   }
@@ -172,7 +172,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
       offset.dy + size.height + 1,
     );
 
-    showMenu<String>(
+    unawaited(showMenu<String>(
       context: context,
       position: position,
       items: [
@@ -197,26 +197,26 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
     ).then((value) {
       if (value == null || !mounted) return;
       _onMenuItemClick(value);
-    });
+    }));
   }
 
   /// 菜单项点击处理
   void _onMenuItemClick(String itemId) {
     switch (itemId) {
       case 'add':
-        _showHttpTtsEditDialog();
+        unawaited(_showHttpTtsEditDialog());
         break;
       case 'default':
-        _importDefault();
+        unawaited(_importDefault());
         break;
       case 'import_local':
-        _importLocal();
+        unawaited(_importLocal());
         break;
       case 'import_online':
         _importOnline();
         break;
       case 'export':
-        _exportAll();
+        unawaited(_exportAll());
         break;
     }
   }
@@ -256,19 +256,19 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
         final jsonList = jsonDecode(trimmed) as List<dynamic>;
         final source = jsonEncode(jsonList);
         if (mounted) {
-          showDialog(
+          unawaited(showDialog(
             context: context,
             builder: (context) => ImportHttpTtsDialog(source: source),
-          );
+          ));
         }
       } else if (trimmed.startsWith('{')) {
         final jsonMap = jsonDecode(trimmed) as Map<String, dynamic>;
         final source = jsonEncode([jsonMap]);
         if (mounted) {
-          showDialog(
+          unawaited(showDialog(
             context: context,
             builder: (context) => ImportHttpTtsDialog(source: source),
-          );
+          ));
         }
       } else {
         if (mounted) {
@@ -292,7 +292,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
     final prefs = AppConfig.instance.prefs;
     final cachedUrls = prefs.getStringList(_ttsUrlKey) ?? <String>[];
 
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('import_on_line'.getString(context)),
@@ -327,7 +327,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
                     icon: const Icon(Icons.close, size: 16),
                     onPressed: () {
                       cachedUrls.remove(url);
-                      prefs.setStringList(_ttsUrlKey, cachedUrls);
+                      unawaited(prefs.setStringList(_ttsUrlKey, cachedUrls));
                       Navigator.of(dialogContext).pop();
                       _importOnline();
                     },
@@ -352,13 +352,13 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
               if (url.isNotEmpty && Uri.tryParse(url)?.hasScheme == true) {
                 if (!cachedUrls.contains(url)) {
                   cachedUrls.insert(0, url);
-                  prefs.setStringList(_ttsUrlKey, cachedUrls);
+                  unawaited(prefs.setStringList(_ttsUrlKey, cachedUrls));
                 }
                 if (mounted) {
-                  showDialog(
+                  unawaited(showDialog(
                     context: context,
                     builder: (context) => ImportHttpTtsDialog(source: url),
-                  );
+                  ));
                 }
               }
             },
@@ -366,7 +366,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
           ),
         ],
       ),
-    );
+    ));
   }
 
   /// 导出全部
@@ -394,7 +394,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
   /// 确认选择（对应原项目 tvOk: AppConfig.ttsEngine = ttsEngine）
   void _onConfirm() {
     AppConfig.instance.ttsEngine = _selectedTtsId ?? 'system';
-    ref.read(readAloudProvider.notifier).upReadAloudClass();
+    unawaited(ref.read(readAloudProvider.notifier).upReadAloudClass());
     Navigator.of(context).pop(_selectedTtsId);
   }
 

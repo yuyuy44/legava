@@ -44,7 +44,7 @@ class BookSourceDebugWebSocket {
           // 解析 JSON 消息（对应原项目 Line 49-73）
           if (!_isJson(message)) {
             webSocket.add(AppI18n.t('data_must_be_json'));
-            webSocket.close(1000, AppI18n.t('debug_end'));
+            unawaited(webSocket.close(1000, AppI18n.t('debug_end')));
             return;
           }
 
@@ -54,7 +54,7 @@ class BookSourceDebugWebSocket {
 
           if (tag == null || tag.isEmpty || key == null || key.isEmpty) {
             webSocket.add(AppI18n.t('cannot_empty'));
-            webSocket.close(1000, AppI18n.t('debug_end'));
+            unawaited(webSocket.close(1000, AppI18n.t('debug_end')));
             return;
           }
 
@@ -66,11 +66,11 @@ class BookSourceDebugWebSocket {
             await Debug.startDebugBook(bookSource, key);
           } else {
             webSocket.add(AppI18n.tFormat('source_not_exists_arg', [tag]));
-            webSocket.close(1000, AppI18n.t('debug_end'));
+            unawaited(webSocket.close(1000, AppI18n.t('debug_end')));
           }
         } catch (e) {
           webSocket.add(AppI18n.tFormat('debug_error', [e]));
-          webSocket.close(1000, AppI18n.t('debug_end'));
+          unawaited(webSocket.close(1000, AppI18n.t('debug_end')));
         }
       },
       onDone: () {
@@ -120,7 +120,7 @@ class _DebugCallback implements Callback {
         // 调试结束时关闭连接（对应原项目 Line 92-95）
         if (state == -1 || state == 1000) {
           Debug.cancelDebug(destroy: true);
-          webSocket.close(1000, AppI18n.t('debug_end'));
+          unawaited(webSocket.close(1000, AppI18n.t('debug_end')));
         }
       }
     } catch (e) {

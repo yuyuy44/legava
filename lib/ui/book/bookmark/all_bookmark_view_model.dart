@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/bookmark.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:intl/intl.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'all_bookmark_view_model.g.dart';
 
 /// 所有书签状态
 class AllBookmarkState {
@@ -34,12 +35,24 @@ class AllBookmarkState {
 }
 
 /// 所有书签 Notifier（对应原项目 AllBookmarkViewModel）
-class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
+@Riverpod(keepAlive: true)
+class AllBookmarkViewModel extends _$AllBookmarkViewModel {
   final _bookmarkDao = appDb.bookmarkDao;
   StreamSubscription<List<Bookmark>>? _bookmarkSubscription;
 
-  AllBookmarkViewModel() : super(const AllBookmarkState()) {
-    _observeBookmarks();
+  @override
+  AllBookmarkState build() {
+    // 初始化逻辑原本在构造函数里；Notifier 在 build() 期间不允许读写 state，
+    // 因此延迟到下一个 microtask 执行（时序上仍在首帧之前）
+    unawaited(Future.microtask(() {
+      _observeBookmarks();
+    }));
+
+    ref.onDispose(() {
+      unawaited(_bookmarkSubscription?.cancel());
+    });
+    return const AllBookmarkState();
+
   }
 
   /// 通过 Flow 实时监听书签数据变化（对应原项目使用 LiveData 观察数据）
@@ -56,11 +69,6 @@ class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
     );
   }
 
-  @override
-  void dispose() {
-    _bookmarkSubscription?.cancel();
-    super.dispose();
-  }
 
   /// 加载所有书签（手动刷新用）
   Future<void> loadAllBookmarks() async {
@@ -173,8 +181,4 @@ class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
   }
 }
 
-/// Provider
-final allBookmarkProvider =
-    StateNotifierProvider<AllBookmarkViewModel, AllBookmarkState>(
-      (ref) => AllBookmarkViewModel(),
-    );
+

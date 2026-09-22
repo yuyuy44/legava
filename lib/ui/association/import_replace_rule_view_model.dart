@@ -7,12 +7,13 @@
 /// - 导入到数据库
 library;
 
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/replace_rule.dart';
 import '../../utils/json_utils.dart';
-import 'association_import_helper.dart';
+import 'association_import_helper.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'import_replace_rule_view_model.g.dart';
 
 /// 替换规则项（包含选择状态）
 class ReplaceRuleAdapter {
@@ -69,8 +70,10 @@ class ImportReplaceRuleState {
 }
 
 /// 导入替换规则 Notifier
-class ImportReplaceRuleViewModel extends StateNotifier<ImportReplaceRuleState> {
-  ImportReplaceRuleViewModel() : super(const ImportReplaceRuleState());
+@Riverpod(keepAlive: true)
+class ImportReplaceRuleViewModel extends _$ImportReplaceRuleViewModel {
+  @override
+  ImportReplaceRuleState build() => const ImportReplaceRuleState();
 
   String? groupName;
   bool isAddGroup = false;
@@ -274,10 +277,4 @@ class ImportReplaceRuleViewModel extends StateNotifier<ImportReplaceRuleState> {
   }
 }
 
-/// ImportReplaceRule Provider
-final importReplaceRuleProvider =
-    StateNotifierProvider<ImportReplaceRuleViewModel, ImportReplaceRuleState>((
-      ref,
-    ) {
-      return ImportReplaceRuleViewModel();
-    });
+

@@ -123,7 +123,7 @@ class CrashHandler {
     }
 
     // 处理异常
-    _handleException(exception, stackTrace);
+    unawaited(_handleException(exception, stackTrace));
 
     // 调用原始错误处理器
     if (_originalFlutterErrorHandler != null) {
@@ -141,7 +141,7 @@ class CrashHandler {
     }
 
     // 处理异常
-    _handleException(error, stackTrace);
+    unawaited(_handleException(error, stackTrace));
 
     // 调用原始错误处理器
     if (_originalPlatformErrorHandler != null) {

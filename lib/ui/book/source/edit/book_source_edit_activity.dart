@@ -1,6 +1,7 @@
 /// 书源编辑界面 - 对应原 Android 项目的 BookSourceEditActivity.kt
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -71,9 +72,9 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
 
     // 初始化数据（对应原项目 onActivityCreated 中的 viewModel.initData）
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
+      unawaited(ref
           .read(bookSourceEditViewModelProvider.notifier)
-          .initData(widget.bookSourceUrl);
+          .initData(widget.bookSourceUrl));
     });
   }
 
@@ -94,7 +95,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
       canPop: !state.hasChanges,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) {
-          _showExitConfirmDialog();
+          unawaited(_showExitConfirmDialog());
         }
       },
       child: Scaffold(
@@ -531,7 +532,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
 
       // 设置源变量（对应原项目 menu_set_source_variable）
       case 'setVariable':
-        _setSourceVariable(notifier);
+        unawaited(_setSourceVariable(notifier));
 
       // 二维码分享（对应原项目 menu_share_qr）
       case 'shareQr':
@@ -553,7 +554,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
       final source = notifier.buildCurrentSource();
       final jsonMap = source.toJson();
       final jsonString = const JsonEncoder.withIndent('  ').convert(jsonMap);
-      Clipboard.setData(ClipboardData(text: jsonString));
+      unawaited(Clipboard.setData(ClipboardData(text: jsonString)));
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('book_source_copied_to_clipboard'.getString(context)),
@@ -572,14 +573,14 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     try {
       final source = notifier.buildCurrentSource();
       final jsonString = jsonEncode(source.toJson());
-      SharePlus.instance.share(
+      unawaited(SharePlus.instance.share(
         ShareParams(
           text: jsonString,
           subject: AppI18n.tFormat('share_book_source_arg', [
             source.bookSourceName,
           ]),
         ),
-      );
+      ));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -600,7 +601,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     final variable = source.getVariable();
 
     if (!mounted) return;
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => VariableDialog(
         title: AppI18n.t('set_source_variable'),
@@ -609,7 +610,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
         comment: comment,
         callback: this,
       ),
-    );
+    ));
   }
 
   /// 显示帮助（对应原项目 menu_help -> showHelp("ruleHelp")）
@@ -617,25 +618,25 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
   /// [helpName] 帮助文件名称：ruleHelp、jsHelp、regexHelp
   void _showHelp([String helpName = 'ruleHelp']) {
     try {
-      rootBundle
+      unawaited(rootBundle
           .loadString('assets/web/help/md/$helpName.md')
           .then((mdText) {
             if (!mounted) return;
-            showDialog(
+            unawaited(showDialog(
               context: context,
               builder: (context) => TextDialog(
                 title: 'help'.getString(context),
                 content: mdText,
                 mode: TextDialogMode.md,
               ),
-            );
+            ));
           })
           .catchError((e) {
             if (!mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))),
             );
-          });
+          }));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -655,19 +656,21 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
         );
         return;
       }
-      showDialog(
-        context: context,
-        builder: (context) => SimpleDialog(
-          title: Text('insert_group'.getString(context)),
-          children: groups.map((group) {
-            return SimpleDialogOption(
-              child: Text(group),
-              onPressed: () {
-                Navigator.pop(context);
-                sendText(group);
-              },
-            );
-          }).toList(),
+      unawaited(
+        showDialog(
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: Text('insert_group'.getString(context)),
+            children: groups.map((group) {
+              return SimpleDialogOption(
+                child: Text(group),
+                onPressed: () {
+                  Navigator.pop(context);
+                  sendText(group);
+                },
+              );
+            }).toList(),
+          ),
         ),
       );
     } catch (e) {
@@ -768,12 +771,12 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
   void onHelpActionSelect(String action) {
     switch (action) {
       case 'addGroup':
-        _alertGroups();
+        unawaited(_alertGroups());
       case 'urlOption':
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (_) => UrlOptionDialog(callback: _UrlOptionCallback(this)),
-        );
+        ));
         break;
       case 'ruleHelp':
         _showHelp('ruleHelp');
@@ -785,7 +788,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
         _showHelp('regexHelp');
         break;
       case 'selectFile':
-        _selectFile();
+        unawaited(_selectFile());
         break;
     }
   }

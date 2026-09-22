@@ -1,12 +1,13 @@
 /// RSS 排序 ViewModel - 对应原项目的 RssSortViewModel.kt
 library;
 
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/rss_read_record.dart';
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/helpers/source/rss_source_extensions.dart';
 import 'package:legava/models/debug.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'rss_sort_view_model.g.dart';
 
 /// RSS 排序状态
 class RssSortState {
@@ -38,10 +39,13 @@ class RssSortState {
 }
 
 /// RSS 排序 ViewModel
-class RssSortViewModel extends StateNotifier<RssSortState> {
+@Riverpod(keepAlive: true)
+class RssSortViewModel extends _$RssSortViewModel {
   int order = DateTime.now().millisecondsSinceEpoch;
 
-  RssSortViewModel() : super(const RssSortState());
+  @override
+
+  RssSortState build() => const RssSortState();
 
   /// 初始化数据
   Future<void> initData(String url) async {
@@ -161,8 +165,4 @@ class RssSortViewModel extends StateNotifier<RssSortState> {
   }
 }
 
-/// RssSortViewModel Provider
-final rssSortViewModelProvider =
-    StateNotifierProvider<RssSortViewModel, RssSortState>(
-      (ref) => RssSortViewModel(),
-    );
+

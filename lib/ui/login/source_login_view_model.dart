@@ -1,11 +1,12 @@
 /// 书源登录 ViewModel - 对应原 Android 项目的 SourceLoginViewModel.kt
 library;
 
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/base_source.dart'; // BaseSource
-import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'source_login_view_model.g.dart';
 
 /// 书源登录状态
 class SourceLoginState {
@@ -37,8 +38,10 @@ class SourceLoginState {
 }
 
 /// 书源登录 ViewModel
-class SourceLoginViewModel extends StateNotifier<SourceLoginState> {
-  SourceLoginViewModel() : super(const SourceLoginState());
+@Riverpod(keepAlive: true)
+class SourceLoginViewModel extends _$SourceLoginViewModel {
+  @override
+  SourceLoginState build() => const SourceLoginState();
 
   /// 初始化数据
   ///
@@ -89,8 +92,4 @@ class SourceLoginViewModel extends StateNotifier<SourceLoginState> {
   }
 }
 
-/// SourceLoginViewModel Provider
-final sourceLoginViewModelProvider =
-    StateNotifierProvider<SourceLoginViewModel, SourceLoginState>(
-      (ref) => SourceLoginViewModel(),
-    );
+

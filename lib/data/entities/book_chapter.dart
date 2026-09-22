@@ -13,6 +13,7 @@ import '../../utils/chinese_utils.dart';
 import '../../helpers/config/app_config.dart';
 import '../../utils/md5_utils.dart';
 
+import 'dart:async';
 part 'book_chapter.g.dart';
 
 /// 书籍章节实体类 - 对应原 Android 项目的 BookChapter.kt
@@ -171,11 +172,11 @@ class BookChapter with RuleDataInterface {
             // 正则错误，禁用规则（对应原项目 catch (e: RegexTimeoutException)）
             rule.isEnabled = false;
             // 异步更新数据库，不阻塞当前流程（对齐原项目的同步语义）
-            appDb.replaceRuleDao
+            unawaited(appDb.replaceRuleDao
                 .updateReplaceRule(replaceRule: rule)
                 .catchError((dbError) {
               AppLog().put('禁用替换规则 ${rule.name} 失败', error: dbError);
-            });
+            }));
           } else {
             // 其他错误，对应原项目 AppLog.put("${item.name}替换出错\n替换内容\n${displayTitle}", e)
             // 和 appCtx.toastOnUi("${item.name}替换出错")

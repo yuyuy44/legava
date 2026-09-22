@@ -6,6 +6,7 @@
 /// - 根据路径类型显示不同的导入对话框
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,7 +39,7 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
     super.initState();
     // 初始化时处理导入
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _handleImport();
+      unawaited(_handleImport());
     });
   }
 
@@ -143,7 +144,7 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
   /// 根据判断的类型显示对应的导入对话框
   Future<void> _determineType(String url) async {
     try {
-      final notifier = ref.read(onLineImportProvider.notifier);
+      final notifier = ref.read(onLineImportViewModelProvider.notifier);
       final importType = await notifier.determineType(url);
 
       if (!mounted) return;
@@ -193,7 +194,7 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
   /// 导入阅读配置
   Future<void> _importReadConfig(String url) async {
     try {
-      final notifier = ref.read(onLineImportProvider.notifier);
+      final notifier = ref.read(onLineImportViewModelProvider.notifier);
       final bytes = await notifier.getBytes(url);
 
       if (bytes != null && mounted) {
@@ -219,7 +220,7 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
 
   /// 显示成功对话框
   void _showSuccessDialog(String title, String message) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
@@ -234,12 +235,12 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
           ),
         ],
       ),
-    );
+    ));
   }
 
   /// 显示错误对话框
   void _showErrorDialog(String title, String message) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
@@ -254,6 +255,6 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
           ),
         ],
       ),
-    );
+    ));
   }
 }

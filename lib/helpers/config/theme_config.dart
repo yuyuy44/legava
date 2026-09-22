@@ -5,6 +5,7 @@
 /// 管理应用的主题颜色和样式
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -150,7 +151,7 @@ class ThemeConfig {
     }
     // 添加新配置并保存（对应原项目 configList.add(newConfig); save();）
     configList.add(newConfig);
-    save();
+    unawaited(save());
   }
 
   /// 清除主题背景图片（对应原项目 ThemeConfig.clearBg Line 297-310）
@@ -225,7 +226,7 @@ class ThemeConfig {
     initNightMode();
 
     // 3. 更新默认封面（对应原项目 Line 60）
-    BookCover.updateDefaultCover(null);
+    unawaited(BookCover.updateDefaultCover(null));
 
     // 4. 发送重建事件（对应原项目 Line 61）
     postEvent('RECREATE', '');
@@ -450,7 +451,7 @@ class ThemeConfig {
   /// 删除配置（对应原项目 ThemeConfig.delConfig Line 114-117）
   static void delConfig(int index) {
     configList.removeAt(index);
-    save();
+    unawaited(save());
   }
 
   /// 添加配置（从 JSON 字符串）（对应原项目 ThemeConfig.addConfig Line 119-128）

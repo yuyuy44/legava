@@ -9,6 +9,7 @@
 /// 注意：原项目未实现 CodeDialog.Callback，因此不支持编辑保存功能
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -49,12 +50,12 @@ class _ImportTxtTocRuleDialogState
   void initState() {
     super.initState();
     // 获取 Notifier 实例
-    notifier = ref.read(importTxtTocRuleProvider.notifier);
+    notifier = ref.read(importTxtTocRuleViewModelProvider.notifier);
 
     // 自动触发导入
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.source.isNotEmpty) {
-        notifier.import(widget.source);
+        unawaited(notifier.import(widget.source));
       } else {
         Navigator.of(context).pop();
       }
@@ -109,7 +110,7 @@ class _ImportTxtTocRuleDialogState
   Widget _buildContent() {
     return Consumer(
       builder: (context, ref, child) {
-        final state = ref.watch(importTxtTocRuleProvider);
+        final state = ref.watch(importTxtTocRuleViewModelProvider);
 
         // 加载中状态
         if (state.isLoading) {
@@ -207,7 +208,7 @@ class _ImportTxtTocRuleDialogState
 
   /// 显示查看对话框（只读，不可编辑）
   Future<void> _showViewDialog(int index) async {
-    final state = ref.read(importTxtTocRuleProvider);
+    final state = ref.read(importTxtTocRuleViewModelProvider);
     final item = state.rules[index];
 
     await showDialog<String>(
@@ -237,7 +238,7 @@ class _ImportTxtTocRuleDialogState
   Widget _buildFooter() {
     return Consumer(
       builder: (context, ref, child) {
-        final state = ref.watch(importTxtTocRuleProvider);
+        final state = ref.watch(importTxtTocRuleViewModelProvider);
         final selectCount = state.rules.where((item) => item.isSelected).length;
         final totalCount = state.rules.length;
         final isSelectAll = selectCount == totalCount && totalCount > 0;

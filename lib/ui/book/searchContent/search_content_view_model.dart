@@ -1,4 +1,3 @@
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
@@ -9,6 +8,8 @@ import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/chinese_utils.dart'; // ChineseUtils
 import 'search_result.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'search_content_view_model.g.dart';
 
 /// 全文搜索状态
 class SearchContentState {
@@ -80,14 +81,17 @@ class SearchContentState {
 }
 
 /// 全文搜索 Notifier（对应原项目 SearchContentViewModel）
-class SearchContentNotifier extends StateNotifier<SearchContentState> {
+@Riverpod(keepAlive: true)
+class SearchContentNotifier extends _$SearchContentNotifier {
   final _bookDao = appDb.bookDao;
   final _bookChapterDao = appDb.bookChapterDao;
 
   /// 搜索取消标志位
   bool _cancelSearch = false;
 
-  SearchContentNotifier() : super(const SearchContentState());
+  @override
+
+  SearchContentState build() => const SearchContentState();
 
   /// 初始化书籍（对应原项目 initBook Line 26-36 + initCacheFileNames）
   Future<void> initBook(String bookUrl) async {
@@ -336,8 +340,4 @@ class Pair<A, B> {
   const Pair(this.first, this.second);
 }
 
-/// Provider
-final searchContentViewModelProvider =
-    StateNotifierProvider<SearchContentNotifier, SearchContentState>(
-      (ref) => SearchContentNotifier(),
-    );
+

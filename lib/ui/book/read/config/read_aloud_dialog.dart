@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -194,9 +195,9 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
               cb();
               if (mounted) setState(() {});
             } else if (isPlaying) {
-              ref.read(readAloudProvider.notifier).pause();
+              unawaited(ref.read(readAloudProvider.notifier).pause());
             } else {
-              ref.read(readAloudProvider.notifier).resume();
+              unawaited(ref.read(readAloudProvider.notifier).resume());
             }
           },
         ),
@@ -372,7 +373,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                     _ttsFlowSys = value;
                     AppConfig.instance.ttsFlowSys = value;
                   });
-                  ref.read(readAloudProvider.notifier).upTtsSpeechRate();
+                  unawaited(ref.read(readAloudProvider.notifier).upTtsSpeechRate());
                 },
               ),
             ],
@@ -489,12 +490,12 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                 // 对应原项目 Kotlin llSetting.setOnClickListener:
                 // ReadAloudConfigDialog().show(childFragmentManager, "readAloudConfigDialog")
                 // 原项目使用 childFragmentManager，父对话框保持打开
-                showModalBottomSheet(
+                unawaited(showModalBottomSheet(
                   context: context,
                   isScrollControlled: true,
                   backgroundColor: Colors.transparent,
                   builder: (_) => const ReadAloudConfigDialog(),
-                );
+                ));
               },
             ),
           ),
@@ -510,7 +511,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
     setState(() => _ttsSpeechRate = value);
     if (save) {
       AppConfig.instance.ttsSpeechRate = value;
-      ref.read(readAloudProvider.notifier).upTtsSpeechRate();
+      unawaited(ref.read(readAloudProvider.notifier).upTtsSpeechRate());
     }
   }
 

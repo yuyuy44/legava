@@ -9,8 +9,10 @@ library;
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../services/download_service.dart';
+
+part 'download_view_model.g.dart';
 
 /// 下载任务信息（用于UI显示）
 class DownloadTaskInfo {
@@ -202,15 +204,24 @@ class DownloadStatistics {
 }
 
 /// 下载状态管理器（对应原项目 DownloadService）
-class DownloadViewModel extends StateNotifier<DownloadState> {
-  /// 下载服务实例
-  final DownloadService _service;
-  // 保存流订阅引用，便于 dispose 时取消（避免 StateNotifier 销毁后仍接收事件）
+@Riverpod(keepAlive: true)
+class DownloadViewModel extends _$DownloadViewModel {
+  /// 下载服务实例（原为构造注入，现改为从 provider 读取）
+  DownloadService get _service => ref.watch(downloadServiceProvider);
+
+  // 保存流订阅引用，便于销毁时取消（避免 Notifier 销毁后仍接收事件）
   StreamSubscription<DownloadProgressEvent>? _progressSubscription;
 
-  DownloadViewModel(this._service) : super(const DownloadState()) {
-    // 监听下载服务的进度更新
+  @override
+  DownloadState build() {
+    // 监听下载服务的进度更新（原构造函数 body；此处不读写 state，可直接调用）
     _setupListeners();
+    // 原 dispose()：Notifier 无 dispose 可覆写，改为注册销毁回调
+    ref.onDispose(() {
+      unawaited(_progressSubscription?.cancel());
+      _progressSubscription = null;
+    });
+    return const DownloadState();
   }
 
   void _setupListeners() {
@@ -218,13 +229,6 @@ class DownloadViewModel extends StateNotifier<DownloadState> {
     _progressSubscription = _service.progressStream.listen((event) {
       _updateTaskFromEvent(event);
     });
-  }
-
-  @override
-  void dispose() {
-    _progressSubscription?.cancel();
-    _progressSubscription = null;
-    super.dispose();
   }
 
   /// 从进度事件更新任务状态
@@ -446,13 +450,6 @@ class DownloadViewModel extends StateNotifier<DownloadState> {
 final downloadServiceProvider = Provider<DownloadService>((ref) {
   return DownloadService();
 });
-
-/// DownloadViewModel Provider
-final downloadViewModelProvider =
-    StateNotifierProvider<DownloadViewModel, DownloadState>((ref) {
-      final service = ref.watch(downloadServiceProvider);
-      return DownloadViewModel(service);
-    });
 
 /// 便捷访问：获取指定下载任务
 final downloadTaskProvider = Provider.family<DownloadTaskInfo?, int>((ref, id) {

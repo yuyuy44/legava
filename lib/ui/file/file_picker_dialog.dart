@@ -12,6 +12,7 @@ import 'file_picker_view_model.dart';
 import 'handle_file_contract.dart';
 import 'utils/file_picker_icon.dart';
 
+import 'dart:async';
 /// 文件选择对话框回调接口
 abstract class FilePickerCallback {
   void onResult(String? path);
@@ -50,14 +51,14 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
 
     // 初始化数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
+      unawaited(ref
           .read(filePickerViewModelProvider.notifier)
           .initData(
             initMode: widget.mode,
             initPath: widget.initPath,
             showHideDir: widget.isShowHideDir,
             extensions: widget.allowExtensions,
-          );
+          ));
     });
   }
 

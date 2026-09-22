@@ -27,7 +27,7 @@ Future<bool?> _confirmClipboardImportImpl(BuildContext context, String url) {
 // ===================== 读取网址加载弹窗 =====================
 // 从 _MainActivityState._checkClipboardForImport 抽出的加载中对话框（非阻塞）。
 void _showReadingLoadingDialogImpl(BuildContext context) {
-  showDialog(
+  unawaited(showDialog(
     context: context,
     barrierDismissible: false,
     builder: (context) => PopScope(
@@ -42,7 +42,7 @@ void _showReadingLoadingDialogImpl(BuildContext context) {
         ),
       ),
     ),
-  );
+  ));
 }
 
 // ===================== 剪贴板导入消息框 =====================
@@ -53,7 +53,7 @@ void _showClipboardImportMessageImpl({
   required _MainActivityState state,
 }) {
   if (!state.mounted) return;
-  showDialog(
+  unawaited(showDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: Text('dialog_title'.getString(context)),
@@ -65,7 +65,7 @@ void _showClipboardImportMessageImpl({
         ),
       ],
     ),
-  );
+  ));
 }
 
 // ===================== 通用导入对话框 =====================
@@ -76,7 +76,7 @@ Future<void> _showImportDialogImpl(BuildContext context, Widget dialog) =>
 // ===================== 阅读配置导入成功弹窗 =====================
 // 从 _MainActivityState._importReadConfigFromClipboard 抽出的成功提示对话框。
 void _showImportSuccessDialogImpl(BuildContext context) {
-  showDialog(
+  unawaited(showDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: Text('success'.getString(context)),
@@ -88,7 +88,7 @@ void _showImportSuccessDialogImpl(BuildContext context) {
         ),
       ],
     ),
-  );
+  ));
 }
 
 // ===================== 首次打开帮助弹窗 =====================
@@ -231,7 +231,7 @@ Future<bool> _privacyPolicyImpl({
     return true;
   } else {
     // 拒绝隐私协议，退出应用（对应原项目 finish()）
-    SystemNavigator.pop();
+    unawaited(SystemNavigator.pop());
     return false;
   }
 }
@@ -245,7 +245,7 @@ void _notifyAppCrashImpl({
   if (!LocalConfig.appCrash) return;
   LocalConfig.appCrash = false;
   if (!state.mounted) return;
-  showDialog(
+  unawaited(showDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: Text('draw'.getString(context)),
@@ -258,13 +258,13 @@ void _notifyAppCrashImpl({
         TextButton(
           onPressed: () {
             Navigator.of(context).pop();
-            showDialog(context: context, builder: (_) => const AppLogDialog());
+            unawaited(showDialog(context: context, builder: (_) => const AppLogDialog()));
           },
           child: Text('yes'.getString(context)),
         ),
       ],
     ),
-  );
+  ));
 }
 
 // ===================== WebDav 备份恢复确认弹窗 =====================
@@ -275,7 +275,7 @@ void _showBackupRestoreDialogImpl(
   Map<String, dynamic> lastBackupFile,
   _MainActivityState state,
 ) {
-  showDialog(
+  unawaited(showDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: Text('restore'.getString(context)),
@@ -289,11 +289,11 @@ void _showBackupRestoreDialogImpl(
           onPressed: () {
             Navigator.of(context).pop();
             final name = lastBackupFile['name'] as String? ?? '';
-            state.ref.read(mainViewModelProvider.notifier).restoreWebDav(name);
+            unawaited(state.ref.read(mainViewModelProvider.notifier).restoreWebDav(name));
           },
           child: Text('confirm'.getString(context)),
         ),
       ],
     ),
-  );
+  ));
 }

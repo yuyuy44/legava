@@ -3,7 +3,6 @@
 /// 负责RSS文章获取、内容解析等功能
 library;
 
-import 'package:flutter_riverpod/legacy.dart';
 import '../../data/entities/rss_source.dart';
 import '../../data/entities/rss_article.dart';
 import '../analyze_rule/analyze_url.dart'; // 添加 AnalyzeUrl
@@ -13,7 +12,9 @@ import '../../utils/network_utils.dart'; // 添加 NetworkUtils
 import '../debug.dart'; // 添加 Debug
 import '../../helpers/http/str_response.dart'; // 添加 StrResponse
 import '../analyze_rule/rule_data.dart'; // RuleData
-import '../../utils/app_i18n.dart'; // AppI18n
+import '../../utils/app_i18n.dart'; // AppI18n
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'rss.g.dart';
 
 /// RSS状态
 class RssState {
@@ -76,8 +77,10 @@ class RssState {
 }
 
 /// RSS Notifier
-class RssNotifier extends StateNotifier<RssState> {
-  RssNotifier() : super(const RssState());
+@Riverpod(keepAlive: true)
+class RssNotifier extends _$RssNotifier {
+  @override
+  RssState build() => const RssState();
 
   /// 获取RSS文章列表（对应原项目 Rss.getArticlesAwait Line 34-52）
   ///
@@ -333,7 +336,4 @@ class RssNotifier extends StateNotifier<RssState> {
   }
 }
 
-/// RSS Provider
-final rssProvider = StateNotifierProvider<RssNotifier, RssState>((ref) {
-  return RssNotifier();
-});
+

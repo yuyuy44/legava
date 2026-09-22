@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:code_forge/code_forge.dart' show RustLib; // RustLib（code_forge 的 FFI 初始化）
+import 'package:legava/bootstrap/app_container.dart'; // appContainer / initAppContainer
 import 'package:legava/constants/app_const.dart';
 import 'package:legava/helpers/book/book_help.dart';
 import 'package:legava/helpers/config/app_config.dart';
@@ -102,7 +104,7 @@ void main() async {
   await ThemeConfig.initConfigs();
 
   // 初始化图片提供者（缓存管理）
-  ImageProviderManager.init();
+  unawaited(ImageProviderManager.init());
 
   // 初始化 WiFi 连接状态监听（对应原项目 ConnectivityManager 的同步读取）
   // 为 BookCover.loadBlur 等同步方法提供 WiFi 状态缓存
@@ -145,23 +147,35 @@ void main() async {
   // 会实打实地拖慢启动。
   _initAsyncTasks();
 
-  // 初始化 MediaButtonReceiver 回调注入
+  // 创建全局唯一的 ProviderContainer（UI 与后台 isolate 共用同一实例）
+  //
+  // 关键：不要改成 runApp(ProviderScope(...))。ProviderScope 会另起一个容器，
+  // 与后台 isolate 持有的容器相互隔离 —— readBookProvider / readAloudProvider /
+  // audioPlayProvider 每次都新建 notifier，将导致媒体按钮（耳机线控、锁屏控件）
+  // 操作的状态与界面显示的状态彻底分裂。
+  initAppContainer(
+    observers: [
+      // 添加 Talker Riverpod 日志观察者（跨平台彩色日志）
+      TalkerRiverpodObserver(
+        talker: CrashHandler().talker,
+        settings: const TalkerRiverpodLoggerSettings(
+          printProviderAdded: false, // 不打印 Provider 添加
+          printProviderUpdated: false, // 不打印 Provider 更新
+          printProviderDisposed: false, // 不打印 Provider 销毁
+          printProviderFailed: true, // 打印 Provider 失败
+        ),
+      ),
+    ],
+  );
+
+  // 初始化 MediaButtonReceiver 回调注入（复用 appContainer）
   _initMediaButtonCallbacks();
 
   runApp(
-    ProviderScope(
-      observers: [
-        // 添加 Talker Riverpod 日志观察者（跨平台彩色日志）
-        TalkerRiverpodObserver(
-          talker: CrashHandler().talker,
-          settings: const TalkerRiverpodLoggerSettings(
-            printProviderAdded: false, // 不打印 Provider 添加
-            printProviderUpdated: false, // 不打印 Provider 更新
-            printProviderDisposed: false, // 不打印 Provider 销毁
-            printProviderFailed: true, // 打印 Provider 失败
-          ),
-        ),
-      ],
+    // 将外部创建的容器注入 widget 树；该容器不会被自动 dispose，
+    // 以便后台 isolate 在整个进程生命周期内持续访问。
+    UncontrolledProviderScope(
+      container: appContainer,
       child: const LegavaApp(),
     ),
   );
@@ -174,17 +188,22 @@ void main() async {
 /// Flutter 中，audio_service 的后台 isolate 无法直接访问 Riverpod ProviderScope
 ///
 /// **当前方案**（最优解）：
-/// - 使用全局 ProviderContainer 在启动时创建独立容器
+/// - 复用全局唯一的 [appContainer]（与 UI 的 widget 树共用同一实例）
 /// - 将需要的 provider 方法提取为静态回调函数
 /// - 这符合 audio_service 的设计模式（参考官方示例）
 ///
 /// **为什么不通过 WidgetRef 传递**：
 /// - MediaButtonReceiver 是静态类，在后台 isolate 中运行
 /// - 无法访问 StatefulWidget 的 BuildContext
-/// - 全局 container 是唯一可行的方案
+/// - 持有全局 container 句柄是唯一可行的方案
+///
+/// **为什么必须是同一个容器**：
+/// readBookProvider / readAloudProvider / audioPlayProvider 在每次被读取时都会
+/// 新建一个 notifier 实例。若此处另建容器，媒体按钮操作的 notifier 与界面
+/// watch 的 notifier 是两个对象，两者状态互不可见。
 void _initMediaButtonCallbacks() {
-  // 创建全局 ProviderContainer（用于后台 isolate 访问 provider）
-  final container = ProviderContainer();
+  // 复用 main() 中创建的全局容器（不再新建独立容器）
+  final container = appContainer;
 
   // ==================== ReadAloud 回调 ====================
 
@@ -352,7 +371,7 @@ Future<void> _initAudioService() async {
 
 /// 异步初始化任务（对应原项目 App.kt 的 onCreate 中的 Coroutine.async）
 void _initAsyncTasks() {
-  Future.microtask(() async {
+  unawaited(Future.microtask(() async {
     try {
       AppLog().put('开始异步初始化任务');
 
@@ -453,13 +472,13 @@ void _initAsyncTasks() {
     } catch (e) {
       AppLog().put('异步初始化任务失败: $e');
     }
-  });
+  }));
 }
 
 /// 启动时清理临时目录
 void _cleanupTempDirsOnStartup() {
   // 使用 Future.microtask 确保不阻塞应用启动
-  Future.microtask(() async {
+  unawaited(Future.microtask(() async {
     try {
       // 创建 LocalBookNotifier 实例
       final localBook = LocalBookNotifier();
@@ -472,7 +491,7 @@ void _cleanupTempDirsOnStartup() {
     } catch (e) {
       AppLog().put('启动时清理临时目录失败', error: e);
     }
-  });
+  }));
 }
 
 /// 创建通知渠道（对应原项目 App.kt createNotificationChannels）

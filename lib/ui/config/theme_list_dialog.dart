@@ -1,6 +1,7 @@
 /// 主题列表对话框 - 对应原 Android 项目的 ThemeListDialog.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
@@ -25,7 +26,7 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
   @override
   void initState() {
     super.initState();
-    _loadThemes();
+    unawaited(_loadThemes());
   }
 
   /// 加载主题列表（对应原项目 Line 54-56）
@@ -79,7 +80,7 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
   /// 删除主题（对应原项目 Line 73-81）
   // alert(R.string.delete, R.string.sure_del) { yesButton { ... }; noButton() }
   void _deleteTheme(int index) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('delete'.getString(dialogContext)),
@@ -107,7 +108,7 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
           ),
         ],
       ),
-    );
+    ));
   }
 
   /// 分享主题（对应原项目 Line 83-86）
@@ -117,7 +118,7 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
     final json = jsonEncode(theme.toJson());
 
     // 2. 使用系统分享功能
-    SharePlus.instance.share(ShareParams(text: json));
+    unawaited(SharePlus.instance.share(ShareParams(text: json)));
   }
 
   /// 应用主题（对应原项目 Line 108-110）

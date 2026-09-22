@@ -565,7 +565,7 @@ class HttpHelper {
 
   /// 清除 Cookie
   void clearCookies() {
-    _cookieJar.clear();
+    unawaited(_cookieJar.clear());
   }
 
   /// 获取带代理的 Dio 实例（对应原项目 getProxyClient）

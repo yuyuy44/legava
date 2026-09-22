@@ -1,7 +1,10 @@
-import 'package:flutter_riverpod/legacy.dart';
+import 'dart:async';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/server.dart';
 import 'package:legava/utils/app_i18n.dart';
+
+part 'server_config_view_model.g.dart';
 
 /// 服务器配置状态
 class ServerConfigState {
@@ -21,8 +24,22 @@ class ServerConfigState {
 }
 
 /// 服务器配置 Notifier - 对应原 Android 项目的 ServerConfigViewModel
-class ServerConfigViewModel extends StateNotifier<ServerConfigState> {
-  ServerConfigViewModel() : super(const ServerConfigState());
+///
+/// 原来是 family provider（`StateNotifierProvider.family<..., int?>`）。
+/// 注解式 family 的写法是让 `build()` 直接接收 family 参数。
+@Riverpod(keepAlive: true)
+class ServerConfigViewModel extends _$ServerConfigViewModel {
+  @override
+  ServerConfigState build(int? id) {
+    // 原 provider 在 id != null 时构造后立刻 init(id)；
+    // build() 期间不允许读写 state，延迟到下一个 microtask
+    if (id != null) {
+      unawaited(Future.microtask(() {
+        unawaited(init(id));
+      }));
+    }
+    return const ServerConfigState();
+  }
 
   /// 初始化服务器配置
   Future<void> init(int? id) async {
@@ -71,17 +88,3 @@ class ServerConfigViewModel extends StateNotifier<ServerConfigState> {
     }
   }
 }
-
-/// Provider
-final serverConfigProvider =
-    StateNotifierProvider.family<
-      ServerConfigViewModel,
-      ServerConfigState,
-      int?
-    >((ref, id) {
-      final notifier = ServerConfigViewModel();
-      if (id != null) {
-        notifier.init(id);
-      }
-      return notifier;
-    });

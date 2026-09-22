@@ -14,6 +14,7 @@ import 'package:legava/constants/app_log.dart';
 import 'package:legava/utils/app_i18n.dart';
 
 import '../receivers/media_button_receiver.dart';
+import 'dart:async';
 // ReadAloudNotifier
 import '../services/tts_read_aloud_service.dart'; // TtsReadAloudService
 // ReadBookNotifier
@@ -211,7 +212,7 @@ class LegavaAudioHandler extends BaseAudioHandler {
     Duration position = Duration.zero,
   }) {
     // 更新媒体项
-    updateMediaItem(
+    unawaited(updateMediaItem(
       MediaItem(
         id: 'read_aloud',
         title: chapterTitle,
@@ -219,7 +220,7 @@ class LegavaAudioHandler extends BaseAudioHandler {
         album: AppI18n.t('audio_read_aloud_album'),
         duration: null, // 朗读没有固定时长
       ),
-    );
+    ));
 
     // 更新播放状态
     updatePlaybackState(isPlaying: isPlaying, position: position);
@@ -234,7 +235,7 @@ class LegavaAudioHandler extends BaseAudioHandler {
     Duration duration = Duration.zero,
   }) {
     // 更新媒体项
-    updateMediaItem(
+    unawaited(updateMediaItem(
       MediaItem(
         id: 'audio_play',
         title: audioTitle,
@@ -242,7 +243,7 @@ class LegavaAudioHandler extends BaseAudioHandler {
         album: AppI18n.t('audio_play_album'),
         duration: duration.inMilliseconds > 0 ? duration : null,
       ),
-    );
+    ));
 
     // 更新播放状态
     updatePlaybackState(isPlaying: isPlaying, position: position);

@@ -7,12 +7,13 @@
 /// - 导入到数据库
 library;
 
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/http_tts.dart';
 import '../../utils/json_utils.dart';
-import 'association_import_helper.dart';
+import 'association_import_helper.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'import_http_tts_view_model.g.dart';
 
 /// HTTP TTS 项（包含选择状态）
 class HttpTtsAdapter {
@@ -79,8 +80,10 @@ class ImportHttpTtsState {
 }
 
 /// 导入 HTTP TTS Notifier
-class ImportHttpTtsViewModel extends StateNotifier<ImportHttpTtsState> {
-  ImportHttpTtsViewModel() : super(const ImportHttpTtsState());
+@Riverpod(keepAlive: true)
+class ImportHttpTtsViewModel extends _$ImportHttpTtsViewModel {
+  @override
+  ImportHttpTtsState build() => const ImportHttpTtsState();
 
   /// 导入 HTTP TTS（从 JSON 字符串/URL/URI）
   ///
@@ -258,8 +261,4 @@ class ImportHttpTtsViewModel extends StateNotifier<ImportHttpTtsState> {
   }
 }
 
-/// Riverpod Provider
-final importHttpTtsProvider =
-    StateNotifierProvider<ImportHttpTtsViewModel, ImportHttpTtsState>(
-      (ref) => ImportHttpTtsViewModel(),
-    );
+

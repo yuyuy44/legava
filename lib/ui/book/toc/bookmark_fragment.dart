@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
@@ -30,7 +31,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
   void initState() {
     super.initState();
     // 初始加载书签列表
-    _loadBookmarks();
+    unawaited(_loadBookmarks());
   }
 
   @override
@@ -42,7 +43,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
 
   /// 加载书签列表（对应原项目 upBookmark Line 57-79）
   Future<void> _loadBookmarks() async {
-    final state = ref.read(tocViewModelProvider);
+    final state = ref.read(tocProvider);
     final book = state.book;
     if (book == null) return;
 
@@ -63,7 +64,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
       if (!mounted) return;
 
       // 更新 ViewModel 中的书签列表
-      ref.read(tocViewModelProvider.notifier).updateBookmarkList(bookmarks);
+      ref.read(tocProvider.notifier).updateBookmarkList(bookmarks);
 
       // 滚动到当前章节附近的书签（对应原项目 Line 67-76）
       _scrollToCurrentChapter(bookmarks);
@@ -289,7 +290,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
   Widget build(BuildContext context) {
     // 仅订阅 bookmarkList 字段，避免 currentChapterIndex/displayTitleMap 等变化导致书签列表重建
     final bookmarks = ref.watch(
-      tocViewModelProvider.select((s) => s.bookmarkList),
+      tocProvider.select((s) => s.bookmarkList),
     );
 
     if (bookmarks.isEmpty) {
@@ -334,7 +335,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
                               setState(() {
                                 _searchKey = null;
                               });
-                              _loadBookmarks();
+                              unawaited(_loadBookmarks());
                             },
                           )
                         : null,
@@ -344,7 +345,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
                     setState(() {
                       _searchKey = value.isEmpty ? null : value;
                     });
-                    _loadBookmarks();
+                    unawaited(_loadBookmarks());
                   },
                 ),
               ),
@@ -370,7 +371,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
                 },
                 onLongPress: () {
                   // 显示编辑/删除菜单（对应原项目 onLongClick Line 92-94）
-                  _showEditDialog(bookmark);
+                  unawaited(_showEditDialog(bookmark));
                 },
               );
             },

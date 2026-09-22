@@ -1,5 +1,6 @@
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -89,7 +90,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
       key = 'my'.getString(context);
     }
     ref.read(bookSourceDebugProvider.notifier).clearLogs();
-    ref.read(bookSourceDebugProvider.notifier).startDebug(
+    unawaited(ref.read(bookSourceDebugProvider.notifier).startDebug(
       key,
       // start 回调：显示加载状态（对应原项目 binding.rotateLoading.visible()）
       start: () {
@@ -103,7 +104,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           );
         }
       },
-    );
+    ));
   }
 
   /// 前缀自动补全（对应原项目 prefixAutoComplete Line 158-169）
@@ -141,7 +142,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
 
     if (titles.isEmpty) return;
 
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet(
       context: context,
       builder: (context) => SafeArea(
         child: Column(
@@ -175,7 +176,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           ],
         ),
       ),
-    );
+    ));
   }
 
   @override
@@ -451,7 +452,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
         break;
       case 'menu_refresh_explore':
         // 对应原项目: openOrCloseHelp(true); initExploreKinds()
-        _refreshExploreKinds(notifier);
+        unawaited(_refreshExploreKinds(notifier));
         break;
       case 'menu_help':
         _showHelpDialog();

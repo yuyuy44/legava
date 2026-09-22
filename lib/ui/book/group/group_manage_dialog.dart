@@ -38,12 +38,12 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
   @override
   void initState() {
     super.initState();
-    _loadGroups();
+    unawaited(_loadGroups());
   }
 
   @override
   void dispose() {
-    _subscription?.cancel();
+    unawaited(_subscription?.cancel());
     super.dispose();
   }
 
@@ -153,7 +153,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
           Switch(
             value: group.show,
             onChanged: (value) {
-              _toggleShow(group, value);
+              unawaited(_toggleShow(group, value));
             },
           ),
 
@@ -162,7 +162,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
             icon: const Icon(Icons.edit),
             tooltip: 'edit'.getString(context),
             onPressed: () {
-              _editGroup(group);
+              unawaited(_editGroup(group));
             },
           ),
         ],

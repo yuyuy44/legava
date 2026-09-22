@@ -9,6 +9,7 @@ import 'package:legava/utils/md5_utils.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
+import 'dart:async';
 /// 分组编辑对话框 - 对应原 Android 项目的 GroupEditDialog
 class GroupEditDialog extends StatefulWidget {
   final BookGroup? group;
@@ -227,7 +228,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
             onPressed: () {
               // 对应原项目 GroupEditDialog.deleteGroup Line 132-138
               // alert(R.string.delete, R.string.sure_del) { yesButton { ok() }; noButton() }
-              showDialog(
+              unawaited(showDialog(
                 context: context,
                 builder: (context) => AlertDialog(
                   title: Text('delete'.getString(context)),
@@ -247,7 +248,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
                     ),
                   ],
                 ),
-              );
+              ));
             },
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: Text('delete'.getString(context)),

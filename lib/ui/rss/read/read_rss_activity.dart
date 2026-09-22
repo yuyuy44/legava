@@ -1,6 +1,7 @@
 /// RSS 阅读主页面 - 对应原项目的 ReadRssActivity.kt
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -69,13 +70,13 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     super.initState();
     // 初始化数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
+      unawaited(ref
           .read(readRssViewModelProvider.notifier)
           .initData(
             origin: widget.origin,
             link: widget.link,
             title: widget.title,
-          );
+          ));
     });
   }
 
@@ -92,14 +93,14 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
 
     if (article == null) return;
 
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => RssFavoritesDialog(
         title: article.title,
         group: article.group,
         callback: this,
       ),
-    );
+    ));
   }
 
   @override
@@ -119,12 +120,12 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     }
 
     // 调用 ViewModel 更新收藏
-    notifier.updateFavorite();
+    unawaited(notifier.updateFavorite());
   }
 
   @override
   void deleteFavorite() {
-    ref.read(readRssViewModelProvider.notifier).delFavorite();
+    unawaited(ref.read(readRssViewModelProvider.notifier).delFavorite());
   }
 
   @override
@@ -147,7 +148,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         if (_webViewController != null) {
           final canGoBack = await _webViewController!.canGoBack();
           if (canGoBack) {
-            _webViewController!.goBack();
+            unawaited(_webViewController!.goBack());
             return;
           }
         }
@@ -176,9 +177,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                 // 对应原项目 viewModel.refresh { binding.webView.reload() }
                 // 有内容时直接 reload WebView，无内容时先加载内容再 reload
                 if (_webViewController != null) {
-                  _webViewController!.reload();
+                  unawaited(_webViewController!.reload());
                 }
-                notifier.refresh();
+                unawaited(notifier.refresh());
               },
               tooltip: 'refresh'.getString(context),
             ),
@@ -201,7 +202,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                       icon: Icon(isStarred ? Icons.star : Icons.star_border),
                       onPressed: () {
                         // 对应原项目：总是先 addFavorite 再弹配置对话框
-                        notifier.addFavorite();
+                        unawaited(notifier.addFavorite());
                         _showFavoriteDialog();
                       },
                       // tooltip 对齐原项目 ReadRssActivity.kt:323,326:
@@ -359,9 +360,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                   _webViewController = controller;
                 },
                 onPageFinished: (pageUrl) {
-                  _updatePageTitle();
+                  unawaited(_updatePageTitle());
                   // 页面加载完成后刷新「后退/前进」可用性
-                  _updateNavState();
+                  unawaited(_updateNavState());
                 },
               )
             else
@@ -611,7 +612,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     if (hitTestResult.type == InAppWebViewHitTestResultType.IMAGE_TYPE ||
         hitTestResult.type ==
             InAppWebViewHitTestResultType.SRC_IMAGE_ANCHOR_TYPE) {
-      showModalBottomSheet(
+      unawaited(showModalBottomSheet(
         context: context,
         builder: (context) => SafeArea(
           child: Column(
@@ -623,7 +624,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                 title: Text('action_save'.getString(context)),
                 onTap: () {
                   Navigator.pop(context);
-                  _saveImage(imgSrc);
+                  unawaited(_saveImage(imgSrc));
                 },
               ),
               ListTile(
@@ -633,13 +634,13 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                 onTap: () {
                   Navigator.pop(context);
                   // 选择文件夹保存（对应原项目 selectSaveFolder Line 274-284）
-                  _selectFolderAndSave(imgSrc);
+                  unawaited(_selectFolderAndSave(imgSrc));
                 },
               ),
             ],
           ),
         ),
-      );
+      ));
     }
   }
 
@@ -749,14 +750,14 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   /// Flutter InAppWebView 不支持同步 JS 接口，因此直接注入当前值。
   void _injectThisActivityBridge(InAppWebViewController controller) {
     final isNight = AppConfig.instance.isNightTheme;
-    controller.evaluateJavascript(
+    unawaited(controller.evaluateJavascript(
       source:
           '''
       window.thisActivity = {
         isNightTheme: function() { return $isNight; }
       };
     ''',
-    );
+    ));
   }
 
   /// 更新页面标题（对应原项目 onPageFinished Line 449-462）
@@ -970,7 +971,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                       ),
                       onTap: () {
                         Navigator.pop(dialogContext);
-                        controller.goTo(historyItem: item);
+                        unawaited(controller.goTo(historyItem: item));
                       },
                     );
                   },
@@ -986,6 +987,20 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     );
   }
 
+  /// 在 HTML 中注入 base 标签（`<base href>`）
+  ///
+  /// data: URI 加载时不携带 baseUrl，若不注入，正文里的相对路径资源
+  ///（图片等）会解析失败。
+  static String _insertBaseTag(String html, String baseUrl) {
+    final baseTag = '<base href="$baseUrl">';
+    final headIndex = html.indexOf('<head>');
+    if (headIndex >= 0) {
+      return html.replaceFirst('<head>', '<head>$baseTag');
+    }
+    // 无 `<head>` 时置于开头，浏览器解析时同样生效
+    return baseTag + html;
+  }
+
   /// 构建 HTML 内容 WebView（对应原项目使用 WebView 加载 HTML 内容）
   Widget _buildContentWebView(String content, ReadRssViewModel notifier) {
     final source = notifier.rssSource;
@@ -995,15 +1010,44 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     final loadWithBaseUrl = source?.loadWithBaseUrl ?? true;
     final baseUrl = source?.sourceUrl ?? '';
 
+    // iOS 上改用 data: URI 加载（即走 URL 请求路径）。
+    //
+    // 原因：iOS 的 WKWebView 通过 initialData（对应 loadHTMLString:baseURL:）
+    // 加载本地 HTML 时整页空白，而通过 initialUrlRequest 加载则正常——
+    // 实测「浏览器功能可访问网页、RSS 正文全空白」正是这一差异的表现。
+    // 故 iOS 与浏览器页走同一条加载路径。
+    //
+    // data: URI 不携带 baseUrl，故把 <base href> 注入 HTML，
+    // 否则正文里的相对路径资源（图片等）无法解析。
+    final useDataUri = Platform.isIOS;
+    final html = useDataUri && loadWithBaseUrl && baseUrl.isNotEmpty
+        ? _insertBaseTag(styledContent, baseUrl)
+        : styledContent;
+
     // 修复5: 夜间模式暗化（对应原项目 setDarkeningAllowed(AppConfig.isNightTheme) Line 230）
     final isNightTheme = AppConfig.instance.isNightTheme;
 
     return InAppWebView(
       webViewEnvironment: WebViewEnv.instance,
-      initialData: InAppWebViewInitialData(
-        data: styledContent,
-        baseUrl: loadWithBaseUrl && baseUrl.isNotEmpty ? WebUri(baseUrl) : null,
-      ),
+      initialData: useDataUri
+          ? null
+          : InAppWebViewInitialData(
+              data: styledContent,
+              baseUrl: loadWithBaseUrl && baseUrl.isNotEmpty
+                  ? WebUri(baseUrl)
+                  : null,
+            ),
+      initialUrlRequest: useDataUri
+          ? URLRequest(
+              url: WebUri(
+                Uri.dataFromString(
+                  html,
+                  mimeType: 'text/html',
+                  encoding: utf8,
+                ).toString(),
+              ),
+            )
+          : null,
       initialSettings: InAppWebViewSettings(
         // 对应原项目：enableJs == true 时才启用，默认不启用
         javaScriptEnabled: source?.enableJs ?? false,
@@ -1021,7 +1065,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       onWebViewCreated: (controller) {
         _webViewController = controller;
         // 注入 Cookie（对应原项目 CookieManager.applyToWebView）
-        _applyCookiesToWebView(baseUrl);
+        unawaited(_applyCookiesToWebView(baseUrl));
         // 对应原项目 addJavascriptInterface(this, "thisActivity") Line 232
         _injectThisActivityBridge(controller);
       },
@@ -1087,7 +1131,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
           actionLabel: 'action_download'.getString(context),
           bottomMargin: 56,
           onAction: () {
-            DownloadService().startDownload(urlStr, fileName: fileName);
+            unawaited(DownloadService().startDownload(urlStr, fileName: fileName));
           },
         );
       },

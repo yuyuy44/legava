@@ -13,6 +13,7 @@
 /// - BookSource 通过 `with JsExtensions, BaseSource` 获得所有功能
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
@@ -244,7 +245,7 @@ if(typeof login=='function'){
       }
 
       // 对应原项目 Line 156: CacheManager.put("loginHeader_${getKey()}", header)
-      cachePut("loginHeader_${getKey()}", header);
+      unawaited(cachePut("loginHeader_${getKey()}", header));
     } catch (e) {
       // putLoginHeader 失败不记录日志（原项目无日志）
     }
@@ -253,7 +254,7 @@ if(typeof login=='function'){
   /// 移除登录头部
   void removeLoginHeader() {
     // 对应原项目 Line 160: CacheManager.delete("loginHeader_${getKey()}")
-    cacheDelete("loginHeader_${getKey()}");
+    unawaited(cacheDelete("loginHeader_${getKey()}"));
     // 对应原项目 Line 161: CookieStore.removeCookie(getKey())
     cookieStore.removeCookie(getKey());
   }
@@ -324,7 +325,7 @@ if(typeof login=='function'){
       if (encodeStr.isEmpty) return false;
 
       // 对应原项目 Line 190: CacheManager.put("userInfo_${getKey()}", encodeStr)
-      cachePut("userInfo_${getKey()}", encodeStr);
+      unawaited(cachePut("userInfo_${getKey()}", encodeStr));
       return true;
     } catch (e) {
       // 对应原项目 AppLog.put("保存登陆信息出错", e)
@@ -336,16 +337,16 @@ if(typeof login=='function'){
   /// 移除用户信息
   void removeLoginInfo() {
     // 对应原项目 Line 199: CacheManager.delete("userInfo_${getKey()}")
-    cacheDelete("userInfo_${getKey()}");
+    unawaited(cacheDelete("userInfo_${getKey()}"));
   }
 
   /// 设置自定义变量
   void setVariable(String? variable) {
     // 对应原项目 Line 206-211
     if (variable != null) {
-      cachePut("sourceVariable_${getKey()}", variable);
+      unawaited(cachePut("sourceVariable_${getKey()}", variable));
     } else {
-      cacheDelete("sourceVariable_${getKey()}");
+      unawaited(cacheDelete("sourceVariable_${getKey()}"));
     }
   }
 
@@ -360,7 +361,7 @@ if(typeof login=='function'){
   /// 保存数据
   String put(String key, String value) {
     // 对应原项目 Line 225: CacheManager.put("v_${getKey()}_$key", value)
-    cachePut("v_${getKey()}_$key", value);
+    unawaited(cachePut("v_${getKey()}_$key", value));
     return value;
   }
 

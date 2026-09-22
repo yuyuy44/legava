@@ -1,6 +1,7 @@
 /// 我的页面 - 对应原 Android 项目的 MyFragment.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // rootBundle, Clipboard
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -75,7 +76,7 @@ class _MyPageState extends ConsumerState<MyPage> {
           IconButton(
             icon: const Icon(Icons.help_outline),
             onPressed: () {
-              _showHelp(context);
+              unawaited(_showHelp(context));
             },
           ),
         ],
@@ -378,7 +379,7 @@ class _MyPageState extends ConsumerState<MyPage> {
     final scaffoldMessenger = ScaffoldMessenger.of(context);
     final navContext = context;
 
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet(
       context: context,
       builder: (sheetContext) => SafeArea(
         child: Column(
@@ -389,7 +390,7 @@ class _MyPageState extends ConsumerState<MyPage> {
               title: Text('copy_address'.getString(context)),
               subtitle: Text(webService.httpUrl),
               onTap: () {
-                Clipboard.setData(ClipboardData(text: webService.httpUrl));
+                unawaited(Clipboard.setData(ClipboardData(text: webService.httpUrl)));
                 Navigator.pop(sheetContext);
                 scaffoldMessenger.showSnackBar(
                   SnackBar(content: Text(AppI18n.t('copied_to_clipboard'))),
@@ -417,7 +418,7 @@ class _MyPageState extends ConsumerState<MyPage> {
           ],
         ),
       ),
-    );
+    ));
   }
 
   // ==================== 主题模式相关 ====================
@@ -435,7 +436,7 @@ class _MyPageState extends ConsumerState<MyPage> {
   void _showThemeModeDialog() {
     final currentMode = AppConfig.instance.themeMode;
     final primaryColor = Theme.of(context).colorScheme.primary;
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (dialogContext) => SimpleDialog(
         title: Text('theme_mode'.getString(context)),
@@ -475,7 +476,7 @@ class _MyPageState extends ConsumerState<MyPage> {
           );
         }).toList(),
       ),
-    );
+    ));
   }
 
   /// 切换主题模式
@@ -506,11 +507,11 @@ class _MyPageState extends ConsumerState<MyPage> {
       if (!context.mounted) return;
 
       // 使用 TextDialog 显示（对应原项目 Line 110）
-      showDialog(
+      unawaited(showDialog(
         context: context,
         builder: (_) =>
             TextDialog(title: AppI18n.t('help'), content: mdText, mode: TextDialogMode.md),
-      );
+      ));
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(
@@ -523,7 +524,7 @@ class _MyPageState extends ConsumerState<MyPage> {
   ///
   /// 对应原项目: MyFragment.kt Line 167 (activity?.finish())
   void _exitApp(BuildContext context) {
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('exit_app'.getString(context)),
@@ -537,13 +538,13 @@ class _MyPageState extends ConsumerState<MyPage> {
             onPressed: () {
               Navigator.of(dialogContext).pop();
               // Flutter 中退出应用的标准方式
-              SystemNavigator.pop();
+              unawaited(SystemNavigator.pop());
             },
             child: Text('exit'.getString(context), style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
-    );
+    ));
   }
 }
 

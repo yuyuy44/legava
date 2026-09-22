@@ -36,7 +36,7 @@ import 'package:legava/ui/book/read/open_read_book.dart';
 import 'package:legava/ui/book/search/book_search_activity.dart'; // SearchScreen
 import 'package:legava/ui/file/file_picker_dialog.dart'; // FilePickerDialog
 import 'package:legava/ui/file/handle_file_contract.dart'; // HandleFileContract
-import 'package:legava/ui/main/bookshelf/bookshelf_view_model.dart'; // bookshelfProvider
+import 'package:legava/ui/main/bookshelf/bookshelf_view_model.dart'; // bookshelfViewModelProvider
 import 'package:legava/ui/main/bookshelf/style2/bookshelf_fragment2.dart'; // BookshelfFragment2
 import 'package:legava/ui/main/bookshelf/style1/bookshelf_fragment1.dart'; // BookshelfFragment1
 import 'package:legava/ui/qrcode/qrcode_result.dart'; // QrCodeResult
@@ -107,7 +107,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
   /// 初始化分组数据（对应原项目 Line 124-131: initBookGroupData）
   void initBookGroupData() {
     // 取消之前的订阅（对应原项目 Line 125: groupsLiveData?.removeObservers）
-    _groupsSubscription?.cancel();
+    unawaited(_groupsSubscription?.cancel());
 
     // 监听分组数据流（对应原项目 Line 126-130）
     _groupsSubscription = appDb.bookGroupDao.flowShow().listen(
@@ -122,7 +122,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
 
   /// 清理资源（在 dispose 时调用）
   void disposeBookGroupData() {
-    _groupsSubscription?.cancel();
+    unawaited(_groupsSubscription?.cancel());
     _groupsSubscription = null;
   }
 
@@ -140,7 +140,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
     // 监听添加书籍进度（对应原项目 Line 138-144）
     // 使用 ProviderScope.containerOf 访问 Provider 容器
     final container = ProviderScope.containerOf(context);
-    final state = container.read(bookshelfProvider);
+    final state = container.read(bookshelfViewModelProvider);
 
     // 当进度变化时，显示/隐藏等待对话框
     if (state.addBookProgress < 0) {
@@ -148,12 +148,12 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
       hideWaitDialog(context);
     } else {
       // 进度 >= 0，显示对话框
-      showWaitDialog(
+      unawaited(showWaitDialog(
         context,
         message: AppI18n.tFormat('add_book_progress_arg', [
           state.addBookProgress,
         ]),
-      );
+      ));
     }
   }
 
@@ -161,7 +161,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
   void showAddBookByUrlAlert() {
     final context = this.context; // 捕获 context，避免跨 await 使用
 
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (dialogContext) {
         final controller = TextEditingController();
@@ -194,18 +194,18 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
 
                 // 获取 BookshelfViewModel 实例
                 final container = ProviderScope.containerOf(context);
-                final viewModel = container.read(bookshelfProvider.notifier);
+                final viewModel = container.read(bookshelfViewModelProvider.notifier);
 
                 // 显示等待对话框并监听取消事件（对应原项目 Line 81-83）
                 // 原项目: waitDialog.setOnCancelListener { viewModel.addBookJob?.cancel() }
-                showWaitDialog(
+                unawaited(showWaitDialog(
                   context,
                   message: AppI18n.t('adding_dots'),
                   onCancel: () {
                     // 用户取消对话框时，取消 addBookJob
-                    viewModel.addBookJob?.cancel();
+                    unawaited(viewModel.addBookJob?.cancel());
                   },
-                );
+                ));
 
                 // 调用 addBookByUrl 方法
                 await _addBookByUrl(url);
@@ -219,7 +219,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
           ],
         );
       },
-    );
+    ));
   }
 
   /// 添加本地书籍（对应原项目 Line 101: R.id.menu_add_local -&gt; startActivity&lt;ImportBookActivity&gt;()）
@@ -247,19 +247,19 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
     if (!ctx.mounted) return;
 
     final container = ProviderScope.containerOf(ctx);
-    final viewModel = container.read(bookshelfProvider.notifier);
+    final viewModel = container.read(bookshelfViewModelProvider.notifier);
 
     try {
       // 判断内容类型并调用对应方法
       if (text.startsWith('http://') || text.startsWith('https://')) {
         // URL：通过 URL 添加书籍（对应原项目 addBookByUrl）
-        showWaitDialog(
+        unawaited(showWaitDialog(
           ctx,
           message: AppI18n.t('adding_dots'),
           onCancel: () {
-            viewModel.addBookJob?.cancel();
+            unawaited(viewModel.addBookJob?.cancel());
           },
-        );
+        ));
         await viewModel.addBookByUrl(text);
         if (!ctx.mounted) return;
         hideWaitDialog(ctx);
@@ -418,7 +418,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
   void configBookshelf() {
     final context = this.context; // 捕获 context，避免跨 await 使用
 
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (dialogContext) {
         // 当前配置值
@@ -763,7 +763,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
           },
         );
       },
-    );
+    ));
   }
 
   /// 导入书架对话框（对应原项目 Line 242-261: importBookshelfAlert）
@@ -774,7 +774,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
     // 在 showDialog 之外创建控制器，避免 Consumer.builder 重建时重建控制器导致泄漏与输入丢失
     final controller = TextEditingController();
 
-    showDialog(
+    unawaited(showDialog(
       context: dialogContext,
       builder: (context) {
         // 使用 Consumer 访问 Riverpod ref
@@ -820,7 +820,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
 
                         // 调用 viewModel.importBookshelf（对应原项目 Line 250）
                         await ref
-                            .read(bookshelfProvider.notifier)
+                            .read(bookshelfViewModelProvider.notifier)
                             .importBookshelf(content, groupId);
                       } catch (e) {
                         // 显示错误信息
@@ -848,7 +848,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                     // 调用 viewModel.importBookshelf（对应原项目 Line 250）
                     try {
                       await ref
-                          .read(bookshelfProvider.notifier)
+                          .read(bookshelfViewModelProvider.notifier)
                           .importBookshelf(value, groupId);
                     } catch (e) {
                       // 显示错误信息
@@ -872,7 +872,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
     ).whenComplete(() {
       // 对话框关闭后释放控制器，避免内存泄漏
       controller.dispose();
-    });
+    }));
   }
 
   /// 切换书架展示样式（对应原项目 BaseBookshelfFragment Line 221-228）
@@ -898,7 +898,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
     try {
       // 使用 ProviderScope.containerOf 访问 Provider 容器
       final container = ProviderScope.containerOf(context);
-      final notifier = container.read(bookshelfProvider.notifier);
+      final notifier = container.read(bookshelfViewModelProvider.notifier);
       notifier.updateAddBookProgress(progress);
     } catch (e) {
       debugPrint('更新进度失败: $e');
@@ -969,7 +969,7 @@ class BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
     books = []; // 初始化空列表
     // 初始化时加载书籍列表
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(bookshelfProvider.notifier).loadBooks();
+      unawaited(ref.read(bookshelfViewModelProvider.notifier).loadBooks());
       // 监听书架刷新事件
       _setupEventListeners();
       // 注意：不在此处调用 initBookGroupData()，因为 BookshelfFragment1/2
@@ -979,7 +979,7 @@ class BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
 
   void _setupEventListeners() {
     _eventUnsubscribe = observeEvent(EventBus.upBookShelf, (data) {
-      ref.read(bookshelfProvider.notifier).loadBooks();
+      unawaited(ref.read(bookshelfViewModelProvider.notifier).loadBooks());
     });
     // 监听书架回到顶部事件（对应原项目 BaseBookshelfFragment.gotoTop）
     _eventUnsubscribes.add(
@@ -1020,12 +1020,12 @@ class BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
 
   @override
   void upSort() {
-    ref.read(bookshelfProvider.notifier).loadBooks();
+    unawaited(ref.read(bookshelfViewModelProvider.notifier).loadBooks());
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(bookshelfProvider);
+    final state = ref.watch(bookshelfViewModelProvider);
 
     // 根据 bookGroupStyle 选择书架样式（对应原项目 getFragmentId）
     // BookshelfFragment1 和 BookshelfFragment2 各自有自己的 Scaffold + AppBar
@@ -1095,7 +1095,7 @@ class _BookshelfPageCallback
     final fullBook = await appDb.bookDao.getBook(book.bookUrl);
     if (fullBook == null) {
       // 书籍已被删除，从书架刷新列表
-      ref.read(bookshelfProvider.notifier).loadBooks();
+      unawaited(ref.read(bookshelfViewModelProvider.notifier).loadBooks());
       return;
     }
     final ctx = context;
@@ -1124,7 +1124,7 @@ class _BookshelfPageCallback
   @override
   Future<void> onRefresh() async {
     // 下拉刷新：重新加载书籍列表（对应原项目 SwipeRefreshLayout.onRefresh）
-    await ref.read(bookshelfProvider.notifier).loadBooks();
+    await ref.read(bookshelfViewModelProvider.notifier).loadBooks();
   }
 
   @override
@@ -1137,7 +1137,7 @@ class _BookshelfPageCallback
 
   @override
   void editGroup() {
-    GroupManageDialog.show(context);
+    unawaited(GroupManageDialog.show(context));
   }
 }
 
@@ -1152,7 +1152,7 @@ class _DefaultBookshelfCallback implements BaseBookshelfFragmentCallback {
   void clickBook(BookItem book) async {
     final fullBook = await appDb.bookDao.getBook(book.bookUrl);
     if (fullBook == null) {
-      ref.read(bookshelfProvider.notifier).loadBooks();
+      unawaited(ref.read(bookshelfViewModelProvider.notifier).loadBooks());
       return;
     }
     if (!context.mounted) return;
@@ -1186,6 +1186,6 @@ class _DefaultBookshelfCallback implements BaseBookshelfFragmentCallback {
 
   @override
   void editGroup() {
-    GroupManageDialog.show(context);
+    unawaited(GroupManageDialog.show(context));
   }
 }

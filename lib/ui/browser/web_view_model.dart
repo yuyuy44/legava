@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/helpers/source/source_help.dart';
 import 'package:legava/helpers/source/source_verification_help.dart';
 import 'package:legava/models/analyze_rule/analyze_url.dart';
@@ -8,7 +7,9 @@ import 'package:legava/data/app_database.dart';
 import 'package:http/http.dart' as http;
 import 'package:legava/utils/a_cache.dart';
 import 'package:legava/constants/app_const.dart';
-import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'web_view_model.g.dart';
 
 /// WebView 状态
 class WebViewState {
@@ -61,8 +62,10 @@ class WebViewState {
 }
 
 /// WebView ViewModel - 对应原 Android 项目的 WebViewModel.kt
-class WebViewModel extends StateNotifier<WebViewState> {
-  WebViewModel() : super(const WebViewState());
+@Riverpod(keepAlive: true)
+class WebViewModel extends _$WebViewModel {
+  @override
+  WebViewState build() => const WebViewState();
 
   /// 初始化数据（对应原项目 initData 方法，Line 39-65）
   Future<void> initData({
@@ -280,6 +283,4 @@ class WebViewModel extends StateNotifier<WebViewState> {
 
 typedef VoidCallback = void Function();
 
-final webViewModelProvider = StateNotifierProvider<WebViewModel, WebViewState>(
-  (ref) => WebViewModel(),
-);
+

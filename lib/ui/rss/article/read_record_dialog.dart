@@ -1,6 +1,7 @@
 /// RSS 阅读记录对话框 - 对应原项目的 ReadRecordDialog.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,7 +22,7 @@ class _ReadRecordDialogState extends ConsumerState<ReadRecordDialog> {
   @override
   void initState() {
     super.initState();
-    _loadRecords();
+    unawaited(_loadRecords());
   }
 
   /// 加载阅读记录

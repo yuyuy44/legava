@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -58,7 +59,7 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
     super.initState();
     // 加载书籍信息
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(bookInfoEditProvider.notifier).loadBook(widget.bookUrl);
+      unawaited(ref.read(bookInfoEditViewModelProvider.notifier).loadBook(widget.bookUrl));
     });
   }
 
@@ -73,7 +74,7 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(bookInfoEditProvider);
+    final state = ref.watch(bookInfoEditViewModelProvider);
 
     // 当书籍数据加载完成后，更新表单
     if (state.book != null && !_initialized) {
@@ -87,7 +88,7 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
       canPop: !_hasChanges,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) {
-          _showExitConfirmDialog();
+          unawaited(_showExitConfirmDialog());
         }
       },
       child: Scaffold(
@@ -375,7 +376,7 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
       return;
     }
 
-    final book = ref.read(bookInfoEditProvider).book;
+    final book = ref.read(bookInfoEditViewModelProvider).book;
     if (book == null) return;
 
     // 保存旧书籍副本（用于 BookHelp.updateCacheFolder）（对应原项目 Line 256）
@@ -423,7 +424,7 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
       // 通知 ReadBook 书籍信息已更新（对应原项目 Line 27-29）
       ref.read(readBookProvider.notifier).updateBook(book);
 
-      await ref.read(bookInfoEditProvider.notifier).saveBook(book);
+      await ref.read(bookInfoEditViewModelProvider.notifier).saveBook(book);
 
       if (!mounted) return;
 
@@ -471,7 +472,7 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
       if (pickedFile == null) return;
 
       // 2. 保存图片到 covers 目录
-      final book = ref.read(bookInfoEditProvider).book;
+      final book = ref.read(bookInfoEditViewModelProvider).book;
       if (book == null) return;
 
       // 获取应用文档目录

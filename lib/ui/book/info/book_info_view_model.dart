@@ -1,8 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/constants/app_pattern.dart';
 import 'package:legava/constants/book_type.dart';
@@ -29,6 +28,8 @@ import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'package:legava/utils/archive_utils.dart';
 import 'package:legava/utils/convert_extensions.dart';
 import 'package:legava/utils/url_utils.dart';
+
+part 'book_info_view_model.g.dart';
 
 /// 书籍详情状态
 class BookInfoState {
@@ -94,16 +95,15 @@ class BookInfoState {
 }
 
 /// 书籍详情 Notifier（对应原 Android 项目的 BookInfoViewModel）
-class BookInfoViewModel extends StateNotifier<BookInfoState> {
-  final Ref _ref;
-  late final BookDao _bookDao;
-  late final BookChapterDao _chapterDao;
-  late final BookSourceDao _sourceDao;
+@Riverpod(keepAlive: true)
+class BookInfoViewModel extends _$BookInfoViewModel {
+  BookDao get _bookDao => appDb.bookDao;
+  BookChapterDao get _chapterDao => appDb.bookChapterDao;
+  BookSourceDao get _sourceDao => appDb.bookSourceDao;
 
-  BookInfoViewModel(this._ref) : super(const BookInfoState()) {
-    _bookDao = appDb.bookDao;
-    _chapterDao = appDb.bookChapterDao;
-    _sourceDao = appDb.bookSourceDao;
+  @override
+  BookInfoState build() {
+    return const BookInfoState();
   }
 
   /// 初始化数据（根据 bookUrl、name、author 加载书籍）
@@ -661,11 +661,11 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       await BookHelp.clearCache();
 
       // 清除 ReadBook / ReadManga 内存章节缓存（对应原项目 Line 498-501）
-      if (_ref.read(readBookProvider).book?.bookUrl == book.bookUrl) {
-        _ref.read(readBookProvider.notifier).clearTextChapter();
+      if (ref.read(readBookProvider).book?.bookUrl == book.bookUrl) {
+        ref.read(readBookProvider.notifier).clearTextChapter();
       }
-      if (_ref.read(manga_vm.readMangaProvider).book?.bookUrl == book.bookUrl) {
-        _ref.read(manga_vm.readMangaProvider.notifier).clearMangaChapter();
+      if (ref.read(manga_vm.readMangaViewModelProvider).book?.bookUrl == book.bookUrl) {
+        ref.read(manga_vm.readMangaViewModelProvider.notifier).clearMangaChapter();
       }
     } catch (e) {
       state = state.copyWith(
@@ -1035,9 +1035,3 @@ class WebFile {
   /// （对应原项目 val isSupportDecompress: Boolean = AppPattern.archiveFileRegex.matches(name)）
   bool get isSupportDecompress => AppPattern.archiveFileRegex.hasMatch(name);
 }
-
-/// BookInfo Provider
-final bookInfoProvider =
-    StateNotifierProvider<BookInfoViewModel, BookInfoState>((ref) {
-      return BookInfoViewModel(ref);
-    });

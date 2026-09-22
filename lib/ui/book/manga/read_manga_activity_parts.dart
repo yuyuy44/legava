@@ -21,7 +21,7 @@ Future<void> _showAddToShelfDialogImpl({
         TextButton(
           onPressed: () {
             Navigator.pop(ctx);
-            state._removeFromBookshelfAndExit();
+            unawaited(state._removeFromBookshelfAndExit());
           },
           child: Text(AppI18n.t('cancel')),
         ),
@@ -29,7 +29,7 @@ Future<void> _showAddToShelfDialogImpl({
         TextButton(
           onPressed: () {
             Navigator.pop(ctx);
-            state._addToBookshelf();
+            unawaited(state._addToBookshelf());
           },
           child: Text(AppI18n.t('confirm')),
         ),
@@ -72,7 +72,7 @@ void _showPreMangaNumberDialogImpl({
   required _ReadMangaActivityState state,
 }) {
   final currentValue = AppConfig.instance.mangaPreDownloadNum;
-  showDialog<int>(
+  unawaited(showDialog<int>(
     context: context,
     builder: (context) => AlertDialog(
       title: Text('pre_download_count'.getString(context)),
@@ -117,7 +117,7 @@ void _showPreMangaNumberDialogImpl({
       AppConfig.instance.mangaPreDownloadNum = value;
       state._requestRebuild();
     }
-  });
+  }));
 }
 
 /// 显示自动翻页速度对话框（对应原项目 menu_manga_auto_page_speed Line 527-539）
@@ -127,7 +127,7 @@ void _showMangaAutoPageSpeedDialogImpl({
 }) {
   final currentValue = AppConfig.instance.mangaAutoPageSpeed;
   int tempValue = currentValue;
-  showDialog<int>(
+  unawaited(showDialog<int>(
     context: context,
     builder: (context) => AlertDialog(
       title: Text('setting_manga_auto_page_speed'.getString(context)),
@@ -177,7 +177,7 @@ void _showMangaAutoPageSpeedDialogImpl({
       }
       state._requestRebuild();
     }
-  });
+  }));
 }
 
 /// 显示颜色滤镜对话框（对应原项目 menu_manga_color_filter Line 553-556）
@@ -191,7 +191,7 @@ void _showMangaColorFilterDialogImpl({
       ? MangaColorFilterConfig.fromJson(configJson)
       : MangaColorFilterConfig();
   // 对齐铁律：所有设置弹窗使用 showModalBottomSheet + DraggableSheet
-  showModalBottomSheet(
+  unawaited(showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
@@ -201,11 +201,11 @@ void _showMangaColorFilterDialogImpl({
       onConfigChanged: (config) {
         // 实时更新颜色滤镜（对应原项目 Callback.updateColorFilter）
         // 同时更新窗口亮度（对应原项目 updateColorFilter 中调用 updateWindowBrightness）
-        state.updateWindowBrightness(config.l);
+        unawaited(state.updateWindowBrightness(config.l));
         state._requestRebuild();
       },
     ),
-  );
+  ));
 }
 
 /// 显示电子墨水设置对话框（对应原项目 menu_epaper_manga_setting Line 588-590）
@@ -215,7 +215,7 @@ void _showEpaperMangaSettingDialogImpl({
 }) {
   state._toggleMenu();
   // 对齐铁律：所有设置弹窗使用 showModalBottomSheet + DraggableSheet
-  showModalBottomSheet(
+  unawaited(showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
@@ -228,7 +228,7 @@ void _showEpaperMangaSettingDialogImpl({
         state._setMangaEInkThreshold(value);
       },
     ),
-  );
+  ));
 }
 
 /// 显示漫画设置对话框（对应原项目 Line 45-47, 540-543）
@@ -237,13 +237,13 @@ void _showMangaSettingsImpl({
   required _ReadMangaActivityState state,
 }) {
   // 对齐铁律：所有设置弹窗使用 showModalBottomSheet + DraggableSheet
-  showModalBottomSheet(
+  unawaited(showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     constraints: const BoxConstraints(maxWidth: double.infinity),
     builder: (context) => const MangaFooterSettingDialog(),
-  );
+  ));
 }
 
 /// 换源（对应原项目 Line 53）
@@ -293,7 +293,7 @@ void _sureNewProgressImpl({
 }) {
   if (!state.mounted) return;
 
-  showDialog<void>(
+  unawaited(showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text(AppI18n.t('sync_book_progress_t')),
@@ -310,11 +310,11 @@ void _sureNewProgressImpl({
         TextButton(
           onPressed: () {
             Navigator.pop(ctx);
-            state.ref.read(readMangaProvider.notifier).setProgress(progress);
+            unawaited(state.ref.read(readMangaProvider.notifier).setProgress(progress));
           },
           child: Text(AppI18n.t('jump')),
         ),
       ],
     ),
-  );
+  ));
 }

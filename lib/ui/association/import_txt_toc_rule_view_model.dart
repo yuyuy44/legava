@@ -7,12 +7,13 @@
 /// - 导入到数据库
 library;
 
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/txt_toc_rule.dart';
 import '../../utils/json_utils.dart';
-import 'association_import_helper.dart';
+import 'association_import_helper.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'import_txt_toc_rule_view_model.g.dart';
 
 /// TXT 目录规则项（包含选择状态）
 class TxtTocRuleAdapter {
@@ -81,8 +82,10 @@ class ImportTxtTocRuleState {
 }
 
 /// 导入 TXT 目录规则 Notifier
-class ImportTxtTocRuleViewModel extends StateNotifier<ImportTxtTocRuleState> {
-  ImportTxtTocRuleViewModel() : super(const ImportTxtTocRuleState());
+@Riverpod(keepAlive: true)
+class ImportTxtTocRuleViewModel extends _$ImportTxtTocRuleViewModel {
+  @override
+  ImportTxtTocRuleState build() => const ImportTxtTocRuleState();
 
   /// 导入 TXT 目录规则（从 JSON 字符串/URL/URI）
   ///
@@ -239,8 +242,4 @@ class ImportTxtTocRuleViewModel extends StateNotifier<ImportTxtTocRuleState> {
   }
 }
 
-/// Riverpod Provider
-final importTxtTocRuleProvider =
-    StateNotifierProvider<ImportTxtTocRuleViewModel, ImportTxtTocRuleState>(
-      (ref) => ImportTxtTocRuleViewModel(),
-    );
+

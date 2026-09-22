@@ -6,6 +6,7 @@
 /// Android/iOS 平台不需要 WebViewEnvironment，返回 null。
 library;
 
+import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -40,7 +41,7 @@ class WebViewEnv {
 
   /// 释放资源（应用退出时调用）
   static void dispose() {
-    _instance?.dispose();
+    unawaited(_instance?.dispose());
     _instance = null;
   }
 }

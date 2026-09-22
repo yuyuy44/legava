@@ -1,6 +1,7 @@
 /// WebView 登录组件 - 对应原 Android 项目的 WebViewLoginFragment.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -128,7 +129,7 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
                       ),
                       onTap: () {
                         Navigator.pop(dialogContext);
-                        controller.goTo(historyItem: item);
+                        unawaited(controller.goTo(historyItem: item));
                       },
                     );
                   },
@@ -241,7 +242,7 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
                 _progress = progress / 100.0;
               });
               // 加载完成后刷新「后退/前进」可用性
-              if (progress >= 100) _updateNavState();
+              if (progress >= 100) unawaited(_updateNavState());
             },
             shouldOverrideUrlLoading: (controller, navigationAction) async {
               final uri = navigationAction.request.url;
@@ -264,7 +265,7 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
                     onAction: () {
                       // 打开外部 URL（对应原项目 context?.openUrl(url)）
                       // Flutter 中使用 url_launcher 包
-                      _openExternalUrl(uri.toString());
+                      unawaited(_openExternalUrl(uri.toString()));
                     },
                   );
 

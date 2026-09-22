@@ -42,14 +42,14 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
 
   @override
   void dispose() {
-    _groupsSubscription?.cancel();
+    unawaited(_groupsSubscription?.cancel());
     _dragController.dispose();
     super.dispose();
   }
 
   /// 监听分组数据变化，使用 Stream 替代 .first
   void _listenGroupsStream() {
-    _groupsSubscription?.cancel();
+    unawaited(_groupsSubscription?.cancel());
     _groupsSubscription = appDb.rssSourceDao.flowGroups().listen((groups) {
       if (mounted) {
         setState(() {
@@ -65,7 +65,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
   void _addGroup() {
     final controller = TextEditingController();
 
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('add_group'.getString(context)),
@@ -100,7 +100,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
           ),
         ],
       ),
-    );
+    ));
   }
 
   /// 编辑分组（对应原项目 Line 98-110）
@@ -109,7 +109,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
   void _editGroup(String oldGroupName) {
     final controller = TextEditingController(text: oldGroupName);
 
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('group_edit'.getString(context)),
@@ -144,7 +144,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
           ),
         ],
       ),
-    );
+    ));
   }
 
   /// 删除分组（对应原项目 Line 139-143）

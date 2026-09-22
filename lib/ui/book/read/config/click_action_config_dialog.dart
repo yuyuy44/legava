@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+import 'dart:async';
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 
@@ -205,7 +206,7 @@ class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
     int currentAction,
     Function(int) onSelect,
   ) {
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -286,6 +287,6 @@ class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
           ),
         );
       },
-    );
+    ));
   }
 }

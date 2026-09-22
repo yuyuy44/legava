@@ -34,7 +34,7 @@ Future<void> _showLocalPasswordDialogImpl({
               if (password.isNotEmpty) {
                 AppConfig.instance.localPassword = password;
               } else {
-                AppConfig.instance.prefs.remove(PreferKey.localPassword);
+                unawaited(AppConfig.instance.prefs.remove(PreferKey.localPassword));
               }
               Navigator.pop(context);
             },
@@ -75,7 +75,7 @@ Future<void> _showUserAgentDialogImpl({
             onPressed: () {
               final value = controller.text.trim();
               if (value.isEmpty) {
-                AppConfig.instance.prefs.remove('userAgent');
+                unawaited(AppConfig.instance.prefs.remove('userAgent'));
               } else {
                 AppConfig.instance.userAgent = value;
               }
@@ -145,7 +145,7 @@ void _showNumberPickerDialogImpl({
   required ValueChanged<int> onSave,
 }) {
   int selectedValue = currentValue;
-  showDialog(
+  unawaited(showDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(title),
@@ -201,7 +201,7 @@ void _showNumberPickerDialogImpl({
         ),
       ],
     ),
-  );
+  ));
 }
 
 /// 显示清除缓存对话框
@@ -209,7 +209,7 @@ void _showClearCacheDialogImpl({
   required BuildContext context,
   required ConfigViewModel viewModel,
 }) {
-  showDialog(
+  unawaited(showDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: Text('clear_cache'.getString(context)),
@@ -222,13 +222,13 @@ void _showClearCacheDialogImpl({
         TextButton(
           onPressed: () {
             Navigator.pop(context);
-            viewModel.clearCache();
+            unawaited(viewModel.clearCache());
           },
           child: Text('confirm'.getString(context)),
         ),
       ],
     ),
-  );
+  ));
 }
 
 /// 显示清除 WebView 数据对话框
@@ -236,7 +236,7 @@ void _showClearWebViewDataDialogImpl({
   required BuildContext context,
   required ConfigViewModel viewModel,
 }) {
-  showDialog(
+  unawaited(showDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: Text('clear_webview_data'.getString(context)),
@@ -249,13 +249,13 @@ void _showClearWebViewDataDialogImpl({
         TextButton(
           onPressed: () {
             Navigator.pop(context);
-            viewModel.clearWebViewData();
+            unawaited(viewModel.clearWebViewData());
           },
           child: Text('confirm'.getString(context)),
         ),
       ],
     ),
-  );
+  ));
 }
 
 /// 显示压缩数据库对话框
@@ -263,7 +263,7 @@ void _showShrinkDatabaseDialogImpl({
   required BuildContext context,
   required ConfigViewModel viewModel,
 }) {
-  showDialog(
+  unawaited(showDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: Text('shrink_database'.getString(context)),
@@ -276,13 +276,13 @@ void _showShrinkDatabaseDialogImpl({
         TextButton(
           onPressed: () {
             Navigator.pop(context);
-            viewModel.shrinkDatabase();
+            unawaited(viewModel.shrinkDatabase());
           },
           child: Text('confirm'.getString(context)),
         ),
       ],
     ),
-  );
+  ));
 }
 
 /// 显示直链上传规则配置对话框（对应原项目 DirectLinkUploadConfig.kt）
@@ -473,7 +473,7 @@ void _showTestResultDialogImpl({
   required BuildContext context,
   required String result,
 }) {
-  showDialog(
+  unawaited(showDialog(
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text('test_result'.getString(ctx)),
@@ -481,7 +481,7 @@ void _showTestResultDialogImpl({
       actions: [
         TextButton(
           onPressed: () {
-            Clipboard.setData(ClipboardData(text: result));
+            unawaited(Clipboard.setData(ClipboardData(text: result)));
             ScaffoldMessenger.of(ctx).showSnackBar(
               SnackBar(content: Text(AppI18n.t('copied_to_clipboard'))),
             );
@@ -494,5 +494,5 @@ void _showTestResultDialogImpl({
         ),
       ],
     ),
-  );
+  ));
 }

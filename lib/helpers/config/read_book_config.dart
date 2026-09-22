@@ -5,6 +5,7 @@
 /// 管理阅读器的显示和交互配置
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -100,7 +101,7 @@ class ReadBookConfig {
     _readStyleSelect = value;
     final prefs = AppConfig.instance.prefs;
     if (prefs.getInt(PreferKey.readStyleSelect) != _readStyleSelect) {
-      prefs.setInt(PreferKey.readStyleSelect, _readStyleSelect);
+      unawaited(prefs.setInt(PreferKey.readStyleSelect, _readStyleSelect));
     }
   }
 
@@ -111,7 +112,7 @@ class ReadBookConfig {
     _comicStyleSelect = value;
     final prefs = AppConfig.instance.prefs;
     if (prefs.getInt(PreferKey.comicStyleSelect) != _comicStyleSelect) {
-      prefs.setInt(PreferKey.comicStyleSelect, _comicStyleSelect);
+      unawaited(prefs.setInt(PreferKey.comicStyleSelect, _comicStyleSelect));
     }
   }
 
@@ -271,9 +272,9 @@ class ReadBookConfig {
   String? get fontFamily => _prefs.getString('fontFamily');
   set fontFamily(String? value) {
     if (value != null) {
-      _prefs.setString('fontFamily', value);
+      unawaited(_prefs.setString('fontFamily', value));
     } else {
-      _prefs.remove('fontFamily');
+      unawaited(_prefs.remove('fontFamily'));
     }
   }
 
@@ -307,9 +308,9 @@ class ReadBookConfig {
   String? get backgroundImage => _prefs.getString('backgroundImage');
   set backgroundImage(String? value) {
     if (value == null) {
-      _prefs.remove('backgroundImage');
+      unawaited(_prefs.remove('backgroundImage'));
     } else {
-      _prefs.setString('backgroundImage', value);
+      unawaited(_prefs.setString('backgroundImage', value));
     }
   }
 
@@ -535,7 +536,7 @@ class ReadBookConfig {
   bool get shareLayout => _prefs.getBool(PreferKey.shareLayout) ?? false;
   set shareLayout(bool value) {
     if (_prefs.getBool(PreferKey.shareLayout) != value) {
-      _prefs.setBool(PreferKey.shareLayout, value);
+      unawaited(_prefs.setBool(PreferKey.shareLayout, value));
     }
   }
 
@@ -610,7 +611,7 @@ class ReadBookConfig {
   /// 配置均已改为直接读写 prefs，清空后各 getter 会自动回落到各自的
   /// 默认值，无需再单独初始化。
   void resetToDefaults() {
-    _prefs.clear();
+    unawaited(_prefs.clear());
   }
 
   // ==================== 配置文件管理（对应原项目的 initConfigs/initShareConfig）====================
@@ -845,7 +846,7 @@ class ReadBookConfig {
     final defaults = _defaultConfigs ?? _createFallbackDefaults();
     configList.clear();
     configList.addAll(defaults.map((c) => c.copyWith()));
-    saveConfigList();
+    unawaited(saveConfigList());
   }
 
   /// 导入阅读配置（对应原项目 ReadBookConfig.import Line 460-528）

@@ -175,14 +175,14 @@ class AndroidUpdateHelper {
             final lastPercent = (_lastProgress * 100).toInt();
             if (percent != lastPercent) {
               _lastProgress = progress;
-              _showDownloadNotification(
+              unawaited(_showDownloadNotification(
                 fileName: fileName,
                 statusText: AppI18n.t('downloading'),
                 progress: progress,
                 indeterminate: false,
                 receivedBytes: received,
                 totalBytes: total,
-              );
+              ));
             }
           }
         },

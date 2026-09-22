@@ -10,6 +10,7 @@
 /// Flutter 平台 shared_preferences 包不支持多文件隔离，此处通过统一键前缀模拟。
 library;
 
+import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'file_preferences.dart';
 
@@ -48,9 +49,9 @@ class LocalConfig {
   static String? get password => prefs.getString('${_keyPrefix}password');
   static set password(String? value) {
     if (value != null) {
-      prefs.setString('${_keyPrefix}password', value);
+      unawaited(prefs.setString('${_keyPrefix}password', value));
     } else {
-      prefs.remove('${_keyPrefix}password');
+      unawaited(prefs.remove('${_keyPrefix}password'));
     }
   }
 
@@ -60,7 +61,7 @@ class LocalConfig {
   /// 对应原项目 LocalConfig.kt Line 32-36
   static int get lastBackup => prefs.getInt('${_keyPrefix}lastBackup') ?? 0;
   static set lastBackup(int value) {
-    prefs.setInt('${_keyPrefix}lastBackup', value);
+    unawaited(prefs.setInt('${_keyPrefix}lastBackup', value));
   }
 
   // ==================== 隐私政策 ====================
@@ -70,7 +71,7 @@ class LocalConfig {
   static bool get privacyPolicyOk =>
       prefs.getBool('${_keyPrefix}privacyPolicyOk') ?? false;
   static set privacyPolicyOk(bool value) {
-    prefs.setBool('${_keyPrefix}privacyPolicyOk', value);
+    unawaited(prefs.setBool('${_keyPrefix}privacyPolicyOk', value));
   }
 
   // ==================== 帮助版本管理 ====================
@@ -138,7 +139,7 @@ class LocalConfig {
   /// 对应原项目 LocalConfig.kt Line 74-78
   static int get versionCode => prefs.getInt('${_keyPrefix}appVersionCode') ?? 0;
   static set versionCode(int value) {
-    prefs.setInt('${_keyPrefix}appVersionCode', value);
+    unawaited(prefs.setInt('${_keyPrefix}appVersionCode', value));
   }
 
   /// 是否首次打开应用
@@ -146,7 +147,7 @@ class LocalConfig {
   static bool get isFirstOpenApp {
     final value = prefs.getBool('${_keyPrefix}firstOpen') ?? true;
     if (value) {
-      prefs.setBool('${_keyPrefix}firstOpen', false);
+      unawaited(prefs.setBool('${_keyPrefix}firstOpen', false));
     }
     return value;
   }
@@ -158,7 +159,7 @@ class LocalConfig {
   static bool get bookInfoDeleteAlert =>
       prefs.getBool('${_keyPrefix}bookInfoDeleteAlert') ?? true;
   static set bookInfoDeleteAlert(bool value) {
-    prefs.setBool('${_keyPrefix}bookInfoDeleteAlert', value);
+    unawaited(prefs.setBool('${_keyPrefix}bookInfoDeleteAlert', value));
   }
 
   /// 删除书籍时是否同时删除本地原文
@@ -174,7 +175,7 @@ class LocalConfig {
   /// 对应原项目 LocalConfig.kt Line 120-124
   static bool get appCrash => prefs.getBool('${_keyPrefix}appCrash') ?? false;
   static set appCrash(bool value) {
-    prefs.setBool('${_keyPrefix}appCrash', value);
+    unawaited(prefs.setBool('${_keyPrefix}appCrash', value));
   }
 
   // ==================== 私有方法 ====================
@@ -205,7 +206,7 @@ class LocalConfig {
 
     // 如果版本低于最新版本，更新并返回false
     if (version < lastVersion) {
-      prefs.setInt(fullVersionKey, lastVersion);
+      unawaited(prefs.setInt(fullVersionKey, lastVersion));
       return false;
     }
 

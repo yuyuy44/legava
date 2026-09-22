@@ -3,6 +3,7 @@
 /// 注意：Flutter 中 WebView 始终可见，此组件主要用于兼容性
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -48,7 +49,7 @@ class _VisibleWebViewState extends State<VisibleWebView> {
   void initState() {
     super.initState();
     // 修复1: Cookie 注入 - 在加载 URL 前注入 Cookie（对应原项目 CookieManager.applyToWebView）
-    _applyCookiesToWebView(widget.initialUrl);
+    unawaited(_applyCookiesToWebView(widget.initialUrl));
   }
 
   /// 注入 Cookie 到 WebView（对应原项目 CookieManager.applyToWebView Line 143-151）
@@ -203,11 +204,11 @@ class _VisibleWebViewState extends State<VisibleWebView> {
   /// Flutter InAppWebView 不支持同步 JS 接口，因此直接注入当前值。
   void _injectThisActivityBridge(InAppWebViewController controller) {
     final isNight = AppConfig.instance.isNightTheme;
-    controller.evaluateJavascript(source: '''
+    unawaited(controller.evaluateJavascript(source: '''
       window.thisActivity = {
         isNightTheme: function() { return $isNight; }
       };
-    ''');
+    '''));
   }
 
   /// 保存图片到下载目录（对应原项目 saveImage Line 265-272）
@@ -255,7 +256,7 @@ class _VisibleWebViewState extends State<VisibleWebView> {
 
     if (hitTestResult.type == InAppWebViewHitTestResultType.IMAGE_TYPE ||
         hitTestResult.type == InAppWebViewHitTestResultType.SRC_IMAGE_ANCHOR_TYPE) {
-      showModalBottomSheet(
+      unawaited(showModalBottomSheet(
         context: context,
         builder: (context) => SafeArea(
           child: Column(
@@ -266,7 +267,7 @@ class _VisibleWebViewState extends State<VisibleWebView> {
                 title: Text('save_image'.getString(context)),
                 onTap: () {
                   Navigator.pop(context);
-                  _saveImage(imgSrc);
+                  unawaited(_saveImage(imgSrc));
                 },
               ),
               ListTile(
@@ -274,13 +275,13 @@ class _VisibleWebViewState extends State<VisibleWebView> {
                 title: Text('select_folder_to_save'.getString(context)),
                 onTap: () {
                   Navigator.pop(context);
-                  _saveImage(imgSrc);
+                  unawaited(_saveImage(imgSrc));
                 },
               ),
             ],
           ),
         ),
-      );
+      ));
     }
   }
 

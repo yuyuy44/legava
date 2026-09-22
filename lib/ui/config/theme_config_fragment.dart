@@ -1,6 +1,7 @@
 /// 主题设置页面 - 对应原 Android 项目的 ThemeConfigFragment.kt
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -165,10 +166,10 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           subtitle: Text('theme_list_summary'.getString(context)),
           trailing: const Icon(Icons.palette),
           onTap: () {
-            showDialog(
+            unawaited(showDialog(
               context: context,
               builder: (context) => const ThemeListDialog(),
-            );
+            ));
           },
         ),
 

@@ -5,6 +5,7 @@ import 'package:legava/data/entities/txt_toc_rule.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
+import 'dart:async';
 /// TXT 目录规则编辑对话框 - 对应原 Android 项目的 TxtTocRuleEditDialog.kt
 class TxtTocRuleEditDialog extends StatefulWidget {
   final TxtTocRule? rule; // null 表示新建
@@ -341,7 +342,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
             .take(5)
             .join('\n\n'); // 最多显示 5 个匹配
 
-        showDialog(
+        unawaited(showDialog(
           context: context,
           builder: (context) => AlertDialog(
             title: Text(
@@ -355,7 +356,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
               ),
             ],
           ),
-        );
+        ));
       }
     } catch (e) {
       if (!mounted) return;

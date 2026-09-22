@@ -7,11 +7,12 @@
 /// - 导入到 ThemeConfig
 library;
 
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:legava/utils/app_i18n.dart';
 import '../../helpers/config/theme_config.dart';
 import '../../utils/json_utils.dart';
-import 'association_import_helper.dart';
+import 'association_import_helper.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+part 'import_theme_view_model.g.dart';
 
 /// 主题项（包含选择状态）
 class ThemeAdapter {
@@ -76,8 +77,10 @@ class ImportThemeState {
 }
 
 /// 导入主题 Notifier
-class ImportThemeViewModel extends StateNotifier<ImportThemeState> {
-  ImportThemeViewModel() : super(const ImportThemeState());
+@Riverpod(keepAlive: true)
+class ImportThemeViewModel extends _$ImportThemeViewModel {
+  @override
+  ImportThemeState build() => const ImportThemeState();
 
   /// 导入主题（从 JSON 字符串/URL/URI）
   ///
@@ -247,8 +250,4 @@ class ImportThemeViewModel extends StateNotifier<ImportThemeState> {
   }
 }
 
-/// Riverpod Provider
-final importThemeProvider =
-    StateNotifierProvider<ImportThemeViewModel, ImportThemeState>(
-      (ref) => ImportThemeViewModel(),
-    );
+

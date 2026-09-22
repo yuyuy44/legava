@@ -33,13 +33,13 @@ class _RssFavoritesScreenState extends ConsumerState<RssFavoritesScreen>
 
   @override
   void dispose() {
-    _favoritesSubscription?.cancel();
+    unawaited(_favoritesSubscription?.cancel());
     super.dispose();
   }
 
   /// 监听数据库变化，使用 Stream 替代 .first
   void _listenFavoritesStream() {
-    _favoritesSubscription?.cancel();
+    unawaited(_favoritesSubscription?.cancel());
     _favoritesSubscription = appDb.rssStarDao
         .flowByGroup(widget.group)
         .listen((favorites) {
@@ -71,7 +71,7 @@ class _RssFavoritesScreenState extends ConsumerState<RssFavoritesScreen>
     //   alert(R.string.draw) { setMessage(R.string.sure_del + "\n<" + title + ">")
     //     noButton(); yesButton() }
     // R.string.draw = "提醒", R.string.sure_del = "是否确认删除？"
-    showDialog<bool>(
+    unawaited(showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('draw'.getString(context)),
@@ -100,7 +100,7 @@ class _RssFavoritesScreenState extends ConsumerState<RssFavoritesScreen>
         );
         // Stream 监听会自动更新 UI，无需手动 _loadFavorites
       }
-    });
+    }));
   }
 
   @override
