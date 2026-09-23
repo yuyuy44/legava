@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/models/analyze_rule/analyze_rule_tool.dart';
+import 'test_setup.dart'; // setupDllPath
 
 /// Rhino `Packages.java.*` 兼容层测试
 ///
@@ -20,6 +21,10 @@ AnalyzeRule _rule() {
 Future<String> _js(String code) => _rule().getStringAsync('<js>$code</js>');
 
 void main() {
+  // 与其他 JS 引擎测试一致：先预加载 quickjs_c_bridge_plugin.dll。
+  // 缺了它，`flutter test` 下引擎创建失败，用例会静默返回空串而非报错。
+  setUpAll(setupDllPath);
+
   test('MessageDigest：MD5', () async {
     final out = await _js(r'''
       var b = Packages.java.security.MessageDigest.getInstance('MD5')
