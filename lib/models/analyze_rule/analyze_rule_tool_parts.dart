@@ -499,7 +499,31 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
         getCookie: function(tag) { return cookieGetCookie(tag); },
         setCookie: function(url, cookie) { return cookieSetCookie(url, cookie); },
         reGetBook: function() { return javaReGetBook(); },
-        refreshTocUrl: function() { return javaRefreshTocUrl(); }
+        refreshTocUrl: function() { return javaRefreshTocUrl(); },
+
+        // ===== 以下方法在 JsBridge 已注册，但原先未在此暴露 =====
+        // 书源规则与 jsLib 大量使用（如 java.t2s 繁转简、java.timeFormat、
+        // java.hexDecodeToString、java.startBrowser、java.toast 等），
+        // 缺失时 JS 里 typeof java.xxx 为 undefined，调用会得到空值。
+        t2s: function(str) { return t2s(str); },
+        s2t: function(str) { return s2t(str); },
+        timeFormat: function(ts) { return timeFormat(ts); },
+        timeFormatUTC: function(ts, fmt, sh) { return timeFormatUTC(ts, fmt, sh); },
+        hexDecodeToString: function(str) { return hexDecodeToString(str); },
+        hexEncodeToString: function(str) { return hexEncodeToString(str); },
+        startBrowser: function(url, title) { return startBrowser(url, title); },
+        startBrowserAwait: function(url, title) { return startBrowserAwait(url, title); },
+        toast: function(msg) { return toast(msg); },
+        longToast: function(msg) { return longToast(msg); },
+        openUrl: function(url) { return openUrl(url); },
+        ajaxAll: function(list) { return ajaxAll(list); },
+        ajaxAllAsync: function(list) { return ajaxAllAsync(list); },
+        androidId: function() { return androidId(); },
+        getWebViewUA: function() { return getWebViewUA(); },
+        importScript: function(url) { return importScript(url); },
+        randomUUID: function() { return randomUUID(); },
+        strToBytes: function(str) { return strToBytes(str); },
+        bytesToStr: function(bytes) { return bytesToStr(bytes); }
       };
     ''');
 

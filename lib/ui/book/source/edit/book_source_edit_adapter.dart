@@ -55,6 +55,36 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
   }
 
   @override
+  void didUpdateWidget(covariant BookSourceEditAdapter oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _fillPendingValues();
+  }
+
+  /// 补填尚未填入的字段值
+  ///
+  /// controller 只在首次构建时创建并取当时的值，之后父级传入的新值会被忽略
+  ///（因为 key 已存在）。而首次进入编辑页时数据往往还没加载完，
+  /// 于是「基础」页一片空白，切换到别的 Tab 再切回来（重建）才有内容。
+  ///
+  /// 这里只补填**当前为空**的字段，避免覆盖用户已经输入的内容。
+  void _fillPendingValues() {
+    for (final entity in widget.editEntities) {
+      final value = entity.value;
+      if (value == null || value.isEmpty) continue;
+
+      final textController = _textControllers[entity.key];
+      if (textController != null && textController.text.isEmpty) {
+        textController.text = value;
+      }
+
+      final codeController = _controllers[entity.key];
+      if (codeController != null && codeController.text.isEmpty) {
+        codeController.text = value;
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ListView.builder(
       padding: widget.padding,

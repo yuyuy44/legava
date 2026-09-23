@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/constants/event_bus.dart';
+import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/data/entities/book_source_part.dart';
 import 'package:legava/data/entities/rule/explore_kind.dart';
 import 'package:legava/data/entities/rule/flex_child_style.dart';
@@ -203,8 +204,13 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
                   isExpanded: isExpanded,
                   onToggle: () => viewModel.toggleExpand(index),
                   onExploreKindTap: (kind) =>
-                      _openExplore(source, kind),
-                  onLongPress: () => _showItemMenu(source, index, viewModel),
+                      _openExplore(source, kind, index, viewModel),
+                  onLongPress: (details) => _showItemMenu(
+                    source,
+                    index,
+                    viewModel,
+                    details.globalPosition,
+                  ),
                 );
               },
             ),
@@ -214,7 +220,18 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
   /// 打开发现分类详情
   ///
   /// 对应原项目 ExploreFragment.openExplore()
-  void _openExplore(BookSourcePart source, ExploreKind kind) {
+  void _openExplore(
+    BookSourcePart source,
+    ExploreKind kind,
+    int index,
+    ExploreViewModel viewModel,
+  ) {
+    // 按钮项：不跳转，执行 action 后重新生成发现页
+    //（如七猫源的频道切换、分组展开折叠、筛选条件设置）
+    if (kind.isButton) {
+      unawaited(_runButtonAction(source, kind.action!, index, viewModel));
+      return;
+    }
     if (kind.url == null || kind.url!.isEmpty) return;
     if (kind.title.startsWith('ERROR:')) {
       // 显示错误详情
@@ -244,6 +261,28 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     );
   }
 
+  /// 执行发现页按钮的 action，并重新生成发现页
+  ///
+  /// 按钮的 action 通常通过 source.setVariable() 改变书源状态
+  ///（当前频道、展开的分组、筛选条件等），再调用 java.refreshExplore()。
+  /// 状态变了就必须清掉发现页缓存，否则仍会读到旧结果。
+  Future<void> _runButtonAction(
+    BookSourcePart source,
+    String action,
+    int index,
+    ExploreViewModel viewModel,
+  ) async {
+    try {
+      final full = await appDb.bookSourceDao.getBookSource(source.bookSourceUrl);
+      if (full == null) return;
+      await full.runExploreAction(action);
+    } catch (e) {
+      // 执行失败也继续刷新，避免界面无响应
+    }
+    // 注意：_refreshExplore 返回 void（内部自行异步处理），不要 await
+    _refreshExplore(source, index, viewModel);
+  }
+
   /// 显示书源项长按菜单（对应原项目 PopupMenu，不是 BottomSheet）
   ///
   /// 对应原项目 ExploreAdapter.showMenu()
@@ -251,15 +290,22 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     BookSourcePart source,
     int index,
     ExploreViewModel viewModel,
+    Offset? position,
   ) {
     // 对应原项目 explore_item.xml 的 PopupMenu
+    //
+    // 位置原先被硬编码为屏幕右上角，与长按的书源项毫无关联，
+    // 长按列表下方的书源时菜单会跑到很远的角落。
+    // 改为在实际长按的位置弹出。
+    final size = MediaQuery.of(context).size;
+    final Offset anchor = position ?? Offset(size.width, 0);
     unawaited(showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(
-        MediaQuery.of(context).size.width,
-        0,
-        0,
-        0,
+        anchor.dx,
+        anchor.dy,
+        size.width - anchor.dx,
+        size.height - anchor.dy,
       ),
       items: [
         // 编辑书源（对应原项目 menu_edit）
@@ -379,7 +425,9 @@ class _ExploreSourceItem extends StatefulWidget {
   final bool isExpanded;
   final VoidCallback onToggle;
   final void Function(ExploreKind kind) onExploreKindTap;
-  final VoidCallback onLongPress;
+  // 携带长按位置，使菜单在手指按下的地方弹出，
+  // 而不是固定出现在屏幕角落
+  final void Function(LongPressStartDetails details) onLongPress;
 
   const _ExploreSourceItem({
     required this.source,
@@ -453,10 +501,15 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
         ? Colors.white.withValues(alpha: 0.1)
         : Colors.black.withValues(alpha: 0.05);
 
-    return InkWell(
-      onTap: widget.onToggle,
-      onLongPress: widget.onLongPress,
-      child: Padding(
+    // InkWell 只有 onLongPress（不提供按下位置），
+    // 这里用 GestureDetector 的 onLongPressStart 拿到坐标，
+    // 点击与水波纹仍交给 InkWell。
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onLongPressStart: widget.onLongPress,
+      child: InkWell(
+        onTap: widget.onToggle,
+        child: Padding(
         // 对应原项目 item_find_book.xml: padding 16dp水平, 12dp垂直
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Column(
@@ -539,6 +592,7 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
             ],
           ],
         ),
+      ),
       ),
     );
   }

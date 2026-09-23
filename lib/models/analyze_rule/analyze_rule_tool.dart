@@ -339,8 +339,17 @@ class AnalyzeRule {
           // get {{}} 模式
           result = sourceRule.rule;
         } else {
-          // 键值直接访问
-          result = result[sourceRule.rule]?.toString();
+          final key = sourceRule.rule;
+          // 规则形如 `$.name` 时是 JSONPath，必须按路径取值。
+          // 若把它当字面键查（map['$.name']）必然取不到——
+          // 而 `@js:` 列表规则常返回 Map 数组、再用 $.xxx 逐项取值，
+          // 这种写法在书源里非常普遍。
+          if (key.startsWith(r'$.') || key.startsWith(r'$[')) {
+            result = _getAnalyzeByJSonPath(result).getString(key);
+          } else {
+            // 键值直接访问
+            result = result[key]?.toString();
+          }
         }
 
         // 处理替换
@@ -442,7 +451,29 @@ class AnalyzeRule {
 
     if (result == null) return [];
     if (result is List) return result;
+
+    // `@js:` 规则返回数组时，evalJSAsync 取的是 stringResult（字符串），
+    // 这里会退化成「1 个元素」，而书源普遍依赖返回逐项数组
+    //（如返回 JSON 字符串数组，再用 $.name 逐项取值）。
+    // 故把 JSON 数组字符串还原成真正的列表。
+    if (result is String) {
+      final decoded = _tryDecodeJsonList(result);
+      if (decoded != null) return decoded;
+    }
+
     return [result];
+  }
+
+  /// 尝试把字符串解析为 JSON 数组，失败返回 null
+  static List<dynamic>? _tryDecodeJsonList(String s) {
+    final t = s.trim();
+    if (!t.startsWith('[')) return null;
+    try {
+      final decoded = jsonDecode(t);
+      return decoded is List ? decoded : null;
+    } catch (e) {
+      return null;
+    }
   }
 
   /// 获取文本列表

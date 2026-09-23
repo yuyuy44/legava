@@ -578,10 +578,19 @@ mixin JsExtensions {
   }
 
   /// 繁体转简体（对应原项目 t2s L547-549）
-  /// 使用 ChineseUtils 的完整 OpenCC 转换
-  Future<String> t2s(String text) async {
+  ///
+  /// **必须是同步方法**：书源规则里普遍同步调用 `java.t2s(x)`
+  ///（如 `function t(x){return String(java.t2s(String(x)));}`）。
+  /// 原项目用同步的 quick-transfer 库，因此可以这样做；
+  /// 若这里返回 Future，JS 拿到的是 Promise，`String(...)` 会得到空串，
+  /// 导致书名/作者等字段全部为空。
+  ///
+  /// 故使用 ChineseUtils 的同步字表实现（精度略低于完整 OpenCC，
+  /// 但能保证同步可用）。Dart 中 `await` 非 Future 值仍返回该值，
+  /// 因此不影响已有的异步调用方。
+  String t2s(String text) {
     if (text.isEmpty) return text;
-    return ChineseUtils.t2sConvert(text);
+    return ChineseUtils.t2s(text);
   }
 
   /// 简体转繁体（对应原项目 s2t L551-553）

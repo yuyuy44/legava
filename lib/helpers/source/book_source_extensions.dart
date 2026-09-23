@@ -5,13 +5,15 @@ library;
 
 import 'dart:async'; // Completer
 import 'dart:convert';
+import 'package:flutter/foundation.dart'; // VoidCallback
 import 'package:crypto/crypto.dart'; // MD5
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book_source_part.dart';
 import '../../data/entities/rule/explore_kind.dart';
 import '../../utils/a_cache.dart'; // ACache
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
-import '../../models/shared_js_scope.dart'; // SharedJsScope（提供带 jsLib 的作用域）
+import '../../helpers/js_bridge.dart'; // JsBridge
+import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容层）
 import '../../constants/app_pattern.dart'; // AppPattern
 
 /// BookSource 扩展
@@ -30,6 +32,76 @@ extension BookSourceExtensions on BookSource {
   static Future<ACache> _getACache() async {
     _aCache ??= await ACache.get(cacheName: 'explore');
     return _aCache!;
+  }
+
+  /// 执行发现页按钮的 action 脚本
+  ///
+  /// 部分书源的发现项不是链接，而是 `type: 'button'` 的按钮，
+  /// 点击时执行一段 JS（如切换频道、展开分组、设置筛选条件），
+  /// 脚本里会通过 `source.setVariable()` 保存状态，
+  /// 并调用 `java.refreshExplore()` 请求重新生成发现页。
+  ///
+  /// [action] 待执行的 JS
+  /// [onRefreshExplore] 脚本调用 java.refreshExplore() 时触发的回调
+  Future<void> runExploreAction(
+    String action, {
+    VoidCallback? onRefreshExplore,
+  }) async {
+    final manager = await JsEngineManager.create();
+    final engine = manager.createEngine('explore_action_$bookSourceUrl', source: this);
+
+    final bridge = JsBridge(engine, jsExt: this);
+    bridge.registerAllSync();
+    JsPackages.registerTo(bridge);
+
+    // java.refreshExplore()
+    bridge.register('javaRefreshExplore', (args) {
+      try {
+        onRefreshExplore?.call();
+      } catch (e) {
+        // 回调异常不应中断脚本
+      }
+      return true;
+    });
+    // source.setVariable()（getVariable 为同步方法，直接内联当前值）
+    //
+    // 必须捕获异常：setVariable 会写缓存数据库，一旦异常会沿 JS 桥接
+    // 向外抛出，导致整个 action 中断、界面无响应。
+    bridge.register('sourceSetVariable', (args) {
+      try {
+        if (args is List && args.isNotEmpty) {
+          setVariable(args[0]?.toString());
+        }
+      } catch (e) {
+        // 写入失败不应中断脚本
+      }
+      return true;
+    });
+
+    engine.evaluate(JsPackages.jsSource);
+    engine.evaluate(
+      'var java = { refreshExplore: function() { return javaRefreshExplore(); } };'
+      'var source = {'
+      '  getVariable: function() { return ${jsonEncode(getVariable())}; },'
+      '  setVariable: function(v) { return sourceSetVariable(v); }'
+      '};',
+    );
+
+    // jsLib：action 常调用其中定义的函数（如七猫源的各项 qm* 辅助）
+    final lib = jsLib;
+    if (lib != null && lib.trim().isNotEmpty) {
+      try {
+        engine.evaluate(lib);
+      } catch (e) {
+        // jsLib 求值失败不阻断 action
+      }
+    }
+
+    try {
+      engine.evaluate(action);
+    } finally {
+      await manager.dispose();
+    }
   }
 
   /// 获取探索分类的缓存键（对应原项目 getExploreKindsKey Line 29-31）
@@ -103,10 +175,27 @@ extension BookSourceExtensions on BookSource {
             // 于是发现页脚本里由 jsLib 提供的函数/变量（如七猫源的 QM_TAGS、
             // qmTag()）全部未定义，脚本执行失败、发现页为空。
             // 这里改用 SharedJsScope（内部已求值 jsLib）。
-            final manager =
-                await SharedJsScope.getScope(jsLib) ??
-                await JsEngineManager.create();
+            final manager = await JsEngineManager.create();
             final engine = manager.createEngine('explore_$bookSourceUrl');
+
+            // jsLib 必须在**同一个引擎**里求值：
+            // SharedJsScope 会把 jsLib 求值到它自己的引擎中，
+            // 而不同引擎不共享全局变量，于是发现页脚本访问
+            // jsLib 定义的 QM_TAGS 会报 "ReferenceError: QM_TAGS is not defined"。
+            final bridge = JsBridge(engine, jsExt: this);
+            bridge.registerAllSync();
+            // 七猫等书源的 jsLib 还用到 Packages.java.*（如 MessageDigest）
+            JsPackages.registerTo(bridge);
+            engine.evaluate(JsPackages.jsSource);
+
+            final lib = jsLib;
+            if (lib != null && lib.trim().isNotEmpty) {
+              try {
+                engine.evaluate(lib);
+              } catch (e) {
+                // jsLib 求值失败不应阻断后续脚本
+              }
+            }
 
             // 注入 source：发现页脚本普遍通过 source.getVariable() 读取
             // 自定义变量（如七猫源开头的 JSON.parse(source.getVariable())）。

@@ -451,9 +451,11 @@ class JsBridge {
       return jsExt.htmlFormat(_getString(args));
     });
 
-    // t2s - 繁体转简体
-    _registerAsync('t2s', (args) async {
-      return await jsExt.t2s(_getString(args));
+    // t2s - 繁体转简体。
+    // 规则里是同步调用的，注册为异步会让 JS 拿到 Promise 而非文本，
+    // 故这里保持同步注册。
+    _register('t2s', (args) {
+      return jsExt.t2s(_getString(args));
     });
 
     // s2t - 简体转繁体

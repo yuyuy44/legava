@@ -165,7 +165,9 @@ class JsPackages {
       final css = args.length > 1 ? args[1]?.toString() ?? '' : '';
       if (el == null || css.isEmpty) return <int>[];
       try {
-        return el.querySelectorAll(css).map(_register).toList();
+        return el.querySelectorAll(_normalizeCssAttrQuotes(css))
+            .map(_register)
+            .toList();
       } catch (e) {
         return <int>[];
       }
@@ -209,6 +211,39 @@ class JsPackages {
       final s = args.isNotEmpty ? args[0]?.toString() ?? '' : '';
       return _unescapeEntities(s);
     });
+  }
+
+  /// 给未加引号的属性值补上引号
+  ///
+  /// 底层选择器库要求含特殊字符的属性值必须加引号：
+  /// `a[href^=/book/]` 匹配不到（甚至抛异常），写成 `a[href^="/book/"]` 才合法。
+  /// 而书源规则大量使用未加引号的写法（原项目 JSoup 更宽容），故需归一化。
+  ///
+  /// 只处理属性值含 `[A-Za-z0-9_-]` 之外字符的情况；
+  /// 无 `=` 的选择器（如 `[href]`、`[0]`）不受影响。
+  static String _normalizeCssAttrQuotes(String selector) {
+    if (!selector.contains('[') || !selector.contains('=')) return selector;
+    return selector.replaceAllMapped(
+      RegExp(r'\[\s*@?([\w\-:]+)\s*([*^$~|]?=)\s*([^\[\]]+?)\s*\]'),
+      (m) {
+        final name = m.group(1)!;
+        final op = m.group(2)!;
+        final raw = m.group(3)!.trim();
+
+        // 已加引号则保持原样（用码点比较，避免在字符类里写引号）
+        if (raw.length >= 2) {
+          final first = raw.codeUnitAt(0);
+          final last = raw.codeUnitAt(raw.length - 1);
+          final quoted = (first == 34 && last == 34) || // 双引号
+              (first == 39 && last == 39) || // 单引号
+              (first == 96 && last == 96); // 反引号
+          if (quoted) return '[$name$op$raw]';
+        }
+
+        final needsQuote = RegExp(r'[^A-Za-z0-9_\-]').hasMatch(raw);
+        return '[$name$op${needsQuote ? '"$raw"' : raw}]';
+      },
+    );
   }
 
   /// 简易 HTML 实体解码（对齐 Jsoup Parser.unescapeEntities）
@@ -375,6 +410,11 @@ var Packages = (function () {
     arr.get = function (i) { return arr[i]; };
     arr.first = function () { return arr[0]; };
     arr.isEmpty = function () { return arr.length === 0; };
+    // Elements 也有 attr()（取首个元素的属性），
+    // 书源规则普遍写作 n.attr('href')，缺少它会抛 "not a function"。
+    arr.attr = function (name) {
+      return arr.length > 0 ? arr[0].attr(name) : '';
+    };
     arr.text = function () {
       var t = [];
       for (var i = 0; i < arr.length; i++) t.push(arr[i].text());
@@ -397,6 +437,7 @@ var Packages = (function () {
       res.size = function () { return res.length; };
       res.get = function (i) { return res[i]; };
       res.first = function () { return res[0]; };
+      res.attr = function (n) { return res.length > 0 ? res[0].attr(n) : ''; };
       res.text = function () {
         var t = [];
         for (var i = 0; i < res.length; i++) t.push(res[i].text());

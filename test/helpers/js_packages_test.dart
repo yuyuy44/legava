@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/helpers/js_bridge.dart';
+import 'package:legava/helpers/js_packages.dart';
 import 'package:legava/models/analyze_rule/analyze_rule_tool.dart';
+import 'package:legava/utils/js_engine/js_engine_manager.dart';
 import 'test_setup.dart'; // setupDllPath
 
 /// Rhino `Packages.java.*` 兼容层测试
@@ -60,6 +63,87 @@ void main() {
     expect(out, '2,3');
   });
 
+  test('jsLib 与 Packages 在同一引擎可用', () async {
+    // 发现页脚本常引用 jsLib 定义的变量/函数（如七猫源的 QM_TAGS），
+    // 而 jsLib 本身也可能用 Packages.java.*。
+    // 两者必须在**同一引擎**求值——SharedJsScope 会求值到另一个引擎，
+    // 不同引擎不共享全局变量，会报 "ReferenceError: QM_TAGS is not defined"。
+    const jsLib = r'''
+      var QM_TAGS = {'男频': [['热门', '爽文:570']]};
+      function qmTag(g, t) {
+        var b = Packages.java.security.MessageDigest.getInstance('MD5')
+            .digest(new Packages.java.lang.String('1').getBytes('UTF-8'));
+        var h = '';
+        for (var i = 0; i < b.length; i++) {
+          var x = (b[i] & 0xff).toString(16);
+          h += (x.length < 2 ? '0' : '') + x;
+        }
+        return 'tag:' + g + ':' + t + ':' + h;
+      }
+    ''';
+    const script = r'''
+      var s = [];
+      QM_TAGS['男频'].forEach(function (g) {
+        g[1].split(',').forEach(function (it) {
+          var kv = it.split(':');
+          s.push({title: kv[0], url: qmTag(1, kv[1])});
+        });
+      });
+      JSON.stringify(s);
+    ''';
+
+    final source = BookSource();
+    source.bookSourceUrl = 'https://example.com';
+    source.jsLib = jsLib;
+
+    final manager = await JsEngineManager.create();
+    final engine = manager.createEngine('explore_test', source: source);
+    final bridge = JsBridge(engine, jsExt: source);
+    bridge.registerAllSync();
+    JsPackages.registerTo(bridge);
+    engine.evaluate(JsPackages.jsSource);
+    engine.evaluate(jsLib);
+
+    final r = engine.evaluate(script);
+    expect(r.isError, false);
+    // MD5('1') = c4ca4238a0b923820dcc509a6f75849b
+    expect(
+      r.stringResult,
+      '[{"title":"爽文","url":"tag:1:570:c4ca4238a0b923820dcc509a6f75849b"}]',
+    );
+  });
+
+  test('java.t2s / s2t：同步返回转换结果', () async {
+    // 规则里同步调用 java.t2s(x)，必须是同步方法：
+    // 若返回 Promise，String(...) 会得到空串，书名等字段全部为空。
+    expect(await _js('String(java.t2s("繁體"))'), '繁体');
+    expect(await _js('String(typeof java.t2s)'), 'function');
+  });
+
+  test('Elements.attr()：数组也能取属性', () async {
+    // 书源普遍写作 n.attr('href')，其中 n 是 select() 的结果（Elements）。
+    // 缺少该方***抛 "TypeError: not a function"，导致整条列表规则失败。
+    const html = '<div class="item">'
+        '<dl><dt><a href="/book/aaa.html">書名一</a></dt></dl></div>';
+    final out = await _js(
+      "var d = Packages.org.jsoup.Jsoup.parse('$html');"
+      'var n = d.select("dl dt a[href^=/book/]");'
+      'String(n.size()) + "|" + String(n.attr("href")) + "|" + String(n.text());',
+    );
+    expect(out, '1|/book/aaa.html|書名一');
+  });
+
+  test('属性选择器值未加引号也能匹配', () async {
+    // 原项目 JSoup 对未加引号的属性值更宽容，
+    // 底层库则要求加引号，需归一化。
+    const html = '<a href="/book/aaa.html">x</a>';
+    final n1 = await _js(
+      "String(Packages.org.jsoup.Jsoup.parse('$html')"
+          '.select("a[href^=/book/]").size())',
+    );
+    expect(n1, '1');
+  });
+
   test('java.getString：按当前 result 求值规则', () async {
     const json = '{"update_time": 1700000000, "title": "书名X"}';
     final rule = _rule();
@@ -90,5 +174,39 @@ void main() {
           "names.join(' , ');",
     );
     expect(out, '书名A|/novel/1/ , 书名B|/novel/2/');
+  });
+
+  test('@js: 返回数组可逐项取值', () async {
+    // 书源常见写法：列表规则返回逐项 JSON 数组，再用 $.xxx 取值。
+    // 曾因数组被当成单个元素、且 Map 内容时规则被当字面键，导致书名全空。
+    const html = '<div class="item">'
+        '<dl><dt><a href="/book/aaa.html">書名一</a><span>作者一</span></dt></dl>'
+        '</div>'
+        '<div class="item">'
+        '<dl><dt><a href="/book/bbb.html">書名二</a><span>作者二</span></dt></dl>'
+        '</div>';
+    final rule = _rule();
+    rule.setContent(html);
+
+    const js = '@js:'
+        'var d=Packages.org.jsoup.Jsoup.parse(String(result));'
+        'var a=[];'
+        'var bs=d.select(".item");'
+        'for(var i=0;i<bs.size();i++){'
+        '  var b=bs.get(i),n=b.select("dl dt a[href^=/book/]");'
+        '  if(n.size()>0)a.push({name:String(n.text()),'
+        '    author:String(b.select("dl dt span").text()),'
+        '    bookUrl:String(n.attr("href"))});'
+        '}'
+        'for(var k=0;k<a.length;k++){a[k]=String(JSON.stringify(a[k]));}'
+        'a;';
+
+    final els = await rule.getElementsAsync(js);
+    expect(els.length, 2);
+
+    final name0 = await rule.getStringAsync(r'$.name', mContent: els[0]);
+    final url1 = await rule.getStringAsync(r'$.bookUrl', mContent: els[1]);
+    expect(name0, '書名一');
+    expect(url1, '/book/bbb.html');
   });
 }
