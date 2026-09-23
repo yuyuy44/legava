@@ -1664,3 +1664,338 @@ mixin _ReadBookShelfMixin on _$ReadBookNotifier {
     }
   }
 }
+
+/// 刷新与正文处理组（refreshChapterList / refreshContentAfter / refreshContentAll / reverseContent / refreshImage / reverseRemoveSameTitle）
+mixin _ReadBookRefreshMixin on _$ReadBookNotifier,
+    _ReadBookPreDownloadMixin,
+    _ReadBookChapterLoadMixin {
+  // ---- 由 ReadBookNotifier 提供 ----
+  Future<void> loadChapterList(String bookUrl);
+
+  void clearTextChapter();
+
+  /// 刷新章节列表
+  Future<void> refreshChapterList() async {
+    if (state.book == null) return;
+    await loadChapterList(state.book!.bookUrl);
+  }
+
+  /// 刷新当前章节及后续章节内容（对应原项目 refreshContentAfter）
+  Future<void> refreshContentAfter() async {
+    final book = state.book;
+    if (book == null) return;
+    // 清除当前章节及后续章节的缓存
+    for (int i = state.durChapterIndex; i < state.chapterList.length; i++) {
+      _downloadedChapters.remove(i);
+      _downloadFailChapters.remove(i);
+    }
+    await BookHelp.clearCacheByBook(book);
+    // 重新加载当前章节
+    await loadContentAwait(
+      state.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
+    );
+  }
+
+  /// 刷新全部章节内容（对应原项目 refreshContentAll）
+  Future<void> refreshContentAll() async {
+    final book = state.book;
+    if (book == null) return;
+    // 清除所有章节的缓存和下载状态
+    _downloadedChapters.clear();
+    _downloadFailChapters.clear();
+    await BookHelp.clearCacheByBook(book);
+    // 重新加载当前章节
+    await loadContentAwait(
+      state.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
+    );
+  }
+
+  /// 倒序内容（对应原项目 ReadBookViewModel.reverseContent）
+  Future<void> reverseContent(Book book) async {
+    clearTextChapter();
+    final chapterList = state.chapterList;
+    if (chapterList.isEmpty) return;
+    // 反转章节列表
+    final reversedList = chapterList.reversed.toList();
+    for (var i = 0; i < reversedList.length; i++) {
+      reversedList[i].index = i;
+    }
+    state = state.copyWith(chapterList: reversedList);
+    await loadContentAwait(
+      state.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
+    );
+  }
+
+  /// 刷新图片（对应原项目 ReadBookViewModel.refreshImage Line 499-509）
+  ///
+  /// 删除图片缓存后重新加载内容
+  Future<void> refreshImage(String src) async {
+    final book = state.book;
+    if (book == null) return;
+    try {
+      // 对应原项目: BookHelp.getImage(book, src) -> 删除缓存文件
+      await BookHelp.deleteImageCache(book, src);
+    } catch (e) {
+      // 删除缓存失败，继续重新加载
+    }
+    // 对应原项目: ReadBook.loadContent(false)
+    await loadContentAwait(
+      state.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
+    );
+  }
+
+  /// 移除重复标题（对应原项目 ReadBookViewModel.reverseRemoveSameTitle）
+  Future<void> reverseRemoveSameTitle() async {
+    final textChapter = state.curTextChapter;
+    if (textChapter != null && !textChapter.sameTitleRemoved) {
+      // 未找到可移除的重复标题
+    }
+    clearTextChapter();
+    await loadContentAwait(
+      state.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
+    );
+  }
+}
+
+/// 阅读进度组（syncProgress / setProgress / saveCurrentBookProgress / restoreLastBookProgress / clearLastBookProgress / upBookSource / replaceRuleChanged）
+mixin _ReadBookProgressMixin on _$ReadBookNotifier,
+    _ReadBookChapterLoadMixin,
+    _ReadBookInitMixin {
+  // ---- 由 ReadBookNotifier 提供 ----
+  // 这三个在前面的 mixin 里也声明过，需标 @override
+  @override
+  BookDao get _bookDao;
+
+  @override
+  Future<BookSource?> _getBookSource(Book book);
+
+  @override
+  Future<void> saveProgress({bool pageChanged = false});
+
+  /// 同步阅读进度（对应原项目 ReadBook.syncProgress Line 253-283）
+  Future<void> syncProgress({
+    void Function(BookProgress progress)? newProgressAction,
+    VoidCallback? uploadSuccessAction,
+    VoidCallback? syncSuccessAction,
+  }) async {
+    if (!_inBookshelf || state.book == null) return;
+    if (!AppConfig().syncBookProgress) return;
+
+    try {
+      final book = state.book!;
+      final progress = await AppWebDav().getBookProgress(book);
+
+      if (progress == null ||
+          progress.durChapterIndex < book.durChapterIndex ||
+          (progress.durChapterIndex == book.durChapterIndex &&
+              progress.durChapterPos < book.durChapterPos)) {
+        // 对应原项目: AppWebDav.uploadBookProgress(BookProgress(book), uploadSuccessAction)
+        await AppWebDav.uploadBookProgressWithCallback(
+          BookProgress.fromBook(book),
+          onSuccess: uploadSuccessAction,
+        );
+        await _bookDao.updateBook(book: book);
+      } else if (progress.durChapterIndex > book.durChapterIndex ||
+          progress.durChapterPos > book.durChapterPos) {
+        newProgressAction?.call(progress);
+      } else {
+        syncSuccessAction?.call();
+      }
+    } catch (e) {
+      AppLog().put('拉取阅读进度失败', error: e);
+    }
+  }
+
+  /// 设置进度（对应原项目 ReadBook.setProgress Line 196-207）
+  Future<void> setProgress(BookProgress progress) async {
+    if (state.book == null) return;
+
+    final chapterSize = state.chapterList.length;
+    if (progress.durChapterIndex >= chapterSize) return;
+
+    if (state.durChapterIndex != progress.durChapterIndex ||
+        state.durChapterPos != progress.durChapterPos) {
+      postEvent(EventBus.showLoading);
+
+      if (progress.durChapterIndex == state.durChapterIndex) {
+        final pageIndex =
+            state.curTextChapter?.getPageIndexByCharIndex(
+              progress.durChapterPos,
+            ) ??
+            0;
+        state = state.copyWith(
+          durChapterPos: progress.durChapterPos,
+          durPageIndex: pageIndex,
+        );
+        postEvent(EventBus.upContent);
+      } else {
+        state = state.copyWith(
+          durChapterIndex: progress.durChapterIndex,
+          durChapterPos: progress.durChapterPos,
+          durPageIndex: 0,
+          clearTextChapters: true,
+        );
+        await loadContentAwait(
+          progress.durChapterIndex,
+          upContent: true,
+          resetPageOffset: true,
+        );
+        final pageIndex =
+            state.curTextChapter?.getPageIndexByCharIndex(
+              progress.durChapterPos,
+            ) ??
+            0;
+        state = state.copyWith(durPageIndex: pageIndex);
+      }
+
+      await saveProgress();
+    }
+  }
+
+  /// 暂时保存跳转前进度（对应原项目 ReadBook.saveCurrentBookProgress Line 211-214）
+  void saveCurrentBookProgress() {
+    if (_lastBookProgress != null) return;
+    final book = state.book;
+    if (book == null) return;
+    _lastBookProgress = BookProgress.fromBook(book);
+  }
+
+  /// 恢复跳转前进度（对应原项目 ReadBook.restoreLastBookProgress Line 217-221）
+  Future<void> restoreLastBookProgress() async {
+    final progress = _lastBookProgress;
+    if (progress == null) return;
+    await setProgress(progress);
+    _lastBookProgress = null;
+  }
+
+  /// 获取跳转前进度（对应原项目 ReadBook.lastBookProgress getter）
+  BookProgress? get lastBookProgress => _lastBookProgress;
+
+  /// 清除跳转前进度（对应原项目 ReadBook.lastBookProgress = null）
+  void clearLastBookProgress() {
+    _lastBookProgress = null;
+  }
+
+  /// 更新书源（对应原项目 ReadBookViewModel.upBookSource Line 337-344）
+  ///
+  /// 书源编辑后重新加载书源并刷新内容
+  Future<void> upBookSource(VoidCallback? success) async {
+    final book = state.book;
+    if (book == null) return;
+    final bookSource = await _getBookSource(book);
+    if (bookSource != null) {
+      state = state.copyWith(bookSource: bookSource);
+    }
+    success?.call();
+  }
+
+  /// 替换规则变化后刷新内容（对应原项目 ReadBookViewModel.replaceRuleChanged Line 346-352）
+  ///
+  /// 清除文本章节缓存并重新加载内容
+  Future<void> replaceRuleChanged() async {
+    state.curTextChapter?.clearSearchResult();
+    state.prevTextChapter?.clearSearchResult();
+    state.nextTextChapter?.clearSearchResult();
+    await loadContentAwait(
+      state.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
+    );
+  }
+}
+
+/// 生命周期组（closeBook / releaseAndCancel / clearExpiredChapterLoadingJob）
+mixin _ReadBookLifecycleMixin on _$ReadBookNotifier,
+    _ReadBookChangeSourceMixin,
+    _ReadBookPreDownloadMixin {
+  // ---- 由 ReadBookNotifier 提供 ----
+  Map<int, Completer<void>> get _chapterLoadingJobs;
+
+  @override
+  Set<int> get _loadingChapters;
+
+  /// 关闭书籍
+  void closeBook() {
+    state = const ReadBookState();
+  }
+
+  /// 释放资源并取消所有任务（对应原项目 ReadBook.releaseAndCancel Line 1011-1021）
+  ///
+  /// 对齐原项目: 只取消后台任务并清空 msg, **不清空 book/curTextChapter 等 state**。
+  /// 退出阅读页面后保留 state, 重开同一本书时 initBookForRead 的 isSameBook 判定为 true,
+  /// 走 upData 路径保留已加载的 TextChapter, 避免重复加载。
+  /// state 的完全清空由 [closeBook] 负责。
+  void releaseAndCancel() {
+    // 取消换源操作（对应原项目 coroutineContext.cancelChildren() 取消 changeSourceCoroutine）
+    // 不取消会导致退出后 _autoChangeSource/changeTo 继续运行, 设置 msg="加载中..."，
+    // 重新打开同一书籍时 msg 残留，页面一直显示"正在加载中..."。
+    // 置 null 防止已取消任务的 finally 块判定 _changeSourceCompleter == myCompleter
+    // 而错误清除新会话设置的 msg。
+    _changeSourceCompleter?.completeError(Exception('换源任务已取消'));
+    _changeSourceCompleter = null;
+
+    // 取消所有章节加载任务
+    clearExpiredChapterLoadingJob(true);
+
+    // 取消预下载任务（_cancelAllDownloads 会完成队列中等待的 completer 并清空）
+    unawaited(cancelPreDownloadTask());
+    // 兜底: 即使预下载 completer 已失效, 也确保下载队列被清空, 防止槽位等待者泄漏
+    _cancelAllDownloads();
+
+    // 清空章节加载/预下载的瞬态索引。
+    // loadContentAwait 用 _loadingChapters 去重(line 1863), 退出时若仍有 in-flight
+    // 加载任务未结束, 其索引会残留, 导致重新打开同一书籍时 loadContentAwait 命中
+    // 去重直接 return, curTextChapter 不加载 → 阅读界面卡死。
+    _loadingChapters.clear();
+    _downloadedChapters.clear();
+    _downloadFailChapters.clear();
+
+    // 对齐原项目 ReadBook.kt Line 1012: msg = null
+    // 仅清空 msg, 保留 book/curTextChapter 等 state。
+    state = state.copyWith(clearMsg: true);
+  }
+
+  /// 清除过期的章节加载任务（对应原项目 ReadBook.clearExpiredChapterLoadingJob）
+  ///
+  /// [clearAll] 是否清除所有任务（true）还是只清除过期任务（false）
+  void clearExpiredChapterLoadingJob(bool clearAll) {
+    if (clearAll) {
+      // 取消所有任务
+      for (final completer in _chapterLoadingJobs.values) {
+        if (!completer.isCompleted) {
+          completer.completeError(Exception('章节加载任务已取消'));
+        }
+      }
+      _chapterLoadingJobs.clear();
+    } else {
+      // 只清除过期任务（非当前/上一/下一章节）
+      final validIndices = {
+        state.durChapterIndex - 1,
+        state.durChapterIndex,
+        state.durChapterIndex + 1,
+      };
+      final expiredKeys = _chapterLoadingJobs.keys
+          .where((index) => !validIndices.contains(index))
+          .toList();
+      for (final key in expiredKeys) {
+        final completer = _chapterLoadingJobs[key];
+        if (completer != null && !completer.isCompleted) {
+          completer.completeError(Exception('章节加载任务已过期'));
+        }
+        _chapterLoadingJobs.remove(key);
+      }
+    }
+  }
+}
+
+/// 内容获取组（_getNetworkBookContent / _getCacheFile / _getBookSource / _updateReadAloudNotification）

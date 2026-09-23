@@ -37,9 +37,28 @@ void main() {
     final manager = JsEngineManager.createSync();
     addTearDown(() => manager.dispose());
 
+    // 要点：不要真的发网络请求。
+    // quickjs_engine 的 `enableXhr()` 会起一个 40ms 轮询 Timer，在
+    // `pendingCalls.forEach((e) async { await httpClient.get(...) })` 里发请求——
+    // async 回调没人 await，网络失败时 ClientException 就是**未捕获异步异常**。
+    // 它发生在 root zone 的 Timer 里，测试框架会把这笔账算到"当时正在跑的那个
+    // 用例"头上，表现为随机失败（DNS 失败落在哪个用例的时间窗里是不确定的）。
+    // 所以这里先桩掉 XMLHttpRequest，只验证 polyfill 确实返回 Promise。
     final r = manager.createEngine('fetch-promise').evaluate('''
+      var __RealXHR = XMLHttpRequest;
+      XMLHttpRequest = function () {
+        this.status = 200;
+        this.statusText = 'OK';
+        this.responseText = '';
+        this.responseURL = '';
+        this.open = function () {};
+        this.send = function () {};
+        this.setRequestHeader = function () {};
+        this.getAllResponseHeaders = function () { return ''; };
+      };
       var p = fetch('https://example.invalid/');
-      (typeof p.then === 'function') ? 'promise' : typeof p;
+      XMLHttpRequest = __RealXHR;
+      (typeof p === 'object' && typeof p.then === 'function') ? 'promise' : typeof p;
     ''');
     expect(r.stringResult, 'promise', reason: 'fetch 应返回 Promise');
   });
