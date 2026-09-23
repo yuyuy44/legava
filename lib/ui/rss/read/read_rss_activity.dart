@@ -1010,16 +1010,20 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     final loadWithBaseUrl = source?.loadWithBaseUrl ?? true;
     final baseUrl = source?.sourceUrl ?? '';
 
-    // iOS 上改用 data: URI 加载（即走 URL 请求路径）。
+    // Windows / iOS 上改用 data: URI 加载（即走 URL 请求路径）。
     //
-    // 原因：iOS 的 WKWebView 通过 initialData（对应 loadHTMLString:baseURL:）
-    // 加载本地 HTML 时整页空白，而通过 initialUrlRequest 加载则正常——
-    // 实测「浏览器功能可访问网页、RSS 正文全空白」正是这一差异的表现。
-    // 故 iOS 与浏览器页走同一条加载路径。
+    // 原因：这两个平台上通过 initialData 加载本地 HTML 时整页空白，
+    // 而通过 initialUrlRequest 加载则正常——
+    // 实测「浏览器功能可访问网页、RSS 正文全空白」正是这一差异的表现：
+    // 浏览器页用 initialUrlRequest 正常，正文页用 initialData 全白。
+    // 故这两个平台与浏览器页走同一条加载路径。
+    //
+    // 数据层已确认会正确产出 content（文章为空 / 查询异常均已回退为按链接打开），
+    // 排除数据问题后，两者唯一剩下的差异就是加载方式。
     //
     // data: URI 不携带 baseUrl，故把 <base href> 注入 HTML，
     // 否则正文里的相对路径资源（图片等）无法解析。
-    final useDataUri = Platform.isIOS;
+    final useDataUri = Platform.isIOS || Platform.isWindows;
     final html = useDataUri && loadWithBaseUrl && baseUrl.isNotEmpty
         ? _insertBaseTag(styledContent, baseUrl)
         : styledContent;

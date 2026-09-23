@@ -42,6 +42,20 @@ class StrResponse {
     required this.message,
   });
 
+  /// 转为注入 JS 的 bindings 结构
+  ///
+  /// 原项目（Rhino）把响应对象直接放入 bindings，规则普遍通过 `result.body`
+  /// 访问响应体。这里提供等价的字段，供 AnalyzeRule 注入为 JS 对象，
+  /// 否则 `result.body` 会取到 undefined。
+  Map<String, dynamic> toJsonBindings() => {
+        'body': body,
+        'errorBody': errorBody,
+        'url': url,
+        'code': code,
+        'message': message,
+        'headers': headers,
+      };
+
   /// 从 Dio Response 创建
   factory StrResponse.fromDioResponse(Response response) {
     final data = response.data;

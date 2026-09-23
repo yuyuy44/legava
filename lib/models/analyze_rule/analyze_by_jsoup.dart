@@ -140,18 +140,217 @@ class AnalyzeByJSoup {
   }
   
   /// 执行CSS选择器查询
+  ///
+  /// 先剥离 JSoup 专有伪选择器（`:contains()` 等，标准 CSS 没有、
+  /// 底层选择器库遇到会直接抛 UnimplementedError），
+  /// 用剩余的标准选择器取到候选元素后，再按伪选择器语义过滤。
   List<html.Element>? _getResult(String selector) {
-    try {
-      if (_element != null) {
-        return _element!.querySelectorAll(selector).toList();
-      } else if (_document != null) {
-        return _document!.querySelectorAll(selector).toList();
+    final (base, pseudoList) = _extractJsoupPseudo(selector);
+
+    List<html.Element>? candidates;
+    final root = _element ?? _document?.documentElement;
+    if (root == null) return null;
+
+    if (base.isEmpty) {
+      // 选择器只剩伪选择器（如 `:contains(正文)`），从所有元素中筛选
+      candidates = root.querySelectorAll('*').toList();
+    } else {
+      try {
+        candidates = (_element != null ? _element! : _document!)
+            .querySelectorAll(base)
+            .toList();
+      } catch (e) {
+        // 剥离伪选择器后可能留下不完整的组合器（如 `div > `），
+        // 此时回退为在全部元素中筛选，而不是整条规则失败
+        candidates = root.querySelectorAll('*').toList();
       }
-      return null;
+    }
+
+    return _applyJsoupPseudo(candidates, pseudoList);
+  }
+
+  /// 从选择器中剥离 JSoup 专有伪类函数
+  ///
+  /// 返回（剩余的标准选择器, 伪类列表）。
+  /// 注意：只处理函数调用形式（`:name(...)`），形如 `:first-child`
+  /// 这类标准伪类交给底层库处理。
+  static (String, List<_JsoupPseudo>) _extractJsoupPseudo(String selector) {
+    const names = <String>[
+      'containsOwn',
+      'contains',
+      'matchOwn',
+      'matches',
+      'has',
+      'eq',
+      'gt',
+      'lt',
+    ];
+
+    final found = <_JsoupPseudo>[];
+    final rest = StringBuffer();
+    var i = 0;
+
+    while (i < selector.length) {
+      if (selector[i] == ':') {
+        var handled = false;
+        for (final name in names) {
+          final prefix = ':$name(';
+          if (!selector.startsWith(prefix, i)) continue;
+
+          // 找到与 '(' 配对的 ')'（考虑嵌套括号）
+          final open = i + prefix.length - 1;
+          var depth = 0;
+          var j = open;
+          while (j < selector.length) {
+            final ch = selector[j];
+            if (ch == '(') {
+              depth++;
+            } else if (ch == ')') {
+              depth--;
+              if (depth == 0) break;
+            }
+            j++;
+          }
+          if (j >= selector.length) break; // 括号不配对，交给底层库报错
+
+          found.add(_JsoupPseudo(name, _unquote(selector.substring(open + 1, j))));
+          i = j + 1;
+          handled = true;
+          break;
+        }
+        if (handled) continue;
+      }
+      rest.write(selector[i]);
+      i++;
+    }
+
+    // 同时对剩余的标准选择器补属性引号（三条查询路径都经过这里）
+    return (_normalizeAttrQuotes(rest.toString().trim()), found);
+  }
+
+  /// 给未加引号的属性值补上引号
+  ///
+  /// 底层选择器库要求含特殊字符的属性值必须加引号，
+  /// 例如 `a[href*=b.com]` 会抛 FormatException，写成
+  /// `a[href*="b.com"]` 才合法。原项目（JSoup）对未加引号的写法更宽容，
+  /// 故这里自动补引号以对齐。
+  ///
+  /// 只处理含 `[A-Za-z0-9_-]` 之外字符的值，纯单词值保持原样；
+  /// 无 `=` 的选择器（如 `[href]`、`[0]`）不受影响。
+  static String _normalizeAttrQuotes(String selector) {
+    if (!selector.contains('[') || !selector.contains('=')) return selector;
+    return selector.replaceAllMapped(
+      // 注意：字符类里不写引号，因为 Dart 原始字符串无法转义引号；
+      // 是否已有引号在下面单独判断。
+      RegExp(r'\[\s*@?([\w\-:]+)\s*([*^$~|]?=)\s*([^\[\]]+?)\s*\]'),
+      (m) {
+        final name = m.group(1)!;
+        final op = m.group(2)!;
+        final raw = m.group(3)!.trim();
+
+        // 已加引号则保持原样
+        if (raw.length >= 2 &&
+            ((raw.startsWith('"') && raw.endsWith('"')) ||
+                (raw.startsWith('`') && raw.endsWith('`')))) {
+          return '[$name$op$raw]';
+        }
+        // 已用单引号包裹（此处无法直接写单引号判断，按首字符码点比较）
+        if (raw.length >= 2 &&
+            raw.codeUnitAt(0) == 39 &&
+            raw.codeUnitAt(raw.length - 1) == 39) {
+          return '[$name$op$raw]';
+        }
+
+        final needsQuote = RegExp(r'[^A-Za-z0-9_\-]').hasMatch(raw);
+        final value = needsQuote ? '"$raw"' : raw;
+        return '[$name$op$value]';
+      },
+    );
+  }
+
+  /// 去除参数两侧的引号
+  static String _unquote(String s) {
+    final t = s.trim();
+    if (t.length >= 2) {
+      final first = t[0];
+      final last = t[t.length - 1];
+      if ((first == '"' && last == '"') || (first == "'" && last == "'")) {
+        return t.substring(1, t.length - 1);
+      }
+    }
+    return t;
+  }
+
+  /// 按 JSoup 伪选择器语义过滤元素
+  ///
+  /// 说明：这里是对**最终候选集**做筛选。常见写法（伪选择器位于末尾，
+  /// 如 `p:contains(正文)`、`li:eq(0)`）行为与 JSoup 一致；
+  /// 若伪选择器出现在中间且用于结构定位（如 `div:has(p) > a`），
+  /// 语义会退化为先取 `div > a` 再筛选，与 JSoup 略有差异。
+  static List<html.Element> _applyJsoupPseudo(
+    List<html.Element> elements,
+    List<_JsoupPseudo> pseudoList,
+  ) {
+    if (pseudoList.isEmpty) return elements;
+
+    var result = elements;
+    for (final p in pseudoList) {
+      final arg = p.arg;
+      switch (p.name) {
+        case 'eq':
+          final n = int.tryParse(arg);
+          if (n == null) break;
+          final idx = n < 0 ? result.length + n : n;
+          result = (idx >= 0 && idx < result.length) ? [result[idx]] : <html.Element>[];
+        case 'gt':
+          final n = int.tryParse(arg);
+          if (n == null) break;
+          result = result.asMap().entries.where((e) => e.key > n).map((e) => e.value).toList();
+        case 'lt':
+          final n = int.tryParse(arg);
+          if (n == null) break;
+          result = result.asMap().entries.where((e) => e.key < n).map((e) => e.value).toList();
+        case 'contains':
+          result = result.where((e) => e.text.contains(arg)).toList();
+        case 'containsOwn':
+          result = result.where((e) => _ownTextOf(e).contains(arg)).toList();
+        case 'matches':
+          final re = _tryRegExp(arg);
+          if (re == null) break;
+          result = result.where((e) => re.hasMatch(e.text)).toList();
+        case 'matchOwn':
+          final re = _tryRegExp(arg);
+          if (re == null) break;
+          result = result.where((e) => re.hasMatch(_ownTextOf(e))).toList();
+        case 'has':
+          if (arg.isEmpty) break;
+          result = result.where((e) {
+            try {
+              return e.querySelectorAll(arg).isNotEmpty;
+            } catch (_) {
+              return false;
+            }
+          }).toList();
+      }
+    }
+    return result;
+  }
+
+  /// 尝试构造正则，非法时返回 null（避免规则里的非法正则导致整条规则失败）
+  static RegExp? _tryRegExp(String pattern) {
+    try {
+      return RegExp(pattern);
     } catch (e) {
       return null;
     }
   }
+
+  /// 元素直属文本（不含子元素文本）
+  static String _ownTextOf(html.Element e) => e.nodes
+      .whereType<html.Text>()
+      .map((n) => n.text.trim())
+      .where((t) => t.isNotEmpty)
+      .join(' ');
   
   /// 获取元素列表
   ///
@@ -256,9 +455,20 @@ class AnalyzeByJSoup {
     final elementsList = <List<html.Element>>[];
 
     if (sourceRule.isCss) {
-      // CSS模式
+      // CSS模式（同样需剥离 JSoup 伪选择器，否则底层库会抛 UnimplementedError）
       for (final ruleStr in rules) {
-        final tempS = temp.querySelectorAll(ruleStr).toList();
+        final (base, pseudoList) = _extractJsoupPseudo(ruleStr);
+        List<html.Element> tempS;
+        if (base.isEmpty) {
+          tempS = temp.querySelectorAll('*').toList();
+        } else {
+          try {
+            tempS = temp.querySelectorAll(base).toList();
+          } catch (e) {
+            tempS = temp.querySelectorAll('*').toList();
+          }
+        }
+        tempS = _applyJsoupPseudo(tempS, pseudoList);
         if (tempS.isNotEmpty) {
           elementsList.add(tempS);
           if (ruleAnalyzer.elementsType == '||') {
@@ -900,7 +1110,19 @@ class ElementsSingle {
       final searchText = selector.substring(5); // 'text.'.length
       return _getElementsContainingOwnText(temp, searchText);
     } else {
-      return temp.querySelectorAll(selector).toList();
+      // 剥离 JSoup 伪选择器后再查询，否则底层库遇到 :contains() 等会抛异常
+      final (base, pseudoList) = AnalyzeByJSoup._extractJsoupPseudo(selector);
+      List<html.Element> els;
+      if (base.isEmpty) {
+        els = temp.querySelectorAll('*').toList();
+      } else {
+        try {
+          els = temp.querySelectorAll(base).toList();
+        } catch (e) {
+          els = temp.querySelectorAll('*').toList();
+        }
+      }
+      return AnalyzeByJSoup._applyJsoupPseudo(els, pseudoList);
     }
   }
 
@@ -948,4 +1170,17 @@ class SourceRule {
       elementsRule = ruleStr.substring(5).trim();
     }
   }
+}
+
+/// 一个 JSoup 专有伪类函数（如 `:contains(正文)`）
+///
+/// 这些不是标准 CSS，底层选择器库不支持，需由本项目自行处理。
+class _JsoupPseudo {
+  /// 伪类名称（不含冒号）
+  final String name;
+
+  /// 括号内的参数（已去除两侧引号）
+  final String arg;
+
+  _JsoupPseudo(this.name, this.arg);
 }

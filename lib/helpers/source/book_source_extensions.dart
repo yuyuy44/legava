@@ -11,6 +11,7 @@ import '../../data/entities/book_source_part.dart';
 import '../../data/entities/rule/explore_kind.dart';
 import '../../utils/a_cache.dart'; // ACache
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
+import '../../models/shared_js_scope.dart'; // SharedJsScope（提供带 jsLib 的作用域）
 import '../../constants/app_pattern.dart'; // AppPattern
 
 /// BookSource 扩展
@@ -96,9 +97,28 @@ extension BookSourceExtensions on BookSource {
                 ? exploreUrl.substring(4)
                 : exploreUrl.substring(4, exploreUrl.lastIndexOf('<'));
 
-            // 使用 JsEngineManager 执行 JS
-            final manager = await JsEngineManager.create();
+            // 使用带 jsLib 的作用域执行 JS。
+            //
+            // 原先直接 JsEngineManager.create()，拿不到书源的 jsLib，
+            // 于是发现页脚本里由 jsLib 提供的函数/变量（如七猫源的 QM_TAGS、
+            // qmTag()）全部未定义，脚本执行失败、发现页为空。
+            // 这里改用 SharedJsScope（内部已求值 jsLib）。
+            final manager =
+                await SharedJsScope.getScope(jsLib) ??
+                await JsEngineManager.create();
             final engine = manager.createEngine('explore_$bookSourceUrl');
+
+            // 注入 source：发现页脚本普遍通过 source.getVariable() 读取
+            // 自定义变量（如七猫源开头的 JSON.parse(source.getVariable())）。
+            // getVariable() 为同步方法，可直接内联其当前值。
+            final variable = getVariable();
+            engine.evaluate(
+              'var source = {'
+              ' getVariable: function() { return ${jsonEncode(variable)}; },'
+              ' setVariable: function(v) { return v; }'
+              '};',
+            );
+
             final result = engine.evaluate(jsStr);
             ruleStr = result.stringResult.trim();
             await manager.dispose();

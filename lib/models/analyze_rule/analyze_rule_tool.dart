@@ -20,9 +20,11 @@ import '../../data/entities/book.dart'; // Book
 import '../../data/entities/book_source.dart'; // BookSource
 import '../../exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
 import '../../helpers/cache_manager.dart'; // cachePutMemory, cacheGetFromMemory 等
+import '../../helpers/http/str_response.dart'; // StrResponse
 import '../../helpers/http/cookie_store.dart';
 import '../../helpers/js_bridge.dart';
 import '../../helpers/js_extensions.dart';
+import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容层）
 import '../../utils/json_extensions.dart';
 import '../../utils/map_extensions.dart';
 import '../../utils/network_utils.dart'; // NetworkUtils
@@ -109,6 +111,9 @@ class AnalyzeRule {
   /// JavaScript引擎（同步模式 - 与原项目Rhino对齐）
   JavascriptRuntime? _jsRuntime;
   JsBridge? _jsBridge;
+
+  /// 最近一次传给 JS 的 result，供 javaGetString 桥接按当前结果求值规则
+  dynamic _lastJsResult;
 
   /// 构造函数
   ///
@@ -1296,6 +1301,7 @@ class AnalyzeRule {
       _ensureJsEngine();
 
       // 注入所有 bindings 变量（对齐原项目 buildScriptBindings）
+      _lastJsResult = result; // 供 java.getString 按当前结果求值
       final bindingsScript = _buildBindingsScript(result);
 
       // 检测脚本是否包含异步操作（ajax/webView等）
@@ -1357,6 +1363,7 @@ class AnalyzeRule {
       _ensureJsEngine();
 
       // 注入所有 bindings 变量
+      _lastJsResult = result; // 供 java.getString 按当前结果求值
       final bindingsScript = _buildBindingsScript(result);
 
       // 检测并预处理异步操作
@@ -1457,6 +1464,21 @@ class AnalyzeRule {
     // XMLHttpRequest + fetch 能力。
     _jsRuntime = JsEngineManager.createRuntime();
 
+    // 预先求值书源的 jsLib（对应原项目 source.getShareScope()）。
+    //
+    // 原项目会把 jsLib 执行进一个共享作用域，规则脚本在该作用域内运行，
+    // 因此可直接调用 jsLib 定义的函数与变量（如七猫源的 QM_TAGS、qmTag()）。
+    // 此处若不求值，所有依赖 jsLib 的规则都会因「函数未定义」而失败——
+    // 这类书源的发现页/搜索/目录会整块不可用。
+    final jsLib = _source?.jsLib;
+    if (jsLib != null && jsLib.trim().isNotEmpty) {
+      try {
+        _jsRuntime!.evaluate(jsLib);
+      } catch (e) {
+        // jsLib 本身求值失败不应阻断后续规则执行
+      }
+    }
+
     // 同步注册JsExtensions
     final jsExt = _source != null
         ? _createJsExtensionsWithSource(_source)
@@ -1481,6 +1503,25 @@ class AnalyzeRule {
       }
       return '';
     });
+
+    // java.getString(rule)：以当前 result 为内容求值一条规则。
+    //
+    // 书源规则里常见 `java.getString('$.update_time')` 这类写法
+    //（如七猫源的书籍信息规则），缺少它时相关字段会取不到值。
+    _jsBridge!.register('javaGetString', (args) {
+      if (args is List && args.isNotEmpty) {
+        return getString(args[0].toString(), mContent: _lastJsResult);
+      }
+      return '';
+    });
+
+    // 注册 Rhino `Packages.java.*` 兼容层。
+    //
+    // 大量真实书源的 jsLib / 规则直接使用 Java 类
+    //（MessageDigest、Base64、Cipher、Inflater、org.jsoup.Jsoup 等），
+    // QuickJS 无 Java 互操作能力，缺少兼容层这些书源会整块不可用。
+    JsPackages.registerTo(_jsBridge!);
+    _jsRuntime!.evaluate(JsPackages.jsSource);
 
     // 注册 cookie 桥接方法
     _jsBridge!.register('cookieGetCookie', (args) {
@@ -1753,12 +1794,31 @@ class AnalyzeRule {
   String _buildBindingsScript(dynamic result) {
     final bindingsScript = StringBuffer();
 
+    // 补齐引擎缺失的内置对象。
+    //
+    // structuredClone：QuickJS-ng 未提供（实测 typeof 为 undefined）。
+    // 这里用 JSON 深拷贝近似——足以覆盖书源规则里常见的纯数据对象，
+    // 不支持循环引用、Date/Map/Set 等类型（原项目 Rhino 亦无此函数，
+    // 书源规则极少使用）。
+    bindingsScript.writeln('''
+      if (typeof structuredClone === 'undefined') {
+        var structuredClone = function(v) {
+          return (v === null || typeof v !== 'object')
+            ? v : JSON.parse(JSON.stringify(v));
+        };
+      }
+    ''');
+
     // bindings["java"] = JsExtensions 实例
     // 对齐原项目：java 变量提供所有 JsExtensions 方法
+    //
+    // 其中 getString 以当前 result 为内容求值一条规则，
+    // 供书源里 java.getString('...') 这类写法使用。
     bindingsScript.writeln('''
       var java = {
         put: function(key, value) { return javaPut(key, value); },
         get: function(key) { return javaGet(key); },
+        getString: function(rule) { return javaGetString(rule); },
         ajax: function(url) { return ajax(url); },
         ajaxAsync: function(url) { return ajaxAsync(url); },
         webView: function(html, url, js) { return webView(html, url, js); },
@@ -1978,6 +2038,16 @@ class AnalyzeRule {
       // List<html.Element>：创建 JSoup Elements 包装
       final htmlStrs = jsonEncode(result.map((e) => (e as html.Element).outerHtml).toList());
       bindingsScript.writeln('var result = _wrapElements($htmlStrs);');
+    } else if (result is StrResponse) {
+      // 注入为对象而非字符串。
+      //
+      // 原项目（Rhino）把响应对象直接放入 bindings，书源规则普遍通过
+      // `result.body` 访问响应体（尤其 loginCheckJs，如「77读书」源）。
+      // 而通用的 _toJsonString 分支会把对象转成其 toString() 字符串，
+      // 导致 `result.body` 取到 undefined，规则失效。
+      bindingsScript.writeln(
+        'var result = ${jsonEncode(result.toJsonBindings())};',
+      );
     } else {
       bindingsScript.writeln('var result = ${_toJsonString(result)};');
     }

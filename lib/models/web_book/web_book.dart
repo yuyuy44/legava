@@ -246,9 +246,15 @@ class WebBook {
     // 检测书源是否已登录（对应原项目 Line 71-75）
     final loginCheckJs = bookSource.loginCheckJs;
     if (loginCheckJs != null && loginCheckJs.isNotEmpty) {
-      res =
-          await analyzeUrl.evalJSAsync(loginCheckJs, result: res)
-              as StrResponse;
+      // 用 is 判断而非 as 强转：loginCheckJs 未必返回响应对象
+      //（返回 null 或字符串都很常见），强转会抛
+      // "type 'Null' is not a subtype of type 'StrResponse'"，
+      // 导致整个搜索/发现/详情/目录流程直接失败。
+      // JS 未返回响应对象时保留原响应，与 http_read_aloud_service 的处理一致。
+      final checked = await analyzeUrl.evalJSAsync(loginCheckJs, result: res);
+      if (checked is StrResponse) {
+        res = checked;
+      }
     }
 
     // 检查重定向（对应原项目 Line 76）
@@ -320,9 +326,15 @@ class WebBook {
     // 检测书源是否已登录（对应原项目 Line 121-125）
     final loginCheckJs = bookSource.loginCheckJs;
     if (loginCheckJs != null && loginCheckJs.isNotEmpty) {
-      res =
-          await analyzeUrl.evalJSAsync(loginCheckJs, result: res)
-              as StrResponse;
+      // 用 is 判断而非 as 强转：loginCheckJs 未必返回响应对象
+      //（返回 null 或字符串都很常见），强转会抛
+      // "type 'Null' is not a subtype of type 'StrResponse'"，
+      // 导致整个搜索/发现/详情/目录流程直接失败。
+      // JS 未返回响应对象时保留原响应，与 http_read_aloud_service 的处理一致。
+      final checked = await analyzeUrl.evalJSAsync(loginCheckJs, result: res);
+      if (checked is StrResponse) {
+        res = checked;
+      }
     }
 
     // 检查重定向（对应原项目 Line 126）
@@ -400,9 +412,15 @@ class WebBook {
     // 检测书源是否已登录（对应原项目 Line 172-176）
     final loginCheckJs = bookSource.loginCheckJs;
     if (loginCheckJs != null && loginCheckJs.isNotEmpty) {
-      res =
-          await analyzeUrl.evalJSAsync(loginCheckJs, result: res)
-              as StrResponse;
+      // 用 is 判断而非 as 强转：loginCheckJs 未必返回响应对象
+      //（返回 null 或字符串都很常见），强转会抛
+      // "type 'Null' is not a subtype of type 'StrResponse'"，
+      // 导致整个搜索/发现/详情/目录流程直接失败。
+      // JS 未返回响应对象时保留原响应，与 http_read_aloud_service 的处理一致。
+      final checked = await analyzeUrl.evalJSAsync(loginCheckJs, result: res);
+      if (checked is StrResponse) {
+        res = checked;
+      }
     }
 
     // 检查重定向（对应原项目 Line 177）
@@ -465,9 +483,15 @@ class WebBook {
     // 检测书源是否已登录（对应原项目 Line 220-224）
     final loginCheckJs = bookSource.loginCheckJs;
     if (loginCheckJs != null && loginCheckJs.isNotEmpty) {
-      res =
-          await analyzeUrl.evalJSAsync(loginCheckJs, result: res)
-              as StrResponse;
+      // 用 is 判断而非 as 强转：loginCheckJs 未必返回响应对象
+      //（返回 null 或字符串都很常见），强转会抛
+      // "type 'Null' is not a subtype of type 'StrResponse'"，
+      // 导致整个搜索/发现/详情/目录流程直接失败。
+      // JS 未返回响应对象时保留原响应，与 http_read_aloud_service 的处理一致。
+      final checked = await analyzeUrl.evalJSAsync(loginCheckJs, result: res);
+      if (checked is StrResponse) {
+        res = checked;
+      }
     }
 
     // 检查重定向（对应原项目 Line 225）

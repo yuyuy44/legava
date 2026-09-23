@@ -51,6 +51,11 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   // 标记是否已加载初始数据，避免 _isModified 在初始化时误判
   bool _initialized = false;
 
+  // 标记表单是否已填充过。
+  // 用于兜底 listen 不触发的场景（数据在注册监听前已就绪），
+  // 保证 _updateUI 只执行一次，不会覆盖用户正在编辑的内容。
+  bool _uiLoaded = false;
+
   // 基础字段
   late TextEditingController _sourceNameController;
   late TextEditingController _sourceUrlController;
@@ -358,24 +363,57 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   void _showExitConfirmDialog() =>
       _showExitConfirmDialogImpl(state: this);
 
+  /// 判断给定的订阅源是否属于本页面正在编辑的源
+  ///
+  /// provider 为全局单例，切换源进入编辑页时可能仍残留上一个源的数据，
+  /// 填充表单前必须校验，否则会用错数据覆盖当前源。
+  /// 新建模式下 sourceUrl 为空，此时亦应匹配。
+  bool _isCurrentSource(RssSource rs) =>
+      rs.sourceUrl == (widget.sourceUrl ?? '');
+
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(rssSourceEditViewModelProvider);
-
-    // 监听状态变化，更新 UI
-    if (state.rssSource != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _updateUI(state.rssSource);
-      });
-    }
-
-    // 显示错误提示
-    if (state.error != null && state.error!.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+    // 用 listen 而非 watch。
+    //
+    // watch 会让整页依赖 ViewModel，其任何状态变化都重建整页（含所有输入框），
+    // 文本选区随之丢失；更严重的是原先在 build 里注册 addPostFrameCallback
+    // 调用 _updateUI，而 _updateUI 内部有 setState，形成
+    //   build → 回调 → setState → build
+    // 的每帧重建循环，表现为输入框文字选中时闪烁且无法选中。
+    //
+    // listen 只在状态变化时回调一次，且不会让 build 产生依赖。
+    ref.listen(rssSourceEditViewModelProvider, (previous, next) {
+      // 仅填充属于**本页面源**的数据。
+      //
+      // provider 是全局单例，切换不同源进入编辑页时其中仍残留上一个源的数据；
+      // 若不校验就填充，会出现「打开 B 源却显示 A 源内容」，保存后 B 被 A 覆盖。
+      // 同理这里不能依赖 previous?.rssSource == null 判断「首次」：
+      // 切换时 previous 是上一个源（非 null），该条件恒为 false，永远不填充。
+      final rs = next.rssSource;
+      if (rs != null && _isCurrentSource(rs)) {
+        _uiLoaded = true;
+        _updateUI(rs);
+      }
+      // 显示错误提示
+      if (next.error != null && next.error!.isNotEmpty) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(state.error!)));
-      });
+        ).showSnackBar(SnackBar(content: Text(next.error!)));
+      }
+    });
+
+    // listen 只在状态「变化」时回调。若数据在注册监听之前就已就绪
+    //（页面重建、热重载、或该源此前已加载过），listen 不会触发，
+    // 表单会全部显示为空——而源图标等数据在库中其实是存在的。
+    // 故做一次性兜底填充，同样要校验数据属于当前源。
+    if (!_uiLoaded) {
+      final current = ref.read(rssSourceEditViewModelProvider).rssSource;
+      if (current != null && _isCurrentSource(current)) {
+        _uiLoaded = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _updateUI(current);
+        });
+      }
     }
 
     return PopScope(

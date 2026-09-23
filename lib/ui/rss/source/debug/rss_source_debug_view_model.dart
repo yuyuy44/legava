@@ -65,7 +65,10 @@ class RssSourceDebugViewModel extends _$RssSourceDebugViewModel {
   Future<void> initData(String? sourceUrl) async {
     if (sourceUrl == null || sourceUrl.isEmpty) return;
 
-    state = state.copyWith(isLoading: true);
+    // 本 ViewModel 带 keepAlive，切换到另一个源调试时会残留上一次的源与结果，
+    // 表现为「调试 B 源却显示 A 源的调试结果」。故先整体重置。
+    // 注意 copyWith 用 ?? 合并、无法置 null，这里必须重建 state。
+    state = const RssSourceDebugState(isLoading: true);
 
     try {
       // 从数据库获取 订阅源
@@ -73,6 +76,11 @@ class RssSourceDebugViewModel extends _$RssSourceDebugViewModel {
 
       if (rssSource != null) {
         state = state.copyWith(rssSource: rssSource);
+      } else {
+        // 源不存在时不能沿用上一次的源，否则会调试到错误的源
+        state = const RssSourceDebugState(
+          logs: [DebugLogItem(state: -1, msg: '订阅源不存在')],
+        );
       }
     } finally {
       state = state.copyWith(isLoading: false);

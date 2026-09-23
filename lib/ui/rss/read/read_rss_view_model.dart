@@ -17,7 +17,8 @@ import 'package:legava/models/debug.dart';
 import 'package:legava/models/rss/rss.dart'; // 添加 Rss 模块
 import 'package:legava/services/tts_read_aloud_service.dart';
 import 'package:legava/utils/a_cache.dart';
-import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'read_rss_view_model.g.dart';
 
@@ -61,6 +62,12 @@ class ReadRssViewModel extends _$ReadRssViewModel {
   // TTS 实例（对应原项目 Line 85）
   final TtsReadAloudService _ttsService = TtsReadAloudService();
 
+  /// 正文解析的超时时间
+  ///
+  /// `_loadContent` 要走网络请求并执行 JS 规则，实测存在长时间不返回的情况，
+  /// 会让页面一直停在「加载中」。超时后退化为直接用链接打开。
+  static const Duration _contentLoadTimeout = Duration(seconds: 20);
+
   @override
 
   ReadRssState build() => const ReadRssState();
@@ -79,13 +86,25 @@ class ReadRssViewModel extends _$ReadRssViewModel {
       headerMap = rssSource?.getHeaderMap() ?? {};
 
       if (link != null) {
-        // 获取收藏
-        rssStar = await appDb.rssStarDao.get(origin, link);
-
-        // 获取文章
-        rssArticle =
-            rssStar?.toRssArticle() ??
-            await appDb.rssArticleDao.get(origin, link);
+        // 获取收藏 / 文章。
+        //
+        // 这两次查询单独 try：此前任一抛异常都会跳到外层 catch，
+        // state 完全不更新，页面永久停在「加载中」——表现为打开文章一片空白。
+        // 而单 url 模式（link == null）不做这两次查询，所以唯独它能正常打开。
+        try {
+          rssStar = await appDb.rssStarDao.get(origin, link);
+        } catch (e) {
+          Debug.log(msg: '查询收藏失败: $e', print: false);
+          rssStar = null;
+        }
+        try {
+          rssArticle =
+              rssStar?.toRssArticle() ??
+              await appDb.rssArticleDao.get(origin, link);
+        } catch (e) {
+          Debug.log(msg: '查询文章失败: $e', print: false);
+          rssArticle = null;
+        }
 
         final article = rssArticle;
         if (article == null) {
@@ -104,7 +123,15 @@ class ReadRssViewModel extends _$ReadRssViewModel {
           if (source != null) {
             final ruleContent = source.ruleContent;
             if (ruleContent != null && ruleContent.isNotEmpty) {
-              await _loadContent(article, ruleContent);
+              // 超时兜底：正文解析要走网络请求并执行 JS 规则，可能长时间不返回。
+              // 实测表现就是页面一直停在「加载中」转圈、state 始终没被设置。
+              // 超时后退化为直接用链接打开，避免永久等待。
+              await _loadContent(article, ruleContent).timeout(
+                _contentLoadTimeout,
+                onTimeout: () {
+                  state = state.copyWith(url: article.link);
+                },
+              );
             } else {
               state = state.copyWith(url: article.link);
             }
@@ -125,7 +152,12 @@ class ReadRssViewModel extends _$ReadRssViewModel {
             link: origin,
             title: rssSource!.sourceName,
           );
-          await _loadContent(article, ruleContent);
+          await _loadContent(article, ruleContent).timeout(
+            _contentLoadTimeout,
+            onTimeout: () {
+              state = state.copyWith(url: origin);
+            },
+          );
         }
       }
 
@@ -133,6 +165,8 @@ class ReadRssViewModel extends _$ReadRssViewModel {
       state = state.copyWith(isStarred: rssStar != null);
     } catch (e) {
       Debug.log(msg: 'RSS阅读初始化失败: $e', print: false);
+      // 出错时同样不能让页面停在「加载中」一片空白：至少按链接打开。
+      state = state.copyWith(url: link ?? origin);
     }
   }
 
@@ -161,6 +195,13 @@ class ReadRssViewModel extends _$ReadRssViewModel {
         }
 
         state = state.copyWith(content: result);
+      } else {
+        // 解析结果为空时回退到直接用 WebView 加载链接。
+        //
+        // 原先此处什么都不做，state 既不设 content 也不设 url，页面会一直
+        // 停在「加载中」转圈——这正是多数订阅源打不开的直接原因。
+        // 至少让用户能看到原文页。
+        state = state.copyWith(url: article.link);
       }
     } catch (e) {
       state = state.copyWith(content: AppI18n.tFormat('load_content_failed_arg', [e]));

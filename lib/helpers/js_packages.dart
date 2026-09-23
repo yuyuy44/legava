@@ -1,0 +1,488 @@
+/// Rhino `Packages.java.*` 兼容层
+///
+/// 原项目（Android）使用 Rhino 作为 JS 引擎，规则与 jsLib 可以
+/// 通过 `Packages.java.xxx` 直接调用 Java 类。本项目使用 QuickJS，
+/// 没有 Java 互操作能力，大量真实书源因此完全不可用。
+///
+/// 本文件提供等价的 JS 对象，把常用 Java 类映射到 Dart 实现：
+/// - `java.lang.String`：字符串 / 字节数组互转
+/// - `java.security.MessageDigest`：MD5 / SHA-1 / SHA-256
+/// - `java.util.Base64`：编解码
+/// - `java.util.Arrays`：copyOf / copyOfRange
+/// - `javax.crypto.*`：AES/CBC/PKCS5Padding 解密
+/// - `java.util.zip.Inflater`：raw deflate 解压
+/// - `org.jsoup.Jsoup`：HTML 解析与 CSS 选择
+///
+/// 字节数组在 JS 侧统一表示为「有符号数值数组」（与原 Java byte[] 一致，
+/// 源里普遍用 `b[i] & 0xff` 取值）。
+library;
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
+import 'package:encrypter_plus/encrypter_plus.dart';
+import 'package:html/dom.dart' as html;
+import 'package:html/parser.dart' as html_parser;
+
+import 'js_bridge.dart';
+
+/// `Packages.java.*` 兼容层
+class JsPackages {
+  JsPackages._();
+
+  /// 已解析的元素注册表（供 Jsoup 的 JS 对象按 id 引用）
+  static final Map<int, html.Element> _elements = {};
+  static int _nextId = 1;
+
+  static int _register(html.Element el) {
+    final id = _nextId++;
+    _elements[id] = el;
+    return id;
+  }
+
+  static html.Element? _get(dynamic id) =>
+      _elements[id is int ? id : int.tryParse(id.toString())];
+
+  /// 把字节数组（JS 传入的 List）规整为 Dart 的字节列表
+  static List<int> _toBytes(dynamic v) {
+    if (v is List) {
+      return v.map((e) {
+        final n = e is int ? e : int.tryParse(e.toString()) ?? 0;
+        return n & 0xff; // Java byte 以有符号形式传来，统一转无符号字节
+      }).toList();
+    }
+    if (v is String) {
+      // 也可能是 JSON 字符串
+      try {
+        final decoded = jsonDecode(v);
+        if (decoded is List) return _toBytes(decoded);
+      } catch (_) {}
+      return utf8.encode(v);
+    }
+    return const <int>[];
+  }
+
+  /// 字节列表转 JS 侧表示（有符号 byte）
+  static List<int> _toJsBytes(List<int> bytes) =>
+      bytes.map((b) => b > 127 ? b - 256 : b).toList();
+
+  /// 注册所有桥接方法
+  static void registerTo(JsBridge bridge) {
+    // ---------- 摘要 ----------
+    bridge.register('pkgDigest', (args) {
+      final algo = (args.isNotEmpty ? args[0]?.toString() : 'MD5') ?? 'MD5';
+      final bytes = _toBytes(args.length > 1 ? args[1] : null);
+      final Hash d;
+      switch (algo.toUpperCase()) {
+        case 'SHA-1':
+        case 'SHA1':
+          d = sha1;
+          break;
+        case 'SHA-256':
+        case 'SHA256':
+          d = sha256;
+          break;
+        default:
+          d = md5;
+      }
+      return _toJsBytes(d.convert(bytes).bytes);
+    });
+
+    // ---------- Base64 ----------
+    bridge.register('pkgBase64Encode', (args) {
+      return base64Encode(_toBytes(args.isNotEmpty ? args[0] : null));
+    });
+    bridge.register('pkgBase64Decode', (args) {
+      final s = args.isNotEmpty ? args[0]?.toString() ?? '' : '';
+      try {
+        return _toJsBytes(base64Decode(s));
+      } catch (e) {
+        return <int>[];
+      }
+    });
+
+    // ---------- 字节数组 → 字符串 ----------
+    bridge.register('pkgBytesToString', (args) {
+      return utf8.decode(_toBytes(args.isNotEmpty ? args[0] : null),
+          allowMalformed: true);
+    });
+
+    // ---------- AES/CBC 解密 ----------
+    bridge.register('pkgAesCbcDecrypt', (args) {
+      // 参数：密文(字节数组或base64字符串)、key(字节数组)、iv(字节数组)
+      if (args.length < 3) return <int>[];
+      final cipherBytes = _toBytes(args[0]);
+      final keyBytes = _toBytes(args[1]);
+      final ivBytes = _toBytes(args[2]);
+      try {
+        final key = Key(Uint8List.fromList(keyBytes));
+        final iv = IV(Uint8List.fromList(ivBytes));
+        final encrypter = Encrypter(AES(key, mode: AESMode.cbc));
+        final decrypted = encrypter.decryptBytes(
+          Encrypted(Uint8List.fromList(cipherBytes)),
+          iv: iv,
+        );
+        return _toJsBytes(decrypted);
+      } catch (e) {
+        return <int>[];
+      }
+    });
+
+    // ---------- raw deflate 解压 ----------
+    // Java 的 `new Inflater(true)` 表示 raw deflate（无 zlib 头），
+    // archive 包的 Inflate 类正是该语义。
+    bridge.register('pkgInflate', (args) {
+      final bytes = _toBytes(args.isNotEmpty ? args[0] : null);
+      final expected = args.length > 1 ? args[1] : null;
+      final size = expected is int
+          ? expected
+          : int.tryParse(expected?.toString() ?? '');
+      try {
+        final inflate = Inflate(bytes, uncompressedSize: size);
+        final out = inflate.getBytes();
+        return _toJsBytes(out);
+      } catch (e) {
+        return <int>[];
+      }
+    });
+
+    // ---------- Jsoup ----------
+    bridge.register('pkgJsoupParse', (args) {
+      final htmlStr = args.isNotEmpty ? args[0]?.toString() ?? '' : '';
+      try {
+        final doc = html_parser.parse(htmlStr);
+        final root = doc.body ?? doc.documentElement!;
+        return _register(root);
+      } catch (e) {
+        return -1;
+      }
+    });
+
+    bridge.register('pkgJsoupSelect', (args) {
+      final el = _get(args.isNotEmpty ? args[0] : null);
+      final css = args.length > 1 ? args[1]?.toString() ?? '' : '';
+      if (el == null || css.isEmpty) return <int>[];
+      try {
+        return el.querySelectorAll(css).map(_register).toList();
+      } catch (e) {
+        return <int>[];
+      }
+    });
+
+    bridge.register('pkgJsoupText', (args) {
+      return _get(args.isNotEmpty ? args[0] : null)?.text ?? '';
+    });
+
+    bridge.register('pkgJsoupOwnText', (args) {
+      final el = _get(args.isNotEmpty ? args[0] : null);
+      if (el == null) return '';
+      return el.nodes
+          .whereType<html.Text>()
+          .map((n) => n.text.trim())
+          .where((t) => t.isNotEmpty)
+          .join(' ');
+    });
+
+    bridge.register('pkgJsoupAttr', (args) {
+      final el = _get(args.isNotEmpty ? args[0] : null);
+      final name = args.length > 1 ? args[1]?.toString() ?? '' : '';
+      return el?.attributes[name] ?? '';
+    });
+
+    bridge.register('pkgJsoupHtml', (args) {
+      return _get(args.isNotEmpty ? args[0] : null)?.innerHtml ?? '';
+    });
+
+    bridge.register('pkgJsoupOuterHtml', (args) {
+      return _get(args.isNotEmpty ? args[0] : null)?.outerHtml ?? '';
+    });
+
+    bridge.register('pkgJsoupRemove', (args) {
+      _get(args.isNotEmpty ? args[0] : null)?.remove();
+      return true;
+    });
+
+    bridge.register('pkgJsoupUnescape', (args) {
+      // Parser.unescapeEntities(str, true)
+      final s = args.isNotEmpty ? args[0]?.toString() ?? '' : '';
+      return _unescapeEntities(s);
+    });
+  }
+
+  /// 简易 HTML 实体解码（对齐 Jsoup Parser.unescapeEntities）
+  static String _unescapeEntities(String s) {
+    return s
+        .replaceAll('&nbsp;', '\u00a0')
+        .replaceAll('&amp;', '&')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'")
+        .replaceAll('&apos;', "'");
+  }
+
+  /// 注入到 JS 的兼容层脚本
+  ///
+  /// 定义全局 `Packages`，使书源里的 `Packages.java.xxx` 写法可用。
+  static const String jsSource = r'''
+// ===== Rhino Packages.java.* 兼容层 =====
+// 由 lib/helpers/js_packages.dart 提供，Dart 侧实现见该文件。
+var Packages = (function () {
+  // Dart 桥接方法的返回值经 JSON 传递，数组会变成 JSON 字符串。
+  // 这里统一还原为真正的数组，否则 b[i] 取到的是字符、结果全错。
+  function _asArray(v) {
+    if (Object.prototype.toString.call(v) === '[object Array]') return v;
+    if (typeof v === 'string') {
+      try {
+        var p = JSON.parse(v);
+        if (Object.prototype.toString.call(p) === '[object Array]') return p;
+      } catch (e) {}
+    }
+    if (typeof v === 'object' && v !== null) {
+      try {
+        var p2 = JSON.parse(JSON.stringify(v));
+        if (Object.prototype.toString.call(p2) === '[object Array]') return p2;
+      } catch (e2) {}
+    }
+    return [];
+  }
+
+  function bytesToStr(b) { return pkgBytesToString(_asArray(b)); }
+  function strToBytes(s) { return pkgStringToBytes(s); }
+
+  // ---- java.lang.String ----
+  // 用法：
+  //   new Packages.java.lang.String(s)              -> 字符串
+  //   new Packages.java.lang.String(s).getBytes()   -> 字节数组
+  //   new Packages.java.lang.String(bytes, 'UTF-8') -> 字符串
+  function JavaString(a, charset) {
+    if (Object.prototype.toString.call(a) === '[object Array]' ||
+        (typeof a === 'string' && a.charAt(0) === '[')) {
+      this._s = bytesToStr(a);
+    } else {
+      this._s = String(a === undefined || a === null ? '' : a);
+    }
+    this.getBytes = function () { return strToBytes(this._s); };
+    this.toString = function () { return this._s; };
+  }
+
+  // ---- java.util.Arrays ----
+  var Arrays = {
+    copyOf: function (src, n) {
+      var out = [];
+      for (var i = 0; i < n; i++) out.push(i < src.length ? src[i] : 0);
+      return out;
+    },
+    copyOfRange: function (src, from, to) {
+      return src.slice(from, to);
+    },
+    toString: function (a) { return String(a); }
+  };
+
+  // ---- java.security.MessageDigest ----
+  var MessageDigest = {
+    getInstance: function (algo) {
+      return {
+        digest: function (bytes) { return _asArray(pkgDigest(algo, bytes)); }
+      };
+    }
+  };
+
+  // ---- java.util.Base64 ----
+  var Base64 = {
+    getEncoder: function () {
+      return {
+        encodeToString: function (bytes) { return pkgBase64Encode(bytes); }
+      };
+    },
+    getDecoder: function () {
+      return {
+        decode: function (s) {
+          return _asArray(pkgBase64Decode(String(s)));
+        }
+      };
+    }
+  };
+
+  // ---- javax.crypto ----
+  function SecretKeySpec(bytes, algo) { this.bytes = bytes; }
+  function IvParameterSpec(bytes) { this.bytes = bytes; }
+  var Cipher = {
+    DECRYPT_MODE: 2,
+    ENCRYPT_MODE: 1,
+    getInstance: function (transform) {
+      var self = this;
+      return {
+        init: function (mode, key, iv) {
+          this._mode = mode;
+          this._key = key ? key.bytes : [];
+          this._iv = iv ? iv.bytes : [];
+        },
+        doFinal: function (bytes) {
+          return _asArray(pkgAesCbcDecrypt(bytes, this._key, this._iv));
+        }
+      };
+    }
+  };
+
+  // ---- java.util.zip.Inflater ----
+  function Inflater(nowrap) {
+    this.nowrap = nowrap;
+    this._in = [];
+    this._start = 0;
+    this._len = 0;
+    this.setInput = function (b, start, len) {
+      this._in = b;
+      this._start = start || 0;
+      this._len = (len === undefined || len === null) ? (b.length - this._start) : len;
+    };
+    this.inflate = function (out) {
+      var slice = this._in.slice(this._start, this._start + this._len);
+      var res = _asArray(pkgInflate(slice, out.length));
+      for (var i = 0; i < out.length && i < res.length; i++) out[i] = res[i];
+      return res.length;
+    };
+    this.end = function () {};
+  }
+
+  // ---- org.jsoup ----
+  function wrapElement(id) {
+    if (id === -1) return null;
+    return {
+      text: function () { return pkgJsoupText(id); },
+      ownText: function () { return pkgJsoupOwnText(id); },
+      attr: function (n) { return pkgJsoupAttr(id, n); },
+      html: function () { return pkgJsoupHtml(id); },
+      outerHtml: function () { return pkgJsoupOuterHtml(id); },
+      remove: function () { pkgJsoupRemove(id); return this; },
+      select: function (css) {
+        var ids = pkgJsoupSelect(id, css);
+        return wrapElements(ids);
+      }
+    };
+  }
+
+  function wrapElements(ids) {
+    var arr = [];
+    var idList = _asArray(ids);
+    for (var i = 0; i < idList.length; i++) {
+      var e = wrapElement(idList[i]);
+      if (e) arr.push(e);
+    }
+    arr.size = function () { return arr.length; };
+    arr.get = function (i) { return arr[i]; };
+    arr.first = function () { return arr[0]; };
+    arr.isEmpty = function () { return arr.length === 0; };
+    arr.text = function () {
+      var t = [];
+      for (var i = 0; i < arr.length; i++) t.push(arr[i].text());
+      return t.join('');
+    };
+    arr.eachText = function () {
+      var t = [];
+      for (var i = 0; i < arr.length; i++) t.push(arr[i].text());
+      return t;
+    };
+    arr.select = function (css) {
+      var out = [];
+      for (var i = 0; i < arr.length; i++) {
+        var sub = arr[i].select(css);
+        for (var j = 0; j < sub.length; j++) out.push(sub[j]);
+      }
+      // 返回带辅助方法的数组
+      var res = [];
+      for (var k = 0; k < out.length; k++) res.push(out[k]);
+      res.size = function () { return res.length; };
+      res.get = function (i) { return res[i]; };
+      res.first = function () { return res[0]; };
+      res.text = function () {
+        var t = [];
+        for (var i = 0; i < res.length; i++) t.push(res[i].text());
+        return t.join('');
+      };
+      res.eachText = function () {
+        var t = [];
+        for (var i = 0; i < res.length; i++) t.push(res[i].text());
+        return t;
+      };
+      res.select = function (c) { return arr.select.call(res, c); };
+      return res;
+    };
+    return arr;
+  }
+
+  var Jsoup = {
+    parse: function (htmlStr) {
+      var id = parseInt(String(pkgJsoupParse(String(htmlStr))), 10);
+      return wrapElement(isNaN(id) ? -1 : id);
+    }
+  };
+
+  return {
+    java: {
+      lang: { String: JavaString },
+      util: {
+        Arrays: Arrays,
+        Base64: Base64,
+        zip: { Inflater: Inflater }
+      },
+      security: { MessageDigest: MessageDigest },
+      net: {
+        URLEncoder: {
+          encode: function (s, enc) { return encodeURIComponent(String(s)); }
+        },
+        URLDecoder: {
+          decode: function (s, enc) { return decodeURIComponent(String(s)); }
+        }
+      }
+    },
+    javax: {
+      crypto: {
+        Cipher: Cipher,
+        spec: {
+          SecretKeySpec: SecretKeySpec,
+          IvParameterSpec: IvParameterSpec
+        }
+      }
+    },
+    org: {
+      jsoup: {
+        Jsoup: Jsoup,
+        parser: {
+          Parser: {
+            unescapeEntities: function (s, inBody) {
+              return pkgJsoupUnescape(String(s));
+            }
+          }
+        }
+      }
+    }
+  };
+})();
+
+// 便捷：字符串 → 字节数组（走 java.lang.String 的 getBytes）
+function pkgStringToBytes(s) {
+  var out = [], str = String(s === undefined || s === null ? '' : s);
+  var bytes = [];
+  for (var i = 0; i < str.length; i++) {
+    var c = str.charCodeAt(i);
+    if (c < 0x80) bytes.push(c);
+    else if (c < 0x800) { bytes.push(0xc0 | (c >> 6)); bytes.push(0x80 | (c & 0x3f)); }
+    else if (c < 0xd800 || c >= 0xe000) {
+      bytes.push(0xe0 | (c >> 12)); bytes.push(0x80 | ((c >> 6) & 0x3f)); bytes.push(0x80 | (c & 0x3f));
+    } else {
+      // 代理对
+      i++;
+      var c2 = str.charCodeAt(i);
+      var cp = 0x10000 + (((c & 0x3ff) << 10) | (c2 & 0x3ff));
+      bytes.push(0xf0 | (cp >> 18)); bytes.push(0x80 | ((cp >> 12) & 0x3f));
+      bytes.push(0x80 | ((cp >> 6) & 0x3f)); bytes.push(0x80 | (cp & 0x3f));
+    }
+  }
+  for (var j = 0; j < bytes.length; j++) out.push(bytes[j] > 127 ? bytes[j] - 256 : bytes[j]);
+  return out;
+}
+''';
+}

@@ -79,7 +79,15 @@ class ConcurrentRateLimiter {
     lock(_mapLock, () {
       fetchRecord = _concurrentRecordMap[sourceKey];
       if (fetchRecord == null) {
-        fetchRecord = ConcurrentRecord(rateIndex > 0, DateTime.now().millisecondsSinceEpoch, 1);
+        // frequency 表示「正在进行的请求数」，新建时必须为 0：
+        // 固定间隔模式下 _calculateWaitTime 只要 frequency > 0 就要求等待，
+        // 而 frequency 仅在 fetchEnd（请求结束后）才递减；
+        // 若新建为 1，则首个请求就判定需要等待，而它自己又永远不会结束，
+        // 于是 getConcurrentRecord 无限重试——请求被永久卡死（实测超时）。
+        //
+        // time 取 0 使「上次访问时间」远早于当前，首个请求可立即放行；
+        // 随后的请求才按配置的间隔/频率进行限制。
+        fetchRecord = ConcurrentRecord(rateIndex > 0, 0, 0);
         _concurrentRecordMap[sourceKey] = fetchRecord!;
         // 容量兜底：超出上限时淘汰最久未使用的记录（LinkedHashMap 迭代首元素即最旧）
         while (_concurrentRecordMap.length > maxConcurrentRecords &&

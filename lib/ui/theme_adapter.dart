@@ -192,6 +192,12 @@ class ThemeAdapter {
           fontWeight: FontWeight.w500,
         ),
         iconTheme: IconThemeData(color: primaryTextColor),
+        // actions 区图标主题（更多菜单等按钮）。
+        //
+        // 原先缺失，而 AppBar 的 PopupMenuButton（更多菜单）不会从
+        // iconTheme 取色，落到默认黑色，与同排按钮不一致。
+        // 补上后 AppBar 会用它包裹 actions，无需在 41 处逐个指定 iconColor。
+        actionsIconTheme: IconThemeData(color: primaryTextColor),
       ),
       // 对应原项目 ThemeBottomNavigationVIew（继承 BottomNavigationView, Material 2）
       bottomNavigationBarTheme: BottomNavigationBarThemeData(

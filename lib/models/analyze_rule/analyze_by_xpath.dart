@@ -132,15 +132,41 @@ class AnalyzeByXPath {
   }
   
   /// 执行XPath查询
+  /// 归一化 XPath
+  ///
+  /// 底层的 XPath 实现在比较**子元素**与数字时不会自动做数值转换，
+  /// 例如 `//book[price>10]` 匹配不到任何节点（实测返回 0）。
+  /// 标准做法是显式数值转换：写成 `//book[number(price)>10]` 即可正常匹配。
+  ///
+  /// 此处自动为「名称 比较运算符 数字」补上 number()。
+  /// 函数调用（如 `position()>1`、`last()`）不会被误伤——
+  /// 因为其后紧跟 `(` 而非比较运算符。
+  static String _normalizeXPath(String xPath) {
+    if (!xPath.contains('[')) return xPath;
+    // 匹配 [ ... ] 谓词内的 「名称 OP 数字」
+    return xPath.replaceAllMapped(
+      RegExp(r'\[([^\]]*)\]'),
+      (m) {
+        final inner = m.group(1)!;
+        final fixed = inner.replaceAllMapped(
+          RegExp(r'@?([A-Za-z_][\w.\-]*)\s*(>=|<=|>|<)\s*(-?\d+(?:\.\d+)?)'),
+          (mm) => 'number(${mm.group(1)!}) ${mm.group(2)!} ${mm.group(3)!}',
+        );
+        return '[$fixed]';
+      },
+    );
+  }
+
   Iterable<xml.XmlNode>? _getResult(String xPath) {
     try {
+      final normalized = _normalizeXPath(xPath);
       if (_element != null) {
         // 注：xml 的 XPath 支持仍标为实验性，但语法层面是完整的 XPath 3.1 实现。
         // 行为边界由 test/models/analyze_rule/xpath_capability_probe_test.dart 固化，
         // 升级 xml 包时该测试会捕获变化。
-        return _element!.xpath(xPath); // ignore: experimental_member_use
+        return _element!.xpath(normalized); // ignore: experimental_member_use
       } else if (_document != null) {
-        return _document!.xpath(xPath); // ignore: experimental_member_use
+        return _document!.xpath(normalized); // ignore: experimental_member_use
       }
       return null;
     } catch (e) {

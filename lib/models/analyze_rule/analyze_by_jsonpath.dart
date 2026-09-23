@@ -55,17 +55,118 @@ class AnalyzeByJSonPath {
     }
   }
   
+  /// 归一化 JSONPath 写法
+  ///
+  /// 通配符的标准写法有两种：`$.*` 与 `$.[*]`，原项目（Jayway JsonPath）
+  /// 两者都支持，但本项目使用的 json_path 包只识别 `.*`，
+  /// 遇到 `$.[*]` 会静默匹配不到任何元素（不报错，直接返回空）。
+  ///
+  /// 实测：某订阅源的列表规则为 `<js>生成JSON</js>` + `$.[*]`，
+  /// JS 部分产出正确的 JSON 数组，仅因 `[*]` 不被支持导致列表恒为 0。
+  /// 故在查询前把 `[*]` 统一改写为 `.*`。
+  static String _normalizePath(String jsonPath) {
+    return jsonPath
+        // $.[*] -> $.* , .a[*] -> .a.*
+        .replaceAll('.[*]', '.*')
+        // $[*] -> $.*（根数组通配）
+        .replaceAll(r'$[*]', r'$.*')
+        // 其余遗留形式，如 $['x'][*] -> $['x'].*
+        .replaceAll('[*]', '.*');
+  }
+
   /// 执行JSONPath查询
+  ///
+  /// 除底层库原生支持的写法外，还自行处理两类 Jayway 语法
+  ///（底层不支持，会静默返回空）：
+  /// - 聚合函数：length() size() min() max() avg() sum()
+  /// - 正则过滤：[?(@.field =~ /regex/flags)]
   List<dynamic>? _getResult(String jsonPath) {
     if (_jsonObject == null) return null;
-    
+
+    final path = _normalizePath(jsonPath);
+
+    // 聚合函数（Jayway 的 path function）
+    final agg = _parseAggregateFunction(path);
+    if (agg != null) {
+      final values = _readValues(agg.base);
+      if (values == null) return null;
+      final r = agg.compute(values);
+      return r == null ? null : [r];
+    }
+
+    // 正则过滤 =~
+    if (path.contains('=~')) {
+      return _regexFilter(path);
+    }
+
     try {
-      final path = JsonPath(jsonPath);
-      final result = path.read(_jsonObject);
+      final parsed = JsonPath(path);
+      final result = parsed.read(_jsonObject);
       return result.map((match) => match.value).toList();
     } catch (e) {
       return null;
     }
+  }
+
+  /// 用底层库读取路径，返回值列表
+  List<dynamic>? _readValues(String path) {
+    try {
+      final parsed = JsonPath(path);
+      return parsed.read(_jsonObject).map((m) => m.value).toList();
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 解析聚合函数，形如 `$.store.book.length()`
+  _AggregateFn? _parseAggregateFunction(String path) {
+    final m = RegExp(r'^(.*)\.(length|size|min|max|avg|sum)\(\)$').firstMatch(path.trim());
+    if (m == null) return null;
+    return _AggregateFn(m.group(1)!, m.group(2)!);
+  }
+
+  /// 处理正则过滤，形如 `$.[*][?(@.text =~ /Rees/i)]`
+  List<dynamic>? _regexFilter(String path) {
+    // 形如 ...[?( 条件 )]
+    final m = RegExp(r'^(.*)\[\?\((.*)\)\]$').firstMatch(path.trim());
+    if (m == null) return null;
+
+    final base = m.group(1)!;
+    final cond = m.group(2)!;
+
+    // 解析 `字段名 =~ /正则/flags`
+    final cm = RegExp(
+      r'@\.([\w\-]+)\s*=~\s*/(.*?)/([a-zA-Z]*)',
+    ).firstMatch(cond);
+    if (cm == null) return null;
+
+    final field = cm.group(1)!;
+    final pattern = cm.group(2)!;
+    final flags = cm.group(3) ?? '';
+    RegExp re;
+    try {
+      re = RegExp(pattern, caseSensitive: !flags.contains('i'));
+    } catch (e) {
+      return null;
+    }
+
+    var values = _readValues(base.isEmpty ? r'$' : base);
+    if (values == null) return null;
+
+    // 路径直接命中数组时（如 $.store.book），底层会把它作为单个结果返回，
+    // 需展开成元素列表再逐个过滤，否则一个都匹配不上。
+    if (values.length == 1 && values.first is List) {
+      values = (values.first as List).toList();
+    }
+
+    final out = <dynamic>[];
+    for (final v in values) {
+      if (v is Map) {
+        final fv = v[field];
+        if (fv != null && re.hasMatch(fv.toString())) out.add(v);
+      }
+    }
+    return out;
   }
   
   /// 获取元素列表
@@ -245,5 +346,55 @@ class AnalyzeByJSonPath {
   /// 获取对象列表
   List<dynamic>? getObjectList(String jsonPath) {
     return getElements(jsonPath);
+  }
+}
+
+/// JSONPath 聚合函数（Jayway 的 path function）
+///
+/// 底层 json_path 包不支持这类函数，会静默返回空，故自行实现。
+class _AggregateFn {
+  /// 函数前的路径部分
+  final String base;
+
+  /// 函数名
+  final String name;
+
+  _AggregateFn(this.base, this.name);
+
+  dynamic compute(List<dynamic> values) {
+    // length()/size()：取路径命中的数组长度（或命中数量）
+    if (name == 'length' || name == 'size') {
+      if (values.length == 1 && values.first is List) {
+        return (values.first as List).length;
+      }
+      return values.length;
+    }
+
+    // 其余函数需先摊平成数值列表
+    final nums = <num>[];
+    void collect(dynamic v) {
+      if (v is num) {
+        nums.add(v);
+      } else if (v is List) {
+        for (final e in v) {
+          collect(e);
+        }
+      }
+    }
+
+    collect(values.length == 1 ? values.first : values);
+    if (nums.isEmpty) return null;
+
+    switch (name) {
+      case 'min':
+        return nums.reduce((a, b) => a < b ? a : b);
+      case 'max':
+        return nums.reduce((a, b) => a > b ? a : b);
+      case 'avg':
+        return nums.reduce((a, b) => a + b) / nums.length;
+      case 'sum':
+        return nums.reduce((a, b) => a + b);
+    }
+    return null;
   }
 }
