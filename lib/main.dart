@@ -138,9 +138,6 @@ void main() async {
   // 初始化书籍封面管理（从缓存加载 - 需要数据库）
   await BookCover.init();
 
-  // 启动时清理临时目录（异步执行，不阻塞启动）
-  _cleanupTempDirsOnStartup();
-
   // 异步执行初始化任务（对应原项目 App.kt 的 Coroutine.async）
   // 音频服务与 WebView 环境也移入此处：二者都不是首屏渲染所必需
   // （分别只在「朗读」和「打开 WebView」时才用到），原先放在 runApp 之前
@@ -167,6 +164,12 @@ void main() async {
       ),
     ],
   );
+
+  // 启动时清理临时目录（异步执行，不阻塞启动）
+  //
+  // 必须放在 initAppContainer() 之后：内部要通过 appContainer 取 LocalBookNotifier，
+  // 容器未初始化时读它会抛 LateInitializationError。
+  _cleanupTempDirsOnStartup();
 
   // 初始化 MediaButtonReceiver 回调注入（复用 appContainer）
   _initMediaButtonCallbacks();

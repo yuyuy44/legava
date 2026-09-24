@@ -8,6 +8,7 @@ library;
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+import 'package:legava/bootstrap/app_container.dart'; // appContainer（全局唯一容器）
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/app_toast.dart';
 import 'package:legava/helpers/download_path_helper.dart';
@@ -82,7 +83,12 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
   String _pageTitle = ''; // 页面标题（对应原项目从 WebView 获取的标题）
 
   /// WebView ViewModel（对应原项目 WebViewModel）
-  final WebViewModel _viewModel = WebViewModel();
+  ///
+  /// 走全局容器取 notifier：WebViewModel 是 Riverpod Notifier，手工 `new` 出来的
+  /// 实例没有绑定 element，一旦调到读写 `state` 的方法就会抛 StateError。
+  /// `webViewModelProvider` 是 keepAlive，每次取到的是同一实例。
+  WebViewModel get _viewModel =>
+      appContainer.read(webViewModelProvider.notifier);
 
   @override
   void dispose() {
