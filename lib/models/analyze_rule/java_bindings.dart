@@ -61,7 +61,6 @@ const String kJavaObjectScript = '''
     htmlFormat: function(str) { return htmlFormat(str); },
     unicodeEscape: function(str) { return unicodeEscape(str); },
     unicodeUnescape: function(str) { return unicodeUnescape(str); },
-    utf8ToGbk: function(str) { return utf8ToGbk(str); },
     strToBytes: function(str) { return strToBytes(str); },
     bytesToStr: function(bytes) { return bytesToStr(bytes); },
 
