@@ -15,6 +15,25 @@ import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 import '../../helpers/js_bridge.dart'; // JsBridge
 import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容层）
 import '../../constants/app_pattern.dart'; // AppPattern
+import '../cache_manager.dart'; // cachePutSync
+import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
+
+/// 书源的持久 JS 作用域（对应原项目 Rhino 的 source.getShareScope()）
+///
+/// 发现页脚本与按钮 action 共用同一引擎，脚本定义的全局变量得以留存。
+class _ExploreScope {
+  final JsEngineManager manager;
+  final JavascriptRuntime engine;
+  final JsBridge bridge;
+
+  /// java.refreshExplore() 的回调
+  ///
+  /// 桥接方法用引擎的 onMessage 注册，重复注册同名方法不一定生效，
+  /// 故只在创建作用域时注册一次，回调内容通过此字段替换。
+  VoidCallback? onRefreshExplore;
+
+  _ExploreScope(this.manager, this.engine, this.bridge);
+}
 
 /// BookSource 扩展
 extension BookSourceExtensions on BookSource {
@@ -27,6 +46,127 @@ extension BookSourceExtensions on BookSource {
 
   /// ACache 实例（对应原项目 aCache）- 延迟初始化
   static ACache? _aCache;
+
+  /// 每个书源的持久 JS 作用域（对应原项目 source.getShareScope()）
+  ///
+  /// 原项目用 Rhino 的共享作用域：**发现页脚本与按钮 action 在同一作用域
+  /// 中执行**，脚本定义的全局变量（如控制频道的 `c`）会一直留存；按钮的
+  /// action 修改它，再次执行脚本就按新状态产出不同结果（例如只列当前频道的
+  /// 标签），这正是发现页「分层」交互的基础。
+  ///
+  /// 原先每次执行都新建引擎并在结束后 dispose，全局变量全部丢失，
+  /// 于是点击按钮后重新生成的分类与之前完全一样。
+  ///
+  /// 按书源缓存，保留最近 8 个，避免引擎无限堆积。
+  static final Map<String, _ExploreScope> _exploreScopes = {};
+
+  /// 获取（必要时创建）本书源的持久 JS 作用域
+  Future<_ExploreScope> _getExploreScope() async {
+    final cached = _exploreScopes[bookSourceUrl];
+    if (cached != null) return cached;
+
+    while (_exploreScopes.length >= 8) {
+      final oldestKey = _exploreScopes.keys.first;
+      final old = _exploreScopes.remove(oldestKey);
+      if (old != null) {
+        await old.manager.dispose();
+      }
+    }
+
+    final manager = await JsEngineManager.create();
+    final engine =
+        manager.createEngine('explore_$bookSourceUrl', source: this);
+    final bridge = JsBridge(engine, jsExt: this);
+    bridge.registerAllSync();
+    // 七猫等书源的 jsLib 用到 Packages.java.*（如 MessageDigest）
+    JsPackages.registerTo(bridge);
+
+    // 自定义变量必须**实时**读取：作用域是长期存活的，
+    // 若把当前值内联进脚本，之后变量变化脚本永远看不到。
+    bridge.register('sourceGetVariable', (args) => getVariable());
+    bridge.register('sourceSetVariable', (args) {
+      try {
+        if (args is List && args.isNotEmpty) {
+          final v = args[0]?.toString();
+          if (v != null) {
+            cachePutSync('sourceVariable_${getKey()}', v);
+          }
+        }
+      } catch (_) {
+        // 写入失败不阻断脚本
+      }
+      return true;
+    });
+    final scope = _ExploreScope(manager, engine, bridge);
+    bridge.register('javaRefreshExplore', (args) {
+      try {
+        scope.onRefreshExplore?.call();
+      } catch (_) {
+        // 回调异常不应中断脚本
+      }
+      return true;
+    });
+    // java.put / java.get：书源用它们保存跨次执行的状态（如当前频道）。
+    // AnalyzeUrl 与 AnalyzeRule 的作用域都提供了这两个方法，
+    // 发现页作用域原先只有 refreshExplore，脚本调用会报 not a function。
+    bridge.register('javaPut', (args) {
+      if (args is List && args.length >= 2) {
+        try {
+          return put(args[0].toString(), args[1].toString());
+        } catch (_) {
+          return '';
+        }
+      }
+      return '';
+    });
+    bridge.register('javaGet', (args) {
+      if (args is List && args.isNotEmpty) {
+        try {
+          return get(args[0].toString());
+        } catch (_) {
+          return '';
+        }
+      }
+      return '';
+    });
+
+    engine.evaluate(JsPackages.jsSource);
+    engine.evaluate(
+      'var java = {'
+      ' refreshExplore: function() { return javaRefreshExplore(); },'
+      ' put: function(k, v) { return javaPut(k, v); },'
+      ' get: function(k) { return javaGet(k); }'
+      '};'
+      'var source = {'
+      '  getVariable: function() { return sourceGetVariable(); },'
+      '  setVariable: function(v) { return sourceSetVariable(v); }'
+      '};',
+    );
+
+    // jsLib 必须在**同一个引擎**里求值：不同引擎不共享全局变量，
+    // 否则脚本访问 jsLib 定义的 QM_TAGS / qmTag() 会报 not defined。
+    final lib = jsLib;
+    if (lib != null && lib.trim().isNotEmpty) {
+      try {
+        engine.evaluate(lib);
+      } catch (_) {
+        // jsLib 求值失败不应阻断后续脚本
+      }
+    }
+
+    _exploreScopes[bookSourceUrl] = scope;
+    return scope;
+  }
+
+  /// 销毁本书源的持久 JS 作用域
+  ///
+  /// jsLib / exploreUrl 变更后必须调用，否则脚本会用旧环境执行。
+  Future<void> disposeExploreScope() async {
+    final scope = _exploreScopes.remove(bookSourceUrl);
+    if (scope != null) {
+      await scope.manager.dispose();
+    }
+  }
 
   /// 获取 ACache 实例
   static Future<ACache> _getACache() async {
@@ -47,61 +187,36 @@ extension BookSourceExtensions on BookSource {
     String action, {
     VoidCallback? onRefreshExplore,
   }) async {
-    final manager = await JsEngineManager.create();
-    final engine = manager.createEngine('explore_action_$bookSourceUrl', source: this);
+    // 与发现页脚本共用**同一个持久作用域**：按钮改的是脚本里的全局变量
+    // （如 c），只有在同一作用域中，重新执行脚本时才能看到改动。
+    final scope = await _getExploreScope();
+    final engine = scope.engine;
 
-    final bridge = JsBridge(engine, jsExt: this);
-    bridge.registerAllSync();
-    JsPackages.registerTo(bridge);
+    scope.onRefreshExplore = onRefreshExplore;
 
-    // java.refreshExplore()
-    bridge.register('javaRefreshExplore', (args) {
-      try {
-        onRefreshExplore?.call();
-      } catch (e) {
-        // 回调异常不应中断脚本
-      }
-      return true;
-    });
-    // source.setVariable()（getVariable 为同步方法，直接内联当前值）
+    // 直接执行 action，不做任何变量注入。
     //
-    // 必须捕获异常：setVariable 会写缓存数据库，一旦异常会沿 JS 桥接
-    // 向外抛出，导致整个 action 中断、界面无响应。
-    bridge.register('sourceSetVariable', (args) {
-      try {
-        if (args is List && args.isNotEmpty) {
-          setVariable(args[0]?.toString());
-        }
-      } catch (e) {
-        // 写入失败不应中断脚本
-      }
-      return true;
-    });
+    // 曾一度把 c 预置为「自定义变量」并回写，这是错的：
+    // source.getVariable() 是用户填写的自定义变量，与发现页的频道状态无关，
+    // 该处并未填写；回写反而会凭空生成一个用户没设置的自定义变量。
+    // c 是脚本自己的全局变量，由脚本定义。
+    engine.evaluate(action);
 
-    engine.evaluate(JsPackages.jsSource);
-    engine.evaluate(
-      'var java = { refreshExplore: function() { return javaRefreshExplore(); } };'
-      'var source = {'
-      '  getVariable: function() { return ${jsonEncode(getVariable())}; },'
-      '  setVariable: function(v) { return sourceSetVariable(v); }'
-      '};',
-    );
+    // 注意：这里**不能** dispose 作用域，
+    // 否则脚本里的全局变量（含刚改过的 c）会随之丢失。
+  }
 
-    // jsLib：action 常调用其中定义的函数（如七猫源的各项 qm* 辅助）
-    final lib = jsLib;
-    if (lib != null && lib.trim().isNotEmpty) {
-      try {
-        engine.evaluate(lib);
-      } catch (e) {
-        // jsLib 求值失败不阻断 action
-      }
-    }
-
-    try {
-      engine.evaluate(action);
-    } finally {
-      await manager.dispose();
-    }
+  /// 判断字符串是否为 JS 执行错误
+  ///
+  /// JS 脚本出错时，引擎并不会抛异常，而是把错误文本作为结果返回。
+  /// 若把它当作正常的发现页内容，就会被解析成 `ERROR:...` 分类并长期缓存。
+  static bool looksLikeJsError(String s) {
+    final t = s.trim();
+    if (t.isEmpty) return true;
+    if (t.startsWith('ERROR:')) return true;
+    return RegExp(
+      r'(?:^|\W)(ReferenceError|TypeError|SyntaxError|RangeError|EvalError|URIError)',
+    ).hasMatch(t) || t.contains(' is not defined') || t.contains('未定义');
   }
 
   /// 获取探索分类的缓存键（对应原项目 getExploreKindsKey Line 29-31）
@@ -163,57 +278,34 @@ extension BookSourceExtensions on BookSource {
           String? cachedRuleStr = await aCache.getAsString(exploreKindsKey);
 
           // 对应原项目: if (ruleStr.isNullOrBlank())
-          if (cachedRuleStr == null || cachedRuleStr.trim().isEmpty) {
+          //
+          // 额外条件：缓存内容若是一个错误（此前失败时被写入），
+          // 也应视为无效并重新执行，让修复能够生效。
+          if (cachedRuleStr == null ||
+              cachedRuleStr.trim().isEmpty ||
+              looksLikeJsError(cachedRuleStr)) {
             // 执行 JS 脚本（对应原项目 Line 60-68）
             final jsStr = exploreUrl.startsWith('@')
                 ? exploreUrl.substring(4)
                 : exploreUrl.substring(4, exploreUrl.lastIndexOf('<'));
 
-            // 使用带 jsLib 的作用域执行 JS。
-            //
-            // 原先直接 JsEngineManager.create()，拿不到书源的 jsLib，
-            // 于是发现页脚本里由 jsLib 提供的函数/变量（如七猫源的 QM_TAGS、
-            // qmTag()）全部未定义，脚本执行失败、发现页为空。
-            // 这里改用 SharedJsScope（内部已求值 jsLib）。
-            final manager = await JsEngineManager.create();
-            final engine = manager.createEngine('explore_$bookSourceUrl');
-
-            // jsLib 必须在**同一个引擎**里求值：
-            // SharedJsScope 会把 jsLib 求值到它自己的引擎中，
-            // 而不同引擎不共享全局变量，于是发现页脚本访问
-            // jsLib 定义的 QM_TAGS 会报 "ReferenceError: QM_TAGS is not defined"。
-            final bridge = JsBridge(engine, jsExt: this);
-            bridge.registerAllSync();
-            // 七猫等书源的 jsLib 还用到 Packages.java.*（如 MessageDigest）
-            JsPackages.registerTo(bridge);
-            engine.evaluate(JsPackages.jsSource);
-
-            final lib = jsLib;
-            if (lib != null && lib.trim().isNotEmpty) {
-              try {
-                engine.evaluate(lib);
-              } catch (e) {
-                // jsLib 求值失败不应阻断后续脚本
-              }
-            }
-
-            // 注入 source：发现页脚本普遍通过 source.getVariable() 读取
-            // 自定义变量（如七猫源开头的 JSON.parse(source.getVariable())）。
-            // getVariable() 为同步方法，可直接内联其当前值。
-            final variable = getVariable();
-            engine.evaluate(
-              'var source = {'
-              ' getVariable: function() { return ${jsonEncode(variable)}; },'
-              ' setVariable: function(v) { return v; }'
-              '};',
-            );
+            // 使用本书源的**持久作用域**执行（internal: _getExploreScope）。
+            // 作用域内已求值 jsLib、Packages 与 source/java 绑定，
+            // 且与按钮 action 共享全局变量 —— 这是发现页按频道分层的前提。
+            final scope = await _getExploreScope();
+            final engine = scope.engine;
 
             final result = engine.evaluate(jsStr);
             ruleStr = result.stringResult.trim();
-            await manager.dispose();
+            // 不 dispose：脚本定义的全局变量（如 c）必须留存，
+            // 否则按钮切换频道后重新执行脚本时状态已被清空。
 
-            // 保存到 ACache（对应原项目 Line 68）
-            await aCache.put(exploreKindsKey, ruleStr);
+            // 不要把错误结果写入缓存。
+            // 否则即使后续修好了脚本/环境，仍会一直读到缓存里的旧错误，
+            // 表现为「发现页分类始终显示错误信息」，极易误导排查方向。
+            if (!result.isError && !looksLikeJsError(ruleStr)) {
+              await aCache.put(exploreKindsKey, ruleStr);
+            }
           } else {
             ruleStr = cachedRuleStr;
           }

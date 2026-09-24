@@ -35,6 +35,15 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
   /// 最小显示行数（避免单行时过小）
   static const int _minDisplayLines = 1;
 
+  /// 是否正在补填字段值
+  ///
+  /// 补填时会给 controller 赋值，这会触发 onChanged 回调，
+  /// 进而修改 provider；而补填发生在 didUpdateWidget 里，
+  /// 属于禁止修改 provider 的生命周期，会抛
+  /// "Tried to modify a provider while the widget tree was building"。
+  /// 故补填期间抑制回调。
+  bool _fillingValues = false;
+
   /// 内边距（顶部 label + 底部间距）
   static const double _verticalPadding = 28.0;
 
@@ -68,19 +77,24 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
   ///
   /// 这里只补填**当前为空**的字段，避免覆盖用户已经输入的内容。
   void _fillPendingValues() {
-    for (final entity in widget.editEntities) {
-      final value = entity.value;
-      if (value == null || value.isEmpty) continue;
+    _fillingValues = true;
+    try {
+      for (final entity in widget.editEntities) {
+        final value = entity.value;
+        if (value == null || value.isEmpty) continue;
 
-      final textController = _textControllers[entity.key];
-      if (textController != null && textController.text.isEmpty) {
-        textController.text = value;
-      }
+        final textController = _textControllers[entity.key];
+        if (textController != null && textController.text.isEmpty) {
+          textController.text = value;
+        }
 
-      final codeController = _controllers[entity.key];
-      if (codeController != null && codeController.text.isEmpty) {
-        codeController.text = value;
+        final codeController = _controllers[entity.key];
+        if (codeController != null && codeController.text.isEmpty) {
+          codeController.text = value;
+        }
       }
+    } finally {
+      _fillingValues = false;
     }
   }
 
@@ -114,6 +128,7 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
         title: Text(editEntity.hint),
         value: editEntity.value == 'true',
         onChanged: (value) {
+          if (_fillingValues) return;
           widget.onValueChanged(editEntity.key, value.toString());
         },
       ),
@@ -194,6 +209,7 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
               ),
             ),
             onChanged: (value) {
+              if (_fillingValues) return;
               widget.onValueChanged(editEntity.key, value);
             },
             onTap: () {
@@ -256,6 +272,7 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
               verticalPadding: _verticalPadding,
               minDisplayLines: _minDisplayLines,
               onChanged: (value) {
+                if (_fillingValues) return;
                 widget.onValueChanged(editEntity.key, value);
                 // 注意：此处**不要** setState。
                 // 父级重建会连带重建整个列表项，导致 CodeView 重新创建、

@@ -46,6 +46,22 @@ void main() {
     expect(kind.isButton, false);
   });
 
+  test('能识别 JS 错误文本，避免把它当发现页内容缓存', () {
+    // 发现页脚本出错时引擎不抛异常，而是把错误文本作为结果返回。
+    // 若不识别，就会被解析成 ERROR:... 分类并长期缓存，
+    // 导致修复后仍一直显示旧错误。
+    expect(
+      BookSourceExtensions.looksLikeJsError('ReferenceError: QM_TAGS is not defined'),
+      true,
+    );
+    expect(BookSourceExtensions.looksLikeJsError('ERROR:xxx'), true);
+    expect(BookSourceExtensions.looksLikeJsError(''), true);
+    expect(
+      BookSourceExtensions.looksLikeJsError('[{"title":"热门","url":"https://a"}]'),
+      false,
+    );
+  });
+
   test('action 可执行 jsLib 函数并触发 refreshExplore', () async {
     final source = BookSource();
     source.bookSourceUrl = 'https://api-bc.wtzw.com';
@@ -58,5 +74,30 @@ void main() {
     );
 
     expect(refreshed, true);
+  });
+
+  test('执行 action 不会凭空写入自定义变量', () async {
+    // source.getVariable() 是用户填写的自定义变量，与发现页状态无关。
+    // 早期实现把按钮改动的 c 回写到自定义变量，会在用户并未填写该字段时
+    // 凭空生成一个值，属于错误行为。
+    final source = BookSource();
+    source.bookSourceUrl = 'https://api-bc.wtzw.com';
+
+    await source.runExploreAction(r'c = {ch:"男频"};');
+
+    expect(source.getVariable(), '');
+  });
+
+  test('同一书源的脚本共用 JS 作用域，全局变量会留存', () async {
+    // 原项目用 Rhino 的共享作用域：发现页脚本与按钮 action 在同一作用域，
+    // 脚本定义的全局变量（如控制频道的 c）会留存。
+    // 若每次执行都新建引擎，这里第二次执行就看不到第一次设置的 c。
+    final source = BookSource();
+    source.bookSourceUrl = 'https://shared-scope.example';
+
+    await source.runExploreAction(r'c = {ch:"男频"};');
+    await source.runExploreAction(r'source.setVariable(JSON.stringify(c));');
+
+    expect(source.getVariable(), '{"ch":"男频"}');
   });
 }

@@ -169,6 +169,26 @@ class AnalyzeByJSonPath {
     return out;
   }
   
+  /// 展开元素
+  ///
+  /// 确定路径（如 `$.data.books`）命中的是**整个数组**，只产生 1 个匹配；
+  /// 而书源规则期望的是数组里的每一本书——原项目 Jayway 对确定路径
+  /// 直接返回该数组，上层拿到的就是逐项。
+  ///
+  /// 若不展开：列表大小恒为 1，后续 `$.title` 之类的取字段规则作用在
+  /// 整个数组上必然取不到值，表现为「书籍总数 0 / 没有发现书籍」。
+  static List<dynamic> _flattenElements(List<dynamic> values) {
+    final out = <dynamic>[];
+    for (final v in values) {
+      if (v is List) {
+        out.addAll(v);
+      } else {
+        out.add(v);
+      }
+    }
+    return out;
+  }
+
   /// 获取元素列表
   List<dynamic>? getElements(String jsonPath) {
     if (jsonPath.isEmpty) return null;
@@ -177,7 +197,9 @@ class AnalyzeByJSonPath {
     final rules = ruleAnalyzer.splitRule(['&&', '||', '%%']);
     
     if (rules.length == 1) {
-      return _getResult(rules[0]);
+      final result = _getResult(rules[0]);
+      if (result == null) return null;
+      return _flattenElements(result);
     } else {
       final results = <List<dynamic>>[];
       for (final rl in rules) {

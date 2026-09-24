@@ -380,6 +380,12 @@ mixin JsExtensions {
     return digest.toString();
   }
 
+  /// MD5编码（32位）
+  ///
+  /// 原项目 JsExtensions 的方法名为 md5Encode，书源普遍写
+  /// `java.md5Encode(...)`；本类此前只有 [md5]，缺少该名字。
+  String md5Encode(String str) => md5(str);
+
   /// MD5哈希（字节数组）
   ///
   /// [bytes] 字节数组

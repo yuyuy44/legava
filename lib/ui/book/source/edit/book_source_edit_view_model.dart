@@ -730,6 +730,12 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
         // jsLib 变更时清除共享 JS 作用域（对应原项目 Line 62-64）
         if (oldSource.jsLib != source.jsLib) {
           await SharedJsScope.remove(oldSource.jsLib);
+          // 同时销毁本书源的持久作用域：其中的 jsLib 已是旧版本
+          await oldSource.disposeExploreScope();
+        }
+        // exploreUrl 变更同样要销毁持久作用域，避免用旧脚本环境执行
+        if (oldSource.exploreUrl != source.exploreUrl) {
+          await oldSource.disposeExploreScope();
         }
       }
 

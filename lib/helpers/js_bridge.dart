@@ -549,6 +549,14 @@ class JsBridge {
 
     // MD5/SHA
     _register('md5', (args) => jsExt.md5(_getString(args)));
+    // md5Encode / md5Encode16：原项目 JsExtensions 的方法名就是这两个，
+    // 书源普遍写 java.md5Encode(...)。此前只注册了 md5，
+    // 导致 java.md5Encode 为 undefined 而静默取到空值。
+    _register('md5Encode', (args) => jsExt.md5Encode(_getString(args)));
+    _register('md5Encode16', (args) => jsExt.md5Encode16(_getString(args)));
+
+    // getFile - 获取本地文件绝对路径（原项目 JsExtensions.getFile）
+    _register('getFile', (args) => jsExt.getFile(_getString(args)));
     _register('sha256', (args) => jsExt.sha256(_getString(args)));
     _register('sha1', (args) => jsExt.sha1(_getString(args)));
 

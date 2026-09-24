@@ -47,6 +47,30 @@ void main() {
     });
   });
 
+  group('确定路径取列表', () {
+    // 书源常见写法：bookList 直接写 `$.data.books`。
+    // 这是**确定路径**，命中的是整个数组（1 个匹配）；原项目 Jayway 会
+    // 直接返回该数组，上层即得到逐项。若不展开，列表恒为 1 条，
+    // 后续 $.title 等取字段规则作用在整个数组上必然为空。
+    const apiJson = r'''
+      {"code":0,"data":{"books":[
+        {"id":"1","title":"书名A","author":"作者A"},
+        {"id":"2","title":"书名B","author":"作者B"}
+      ]}}
+    ''';
+
+    test(r'$.data.books 取到逐项', () async {
+      final rule = _rule(apiJson);
+      final els = await rule.getElementsAsync(r'$.data.books');
+      expect(els.length, 2);
+
+      final name0 = await rule.getStringAsync(r'$.title', mContent: els[0]);
+      final name1 = await rule.getStringAsync(r'$.title', mContent: els[1]);
+      expect(name0, '书名A');
+      expect(name1, '书名B');
+    });
+  });
+
   group('聚合函数', () {
     test('length / size 取数组长度', () async {
       expect(await _rule(_store).getStringAsync(r'$.store.book.length()'), '3');

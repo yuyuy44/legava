@@ -18,6 +18,15 @@ class ExploreState {
   final String? searchKey;
   final int expandedIndex;
 
+  /// 分类刷新版本号
+  ///
+  /// 点击发现页按钮（切换频道/分组等）后需要**重新执行**发现页脚本。
+  /// 仅靠 expandedIndex 的折叠再展开无法触发重载：两次状态变更会合并到
+  /// 同一帧，Widget 重建时 isExpanded 前后都是 true，
+  /// didUpdateWidget 判定「没有变化」而跳过加载，界面看起来毫无反应。
+  /// 故用递增的版本号作为显式的重载信号。
+  final int kindsVersion;
+
   const ExploreState({
     this.isLoading = false,
     this.error,
@@ -25,6 +34,7 @@ class ExploreState {
     this.groups = const [],
     this.searchKey,
     this.expandedIndex = -1,
+    this.kindsVersion = 0,
   });
 
   ExploreState copyWith({
@@ -35,6 +45,7 @@ class ExploreState {
     String? searchKey,
     bool clearSearchKey = false,
     int? expandedIndex,
+    int? kindsVersion,
   }) {
     return ExploreState(
       isLoading: isLoading ?? this.isLoading,
@@ -43,6 +54,7 @@ class ExploreState {
       groups: groups ?? this.groups,
       searchKey: clearSearchKey ? null : (searchKey ?? this.searchKey),
       expandedIndex: expandedIndex ?? this.expandedIndex,
+      kindsVersion: kindsVersion ?? this.kindsVersion,
     );
   }
 }
@@ -144,6 +156,17 @@ class ExploreViewModel extends _$ExploreViewModel {
       // 展开新项
       state = state.copyWith(expandedIndex: index);
     }
+  }
+
+  /// 强制刷新指定书源的发现分类
+  ///
+  /// 用于点击发现页按钮后重新生成分类（脚本会按 c 等变量产出不同结果）。
+  /// 必须递增 kindsVersion：仅切换 expandedIndex 无法触发重载（见该字段注释）。
+  void refreshKinds(int index) {
+    state = state.copyWith(
+      expandedIndex: index,
+      kindsVersion: state.kindsVersion + 1,
+    );
   }
 
   /// 折叠所有

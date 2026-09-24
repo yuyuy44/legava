@@ -202,6 +202,8 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
                 return _ExploreSourceItem(
                   source: source,
                   isExpanded: isExpanded,
+                  // 分类刷新版本号：点击按钮后递增，触发重新执行发现页脚本
+                  kindsVersion: state.kindsVersion,
                   onToggle: () => viewModel.toggleExpand(index),
                   onExploreKindTap: (kind) =>
                       _openExplore(source, kind, index, viewModel),
@@ -382,8 +384,11 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     } catch (e) {
       // 忽略(BookSource 不存在等异常)
     }
-    viewModel.compressExplore();
-    viewModel.toggleExpand(index);
+    // 用 refreshKinds 而非 compressExplore + toggleExpand：
+    // 后者两次状态变更会合并到同一帧，Widget 重建时 isExpanded 前后都是
+    // true，didUpdateWidget 判定无变化而跳过加载 —— 界面毫无反应。
+    // refreshKinds 递增 kindsVersion，显式触发重新执行发现页脚本。
+    viewModel.refreshKinds(index);
   }
 
   /// 显示删除确认对话框
@@ -423,6 +428,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
 class _ExploreSourceItem extends StatefulWidget {
   final BookSourcePart source;
   final bool isExpanded;
+  final int kindsVersion;
   final VoidCallback onToggle;
   final void Function(ExploreKind kind) onExploreKindTap;
   // 携带长按位置，使菜单在手指按下的地方弹出，
@@ -432,6 +438,7 @@ class _ExploreSourceItem extends StatefulWidget {
   const _ExploreSourceItem({
     required this.source,
     required this.isExpanded,
+    required this.kindsVersion,
     required this.onToggle,
     required this.onExploreKindTap,
     required this.onLongPress,
@@ -456,7 +463,11 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
   @override
   void didUpdateWidget(_ExploreSourceItem oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.isExpanded && !oldWidget.isExpanded) {
+    // 版本号变化也要重载：点击发现页按钮后 expandedIndex 可能没变，
+    // 只有 kindsVersion 递增能表明分类需要重新生成。
+    if ((widget.isExpanded && !oldWidget.isExpanded) ||
+        (widget.isExpanded &&
+            widget.kindsVersion != oldWidget.kindsVersion)) {
       unawaited(_loadExploreKinds());
     } else if (!widget.isExpanded && oldWidget.isExpanded) {
       setState(() {
@@ -571,15 +582,8 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
                             // 使用 sizeOf 仅订阅 size 变化（对应原项目 View 宽度属性访问）
                             final screenWidth =
                                 MediaQuery.sizeOf(context).width;
-                            return Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: _exploreKinds!.map((kind) {
-                                final kindStyle = kind.getStyle();
-                                return _buildKindChip(
-                                    kind, kindStyle, screenWidth);
-                              }).toList(),
-                            );
+                            return _buildKindsLayout(
+                                _exploreKinds!, screenWidth);
                           })
                         : _exploreKinds != null && _exploreKinds!.isEmpty
                             ? Padding(
@@ -613,16 +617,20 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
       color: theme.textTheme.bodyLarge?.color,
     );
 
+    // 是否可点击：有 url 的普通分类，或 type=button 的按钮项。
+    //
+    // 原项目仅以 url 是否为空判断（url 为空时 setOnClickListener(null)），
+    // 但按钮项天然没有 url，只有 action（JS）。若沿用该判断，
+    // 按钮的 onTap 恒为 null，点了完全没反应——表现为发现页「有一部分点不动」。
+    final tappable = kind.isButton ||
+        (kind.url != null && kind.url!.isNotEmpty);
+
     Widget chip = GestureDetector(
-      onTap: kind.url != null && kind.url!.isNotEmpty
-          ? () => widget.onExploreKindTap(kind)
-          : null,
+      onTap: tappable ? () => widget.onExploreKindTap(kind) : null,
       child: InkWell(
         // 对应原项目 selector_fillet_btn_bg: 圆角16dp，有按压状态颜色变化
         borderRadius: BorderRadius.circular(16),
-        onTap: kind.url != null && kind.url!.isNotEmpty
-            ? () => widget.onExploreKindTap(kind)
-            : null,
+        onTap: tappable ? () => widget.onExploreKindTap(kind) : null,
         child: Container(
           // 对应原项目 margin=3dp
           margin: const EdgeInsets.all(3),
@@ -652,16 +660,49 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
       );
     }
 
-    if (kindStyle.layoutWrapBefore) {
-      // layoutWrapBefore: 在此子项前强制换行
-      chip = Wrap(
-        children: [
-          const SizedBox(width: double.infinity, height: 0),
-          chip,
-        ],
-      );
-    }
-
     return chip;
+  }
+
+  /// 按 layout_wrapBefore 把分类分行排布
+  ///
+  /// 发现项的 style 支持 layout_wrapBefore（强制该项另起一行），
+  /// 书源正是靠它做出「频道一行、该频道标签一行」的层级排布。
+  ///
+  /// 原先在单个 Wrap 里用「嵌套 Wrap + 无限宽 SizedBox」取巧实现，
+  /// 而 Wrap 对无限宽子项的行为并不保证换行，层级因此丢失，
+  /// 表现为所有标签连成一片、看不出分组。
+  /// 改为显式按行拆分，每行一个 Wrap，行为确定。
+  Widget _buildKindsLayout(List<ExploreKind> kinds, double screenWidth) {
+    final rows = <List<ExploreKind>>[];
+    var current = <ExploreKind>[];
+
+    for (final kind in kinds) {
+      if (kind.getStyle().layoutWrapBefore && current.isNotEmpty) {
+        rows.add(current);
+        current = <ExploreKind>[];
+      }
+      current.add(kind);
+    }
+    if (current.isNotEmpty) rows.add(current);
+
+    // layout_flexBasisPercent 以**父容器**宽度为基准，
+    // 而非屏幕宽度（父容器左右各 16dp padding）。
+    final parentWidth = screenWidth - 32;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: rows
+          .map(
+            (row) => Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: row
+                  .map((k) => _buildKindChip(k, k.getStyle(), parentWidth))
+                  .toList(),
+            ),
+          )
+          .toList(),
+    );
   }
 }

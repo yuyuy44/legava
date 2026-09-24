@@ -20,6 +20,7 @@ import 'package:dio/dio.dart'; // FormData, MultipartFile, DioMediaType, Respons
 import 'package:flutter/widgets.dart'; // BuildContext
 import '../../utils/json_extensions.dart';
 import '../../utils/log_utils.dart';
+import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容层）
 import '../../utils/js_engine/js_engine_manager.dart';
 import '../../helpers/js_bridge.dart';
 import '../../helpers/js_extensions.dart';
@@ -35,6 +36,7 @@ import '../../constants/app_const.dart'; // AppConst.uaName（对应原项目 Ap
 import '../shared_js_scope.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
+import '../../data/entities/base_source.dart'; // BaseSource
 import '../../data/entities/book_source.dart'; // BookSource
 import 'analyze_rule_tool.dart'; // AnalyzeRule
 import 'rule_analyzer.dart'; // RuleAnalyzer（对应原项目 RuleAnalyzer.innerRule）
@@ -700,38 +702,19 @@ class AnalyzeUrl {
       // 1. 创建 JS 引擎管理器
       final manager = JsEngineManager.createSync();
 
-      // 2. 获取共享作用域（如果 source 有 jsLib）
-      // 使用同步方法获取已缓存的作用域
-      JsEngineManager? sharedScope;
-      if (source != null) {
-        try {
-          String? jsLib;
-          if (source is Map<String, dynamic>) {
-            jsLib = source['jsLib']?.toString();
-          }
-
-          if (jsLib != null && jsLib.isNotEmpty) {
-            // 同步获取已缓存的作用域
-            sharedScope = SharedJsScope.getScopeSync(jsLib);
-            if (sharedScope != null) {
-              LogUtils.d('已加载共享作用域', tag: 'AnalyzeUrl');
-            }
-          }
-        } catch (e) {
-          LogUtils.w('获取共享作用域失败', tag: 'AnalyzeUrl', error: e);
-        }
+      // 2. 取出 jsLib（稍后求值到当前引擎）
+      //
+      // source 可能是 Map（书源字段的 JSON 形式），也可能是 BookSource
+      // 等实体对象；只判断 Map 会漏掉后者，导致 jsLib 取不到。
+      String? jsLib;
+      if (source is Map<String, dynamic>) {
+        jsLib = source['jsLib']?.toString();
+      } else if (source is BaseSource) {
+        jsLib = source.jsLib;
       }
 
       // 3. 创建引擎并注入 bindings
       final engine = manager.createEngine('AnalyzeUrl', source: source);
-
-      // 如果有共享作用域，执行其代码到当前引擎（模拟 prototype 链）
-      if (sharedScope != null) {
-        // 注意：Flutter JS 引擎不支持直接设置 prototype
-        // 这里通过重新执行共享作用域的代码来模拟
-        // 实际上，SharedJsScope 已经执行过 JS 库代码，全局变量已存在
-        LogUtils.d('已加载共享作用域', tag: 'AnalyzeUrl');
-      }
 
       // 2.5. 注册 java.put 和 java.get 桥接方法
       final bridge = JsBridge(
@@ -741,6 +724,11 @@ class AnalyzeUrl {
 
       // 注册所有 JsExtensions 桥接方法（包括 ajax/webView 等）
       bridge.registerAllSync();
+
+      // jsLib 常通过 Packages.java.* 调用 Java 类（如七猫源的 MD5 签名），
+      // 缺少兼容层时 jsLib 一加载就会失败。
+      JsPackages.registerTo(bridge);
+      engine.evaluate(JsPackages.jsSource);
 
       // 注册 javaPut 桥接
       bridge.register('javaPut', (args) {
@@ -966,6 +954,21 @@ class AnalyzeUrl {
           engine.evaluate('var result = ${_jsString(result)};');
         } else {
           engine.evaluate('var result = $result;');
+        }
+      }
+
+      // 3.5 求值 jsLib（对应原项目 source.getShareScope() 的共享作用域）
+      //
+      // 原项目把 jsLib 预先执行进共享作用域，规则脚本在该作用域内运行，
+      // 因而可直接调用 jsLib 定义的函数（如七猫源的 qmTag()）。
+      // 这里必须在**同一个引擎**内求值：不同引擎不共享全局变量，
+      // 否则 {{qmTag(...)}} 之类的 URL 模板会报 "qmTag is not defined"。
+      final lib = jsLib;
+      if (lib != null && lib.isNotEmpty) {
+        try {
+          engine.evaluate(lib);
+        } catch (e) {
+          // jsLib 求值失败不阻断脚本
         }
       }
 
