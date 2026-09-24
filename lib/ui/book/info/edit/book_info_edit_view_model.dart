@@ -24,6 +24,10 @@ class BookInfoEditState {
 /// 书籍编辑 Notifier - 对应原 Android 项目的 BookInfoEditViewModel
 @Riverpod(keepAlive: true)
 class BookInfoEditViewModel extends _$BookInfoEditViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
   BookInfoEditState build() => const BookInfoEditState();
 
@@ -32,7 +36,7 @@ class BookInfoEditViewModel extends _$BookInfoEditViewModel {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      final book = await appDb.bookDao.getBook(bookUrl);
+      final book = await _appDb.bookDao.getBook(bookUrl);
 
       if (book != null) {
         state = state.copyWith(book: book, isLoading: false);
@@ -61,7 +65,7 @@ class BookInfoEditViewModel extends _$BookInfoEditViewModel {
       // }
 
       // 更新数据库
-      await appDb.bookDao.updateBook(book: book);
+      await _appDb.bookDao.updateBook(book: book);
 
       state = state.copyWith(book: book, isLoading: false);
     } catch (e) {

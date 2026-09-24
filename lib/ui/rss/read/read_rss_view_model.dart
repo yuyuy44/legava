@@ -54,6 +54,10 @@ class ReadRssState {
 /// RSS 阅读 ViewModel
 @Riverpod(keepAlive: true)
 class ReadRssViewModel extends _$ReadRssViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   RssSource? rssSource;
   RssArticle? rssArticle;
   RssStar? rssStar;
@@ -80,7 +84,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
   }) async {
     try {
       // 获取订阅源
-      rssSource = await appDb.rssSourceDao.getByKey(origin);
+      rssSource = await _appDb.rssSourceDao.getByKey(origin);
 
       // 获取请求头（对应原项目 Line 44: headerMap = rssSource?.getHeaderMap()）
       headerMap = rssSource?.getHeaderMap() ?? {};
@@ -92,7 +96,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
         // state 完全不更新，页面永久停在「加载中」——表现为打开文章一片空白。
         // 而单 url 模式（link == null）不做这两次查询，所以唯独它能正常打开。
         try {
-          rssStar = await appDb.rssStarDao.get(origin, link);
+          rssStar = await _appDb.rssStarDao.get(origin, link);
         } catch (e) {
           Debug.log(msg: '查询收藏失败: $e', print: false);
           rssStar = null;
@@ -100,7 +104,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
         try {
           rssArticle =
               rssStar?.toRssArticle() ??
-              await appDb.rssArticleDao.get(origin, link);
+              await _appDb.rssArticleDao.get(origin, link);
         } catch (e) {
           Debug.log(msg: '查询文章失败: $e', print: false);
           rssArticle = null;
@@ -186,12 +190,12 @@ class ReadRssViewModel extends _$ReadRssViewModel {
       if (result.isNotEmpty) {
         // 保存文章内容到数据库
         article.description = result;
-        await appDb.rssArticleDao.insertRssArticle(article: article);
+        await _appDb.rssArticleDao.insertRssArticle(article: article);
 
         // 如果已收藏，同步更新收藏的描述
         if (rssStar != null) {
           rssStar!.description = result;
-          await appDb.rssStarDao.updateRssStar(star: rssStar!);
+          await _appDb.rssStarDao.updateRssStar(star: rssStar!);
         }
 
         state = state.copyWith(content: result);
@@ -235,7 +239,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
     try {
       if (rssStar != null) {
         // 取消收藏
-        await appDb.rssStarDao.deleteRssStar(
+        await _appDb.rssStarDao.deleteRssStar(
           origin: rssStar!.origin,
           link: rssStar!.link,
         );
@@ -243,7 +247,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
       } else if (rssArticle != null) {
         // 添加收藏
         final star = rssArticle!.toStar();
-        await appDb.rssStarDao.insertRssStar(star: star);
+        await _appDb.rssStarDao.insertRssStar(star: star);
         rssStar = star;
       }
       state = state.copyWith(isStarred: rssStar != null);
@@ -257,7 +261,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
     try {
       if (rssStar == null && rssArticle != null) {
         final star = rssArticle!.toStar();
-        await appDb.rssStarDao.insertRssStar(star: star);
+        await _appDb.rssStarDao.insertRssStar(star: star);
         rssStar = star;
         state = state.copyWith(isStarred: true);
       }
@@ -271,7 +275,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
     try {
       if (rssArticle != null) {
         final star = rssArticle!.toStar();
-        await appDb.rssStarDao.updateRssStar(star: star);
+        await _appDb.rssStarDao.updateRssStar(star: star);
         rssStar = star;
         state = state.copyWith(isStarred: true);
       }
@@ -284,7 +288,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
   Future<void> delFavorite() async {
     try {
       if (rssStar != null) {
-        await appDb.rssStarDao.deleteRssStar(
+        await _appDb.rssStarDao.deleteRssStar(
           origin: rssStar!.origin,
           link: rssStar!.link,
         );

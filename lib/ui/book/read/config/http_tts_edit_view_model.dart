@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart'; // Clipboard, VoidCallback
 import 'package:legava/data/entities/http_tts.dart'; // HttpTTS
-import 'package:legava/data/app_database.dart'; // appDb
+import 'package:legava/data/app_database.dart'; // _appDb
 // ReadAloud
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -12,6 +12,10 @@ part 'http_tts_edit_view_model.g.dart';
 /// HTTP TTS 编辑 ViewModel - 对应原 Android 项目的 HttpTtsEditViewModel.kt
 @Riverpod(keepAlive: true)
 class HttpTtsEditViewModel extends _$HttpTtsEditViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   int? id;
 
   @override
@@ -22,7 +26,7 @@ class HttpTtsEditViewModel extends _$HttpTtsEditViewModel {
   Future<void> initData(int? argumentId, {Function(HttpTTS)? onSuccess}) async {
     if (argumentId != null && argumentId != 0) {
       id = argumentId;
-      final httpTTS = await appDb.httpTTSDao.get(argumentId);
+      final httpTTS = await _appDb.httpTTSDao.get(argumentId);
       if (httpTTS != null) {
         state = httpTTS;
         onSuccess?.call(httpTTS);
@@ -33,7 +37,7 @@ class HttpTtsEditViewModel extends _$HttpTtsEditViewModel {
   /// 保存 HTTP TTS（对应原项目 Line 36-44）
   Future<void> save(HttpTTS httpTTS, {VoidCallback? onSuccess}) async {
     id = httpTTS.id;
-    await appDb.httpTTSDao.insertHttpTTS(tts: httpTTS);
+    await _appDb.httpTTSDao.insertHttpTTS(tts: httpTTS);
 
     // 如果当前使用的是这个 TTS 引擎，需要更新朗读类（对应原项目 ReadAloud.upReadAloudClass）
     // 通过 EventBus 通知朗读服务刷新引擎

@@ -41,6 +41,10 @@ class ImportBookState {
 /// 导入书籍 Notifier - 对应原 Android 项目的 ImportBookViewModel
 @Riverpod(keepAlive: true)
 class ImportBookNotifier extends _$ImportBookNotifier {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
   ImportBookState build() => const ImportBookState();
 
@@ -181,7 +185,7 @@ class ImportBookNotifier extends _$ImportBookNotifier {
   Future<bool> _isOnBookShelf(String filePath) async {
     try {
       final fileName = filePath.split('/').last;
-      final books = await appDb.bookDao.all;
+      final books = await _appDb.bookDao.all;
       return books.any((book) => book.name == fileName);
     } catch (e) {
       return false;

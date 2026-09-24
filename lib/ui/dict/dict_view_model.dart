@@ -4,7 +4,8 @@ library;
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/dict_rule.dart';
 import 'package:legava/models/debug.dart';
-import 'package:legava/utils/app_i18n.dart'; // Debug
+import 'package:legava/utils/app_i18n.dart'; // Debug
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'dict_view_model.g.dart';
 
@@ -36,6 +37,10 @@ class DictState {
 /// 词典 ViewModel
 @Riverpod(keepAlive: true)
 class DictViewModel extends _$DictViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
   DictState build() => const DictState();
 
@@ -45,7 +50,7 @@ class DictViewModel extends _$DictViewModel {
   /// 初始化数据 - 获取所有启用的词典规则（对应原项目 Line 13-19）
   Future<void> initData() async {
     try {
-      final rules = await appDb.dictRuleDao.enabled;
+      final rules = await _appDb.dictRuleDao.enabled;
       state = state.copyWith(enabledRules: rules);
     } catch (e) {
       final msg = AppI18n.tFormat('get_dict_rule_failed_arg', [e]);

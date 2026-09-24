@@ -11,6 +11,10 @@ import 'package:legava/models/cache_book.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/string_extensions.dart';
 import 'package:legava/constants/app_log.dart';
+// DAO 类型（阶段 5-A：字段初始化器改 getter 后需要显式类型）
+import 'package:legava/data/dao/book_chapter_dao.dart';
+import 'package:legava/data/dao/book_dao.dart';
+import 'package:legava/data/dao/book_group_dao.dart';
 
 part 'cache_view_model.g.dart';
 
@@ -58,9 +62,13 @@ class CacheState {
 /// 缓存管理 Notifier（对应原项目 CacheViewModel）
 @Riverpod(keepAlive: true)
 class CacheViewModel extends _$CacheViewModel {
-  final _bookDao = appDb.bookDao;
-  final _chapterDao = appDb.bookChapterDao;
-  final _bookGroupDao = appDb.bookGroupDao;
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
+  BookDao get _bookDao => _appDb.bookDao;
+  BookChapterDao get _chapterDao => _appDb.bookChapterDao;
+  BookGroupDao get _bookGroupDao => _appDb.bookGroupDao;
 
   /// 分组数据流订阅（对应原项目 initGroupData 中的 flowAll + collect）
   StreamSubscription<List<BookGroup>>? _groupSubscription;

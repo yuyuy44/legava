@@ -94,6 +94,10 @@ class BookSourceDebugState {
 /// 书源调试 Notifier
 @Riverpod(keepAlive: true)
 class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
   BookSourceDebugState build() {
     // Notifier 没有可覆写的 dispose，清理逻辑改为注册到 ref 生命周期
@@ -115,7 +119,7 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
 
     try {
       // 获取书源
-      final bookSource = await appDb.bookSourceDao.getBookSource(bookSourceUrl);
+      final bookSource = await _appDb.bookSourceDao.getBookSource(bookSourceUrl);
       if (bookSource == null) {
         state = state.copyWith(
           isLoading: false,
@@ -224,7 +228,7 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
     }
 
     try {
-      final bookSource = await appDb.bookSourceDao.getBookSource(bookSourceUrl);
+      final bookSource = await _appDb.bookSourceDao.getBookSource(bookSourceUrl);
       if (bookSource == null) {
         // 对应原项目 bookSource!! 抛出 NPE 触发 onError
         error?.call();

@@ -52,6 +52,10 @@ class ExploreState {
 /// 对应原项目 ExploreViewModel + ExploreFragment 中的数据逻辑
 @Riverpod(keepAlive: true)
 class ExploreViewModel extends _$ExploreViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   StreamSubscription<List<BookSourcePart>>? _exploreSubscription;
   StreamSubscription<List<String>>? _groupsSubscription;
 
@@ -77,7 +81,7 @@ class ExploreViewModel extends _$ExploreViewModel {
   /// 对应原项目 ExploreFragment.initGroupData()
   void _initGroups() {
     unawaited(_groupsSubscription?.cancel());
-    _groupsSubscription = appDb.bookSourceDao.flowExploreGroups().listen((groups) {
+    _groupsSubscription = _appDb.bookSourceDao.flowExploreGroups().listen((groups) {
       if (!ref.mounted) return;
       state = state.copyWith(groups: groups);
     });
@@ -93,14 +97,14 @@ class ExploreViewModel extends _$ExploreViewModel {
 
     if (searchKey == null || searchKey.isEmpty) {
       // 无搜索关键字 - 获取所有发现书源
-      stream = appDb.bookSourceDao.flowExplore();
+      stream = _appDb.bookSourceDao.flowExplore();
     } else if (searchKey.startsWith('group:')) {
       // group: 前缀 - 按分组过滤
       final key = searchKey.substring(6);
-      stream = appDb.bookSourceDao.flowGroupExplore(key);
+      stream = _appDb.bookSourceDao.flowGroupExplore(key);
     } else {
       // 普通关键字搜索
-      stream = appDb.bookSourceDao.flowExploreByKey(searchKey);
+      stream = _appDb.bookSourceDao.flowExploreByKey(searchKey);
     }
 
     _exploreSubscription = stream.listen((sources) {
@@ -160,8 +164,8 @@ class ExploreViewModel extends _$ExploreViewModel {
   /// 模式下输出调试信息，对齐原项目行为。
   Future<void> topSource(BookSourcePart bookSourcePart) async {
     try {
-      final minXh = await appDb.bookSourceDao.minOrder;
-      await appDb.bookSourceDao.upOrder(
+      final minXh = await _appDb.bookSourceDao.minOrder;
+      await _appDb.bookSourceDao.upOrder(
         bookSourceUrl: bookSourcePart.bookSourceUrl,
         customOrder: minXh - 1,
       );

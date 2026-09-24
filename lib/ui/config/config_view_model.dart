@@ -21,6 +21,10 @@ class ConfigState {
 /// 配置 ViewModel
 @Riverpod(keepAlive: true)
 class ConfigViewModel extends _$ConfigViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
   ConfigState build() => const ConfigState();
 
@@ -80,7 +84,7 @@ class ConfigViewModel extends _$ConfigViewModel {
   /// 压缩数据库（对应原项目 Line 43-49）
   Future<void> shrinkDatabase() async {
     try {
-      await appDb.shrinkDatabase();
+      await _appDb.shrinkDatabase();
       AppLog().put('Config: 压缩数据库成功');
     } catch (e) {
       AppLog().put('Config: 压缩数据库失败', error: e);

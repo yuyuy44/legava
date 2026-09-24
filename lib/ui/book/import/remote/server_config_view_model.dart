@@ -29,6 +29,10 @@ class ServerConfigState {
 /// 注解式 family 的写法是让 `build()` 直接接收 family 参数。
 @Riverpod(keepAlive: true)
 class ServerConfigViewModel extends _$ServerConfigViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
   ServerConfigState build(int? id) {
     // 原 provider 在 id != null 时构造后立刻 init(id)；
@@ -51,7 +55,7 @@ class ServerConfigViewModel extends _$ServerConfigViewModel {
     try {
       Server? server;
       if (id != null) {
-        server = await appDb.serverDao.get(id);
+        server = await _appDb.serverDao.get(id);
       } else {
         server = Server();
       }
@@ -72,11 +76,11 @@ class ServerConfigViewModel extends _$ServerConfigViewModel {
     try {
       // 删除旧配置
       if (state.server != null) {
-        await appDb.serverDao.deleteServer(server: state.server!);
+        await _appDb.serverDao.deleteServer(server: state.server!);
       }
 
       // 保存新配置
-      await appDb.serverDao.insertServer(server: server);
+      await _appDb.serverDao.insertServer(server: server);
 
       state = state.copyWith(server: server, isLoading: false);
     } catch (e) {

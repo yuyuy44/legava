@@ -4,7 +4,8 @@ library;
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/base_source.dart'; // BaseSource
-import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'source_login_view_model.g.dart';
 
@@ -40,6 +41,10 @@ class SourceLoginState {
 /// 书源登录 ViewModel
 @Riverpod(keepAlive: true)
 class SourceLoginViewModel extends _$SourceLoginViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
   SourceLoginState build() => const SourceLoginState();
 
@@ -55,15 +60,15 @@ class SourceLoginViewModel extends _$SourceLoginViewModel {
       // 根据类型获取对应的书源
       switch (type) {
         case 'bookSource':
-          source = await appDb.bookSourceDao.getBookSource(key);
+          source = await _appDb.bookSourceDao.getBookSource(key);
           break;
         case 'rssSource':
-          source = await appDb.rssSourceDao.getByKey(key);
+          source = await _appDb.rssSourceDao.getByKey(key);
           break;
         case 'httpTTS':
           final id = int.tryParse(key);
           if (id != null) {
-            source = await appDb.httpTTSDao.get(id);
+            source = await _appDb.httpTTSDao.get(id);
           }
           break;
         default:

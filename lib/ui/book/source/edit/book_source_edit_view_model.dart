@@ -19,7 +19,8 @@ import 'package:legava/helpers/source/source_help.dart';
 import 'package:legava/helpers/storage/import_old_data.dart';
 import 'package:legava/models/shared_js_scope.dart';
 import 'package:legava/ui/app_router.dart';
-import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'book_source_edit_view_model.g.dart';
 
@@ -457,6 +458,10 @@ class BookSourceEditState {
 /// 书源编辑 Notifier - 对应原 Android 项目的 BookSourceEditViewModel.kt
 @Riverpod(keepAlive: true)
 class BookSourceEditViewModel extends _$BookSourceEditViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
   BookSourceEditState build() => const BookSourceEditState();
 
@@ -482,7 +487,7 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
     }
 
     try {
-      final source = await appDb.bookSourceDao.getBookSource(sourceUrl);
+      final source = await _appDb.bookSourceDao.getBookSource(sourceUrl);
       if (source != null) {
         loadSource(source);
       }
@@ -736,12 +741,12 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
           await SourceHelp.deleteBookSource(oldSource.bookSourceUrl);
         } else {
           // URL 未变更时，先删除旧记录再插入（对应原项目 Line 70-71）
-          await appDb.bookSourceDao.deleteBookSource(oldSource);
+          await _appDb.bookSourceDao.deleteBookSource(oldSource);
           SourceConfig.removeSource(oldSource.bookSourceUrl);
         }
       }
 
-      await appDb.bookSourceDao.insertBookSource(bookSource: source);
+      await _appDb.bookSourceDao.insertBookSource(bookSource: source);
 
       // 更新原始书源为当前保存的书源（深拷贝）
       state = state.copyWith(originalSource: BookSource.fromJson(source.toJson()));

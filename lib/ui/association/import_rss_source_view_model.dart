@@ -12,7 +12,8 @@ import '../../data/app_database.dart';
 import '../../data/entities/rss_source.dart';
 import '../../helpers/config/app_config.dart';
 import '../../utils/json_extensions.dart'; // JsonExtensions
-import 'association_import_helper.dart';
+import 'association_import_helper.dart';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'import_rss_source_view_model.g.dart';
 
@@ -76,6 +77,10 @@ class ImportRssSourceState {
 /// 导入订阅源 Notifier
 @Riverpod(keepAlive: true)
 class ImportRssSourceViewModel extends _$ImportRssSourceViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
   ImportRssSourceState build() => const ImportRssSourceState();
 
@@ -191,7 +196,7 @@ class ImportRssSourceViewModel extends _$ImportRssSourceViewModel {
 
     for (final source in newSources) {
       // 使用 appDb.rssSourceDao 符合 DAO 规范
-      final existing = await appDb.rssSourceDao.getByKey(source.sourceUrl);
+      final existing = await _appDb.rssSourceDao.getByKey(source.sourceUrl);
 
       final shouldSelect =
           existing == null || existing.lastUpdateTime < source.lastUpdateTime;
@@ -320,7 +325,7 @@ class ImportRssSourceViewModel extends _$ImportRssSourceViewModel {
       }
 
       // 批量插入数据库（单事务，避免逐条 await 的 N 次事务开销）
-      await appDb.rssSourceDao.insertRssSource(rssSourcesList: selectedSources);
+      await _appDb.rssSourceDao.insertRssSource(rssSourcesList: selectedSources);
 
       state = state.copyWith(
         isLoading: false,

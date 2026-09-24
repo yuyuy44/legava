@@ -8,7 +8,8 @@ import 'package:legava/utils/alphanum_comparator.dart'; // AlphanumComparator
 import 'package:legava/utils/app_i18n.dart';
 
 import 'package:legava/models/local_book/local_book.dart'; // LocalBookUtils
-import 'remote_book_sort.dart';
+import 'remote_book_sort.dart';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'remote_view_model.g.dart';
 
@@ -56,6 +57,10 @@ class RemoteBookState {
 /// 远程书籍 Notifier - 对应原 Android 项目的 RemoteBookViewModel
 @Riverpod(keepAlive: true)
 class RemoteBookNotifier extends _$RemoteBookNotifier {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   RemoteBookWebDav? _remoteBookWebDav;
   bool isDefaultWebdav = false;
 
@@ -75,7 +80,7 @@ class RemoteBookNotifier extends _$RemoteBookNotifier {
       // 获取配置的服务器 ID（对应原项目 Line 57-71）
       final serverId = AppConfig().remoteServerId;
       if (serverId != null) {
-        final server = await appDb.serverDao.get(serverId);
+        final server = await _appDb.serverDao.get(serverId);
         if (server != null) {
           // 获取 WebDAV 配置（对应原项目 Line 62-67）
           final webDavConfig = server.getWebDavConfig();

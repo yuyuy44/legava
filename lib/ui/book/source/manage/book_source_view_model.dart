@@ -8,8 +8,11 @@ import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/utils/network_utils.dart'; // NetworkUtils.getSubDomainOrNull
 import 'package:path_provider/path_provider.dart';
 import 'package:legava/utils/app_i18n.dart'; // getTemporaryDirectory
-import 'book_source_sort.dart';
+import 'book_source_sort.dart';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+// DAO 类型（阶段 5-A：字段初始化器改 getter 后需要显式类型）
+import 'package:legava/data/dao/book_source_dao.dart';
 part 'book_source_view_model.g.dart';
 
 /// 书源管理状态
@@ -84,7 +87,11 @@ class BookSourceSearchKey {
 /// 书源管理 Notifier（对应原项目 BookSourceViewModel）
 @Riverpod(keepAlive: true)
 class BookSourceManageNotifier extends _$BookSourceManageNotifier {
-  final _bookSourceDao = appDb.bookSourceDao;
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
+  BookSourceDao get _bookSourceDao => _appDb.bookSourceDao;
   StreamSubscription<List<BookSourcePart>>? _sourceSubscription;
   StreamSubscription<List<String>>? _groupsSubscription;
 

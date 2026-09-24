@@ -22,6 +22,10 @@ class RssState {
 /// RSS ViewModel
 @Riverpod(keepAlive: true)
 class RssViewModel extends _$RssViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
   RssState build() => const RssState();
 
@@ -36,7 +40,7 @@ class RssViewModel extends _$RssViewModel {
       sources.sort((a, b) => a.customOrder.compareTo(b.customOrder));
 
       // 获取最小 order（对应原项目 Line 16）
-      final minOrder = await appDb.rssSourceDao.minOrder;
+      final minOrder = await _appDb.rssSourceDao.minOrder;
 
       final baseOrder = minOrder - 1;
 
@@ -48,7 +52,7 @@ class RssViewModel extends _$RssViewModel {
       }
 
       // 批量更新（对应原项目 Line 20: appDb.rssSourceDao.update(*array)）
-      await appDb.rssSourceDao.updateRssSource(rssSourcesList: updatedSources);
+      await _appDb.rssSourceDao.updateRssSource(rssSourcesList: updatedSources);
     } catch (e) {
       state = state.copyWith(error: e.toString());
     } finally {
@@ -67,7 +71,7 @@ class RssViewModel extends _$RssViewModel {
       sources.sort((a, b) => a.customOrder.compareTo(b.customOrder));
 
       // 获取最大 order（对应原项目 Line 27）
-      final maxOrder = await appDb.rssSourceDao.maxOrder;
+      final maxOrder = await _appDb.rssSourceDao.maxOrder;
 
       final baseOrder = maxOrder + 1;
 
@@ -79,7 +83,7 @@ class RssViewModel extends _$RssViewModel {
       }
 
       // 批量更新（对应原项目 Line 31: appDb.rssSourceDao.update(*array)）
-      await appDb.rssSourceDao.updateRssSource(rssSourcesList: updatedSources);
+      await _appDb.rssSourceDao.updateRssSource(rssSourcesList: updatedSources);
     } catch (e) {
       state = state.copyWith(error: e.toString());
     } finally {
@@ -116,7 +120,7 @@ class RssViewModel extends _$RssViewModel {
       // 更新数据库（对齐原项目 RssSourceDao.update(rssSource)）
       // 注意：必须调用 updateRssSource 而非 drift 基类的 update(table)，
       // 后者返回 UpdateStatement 而非 Future，会导致数据未持久化。
-      await appDb.rssSourceDao.updateRssSource(rssSource: rssSource as RssSource);
+      await _appDb.rssSourceDao.updateRssSource(rssSource: rssSource as RssSource);
     } catch (e) {
       state = state.copyWith(error: e.toString());
     } finally {

@@ -41,6 +41,10 @@ class RssArticlesState {
 /// RSS 文章 ViewModel
 @Riverpod(keepAlive: true)
 class RssArticlesViewModel extends _$RssArticlesViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   String sortName = '';
   String sortUrl = '';
   int page = 1;
@@ -77,12 +81,12 @@ class RssArticlesViewModel extends _$RssArticlesViewModel {
       }
 
       // 保存到数据库
-      await appDb.rssArticleDao.insertRssArticle(articleList: articles);
+      await _appDb.rssArticleDao.insertRssArticle(articleList: articles);
 
       // 如果有下一页规则，清除旧数据
       if (rssSource.ruleNextPage != null &&
           rssSource.ruleNextPage!.isNotEmpty) {
-        await appDb.rssArticleDao.clearOld(
+        await _appDb.rssArticleDao.clearOld(
           rssSource.sourceUrl,
           sortName,
           order,
@@ -131,13 +135,13 @@ class RssArticlesViewModel extends _$RssArticlesViewModel {
 
       // 检查是否重复
       final firstArticle = articles.first;
-      final dbFirstArticle = await appDb.rssArticleDao.get(
+      final dbFirstArticle = await _appDb.rssArticleDao.get(
         firstArticle.origin,
         firstArticle.link,
       );
 
       final lastArticle = articles.last;
-      final dbLastArticle = await appDb.rssArticleDao.get(
+      final dbLastArticle = await _appDb.rssArticleDao.get(
         lastArticle.origin,
         lastArticle.link,
       );
@@ -149,7 +153,7 @@ class RssArticlesViewModel extends _$RssArticlesViewModel {
         for (var i = 0; i < articles.length; i++) {
           articles[i].order = order - i;
         }
-        await appDb.rssArticleDao.appendRssArticle(articleList: articles);
+        await _appDb.rssArticleDao.appendRssArticle(articleList: articles);
         nextPageUrl = nextUrl;
         state = state.copyWith(isLoading: false);
       }

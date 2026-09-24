@@ -11,7 +11,8 @@ import 'package:legava/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/http_tts.dart';
 import '../../utils/json_utils.dart';
-import 'association_import_helper.dart';
+import 'association_import_helper.dart';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'import_http_tts_view_model.g.dart';
 
@@ -82,6 +83,10 @@ class ImportHttpTtsState {
 /// 导入 HTTP TTS Notifier
 @Riverpod(keepAlive: true)
 class ImportHttpTtsViewModel extends _$ImportHttpTtsViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
   ImportHttpTtsState build() => const ImportHttpTtsState();
 
@@ -167,7 +172,7 @@ class ImportHttpTtsViewModel extends _$ImportHttpTtsViewModel {
 
     for (final tts in newTtsList) {
       // 查询现有 TTS（按 ID）
-      final existingTts = await appDb.httpTTSDao.get(tts.id);
+      final existingTts = await _appDb.httpTTSDao.get(tts.id);
 
       // 判断是否需要选中（新 TTS 或需要更新）
       final shouldSelect =
@@ -233,7 +238,7 @@ class ImportHttpTtsViewModel extends _$ImportHttpTtsViewModel {
 
     try {
       // 批量插入数据库（单事务，避免逐条 await 的 N 次事务开销）
-      await appDb.httpTTSDao.insertHttpTTS(ttsList: selectedTts);
+      await _appDb.httpTTSDao.insertHttpTTS(ttsList: selectedTts);
 
       state = state.copyWith(error: null, successCount: selectedTts.length);
     } catch (e) {

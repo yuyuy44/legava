@@ -15,6 +15,9 @@ import 'package:legava/constants/book_type.dart'; // BookType
 import 'package:legava/ui/app_router.dart'; // navigatorKey
 import 'package:legava/utils/app_i18n.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+// DAO 类型（阶段 5-A：字段初始化器改 getter 后需要显式类型）
+import 'package:legava/data/dao/book_chapter_dao.dart';
+import 'package:legava/data/dao/book_dao.dart';
 part 'read_manga_view_model.g.dart';
 
 /// 漫画阅读状态
@@ -65,8 +68,12 @@ class ReadMangaState {
 /// 漫画阅读 Notifier（对应原项目 ReadMangaViewModel）
 @Riverpod(keepAlive: true)
 class ReadMangaViewModel extends _$ReadMangaViewModel {
-  final _bookDao = appDb.bookDao;
-  final _bookChapterDao = appDb.bookChapterDao;
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
+  BookDao get _bookDao => _appDb.bookDao;
+  BookChapterDao get _bookChapterDao => _appDb.bookChapterDao;
 
   @override
 
@@ -166,7 +173,7 @@ class ReadMangaViewModel extends _$ReadMangaViewModel {
     // 7. 自动换源（如果书源为空）（对应原项目 Line 113-116）
     if (!book.isLocal) {
       // 检查书源是否为空
-      final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
+      final bookSource = await _appDb.bookSourceDao.getBookSource(book.origin);
       if (bookSource == null && AppConfig().autoChangeSource) {
         await autoChangeSource(book.name, book.author);
         return;
@@ -180,7 +187,7 @@ class ReadMangaViewModel extends _$ReadMangaViewModel {
   Future<bool> loadChapterListAwait(Book book) async {
     try {
       // 获取书源（对应原项目 Line 120）
-      final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
+      final bookSource = await _appDb.bookSourceDao.getBookSource(book.origin);
       if (bookSource == null) return true;
 
       final oldBook = book.copyWith();
@@ -217,7 +224,7 @@ class ReadMangaViewModel extends _$ReadMangaViewModel {
   Future<bool> loadBookInfo(Book book) async {
     try {
       // 获取书源（对应原项目 Line 146）
-      final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
+      final bookSource = await _appDb.bookSourceDao.getBookSource(book.origin);
       if (bookSource == null) return true;
 
       // 调用 WebBook.getBookInfoAwait（对应原项目 Line 148）
@@ -237,7 +244,7 @@ class ReadMangaViewModel extends _$ReadMangaViewModel {
 
     try {
       // 1. 获取所有启用的书源（对应原项目 Line 163）
-      final sources = await appDb.bookSourceDao.allTextEnabledPart;
+      final sources = await _appDb.bookSourceDao.allTextEnabledPart;
       if (sources.isEmpty) {
         throw Exception('没有启用的书源');
       }
@@ -246,7 +253,7 @@ class ReadMangaViewModel extends _$ReadMangaViewModel {
       // 使用简单的循环代替 Flow + mapParallelSafe
       for (final sourcePart in sources) {
         try {
-          final source = await appDb.bookSourceDao.getBookSource(
+          final source = await _appDb.bookSourceDao.getBookSource(
             sourcePart.bookSourceUrl,
           );
           if (source == null) continue;

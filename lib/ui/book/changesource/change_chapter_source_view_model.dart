@@ -15,6 +15,11 @@ import 'package:legava/models/web_book/web_book.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+// DAO 类型（阶段 5-A：字段初始化器改 getter 后需要显式类型）
+import 'package:legava/data/dao/book_chapter_dao.dart';
+import 'package:legava/data/dao/book_dao.dart';
+import 'package:legava/data/dao/book_source_dao.dart';
+import 'package:legava/data/dao/search_book_dao.dart';
 part 'change_chapter_source_view_model.g.dart';
 
 /// 章节换源状态（对应原项目 ChangeChapterSourceViewModel）
@@ -109,10 +114,14 @@ class ChangeChapterSourceState {
 /// 章节换源 Notifier（对应原项目 ChangeChapterSourceViewModel，继承自 ChangeBookSourceViewModel）
 @Riverpod(keepAlive: true)
 class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
-  final bookDao = appDb.bookDao;
-  final bookSourceDao = appDb.bookSourceDao;
-  final bookChapterDao = appDb.bookChapterDao;
-  final searchBookDao = appDb.searchBookDao;
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
+  BookDao get bookDao => _appDb.bookDao;
+  BookSourceDao get bookSourceDao => _appDb.bookSourceDao;
+  BookChapterDao get bookChapterDao => _appDb.bookChapterDao;
+  SearchBookDao get searchBookDao => _appDb.searchBookDao;
   // filteredResults 缓存：避免 build() 中每次重建都重新过滤（搜索结果追加时高频触发）
   List<SearchBook>? _filteredCacheValue;
   List<SearchBook>? _filteredCacheRef;

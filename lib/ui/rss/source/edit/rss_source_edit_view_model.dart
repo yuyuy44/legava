@@ -44,6 +44,10 @@ class RssSourceEditState {
 /// 订阅源编辑 ViewModel
 @Riverpod(keepAlive: true)
 class RssSourceEditViewModel extends _$RssSourceEditViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
   RssSourceEditState build() => const RssSourceEditState();
 
@@ -51,7 +55,7 @@ class RssSourceEditViewModel extends _$RssSourceEditViewModel {
   Future<void> initData(String? sourceUrl) async {
     try {
       if (sourceUrl != null && sourceUrl.isNotEmpty) {
-        final source = await appDb.rssSourceDao.getByKey(sourceUrl);
+        final source = await _appDb.rssSourceDao.getByKey(sourceUrl);
         state = state.copyWith(rssSource: source);
       } else {
         // 新建模式
@@ -91,29 +95,29 @@ class RssSourceEditViewModel extends _$RssSourceEditViewModel {
       // 删除旧源（对应原项目 Line 56-65）
       final existingSource = state.rssSource;
       if (existingSource != null && existingSource.sourceUrl.isNotEmpty) {
-        await appDb.rssSourceDao.deleteRssSource(rssSource: existingSource);
+        await _appDb.rssSourceDao.deleteRssSource(rssSource: existingSource);
 
         // 如果 URL 变化，更新相关数据（对应原项目 Line 58-64）
         if (existingSource.sourceUrl != source.sourceUrl) {
           // 更新收藏的源地址
-          await appDb.rssStarDao.updateOrigin(
+          await _appDb.rssStarDao.updateOrigin(
             source.sourceUrl,
             existingSource.sourceUrl,
           );
           // 更新文章的源地址
-          await appDb.rssArticleDao.updateOrigin(
+          await _appDb.rssArticleDao.updateOrigin(
             source.sourceUrl,
             existingSource.sourceUrl,
           );
           // 删除源变量缓存
-          await appDb.cacheDao.deleteSourceVariables(existingSource.sourceUrl);
+          await _appDb.cacheDao.deleteSourceVariables(existingSource.sourceUrl);
           // 清除内存中的源变量缓存
           appCacheClearSourceVariables();
         }
       }
 
       // 插入新源（对应原项目 Line 66-67）
-      await appDb.rssSourceDao.insertRssSource(rssSource: source);
+      await _appDb.rssSourceDao.insertRssSource(rssSource: source);
       state = state.copyWith(rssSource: source, error: null);
       return true;
     } catch (e) {

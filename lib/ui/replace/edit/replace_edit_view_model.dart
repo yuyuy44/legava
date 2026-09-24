@@ -4,7 +4,8 @@ library;
 import 'dart:convert';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/replace_rule.dart';
-import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'replace_edit_view_model.g.dart';
 
@@ -32,6 +33,10 @@ class ReplaceEditState {
 /// 编辑替换规则 ViewModel
 @Riverpod(keepAlive: true)
 class ReplaceEditViewModel extends _$ReplaceEditViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
   ReplaceEditState build() => const ReplaceEditState();
 
@@ -49,7 +54,7 @@ class ReplaceEditViewModel extends _$ReplaceEditViewModel {
 
       if (id != null && id > 0) {
         // 编辑现有规则
-        rule = await appDb.replaceRuleDao.findById(id);
+        rule = await _appDb.replaceRuleDao.findById(id);
       } else {
         // 创建新规则
         rule = ReplaceRule(
@@ -93,12 +98,12 @@ class ReplaceEditViewModel extends _$ReplaceEditViewModel {
 
       // 设置排序（对应原项目 order == Int.MIN_VALUE 时自动排序）
       if (rule.order == -2147483648) {
-        final maxOrder = await appDb.replaceRuleDao.maxOrder ?? 0;
+        final maxOrder = await _appDb.replaceRuleDao.maxOrder ?? 0;
         rule = rule.copyWith(order: maxOrder + 1);
       }
 
       // 插入或更新
-      await appDb.replaceRuleDao.insertReplaceRule(replaceRule: rule);
+      await _appDb.replaceRuleDao.insertReplaceRule(replaceRule: rule);
 
       return true;
     } catch (e) {

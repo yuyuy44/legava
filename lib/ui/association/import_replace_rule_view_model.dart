@@ -11,7 +11,8 @@ import 'package:legava/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/replace_rule.dart';
 import '../../utils/json_utils.dart';
-import 'association_import_helper.dart';
+import 'association_import_helper.dart';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'import_replace_rule_view_model.g.dart';
 
@@ -72,6 +73,10 @@ class ImportReplaceRuleState {
 /// 导入替换规则 Notifier
 @Riverpod(keepAlive: true)
 class ImportReplaceRuleViewModel extends _$ImportReplaceRuleViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
   ImportReplaceRuleState build() => const ImportReplaceRuleState();
 
@@ -154,7 +159,7 @@ class ImportReplaceRuleViewModel extends _$ImportReplaceRuleViewModel {
 
     for (final rule in newRules) {
       // 使用 appDb.replaceRuleDao 符合 DAO 规范
-      final existing = await appDb.replaceRuleDao.findById(rule.id);
+      final existing = await _appDb.replaceRuleDao.findById(rule.id);
 
       items.add(
         ReplaceRuleAdapter(
@@ -241,7 +246,7 @@ class ImportReplaceRuleViewModel extends _$ImportReplaceRuleViewModel {
       }
 
       // 批量插入数据库（单事务，避免逐条 await 的 N 次事务开销）
-      await appDb.replaceRuleDao.insertReplaceRule(replaceRulesList: selectedRules);
+      await _appDb.replaceRuleDao.insertReplaceRule(replaceRulesList: selectedRules);
 
       state = state.copyWith(
         isLoading: false,

@@ -7,6 +7,10 @@ import 'package:legava/data/entities/search_book.dart';
 import 'package:legava/models/web_book/web_book.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+// DAO 类型（阶段 5-A：字段初始化器改 getter 后需要显式类型）
+import 'package:legava/data/dao/book_dao.dart';
+import 'package:legava/data/dao/book_source_dao.dart';
+import 'package:legava/data/dao/search_book_dao.dart';
 part 'explore_view_model.g.dart';
 
 /// 加载更多状态（对应原项目 LoadMoreView 状态）
@@ -73,9 +77,13 @@ class ExploreState {
 /// 发现页 Notifier（对应原项目 ExploreShowViewModel）
 @Riverpod(keepAlive: true)
 class ExploreViewModel extends _$ExploreViewModel {
-  final _bookDao = appDb.bookDao;
-  final _searchBookDao = appDb.searchBookDao;
-  final _bookSourceDao = appDb.bookSourceDao;
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
+  BookDao get _bookDao => _appDb.bookDao;
+  SearchBookDao get _searchBookDao => _appDb.searchBookDao;
+  BookSourceDao get _bookSourceDao => _appDb.bookSourceDao;
 
   /// 当前书源
   dynamic _bookSource;

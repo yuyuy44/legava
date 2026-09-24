@@ -41,6 +41,10 @@ class RssSortState {
 /// RSS 排序 ViewModel
 @Riverpod(keepAlive: true)
 class RssSortViewModel extends _$RssSortViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   int order = DateTime.now().millisecondsSinceEpoch;
 
   @override
@@ -52,7 +56,7 @@ class RssSortViewModel extends _$RssSortViewModel {
     try {
       state = state.copyWith(url: url);
 
-      final rssSource = await appDb.rssSourceDao.getByKey(url);
+      final rssSource = await _appDb.rssSourceDao.getByKey(url);
       if (rssSource != null) {
         state = state.copyWith(
           rssSource: rssSource,
@@ -81,7 +85,7 @@ class RssSortViewModel extends _$RssSortViewModel {
         rssSource.articleStyle = 0;
       }
 
-      await appDb.rssSourceDao.updateRssSource(rssSource: rssSource);
+      await _appDb.rssSourceDao.updateRssSource(rssSource: rssSource);
       state = state.copyWith(
         rssSource: rssSource,
         isGridLayout: rssSource.articleStyle == 2,
@@ -102,7 +106,7 @@ class RssSortViewModel extends _$RssSortViewModel {
         title: title,
         readTime: DateTime.now().millisecondsSinceEpoch,
       );
-      await appDb.rssReadRecordDao.insertRecord(record: record);
+      await _appDb.rssReadRecordDao.insertRecord(record: record);
     } catch (e) {
       Debug.log(msg: '记录阅读历史失败: $e', print: false);
     }
@@ -114,7 +118,7 @@ class RssSortViewModel extends _$RssSortViewModel {
       final url = state.url;
       if (url == null) return;
 
-      await appDb.rssArticleDao.deleteByOrigin(url);
+      await _appDb.rssArticleDao.deleteByOrigin(url);
       order = DateTime.now().millisecondsSinceEpoch;
     } catch (e) {
       Debug.log(msg: '清除文章失败: $e', print: false);
@@ -138,7 +142,7 @@ class RssSortViewModel extends _$RssSortViewModel {
   /// 获取阅读记录
   Future<List<RssReadRecord>> getRecords() async {
     try {
-      return await appDb.rssReadRecordDao.getRecords();
+      return await _appDb.rssReadRecordDao.getRecords();
     } catch (e) {
       Debug.log(msg: '获取阅读记录失败: $e', print: false);
       return [];
@@ -148,7 +152,7 @@ class RssSortViewModel extends _$RssSortViewModel {
   /// 统计阅读记录数量
   Future<int> countRecords() async {
     try {
-      return await appDb.rssReadRecordDao.countRecords;
+      return await _appDb.rssReadRecordDao.countRecords;
     } catch (e) {
       Debug.log(msg: '统计阅读记录失败: $e', print: false);
       return 0;
@@ -158,7 +162,7 @@ class RssSortViewModel extends _$RssSortViewModel {
   /// 删除所有阅读记录
   Future<void> deleteAllRecords() async {
     try {
-      await appDb.rssReadRecordDao.deleteAllRecord();
+      await _appDb.rssReadRecordDao.deleteAllRecord();
     } catch (e) {
       Debug.log(msg: '删除所有阅读记录失败: $e', print: false);
     }

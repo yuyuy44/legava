@@ -46,6 +46,10 @@ class MainState {
 /// 主界面 ViewModel
 @Riverpod(keepAlive: true)
 class MainViewModel extends _$MainViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
   MainState build() {
     // 原构造函数 body：build() 期间不允许读写 state，延迟到下一个 microtask
@@ -101,7 +105,7 @@ class MainViewModel extends _$MainViewModel {
   Future<void> _checkDefaultData() async {
     try {
       // 检查 HTTP TTS 数据（对应原项目 DefaultData.kt Line 27-28）
-      final count = await appDb.httpTTSDao.count;
+      final count = await _appDb.httpTTSDao.count;
       if (count == 0) {
         // 插入默认 HTTP TTS 数据（对应原项目 DefaultData.kt Line 113-115）
         await _importDefaultHttpTTS();
@@ -310,7 +314,7 @@ class MainViewModel extends _$MainViewModel {
       }
 
       // 2. 获取书源（对应原项目 Line 151）
-      final source = await appDb.bookSourceDao.getBookSource(book.origin);
+      final source = await _appDb.bookSourceDao.getBookSource(book.origin);
       if (source == null) {
         // 如果书源不存在，标记为更新错误（对应原项目 Line 152-157）
         if (!book.isType(BookType.updateError)) {
@@ -553,10 +557,10 @@ class MainViewModel extends _$MainViewModel {
           .toList();
 
       // 删除默认的 HTTP TTS 数据（对应原项目 Line 114）
-      await appDb.httpTTSDao.deleteDefault();
+      await _appDb.httpTTSDao.deleteDefault();
 
       // 批量插入新的 HTTP TTS 数据（单事务，对应原项目 Line 115）
-      await appDb.httpTTSDao.insertHttpTTS(ttsList: httpTTSList);
+      await _appDb.httpTTSDao.insertHttpTTS(ttsList: httpTTSList);
     } catch (e) {
       // 原项目无对应日志
     }

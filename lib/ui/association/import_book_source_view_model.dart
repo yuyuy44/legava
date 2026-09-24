@@ -13,7 +13,8 @@ import '../../data/entities/book_source.dart';
 import '../../data/entities/book_source_part.dart';
 import '../../helpers/config/app_config.dart';
 import '../../utils/json_extensions.dart'; // JsonExtensions
-import 'association_import_helper.dart';
+import 'association_import_helper.dart';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'import_book_source_view_model.g.dart';
 
@@ -96,6 +97,10 @@ class ImportBookSourceState {
 /// 导入书源 Notifier
 @Riverpod(keepAlive: true)
 class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
   ImportBookSourceState build() => const ImportBookSourceState();
 
@@ -259,7 +264,7 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
 
     for (final source in newSources) {
       // 使用 appDb.bookSourceDao 符合 DAO 规范
-      final existing = await appDb.bookSourceDao.getBookSourcePart(
+      final existing = await _appDb.bookSourceDao.getBookSourcePart(
         source.bookSourceUrl,
       );
 
@@ -439,7 +444,7 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
 
     try {
       // 批量插入数据库（单事务，避免逐条 await 的 N 次事务开销）
-      await appDb.bookSourceDao.insertBookSource(bookSourcesList: selectedSources);
+      await _appDb.bookSourceDao.insertBookSource(bookSourcesList: selectedSources);
 
       state = state.copyWith(error: null, successCount: selectedSources.length);
     } catch (e) {

@@ -28,7 +28,6 @@ import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'package:legava/utils/archive_utils.dart';
 import 'package:legava/utils/convert_extensions.dart';
 import 'package:legava/utils/url_utils.dart';
-
 part 'book_info_view_model.g.dart';
 
 /// 书籍详情状态
@@ -97,9 +96,13 @@ class BookInfoState {
 /// 书籍详情 Notifier（对应原 Android 项目的 BookInfoViewModel）
 @Riverpod(keepAlive: true)
 class BookInfoViewModel extends _$BookInfoViewModel {
-  BookDao get _bookDao => appDb.bookDao;
-  BookChapterDao get _chapterDao => appDb.bookChapterDao;
-  BookSourceDao get _sourceDao => appDb.bookSourceDao;
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
+  BookDao get _bookDao => _appDb.bookDao;
+  BookChapterDao get _chapterDao => _appDb.bookChapterDao;
+  BookSourceDao get _sourceDao => _appDb.bookSourceDao;
 
   @override
   BookInfoState build() {
@@ -137,7 +140,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
 
         // 从 SearchBookDao 查找并转换为 Book（对应原项目 Line 69-73）
         // 注意：来自 searchBookDao 的书籍不设置 inBookshelf，保持 false
-        final searchBook = await appDb.searchBookDao.getSearchBook(bookUrl);
+        final searchBook = await _appDb.searchBookDao.getSearchBook(bookUrl);
         if (searchBook != null) {
           await _loadBook(searchBook.toBook(), inBookshelf: false);
           return;
@@ -150,7 +153,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
       if ((bookUrl != null && bookUrl.isNotEmpty) ||
           (name != null && name.isNotEmpty) ||
           (author != null && author.isNotEmpty)) {
-        final searchBook = await appDb.searchBookDao.getFirstByNameAuthor(
+        final searchBook = await _appDb.searchBookDao.getFirstByNameAuthor(
           name ?? '',
           author ?? '',
         );
@@ -614,8 +617,8 @@ class BookInfoViewModel extends _$BookInfoViewModel {
     if (book == null) return;
 
     try {
-      await appDb.bookDao.deleteBook(book: book);
-      await appDb.bookChapterDao.deleteByBook(book.bookUrl);
+      await _appDb.bookDao.deleteBook(book: book);
+      await _appDb.bookChapterDao.deleteByBook(book.bookUrl);
       if (book.isLocal) {
         await BookHelp.clearCacheByBook(book);
         await LocalBookUtils.deleteBook(book, deleteFile: deleteOriginal);
@@ -786,7 +789,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
   /// 加载分组名称（对应原项目 BookInfoViewModel.loadGroup Line 265-271）
   Future<void> loadGroup(int groupId) async {
     try {
-      final groupNames = await appDb.bookGroupDao.getGroupNames(groupId);
+      final groupNames = await _appDb.bookGroupDao.getGroupNames(groupId);
       state = state.copyWith(groupName: groupNames.join(','));
     } catch (e) {
       AppLog().put('BookInfo: 加载分组名称异常', error: e);

@@ -16,6 +16,10 @@ import 'dart:io';
 import 'dart:convert';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+// DAO 类型（阶段 5-A：字段初始化器改 getter 后需要显式类型）
+import 'package:legava/data/dao/book_chapter_dao.dart';
+import 'package:legava/data/dao/book_dao.dart';
+import 'package:legava/data/dao/bookmark_dao.dart';
 part 'toc_view_model.g.dart';
 
 /// 目录页状态
@@ -70,9 +74,13 @@ class TocState {
 /// 目录页 Notifier（对应原项目 TocViewModel）
 @Riverpod(keepAlive: true)
 class TocNotifier extends _$TocNotifier {
-  final _bookDao = appDb.bookDao;
-  final _chapterDao = appDb.bookChapterDao;
-  final _bookmarkDao = appDb.bookmarkDao;
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
+  BookDao get _bookDao => _appDb.bookDao;
+  BookChapterDao get _chapterDao => _appDb.bookChapterDao;
+  BookmarkDao get _bookmarkDao => _appDb.bookmarkDao;
 
   @override
 
@@ -188,7 +196,7 @@ class TocNotifier extends _$TocNotifier {
         AppLog().put('Toc: 刷新在线书籍目录 - ${book.name}');
 
         // 获取书源
-        final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
+        final bookSource = await _appDb.bookSourceDao.getBookSource(book.origin);
         if (bookSource == null) {
           throw Exception(AppI18n.t('book_source_not_found'));
         }
@@ -201,7 +209,7 @@ class TocNotifier extends _$TocNotifier {
         );
 
         // 更新书籍信息（书源可能会修改 bookUrl）
-        await appDb.bookDao.updateBook(book: book);
+        await _appDb.bookDao.updateBook(book: book);
       }
 
       // 删除旧的章节数据（对应原项目 Line 42 / BookInfoViewModel Line 250）

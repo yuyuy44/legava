@@ -9,6 +9,9 @@ import 'package:legava/models/web_book/web_book.dart';
 import 'package:legava/models/audio_play.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+// DAO 类型（阶段 5-A：字段初始化器改 getter 后需要显式类型）
+import 'package:legava/data/dao/book_chapter_dao.dart';
+import 'package:legava/data/dao/book_dao.dart';
 part 'audio_play_view_model.g.dart';
 
 /// 音频播放状态
@@ -52,8 +55,12 @@ class AudioPlayActivityState {
 /// 音频播放 Notifier（对应原项目 AudioPlayViewModel）
 @Riverpod(keepAlive: true)
 class AudioPlayViewModel extends _$AudioPlayViewModel {
-  final _bookDao = appDb.bookDao;
-  final _bookChapterDao = appDb.bookChapterDao;
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
+  BookDao get _bookDao => _appDb.bookDao;
+  BookChapterDao get _bookChapterDao => _appDb.bookChapterDao;
 
   @override
 
@@ -88,7 +95,7 @@ class AudioPlayViewModel extends _$AudioPlayViewModel {
     try {
       final book = AudioPlayNotifier.instance.book;
       if (book != null && book.origin.isNotEmpty) {
-        final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
+        final bookSource = await _appDb.bookSourceDao.getBookSource(book.origin);
         AudioPlayNotifier.instance.setBookSource(bookSource);
       }
     } catch (e) {

@@ -6,6 +6,7 @@
 library;
 
 import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart'; // appDatabaseProvider
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'dart:io'; // File
@@ -134,6 +135,18 @@ Future<void> closeDriftDatabase() async {
 ///
 /// 提供所有 21 个 DAO 的访问接口
 final AppDb appDb = AppDb();
+
+/// 数据库访问的 Riverpod provider（阶段 5-A）
+///
+/// 暴露的就是同一个 [appDb] 单例，**本身不改变任何行为**——目的只是让 UI 与
+/// ViewModel 层不再直接引用全局变量，测试里可以 `overrideWith` 换掉。
+///
+/// 放在本文件而不是单独建文件：所有用到 `appDb` 的文件都已经 import 了本文件，
+/// 改造成 provider 读取时无需新增 import。
+///
+/// 边界（见评审文档 P4）：后台 isolate 与无 `ref` 的场景（helpers / services /
+/// entities / 静态方法）仍直接用 [appDb] 全局，那是明确保留的通道，不要强改。
+final appDatabaseProvider = Provider<AppDb>((ref) => appDb);
 
 /// 数据库访问对象 - 封装所有 DAO
 ///

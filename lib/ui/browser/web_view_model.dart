@@ -7,7 +7,8 @@ import 'package:legava/data/app_database.dart';
 import 'package:http/http.dart' as http;
 import 'package:legava/utils/a_cache.dart';
 import 'package:legava/constants/app_const.dart';
-import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'web_view_model.g.dart';
 
@@ -64,6 +65,10 @@ class WebViewState {
 /// WebView ViewModel - 对应原 Android 项目的 WebViewModel.kt
 @Riverpod(keepAlive: true)
 class WebViewModel extends _$WebViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
   WebViewState build() => const WebViewState();
 
@@ -203,7 +208,7 @@ class WebViewModel extends _$WebViewModel {
 
         try {
           // 1. 从数据库获取书源
-          final source = await appDb.bookSourceDao.getBookSource(
+          final source = await _appDb.bookSourceDao.getBookSource(
             state.sourceOrigin,
           );
 

@@ -16,6 +16,9 @@ import 'package:legava/models/web_book/web_book.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+// DAO 类型（阶段 5-A：字段初始化器改 getter 后需要显式类型）
+import 'package:legava/data/dao/book_dao.dart';
+import 'package:legava/data/dao/book_source_dao.dart';
 part 'change_source_view_model.g.dart';
 
 /// 换源状态
@@ -86,10 +89,14 @@ class ChangeSourceState {
 /// 换源 Notifier（对应原项目 ChangeBookSourceViewModel）
 @Riverpod(keepAlive: true)
 class ChangeSourceViewModel extends _$ChangeSourceViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   // 注：bookDao / bookSourceDao 仍有多处旧调用，留给后续轮次一并迁移，
   // 避免本轮把改动范围扩大到难以验证的程度。
-  final bookDao = appDb.bookDao;
-  final bookSourceDao = appDb.bookSourceDao;
+  BookDao get bookDao => _appDb.bookDao;
+  BookSourceDao get bookSourceDao => _appDb.bookSourceDao;
   final searchBookDao = SearchBookRepository();
 
   /// 是否已停止搜索

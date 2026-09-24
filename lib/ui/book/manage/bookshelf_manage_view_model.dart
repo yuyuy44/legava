@@ -14,6 +14,9 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/models/local_book/local_book.dart';
 import 'package:legava/models/web_book/web_book.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+// DAO 类型（阶段 5-A：字段初始化器改 getter 后需要显式类型）
+import 'package:legava/data/dao/book_chapter_dao.dart';
+import 'package:legava/data/dao/book_dao.dart';
 part 'bookshelf_manage_view_model.g.dart';
 
 /// 书架管理状态
@@ -58,8 +61,12 @@ class BookshelfManageState {
 /// 书架管理 Notifier（对应原项目 BookshelfManageViewModel）
 @Riverpod(keepAlive: true)
 class BookshelfManageViewModel extends _$BookshelfManageViewModel {
-  final _bookDao = appDb.bookDao;
-  final _bookChapterDao = appDb.bookChapterDao;
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
+  BookDao get _bookDao => _appDb.bookDao;
+  BookChapterDao get _bookChapterDao => _appDb.bookChapterDao;
 
   /// 批量换源任务（对应原项目 batchChangeSourceCoroutine）
   CancelableOperation<void>? batchChangeSourceJob;

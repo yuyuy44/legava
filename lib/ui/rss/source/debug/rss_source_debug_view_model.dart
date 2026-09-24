@@ -51,6 +51,10 @@ class RssSourceDebugState {
 /// 订阅源调试 ViewModel
 @Riverpod(keepAlive: true)
 class RssSourceDebugViewModel extends _$RssSourceDebugViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
   RssSourceDebugState build() {
     // Notifier 没有可覆写的 dispose，清理逻辑改为注册到 ref 生命周期
@@ -72,7 +76,7 @@ class RssSourceDebugViewModel extends _$RssSourceDebugViewModel {
 
     try {
       // 从数据库获取 订阅源
-      final rssSource = await appDb.rssSourceDao.getByKey(sourceUrl);
+      final rssSource = await _appDb.rssSourceDao.getByKey(sourceUrl);
 
       if (rssSource != null) {
         state = state.copyWith(rssSource: rssSource);

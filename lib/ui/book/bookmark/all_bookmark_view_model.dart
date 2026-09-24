@@ -7,6 +7,8 @@ import 'package:legava/constants/app_log.dart';
 import 'package:intl/intl.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+// DAO 类型（阶段 5-A：字段初始化器改 getter 后需要显式类型）
+import 'package:legava/data/dao/bookmark_dao.dart';
 part 'all_bookmark_view_model.g.dart';
 
 /// 所有书签状态
@@ -37,7 +39,11 @@ class AllBookmarkState {
 /// 所有书签 Notifier（对应原项目 AllBookmarkViewModel）
 @Riverpod(keepAlive: true)
 class AllBookmarkViewModel extends _$AllBookmarkViewModel {
-  final _bookmarkDao = appDb.bookmarkDao;
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
+  BookmarkDao get _bookmarkDao => _appDb.bookmarkDao;
   StreamSubscription<List<Bookmark>>? _bookmarkSubscription;
 
   @override

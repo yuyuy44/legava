@@ -11,7 +11,8 @@ import 'package:legava/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/dict_rule.dart';
 import '../../utils/json_utils.dart';
-import 'association_import_helper.dart';
+import 'association_import_helper.dart';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'import_dict_rule_view_model.g.dart';
 
@@ -83,6 +84,10 @@ class ImportDictRuleState {
 /// 导入字典规则 Notifier
 @Riverpod(keepAlive: true)
 class ImportDictRuleViewModel extends _$ImportDictRuleViewModel {
+
+  /// 数据库（经 provider 获取，测试可 override）
+  /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
+  AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
   ImportDictRuleState build() => const ImportDictRuleState();
 
@@ -168,7 +173,7 @@ class ImportDictRuleViewModel extends _$ImportDictRuleViewModel {
 
     for (final rule in newRules) {
       // 查询现有规则（按名称）
-      final existingRule = await appDb.dictRuleDao.getByName(rule.name);
+      final existingRule = await _appDb.dictRuleDao.getByName(rule.name);
 
       items.add(
         DictRuleAdapter(
@@ -229,7 +234,7 @@ class ImportDictRuleViewModel extends _$ImportDictRuleViewModel {
 
     try {
       // 批量插入数据库（单事务，避免逐条 await 的 N 次事务开销）
-      await appDb.dictRuleDao.insertDictRule(dictRuleList: selectedRules);
+      await _appDb.dictRuleDao.insertDictRule(dictRuleList: selectedRules);
 
       state = state.copyWith(error: null, successCount: selectedRules.length);
     } catch (e) {
