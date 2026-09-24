@@ -470,8 +470,18 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
     //
     // 其中 getString 以当前 result 为内容求值一条规则，
     // 供书源里 java.getString('...') 这类写法使用。
+    // java 对象绑定统一由 kJavaObjectScript 提供，
+    // 各 JS 作用域（规则求值、发现页）共用同一份，避免遗漏方法。
+    // 作用域私有方法（依赖当前 result 的规则求值等）随后附加到 java 上。
+    bindingsScript.writeln(kJavaObjectScript);
     bindingsScript.writeln('''
-      var java = {
+      java.getString = function(rule) { return javaGetString(rule); };
+      java.getStringList = function(rule) { return javaGetStringList(rule); };
+      java.getElements = function(rule) { return javaGetElements(rule); };
+      java.setContent = function(content, baseUrl) { return javaSetContent(content, baseUrl); };
+    ''');
+    bindingsScript.writeln('''
+      var javaExtra = {
         put: function(key, value) { return javaPut(key, value); },
         get: function(key) { return javaGet(key); },
         getString: function(rule) { return javaGetString(rule); },
@@ -899,6 +909,28 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
         return getString(args[0].toString(), mContent: _lastJsResult);
       }
       return '';
+    });
+
+    // java.getStringList / java.getElements / java.setContent
+    //（原项目 JsExtensions 同名方法，供规则内嵌套求值使用）
+    _jsBridge!.register('javaGetStringList', (args) {
+      if (args is List && args.isNotEmpty) {
+        return getStringList(args[0].toString());
+      }
+      return <String>[];
+    });
+    _jsBridge!.register('javaGetElements', (args) {
+      if (args is List && args.isNotEmpty) {
+        return getElements(args[0].toString());
+      }
+      return <dynamic>[];
+    });
+    _jsBridge!.register('javaSetContent', (args) {
+      setContent(
+        args is List && args.isNotEmpty ? args[0] : null,
+        baseUrl: args is List && args.length > 1 ? args[1]?.toString() : null,
+      );
+      return true;
     });
 
     // 注册 Rhino `Packages.java.*` 兼容层。

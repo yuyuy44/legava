@@ -499,7 +499,11 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
       if (!mounted) return;
       setState(() {
         _isLoadingKinds = false;
-        _exploreKinds = [ExploreKind(title: 'ERROR: $e', url: e.toString())];
+        // 标题只给简短提示（完整原因放 url，点击弹窗查看），
+        // 避免把整段异常堆栈直接铺在发现页上。
+        _exploreKinds = [
+          ExploreKind(title: 'ERROR:加载分类失败', url: e.toString()),
+        ];
       });
     }
   }
@@ -606,46 +610,99 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
   Widget _buildKindChip(
       ExploreKind kind, FlexChildStyle kindStyle, double screenWidth) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final accent = theme.colorScheme.primary;
+
+    // 按钮项（切换频道/展开分组）与普通标签（打开列表）用不同外观区分。
+    //
+    // 原项目两者样式完全一致，但它们是两类操作：标签点了会打开新列表，
+    // 按钮点了会改变当前页内容。混在一起时无法分辨，也看不出选中了哪个。
+    final isButton = kind.isButton;
+
+    // 错误项：发现页脚本执行失败时生成的提示标签。
+    //
+    // 原项目把它显示为 `ERROR:<消息>` 的普通标签，点击弹窗看堆栈。
+    // 这里额外用错误色 + 图标标出，避免和正常分类混淆。
+    final isError = kind.title.startsWith('ERROR:');
+    final errorColor = theme.colorScheme.error;
+
     // 对应原项目 selector_fillet_btn_bg: 圆角16dp半透明背景
-    final chipBgColor = theme.brightness == Brightness.dark
-        ? Colors.white.withValues(alpha: 0.15)
-        : Colors.black.withValues(alpha: 0.08);
+    final chipBgColor = (isButton || isError)
+        ? Colors.transparent
+        : (isDark
+            ? Colors.white.withValues(alpha: 0.15)
+            : Colors.black.withValues(alpha: 0.08));
 
     // 对应原项目 item_fillet_text.xml: 14sp, primaryText
     final textStyle = TextStyle(
       fontSize: 14,
-      color: theme.textTheme.bodyLarge?.color,
+      color: isError
+          ? errorColor
+          : (isButton ? accent : theme.textTheme.bodyLarge?.color),
+      fontWeight: (isButton || isError) ? FontWeight.w600 : FontWeight.normal,
     );
 
-    // 是否可点击：有 url 的普通分类，或 type=button 的按钮项。
+    // 是否可点击：有 url 的普通分类、type=button 的按钮项，或错误项（查看原因）。
     //
     // 原项目仅以 url 是否为空判断（url 为空时 setOnClickListener(null)），
     // 但按钮项天然没有 url，只有 action（JS）。若沿用该判断，
     // 按钮的 onTap 恒为 null，点了完全没反应——表现为发现页「有一部分点不动」。
-    final tappable = kind.isButton ||
+    final tappable = isButton ||
+        isError ||
         (kind.url != null && kind.url!.isNotEmpty);
 
-    Widget chip = GestureDetector(
-      onTap: tappable ? () => widget.onExploreKindTap(kind) : null,
-      child: InkWell(
-        // 对应原项目 selector_fillet_btn_bg: 圆角16dp，有按压状态颜色变化
-        borderRadius: BorderRadius.circular(16),
-        onTap: tappable ? () => widget.onExploreKindTap(kind) : null,
-        child: Container(
-          // 对应原项目 margin=3dp
-          margin: const EdgeInsets.all(3),
+    // 用 Ink 而非 Container + decoration：
+    // Container 的背景色绘制在 InkWell 的水波纹**之上**，会把按压反馈完全
+    // 盖住，导致点上去毫无反应感。
+    // 原项目用 selector_fillet_btn_bg（按压态变色）提供了这个反馈，
+    // Ink 会把装饰画在 Material 上，水波纹才可见。
+    //
+    // 说明：原项目 UI 层没有「选中态」概念，当前频道由书源自己在标题里
+    // 写入 ● 等符号表示，故这里不对标题里的符号做特殊着色。
+    Widget chip = Padding(
+      // 对应原项目 item_fillet_text.xml: margin=3dp
+      padding: const EdgeInsets.all(3),
+      child: Ink(
+        decoration: BoxDecoration(
+          color: chipBgColor,
+          // 按钮项 / 错误项描边，与实心标签区分
+          border: (isButton || isError)
+              ? Border.all(
+                  color: (isError ? errorColor : accent).withValues(alpha: 0.7),
+                )
+              : null,
           // 对应原项目 shape_fillet_btn: 圆角16dp
-          decoration: BoxDecoration(
-            color: chipBgColor,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          // 对应原项目 padding: 4dp上下, 12dp左右
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          child: Text(
-            kind.title,
-            style: textStyle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: tappable ? () => widget.onExploreKindTap(kind) : null,
+          child: Padding(
+            // 对应原项目 padding: 4dp上下, 12dp左右
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: isError
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.error_outline, size: 14, color: errorColor),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          // 去掉 ERROR: 前缀，只显示给用户的说明
+                          kind.title.substring('ERROR:'.length),
+                          style: textStyle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  )
+                : Text(
+                    kind.title,
+                    style: textStyle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
           ),
         ),
       ),

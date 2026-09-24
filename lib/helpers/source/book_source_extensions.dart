@@ -17,6 +17,7 @@ import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容�
 import '../../constants/app_pattern.dart'; // AppPattern
 import '../cache_manager.dart'; // cachePutSync
 import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
+import '../../models/analyze_rule/java_bindings.dart'; // kJavaObjectScript
 
 /// 书源的持久 JS 作用域（对应原项目 Rhino 的 source.getShareScope()）
 ///
@@ -131,12 +132,11 @@ extension BookSourceExtensions on BookSource {
     });
 
     engine.evaluate(JsPackages.jsSource);
+    // 与规则求值共用同一份 java 绑定：原项目注入的是 JsExtensions 实例，
+    // 发现页脚本同样能调用 java.ajax / java.md5Encode / java.htmlFormat 等。
+    // 此前这里只有 refreshExplore/put/get，脚本用到其余方法会静默失败。
+    engine.evaluate(kJavaObjectScript);
     engine.evaluate(
-      'var java = {'
-      ' refreshExplore: function() { return javaRefreshExplore(); },'
-      ' put: function(k, v) { return javaPut(k, v); },'
-      ' get: function(k) { return javaGet(k); }'
-      '};'
       'var source = {'
       '  getVariable: function() { return sourceGetVariable(); },'
       '  setVariable: function(v) { return sourceSetVariable(v); }'
@@ -204,6 +204,35 @@ extension BookSourceExtensions on BookSource {
 
     // 注意：这里**不能** dispose 作用域，
     // 否则脚本里的全局变量（含刚改过的 c）会随之丢失。
+  }
+
+  /// 把 JS 错误文本转成一句简短的中文提示
+  ///
+  /// 原项目把 `ERROR:${localizedMessage}` 直接作为分类标题，
+  /// 但本端拿到的是含堆栈的完整文本，直接展示既不美观也看不懂。
+  /// 这里只取错误类型，给出简短说明；完整内容仍可通过点击标签查看。
+  static String _friendlyErrorTitle(String errorText) {
+    final t = errorText.trim();
+    final m = RegExp(r'(ReferenceError|TypeError|SyntaxError|RangeError|EvalError|URIError)')
+        .firstMatch(t);
+    final type = m?.group(1);
+    switch (type) {
+      case 'ReferenceError':
+        return '发现脚本引用了未定义的变量或函数';
+      case 'SyntaxError':
+        return '发现脚本存在语法错误';
+      case 'TypeError':
+        return '发现脚本调用了不存在的方法或属性';
+      case 'RangeError':
+        return '发现脚本执行越界';
+      case 'EvalError':
+      case 'URIError':
+        return '发现脚本执行出错';
+      default:
+        // 未识别类型时取首行，避免把整段堆栈铺在界面上
+        final firstLine = t.split('\n').first.trim();
+        return firstLine.isEmpty ? '发现脚本执行失败' : firstLine;
+    }
   }
 
   /// 判断字符串是否为 JS 执行错误
@@ -312,7 +341,22 @@ extension BookSourceExtensions on BookSource {
         }
 
         // 5. 解析分类（对应原项目 Line 71-80）
-        if (_isJsonArray(ruleStr)) {
+        //
+        // 脚本执行出错时，引擎不抛异常而是把错误文本作为结果返回。
+        // 若不拦截，这段含换行的错误会被下面的字符串格式分支按 \n 切成
+        // 多个「分类」，界面上出现一堆 ReferenceError / at <eval> 之类的标签，
+        // 完全不可用。
+        //
+        // 对应原项目 Line 81-84：kinds.add(ExploreKind("ERROR:${msg}", stack))，
+        // 即标题只给简短提示，完整堆栈放到 url，由界面点击后弹窗展示。
+        if (looksLikeJsError(ruleStr)) {
+          kinds.add(
+            ExploreKind(
+              title: 'ERROR:${_friendlyErrorTitle(ruleStr)}',
+              url: ruleStr,
+            ),
+          );
+        } else if (_isJsonArray(ruleStr)) {
           // JSON 数组格式
           // 对应原项目: GSON.fromJsonArray<ExploreKind>(ruleStr).getOrThrow()
           final List<dynamic> jsonList = jsonDecode(ruleStr);
