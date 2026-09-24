@@ -3,16 +3,17 @@
 /// 负责RSS文章获取、内容解析等功能
 library;
 
-import '../../data/entities/rss_source.dart';
-import '../../data/entities/rss_article.dart';
-import '../analyze_rule/analyze_url.dart'; // 添加 AnalyzeUrl
-import '../analyze_rule/analyze_rule_tool.dart'; // 添加 AnalyzeRule
-import '../rss/rss_parser_by_rule.dart'; // 添加 RssParserByRule
-import '../../utils/network_utils.dart'; // 添加 NetworkUtils
-import '../debug.dart'; // 添加 Debug
-import '../../helpers/http/str_response.dart'; // 添加 StrResponse
-import '../analyze_rule/rule_data.dart'; // RuleData
-import '../../utils/app_i18n.dart'; // AppI18n
+import 'package:legava/data/entities/rss_source.dart';
+import 'package:legava/data/entities/rss_article.dart';
+import 'package:legava/models/analyze_rule/analyze_url.dart'; // 添加 AnalyzeUrl
+import 'package:legava/models/analyze_rule/analyze_rule_tool.dart'; // 添加 AnalyzeRule
+import 'package:legava/models/rss/rss_parser_by_rule.dart'; // 添加 RssParserByRule
+import 'package:legava/utils/network_utils.dart'; // 添加 NetworkUtils
+import 'package:legava/models/debug.dart'; // 添加 Debug
+import 'package:legava/helpers/http/str_response.dart'; // 添加 StrResponse
+import 'package:legava/models/analyze_rule/rule_data.dart'; // RuleData
+import 'package:legava/utils/app_i18n.dart'; // AppI18n
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'rss.g.dart';
 

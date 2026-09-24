@@ -22,7 +22,7 @@ import 'package:talker_riverpod_logger/talker_riverpod_logger.dart'; // Talker R
 import 'package:flutter_localization/flutter_localization.dart'; // flutter_localization
 import 'helpers/app_webdav.dart'; // AppWebDav
 import 'helpers/webview_env.dart'; // WebViewEnv
-import 'models/local_book/local_book.dart'; // 本地书籍服务
+import 'view_models/local_book.dart'; // 本地书籍服务
 import 'models/check_source.dart'; // 书源校验配置
 import 'models/book_cover.dart'; // 书籍封面管理
 import 'models/image_provider.dart'; // 图片提供者
@@ -31,9 +31,9 @@ import 'receivers/media_button_receiver.dart'; // 媒体按钮监听器
 import 'services/audio_service_handler.dart'; // 音频服务处理器（物理媒体按钮支持）
 import 'services/http_read_aloud_service.dart'; // HTTP朗读服务
 import 'services/web_service.dart'; // WebService, WebServiceConfig
-import 'models/read_aloud.dart'; // 朗读服务
-import 'models/audio_play.dart'; // 音频播放
-import 'models/read_book.dart'; // 阅读器核心
+import 'view_models/read_aloud.dart'; // 朗读服务
+import 'view_models/audio_play.dart'; // 音频播放
+import 'view_models/read_book.dart'; // 阅读器核心
 import 'data/app_database.dart'; // 数据库
 import 'constants/status.dart'; // 状态常量
 import 'constants/app_log.dart'; // AppLog

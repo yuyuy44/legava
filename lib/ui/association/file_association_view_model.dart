@@ -11,7 +11,7 @@ import 'dart:io';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:legava/utils/app_i18n.dart';
 import '../../data/entities/book.dart';
-import '../../models/local_book/local_book.dart';
+import '../../view_models/local_book.dart';
 import 'base_association_view_model.dart';
 
 part 'file_association_view_model.g.dart';

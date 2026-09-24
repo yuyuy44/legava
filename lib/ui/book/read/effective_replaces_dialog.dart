@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava/models/read_book.dart'; // ReadBook, readBookProvider
+import 'package:legava/view_models/read_book.dart'; // ReadBook, readBookProvider
 import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/helpers/book/book_help.dart'; // BookHelp
 import 'package:legava/helpers/book/content_processor.dart'; // ContentProcessor

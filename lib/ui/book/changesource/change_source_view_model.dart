@@ -12,7 +12,7 @@ import 'package:legava/helpers/concurrent_rate_limiter.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/source_config.dart';
 import 'package:legava/helpers/source/source_help.dart';
-import 'package:legava/models/web_book/web_book.dart';
+import 'package:legava/view_models/web_book.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';

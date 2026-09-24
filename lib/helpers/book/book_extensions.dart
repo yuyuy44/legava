@@ -11,7 +11,7 @@ import '../../data/entities/book.dart';
 import '../../constants/book_type.dart';
 import '../../constants/book_source_type.dart';
 import '../../exceptions/no_stack_trace_exception.dart';
-import '../../models/local_book/local_book.dart'; // LocalBookUtils
+import '../../view_models/local_book.dart'; // LocalBookUtils
 import '../../utils/string_extensions.dart'; // normalizeFileName, isUri
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 import '../config/app_config.dart'; // AppConfig

@@ -13,13 +13,13 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/http_tts.dart';
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
-import '../constants/app_log.dart';
-import '../helpers/config/app_config.dart';
-import '../services/tts_read_aloud_service.dart';
-import '../services/http_read_aloud_service.dart';
-import '../services/base_read_aloud_service.dart';
-import '../constants/event_bus.dart';
-import 'read_book.dart';
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/services/tts_read_aloud_service.dart';
+import 'package:legava/services/http_read_aloud_service.dart';
+import 'package:legava/services/base_read_aloud_service.dart';
+import 'package:legava/constants/event_bus.dart';
+import 'package:legava/view_models/read_book.dart';
 
 part 'read_aloud.g.dart';
 
@@ -118,6 +118,10 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
   /// 全局单例实例（用于非 Riverpod 上下文访问，如 CrashHandler）
   ///
   /// 对齐 AudioPlayNotifier 的 instanceOrNull 模式
+  ///
+  /// **只读旁路**：由 [build] 写入，dispose 时清除，只做读取、不构造实例。
+  /// **绝不要写成 `ReadAloudNotifier()`** —— Riverpod Notifier 手工 new 的实例
+  /// 没有绑定 element，读写 `state` 会抛 StateError（详见评审文档阶段 4-D）。
   static ReadAloudNotifier? _instance;
 
   /// 获取全局实例（可空，对应原项目 ReadAloud 单例的安全访问）

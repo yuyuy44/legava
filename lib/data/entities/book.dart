@@ -12,7 +12,7 @@ import '../../utils/md5_utils.dart';
 import '../../utils/json_utils.dart';
 import '../../helpers/config/app_config.dart';
 import '../../helpers/config/read_book_config.dart';
-import '../../models/local_book/local_book.dart';
+import '../../view_models/local_book.dart';
 import 'search_book.dart';
 import 'book_chapter.dart';
 import 'bookmark.dart';

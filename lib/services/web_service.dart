@@ -31,9 +31,9 @@ import '../helpers/config/app_config.dart'; // AppConfig
 import '../helpers/book/book_help.dart'; // BookHelp
 import '../helpers/source/source_help.dart'; // SourceHelp
 import '../models/debug.dart';
-import '../models/local_book/local_book.dart'; // LocalBookUtils
-import '../models/web_book/web_book.dart'; // WebBook
-import '../models/web_book/search_model.dart'; // SearchModel
+import '../view_models/local_book.dart'; // LocalBookUtils
+import '../view_models/web_book.dart'; // WebBook
+import '../view_models/search_model.dart'; // SearchModel
 import '../constants/book_type.dart'; // BookType
 import '../web/utils/assets_web.dart'; // AssetsWeb
 import '../api/controller/book_controller.dart'; // BookController

@@ -8,8 +8,8 @@ import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/read_book_config.dart'; // ✅ 新增 - 读取配置
 import 'package:legava/helpers/config/read_tip_config.dart'; // ReadTipConfig
 import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig
-import 'package:legava/models/read_aloud.dart';
-import 'package:legava/models/read_book.dart';
+import 'package:legava/view_models/read_aloud.dart';
+import 'package:legava/view_models/read_book.dart';
 import 'package:legava/ui/book/read/page/provider/chapter_provider.dart';
 
 import 'auto_pager.dart';

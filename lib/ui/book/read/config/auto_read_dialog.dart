@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
-import 'package:legava/models/read_aloud.dart';
+import 'package:legava/view_models/read_aloud.dart';
 import 'package:legava/utils/color_utils.dart';
 
 import 'draggable_sheet.dart';

@@ -8,7 +8,7 @@ import 'dart:io';
 import '../../bootstrap/app_container.dart'; // appContainer（全局唯一容器）
 import '../../data/entities/search_book.dart'; // SearchBook
 import '../../helpers/config/app_config.dart'; // AppConfig
-import '../../models/web_book/search_model.dart'; // SearchModel, SearchModelNotifier
+import '../../view_models/search_model.dart'; // SearchModel, SearchModelNotifier
 import '../../ui/book/search/search_scope.dart'; // SearchScope
 import '../../utils/app_i18n.dart';
 

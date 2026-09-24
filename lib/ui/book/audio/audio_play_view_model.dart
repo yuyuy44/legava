@@ -5,8 +5,8 @@ import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/data/entities/book_source.dart';
-import 'package:legava/models/web_book/web_book.dart';
-import 'package:legava/models/audio_play.dart';
+import 'package:legava/view_models/web_book.dart';
+import 'package:legava/view_models/audio_play.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 // DAO 类型（阶段 5-A：字段初始化器改 getter 后需要显式类型）

@@ -7,7 +7,7 @@ import 'package:path/path.dart' as path;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:legava/data/app_database.dart';
-import 'package:legava/models/local_book/local_book.dart';
+import 'package:legava/view_models/local_book.dart';
 import 'package:legava/ui/main/bookshelf/bookshelf_view_model.dart';
 import 'package:legava/constants/constants.dart';
 import 'package:legava/helpers/config/app_config.dart';

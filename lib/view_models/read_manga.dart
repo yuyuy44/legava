@@ -8,19 +8,19 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../data/entities/book.dart';
-import '../../data/entities/book_chapter.dart';
-import '../../data/entities/book_source.dart';
-import '../../data/entities/book_progress.dart'; // BookProgress
-import '../../data/entities/read_record.dart'; // ReadRecord
-import '../../data/app_database.dart';
-import '../../helpers/book/book_help.dart'; // BookHelp
-import '../../helpers/config/app_config.dart'; // AppConfig
-import '../../helpers/app_webdav.dart'; // AppWebDav
-import '../../constants/event_bus.dart'; // EventBus
-import '../../constants/app_log.dart'; // AppLog
-import '../../utils/app_i18n.dart'; // AppI18n
-import 'web_book/web_book.dart';
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_chapter.dart';
+import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/data/entities/book_progress.dart'; // BookProgress
+import 'package:legava/data/entities/read_record.dart'; // ReadRecord
+import 'package:legava/data/app_database.dart';
+import 'package:legava/helpers/book/book_help.dart'; // BookHelp
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava/helpers/app_webdav.dart'; // AppWebDav
+import 'package:legava/constants/event_bus.dart'; // EventBus
+import 'package:legava/constants/app_log.dart'; // AppLog
+import 'package:legava/utils/app_i18n.dart'; // AppI18n
+import 'package:legava/view_models/web_book.dart';
 
 part 'read_manga.g.dart';
 
@@ -202,6 +202,10 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
   /// 全局单例实例（用于非 Riverpod 上下文访问）
   ///
   /// 对应原项目 ReadManga 单例对象，供 SourceHelp 等外部模块检查内存缓存
+  ///
+  /// **只读旁路**：由 [build] 写入，dispose 时清除，只做读取、不构造实例。
+  /// **绝不要写成 `ReadMangaNotifier()`** —— Riverpod Notifier 手工 new 的实例
+  /// 没有绑定 element，读写 `state` 会抛 StateError（详见评审文档阶段 4-D）。
   static ReadMangaNotifier? _instance;
 
   /// 获取全局实例（可空）

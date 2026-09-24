@@ -25,7 +25,7 @@ import 'package:legava/data/entities/book.dart'; // Book
 import 'package:legava/data/entities/book_group.dart'; // BookGroup
 import 'package:legava/data/entities/book_source.dart'; // BookSource
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
-import 'package:legava/models/web_book/web_book.dart'; // WebBook
+import 'package:legava/view_models/web_book.dart'; // WebBook
 // AppStrings
 import 'package:legava/res/values/app_arrays.dart'; // AppArrays
 import 'package:legava/res/values/app_arrays_localized.dart'; // LocalizedAppArrays

@@ -12,11 +12,11 @@ import 'package:flutter/foundation.dart';
 import '../data/entities/book_source.dart'; // BookSource
 import '../data/entities/book.dart'; // Book
 import '../data/entities/book_chapter.dart'; // BookChapter
-import '../models/web_book/web_book.dart'; // WebBook
+import '../view_models/web_book.dart'; // WebBook
 import '../helpers/html_formatter.dart'; // HtmlFormatter
 import '../data/entities/rss_source.dart'; // RssSource
 import '../data/entities/rss_article.dart'; // RssArticle
-import '../models/rss/rss.dart'; // Rss
+import '../view_models/rss.dart'; // Rss
 import '../helpers/source/rss_source_extensions.dart'; // RssSourceExtensions
 import '../utils/app_i18n.dart'; // AppI18n
 

@@ -16,7 +16,7 @@ import 'package:legava/data/entities/book_source.dart'; // BookSource
 import 'package:legava/utils/string_extensions.dart'; // cnCompare
 import 'package:legava/utils/json_extensions.dart'; // JsonExtensions.decodeInIsolate
 // BookSourcePart
-import 'package:legava/models/web_book/web_book.dart'; // WebBook.preciseSearchAwait, WebBook.getBookInfoAwait, WebBook.getChapterListAwait
+import 'package:legava/view_models/web_book.dart'; // WebBook.preciseSearchAwait, WebBook.getBookInfoAwait, WebBook.getChapterListAwait
 import 'package:legava/helpers/book/book_help.dart';
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig.threadCount
 import 'package:legava/helpers/http/http_helper.dart'; // HttpHelper

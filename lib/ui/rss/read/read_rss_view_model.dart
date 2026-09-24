@@ -14,7 +14,7 @@ import 'package:legava/data/entities/rss_article.dart';
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/data/entities/rss_star.dart';
 import 'package:legava/models/debug.dart';
-import 'package:legava/models/rss/rss.dart'; // 添加 Rss 模块
+import 'package:legava/view_models/rss.dart'; // 添加 Rss 模块
 import 'package:legava/services/tts_read_aloud_service.dart';
 import 'package:legava/utils/a_cache.dart';
 import 'package:legava/utils/app_i18n.dart';

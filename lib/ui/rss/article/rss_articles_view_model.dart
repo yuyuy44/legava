@@ -4,7 +4,7 @@ library;
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/rss_article.dart';
 import 'package:legava/data/entities/rss_source.dart';
-import 'package:legava/models/rss/rss.dart';
+import 'package:legava/view_models/rss.dart';
 import 'package:legava/models/debug.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'rss_articles_view_model.g.dart';

@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // Clipboard
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava/models/read_book.dart'; // ReadBook, readBookProvider
+import 'package:legava/view_models/read_book.dart'; // ReadBook, readBookProvider
 import 'package:legava/helpers/book/book_help.dart'; // BookHelp
 import 'package:legava/helpers/book/content_processor.dart'; // ContentProcessor
 import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/data/entities/book_chapter.dart'; // BookChapter
-import 'package:legava/models/web_book/web_book.dart'; // WebBook
+import 'package:legava/view_models/web_book.dart'; // WebBook
 import 'package:legava/utils/app_i18n.dart';
 
 /// 内容编辑对话框 - 对应原 Android 项目的 ContentEditDialog.kt

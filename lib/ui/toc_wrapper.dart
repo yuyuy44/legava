@@ -14,7 +14,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/utils/app_i18n.dart';
-import '../models/read_book.dart'; // ReadBook Model
+import '../view_models/read_book.dart'; // ReadBook Model
 import '../data/entities/book.dart'; // Book
 import 'book/toc/toc_activity.dart'; // TocScreen
 

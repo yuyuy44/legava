@@ -1,6 +1,11 @@
 /// Model层统一导出文件
 /// 
-/// Model层对应原Android项目的model包，包含业务逻辑和状态管理
+/// Model层对应原Android项目的model包，包含数据模型与解析逻辑。
+///
+/// ⚠️ 2026-09-24 分层迁移（阶段 6）：原先混在本目录下的 10 个**应用级状态**
+///    （Riverpod Notifier）已迁到 `lib/view_models/`，本文件不再导出它们，
+///    清单见下方「已迁出」注释。数据模型（analyze_rule / local_book 解析器 /
+///    web_book 解析器 / rss 解析器 / remote / check_source）保持原位。
 /// 
 /// 目录结构（对齐原项目）：
 /// - read_book.dart          - ReadBook.kt (阅读器核心)
@@ -44,18 +49,24 @@
 library;
 
 // 核心Model
-export 'read_book.dart';
-export 'audio_play.dart';
-export 'read_aloud.dart';
-export 'cache_book.dart';
-export 'read_manga.dart';      // ⭐ 新增
 export 'check_source.dart';    // ⭐ 新增
 
 // 子模块Model
-export 'web_book/web_book.dart';
-export 'local_book/local_book.dart';
-export 'rss/rss.dart';
 export 'rss/rss_parsers.dart';  // RSS解析器
+
+// ⚠️ 2026-09-24 分层迁移（阶段 6）：以下 8 个文件不是数据模型，而是**应用级状态**
+//    （Riverpod Notifier），已迁到 `lib/view_models/`，请直接 import 新位置：
+//      read_book.dart            -> view_models/read_book.dart
+//      audio_play.dart           -> view_models/audio_play.dart
+//      read_aloud.dart           -> view_models/read_aloud.dart
+//      cache_book.dart           -> view_models/cache_book.dart
+//      read_manga.dart           -> view_models/read_manga.dart
+//      web_book/web_book.dart    -> view_models/web_book.dart
+//      local_book/local_book.dart-> view_models/local_book.dart
+//      rss/rss.dart              -> view_models/rss.dart
+//      web_book/search_model.dart-> view_models/search_model.dart
+//      download_view_model.dart  -> view_models/download_view_model.dart
+//    这里刻意**不再**转发 export：models/ 是数据层，不该反向依赖状态层。
 
 // AnalyzeRule模块（规则解析引擎）
 export 'analyze_rule/analyze_rule.dart';

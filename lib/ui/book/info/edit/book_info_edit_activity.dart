@@ -6,7 +6,7 @@ import 'package:legava/data/entities/book.dart';
 import 'package:legava/constants/book_type.dart';
 import 'package:legava/ui/book/changecover/change_cover_dialog.dart';
 import 'package:legava/helpers/book/book_help.dart'; // BookHelp
-import 'package:legava/models/read_book.dart'; // readBookProvider
+import 'package:legava/view_models/read_book.dart'; // readBookProvider
 import 'package:legava/ui/widget/image/cover_image_view.dart';
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'package:image_picker/image_picker.dart'; // ImagePicker

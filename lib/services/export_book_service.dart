@@ -19,8 +19,8 @@ import '../../models/local_book/epub_file.dart'; // EpubFile解析器
 import '../../models/local_book/pdf_file.dart'; // PdfFile解析器
 import '../../models/local_book/mobi_file.dart'; // MobiFile解析器
 import '../../models/local_book/umd_file.dart'; // UmdFile解析器
-import '../../models/local_book/local_book.dart'; // LocalBookUtils本地书籍章节刷新
-import '../../models/read_book.dart'; // ReadBookNotifier
+import '../../view_models/local_book.dart'; // LocalBookUtils本地书籍章节刷新
+import '../../view_models/read_book.dart'; // ReadBookNotifier
 import '../../helpers/book/book_help.dart'; // BookHelp获取章节内容
 import '../../helpers/book/book_extensions.dart'; // BookExtensions getExportFileName
 import '../../helpers/book/content_processor.dart'; // ContentProcessor内容处理

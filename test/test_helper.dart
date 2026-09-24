@@ -25,7 +25,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/data/app_database.dart';
 import 'package:legava/helpers/config/app_config.dart';
-import 'package:legava/models/read_book.dart';
+import 'package:legava/view_models/read_book.dart';
 
 /// 初始化共享测试依赖。每个 widget 测试的 `setUp` 中调用。
 ///

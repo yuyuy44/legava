@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
-import 'package:legava/models/audio_play.dart';
+import 'package:legava/view_models/audio_play.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/constants/book_type.dart';
 import 'package:legava/constants/event_bus.dart';

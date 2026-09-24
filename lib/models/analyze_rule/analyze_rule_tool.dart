@@ -30,7 +30,7 @@ import '../../utils/map_extensions.dart';
 import '../../utils/network_utils.dart'; // NetworkUtils
 import '../../utils/string_extensions.dart';
 import '../../utils/app_i18n.dart'; // AppI18n
-import '../web_book/web_book.dart'; // WebBook
+import 'package:legava/view_models/web_book.dart'; // WebBook（2026-09-24 已从 models/ 迁出）
 import 'analyze_by_jsonpath.dart';
 import 'analyze_by_jsoup.dart' hide SourceRule;
 import 'analyze_by_regex.dart';

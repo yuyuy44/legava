@@ -3,7 +3,7 @@
 /// 用于表示 WebDAV 或其他远程存储中的书籍信息
 library;
 
-import '../local_book/local_book.dart' show LocalBookUtils;
+import 'package:legava/view_models/local_book.dart' show LocalBookUtils;
 import '../../libs/webdav/web_dav_file.dart';
 
 /// 远程书籍数据类

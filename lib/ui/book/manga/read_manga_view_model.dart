@@ -8,9 +8,9 @@ import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/data/entities/book_progress.dart';
 import 'package:legava/helpers/app_webdav.dart';
 import 'package:legava/helpers/book/book_help.dart'; // BookHelp
-import 'package:legava/models/web_book/web_book.dart'; // WebBook
+import 'package:legava/view_models/web_book.dart'; // WebBook
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
-import 'package:legava/models/read_manga.dart'; // ReadMangaNotifier
+import 'package:legava/view_models/read_manga.dart'; // ReadMangaNotifier
 import 'package:legava/constants/book_type.dart'; // BookType
 import 'package:legava/ui/app_router.dart'; // navigatorKey
 import 'package:legava/utils/app_i18n.dart';

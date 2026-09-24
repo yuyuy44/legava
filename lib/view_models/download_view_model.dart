@@ -10,7 +10,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import '../services/download_service.dart';
+import 'package:legava/services/download_service.dart';
 
 part 'download_view_model.g.dart';
 

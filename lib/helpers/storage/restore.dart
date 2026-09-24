@@ -10,7 +10,7 @@ import 'dart:isolate';
 import 'package:archive/archive_io.dart';
 import 'package:flutter/material.dart';
 import 'package:legava/data/app_database.dart';
-import 'package:legava/models/local_book/local_book.dart';
+import 'package:legava/view_models/local_book.dart';
 import 'package:legava/ui/app_router.dart';
 import 'package:path/path.dart' as path;
 import '../../data/entities/book.dart';

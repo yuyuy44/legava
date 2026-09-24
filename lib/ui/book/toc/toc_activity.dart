@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
-import 'package:legava/models/read_book.dart';
+import 'package:legava/view_models/read_book.dart';
 import 'package:legava/ui/about/app_log_dialog.dart';
 import 'package:legava/ui/book/toc/rule/txt_toc_rule_dialog.dart';
 import 'package:legava/utils/app_i18n.dart';

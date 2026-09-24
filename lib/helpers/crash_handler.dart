@@ -29,7 +29,7 @@ import 'package:device_info_plus/device_info_plus.dart'; // 设备信息
 import 'package:flutter_inappwebview/flutter_inappwebview.dart'; // WebView User Agent
 import '../constants/app_const.dart';
 import '../constants/app_log.dart';
-import '../models/read_aloud.dart'; // ReadAloudNotifier（崩溃时停止朗读）
+import '../view_models/read_aloud.dart'; // ReadAloudNotifier（崩溃时停止朗读）
 import '../ui/app_router.dart'; // navigatorKey（用于显示崩溃 Toast）
 import 'config/app_config.dart';
 import 'config/local_config.dart';
@@ -149,9 +149,30 @@ class CrashHandler {
     }
   }
 
+  /// 网络类异常的类型名集合 —— 见 [_shouldAbsorb] 里对应的分支说明
+  static const _networkExceptionTypes = <String>{
+    'SocketException', // dart:io：DNS 失败、连接被拒、网络不可达
+    'ClientException', // package:http：包装了底层的 SocketException
+    'HandshakeException', // TLS 握手失败
+    'TlsException',
+    'HttpException',
+    'TimeoutException',
+    'WebSocketException',
+  };
+
   /// 判断是否应该吸收异常（不崩溃）
   ///
   /// 对应原项目: shouldAbsorb() L61-71
+  ///
+  /// **网络类异常单独吸收（评审文档待办 4）**：quickjs_engine 的 `enableXhr()`
+  /// 用 `pendingCalls.forEach((e) async {...})` 发请求，async 回调的异常无人接管，
+  /// 会冒泡到根 zone 被 [PlatformDispatcher.onError] 接住。若不区分，
+  /// 书源 JS 里 `fetch()` 一个不可达主机会置 `LocalConfig.appCrash = true`，
+  /// 下次启动走进崩溃恢复流程——用户看到的是"用着用着被重置了"。
+  /// 上游是 pub 依赖改不动，只能在这一层按类型吸收。
+  ///
+  /// 判据用**异常类型**而不是堆栈文本：release 构建会混淆符号，堆栈里匹配不到
+  /// 包名；而"网络失败"本身就是非致命的，无论来自哪条代码路径都不该算崩溃。
   bool _shouldAbsorb(Object exception) {
     // 对齐原项目：CannotDeliverBroadcastException
     // Android 特有异常，Dart 中通过运行时类型名匹配
@@ -167,6 +188,12 @@ class CrashHandler {
       if (message.contains('OBSERVE_GRANT_REVOKE_PERMISSIONS')) {
         return true;
       }
+    }
+
+    // 网络类异常：进程照常运行，只是这一次请求失败，不算崩溃
+    // （详见 _networkExceptionTypes 与 _shouldAbsorb 的注释）
+    if (_networkExceptionTypes.contains(exception.runtimeType.toString())) {
+      return true;
     }
 
     return false;

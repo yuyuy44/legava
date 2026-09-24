@@ -19,7 +19,7 @@ import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/data/entities/http_tts.dart'; // HttpTTS
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/default_data.dart'; // DefaultData
-import 'package:legava/models/read_aloud.dart'; // ReadAloudNotifier, readAloudProvider
+import 'package:legava/view_models/read_aloud.dart'; // ReadAloudNotifier, readAloudProvider
 import 'package:legava/ui/association/import_http_tts_dialog.dart'; // ImportHttpTtsDialog
 import 'package:legava/ui/login/source_login_dialog.dart'; // SourceLoginDialog
 import 'package:legava/utils/app_i18n.dart'; // AppI18n

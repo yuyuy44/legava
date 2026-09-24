@@ -4,14 +4,15 @@
 library;
 
 import 'dart:async';
-import '../../data/entities/book_source_part.dart';
-import '../../data/entities/search_book.dart';
-import '../../data/app_database.dart'; // appDb
-import '../../exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
-import '../../helpers/config/app_config.dart'; // AppConfig
-import '../../utils/app_i18n.dart'; // AppI18n
-import '../debug.dart'; // Debug
-import 'web_book.dart'; // WebBook
+import 'package:legava/data/entities/book_source_part.dart';
+import 'package:legava/data/entities/search_book.dart';
+import 'package:legava/data/app_database.dart'; // appDb
+import 'package:legava/exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava/utils/app_i18n.dart'; // AppI18n
+import 'package:legava/models/debug.dart'; // Debug
+import 'package:legava/view_models/web_book.dart'; // WebBook
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'search_model.g.dart';
 

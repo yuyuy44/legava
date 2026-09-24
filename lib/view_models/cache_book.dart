@@ -7,17 +7,17 @@ import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
-import '../../constants/app_log.dart';
-import '../../data/entities/book.dart';
-import '../../data/entities/book_chapter.dart';
-import '../../data/entities/book_source.dart';
-import '../../data/app_database.dart';
-import '../../helpers/book/book_help.dart';
-import '../../helpers/config/app_config.dart';
-import '../../constants/event_bus.dart';
-import '../utils/app_i18n.dart'; // AppI18n
-import 'read_book.dart';
-import 'web_book/web_book.dart';
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_chapter.dart';
+import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/helpers/book/book_help.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/constants/event_bus.dart';
+import 'package:legava/utils/app_i18n.dart'; // AppI18n
+import 'package:legava/view_models/read_book.dart';
+import 'package:legava/view_models/web_book.dart';
 
 part 'cache_book.g.dart';
 

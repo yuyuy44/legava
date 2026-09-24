@@ -9,7 +9,7 @@ import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig
 import 'package:legava/helpers/paint_pool.dart'; // PaintPool
-import 'package:legava/models/read_book.dart'; // ReadBookNotifier (对应原项目 ReadBook)
+import 'package:legava/view_models/read_book.dart'; // ReadBookNotifier (对应原项目 ReadBook)
 
 /// 文本行实体 - 对应原 Android 项目的 TextLine.kt
 class TextLine {

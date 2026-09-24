@@ -19,9 +19,9 @@ import 'package:legava/helpers/book/book_help.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/models/analyze_rule/analyze_url.dart';
 import 'package:legava/models/book_cover.dart'; // BookCover
-import 'package:legava/models/local_book/local_book.dart';
-import 'package:legava/models/read_book.dart';
-import 'package:legava/models/web_book/web_book.dart';
+import 'package:legava/view_models/local_book.dart';
+import 'package:legava/view_models/read_book.dart';
+import 'package:legava/view_models/web_book.dart';
 import 'package:legava/ui/book/manga/read_manga_view_model.dart'
     as manga_vm;
 import 'package:legava/utils/app_i18n.dart'; // AppI18n

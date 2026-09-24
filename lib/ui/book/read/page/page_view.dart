@@ -11,7 +11,7 @@ import 'package:legava/data/entities/book.dart'; // Book
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legava/helpers/config/read_tip_config.dart'; // ReadTipConfig
-import 'package:legava/models/read_book.dart'; // ReadBook
+import 'package:legava/view_models/read_book.dart'; // ReadBook
 import 'package:legava/ui/widget/battery_view.dart'; // BatteryView
 import 'package:legava/utils/app_i18n.dart';
 import 'package:share_plus/share_plus.dart'; // SharePlus

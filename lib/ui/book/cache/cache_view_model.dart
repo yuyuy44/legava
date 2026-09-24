@@ -7,7 +7,7 @@ import 'package:legava/data/entities/book_group.dart';
 import 'package:legava/services/export_book_service.dart';
 import 'package:legava/helpers/book/book_help.dart';
 import 'package:legava/helpers/config/app_config.dart';
-import 'package:legava/models/cache_book.dart';
+import 'package:legava/view_models/cache_book.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/string_extensions.dart';
 import 'package:legava/constants/app_log.dart';

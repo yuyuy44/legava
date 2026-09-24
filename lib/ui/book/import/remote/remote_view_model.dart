@@ -7,7 +7,7 @@ import 'package:legava/models/remote/remote_book_webdav.dart';
 import 'package:legava/utils/alphanum_comparator.dart'; // AlphanumComparator
 import 'package:legava/utils/app_i18n.dart';
 
-import 'package:legava/models/local_book/local_book.dart'; // LocalBookUtils
+import 'package:legava/view_models/local_book.dart'; // LocalBookUtils
 import 'remote_book_sort.dart';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';

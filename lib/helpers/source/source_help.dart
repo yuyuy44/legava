@@ -11,9 +11,9 @@ import '../../data/app_database.dart'; // appDb
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book_source_part.dart';
 import '../../data/entities/rss_source.dart';
-import '../../models/audio_play.dart'; // AudioPlayNotifier
-import '../../models/read_book.dart'; // ReadBookNotifier
-import '../../models/read_manga.dart'; // ReadMangaNotifier
+import '../../view_models/audio_play.dart'; // AudioPlayNotifier
+import '../../view_models/read_book.dart'; // ReadBookNotifier
+import '../../view_models/read_manga.dart'; // ReadMangaNotifier
 import '../cache_manager.dart';
 import '../config/source_config.dart';
 import '../../utils/app_i18n.dart'; // AppI18n

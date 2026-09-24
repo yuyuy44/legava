@@ -9,27 +9,28 @@ import 'package:legava/data/app_database.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart'; // 路径提供者
 import 'package:archive/archive_io.dart'; // 压缩/解压库
-import '../../data/entities/book.dart';
-import '../../data/entities/book_chapter.dart'; // BookChapter
-import '../../constants/constants.dart';
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_chapter.dart'; // BookChapter
+import 'package:legava/constants/constants.dart';
 // Book扩展方法
-import '../../helpers/book/book_help.dart'; // BookHelp
-import '../../helpers/book/book_extensions.dart'; // BookExtensions (isEpub等)
-import '../../helpers/book/content_processor.dart'; // ContentProcessor
-import '../../helpers/config/app_config.dart'; // AppConfig
-import '../../helpers/app_webdav.dart'; // AppWebDav
-import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
-import '../../utils/archive_utils.dart'; // ArchiveUtils
-import '../../models/analyze_rule/analyze_url.dart'; // AnalyzeUrl
-import '../../models/remote/remote_book.dart'; // RemoteBook
-import 'text_file.dart'; // TextFile解析器
-import 'epub_file.dart'; // EpubFile解析器
-import 'pdf_file.dart'; // PdfFile解析器
-import 'mobi_file.dart'; // MobiFile解析器
-import 'umd_file.dart'; // UmdFile解析器
-import '../../utils/md5_utils.dart'; // MD5Utils
-import '../../utils/file_utils.dart'; // FileUtils
-import '../../utils/app_i18n.dart'; // AppI18n
+import 'package:legava/helpers/book/book_help.dart'; // BookHelp
+import 'package:legava/helpers/book/book_extensions.dart'; // BookExtensions (isEpub等)
+import 'package:legava/helpers/book/content_processor.dart'; // ContentProcessor
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava/helpers/app_webdav.dart'; // AppWebDav
+import 'package:legava/utils/js_engine/js_engine_manager.dart'; // JsEngineManager
+import 'package:legava/utils/archive_utils.dart'; // ArchiveUtils
+import 'package:legava/models/analyze_rule/analyze_url.dart'; // AnalyzeUrl
+import 'package:legava/models/remote/remote_book.dart'; // RemoteBook
+import 'package:legava/models/local_book/text_file.dart'; // TextFile解析器
+import 'package:legava/models/local_book/epub_file.dart'; // EpubFile解析器
+import 'package:legava/models/local_book/pdf_file.dart'; // PdfFile解析器
+import 'package:legava/models/local_book/mobi_file.dart'; // MobiFile解析器
+import 'package:legava/models/local_book/umd_file.dart'; // UmdFile解析器
+import 'package:legava/utils/md5_utils.dart'; // MD5Utils
+import 'package:legava/utils/file_utils.dart'; // FileUtils
+import 'package:legava/utils/app_i18n.dart'; // AppI18n
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'local_book.g.dart';
 // BaseLocalBookParse接口

@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/bookmark.dart';
 import 'package:legava/data/entities/book_progress.dart';
-import 'package:legava/models/read_book.dart';
+import 'package:legava/view_models/read_book.dart';
 import 'package:legava/ui/book/read/open_read_book.dart';
 import 'package:legava/ui/file/file_picker_dialog.dart';
 import 'package:legava/ui/file/handle_file_contract.dart';

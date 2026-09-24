@@ -14,24 +14,24 @@ import 'dart:async'; // Completer
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../constants/app_log.dart'; // AppLog
-import '../../utils/app_i18n.dart'; // AppI18n
-import '../../data/app_database.dart'; // appDb
-import '../../data/dao/book_source_dao.dart'; // BookSourceDao
-import '../../data/entities/book.dart';
-import '../../data/entities/book_chapter.dart';
-import '../../data/entities/book_source.dart';
-import '../../data/entities/rule/book_list_rule.dart'; // BookListRule
-import '../../data/entities/search_book.dart';
-import '../../helpers/http/str_response.dart'; // StrResponse
-import '../analyze_rule/analyze_rule_tool.dart'; // AnalyzeRule
-import '../analyze_rule/analyze_url.dart'; // AnalyzeUrl
-import '../analyze_rule/rule_data.dart'; // RuleData
-import '../debug.dart'; // Debug
-import 'book_chapter_list.dart'; // BookChapterListParser
-import 'book_content.dart'; // BookContentParser
-import 'book_info.dart'; // BookInfoParser
-import 'book_list.dart'; // BookListParser
+import 'package:legava/constants/app_log.dart'; // AppLog
+import 'package:legava/utils/app_i18n.dart'; // AppI18n
+import 'package:legava/data/app_database.dart'; // appDb
+import 'package:legava/data/dao/book_source_dao.dart'; // BookSourceDao
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_chapter.dart';
+import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/data/entities/rule/book_list_rule.dart'; // BookListRule
+import 'package:legava/data/entities/search_book.dart';
+import 'package:legava/helpers/http/str_response.dart'; // StrResponse
+import 'package:legava/models/analyze_rule/analyze_rule_tool.dart'; // AnalyzeRule
+import 'package:legava/models/analyze_rule/analyze_url.dart'; // AnalyzeUrl
+import 'package:legava/models/analyze_rule/rule_data.dart'; // RuleData
+import 'package:legava/models/debug.dart'; // Debug
+import 'package:legava/models/web_book/book_chapter_list.dart'; // BookChapterListParser
+import 'package:legava/models/web_book/book_content.dart'; // BookContentParser
+import 'package:legava/models/web_book/book_info.dart'; // BookInfoParser
+import 'package:legava/models/web_book/book_list.dart'; // BookListParser
 
 part 'web_book.g.dart';
 

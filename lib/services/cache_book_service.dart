@@ -25,7 +25,7 @@ import '../../utils/md5_utils.dart'; // MD5Utils
 import '../../utils/network_utils.dart'; // NetworkUtils.getAbsoluteURL
 import '../../utils/url_utils.dart'; // UrlUtils
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
-import '../models/web_book/web_book.dart'; // WebBook
+import '../view_models/web_book.dart'; // WebBook
 import '../../utils/app_i18n.dart';
 
 /// 缓存任务状态

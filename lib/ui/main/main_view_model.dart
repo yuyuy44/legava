@@ -18,9 +18,9 @@ import 'package:legava/helpers/app_webdav.dart'; // AppWebDav
 import 'package:legava/helpers/book/book_help.dart'; // BookHelp
 import 'package:legava/helpers/book/content_processor.dart'; // ContentProcessor
 import 'package:legava/helpers/config/app_config.dart';
-import 'package:legava/models/cache_book.dart'; // CacheBookNotifier
-import 'package:legava/models/read_book.dart'; // ReadBookNotifier
-import 'package:legava/models/web_book/web_book.dart'; // WebBook
+import 'package:legava/view_models/cache_book.dart'; // CacheBookNotifier
+import 'package:legava/view_models/read_book.dart'; // ReadBookNotifier
+import 'package:legava/view_models/web_book.dart'; // WebBook
 import 'package:semaphore/semaphore.dart'; // LocalSemaphore
 import 'package:legava/data/repository/repository_providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';

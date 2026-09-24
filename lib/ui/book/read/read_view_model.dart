@@ -5,9 +5,10 @@ import 'package:legava/data/repository/book_repository.dart';
 import 'package:legava/data/repository/book_source_repository.dart';
 import 'package:legava/helpers/book/book_help.dart'; // BookHelp
 import 'package:legava/helpers/book/content_processor.dart'; // ContentProcessor
-import 'package:legava/models/local_book/local_book.dart'; // LocalBookUtils
-import 'package:legava/models/web_book/web_book.dart'; // WebBook
-import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/view_models/local_book.dart'; // LocalBookUtils
+import 'package:legava/view_models/web_book.dart'; // WebBook
+import 'package:legava/utils/app_i18n.dart';
+
 import 'package:legava/data/repository/repository_providers.dart';
 import 'dart:async';
 import 'package:riverpod_annotation/riverpod_annotation.dart';

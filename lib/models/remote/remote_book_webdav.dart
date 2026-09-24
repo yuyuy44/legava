@@ -9,7 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:webdav_client_plus/webdav_client_plus.dart';
 import '../../data/entities/book.dart';
 import '../../data/app_database.dart'; // appDb
-import '../local_book/local_book.dart';
+import 'package:legava/view_models/local_book.dart';
 import '../../utils/network_utils.dart';
 import '../../helpers/config/app_config.dart'; // 添加 AppConfig
 import '../../constants/prefer_key.dart'; // 添加 PreferKey

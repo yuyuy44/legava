@@ -11,9 +11,9 @@ import '../../helpers/book/content_processor.dart'; // ContentProcessor
 import '../../helpers/cache_manager.dart';
 import '../../helpers/config/app_config.dart';
 import '../../helpers/app_webdav.dart'; // AppWebDav
-import '../../models/local_book/local_book.dart'; // LocalBook
-import '../../models/read_book.dart'; // ReadBook - Riverpod Provider
-import '../../models/web_book/web_book.dart'; // WebBook
+import '../../view_models/local_book.dart'; // LocalBook
+import '../../view_models/read_book.dart'; // ReadBook - Riverpod Provider
+import '../../view_models/web_book.dart'; // WebBook
 import '../../utils/app_i18n.dart';
 import '../../utils/json_utils.dart';
 import '../return_data.dart';

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava/models/audio_play.dart';
+import 'package:legava/view_models/audio_play.dart';
 import 'package:legava/utils/app_i18n.dart';
 
 import 'dart:async';

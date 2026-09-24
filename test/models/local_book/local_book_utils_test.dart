@@ -12,7 +12,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/constants/constants.dart';
 import 'package:legava/data/entities/book.dart';
-import 'package:legava/models/local_book/local_book.dart';
+import 'package:legava/view_models/local_book.dart';
 import 'package:legava/models/local_book/text_file.dart';
 import '../../test_helper.dart';
 

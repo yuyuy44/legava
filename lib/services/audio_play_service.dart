@@ -3,7 +3,7 @@
 /// 负责音频文件的播放控制、媒体会话管理、音频焦点、唤醒锁、通知栏、定时器等
 ///
 /// 在 Flutter 中，此服务作为协调器：
-/// - 播放控制委托给 AudioPlayNotifier（models/audio_play.dart，使用 media_kit Player）
+/// - 播放控制委托给 AudioPlayNotifier（view_models/audio_play.dart，使用 media_kit Player）
 /// - MediaSession/通知栏委托给 LegavaAudioHandler（services/audio_service_handler.dart）
 /// - 音频焦点通过 audio_session 包管理
 /// - WakeLock 通过 wakelock_plus 包管理
@@ -18,7 +18,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:legava/constants/constants.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/models/analyze_rule/analyze_url.dart';
-import 'package:legava/models/audio_play.dart';
+import 'package:legava/view_models/audio_play.dart';
 import 'package:legava/services/audio_service_handler.dart';
 import 'package:legava/utils/app_i18n.dart';
 

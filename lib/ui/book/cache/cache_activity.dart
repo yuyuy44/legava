@@ -9,7 +9,7 @@ import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/helpers/book/book_extensions.dart'; // tryParesExportFileName, getExportFileName
 import 'package:legava/helpers/config/app_config.dart';
-import 'package:legava/models/cache_book.dart';
+import 'package:legava/view_models/cache_book.dart';
 import 'package:legava/services/export_book_service.dart';
 import 'package:legava/ui/about/app_log_dialog.dart';
 import 'package:legava/ui/widget/popup_action.dart';

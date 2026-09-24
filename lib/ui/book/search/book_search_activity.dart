@@ -11,7 +11,7 @@ import 'package:legava/data/entities/search_book.dart';
 import 'package:legava/data/entities/search_keyword.dart'; // SearchKeyword
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/theme_config.dart';
-import 'package:legava/models/web_book/search_model.dart'; // SearchModelNotifier, searchModelProvider
+import 'package:legava/view_models/search_model.dart'; // SearchModelNotifier, searchModelProvider
 import 'package:legava/ui/about/app_log_dialog.dart'; // AppLogDialog
 import 'package:legava/ui/book/info/book_info_activity.dart'; // BookInfoActivity
 import 'package:legava/ui/book/source/manage/book_source_activity.dart'; // BookSourceManageScreen

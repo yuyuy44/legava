@@ -19,7 +19,7 @@ import '../../data/app_database.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_source.dart';
 import '../../models/analyze_rule/analyze_url.dart';
-import '../../models/web_book/web_book.dart';
+import '../../view_models/web_book.dart';
 import '../../utils/network_utils.dart';
 import '../book/info/book_info_activity.dart';
 

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/book.dart';
-import 'package:legava/models/read_book.dart';
+import 'package:legava/view_models/read_book.dart';
 import 'package:legava/ui/book/read/page/entities/text_chapter.dart';
 import 'package:legava/ui/book/read/page/page_view.dart' show PageViewState;
 import 'package:legava/ui/book/read/page/view/content_text_view.dart';

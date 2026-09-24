@@ -10,7 +10,7 @@ import '../../data/entities/book.dart';
 import '../../exceptions/content_empty_exception.dart'; // ContentEmptyException
 import '../../exceptions/toc_empty_exception.dart'; // TocEmptyException
 import '../../helpers/source/book_source_extensions.dart'; // exploreKinds extension
-import '../../models/web_book/web_book.dart';
+import '../../view_models/web_book.dart';
 import '../../models/check_source.dart';
 import '../../models/debug.dart';
 import '../../constants/book_source_type.dart';

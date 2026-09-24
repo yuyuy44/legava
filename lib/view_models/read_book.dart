@@ -10,34 +10,34 @@ import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../constants/constants.dart';
-import '../data/app_database.dart';
-import '../data/dao/book_chapter_dao.dart';
-import '../data/dao/book_dao.dart';
-import '../data/dao/read_record_dao.dart';
-import '../data/entities/book.dart';
-import '../data/entities/book_chapter.dart';
-import '../utils/app_i18n.dart';
-import '../helpers/book/book_help.dart';
-import '../data/entities/book_progress.dart'; // BookProgress
-import '../data/entities/book_source.dart';
-import '../data/entities/read_record.dart'; // ReadRecord - 阅读记录
-import '../helpers/app_webdav.dart'; // AppWebDav - 进度同步
-import '../helpers/book/content_processor.dart';
+import 'package:legava/constants/constants.dart';
+import 'package:legava/data/app_database.dart';
+import 'package:legava/data/dao/book_chapter_dao.dart';
+import 'package:legava/data/dao/book_dao.dart';
+import 'package:legava/data/dao/read_record_dao.dart';
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_chapter.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/helpers/book/book_help.dart';
+import 'package:legava/data/entities/book_progress.dart'; // BookProgress
+import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/data/entities/read_record.dart'; // ReadRecord - 阅读记录
+import 'package:legava/helpers/app_webdav.dart'; // AppWebDav - 进度同步
+import 'package:legava/helpers/book/content_processor.dart';
 // BookHelp - 书籍帮助类
-import '../helpers/config/app_config.dart'; // AppConfig - 应用配置
-import '../models/cache_book.dart'; // CacheBook - 缓存管理
-import '../models/web_book/web_book.dart'; // WebBook - 网络书籍内容获取
-import '../services/audio_service_handler.dart'; // 音频服务处理器
-import '../ui/book/read/page/entities/text_chapter.dart';
-import '../ui/book/read/page/provider/chapter_provider.dart';
-import 'local_book/epub_file.dart';
-import 'local_book/local_book.dart'; // LocalBookUtils
-import 'local_book/mobi_file.dart';
-import 'local_book/pdf_file.dart';
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig - 应用配置
+import 'package:legava/view_models/cache_book.dart'; // CacheBook - 缓存管理
+import 'package:legava/view_models/web_book.dart'; // WebBook - 网络书籍内容获取
+import 'package:legava/services/audio_service_handler.dart'; // 音频服务处理器
+import 'package:legava/ui/book/read/page/entities/text_chapter.dart';
+import 'package:legava/ui/book/read/page/provider/chapter_provider.dart';
+import 'package:legava/models/local_book/epub_file.dart';
+import 'package:legava/view_models/local_book.dart'; // LocalBookUtils
+import 'package:legava/models/local_book/mobi_file.dart';
+import 'package:legava/models/local_book/pdf_file.dart';
 // Riverpod Ref
-import 'local_book/text_file.dart';
-import 'local_book/umd_file.dart';
+import 'package:legava/models/local_book/text_file.dart';
+import 'package:legava/models/local_book/umd_file.dart';
 
 part 'read_book.g.dart';
 part 'read_book_parts.dart';
@@ -231,6 +231,11 @@ class ReadBookNotifier extends _$ReadBookNotifier with _ReadBookPreDownloadMixin
   static LegavaAudioHandler? _audioHandler;
 
   // 全局 ReadBookNotifier 引用（用于在其他模块中调用）
+  //
+  // **只读旁路**：由 [build] 写入，dispose 时清除，供拿不到 `ref` 的模块读取。
+  // 这里只是读取，**绝不要写成 `ReadBookNotifier()`** —— Riverpod Notifier
+  // 手工 new 的实例没有绑定 element，读写 `state` 会抛 StateError
+  // （详见评审文档阶段 4-D）。
   static ReadBookNotifier? _instance;
 
   // 阅读时间统计（对应原项目 ReadBook.readStartTime, readRecord）

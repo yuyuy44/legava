@@ -11,8 +11,8 @@ import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/helpers/book/book_help.dart';
 import 'package:legava/helpers/config/app_config.dart';
-import 'package:legava/models/local_book/local_book.dart';
-import 'package:legava/models/web_book/web_book.dart';
+import 'package:legava/view_models/local_book.dart';
+import 'package:legava/view_models/web_book.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 // DAO 类型（阶段 5-A：字段初始化器改 getter 后需要显式类型）
 import 'package:legava/data/dao/book_chapter_dao.dart';

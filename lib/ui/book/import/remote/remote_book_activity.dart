@@ -9,7 +9,7 @@ import 'package:legava/constants/app_pattern.dart'; // archiveFileRegex
 import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/local_config.dart'; // LocalConfig
-import 'package:legava/models/local_book/local_book.dart'; // LocalBookUtils
+import 'package:legava/view_models/local_book.dart'; // LocalBookUtils
 import 'package:legava/models/remote/remote_book.dart';
 import 'package:legava/ui/about/app_log_dialog.dart'; // AppLogDialog
 import 'package:legava/ui/widget/dialog/text_dialog.dart'; // TextDialog

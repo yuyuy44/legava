@@ -10,7 +10,7 @@ import 'dart:io';
 import 'package:screen_brightness/screen_brightness.dart'; // ScreenBrightness
 import 'package:legava/data/entities/book.dart'; // Book
 import 'package:legava/data/entities/book_progress.dart'; // BookProgress
-import 'package:legava/models/read_manga.dart'; // ReadMangaNotifier, readMangaProvider
+import 'package:legava/view_models/read_manga.dart'; // ReadMangaNotifier, readMangaProvider
 import 'package:legava/constants/event_bus.dart'; // EventBus, observeEvent
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/constants/book_type.dart'; // BookType

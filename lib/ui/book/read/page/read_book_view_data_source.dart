@@ -3,7 +3,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
-import 'package:legava/models/read_book.dart';
+import 'package:legava/view_models/read_book.dart';
 import 'api/data_source.dart';
 import 'entities/text_chapter.dart';
 

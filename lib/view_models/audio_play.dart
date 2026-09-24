@@ -8,16 +8,16 @@ import 'dart:math';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
-import '../data/entities/book.dart';
-import '../data/entities/book_chapter.dart';
-import '../data/entities/book_source.dart';
-import '../constants/constants.dart';
-import '../services/audio_service_handler.dart'; // 音频服务处理器（通知栏）
-import '../data/app_database.dart'; // 添加 AppDatabase
-import '../models/web_book/web_book.dart'; // WebBook.getContentAwait
-import '../helpers/config/app_config.dart'; // AppConfig.audioPlayUseWakeLock
-import '../helpers/book/content_processor.dart'; // ContentProcessor
-import '../utils/app_i18n.dart'; // AppI18n
+import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_chapter.dart';
+import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/constants/constants.dart';
+import 'package:legava/services/audio_service_handler.dart'; // 音频服务处理器（通知栏）
+import 'package:legava/data/app_database.dart'; // 添加 AppDatabase
+import 'package:legava/view_models/web_book.dart'; // WebBook.getContentAwait
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig.audioPlayUseWakeLock
+import 'package:legava/helpers/book/content_processor.dart'; // ContentProcessor
+import 'package:legava/utils/app_i18n.dart'; // AppI18n
 
 part 'audio_play.g.dart';
 
@@ -246,6 +246,12 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
   int _lastSavePositionTime = 0;
 
   // 全局单例实例（用于非 Riverpod 上下文访问）
+  /// **只读旁路**：由 [build] 写入，dispose 时清除。
+  ///
+  /// 供后台 isolate、静态 helper、非 Riverpod 的 view model 等**拿不到 `ref` 的地方**
+  /// 读取当前活动实例。这里只是读取，不构造实例——
+  /// **绝不要写成 `AudioPlayNotifier()`**：Riverpod Notifier 手工 new 出来的实例
+  /// 没有绑定 element，读写 `state` 会抛 StateError（详见评审文档阶段 4-D）。
   static AudioPlayNotifier? _instance;
 
   /// 获取全局实例（可空，对应原项目 AudioPlay 单例的安全访问）
@@ -254,10 +260,16 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
   /// 供 SourceHelp 等外部模块安全检查内存缓存
   static AudioPlayNotifier? get instanceOrNull => _instance;
 
-  /// 获取全局实例
+  /// 获取全局实例（未初始化时抛错）
+  ///
+  /// 注意：没有 `init()` 可调用——实例由 Riverpod 在 [audioPlayProvider] 首次被
+  /// 读取时创建（[build] 里赋值 `_instance`）。旧注释里的 "Call init() first"
+  /// 是 StateNotifier 时代的遗留，容易误导，已更正。
   static AudioPlayNotifier get instance {
     if (_instance == null) {
-      throw StateError('AudioPlayNotifier not initialized. Call init() first.');
+      throw StateError(
+        'AudioPlayNotifier 尚未初始化：audioPlayProvider 还没有被读取过。',
+      );
     }
     return _instance!;
   }

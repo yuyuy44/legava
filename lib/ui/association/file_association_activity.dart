@@ -28,7 +28,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:legava/utils/app_i18n.dart';
 import '../../constants/prefer_key.dart';
 import '../../helpers/config/app_config.dart';
-import '../../models/local_book/local_book.dart';
+import '../../view_models/local_book.dart';
 import 'file_association_view_model.dart';
 
 /// 文件关联 Screen

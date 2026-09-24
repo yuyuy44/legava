@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/data/entities/rule/explore_kind.dart';
 import 'package:legava/helpers/source/book_source_extensions.dart';
+import 'test_setup.dart'; // setupDllPath
 
 /// 发现页按钮项支持测试
 ///
@@ -22,6 +23,11 @@ const _action = r'''
 ''';
 
 void main() {
+  // 第 3 个用例要跑 JS（jsLib + action），必须预加载 QuickJS native 库：
+  // flutter test 不走插件管线，DLL 不在加载路径时引擎会**静默**返回空结果，
+  // 表现为 refreshExplore 从未被调用，而不是抛异常。
+  setUpAll(setupDllPath);
+
   test('ExploreKind 能解析 button 类型', () {
     final kind = ExploreKind.fromJson(<String, dynamic>{
       'title': '男频',
