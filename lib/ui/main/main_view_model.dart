@@ -78,12 +78,6 @@ class MainViewModel extends _$MainViewModel {
   /// 缓存书籍任务是否正在运行（对应原项目 cacheBookJob）
   bool _isCacheBookRunning = false;
 
-  /// 缓存书籍 Notifier 实例
-  ///
-  /// 优先使用 [CacheBookNotifier.instance] 全局共享实例（对应原项目 `object CacheBook` 单例），
-  /// 通过 [_getCacheBookNotifier] 统一访问，确保状态与 ReadBookNotifier 等模块共享。
-  CacheBookNotifier? _cacheBookNotifier;
-
   /// 初始化
   Future<void> _init() async {
     // 删除不在书架的书籍
@@ -568,15 +562,15 @@ class MainViewModel extends _$MainViewModel {
     }
   }
 
-  /// 获取 CacheBookNotifier 实例
+  /// 获取 CacheBookNotifier 实例（对应原项目 `object CacheBook` 单例语义）
   ///
-  /// 优先使用 [CacheBookNotifier.instance] 全局共享实例（对应原项目 `object CacheBook` 单例）。
-  /// 若全局实例尚未初始化（如应用启动初期），创建并缓存本地实例，
-  /// 构造函数会自动将其注册为 [CacheBookNotifier.instance]，供 ReadBookNotifier 等模块共享。
-  CacheBookNotifier _getCacheBookNotifier() {
-    return _cacheBookNotifier ??=
-        CacheBookNotifier.instance ?? CacheBookNotifier();
-  }
+  /// 统一走 provider 取 notifier。这里不能手工 `new CacheBookNotifier()`：
+  /// Riverpod Notifier 只有被 provider 创建时才会绑定 element，手工实例读写
+  /// `state` 会抛 StateError；且它与界面 watch 的不是同一个，会造成状态分裂。
+  ///
+  /// `cacheBookProvider` 是 keepAlive，`ref.read` 每次返回同一实例，无需本地缓存。
+  CacheBookNotifier _getCacheBookNotifier() =>
+      ref.read(cacheBookProvider.notifier);
 }
 
 

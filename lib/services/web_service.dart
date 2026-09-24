@@ -18,6 +18,7 @@ import 'package:shelf/shelf.dart' as shelf;
 import 'package:shelf/shelf_io.dart' show serveRequests;
 import 'package:shelf_multipart/shelf_multipart.dart'; // multipart/form-data 支持
 import 'package:wakelock_plus/wakelock_plus.dart';
+import '../bootstrap/app_container.dart'; // appContainer（全局唯一容器）
 import '../data/app_database.dart' show appDb;
 import '../data/entities/book.dart';
 import '../data/entities/book_chapter.dart'; // BookChapter
@@ -733,7 +734,9 @@ class WebService {
           }
 
           // 开始搜索（对应原项目 BookSearchWebSocket.kt Line 68-70）
-          final searchModel = SearchModelNotifier();
+          // 走全局容器取 notifier：手工 `new SearchModelNotifier()` 拿到的实例
+          // 没有绑定 element，第一次读写 state 就会抛 StateError
+          final searchModel = appContainer.read(searchModelProvider.notifier);
 
           // 设置搜索成功回调（对应原项目 onSearchSuccess Line 89-91）
           searchModel.onSearchSuccess = (searchBooks) {

@@ -13,7 +13,7 @@ import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/models/read_manga.dart'; // ReadMangaNotifier
 import 'package:legava/constants/book_type.dart'; // BookType
 import 'package:legava/ui/app_router.dart'; // navigatorKey
-import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'read_manga_view_model.g.dart';
 
@@ -71,6 +71,14 @@ class ReadMangaViewModel extends _$ReadMangaViewModel {
   @override
 
   ReadMangaState build() => const ReadMangaState();
+
+  /// ReadMangaNotifier 实例
+  ///
+  /// 必须走 provider 取，不能手工 `new ReadMangaNotifier()`：Riverpod Notifier
+  /// 的实例只有在被 provider 创建时才会绑定 element，手工实例读写 `state`
+  /// 会抛 StateError（`loadContent` 首行就是 `if (state.book == null)`）。
+  /// 同时保证与 read_manga_activity 界面 watch 的是同一个实例。
+  ReadMangaNotifier get _mangaNotifier => ref.read(readMangaProvider.notifier);
 
   /// 初始化数据（对应原项目 initData Line 48-72）
   Future<void> initData(String bookUrl, {bool inBookshelf = true}) async {
@@ -143,19 +151,16 @@ class ReadMangaViewModel extends _$ReadMangaViewModel {
     // 5. 开始加载内容（对应原项目 Line 94-98）
     if (!isSameBook) {
       // 调用 ReadMangaNotifier.loadContent（对应原项目 Line 95）
-      final mangaNotifier = ReadMangaNotifier();
-      await mangaNotifier.loadContent(state.durChapterIndex);
+      await _mangaNotifier.loadContent(state.durChapterIndex);
     } else {
       // 调用 ReadMangaNotifier.loadOrUpContent（对应原项目 Line 97）
-      final mangaNotifier = ReadMangaNotifier();
-      await mangaNotifier.loadOrUpContent();
+      await _mangaNotifier.loadOrUpContent();
     }
 
     // 6. 同步阅读进度（对应原项目 Line 100-110）
     if (!state.chapterChanged && inBookshelf) {
       // 调用 ReadMangaNotifier.syncProgress（对应原项目 Line 104-109）
-      final mangaNotifier = ReadMangaNotifier();
-      await mangaNotifier.syncProgress();
+      await _mangaNotifier.syncProgress();
     }
 
     // 7. 自动换源（如果书源为空）（对应原项目 Line 113-116）
@@ -337,8 +342,7 @@ class ReadMangaViewModel extends _$ReadMangaViewModel {
       );
 
       // 6. 加载内容（对应原项目 Line 248-250）
-      final mangaNotifier = ReadMangaNotifier();
-      await mangaNotifier.loadContent(book.durChapterIndex);
+      await _mangaNotifier.loadContent(book.durChapterIndex);
     } catch (e) {
       AppLog().put('换源失败\n$e', error: e, toast: true);
       rethrow;
@@ -364,11 +368,10 @@ class ReadMangaViewModel extends _$ReadMangaViewModel {
 
     try {
       // 1. 保存阅读进度
-      final mangaNotifier = ReadMangaNotifier();
-      await mangaNotifier.saveProgress();
+      await _mangaNotifier.saveProgress();
 
       // 2. 加载内容
-      await mangaNotifier.loadContent(state.durChapterIndex);
+      await _mangaNotifier.loadContent(state.durChapterIndex);
     } catch (e) {
       // 保存进度并加载内容失败
     }
@@ -458,8 +461,7 @@ class ReadMangaViewModel extends _$ReadMangaViewModel {
       } else if (progress.durChapterIndex <
           book.simulatedTotalChapterNum()) {
         // 对应原项目 Line 227-231: 服务器进度领先，自动同步
-        final mangaNotifier = ReadMangaNotifier();
-        await mangaNotifier.setProgress(progress);
+        await _mangaNotifier.setProgress(progress);
         AppLog().put(
           '自动同步阅读进度成功《${book.name}》 ${progress.durChapterTitle}',
         );
@@ -497,7 +499,7 @@ class ReadMangaViewModel extends _$ReadMangaViewModel {
 
   /// 清除漫画章节内存缓存（对应原项目 ReadManga.clearMangaChapter）
   void clearMangaChapter() {
-    ReadMangaNotifier().clearMangaChapter();
+    _mangaNotifier.clearMangaChapter();
     state = state.copyWith(isContentLoading: false, chapterChanged: true);
   }
 }

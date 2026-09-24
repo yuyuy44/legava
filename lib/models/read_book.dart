@@ -11,6 +11,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../constants/constants.dart';
+import '../bootstrap/app_container.dart'; // appContainer（全局唯一容器）
 import '../data/app_database.dart';
 import '../data/dao/book_chapter_dao.dart';
 import '../data/dao/book_dao.dart';
@@ -211,8 +212,14 @@ class ReadBookNotifier extends _$ReadBookNotifier with _ReadBookPreDownloadMixin
   BookChapterDao get _chapterDao => appDb.bookChapterDao;
   ReadRecordDao get _readRecordDao => appDb.readRecordDao; // 阅读记录DAO
   // 实现 _ReadBookPreDownloadMixin 声明的抽象成员（预下载组用到）
+  //
+  // 必须走全局容器取 provider 的 notifier：CacheBookNotifier 是 Riverpod
+  // Notifier，手工 `new` 出来的实例没有绑定 element，读写 `state` 会抛
+  // StateError（见 bootstrap/app_container.dart 的说明）。
+  // 用 getter 而非 final 字段：字段初始化早于 element 注入，此时 ref 尚不可用。
   @override
-  final CacheBookNotifier _cacheBookNotifier = CacheBookNotifier();
+  CacheBookNotifier get _cacheBookNotifier =>
+      appContainer.read(cacheBookProvider.notifier);
 
   @override
   ReadBookState build() => const ReadBookState();

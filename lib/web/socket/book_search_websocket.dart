@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../../bootstrap/app_container.dart'; // appContainer（全局唯一容器）
 import '../../data/entities/search_book.dart'; // SearchBook
 import '../../helpers/config/app_config.dart'; // AppConfig
 import '../../models/web_book/search_model.dart'; // SearchModel, SearchModelNotifier
@@ -23,7 +24,9 @@ class BookSearchWebSocket {
 
   BookSearchWebSocket(this.webSocket) {
     // 初始化 SearchModel（对应原项目 Line 28）
-    _searchModel = SearchModelNotifier();
+    // 走全局容器取 notifier：手工 new 的实例没有绑定 element，读写 state 会抛
+    // StateError，搜索功能会直接失效
+    _searchModel = appContainer.read(searchModelProvider.notifier);
 
     // 设置搜索成功回调（对应原项目 Line 89-91）
     _searchModel.onSearchSuccess = _onSearchSuccess;

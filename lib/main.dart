@@ -480,8 +480,9 @@ void _cleanupTempDirsOnStartup() {
   // 使用 Future.microtask 确保不阻塞应用启动
   unawaited(Future.microtask(() async {
     try {
-      // 创建 LocalBookNotifier 实例
-      final localBook = LocalBookNotifier();
+      // 取 LocalBookNotifier 实例（走全局容器，不能手工 new：Riverpod Notifier
+      // 的 state 需要绑定 element，手工实例读写 state 会抛 StateError）
+      final localBook = appContainer.read(localBookProvider.notifier);
 
       // 执行清理（只清理过期和空目录）
       final stats = await localBook.getTempDirStats();
