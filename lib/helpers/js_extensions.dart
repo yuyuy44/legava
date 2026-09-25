@@ -910,12 +910,14 @@ mixin JsExtensions {
   }
 
   /// 字符串转字节数组（对应原项目 strToBytes L440-442）
+  ///
+  /// 原项目是 `str.toByteArray(charset(charsetName))`，编码名同样走
+  /// `Charset.forName`，任意合法名都行。这里原先只认 gbk/gb2312，
+  /// 与 [bytesToStr] 不对称（那个已经改成 [Charset.getByName]），
+  /// 于是书源 `strToBytes(s, 'shift_jis')` 会按 UTF-8 编码出错误字节。
   Uint8List strToBytes(String str, [String charsetName = 'UTF-8']) {
-    if (charsetName.toLowerCase() == 'gbk' ||
-        charsetName.toLowerCase() == 'gb2312') {
-      return Uint8List.fromList(gbk.encode(str));
-    }
-    return Uint8List.fromList(utf8.encode(str));
+    final encoding = Charset.getByName(charsetName, utf8) ?? utf8;
+    return Uint8List.fromList(encoding.encode(str));
   }
 
   /// 字节数组转字符串（对应原项目 bytesToStr L449-451）
@@ -1408,19 +1410,10 @@ mixin JsExtensions {
     final file = FileUtils.getFile(filePath);
     if (file.existsSync()) {
       final bytes = file.readAsBytesSync();
+      // 指定了编码就按指定编码解，否则自动检测。
+      // 这里原先也是只认 gbk/gb2312，与 _decodeBytes 重复且更窄，统一走它。
       if (charsetName != null && charsetName.isNotEmpty) {
-        try {
-          // 使用charset包进行编码转换
-          if (charsetName.toLowerCase() == 'gbk') {
-            return gbk.decode(bytes.toList());
-          } else if (charsetName.toLowerCase() == 'gb2312') {
-            return gbk.decode(bytes.toList());
-          } else {
-            return utf8.decode(bytes);
-          }
-        } catch (_) {
-          return utf8.decode(bytes);
-        }
+        return _decodeBytes(bytes, charsetName);
       }
       // 自动检测编码
       return FileUtils.detectEncodingAndDecode(bytes);
@@ -2355,13 +2348,19 @@ mixin JsExtensions {
   }
 
   /// 按指定编码解码字节数组
+  /// （对应原项目 `String(byteArray, Charset.forName(charsetName))`）
+  ///
+  /// 原项目传什么编码名都能解析；这里原先只认 `gbk`/`gb2312`，
+  /// 其余（书源写 `shift_jis`、`euc-jp`、`utf-16` …）一律按 UTF-8 解，
+  /// 等于**书源指定的编码被静默忽略**，表现为整段乱码。
+  ///
+  /// 改用 `charset` 包的 [Charset.getByName]（约 330 个编码名，大小写不敏感），
+  /// 与 `http_utils._getEncoding` 保持同一套解析。
+  /// 已知限制：`big5` 该包没有实现，仍会降级到 UTF-8。
   String _decodeBytes(Uint8List bytes, String charsetName) {
+    final encoding = Charset.getByName(charsetName, utf8) ?? utf8;
     try {
-      if (charsetName.toLowerCase() == 'gbk' ||
-          charsetName.toLowerCase() == 'gb2312') {
-        return gbk.decode(bytes.toList());
-      }
-      return utf8.decode(bytes);
+      return encoding.decode(bytes);
     } catch (_) {
       return utf8.decode(bytes, allowMalformed: true);
     }

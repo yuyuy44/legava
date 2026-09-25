@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:charset/charset.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/helpers/rule_big_data_help.dart';
@@ -204,6 +207,53 @@ void main() {
       expect(copied.name, equals('新名称')); // 已修改
       expect(copied.author, equals(original.author)); // 未修改
       expect(copied.totalChapterNum, equals(100)); // 已修改
+    });
+  });
+
+  group('fileCharset', () {
+    // 原项目是 `charset(charset ?: "UTF-8")`，即 JVM 的 Charset.forName，
+    // **任意合法编码名都能解析**。
+    //
+    // 这里曾经用 `Encoding.getByName`，它只认 Dart 内置那几个
+    // （utf-8 / latin1 / ascii / system）：GBK 返回 null → 静默降级 UTF-8。
+    // 后果是本地 GBK 编码的 txt（中文小说最常见的来源）检测出 charset='GBK'
+    // 后仍被按 UTF-8 解码 → 整本乱码；TextFile 里 `charset == gbk` 的分支
+    // 也永远走不到，连章节字节长度都会算错。
+    // 这组用例就是防它回归。
+
+    test('未设置 charset 时默认 UTF-8', () {
+      expect(Book().fileCharset(), utf8);
+    });
+
+    test('GBK 家族都解析为 gbk（最容易退化的一条）', () {
+      expect(Book(charset: 'GBK').fileCharset(), gbk);
+      expect(Book(charset: 'gbk').fileCharset(), gbk);
+      expect(Book(charset: 'gb2312').fileCharset(), gbk);
+      expect(Book(charset: 'gb18030').fileCharset(), gbk);
+    });
+
+    test('UTF-8 的各种写法都解析为 utf-8', () {
+      expect(Book(charset: 'UTF-8').fileCharset(), utf8);
+      // 注意：'utf8'（无连字符）Charset.getByName 识别不了，靠默认参数兜住
+      expect(Book(charset: 'utf8').fileCharset(), utf8);
+    });
+
+    test('多字节编码不能退化成 UTF-8', () {
+      // 这几类在旧实现里全部会静默变成 utf8
+      expect(Book(charset: 'utf-16').fileCharset(), isNot(utf8));
+      expect(Book(charset: 'utf-32').fileCharset(), isNot(utf8));
+      expect(Book(charset: 'shift_jis').fileCharset(), isNot(utf8));
+      expect(Book(charset: 'euc-jp').fileCharset(), isNot(utf8));
+    });
+
+    test('未知编码名回退 UTF-8', () {
+      expect(Book(charset: 'not-a-charset').fileCharset(), utf8);
+    });
+
+    test('已知限制：big5 回退 UTF-8', () {
+      // charset 包没有实现 big5，这是 Dart 生态缺 codec，不是本函数的问题。
+      // 将来补上 big5 支持时，这条会失败——届时改成期望 big5 即可。
+      expect(Book(charset: 'big5').fileCharset(), utf8);
     });
   });
 }

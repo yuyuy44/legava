@@ -1138,22 +1138,23 @@ class FileUtils {
   /// 按字符集名称解码字节
   ///
   /// [charset] 字符集名称（utf-8/gbk/latin1 等）
+  /// 按字符集名称解码。
+  ///
+  /// 原项目 `FileUtils.readText` 是 `String(data, Charset.forName(charset))`
+  /// ——任意合法编码名都行。这里原先只认 utf-8/gbk/latin1 三种，
+  /// 其余静默降级。统一改用 [Charset.getByName]（约 330 个编码名，
+  /// 大小写不敏感），与 http_utils / js_extensions / Book.fileCharset 同一套。
   static String _decodeBytes(Uint8List data, String charset) {
-    final name = charset.toLowerCase();
-    if (name == 'utf-8' || name == 'utf8') {
-      return utf8.decode(data);
-    }
-    if (name == 'gbk' || name == 'gb2312') {
-      return gbk.decode(data.toList());
-    }
-    if (name == 'latin1' || name == 'iso-8859-1') {
-      return latin1.decode(data);
-    }
-    // 默认使用 utf-8
+    final encoding = Charset.getByName(charset, utf8) ?? utf8;
     try {
-      return utf8.decode(data);
+      return encoding.decode(data);
     } catch (_) {
-      return latin1.decode(data);
+      // 解码失败时依次回退（保持原语义）
+      try {
+        return utf8.decode(data, allowMalformed: true);
+      } catch (_) {
+        return latin1.decode(data);
+      }
     }
   }
 
@@ -1161,17 +1162,13 @@ class FileUtils {
   ///
   /// [charset] 字符集名称（utf-8/gbk/latin1 等）
   static Uint8List _encodeString(String content, String charset) {
-    final name = charset.toLowerCase();
-    if (name == 'utf-8' || name == 'utf8') {
+    // 与 [_decodeBytes] 同理：原项目是 `content.toByteArray(charset(charset))`，
+    // 支持任意编码名，不再只认 utf-8/gbk/latin1。
+    final encoding = Charset.getByName(charset, utf8) ?? utf8;
+    try {
+      return Uint8List.fromList(encoding.encode(content));
+    } catch (_) {
       return Uint8List.fromList(utf8.encode(content));
     }
-    if (name == 'gbk' || name == 'gb2312') {
-      return Uint8List.fromList(gbk.encode(content));
-    }
-    if (name == 'latin1' || name == 'iso-8859-1') {
-      return Uint8List.fromList(latin1.encode(content));
-    }
-    // 默认使用 utf-8
-    return Uint8List.fromList(utf8.encode(content));
   }
 }

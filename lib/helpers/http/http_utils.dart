@@ -182,26 +182,20 @@ class HttpUtils {
   }
 
   /// 获取编码对象
+  /// 按编码名取 [Encoding]（对应原项目 `Charset.forName(charsetName)`）
+  ///
+  /// 原项目用的是 JVM 的 `Charset.forName`，**任意合法编码名都能解析**
+  /// （GBK / Shift_JIS / EUC-JP / UTF-16 / BIG5 …）。
+  /// 之前这里只认 utf-8 / gbk / latin1，其余全部静默降级成 UTF-8，
+  /// 于是书源或网页声明 `shift_jis`、`euc-jp`、`utf-16` 时整页乱码。
+  ///
+  /// 现改为 `charset` 包的 [Charset.getByName]（约 330 个编码名，大小写不敏感）。
+  /// 实测两个必须知道的点：
+  /// - `utf8`（无连字符）它识别不了，返回 null —— 所以默认参数给 `utf8`；
+  /// - **big5 它没有实现**（Dart 生态缺 codec），仍会降级到 UTF-8，
+  ///   这是依赖限制，不是本函数能补的。
   static Encoding _getEncoding(String charset) {
-    switch (charset.toLowerCase()) {
-      case 'utf-8':
-      case 'utf8':
-        return utf8;
-      case 'gbk':
-      case 'gb2312':
-      case 'gb18030':
-      case 'cp936':
-        return gbk; // 来自 charset 包
-      case 'iso-8859-1':
-        return latin1;
-      default:
-        // 尝试使用指定的编码
-        try {
-          return Encoding.getByName(charset) ?? utf8;
-        } catch (e) {
-          return utf8;
-        }
-    }
+    return Charset.getByName(charset, utf8) ?? utf8;
   }
 
   // ==================== ZIP解压方法 ====================

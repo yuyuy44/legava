@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/helpers/js_extensions.dart';
-import 'package:legava/helpers/js_bridge.dart';
 import 'package:legava/helpers/js_intl.dart';
 import 'package:legava/utils/js_engine/js_engine_manager.dart';
 import '../../helpers/test_setup.dart';

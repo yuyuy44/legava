@@ -1,5 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'package:flutter/foundation.dart';
+import 'package:charset/charset.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/helpers/book/content_processor.dart';
 import 'dart:convert';
@@ -601,10 +602,23 @@ class Book with RuleDataInterface, BaseBook {
   }
 
   /// 获取文件字符集（对应原项目 fileCharset）
+  ///
+  /// 原项目是 `charset(charset ?: "UTF-8")`，即 JVM 的 `Charset.forName`——
+  /// **任意合法编码名都能解析**。
+  ///
+  /// 之前这里用 `Encoding.getByName`，它只认 Dart 内置的那几个
+  /// （utf-8 / latin1 / ascii / system），`GBK` 返回 null 从而静默降级成 UTF-8。
+  /// 后果：本地 GBK 编码的 txt（中文小说最常见的来源）检测出 charset='GBK' 后
+  /// 仍被按 UTF-8 解码 → **整本乱码**；同时 `TextFile._decodeBytes` 与
+  /// `_stringToByteLength` 里 `charset == gbk` 的分支永远走不到，
+  /// 连章节字节长度都会算错（章节定位偏移）。
+  ///
+  /// 改用 `charset` 包的 [Charset.getByName]（约 330 个编码名）。
+  /// 已知限制：该包没有 big5，仍会降级 UTF-8。
   Encoding fileCharset() {
     final charsetName = charset ?? 'UTF-8';
     try {
-      return Encoding.getByName(charsetName) ?? utf8;
+      return Charset.getByName(charsetName, utf8) ?? utf8;
     } catch (e) {
       return utf8;
     }
