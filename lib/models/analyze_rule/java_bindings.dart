@@ -38,8 +38,28 @@ const String kJavaObjectScript = '''
         decryptStr: function(d) { return javaCryptoDecryptStr(h, d); }
       };
     },
-    createAsymmetricCrypto: function(transformation) { return null; },
-    createSign: function(algorithm) { return null; },
+    createAsymmetricCrypto: function(algorithm) {
+      var h = javaCreateAsymmetricCrypto(algorithm);
+      return {
+        setPublicKey: function(k) { javaAsymSetPublicKey(h, k); return this; },
+        setPrivateKey: function(k) { javaAsymSetPrivateKey(h, k); return this; },
+        encrypt: function(d) { return javaAsymEncrypt(h, d); },
+        encryptBase64: function(d) { return javaAsymEncryptBase64(h, d); },
+        encryptHex: function(d) { return javaAsymEncryptHex(h, d); },
+        decrypt: function(d) { return javaAsymDecrypt(h, d); },
+        decryptStr: function(d) { return javaAsymDecryptStr(h, d); }
+      };
+    },
+    createSign: function(algorithm) {
+      var h = javaCreateSign(algorithm);
+      return {
+        setPrivateKey: function(k) { javaSignSetPrivateKey(h, k); return this; },
+        setPublicKey: function(k) { javaSignSetPublicKey(h, k); return this; },
+        sign: function(d) { return javaSignSign(h, d); },
+        signBase64: function(d) { return javaSignSignBase64(h, d); },
+        verify: function(d, s) { return javaSignVerify(h, d, s); }
+      };
+    },
     getSource: function() { return typeof source === 'undefined' ? null : source; },
 
     // ===== 网络 =====

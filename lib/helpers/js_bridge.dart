@@ -11,6 +11,8 @@ import 'dart:typed_data';
 import 'dart:convert'; // utf8, base64Decode
 import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
 import 'crypto/symmetric_crypto.dart'; // SymmetricCrypto
+import 'crypto/asymmetric_crypto.dart'; // AsymmetricCrypto（RSA）
+import 'crypto/sign.dart'; // Sign
 import '../models/analyze_rule/query_ttf.dart';
 import './js_extensions.dart';
 
@@ -85,8 +87,10 @@ class JsBridge {
     _registerArchiveMethods();
     _registerTtfMethods();
     _registerOtherMethods();
-    // createSymmetricCrypto 及其对象方法（返回加密器句柄供 JS 包装）
+    // createSymmetricCrypto / createAsymmetricCrypto / createSign
+    //（返回句柄供 JS 包装成对象）
     registerSymmetricCryptoFactory(jsExt);
+    registerAsymmetricCryptoFactory();
 
     // 注意：同步版本不注册console对象，因为需要await eval
     // 如果需要console，可以在Dart代码中手动注入
@@ -823,6 +827,130 @@ class JsBridge {
         withHandle(args, (c, d) => c.decryptBytes(_hexOrBase64Bytes(d))));
     register('javaCryptoDecryptStr', (args) =>
         withHandle(args, (c, d) => c.decrypt(d)));
+  }
+
+  /// createAsymmetricCrypto 返回的非对称加密器句柄表
+  static final Map<String, AsymmetricCrypto> asymmetricHandles = {};
+  static int _asymmetricHandleSeq = 0;
+
+  /// 注册 createAsymmetricCrypto / createSign 及其对象方法
+  void registerAsymmetricCryptoFactory() {
+    register('javaCreateAsymmetricCrypto', (args) {
+      final algorithm = args is List && args.isNotEmpty
+          ? args[0]?.toString() ?? 'RSA'
+          : 'RSA';
+      final handle = 'asym_${_asymmetricHandleSeq++}';
+      asymmetricHandles[handle] = AsymmetricCrypto(algorithm);
+      return handle;
+    });
+    register('javaAsymSetPublicKey', (args) {
+      if (args is List && args.length >= 2) {
+        asymmetricHandles[args[0]?.toString()]?.setPublicKey(
+          args[1]?.toString() ?? '',
+        );
+      }
+      return true;
+    });
+    register('javaAsymSetPrivateKey', (args) {
+      if (args is List && args.length >= 2) {
+        asymmetricHandles[args[0]?.toString()]?.setPrivateKey(
+          args[1]?.toString() ?? '',
+        );
+      }
+      return true;
+    });
+    // 既有 AsymmetricCrypto 的 usePublicKey 为可空布尔，默认公钥
+    register('javaAsymEncrypt',
+        (args) => _asym(args, (c, d) => c.encrypt(d, usePublicKey: true)));
+    register('javaAsymEncryptBase64',
+        (args) => _asym(args, (c, d) => c.encryptBase64(d, usePublicKey: true)));
+    register('javaAsymEncryptHex',
+        (args) => _asym(args, (c, d) => c.encryptHex(d, usePublicKey: true)));
+    register('javaAsymDecrypt',
+        (args) => _asym(args, (c, d) => c.decrypt(d, usePublicKey: true)));
+    register('javaAsymDecryptStr',
+        (args) => _asym(args, (c, d) => c.decryptStr(d, usePublicKey: true)));
+
+    // ===== Sign =====
+    final signHandles = <String, Sign>{};
+    var seq = 0;
+    register('javaCreateSign', (args) {
+      final algorithm = args is List && args.isNotEmpty
+          ? args[0]?.toString() ?? 'SHA256withRSA'
+          : 'SHA256withRSA';
+      final handle = 'sign_${seq++}';
+      signHandles[handle] = Sign(algorithm);
+      return handle;
+    });
+    register('javaSignSetPrivateKey', (args) {
+      if (args is List && args.length >= 2) {
+        signHandles[args[0]?.toString()]
+            ?.setPrivateKey(args[1]?.toString() ?? '');
+      }
+      return true;
+    });
+    register('javaSignSetPublicKey', (args) {
+      if (args is List && args.length >= 2) {
+        signHandles[args[0]?.toString()]
+            ?.setPublicKey(args[1]?.toString() ?? '');
+      }
+      return true;
+    });
+    Uint8List asBytes(dynamic v) {
+      if (v is Uint8List) return v;
+      if (v is List<int>) return Uint8List.fromList(v);
+      return Uint8List.fromList(utf8.encode(v.toString()));
+    }
+
+    register('javaSignSign', (args) {
+      if (args is List && args.length >= 2) {
+        final s = signHandles[args[0]?.toString()];
+        if (s == null) return null;
+        try {
+          return s.sign(asBytes(args[1]));
+        } catch (_) {
+          return null;
+        }
+      }
+      return null;
+    });
+    register('javaSignSignBase64', (args) {
+      if (args is List && args.length >= 2) {
+        final s = signHandles[args[0]?.toString()];
+        if (s == null) return null;
+        try {
+          return s.signBase64(args[1]);
+        } catch (_) {
+          return null;
+        }
+      }
+      return null;
+    });
+    register('javaSignVerify', (args) {
+      if (args is List && args.length >= 3) {
+        final s = signHandles[args[0]?.toString()];
+        if (s == null) return false;
+        try {
+          return s.verifyBase64(args[1], args[2]?.toString() ?? '');
+        } catch (_) {
+          return false;
+        }
+      }
+      return false;
+    });
+  }
+
+  dynamic _asym(dynamic args, dynamic Function(AsymmetricCrypto, String) fn) {
+    if (args is List && args.length >= 2) {
+      final c = asymmetricHandles[args[0]?.toString()];
+      if (c == null) return null;
+      try {
+        return fn(c, args[1]?.toString() ?? '');
+      } catch (_) {
+        return null;
+      }
+    }
+    return null;
   }
 
   /// 把十六进制或 Base64 字符串还原为字节
