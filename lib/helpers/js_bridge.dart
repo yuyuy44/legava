@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'dart:convert'; // utf8, base64Decode
 import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
 import 'crypto/symmetric_crypto.dart'; // SymmetricCrypto
+import 'js_intl.dart'; // JsIntl（完整 ICU 数据）
 import 'crypto/asymmetric_crypto.dart'; // AsymmetricCrypto（RSA）
 import 'crypto/sign.dart'; // Sign
 import '../models/analyze_rule/query_ttf.dart';
@@ -568,6 +569,33 @@ class JsBridge {
 
     // utf8ToGbk
     _register('utf8ToGbk', (args) => jsExt.utf8ToGbk(_getString(args)));
+
+    // ===== Intl（借 Dart 的 intl 包获得完整 ICU 数据）=====
+    // JS 侧 polyfill 会优先调用这两个方法，失败时才回退到自身实现。
+    _register('intlFormatDateTime', (args) {
+      if (args is List && args.length >= 3) {
+        final locale = args[0]?.toString() ?? '';
+        final opts = args[1]?.toString() ?? '';
+        final millis = args[2] is num
+            ? (args[2] as num).toDouble()
+            : double.tryParse(args[2].toString()) ?? 0;
+        final tz = args.length > 3 ? args[3] == true : false;
+        return JsIntl.formatDateTime(locale, opts, millis,
+            withTimeZoneName: tz);
+      }
+      return '';
+    });
+    _register('intlFormatNumber', (args) {
+      if (args is List && args.length >= 3) {
+        final locale = args[0]?.toString() ?? '';
+        final opts = args[1]?.toString() ?? '';
+        final v = args[2] is num
+            ? args[2] as num
+            : num.tryParse(args[2].toString()) ?? 0;
+        return JsIntl.formatNumber(locale, opts, v);
+      }
+      return '';
+    });
 
     // ===== AES（对应原项目 JsEncodeUtils 的 8 个方法 + args 变体）=====
     // 参数顺序：data/str, key, transformation, iv

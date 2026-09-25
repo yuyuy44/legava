@@ -13,6 +13,7 @@ import 'package:legava/helpers/config/source_config.dart'; // SourceConfig
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/helpers/crash_handler.dart';
 import 'package:legava/helpers/default_data.dart';
+import 'package:legava/helpers/js_intl.dart'; // JsIntl（语种数据预加载）
 import 'package:legava/helpers/rule_big_data_help.dart';
 import 'package:legava/helpers/source/source_help.dart';
 import 'package:legava/helpers/storage/backup.dart';
@@ -112,6 +113,12 @@ void main() async {
 
   // 初始化共享 JS 作用域
   await SharedJsScope.init();
+
+  // 预加载常用语种的国际化数据：
+  // JS 的 Intl 补齐脚本会调用 Dart 的 intl 包以获得真实 ICU 结果，
+  // 而 intl 在使用某语种前必须先初始化其数据（否则抛 LocaleDataException
+  // 并回退到 JS 侧的简化实现）。
+  await JsIntl.preloadLocales();
 
   // 预加载 DefaultData 资源（必须在 drift 初始化之前）
   // 原因：drift 的 NativeDatabase.createInBackground 后台 Isolate 会干扰
