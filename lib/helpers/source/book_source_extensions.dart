@@ -16,6 +16,7 @@ import '../../helpers/js_bridge.dart'; // JsBridge
 import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容层）
 import '../../constants/app_pattern.dart'; // AppPattern
 import '../cache_manager.dart'; // cachePutSync
+import '../http/cookie_store.dart'; // cookieStore
 import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
 import '../../models/analyze_rule/java_bindings.dart'; // kJavaObjectScript
 
@@ -131,15 +132,68 @@ extension BookSourceExtensions on BookSource {
       return '';
     });
 
+    // 共享 java 绑定里引用了若干依赖「当前规则上下文」的方法
+    //（getString/getElements/webView/cookie 等，由 AnalyzeRule 注册）。
+    // 发现页脚本没有这些上下文，若不注册，脚本一旦调用就会抛
+    // “xxx is not defined” 并中断整个发现页生成。
+    // 这里注册安全兜底：返回空值而不是让脚本崩溃。
+    for (final name in <String>[
+      'javaGetString',
+      'webView',
+      'webViewAsync',
+      'javaReGetBook',
+      'javaRefreshTocUrl',
+    ]) {
+      bridge.register(name, (args) => '');
+    }
+    for (final name in <String>['javaGetStringList', 'javaGetElements']) {
+      bridge.register(name, (args) => <dynamic>[]);
+    }
+    bridge.register('javaSetContent', (args) => true);
+    bridge.register('cookieGetCookie', (args) {
+      if (args is List && args.isNotEmpty) {
+        return cookieStore.getCookie(args[0].toString()) ?? '';
+      }
+      return '';
+    });
+    bridge.register('cookieSetCookie', (args) {
+      if (args is List && args.length >= 2) {
+        cookieStore.setCookie(args[0].toString(), args[1].toString());
+      }
+      return true;
+    });
+
     engine.evaluate(JsPackages.jsSource);
     // 与规则求值共用同一份 java 绑定：原项目注入的是 JsExtensions 实例，
     // 发现页脚本同样能调用 java.ajax / java.md5Encode / java.htmlFormat 等。
     // 此前这里只有 refreshExplore/put/get，脚本用到其余方法会静默失败。
     engine.evaluate(kJavaObjectScript);
+    // source 变量：原项目注入的是书源实体本身（JsExtensions.getSource()），
+    // 书源可访问 put/get、书源属性、getUserAgent 等。
+    // 早期只提供了 getVariable/setVariable，其余调用会静默失败。
+    bridge.register('sourcePut', (args) {
+      if (args is List && args.length >= 2) {
+        return put(args[0].toString(), args[1].toString());
+      }
+      return '';
+    });
+    bridge.register('sourceGet', (args) {
+      if (args is List && args.isNotEmpty) {
+        return get(args[0].toString());
+      }
+      return '';
+    });
     engine.evaluate(
       'var source = {'
       '  getVariable: function() { return sourceGetVariable(); },'
-      '  setVariable: function(v) { return sourceSetVariable(v); }'
+      '  setVariable: function(v) { return sourceSetVariable(v); },'
+      '  put: function(k, v) { return sourcePut(k, v); },'
+      '  get: function(k) { return sourceGet(k); },'
+      '  bookSourceUrl: ${jsonEncode(bookSourceUrl)},'
+      '  bookSourceName: ${jsonEncode(bookSourceName)},'
+      '  bookSourceGroup: ${jsonEncode(bookSourceGroup ?? "")},'
+      '  bookSourceType: ${jsonEncode(bookSourceType)},'
+      '  getKey: function() { return ${jsonEncode(bookSourceUrl)}; }'
       '};',
     );
 

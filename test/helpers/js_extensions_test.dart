@@ -198,4 +198,47 @@ void main() {
       }
     });
   });
+
+  group('AES', () {
+    // 对齐原项目 JsEncodeUtils 的 8 个方法；key 需为 16/24/32 字节
+    const key = '0123456789abcdef';
+    const trans = 'AES/ECB/PKCS7';
+
+    test('加密为 Base64 后可解密还原', () {
+      final enc = js.aesEncodeToBase64String('hello 中文', key, trans, '');
+      expect(enc, isNotNull);
+      final dec = js.aesBase64DecodeToString(enc!, key, trans, '');
+      expect(dec, 'hello 中文');
+    });
+
+    test('字节数组加解密往返', () {
+      final enc = js.aesEncodeToByteArray('legado', key, trans, '');
+      expect(enc, isNotNull);
+      final dec = js.aesDecodeToByteArray(
+        enc!.map((b) => b.toRadixString(16).padLeft(2, '0')).join(),
+        key,
+        trans,
+        '',
+      );
+      expect(dec, isNotNull);
+      expect(String.fromCharCodes(dec!), 'legado');
+    });
+
+    test('参数非法时返回 null 而不抛异常', () {
+      // 书源里抛异常会中断整个规则求值，故这些方法必须容错
+      expect(js.aesEncodeToBase64String('x', 'short', trans, ''), isNull);
+    });
+  });
+
+  group('utf8ToGbk', () {
+    test('中文可转为 GBK 字节序列', () {
+      final gbk = js.utf8ToGbk('中文');
+      // GBK 下「中文」为 4 字节
+      expect(gbk.codeUnits.length, 4);
+    });
+
+    test('纯 ASCII 保持不变', () {
+      expect(js.utf8ToGbk('abc'), 'abc');
+    });
+  });
 }

@@ -21,6 +21,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as path;
 
 import 'package:legava/constants/app_log.dart';
+import 'crypto/symmetric_crypto.dart'; // AES/DES 对称加密
 import '../models/analyze_rule/analyze_url.dart';
 import '../models/analyze_rule/query_ttf.dart';
 import '../ui/app_router.dart';
@@ -385,6 +386,368 @@ mixin JsExtensions {
   /// 原项目 JsExtensions 的方法名为 md5Encode，书源普遍写
   /// `java.md5Encode(...)`；本类此前只有 [md5]，缺少该名字。
   String md5Encode(String str) => md5(str);
+
+  // ==================== AES ====================
+  //
+  // 对齐原项目 JsEncodeUtils.kt 的 8 个 @Deprecated 方法。
+  //
+  // 注意：原项目 `aesEncodeToString` 内部调用的是 **decryptStr**（上游的
+  // 复制粘贴问题，其 @Deprecated 的 ReplaceWith 同样写的是 decryptStr）。
+  // 为保持与 Android 端完全一致，这里照原样实现解密语义；
+  // 需要加密请用 [aesEncodeToBase64String]。
+
+  /// 构造对称加密器
+  ///
+  /// 原项目 key/iv 传的是 String，内部按 UTF-8 取字节：
+  /// `createSymmetricCrypto(t, key.encodeToByteArray(), iv?.encodeToByteArray())`
+  SymmetricCrypto _symmetricCrypto(
+    String transformation,
+    String key,
+    String iv,
+  ) {
+    return SymmetricCrypto(
+      transformation,
+      Uint8List.fromList(utf8.encode(key)),
+      iv.isEmpty ? null : Uint8List.fromList(utf8.encode(iv)),
+    );
+  }
+
+  /// 由十六进制或 Base64 字符串还原密文字节（与 SymmetricCrypto 的判定一致）
+  Uint8List _cipherBytes(String s) {
+    if (RegExp(r'^[0-9a-fA-F]+$').hasMatch(s) && s.length % 2 == 0) {
+      final out = Uint8List(s.length ~/ 2);
+      for (var i = 0; i < s.length; i += 2) {
+        out[i ~/ 2] = int.parse(s.substring(i, i + 2), radix: 16);
+      }
+      return out;
+    }
+    return Uint8List.fromList(base64.decode(s));
+  }
+
+  Uint8List? aesDecodeToByteArray(
+    String str,
+    String key,
+    String transformation,
+    String iv,
+  ) {
+    try {
+      return _symmetricCrypto(transformation, key, iv)
+          .decryptBytes(_cipherBytes(str));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? aesDecodeToString(
+    String str,
+    String key,
+    String transformation,
+    String iv,
+  ) {
+    final bytes = aesDecodeToByteArray(str, key, transformation, iv);
+    return bytes == null ? null : utf8.decode(bytes);
+  }
+
+  Uint8List? aesBase64DecodeToByteArray(
+    String str,
+    String key,
+    String transformation,
+    String iv,
+  ) {
+    try {
+      return _symmetricCrypto(transformation, key, iv)
+          .decryptBytes(Uint8List.fromList(base64.decode(str)));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? aesBase64DecodeToString(
+    String str,
+    String key,
+    String transformation,
+    String iv,
+  ) {
+    final bytes = aesBase64DecodeToByteArray(str, key, transformation, iv);
+    return bytes == null ? null : utf8.decode(bytes);
+  }
+
+  Uint8List? aesEncodeToByteArray(
+    String data,
+    String key,
+    String transformation,
+    String iv,
+  ) {
+    try {
+      return _symmetricCrypto(transformation, key, iv).encrypt(data);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 对齐原项目：内部走的是 decryptStr（见上方说明）
+  String? aesEncodeToString(
+    String data,
+    String key,
+    String transformation,
+    String iv,
+  ) =>
+      aesDecodeToString(data, key, transformation, iv);
+
+  Uint8List? aesEncodeToBase64ByteArray(
+    String data,
+    String key,
+    String transformation,
+    String iv,
+  ) {
+    final s = aesEncodeToBase64String(data, key, transformation, iv);
+    return s == null ? null : Uint8List.fromList(utf8.encode(s));
+  }
+
+  String? aesEncodeToBase64String(
+    String data,
+    String key,
+    String transformation,
+    String iv,
+  ) {
+    try {
+      return _symmetricCrypto(transformation, key, iv).encryptBase64(data);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 算法参数为 Base64 的解密（对应原项目 aesDecodeArgsBase64Str）
+  String? aesDecodeArgsBase64Str(
+    String data,
+    String key,
+    String mode,
+    String padding,
+    String iv,
+  ) {
+    try {
+      final crypto0 = SymmetricCrypto(
+        'AES/$mode/$padding',
+        Uint8List.fromList(base64.decode(key)),
+        iv.isEmpty ? null : Uint8List.fromList(base64.decode(iv)),
+      );
+      return utf8.decode(crypto0.decryptBytes(Uint8List.fromList(
+        base64.decode(data),
+      )));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ==================== DES / 3DES / AES(args) ====================
+  //
+  // 均为原项目 @Deprecated 方法，语义一律委托给 SymmetricCrypto；
+  // 参数非法时返回 null，避免中断规则求值。
+
+  String? desDecodeToString(
+    String data,
+    String key,
+    String transformation,
+    String iv,
+  ) =>
+      aesDecodeToString(data, key, transformation, iv);
+
+  String? desBase64DecodeToString(
+    String data,
+    String key,
+    String transformation,
+    String iv,
+  ) =>
+      aesBase64DecodeToString(data, key, transformation, iv);
+
+  /// 原项目为 `String(encrypt(data))`，即把密文字节直接按字符还原
+  String? desEncodeToString(
+    String data,
+    String key,
+    String transformation,
+    String iv,
+  ) {
+    try {
+      final bytes =
+          _symmetricCrypto(transformation, key, iv).encrypt(data);
+      return String.fromCharCodes(bytes);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? desEncodeToBase64String(
+    String data,
+    String key,
+    String transformation,
+    String iv,
+  ) =>
+      aesEncodeToBase64String(data, key, transformation, iv);
+
+  String? tripleDESDecodeStr(
+    String data,
+    String key,
+    String mode,
+    String padding,
+    String iv,
+  ) =>
+      aesDecodeToString(data, key, 'DESede/$mode/$padding', iv);
+
+  String? tripleDESDecodeArgsBase64Str(
+    String data,
+    String key,
+    String mode,
+    String padding,
+    String iv,
+  ) {
+    try {
+      final c = SymmetricCrypto(
+        'DESede/$mode/$padding',
+        Uint8List.fromList(base64.decode(key)),
+        Uint8List.fromList(utf8.encode(iv)),
+      );
+      return utf8.decode(c.decryptBytes(Uint8List.fromList(base64.decode(data))));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? tripleDESEncodeBase64Str(
+    String data,
+    String key,
+    String mode,
+    String padding,
+    String iv,
+  ) =>
+      aesEncodeToBase64String(data, key, 'DESede/$mode/$padding', iv);
+
+  String? tripleDESEncodeArgsBase64Str(
+    String data,
+    String key,
+    String mode,
+    String padding,
+    String iv,
+  ) {
+    try {
+      final c = SymmetricCrypto(
+        'DESede/$mode/$padding',
+        Uint8List.fromList(base64.decode(key)),
+        Uint8List.fromList(utf8.encode(iv)),
+      );
+      return c.encryptBase64(data);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? aesEncodeArgsBase64Str(
+    String data,
+    String key,
+    String mode,
+    String padding,
+    String iv,
+  ) =>
+      aesEncodeToBase64String(data, key, 'AES/$mode/$padding', iv);
+
+  // ==================== 摘要 / HMAC ====================
+
+  /// 归一化为 crypto 包接受的摘要名（MD5、SHA-1、SHA-256、SHA-512）
+  String _digestName(String algorithm) {
+    final a = algorithm.toUpperCase().replaceAll('-', '');
+    switch (a) {
+      case 'MD5':
+        return 'MD5';
+      case 'SHA1':
+        return 'SHA-1';
+      case 'SHA224':
+        return 'SHA-224';
+      case 'SHA256':
+        return 'SHA-256';
+      case 'SHA384':
+        return 'SHA-384';
+      case 'SHA512':
+        return 'SHA-512';
+      default:
+        return algorithm.toUpperCase();
+    }
+  }
+
+  /// 生成摘要并转十六进制（对应原项目 digestHex）
+  String digestHex(String data, String algorithm) {
+    try {
+      return _hash(algorithm)
+          .convert(Uint8List.fromList(utf8.encode(data)))
+          .toString();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// 生成摘要并转 Base64（对应原项目 digestBase64Str）
+  String digestBase64Str(String data, String algorithm) {
+    try {
+      final bytes =
+          _hash(algorithm).convert(Uint8List.fromList(utf8.encode(data))).bytes;
+      return base64.encode(bytes);
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// 取 crypto 包的 Hash 实例（HMac 需要 Hash 而非 Digest）
+  crypto.Hash _hash(String algorithm) {
+    switch (_digestName(algorithm)) {
+      case 'MD5':
+        return crypto.md5;
+      case 'SHA-1':
+        return crypto.sha1;
+      case 'SHA-224':
+        return crypto.sha224;
+      case 'SHA-384':
+        return crypto.sha384;
+      case 'SHA-512':
+        return crypto.sha512;
+      default:
+        return crypto.sha256;
+    }
+  }
+
+  /// HMAC 并转十六进制
+  ///
+  /// 对应原项目 `HMacHex`；Dart 侧用 lowerCamelCase，
+  /// 桥接仍以 `HMacHex` 注册，保证书源调用名一致。
+  String hmacHex(String data, String algorithm, String key) {
+    try {
+      final h = crypto.Hmac(_hash(algorithm), utf8.encode(key));
+      return h.convert(Uint8List.fromList(utf8.encode(data))).toString();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// HMAC 并转 Base64（对应原项目 HMacBase64）
+  String hmacBase64(String data, String algorithm, String key) {
+    try {
+      final h = crypto.Hmac(_hash(algorithm), utf8.encode(key));
+      return base64.encode(
+        h.convert(Uint8List.fromList(utf8.encode(data))).bytes,
+      );
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// UTF-8 字符串转 GBK（对应新版本原项目的 java.utf8ToGbk）
+  ///
+  /// 参考实现把 UTF-8 字节按 GBK 重新解释成字符串，便于后续做 GBK 的
+  /// URL 编码；本端按「UTF-8 编码 -> GBK 字节 -> 逐字节还原字符串」实现。
+  String utf8ToGbk(String str) {
+    try {
+      return String.fromCharCodes(gbk.encode(str));
+    } catch (_) {
+      return str;
+    }
+  }
 
   /// MD5哈希（字节数组）
   ///

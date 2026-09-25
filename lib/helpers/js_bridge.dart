@@ -8,7 +8,9 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'dart:convert'; // utf8, base64Decode
 import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
+import 'crypto/symmetric_crypto.dart'; // SymmetricCrypto
 import '../models/analyze_rule/query_ttf.dart';
 import './js_extensions.dart';
 
@@ -83,6 +85,8 @@ class JsBridge {
     _registerArchiveMethods();
     _registerTtfMethods();
     _registerOtherMethods();
+    // createSymmetricCrypto 及其对象方法（返回加密器句柄供 JS 包装）
+    registerSymmetricCryptoFactory(jsExt);
 
     // 注意：同步版本不注册console对象，因为需要await eval
     // 如果需要console，可以在Dart代码中手动注入
@@ -557,6 +561,161 @@ class JsBridge {
 
     // getFile - 获取本地文件绝对路径（原项目 JsExtensions.getFile）
     _register('getFile', (args) => jsExt.getFile(_getString(args)));
+
+    // utf8ToGbk
+    _register('utf8ToGbk', (args) => jsExt.utf8ToGbk(_getString(args)));
+
+    // ===== AES（对应原项目 JsEncodeUtils 的 8 个方法 + args 变体）=====
+    // 参数顺序：data/str, key, transformation, iv
+    (String, String, String, String) aesArgs(dynamic args) {
+      if (args is List && args.length >= 4) {
+        return (
+          args[0]?.toString() ?? '',
+          args[1]?.toString() ?? '',
+          args[2]?.toString() ?? '',
+          args[3]?.toString() ?? '',
+        );
+      }
+      return ('', '', '', '');
+    }
+    _register('aesDecodeToByteArray', (args) {
+      final (s, k, t, i) = aesArgs(args);
+      return jsExt.aesDecodeToByteArray(s, k, t, i);
+    });
+    _register('aesDecodeToString', (args) {
+      final (s, k, t, i) = aesArgs(args);
+      return jsExt.aesDecodeToString(s, k, t, i);
+    });
+    _register('aesBase64DecodeToByteArray', (args) {
+      final (s, k, t, i) = aesArgs(args);
+      return jsExt.aesBase64DecodeToByteArray(s, k, t, i);
+    });
+    _register('aesBase64DecodeToString', (args) {
+      final (s, k, t, i) = aesArgs(args);
+      return jsExt.aesBase64DecodeToString(s, k, t, i);
+    });
+    _register('aesEncodeToByteArray', (args) {
+      final (s, k, t, i) = aesArgs(args);
+      return jsExt.aesEncodeToByteArray(s, k, t, i);
+    });
+    _register('aesEncodeToString', (args) {
+      final (s, k, t, i) = aesArgs(args);
+      return jsExt.aesEncodeToString(s, k, t, i);
+    });
+    _register('aesEncodeToBase64ByteArray', (args) {
+      final (s, k, t, i) = aesArgs(args);
+      return jsExt.aesEncodeToBase64ByteArray(s, k, t, i);
+    });
+    _register('aesEncodeToBase64String', (args) {
+      final (s, k, t, i) = aesArgs(args);
+      return jsExt.aesEncodeToBase64String(s, k, t, i);
+    });
+    _register('aesDecodeArgsBase64Str', (args) {
+      if (args is List && args.length >= 5) {
+        return jsExt.aesDecodeArgsBase64Str(
+          args[0]?.toString() ?? '',
+          args[1]?.toString() ?? '',
+          args[2]?.toString() ?? '',
+          args[3]?.toString() ?? '',
+          args[4]?.toString() ?? '',
+        );
+      }
+      return null;
+    });
+
+    // ===== DES / 3DES / AES(args) =====
+    // 4 参：data/str, key, transformation, iv
+    _register('desDecodeToString', (args) {
+      final (s, k, t, i) = aesArgs(args);
+      return jsExt.desDecodeToString(s, k, t, i);
+    });
+    _register('desBase64DecodeToString', (args) {
+      final (s, k, t, i) = aesArgs(args);
+      return jsExt.desBase64DecodeToString(s, k, t, i);
+    });
+    _register('desEncodeToString', (args) {
+      final (s, k, t, i) = aesArgs(args);
+      return jsExt.desEncodeToString(s, k, t, i);
+    });
+    _register('desEncodeToBase64String', (args) {
+      final (s, k, t, i) = aesArgs(args);
+      return jsExt.desEncodeToBase64String(s, k, t, i);
+    });
+    // 5 参：data, key, mode, padding, iv
+    (String, String, String, String, String) args5(dynamic args) {
+      if (args is List && args.length >= 5) {
+        return (
+          args[0]?.toString() ?? '',
+          args[1]?.toString() ?? '',
+          args[2]?.toString() ?? '',
+          args[3]?.toString() ?? '',
+          args[4]?.toString() ?? '',
+        );
+      }
+      return ('', '', '', '', '');
+    }
+
+    _register('aesEncodeArgsBase64Str', (args) {
+      final (d, k, m, p, i) = args5(args);
+      return jsExt.aesEncodeArgsBase64Str(d, k, m, p, i);
+    });
+    _register('tripleDESDecodeStr', (args) {
+      final (d, k, m, p, i) = args5(args);
+      return jsExt.tripleDESDecodeStr(d, k, m, p, i);
+    });
+    _register('tripleDESDecodeArgsBase64Str', (args) {
+      final (d, k, m, p, i) = args5(args);
+      return jsExt.tripleDESDecodeArgsBase64Str(d, k, m, p, i);
+    });
+    _register('tripleDESEncodeBase64Str', (args) {
+      final (d, k, m, p, i) = args5(args);
+      return jsExt.tripleDESEncodeBase64Str(d, k, m, p, i);
+    });
+    _register('tripleDESEncodeArgsBase64Str', (args) {
+      final (d, k, m, p, i) = args5(args);
+      return jsExt.tripleDESEncodeArgsBase64Str(d, k, m, p, i);
+    });
+
+    // ===== 摘要 / HMAC =====
+    _register('digestHex', (args) {
+      if (args is List && args.length >= 2) {
+        return jsExt.digestHex(
+          args[0]?.toString() ?? '',
+          args[1]?.toString() ?? '',
+        );
+      }
+      return '';
+    });
+    _register('digestBase64Str', (args) {
+      if (args is List && args.length >= 2) {
+        return jsExt.digestBase64Str(
+          args[0]?.toString() ?? '',
+          args[1]?.toString() ?? '',
+        );
+      }
+      return '';
+    });
+    // 原项目方法名首字母大写，注册名保持一致
+    _register('HMacHex', (args) {
+      if (args is List && args.length >= 3) {
+        return jsExt.hmacHex(
+          args[0]?.toString() ?? '',
+          args[1]?.toString() ?? '',
+          args[2]?.toString() ?? '',
+        );
+      }
+      return '';
+    });
+    _register('HMacBase64', (args) {
+      if (args is List && args.length >= 3) {
+        return jsExt.hmacBase64(
+          args[0]?.toString() ?? '',
+          args[1]?.toString() ?? '',
+          args[2]?.toString() ?? '',
+        );
+      }
+      return '';
+    });
     _register('sha256', (args) => jsExt.sha256(_getString(args)));
     _register('sha1', (args) => jsExt.sha1(_getString(args)));
 
@@ -611,6 +770,71 @@ class JsBridge {
   /// 注册单个同步方法（公开版本）
   void register(String name, dynamic Function(dynamic) callback) {
     _register(name, callback);
+  }
+
+  /// createSymmetricCrypto 返回的加密器句柄表
+  ///
+  /// JS 侧拿到的对象无法直接持有 Dart 实例，故用自增句柄做中转。
+  static final Map<String, SymmetricCrypto> cryptoHandles = {};
+  static int _cryptoHandleSeq = 0;
+
+  /// 注册 createSymmetricCrypto 及其对象方法
+  ///
+  /// 原项目返回的是 Java 对象，JS 可继续调用 `.encryptBase64()` /
+  /// `.decryptStr()` 等。本端无法直接暴露 Dart 对象，故返回句柄，
+  /// 并在 JS 侧包装成同名对象（见 kJavaObjectScript）。
+  void registerSymmetricCryptoFactory(JsExtensions jsExt) {
+    register('javaCreateSymmetricCrypto', (args) {
+      if (args is List && args.length >= 2) {
+        final transformation = args[0]?.toString() ?? '';
+        final key = args[1]?.toString() ?? '';
+        final iv = args.length > 2 ? args[2]?.toString() ?? '' : '';
+        final handle = 'crypto_${_cryptoHandleSeq++}';
+        cryptoHandles[handle] = SymmetricCrypto(
+          transformation,
+          Uint8List.fromList(utf8.encode(key)),
+          iv.isEmpty ? null : Uint8List.fromList(utf8.encode(iv)),
+        );
+        return handle;
+      }
+      return '';
+    });
+
+    dynamic withHandle(dynamic args, dynamic Function(SymmetricCrypto, String) fn) {
+      if (args is List && args.length >= 2) {
+        final c = cryptoHandles[args[0]?.toString()];
+        if (c == null) return null;
+        try {
+          return fn(c, args[1]?.toString() ?? '');
+        } catch (_) {
+          return null;
+        }
+      }
+      return null;
+    }
+
+    register('javaCryptoEncrypt', (args) =>
+        withHandle(args, (c, d) => c.encrypt(d)));
+    register('javaCryptoEncryptBase64', (args) =>
+        withHandle(args, (c, d) => c.encryptBase64(d)));
+    register('javaCryptoEncryptHex', (args) =>
+        withHandle(args, (c, d) => c.encryptHex(d)));
+    register('javaCryptoDecrypt', (args) =>
+        withHandle(args, (c, d) => c.decryptBytes(_hexOrBase64Bytes(d))));
+    register('javaCryptoDecryptStr', (args) =>
+        withHandle(args, (c, d) => c.decrypt(d)));
+  }
+
+  /// 把十六进制或 Base64 字符串还原为字节
+  static Uint8List _hexOrBase64Bytes(String s) {
+    if (RegExp(r'^[0-9a-fA-F]+$').hasMatch(s) && s.length % 2 == 0) {
+      final out = Uint8List(s.length ~/ 2);
+      for (var i = 0; i < s.length; i += 2) {
+        out[i ~/ 2] = int.parse(s.substring(i, i + 2), radix: 16);
+      }
+      return out;
+    }
+    return Uint8List.fromList(base64Decode(s));
   }
 
   /// 注册单个异步方法（公开版本）

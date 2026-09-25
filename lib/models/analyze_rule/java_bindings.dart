@@ -25,6 +25,23 @@ const String kJavaObjectScript = '''
     getElements: function(rule) { return javaGetElements(rule); },
     setContent: function(content, baseUrl) { return javaSetContent(content, baseUrl); },
 
+    // createSymmetricCrypto：原项目返回 Java 对象，JS 继续调用其方法。
+    // 本端用句柄中转，再在 JS 侧包装成同名对象，调用方式保持一致：
+    //   java.createSymmetricCrypto("AES/ECB/PKCS7", key).decryptStr(data)
+    createSymmetricCrypto: function(transformation, key, iv) {
+      var h = javaCreateSymmetricCrypto(transformation, key, iv == undefined ? '' : iv);
+      return {
+        encrypt: function(d) { return javaCryptoEncrypt(h, d); },
+        encryptBase64: function(d) { return javaCryptoEncryptBase64(h, d); },
+        encryptHex: function(d) { return javaCryptoEncryptHex(h, d); },
+        decrypt: function(d) { return javaCryptoDecrypt(h, d); },
+        decryptStr: function(d) { return javaCryptoDecryptStr(h, d); }
+      };
+    },
+    createAsymmetricCrypto: function(transformation) { return null; },
+    createSign: function(algorithm) { return null; },
+    getSource: function() { return typeof source === 'undefined' ? null : source; },
+
     // ===== 网络 =====
     ajax: function(url) { return ajax(url); },
     ajaxAsync: function(url) { return ajaxAsync(url); },
@@ -37,6 +54,8 @@ const String kJavaObjectScript = '''
     downloadFile: function(content, url) { return downloadFile(content, url); },
     webView: function(html, url, js) { return webView(html, url, js); },
     webViewAsync: function(html, url, js) { return webViewAsync(html, url, js); },
+    webViewGetSource: function() { return webViewGetSource(); },
+    webViewGetOverrideUrl: function() { return webViewGetOverrideUrl(); },
     startBrowser: function(url, title) { return startBrowser(url, title); },
     startBrowserAwait: function(url, title) { return startBrowserAwait(url, title); },
     openUrl: function(url) { return openUrl(url); },
@@ -61,6 +80,29 @@ const String kJavaObjectScript = '''
     htmlFormat: function(str) { return htmlFormat(str); },
     unicodeEscape: function(str) { return unicodeEscape(str); },
     unicodeUnescape: function(str) { return unicodeUnescape(str); },
+    utf8ToGbk: function(str) { return utf8ToGbk(str); },
+    aesDecodeToByteArray: function(str, key, transformation, iv) { return aesDecodeToByteArray(str, key, transformation, iv); },
+    aesDecodeToString: function(str, key, transformation, iv) { return aesDecodeToString(str, key, transformation, iv); },
+    aesBase64DecodeToByteArray: function(str, key, transformation, iv) { return aesBase64DecodeToByteArray(str, key, transformation, iv); },
+    aesBase64DecodeToString: function(str, key, transformation, iv) { return aesBase64DecodeToString(str, key, transformation, iv); },
+    aesEncodeToByteArray: function(data, key, transformation, iv) { return aesEncodeToByteArray(data, key, transformation, iv); },
+    aesEncodeToString: function(data, key, transformation, iv) { return aesEncodeToString(data, key, transformation, iv); },
+    aesEncodeToBase64ByteArray: function(data, key, transformation, iv) { return aesEncodeToBase64ByteArray(data, key, transformation, iv); },
+    aesEncodeToBase64String: function(data, key, transformation, iv) { return aesEncodeToBase64String(data, key, transformation, iv); },
+    aesDecodeArgsBase64Str: function(data, key, mode, padding, iv) { return aesDecodeArgsBase64Str(data, key, mode, padding, iv); },
+    aesEncodeArgsBase64Str: function(data, key, mode, padding, iv) { return aesEncodeArgsBase64Str(data, key, mode, padding, iv); },
+    desDecodeToString: function(data, key, transformation, iv) { return desDecodeToString(data, key, transformation, iv); },
+    desBase64DecodeToString: function(data, key, transformation, iv) { return desBase64DecodeToString(data, key, transformation, iv); },
+    desEncodeToString: function(data, key, transformation, iv) { return desEncodeToString(data, key, transformation, iv); },
+    desEncodeToBase64String: function(data, key, transformation, iv) { return desEncodeToBase64String(data, key, transformation, iv); },
+    tripleDESDecodeStr: function(data, key, mode, padding, iv) { return tripleDESDecodeStr(data, key, mode, padding, iv); },
+    tripleDESDecodeArgsBase64Str: function(data, key, mode, padding, iv) { return tripleDESDecodeArgsBase64Str(data, key, mode, padding, iv); },
+    tripleDESEncodeBase64Str: function(data, key, mode, padding, iv) { return tripleDESEncodeBase64Str(data, key, mode, padding, iv); },
+    tripleDESEncodeArgsBase64Str: function(data, key, mode, padding, iv) { return tripleDESEncodeArgsBase64Str(data, key, mode, padding, iv); },
+    digestHex: function(data, algorithm) { return digestHex(data, algorithm); },
+    digestBase64Str: function(data, algorithm) { return digestBase64Str(data, algorithm); },
+    HMacHex: function(data, algorithm, key) { return HMacHex(data, algorithm, key); },
+    HMacBase64: function(data, algorithm, key) { return HMacBase64(data, algorithm, key); },
     strToBytes: function(str) { return strToBytes(str); },
     bytesToStr: function(bytes) { return bytesToStr(bytes); },
 
