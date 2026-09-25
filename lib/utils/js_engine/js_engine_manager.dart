@@ -21,6 +21,7 @@ import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
 import '../../helpers/js_bridge.dart';
 import '../../helpers/js_extensions.dart';
 import 'fetch_polyfill.dart';
+import 'js_polyfill.dart'; // kJsPolyfillSource
 
 /// JsExtensions 的包装类，用于实例化
 class _JsExtensionsWrapper with JsExtensions {
@@ -98,6 +99,15 @@ class JsEngineManager {
     // 创建桥接并注册所有方法
     final bridge = JsBridge(_runtime, jsExt: jsExt);
     bridge.registerAllSync();
+
+    // 补齐 QuickJS-ng 缺失的全局能力（Intl / structuredClone）。
+    // 书源脚本用到它们时会抛 not defined 而整段中断，故在此统一注入。
+    // 脚本内部做了存在性判断，重复求值无副作用。
+    try {
+      _runtime.evaluate(kJsPolyfillSource);
+    } catch (_) {
+      // 注入失败不应影响引擎创建
+    }
 
     return _runtime;
   }
