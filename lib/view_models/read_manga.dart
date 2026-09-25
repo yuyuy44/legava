@@ -248,6 +248,20 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
   ReadMangaState build() {
     // 全局实例原本在 provider 的 create 回调里赋值，改到这里（对应原项目 ReadManga 单例）
     ReadMangaNotifier._instance = this;
+    // dispose 时清除，兑现上面「只读旁路」注释的承诺，
+    // 并与 audio_play / cache_book / read_aloud 三个同类保持一致。
+    //
+    // 不清除的后果：容器销毁后 instance 仍指向已失效的实例，
+    // 而 SourceHelp.getBookSource 会把它持有的 bookSource 当成有效的内存缓存
+    // （helpers/source/source_help.dart 的「检查 ReadManga.bookSource 内存缓存」分支），
+    // 于是用过期的书源而不是回退查库。
+    //
+    // `== this` 守卫不可省：新实例已建立时，旧实例的 dispose 不能把新引用清掉。
+    ref.onDispose(() {
+      if (ReadMangaNotifier._instance == this) {
+        ReadMangaNotifier._instance = null;
+      }
+    });
     return const ReadMangaState();
   }
 

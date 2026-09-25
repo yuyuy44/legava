@@ -225,14 +225,34 @@ class ReadBookNotifier extends _$ReadBookNotifier with _ReadBookPreDownloadMixin
       ref.read(cacheBookProvider.notifier);
 
   @override
-  ReadBookState build() => const ReadBookState();
+  ReadBookState build() {
+    // dispose 时清除「只读旁路」，与 audio_play / cache_book / read_aloud /
+    // read_manga 四个同类保持一致（它们都是在 build 里写 _instance、
+    // 在 ref.onDispose 里清空）。
+    //
+    // 这里略有不同的地方：_instance 不是 build 写的，而是 main.dart 通过
+    // setInstance() 注入的；但注入的正是本 provider 创建的那个实例，
+    // 所以生命周期仍然与 provider 一致，可以在这里注册清理。
+    //
+    // 不清理的后果：容器销毁后 instance 仍指向已失效的实例，
+    // SourceHelp.getBookSource 会把它持有的 bookSource 当成有效的内存缓存。
+    //
+    // `== this` 守卫不可省：新实例已建立时，旧实例的 dispose 不能把新引用清掉。
+    ref.onDispose(() {
+      if (_instance == this) {
+        _instance = null;
+      }
+    });
+    return const ReadBookState();
+  }
 
   // 全局音频服务处理器引用
   static LegavaAudioHandler? _audioHandler;
 
   // 全局 ReadBookNotifier 引用（用于在其他模块中调用）
   //
-  // **只读旁路**：由 [build] 写入，dispose 时清除，供拿不到 `ref` 的模块读取。
+  // **只读旁路**：由 `main.dart` 的 [setInstance] 注入，dispose 时清除
+  // （清除逻辑见 [build] 里注册的 ref.onDispose），供拿不到 `ref` 的模块读取。
   // 这里只是读取，**绝不要写成 `ReadBookNotifier()`** —— Riverpod Notifier
   // 手工 new 的实例没有绑定 element，读写 `state` 会抛 StateError
   // （详见评审文档阶段 4-D）。
