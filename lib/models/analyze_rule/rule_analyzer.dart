@@ -53,6 +53,15 @@ class RuleAnalyzer {
   /// 返回: 是否找到相应字段
   bool _consumeTo(String seq) {
     _start = _pos; // 将处理到的位置设置为规则起点
+    // innerRule 在「括号不平衡」或「规则求值结果为空」时会执行
+    // `_pos += inner.length` 跳过起始标志；若该标志正好落在串尾，
+    // _pos 就会越过 _queue.length，下一轮 indexOf 直接抛 RangeError。
+    // 真实触发场景：`{{qmTag(...)}}` 里的 JS 求值返回空串
+    // （例如 QuickJS 原生库没加载、jsLib 里没有这个函数）。
+    // indexOf 允许 startIndex == length（此时返回 -1），只有 > length 非法。
+    if (_pos > _queue.length) {
+      return false;
+    }
     final offset = _queue.indexOf(seq, _pos);
     if (offset != -1) {
       _pos = offset;

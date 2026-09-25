@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/models/analyze_rule/analyze_url.dart';
+import '../../helpers/test_setup.dart';
 
 /// URL 模板 `{{...}}` 调用 jsLib 函数
 ///
@@ -30,6 +31,11 @@ const _jsLib = r'''
 ''';
 
 void main() {
+  // QuickJS 原生库不在加载路径时**不抛异常、只返回空串**，
+  // 表现为"业务逻辑断言失败"甚至更奇怪的崩溃（见 rule_analyzer 的越界），
+  // 排查方向会被带偏。凡是要跑 JS 的测试都必须先 setupDllPath。
+  setUpAll(setupDllPath);
+
   test('{{qmTag(...)}} 能解析为完整 URL', () {
     final source = BookSource();
     source.bookSourceUrl = 'https://api-bc.wtzw.com';

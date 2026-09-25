@@ -115,7 +115,7 @@ class CrashHandler {
     final stackTrace = details.stack;
 
     // 检查是否应该吸收异常
-    if (_shouldAbsorb(exception)) {
+    if (shouldAbsorb(exception)) {
       // 对齐原项目 Line 52：AppLog.put("发生未捕获的异常\n${ex.localizedMessage}", ex)
       AppLog().put("发生未捕获的异常\n$exception", error: exception);
       // 继续事件循环（不崩溃）
@@ -134,7 +134,7 @@ class CrashHandler {
   /// 处理平台调度器错误
   void _handlePlatformError(Object error, StackTrace stackTrace) {
     // 检查是否应该吸收异常
-    if (_shouldAbsorb(error)) {
+    if (shouldAbsorb(error)) {
       // 对齐原项目 Line 52：AppLog.put("发生未捕获的异常\n${ex.localizedMessage}", ex)
       AppLog().put("发生未捕获的异常\n$error", error: error);
       return;
@@ -149,7 +149,7 @@ class CrashHandler {
     }
   }
 
-  /// 网络类异常的类型名集合 —— 见 [_shouldAbsorb] 里对应的分支说明
+  /// 网络类异常的类型名集合 —— 见 [shouldAbsorb] 里对应的分支说明
   static const _networkExceptionTypes = <String>{
     'SocketException', // dart:io：DNS 失败、连接被拒、网络不可达
     'ClientException', // package:http：包装了底层的 SocketException
@@ -173,7 +173,11 @@ class CrashHandler {
   ///
   /// 判据用**异常类型**而不是堆栈文本：release 构建会混淆符号，堆栈里匹配不到
   /// 包名；而"网络失败"本身就是非致命的，无论来自哪条代码路径都不该算崩溃。
-  bool _shouldAbsorb(Object exception) {
+  ///
+  /// 对外可见仅为测试：这是纯函数（只按 `runtimeType` 判断），
+  /// 直接断言它比"起一个服务再制造网络故障"稳定得多。
+  @visibleForTesting
+  bool shouldAbsorb(Object exception) {
     // 对齐原项目：CannotDeliverBroadcastException
     // Android 特有异常，Dart 中通过运行时类型名匹配
     final typeName = exception.runtimeType.toString();
@@ -191,7 +195,7 @@ class CrashHandler {
     }
 
     // 网络类异常：进程照常运行，只是这一次请求失败，不算崩溃
-    // （详见 _networkExceptionTypes 与 _shouldAbsorb 的注释）
+    // （详见 _networkExceptionTypes 与 shouldAbsorb 的注释）
     if (_networkExceptionTypes.contains(exception.runtimeType.toString())) {
       return true;
     }
