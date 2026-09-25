@@ -116,7 +116,7 @@ void main() {
     });
 
     test('OutOfMemoryError 仍是崩溃（吸收它会丢掉现场）', () {
-      expect(handler.shouldAbsorb(OutOfMemoryError()), isFalse);
+      expect(handler.shouldAbsorb(const OutOfMemoryError()), isFalse);
     });
 
     test('只是消息里带网络字样也不算数——避免误吸收', () {

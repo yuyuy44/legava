@@ -53,11 +53,29 @@ class FileUtils {
   }
 
   /// 检查路径是否在目录内（安全检查）
+  ///
+  /// ⚠️ 2026-09-25 修正：原先只做 `startsWith(dir)`，有两个绕过：
+  ///   1. **前缀相同的兄弟目录**：`isInDirectory('/safe/dir_evil/x', '/safe/dir')`
+  ///      返回 true——只要目录路径结尾不带分隔符，同前缀的兄弟目录都能进；
+  ///   2. **`..` 穿越**：`/safe/dir/../evil/x` 开头仍是 `/safe/dir`，同样被放过。
+  ///
+  /// 现在先 [path.normalize] 解析掉 `..`，再要求以「目录 + 分隔符」为前缀。
+  ///
+  /// 唯一调用点是 `JsExtensions.getFile()`，即**书源 JS 传入路径的安全边界**，
+  /// 绕过它意味着第三方书源 JS 能读到缓存目录之外的文件。
+  ///
+  /// 注：Windows 上路径大小写不敏感，这里未做大小写折叠——
+  /// 那只会让"换个大小写访问同一目录"成立，不构成越权。
   static bool isInDirectory(String filePath, String directoryPath) {
     try {
-      final absoluteFilePath = File(filePath).absolute.path;
-      final absoluteDirPath = Directory(directoryPath).absolute.path;
-      return absoluteFilePath.startsWith(absoluteDirPath);
+      final file = path.normalize(File(filePath).absolute.path);
+      final dir = path.normalize(Directory(directoryPath).absolute.path);
+      // 目录本身不算"在目录内"
+      if (file == dir) {
+        return false;
+      }
+      final prefix = dir.endsWith(path.separator) ? dir : dir + path.separator;
+      return file.startsWith(prefix);
     } catch (_) {
       return false;
     }

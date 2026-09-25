@@ -74,12 +74,26 @@ void main() {
       expect(FileUtils.isInDirectory('/other/a.txt', '/safe/dir'), isFalse);
     });
 
-    test('前缀相同的兄弟目录不应算在内', () {
-      // ⚠️ 已知缺陷：实现用 `startsWith` 做前缀比较，
-      // '/safe/dir_evil/x' 会被判为落在 '/safe/dir' 内——只要 safePath 结尾
-      // 不带分隔符，任何同前缀的兄弟目录都能绕过。
-      // 修复前先 skip，避免把错误行为固化成"预期"。
+    test('前缀相同的兄弟目录不算在内', () {
+      // 曾经的缺陷：实现只做 startsWith，'/safe/dir_evil/x' 会被判为落在
+      // '/safe/dir' 内——目录路径结尾不带分隔符时，同前缀的兄弟目录都能绕过。
+      // 2026-09-25 已修：先 normalize，再要求以「目录 + 分隔符」为前缀。
       expect(FileUtils.isInDirectory('/safe/dir_evil/x', '/safe/dir'), isFalse);
-    }, skip: '已知缺陷：isInDirectory 用 startsWith，同前缀的兄弟目录会被误判为包含');
+    });
+
+    test('.. 穿越到目录外不算在内', () {
+      expect(
+        FileUtils.isInDirectory('/safe/dir/../evil/x', '/safe/dir'),
+        isFalse,
+      );
+    });
+
+    test('多级子目录仍算在内', () {
+      expect(FileUtils.isInDirectory('/safe/dir/a/b/c.txt', '/safe/dir'), isTrue);
+    });
+
+    test('目录本身不算在目录内', () {
+      expect(FileUtils.isInDirectory('/safe/dir', '/safe/dir'), isFalse);
+    });
   });
 }
