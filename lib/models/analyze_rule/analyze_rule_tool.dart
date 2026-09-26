@@ -27,6 +27,7 @@ import '../../helpers/js_extensions.dart';
 import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容层）
 import '../../utils/json_extensions.dart';
 import '../../utils/map_extensions.dart';
+import '../../utils/java_regex.dart'; // JavaRegex（Java 内联标志兼容层）
 import '../../utils/network_utils.dart'; // NetworkUtils
 import '../../utils/string_extensions.dart';
 import '../../utils/app_i18n.dart'; // AppI18n

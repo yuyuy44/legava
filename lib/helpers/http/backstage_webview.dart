@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'str_response.dart';
 import 'cookie_store.dart';
+import 'package:legava/utils/java_regex.dart'; // JavaRegex（Java 内联标志兼容层）
 import 'package:legava/utils/network_utils.dart';
 import 'package:legava/helpers/webview_env.dart';
 
@@ -706,13 +707,14 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
 
   /// 匹配正则表达式
   bool _matchesRegex(String text, String pattern) {
-    try {
-      final regex = RegExp(pattern);
-      return regex.hasMatch(text);
-    } catch (e) {
+    // sourceRegex / overrideUrlRegex 来自书源正文规则，原项目是
+    // java.util.regex.Pattern，支持 Java 内联标志（(?i) 等）
+    final regex = JavaRegex.tryCompile(pattern);
+    if (regex == null) {
       // 正则表达式错误不中断流程
       return false;
     }
+    return regex.hasMatch(text);
   }
 
   /// 反转义JSON字符串

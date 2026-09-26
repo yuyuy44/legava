@@ -2,6 +2,7 @@ import 'package:json_annotation/json_annotation.dart';
 import '../../constants/app_log.dart';
 import '../../exceptions/no_stack_trace_exception.dart';
 import '../../utils/app_i18n.dart';
+import '../../utils/java_regex.dart';
 import '../../utils/json_utils.dart';
 
 part 'replace_rule.g.dart';
@@ -101,7 +102,8 @@ class ReplaceRule {
     // 如果是正则表达式，需要验证语法
     if (isRegex) {
       try {
-        RegExp(pattern);
+        // 原项目是 Pattern.compile(pattern)，支持 Java 内联标志（(?i) 等）
+        JavaRegex.compile(pattern);
       } catch (e) {
         // 对应原项目 L97: AppLog.put("正则语法错误或不支持：${ex.localizedMessage}", ex)
         AppLog().put('正则语法错误或不支持：$e', error: e);
@@ -131,10 +133,19 @@ class ReplaceRule {
   /// 正则表达式对象（懒加载，对应原项目 regex）
   RegExp? _regex;
 
+  /// 缓存 [ _regex] 对应的原始 pattern
+  ///
+  /// 不能拿 `_regex.pattern` 反查：JavaRegex 会剥掉开头的内联标志
+  ///（`(?i)abc` 编译出来的 `.pattern` 是 `abc`），那样每次都会重新编译
+  String? _regexSource;
+
   /// 获取正则表达式对象（懒加载）
   RegExp get regex {
-    if (_regex == null || _regex!.pattern != pattern) {
-      _regex = RegExp(pattern);
+    if (_regex == null || _regexSource != pattern) {
+      // 原项目是 pattern.toRegex()（底层同为 java.util.regex.Pattern），
+      // 同样需要支持 Java 内联标志
+      _regex = JavaRegex.compile(pattern);
+      _regexSource = pattern;
     }
     return _regex!;
   }

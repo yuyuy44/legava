@@ -41,6 +41,7 @@ import 'package:legava/ui/main/bookshelf/style2/bookshelf_fragment2.dart'; // Bo
 import 'package:legava/ui/main/bookshelf/style1/bookshelf_fragment1.dart'; // BookshelfFragment1
 import 'package:legava/ui/qrcode/qrcode_result.dart'; // QrCodeResult
 import 'package:legava/ui/widget/dialog/wait_dialog.dart'; // showWaitDialog, hideWaitDialog
+import 'package:legava/utils/java_regex.dart'; // JavaRegex（Java 内联标志兼容层）
 import 'package:legava/utils/network_utils.dart'; // NetworkUtils.getBaseUrl
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/json_extensions.dart'; // JsonExtensions.decodeInIsolate
@@ -336,7 +337,8 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
             final pattern = patternSource.bookUrlPattern;
             if (pattern == null || pattern.isEmpty) continue;
             try {
-              if (RegExp(pattern).hasMatch(bookUrl)) {
+              // 原项目: bookUrl.matches(bs.bookUrlPattern!!.toRegex())
+              if (JavaRegex.compile(pattern).hasMatch(bookUrl)) {
                 source = await _sources.findByKey(patternSource.bookSourceUrl);
                 if (source != null) break;
               }

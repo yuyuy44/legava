@@ -3,6 +3,8 @@
 /// 对应原项目: model/analyzeRule/AnalyzeByRegex.kt
 library;
 
+import 'package:legava/utils/java_regex.dart';
+
 /// 正则表达式解析器
 /// 
 /// 支持多级正则匹配和分组提取
@@ -22,7 +24,9 @@ class AnalyzeByRegex {
     var vIndex = index;
     
     // 编译当前规则的正则表达式
-    final regex = RegExp(patterns[vIndex]);
+    // 原项目是 `Pattern.compile(regs[vIndex])`，支持 Java 内联标志（(?i) 等），
+    // 直接用 RegExp 编译遇到就抛异常，必须走 JavaRegex
+    final regex = JavaRegex.compile(patterns[vIndex]);
     final match = regex.firstMatch(content);
     
     if (match == null) {
@@ -63,8 +67,8 @@ class AnalyzeByRegex {
   ]) {
     var vIndex = index;
     
-    // 编译当前规则的正则表达式
-    final regex = RegExp(patterns[vIndex]);
+    // 编译当前规则的正则表达式（同 getElement，需要 Java 内联标志支持）
+    final regex = JavaRegex.compile(patterns[vIndex]);
     final matches = regex.allMatches(content).toList();
     
     if (matches.isEmpty) {

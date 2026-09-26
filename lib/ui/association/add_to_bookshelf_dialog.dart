@@ -21,6 +21,7 @@ import '../../data/entities/book_source.dart';
 import '../../models/analyze_rule/analyze_url.dart';
 import '../../view_models/web_book.dart';
 import '../../utils/network_utils.dart';
+import '../../utils/java_regex.dart'; // JavaRegex（Java 内联标志兼容层）
 import '../book/info/book_info_activity.dart';
 
 /// 添加到书架对话框
@@ -127,7 +128,8 @@ class _AddToBookshelfDialogState extends ConsumerState<AddToBookshelfDialog> {
             final bs = await sourcePart.getBookSource();
             if (bs != null && bs.bookUrlPattern != null) {
               // 检查 URL 是否匹配正则
-              final pattern = RegExp(bs.bookUrlPattern!);
+              // 原项目: bookUrl.matches(bs.bookUrlPattern!!.toRegex())
+              final pattern = JavaRegex.compile(bs.bookUrlPattern!);
               if (pattern.hasMatch(bookUrl)) {
                 matchedBook = await _getBookInfo(bookUrl, bs);
                 if (matchedBook != null) {

@@ -1296,13 +1296,13 @@ extension _AnalyzeRuleTextUtilX on AnalyzeRule {
   ///
   /// 使用 getOrPutLimit 限制缓存大小为 16，避免内存泄漏
   /// 同时缓存编译失败的正则（null），避免重复尝试编译
+  ///
+  /// 原项目是 `Pattern.compile(...)`，支持 Java 内联标志（(?i) 等），
+  /// 直接用 RegExp 编译遇到就抛异常并被这里 catch 成 null（整条规则静默失效），
+  /// 所以走 JavaRegex
   RegExp? _compileRegexCache(String regexStr) {
     return _regexCache.getOrPutLimit(regexStr, 16, () {
-      try {
-        return RegExp(regexStr);
-      } catch (e) {
-        return null;
-      }
+      return JavaRegex.tryCompile(regexStr);
     });
   }
 

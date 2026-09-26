@@ -16,6 +16,7 @@ import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/helpers/http/cookie_store.dart';
 import 'package:legava/helpers/http/http_helper.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/utils/java_regex.dart'; // JavaRegex（Java 内联标志兼容层）
 import 'package:legava/utils/network_utils.dart';
 import 'package:legava/ui/association/on_line_import_activity.dart';
 import 'package:legava/helpers/webview_env.dart';
@@ -160,8 +161,9 @@ class _VisibleWebViewState extends State<VisibleWebView> {
       final patterns = blacklist.split(',').where((s) => s.trim().isNotEmpty);
       for (final pattern in patterns) {
         try {
+          // 原项目: url.matches(it.toRegex())
           if (url.startsWith(pattern.trim()) ||
-              RegExp(pattern.trim()).hasMatch(url)) {
+              JavaRegex.compile(pattern.trim()).hasMatch(url)) {
             return WebResourceResponse(
               contentType: 'text/plain',
               contentEncoding: 'utf-8',
@@ -179,8 +181,9 @@ class _VisibleWebViewState extends State<VisibleWebView> {
         final patterns = whitelist.split(',').where((s) => s.trim().isNotEmpty);
         for (final pattern in patterns) {
           try {
+            // 原项目: url.matches(it.toRegex())
             if (url.startsWith(pattern.trim()) ||
-                RegExp(pattern.trim()).hasMatch(url)) {
+                JavaRegex.compile(pattern.trim()).hasMatch(url)) {
               return null;
             }
           } catch (e) {

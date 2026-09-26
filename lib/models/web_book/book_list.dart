@@ -13,6 +13,7 @@ import '../analyze_rule/source_rule.dart';
 import '../../helpers/html_formatter.dart';
 import '../../utils/network_utils.dart';
 import '../../utils/string_utils.dart';
+import '../../utils/java_regex.dart'; // JavaRegex（Java 内联标志兼容层）
 import '../../utils/json_extensions.dart'; // JsonExtensions
 import '../../helpers/book/book_help.dart'; // BookHelp
 import 'book_info.dart'; // BookInfoParser
@@ -83,7 +84,8 @@ class BookListParser {
 
       // 检查是否为详情页（通过 bookUrlPattern 匹配）（对应原项目 Line 62-81）
       if (isSearch && source.bookUrlPattern != null && baseUrl != null) {
-        final pattern = RegExp(source.bookUrlPattern!);
+        // 原项目: baseUrl.matches(it.toRegex())
+        final pattern = JavaRegex.compile(source.bookUrlPattern!);
         if (pattern.hasMatch(baseUrl)) {
           Debug.log(sourceUrl: source.bookSourceUrl, msg: '≡链接为详情页');
           // 按详情页解析

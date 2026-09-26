@@ -1,0 +1,153 @@
+/// Java 正则兼容层
+///
+/// 对应原项目里所有「用外部数据编译正则」的地方：
+/// `Pattern.compile(rule)`、`rule.toPattern(Pattern.MULTILINE)`、`rule.toRegex()`。
+///
+/// ## 为什么要这一层
+///
+/// Java 的正则支持**内联标志**（inline flag）：
+/// `(?i)` 忽略大小写、`(?s)` 点匹配换行、`(?m)` 多行、`(?u)`/`(?U)` Unicode、
+/// `(?x)` 注释模式、`(?d)` Unix 行模式。
+///
+/// Dart 的 `RegExp` **只支持带 `:` 的作用域写法** `(?i:...)`、`(?-i:...)`，
+/// 遇到不带 `:` 的 `(?i)` 会直接抛 `FormatException: Invalid group`。
+/// 而 legava 这些地方几乎都是 `try { RegExp(x) } catch { null }`，
+/// 于是书源规则里写了 `(?i)` 就**整条规则静默失效**——不崩，但拿不到结果。
+///
+/// ## 这一层做什么
+///
+/// 1. 把**出现在开头**的全局标志串 `(?idmsuU)` / `(?-i)` / `(?i-s)` 翻译成
+///    `RegExp` 的 `caseSensitive` / `dotAll` / `multiLine` / `unicode` 参数；
+///    开头标志的作用域就是整个 pattern，与构造参数完全等价。
+/// 2. **出现在中间**的标志（Java 里作用域是"从此处到所在组结束"）Dart 无法表达，
+///    保持原样——即照旧编译失败，由调用方按非法正则处理，**不做"剥离后忽略"**
+///    这种会静默给错结果的事。
+/// 3. `(?x)` 注释模式、`(?d)` Unix 行模式在 Dart 里无对应能力，同样保持编译失败。
+///
+/// 带作用域的写法 `(?i:...)` / `(?im:...)` / `(?-i:...)` Dart **原生就支持**，
+/// 且语义与 Java 一致（已用 JDK 对拍确认），所以不需要本层处理。
+library;
+
+/// Java 正则兼容编译
+class JavaRegex {
+  JavaRegex._();
+
+  /// 开头的全局内联标志串，如 `(?i)` / `(?-i)` / `(?im)` / `(?i-s)` / `(?U)`
+  ///
+  /// Java 语法是 `(?[on]-[off])`，`on` 与 `off` 都可省略（但不能都省略）。
+  static final RegExp _leadingFlags = RegExp(r'\(\?([idmsuxU]*)(?:-([idmsuxU]*))?\)');
+
+  /// Dart 无法表达的标志：`x` 注释模式、`d` Unix 行模式
+  static final RegExp _unsupportedFlags = RegExp('[xd]');
+
+  /// 按 Java `Pattern.compile(source, flags)` 的语义编译；非法正则抛异常
+  ///
+  /// [caseSensitive] / [dotAll] / [multiLine] / [unicode] 是**初始**标志状态，
+  /// 对应原项目 `Pattern.compile(regex, Pattern.MULTILINE)` 这类第二个参数；
+  /// pattern 里的内联标志会在此基础之上再开关。
+  static RegExp compile(
+    String source, {
+    bool caseSensitive = true,
+    bool dotAll = false,
+    bool multiLine = false,
+    bool unicode = false,
+  }) {
+    var src = source;
+    var sensitive = caseSensitive;
+    var dotMatchesNewline = dotAll;
+    var multiline = multiLine;
+    var unicodeMode = unicode;
+
+    while (true) {
+      final m = _leadingFlags.matchAsPrefix(src);
+      if (m == null) break;
+      final on = m.group(1) ?? '';
+      final off = m.group(2) ?? '';
+      // `(?)`、`(?-)` 这种空标志串不是合法的内联标志，交给 RegExp 去报错
+      if (on.isEmpty && off.isEmpty) break;
+      // 遇到无法表达的标志：不做"剥离后忽略"（那会静默给错结果），
+      // 原样编译，让调用方按非法正则处理（与改动前的行为一致）
+      if (on.contains(_unsupportedFlags) || off.contains(_unsupportedFlags)) {
+        return _build(
+          source,
+          caseSensitive: caseSensitive,
+          dotAll: dotAll,
+          multiLine: multiLine,
+          unicode: unicode,
+        );
+      }
+      if (on.contains('i')) sensitive = false;
+      if (off.contains('i')) sensitive = true;
+      if (on.contains('s')) dotMatchesNewline = true;
+      if (off.contains('s')) dotMatchesNewline = false;
+      if (on.contains('m')) multiline = true;
+      if (off.contains('m')) multiline = false;
+      if (on.contains('u') || on.contains('U')) unicodeMode = true;
+      if (off.contains('u') || off.contains('U')) unicodeMode = false;
+      src = src.substring(m.end);
+    }
+
+    return _build(
+      src,
+      caseSensitive: sensitive,
+      dotAll: dotMatchesNewline,
+      multiLine: multiline,
+      unicode: unicodeMode,
+    );
+  }
+
+  /// 同 [compile]，但非法正则返回 null 而不是抛异常
+  ///
+  /// 对应原项目里 `try { ... } catch (e: PatternSyntaxException) { null }` 的写法。
+  static RegExp? tryCompile(
+    String source, {
+    bool caseSensitive = true,
+    bool dotAll = false,
+    bool multiLine = false,
+    bool unicode = false,
+  }) {
+    try {
+      return compile(
+        source,
+        caseSensitive: caseSensitive,
+        dotAll: dotAll,
+        multiLine: multiLine,
+        unicode: unicode,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static RegExp _build(
+    String src, {
+    required bool caseSensitive,
+    required bool dotAll,
+    required bool multiLine,
+    required bool unicode,
+  }) {
+    // Java 一直支持 `\p{...}` / `\P{...}`，但 Dart 只有 unicode 模式才认，
+    // 不认的时候会被当字面量 `p{P}`（静默给错结果）。
+    // 另一方面 unicode 模式会拒绝 `}` `]` 这类字面量和 `\a` `\` 等转义，
+    // 所以只在**确实用到** `\p{}` 时才启用，且失败就退回——保证不比改之前差。
+    if (unicode || src.contains(r'\p{') || src.contains(r'\P{')) {
+      try {
+        return RegExp(
+          src,
+          caseSensitive: caseSensitive,
+          dotAll: dotAll,
+          multiLine: multiLine,
+          unicode: true,
+        );
+      } catch (_) {
+        // 退回非 unicode 模式：与改动前的行为一致
+      }
+    }
+    return RegExp(
+      src,
+      caseSensitive: caseSensitive,
+      dotAll: dotAll,
+      multiLine: multiLine,
+    );
+  }
+}

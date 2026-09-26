@@ -13,6 +13,7 @@ import 'package:legava/data/repository/book_repository.dart';
 import 'package:legava/data/repository/book_source_repository.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_source.dart'; // BookSource
+import 'package:legava/utils/java_regex.dart'; // JavaRegex（Java 内联标志兼容层）
 import 'package:legava/utils/string_extensions.dart'; // cnCompare
 import 'package:legava/utils/json_extensions.dart'; // JsonExtensions.decodeInIsolate
 // BookSourcePart
@@ -435,7 +436,8 @@ class BookshelfViewModel extends _$BookshelfViewModel {
           if (pattern == null || pattern.isEmpty) continue;
           try {
             // 检查 bookUrlPattern 是否匹配（对应原项目 Line 58）
-            if (RegExp(pattern).hasMatch(bookUrl)) {
+            // 原项目: bookUrl.matches(bs.bookUrlPattern!!.toRegex())
+            if (JavaRegex.compile(pattern).hasMatch(bookUrl)) {
               source = await _sources.findByKey(patternSource.bookSourceUrl);
               if (source != null) break;
             }

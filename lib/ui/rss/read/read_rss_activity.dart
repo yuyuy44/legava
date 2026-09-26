@@ -26,6 +26,7 @@ import 'package:legava/ui/rss/favorites/rss_favorites_dialog.dart';
 import 'package:legava/ui/rss/read/read_rss_view_model.dart';
 import 'package:legava/ui/rss/read/visible_web_view.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/java_regex.dart'; // JavaRegex（Java 内联标志兼容层）
 import 'package:legava/utils/network_utils.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -673,8 +674,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       final patterns = blacklist.split(',').where((s) => s.trim().isNotEmpty);
       for (final pattern in patterns) {
         try {
+          // 原项目: url.startsWith(it) || url.matches(it.toRegex())
           if (url.startsWith(pattern.trim()) ||
-              RegExp(pattern.trim()).hasMatch(url)) {
+              JavaRegex.compile(pattern.trim()).hasMatch(url)) {
             // 返回空响应（对应原项目 createEmptyResource Line 470-476）
             return WebResourceResponse(
               contentType: 'text/plain',
@@ -693,8 +695,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         final patterns = whitelist.split(',').where((s) => s.trim().isNotEmpty);
         for (final pattern in patterns) {
           try {
+            // 原项目: url.startsWith(it) || url.matches(it.toRegex())
             if (url.startsWith(pattern.trim()) ||
-                RegExp(pattern.trim()).hasMatch(url)) {
+                JavaRegex.compile(pattern.trim()).hasMatch(url)) {
               // 在白名单中，允许通过
               return null;
             }

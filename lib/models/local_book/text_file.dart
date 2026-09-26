@@ -19,6 +19,7 @@ import 'package:legava/utils/app_i18n.dart'; // AppI18n
 
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
+import '../../utils/java_regex.dart';
 import '../../utils/md5_utils.dart';
 import '../../utils/string_utils.dart';
 import 'base_local_book_parse.dart';
@@ -150,11 +151,8 @@ class TextFile implements BaseLocalBookParse {
     // 按规则解析目录
     RegExp? pattern;
     if (_book.tocUrl.isNotEmpty) {
-      try {
-        pattern = RegExp(_book.tocUrl, multiLine: true);
-      } catch (e) {
-        pattern = null;
-      }
+      // 原项目: book.tocUrl.toPattern(Pattern.MULTILINE)
+      pattern = JavaRegex.tryCompile(_book.tocUrl, multiLine: true);
     }
     final result = await _analyze(pattern);
     final toc = result.$1;
@@ -626,10 +624,10 @@ class TextFile implements BaseLocalBookParse {
     RegExp? tocPattern;
 
     for (final tocRule in reversedRules) {
-      RegExp? pattern;
-      try {
-        pattern = RegExp(tocRule.rule, multiLine: true);
-      } catch (e) {
+      // 原项目: tocRule.rule.toPattern(Pattern.MULTILINE)
+      final pattern = JavaRegex.tryCompile(tocRule.rule, multiLine: true);
+      if (pattern == null) {
+        // 对应原项目 catch (e: PatternSyntaxException) { continue }
         continue;
       }
 

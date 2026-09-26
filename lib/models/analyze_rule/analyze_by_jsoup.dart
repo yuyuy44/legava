@@ -7,6 +7,7 @@ library;
 import 'package:html/dom.dart' as html;
 import 'package:html/parser.dart' as parser;
 import 'package:xml/xml.dart' as xml;
+import '../../utils/java_regex.dart';
 import './rule_analyzer.dart';
 
 /// CSS选择器解析结果
@@ -338,11 +339,7 @@ class AnalyzeByJSoup {
 
   /// 尝试构造正则，非法时返回 null（避免规则里的非法正则导致整条规则失败）
   static RegExp? _tryRegExp(String pattern) {
-    try {
-      return RegExp(pattern);
-    } catch (e) {
-      return null;
-    }
+    return JavaRegex.tryCompile(pattern);
   }
 
   /// 元素直属文本（不含子元素文本）
