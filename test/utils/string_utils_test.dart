@@ -100,7 +100,9 @@ void main() {
       });
 
       test('formats large count with 万', () {
-        expect(StringUtils.wordCountFormat(150000), '15.0万字');
+        // 原项目是 DecimalFormat("#.#")：不输出多余的 .0
+        expect(StringUtils.wordCountFormat(150000), '15万字');
+        expect(StringUtils.wordCountFormat(123456), '12.3万字');
       });
 
       test('zero returns empty', () {
@@ -117,7 +119,22 @@ void main() {
       });
 
       test('10001 uses 万', () {
-        expect(StringUtils.wordCountFormat(10001), '1.0万字');
+        expect(StringUtils.wordCountFormat(10001), '1万字');
+      });
+
+      test('平局按 HALF_EVEN 取舍（对齐 Java DecimalFormat）', () {
+        // 1.25 / 2.25 的 double 是精确值，构成真正的平局 -> 取偶数
+        expect(StringUtils.wordCountFormat(12500), '1.2万字');
+        expect(StringUtils.wordCountFormat(22500), '2.2万字');
+        // 1.05 / 1.45 的 double 精确值略偏离中点，不构成平局 -> 按最近值
+        expect(StringUtils.wordCountFormat(10500), '1.1万字');
+        expect(StringUtils.wordCountFormat(14500), '1.4万字');
+      });
+
+      test('大字数按单精度运算（对齐原项目 words * 1.0f）', () {
+        // 39850499 转单精度后为 39850500，/10000 = 3985.05（精确值略大于中点）
+        expect(StringUtils.wordCountFormat(39850499), '3985.1万字');
+        expect(StringUtils.wordCountFormat(123456789), '12345.7万字');
       });
     });
 

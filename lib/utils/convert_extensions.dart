@@ -116,21 +116,42 @@ class ConvertUtils {
 
   /// 格式化数字为 #,##0.## 格式
   static String _formatNumber(double value) {
-    if (value == value.roundToDouble()) {
-      // 整数值
-      return _formatInteger(value.round());
-    }
-    // 保留最多两位小数
-    final str = value.toStringAsFixed(2);
-    // 移除末尾多余的零
-    final trimmed = str.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
-    return _addThousandSeparator(trimmed);
+    return _addThousandSeparator(formatFraction(value, 2));
   }
 
-  /// 为整数添加千位分隔符
-  static String _formatInteger(int value) {
-    final str = value.toString();
-    return _addThousandSeparator(str);
+  /// Java `DecimalFormat` 的小数位格式化语义
+  ///
+  /// 原项目多处用 DecimalFormat（字数用 `"#.#"`，文件大小用 `"#,##0.##"`），
+  /// 与 Dart 的 `toStringAsFixed` 有两点不同，之前只写 toStringAsFixed 会静默给错结果：
+  ///
+  /// 1. 按 double 的**精确二进制值**取舍，平局用 **HALF_EVEN**：
+  ///    1.125 -> "1.12"（toStringAsFixed 给 "1.13"）；
+  ///    而 1.05、1.115 这类值的 double 精确值略偏离开中点，不构成平局，
+  ///    按最近值取舍即可（HALF_EVEN 不参与）。
+  /// 2. 末尾多余的 0 不输出：2.0 -> "2"，不是 "2.0"。
+  ///
+  /// [maxFractionDigits] 最多保留的小数位数（对应 pattern 里 `#` 的个数）
+  ///
+  /// 平局的判定：平局必然是 `k / 2^(n+1)` 的形式，所以 `value * 2^(n+1)` 必须是
+  /// **奇数整数**（乘 2 的幂在二进制浮点里精确无误差）。1 位小数的平局只有
+  /// x.25 / x.75，2 位小数的平局只有 x.125 / x.375 等。
+  static String formatFraction(double value, int maxFractionDigits) {
+    final tieScale = pow(2, maxFractionDigits + 1).toDouble();
+    final tieCheck = value * tieScale;
+    final String fixed;
+    if (tieCheck == tieCheck.roundToDouble() && tieCheck.abs() % 2 == 1) {
+      // 恰好落在两个可表示值的正中间 -> DecimalFormat 默认 HALF_EVEN
+      final scale = pow(10, maxFractionDigits).toDouble();
+      final floor = (value * scale).floor();
+      final rounded = floor.isEven ? floor : floor + 1;
+      fixed = (rounded / scale).toStringAsFixed(maxFractionDigits);
+    } else {
+      fixed = value.toStringAsFixed(maxFractionDigits);
+    }
+    // 去掉末尾多余的 0 与随之空掉的小数点
+    return fixed.contains('.')
+        ? fixed.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '')
+        : fixed;
   }
 
   /// 添加千位分隔符

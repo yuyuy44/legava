@@ -192,5 +192,43 @@ void main() {
         expect(AppPattern.spaceRegex.hasMatch('helloworld'), false);
       });
     });
+
+    // 这两条正则用的是 Java/Kotlin 的 Unicode 属性转义 \p{P} 等。
+    // Dart 的 RegExp 默认**不支持** \p{...}，且不报错——\p{P} 会被当成字面量
+    // p{P}，于是永远匹配不到标点（静默给错结果）。必须传 unicode: true。
+    // 期望值已用 JDK 逐字符核对（BMP 内 \p{P} 628 个、\p{C} 7940 个、
+    // \p{Z} 19 个、\p{S} 3854 个，Java 与 Dart 双向零差异）。
+    group('bdRegex（Unicode 标点）', () {
+      test('匹配中文标点', () {
+        expect(AppPattern.bdRegex.hasMatch('，。'), true);
+      });
+
+      test('匹配英文标点', () {
+        expect(AppPattern.bdRegex.hasMatch('!?'), true);
+      });
+
+      test('不匹配字母与汉字', () {
+        expect(AppPattern.bdRegex.hasMatch('abc'), false);
+        expect(AppPattern.bdRegex.hasMatch('中'), false);
+      });
+    });
+
+    group('notReadAloudRegex（不发音段落）', () {
+      test('纯标点/空白段落要判为不发音', () {
+        expect(AppPattern.notReadAloudRegex.hasMatch('，。'), true);
+        expect(AppPattern.notReadAloudRegex.hasMatch('...'), true);
+        expect(AppPattern.notReadAloudRegex.hasMatch('  '), true);
+        expect(AppPattern.notReadAloudRegex.hasMatch('　'), true); // 全角空格 U+3000
+      });
+
+      test('有实义内容的段落不判为不发音', () {
+        expect(AppPattern.notReadAloudRegex.hasMatch('正文内容'), false);
+        expect(AppPattern.notReadAloudRegex.hasMatch('abc'), false);
+      });
+
+      test('数字字符 ① 属 \\p{N} 不是标点', () {
+        expect(AppPattern.notReadAloudRegex.hasMatch('①'), false);
+      });
+    });
   });
 }

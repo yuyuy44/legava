@@ -38,14 +38,25 @@ class AppPattern {
   static final RegExp debugMessageSymbolRegex = RegExp(r'[⇒◇┌└≡]');
 
   // 所有标点符号
-  static final RegExp bdRegex = RegExp(r'(\p{P})+');
+  //
+  // 原项目是 Java/Kotlin 的 `\p{P}`（Unicode 标点类别）。Dart 的 RegExp 默认
+  // **不支持** `\p{...}`，且不会报错——`\p{P}` 会被当成字面量 `p{P}`，
+  // 于是这个正则永远匹配不到标点符号（静默给错结果）。
+  // 必须显式传 `unicode: true` 才能启用 Unicode 属性转义。
+  static final RegExp bdRegex = RegExp(r'(\p{P})+', unicode: true);
 
   // 换行符
   static final RegExp rnRegex = RegExp(r'[\r\n]');
 
   // 不发音段落判断
+  //
+  // 同样是 `\p{...}` 属性转义，必须 `unicode: true`。
+  // 少了这个开关时，朗读服务的两处逻辑都会失效：
+  // ① `replaceAll(notReadAloudRegex, '')` 删不掉纯标点段落；
+  // ② `contains(notReadAloudRegex)` 恒为 false，跳过纯标点段落的循环不生效。
   static final RegExp notReadAloudRegex = RegExp(
     r'^(\s|\p{C}|\p{P}|\p{Z}|\p{S})+$',
+    unicode: true,
   );
 
   // XML Content-Type 匹配

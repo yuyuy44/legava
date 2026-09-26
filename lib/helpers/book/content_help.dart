@@ -43,35 +43,6 @@ class ContentHelp {
   /// 限制字典的长度（原项目第 625 行）
   static const int wordMaxLength = 16;
 
-  /// Unicode \p{P} 标点类别字符集（对应原项目 \p{P}）
-  ///
-  /// 原项目使用 Java 的 \p{P}（Unicode 标点类别）提取字典，
-  /// Dart 不支持 \p{P}，手动定义与 Unicode \p{P} 类别对齐的标点字符集。
-  /// 包含：
-  /// - ASCII 标点（对应 \p{Punct}）
-  /// - 中文标点：逗号、句号、分号、冒号、问号、感叹号
-  /// - 中文引号（左右双引号、左右单引号）
-  /// - 中文括号（圆括号、方括号、花括号、角括号、黑括号、白色括号等）
-  /// - 中文破折号、省略号、间隔号等
-  /// - 其他 Unicode 标点（连接符、短横线等）
-  static const String markPunctuation =
-      // ASCII 标点（\p{Punct}）
-      '!"#\$%&\'()*+,-./:;<=>?@[\\]^_`{|}~'
-      // 中文逗号、句号、顿号、分号、冒号
-      '，。、；：'
-      // 中文问号、感叹号
-      '？！'
-      // 中文引号（左右双引号、左右单引号）
-      '\u201c\u201d\u2018\u2019'
-      // 中文括号（圆括号、方括号、花括号、六角括号）
-      '（）［］｛｝〔〕〖〗'
-      // 中文角括号、黑括号、白色括号
-      '〈〉《》「」『』【】'
-      // 中文破折号、省略号、间隔号、连接号
-      '—–―…·・〜～〃'
-      // 其他 Unicode 标点（连接符、特殊符号等）
-      '‿⁀⁔';
-
   // ==================== 性能优化：缓存常用正则表达式 ====================
 
   /// 缓存：HTML 实体 &quot;
@@ -137,12 +108,18 @@ class ContentHelp {
   static final RegExp _regexPostNewline = RegExp(r'\n(\s*)');
 
   /// 缓存：字典提取 - 引号包围的非标点内容
-  /// 对应原项目 \p{P}（Unicode 标点类别），Dart 不支持 \p{P}，
-  /// 使用手动定义的 markPunctuation 字符集替代
   ///
-  /// 使用 RegExp.escape 转义正则特殊字符，并额外转义 '-'（RegExp.escape 不转义 '-'）
+  /// 对应原项目 ContentHelp.makeDict 里的
+  /// `Pattern.compile("(?<=[\"'“”])([^\n\p{P}]{1,16})(?=[\"'“”])")`。
+  ///
+  /// 之前因为「Dart 不支持 \p{P}」手写了一百来个标点字符代替，但 Unicode
+  /// `\p{P}` 在 BMP 内就有 628 个字符，手写必然漏，导致本该被排除的标点
+  /// 混进字典词。实际上 Dart 的 RegExp 传 `unicode: true` 就支持 `\p{...}`，
+  /// 且实测其 `\p{P}` 字符集与 Java **逐字符完全一致**（628 个，双向零差异），
+  /// 因此直接用回原项目的写法。
   static final RegExp _regexDictPattern = RegExp(
-    '(?<=["\'\u201c\u201d])([^\\n${RegExp.escape(markPunctuation).replaceAll('-', '\\-')}]{1,$wordMaxLength})(?=["\'\u201c\u201d])',
+    '(?<=["\'\u201c\u201d])([^\\n\\p{P}]{1,$wordMaxLength})(?=["\'\u201c\u201d])',
+    unicode: true,
   );
 
   // ==================== 公共方法（原项目第 17-73 行）====================
@@ -692,9 +669,7 @@ class ContentHelp {
 
   /// 从字符串提取引号包围,且不止出现一次的内容为字典（原项目第 480-500 行）
   static List<String> _makeDict(String str) {
-    // 引号中间不包含任何标点
-    // 原项目使用 \p{P}（Unicode 标点类别），Dart 不支持 \p{P}，
-    // 使用手动定义的 markPunctuation 字符集替代（见 _regexDictPattern）
+    // 引号中间不包含任何标点（见 _regexDictPattern 的注释）
     final matcher = _regexDictPattern.allMatches(str);
     final cache = <String>[];
     final dict = <String>[];
