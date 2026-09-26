@@ -31,7 +31,9 @@ import '../../helpers/http/backstage_webview_helper.dart'; // BackstageWebView �
 import '../../helpers/cache_manager.dart';
 import '../../helpers/concurrent_rate_limiter.dart'; // 并发限流器
 import '../../helpers/config/app_config.dart'; // AppConfig（对应原项目 AppConfig.userAgent）
+import '../../utils/encoder_utils.dart';
 import '../../utils/network_utils.dart';
+import '../../utils/url_encoder.dart';
 import '../../constants/app_const.dart'; // AppConst.uaName（对应原项目 AppConst.UA_NAME）
 import '../shared_js_scope.dart';
 import '../../data/entities/book.dart';
@@ -82,9 +84,6 @@ class AnalyzeUrl {
   static final RegExp _pagePattern = RegExp(
     r'<(\d+(?:,\d+)*)>|\{\{(\d+(?:,\d+)*)\}\}',
   );
-
-  /// 中文字符检测
-  static final RegExp _chineseCharRegex = RegExp(r'[\u4e00-\u9fff]');
 
   /// XML Content-Type 检测（application/xml 或 text/xml）
   static final RegExp _xmlContentTypeRegex = RegExp(
@@ -583,30 +582,22 @@ class AnalyzeUrl {
         : charset;
 
     if (isQuery && actualCharset != 'escape') {
-      // 检查是否已经编码
-      if (_isEncodedQuery(params)) {
+      // 对应原项目: if (NetworkUtils.encodedQuery(params)) return params
+      //
+      // 原项目是按字符集逐字符判断（见 NetworkUtils.encodedQuery），
+      // 这里不能再用「不含空格且不含中文就算已编码」的近似写法：
+      // 那样 `q=a"b`、`a#b` 这类串会被误判为已编码而原样发出。
+      if (NetworkUtils.encodedQuery(params)) {
         return params;
       }
 
-      // URL 编码：分别编码 key 和 value
-      final pairs = params.split('&');
-      final encodedPairs = <String>[];
-
-      for (final pair in pairs) {
-        final eqIndex = pair.indexOf('=');
-        if (eqIndex != -1) {
-          final key = pair.substring(0, eqIndex);
-          final value = pair.substring(eqIndex + 1);
-          encodedPairs.add(
-            '${Uri.encodeComponent(key)}=${Uri.encodeComponent(value)}',
-          );
-        } else {
-          // 没有 value 的参数
-          encodedPairs.add(Uri.encodeComponent(pair));
-        }
-      }
-
-      return encodedPairs.join('&');
+      // 对应原项目: return queryEncoder.encode(params, charset)
+      // （AnalyzeUrl.kt:298）
+      //
+      // queryEncoder = RFC3986.UNRESERVED.orNew(PercentCodec.of(...))
+      // 是 hutool 的 PercentCodec，安全字符集远大于 Uri.encodeComponent，
+      // 例如 `!$%&()*+,/:;=?@` 都保留不编码。
+      return UrlEncoder.queryEncode(params, actualCharset);
     }
 
     // 表单编码
@@ -649,48 +640,20 @@ class AnalyzeUrl {
     return sb.toString();
   }
 
-  /// 编码单个值
+  /// 编码单个值（对应原项目 StringBuilder.appendEncoded，AnalyzeUrl.kt:331）
   String _appendEncoded(String value, bool checkEncoded, String charset) {
-    if (checkEncoded && _isEncodedForm(value)) {
+    if (checkEncoded && NetworkUtils.encodedForm(value)) {
       return value;
     } else if (charset == 'escape') {
-      return _escape(value);
+      // 对应原项目: EncoderUtils.escape(value)
+      return EncoderUtils.escape(value);
     } else {
-      return Uri.encodeComponent(value);
+      // 对应原项目: URLEncoder.encode(value, charset)
+      //
+      // 注意必须带 charset：书源声明 GBK 时这里要编出 GBK 字节，
+      // 之前用 Uri.encodeComponent 恒为 UTF-8，GBK 书源的搜索/表单会发错字节。
+      return UrlEncoder.javaUrlEncode(value, charset);
     }
-  }
-
-  /// 检查是否已编码（Query）
-  bool _isEncodedQuery(String value) {
-    // 简单检查：不包含未编码的特殊字符
-    if (value.contains(' ') || value.contains('<') || value.contains('>')) {
-      return false;
-    }
-
-    // 检查是否包含中文字符（需要编码）
-    if (_chineseCharRegex.hasMatch(value)) {
-      return false; // 包含中文，未编码
-    }
-
-    return true;
-  }
-
-  /// 检查是否已编码（Form）
-  bool _isEncodedForm(String value) {
-    return _isEncodedQuery(value);
-  }
-
-  /// Escape 编码
-  String _escape(String value) {
-    final sb = StringBuffer();
-    for (final codeUnit in value.codeUnits) {
-      if (codeUnit < 128) {
-        sb.writeCharCode(codeUnit);
-      } else {
-        sb.write('%u${codeUnit.toRadixString(16).padLeft(4, '0')}');
-      }
-    }
-    return sb.toString();
   }
 
   /// 执行 JS
@@ -779,7 +742,7 @@ class AnalyzeUrl {
           md5: function(str) { return md5(str); },
           sha256: function(str) { return sha256(str); },
           sha1: function(str) { return sha1(str); },
-          encodeURI: function(str) { return encodeURI(str); },
+          encodeURI: function(str, enc) { return javaEncodeURI(str, enc); },
           decodeURI: function(str) { return decodeURI(str); },
           escape: function(str) { return escape(str); },
           htmlEncode: function(str) { return htmlEncode(str); },

@@ -15,6 +15,7 @@ import 'js_intl.dart'; // JsIntl（完整 ICU 数据）
 import 'crypto/asymmetric_crypto.dart'; // AsymmetricCrypto（RSA）
 import 'crypto/sign.dart'; // Sign
 import '../models/analyze_rule/query_ttf.dart';
+import '../utils/url_encoder.dart';
 import './js_extensions.dart';
 
 /// JsExtensions 的包装类，用于实例化
@@ -752,7 +753,31 @@ class JsBridge {
     _register('sha1', (args) => jsExt.sha1(_getString(args)));
 
     // URL
-    _register('encodeURI', (args) => jsExt.encodeURI(_getString(args)));
+    //
+    // 原项目里 `encodeURI` 是两个不同的东西，不能混为一谈：
+    //
+    // 1. 书源 JS **裸写** `encodeURI(x)` -> Rhino 的 ECMAScript 标准全局函数。
+    //    因为 `RhinoScriptEngine.getRuntimeScope` 执行了
+    //    `bindings.prototype = cx.initStandardObjects()`，标准全局函数可用，
+    //    而 bindings 里只有 `java`/`result`/`baseUrl` 等，没有 encodeURI。
+    //    legava 的注册方式是 `var encodeURI = function(){}`，会**覆盖**引擎原生
+    //    函数，所以这里必须自己实现 ECMAScript 语义，不能沿用
+    //    Uri.encodeComponent（后者会把 `/` `:` `?` `&` `=` `#` 全编码掉）。
+    _register('encodeURI', (args) => UrlEncoder.jsEncodeUri(_getString(args)));
+
+    // 2. `java.encodeURI(x[, enc])` -> JsExtensions（java.net.URLEncoder 语义）。
+    //    原项目 JsExtensions.kt:527/535 有单参和 (str, enc) 两个重载，
+    //    Dart 不支持重载，故另起注册名 javaEncodeURI。
+    _register('javaEncodeURI', (args) {
+      final list = _asArgsList(args);
+      if (list.length >= 2) {
+        return jsExt.encodeURIWithCharset(
+          list[0]?.toString() ?? '',
+          list[1]?.toString() ?? 'UTF-8',
+        );
+      }
+      return jsExt.encodeURI(_getString(args));
+    });
     _register('decodeURI', (args) => jsExt.decodeURI(_getString(args)));
 
     // escape
@@ -1157,6 +1182,21 @@ class JsBridge {
       return value['message'].toString();
     }
     return value.toString();
+  }
+
+  /// 把 JS 侧传入的参数规整成 List（兼容「已解析的 List」与「原始 JSON 串」两种形态）
+  List<dynamic> _asArgsList(dynamic value) {
+    if (value is List) return value;
+    if (value is String) {
+      try {
+        final decoded = _jsonDecode(value);
+        if (decoded is List) return decoded;
+      } catch (_) {
+        // 不是 JSON，退化为单参数
+      }
+      return [value];
+    }
+    return [value];
   }
 
   int _getInt(dynamic value) {

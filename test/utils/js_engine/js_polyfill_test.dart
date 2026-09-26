@@ -26,7 +26,7 @@ void main() {
   });
 
   /// 把 ICU 的特殊空格（U+202F / U+00A0）统一为普通空格
-  String _norm(String s) => s.replaceAll('\u202f', ' ').replaceAll('\u00a0', ' ');
+  String norm(String s) => s.replaceAll('\u202f', ' ').replaceAll('\u00a0', ' ');
 
   String eval(String js) {
     final m = JsEngineManager.createSync();
@@ -91,7 +91,7 @@ void main() {
     );
     // ICU 在「3:05」与「PM」之间用的是窄不换行空格（U+202F），
     // 与标准 Intl 一致，比较前统一为普通空格
-    expect(_norm(out.trim()), '3:05 PM');
+    expect(norm(out.trim()), '3:05 PM');
   });
 
   test('Intl.DateTimeFormat 支持 24 小时制', () {
@@ -99,7 +99,7 @@ void main() {
       'new Intl.DateTimeFormat("en-US", {hour:"2-digit", minute:"2-digit", hour12:false})'
       '.format(new Date(2026, 8, 25, 15, 5))',
     );
-    expect(_norm(out.trim()), '15:05');
+    expect(norm(out.trim()), '15:05');
   });
 
   test('Intl.DateTimeFormat 日期加时间组合', () {
@@ -108,14 +108,14 @@ void main() {
       '{year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", hour12:false})'
       '.format(new Date(2026, 8, 25, 15, 5))',
     );
-    expect(_norm(out.trim()), '09/25/2026 15:05');
+    expect(norm(out.trim()), '09/25/2026 15:05');
   });
 
   test('Intl.NumberFormat 支持货币', () {
     final out = eval(
       'new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"}).format(1234.5)',
     );
-    expect(_norm(out.trim()), '\$1,234.50');
+    expect(norm(out.trim()), '\$1,234.50');
   });
 
   test('Intl.NumberFormat 支持百分比', () {
@@ -123,7 +123,7 @@ void main() {
       'new Intl.NumberFormat("en-US", {style:"percent"}).format(0.1234)',
     );
     // 标准 Intl 的 percent 默认 maximumFractionDigits 为 0
-    expect(_norm(out.trim()), '12%');
+    expect(norm(out.trim()), '12%');
   });
 
   test('Intl.Collator 可比较字符串', () {
@@ -159,7 +159,7 @@ void main() {
       '.format(new Date(2026, 8, 25))',
     );
     // 与标准 Intl 的 zh-CN 输出一致（真实 ICU，非手写本地化表）
-    expect(_norm(out.trim()), '2026年9月25日');
+    expect(norm(out.trim()), '2026年9月25日');
   });
 
   test('Intl.NumberFormat 可格式化数字', () {

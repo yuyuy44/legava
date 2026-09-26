@@ -494,7 +494,7 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
         md5: function(str) { return md5(str); },
         sha256: function(str) { return sha256(str); },
         sha1: function(str) { return sha1(str); },
-        encodeURI: function(str) { return encodeURI(str); },
+        encodeURI: function(str, enc) { return javaEncodeURI(str, enc); },
         decodeURI: function(str) { return decodeURI(str); },
         escape: function(str) { return escape(str); },
         htmlEncode: function(str) { return htmlEncode(str); },

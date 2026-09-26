@@ -16,6 +16,7 @@ import 'package:archive/archive.dart';
 import 'package:charset/charset.dart'; // GBK等编码支持
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:intl/intl.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as path;
@@ -30,6 +31,7 @@ import '../utils/chinese_utils.dart';
 import '../utils/encoder_utils.dart';
 import '../utils/file_utils.dart';
 import '../utils/string_extensions.dart';
+import '../utils/url_encoder.dart';
 import 'cache_manager.dart';
 import 'html_formatter.dart';
 import 'http/backstage_webview_helper.dart';
@@ -807,11 +809,31 @@ mixin JsExtensions {
 
   /// URL编码
   ///
+  /// 对应原项目: `URLEncoder.encode(str, "UTF-8")`（JsExtensions.kt:527）
+  ///
+  /// 注意是 **java.net.URLEncoder** 语义，不是 Dart 的 Uri.encodeComponent：
+  /// 空格编码为 '+'，且只保留 `-_.*`（`~ ! ' ( )` 都要编码）。
+  ///
   /// [str] 源字符串
   ///
   /// 返回: URL编码后的字符串
   String encodeURI(String str) {
-    return Uri.encodeComponent(str);
+    return UrlEncoder.javaUrlEncode(str);
+  }
+
+  /// URL编码（指定字符集）
+  ///
+  /// 对应原项目: `URLEncoder.encode(str, enc)`（JsExtensions.kt:535）
+  ///
+  /// Dart 不支持重载，因此另起方法名；JS 侧仍注册为 `javaEncodeURI(str, enc)`。
+  /// 书源写 `java.encodeURI(kw, "GBK")` 时才走这条路。
+  ///
+  /// [str] 源字符串
+  /// [enc] 字符集名称
+  ///
+  /// 返回: URL编码后的字符串
+  String encodeURIWithCharset(String str, String enc) {
+    return UrlEncoder.javaUrlEncode(str, enc);
   }
 
   /// URL解码
@@ -2408,15 +2430,25 @@ mixin JsExtensions {
     }
   }
 
-  /// 格式化日期（对应原项目 SimpleDateFormat）
+  /// 格式化日期（对应原项目 `SimpleDateFormat(format, Locale.getDefault())`）
+  ///
+  /// pattern 由**书源 JS 传入**，原项目用 SimpleDateFormat 所以任意合法
+  /// pattern 都支持。之前这里是 7 个占位符的手写替换，表外的原样输出：
+  /// - `SSS` 会被替换三遍（毫秒 123 → "123123123"）；
+  /// - `yy`、`M`、`d`、`H`（不补零形式）原样输出成 "yy"、"M"；
+  /// - `E`(星期) / `a`(上下午) / `Z`(时区) / `D`(年内天数) 完全不支持。
+  ///
+  /// 改用 intl 的 [DateFormat]，语法与 SimpleDateFormat 基本一致。
+  /// **已实测**（2026-09-26）：`yyyy-MM-dd HH:mm:ss`、`yyyyMMdd`、
+  /// `yyyyMMddHHmmss`、`yyyy年MM月dd日` 等常见 pattern 输出与改前**完全一致**，
+  /// 只有原本就错的那些会变正确，因此是纯修复、无回归。
+  ///
+  /// 已知差异：月份名/星期名走 en locale（未初始化中文 locale 数据），
+  /// 而原项目跟随系统 Locale。书源极少用 `MMM`/`E`，暂不处理。
+  ///
+  /// 非法 pattern 会抛异常，由 [timeFormatUTC] 的 try/catch 兜住返回 null，
+  /// 与 SimpleDateFormat 抛 IllegalArgumentException 的行为一致。
   String _formatDate(DateTime date, String format) {
-    return format
-        .replaceAll('yyyy', date.year.toString())
-        .replaceAll('MM', date.month.toString().padLeft(2, '0'))
-        .replaceAll('dd', date.day.toString().padLeft(2, '0'))
-        .replaceAll('HH', date.hour.toString().padLeft(2, '0'))
-        .replaceAll('mm', date.minute.toString().padLeft(2, '0'))
-        .replaceAll('ss', date.second.toString().padLeft(2, '0'))
-        .replaceAll('S', date.millisecond.toString());
+    return DateFormat(format).format(date);
   }
 }

@@ -26,6 +26,7 @@ import 'package:encrypter_plus/encrypter_plus.dart';
 import 'package:html/dom.dart' as html;
 import 'package:html/parser.dart' as html_parser;
 
+import '../utils/url_encoder.dart';
 import 'js_bridge.dart';
 
 /// `Packages.java.*` 兼容层
@@ -88,6 +89,28 @@ class JsPackages {
           d = md5;
       }
       return _toJsBytes(d.convert(bytes).bytes);
+    });
+
+    // ---------- java.net.URLEncoder / URLDecoder ----------
+    //
+    // 原项目（Rhino）这里是真正的 Java 类，encode/decode 都按 enc 指定的字符集
+    // 工作。之前本端用 encodeURIComponent / decodeURIComponent 顶替，等于静默
+    // 忽略 enc：GBK 书源会编出 UTF-8 字节，且解码时不把 '+' 还原为空格。
+    bridge.register('pkgUrlEncoderEncode', (args) {
+      final list = args is List ? args : <dynamic>[args];
+      final s = list.isNotEmpty ? list[0]?.toString() ?? '' : '';
+      final enc = list.length > 1 ? list[1]?.toString() : null;
+      return (enc == null || enc.isEmpty)
+          ? UrlEncoder.javaUrlEncode(s)
+          : UrlEncoder.javaUrlEncode(s, enc);
+    });
+    bridge.register('pkgUrlDecoderDecode', (args) {
+      final list = args is List ? args : <dynamic>[args];
+      final s = list.isNotEmpty ? list[0]?.toString() ?? '' : '';
+      final enc = list.length > 1 ? list[1]?.toString() : null;
+      return (enc == null || enc.isEmpty)
+          ? UrlEncoder.javaUrlDecode(s)
+          : UrlEncoder.javaUrlDecode(s, enc);
     });
 
     // ---------- Base64 ----------
@@ -472,10 +495,10 @@ var Packages = (function () {
       security: { MessageDigest: MessageDigest },
       net: {
         URLEncoder: {
-          encode: function (s, enc) { return encodeURIComponent(String(s)); }
+          encode: function (s, enc) { return pkgUrlEncoderEncode(String(s), enc); }
         },
         URLDecoder: {
-          decode: function (s, enc) { return decodeURIComponent(String(s)); }
+          decode: function (s, enc) { return pkgUrlDecoderDecode(String(s), enc); }
         }
       }
     },
