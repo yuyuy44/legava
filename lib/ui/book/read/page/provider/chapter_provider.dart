@@ -481,7 +481,11 @@ class ChapterProvider {
     textPages.add(TextPage());
 
     // 标题处理（对应原项目 Line 176）
-    // titleMode: 0=显示, 1=隐藏, 2=仅卷名显示
+    //
+    // titleMode 语义取自原项目 ReadBookConfig.kt Line 293-295：
+    //   0 = 居左，1 = 居中，2 = 隐藏
+    //（居中判定见 isMiddleTitle：titleMode == 1）
+    // 因此「排版标题」的条件是「非隐藏」，卷标题即使隐藏模式也要排版。
     final titleMode = ReadBookConfig.shareConfig?.titleMode ?? 0;
     if (titleMode != 2 || bookChapter.isVolume) {
       final titles = displayTitle
