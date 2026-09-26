@@ -35,6 +35,23 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
   TabController? _tabController;
   List<Pair<String, String>> _sortList = [];
 
+  /// 待释放的旧 TabController
+  ///
+  /// 源切换的那一帧不能直接 dispose —— 旧 controller 此刻仍被 TabBar 持有，
+  /// 立即释放会触发 "A TabController was used after being disposed"。
+  /// 故先暂存，等 _upFragments 建好新 controller、旧的不在控件树中后再释放。
+  TabController? _staleController;
+
+  /// _sortList 是为哪个源加载的
+  ///
+  /// 仅用 `_sortList.isEmpty` 判断「是否需要加载分类」是不够的：
+  /// rssSortViewModelProvider 是 keepAlive，而 initData 查库是异步的，
+  /// 进入**新源**页面时 state.rssSource 仍是上一个源。build 会据此先把旧源的
+  /// 分类载入 _sortList 并建好 TabController；等 initData 完成后判空已不成立，
+  /// 分类不再重载 —— 于是分类条与各分类的文章页都残留上一个源，
+  /// 而文章按新源 origin 查询为空，表现为「整个页面是旧的、取不到数据」。
+  String? _sortListSourceUrl;
+
   @override
   void initState() {
     super.initState();
@@ -47,6 +64,7 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
   @override
   void dispose() {
     _tabController?.dispose();
+    _staleController?.dispose();
     super.dispose();
   }
 
@@ -68,6 +86,8 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
       _sortList = sortUrls
           .map((entry) => Pair(entry.key, entry.value))
           .toList();
+      // 记录这批分类属于哪个源，供 build 判断是否需要重载
+      _sortListSourceUrl = rssSource.sourceUrl;
       if (_sortList.isNotEmpty) {
         // 注意：此处**不能**先 dispose 旧 controller。
         // 列表刷新发生在 build 期间，旧的 controller 此刻仍被 TabBar 持有，
@@ -80,18 +100,32 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
       }
     });
     oldController?.dispose();
+    // 源切换时暂存的旧 controller：此时已不在控件树中，可安全释放
+    _staleController?.dispose();
+    _staleController = null;
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(rssSortViewModelProvider);
 
-    // 如果还没有加载分类列表，则加载
-    if (_sortList.isEmpty &&
-        state.rssSource != null &&
-        _tabController == null) {
+    // 源切换（含首次进入）后加载分类列表。
+    //
+    // 判据是「_sortList 是否为当前源加载的」而非「_sortList 是否为空」，
+    // 原因见 _sortListSourceUrl 的注释：判空会在源切换时漏判，
+    // 导致整个页面残留上一个源。
+    final sourceUrl = state.rssSource?.sourceUrl;
+    if (sourceUrl != null && sourceUrl != _sortListSourceUrl) {
+      // 立即置位，避免每帧重复触发加载
+      _sortListSourceUrl = sourceUrl;
+      if (_sortList.isNotEmpty || _tabController != null) {
+        // 先清空再重载，防止本帧及后续帧继续渲染上一个源的分类与文章页
+        _staleController = _tabController;
+        _sortList = [];
+        _tabController = null;
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        unawaited(_upFragments());
+        if (mounted) unawaited(_upFragments());
       });
     }
 

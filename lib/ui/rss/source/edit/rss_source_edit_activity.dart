@@ -456,6 +456,9 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           ),
           // 更多菜单
           PopupMenuButton<String>(
+            // 同排 IconButton（保存/调试源）会继承 AppBar 前景色，
+            // PopupMenuButton 不会，不显式指定会退回默认黑
+            iconColor: Theme.of(context).appBarTheme.foregroundColor,
             onSelected: _onMenuSelected,
             itemBuilder: (context) {
               final state = ref.read(rssSourceEditViewModelProvider);

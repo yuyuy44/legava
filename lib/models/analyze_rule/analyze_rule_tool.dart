@@ -18,6 +18,7 @@ import 'package:html/parser.dart' as parser;
 import '../../data/entities/book_chapter.dart'; // BookChapter
 import '../../data/entities/book.dart'; // Book
 import '../../data/entities/book_source.dart'; // BookSource
+import '../../data/entities/rss_article.dart'; // RssArticle
 import '../../exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
 import '../../helpers/cache_manager.dart'; // cachePutMemory, cacheGetFromMemory 等
 import '../../helpers/http/str_response.dart'; // StrResponse
@@ -31,6 +32,8 @@ import '../../utils/java_regex.dart'; // JavaRegex（Java 内联标志兼容层�
 import '../../utils/network_utils.dart'; // NetworkUtils
 import '../../utils/string_extensions.dart';
 import '../../utils/app_i18n.dart'; // AppI18n
+import '../debug.dart'; // Debug（JS 执行失败时输出到调试面板）
+import '../../data/entities/rss_source.dart'; // RssSource
 import 'package:legava/view_models/web_book.dart'; // WebBook（2026-09-24 已从 models/ 迁出）
 import 'java_bindings.dart'; // kJavaObjectScript
 import 'analyze_by_jsonpath.dart';
@@ -1085,6 +1088,7 @@ class AnalyzeRule {
         // flutter_js 的 evaluate 不会抛出异常，而是通过 isError 标记错误，
         // 需检查 isError 避免错误消息字符串（如 "SyntaxError:..."）进入搜索结果
         if (jsResult.isError) {
+          _logJsError(jsResult);
           return null;
         }
         // 对齐原项目 Rhino 行为：JS 返回 null/undefined 时应返回 Dart null

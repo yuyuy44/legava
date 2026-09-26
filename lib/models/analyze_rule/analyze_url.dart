@@ -1224,12 +1224,19 @@ class AnalyzeUrl {
           );
         } else {
           // GET 及其他方法
+          //
+          // 必须传**完整 URL**（url == "$urlNoQuery?$encodedQuery"），
+          // 不能拆成 urlNoQuery + queryParameters：
+          // 原项目是 `httpBuilder.encodedQuery(encodedQuery)`（OkHttp 原样写入
+          // 查询串，不做键值切分）。此前这里用 _parseQuery 把查询串解析成
+          // Map 再交给 Dio 重新序列化，于是查询串里的 `&` 被当作参数分隔符、
+          // `=` 被当作键值分隔符 —— 对「URL 本身承载数据」的源（如小宝库，
+          // 分类 URL 是一整串 ★/【】/《》/◎ 分隔且内含 & 与 ? 的长串），
+          // 原结构会被彻底打散，请求到的地址与源里写的完全不同，
+          // 服务端返回空内容，表现为该分类加载失败。
           strResponse = await client.get(
-            urlNoQuery,
+            url,
             headers: headerMap.isEmpty ? null : headerMap,
-            queryParameters: encodedQuery != null
-                ? _parseQuery(encodedQuery!)
-                : null,
             timeout: readTimeout,
             callTimeout: effectiveCallTimeout,
             proxy: proxy, // HttpHelper 自动处理代理
@@ -1349,13 +1356,11 @@ class AnalyzeUrl {
         } else {
           // GET 及其他方法
           // 对应原项目: get(urlNoQuery, encodedQuery)
+          // 必须传完整 url，理由同 getStrResponseAwait：查询串不能被解析成 Map
           response = await dio.get(
-            urlNoQuery,
+            url,
             cancelToken: cancelToken,
             options: options,
-            queryParameters: encodedQuery != null
-                ? _parseQuery(encodedQuery!)
-                : null,
           );
         }
 
@@ -1544,7 +1549,8 @@ class AnalyzeUrl {
 
       try {
         final response = await dio.get<List<int>>(
-          urlNoQuery,
+          // 同 getStrResponseAwait：传完整 url，不切分查询串
+          url,
           cancelToken: cancelToken,
           options: Options(
             headers: headerMap.isEmpty ? null : headerMap,
@@ -1553,9 +1559,6 @@ class AnalyzeUrl {
                 ? Duration(milliseconds: readTimeout!)
                 : null,
           ),
-          queryParameters: encodedQuery != null
-              ? _parseQuery(encodedQuery!)
-              : null,
         );
 
         if (response.data != null) {
@@ -1587,22 +1590,6 @@ class AnalyzeUrl {
   /// 字节数组转十六进制
   String _bytesToHex(List<int> bytes) {
     return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-  }
-
-  /// 解析查询字符串为 Map
-  Map<String, String> _parseQuery(String query) {
-    final result = <String, String>{};
-
-    for (final part in query.split('&')) {
-      final eqIndex = part.indexOf('=');
-      if (eqIndex != -1) {
-        final key = Uri.decodeComponent(part.substring(0, eqIndex));
-        final value = Uri.decodeComponent(part.substring(eqIndex + 1));
-        result[key] = value;
-      }
-    }
-
-    return result;
   }
 
   /// 检查是否是 JSON

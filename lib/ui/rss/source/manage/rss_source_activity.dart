@@ -121,7 +121,14 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
           actions: [
             // 分组按钮（对应原项目 menu_group showAsAction="always"）
             PopupMenuButton<String>(
-              icon: const Icon(Icons.group),
+              // 必须显式指定图标色：PopupMenuButton 不会继承 AppBar 的
+              // iconTheme，同排 IconButton 正常而它退回默认黑。
+              // 且传了 icon 时 iconColor 会被忽略，故直接给 Icon 上色。
+              icon: Icon(
+                Icons.group,
+                color: Theme.of(context).appBarTheme.foregroundColor,
+              ),
+              iconColor: Theme.of(context).appBarTheme.foregroundColor,
               tooltip: 'group'.getString(context),
               onSelected: _handleGroupAction,
               itemBuilder: (context) => [
@@ -164,6 +171,9 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
             ),
             // 更多操作菜单（对应原项目 rss_source.xml showAsAction="never"）
             PopupMenuButton<String>(
+              // 同排 IconButton 会继承 AppBar 前景色，PopupMenuButton 不会，
+              // 不显式指定会退回默认黑
+              iconColor: Theme.of(context).appBarTheme.foregroundColor,
               onSelected: _onMenuSelected,
               itemBuilder: (context) => [
                 // R.string.add_rss_source = "新建订阅源"

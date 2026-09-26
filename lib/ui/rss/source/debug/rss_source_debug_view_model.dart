@@ -3,6 +3,7 @@ library;
 
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/rss_source.dart';
+import 'package:legava/helpers/source/rss_source_extensions.dart';
 import 'package:legava/models/debug.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'rss_source_debug_view_model.g.dart';
@@ -23,12 +24,23 @@ class RssSourceDebugState {
   final String? listSrc; // 列表页源码
   final String? contentSrc; // 内容页源码
 
+  /// 该源的全部分类名（来自 sortUrls()，对应原项目只有一个分类时的 ""）
+  final List<String> sortNames;
+
+  /// 当前调试第几个分类
+  ///
+  /// 原项目固定调试 `sortUrls().first`，多分类的源无法调试其它分类，
+  /// 只能手动改源才能定位问题。
+  final int selectedSortIndex;
+
   const RssSourceDebugState({
     this.rssSource,
     this.logs = const [],
     this.isLoading = false,
     this.listSrc,
     this.contentSrc,
+    this.sortNames = const [],
+    this.selectedSortIndex = 0,
   });
 
   RssSourceDebugState copyWith({
@@ -37,6 +49,8 @@ class RssSourceDebugState {
     bool? isLoading,
     String? listSrc,
     String? contentSrc,
+    List<String>? sortNames,
+    int? selectedSortIndex,
   }) {
     return RssSourceDebugState(
       rssSource: rssSource ?? this.rssSource,
@@ -44,6 +58,8 @@ class RssSourceDebugState {
       isLoading: isLoading ?? this.isLoading,
       listSrc: listSrc ?? this.listSrc,
       contentSrc: contentSrc ?? this.contentSrc,
+      sortNames: sortNames ?? this.sortNames,
+      selectedSortIndex: selectedSortIndex ?? this.selectedSortIndex,
     );
   }
 }
@@ -79,7 +95,13 @@ class RssSourceDebugViewModel extends _$RssSourceDebugViewModel {
       final rssSource = await _appDb.rssSourceDao.getByKey(sourceUrl);
 
       if (rssSource != null) {
-        state = state.copyWith(rssSource: rssSource);
+        // 一并读出所有分类，供调试页选择要调试哪一个
+        final sorts = await RssSourceExtensions.sortUrls(rssSource);
+        state = state.copyWith(
+          rssSource: rssSource,
+          sortNames: sorts.map((e) => e.key).toList(),
+          selectedSortIndex: 0,
+        );
       } else {
         // 源不存在时不能沿用上一次的源，否则会调试到错误的源
         state = const RssSourceDebugState(
@@ -102,8 +124,14 @@ class RssSourceDebugViewModel extends _$RssSourceDebugViewModel {
     // 设置 Debug 回调
     Debug.callback = _DebugCallbackImpl(this);
 
-    // 开始调试 订阅源
-    await Debug.startDebugRss(source);
+    // 开始调试 订阅源（可指定分类）
+    await Debug.startDebugRss(source, sortIndex: state.selectedSortIndex);
+  }
+
+  /// 选择要调试的分类并立即重新调试
+  Future<void> selectSort(int index) async {
+    state = state.copyWith(selectedSortIndex: index);
+    await startDebug();
   }
 
   /// 添加日志项

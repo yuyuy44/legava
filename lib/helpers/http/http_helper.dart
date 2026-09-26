@@ -378,6 +378,17 @@ class HttpHelper {
         ctt?.timer.cancel();
       }
     } catch (e) {
+      // 对齐原项目 OkHttp：非 2xx 也照常把响应体交出去。
+      //
+      // OkHttpUtils.newCallResponse 重试后仍不成功时 `return response`，
+      // 错误页（如 502 的 Cloudflare 页）会作为 body 传给规则解析。
+      // 而 Dio 默认对非 2xx 抛 DioException，此前这里一律返回**空 body** 的
+      // 错误响应，于是「只用 baseUrl、不看响应体」的源（如小宝库各分类，
+      // 数据全编码在分类 URL 里）在目标站 5xx 时直接失败，
+      // 而原项目仍能解析出条目。
+      if (e is DioException && e.response != null) {
+        return StrResponse.fromDioResponse(e.response!);
+      }
       // 不输出完整堆栈到控制台，避免换源等并行场景下大量错误输出导致 IDE 卡顿
       // 错误信息已通过 _createErrorResponse 返回给调用方处理
       return _createErrorResponse(url, e.toString());

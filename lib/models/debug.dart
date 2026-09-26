@@ -197,19 +197,35 @@ class Debug {
   }
 
   /// 开始调试订阅源（对应原项目 Debug.startDebug Line 110-139）
-  static Future<void> startDebugRss(RssSource rssSource) async {
+  ///
+  /// [sortIndex] 调试第几个分类。原项目固定取 `sortUrls().first`，
+  /// 于是多分类的源只能调试第一个；若问题出在其它分类（例如某个分类的
+  /// 规则在特定 URL 下才失败），就完全无法定位，只能手动改源。
+  static Future<void> startDebugRss(
+    RssSource rssSource, {
+    int sortIndex = 0,
+  }) async {
     cancelDebug();
     _resetCancel();
     debugSource = rssSource.sourceUrl;
     logSimple('︾开始解析');
 
     try {
-      // 获取第一个分类URL（对应原项目 Line 114: val sort = rssSource.sortUrls().first()）
+      // 获取全部分类URL（对应原项目 Line 114 取 first，这里可指定）
       final sortList = await RssSourceExtensions.sortUrls(rssSource);
       _ensureActive();
-      final sort = sortList.first;
+
+      if (sortList.isEmpty) {
+        log(sourceUrl: debugSource, msg: '⇒没有可用分类', showTime: false);
+        log(sourceUrl: debugSource, msg: '︽解析完成', showTime: false, state: 1000);
+        return;
+      }
+
+      final index = sortIndex.clamp(0, sortList.length - 1);
+      final sort = sortList[index];
       final sortName = sort.key; // 分类名称
       final sortUrl = sort.value; // 分类URL
+      logSimple('︾分类[$index/${sortList.length}]: $sortName');
 
       // 调用 Rss.getArticlesAwait（对应原项目 Line 115）
       final (articles, nextUrl) = await RssNotifier.getArticlesAwait(

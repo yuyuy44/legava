@@ -578,26 +578,28 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
     }
 
     // bindings["source"] = source
+    //
+    // JsonExtensions.encodeCompact 编码失败时返回**空字符串**而非抛异常，
+    // 直接拼进脚本会得到 `var source = ;` —— 语法错误会让**整个**包装脚本
+    // 执行失败，evalJS 静默返回 null。故必须判空后再拼。
     if (_source != null) {
-      try {
-        final sourceJson = JsonExtensions.encodeCompact(_source);
-        bindingsScript.writeln('var source = $sourceJson;');
-      } catch (e) {
-        bindingsScript.writeln(
-          'var source = ${_toJsonString(_source.toString())};',
-        );
+      var sourceJson = JsonExtensions.encodeCompact(_source);
+      if (sourceJson.isEmpty) {
+        sourceJson = _toJsonString(_source.toString());
       }
+      bindingsScript.writeln('var source = $sourceJson;');
     }
 
     // bindings["book"] = ruleData as? Book
+    //
+    // 原项目是安全类型转换（类型不符即为 null），此前这里对任意 ruleData
+    // 都注入：ruleData 为 RuleData/RssArticle 时 encodeCompact 返回空串，
+    // 拼出 `var book = ;` 使脚本整体语法错误。
     final book = _ruleData;
-    if (book != null) {
-      try {
-        final bookJson = JsonExtensions.encodeCompact(book);
-        bindingsScript.writeln('var book = $bookJson;');
-      } catch (e) {
-        bindingsScript.writeln('var book = {};');
-      }
+    if (book is Book) {
+      var bookJson = JsonExtensions.encodeCompact(book);
+      if (bookJson.isEmpty) bookJson = 'null';
+      bindingsScript.writeln('var book = $bookJson;');
     }
 
     // bindings["result"] = result
@@ -771,15 +773,18 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
       );
     }
 
-    // bindings["rssArticle"] = rssArticle
+    // bindings["rssArticle"] = ruleData as? RssArticle
+    //
+    // 原项目此处为安全类型转换。解析**订阅源列表**时 ruleData 是 RuleData，
+    // 不是 RssArticle，encodeCompact 会返回空串，此前拼出
+    // `var rssArticle = ;` 使整个包装脚本语法错误 → evalJS 返回 null。
+    // 于是任何规则里含 <js>/@js: 的订阅源，列表都恒为空且无任何报错。
+    // 只有解析单篇文章（ruleData 为 RssArticle）时才需要注入。
     final rssArticle = _ruleData;
-    if (rssArticle != null) {
-      try {
-        final articleJson = JsonExtensions.encodeCompact(rssArticle);
-        bindingsScript.writeln('var rssArticle = $articleJson;');
-      } catch (e) {
-        // rssArticle 可能不是 RssArticle 类型，跳过
-      }
+    if (rssArticle is RssArticle) {
+      var articleJson = JsonExtensions.encodeCompact(rssArticle);
+      if (articleJson.isEmpty) articleJson = 'null';
+      bindingsScript.writeln('var rssArticle = $articleJson;');
     }
 
     return bindingsScript.toString();
@@ -837,6 +842,7 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
       // flutter_js 的 evaluate 不会抛出异常，而是通过 isError 标记错误
       // 对齐原项目：JS 执行错误时返回 null
       if (jsResult.isError) {
+        _logJsError(jsResult);
         return null;
       }
       // 对齐原项目 Rhino 行为：JS 返回 null/undefined 时应返回 Dart null
@@ -1341,5 +1347,36 @@ extension _AnalyzeRuleTextUtilX on AnalyzeRule {
     if (value is num) return value.toString();
     if (value is bool) return value.toString();
     return jsonEncode(value.toString());
+  }
+
+  /// 把 JS 执行错误输出到调试面板
+  ///
+  /// 引擎出错时 evaluate **不抛异常**，只置 isError，调用方一律返回 null。
+  /// 结果就是：书源/订阅源解析为空，而界面上**没有任何提示**，
+  /// 只能靠逐个猜测排查。这里把引擎给出的错误信息打出来，
+  /// 让「规则为空」直接可见（如 TypeError / SyntaxError 及具体原因）。
+  void _logJsError(JsEvalResult jsResult) {
+    var msg = jsResult.stringResult.trim();
+    if (msg.isEmpty) msg = '引擎未给出错误信息';
+    // 只写调试面板，不写控制台：原项目 evalJS 无 try/catch、无任何日志，
+    // 错误直接向上抛。控制台输出需与原项目保持一致（原项目无则不输出）。
+    //
+    // 保留这一条是因为原项目出错时异常会一路抛到调试入口、在面板上可见；
+    // 本端返回 null 会使错误彻底静默，比原项目**更差**，故补上等量的可见性。
+    Debug.log(sourceUrl: _debugSourceKey(), msg: '≡JS执行失败: $msg');
+  }
+
+  /// 当前源的标识，用于调试日志归类
+  String? _debugSourceKey() {
+    final s = _source;
+    if (s == null) return null;
+    if (s is RssSource) return s.sourceUrl;
+    if (s is BookSource) return s.bookSourceUrl;
+    try {
+      final v = (s as dynamic).sourceUrl ?? (s as dynamic).bookSourceUrl;
+      return v?.toString();
+    } catch (_) {
+      return null;
+    }
   }
 }

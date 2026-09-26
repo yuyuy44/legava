@@ -59,6 +59,10 @@ class RssArticlesViewModel extends _$RssArticlesViewModel {
   void init({required String sortName, required String sortUrl}) {
     this.sortName = sortName;
     this.sortUrl = sortUrl;
+    // 必须清空状态：本 Notifier 是 keepAlive，state 会跨页面留存。
+    // 切换订阅源时若不清，新页面会先渲染上一个源的文章列表
+    //（配合分类重载时机问题，表现为整个页面是旧的）。
+    state = const RssArticlesState();
   }
 
   /// 加载文章

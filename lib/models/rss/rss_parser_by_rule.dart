@@ -36,6 +36,8 @@ class RssParserByRule {
     String? nextUrl;
 
     if (body == null || body.isEmpty) {
+      // 对齐原项目 RssParserByRule.kt Line 32-36：直接抛异常，
+      // 不写控制台日志，也不在调试面板追加额外输出。
       throw Exception('获取网页内容失败: $sourceUrl');
     }
 

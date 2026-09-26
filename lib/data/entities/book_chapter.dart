@@ -161,8 +161,12 @@ class BookChapter with RuleDataInterface {
             replaced = displayTitle.replaceAll(rule.pattern, rule.replacement);
           }
 
-          // 只有替换结果非空时才更新（对应原项目 isNotBlank）
-          if (replaced.isNotEmpty) {
+          // 只有替换结果"非空且非纯空白"时才更新。
+          //
+          // 原项目用 Kotlin 的 isNotBlank()：包含至少一个非空白字符才为真。
+          // 若用 isNotEmpty，替换结果为纯空格时会被应用，与原项目不一致
+          //（此时原项目保留替换前的值）。
+          if (replaced.trim().isNotEmpty) {
             displayTitle = replaced;
           }
         } catch (e) {

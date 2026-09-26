@@ -48,10 +48,51 @@ class _RssSourceDebugActivityState
         // R.string.debug_source = "调试源"
         title: Text('debug_source'.getString(context)),
         actions: [
+          // 分类选择：原项目固定调试 sortUrls().first，多分类源无法调试其它分类，
+          // 问题若出在非首个分类就完全无法定位（只能手动改源）。
+          // 分类多于一个时提供切换入口，切换后自动重新调试该分类。
+          if (state.sortNames.length > 1)
+            PopupMenuButton<int>(
+              onSelected: (index) {
+                unawaited(ref
+                    .read(rssSourceDebugViewModelProvider.notifier)
+                    .selectSort(index));
+              },
+              itemBuilder: (context) => [
+                for (var i = 0; i < state.sortNames.length; i++)
+                  PopupMenuItem<int>(
+                    value: i,
+                    child: Text(
+                      state.sortNames[i].isEmpty ? '(默认)' : state.sortNames[i],
+                    ),
+                  ),
+              ],
+              // 直接显示当前分类名，无需额外文案即可看出在切什么
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.list, size: 20),
+                    const SizedBox(width: 4),
+                    Text(
+                      (state.selectedSortIndex < state.sortNames.length
+                              ? state.sortNames[state.selectedSortIndex]
+                              : '')
+                          .isEmpty
+                          ? '(默认)'
+                          : state.sortNames[state.selectedSortIndex],
+                    ),
+                  ],
+                ),
+              ),
+            ),
           // 溢出菜单（对应原项目 R.menu.rss_source_debug，showAsAction="never"）
           // 对齐原项目 onCompatOptionsItemSelected Line 52-58:
           //   menu_list_src / menu_content_src 都是 never 项，应在 PopupMenu 中展示
           PopupMenuButton<String>(
+            // 不显式指定时不会继承 AppBar 前景色，会退回默认黑
+            iconColor: Theme.of(context).appBarTheme.foregroundColor,
             itemBuilder: (context) => [
               // 列表源码（对应原项目 R.id.menu_list_src）
               if (state.listSrc != null && state.listSrc!.isNotEmpty)

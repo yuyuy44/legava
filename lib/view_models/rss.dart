@@ -10,6 +10,7 @@ import 'package:legava/models/analyze_rule/analyze_rule_tool.dart'; // 添加 An
 import 'package:legava/models/rss/rss_parser_by_rule.dart'; // 添加 RssParserByRule
 import 'package:legava/utils/network_utils.dart'; // 添加 NetworkUtils
 import 'package:legava/models/debug.dart'; // 添加 Debug
+import 'package:legava/utils/log_utils.dart'; // LogUtils（控制台/文件日志）
 import 'package:legava/helpers/http/str_response.dart'; // 添加 StrResponse
 import 'package:legava/models/analyze_rule/rule_data.dart'; // RuleData
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
@@ -107,6 +108,14 @@ class RssNotifier extends _$RssNotifier {
       source: rssSource,
       ruleData: ruleData,
       hasLoginHeader: false,
+    );
+
+    // 记录解析后的最终请求地址到**控制台**（调试面板保持与原项目一致）。
+    // 分类 URL 常含非 ASCII 与 ?&# 等字符，AnalyzeUrl 会做页数替换、
+    // 查询参数重编码等处理；若结果与原 URL 不符，请求就会拿到空内容。
+    LogUtils.d(
+      'RSS 请求URL [${rssSource.sourceUrl}]: ${analyzeUrl.url}',
+      tag: 'Rss',
     );
 
     // 发送HTTP请求（对应原项目 Line 49）
