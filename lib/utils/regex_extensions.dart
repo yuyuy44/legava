@@ -2,7 +2,9 @@
 library;
 
 import 'dart:async';
+import 'dart:convert'; // jsonEncode（生成 JS 字面量）
 import '../exceptions/regex_timeout_exception.dart';
+import 'java_regex.dart'; // JavaRegex（Java 正则语义：$1 回引展开等）
 import './js_engine/js_engine_manager.dart';
 
 class RegexExtensions {
@@ -219,21 +221,6 @@ class RegexExtensions {
   
   // ==================== 正则超时功能（对应原项目 RegexExtensions.kt）====================
   
-  /// 转义替换字符串中的特殊字符（对应原项目 Matcher.quoteReplacement）
-  ///
-  /// 原项目（Java）中，`$` 和 `\` 在 `Matcher.appendReplacement` 中具有特殊含义：
-  /// - `$` 用于引用捕获组（如 `$1`）
-  /// - `\` 用于转义 `$` 和 `\` 本身
-  ///
-  /// 因此需要通过 `Matcher.quoteReplacement` 将 `$` 转义为 `\$`，`\` 转义为 `\\`。
-  ///
-  /// Dart 的 `replaceAll`/`replaceFirst` 中，仅 `$` 具有特殊含义（`$$` → `$`，
-  /// `$1` → 捕获组），`\` 不作为转义字符。此处将 `$` 转义为 `$$`，
-  /// `\` 转义为 `\\` 以保持与原项目一致。
-  static String _quoteReplacement(String s) {
-    return s.replaceAll(r'\', r'\\').replaceAll(r'$', r'$$');
-  }
-  
   /// 带有超时检测的正则替换
   /// 
   /// [text] 原始文本
@@ -280,54 +267,56 @@ class RegexExtensions {
     Pattern pattern,
     String replacement,
   ) async {
-    final isJs = replacement.startsWith('@js:');
-    final actualReplacement = isJs ? replacement.substring(4) : replacement;
-    
-    if (isJs) {
-      // 使用 JS 引擎执行替换逻辑
-      try {
-        final manager = JsEngineManager.createSync();
-        final runtime = manager.createEngine('regex-replace');
-        
-        // 遍历所有匹配项，逐个执行 JS 替换
-        final matches = pattern.allMatches(text).toList();
-        if (matches.isEmpty) {
-          return text; // 没有匹配，返回原文本
-        }
-        
-        // 从后往前替换，避免索引偏移
-        var result = text;
-        for (final match in matches.reversed) {
-          final matchedText = match.group(0)!;
-          
-          // 在 JS 环境中设置 result 变量并执行代码
-          final jsCode = '''
-            var result = "$matchedText";
-            $actualReplacement
-          ''';
-          
-          final jsResult = runtime.evaluate(jsCode);
-          final replacementValue = jsResult.stringResult;
-          
-          // 对应原项目: Matcher.quoteReplacement(jsResult) + appendReplacement
-          // 使用 replaceFirstMapped 确保 JS 返回值作为字面量替换，
-          // 不会被 $ 和 \ 解释（等价于原项目的 quoteReplacement + appendReplacement）
-          result = result.replaceFirstMapped(
-            pattern,
-            (_) => replacementValue,
-            match.start,
-          );
-        }
-        
-        return result;
-      } catch (e) {
-        // JS 执行失败，降级为普通替换（转义 $ 和 \ 避免误解析）
-        return text.replaceAll(pattern, _quoteReplacement(actualReplacement));
-      }
-    } else {
-      // 普通替换（保留 $1 等捕获组引用，不转义）
-      return text.replaceAll(pattern, actualReplacement);
+    if (pattern is RegExp) {
+      return replaceSync(text, pattern, replacement);
     }
+    // 非 RegExp 的 Pattern：原项目这里是字面量替换，不展开回引
+    return text.replaceAll(pattern, replacement);
+  }
+
+  /// 正则替换本体（**同步**），支持 `@js:` 前缀与 `$1` 等分组回引
+  ///
+  /// 对应原项目 `RegexExtensions.kt:26-77`：跑 JS、展开回引这两件事本身都是
+  /// 同步的，超时控制只是外面套了一层协程。把本体抽成同步方法后，
+  /// `BookChapter.getDisplayTitle`（同步方法、调用点极多）也能用上 `@js:`
+  /// 与 `$1`，不必为了接 JS 引擎把整条链路改成异步。
+  ///
+  /// - `@js:` 开头：把后面的内容当 JS 执行，`result` 变量是当前匹配文本，
+  ///   返回值**原样**写入（原项目是先 `Matcher.quoteReplacement` 再
+  ///   `appendReplacement`，等价于不做 `$` / `\` 展开）
+  /// - 否则：按 Java `appendReplacement` 语义展开 `$1` / `${name}` / `\`
+  ///
+  /// 非法回引、JS 执行失败等都**抛出**，由调用方按原项目的 catch 语义处理
+  ///（原项目也是一抛到底，最后落到 `catch (e: Exception)` 记日志 + toast）。
+  static String replaceSync(String text, RegExp regex, String replacement) {
+    final isJs = replacement.startsWith('@js:');
+    final actual = isJs ? replacement.substring(4) : replacement;
+
+    // JS 引擎按需创建：不是 @js: 规则时不开引擎
+    final runtime = isJs
+        ? JsEngineManager.createSync().createEngine('regex-replace')
+        : null;
+
+    final sb = StringBuffer();
+    var lastEnd = 0;
+    for (final m in regex.allMatches(text)) {
+      sb.write(text.substring(lastEnd, m.start));
+      if (isJs) {
+        final matchedText = m.group(0) ?? '';
+        // 原项目: bindings["result"] = matcher.group(); eval(replacement, bindings)
+        //
+        // 用 jsonEncode 生成 JS 字面量：改前是直接把匹配文本拼进
+        // `var result = "$matchedText";`，匹配文本里带 `"` `\` 换行时会拼出
+        // 语法错误的 JS；原项目走 bindings 传值，不会有这个问题。
+        final jsCode = 'var result = ${jsonEncode(matchedText)};\n$actual';
+        sb.write(runtime!.evaluate(jsCode).stringResult);
+      } else {
+        sb.write(JavaRegex.expandReplacement(actual, m));
+      }
+      lastEnd = m.end;
+    }
+    sb.write(text.substring(lastEnd));
+    return sb.toString();
   }
 }
 

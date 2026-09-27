@@ -145,6 +145,107 @@ class JavaRegex {
     return m != null && m.end == input.length;
   }
 
+  /// 展开替换串里的分组回引，对应 java.util.regex.Matcher.appendReplacement
+  ///
+  /// **必须显式调用**：Dart 的 `String.replaceAll(Pattern, String)` **不解释** `$1`，
+  /// 会把 `第$1章` 原样插进去；而原项目走的是 Java 的 `matcher.appendReplacement`，
+  /// `$1` 会被换成第 1 个捕获组。替换规则（ReplaceRule）的 replacement 里写 `$1`
+  /// 是常见写法，之前在 legava 里全部失效（静默变成字面量）。
+  ///
+  /// 用 [RegExp] + [String.replaceAllMapped] 配合使用：
+  /// ```dart
+  /// text.replaceAllMapped(regex, (m) => JavaRegex.expandReplacement(replacement, m));
+  /// ```
+  ///
+  /// 语义（已用 JDK 25 逐条实测）：
+  /// - `\X` → 字面量 `X`（`\$1` 得到 `$1`，`\n` 得到 `n`，不是换行）
+  /// - `$1`…`$9` → 捕获组；未参与匹配的组展开成空串
+  /// - 会**贪心吃多位数字**，但只在组号不超过 groupCount 时继续（`$12` 在
+  ///   只有 1 个组时按 `$1` + 字面 `2` 处理）
+  /// - `${name}` → 命名分组
+  /// - `$` 后跟其它字符、或 `$` 在末尾、或组号越界 → 抛 [FormatException]
+  ///   （Java 抛 IllegalArgumentException / IndexOutOfBoundsException，
+  ///   原项目都在 try 里，只记日志跳过，不会让规则被禁用）
+  static String expandReplacement(String replacement, Match match) {
+    final sb = StringBuffer();
+    var i = 0;
+    while (i < replacement.length) {
+      final c = replacement[i];
+      if (c == r'\') {
+        // 反斜杠转义下一个字符
+        i++;
+        if (i >= replacement.length) {
+          throw const FormatException('Trailing backslash');
+        }
+        sb.write(replacement[i]);
+        i++;
+      } else if (c == r'$') {
+        i++;
+        if (i >= replacement.length) {
+          throw const FormatException('Illegal group reference: empty');
+        }
+        final next = replacement[i];
+        if (next == '{') {
+          // 命名分组 ${name}
+          final end = replacement.indexOf('}', i);
+          if (end < 0) {
+            throw const FormatException('Illegal group reference: unclosed');
+          }
+          final name = replacement.substring(i + 1, end);
+          // 命名分组只有 RegExpMatch 才有；用非 RegExp 的 Pattern 匹配时
+          // 拿不到命名组，按 Java 的"非法组引用"抛异常。
+          // Dart 的 namedGroup 对不存在的名字是**抛 ArgumentError**，
+          // 不是返回 null，这里统一转成 FormatException（对应 Java 的 IAE）。
+          String? group;
+          if (match is RegExpMatch) {
+            try {
+              group = match.namedGroup(name);
+            } catch (_) {
+              group = null;
+            }
+          }
+          if (group == null) {
+            throw FormatException('Illegal group reference: $name');
+          }
+          sb.write(group);
+          i = end + 1;
+        } else if (_isDigit(next)) {
+          // 数字组号：贪心吃数字，但只在组号有效时继续
+          var refNum = int.parse(next);
+          i++;
+          while (i < replacement.length && _isDigit(replacement[i])) {
+            final candidate = refNum * 10 + int.parse(replacement[i]);
+            if (candidate > match.groupCount) break;
+            refNum = candidate;
+            i++;
+          }
+          if (refNum > match.groupCount) {
+            throw FormatException('Illegal group reference: $refNum');
+          }
+          sb.write(match.group(refNum) ?? '');
+        } else {
+          throw const FormatException('Illegal group reference');
+        }
+      } else {
+        sb.write(c);
+        i++;
+      }
+    }
+    return sb.toString();
+  }
+
+  /// 把 [s] 变成"不展开回引"的替换串，对应 java.util.regex.Matcher.quoteReplacement
+  ///
+  /// 原项目在把 JS 执行结果塞回 `appendReplacement` 前会先 quoteReplacement，
+  /// 所以 JS 返回的字符串里的 `$`、`\` 不会被当回引处理。
+  static String quoteReplacement(String s) =>
+      s.replaceAll(r'\', r'\\').replaceAll(r'$', r'\$');
+
+  static bool _isDigit(String s) {
+    final c = s.codeUnitAt(0);
+    return c >= 0x30 && c <= 0x39;
+  }
+
   static RegExp _build(
     String src, {
     required bool caseSensitive,

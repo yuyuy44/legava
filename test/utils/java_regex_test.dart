@@ -191,6 +191,74 @@ void main() {
     });
   });
 
+  group('JavaRegex.expandReplacement - 对应 Java 的 appendReplacement', () {
+    // 期望值全部用 JDK 25 的 Matcher.appendReplacement 实测（17 条全一致）。
+    // Dart 的 String.replaceAll(Pattern, String) **不解释** $1，必须显式展开。
+    String apply(String pattern, String input, String replacement) {
+      return input.replaceAllMapped(
+        RegExp(pattern),
+        (m) => JavaRegex.expandReplacement(replacement, m),
+      );
+    }
+
+    test(r'$1 等捕获组回引', () {
+      expect(apply(r'第(.)章', '第A章', '章\$1'), '章A');
+      expect(apply(r'(\d+)-(\d+)', '12-34', r'$2/$1'), '34/12');
+      expect(apply(r'a(b)c', 'abc', r'$1$1'), 'bb');
+      expect(apply(r'a(b)c', 'abc', r'$0!'), 'abc!');
+      expect(apply(r'第(.*?)章', '第A章 第B章', r'<$1>'), '<A> <B>');
+    });
+
+    test('未参与匹配的组展开成空串', () {
+      expect(apply(r'(a)|(b)', 'b', r'[$1|$2]'), '[|b]');
+    });
+
+    test('命名分组', () {
+      expect(apply(r'a(?<x>b)c', 'abc', r'[${x}]'), '[b]');
+    });
+
+    test(r'\ 转义下一个字符', () {
+      // Java: "\$1" 得到字面量 $1；"\n" 得到 n，不是换行
+      expect(apply(r'a(b)c', 'abc', r'\$1'), r'$1');
+      expect(apply(r'a(b)c', 'abc', r'\n'), 'n');
+      expect(apply(r'a(b)c', 'abc', r'\\$1'), r'\b');
+    });
+
+    test(r'没有 $ 时原样返回', () {
+      expect(apply(r'a(b)c', 'abc', '50%'), '50%');
+    });
+
+    test('贪心吃数字，但只在组号有效时继续', () {
+      // 只有 1 个组，所以 $12 按 $1 + 字面 "2" 处理
+      expect(apply(r'a(b)c', 'abc', r'$12'), 'b2');
+    });
+
+    test('非法组引用抛 FormatException（Java 抛 IAE / IOOBE）', () {
+      // `$$` 在 Java 里**不是**字面 $，而是非法组引用
+      expect(() => apply(r'a(b)c', 'abc', r'x$$y'), throwsA(isFormatException));
+      expect(() => apply(r'a(b)c', 'abc', r'$99'), throwsA(isFormatException));
+      expect(() => apply(r'a(b)c', 'abc', r'$x'), throwsA(isFormatException));
+      expect(() => apply(r'a(b)c', 'abc', r'$'), throwsA(isFormatException));
+      expect(() => apply(r'(\d+)-(\d+)', '12-34', r'${2}/${1}'),
+          throwsA(isFormatException));
+    });
+  });
+
+  group('JavaRegex.quoteReplacement - 对应 Java 的 Matcher.quoteReplacement', () {
+    test('转义 \\ 与 \$', () {
+      expect(JavaRegex.quoteReplacement(r'$1'), r'\$1');
+      expect(JavaRegex.quoteReplacement(r'a\b'), r'a\\b');
+      // quote 之后再展开，得到原字符串
+      expect(
+        'abc'.replaceAllMapped(
+          RegExp(r'a(b)c'),
+          (m) => JavaRegex.expandReplacement(JavaRegex.quoteReplacement(r'$1'), m),
+        ),
+        r'$1',
+      );
+    });
+  });
+
   group('JavaRegex - 非法正则', () {
     test('compile 抛异常，tryCompile 返回 null', () {
       expect(() => JavaRegex.compile(r'a{2,1}'), throwsA(isFormatException));

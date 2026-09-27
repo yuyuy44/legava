@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/constants/app_log.dart';
+import '../../exceptions/regex_timeout_exception.dart';
 import '../../utils/network_utils.dart';
 import '../../utils/json_utils.dart';
 import 'replace_rule.dart';
@@ -10,6 +11,7 @@ import '../../models/analyze_rule/rule_data_interface.dart';
 import '../../helpers/rule_big_data_help.dart';
 import '../../constants/app_pattern.dart';
 import '../../utils/chinese_utils.dart';
+import '../../utils/regex_extensions.dart';
 import '../../helpers/config/app_config.dart';
 import '../../utils/md5_utils.dart';
 
@@ -151,9 +153,14 @@ class BookChapter with RuleDataInterface {
         try {
           String replaced;
           if (rule.isRegex) {
-            // 正则替换
-            replaced = displayTitle.replaceAll(
-              RegExp(rule.pattern),
+            // 正则替换：走 RegexExtensions.replaceSync，对应原项目
+            // displayTitle.replace(item.regex, item.replacement, timeout)：
+            // - `$1` 等分组回引按 Java appendReplacement 语义展开
+            //   （Dart 的 replaceAll 不展开，会把 `第$1章` 原样插进去）
+            // - replacement 以 `@js:` 开头时跑 JS，`result` 是当前匹配文本
+            replaced = RegexExtensions.replaceSync(
+              displayTitle,
+              rule.regex,
               rule.replacement,
             );
           } else {
@@ -169,23 +176,29 @@ class BookChapter with RuleDataInterface {
           if (replaced.trim().isNotEmpty) {
             displayTitle = replaced;
           }
+        } on RegexTimeoutException catch (_) {
+          // 对应原项目 catch (e: RegexTimeoutException)：只有超时才禁用规则并写库。
+          //（标题替换这条路径是同步的、没有超时机制，这个分支只为保持对齐保留。）
+          rule.isEnabled = false;
+          // 异步更新数据库，不阻塞当前流程（对齐原项目的同步语义）
+          unawaited(appDb.replaceRuleDao
+              .updateReplaceRule(replaceRule: rule)
+              .catchError((dbError) {
+            AppLog().put('禁用替换规则 ${rule.name} 失败', error: dbError);
+          }));
         } catch (e) {
-          // 平台限制：原项目使用 item.regex (Pattern) 和 item.getValidTimeoutMillisecond() 进行带超时的正则替换，
-          // 捕获 RegexTimeoutException 时禁用规则并更新数据库。Dart RegExp 无超时机制，使用 FormatException 替代识别正则错误。
-          if (e is FormatException) {
-            // 正则错误，禁用规则（对应原项目 catch (e: RegexTimeoutException)）
-            rule.isEnabled = false;
-            // 异步更新数据库，不阻塞当前流程（对齐原项目的同步语义）
-            unawaited(appDb.replaceRuleDao
-                .updateReplaceRule(replaceRule: rule)
-                .catchError((dbError) {
-              AppLog().put('禁用替换规则 ${rule.name} 失败', error: dbError);
-            }));
-          } else {
-            // 其他错误，对应原项目 AppLog.put("${item.name}替换出错\n替换内容\n${displayTitle}", e)
-            // 和 appCtx.toastOnUi("${item.name}替换出错")
-            AppLog().put('${rule.name}替换出错\n替换内容\n$displayTitle', error: e, toast: true);
-          }
+          // 对应原项目 catch (e: Exception)：**只记日志 + toast，不禁用规则**
+          //
+          // 改前这里写的是 `if (e is FormatException)` —— 把「正则语法错误 /
+          // 回引错误」也当成超时去 `isEnabled = false` 并写进数据库。
+          // 原项目只在 RegexTimeoutException 时禁用规则，语法错误（item.regex
+          // 是 lazy，非法 pattern 会在取用时抛）只是记日志跳过。
+          // 后果：一条写错的替换规则会被 legava **永久禁用**。
+          AppLog().put(
+            '${rule.name}替换出错\n替换内容\n$displayTitle',
+            error: e,
+            toast: true,
+          );
         }
       }
     }

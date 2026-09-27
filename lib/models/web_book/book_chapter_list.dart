@@ -6,14 +6,12 @@ library;
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/entities/book_source.dart';
-import '../../data/entities/replace_rule.dart'; // 添加 ReplaceRule
 import '../../data/app_database.dart'; // appDb
 import '../../exceptions/toc_empty_exception.dart'; // TocEmptyException
 import '../analyze_rule/analyze_rule_tool.dart';
 import '../analyze_rule/analyze_url.dart'; // AnalyzeUrl
 import '../../helpers/book/content_processor.dart'; // 添加 ContentProcessor
 import '../../helpers/config/app_config.dart'; // 添加 AppConfig
-import '../../utils/chinese_utils.dart'; // 添加 ChineseUtils
 import '../debug.dart'; // 添加 Debug
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager.createRuntime
 import 'package:semaphore/semaphore.dart'; // LocalSemaphore
@@ -206,10 +204,15 @@ class BookChapterListParser {
       final durChapter = uniqueChapters.length > durChapterIndex
           ? uniqueChapters[durChapterIndex]
           : uniqueChapters.last;
-      book.durChapterTitle = _getDisplayTitle(
-        durChapter,
-        replaceRules,
-        book.getUseReplaceRule(),
+      // 对应原项目 Line 154-158: chapter.getDisplayTitle(replaceRules, useReplace)
+      //
+      // 之前这里有一份本地副本 `_getDisplayTitle`，它的**处理顺序与原项目相反**
+      //（先应用替换规则再做简繁转换，原项目是先简繁后替换），而且**漏了**
+      // `title.replace(AppPattern.rnRegex, "")` 这步去换行——两份实现不一致。
+      // 直接复用 BookChapter.getDisplayTitle，保证只有一份实现。
+      book.durChapterTitle = durChapter.getDisplayTitle(
+        replaceRules: replaceRules,
+        useReplace: book.getUseReplaceRule(),
       );
     }
 
@@ -227,10 +230,9 @@ class BookChapterListParser {
           simulatedIndex >= 0 && simulatedIndex < uniqueChapters.length
           ? uniqueChapters[simulatedIndex]
           : uniqueChapters.last;
-      book.latestChapterTitle = _getDisplayTitle(
-        latestChapter,
-        replaceRules,
-        book.getUseReplaceRule(),
+      book.latestChapterTitle = latestChapter.getDisplayTitle(
+        replaceRules: replaceRules,
+        useReplace: book.getUseReplaceRule(),
       );
     }
 
@@ -474,48 +476,4 @@ class BookChapterListParser {
     return chapters.indexWhere((c) => c.url == chapterUrl);
   }
 
-  /// 获取显示标题（对应原项目 BookChapter.getDisplayTitle）
-  ///
-  /// [chapter] 章节对象
-  /// [replaceRules] 替换规则列表
-  /// [useReplace] 是否使用替换规则
-  ///
-  /// 返回：处理后的标题
-  static String _getDisplayTitle(
-    BookChapter chapter,
-    List<ReplaceRule> replaceRules,
-    bool useReplace,
-  ) {
-    var title = chapter.title;
-
-    // 应用替换规则
-    if (useReplace) {
-      for (final rule in replaceRules) {
-        if (rule.pattern.isEmpty) continue;
-
-        try {
-          if (rule.isRegex) {
-            title = title.replaceAll(RegExp(rule.pattern), rule.replacement);
-          } else {
-            title = title.replaceAll(rule.pattern, rule.replacement);
-          }
-        } catch (e) {
-          // 正则错误，跳过
-          Debug.log(sourceUrl: '', msg: '标题替换规则出错: ${rule.name}, $e');
-        }
-      }
-    }
-
-    // 简繁转换
-    final converterType = AppConfig.instance.chineseConverterType;
-    if (converterType == 1) {
-      // 繁体转简体
-      title = ChineseUtils.t2s(title);
-    } else if (converterType == 2) {
-      // 简体转繁体
-      title = ChineseUtils.s2t(title);
-    }
-
-    return title;
-  }
 }

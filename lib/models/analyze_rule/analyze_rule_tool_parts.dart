@@ -1245,7 +1245,7 @@ extension _AnalyzeRuleTextUtilX on AnalyzeRule {
         }
         // matcher.group(0)!!.replaceFirst(regex, replacement) 相当于:
         // 对整个匹配文本应用替换, 结果就是 replacement 展开 $1,$2 回引
-        return _expandReplacement(sourceRule.replacement, match);
+        return JavaRegex.expandReplacement(sourceRule.replacement, match);
       } catch (e) {
         // 对齐原项目 runCatching 失败时返回 replacement
         return sourceRule.replacement;
@@ -1258,44 +1258,13 @@ extension _AnalyzeRuleTextUtilX on AnalyzeRule {
       try {
         return text.replaceAllMapped(
           regex,
-          (match) => _expandReplacement(sourceRule.replacement, match),
+          (match) => JavaRegex.expandReplacement(sourceRule.replacement, match),
         );
       } catch (e) {
         // 对齐原项目 runCatching 失败时使用字符串替换 (不展开回引)
         return text.replaceAll(sourceRule.replaceRegex, sourceRule.replacement);
       }
     }
-  }
-
-  /// 展开替换字符串中的 $1, $2 等回引
-  /// 对齐 Java/Kotlin 的 Matcher.appendReplacement 行为
-  /// 支持: $0 (完整匹配), $1-$9 (捕获组), $$ (字面$)
-  String _expandReplacement(String replacement, Match match) {
-    if (!replacement.contains('\$')) {
-      return replacement;
-    }
-    // 处理 $$ (字面$) 和 $0-$9 (回引)
-    final result = StringBuffer();
-    final backrefRegex = RegExp(r'\$(\$|\d+)');
-    var lastEnd = 0;
-    for (final m in backrefRegex.allMatches(replacement)) {
-      result.write(replacement.substring(lastEnd, m.start));
-      final token = m.group(1)!;
-      if (token == '\$') {
-        result.write('\$');
-      } else {
-        final groupIndex = int.parse(token);
-        if (groupIndex <= match.groupCount) {
-          result.write(match.group(groupIndex) ?? '');
-        } else {
-          // 回引超出范围, 保留原样
-          result.write(m.group(0));
-        }
-      }
-      lastEnd = m.end;
-    }
-    result.write(replacement.substring(lastEnd));
-    return result.toString();
   }
 
   /// 编译正则并缓存（对应原项目 compileRegexCache）
