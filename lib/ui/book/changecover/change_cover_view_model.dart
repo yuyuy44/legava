@@ -59,7 +59,7 @@ class ChangeCoverState {
 ///   - search(source): coverUrl 规则检查 -> searchBookAwait(shouldBreak={it>0}).firstOrNull()
 ///                     -> name/author 匹配 + coverUrl 非空 -> insert + searchSuccess
 ///   - threadCount = min(AppConfig.threadCount, MAX_THREAD)
-@Riverpod(keepAlive: true)
+@Riverpod()
 class ChangeCoverViewModel extends _$ChangeCoverViewModel {
 
   /// 数据库（经 provider 获取，测试可 override）
@@ -75,7 +75,19 @@ class ChangeCoverViewModel extends _$ChangeCoverViewModel {
   final List<SearchBook> _searchBooks = [];
 
   @override
-  ChangeCoverState build() => const ChangeCoverState();
+  /// family 参数：书名与作者
+  ///
+  /// 每本书一份独立实例与 state，换封面时不会残留上一本的封面列表。
+  /// autoDispose 使对话框关闭即释放。
+  late final String _bookName;
+  late final String _bookAuthor;
+
+  @override
+  ChangeCoverState build(String bookName, String bookAuthor) {
+    _bookName = bookName;
+    _bookAuthor = bookAuthor;
+    return const ChangeCoverState();
+  }
 
   /// 并发线程数（对应原项目 threadCount = min(AppConfig.threadCount, MAX_THREAD)）
   int get _threadCount => AppConfig.instance.threadCount.clamp(1, AppConst.maxThread);
@@ -101,11 +113,11 @@ class ChangeCoverViewModel extends _$ChangeCoverViewModel {
   ///   searchBookDao.getEnableHasCover(name, author) -> searchBooks.addAll(it)
   ///   trySend(defaultCover + searchBooks.toList())
   ///   if (searchBooks.size <= 1) startSearch()
-  Future<void> init(String name, String author) async {
-    // 先整体重置：本 Notifier 是 keepAlive，state 会跨页面留存。
-    // 原先只覆盖书名/作者，searchBooks 仍是上一本的结果，
-    // 表现为换封面时先显示另一本书的封面列表。
-    state = const ChangeCoverState();
+  Future<void> init() async {
+    final name = _bookName;
+    final author = _bookAuthor;
+    // 无需手动重置：改为 family 后本实例就是这本书专属的，
+    // build() 返回的已是初始状态。
     state = state.copyWith(bookName: name, bookAuthor: author);
 
     try {

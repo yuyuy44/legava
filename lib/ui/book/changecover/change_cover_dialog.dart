@@ -45,8 +45,8 @@ class _ChangeCoverDialogState extends ConsumerState<ChangeCoverDialog> {
     // 初始化只在 createState 时执行一次，避免 build 中重复调用导致抖动
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(ref
-          .read(changeCoverViewModelProvider.notifier)
-          .init(widget.bookName, widget.bookAuthor));
+          .read(changeCoverViewModelProvider(widget.bookName, widget.bookAuthor).notifier)
+          .init());
     });
   }
 
@@ -56,14 +56,14 @@ class _ChangeCoverDialogState extends ConsumerState<ChangeCoverDialog> {
     // 原项目 DialogFragment 销毁时 viewModelScope 自动取消所有搜索协程。
     // Flutter StateNotifierProvider 生命周期独立于 widget, 需手动停止搜索,
     // 否则退出页面后搜索任务仍在后台继续运行。
-    unawaited(ref.read(changeCoverViewModelProvider.notifier).stopSearch());
+    unawaited(ref.read(changeCoverViewModelProvider(widget.bookName, widget.bookAuthor).notifier).stopSearch());
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final notifier = ref.read(changeCoverViewModelProvider.notifier);
-    final state = ref.watch(changeCoverViewModelProvider);
+    final notifier = ref.read(changeCoverViewModelProvider(widget.bookName, widget.bookAuthor).notifier);
+    final state = ref.watch(changeCoverViewModelProvider(widget.bookName, widget.bookAuthor));
     // 对应原项目 dark 主题 Toolbar: primaryColor 背景 + 白色前景
     final primaryColor = Theme.of(context).primaryColor;
     // tvSource 文字色（对应原项目 textColor=primaryText）

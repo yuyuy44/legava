@@ -112,7 +112,7 @@ class ChangeChapterSourceState {
 }
 
 /// 章节换源 Notifier（对应原项目 ChangeChapterSourceViewModel，继承自 ChangeBookSourceViewModel）
-@Riverpod(keepAlive: true)
+@Riverpod()
 class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
 
   /// 数据库（经 provider 获取，测试可 override）
@@ -150,14 +150,26 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
 
   @override
 
-  ChangeChapterSourceState build() => const ChangeChapterSourceState();
+  /// family 参数：书籍地址与章节序号
+  ///
+  /// 每章一份独立实例与 state，换一章换源不会残留上一章的搜索结果、
+  /// 目录与选中项。autoDispose 使对话框关闭即释放。
+  late final String _bookUrl;
+  late final int _chapterIndex;
+
+  @override
+  ChangeChapterSourceState build(String bookUrl, int chapterIndex) {
+    _bookUrl = bookUrl;
+    _chapterIndex = chapterIndex;
+    return const ChangeChapterSourceState();
+  }
 
   /// 初始化章节信息（对应原项目 initData Line 18-26）
-  Future<void> initChapter(String bookUrl, int chapterIndex) async {
-    // 先整体重置：本 Notifier 是 keepAlive，state 会跨页面留存。
-    // 不清的话换一章换源会先显示上一次的搜索结果、目录与选中项。
-    state = const ChangeChapterSourceState();
-
+  Future<void> initChapter() async {
+    final bookUrl = _bookUrl;
+    final chapterIndex = _chapterIndex;
+    // 无需手动重置：改为 family 后本实例就是这一章专属的，
+    // build() 返回的已是初始状态。
     try {
       final book = await bookDao.getBook(bookUrl);
       if (book == null) {

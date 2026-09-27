@@ -65,12 +65,12 @@ class _ChangeChapterSourceDialogState
   void initState() {
     super.initState();
     // 在 initState 中保存 notifier 引用，dispose 中不可使用 ref
-    _chapterSourceNotifier = ref.read(changeChapterSourceViewModelProvider.notifier);
+    _chapterSourceNotifier = ref.read(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex).notifier);
 
     // 初始化
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final notifier = ref.read(changeChapterSourceViewModelProvider.notifier);
-      unawaited(notifier.initChapter(widget.bookUrl, widget.chapterIndex));
+      final notifier = ref.read(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex).notifier);
+      unawaited(notifier.initChapter());
 
       // 设置搜索完成回调（对应原项目 searchFinishCallback）
       notifier.searchFinishCallback = (isEmpty) {
@@ -123,8 +123,8 @@ class _ChangeChapterSourceDialogState
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(changeChapterSourceViewModelProvider);
-    final notifier = ref.read(changeChapterSourceViewModelProvider.notifier);
+    final state = ref.watch(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex));
+    final notifier = ref.read(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex).notifier);
     final displayResults = notifier.filteredResults;
 
     // 全屏宽度对话框（对应原项目 setLayout(1f, MATCH_PARENT)）
@@ -557,7 +557,7 @@ class _ChangeChapterSourceDialogState
 
   /// 处理菜单操作（对应原项目 onMenuItemClick）
   void _handleMenuAction(String action) {
-    final notifier = ref.read(changeChapterSourceViewModelProvider.notifier);
+    final notifier = ref.read(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex).notifier);
     switch (action) {
       case 'check_author':
         AppConfig().changeSourceCheckAuthor =
@@ -591,8 +591,8 @@ class _ChangeChapterSourceDialogState
 
   /// 显示分组筛选菜单（对应原项目 upGroupMenu）
   void _showGroupMenu() {
-    final state = ref.read(changeChapterSourceViewModelProvider);
-    final notifier = ref.read(changeChapterSourceViewModelProvider.notifier);
+    final state = ref.read(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex));
+    final notifier = ref.read(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex).notifier);
 
     unawaited(showModalBottomSheet(
       context: context,
@@ -641,7 +641,7 @@ class _ChangeChapterSourceDialogState
   ///
   /// 包含：置顶、置底、编辑源、禁用源、删除源
   void _showLongPressMenu(SearchBook searchBook) {
-    final notifier = ref.read(changeChapterSourceViewModelProvider.notifier);
+    final notifier = ref.read(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex).notifier);
     final bookScore = SourceConfig.getBookScore(
       searchBook.origin,
       searchBook.name,
@@ -845,14 +845,14 @@ class _ChangeChapterSourceDialogState
   /// 2. 用户浏览章节列表 -> 点击目标章节
   /// 3. 获取该章节内容并替换
   Future<void> _onSelectSource(SearchBook searchBook) async {
-    final notifier = ref.read(changeChapterSourceViewModelProvider.notifier);
+    final notifier = ref.read(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex).notifier);
 
     // 打开 TOC 面板（对应原项目 openToc）
     await notifier.openToc(searchBook);
 
     // TOC 面板打开后，滚动到当前章节位置附近（durChapterIndex - 5）
     // 对应原项目 binding.recyclerViewToc.scrollToPosition(tocAdapter.durChapterIndex - 5)
-    final state = ref.read(changeChapterSourceViewModelProvider);
+    final state = ref.read(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex));
     if (state.tocVisible && state.tocList.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!_tocScrollController.hasClients) return;
@@ -874,7 +874,7 @@ class _ChangeChapterSourceDialogState
     BookChapter bookChapter,
     ChangeChapterSourceState state,
   ) async {
-    final notifier = ref.read(changeChapterSourceViewModelProvider.notifier);
+    final notifier = ref.read(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex).notifier);
 
     // 获取下一章节的 URL
     final nextChapterUrl = _getNextChapterUrlFromToc(
