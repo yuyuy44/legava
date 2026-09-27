@@ -119,6 +119,32 @@ class JavaRegex {
     }
   }
 
+  /// 对应 Kotlin 的 `str.matches(regex)`——要求**整串**匹配
+  ///
+  /// Dart 的 [RegExp.hasMatch] 是"能不能找到"（对应 Java 的 `Matcher.find()`），
+  /// 原项目写 `url.matches(it.toRegex())` 的地方要求整个 url 都匹配上，
+  /// 直接用 `hasMatch` 会把"包含"当"等于"，多匹配一大片（已用 JDK 实测：
+  /// `Pattern.compile("https?://a\\.com").matcher("https://a.com/x/y")`
+  /// 的 `matches()` 是 false、`find()` 是 true）。
+  ///
+  /// 非法正则时抛异常，与原项目 `toRegex()` 抛 PatternSyntaxException 一致；
+  /// 想吞掉就自己 try/catch，或改用 [tryMatches]。
+  static bool matches(String input, String pattern) {
+    return isFullMatch(compile(pattern), input);
+  }
+
+  /// 同 [matches]，但非法正则返回 false 而不是抛异常
+  static bool tryMatches(String input, String pattern) {
+    final regex = tryCompile(pattern);
+    return regex != null && isFullMatch(regex, input);
+  }
+
+  /// 判断 [regex] 是否整个匹配 [input]（对应 java.util.regex.Matcher.matches()）
+  static bool isFullMatch(RegExp regex, String input) {
+    final m = regex.matchAsPrefix(input);
+    return m != null && m.end == input.length;
+  }
+
   static RegExp _build(
     String src, {
     required bool caseSensitive,

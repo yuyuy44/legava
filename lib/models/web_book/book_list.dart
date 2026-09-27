@@ -84,9 +84,8 @@ class BookListParser {
 
       // 检查是否为详情页（通过 bookUrlPattern 匹配）（对应原项目 Line 62-81）
       if (isSearch && source.bookUrlPattern != null && baseUrl != null) {
-        // 原项目: baseUrl.matches(it.toRegex())
-        final pattern = JavaRegex.compile(source.bookUrlPattern!);
-        if (pattern.hasMatch(baseUrl)) {
+        // 原项目: baseUrl.matches(it.toRegex())——整串匹配，不是 hasMatch
+        if (JavaRegex.matches(baseUrl, source.bookUrlPattern!)) {
           Debug.log(sourceUrl: source.bookSourceUrl, msg: '≡链接为详情页');
           // 按详情页解析
           final book = await _parseAsDetailPage(

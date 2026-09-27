@@ -161,9 +161,9 @@ class _VisibleWebViewState extends State<VisibleWebView> {
       final patterns = blacklist.split(',').where((s) => s.trim().isNotEmpty);
       for (final pattern in patterns) {
         try {
-          // 原项目: url.matches(it.toRegex())
+          // 原项目: url.startsWith(it) || url.matches(it.toRegex())
           if (url.startsWith(pattern.trim()) ||
-              JavaRegex.compile(pattern.trim()).hasMatch(url)) {
+              JavaRegex.matches(url, pattern.trim())) {
             return WebResourceResponse(
               contentType: 'text/plain',
               contentEncoding: 'utf-8',
@@ -181,9 +181,9 @@ class _VisibleWebViewState extends State<VisibleWebView> {
         final patterns = whitelist.split(',').where((s) => s.trim().isNotEmpty);
         for (final pattern in patterns) {
           try {
-            // 原项目: url.matches(it.toRegex())
+            // 原项目: url.startsWith(it) || url.matches(it.toRegex())
             if (url.startsWith(pattern.trim()) ||
-                JavaRegex.compile(pattern.trim()).hasMatch(url)) {
+                JavaRegex.matches(url, pattern.trim())) {
               return null;
             }
           } catch (e) {

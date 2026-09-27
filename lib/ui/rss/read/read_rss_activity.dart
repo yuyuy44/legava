@@ -676,7 +676,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         try {
           // 原项目: url.startsWith(it) || url.matches(it.toRegex())
           if (url.startsWith(pattern.trim()) ||
-              JavaRegex.compile(pattern.trim()).hasMatch(url)) {
+              JavaRegex.matches(url, pattern.trim())) {
             // 返回空响应（对应原项目 createEmptyResource Line 470-476）
             return WebResourceResponse(
               contentType: 'text/plain',
@@ -697,7 +697,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
           try {
             // 原项目: url.startsWith(it) || url.matches(it.toRegex())
             if (url.startsWith(pattern.trim()) ||
-                JavaRegex.compile(pattern.trim()).hasMatch(url)) {
+                JavaRegex.matches(url, pattern.trim())) {
               // 在白名单中，允许通过
               return null;
             }

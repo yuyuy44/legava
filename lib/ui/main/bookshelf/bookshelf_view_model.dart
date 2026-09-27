@@ -436,8 +436,8 @@ class BookshelfViewModel extends _$BookshelfViewModel {
           if (pattern == null || pattern.isEmpty) continue;
           try {
             // 检查 bookUrlPattern 是否匹配（对应原项目 Line 58）
-            // 原项目: bookUrl.matches(bs.bookUrlPattern!!.toRegex())
-            if (JavaRegex.compile(pattern).hasMatch(bookUrl)) {
+            // 原项目: bookUrl.matches(bs.bookUrlPattern!!.toRegex())——整串匹配
+            if (JavaRegex.matches(bookUrl, pattern)) {
               source = await _sources.findByKey(patternSource.bookSourceUrl);
               if (source != null) break;
             }

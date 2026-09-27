@@ -708,13 +708,8 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
   /// 匹配正则表达式
   bool _matchesRegex(String text, String pattern) {
     // sourceRegex / overrideUrlRegex 来自书源正文规则，原项目是
-    // java.util.regex.Pattern，支持 Java 内联标志（(?i) 等）
-    final regex = JavaRegex.tryCompile(pattern);
-    if (regex == null) {
-      // 正则表达式错误不中断流程
-      return false;
-    }
-    return regex.hasMatch(text);
+    // `resUrl.matches(it.toRegex())`：整串匹配 + 支持 Java 内联标志（(?i) 等）
+    return JavaRegex.tryMatches(text, pattern);
   }
 
   /// 反转义JSON字符串

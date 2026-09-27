@@ -128,9 +128,8 @@ class _AddToBookshelfDialogState extends ConsumerState<AddToBookshelfDialog> {
             final bs = await sourcePart.getBookSource();
             if (bs != null && bs.bookUrlPattern != null) {
               // 检查 URL 是否匹配正则
-              // 原项目: bookUrl.matches(bs.bookUrlPattern!!.toRegex())
-              final pattern = JavaRegex.compile(bs.bookUrlPattern!);
-              if (pattern.hasMatch(bookUrl)) {
+              // 原项目: bookUrl.matches(bs.bookUrlPattern!!.toRegex())——整串匹配
+              if (JavaRegex.matches(bookUrl, bs.bookUrlPattern!)) {
                 matchedBook = await _getBookInfo(bookUrl, bs);
                 if (matchedBook != null) {
                   break;
