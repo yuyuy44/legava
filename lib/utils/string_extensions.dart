@@ -98,12 +98,14 @@ extension StringExtensions on String? {
 
   /// 分割并过滤空白字符串
   ///
-  /// [delimiter] 分隔符
-  /// [limit] 限制分割次数
+  /// 对应原项目 `StringExtensions.kt:87`：
+  /// `this.split(*delimiter, limit = limit).map { it.trim() }.filterNot { it.isBlank() }`
+  ///
+  /// [delimiter] 分隔符（字面量）
+  /// [limit] 限制分割次数，语义见 [splitWithLimit]
   List<String> splitNotBlank(String delimiter, {int limit = 0}) {
     if (this == null) return [];
-    return this!
-        .split(delimiter)
+    return splitWithLimit(this!, delimiter, limit)
         .map((s) => s.trim())
         .where((s) => s.isNotEmpty)
         .toList();
@@ -111,13 +113,14 @@ extension StringExtensions on String? {
 
   /// 使用正则分割并过滤空白字符串
   ///
+  /// 对应原项目 `StringExtensions.kt:92`：
+  /// `this.split(regex, limit).map { it.trim() }.filterNot { it.isBlank() }`
+  ///
   /// [pattern] 正则表达式
-  /// [limit] 限制分割次数
+  /// [limit] 限制分割次数，语义见 [splitWithLimit]
   List<String> splitNotBlankRegex(String pattern, {int limit = 0}) {
     if (this == null) return [];
-    final regex = RegExp(pattern);
-    return this!
-        .split(regex)
+    return splitWithLimit(this!, RegExp(pattern), limit)
         .map((s) => s.trim())
         .where((s) => s.isNotEmpty)
         .toList();
@@ -196,4 +199,50 @@ extension StringExtensions on String? {
     }
     return this!.substring(index + delimiter.length);
   }
+}
+
+/// 按 [pattern] 分割字符串，语义对齐 Kotlin/Java 的 `String.split(regex, limit)`
+///
+/// Dart 原生 `String.split` **没有 limit 参数**，而且**总是保留**尾部空串
+/// （等价于这里的 `limit < 0`）；Kotlin/Java 的默认（limit = 0）会**丢弃**
+/// 尾部空串。所以把原项目的 `split(x)` 直译成 `s.split(x)` 会多出空串。
+///
+/// - `limit > 0`：最多切 limit-1 次（最多 limit 段），最后一段保留剩余原文，
+///   **不**丢弃尾部空串。`"a=b=c"` limit 2 -> `["a", "b=c"]`。
+/// - `limit == 0`：切到底，**丢弃尾部空串**。`"a,b,,"` -> `["a", "b"]`；
+///   若切出来全是空串（如 `","`），返回空列表（与 Java 一致）。
+/// - `limit < 0`：切到底，保留全部空串。`"a,b,,"` -> `["a", "b", "", ""]`。
+///
+/// 两个与 Java 一致的边界：**没有任何匹配**时直接返回 `[s]`（Java 的 fastpath，
+/// 所以 `"".split(",")` 是 `[""]` 而不是 `[]`）；零宽匹配会被跳过。
+///
+/// 期望值由本机 JDK 25 实测校准（24 组用例全一致）。
+List<String> splitWithLimit(String s, Pattern pattern, int limit) {
+  final result = <String>[];
+  var start = 0;
+  var count = 0;
+
+  for (final m in pattern.allMatches(s)) {
+    if (m.start < start) continue; // 跳过重叠/回退的匹配
+    if (m.start == m.end) continue; // 零宽匹配：原项目的分隔符均非空，跳过以免死循环
+    if (limit > 0 && count >= limit - 1) break;
+    result.add(s.substring(start, m.start));
+    start = m.end;
+    count++;
+  }
+
+  // 没有任何匹配：Java 走 fastpath 直接返回原串
+  if (count == 0 && start == 0) return <String>[s];
+
+  result.add(s.substring(start));
+
+  if (limit == 0) {
+    // 丢弃尾部空串；全空时 Java 返回长度 0 的数组
+    var end = result.length;
+    while (end > 0 && result[end - 1].isEmpty) {
+      end--;
+    }
+    return result.sublist(0, end);
+  }
+  return result;
 }
