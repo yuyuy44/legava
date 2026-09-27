@@ -84,8 +84,15 @@ class SearchContentState {
 }
 
 /// 全文搜索 Notifier（对应原项目 SearchContentViewModel）
-@Riverpod(keepAlive: true)
+///
+/// 改为 family：以 bookUrl 为 key，每本书一份独立实例与 state，
+/// 换一本书搜索不会残留上一本的结果与进度。autoDispose 使页面关闭即释放
+///（全文搜索的命中结果可能很大）。
+@Riverpod()
 class SearchContentNotifier extends _$SearchContentNotifier {
+
+  /// family 参数：被搜索的书籍地址
+  late final String _bookUrl;
 
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
@@ -98,10 +105,14 @@ class SearchContentNotifier extends _$SearchContentNotifier {
 
   @override
 
-  SearchContentState build() => const SearchContentState();
+  SearchContentState build(String bookUrl) {
+    _bookUrl = bookUrl;
+    return const SearchContentState();
+  }
 
   /// 初始化书籍（对应原项目 initBook Line 26-36 + initCacheFileNames）
-  Future<void> initBook(String bookUrl) async {
+  Future<void> initBook() async {
+    final bookUrl = _bookUrl;
     state = state.copyWith(isLoading: true, error: null);
 
     try {

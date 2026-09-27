@@ -35,8 +35,8 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
     // 初始化
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(ref
-          .read(searchContentProvider.notifier)
-          .initBook(widget.bookUrl));
+          .read(searchContentProvider(widget.bookUrl).notifier)
+          .initBook());
     });
 
     // 监听 SAVE_CONTENT 事件（对应原项目 observeLiveBus: observeEvent<Pair<Book, BookChapter>>(EventBus.SAVE_CONTENT)）
@@ -51,14 +51,14 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
         if (eventBook is! Book || chapter is! BookChapter) return;
 
         // 检查是否是当前书籍（对应原项目 viewModel.book?.bookUrl?.let { bookUrl -> if (book.bookUrl == bookUrl) ... }）
-        final currentBook = ref.read(searchContentProvider).book;
+        final currentBook = ref.read(searchContentProvider(widget.bookUrl)).book;
         if (currentBook == null || eventBook.bookUrl != currentBook.bookUrl) {
           return;
         }
 
         // 添加缓存文件名并刷新（对应原项目 viewModel.cacheChapterNames.add(chapter.getFileName()); adapter.notifyItemChanged(chapter.index, true)）
         ref
-            .read(searchContentProvider.notifier)
+            .read(searchContentProvider(widget.bookUrl).notifier)
             .addCacheFileName(chapter.getFileName());
       },
     );
@@ -77,10 +77,10 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
     // outer 仅订阅低/中频字段：replaceEnabled（AppBar）、isLoading（搜索框停止按钮）
     // 高频字段 searchedChapters（每章更新）通过 Consumer 隔离到进度区域，避免整页重建
     final replaceEnabled = ref.watch(
-      searchContentProvider.select((s) => s.replaceEnabled),
+      searchContentProvider(widget.bookUrl).select((s) => s.replaceEnabled),
     );
     final isLoading = ref.watch(
-      searchContentProvider.select((s) => s.isLoading),
+      searchContentProvider(widget.bookUrl).select((s) => s.isLoading),
     );
 
     return Scaffold(
@@ -92,7 +92,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
             onSelected: (value) {
               if (value == 'enable_replace') {
                 ref
-                    .read(searchContentProvider.notifier)
+                    .read(searchContentProvider(widget.bookUrl).notifier)
                     .toggleReplaceEnabled();
               }
             },
@@ -126,7 +126,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                         tooltip: 'stop_search'.getString(context),
                         onPressed: () {
                           ref
-                              .read(searchContentProvider.notifier)
+                              .read(searchContentProvider(widget.bookUrl).notifier)
                               .cancelSearch();
                         },
                       ),
@@ -143,7 +143,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
               onSubmitted: (value) {
                 if (value.isNotEmpty) {
                   unawaited(ref
-                      .read(searchContentProvider.notifier)
+                      .read(searchContentProvider(widget.bookUrl).notifier)
                       .searchContent(value));
                 }
               },
@@ -153,7 +153,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
           // 搜索进度和结果统计（对应原项目 tvCurrentSearchInfo）
           // Consumer 隔离高频字段 searchedChapters，避免每章更新触发整页重建
           Consumer(builder: (context, ref, _) {
-            final progress = ref.watch(searchContentProvider.select((s) => (
+            final progress = ref.watch(searchContentProvider(widget.bookUrl).select((s) => (
                   s.isLoading,
                   s.searchCancelled,
                   s.searchedChapters,
@@ -213,7 +213,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
           // Consumer 隔离结果列表，避免进度高频更新触发列表重建
           Expanded(
             child: Consumer(builder: (context, ref, _) {
-              final results = ref.watch(searchContentProvider.select((s) => (
+              final results = ref.watch(searchContentProvider(widget.bookUrl).select((s) => (
                     s.searchResults,
                     s.isLoading,
                     s.error,
@@ -239,8 +239,8 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                       ElevatedButton(
                         onPressed: () {
                           unawaited(ref
-                              .read(searchContentProvider.notifier)
-                              .initBook(widget.bookUrl));
+                              .read(searchContentProvider(widget.bookUrl).notifier)
+                              .initBook());
                         },
                         child: Text('retry'.getString(context)),
                       ),
@@ -288,7 +288,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                 // 搜索信息文字（对应原项目 tvCurrentSearchInfo）
                 Consumer(builder: (context, ref, _) {
                   final searchResultCounts = ref.watch(
-                    searchContentProvider.select((s) => s.searchResultCounts),
+                    searchContentProvider(widget.bookUrl).select((s) => s.searchResultCounts),
                   );
                   return Expanded(
                     child: Text(

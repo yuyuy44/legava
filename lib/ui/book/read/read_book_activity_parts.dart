@@ -951,8 +951,10 @@ Future<void> _openSearchActivityImpl({
   final book = state._readState.book;
   if (book == null) return;
 
-  final searchNotifier = state.ref.read(searchContentProvider.notifier);
-  await searchNotifier.initBook(book.bookUrl);
+  // provider 已改为 family，需按书籍地址取对应实例
+  final searchNotifier =
+      state.ref.read(searchContentProvider(book.bookUrl).notifier);
+  await searchNotifier.initBook();
 
   if (!state.mounted) return;
   final result = await Navigator.push<SearchResult>(
@@ -974,13 +976,16 @@ Future<void> _enterSearchModeImpl({
   /// 故由母文件把引用传进来（在 State 类内取 tear-off 是合法的）。
   required void Function(void Function()) apply,
 }) async {
-  final searchNotifier = state.ref.read(searchContentProvider.notifier);
-  final searchState = state.ref.read(searchContentProvider);
+  // provider 已改为 family，需按书籍地址取对应实例
+  final bookUrl = state._readState.book?.bookUrl ?? '';
+  final searchNotifier =
+      state.ref.read(searchContentProvider(bookUrl).notifier);
+  final searchState = state.ref.read(searchContentProvider(bookUrl));
 
   var list = searchState.searchResults;
   if (list.isEmpty && first.query.isNotEmpty) {
     await searchNotifier.searchContent(first.query);
-    list = state.ref.read(searchContentProvider).searchResults;
+    list = state.ref.read(searchContentProvider(bookUrl)).searchResults;
   }
   if (list.isEmpty) {
     list = [first];
