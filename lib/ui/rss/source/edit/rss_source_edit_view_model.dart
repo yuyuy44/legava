@@ -53,6 +53,13 @@ class RssSourceEditViewModel extends _$RssSourceEditViewModel {
 
   /// 初始化数据（对应原项目 Line 28-39）
   Future<void> initData(String? sourceUrl) async {
+    // 先恢复到初始状态。
+    //
+    // 本 Notifier 是 keepAlive，state 会跨页面留存；DB 查询是异步的，
+    // 不清的话打开 B 源的编辑页会先渲染 **A 源**的字段。
+    // 与首次进入时的初始状态一致，页面本就按此显示加载态。
+    state = const RssSourceEditState();
+
     try {
       if (sourceUrl != null && sourceUrl.isNotEmpty) {
         final source = await _appDb.rssSourceDao.getByKey(sourceUrl);

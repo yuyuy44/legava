@@ -384,7 +384,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             // 完成后就会被销毁重建 —— Windows 端会卡死。
             // 见 _dataReady 的注释。
             if (!_dataReady)
-              const SizedBox.shrink()
+              // 数据未到位：显示加载指示，不能是空白页
+              const Center(child: CircularProgressIndicator())
             else if (content != null)
               // HTML 内容使用 WebView 渲染（对应原项目使用 WebView 加载 HTML）
               _buildContentWebView(content, notifier)
