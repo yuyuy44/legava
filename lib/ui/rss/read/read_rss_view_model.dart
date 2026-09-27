@@ -83,6 +83,14 @@ class ReadRssViewModel extends _$ReadRssViewModel {
     String? title,
   }) async {
     try {
+      // 先清空上一篇的残留状态。
+      //
+      // 本 Notifier 是 keepAlive，state 会跨页面留存。进入新文章时
+      // initData 查库是异步的，这期间页面渲染的仍是**上一篇文章**的
+      // url/content，WebView 会据此去加载上一个源的地址 ——
+      // 表现为「打开 B 源却显示 A 源的网页」。
+      state = const ReadRssState();
+
       // 获取订阅源
       rssSource = await _appDb.rssSourceDao.getByKey(origin);
 

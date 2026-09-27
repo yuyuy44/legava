@@ -348,10 +348,20 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             // 内容区域（对应原项目 Line 368-392）
             if (content != null)
               // HTML 内容使用 WebView 渲染（对应原项目使用 WebView 加载 HTML）
-              _buildContentWebView(content, notifier)
+              _buildContentWebView(
+                content,
+                notifier,
+                // 换文章时内容变化，需重建组件才会重新渲染
+                key: ValueKey(
+                    'content:${notifier.rssArticle?.link ?? content.hashCode}'),
+              )
             else if (url != null)
               // WebView
               VisibleWebView(
+                // 必须按 url 设 key：initialUrl 只在组件创建时生效。
+                // state 更新后若复用同一组件，不会重新加载新地址，
+                // 于是页面停在上一篇文章（甚至上一个源）的网页。
+                key: ValueKey('url:$url'),
                 initialUrl: url,
                 headers: notifier.headerMap.isNotEmpty
                     ? notifier.headerMap
@@ -1005,7 +1015,13 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   }
 
   /// 构建 HTML 内容 WebView（对应原项目使用 WebView 加载 HTML 内容）
-  Widget _buildContentWebView(String content, ReadRssViewModel notifier) {
+  Widget _buildContentWebView(
+    String content,
+    ReadRssViewModel notifier, {
+    // 文章内容变化时必须让组件重建：InAppWebView 的 initialData /
+    // initialUrlRequest 只在创建时生效，复用组件不会重新渲染新内容。
+    Key? key,
+  }) {
     final source = notifier.rssSource;
     final styledContent = notifier.clHtml(content);
 
@@ -1035,6 +1051,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     final isNightTheme = AppConfig.instance.isNightTheme;
 
     return InAppWebView(
+      key: key,
       webViewEnvironment: WebViewEnv.instance,
       initialData: useDataUri
           ? null
