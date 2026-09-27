@@ -46,11 +46,41 @@ class VisibleWebView extends StatefulWidget {
 }
 
 class _VisibleWebViewState extends State<VisibleWebView> {
+  /// WebView 控制器
+  ///
+  /// 地址变化时用它导航，而不是销毁重建组件：
+  /// Windows 端重建 InAppWebView 会走 dispose/create，实测卡死
+  ///（[WindowsInAppWebViewWidget] calling "dispose"）。
+  InAppWebViewController? _controller;
+
   @override
   void initState() {
     super.initState();
     // 修复1: Cookie 注入 - 在加载 URL 前注入 Cookie（对应原项目 CookieManager.applyToWebView）
     unawaited(_applyCookiesToWebView(widget.initialUrl));
+  }
+
+  @override
+  void didUpdateWidget(covariant VisibleWebView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 地址变化时导航到新地址。
+    //
+    // initialUrlRequest 只在组件**创建**时生效；组件被复用时不会自动跳转，
+    // 若不处理就会一直停在上一篇（乃至上一个源）的网页。
+    // 这里复用同一个 WebView 调 loadUrl，避免销毁重建带来的 Windows 卡死。
+    if (widget.initialUrl != oldWidget.initialUrl) {
+      unawaited(_loadUrl(widget.initialUrl));
+    }
+  }
+
+  /// 导航到指定地址（先注入 Cookie，与 initState 中的顺序保持一致）
+  Future<void> _loadUrl(String url) async {
+    final controller = _controller;
+    if (controller == null) return;
+    await _applyCookiesToWebView(url);
+    await controller.loadUrl(
+      urlRequest: URLRequest(url: WebUri(url), headers: widget.headers),
+    );
   }
 
   /// 注入 Cookie 到 WebView（对应原项目 CookieManager.applyToWebView Line 143-151）
@@ -311,6 +341,7 @@ class _VisibleWebViewState extends State<VisibleWebView> {
         forceDark: isNightTheme ? ForceDark.ON : ForceDark.OFF,
       ),
       onWebViewCreated: (controller) {
+        _controller = controller;
         widget.onWebViewCreated?.call(controller);
         // 对应原项目 addJavascriptInterface(this, "thisActivity") Line 232
         _injectThisActivityBridge(controller);

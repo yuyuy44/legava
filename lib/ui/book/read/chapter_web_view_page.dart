@@ -48,7 +48,11 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
 
   @override
   void dispose() {
-    _controller?.dispose();
+    // 不调用 _controller.dispose()：控制器由 InAppWebView 组件创建并持有，
+    // 组件销毁时插件已将其释放；本方法在其之后执行，再释放就是
+    // use-after-dispose，Windows 端会抛
+    // "A WindowsInAppWebViewController was used after being disposed"。
+    _controller = null;
     _progressNotifier.dispose();
     super.dispose();
   }

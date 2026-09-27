@@ -61,6 +61,16 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   /// 页面加载进度（对应原项目 progressBar，0-100，100时隐藏）
   int _loadingProgress = 0;
 
+  /// 本页数据是否已到位（决定何时创建 WebView）
+  ///
+  /// readRssViewModelProvider 是 keepAlive，state 会跨页面留存；而 Riverpod
+  /// **禁止**在 initState 等生命周期中修改 provider，所以无法在首帧之前清空
+  /// 残留状态。改由本页本地标志控制：数据到位前一律不渲染 WebView。
+  ///
+  /// 否则首帧会拿上一篇的 url/content 建一次 WebView，等 initData 完成后
+  /// 再销毁重建 —— Windows 端 InAppWebView 的 dispose/create 会卡死。
+  bool _dataReady = false;
+
   /// 获取订阅源（对应原项目 Line 95-97）
   RssSource? getSource() {
     return ref.read(readRssViewModelProvider.notifier).rssSource;
@@ -69,21 +79,35 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   @override
   void initState() {
     super.initState();
+
+    // 注意：不能在这里改 provider（Riverpod 禁止在 initState 等生命周期中
+    // 修改，会抛 "Tried to modify a provider while the widget tree was
+    // building"）。改用本页的 _dataReady 标志控制何时渲染 WebView，见其注释。
+
     // 初始化数据
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(ref
-          .read(readRssViewModelProvider.notifier)
-          .initData(
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await ref.read(readRssViewModelProvider.notifier).initData(
             origin: widget.origin,
             link: widget.link,
             title: widget.title,
-          ));
+          );
+      // 数据到位后才允许渲染 WebView，保证全程只创建一次
+      if (mounted) {
+        setState(() => _dataReady = true);
+      }
     });
   }
 
   @override
   void dispose() {
-    _webViewController?.dispose();
+    // 不能调用 _webViewController.dispose()。
+    //
+    // 控制器由 InAppWebView 组件创建并持有：路由 pop 时框架先销毁该组件、
+    // 插件随即释放控制器，而本方法在其**之后**执行，再调 dispose() 就是对
+    // 已释放对象的使用 —— 抛
+    // "A WindowsInAppWebViewController was used after being disposed"，
+    // 并导致界面卡死。这里只丢弃引用，释放交给插件。
+    _webViewController = null;
     super.dispose();
   }
 
@@ -146,11 +170,19 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         // 提前捕获 Navigator，避免异步安全问题
         final navigator = Navigator.of(context);
         // 检查 WebView 是否可以返回（对应原项目 Line 108-118）
-        if (_webViewController != null) {
-          final canGoBack = await _webViewController!.canGoBack();
-          if (canGoBack) {
-            unawaited(_webViewController!.goBack());
-            return;
+        //
+        // 必须先判 mounted 再访问控制器，并吞掉其异常：
+        // 组件销毁后控制器即被插件释放，此时调用会抛
+        // "WindowsInAppWebViewController was used after being disposed"。
+        if (mounted && _webViewController != null) {
+          try {
+            final canGoBack = await _webViewController!.canGoBack();
+            if (canGoBack) {
+              unawaited(_webViewController!.goBack());
+              return;
+            }
+          } catch (_) {
+            // 控制器已释放，按“不可回退”处理，继续退出页面
           }
         }
         if (!mounted) return;
@@ -346,22 +378,25 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         body: Stack(
           children: [
             // 内容区域（对应原项目 Line 368-392）
-            if (content != null)
+            //
+            // 数据未到位前**不渲染任何 WebView**：provider 是 keepAlive，
+            // 此时 state 里还是上一篇的 url/content，若据此创建，initData
+            // 完成后就会被销毁重建 —— Windows 端会卡死。
+            // 见 _dataReady 的注释。
+            if (!_dataReady)
+              const SizedBox.shrink()
+            else if (content != null)
               // HTML 内容使用 WebView 渲染（对应原项目使用 WebView 加载 HTML）
-              _buildContentWebView(
-                content,
-                notifier,
-                // 换文章时内容变化，需重建组件才会重新渲染
-                key: ValueKey(
-                    'content:${notifier.rssArticle?.link ?? content.hashCode}'),
-              )
+              _buildContentWebView(content, notifier)
             else if (url != null)
               // WebView
+              //
+              // 刻意**不设 key**：按 key 重建会让 Windows 端走
+              // InAppWebView 的 dispose/create，实测直接卡死
+              //（[WindowsInAppWebViewWidget] calling "dispose"）。
+              // 地址变化改由 VisibleWebView 内部 loadUrl 导航，见其
+              // didUpdateWidget —— 复用同一个组件，不销毁重建。
               VisibleWebView(
-                // 必须按 url 设 key：initialUrl 只在组件创建时生效。
-                // state 更新后若复用同一组件，不会重新加载新地址，
-                // 于是页面停在上一篇文章（甚至上一个源）的网页。
-                key: ValueKey('url:$url'),
                 initialUrl: url,
                 headers: notifier.headerMap.isNotEmpty
                     ? notifier.headerMap
@@ -779,6 +814,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     try {
       final title = await _webViewController!.getTitle();
       final url = await _webViewController!.getUrl();
+      // 等待期间页面可能已被销毁（onPageFinished 与路由 pop 存在竞态），
+      // 此时 setState 会抛 "setState() called after dispose()"
+      if (!mounted) return;
       if (title != null &&
           title.isNotEmpty &&
           title != (url?.toString() ?? '') &&
@@ -883,8 +921,16 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   Future<void> _updateNavState() async {
     final controller = _webViewController;
     if (controller == null) return;
-    final back = await controller.canGoBack();
-    final forward = await controller.canGoForward();
+    bool back = false;
+    bool forward = false;
+    try {
+      // 控制器可能已被释放（onPageFinished 与路由 pop 存在竞态），
+      // 调用会抛 use-after-dispose，不能让它冒泡
+      back = await controller.canGoBack();
+      forward = await controller.canGoForward();
+    } catch (_) {
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _canGoBack = back;
@@ -898,9 +944,14 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   Future<void> _goBack() async {
     final controller = _webViewController;
     if (controller == null) return;
-    if (await controller.canGoBack()) {
-      await controller.goBack();
-      await _updateNavState();
+    try {
+      // 控制器可能已被释放，调用会抛 use-after-dispose
+      if (await controller.canGoBack()) {
+        await controller.goBack();
+        await _updateNavState();
+      }
+    } catch (_) {
+      // 已释放，忽略
     }
   }
 
@@ -945,9 +996,14 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   Future<void> _goForward() async {
     final controller = _webViewController;
     if (controller == null) return;
-    if (await controller.canGoForward()) {
-      await controller.goForward();
-      await _updateNavState();
+    try {
+      // 控制器可能已被释放，调用会抛 use-after-dispose
+      if (await controller.canGoForward()) {
+        await controller.goForward();
+        await _updateNavState();
+      }
+    } catch (_) {
+      // 已释放，忽略
     }
   }
 
@@ -956,8 +1012,14 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     final controller = _webViewController;
     if (controller == null) return;
 
-    final history = await controller.getCopyBackForwardList();
-    final items = history?.list ?? [];
+    List<dynamic> items;
+    try {
+      // 控制器可能已被释放，调用会抛 use-after-dispose
+      final history = await controller.getCopyBackForwardList();
+      items = history?.list ?? [];
+    } catch (_) {
+      return;
+    }
     if (!context.mounted) return;
 
     await showDialog<void>(
@@ -1015,13 +1077,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   }
 
   /// 构建 HTML 内容 WebView（对应原项目使用 WebView 加载 HTML 内容）
-  Widget _buildContentWebView(
-    String content,
-    ReadRssViewModel notifier, {
-    // 文章内容变化时必须让组件重建：InAppWebView 的 initialData /
-    // initialUrlRequest 只在创建时生效，复用组件不会重新渲染新内容。
-    Key? key,
-  }) {
+  Widget _buildContentWebView(String content, ReadRssViewModel notifier) {
     final source = notifier.rssSource;
     final styledContent = notifier.clHtml(content);
 
@@ -1051,7 +1107,6 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     final isNightTheme = AppConfig.instance.isNightTheme;
 
     return InAppWebView(
-      key: key,
       webViewEnvironment: WebViewEnv.instance,
       initialData: useDataUri
           ? null

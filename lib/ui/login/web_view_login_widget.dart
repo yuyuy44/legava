@@ -32,7 +32,11 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
 
   @override
   void dispose() {
-    _webViewController?.dispose();
+    // 不调用 _webViewController.dispose()：控制器由 InAppWebView 组件创建并
+    // 持有，组件销毁时插件已将其释放；此处再释放就是 use-after-dispose，
+    // Windows 端会抛
+    // "A WindowsInAppWebViewController was used after being disposed"。
+    _webViewController = null;
     super.dispose();
   }
 

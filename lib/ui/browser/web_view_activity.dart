@@ -100,7 +100,11 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
     if (_isFullScreen) {
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     }
-    _controller?.dispose();
+    // 不调用 _controller.dispose()：控制器由 InAppWebView 组件创建并持有，
+    // 组件销毁时插件已将其释放；此处再释放就是 use-after-dispose，
+    // Windows 端会抛
+    // "A WindowsInAppWebViewController was used after being disposed"。
+    _controller = null;
     super.dispose();
   }
 
