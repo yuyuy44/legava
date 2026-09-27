@@ -6,6 +6,7 @@ import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/data/entities/book_source_part.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/utils/network_utils.dart'; // NetworkUtils.getSubDomainOrNull
+import 'package:legava/utils/string_extensions.dart'; // cnCompare（中文拼音排序）
 import 'package:path_provider/path_provider.dart';
 import 'package:legava/utils/app_i18n.dart'; // getTemporaryDirectory
 import 'book_source_sort.dart';
@@ -255,7 +256,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
           return data..sort((a, b) => a.weight.compareTo(b.weight));
         case BookSourceSort.name:
           return data
-            ..sort((a, b) => a.bookSourceName.compareTo(b.bookSourceName));
+            ..sort((a, b) => a.bookSourceName.cnCompare(b.bookSourceName));
         case BookSourceSort.url:
           return data
             ..sort((a, b) => a.bookSourceUrl.compareTo(b.bookSourceUrl));
@@ -270,7 +271,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
             // enabled 为 true 时排在前面（对应原项目 -o1.enabled.compareTo(o2.enabled)）
             var sortNum = -(a.enabled ? 1 : 0).compareTo(b.enabled ? 1 : 0);
             if (sortNum == 0) {
-              sortNum = a.bookSourceName.compareTo(b.bookSourceName);
+              sortNum = a.bookSourceName.cnCompare(b.bookSourceName);
             }
             return sortNum;
           });
@@ -283,7 +284,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
           return data..sort((a, b) => b.weight.compareTo(a.weight));
         case BookSourceSort.name:
           return data
-            ..sort((a, b) => b.bookSourceName.compareTo(a.bookSourceName));
+            ..sort((a, b) => b.bookSourceName.cnCompare(a.bookSourceName));
         case BookSourceSort.url:
           return data
             ..sort((a, b) => b.bookSourceUrl.compareTo(a.bookSourceUrl));
@@ -298,7 +299,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
             // enabled 为 false 时排在前面（对应原项目 o1.enabled.compareTo(o2.enabled)）
             var sortNum = (a.enabled ? 1 : 0).compareTo(b.enabled ? 1 : 0);
             if (sortNum == 0) {
-              sortNum = a.bookSourceName.compareTo(b.bookSourceName);
+              sortNum = a.bookSourceName.cnCompare(b.bookSourceName);
             }
             return sortNum;
           });
@@ -834,7 +835,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
           return data..sort((a, b) => a.weight.compareTo(b.weight));
         case BookSourceSort.name:
           return data
-            ..sort((a, b) => a.bookSourceName.compareTo(b.bookSourceName));
+            ..sort((a, b) => a.bookSourceName.cnCompare(b.bookSourceName));
         case BookSourceSort.url:
           return data
             ..sort((a, b) => a.bookSourceUrl.compareTo(b.bookSourceUrl));
@@ -848,7 +849,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
           return data..sort((a, b) {
             var sortNum = -(a.enabled ? 1 : 0).compareTo(b.enabled ? 1 : 0);
             if (sortNum == 0) {
-              sortNum = a.bookSourceName.compareTo(b.bookSourceName);
+              sortNum = a.bookSourceName.cnCompare(b.bookSourceName);
             }
             return sortNum;
           });
@@ -861,7 +862,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
           return data..sort((a, b) => b.weight.compareTo(a.weight));
         case BookSourceSort.name:
           return data
-            ..sort((a, b) => b.bookSourceName.compareTo(a.bookSourceName));
+            ..sort((a, b) => b.bookSourceName.cnCompare(a.bookSourceName));
         case BookSourceSort.url:
           return data
             ..sort((a, b) => b.bookSourceUrl.compareTo(a.bookSourceUrl));
@@ -875,7 +876,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
           return data..sort((a, b) {
             var sortNum = (a.enabled ? 1 : 0).compareTo(b.enabled ? 1 : 0);
             if (sortNum == 0) {
-              sortNum = a.bookSourceName.compareTo(b.bookSourceName);
+              sortNum = a.bookSourceName.cnCompare(b.bookSourceName);
             }
             return sortNum;
           });

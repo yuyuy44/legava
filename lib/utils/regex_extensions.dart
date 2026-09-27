@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert'; // jsonEncode（生成 JS 字面量）
+import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
 import '../exceptions/regex_timeout_exception.dart';
 import 'java_regex.dart'; // JavaRegex（Java 正则语义：$1 回引展开等）
 import './js_engine/js_engine_manager.dart';
@@ -271,7 +272,10 @@ class RegexExtensions {
       return replaceSync(text, pattern, replacement);
     }
     // 非 RegExp 的 Pattern：原项目这里是字面量替换，不展开回引
-    return text.replaceAll(pattern, replacement);
+    //（保持改前行为：@js: 前缀在这种用法下没有意义，照旧剥掉）
+    final actual =
+        replacement.startsWith('@js:') ? replacement.substring(4) : replacement;
+    return text.replaceAll(pattern, actual);
   }
 
   /// 正则替换本体（**同步**），支持 `@js:` 前缀与 `$1` 等分组回引
@@ -291,25 +295,40 @@ class RegexExtensions {
   static String replaceSync(String text, RegExp regex, String replacement) {
     final isJs = replacement.startsWith('@js:');
     final actual = isJs ? replacement.substring(4) : replacement;
+    if (!isJs) {
+      return _buildReplaced(text, regex, actual, null);
+    }
+    // 原项目用 Rhino 的 `Context.enter().use { }`（用完即关）。
+    // `JsEngineManager.withEngine` 是同步的且在 finally 里 dispose，
+    // 正好对应这条语义——`getDisplayTitle` 是按章节调用的，不能每次都漏一个引擎。
+    return JsEngineManager.withEngine(
+      (engine) => _buildReplaced(text, regex, actual, engine),
+    );
+  }
 
-    // JS 引擎按需创建：不是 @js: 规则时不开引擎
-    final runtime = isJs
-        ? JsEngineManager.createSync().createEngine('regex-replace')
-        : null;
-
+  /// 逐段拼接替换结果
+  ///
+  /// [jsRuntime] 不为 null 时，[actual] 是 JS 代码，执行结果**原样**写入
+  ///（原项目先 `Matcher.quoteReplacement(jsResult)` 再 appendReplacement，
+  /// 等价于不做 `$` / `\` 展开）；为 null 时按 [JavaRegex.expandReplacement] 展开。
+  static String _buildReplaced(
+    String text,
+    RegExp regex,
+    String actual,
+    JavascriptRuntime? jsRuntime,
+  ) {
     final sb = StringBuffer();
     var lastEnd = 0;
     for (final m in regex.allMatches(text)) {
       sb.write(text.substring(lastEnd, m.start));
-      if (isJs) {
-        final matchedText = m.group(0) ?? '';
+      if (jsRuntime != null) {
         // 原项目: bindings["result"] = matcher.group(); eval(replacement, bindings)
         //
-        // 用 jsonEncode 生成 JS 字面量：改前是直接把匹配文本拼进
+        // 用 jsonEncode 生成 JS 字面量：改前是把匹配文本直接拼进
         // `var result = "$matchedText";`，匹配文本里带 `"` `\` 换行时会拼出
         // 语法错误的 JS；原项目走 bindings 传值，不会有这个问题。
-        final jsCode = 'var result = ${jsonEncode(matchedText)};\n$actual';
-        sb.write(runtime!.evaluate(jsCode).stringResult);
+        final jsCode = 'var result = ${jsonEncode(m.group(0) ?? '')};\n$actual';
+        sb.write(jsRuntime.evaluate(jsCode).stringResult);
       } else {
         sb.write(JavaRegex.expandReplacement(actual, m));
       }

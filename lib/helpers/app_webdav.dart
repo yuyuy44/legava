@@ -24,6 +24,7 @@ import '../data/entities/book.dart';
 import '../data/entities/book_progress.dart';
 import '../libs/webdav/webdav.dart';
 import '../utils/network_utils.dart';
+import '../utils/alphanum_comparator.dart'; // AlphanumComparator（自然排序）
 import '../utils/string_extensions.dart'; // normalizeFileName
 // replaceReservedChar
 import '../helpers/config/app_config.dart'; // AppConfig
@@ -537,8 +538,12 @@ class AppWebDav {
           .where((file) => file.displayName.startsWith('backup'))
           .toList();
 
-      // 按名称排序（降序）
-      backupFiles.sort((a, b) => b.displayName.compareTo(a.displayName));
+      // 按名称自然排序后反转（降序）
+      // 对应原项目 AppWebDav.kt Line 108-110:
+      //   files.sortedWith { AlphanumComparator.compare(o1.displayName, o2.displayName) }.reversed()
+      backupFiles.sort(
+        (a, b) => AlphanumComparator.compare(b.displayName, a.displayName),
+      );
 
       return backupFiles.map((file) => file.displayName).toList();
     } catch (e) {

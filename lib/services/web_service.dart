@@ -35,6 +35,7 @@ import '../view_models/local_book.dart'; // LocalBookUtils
 import '../view_models/web_book.dart'; // WebBook
 import '../view_models/search_model.dart'; // SearchModel
 import '../constants/book_type.dart'; // BookType
+import '../utils/string_extensions.dart'; // cnCompare（中文拼音排序）
 import '../web/utils/assets_web.dart'; // AssetsWeb
 import '../api/controller/book_controller.dart'; // BookController
 import '../utils/json_utils.dart'; // JsonUtils
@@ -914,8 +915,9 @@ class WebService {
           break;
         case 2:
           // 按 name 中文排序（书名）
+          // 对应原项目 BookController.kt Line 56: o1.name.cnCompare(o2.name)
           sortedBooks = List.from(books)
-            ..sort((a, b) => a.name.compareTo(b.name));
+            ..sort((a, b) => a.name.cnCompare(b.name));
           break;
         case 3:
           // 按 order 升序（手动排序）

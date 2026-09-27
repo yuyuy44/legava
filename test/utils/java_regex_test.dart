@@ -1,5 +1,6 @@
 import 'package:test/test.dart';
 import 'package:legava/utils/java_regex.dart';
+import 'package:legava/utils/regex_extensions.dart';
 
 /// 期望值全部来自本机 JDK（D:\DevEnv\Java\jdk-25）的 `Pattern.compile(...).find()`
 /// 实测结果，与 Dart 侧逐条对拍一致（37 条里 33 条一致，剩下 4 条见最下面一组）。
@@ -255,6 +256,57 @@ void main() {
           (m) => JavaRegex.expandReplacement(JavaRegex.quoteReplacement(r'$1'), m),
         ),
         r'$1',
+      );
+    });
+  });
+
+  group('RegexExtensions.replaceSync - 替换规则本体（同步，支持 @js: 与 \$1）', () {
+    // 非 @js: 分支的期望值已用等价副本探针跑通（10/10）；@js: 分支需要真机验证
+    //（本机 flutter 不可用，正则扩展间接依赖 Flutter，跑不了 dart run）。
+    test(r'展开 $1 等回引', () {
+      expect(RegexExtensions.replaceSync('第A章', RegExp(r'第(.)章'), '章\$1'),
+          '章A');
+      expect(
+        RegexExtensions.replaceSync('12-34', RegExp(r'(\d+)-(\d+)'), r'$2/$1'),
+        '34/12',
+      );
+      expect(
+        RegexExtensions.replaceSync(
+          '第一章\n第二章',
+          RegExp(r'第(.{1,3})章'),
+          r'<$1>',
+        ),
+        '<一>\n<二>',
+      );
+    });
+
+    test('无匹配时原样返回', () {
+      expect(RegexExtensions.replaceSync('abc', RegExp(r'zzz'), r'$1'), 'abc');
+    });
+
+    test('未匹配的部分要原样保留', () {
+      expect(
+        RegexExtensions.replaceSync('a1b2c3', RegExp(r'(\d)'), r'[$1]'),
+        'a[1]b[2]c[3]',
+      );
+    });
+
+    test('零宽匹配不会死循环', () {
+      expect(RegexExtensions.replaceSync('abc', RegExp(r''), 'X'), 'XaXbXcX');
+    });
+
+    test(r'\ 转义与未参与匹配的组', () {
+      expect(RegexExtensions.replaceSync('abc', RegExp(r'a(b)c'), r'\$1'), r'$1');
+      expect(
+        RegexExtensions.replaceSync('b', RegExp(r'(a)|(b)'), r'[$1|$2]'),
+        '[|b]',
+      );
+    });
+
+    test('非法回引抛异常（由调用方按原项目 catch 语义处理）', () {
+      expect(
+        () => RegexExtensions.replaceSync('abc', RegExp(r'a(b)c'), r'x$$y'),
+        throwsA(isFormatException),
       );
     });
   });

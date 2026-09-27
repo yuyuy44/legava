@@ -8,6 +8,7 @@ import 'dart:convert'; // JSON 序列化/反序列化
 import 'package:drift/drift.dart';
 
 import '../../constants/app_pattern.dart'; // AppPattern
+import '../../utils/string_extensions.dart'; // cnCompare（中文拼音排序）
 import '../app_database_schema.dart';
 import '../entities/book_source.dart' as bs;
 import '../entities/book_source_part.dart'; // BookSourcePart
@@ -756,8 +757,8 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       }
     }
 
-    // 按中文排序（使用 Dart 默认排序，对于中文也能正确排序）
-    return groups.toList()..sort();
+    // 按中文排序（对应原项目 BookSourceDao.kt Line 347: o1.cnCompare(o2)）
+    return groups.toList()..sort((a, b) => a.cnCompare(b));
   }
 
   // ==================== 流式查询方法（使用 Drift watch()）====================
@@ -923,7 +924,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
           }
         }
       }
-      return groups.toList()..sort();
+      return groups.toList()..sort((a, b) => a.cnCompare(b));
     });
   }
 
@@ -950,7 +951,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
           }
         }
       }
-      return groups.toList()..sort();
+      return groups.toList()..sort((a, b) => a.cnCompare(b));
     });
   }
 
@@ -987,7 +988,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
           }
         }
       }
-      return groups.toList()..sort();
+      return groups.toList()..sort((a, b) => a.cnCompare(b));
     });
   }
 

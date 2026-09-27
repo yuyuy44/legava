@@ -7,6 +7,7 @@ import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
 import '../entities/rss_source.dart' as rs;
 import '../../constants/app_pattern.dart'; // AppPattern
+import '../../utils/string_extensions.dart'; // cnCompare（中文拼音排序）
 
 part 'rss_source_dao.g.dart';
 
@@ -423,8 +424,8 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
       }
     }
 
-    // 按中文排序（使用 Dart 默认排序，对于中文也能正确排序）
-    return groups.toList()..sort();
+    // 按中文排序（对应原项目 RssSourceDao.kt Line 139: o1.cnCompare(o2)）
+    return groups.toList()..sort((a, b) => a.cnCompare(b));
   }
 
   // ==================== 流式查询方法（使用 Drift watch()）====================
@@ -574,7 +575,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
           }
         }
       }
-      return groups.toList()..sort();
+      return groups.toList()..sort((a, b) => a.cnCompare(b));
     });
   }
 
@@ -601,7 +602,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
           }
         }
       }
-      return groups.toList()..sort();
+      return groups.toList()..sort((a, b) => a.cnCompare(b));
     });
   }
 

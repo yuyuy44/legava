@@ -4,90 +4,73 @@
 /// 例如: ["1", "2", "10"] 会排序为 ["1", "2", "10"] 而不是 ["1", "10", "2"]
 class AlphanumComparator {
   /// 比较两个字符串（自然排序）
+  ///
+  /// 对应原项目 AlphanumComparator.kt Line 10-48。
+  /// 原项目是**按分段（chunk）**比较，不是逐字符比较：
+  /// 分段 = 最长的连续数字串，或最长的连续非数字串；
+  /// 两段都是数字时先比长度（短的较小）、长度相同再逐位比；否则整段按字符串比较。
+  /// 逐字符实现会在 "backup1.zip" vs "backup-1" 这类输入上给出相反结果，故此处照抄原实现。
   static int compare(String s1, String s2) {
-    if (s1 == s2) return 0;
-    if (s1.isEmpty) return -1;
-    if (s2.isEmpty) return 1;
+    var thisMarker = 0;
+    var thatMarker = 0;
+    final s1Length = s1.length;
+    final s2Length = s2.length;
 
-    int i1 = 0;
-    int i2 = 0;
+    while (thisMarker < s1Length && thatMarker < s2Length) {
+      final thisChunk = _getChunk(s1, s1Length, thisMarker);
+      thisMarker += thisChunk.length;
 
-    while (i1 < s1.length && i2 < s2.length) {
-      final char1 = s1[i1];
-      final char2 = s2[i2];
+      final thatChunk = _getChunk(s2, s2Length, thatMarker);
+      thatMarker += thatChunk.length;
 
-      // 如果都是数字，进行数值比较
-      if (_isDigit(char1) && _isDigit(char2)) {
-        final numResult = _compareNumbers(s1, i1, s2, i2);
-        if (numResult != 0) return numResult;
-
-        // 跳过已比较的数字
-        while (i1 < s1.length && _isDigit(s1[i1])) {
-          i1++;
-        }
-        while (i2 < s2.length && _isDigit(s2[i2])) {
-          i2++;
+      int result;
+      if (_isDigit(thisChunk[0]) && _isDigit(thatChunk[0])) {
+        // 都是数字段：先比长度（对应原项目 thisChunkLength - thatChunk.length）
+        final thisChunkLength = thisChunk.length;
+        result = thisChunkLength - thatChunk.length;
+        if (result == 0) {
+          // 长度相同，第一位不同的数字决定大小
+          for (var i = 0; i < thisChunkLength; i++) {
+            result = thisChunk.codeUnitAt(i) - thatChunk.codeUnitAt(i);
+            if (result != 0) return result;
+          }
         }
       } else {
-        // 字符比较
-        if (char1 != char2) {
-          return char1.codeUnitAt(0).compareTo(char2.codeUnitAt(0));
-        }
-        i1++;
-        i2++;
+        result = thisChunk.compareTo(thatChunk);
       }
+
+      if (result != 0) return result;
     }
 
-    // 如果一个字符串还有剩余字符
-    if (i1 < s1.length) return 1;
-    if (i2 < s2.length) return -1;
-
-    return 0;
+    return s1Length - s2Length;
   }
 
-  /// 比较数字部分
-  static int _compareNumbers(String s1, int start1, String s2, int start2) {
-    int i1 = start1;
-    int i2 = start2;
-
-    // 找到数字的结束位置
-    while (i1 < s1.length && _isDigit(s1[i1])) {
-      i1++;
-    }
-    while (i2 < s2.length && _isDigit(s2[i2])) {
-      i2++;
-    }
-
-    final len1 = i1 - start1;
-    final len2 = i2 - start2;
-
-    // 长度不同，短的较小（除非有前导零）
-    if (len1 != len2) {
-      // 检查前导零
-      final hasLeadingZero1 = len1 > 1 && s1[start1] == '0';
-      final hasLeadingZero2 = len2 > 1 && s2[start2] == '0';
-
-      if (hasLeadingZero1 && hasLeadingZero2) {
-        return len1.compareTo(len2);
-      } else if (hasLeadingZero1) {
-        return 1; // 有前导零的较大
-      } else if (hasLeadingZero2) {
-        return -1;
-      } else {
-        return len1.compareTo(len2);
+  /// 取从 [marker] 开始的一个分段（对应原项目 getChunk Line 50-76）
+  static String _getChunk(String string, int length, int marker) {
+    var current = marker;
+    final chunk = StringBuffer();
+    var c = string[current];
+    chunk.write(c);
+    current++;
+    if (_isDigit(c)) {
+      while (current < length) {
+        c = string[current];
+        if (!_isDigit(c)) break;
+        chunk.write(c);
+        current++;
+      }
+    } else {
+      while (current < length) {
+        c = string[current];
+        if (_isDigit(c)) break;
+        chunk.write(c);
+        current++;
       }
     }
-
-    // 长度相同，逐位比较
-    for (int i = 0; i < len1; i++) {
-      final diff = s1[start1 + i].codeUnitAt(0).compareTo(s2[start2 + i].codeUnitAt(0));
-      if (diff != 0) return diff;
-    }
-
-    return 0;
+    return chunk.toString();
   }
 
-  /// 判断是否为数字字符
+  /// 判断是否为数字字符（对应原项目 isDigit Line 78-80）
   static bool _isDigit(String char) {
     return char.codeUnitAt(0) >= 48 && char.codeUnitAt(0) <= 57; // '0' - '9'
   }

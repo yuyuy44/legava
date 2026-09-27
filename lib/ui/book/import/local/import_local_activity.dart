@@ -15,6 +15,7 @@ import 'package:legava/ui/book/read/open_read_book.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/archive_utils.dart';
 import 'package:legava/ui/widget/book_file_drop_target.dart'; // 外部文件拖入
+import 'package:legava/utils/alphanum_comparator.dart'; // AlphanumComparator（自然排序）
 
 /// 路径栈条目 - 用于目录导航时保存上下文
 class _PathEntry {
@@ -949,8 +950,8 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
           case 2: // 按时间
             result = b.lastModified.compareTo(a.lastModified);
             break;
-          default: // 按名称
-            result = a.name.compareTo(b.name);
+          default: // 按名称（自然排序，对应原项目 compareBy(AlphanumComparator) { it.name }）
+            result = AlphanumComparator.compare(a.name, b.name);
         }
         return result;
       });

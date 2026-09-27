@@ -16,6 +16,7 @@ import '../../view_models/read_book.dart'; // ReadBook - Riverpod Provider
 import '../../view_models/web_book.dart'; // WebBook
 import '../../utils/app_i18n.dart';
 import '../../utils/json_utils.dart';
+import '../../utils/string_extensions.dart'; // cnCompare（中文拼音排序）
 import '../return_data.dart';
 
 /// 书籍控制器（对应原项目 api/controller/BookController.kt）
@@ -52,8 +53,8 @@ class BookController {
           ..sort((a, b) => b.latestChapterTime.compareTo(a.latestChapterTime));
         break;
       case 2:
-        // 按书名中文排序
-        sortedBooks = books.toList()..sort((a, b) => a.name.compareTo(b.name));
+        // 按书名中文排序（对应原项目 o1.name.cnCompare(o2.name)）
+        sortedBooks = books.toList()..sort((a, b) => a.name.cnCompare(b.name));
         break;
       case 3:
         // 按自定义顺序
