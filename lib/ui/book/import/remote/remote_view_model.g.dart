@@ -45,7 +45,7 @@ final class RemoteBookNotifierProvider
 }
 
 String _$remoteBookNotifierHash() =>
-    r'ae26990104483cd2ac6bbbd57b65867caab0daf4';
+    r'f4736ac74debd95dde7a73a13948e547923d07b7';
 
 /// 远程书籍 Notifier - 对应原 Android 项目的 RemoteBookViewModel
 

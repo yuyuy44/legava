@@ -44,7 +44,7 @@ final class ServersViewModelProvider
   }
 }
 
-String _$serversViewModelHash() => r'8bb6bbe3a0500a8a8ed75891b3082cc091c06c99';
+String _$serversViewModelHash() => r'4b500b0ac908e57987c3441e4050c9c1eae4ce76';
 
 /// 服务器列表 Notifier - 对应原 Android 项目的 ServersViewModel
 

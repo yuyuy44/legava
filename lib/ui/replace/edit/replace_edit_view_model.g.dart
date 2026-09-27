@@ -45,7 +45,7 @@ final class ReplaceEditViewModelProvider
 }
 
 String _$replaceEditViewModelHash() =>
-    r'e0ab852aba923e70dea8144a0101c0df4d708c18';
+    r'b91eab67444f7106d44d0aac9adf1bb411236411';
 
 /// 编辑替换规则 ViewModel
 

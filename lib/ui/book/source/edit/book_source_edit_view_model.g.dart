@@ -45,7 +45,7 @@ final class BookSourceEditViewModelProvider
 }
 
 String _$bookSourceEditViewModelHash() =>
-    r'9afa5e66e87dbda95ad150ce542f1ce57ab54b82';
+    r'31afdabb3376197ee7fd9bb1ac434248707daa4b';
 
 /// 书源编辑 Notifier - 对应原 Android 项目的 BookSourceEditViewModel.kt
 

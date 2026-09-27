@@ -44,7 +44,7 @@ final class ConfigViewModelProvider
   }
 }
 
-String _$configViewModelHash() => r'05b0d1fcdef8631ded17696cc356bc76b9065599';
+String _$configViewModelHash() => r'd3aa5167f6a2bb5701ae08c6bd58189955a955c0';
 
 /// 配置 ViewModel
 

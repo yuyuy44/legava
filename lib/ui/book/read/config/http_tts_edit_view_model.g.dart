@@ -45,7 +45,7 @@ final class HttpTtsEditViewModelProvider
 }
 
 String _$httpTtsEditViewModelHash() =>
-    r'30e81baa0bd416a42499ec57f93d20faf82be963';
+    r'75d8036020d15c284757083a05651344c486b41e';
 
 /// HTTP TTS 编辑 ViewModel - 对应原 Android 项目的 HttpTtsEditViewModel.kt
 

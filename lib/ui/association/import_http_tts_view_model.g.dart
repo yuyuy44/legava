@@ -45,7 +45,7 @@ final class ImportHttpTtsViewModelProvider
 }
 
 String _$importHttpTtsViewModelHash() =>
-    r'e25bc7a26b528e799ddbc9c928e3b2e0d42e0a76';
+    r'333163323d3a327e29be4e6c731017d66756e9b6';
 
 /// 导入 HTTP TTS Notifier
 

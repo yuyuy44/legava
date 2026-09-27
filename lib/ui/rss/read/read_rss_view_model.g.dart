@@ -9,27 +9,49 @@ part of 'read_rss_view_model.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 /// RSS 阅读 ViewModel
+///
+/// 刻意**不**用 keepAlive：改为 family 后每个 (origin, link) 一份实例，
+/// 若再 keepAlive，读过的文章状态（含整篇 HTML 正文）会一直累积。
+/// autoDispose 下页面关闭即释放；阅读页是唯一监听者且用 ref.watch，
+/// 页面存在期间不会被回收。
 
 @ProviderFor(ReadRssViewModel)
-final readRssViewModelProvider = ReadRssViewModelProvider._();
+final readRssViewModelProvider = ReadRssViewModelFamily._();
 
 /// RSS 阅读 ViewModel
+///
+/// 刻意**不**用 keepAlive：改为 family 后每个 (origin, link) 一份实例，
+/// 若再 keepAlive，读过的文章状态（含整篇 HTML 正文）会一直累积。
+/// autoDispose 下页面关闭即释放；阅读页是唯一监听者且用 ref.watch，
+/// 页面存在期间不会被回收。
 final class ReadRssViewModelProvider
     extends $NotifierProvider<ReadRssViewModel, ReadRssState> {
   /// RSS 阅读 ViewModel
-  ReadRssViewModelProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'readRssViewModelProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
+  ///
+  /// 刻意**不**用 keepAlive：改为 family 后每个 (origin, link) 一份实例，
+  /// 若再 keepAlive，读过的文章状态（含整篇 HTML 正文）会一直累积。
+  /// autoDispose 下页面关闭即释放；阅读页是唯一监听者且用 ref.watch，
+  /// 页面存在期间不会被回收。
+  ReadRssViewModelProvider._({
+    required ReadRssViewModelFamily super.from,
+    required (String, String?) super.argument,
+  }) : super(
+         retry: null,
+         name: r'readRssViewModelProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
 
   @override
   String debugGetCreateSourceHash() => _$readRssViewModelHash();
+
+  @override
+  String toString() {
+    return r'readRssViewModelProvider'
+        ''
+        '$argument';
+  }
 
   @$internal
   @override
@@ -42,14 +64,72 @@ final class ReadRssViewModelProvider
       providerOverride: $SyncValueProvider<ReadRssState>(value),
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    return other is ReadRssViewModelProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
 }
 
-String _$readRssViewModelHash() => r'c222c29fc131c17172c2885afb84913decdb3d69';
+String _$readRssViewModelHash() => r'05c40fef1fb349a784b62ddda8c5c4773959f468';
 
 /// RSS 阅读 ViewModel
+///
+/// 刻意**不**用 keepAlive：改为 family 后每个 (origin, link) 一份实例，
+/// 若再 keepAlive，读过的文章状态（含整篇 HTML 正文）会一直累积。
+/// autoDispose 下页面关闭即释放；阅读页是唯一监听者且用 ref.watch，
+/// 页面存在期间不会被回收。
+
+final class ReadRssViewModelFamily extends $Family
+    with
+        $ClassFamilyOverride<
+          ReadRssViewModel,
+          ReadRssState,
+          ReadRssState,
+          ReadRssState,
+          (String, String?)
+        > {
+  ReadRssViewModelFamily._()
+    : super(
+        retry: null,
+        name: r'readRssViewModelProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// RSS 阅读 ViewModel
+  ///
+  /// 刻意**不**用 keepAlive：改为 family 后每个 (origin, link) 一份实例，
+  /// 若再 keepAlive，读过的文章状态（含整篇 HTML 正文）会一直累积。
+  /// autoDispose 下页面关闭即释放；阅读页是唯一监听者且用 ref.watch，
+  /// 页面存在期间不会被回收。
+
+  ReadRssViewModelProvider call(String origin, String? link) =>
+      ReadRssViewModelProvider._(argument: (origin, link), from: this);
+
+  @override
+  String toString() => r'readRssViewModelProvider';
+}
+
+/// RSS 阅读 ViewModel
+///
+/// 刻意**不**用 keepAlive：改为 family 后每个 (origin, link) 一份实例，
+/// 若再 keepAlive，读过的文章状态（含整篇 HTML 正文）会一直累积。
+/// autoDispose 下页面关闭即释放；阅读页是唯一监听者且用 ref.watch，
+/// 页面存在期间不会被回收。
 
 abstract class _$ReadRssViewModel extends $Notifier<ReadRssState> {
-  ReadRssState build();
+  late final _$args = ref.$arg as (String, String?);
+  String get origin => _$args.$1;
+  String? get link => _$args.$2;
+
+  ReadRssState build(String origin, String? link);
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
@@ -62,6 +142,6 @@ abstract class _$ReadRssViewModel extends $Notifier<ReadRssState> {
               Object?,
               Object?
             >;
-    return element.handleCreate(ref, build);
+    return element.handleCreate(ref, () => build(_$args.$1, _$args.$2));
   }
 }

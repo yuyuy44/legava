@@ -45,7 +45,7 @@ final class FilePickerViewModelProvider
 }
 
 String _$filePickerViewModelHash() =>
-    r'5cbb41a69dba96724959e3749e28b7d390f31b93';
+    r'd711b441e49050c381b641f49396e6627f8b27a7';
 
 /// 文件选择器 ViewModel
 

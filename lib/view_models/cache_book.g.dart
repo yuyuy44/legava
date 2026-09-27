@@ -53,7 +53,7 @@ final class CacheBookNotifierProvider
   }
 }
 
-String _$cacheBookNotifierHash() => r'f2654b6e1b5c5f4eb4a0e1e8fd1429ce5b9701c8';
+String _$cacheBookNotifierHash() => r'efdc509822e19184b203aff72c2176954ae90ac2';
 
 /// 缓存服务 Notifier（对应原项目 CacheBook object）
 ///

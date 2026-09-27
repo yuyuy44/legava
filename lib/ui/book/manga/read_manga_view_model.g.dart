@@ -45,7 +45,7 @@ final class ReadMangaViewModelProvider
 }
 
 String _$readMangaViewModelHash() =>
-    r'0d479020e8a7e8b30ff57b44178e447380a64680';
+    r'80dc6daae9d0ea2b52685465d85f65c74521f394';
 
 /// 漫画阅读 Notifier（对应原项目 ReadMangaViewModel）
 

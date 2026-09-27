@@ -44,7 +44,7 @@ final class RssSortViewModelProvider
   }
 }
 
-String _$rssSortViewModelHash() => r'd6ea6883f9c924c60982d29424e1b1a3464d6131';
+String _$rssSortViewModelHash() => r'0383cb6c78d2853bb6f9460415b4ea9807ded7a5';
 
 /// RSS 排序 ViewModel
 

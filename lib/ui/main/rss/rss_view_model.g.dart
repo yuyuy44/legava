@@ -44,7 +44,7 @@ final class RssViewModelProvider
   }
 }
 
-String _$rssViewModelHash() => r'dedacbf9fa60e01c2ac1f33456d89a09f2462500';
+String _$rssViewModelHash() => r'8421b20032b5af5a8d22afe4707f47f672075765';
 
 /// RSS ViewModel
 

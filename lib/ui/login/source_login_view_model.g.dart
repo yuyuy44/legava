@@ -45,7 +45,7 @@ final class SourceLoginViewModelProvider
 }
 
 String _$sourceLoginViewModelHash() =>
-    r'07feaa9d6e096b84bec41a7ec943349da052cce5';
+    r'eae91e0ba2014c4df5d5d3c2eb6a2bac450e0acf';
 
 /// 书源登录 ViewModel
 

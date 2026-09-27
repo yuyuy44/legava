@@ -44,7 +44,7 @@ final class WebViewModelProvider
   }
 }
 
-String _$webViewModelHash() => r'70274c1146d67b8f70396a712d3f7b26376b2416';
+String _$webViewModelHash() => r'd0b0af5f118a2d87dceea93ee63a837f22d47149';
 
 /// WebView ViewModel - 对应原 Android 项目的 WebViewModel.kt
 

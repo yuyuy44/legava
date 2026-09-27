@@ -44,7 +44,7 @@ final class CacheViewModelProvider
   }
 }
 
-String _$cacheViewModelHash() => r'0578428ff4107069d8675afb92bda0bd8e434c2e';
+String _$cacheViewModelHash() => r'c6df232c49353bc86c70b22f4ab9f1c172c24860';
 
 /// 缓存管理 Notifier（对应原项目 CacheViewModel）
 

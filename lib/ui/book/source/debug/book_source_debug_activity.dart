@@ -39,9 +39,9 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
     // 初始化调试（对应原项目 onActivityCreated Line 47-61）
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final bookSource =
-          await ref.read(bookSourceDebugProvider.notifier).init(
-                widget.bookSourceUrl,
-              );
+          await ref
+              .read(bookSourceDebugProvider(widget.bookSourceUrl).notifier)
+              .init();
       if (bookSource != null && mounted) {
         _initHelpView(bookSource);
       }
@@ -67,7 +67,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
 
     // 加载发现分类（对应原项目 initExploreKinds Line 121）
     final hasError =
-        await ref.read(bookSourceDebugProvider.notifier).loadExploreKinds();
+        await ref.read(bookSourceDebugProvider(widget.bookSourceUrl).notifier).loadExploreKinds();
     if (hasError && mounted) {
       // 关闭帮助视图并清除搜索框焦点
       // 对应原项目: openOrCloseHelp(false); searchView.clearFocus();
@@ -89,12 +89,12 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
     if (key.isEmpty) {
       key = 'my'.getString(context);
     }
-    ref.read(bookSourceDebugProvider.notifier).clearLogs();
-    unawaited(ref.read(bookSourceDebugProvider.notifier).startDebug(
+    ref.read(bookSourceDebugProvider(widget.bookSourceUrl).notifier).clearLogs();
+    unawaited(ref.read(bookSourceDebugProvider(widget.bookSourceUrl).notifier).startDebug(
       key,
       // start 回调：显示加载状态（对应原项目 binding.rotateLoading.visible()）
       start: () {
-        ref.read(bookSourceDebugProvider.notifier).setLoading(true);
+        ref.read(bookSourceDebugProvider(widget.bookSourceUrl).notifier).setLoading(true);
       },
       // error 回调：显示错误提示（对应原项目 toastOnUi("未获取到书源")）
       error: () {
@@ -136,8 +136,8 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
 
   /// 显示发现分类选择器（对应原项目 textFx.onLongClick selector）
   void _showExploreKindSelector() {
-    final notifier = ref.read(bookSourceDebugProvider.notifier);
-    final state = ref.read(bookSourceDebugProvider);
+    final notifier = ref.read(bookSourceDebugProvider(widget.bookSourceUrl).notifier);
+    final state = ref.read(bookSourceDebugProvider(widget.bookSourceUrl));
     final titles = notifier.getExploreKindTitles();
 
     if (titles.isEmpty) return;
@@ -181,8 +181,8 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(bookSourceDebugProvider);
-    final notifier = ref.read(bookSourceDebugProvider.notifier);
+    final state = ref.watch(bookSourceDebugProvider(widget.bookSourceUrl));
+    final notifier = ref.read(bookSourceDebugProvider(widget.bookSourceUrl).notifier);
 
     return Scaffold(
       appBar: AppBar(

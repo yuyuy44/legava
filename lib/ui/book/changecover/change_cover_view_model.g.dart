@@ -75,7 +75,7 @@ final class ChangeCoverViewModelProvider
 }
 
 String _$changeCoverViewModelHash() =>
-    r'1158dd72bb95740c45c855ea5b7497a880967726';
+    r'12e49302e01bab3b6c0da5cd53f2ad2e785cf629';
 
 /// 封面更换 Notifier（对应原项目 ChangeCoverViewModel）
 ///

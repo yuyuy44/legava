@@ -109,8 +109,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     // 加载现有源（对应原项目 Line 83-85）
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(ref
-          .read(rssSourceEditViewModelProvider.notifier)
-          .initData(widget.sourceUrl));
+          .read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier)
+          .initData());
       // 对应原项目 onPostCreate（Line 88-93）:
       // 若本地规则帮助版本号不是最新，则显示 "ruleHelp" 帮助
       if (!LocalConfig.ruleHelpVersionIsLast) {
@@ -251,9 +251,9 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
 
   /// 从 UI 获取 RssSource
   RssSource _getSourceFromUI() {
-    final state = ref.read(rssSourceEditViewModelProvider);
+    final state = ref.read(rssSourceEditViewModelProvider(widget.sourceUrl));
     final existingSource = state.rssSource ?? RssSource();
-    final viewModel = ref.read(rssSourceEditViewModelProvider.notifier);
+    final viewModel = ref.read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier);
 
     // 获取 ruleArticles 作为 preRule（对应原项目 source.ruleArticles）
     final ruleArticles = _ruleArticlesController.text.isEmpty
@@ -350,7 +350,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   /// 检查源是否被修改（对应原项目 RssSourceEditActivity.finish 中的 equal 判断）
   bool _isModified() {
     if (!_initialized) return false;
-    final state = ref.read(rssSourceEditViewModelProvider);
+    final state = ref.read(rssSourceEditViewModelProvider(widget.sourceUrl));
     final originalSource = state.rssSource ?? RssSource();
     final currentSource = _getSourceFromUI();
     return !currentSource.equal(originalSource);
@@ -382,7 +382,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     // 的每帧重建循环，表现为输入框文字选中时闪烁且无法选中。
     //
     // listen 只在状态变化时回调一次，且不会让 build 产生依赖。
-    ref.listen(rssSourceEditViewModelProvider, (previous, next) {
+    ref.listen(rssSourceEditViewModelProvider(widget.sourceUrl), (previous, next) {
       // 仅填充属于**本页面源**的数据。
       //
       // provider 是全局单例，切换不同源进入编辑页时其中仍残留上一个源的数据；
@@ -407,7 +407,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     // 表单会全部显示为空——而源图标等数据在库中其实是存在的。
     // 故做一次性兜底填充，同样要校验数据属于当前源。
     if (!_uiLoaded) {
-      final current = ref.read(rssSourceEditViewModelProvider).rssSource;
+      final current = ref.read(rssSourceEditViewModelProvider(widget.sourceUrl)).rssSource;
       if (current != null && _isCurrentSource(current)) {
         _uiLoaded = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -438,7 +438,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
               final navigator = Navigator.of(context);
               final source = _getSourceFromUI();
               final success = await ref
-                  .read(rssSourceEditViewModelProvider.notifier)
+                  .read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier)
                   .save(source);
 
               if (!mounted) return;
@@ -461,7 +461,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
             onSelected: _onMenuSelected,
             itemBuilder: (context) {
-              final state = ref.read(rssSourceEditViewModelProvider);
+              final state = ref.read(rssSourceEditViewModelProvider(widget.sourceUrl));
               final hasLoginUrl = state.rssSource?.loginUrl != null &&
                   state.rssSource!.loginUrl!.isNotEmpty;
               return [
@@ -483,7 +483,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                   child: Row(
                     children: [
                       Expanded(child: Text('auto_complete'.getString(context))),
-                      if (ref.read(rssSourceEditViewModelProvider).autoComplete)
+                      if (ref.read(rssSourceEditViewModelProvider(widget.sourceUrl)).autoComplete)
                         const Icon(Icons.check, size: 18),
                     ],
                   ),
@@ -1007,7 +1007,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         // 登录（对应原项目 Line 139-144: startActivity<SourceLoginActivity>）
         final source = _getSourceFromUI();
         final success = await ref
-            .read(rssSourceEditViewModelProvider.notifier)
+            .read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier)
             .save(source);
         if (!mounted) return;
         if (success) {
@@ -1027,7 +1027,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         // 设置源变量（对应原项目 Line 146 / setSourceVariable Line 343-359）
         final source = _getSourceFromUI();
         final success = await ref
-            .read(rssSourceEditViewModelProvider.notifier)
+            .read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier)
             .save(source);
         if (!mounted || !success) return;
         final comment = source.getDisplayVariableComment(
@@ -1042,7 +1042,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
             variableKey: source.getKey(),
             variable: variable,
             comment: comment,
-            callback: _RssSourceVariableCallback(ref),
+            callback: _RssSourceVariableCallback(ref, widget.sourceUrl),
           ),
         ));
         break;
@@ -1059,7 +1059,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         }
 
         final success = await ref
-            .read(rssSourceEditViewModelProvider.notifier)
+            .read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier)
             .save(source);
         if (!mounted || !success) return;
 
@@ -1076,7 +1076,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         // 清除 Cookie（对应原项目 Line 147）
         final source = _getSourceFromUI();
         await ref
-            .read(rssSourceEditViewModelProvider.notifier)
+            .read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier)
             .clearCookie(source.sourceUrl);
         if (!mounted) return;
         ScaffoldMessenger.of(
@@ -1086,9 +1086,9 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
 
       case 'auto_complete':
         // 切换自动补全（对应原项目 Line 148）
-        ref.read(rssSourceEditViewModelProvider.notifier).toggleAutoComplete();
+        ref.read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier).toggleAutoComplete();
         final autoComplete = ref
-            .read(rssSourceEditViewModelProvider)
+            .read(rssSourceEditViewModelProvider(widget.sourceUrl))
             .autoComplete;
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1110,9 +1110,9 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
 
       case 'paste':
         // 从剪贴板粘贴源（对应原项目 Line 151）
-        await ref.read(rssSourceEditViewModelProvider.notifier).pasteSource();
+        await ref.read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier).pasteSource();
         if (!mounted) return;
-        final state = ref.read(rssSourceEditViewModelProvider);
+        final state = ref.read(rssSourceEditViewModelProvider(widget.sourceUrl));
         if (state.error != null) {
           ScaffoldMessenger.of(
             context,
@@ -1132,10 +1132,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
 
         if (result != null && result.isNotEmpty) {
           await ref
-              .read(rssSourceEditViewModelProvider.notifier)
+              .read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier)
               .importSource(result);
           if (!mounted) return;
-          final state = ref.read(rssSourceEditViewModelProvider);
+          final state = ref.read(rssSourceEditViewModelProvider(widget.sourceUrl));
           if (state.error != null) {
             ScaffoldMessenger.of(
               context,
@@ -1331,11 +1331,14 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
 class _RssSourceVariableCallback implements VariableDialogCallback {
   final WidgetRef _ref;
 
-  _RssSourceVariableCallback(this._ref);
+  /// provider 已改为 family，需携带源地址才能取到对应实例
+  final String? sourceUrl;
+
+  _RssSourceVariableCallback(this._ref, this.sourceUrl);
 
   @override
   void setVariable(String key, String? variable) {
-    final state = _ref.read(rssSourceEditViewModelProvider);
+    final state = _ref.read(rssSourceEditViewModelProvider(sourceUrl));
     state.rssSource?.setVariable(variable);
   }
 }

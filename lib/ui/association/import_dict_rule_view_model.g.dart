@@ -45,7 +45,7 @@ final class ImportDictRuleViewModelProvider
 }
 
 String _$importDictRuleViewModelHash() =>
-    r'1ef8c1ba97b7aeefc6da4aad247fe9323d91b2a0';
+    r'5265e1f24111c65cce8693862f3d19d85a49ad3a';
 
 /// 导入字典规则 Notifier
 

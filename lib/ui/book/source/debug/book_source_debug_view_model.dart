@@ -92,14 +92,22 @@ class BookSourceDebugState {
 }
 
 /// 书源调试 Notifier
-@Riverpod(keepAlive: true)
+///
+/// 改为 family：以 bookSourceUrl 为 key，每个书源一份独立实例与 state，
+/// 调试 B 源不会再串出 A 源的日志与源码。
+/// 同时用 autoDispose：调试日志与源码可能很大，页面关闭即释放。
+@Riverpod()
 class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
 
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
+  /// family 参数：被调试的书源地址
+  late final String? _bookSourceUrl;
+
   @override
-  BookSourceDebugState build() {
+  BookSourceDebugState build(String? bookSourceUrl) {
+    _bookSourceUrl = bookSourceUrl;
     // Notifier 没有可覆写的 dispose，清理逻辑改为注册到 ref 生命周期
     ref.onDispose(() {
       // 对应原项目 onCleared 中 Debug.cancelDebug(true)
@@ -109,7 +117,8 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
   }
 
   /// 初始化调试（对应原项目 viewModel.init Line 50-52）
-  Future<BookSource?> init(String? bookSourceUrl) async {
+  Future<BookSource?> init() async {
+    final bookSourceUrl = _bookSourceUrl;
     if (bookSourceUrl == null || bookSourceUrl.isEmpty) {
       state = const BookSourceDebugState()
           .copyWith(error: AppI18n.t('book_source_url_empty'));

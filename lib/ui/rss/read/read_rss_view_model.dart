@@ -52,7 +52,12 @@ class ReadRssState {
 }
 
 /// RSS 阅读 ViewModel
-@Riverpod(keepAlive: true)
+///
+/// 刻意**不**用 keepAlive：改为 family 后每个 (origin, link) 一份实例，
+/// 若再 keepAlive，读过的文章状态（含整篇 HTML 正文）会一直累积。
+/// autoDispose 下页面关闭即释放；阅读页是唯一监听者且用 ref.watch，
+/// 页面存在期间不会被回收。
+@Riverpod()
 class ReadRssViewModel extends _$ReadRssViewModel {
 
   /// 数据库（经 provider 获取，测试可 override）
@@ -72,20 +77,32 @@ class ReadRssViewModel extends _$ReadRssViewModel {
   /// 会让页面一直停在「加载中」。超时后退化为直接用链接打开。
   static const Duration _contentLoadTimeout = Duration(seconds: 20);
 
+  /// family 参数：订阅源标识 + 文章链接
+  ///
+  /// 二者共同决定「这是哪一篇」，作为 provider 的 key。不同文章各自持有
+  /// 独立的实例与 state，**从根本上不会串味**，也就不需要在各处手动重置
+  /// （原先 keepAlive 单实例会让上一篇的 url/content 残留到下一篇）。
+  ///
+  /// 仍保留 keepAlive（符合项目迁移约定），改为 family 只是把状态按条目
+  /// 隔离，不改变生命周期语义。
+  late final String _origin;
+  late final String? _link;
+
   @override
 
-  ReadRssState build() => const ReadRssState();
+  ReadRssState build(String origin, String? link) {
+    _origin = origin;
+    _link = link;
+    return const ReadRssState();
+  }
 
   /// 初始化数据
-  Future<void> initData({
-    required String origin,
-    String? link,
-    String? title,
-  }) async {
+  ///
+  /// origin / link 已由 family 参数提供，此处只需可选的标题。
+  Future<void> initData({String? title}) async {
+    final origin = _origin;
+    final link = _link;
     try {
-      // 兜底：即便外部未先调 resetState，也不至于渲染上一篇的内容
-      state = const ReadRssState();
-
       // 获取订阅源
       rssSource = await _appDb.rssSourceDao.getByKey(origin);
 

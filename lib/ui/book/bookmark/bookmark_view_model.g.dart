@@ -44,7 +44,7 @@ final class BookmarkViewModelProvider
   }
 }
 
-String _$bookmarkViewModelHash() => r'f1b9b8d48305042bc20267a6ce25fc642751838f';
+String _$bookmarkViewModelHash() => r'068bf35ed0fa0f4f03a2a19564ef68d4560aafa6';
 
 /// 所有书签 Notifier（对应原项目 AllBookmarkViewModel）
 

@@ -61,40 +61,28 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   /// 页面加载进度（对应原项目 progressBar，0-100，100时隐藏）
   int _loadingProgress = 0;
 
-  /// 本页数据是否已到位（决定何时创建 WebView）
-  ///
-  /// readRssViewModelProvider 是 keepAlive，state 会跨页面留存；而 Riverpod
-  /// **禁止**在 initState 等生命周期中修改 provider，所以无法在首帧之前清空
-  /// 残留状态。改由本页本地标志控制：数据到位前一律不渲染 WebView。
-  ///
-  /// 否则首帧会拿上一篇的 url/content 建一次 WebView，等 initData 完成后
-  /// 再销毁重建 —— Windows 端 InAppWebView 的 dispose/create 会卡死。
-  bool _dataReady = false;
-
   /// 获取订阅源（对应原项目 Line 95-97）
   RssSource? getSource() {
-    return ref.read(readRssViewModelProvider.notifier).rssSource;
+    return ref
+        .read(readRssViewModelProvider(widget.origin, widget.link).notifier)
+        .rssSource;
   }
 
   @override
   void initState() {
     super.initState();
 
-    // 注意：不能在这里改 provider（Riverpod 禁止在 initState 等生命周期中
-    // 修改，会抛 "Tried to modify a provider while the widget tree was
-    // building"）。改用本页的 _dataReady 标志控制何时渲染 WebView，见其注释。
-
-    // 初始化数据
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await ref.read(readRssViewModelProvider.notifier).initData(
-            origin: widget.origin,
-            link: widget.link,
+    // 初始化数据。
+    //
+    // provider 已改为 family（以 origin + link 为 key），每篇文章都有独立
+    // 实例与 state，不存在"残留上一篇"的问题，因此无需再手动重置，
+    // 也不必用额外标志去推迟 WebView 的创建。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(ref
+          .read(readRssViewModelProvider(widget.origin, widget.link).notifier)
+          .initData(
             title: widget.title,
-          );
-      // 数据到位后才允许渲染 WebView，保证全程只创建一次
-      if (mounted) {
-        setState(() => _dataReady = true);
-      }
+          ));
     });
   }
 
@@ -113,7 +101,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
 
   /// 显示收藏对话框
   void _showFavoriteDialog() {
-    final notifier = ref.read(readRssViewModelProvider.notifier);
+    final notifier = ref.read(readRssViewModelProvider(widget.origin, widget.link).notifier);
     final article = notifier.rssArticle;
 
     if (article == null) return;
@@ -131,7 +119,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   @override
   void updateFavorite(String? title, String? group) {
     // 更新收藏（对应原项目 Line 189-199）
-    final notifier = ref.read(readRssViewModelProvider.notifier);
+    final notifier = ref.read(readRssViewModelProvider(widget.origin, widget.link).notifier);
     final article = notifier.rssArticle;
 
     if (article != null) {
@@ -150,17 +138,17 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
 
   @override
   void deleteFavorite() {
-    unawaited(ref.read(readRssViewModelProvider.notifier).delFavorite());
+    unawaited(ref.read(readRssViewModelProvider(widget.origin, widget.link).notifier).delFavorite());
   }
 
   @override
   Widget build(BuildContext context) {
     // 仅订阅 body 所需字段（content / url），避免 isStarred/isTtsPlaying 变化触发 WebView 重建
     final content = ref.watch(
-      readRssViewModelProvider.select((s) => s.content),
+      readRssViewModelProvider(widget.origin, widget.link).select((s) => s.content),
     );
-    final url = ref.watch(readRssViewModelProvider.select((s) => s.url));
-    final notifier = ref.read(readRssViewModelProvider.notifier);
+    final url = ref.watch(readRssViewModelProvider(widget.origin, widget.link).select((s) => s.url));
+    final notifier = ref.read(readRssViewModelProvider(widget.origin, widget.link).notifier);
 
     return PopScope(
       // 对应原项目 onBackPressedDispatcher.addCallback（修复4: 返回键处理）
@@ -221,10 +209,10 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             Consumer(
               builder: (context, ref, _) {
                 final isStarred = ref.watch(
-                  readRssViewModelProvider.select((s) => s.isStarred),
+                  readRssViewModelProvider(widget.origin, widget.link).select((s) => s.isStarred),
                 );
                 final isTtsPlaying = ref.watch(
-                  readRssViewModelProvider.select((s) => s.isTtsPlaying),
+                  readRssViewModelProvider(widget.origin, widget.link).select((s) => s.isTtsPlaying),
                 );
                 return Row(
                   mainAxisSize: MainAxisSize.min,
@@ -379,14 +367,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
           children: [
             // 内容区域（对应原项目 Line 368-392）
             //
-            // 数据未到位前**不渲染任何 WebView**：provider 是 keepAlive，
-            // 此时 state 里还是上一篇的 url/content，若据此创建，initData
-            // 完成后就会被销毁重建 —— Windows 端会卡死。
-            // 见 _dataReady 的注释。
-            if (!_dataReady)
-              // 数据未到位：显示加载指示，不能是空白页
-              const Center(child: CircularProgressIndicator())
-            else if (content != null)
+            // provider 已改为 family，state 按文章隔离，不会残留上一篇的
+            // url/content，因此无需额外的"数据到位"闸门。
+            if (content != null)
               // HTML 内容使用 WebView 渲染（对应原项目使用 WebView 加载 HTML）
               _buildContentWebView(content, notifier)
             else if (url != null)
