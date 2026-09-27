@@ -154,6 +154,10 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
 
   /// 初始化章节信息（对应原项目 initData Line 18-26）
   Future<void> initChapter(String bookUrl, int chapterIndex) async {
+    // 先整体重置：本 Notifier 是 keepAlive，state 会跨页面留存。
+    // 不清的话换一章换源会先显示上一次的搜索结果、目录与选中项。
+    state = const ChangeChapterSourceState();
+
     try {
       final book = await bookDao.getBook(bookUrl);
       if (book == null) {

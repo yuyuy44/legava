@@ -76,6 +76,11 @@ class RemoteBookNotifier extends _$RemoteBookNotifier {
 
   /// 初始化 WebDAV 配置（对应原项目 initData）
   Future<void> initData() async {
+    // 先整体重置：本 Notifier 是 keepAlive，state 会跨页面留存
+    //（books / selectedBooks / currentPath），再次进入远程导入页
+    // 会先显示上一次的书籍列表与选中项。
+    state = const RemoteBookState();
+
     try {
       // 获取配置的服务器 ID（对应原项目 Line 57-71）
       final serverId = AppConfig().remoteServerId;

@@ -102,6 +102,10 @@ class ChangeCoverViewModel extends _$ChangeCoverViewModel {
   ///   trySend(defaultCover + searchBooks.toList())
   ///   if (searchBooks.size <= 1) startSearch()
   Future<void> init(String name, String author) async {
+    // 先整体重置：本 Notifier 是 keepAlive，state 会跨页面留存。
+    // 原先只覆盖书名/作者，searchBooks 仍是上一本的结果，
+    // 表现为换封面时先显示另一本书的封面列表。
+    state = const ChangeCoverState();
     state = state.copyWith(bookName: name, bookAuthor: author);
 
     try {

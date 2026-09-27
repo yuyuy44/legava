@@ -70,7 +70,9 @@ class DictViewModel extends _$DictViewModel {
       return;
     }
 
-    state = state.copyWith(isLoading: true);
+    // 必须同时清掉上一次的结果：只设 isLoading 的话，查新词期间
+    // 界面仍显示**上一个词**的释义，看起来像是查错了词。
+    state = state.copyWith(dictResult: null, isLoading: true);
 
     try {
       // 调用 DictRule.search 方法（对应原项目 Line 28）

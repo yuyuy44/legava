@@ -111,11 +111,18 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
   /// 初始化调试（对应原项目 viewModel.init Line 50-52）
   Future<BookSource?> init(String? bookSourceUrl) async {
     if (bookSourceUrl == null || bookSourceUrl.isEmpty) {
-      state = state.copyWith(error: AppI18n.t('book_source_url_empty'));
+      state = const BookSourceDebugState()
+          .copyWith(error: AppI18n.t('book_source_url_empty'));
       return null;
     }
 
-    state = state.copyWith(isLoading: true);
+    // 先整体重置，再进入加载态。
+    //
+    // 本 Notifier 是 keepAlive，切换到另一个源调试时会残留上一次的
+    // 源与结果（日志、搜索/详情源码、发现分类等），表现为「调试 B 源却
+    // 显示 A 源的调试结果」——订阅源调试页（RssSourceDebugViewModel）
+    // 已按此处理，这里对齐。
+    state = const BookSourceDebugState(isLoading: true);
 
     try {
       // 获取书源

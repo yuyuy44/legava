@@ -5,7 +5,8 @@ import 'dart:async';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:legava/utils/app_i18n.dart';
-import 'handle_file_contract.dart';
+import 'handle_file_contract.dart';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'file_picker_view_model.g.dart';
 
@@ -67,6 +68,10 @@ class FilePickerViewModel extends _$FilePickerViewModel {
     bool? showHideDir,
     List<String>? extensions,
   }) async {
+    // 先整体重置：本 Notifier 是 keepAlive，state 会跨页面留存。
+    // 不清的话以不同路径打开文件选择器，会先显示上一次目录的内容。
+    state = const FilePickerState();
+
     mode = initMode ?? HandleFileContract.file;
     isShowHideDir = showHideDir ?? false;
     allowExtensions = extensions;

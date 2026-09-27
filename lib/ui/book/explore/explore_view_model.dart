@@ -158,7 +158,12 @@ class ExploreViewModel extends _$ExploreViewModel {
     String exploreName,
   ) async {
     // 获取书源
-    if (_bookSource == null) {
+    //
+    // 不能只判 `_bookSource == null`：本 Notifier 是 keepAlive，
+    // 缓存的书源不会随页面切换失效。先看 A 书源的发现页、再看 B 书源的，
+    // 若沿用缓存就会**用 A 书源去请求 B 的 exploreUrl**，结果完全错误。
+    // 故 sourceUrl 变化时必须重新获取。
+    if (_bookSource == null || _bookSource!.bookSourceUrl != sourceUrl) {
       _bookSource = await _bookSourceDao.getBookSource(sourceUrl);
       if (_bookSource == null) {
         state = state.copyWith(error: AppI18n.t('source_not_exists'));
@@ -174,6 +179,8 @@ class ExploreViewModel extends _$ExploreViewModel {
       exploreName: exploreName,
       page: 1,
       books: [],
+      isLoading: false,
+      error: null,
       loadMoreStatus: LoadMoreStatus.hasMore,
     );
 
