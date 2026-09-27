@@ -73,8 +73,8 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     // 初始化数据（对应原项目 onActivityCreated 中的 viewModel.initData）
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(ref
-          .read(bookSourceEditViewModelProvider.notifier)
-          .initData(widget.bookSourceUrl));
+          .read(bookSourceEditViewModelProvider(widget.bookSourceUrl).notifier)
+          .initData());
     });
   }
 
@@ -87,8 +87,8 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(bookSourceEditViewModelProvider);
-    final notifier = ref.read(bookSourceEditViewModelProvider.notifier);
+    final state = ref.watch(bookSourceEditViewModelProvider(widget.bookSourceUrl));
+    final notifier = ref.read(bookSourceEditViewModelProvider(widget.bookSourceUrl).notifier);
     final theme = Theme.of(context);
 
     return PopScope(
@@ -815,7 +815,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
 
   @override
   void setVariable(String key, String? variable) {
-    final notifier = ref.read(bookSourceEditViewModelProvider.notifier);
+    final notifier = ref.read(bookSourceEditViewModelProvider(widget.bookSourceUrl).notifier);
     // 更新状态中的源变量（对应原项目 viewModel.bookSource?.setVariable(variable)）
     notifier.updateSourceVariable(variable);
   }

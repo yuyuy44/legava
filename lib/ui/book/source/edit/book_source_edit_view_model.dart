@@ -456,17 +456,27 @@ class BookSourceEditState {
 }
 
 /// 书源编辑 Notifier - 对应原 Android 项目的 BookSourceEditViewModel.kt
-@Riverpod(keepAlive: true)
+///
+/// 改为 family：以 sourceUrl 为 key，每个书源一份独立实例与 state，
+/// 编辑 B 书源不会先渲染出 A 书源的字段。autoDispose 使页面关闭即释放。
+@Riverpod()
 class BookSourceEditViewModel extends _$BookSourceEditViewModel {
+
+  /// family 参数：被编辑的书源地址
+  late final String? _sourceUrl;
 
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
-  BookSourceEditState build() => const BookSourceEditState();
+  BookSourceEditState build(String? sourceUrl) {
+    _sourceUrl = sourceUrl;
+    return const BookSourceEditState();
+  }
 
   /// 初始化数据（对应原项目 initData）
-  Future<void> initData(String? sourceUrl) async {
+  Future<void> initData() async {
+    final sourceUrl = _sourceUrl;
     if (sourceUrl == null || sourceUrl.isEmpty) {
       // 新建书源
       final newSource = BookSource();
@@ -486,13 +496,8 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
       return;
     }
 
-    // 先恢复到初始状态。
-    //
-    // 本 Notifier 是 keepAlive，state 会跨页面留存；DB 查询是异步的，
-    // 不清的话打开 B 书源的编辑页会先渲染 **A 书源**的字段。
-    // 与首次进入时的初始状态一致，页面本就按此显示加载态。
-    state = const BookSourceEditState();
-
+    // 无需手动重置：改为 family 后本实例就是这个 sourceUrl 专属的，
+    // build() 返回的已是初始状态。
     try {
       final source = await _appDb.bookSourceDao.getBookSource(sourceUrl);
       if (source != null) {

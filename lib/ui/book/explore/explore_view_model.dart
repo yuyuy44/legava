@@ -75,8 +75,18 @@ class ExploreState {
 }
 
 /// 发现页 Notifier（对应原项目 ExploreShowViewModel）
-@Riverpod(keepAlive: true)
+///
+/// 改为 family：以 (sourceUrl, exploreUrl) 为 key，不同书源或不同发现分类
+/// 各自持有独立实例。原先单实例会缓存 `_bookSource`，切到另一个书源的
+/// 发现分类时若不重新获取，就会**用 A 书源去请求 B 的 exploreUrl**；
+/// 改为 family 后该缓存随实例隔离，天然不会跨条目复用。
+/// autoDispose 使页面关闭即释放。
+@Riverpod()
 class ExploreViewModel extends _$ExploreViewModel {
+
+  /// family 参数：书源地址与发现分类地址
+  late final String _sourceUrl;
+  late final String _exploreUrl;
 
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
@@ -95,7 +105,9 @@ class ExploreViewModel extends _$ExploreViewModel {
   StreamSubscription<List<dynamic>>? _bookshelfSubscription;
 
   @override
-  ExploreState build() {
+  ExploreState build(String sourceUrl, String exploreUrl) {
+    _sourceUrl = sourceUrl;
+    _exploreUrl = exploreUrl;
     // 初始化逻辑原本在构造函数里；Notifier 在 build() 期间不允许读写 state，
     // 因此延迟到下一个 microtask 执行（时序上仍在首帧之前）
     unawaited(Future.microtask(() {
@@ -152,11 +164,9 @@ class ExploreViewModel extends _$ExploreViewModel {
 
 
   /// 初始化 - 设置书源和发现 URL（对应原项目 initData Line 58-67）
-  Future<void> init(
-    String sourceUrl,
-    String exploreUrl,
-    String exploreName,
-  ) async {
+  Future<void> init(String exploreName) async {
+    final sourceUrl = _sourceUrl;
+    final exploreUrl = _exploreUrl;
     // 获取书源
     //
     // 不能只判 `_bookSource == null`：本 Notifier 是 keepAlive，

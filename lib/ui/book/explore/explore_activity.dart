@@ -34,8 +34,8 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
     // 初始化
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(ref
-          .read(exploreViewModelProvider.notifier)
-          .init(widget.sourceUrl, widget.exploreUrl, widget.exploreName));
+          .read(exploreViewModelProvider(widget.sourceUrl, widget.exploreUrl).notifier)
+          .init(widget.exploreName));
     });
 
     // 监听滚动到底部
@@ -54,16 +54,16 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
   }
 
   void _loadMore() {
-    final state = ref.read(exploreViewModelProvider);
+    final state = ref.read(exploreViewModelProvider(widget.sourceUrl, widget.exploreUrl));
     if (!state.isLoading && state.loadMoreStatus != LoadMoreStatus.noMore) {
-      unawaited(ref.read(exploreViewModelProvider.notifier).loadMore());
+      unawaited(ref.read(exploreViewModelProvider(widget.sourceUrl, widget.exploreUrl).notifier).loadMore());
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(exploreViewModelProvider);
-    final notifier = ref.read(exploreViewModelProvider.notifier);
+    final state = ref.watch(exploreViewModelProvider(widget.sourceUrl, widget.exploreUrl));
+    final notifier = ref.read(exploreViewModelProvider(widget.sourceUrl, widget.exploreUrl).notifier);
 
     return Scaffold(
       appBar: AppBar(title: Text(widget.exploreName)),
@@ -138,7 +138,7 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: () => ref
-                      .read(exploreViewModelProvider.notifier)
+                      .read(exploreViewModelProvider(widget.sourceUrl, widget.exploreUrl).notifier)
                       .loadMore(),
                   child: Text('retry'.getString(context)),
                 ),
