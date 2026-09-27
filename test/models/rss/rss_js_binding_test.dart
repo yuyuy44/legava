@@ -43,7 +43,7 @@ void main() {
   });
 
   /// 复现 RssParserByRule.parseXML 中的 AnalyzeRule 构造方式
-  AnalyzeRule _rule() {
+  AnalyzeRule rule0() {
     final source = RssSource();
     source.sourceUrl = '堇生整理，内含免费魔法';
     source.sourceName = '小宝库';
@@ -60,7 +60,7 @@ void main() {
     // JsonExtensions.encodeCompact 编码失败时返回空串（不抛异常），
     // 拼出 `var rssArticle = ;` 使整个包装脚本语法错误、evalJS 静默返回 null。
     // 表现为：规则含 <js> 的订阅源列表恒为空，且无任何报错。
-    final result = await _rule().evalJSAsync(kJs, result: kBody);
+    final result = await rule0().evalJSAsync(kJs, result: kBody);
 
     expect(result, isNotNull, reason: 'JS 不应返回 null');
     final str = result.toString();
@@ -72,7 +72,7 @@ void main() {
   test('JS 可读取 baseUrl', () async {
     // 该类源的列表规则从 baseUrl 而非 result 取数，
     // baseUrl 绑定必须可用。
-    final result = await _rule().evalJSAsync(r'baseUrl.length');
+    final result = await rule0().evalJSAsync(r'baseUrl.length');
     expect(int.tryParse(result.toString()), kBaseUrl.length);
   });
 }

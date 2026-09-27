@@ -200,6 +200,15 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
                 final source = state.sources[index];
                 final isExpanded = state.expandedIndex == index;
                 return _ExploreSourceItem(
+                  // 必须按书源标识给 key。
+                  //
+                  // 本项是 StatefulWidget，分类结果 _exploreKinds 缓存在 State 里。
+                  // ListView.builder 按 index 复用 widget，源列表一旦变化
+                  //（搜索/分组/排序/启停/编辑后刷新），第 N 位会换成另一个源，
+                  // 却复用同一个 State —— 于是该行显示**上一个源**的分类，
+                  // 且 didUpdateWidget 的判据（isExpanded/kindsVersion）没变，
+                  // 不会触发重载。按 bookSourceUrl 设 key 可让 State 跟随书源。
+                  key: ValueKey(source.bookSourceUrl),
                   source: source,
                   isExpanded: isExpanded,
                   // 分类刷新版本号：点击按钮后递增，触发重新执行发现页脚本
@@ -436,6 +445,8 @@ class _ExploreSourceItem extends StatefulWidget {
   final void Function(LongPressStartDetails details) onLongPress;
 
   const _ExploreSourceItem({
+    // 供列表按书源标识复用 State，避免源列表变化时错位
+    super.key,
     required this.source,
     required this.isExpanded,
     required this.kindsVersion,
