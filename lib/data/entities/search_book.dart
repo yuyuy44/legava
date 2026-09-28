@@ -336,10 +336,16 @@ class SearchBook with RuleDataInterface {
     }
 
     // 分割 kind（支持逗号和换行符分隔，对应原项目 splitNotBlank(",", "\n")）
+    //
+    // 注意：原项目 splitNotBlank 是 .map { it.trim() }.filterNot { it.isBlank() }，
+    // 即**先 trim 再过滤**——加进列表的是 trim 过的结果。
+    // 改前只在 where 里 trim（仅用于判空），加进去的是未 trim 的原串，
+    // `kind = "玄幻, 奇幻"` 会得到 `["玄幻", " 奇幻"]`（带前导空格）。
     if (kind != null && kind!.isNotEmpty) {
       final kinds = kind!
           .split(AppPattern.kindSplitRegex)
-          .where((s) => s.trim().isNotEmpty)
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
           .toList();
       kindList.addAll(kinds);
     }

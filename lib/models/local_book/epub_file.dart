@@ -17,6 +17,7 @@ import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import 'base_local_book_parse.dart';
 import '../../utils/md5_utils.dart';
+import '../../utils/url_encoder.dart'; // UrlEncoder（java.net.URLDecoder 语义）
 import '../../helpers/html_formatter.dart';
 
 /// EPUB文件解析器
@@ -483,7 +484,9 @@ class EpubFile implements BaseLocalBookParse {
       if (src != null && src.isNotEmpty) {
         try {
           final resolvedSrc = Uri.parse(href).resolve(src).toString();
-          imgElement.attributes['src'] = Uri.decodeComponent(resolvedSrc);
+          // 对应原项目 EpubFile.kt:246 URLDecoder.decode(..., "UTF-8")
+          // 是 java.net.URLDecoder，会把 '+' 解成空格；Uri.decodeComponent 不认 '+'
+          imgElement.attributes['src'] = UrlEncoder.javaUrlDecode(resolvedSrc);
         } catch (e) {
           // URL解析失败，保持原样
         }
@@ -501,8 +504,8 @@ class EpubFile implements BaseLocalBookParse {
         return null;
       }
 
-      // 解码URL
-      final decodedHref = Uri.decodeComponent(href);
+      // 解码URL（对应原项目 EpubFile.kt:254 URLDecoder.decode(href, "UTF-8")）
+      final decodedHref = UrlEncoder.javaUrlDecode(href);
 
       // 查找图片
       final image =

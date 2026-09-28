@@ -2285,13 +2285,39 @@ mixin JsExtensions {
         'pathname': uri.path,
         'origin': origin,
         'query': uri.query,
-        'searchParams': uri.queryParameters,
-        'queryParameters': uri.queryParameters,
+        'searchParams': _parseSearchParams(uri.query),
+        'queryParameters': _parseSearchParams(uri.query),
         'fragment': uri.fragment,
       };
     } catch (e) {
       return {'error': 'Invalid URL: $urlStr'};
     }
+  }
+
+  /// 解析 query 串为参数 map（对应原项目 JsURL 的 searchParams）
+  ///
+  /// 原项目 `JsURL.kt:33-38`：
+  /// ```kotlin
+  /// query.split("&").forEach {
+  ///     val x = it.split("=", limit = 2)
+  ///     if (x.size == 2) map[x[0]] = URLDecoder.decode(x[1], "utf-8")
+  /// }
+  /// ```
+  ///
+  /// 与 Dart 内建 `Uri.queryParameters` 的三点差别（改前直接用它，结果不对）：
+  /// 1. `+` 解码为空格（`java.net.URLDecoder` 语义，`Uri` 不认 `+`）；
+  /// 2. 没有 `=` 的参数（如 `?a`）**忽略**，而不是映射成空串；
+  /// 3. 值里的 `=` 保留（`limit = 2` 只切一次，`?a=b=c` -> `a` = `b=c`）。
+  static Map<String, String> _parseSearchParams(String query) {
+    final map = <String, String>{};
+    if (query.isEmpty) return map;
+    for (final part in query.split('&')) {
+      final x = splitWithLimit(part, '=', 2);
+      if (x.length == 2) {
+        map[x[0]] = UrlEncoder.javaUrlDecode(x[1], 'utf-8');
+      }
+    }
+    return map;
   }
 
   /// 获取Android ID（对应原项目 JsExtensions.kt L981-983）

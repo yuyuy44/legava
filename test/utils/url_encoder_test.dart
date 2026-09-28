@@ -46,6 +46,40 @@ void main() {
     });
   });
 
+  group('jsDecodeUri —— ECMAScript decodeURI 语义', () {
+    test('只解 encodeURI 会编码的字符，保留字符保持 %XX', () {
+      // ; / # A 都在 encodeURI 的保留集内 -> 不解码（这是与 Uri.decodeComponent
+      // 的关键区别：后者对应 JS 的 decodeURIComponent，会全部解开）
+      expect(UrlEncoder.jsDecodeUri('%3B'), '%3B');
+      expect(UrlEncoder.jsDecodeUri('%2F'), '%2F');
+      expect(UrlEncoder.jsDecodeUri('%23'), '%23');
+      expect(UrlEncoder.jsDecodeUri('%41'), '%41');
+    });
+
+    test('非保留字符正常解码', () {
+      expect(UrlEncoder.jsDecodeUri('%20'), ' ');
+      expect(UrlEncoder.jsDecodeUri('%25'), '%');
+      expect(UrlEncoder.jsDecodeUri('%E4%B8%AD'), '中');
+      expect(UrlEncoder.jsDecodeUri('a%3Bb%20c'), 'a%3Bb c');
+    });
+
+    test('与 jsEncodeUri 往返一致', () {
+      for (final s in [
+        'https://a.com/p?q=1&b=2#f',
+        "a;b,c/d?e:f@g&h=i+j\$k",
+        "a'b(c)d*e!f~g-h_i.j",
+        '中文 空格',
+        '%',
+        'a%20b',
+        '',
+        ';,/?:@&=\$#',
+      ]) {
+        expect(UrlEncoder.jsDecodeUri(UrlEncoder.jsEncodeUri(s)), s,
+            reason: '往返: $s');
+      }
+    });
+  });
+
   group('javaUrlEncode —— java.net.URLEncoder 语义', () {
     test('空格编码为 +（不是 %20）', () {
       expect(UrlEncoder.javaUrlEncode('a b'), 'a+b');

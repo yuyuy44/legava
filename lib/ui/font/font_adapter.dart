@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/utils/font_loader_service.dart'; // FontLoaderService
+import 'package:legava/utils/url_encoder.dart'; // UrlEncoder（java.net.URLDecoder 语义）
 
 /// 字体项数据模型
 class FontItem {
@@ -53,7 +54,9 @@ class _FontAdapterState extends State<FontAdapter> {
 
     try {
       // URL 解码并提取文件名
-      final decoded = Uri.decodeComponent(widget.curFontPath);
+      // 对应原项目 FontAdapter.kt:19 URLDecoder.decode(curFilePath, "utf-8")
+      // java.net.URLDecoder 会把 '+' 解成空格；Uri.decodeComponent 不认 '+'
+      final decoded = UrlEncoder.javaUrlDecode(widget.curFontPath, 'utf-8');
       return decoded.split(Platform.pathSeparator).last;
     } catch (e) {
       // 原项目无 AppLog 调用

@@ -778,7 +778,13 @@ class JsBridge {
       }
       return jsExt.encodeURI(_getString(args));
     });
-    _register('decodeURI', (args) => jsExt.decodeURI(_getString(args)));
+    // 与 encodeURI 同理：书源 JS 裸写 `decodeURI(x)` 走 ECMAScript 标准全局函数，
+    // 语义是「只解 encodeURI 会编码的字符」——`%3B`（`;`）保持原样。
+    //
+    // 改前注册的是 `jsExt.decodeURI`，而它是 `Uri.decodeComponent`，对应 JS 的
+    // **decodeURIComponent**（全部解），会把 encodeURI 保留的 `;,/?:@&=+$#`
+    // 一并解开，与上面的 encodeURI 不对称：`decodeURI(encodeURI(x))` 不再等于 x。
+    _register('decodeURI', (args) => UrlEncoder.jsDecodeUri(_getString(args)));
 
     // escape
     _register('escape', (args) => jsExt.escape(_getString(args)));

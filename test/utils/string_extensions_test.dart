@@ -204,6 +204,40 @@ void main() {
     });
   });
 
+  // 期望值全部来自本机 JDK 25 的 String.split(regex, limit) 实测（24 组全一致）
+  group('splitWithLimit —— 对齐 Kotlin/Java 的 split(limit)', () {
+    test('limit > 0：最多切 limit-1 次，最后一段保留剩余原文', () {
+      expect(splitWithLimit('a=b=c', '=', 2), equals(['a', 'b=c']));
+      expect(splitWithLimit('a=b=c', '=', 1), equals(['a=b=c']));
+      expect(splitWithLimit('a,b,,', ',', 3), equals(['a', 'b', ',']));
+      expect(splitWithLimit('a b  c', ' ', 3), equals(['a', 'b', ' c']));
+    });
+
+    test('limit == 0：丢弃尾部空串（Dart 原生 split 没这个行为）', () {
+      expect(splitWithLimit('a,b,,', ',', 0), equals(['a', 'b']));
+      expect(splitWithLimit('=a=', '=', 0), equals(['', 'a']));
+      // 切出来全是空串时 Java 返回长度 0 的数组
+      expect(splitWithLimit(',', ',', 0), equals([]));
+    });
+
+    test('limit < 0：保留全部空串（等价于 Dart 原生 split）', () {
+      expect(splitWithLimit('a,b,,', ',', -1), equals(['a', 'b', '', '']));
+      expect(splitWithLimit('=a=', '=', -1), equals(['', 'a', '']));
+      expect(splitWithLimit(',', ',', -1), equals(['', '']));
+    });
+
+    test('无匹配时返回原串（Java fastpath）', () {
+      expect(splitWithLimit('abc', ',', 0), equals(['abc']));
+      expect(splitWithLimit('', ',', 0), equals(['']));
+      expect(splitWithLimit('', ',', -1), equals(['']));
+    });
+
+    test('limit 足够大时等价于全切', () {
+      expect(splitWithLimit('a=b=c', '=', 5), equals(['a', 'b', 'c']));
+      expect(splitWithLimit('a,b,,', ',', 4), equals(['a', 'b', '', '']));
+    });
+  });
+
   group('String Extensions - Chinese Support', () {
     test('cnCompare - basic comparison', () {
       expect('abc'.cnCompare('def'), lessThan(0));

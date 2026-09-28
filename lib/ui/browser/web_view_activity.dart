@@ -11,6 +11,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/bootstrap/app_container.dart'; // appContainer（全局唯一容器）
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/app_toast.dart';
+import 'package:legava/utils/url_encoder.dart'; // UrlEncoder（java.net.URLDecoder 语义）
 import 'package:legava/helpers/download_path_helper.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -396,9 +397,10 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                 var fileName = request.suggestedFilename ??
                     Uri.tryParse(downloadUrl)?.pathSegments.lastOrNull ??
                     downloadUrl;
-                // 对应原项目 URLDecoder.decode(fileName, "UTF-8")
+                // 对应原项目 WebViewActivity.kt:205 URLDecoder.decode(fileName, "UTF-8")
+                // 是 java.net.URLDecoder，会把 '+' 解成空格；Uri.decodeComponent 不认 '+'
                 try {
-                  fileName = Uri.decodeComponent(fileName);
+                  fileName = UrlEncoder.javaUrlDecode(fileName);
                 } catch (_) {
                   // 解码失败使用原始文件名
                 }

@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:legava/constants/app_log.dart';
+import 'package:legava/utils/url_encoder.dart'; // UrlEncoder（java.net.URLDecoder 语义）
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
@@ -1183,7 +1184,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             Uri.tryParse(urlStr)?.pathSegments.lastOrNull ??
             urlStr;
         try {
-          fileName = Uri.decodeComponent(fileName);
+          // 对应原项目 ReadRssActivity.kt:257 URLDecoder.decode(fileName, "UTF-8")
+          // 是 java.net.URLDecoder，会把 '+' 解成空格；Uri.decodeComponent 不认 '+'
+          fileName = UrlEncoder.javaUrlDecode(fileName);
         } catch (_) {
           // 解码失败使用原始文件名
         }

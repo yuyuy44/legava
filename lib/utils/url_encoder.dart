@@ -49,6 +49,44 @@ class UrlEncoder {
     return out.toString();
   }
 
+  /// ECMAScript `decodeURI` 语义
+  ///
+  /// 与 `Uri.decodeComponent` 的差别：decodeURI **只**解 `encodeURI` 会编码的字符，
+  /// 即 [jsEncodeUri] 保留的那些（uriReserved `;/?:@&=+$,`、uriUnescaped
+  /// `-_.!~*'()`、字母数字、以及 `#`）**都不解**——`%3B` 保持 `%3B`，`%20` 解成空格。
+  /// `Uri.decodeComponent` 对应的是 JS 的 `decodeURIComponent`（全部解）。
+  ///
+  /// 对应原项目里书源 JS **裸写** `decodeURI(x)` 走 Rhino 标准全局函数的行为：
+  /// legava 用 `var decodeURI = function(){}` 覆盖引擎原生函数（与 encodeURI 同理），
+  /// 所以必须自己实现 ECMAScript 语义。
+  static String jsDecodeUri(String str) {
+    final out = StringBuffer();
+    final bytes = <int>[];
+    var i = 0;
+    while (i < str.length) {
+      if (str.codeUnitAt(i) == 0x25 && i + 2 < str.length) {
+        final value = int.tryParse(str.substring(i + 1, i + 3), radix: 16);
+        if (value != null) {
+          if (_jsEncodeUriSafe.contains(value)) {
+            // encodeURI 不会编码它 -> decodeURI 也不解码，原样保留 %XX
+            _writeDecodedUtf8(out, bytes);
+            out.write(str.substring(i, i + 3));
+            i += 3;
+            continue;
+          }
+          bytes.add(value);
+          i += 3;
+          continue;
+        }
+      }
+      _writeDecodedUtf8(out, bytes);
+      out.writeCharCode(str.codeUnitAt(i));
+      i++;
+    }
+    _writeDecodedUtf8(out, bytes);
+    return out.toString();
+  }
+
   /// `java.net.URLEncoder.encode(str, charset)` 语义
   ///
   /// 不编码的字符：A-Za-z0-9 与 `-_.*`；空格 -> '+'；
@@ -155,6 +193,16 @@ class UrlEncoder {
       _writeHex(out, byte);
     }
     pending.clear();
+  }
+
+  /// 把 [bytes] 按 UTF-8 解出并写入 [out]
+  ///
+  /// 非法的 UTF-8 序列用 `allowMalformed` 兜住：ECMAScript 的 decodeURI 对此抛
+  /// URIError，原项目没有对应的 try/catch，这里退化为替换字符而不是让书源 JS 崩掉。
+  static void _writeDecodedUtf8(StringBuffer out, List<int> bytes) {
+    if (bytes.isEmpty) return;
+    out.write(utf8.decode(bytes, allowMalformed: true));
+    bytes.clear();
   }
 
   static void _flushBytes(StringBuffer out, List<int> bytes, Encoding encoding) {
