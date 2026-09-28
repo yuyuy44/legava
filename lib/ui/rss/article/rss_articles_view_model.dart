@@ -9,6 +9,30 @@ import 'package:legava/models/debug.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'rss_articles_view_model.g.dart';
 
+/// 给一批文章分配排序值，返回推进后的下一个可用值
+///
+/// 对应原项目 RssArticlesViewModel.kt Line 41-43 的
+/// `rssArticle.order = order--` —— 注意是**后置自减**：
+/// 先取当前值赋给文章，再把游标减一。
+///
+/// 于是返回时游标已经减掉了 articles.length。这一点至关重要：
+/// 紧接着的 `clearOld(origin, sort, order)` 删的是 `order < :order`，
+/// 只有 order 递减到「本次最后一条之下」，本次数据才不会被自己清掉。
+///
+/// 此前写成 `articles[i].order = order - i`（order 本身不变），
+/// clearOld 拿到的阈值仍是起始值，于是除第一条外全部被判为旧数据删除
+/// —— 表现为「调试显示解析出 4 条，页面只剩 1 条」。
+///
+/// 抽出为顶层纯函数是为了可直接单测（无需构造 ProviderContainer）。
+int assignArticleOrder(List<RssArticle> articles, int startOrder) {
+  var cursor = startOrder;
+  for (var i = 0; i < articles.length; i++) {
+    articles[i].order = cursor;
+    cursor--;
+  }
+  return cursor;
+}
+
 /// RSS 文章状态
 class RssArticlesState {
   final List<RssArticle> articles;
@@ -79,10 +103,8 @@ class RssArticlesViewModel extends _$RssArticlesViewModel {
         page,
       );
 
-      // 设置排序顺序
-      for (var i = 0; i < articles.length; i++) {
-        articles[i].order = order - i;
-      }
+      // 设置排序顺序（后置自减，见 assignArticleOrder 注释）
+      order = assignArticleOrder(articles, order);
 
       // 保存到数据库
       await _appDb.rssArticleDao.insertRssArticle(articleList: articles);
@@ -153,10 +175,8 @@ class RssArticlesViewModel extends _$RssArticlesViewModel {
       if (dbFirstArticle != null && dbLastArticle != null) {
         state = state.copyWith(isLoading: false, hasMore: false);
       } else {
-        // 追加新文章
-        for (var i = 0; i < articles.length; i++) {
-          articles[i].order = order - i;
-        }
+        // 追加新文章（排序值接续当前 order 递减，保证跨页整体有序）
+        order = assignArticleOrder(articles, order);
         await _appDb.rssArticleDao.appendRssArticle(articleList: articles);
         nextPageUrl = nextUrl;
         state = state.copyWith(isLoading: false);
