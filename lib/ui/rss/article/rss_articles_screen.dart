@@ -43,8 +43,19 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
   StreamSubscription<List<RssArticle>>? _articlesSubscription;
 
   /// LoadMoreView 状态（对应原项目 loadMoreView）
-  LoadMoreState _loadMoreState = LoadMoreState.loading;
+  ///
+  /// 初始必须是 idle：原项目 view_load_more.xml 里 rotate_loading 与 tv_text
+  /// 默认都是 invisible —— 刚进页面时 footer **什么都不显示**，
+  /// 转圈只在 scrollToBottom 真正发起加载之后才出现。
+  LoadMoreState _loadMoreState = LoadMoreState.idle;
   String? _loadMoreErrorMsg;
+
+  /// 是否还有下一页（取自 ViewModel）
+  ///
+  /// 必须单独记录，不能用 _loadMoreState 代替：后者同时承担「正在加载」的含义，
+  /// 两者混淆会导致加载完成后（状态不再是 loading）滚到底部不再自动加载。
+  /// 原项目对应的是 `loadMoreView.hasMore` 这个独立布尔量。
+  bool _hasMore = true;
 
   @override
   void initState() {
@@ -111,8 +122,7 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
     final state = ref.read(rssArticlesViewModelProvider);
     if (state.isLoading) return;
 
-    if ((_loadMoreState == LoadMoreState.loading && _articles.isNotEmpty) ||
-        forceLoad) {
+    if ((_hasMore && _articles.isNotEmpty) || forceLoad) {
       // hasMore() 状态：显示加载中并加载更多
       setState(() {
         _loadMoreState = LoadMoreState.loading;
@@ -194,6 +204,8 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
     // 对应原项目 observeLiveBus 中 loadErrorLiveData 和 loadFinallyLiveData
     // 使用 ref.listen 替代在 build() 中调用 addPostFrameCallback + setState 的反模式
     ref.listen<RssArticlesState>(rssArticlesViewModelProvider, (previous, next) {
+      _hasMore = next.hasMore;
+
       if (next.error != null && _loadMoreState != LoadMoreState.error) {
         // 加载失败（对应原项目 loadMoreView.error(it)）
         if (!mounted) return;
@@ -201,22 +213,24 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
           _loadMoreState = LoadMoreState.error;
           _loadMoreErrorMsg = next.error;
         });
-      } else if (!next.isLoading &&
-          !next.hasMore &&
-          _loadMoreState != LoadMoreState.noMore &&
-          _loadMoreState != LoadMoreState.error) {
+      } else if (!next.isLoading && !next.hasMore) {
         // 没有更多（对应原项目 loadMoreView.noMore()）
         if (!mounted) return;
         setState(() {
           _loadMoreState = LoadMoreState.noMore;
         });
-      } else if (next.hasMore &&
-          !next.isLoading &&
-          _loadMoreState == LoadMoreState.noMore) {
-        // 有更多数据但状态还是 noMore，重置为 loading（对应原项目 loadMoreView.hasMore()）
+      } else if (!next.isLoading &&
+          next.hasMore &&
+          _loadMoreState != LoadMoreState.idle) {
+        // 加载完成且还有下一页：收起转圈，回到空闲。
+        //
+        // 原项目 LoadMoreView.hasMore() 内部会调 startLoad()，且加载成功后
+        // 没有对应的 stopLoad()，于是转圈会一直转下去。这里让它收起——
+        // 转圈只应在真正请求期间出现（配合上面的 _hasMore，再次滚到底部
+        // 仍会自动加载下一页）。
         if (!mounted) return;
         setState(() {
-          _loadMoreState = LoadMoreState.loading;
+          _loadMoreState = LoadMoreState.idle;
         });
       }
     });

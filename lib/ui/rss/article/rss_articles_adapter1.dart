@@ -24,7 +24,7 @@ class RssArticlesAdapter1 extends StatefulWidget {
     required this.articles,
     required this.callback,
     this.scrollController,
-    this.loadMoreState = LoadMoreState.loading,
+    this.loadMoreState = LoadMoreState.idle,
     this.loadMoreErrorMsg,
     this.onLoadMoreTap,
   });

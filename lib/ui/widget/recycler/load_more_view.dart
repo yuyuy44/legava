@@ -13,6 +13,13 @@ import 'package:legava/helpers/config/theme_config.dart';
 import 'dart:async';
 /// 加载更多状态枚举
 enum LoadMoreState {
+  /// 空闲：还有下一页，但当前**未在加载** —— 不显示任何内容
+  ///
+  /// 对应原项目 view_load_more.xml：rotate_loading 与 tv_text 的默认可见性
+  /// 都是 invisible，即刚进入页面时 footer 是空的，转圈只在实际发起加载
+  /// 之后才出现。缺少这个状态时只能用 loading 顶替，表现为底部一直转圈。
+  idle,
+
   /// 加载中
   loading,
 
@@ -84,6 +91,10 @@ class _LoadMoreViewState extends State<LoadMoreView> {
 
   Widget _buildContent() {
     switch (widget.state) {
+      case LoadMoreState.idle:
+        // 空闲：不显示（对齐原项目 view_load_more.xml 的默认 invisible）
+        return const SizedBox.shrink();
+
       case LoadMoreState.loading:
         // 加载中（对齐原项目 view_load_more.xml: RotateLoading 36dp×36dp, margin=6dp, loading_width=2dp）
         return Padding(
