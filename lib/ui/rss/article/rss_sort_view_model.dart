@@ -2,7 +2,7 @@
 library;
 
 import 'package:legava/data/app_database.dart';
-import 'package:legava/data/entities/rss_read_record.dart';
+
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/helpers/source/rss_source_extensions.dart';
 import 'package:legava/models/debug.dart';
@@ -39,7 +39,9 @@ class RssSortState {
 }
 
 /// RSS 排序 ViewModel
-@Riverpod(keepAlive: true)
+/// 改为 family：以源地址为 key，每个订阅源一份独立实例与 state，
+/// 切换到另一个源时不会残留上一个源的分类与布局。autoDispose 使页面关闭即释放。
+@Riverpod()
 class RssSortViewModel extends _$RssSortViewModel {
 
   /// 数据库（经 provider 获取，测试可 override）
@@ -47,12 +49,18 @@ class RssSortViewModel extends _$RssSortViewModel {
   AppDb get _appDb => ref.read(appDatabaseProvider);
   int order = DateTime.now().millisecondsSinceEpoch;
 
-  @override
+  /// family 参数：订阅源地址
+  late final String _url;
 
-  RssSortState build() => const RssSortState();
+  @override
+  RssSortState build(String url) {
+    _url = url;
+    return const RssSortState();
+  }
 
   /// 初始化数据
-  Future<void> initData(String url) async {
+  Future<void> initData() async {
+    final url = _url;
     try {
       state = state.copyWith(url: url);
 
@@ -96,21 +104,10 @@ class RssSortViewModel extends _$RssSortViewModel {
   }
 
   /// 阅读文章（记录阅读历史）
-  Future<void> readArticle({
-    required String link,
-    required String title,
-  }) async {
-    try {
-      final record = RssReadRecord(
-        record: link,
-        title: title,
-        readTime: DateTime.now().millisecondsSinceEpoch,
-      );
-      await _appDb.rssReadRecordDao.insertRecord(record: record);
-    } catch (e) {
-      Debug.log(msg: '记录阅读历史失败: $e', print: false);
-    }
-  }
+  /// 记录阅读历史已移至 [RssReadRecordNotifier.readArticle]
+  ///
+  /// 阅读记录是全局数据（只存 link/title/readTime），与当前订阅源无关；
+  /// 本 Notifier 改为 family 后全局功能拿不到 key，故拆出。
 
   /// 清除文章
   Future<void> clearArticles() async {
@@ -139,34 +136,10 @@ class RssSortViewModel extends _$RssSortViewModel {
     }
   }
 
-  /// 获取阅读记录
-  Future<List<RssReadRecord>> getRecords() async {
-    try {
-      return await _appDb.rssReadRecordDao.getRecords();
-    } catch (e) {
-      Debug.log(msg: '获取阅读记录失败: $e', print: false);
-      return [];
-    }
-  }
+  /// 获取/统计/删除阅读记录均已移至 [RssReadRecordNotifier]
 
   /// 统计阅读记录数量
-  Future<int> countRecords() async {
-    try {
-      return await _appDb.rssReadRecordDao.countRecords;
-    } catch (e) {
-      Debug.log(msg: '统计阅读记录失败: $e', print: false);
-      return 0;
-    }
-  }
-
-  /// 删除所有阅读记录
-  Future<void> deleteAllRecords() async {
-    try {
-      await _appDb.rssReadRecordDao.deleteAllRecord();
-    } catch (e) {
-      Debug.log(msg: '删除所有阅读记录失败: $e', print: false);
-    }
-  }
+  /// 统计阅读记录数、删除所有阅读记录
+  /// 均已移至 [RssReadRecordNotifier]（全局功能，与订阅源无关）
 }
-
 

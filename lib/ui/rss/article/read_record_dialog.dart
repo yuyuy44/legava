@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/rss_read_record.dart';
-import 'package:legava/ui/rss/article/rss_sort_view_model.dart';
+import 'package:legava/ui/rss/article/rss_read_record_view_model.dart';
 
 /// RSS 阅读记录对话框
 class ReadRecordDialog extends ConsumerStatefulWidget {
@@ -28,7 +28,7 @@ class _ReadRecordDialogState extends ConsumerState<ReadRecordDialog> {
   /// 加载阅读记录
   Future<void> _loadRecords() async {
     final records = await ref
-        .read(rssSortViewModelProvider.notifier)
+        .read(rssReadRecordProvider.notifier)
         .getRecords();
     if (mounted) {
       setState(() {
@@ -66,7 +66,7 @@ class _ReadRecordDialogState extends ConsumerState<ReadRecordDialog> {
     );
 
     if (confirmed == true && mounted) {
-      await ref.read(rssSortViewModelProvider.notifier).deleteAllRecords();
+      await ref.read(rssReadRecordProvider.notifier).deleteAllRecords();
       setState(() {
         _records.clear();
       });

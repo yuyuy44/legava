@@ -72,8 +72,15 @@ class TocState {
 }
 
 /// 目录页 Notifier（对应原项目 TocViewModel）
-@Riverpod(keepAlive: true)
+///
+/// 改为 family：以 bookUrl 为 key，每本书一份独立实例与 state，
+/// 换一本书打开目录不会残留上一本的章节列表/书签。
+/// autoDispose 使页面关闭即释放（章节列表可能很长）。
+@Riverpod()
 class TocNotifier extends _$TocNotifier {
+
+  /// family 参数：书籍地址
+  late final String _bookUrl;
 
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
@@ -83,11 +90,14 @@ class TocNotifier extends _$TocNotifier {
   BookmarkDao get _bookmarkDao => _appDb.bookmarkDao;
 
   @override
-
-  TocState build() => const TocState();
+  TocState build(String bookUrl) {
+    _bookUrl = bookUrl;
+    return const TocState();
+  }
 
   /// 加载书籍和章节列表
-  Future<void> loadBook(String bookUrl) async {
+  Future<void> loadBook() async {
+    final bookUrl = _bookUrl;
     state = state.copyWith(isLoading: true, error: null);
 
     try {
@@ -412,7 +422,7 @@ class TocNotifier extends _$TocNotifier {
 
   /// 清空搜索
   void clearSearch() {
-    unawaited(loadBook(state.book?.bookUrl ?? ''));
+    unawaited(loadBook());
   }
 
   /// 导出书签（对应原项目 saveBookmark / saveBookmarkMd Line 83-123）

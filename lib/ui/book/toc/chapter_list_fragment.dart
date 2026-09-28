@@ -23,7 +23,10 @@ import 'toc_view_model.dart';
 /// 5. openChapter directly calls Navigator.pop with TocActivityResult (corresponds to activity.setResult + finish)
 /// 6. Listens to SAVE_CONTENT event to update cacheFileNames (corresponds to observeLiveBus)
 class ChapterListFragment extends ConsumerStatefulWidget {
-  const ChapterListFragment({super.key});
+  /// 目录 provider 已改为 family，需携带书籍地址才能取到对应实例
+  final String bookUrl;
+
+  const ChapterListFragment({super.key, required this.bookUrl});
 
   @override
   ConsumerState<ChapterListFragment> createState() =>
@@ -73,7 +76,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
   /// 按序号定位到章节的公共前置检查
   int? _resolveIndex(int index) {
     if (!_scrollController.hasClients) return null;
-    final count = ref.read(tocProvider).chapterList.length;
+    final count = ref.read(tocProvider(widget.bookUrl)).chapterList.length;
     if (count == 0) return null;
     return index.clamp(0, count - 1);
   }
@@ -87,7 +90,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
   ///
   /// 用 alignment = 1.0 让最后一项的底部与视口底部对齐，确保完整露出。
   void _scrollToBottom() {
-    final count = ref.read(tocProvider).chapterList.length;
+    final count = ref.read(tocProvider(widget.bookUrl)).chapterList.length;
     if (count == 0) return;
     _jumpToIndex(count - 1, alignment: 1.0);
   }
@@ -108,14 +111,14 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
       if (eventBook is! Book || chapter is! BookChapter) return;
 
       // Check if it's the current book
-      final currentBook = ref.read(tocProvider).book;
+      final currentBook = ref.read(tocProvider(widget.bookUrl)).book;
       if (currentBook == null || eventBook.bookUrl != currentBook.bookUrl) {
         return;
       }
 
       // Add cache file name (corresponds to adapter.cacheFileNames.add)
       ref
-          .read(tocProvider.notifier)
+          .read(tocProvider(widget.bookUrl).notifier)
           .addCacheFileName(chapter.getFileName());
     });
   }
@@ -131,7 +134,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
   // Scroll to current chapter (corresponds to onListChanged L136-150)
   void _scrollToCurrentChapter() {
     if (_hasScrolledToCurrent) return;
-    final tocState = ref.read(tocProvider);
+    final tocState = ref.read(tocProvider(widget.bookUrl));
     final index = tocState.currentChapterIndex;
     if (index != null &&
         index < tocState.chapterList.length &&
@@ -158,7 +161,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
 
   @override
   Widget build(BuildContext context) {
-    final tocState = ref.watch(tocProvider);
+    final tocState = ref.watch(tocProvider(widget.bookUrl));
     final chapters = tocState.chapterList;
     final book = tocState.book;
     final isLocalBook = book?.isLocal ?? false;

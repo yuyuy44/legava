@@ -13,7 +13,14 @@ import 'package:flutter_localization/flutter_localization.dart';
 class BookmarkFragment extends ConsumerStatefulWidget {
   final int durChapterIndex;
 
-  const BookmarkFragment({super.key, required this.durChapterIndex});
+  /// 目录 provider 已改为 family，需携带书籍地址才能取到对应实例
+  final String bookUrl;
+
+  const BookmarkFragment({
+    super.key,
+    required this.durChapterIndex,
+    required this.bookUrl,
+  });
 
   @override
   ConsumerState<BookmarkFragment> createState() => _BookmarkFragmentState();
@@ -43,7 +50,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
 
   /// 加载书签列表（对应原项目 upBookmark Line 57-79）
   Future<void> _loadBookmarks() async {
-    final state = ref.read(tocProvider);
+    final state = ref.read(tocProvider(widget.bookUrl));
     final book = state.book;
     if (book == null) return;
 
@@ -64,7 +71,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
       if (!mounted) return;
 
       // 更新 ViewModel 中的书签列表
-      ref.read(tocProvider.notifier).updateBookmarkList(bookmarks);
+      ref.read(tocProvider(widget.bookUrl).notifier).updateBookmarkList(bookmarks);
 
       // 滚动到当前章节附近的书签（对应原项目 Line 67-76）
       _scrollToCurrentChapter(bookmarks);
@@ -290,7 +297,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
   Widget build(BuildContext context) {
     // 仅订阅 bookmarkList 字段，避免 currentChapterIndex/displayTitleMap 等变化导致书签列表重建
     final bookmarks = ref.watch(
-      tocProvider.select((s) => s.bookmarkList),
+      tocProvider(widget.bookUrl).select((s) => s.bookmarkList),
     );
 
     if (bookmarks.isEmpty) {

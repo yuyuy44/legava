@@ -38,7 +38,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
 
     // 初始化 Notifier
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(ref.read(tocProvider.notifier).loadBook(widget.bookUrl));
+      unawaited(ref.read(tocProvider(widget.bookUrl).notifier).loadBook());
     });
   }
 
@@ -51,8 +51,8 @@ class _TocScreenState extends ConsumerState<TocScreen>
 
   @override
   Widget build(BuildContext context) {
-    final tocState = ref.watch(tocProvider);
-    final notifier = ref.read(tocProvider.notifier);
+    final tocState = ref.watch(tocProvider(widget.bookUrl));
+    final notifier = ref.read(tocProvider(widget.bookUrl).notifier);
 
     return Scaffold(
       appBar: AppBar(
@@ -139,7 +139,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
             },
             itemBuilder: (context) {
               final isBookmarkTab = _tabController.index == 1;
-              final book = ref.read(tocProvider).book;
+              final book = ref.read(tocProvider(widget.bookUrl)).book;
               final isLocalTxt = book?.isLocalTxt ?? false;
 
               // 弹出菜单图标颜色：按弹出菜单背景亮度计算对比色，保证可见。
@@ -288,7 +288,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
                   Text(AppI18n.tFormat('error_arg', [tocState.error])),
                   const SizedBox(height: 16),
                   ElevatedButton(
-                    onPressed: () => notifier.loadBook(widget.bookUrl),
+                    onPressed: () => notifier.loadBook(),
                     child: Text('retry'.getString(context)),
                   ),
                 ],
@@ -298,12 +298,13 @@ class _TocScreenState extends ConsumerState<TocScreen>
               controller: _tabController,
               children: [
                 // 章节列表标签页 - 对应原项目 ChapterListFragment
-                // ChapterListFragment 通过 tocProvider 共享状态,
+                // ChapterListFragment 通过 tocProvider(widget.bookUrl) 共享状态,
                 // 点击章节时直接 Navigator.pop(context, TocActivityResult)
-                const ChapterListFragment(),
+                ChapterListFragment(bookUrl: widget.bookUrl),
                 // 书签标签页 - 对应 BookmarkFragment
                 BookmarkFragment(
                   durChapterIndex: tocState.currentChapterIndex ?? 0,
+                  bookUrl: widget.bookUrl,
                 ),
               ],
             ),
@@ -315,7 +316,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
     switch (value) {
       // 目录正则规则（对应原项目 Line 129-131）
       case 'toc_regex':
-        final book = ref.read(tocProvider).book;
+        final book = ref.read(tocProvider(widget.bookUrl)).book;
         final result = await showDialog<String>(
           context: context,
           builder: (context) => TxtTocRuleDialog(tocRegex: book?.tocUrl),
@@ -329,7 +330,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
 
       // 分割长章节（对应原项目 Line 133-139，checkable 切换）
       case 'split_long_chapter':
-        final book = ref.read(tocProvider).book;
+        final book = ref.read(tocProvider(widget.bookUrl)).book;
         if (book != null) {
           final newValue = !book.getSplitLongChapter();
           book.setSplitLongChapter(newValue);

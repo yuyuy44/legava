@@ -45,7 +45,7 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
   /// _sortList 是为哪个源加载的
   ///
   /// 仅用 `_sortList.isEmpty` 判断「是否需要加载分类」是不够的：
-  /// rssSortViewModelProvider 是 keepAlive，而 initData 查库是异步的，
+  /// rssSortViewModelProvider(widget.url) 是 keepAlive，而 initData 查库是异步的，
   /// 进入**新源**页面时 state.rssSource 仍是上一个源。build 会据此先把旧源的
   /// 分类载入 _sortList 并建好 TabController；等 initData 完成后判空已不成立，
   /// 分类不再重载 —— 于是分类条与各分类的文章页都残留上一个源，
@@ -57,7 +57,7 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
     super.initState();
     // 初始化 ViewModel
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(ref.read(rssSortViewModelProvider.notifier).initData(widget.url));
+      unawaited(ref.read(rssSortViewModelProvider(widget.url).notifier).initData());
     });
   }
 
@@ -70,7 +70,7 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
 
   /// 更新 Fragment（标签页）（对应原项目 Line 101-114）
   Future<void> _upFragments() async {
-    final state = ref.read(rssSortViewModelProvider);
+    final state = ref.read(rssSortViewModelProvider(widget.url));
     final rssSource = state.rssSource;
 
     if (rssSource == null) return;
@@ -107,7 +107,7 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(rssSortViewModelProvider);
+    final state = ref.watch(rssSortViewModelProvider(widget.url));
 
     // 源切换（含首次进入）后加载分类列表。
     //
@@ -192,8 +192,8 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
 
   /// 菜单选择（对应原项目 Line 68-98）
   Future<void> _onMenuSelected(String value) async {
-    final notifier = ref.read(rssSortViewModelProvider.notifier);
-    final state = ref.read(rssSortViewModelProvider);
+    final notifier = ref.read(rssSortViewModelProvider(widget.url).notifier);
+    final state = ref.read(rssSortViewModelProvider(widget.url));
 
     switch (value) {
       case 'login':
@@ -262,7 +262,7 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
 
         if (result == true && mounted) {
           // 重新初始化数据并更新分类列表
-          await notifier.initData(widget.url);
+          await notifier.initData();
           await _upFragments();
           messenger.showSnackBar(SnackBar(content: Text(sourceUpdatedMsg)));
         }

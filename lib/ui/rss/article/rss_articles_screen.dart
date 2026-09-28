@@ -13,7 +13,7 @@ import 'package:legava/ui/rss/article/rss_articles_adapter.dart';
 import 'package:legava/ui/rss/article/rss_articles_adapter1.dart';
 import 'package:legava/ui/rss/article/rss_articles_adapter2.dart';
 import 'package:legava/ui/rss/article/rss_articles_view_model.dart';
-import 'package:legava/ui/rss/article/rss_sort_view_model.dart';
+import 'package:legava/ui/rss/article/rss_read_record_view_model.dart';
 import 'package:legava/ui/rss/read/read_rss_activity.dart';
 import 'package:legava/ui/widget/recycler/load_more_view.dart';
 
@@ -235,7 +235,7 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
   void readRss(RssArticle rssArticle) {
     // 记录阅读历史（对应原项目 RssSortViewModel.read Line 50-59）
     unawaited(ref
-        .read(rssSortViewModelProvider.notifier)
+        .read(rssReadRecordProvider.notifier)
         .readArticle(link: rssArticle.link, title: rssArticle.title));
 
     // 跳转到阅读页面（对应原项目 startActivity<ReadRssActivity> Line 152-156）
