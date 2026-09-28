@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/data/entities/http_tts.dart'; // HttpTTS
 import 'package:legava/ui/about/app_log_dialog.dart'; // AppLogDialog
 import 'package:legava/ui/login/source_login_dialog.dart'; // SourceLoginDialog
+import 'package:legava/ui/book/read/config/http_tts_edit_view_model.dart'; // HttpTtsEditViewModel
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 
 /// HTTP TTS 编辑对话框 - 对应原 Android 项目的 HttpTtsEditDialog.kt
@@ -120,7 +120,12 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
     }
 
     final httpTTS = _dataFromView();
-    await appDb.httpTTSDao.insertHttpTTS(tts: httpTTS);
+    // 走 ViewModel 保存而非直接写库：HttpTtsEditViewModel.save 在入库后还会
+    // postEvent(EventBus.aloudState) 刷新朗读引擎。此前直接调 dao 插入，
+    // 正在使用的朗读引擎不会被更新，改动要重启后才生效。
+    await ref
+        .read(httpTtsEditViewModelProvider.notifier)
+        .save(httpTTS);
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -142,7 +147,9 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
     }
 
     // 先保存，再打开登录对话框（对应原项目 viewModel.save(httpTts) { startActivity<SourceLoginActivity> }）
-    await appDb.httpTTSDao.insertHttpTTS(tts: httpTts);
+    await ref
+        .read(httpTtsEditViewModelProvider.notifier)
+        .save(httpTts);
 
     if (mounted) {
       // 对应原项目: startActivity<SourceLoginActivity> { putExtra("type", "httpTts"); putExtra("key", httpTts.id.toString()) }

@@ -21,9 +21,8 @@ import 'package:legava/models/analyze_rule/analyze_url.dart';
 import 'package:legava/models/book_cover.dart'; // BookCover
 import 'package:legava/view_models/local_book.dart';
 import 'package:legava/view_models/read_book.dart';
+import 'package:legava/view_models/read_manga.dart'; // ReadMangaNotifier, readMangaProvider
 import 'package:legava/view_models/web_book.dart';
-import 'package:legava/ui/book/manga/read_manga_view_model.dart'
-    as manga_vm;
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'package:legava/utils/archive_utils.dart';
 import 'package:legava/utils/convert_extensions.dart';
@@ -667,8 +666,12 @@ class BookInfoViewModel extends _$BookInfoViewModel {
       if (ref.read(readBookProvider).book?.bookUrl == book.bookUrl) {
         ref.read(readBookProvider.notifier).clearTextChapter();
       }
-      if (ref.read(manga_vm.readMangaViewModelProvider).book?.bookUrl == book.bookUrl) {
-        ref.read(manga_vm.readMangaViewModelProvider.notifier).clearMangaChapter();
+      // 必须用 readMangaProvider（漫画页实际使用的实例），
+      // 不能用 readMangaViewModelProvider —— 后者是与漫画页并行的另一份状态，
+      // 其 initData 从未被调用（漫画页走自己的 _initData -> openBookFromUrl），
+      // 于是这里的 book 恒为 null，判断永远不成立、clearMangaChapter 从不执行。
+      if (ref.read(readMangaProvider).book?.bookUrl == book.bookUrl) {
+        ref.read(readMangaProvider.notifier).clearMangaChapter();
       }
     } catch (e) {
       state = state.copyWith(

@@ -96,6 +96,21 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
         Navigator.of(context).pop();
       }
     });
+
+    // 加载书籍（对应原项目 AudioPlayActivity.onActivityCreated -> viewModel.initData(intent)）
+    //
+    // 这一步此前**从未被调用**，而 initData 是唯一会走到
+    // AudioPlayNotifier.initBook 的入口（该方法全项目仅此一处调用）。
+    // 缺失时页面不会加载任何书籍数据，表现为书名/封面/章节全空且无法播放，
+    // 只有执行「换源」后（changeTo -> setBook）才会突然出现数据。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        ref.read(audioPlayViewModelProvider(widget.bookUrl).notifier).initData(
+              inBookshelf: widget.inBookshelf,
+            ),
+      );
+    });
   }
 
   @override
