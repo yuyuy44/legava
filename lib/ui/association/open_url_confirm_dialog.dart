@@ -53,9 +53,8 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
     // 初始化数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref
-          .read(openUrlConfirmViewModelProvider.notifier)
+          .read(openUrlConfirmViewModelProvider(widget.uri).notifier)
           .initData(
-            uri: widget.uri,
             mimeType: widget.mimeType,
             sourceOrigin: widget.sourceOrigin,
             sourceName: widget.sourceName,
@@ -66,7 +65,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(openUrlConfirmViewModelProvider);
+    final state = ref.watch(openUrlConfirmViewModelProvider(widget.uri));
 
     return AlertDialog(
       title: Row(
@@ -74,7 +73,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
           Expanded(child: Text('open_url_confirm'.getString(context))),
           PopupMenuButton<String>(
             onSelected: (result) {
-              final notifier = ref.read(openUrlConfirmViewModelProvider.notifier);
+              final notifier = ref.read(openUrlConfirmViewModelProvider(widget.uri).notifier);
               switch (result) {
                 case 'disable':
                   unawaited(_disableSource(notifier));
@@ -178,7 +177,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
   ///
   /// 对应原项目: OpenUrlConfirmDialog.onMenuAdapterClick(R.id.menu_delete_source) L112-122
   Future<void> _confirmDelete(OpenUrlConfirmViewModel notifier) async {
-    final state = ref.read(openUrlConfirmViewModelProvider);
+    final state = ref.read(openUrlConfirmViewModelProvider(widget.uri));
 
     final confirmed = await showDialog<bool>(
       context: context,

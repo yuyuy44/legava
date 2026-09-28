@@ -11,26 +11,33 @@ part of 'verification_code_view_model.dart';
 /// 验证码对话框 Notifier
 
 @ProviderFor(VerificationCodeViewModel)
-final verificationCodeViewModelProvider = VerificationCodeViewModelProvider._();
+final verificationCodeViewModelProvider = VerificationCodeViewModelFamily._();
 
 /// 验证码对话框 Notifier
 final class VerificationCodeViewModelProvider
     extends
         $NotifierProvider<VerificationCodeViewModel, VerificationCodeState> {
   /// 验证码对话框 Notifier
-  VerificationCodeViewModelProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'verificationCodeViewModelProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
+  VerificationCodeViewModelProvider._({
+    required VerificationCodeViewModelFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'verificationCodeViewModelProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
 
   @override
   String debugGetCreateSourceHash() => _$verificationCodeViewModelHash();
+
+  @override
+  String toString() {
+    return r'verificationCodeViewModelProvider'
+        ''
+        '($argument)';
+  }
 
   @$internal
   @override
@@ -43,16 +50,59 @@ final class VerificationCodeViewModelProvider
       providerOverride: $SyncValueProvider<VerificationCodeState>(value),
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    return other is VerificationCodeViewModelProvider &&
+        other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
 }
 
 String _$verificationCodeViewModelHash() =>
-    r'fa6bb791a10864f5742069024816412b584d2815';
+    r'c9dad72b3b98c863fb7d467d80a6579abe0df14a';
+
+/// 验证码对话框 Notifier
+
+final class VerificationCodeViewModelFamily extends $Family
+    with
+        $ClassFamilyOverride<
+          VerificationCodeViewModel,
+          VerificationCodeState,
+          VerificationCodeState,
+          VerificationCodeState,
+          String
+        > {
+  VerificationCodeViewModelFamily._()
+    : super(
+        retry: null,
+        name: r'verificationCodeViewModelProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// 验证码对话框 Notifier
+
+  VerificationCodeViewModelProvider call(String imageUrl) =>
+      VerificationCodeViewModelProvider._(argument: imageUrl, from: this);
+
+  @override
+  String toString() => r'verificationCodeViewModelProvider';
+}
 
 /// 验证码对话框 Notifier
 
 abstract class _$VerificationCodeViewModel
     extends $Notifier<VerificationCodeState> {
-  VerificationCodeState build();
+  late final _$args = ref.$arg as String;
+  String get imageUrl => _$args;
+
+  VerificationCodeState build(String imageUrl);
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
@@ -65,6 +115,6 @@ abstract class _$VerificationCodeViewModel
               Object?,
               Object?
             >;
-    return element.handleCreate(ref, build);
+    return element.handleCreate(ref, () => build(_$args));
   }
 }

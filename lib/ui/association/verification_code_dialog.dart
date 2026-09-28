@@ -53,9 +53,8 @@ class _VerificationCodeDialogState
     // 初始化数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref
-          .read(verificationCodeViewModelProvider.notifier)
+          .read(verificationCodeViewModelProvider(widget.imageUrl).notifier)
           .initData(
-            imageUrl: widget.imageUrl,
             sourceOrigin: widget.sourceOrigin,
             sourceName: widget.sourceName,
             sourceType: widget.sourceType,
@@ -71,8 +70,8 @@ class _VerificationCodeDialogState
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(verificationCodeViewModelProvider);
-    final notifier = ref.read(verificationCodeViewModelProvider.notifier);
+    final state = ref.watch(verificationCodeViewModelProvider(widget.imageUrl));
+    final notifier = ref.read(verificationCodeViewModelProvider(widget.imageUrl).notifier);
 
     return AlertDialog(
       title: Row(
@@ -80,7 +79,7 @@ class _VerificationCodeDialogState
           Expanded(child: Text('input_verification_code'.getString(context))),
           PopupMenuButton<String>(
             onSelected: (result) {
-              final notifier = ref.read(verificationCodeViewModelProvider.notifier);
+              final notifier = ref.read(verificationCodeViewModelProvider(widget.imageUrl).notifier);
               switch (result) {
                 case 'ok':
                   unawaited(_submitCode(notifier));
@@ -246,7 +245,7 @@ class _VerificationCodeDialogState
   ///
   /// 对应原项目: VerificationCodeDialog.onMenuAdapterClick(R.id.menu_delete_source) L135-145
   Future<void> _confirmDelete(VerificationCodeViewModel notifier) async {
-    final state = ref.read(verificationCodeViewModelProvider);
+    final state = ref.read(verificationCodeViewModelProvider(widget.imageUrl));
 
     final confirmed = await showDialog<bool>(
       context: context,

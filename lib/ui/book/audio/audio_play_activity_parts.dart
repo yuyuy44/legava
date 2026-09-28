@@ -23,7 +23,7 @@ Future<void> _showAddToShelfDialogImpl({
           onPressed: () async {
             Navigator.of(ctx).pop();
             await state.ref
-                .read(audioPlayViewModelProvider.notifier)
+                .read(audioPlayViewModelProvider(state.widget.bookUrl).notifier)
                 .removeFromBookshelf();
             if (state.mounted) {
               Navigator.of(state.context).pop();

@@ -29,18 +29,18 @@ class _RssSourceDebugActivityState
     // 加载数据并自动启动调试（对应原项目 Line 42-44）
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await ref
-          .read(rssSourceDebugViewModelProvider.notifier)
-          .initData(widget.sourceUrl);
+          .read(rssSourceDebugViewModelProvider(widget.sourceUrl ?? '').notifier)
+          .initData();
       // 自动启动调试
       if (mounted) {
-        unawaited(ref.read(rssSourceDebugViewModelProvider.notifier).startDebug());
+        unawaited(ref.read(rssSourceDebugViewModelProvider(widget.sourceUrl ?? '').notifier).startDebug());
       }
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(rssSourceDebugViewModelProvider);
+    final state = ref.watch(rssSourceDebugViewModelProvider(widget.sourceUrl ?? ''));
 
     return Scaffold(
       appBar: AppBar(
@@ -55,7 +55,7 @@ class _RssSourceDebugActivityState
             PopupMenuButton<int>(
               onSelected: (index) {
                 unawaited(ref
-                    .read(rssSourceDebugViewModelProvider.notifier)
+                    .read(rssSourceDebugViewModelProvider(widget.sourceUrl ?? '').notifier)
                     .selectSort(index));
               },
               itemBuilder: (context) => [

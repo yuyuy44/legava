@@ -5,7 +5,8 @@
 /// - 禁用/删除书源
 library;
 
-import '../../helpers/source/source_help.dart'; // SourceHelp
+import '../../helpers/source/source_help.dart'; // SourceHelp
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'open_url_confirm_view_model.g.dart';
 
@@ -52,19 +53,25 @@ class OpenUrlConfirmState {
 }
 
 /// URL 确认对话框 Notifier
-@Riverpod(keepAlive: true)
+@Riverpod()
 class OpenUrlConfirmViewModel extends _$OpenUrlConfirmViewModel {
+
+  /// family 参数（见 build）
+  late final String _uri;
   @override
-  OpenUrlConfirmState build() => const OpenUrlConfirmState();
+OpenUrlConfirmState build(String uri) {
+    _uri = uri;
+    return const OpenUrlConfirmState();
+  }
 
   /// 初始化数据
   void initData({
-    required String uri,
     String? mimeType,
     required String sourceOrigin,
     required String sourceName,
     int sourceType = 1,
   }) {
+    final uri = _uri;
     state = state.copyWith(
       uri: uri,
       mimeType: mimeType,

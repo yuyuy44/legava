@@ -53,8 +53,14 @@ class AudioPlayActivityState {
 }
 
 /// 音频播放 Notifier（对应原项目 AudioPlayViewModel）
-@Riverpod(keepAlive: true)
+///
+/// 改为 family：以 bookUrl 为 key，每本书一份独立实例与 state，
+/// 换一本书打开播放页不会残留上一本的状态。autoDispose 使页面关闭即释放。
+@Riverpod()
 class AudioPlayViewModel extends _$AudioPlayViewModel {
+
+  /// family 参数：书籍地址
+  late final String _bookUrl;
 
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
@@ -63,11 +69,14 @@ class AudioPlayViewModel extends _$AudioPlayViewModel {
   BookChapterDao get _bookChapterDao => _appDb.bookChapterDao;
 
   @override
-
-  AudioPlayActivityState build() => const AudioPlayActivityState();
+  AudioPlayActivityState build(String bookUrl) {
+    _bookUrl = bookUrl;
+    return const AudioPlayActivityState();
+  }
 
   /// 初始化数据（对应原项目 initData）
-  Future<void> initData(String bookUrl, {bool inBookshelf = true}) async {
+  Future<void> initData({bool inBookshelf = true}) async {
+    final bookUrl = _bookUrl;
     state = state.copyWith(isLoading: true, error: null);
 
     try {

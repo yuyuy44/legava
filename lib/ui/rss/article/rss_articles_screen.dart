@@ -63,8 +63,8 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
     // 初始化 ViewModel
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref
-          .read(rssArticlesViewModelProvider.notifier)
-          .init(sortName: widget.sortName, sortUrl: widget.sortUrl);
+          .read(rssArticlesViewModelProvider(widget.sortUrl).notifier)
+          .init(sortName: widget.sortName);
       unawaited(_loadArticles());
     });
 
@@ -113,13 +113,13 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
     _listenArticlesStream();
 
     await ref
-        .read(rssArticlesViewModelProvider.notifier)
+        .read(rssArticlesViewModelProvider(widget.sortUrl).notifier)
         .loadArticles(rssSource);
   }
 
   /// 滚动到底部加载更多（对应原项目 scrollToBottom）
   void _scrollToBottom({bool forceLoad = false}) {
-    final state = ref.read(rssArticlesViewModelProvider);
+    final state = ref.read(rssArticlesViewModelProvider(widget.sortUrl));
     if (state.isLoading) return;
 
     if ((_hasMore && _articles.isNotEmpty) || forceLoad) {
@@ -130,14 +130,14 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
       });
       final rssSource = widget.rssSource;
       if (rssSource != null) {
-        unawaited(ref.read(rssArticlesViewModelProvider.notifier).loadMore(rssSource));
+        unawaited(ref.read(rssArticlesViewModelProvider(widget.sortUrl).notifier).loadMore(rssSource));
       }
     }
   }
 
   /// 加载更多（点击 LoadMoreView 重试时调用，对应原项目 loadMoreView.setOnClickListener）
   Future<void> _loadMore() async {
-    final state = ref.read(rssArticlesViewModelProvider);
+    final state = ref.read(rssArticlesViewModelProvider(widget.sortUrl));
     if (state.isLoading) return;
 
     final rssSource = widget.rssSource;
@@ -148,7 +148,7 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
       _loadMoreErrorMsg = null;
     });
 
-    await ref.read(rssArticlesViewModelProvider.notifier).loadMore(rssSource);
+    await ref.read(rssArticlesViewModelProvider(widget.sortUrl).notifier).loadMore(rssSource);
   }
 
   /// 下拉刷新
@@ -198,12 +198,12 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(rssArticlesViewModelProvider);
+    final state = ref.watch(rssArticlesViewModelProvider(widget.sortUrl));
 
     // 监听 ViewModel 状态变化，更新 LoadMoreView 状态
     // 对应原项目 observeLiveBus 中 loadErrorLiveData 和 loadFinallyLiveData
     // 使用 ref.listen 替代在 build() 中调用 addPostFrameCallback + setState 的反模式
-    ref.listen<RssArticlesState>(rssArticlesViewModelProvider, (previous, next) {
+    ref.listen<RssArticlesState>(rssArticlesViewModelProvider(widget.sortUrl), (previous, next) {
       _hasMore = next.hasMore;
 
       if (next.error != null && _loadMoreState != LoadMoreState.error) {

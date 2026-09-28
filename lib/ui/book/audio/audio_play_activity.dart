@@ -81,14 +81,14 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
     );
     _initEventListeners();
     // 监听换源后跳转阅读界面（对应原项目非音频分支 startActivityForBook + finish）
-    ref.listen<AudioPlayActivityState>(audioPlayViewModelProvider, (
+    ref.listen<AudioPlayActivityState>(audioPlayViewModelProvider(widget.bookUrl), (
       previous,
       next,
     ) {
       final bookUrl = next.navigateToReaderBookUrl;
       if (bookUrl != null && bookUrl.isNotEmpty) {
         // 清除标记，避免重复跳转
-        ref.read(audioPlayViewModelProvider.notifier).clearNavigateToReader();
+        ref.read(audioPlayViewModelProvider(widget.bookUrl).notifier).clearNavigateToReader();
         if (!mounted) return;
         // 跳转阅读界面（对应原项目 startActivityForBook(book)）
         context.goToReader(bookUrl);
@@ -727,7 +727,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
             ),
           ).then((_) {
             // 编辑完成后更新书源（对应原项目 sourceEditResult）
-            unawaited(ref.read(audioPlayViewModelProvider.notifier).upSource());
+            unawaited(ref.read(audioPlayViewModelProvider(widget.bookUrl).notifier).upSource());
           }));
         }
         break;
@@ -770,7 +770,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
 
     // 不显示加入书架提示，直接从书架移除并退出（对应原项目 if (!AppConfig.showAddToShelfAlert)）
     if (!AppConfig.instance.showAddToShelfAlert) {
-      await ref.read(audioPlayViewModelProvider.notifier).removeFromBookshelf();
+      await ref.read(audioPlayViewModelProvider(widget.bookUrl).notifier).removeFromBookshelf();
       if (mounted) {
         Navigator.of(context).pop();
       }

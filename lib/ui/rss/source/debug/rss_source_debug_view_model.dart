@@ -65,14 +65,20 @@ class RssSourceDebugState {
 }
 
 /// 订阅源调试 ViewModel
-@Riverpod(keepAlive: true)
+///
+/// 改为 family：以 sourceUrl 为 key，调试不同订阅源互不干扰。
+@Riverpod()
 class RssSourceDebugViewModel extends _$RssSourceDebugViewModel {
+
+  /// family 参数：订阅源地址
+  late final String _sourceUrl;
 
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
-  RssSourceDebugState build() {
+  RssSourceDebugState build(String sourceUrl) {
+    _sourceUrl = sourceUrl;
     // Notifier 没有可覆写的 dispose，清理逻辑改为注册到 ref 生命周期
     ref.onDispose(() {
       // 取消调试（对应原项目 Line 45-48）
@@ -82,8 +88,9 @@ class RssSourceDebugViewModel extends _$RssSourceDebugViewModel {
   }
 
   /// 初始化数据（对应原项目 Line 16-24）
-  Future<void> initData(String? sourceUrl) async {
-    if (sourceUrl == null || sourceUrl.isEmpty) return;
+  Future<void> initData() async {
+    final sourceUrl = _sourceUrl;
+    if (sourceUrl.isEmpty) return;
 
     // 本 ViewModel 带 keepAlive，切换到另一个源调试时会残留上一次的源与结果，
     // 表现为「调试 B 源却显示 A 源的调试结果」。故先整体重置。

@@ -5,7 +5,8 @@
 /// - 禁用/删除书源
 library;
 
-import '../../helpers/source/source_help.dart'; // SourceHelp
+import '../../helpers/source/source_help.dart'; // SourceHelp
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'verification_code_view_model.g.dart';
 
@@ -46,18 +47,24 @@ class VerificationCodeState {
 }
 
 /// 验证码对话框 Notifier
-@Riverpod(keepAlive: true)
+@Riverpod()
 class VerificationCodeViewModel extends _$VerificationCodeViewModel {
+
+  /// family 参数（见 build）
+  late final String _imageUrl;
   @override
-  VerificationCodeState build() => const VerificationCodeState();
+VerificationCodeState build(String imageUrl) {
+    _imageUrl = imageUrl;
+    return const VerificationCodeState();
+  }
 
   /// 初始化数据
   void initData({
-    required String imageUrl,
     required String sourceOrigin,
     required String sourceName,
     int sourceType = 1,
   }) {
+    final imageUrl = _imageUrl;
     state = state.copyWith(
       imageUrl: imageUrl,
       sourceOrigin: sourceOrigin,

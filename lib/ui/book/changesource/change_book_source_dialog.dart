@@ -57,7 +57,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
   void initState() {
     super.initState();
     // 在 initState 中保存 notifier 引用，dispose 中不可使用 ref
-    _changeSourceNotifier = ref.read(changeSourceViewModelProvider.notifier);
+    _changeSourceNotifier = ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier);
     _searchController.text = widget.currentBook.name;
     // 从配置加载选项（对应原项目 initMenu Line 130-142）
     _checkAuthor = AppConfig().changeSourceCheckAuthor;
@@ -94,14 +94,14 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
       observeEvent(EventBus.sourceChanged, (_) {
         if (!mounted) return;
         // 刷新列表中的当前源标记（对应原项目 adapter.notifyItemRangeChanged）
-        ref.read(changeSourceViewModelProvider.notifier).refreshCurrentSource();
+        ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier).refreshCurrentSource();
       }),
     );
   }
 
   /// 滚动到当前源（对应原项目 scrollToDurSource）
   void _scrollToCurrentSource() {
-    final state = ref.read(changeSourceViewModelProvider);
+    final state = ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl));
     final index = state.searchResults.indexWhere(
       (s) => s.origin == widget.currentBook.origin,
     );
@@ -125,7 +125,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
   Future<void> _startSearch() async {
     if (_searchController.text.isEmpty) return;
 
-    final notifier = ref.read(changeSourceViewModelProvider.notifier);
+    final notifier = ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier);
 
     // 设置搜索完成回调（对应原项目 searchFinishCallback）
     notifier.searchFinishCallback = (isEmpty) {
@@ -161,7 +161,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
     };
 
     // 初始化并搜索
-    await notifier.init(widget.currentBook.bookUrl);
+    await notifier.init();
   }
 
   /// 选择书源并换源（对应原项目 changeTo L329-348）
@@ -208,7 +208,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
     _changeSourceCancelled = false;
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final viewModel = ref.read(changeSourceViewModelProvider.notifier);
+    final viewModel = ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier);
 
     // 显示 WaitDialog（对应原项目 waitDialog.setText(R.string.load_toc); waitDialog.show()）
     unawaited(showWaitDialog(
@@ -319,12 +319,12 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(changeSourceViewModelProvider);
-    final notifier = ref.read(changeSourceViewModelProvider.notifier);
+    final state = ref.watch(changeSourceViewModelProvider(widget.currentBook.bookUrl));
+    final notifier = ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier);
 
     // 监听搜索结果变化，自动滚动到顶部
     // （对应原项目 initRecyclerView 中注册 AdapterDataObserver L144-160）
-    ref.listen(changeSourceViewModelProvider.select((s) => s.searchResults), (
+    ref.listen(changeSourceViewModelProvider(widget.currentBook.bookUrl).select((s) => s.searchResults), (
       previous,
       next,
     ) {
@@ -633,8 +633,8 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
 
   /// 显示分组筛选菜单（对应原项目 upGroupMenu）
   void _showGroupMenu() {
-    final state = ref.read(changeSourceViewModelProvider);
-    final notifier = ref.read(changeSourceViewModelProvider.notifier);
+    final state = ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl));
+    final notifier = ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier);
 
     unawaited(showModalBottomSheet(
       context: context,
@@ -685,7 +685,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
   ///
   /// 包含：置顶、置底、编辑源、禁用源、删除源
   void _showLongPressMenu(SearchBook searchBook) {
-    final notifier = ref.read(changeSourceViewModelProvider.notifier);
+    final notifier = ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier);
 
     unawaited(showModalBottomSheet(
       context: context,
@@ -728,7 +728,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                 // 编辑源后重新搜索该源（对应原项目 viewModel.startSearch(origin)）
                 if (origin != null && mounted) {
                   unawaited(ref
-                      .read(changeSourceViewModelProvider.notifier)
+                      .read(changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier)
                       .searchByOrigin(origin));
                 }
               },

@@ -63,29 +63,36 @@ class RssArticlesState {
 }
 
 /// RSS 文章 ViewModel
-@Riverpod(keepAlive: true)
+///
+/// 改为 family：以 sortUrl 为 key。
+///
+/// 此前多分类源的**所有分类页共用一个实例**，而 init() 会覆盖 sortName/sortUrl，
+/// loadMore 又依赖实例上的 nextPageUrl 与 order。于是后初始化的分类会覆盖先前的，
+/// 在某个分类翻页时实际加载的是另一个分类的下一页。
+@Riverpod()
 class RssArticlesViewModel extends _$RssArticlesViewModel {
 
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
+
+  /// 分类名（每次进入分类页由 init 写入）
+  ///
+  /// 注意不要声明 `sortUrl` 字段：family 参数本身会由生成基类提供同名
+  /// getter，再声明一个就是「覆盖继承成员」，且两者会各自独立变化。
   String sortName = '';
-  String sortUrl = '';
   int page = 1;
   int order = DateTime.now().millisecondsSinceEpoch;
   String? nextPageUrl;
 
   @override
-
-  RssArticlesState build() => const RssArticlesState();
+  RssArticlesState build(String sortUrl) => const RssArticlesState();
 
   /// 初始化
-  void init({required String sortName, required String sortUrl}) {
+  void init({required String sortName}) {
     this.sortName = sortName;
-    this.sortUrl = sortUrl;
-    // 必须清空状态：本 Notifier 是 keepAlive，state 会跨页面留存。
-    // 切换订阅源时若不清，新页面会先渲染上一个源的文章列表
-    //（配合分类重载时机问题，表现为整个页面是旧的）。
+    // 必须清空状态：切换分类/订阅源时若不清，
+    // 新页面会先渲染上一个分类的文章列表。
     state = const RssArticlesState();
   }
 

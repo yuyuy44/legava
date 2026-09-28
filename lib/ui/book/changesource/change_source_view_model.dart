@@ -87,8 +87,11 @@ class ChangeSourceState {
 }
 
 /// 换源 Notifier（对应原项目 ChangeBookSourceViewModel）
-@Riverpod(keepAlive: true)
+@Riverpod()
 class ChangeSourceViewModel extends _$ChangeSourceViewModel {
+
+  /// family 参数（见 build）
+  late final String _bookUrl;
 
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
@@ -125,10 +128,15 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
 
   @override
 
-  ChangeSourceState build() => const ChangeSourceState();
+ChangeSourceState build(String bookUrl) {
+    _bookUrl = bookUrl;
+    return const ChangeSourceState();
+  }
 
   /// 初始化 - 加载当前书籍信息和分组列表
-  Future<void> init(String bookUrl) async {
+  Future<void> init() async {
+    final bookUrl = _bookUrl;
+
     state = state.copyWith(isLoading: true, error: null);
 
     try {
