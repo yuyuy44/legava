@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:legava/constants/app_const.dart';
+import 'package:legava/utils/convert_extensions.dart'; // ConvertUtils.formatFileSize
 import 'import_book.dart';
 
 /// 导入书籍列表项 - 对应原 Android 项目的 item_import_book.xml
@@ -133,13 +134,13 @@ class ImportBookAdapter extends StatelessWidget {
   }
 
   /// 格式化文件大小
+  ///
+  /// 对应原项目 `ImportBookAdapter.kt:56` 的
+  /// `tvSize.text = ConvertUtils.formatFileSize(item.size)`：
+  /// 单位是 `b / kb / M / G / T`、小数位走 `DecimalFormat("#,##0.##")`。
+  /// 改前这里自己写了一份 `B/KB/MB/GB` + `toStringAsFixed(1)`，输出不同。
   String _formatFileSize(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    if (bytes < 1024 * 1024 * 1024) {
-      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-    }
-    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
+    return ConvertUtils.formatFileSize(bytes);
   }
 
   /// 格式化日期（复用 AppConst.dateFormatInstance，对齐原项目 AppConst.dateFormat 单例）

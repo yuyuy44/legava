@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:legava/constants/app_const.dart';
 import 'package:legava/models/remote/remote_book.dart';
+import 'package:legava/utils/convert_extensions.dart'; // ConvertUtils.formatFileSize
 
 /// 远程书籍列表项 - 对应原 Android 项目的 RemoteBookAdapter
 class RemoteBookAdapter extends StatelessWidget {
@@ -130,16 +131,12 @@ class RemoteBookAdapter extends StatelessWidget {
   }
 
   /// 格式化文件大小
+  ///
+  /// 对应原项目 `RemoteBookAdapter.kt:63` 的
+  /// `tvSize.text = ConvertUtils.formatFileSize(item.size)`，
+  /// 与本地导入页同一套写法（单位 `b / kb / M / G / T`）。
   String _formatFileSize(int size) {
-    if (size < 1024) {
-      return '$size B';
-    } else if (size < 1024 * 1024) {
-      return '${(size / 1024).toStringAsFixed(1)} KB';
-    } else if (size < 1024 * 1024 * 1024) {
-      return '${(size / (1024 * 1024)).toStringAsFixed(1)} MB';
-    } else {
-      return '${(size / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
-    }
+    return ConvertUtils.formatFileSize(size);
   }
 
   /// 格式化日期（复用 AppConst.dateFormatInstance，对齐原项目 AppConst.dateFormat 单例）

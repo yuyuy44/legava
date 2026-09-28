@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:charset/charset.dart';
+import 'package:legava/utils/convert_extensions.dart'; // ConvertUtils.formatFileSize
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:intl/intl.dart';
 import 'package:mime/mime.dart' as mime;
@@ -798,14 +799,23 @@ class FileUtils {
     return getLength(filePath);
   }
 
-  /// 格式化文件大小 - Flutter 便捷方法
+  /// 格式化文件大小
+  ///
+  /// 对应原项目 `FileUtils.getSize` 里的 `ConvertUtils.formatFileSize(fileSize)`
+  /// ——原项目**没有**另一套 `B/KB/MB/GB` 的写法。改前这里自己写了一份
+  /// （`toStringAsFixed(2)` + 大写单位），与原项目输出完全不同：
+  ///
+  /// | 字节数 | 原项目 | 改前 |
+  /// |---|---|---|
+  /// | 1500 | `1.46 kb` | `1.46 KB`（单位不同） |
+  /// | 1500000 | `1.43 M` | `1.43 MB` |
+  /// | 0 | `0` | `0 B` |
+  /// | 2 GiB | `2 G` | `2.00 GB`（小数位也不同） |
+  ///
+  /// 单位表是 `b / kb / M / G / T`（大小写不一致是原项目原文），
+  /// 小数位走 `DecimalFormat("#,##0.##")`（最多两位、末尾 0 不输出）。
   static String formatFileSize(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(2)} KB';
-    if (bytes < 1024 * 1024 * 1024) {
-      return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
-    }
-    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+    return ConvertUtils.formatFileSize(bytes);
   }
 
   /// 检查文件是否存在 - 异步便捷方法

@@ -7,6 +7,7 @@ import 'package:path/path.dart' as path;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:legava/data/app_database.dart';
+import 'package:legava/utils/convert_extensions.dart'; // ConvertUtils.formatFileSize
 import 'package:legava/view_models/local_book.dart';
 import 'package:legava/ui/main/bookshelf/bookshelf_view_model.dart';
 import 'package:legava/constants/constants.dart';
@@ -47,12 +48,12 @@ class ImportBookItem {
   String get tag => isDir ? '' : name.substring(name.lastIndexOf('.') + 1);
 
   /// 格式化文件大小
-  String get formatSize {
-    if (size <= 0) return '';
-    if (size < 1024) return '$size B';
-    if (size < 1024 * 1024) return '${(size / 1024).toStringAsFixed(1)} KB';
-    return '${(size / (1024 * 1024)).toStringAsFixed(1)} MB';
-  }
+  ///
+  /// 原项目 `ImportBook`（`ImportBook.kt`）只有 `size`，格式化统一由
+  /// `ConvertUtils.formatFileSize` 做（`ImportBookAdapter.kt:56`）。
+  /// 改前这里自己写了一份 `B/KB/MB` + `toStringAsFixed(1)`，且 `size <= 0`
+  /// 返回空串（原项目对 0 返回 `"0"`）。
+  String get formatSize => ConvertUtils.formatFileSize(size);
 
   /// 格式化修改时间
   String get formatDate {
