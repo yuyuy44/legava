@@ -17,7 +17,15 @@ import 'source_login_view_model.dart';
 
 /// WebView 登录组件
 class WebViewLoginWidget extends ConsumerStatefulWidget {
-  const WebViewLoginWidget({super.key});
+  /// 登录.provider 已改为 family，本组件需携带源标识才能取到对应实例
+  final String sourceKey;
+  final String sourceType;
+
+  const WebViewLoginWidget({
+    super.key,
+    required this.sourceKey,
+    required this.sourceType,
+  });
 
   @override
   ConsumerState<WebViewLoginWidget> createState() => _WebViewLoginWidgetState();
@@ -163,7 +171,7 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(sourceLoginViewModelProvider);
+    final state = ref.watch(sourceLoginViewModelProvider(widget.sourceKey, widget.sourceType));
     final source = state.source;
 
     if (source == null) {
@@ -321,7 +329,7 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
     }
 
     // 重新加载页面以触发 Cookie 检查
-    final state = ref.read(sourceLoginViewModelProvider);
+    final state = ref.read(sourceLoginViewModelProvider(widget.sourceKey, widget.sourceType));
     final source = state.source;
 
     if (source != null && _webViewController != null) {

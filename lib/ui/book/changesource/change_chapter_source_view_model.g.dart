@@ -12,7 +12,7 @@ part of 'change_chapter_source_view_model.dart';
 
 @ProviderFor(ChangeChapterSourceViewModel)
 final changeChapterSourceViewModelProvider =
-    ChangeChapterSourceViewModelProvider._();
+    ChangeChapterSourceViewModelFamily._();
 
 /// 章节换源 Notifier（对应原项目 ChangeChapterSourceViewModel，继承自 ChangeBookSourceViewModel）
 final class ChangeChapterSourceViewModelProvider
@@ -22,19 +22,26 @@ final class ChangeChapterSourceViewModelProvider
           ChangeChapterSourceState
         > {
   /// 章节换源 Notifier（对应原项目 ChangeChapterSourceViewModel，继承自 ChangeBookSourceViewModel）
-  ChangeChapterSourceViewModelProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'changeChapterSourceViewModelProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
+  ChangeChapterSourceViewModelProvider._({
+    required ChangeChapterSourceViewModelFamily super.from,
+    required (String, int) super.argument,
+  }) : super(
+         retry: null,
+         name: r'changeChapterSourceViewModelProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
 
   @override
   String debugGetCreateSourceHash() => _$changeChapterSourceViewModelHash();
+
+  @override
+  String toString() {
+    return r'changeChapterSourceViewModelProvider'
+        ''
+        '$argument';
+  }
 
   @$internal
   @override
@@ -47,16 +54,63 @@ final class ChangeChapterSourceViewModelProvider
       providerOverride: $SyncValueProvider<ChangeChapterSourceState>(value),
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    return other is ChangeChapterSourceViewModelProvider &&
+        other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
 }
 
 String _$changeChapterSourceViewModelHash() =>
-    r'58084b5453dea11a12618cac7d08dd946284c9e0';
+    r'931e687c93faf907351c784a042d9c6d513bd3d7';
+
+/// 章节换源 Notifier（对应原项目 ChangeChapterSourceViewModel，继承自 ChangeBookSourceViewModel）
+
+final class ChangeChapterSourceViewModelFamily extends $Family
+    with
+        $ClassFamilyOverride<
+          ChangeChapterSourceViewModel,
+          ChangeChapterSourceState,
+          ChangeChapterSourceState,
+          ChangeChapterSourceState,
+          (String, int)
+        > {
+  ChangeChapterSourceViewModelFamily._()
+    : super(
+        retry: null,
+        name: r'changeChapterSourceViewModelProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// 章节换源 Notifier（对应原项目 ChangeChapterSourceViewModel，继承自 ChangeBookSourceViewModel）
+
+  ChangeChapterSourceViewModelProvider call(String bookUrl, int chapterIndex) =>
+      ChangeChapterSourceViewModelProvider._(
+        argument: (bookUrl, chapterIndex),
+        from: this,
+      );
+
+  @override
+  String toString() => r'changeChapterSourceViewModelProvider';
+}
 
 /// 章节换源 Notifier（对应原项目 ChangeChapterSourceViewModel，继承自 ChangeBookSourceViewModel）
 
 abstract class _$ChangeChapterSourceViewModel
     extends $Notifier<ChangeChapterSourceState> {
-  ChangeChapterSourceState build();
+  late final _$args = ref.$arg as (String, int);
+  String get bookUrl => _$args.$1;
+  int get chapterIndex => _$args.$2;
+
+  ChangeChapterSourceState build(String bookUrl, int chapterIndex);
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
@@ -70,6 +124,6 @@ abstract class _$ChangeChapterSourceViewModel
               Object?,
               Object?
             >;
-    return element.handleCreate(ref, build);
+    return element.handleCreate(ref, () => build(_$args.$1, _$args.$2));
   }
 }

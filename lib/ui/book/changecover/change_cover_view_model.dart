@@ -74,7 +74,6 @@ class ChangeCoverViewModel extends _$ChangeCoverViewModel {
   /// 实际搜索结果（不含默认封面，对应原项目 searchBooks: MutableList< SearchBook >）
   final List<SearchBook> _searchBooks = [];
 
-  @override
   /// family 参数：书名与作者
   ///
   /// 每本书一份独立实例与 state，换封面时不会残留上一本的封面列表。

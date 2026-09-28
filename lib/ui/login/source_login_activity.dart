@@ -34,8 +34,8 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
     // 初始化数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(ref
-          .read(sourceLoginViewModelProvider.notifier)
-          .initData(key: widget.sourceKey, type: widget.sourceType)
+          .read(sourceLoginViewModelProvider(widget.sourceKey, widget.sourceType).notifier)
+          .initData()
           .then((_) {
             if (mounted) {
               _checkAndShowUI();
@@ -46,7 +46,7 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
 
   /// 检查并显示 UI
   void _checkAndShowUI() {
-    final state = ref.read(sourceLoginViewModelProvider);
+    final state = ref.read(sourceLoginViewModelProvider(widget.sourceKey, widget.sourceType));
     final source = state.source;
 
     if (source == null) {
@@ -76,7 +76,7 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(sourceLoginViewModelProvider);
+    final state = ref.watch(sourceLoginViewModelProvider(widget.sourceKey, widget.sourceType));
 
     if (state.isLoading) {
       return Scaffold(
@@ -108,7 +108,10 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
       return const SizedBox.shrink();
     } else {
       // 没有自定义登录 UI，显示 WebView
-      return const WebViewLoginWidget();
+      return WebViewLoginWidget(
+        sourceKey: widget.sourceKey,
+        sourceType: widget.sourceType,
+      );
     }
   }
 }

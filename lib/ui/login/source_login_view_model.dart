@@ -39,19 +39,31 @@ class SourceLoginState {
 }
 
 /// 书源登录 ViewModel
-@Riverpod(keepAlive: true)
+/// 改为 family：以 (源标识, 源类型) 为 key，每个源一份独立实例与 state，
+/// 换一个源登录不会残留上一个源的信息。autoDispose 使页面关闭即释放。
+@Riverpod()
 class SourceLoginViewModel extends _$SourceLoginViewModel {
 
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
+  /// family 参数：源标识与源类型
+  late final String _key;
+  late final String _type;
+
   @override
-  SourceLoginState build() => const SourceLoginState();
+  SourceLoginState build(String key, String type) {
+    _key = key;
+    _type = type;
+    return const SourceLoginState();
+  }
 
   /// 初始化数据
   ///
   /// 对应原项目: initData(intent, success, error)
-  Future<void> initData({required String key, required String type}) async {
+  Future<void> initData() async {
+    final key = _key;
+    final type = _type;
     state = state.copyWith(isLoading: true, error: null);
 
     try {

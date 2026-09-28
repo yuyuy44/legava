@@ -148,8 +148,6 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
   /// 搜索结果列表（对应原项目 searchBooks: Collections.synchronizedList）
   final List<SearchBook> _searchBooks = [];
 
-  @override
-
   /// family 参数：书籍地址与章节序号
   ///
   /// 每章一份独立实例与 state，换一章换源不会残留上一章的搜索结果、

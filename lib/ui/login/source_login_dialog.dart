@@ -42,8 +42,8 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     if (widget.sourceKey != null && widget.sourceType != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(ref
-            .read(sourceLoginViewModelProvider.notifier)
-            .initData(key: widget.sourceKey!, type: widget.sourceType!));
+            .read(sourceLoginViewModelProvider(widget.sourceKey ?? '', widget.sourceType ?? '').notifier)
+            .initData());
       });
     }
   }
@@ -58,7 +58,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(sourceLoginViewModelProvider);
+    final state = ref.watch(sourceLoginViewModelProvider(widget.sourceKey ?? '', widget.sourceType ?? ''));
     final source = state.source;
 
     if (source == null) {
@@ -306,7 +306,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
 
   /// 处理按钮点击（对应原项目 Line 131-151）
   Future<void> _handleButtonClick(RowUi rowUi, List<RowUi> loginUi) async {
-    final state = ref.read(sourceLoginViewModelProvider);
+    final state = ref.read(sourceLoginViewModelProvider(widget.sourceKey ?? '', widget.sourceType ?? ''));
     final source = state.source;
 
     if (source == null) return;
@@ -411,7 +411,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
 
   /// 处理登录（对应原项目 Line 168-191）
   Future<void> _onLogin(List<RowUi>? loginUi) async {
-    final state = ref.read(sourceLoginViewModelProvider);
+    final state = ref.read(sourceLoginViewModelProvider(widget.sourceKey ?? '', widget.sourceType ?? ''));
     final source = state.source;
 
     if (source == null) return;
@@ -500,7 +500,7 @@ if(typeof login=='function'){
 
   /// 显示登录 Header（对应原项目 Line 114-122）
   void _showLoginHeader() {
-    final state = ref.read(sourceLoginViewModelProvider);
+    final state = ref.read(sourceLoginViewModelProvider(widget.sourceKey ?? '', widget.sourceType ?? ''));
     final source = state.source;
 
     if (source == null) return;
@@ -530,7 +530,7 @@ if(typeof login=='function'){
 
   /// 删除登录 Header（对应原项目 Line 124）
   void _deleteLoginHeader() {
-    final state = ref.read(sourceLoginViewModelProvider);
+    final state = ref.read(sourceLoginViewModelProvider(widget.sourceKey ?? '', widget.sourceType ?? ''));
     final source = state.source;
 
     if (source == null) return;
