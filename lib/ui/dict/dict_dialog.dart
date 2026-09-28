@@ -38,8 +38,8 @@ class _DictDialogState extends ConsumerState<DictDialog>
 
     // 初始化数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(ref.read(dictViewModelProvider.notifier).initData().then((_) {
-        final state = ref.read(dictViewModelProvider);
+      unawaited(ref.read(dictViewModelProvider(widget.word).notifier).initData().then((_) {
+        final state = ref.read(dictViewModelProvider(widget.word));
         if (state.enabledRules.isNotEmpty && mounted) {
           // 释放旧的 TabController，避免资源泄漏
           _tabController.dispose();
@@ -68,11 +68,11 @@ class _DictDialogState extends ConsumerState<DictDialog>
     // 显式指定索引时跳过 indexIsChanging 检查（用于手动触发首次查询）
     if (explicitIndex == null && _tabController.indexIsChanging) return;
 
-    final state = ref.read(dictViewModelProvider);
+    final state = ref.read(dictViewModelProvider(widget.word));
     final tabIndex = explicitIndex ?? _tabController.index;
     if (tabIndex < state.enabledRules.length) {
       final dictRule = state.enabledRules[tabIndex];
-      unawaited(ref.read(dictViewModelProvider.notifier).dict(dictRule, widget.word));
+      unawaited(ref.read(dictViewModelProvider(widget.word).notifier).dict(dictRule));
     }
   }
 
@@ -144,7 +144,7 @@ class _DictDialogState extends ConsumerState<DictDialog>
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(dictViewModelProvider);
+    final state = ref.watch(dictViewModelProvider(widget.word));
     final screenSize = MediaQuery.of(context).size;
 
     // 对应原项目 setLayout(MATCH_PARENT, WRAP_CONTENT)

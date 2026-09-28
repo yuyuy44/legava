@@ -11,25 +11,32 @@ part of 'file_picker_view_model.dart';
 /// 文件选择器 ViewModel
 
 @ProviderFor(FilePickerViewModel)
-final filePickerViewModelProvider = FilePickerViewModelProvider._();
+final filePickerViewModelProvider = FilePickerViewModelFamily._();
 
 /// 文件选择器 ViewModel
 final class FilePickerViewModelProvider
     extends $NotifierProvider<FilePickerViewModel, FilePickerState> {
   /// 文件选择器 ViewModel
-  FilePickerViewModelProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'filePickerViewModelProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
+  FilePickerViewModelProvider._({
+    required FilePickerViewModelFamily super.from,
+    required String? super.argument,
+  }) : super(
+         retry: null,
+         name: r'filePickerViewModelProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
 
   @override
   String debugGetCreateSourceHash() => _$filePickerViewModelHash();
+
+  @override
+  String toString() {
+    return r'filePickerViewModelProvider'
+        ''
+        '($argument)';
+  }
 
   @$internal
   @override
@@ -42,15 +49,57 @@ final class FilePickerViewModelProvider
       providerOverride: $SyncValueProvider<FilePickerState>(value),
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    return other is FilePickerViewModelProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
 }
 
 String _$filePickerViewModelHash() =>
-    r'd711b441e49050c381b641f49396e6627f8b27a7';
+    r'da244c7401b8df88a867f82a6eafd06efa3ef79b';
+
+/// 文件选择器 ViewModel
+
+final class FilePickerViewModelFamily extends $Family
+    with
+        $ClassFamilyOverride<
+          FilePickerViewModel,
+          FilePickerState,
+          FilePickerState,
+          FilePickerState,
+          String?
+        > {
+  FilePickerViewModelFamily._()
+    : super(
+        retry: null,
+        name: r'filePickerViewModelProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// 文件选择器 ViewModel
+
+  FilePickerViewModelProvider call(String? initPath) =>
+      FilePickerViewModelProvider._(argument: initPath, from: this);
+
+  @override
+  String toString() => r'filePickerViewModelProvider';
+}
 
 /// 文件选择器 ViewModel
 
 abstract class _$FilePickerViewModel extends $Notifier<FilePickerState> {
-  FilePickerState build();
+  late final _$args = ref.$arg as String?;
+  String? get initPath => _$args;
+
+  FilePickerState build(String? initPath);
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
@@ -63,6 +112,6 @@ abstract class _$FilePickerViewModel extends $Notifier<FilePickerState> {
               Object?,
               Object?
             >;
-    return element.handleCreate(ref, build);
+    return element.handleCreate(ref, () => build(_$args));
   }
 }

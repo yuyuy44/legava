@@ -68,7 +68,7 @@ final class SourceLoginViewModelProvider
 }
 
 String _$sourceLoginViewModelHash() =>
-    r'5953cf89077fea1d25b8d77af1ddf1ddcb6aa1b5';
+    r'7c92a8c2aa93e2a9faa4b22fff1d974a99708da9';
 
 /// 书源登录 ViewModel
 /// 改为 family：以 (源标识, 源类型) 为 key，每个源一份独立实例与 state，

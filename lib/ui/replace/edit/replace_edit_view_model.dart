@@ -31,22 +31,31 @@ class ReplaceEditState {
 }
 
 /// 编辑替换规则 ViewModel
-@Riverpod(keepAlive: true)
+@Riverpod()
 class ReplaceEditViewModel extends _$ReplaceEditViewModel {
 
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
+  /// family 参数：替换规则 id（null 表示新建）
+  ///
+  /// 每条规则一份独立实例与 state，编辑 B 规则不会残留 A 规则的内容。
+  /// autoDispose 使页面关闭即释放。
+  late final int? _id;
+
   @override
-  ReplaceEditState build() => const ReplaceEditState();
+  ReplaceEditState build(int? id) {
+    _id = id;
+    return const ReplaceEditState();
+  }
 
   /// 初始化数据
   Future<void> initData({
-    int? id,
     String? pattern,
     bool? isRegex,
     String? scope,
   }) async {
+    final id = _id;
     try {
       state = state.copyWith(isLoading: true);
 

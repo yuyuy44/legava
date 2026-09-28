@@ -11,25 +11,32 @@ part of 'replace_edit_view_model.dart';
 /// 编辑替换规则 ViewModel
 
 @ProviderFor(ReplaceEditViewModel)
-final replaceEditViewModelProvider = ReplaceEditViewModelProvider._();
+final replaceEditViewModelProvider = ReplaceEditViewModelFamily._();
 
 /// 编辑替换规则 ViewModel
 final class ReplaceEditViewModelProvider
     extends $NotifierProvider<ReplaceEditViewModel, ReplaceEditState> {
   /// 编辑替换规则 ViewModel
-  ReplaceEditViewModelProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'replaceEditViewModelProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
+  ReplaceEditViewModelProvider._({
+    required ReplaceEditViewModelFamily super.from,
+    required int? super.argument,
+  }) : super(
+         retry: null,
+         name: r'replaceEditViewModelProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
 
   @override
   String debugGetCreateSourceHash() => _$replaceEditViewModelHash();
+
+  @override
+  String toString() {
+    return r'replaceEditViewModelProvider'
+        ''
+        '($argument)';
+  }
 
   @$internal
   @override
@@ -42,15 +49,57 @@ final class ReplaceEditViewModelProvider
       providerOverride: $SyncValueProvider<ReplaceEditState>(value),
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    return other is ReplaceEditViewModelProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
 }
 
 String _$replaceEditViewModelHash() =>
-    r'b91eab67444f7106d44d0aac9adf1bb411236411';
+    r'f0fc8e96f62e3c7461dcc83e29931aba6bee3f05';
+
+/// 编辑替换规则 ViewModel
+
+final class ReplaceEditViewModelFamily extends $Family
+    with
+        $ClassFamilyOverride<
+          ReplaceEditViewModel,
+          ReplaceEditState,
+          ReplaceEditState,
+          ReplaceEditState,
+          int?
+        > {
+  ReplaceEditViewModelFamily._()
+    : super(
+        retry: null,
+        name: r'replaceEditViewModelProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// 编辑替换规则 ViewModel
+
+  ReplaceEditViewModelProvider call(int? id) =>
+      ReplaceEditViewModelProvider._(argument: id, from: this);
+
+  @override
+  String toString() => r'replaceEditViewModelProvider';
+}
 
 /// 编辑替换规则 ViewModel
 
 abstract class _$ReplaceEditViewModel extends $Notifier<ReplaceEditState> {
-  ReplaceEditState build();
+  late final _$args = ref.$arg as int?;
+  int? get id => _$args;
+
+  ReplaceEditState build(int? id);
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
@@ -63,6 +112,6 @@ abstract class _$ReplaceEditViewModel extends $Notifier<ReplaceEditState> {
               Object?,
               Object?
             >;
-    return element.handleCreate(ref, build);
+    return element.handleCreate(ref, () => build(_$args));
   }
 }

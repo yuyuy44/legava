@@ -40,10 +40,19 @@ class FilePickerState {
 }
 
 /// 文件选择器 ViewModel
-@Riverpod(keepAlive: true)
+@Riverpod()
 class FilePickerViewModel extends _$FilePickerViewModel {
+  /// family 参数：初始目录
+  ///
+  /// 每个起始路径一份独立实例与 state，以不同路径打开时不会先显示
+  /// 上一次目录的内容。autoDispose 使对话框关闭即释放。
+  late final String? _initPath;
+
   @override
-  FilePickerState build() => const FilePickerState();
+  FilePickerState build(String? initPath) {
+    _initPath = initPath;
+    return const FilePickerState();
+  }
 
   /// 子目录列表（用于路径导航）
   final List<Directory> _subDocs = [];
@@ -68,9 +77,10 @@ class FilePickerViewModel extends _$FilePickerViewModel {
     bool? showHideDir,
     List<String>? extensions,
   }) async {
-    // 先整体重置：本 Notifier 是 keepAlive，state 会跨页面留存。
-    // 不清的话以不同路径打开文件选择器，会先显示上一次目录的内容。
-    state = const FilePickerState();
+    // initPath 已由 family 提供，其余参数仍由调用方传入
+    final initPath = _initPath;
+    // 无需手动重置：改为 family 后本实例就是这个路径专属的，
+    // build() 返回的已是初始状态。
 
     mode = initMode ?? HandleFileContract.file;
     isShowHideDir = showHideDir ?? false;

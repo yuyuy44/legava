@@ -95,9 +95,8 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
     // 加载数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(ref
-          .read(replaceEditViewModelProvider.notifier)
+          .read(replaceEditViewModelProvider(widget.id).notifier)
           .initData(
-            id: widget.id,
             pattern: widget.pattern,
             isRegex: widget.isRegex,
             scope: widget.scope,
@@ -120,7 +119,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(replaceEditViewModelProvider);
+    final state = ref.watch(replaceEditViewModelProvider(widget.id));
 
     // 监听规则变化并更新表单
     //
@@ -364,7 +363,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
       return;
     }
 
-    final rule = ref.read(replaceEditViewModelProvider).rule ?? ReplaceRule();
+    final rule = ref.read(replaceEditViewModelProvider(widget.id)).rule ?? ReplaceRule();
     rule.name = _nameController.text;
     rule.group = _groupController.text;
     rule.pattern = _patternController.text;
@@ -377,7 +376,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
     rule.timeoutMillisecond = int.tryParse(_timeoutController.text) ?? 3000;
 
     final success = await ref
-        .read(replaceEditViewModelProvider.notifier)
+        .read(replaceEditViewModelProvider(widget.id).notifier)
         .save(rule);
 
     if (success && mounted) {
@@ -390,7 +389,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
     switch (value) {
       case 'copy':
         // 复制规则到剪贴板（对应原项目 Line 77）
-        final rule = ref.read(replaceEditViewModelProvider).rule;
+        final rule = ref.read(replaceEditViewModelProvider(widget.id)).rule;
         if (rule == null) {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
@@ -425,13 +424,13 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
 
         // 调用 ViewModel 的 pasteRule 方法
         await ref
-            .read(replaceEditViewModelProvider.notifier)
+            .read(replaceEditViewModelProvider(widget.id).notifier)
             .pasteRule(clipboardText);
 
         if (!mounted) return;
 
         // 检查是否成功
-        final state = ref.read(replaceEditViewModelProvider);
+        final state = ref.read(replaceEditViewModelProvider(widget.id));
         if (state.error != null) {
           ScaffoldMessenger.of(
             context,

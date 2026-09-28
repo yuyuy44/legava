@@ -52,10 +52,9 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
     // 初始化数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(ref
-          .read(filePickerViewModelProvider.notifier)
+          .read(filePickerViewModelProvider(widget.initPath).notifier)
           .initData(
             initMode: widget.mode,
-            initPath: widget.initPath,
             showHideDir: widget.isShowHideDir,
             extensions: widget.allowExtensions,
           ));
@@ -75,7 +74,7 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
   void _onConfirm() {
     if (widget.mode == HandleFileContract.dir) {
       // 选择目录模式
-      final lastDir = ref.read(filePickerViewModelProvider.notifier).lastDir;
+      final lastDir = ref.read(filePickerViewModelProvider(widget.initPath).notifier).lastDir;
       if (lastDir != null) {
         _returnResult(lastDir.path);
       }
@@ -126,7 +125,7 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
 
       if (result != null && result.trim().isNotEmpty) {
         await ref
-            .read(filePickerViewModelProvider.notifier)
+            .read(filePickerViewModelProvider(widget.initPath).notifier)
             .createFolder(result.trim());
 
         if (mounted) {
@@ -142,8 +141,8 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final viewModel = ref.watch(filePickerViewModelProvider);
-    final notifier = ref.read(filePickerViewModelProvider.notifier);
+    final viewModel = ref.watch(filePickerViewModelProvider(widget.initPath));
+    final notifier = ref.read(filePickerViewModelProvider(widget.initPath).notifier);
 
     return Dialog(
       child: SizedBox(

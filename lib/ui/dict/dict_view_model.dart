@@ -35,14 +35,23 @@ class DictState {
 }
 
 /// 词典 ViewModel
-@Riverpod(keepAlive: true)
+@Riverpod()
 class DictViewModel extends _$DictViewModel {
 
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
+  /// family 参数：被查询的词
+  ///
+  /// 每个词一份独立实例与 state，查新词时不会残留上一个词的释义。
+  /// autoDispose 使对话框关闭即释放。
+  late final String _word;
+
   @override
-  DictState build() => const DictState();
+  DictState build(String word) {
+    _word = word;
+    return const DictState();
+  }
 
   /// 查询版本号，用于取消前次查询（竞态条件处理）
   int _queryVersion = 0;
@@ -59,7 +68,8 @@ class DictViewModel extends _$DictViewModel {
   }
 
   /// 查词（对应原项目 Line 21-34）
-  Future<void> dict(DictRule dictRule, String word) async {
+  Future<void> dict(DictRule dictRule) async {
+    final word = _word;
     // 递增版本号，使前次查询结果失效（竞态条件处理）
     // 必须在空词校验之前递增，确保前次查询被正确取消
     final currentVersion = ++_queryVersion;

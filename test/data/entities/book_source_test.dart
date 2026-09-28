@@ -101,10 +101,12 @@ void main() {
       expect(source.bookSourceGroup, '默认');
     });
 
-    test('removeGroup removes all groups returns null', () {
+    test('removeGroup removes all groups returns empty string', () {
       final source = BookSource(bookSourceGroup: '默认');
       source.removeGroup('默认');
-      expect(source.bookSourceGroup, isNull);
+      // 对齐原项目 BookSource.kt:175-181：removeAll 后一律 TextUtils.join，
+      // 空集合得到**空串**而不是 null。
+      expect(source.bookSourceGroup, '');
     });
 
     test('hasGroup returns true for existing group', () {
@@ -139,7 +141,10 @@ void main() {
     test('removeInvalidGroups removes invalid groups', () {
       final source = BookSource(bookSourceGroup: '默认,失效,推荐');
       source.removeInvalidGroups();
-      expect(source.bookSourceGroup, '默认,推荐');
+      // 原项目走 HashSet，剩余项顺序不由插入顺序决定
+      // （Java 中「推荐」的桶位早于「默认」，实际为 推荐,默认），
+      // 故按集合比较，不硬编码顺序。
+      expect(source.bookSourceGroup?.split(',').toSet(), {'默认', '推荐'});
     });
 
     test('addErrorComment adds error comment', () {
