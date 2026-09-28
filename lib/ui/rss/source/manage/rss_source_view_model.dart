@@ -119,12 +119,15 @@ class RssSourceViewModel extends _$RssSourceViewModel {
       for (final source in sources) {
         final current = source.sourceGroup;
         if (current == null) continue;
-        final groups =
-            current.splitNotBlank(',').where((g) => g != oldGroupName).toList();
+        final parts = current.splitNotBlank(',');
+        // 原项目：splitNotBlank(",").toHashSet() 之后才 remove / add
+        final set = JavaHashSet(javaMapCapacity(parts.length));
+        set.addAll(parts);
+        set.remove(oldGroupName);
         if (newGroupName != null && newGroupName.isNotEmpty) {
-          groups.add(newGroupName);
+          set.add(newGroupName);
         }
-        source.sourceGroup = javaHashSetOrder(groups).join(',');
+        source.sourceGroup = set.toList().join(',');
       }
 
       if (sources.isNotEmpty) {
@@ -153,10 +156,11 @@ class RssSourceViewModel extends _$RssSourceViewModel {
       for (final source in sources) {
         final current = source.sourceGroup;
         if (current == null) continue;
-        final groups = javaHashSetOrder(
-          current.splitNotBlank(',').where((g) => g != groupName),
-        );
-        source.sourceGroup = groups.join(',');
+        final parts = current.splitNotBlank(',');
+        final set = JavaHashSet(javaMapCapacity(parts.length));
+        set.addAll(parts);
+        set.remove(groupName);
+        source.sourceGroup = set.toList().join(',');
       }
 
       if (sources.isNotEmpty) {

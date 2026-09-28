@@ -101,11 +101,13 @@ class BookSourcePart {
   void addGroup(String groups) {
     final current = bookSourceGroup;
     if (current != null) {
-      final merged = <String>[
-        ...current.splitNotBlankByRegex(AppPattern.splitGroupRegex),
-        ...groups.splitNotBlankByRegex(AppPattern.splitGroupRegex),
-      ];
-      bookSourceGroup = javaHashSetOrder(merged).join(',');
+      final parts = current.splitNotBlankByRegex(AppPattern.splitGroupRegex);
+      // 与 BookSource.addGroup 同：先对「原分组」toHashSet()（容量按它的长度），
+      // 再 addAll 新分组。
+      final set = JavaHashSet(javaMapCapacity(parts.length));
+      set.addAll(parts);
+      set.addAll(groups.splitNotBlankByRegex(AppPattern.splitGroupRegex));
+      bookSourceGroup = set.toList().join(',');
     }
     if (bookSourceGroup == null || bookSourceGroup!.isEmpty) {
       bookSourceGroup = groups;

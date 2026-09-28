@@ -7,7 +7,9 @@
 /// - 导入到数据库
 library;
 
+import 'package:legava/constants/app_pattern.dart'; // AppPattern.splitGroupRegex
 import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/string_extensions.dart'; // splitNotBlankByRegex
 import '../../data/app_database.dart';
 import '../../data/entities/rss_source.dart';
 import '../../helpers/config/app_config.dart';
@@ -273,6 +275,8 @@ class ImportRssSourceViewModel extends _$ImportRssSourceViewModel {
 
     try {
       final selectedSources = <RssSource>[];
+      // 对应原项目 `val group = groupName?.trim()`
+      final group = groupName?.trim();
 
       for (final item in state.sources) {
         if (item.isSelected) {
@@ -299,19 +303,37 @@ class ImportRssSourceViewModel extends _$ImportRssSourceViewModel {
           }
 
           // 应用分组配置
-          if (groupName != null && groupName!.isNotEmpty) {
+          //
+          // 对应原项目 `ImportRssSourceViewModel.kt:85-96`：
+          // ```kotlin
+          // if (!group.isNullOrEmpty()) {
+          //     if (isAddGroup) {
+          //         val groups = linkedSetOf<String>()      // 插入序，Dart 的 {} 一致
+          //         source.sourceGroup
+          //             ?.splitNotBlank(AppPattern.splitGroupRegex)
+          //             ?.let { groups.addAll(it) }
+          //         groups.add(group)
+          //         source.sourceGroup = groups.joinToString(",")
+          //     } else {
+          //         source.sourceGroup = group
+          //     }
+          // }
+          // ```
+          if (group != null && group.isNotEmpty) {
             if (isAddGroup) {
               // 添加到现有分组
               final groups = <String>{};
-              if (source.sourceGroup != null &&
-                  source.sourceGroup!.isNotEmpty) {
-                groups.addAll(source.sourceGroup!.split(','));
+              final current = source.sourceGroup;
+              if (current != null) {
+                groups.addAll(
+                  current.splitNotBlankByRegex(AppPattern.splitGroupRegex),
+                );
               }
-              groups.add(groupName!);
+              groups.add(group);
               source.sourceGroup = groups.join(',');
             } else {
               // 替换为新的分组
-              source.sourceGroup = groupName;
+              source.sourceGroup = group;
             }
           }
 

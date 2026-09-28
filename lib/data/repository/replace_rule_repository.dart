@@ -265,12 +265,16 @@ class ReplaceRuleRepository {
     String? add,
   }) {
     if (raw == null) return null;
-    final removeSet = remove.toSet();
-    final groups =
-        raw.splitNotBlank(',').where((g) => !removeSet.contains(g)).toList();
-    if (add != null && add.isNotEmpty) {
-      groups.add(add);
+    final parts = raw.splitNotBlank(',');
+    // 原项目：splitNotBlank(",").toHashSet() 之后才 remove / add
+    final set = JavaHashSet(javaMapCapacity(parts.length));
+    set.addAll(parts);
+    for (final g in remove) {
+      set.remove(g);
     }
-    return javaHashSetOrder(groups).join(',');
+    if (add != null && add.isNotEmpty) {
+      set.add(add);
+    }
+    return set.toList().join(',');
   }
 }

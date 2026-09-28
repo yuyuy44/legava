@@ -637,13 +637,16 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
       for (final source in groupSources) {
         final current = source.bookSourceGroup;
         if (current == null) continue;
-        final groups =
-            current.splitNotBlank(',').where((g) => g != oldGroupName).toList();
+        final parts = current.splitNotBlank(',');
+        // 原项目：splitNotBlank(",").toHashSet() 之后才 remove / add
+        final set = JavaHashSet(javaMapCapacity(parts.length));
+        set.addAll(parts);
+        set.remove(oldGroupName);
         if (newGroupName != null && newGroupName.isNotEmpty) {
-          groups.add(newGroupName);
+          set.add(newGroupName);
         }
         // TextUtils.join 对空集返回空串，不是 null
-        source.bookSourceGroup = javaHashSetOrder(groups).join(',');
+        source.bookSourceGroup = set.toList().join(',');
 
         await _bookSourceDao.upGroup(
           bookSourceUrl: source.bookSourceUrl,

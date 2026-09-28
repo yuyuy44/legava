@@ -7,7 +7,9 @@
 /// - 导入到数据库
 library;
 
+import 'package:legava/constants/app_pattern.dart'; // AppPattern.splitGroupRegex
 import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/string_extensions.dart'; // splitNotBlankByRegex
 import '../../data/app_database.dart';
 import '../../data/entities/replace_rule.dart';
 import '../../utils/json_utils.dart';
@@ -214,6 +216,8 @@ class ImportReplaceRuleViewModel extends _$ImportReplaceRuleViewModel {
 
     try {
       final selectedRules = <ReplaceRule>[];
+      // 对应原项目 `val group = groupName?.trim()`
+      final group = groupName?.trim();
 
       for (final item in state.rules) {
         if (item.isSelected) {
@@ -221,18 +225,36 @@ class ImportReplaceRuleViewModel extends _$ImportReplaceRuleViewModel {
           final rule = item.rule.copyWith();
 
           // 应用分组配置
-          if (groupName != null && groupName!.isNotEmpty) {
+          //
+          // 对应原项目 `ImportReplaceRuleViewModel.kt:64-75`：
+          // ```kotlin
+          // if (!group.isNullOrEmpty()) {
+          //     if (isAddGroup) {
+          //         val groups = linkedSetOf<String>()      // 插入序，Dart 的 {} 一致
+          //         rule.group?.splitNotBlank(AppPattern.splitGroupRegex)
+          //             ?.let { groups.addAll(it) }
+          //         groups.add(group)
+          //         rule.group = groups.joinToString(",")
+          //     } else {
+          //         rule.group = group
+          //     }
+          // }
+          // ```
+          if (group != null && group.isNotEmpty) {
             if (isAddGroup) {
               // 添加到现有分组
               final groups = <String>{};
-              if (rule.group != null && rule.group!.isNotEmpty) {
-                groups.addAll(rule.group!.split(','));
+              final current = rule.group;
+              if (current != null) {
+                groups.addAll(
+                  current.splitNotBlankByRegex(AppPattern.splitGroupRegex),
+                );
               }
-              groups.add(groupName!);
+              groups.add(group);
               rule.group = groups.join(',');
             } else {
               // 替换为新的分组
-              rule.group = groupName;
+              rule.group = group;
             }
           }
 

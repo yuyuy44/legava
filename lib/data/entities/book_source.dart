@@ -396,11 +396,14 @@ class BookSource with JsExtensions, BaseSource {
   void addGroup(String groups) {
     final current = bookSourceGroup;
     if (current != null) {
-      final merged = <String>[
-        ...current.splitNotBlankByRegex(AppPattern.splitGroupRegex),
-        ...groups.splitNotBlankByRegex(AppPattern.splitGroupRegex),
-      ];
-      bookSourceGroup = javaHashSetOrder(merged).join(',');
+      final parts = current.splitNotBlankByRegex(AppPattern.splitGroupRegex);
+      // 原项目是先对「原分组」toHashSet()，再 addAll 新分组——
+      // HashSet 的初始容量取决于**第一个**列表的长度，扩容也发生在 addAll 阶段，
+      // 所以不能把两个列表拼起来再一次性建集。
+      final set = JavaHashSet(javaMapCapacity(parts.length));
+      set.addAll(parts);
+      set.addAll(groups.splitNotBlankByRegex(AppPattern.splitGroupRegex));
+      bookSourceGroup = set.toList().join(',');
     }
     if (bookSourceGroup == null || bookSourceGroup!.isEmpty) {
       bookSourceGroup = groups;
