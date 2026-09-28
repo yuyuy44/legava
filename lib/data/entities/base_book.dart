@@ -16,6 +16,7 @@ library;
 import '../../models/analyze_rule/rule_data_interface.dart'; // 使用已有的 RuleDataInterface
 import '../../helpers/rule_big_data_help.dart'; // RuleBigDataHelp
 import '../../constants/app_pattern.dart'; // AppPattern
+import '../../utils/string_extensions.dart'; // splitNotBlankByRegex
 
 /// 基础书籍 Mixin
 mixin BaseBook on RuleDataInterface {
@@ -74,13 +75,14 @@ mixin BaseBook on RuleDataInterface {
       kindList.add(wordCount!);
     }
 
-    // 分割 kind（支持逗号和换行符分隔）
+    // 分割 kind（支持逗号和换行符分隔，对应原项目 splitNotBlank(",", "\n")）
+    //
+    // 注意：原项目 splitNotBlank 是 .map { it.trim() }.filterNot { it.isBlank() }，
+    // 即**先 trim 再过滤**。改前只在 where 里 trim（仅用于判空），加进去的是未 trim
+    // 的原串，`kind = "玄幻, 奇幻"` 会得到 `["玄幻", " 奇幻"]`。
+    // （这是 getKindList 的第二份实现，search_book.dart 里那份同样修过。）
     if (kind != null && kind!.isNotEmpty) {
-      final kinds = kind!
-          .split(AppPattern.kindSplitRegex)
-          .where((s) => s.trim().isNotEmpty)
-          .toList();
-      kindList.addAll(kinds);
+      kindList.addAll(kind!.splitNotBlankByRegex(AppPattern.kindSplitRegex));
     }
 
     return kindList;

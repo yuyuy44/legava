@@ -7,6 +7,7 @@ import 'package:legava/data/entities/book_source_part.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/utils/network_utils.dart'; // NetworkUtils.getSubDomainOrNull
 import 'package:legava/utils/string_extensions.dart'; // cnCompare（中文拼音排序）
+import 'package:legava/utils/java_hash_set.dart'; // javaHashSetOrder（对齐 toHashSet 顺序）
 import 'package:path_provider/path_provider.dart';
 import 'package:legava/utils/app_i18n.dart'; // getTemporaryDirectory
 import 'book_source_sort.dart';
@@ -611,23 +612,38 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
 
   /// 重命名分组（对应原项目 viewModel.upGroup Line 261-273）
   /// 只查询该分组书源（对应原项目 appDb.bookSourceDao.getByGroup(oldGroup)）
+  ///
+  /// 原项目：
+  /// ```kotlin
+  /// source.bookSourceGroup?.splitNotBlank(",")?.toHashSet()?.let {
+  ///     it.remove(oldGroup)
+  ///     if (!newGroup.isNullOrEmpty())
+  ///         it.add(newGroup)
+  ///     source.bookSourceGroup = TextUtils.join(",", it)
+  /// }
+  /// ```
+  /// 四点要对齐：① 分隔符是**单个逗号** `splitNotBlank(",")`，不是实体的
+  /// `AppPattern.splitGroupRegex`（原项目这两处本来就不一致）；
+  /// ② `splitNotBlank` 会 trim（改前的 `where(trim().isNotEmpty)` 只判空不留 trim）；
+  /// ③ 顺序是 `toHashSet()` 的桶序（改前 `.toSet()` 是插入序），会写回字段；
+  /// ④ 整块在 `?.let {}` 内——`bookSourceGroup` 为 null 时**不动**
+  /// （改前 `?? {}` 会把 null 变成新分组名），且 `newGroup` 为空时**仍然移除**
+  /// （改前直接 return，重命名成空串时变成无操作）。
   Future<void> upGroup(String oldGroupName, String? newGroupName) async {
-    if (newGroupName == null || newGroupName.trim().isEmpty) return;
-
     try {
       // 只获取该分组的书源（对应原项目 val sources = appDb.bookSourceDao.getByGroup(oldGroup)）
       final groupSources = await _bookSourceDao.getByGroup(oldGroupName);
 
       for (final source in groupSources) {
-        // 替换分组名（对应原项目 source.bookSourceGroup?.splitNotBlank(",")?.toHashSet()?.let）
-        final groupSet = source.bookSourceGroup
-                ?.split(',')
-                .where((g) => g.trim().isNotEmpty)
-                .toSet() ??
-            {};
-        groupSet.remove(oldGroupName);
-        groupSet.add(newGroupName);
-        source.bookSourceGroup = groupSet.join(',');
+        final current = source.bookSourceGroup;
+        if (current == null) continue;
+        final groups =
+            current.splitNotBlank(',').where((g) => g != oldGroupName).toList();
+        if (newGroupName != null && newGroupName.isNotEmpty) {
+          groups.add(newGroupName);
+        }
+        // TextUtils.join 对空集返回空串，不是 null
+        source.bookSourceGroup = javaHashSetOrder(groups).join(',');
 
         await _bookSourceDao.upGroup(
           bookSourceUrl: source.bookSourceUrl,
@@ -637,6 +653,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     } catch (e) {
       AppLog().put('BookSourceManage: 重命名分组失败', error: e);
     }
+
   }
 
   // ==================== 排序方法（对应原项目 BookSourceActivity sort）====================

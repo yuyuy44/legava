@@ -12,6 +12,8 @@ import 'package:legava/helpers/default_data.dart';
 import 'package:legava/helpers/source/source_help.dart';
 import 'package:legava/models/debug.dart';
 import 'package:legava/utils/file_utils.dart';
+import 'package:legava/utils/string_extensions.dart'; // splitNotBlank
+import 'package:legava/utils/java_hash_set.dart'; // javaHashSetOrder（对齐 toHashSet 顺序）
 
 part 'rss_source_view_model.g.dart';
 
@@ -95,19 +97,34 @@ class RssSourceViewModel extends _$RssSourceViewModel {
 
   /// 更新分组（对应原项目 Line 125-138）
   /// 使用 getByGroup 获取指定分组的源，而非获取所有源
+  ///
+  /// 原项目：
+  /// ```kotlin
+  /// source.sourceGroup?.splitNotBlank(",")?.toHashSet()?.let {
+  ///     it.remove(oldGroup)
+  ///     if (!newGroup.isNullOrEmpty())
+  ///         it.add(newGroup)
+  ///     source.sourceGroup = TextUtils.join(",", it)
+  /// }
+  /// ```
+  /// 与书源 `upGroup` 同样的四点：分隔符是单个逗号、`splitNotBlank` 会 trim、
+  /// 顺序是 `toHashSet()` 的桶序、整块在 `?.let {}` 内（`sourceGroup` 为 null
+  /// 时不动）。另：原项目 `it.add(newGroup)` 加的是**未 trim** 的 newGroup，
+  /// 且 `TextUtils.join` 对空集返回空串而不是 null。
   Future<void> upGroup(String oldGroupName, String? newGroupName) async {
     try {
       // 获取指定分组的源（对应原项目 appDb.rssSourceDao.getByGroup）
       final sources = await _sources.getByGroup(oldGroupName);
 
       for (final source in sources) {
-        final groups = source.sourceGroup?.split(',') ?? [];
-        final groupSet = groups.where((g) => g.isNotEmpty).toSet();
-        groupSet.remove(oldGroupName);
-        if (newGroupName != null && newGroupName.trim().isNotEmpty) {
-          groupSet.add(newGroupName.trim());
+        final current = source.sourceGroup;
+        if (current == null) continue;
+        final groups =
+            current.splitNotBlank(',').where((g) => g != oldGroupName).toList();
+        if (newGroupName != null && newGroupName.isNotEmpty) {
+          groups.add(newGroupName);
         }
-        source.sourceGroup = groupSet.isEmpty ? null : groupSet.join(',');
+        source.sourceGroup = javaHashSetOrder(groups).join(',');
       }
 
       if (sources.isNotEmpty) {
@@ -120,16 +137,26 @@ class RssSourceViewModel extends _$RssSourceViewModel {
 
   /// 删除分组（对应原项目 Line 140-153）
   /// 使用 getByGroup 获取指定分组的源，而非获取所有源
+  ///
+  /// 原项目：
+  /// ```kotlin
+  /// source.sourceGroup?.splitNotBlank(",")?.toHashSet()?.let {
+  ///     it.remove(group)
+  ///     source.sourceGroup = TextUtils.join(",", it)
+  /// }
+  /// ```
   Future<void> delGroup(String groupName) async {
     try {
       // 获取指定分组的源（对应原项目 appDb.rssSourceDao.getByGroup）
       final sources = await _sources.getByGroup(groupName);
 
       for (final source in sources) {
-        final groups = source.sourceGroup?.split(',') ?? [];
-        final groupSet = groups.where((g) => g.isNotEmpty).toSet();
-        groupSet.remove(groupName);
-        source.sourceGroup = groupSet.isEmpty ? null : groupSet.join(',');
+        final current = source.sourceGroup;
+        if (current == null) continue;
+        final groups = javaHashSetOrder(
+          current.splitNotBlank(',').where((g) => g != groupName),
+        );
+        source.sourceGroup = groups.join(',');
       }
 
       if (sources.isNotEmpty) {

@@ -202,6 +202,28 @@ void main() {
       final result = 'a,b;c|d'.splitNotBlankRegex(r'[,;|]');
       expect(result, equals(['a', 'b', 'c', 'd']));
     });
+
+    // 原项目 splitNotBlank 是 .map { it.trim() }.filterNot { it.isBlank() }
+    // ——**先 trim 再过滤**。写成 .where((s) => s.trim().isNotEmpty) 只拿 trim
+    // 判空、留下未 trim 的原串，是 legava 里反复出现的一类错误
+    // （getKindList、书源/RSS 分组方法都中过）。
+    test('splitNotBlankRegex - 先 trim 再过滤', () {
+      expect(' a , b '.splitNotBlankRegex(','), equals(['a', 'b']));
+      expect('玄幻, 奇幻'.splitNotBlankRegex(','), equals(['玄幻', '奇幻']));
+    });
+
+    test('splitNotBlankByRegex - 与 splitNotBlankRegex 同语义，吃 RegExp', () {
+      final re = RegExp(r'[,;，；]');
+      expect(' a , b '.splitNotBlankByRegex(re), equals(['a', 'b']));
+      expect('玄幻, 奇幻'.splitNotBlankByRegex(re), equals(['玄幻', '奇幻']));
+      expect('a,b;c；d，e'.splitNotBlankByRegex(re), equals([
+        'a',
+        'b',
+        'c',
+        'd',
+        'e',
+      ]));
+    });
   });
 
   // 期望值全部来自本机 JDK 25 的 String.split(regex, limit) 实测（24 组全一致）

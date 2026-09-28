@@ -2,6 +2,8 @@ import 'package:json_annotation/json_annotation.dart';
 import 'dart:convert';
 import '../../constants/constants.dart'; // AppPattern
 import '../../utils/json_utils.dart'; // JsonUtils
+import '../../utils/java_hash_set.dart'; // javaHashSetOrder（对齐 toHashSet 顺序）
+import '../../utils/string_extensions.dart'; // splitNotBlankByRegex
 import 'rule/toc_rule.dart';
 import 'rule/explore_rule.dart';
 import 'rule/search_rule.dart';
@@ -382,53 +384,55 @@ class BookSource with JsExtensions, BaseSource {
     };
   }
 
-  /// 添加分组（对应原项目 addGroup）
+  /// 添加分组（对应原项目 `BookSource.kt:166-173`）
+  ///
+  /// 原项目是 `splitNotBlank(splitGroupRegex).toHashSet()` 后 `addAll` 再
+  /// `TextUtils.join(",", it)`。两个易错点：
+  /// ① `splitNotBlank` 会 **trim** 每一项（改前只在 where 里 trim 判空，
+  ///    留下的是带空格的原串）；
+  /// ② `toHashSet()` 是 `java.util.HashSet`，迭代顺序**不是插入序**，
+  ///    而这个顺序会被 join 写回 `bookSourceGroup` 字段，故用
+  ///    [javaHashSetOrder] 复刻（改前用 `.toSet()`，得到的是插入序）。
   void addGroup(String groups) {
-    final groupList =
-        bookSourceGroup
-            ?.split(AppPattern.splitGroupRegex)
-            .where((g) => g.trim().isNotEmpty)
-            .toSet() ??
-        <String>{};
-
-    final newGroups = groups
-        .split(AppPattern.splitGroupRegex)
-        .where((g) => g.trim().isNotEmpty);
-
-    groupList.addAll(newGroups);
-    bookSourceGroup = groupList.join(',');
-
+    final current = bookSourceGroup;
+    if (current != null) {
+      final merged = <String>[
+        ...current.splitNotBlankByRegex(AppPattern.splitGroupRegex),
+        ...groups.splitNotBlankByRegex(AppPattern.splitGroupRegex),
+      ];
+      bookSourceGroup = javaHashSetOrder(merged).join(',');
+    }
     if (bookSourceGroup == null || bookSourceGroup!.isEmpty) {
       bookSourceGroup = groups;
     }
   }
 
-  /// 移除分组（对应原项目 removeGroup）
+  /// 移除分组（对应原项目 `BookSource.kt:175-181`）
+  ///
+  /// 原项目没有判空分支：`removeAll` 后一律 `TextUtils.join(",", it)`，
+  /// 全移除时得到空串而不是 null（改前写成了 null）。
   void removeGroup(String groups) {
-    final groupList =
-        bookSourceGroup
-            ?.split(AppPattern.splitGroupRegex)
-            .where((g) => g.trim().isNotEmpty)
-            .toSet() ??
-        <String>{};
-
-    final removeGroups = groups
-        .split(AppPattern.splitGroupRegex)
-        .where((g) => g.trim().isNotEmpty)
-        .toSet();
-
-    groupList.removeAll(removeGroups);
-    bookSourceGroup = groupList.isEmpty ? null : groupList.join(',');
+    final current = bookSourceGroup;
+    if (current != null) {
+      final remaining = javaHashSetOrder(
+        current.splitNotBlankByRegex(AppPattern.splitGroupRegex),
+      );
+      final removeGroups =
+          groups.splitNotBlankByRegex(AppPattern.splitGroupRegex).toSet();
+      bookSourceGroup =
+          remaining.where((g) => !removeGroups.contains(g)).join(',');
+    }
   }
 
   /// 检查是否有指定分组（对应原项目 hasGroup）
+  ///
+  /// 原项目是 `it.indexOf(group) != -1`——[group] **不**做 trim，这里保持一致。
   bool hasGroup(String group) {
-    final groupList = bookSourceGroup
-        ?.split(AppPattern.splitGroupRegex)
-        .where((g) => g.trim().isNotEmpty)
-        .toSet();
-
-    return groupList?.contains(group) ?? false;
+    final current = bookSourceGroup;
+    if (current == null) return false;
+    return current
+        .splitNotBlankByRegex(AppPattern.splitGroupRegex)
+        .contains(group);
   }
 
   /// 移除无效分组（对应原项目 removeInvalidGroups）
@@ -470,22 +474,22 @@ class BookSource with JsExtensions, BaseSource {
     return defaultKeyword;
   }
 
-  /// 获取无效分组名称（对应原项目 getInvalidGroupNames）
+  /// 获取无效分组名称（对应原项目 `BookSource.kt:217-222`）
+  ///
+  /// 原项目是 `toHashSet()?.filter { ... }?.joinToString()`。
+  /// 注意 `joinToString()` 的默认分隔符是 **`", "`（带空格）**，不是 `","`；
+  /// 且过滤前的顺序是 HashSet 的桶序。
   String getInvalidGroupNames() {
-    final groupList = bookSourceGroup
-        ?.split(AppPattern.splitGroupRegex)
-        .where((g) => g.trim().isNotEmpty)
-        .toSet();
+    final current = bookSourceGroup;
+    if (current == null) return '';
 
-    if (groupList == null) {
-      return '';
-    }
-
-    final invalidGroups = groupList.where((group) {
+    final invalidGroups = javaHashSetOrder(
+      current.splitNotBlankByRegex(AppPattern.splitGroupRegex),
+    ).where((group) {
       return group.contains('失效') || group == '校验超时';
     });
 
-    return invalidGroups.join(',');
+    return invalidGroups.join(', ');
   }
 
   /// 获取发现页分类JSON（对应原项目 BookSourceExtensions.kt exploreKindsJson Line 107-112）

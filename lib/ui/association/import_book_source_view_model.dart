@@ -7,7 +7,9 @@
 /// - 导入到数据库
 library;
 
+import 'package:legava/constants/app_pattern.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/string_extensions.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book_source_part.dart';
@@ -388,6 +390,9 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
   /// 对应原项目: ImportBookSourceViewModel.importSelect() L85-129
   Future<void> importSelected() async {
     final selectedSources = <BookSource>[];
+    // 对应原项目 `val group = groupName?.trim()`——原项目在这里 trim，
+    // 之后一律用 trim 过的值（含 `isNullOrEmpty` 判断）。
+    final group = groupName?.trim();
 
     for (final item in state.sources) {
       if (item.isSelected) {
@@ -417,19 +422,39 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
         }
 
         // 应用分组配置
-        if (groupName != null && groupName!.isNotEmpty) {
+        //
+        // 对应原项目 `ImportBookSourceViewModel.kt:109-119`：
+        // ```kotlin
+        // if (!group.isNullOrEmpty()) {
+        //     if (isAddGroup) {
+        //         val groups = linkedSetOf<String>()      // 插入序，Dart 的 {} 一致
+        //         source.bookSourceGroup
+        //             ?.splitNotBlank(AppPattern.splitGroupRegex)
+        //             ?.let { groups.addAll(it) }
+        //         groups.add(group)
+        //         source.bookSourceGroup = groups.joinToString(",")
+        //     } else {
+        //         source.bookSourceGroup = group
+        //     }
+        // }
+        // ```
+        // 分隔符是 `AppPattern.splitGroupRegex`（`[,;，；]`）且**会 trim**，
+        // 改前的 `split(',')` 切不开中文分号、也留下未 trim 的串。
+        if (group != null && group.isNotEmpty) {
           if (isAddGroup) {
             // 添加到现有分组
             final groups = <String>{};
-            if (source.bookSourceGroup != null &&
-                source.bookSourceGroup!.isNotEmpty) {
-              groups.addAll(source.bookSourceGroup!.split(','));
+            final current = source.bookSourceGroup;
+            if (current != null) {
+              groups.addAll(
+                current.splitNotBlankByRegex(AppPattern.splitGroupRegex),
+              );
             }
-            groups.add(groupName!);
+            groups.add(group);
             source.bookSourceGroup = groups.join(',');
           } else {
             // 替换为新的分组
-            source.bookSourceGroup = groupName;
+            source.bookSourceGroup = group;
           }
         }
 

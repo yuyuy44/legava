@@ -126,6 +126,24 @@ extension StringExtensions on String? {
         .toList();
   }
 
+  /// 使用正则分割并过滤空白字符串（[RegExp] 版本）
+  ///
+  /// 与 [splitNotBlankRegex] 语义完全相同（同样对应
+  /// `StringExtensions.kt:92` 的 `splitNotBlank(regex, limit)`），
+  /// 只是直接吃 [RegExp]，供 `AppPattern` 里的 `static final` 正则复用
+  /// （`splitNotBlankRegex` 每次调用都要 `RegExp(pattern)` 重新编译）。
+  ///
+  /// 注意原项目是 `.map { it.trim() }.filterNot { it.isBlank() }`
+  /// ——**先 trim 再过滤**，加进结果的是 trim 过的值；
+  /// 写成 `.where((s) => s.trim().isNotEmpty)` 会留下未 trim 的原串。
+  List<String> splitNotBlankByRegex(RegExp regex, {int limit = 0}) {
+    if (this == null) return [];
+    return splitWithLimit(this!, regex, limit)
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
+
   /// 中文字符串比较（使用拼音排序，对应原项目 Collator.getInstance(Locale.CHINA).compare）
   /// 使用完整拼音进行比较，比仅用首字母排序更精确
   int cnCompare(String other) {

@@ -1,6 +1,9 @@
 import 'package:json_annotation/json_annotation.dart';
 import '../app_database.dart';
 import '../../utils/json_utils.dart';
+import '../../constants/app_pattern.dart'; // AppPattern.splitGroupRegex
+import '../../utils/java_hash_set.dart'; // javaHashSetOrder（对齐 toHashSet 顺序）
+import '../../utils/string_extensions.dart'; // splitNotBlankByRegex
 import 'book_source.dart';
 
 part 'book_source_part.g.dart';
@@ -90,31 +93,36 @@ class BookSourcePart {
     return '$bookSourceName ($bookSourceGroup)';
   }
 
-  /// 添加分组
+  /// 添加分组（对应原项目 `BookSourcePart.kt:62-68`）
+  ///
+  /// 原项目是 `splitNotBlank(splitGroupRegex).toHashSet()` 后 `addAll` 再
+  /// `TextUtils.join(",", it)`。改前有三处偏差：分隔符写成了 `,`
+  /// （原项目是 `[,;，；]`）、没 trim、`toSet()` 得到插入序而非 HashSet 桶序。
   void addGroup(String groups) {
-    if (bookSourceGroup != null && bookSourceGroup!.isNotEmpty) {
-      final groupSet = bookSourceGroup!
-          .split(',')
-          .where((g) => g.isNotEmpty)
-          .toSet();
-      final newGroups = groups.split(',').where((g) => g.isNotEmpty);
-      groupSet.addAll(newGroups);
-      bookSourceGroup = groupSet.join(',');
-    } else {
+    final current = bookSourceGroup;
+    if (current != null) {
+      final merged = <String>[
+        ...current.splitNotBlankByRegex(AppPattern.splitGroupRegex),
+        ...groups.splitNotBlankByRegex(AppPattern.splitGroupRegex),
+      ];
+      bookSourceGroup = javaHashSetOrder(merged).join(',');
+    }
+    if (bookSourceGroup == null || bookSourceGroup!.isEmpty) {
       bookSourceGroup = groups;
     }
   }
 
-  /// 移除分组
+  /// 移除分组（对应原项目 `BookSourcePart.kt:70-75`）
   void removeGroup(String groups) {
-    if (bookSourceGroup != null && bookSourceGroup!.isNotEmpty) {
-      final groupSet = bookSourceGroup!
-          .split(',')
-          .where((g) => g.isNotEmpty)
-          .toSet();
-      final removeGroups = groups.split(',').where((g) => g.isNotEmpty).toSet();
-      groupSet.removeAll(removeGroups);
-      bookSourceGroup = groupSet.join(',');
+    final current = bookSourceGroup;
+    if (current != null) {
+      final remaining = javaHashSetOrder(
+        current.splitNotBlankByRegex(AppPattern.splitGroupRegex),
+      );
+      final removeGroups =
+          groups.splitNotBlankByRegex(AppPattern.splitGroupRegex).toSet();
+      bookSourceGroup =
+          remaining.where((g) => !removeGroups.contains(g)).join(',');
     }
   }
 

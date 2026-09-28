@@ -13,6 +13,8 @@ library;
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/dao/replace_rule_dao.dart';
 import 'package:legava/data/entities/replace_rule.dart';
+import 'package:legava/utils/java_hash_set.dart'; // javaHashSetOrder（对齐 toHashSet 顺序）
+import 'package:legava/utils/string_extensions.dart'; // splitNotBlank
 
 /// 替换规则仓储
 class ReplaceRuleRepository {
@@ -244,18 +246,31 @@ class ReplaceRuleRepository {
 
   /// 在逗号分隔的分组串上执行「移除 + 可选新增」
   ///
-  /// 规则：按 `,` 切分后去重，剔除 [remove] 中的标签，再追加 [add]（若非空）。
+  /// 对应原项目 `ReplaceRuleViewModel.kt:106/121`：
+  /// ```kotlin
+  /// source.group?.splitNotBlank(",")?.toHashSet()?.let {
+  ///     it.remove(oldGroup)          // delGroup 只有这一句
+  ///     if (!newGroup.isNullOrEmpty()) it.add(newGroup)   // upGroup 才有
+  ///     source.group = TextUtils.join(",", it)
+  /// }
+  /// ```
+  /// 三点要对齐：① 分隔符是 `,` 但走 `splitNotBlank`，**会 trim**
+  /// （改前的 `where(isNotEmpty)` 只判空、留下未 trim 的原串）；
+  /// ② 顺序是 `toHashSet()` 的桶序（改前 `.toSet()` 是插入序），会写回字段；
+  /// ③ 整块在 `?.let {}` 内——[raw] 为 null 时**原样返回 null**
+  /// （改前会返回空串或只剩新分组名）。
   String? _regroupGroups(
     String? raw, {
     List<String> remove = const [],
     String? add,
   }) {
+    if (raw == null) return null;
+    final removeSet = remove.toSet();
     final groups =
-        raw?.split(',').where((g) => g.isNotEmpty).toSet() ?? <String>{};
-    groups.removeAll(remove);
+        raw.splitNotBlank(',').where((g) => !removeSet.contains(g)).toList();
     if (add != null && add.isNotEmpty) {
       groups.add(add);
     }
-    return groups.join(',');
+    return javaHashSetOrder(groups).join(',');
   }
 }

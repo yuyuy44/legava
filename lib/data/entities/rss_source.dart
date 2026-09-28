@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'package:json_annotation/json_annotation.dart';
 import '../../helpers/js_extensions.dart'; // JsExtensions
 import '../../utils/json_utils.dart'; // JsonUtils
+import '../../constants/app_pattern.dart'; // AppPattern.splitGroupRegex
+import '../../utils/java_hash_set.dart'; // javaHashSetOrder（对齐 toHashSet 顺序）
+import '../../utils/string_extensions.dart'; // splitNotBlankByRegex
 import 'base_source.dart'; // BaseSource
 
 part 'rss_source.g.dart';
@@ -284,36 +287,40 @@ class RssSource with JsExtensions, BaseSource {
     return '$sourceName ($sourceGroup)';
   }
 
-  /// 添加分组（对应原项目 addGroup，使用 [,;，；] 分割）
+  /// 添加分组（对应原项目 `RssSource.kt:157-165`）
+  ///
+  /// 原项目是 `splitNotBlank(splitGroupRegex).toHashSet()` 后 `addAll` 再
+  /// `TextUtils.join(",", it)`，末尾 `if (sourceGroup.isNullOrBlank())
+  /// sourceGroup = groups` —— 赋的是**原始 [groups]**，不是 split+join 后的
+  /// （改前 else 分支多做了一次 split+join，会丢掉空段之外还可能改内容）。
+  /// 另：`toHashSet()` 是 `java.util.HashSet`，迭代顺序不是插入序，用
+  /// [javaHashSetOrder] 复刻。
   RssSource addGroup(String groups) {
-    // 对应原项目 AppPattern.splitGroupRegex = Regex("[,;，；]")
-    final splitRegex = RegExp(r'[,;，；]');
-    if (sourceGroup != null && sourceGroup!.isNotEmpty) {
-      final groupSet = sourceGroup!
-          .split(splitRegex)
-          .where((g) => g.isNotEmpty)
-          .toSet();
-      final newGroups = groups.split(splitRegex).where((g) => g.isNotEmpty);
-      groupSet.addAll(newGroups);
-      sourceGroup = groupSet.join(',');
-    } else {
-      sourceGroup = groups.split(splitRegex).where((g) => g.isNotEmpty).join(',');
+    final current = sourceGroup;
+    if (current != null) {
+      final merged = <String>[
+        ...current.splitNotBlankByRegex(AppPattern.splitGroupRegex),
+        ...groups.splitNotBlankByRegex(AppPattern.splitGroupRegex),
+      ];
+      sourceGroup = javaHashSetOrder(merged).join(',');
+    }
+    if (sourceGroup == null || sourceGroup!.isEmpty) {
+      sourceGroup = groups;
     }
     return this;
   }
 
-  /// 移除分组（对应原项目 removeGroup，使用 [,;，；] 分割）
+  /// 移除分组（对应原项目 `RssSource.kt:167-172`）
   RssSource removeGroup(String groups) {
-    // 对应原项目 AppPattern.splitGroupRegex = Regex("[,;，；]")
-    final splitRegex = RegExp(r'[,;，；]');
-    if (sourceGroup != null && sourceGroup!.isNotEmpty) {
-      final groupSet = sourceGroup!
-          .split(splitRegex)
-          .where((g) => g.isNotEmpty)
-          .toSet();
-      final removeGroups = groups.split(splitRegex).where((g) => g.isNotEmpty).toSet();
-      groupSet.removeAll(removeGroups);
-      sourceGroup = groupSet.join(',');
+    final current = sourceGroup;
+    if (current != null) {
+      final remaining = javaHashSetOrder(
+        current.splitNotBlankByRegex(AppPattern.splitGroupRegex),
+      );
+      final removeGroups =
+          groups.splitNotBlankByRegex(AppPattern.splitGroupRegex).toSet();
+      sourceGroup =
+          remaining.where((g) => !removeGroups.contains(g)).join(',');
     }
     return this;
   }
