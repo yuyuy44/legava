@@ -185,15 +185,84 @@ class UrlEncoder {
 
   /// 把 [pending] 中积攒的待编码片段按 [encoding] 写成 `%XX`
   ///
-  /// 按「整段」而不是按单个 char 编码：对 BMP 字符与原实现（逐 char 写
-  /// OutputStreamWriter）结果一致，对代理对（emoji）结果更正确。
+  /// 按「整段」编码而不是逐 char：hutool `PercentCodec` 是逐 char 写
+  /// `OutputStreamWriter`，但 `StreamEncoder` 会把不成对的代理项暂存到
+  /// `leftoverChar`，下一个 char 到达时再拼上，所以对合法的 UTF-16 序列
+  /// 逐 char 与整段编码结果**相同**（实测 JDK：emoji -> %F0%9F%98%80）。
+  ///
+  /// 真正的差异在**不可映射字符**：Java 的 `CharsetEncoder` 默认
+  /// `CodingErrorAction.REPLACE`，无法映射的字符被替换成 `?`（0x3F）。
+  /// 原项目两条链路都走 JDK 编码器，都产出 `0x3F`：
+  ///   - hutool `PercentCodec.encode`（query 串）
+  ///   - `java.net.URLEncoder.encode`（表单字段）
+  ///
+  /// Dart 侧 `charset` 包不走 REPLACE：GBK 把不可映射字符编成 GBK 替换符
+  /// `0xA7 0xF6`，代理对还踩到包内 bug 只写出低字节 `0xF6`。
+  /// 所以这里显式补上「不可映射 -> 0x3F」这一层，否则 GBK / Shift_JIS
+  /// 书源在关键词里出现 emoji、CJK 扩展 B 等字符时会发出错误字节。
   static void _flush(StringBuffer out, StringBuffer pending, Encoding encoding) {
     if (pending.isEmpty) return;
-    for (final byte in encoding.encode(pending.toString())) {
-      _writeHex(out, byte);
-    }
+    final text = pending.toString();
     pending.clear();
+
+    final bytes = encoding.encode(text);
+    if (_roundTrips(encoding, text, bytes)) {
+      // 快路径：所有字符都可映射（绝大多数情况），一次编码即可
+      for (final byte in bytes) {
+        _writeHex(out, byte);
+      }
+      return;
+    }
+
+    // 慢路径：整段里至少有一个字符不可映射，逐字符判断后按 JDK 语义替换
+    final units = text.codeUnits;
+    var i = 0;
+    while (i < units.length) {
+      final unit = units[i];
+      String ch;
+      if (_isLeadSurrogate(unit) &&
+          i + 1 < units.length &&
+          _isTailSurrogate(units[i + 1])) {
+        ch = String.fromCharCodes([unit, units[i + 1]]);
+        i += 2;
+      } else {
+        ch = String.fromCharCode(unit);
+        i += 1;
+      }
+      if (_isMappable(encoding, ch)) {
+        for (final byte in encoding.encode(ch)) {
+          _writeHex(out, byte);
+        }
+      } else {
+        // Java CharsetEncoder 的默认 replacement
+        _writeHex(out, 0x3F);
+      }
+    }
   }
+
+  /// [text] 能否被 [encoding] 无损往返（往返成立即所有字符都可映射）
+  static bool _roundTrips(Encoding encoding, String text, List<int> bytes) {
+    try {
+      return encoding.decode(bytes) == text;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// [ch] 在 [encoding] 中是否有映射
+  static bool _isMappable(Encoding encoding, String ch) {
+    List<int> bytes;
+    try {
+      bytes = encoding.encode(ch);
+    } catch (_) {
+      return false;
+    }
+    return _roundTrips(encoding, ch, bytes);
+  }
+
+  static bool _isLeadSurrogate(int unit) => unit >= 0xD800 && unit <= 0xDBFF;
+
+  static bool _isTailSurrogate(int unit) => unit >= 0xDC00 && unit <= 0xDFFF;
 
   /// 把 [bytes] 按 UTF-8 解出并写入 [out]
   ///

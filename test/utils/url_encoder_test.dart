@@ -137,4 +137,59 @@ void main() {
       expect(UrlEncoder.queryEncode('q=中文', 'GBK'), 'q=%D6%D0%CE%C4');
     });
   });
+
+  group('不可映射字符 —— JDK CharsetEncoder 的替换语义', () {
+    // 期望值取自 JDK 25 实测（hutool PercentCodec 与 java.net.URLEncoder
+    // 两条链路结果一致，逐字节核对）。
+    //
+    // Java 的 CharsetEncoder 默认 CodingErrorAction.REPLACE：目标字符集
+    // 无法表示的字符被替换成 '?'（0x3F）。Dart 的 charset 包不走 REPLACE，
+    // 会把不可映射字符编成 GBK 替换符 0xA7F6（代理对还踩到包内 bug，
+    // 只写出低字节 0xF6），与原项目不同——不加这一层，GBK / Shift_JIS
+    // 书源在关键词里出现 emoji、CJK 扩展 B 等字符时会发出错误字节。
+
+    test('GBK 无法表示的字符替换为 %3F', () {
+      // emoji、泰文、CJK 扩展 B 都不在 GBK 里
+      expect(UrlEncoder.queryEncode('\u{1F600}', 'GBK'), '%3F');
+      expect(UrlEncoder.javaUrlEncode('\u{1F600}', 'GBK'), '%3F');
+      expect(UrlEncoder.queryEncode('\u0E01', 'GBK'), '%3F');
+      expect(UrlEncoder.queryEncode('\u{20B9F}', 'GBK'), '%3F');
+    });
+
+    test('可映射与不可映射字符混排', () {
+      expect(UrlEncoder.queryEncode('中\u{1F600}文', 'GBK'), '%D6%D0%3F%CE%C4');
+      expect(UrlEncoder.javaUrlEncode('中\u{1F600}文', 'GBK'), '%D6%D0%3F%CE%C4');
+      expect(UrlEncoder.queryEncode('中\u0E01文', 'GBK'), '%D6%D0%3F%CE%C4');
+    });
+
+    test('连续两个 emoji 各替换成一个 %3F', () {
+      expect(UrlEncoder.queryEncode('\u{1F600}\u{1F601}', 'GBK'), '%3F%3F');
+      expect(UrlEncoder.queryEncode('\u{1F600}\u{1F601}', 'Shift_JIS'), '%3F%3F');
+    });
+
+    test('Shift_JIS 同样替换', () {
+      expect(UrlEncoder.queryEncode('\u{1F600}', 'Shift_JIS'), '%3F');
+      expect(UrlEncoder.javaUrlEncode('中\u{1F600}文', 'Shift_JIS'), '%92%86%3F%95%B6');
+    });
+
+    test('U+E7B3 在 GBK 里是合法映射，不能被误替换', () {
+      // U+E7B3 正是 GBK 替换符 0xA7F6 对应的字符：它在 GBK 里**有**映射，
+      // round-trip 判据此处必须判定为可映射，否则就是误伤。
+      expect(UrlEncoder.queryEncode('\uE7B3', 'GBK'), '%A7%F6');
+      expect(UrlEncoder.javaUrlEncode('\uE7B3', 'GBK'), '%A7%F6');
+      // 但 Shift_JIS 没有这个映射 -> %3F
+      expect(UrlEncoder.queryEncode('\uE7B3', 'Shift_JIS'), '%3F');
+    });
+
+    test('UTF-8 不受影响（UTF-8 能表示全部字符）', () {
+      expect(UrlEncoder.queryEncode('\u{1F600}'), '%F0%9F%98%80');
+      expect(UrlEncoder.javaUrlEncode('\u{1F600}'), '%F0%9F%98%80');
+      expect(UrlEncoder.queryEncode('中\u{1F600}文'), '%E4%B8%AD%F0%9F%98%80%E6%96%87');
+    });
+
+    test('GBK 可映射字符走快路径，结果不变', () {
+      expect(UrlEncoder.queryEncode('中文', 'GBK'), '%D6%D0%CE%C4');
+      expect(UrlEncoder.javaUrlEncode('中文', 'GBK'), '%D6%D0%CE%C4');
+    });
+  });
 }
