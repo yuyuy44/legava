@@ -13,7 +13,8 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:archive/archive.dart'; // ZIP解压
-import 'package:charset/charset.dart'; // GBK等编码支持
+import 'package:charset/charset.dart';
+import 'package:legava/utils/app_charset.dart';
 import '../../utils/encoding_detect.dart'; // 编码检测
 import '../../utils/utf8_bom_utils.dart'; // UTF-8 BOM处理
 import 'str_response.dart';
@@ -195,7 +196,7 @@ class HttpUtils {
   /// - **big5 它没有实现**（Dart 生态缺 codec），仍会降级到 UTF-8，
   ///   这是依赖限制，不是本函数能补的。
   static Encoding _getEncoding(String charset) {
-    return Charset.getByName(charset, utf8) ?? utf8;
+    return AppCharset.getByName(charset, utf8) ?? utf8;
   }
 
   // ==================== ZIP解压方法 ====================

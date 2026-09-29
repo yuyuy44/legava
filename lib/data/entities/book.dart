@@ -1,6 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:charset/charset.dart';
+import 'package:legava/utils/app_charset.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/helpers/book/content_processor.dart';
 import 'dart:convert';
@@ -618,7 +619,7 @@ class Book with RuleDataInterface, BaseBook {
   Encoding fileCharset() {
     final charsetName = charset ?? 'UTF-8';
     try {
-      return Charset.getByName(charsetName, utf8) ?? utf8;
+      return AppCharset.getByName(charsetName, utf8) ?? utf8;
     } catch (e) {
       return utf8;
     }

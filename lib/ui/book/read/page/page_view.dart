@@ -169,7 +169,10 @@ class PageViewState extends ConsumerState<PageView> {
   void updateSelectAble(bool selectAble) {
     final state = contentTextViewKey.currentState;
     if (state != null) {
-      (state as dynamic).updateSelectAble(selectAble);
+      // 写入 _ContentTextViewState 的逐视图开关。
+      // 该类并没有 updateSelectAble 方法（选择可用性原本只读 AppConfig），
+      // 原先转发到不存在的方法会在自动翻页启停时抛 NoSuchMethodError。
+      (state as dynamic).selectAbleOverride = selectAble;
     }
   }
 

@@ -11,6 +11,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:legava/constants/constants.dart';
+import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
+import 'package:legava/view_models/read_aloud.dart'; // ReadAloudNotifier, readAloudProvider
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/dao/book_chapter_dao.dart';
 import 'package:legava/data/dao/book_dao.dart';
@@ -601,12 +603,22 @@ class ReadBookNotifier extends _$ReadBookNotifier with _ReadBookPreDownloadMixin
   /// 更新朗读位置 - 对应原项目 ReadBook.durChapterPos = chapterStart
   /// 用于 TTS 进度事件更新朗读高亮位置
   void updateDurChapterPos(int chapterPos) {
-    state = state.copyWith(durChapterPos: chapterPos);
+    // durPageIndex 在原项目是**由 durChapterPos 派生的计算属性**
+    // (ReadBook.kt: curTextChapter?.getPageIndexByCharIndex(durChapterPos))，
+    // 会随位置自动推进。Flutter 里是存储字段，必须在这里同步重算；
+    // 否则朗读推进到下一页后 durPageIndex 仍停留在打开时的页，
+    // 高亮计算出的 aloudSpanStart 越界，表现为「部分段落始终不高亮」。
+    final chapter = state.curTextChapter;
+    final raw = chapter?.getPageIndexByCharIndex(chapterPos) ?? 0;
+    state = state.copyWith(
+      durChapterPos: chapterPos,
+      durPageIndex: raw < 0 ? 0 : raw,
+    );
   }
 
   /// 页面变化处理（对应原项目 ReadBook.curPageChanged Line 473-487）
   @override
-  void _onPageChanged() {
+  void _onPageChanged({bool byReadAloud = false}) {
     // 原项目功能：
     // 1. callBack?.pageChanged() - 通知 UI 更新
     // 2. upReadTime() - 更新阅读时间
@@ -617,6 +629,28 @@ class ReadBookNotifier extends _$ReadBookNotifier with _ReadBookPreDownloadMixin
 
     // 2. 预下载下一章（对应原项目 Line 486: preDownload()）
     _preDownload();
+
+    // 3. 翻页后的朗读处理（对应原项目 Line 476-484）
+    //
+    // 原项目:
+    //   val scrollPageAnim = pageAnim() == 3
+    //   if (scrollPageAnim && pageChanged) ReadAloud.pause(appCtx)
+    //   else readAloud(!BaseReadAloudService.pause)
+    // 即手动翻页后，朗读要按新位置重新开始；滚动动画模式下则改为暂停。
+    //
+    // 必须排除朗读自己触发的翻页：朗读推进时会调 moveToNextPage ->
+    // 本方法，若不加区分就会变成「翻页 -> 重新朗读 -> 翻页」的死循环。
+    if (!byReadAloud) {
+      final aloud = ref.read(readAloudProvider);
+      if (aloud.isSpeaking) {
+        if (ReadBookConfig.instance.pageAnim == 3) {
+          // 滚动动画模式（原项目 scrollPageAnim）
+          unawaited(ref.read(readAloudProvider.notifier).pause());
+        } else {
+          unawaited(readAloud());
+        }
+      }
+    }
   }
 
   /// 更新阅读时间（对应原项目 ReadBook.upReadTime Line 285-295）

@@ -16,11 +16,19 @@ class DraggableSheet extends StatefulWidget {
   /// null = 自适应内容高度（WRAP_CONTENT）
   final double? initialHeight;
 
+  /// 拖动时的最小高度
+  ///
+  /// 默认取屏幕 15%，但内容较多的弹窗（如自动翻页速度页，含速度行 + 滑块 +
+  /// 50px 按钮行约 170px）被拖到该高度时，Expanded 会把内容压爆并报 overflow。
+  /// 这类弹窗应自行指定一个不小于内容所需高度的下限。
+  final double? minHeight;
+
   const DraggableSheet({
     super.key,
     required this.child,
     this.handleColor,
     this.initialHeight,
+    this.minHeight,
   });
 
   @override
@@ -52,7 +60,7 @@ class _DraggableSheetState extends State<DraggableSheet> {
 
   void _onVerticalDragUpdate(DragUpdateDetails details) {
     final screenH = MediaQuery.of(context).size.height;
-    final minH = screenH * 0.15;
+    final minH = widget.minHeight ?? screenH * 0.15;
     final maxH = screenH * 0.85;
 
     // 向上拖（delta.dy < 0）增加高度，向下拖减少高度

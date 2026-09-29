@@ -402,8 +402,15 @@ abstract class BaseReadAloudController {
     try {
       this.pageIndex = pageIndex;
       textChapter = _getCurTextChapter();
-      if (textChapter == null) return;
-      if (!textChapter!.isCompleted) return;
+      // TODO(诊断-朗读高亮): 定位后移除
+      if (textChapter == null) {
+        AppLog().putDebug('[TTS诊断] newReadAloud: textChapter 为 null，提前返回');
+        return;
+      }
+      if (!textChapter!.isCompleted) {
+        AppLog().putDebug('[TTS诊断] newReadAloud: 章节未加载完成');
+        return;
+      }
 
       readAloudNumber = textChapter!.getReadLength(pageIndex) + startPos;
       readAloudByPage = _getReadAloudByPage();
@@ -462,6 +469,8 @@ abstract class BaseReadAloudController {
   ///
   /// [progress] 当前朗读字符位置
   void upTtsProgress(int progress) {
+    // TODO(诊断-朗读高亮): 定位后移除
+    AppLog().putDebug('[TTS诊断] 服务上报进度=$progress');
     postEvent(EventBus.ttsProgress, progress);
   }
 
@@ -668,12 +677,47 @@ abstract class BaseReadAloudController {
 
   /// 获取当前 TextChapter
   TextChapter? _getCurTextChapter() {
-    if (readBookNotifier == null) return null;
-    try {
-      return readBookNotifier.state.curTextChapter as TextChapter?;
-    } catch (_) {
+    // TODO(诊断-朗读高亮): 定位后移除
+    if (readBookNotifier == null) {
+      AppLog().putDebug('[TTS诊断] _getCurTextChapter: readBookNotifier 为 null');
       return null;
     }
+    try {
+      final chapter = readBookNotifier.state.curTextChapter as TextChapter?;
+      AppLog().putDebug('[TTS诊断] _getCurTextChapter: curTextChapter=${chapter != null}');
+      return chapter;
+    } catch (e) {
+      // readBookNotifier 是 dynamic，取错属性只会在运行时抛异常，
+      // 原先被静默吞掉，表现为「取不到章节」而无任何提示。
+      AppLog().putDebug('[TTS诊断] _getCurTextChapter 异常: $e');
+      return null;
+    }
+  }
+
+  /// 获取当前页码（对应原项目 ReadBook.durPageIndex）
+  int _getCurPageIndex() {
+    if (readBookNotifier == null) return 0;
+    try {
+      return readBookNotifier.state.durPageIndex as int? ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// 初始化本章朗读所需的章节上下文
+  ///
+  /// 两条启动路径都要调用：
+  /// - HTTP TTS -> [newReadAloud]
+  /// - 系统 TTS -> TtsReadAloudService.playWithContent
+  ///
+  /// 契约：`textChapter` 只在这里赋值，而 `_onTtsStart` 依赖它计算并上报
+  /// 朗读进度；缺失时 upTtsProgress 永不调用，阅读页就收不到进度事件。
+  /// 因这些字段是私有，子类跨 library 访问不到，故由基类统一提供本方法。
+  void initChapterContext({int? pageIndex, int startPos = 0}) {
+    this.pageIndex = pageIndex ?? _getCurPageIndex();
+    textChapter = _getCurTextChapter();
+    readAloudByPage = _getReadAloudByPage();
+    readAloudNumber = (textChapter?.getReadLength(this.pageIndex) ?? 0) + startPos;
   }
 
   /// 获取是否按页朗读
@@ -693,7 +737,8 @@ abstract class BaseReadAloudController {
   void moveToNextPage() {
     if (readBookNotifier == null) return;
     try {
-      readBookNotifier.moveToNextPage();
+      // 标注由朗读触发：避免走「翻页后重新朗读」分支造成死循环
+      readBookNotifier.moveToNextPage(byReadAloud: true);
     } catch (_) {}
   }
 

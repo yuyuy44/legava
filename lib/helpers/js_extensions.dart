@@ -13,7 +13,8 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
-import 'package:charset/charset.dart'; // GBK等编码支持
+import 'package:charset/charset.dart';
+import 'package:legava/utils/app_charset.dart';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:intl/intl.dart';
@@ -938,7 +939,7 @@ mixin JsExtensions {
   /// 与 [bytesToStr] 不对称（那个已经改成 [Charset.getByName]），
   /// 于是书源 `strToBytes(s, 'shift_jis')` 会按 UTF-8 编码出错误字节。
   Uint8List strToBytes(String str, [String charsetName = 'UTF-8']) {
-    final encoding = Charset.getByName(charsetName, utf8) ?? utf8;
+    final encoding = AppCharset.getByName(charsetName, utf8) ?? utf8;
     return Uint8List.fromList(encoding.encode(str));
   }
 
@@ -2411,7 +2412,7 @@ mixin JsExtensions {
   /// 与 `http_utils._getEncoding` 保持同一套解析。
   /// 已知限制：`big5` 该包没有实现，仍会降级到 UTF-8。
   String _decodeBytes(Uint8List bytes, String charsetName) {
-    final encoding = Charset.getByName(charsetName, utf8) ?? utf8;
+    final encoding = AppCharset.getByName(charsetName, utf8) ?? utf8;
     try {
       return encoding.decode(bytes);
     } catch (_) {

@@ -666,10 +666,9 @@ class BookInfoViewModel extends _$BookInfoViewModel {
       if (ref.read(readBookProvider).book?.bookUrl == book.bookUrl) {
         ref.read(readBookProvider.notifier).clearTextChapter();
       }
-      // 必须用 readMangaProvider（漫画页实际使用的实例），
-      // 不能用 readMangaViewModelProvider —— 后者是与漫画页并行的另一份状态，
-      // 其 initData 从未被调用（漫画页走自己的 _initData -> openBookFromUrl），
-      // 于是这里的 book 恒为 null，判断永远不成立、clearMangaChapter 从不执行。
+      // 必须用 readMangaProvider：漫画页走自己的 _initData -> openBookFromUrl，
+      // 只有这个实例上的 book 才是有效值（原先读的是另一份并行状态的 VM，
+      // 其 book 恒为 null，判断永远不成立、clearMangaChapter 从不执行）。
       if (ref.read(readMangaProvider).book?.bookUrl == book.bookUrl) {
         ref.read(readMangaProvider.notifier).clearMangaChapter();
       }

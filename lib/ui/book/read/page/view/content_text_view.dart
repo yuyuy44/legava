@@ -45,6 +45,14 @@ class _ContentTextViewState extends State<ContentTextView> {
   int pageOffset = 0;
   int _repaintCounter = 0; // 重绘计数器，用于触发 CustomPainter 重绘
 
+  /// 逐视图的文本选择开关（默认开启）
+  ///
+  /// 文本选择可用性原本只由 AppConfig.textSelectAble 决定（见 [longPress]），
+  /// 没有逐视图开关，而自动翻页需要在翻页期间临时禁用选择。
+  /// 此前 PageViewState.updateSelectAble 转发到一个并不存在的
+  /// `updateSelectAble` 方法，导致自动翻页启停即抛 NoSuchMethodError。
+  bool selectAbleOverride = true;
+
   // 选择相关（对应原项目 Line 36-37）
   final TextPos selectStart = TextPos(
     relativePagePos: 0,
@@ -323,7 +331,7 @@ class _ContentTextViewState extends State<ContentTextView> {
         widget.callBack.onImageLongPress(x, y, column.imageUrl);
       } else if (column is TextColumn) {
         // 文本列长按：设置选中状态并调用回调（对应原项目 Line 219-223）
-        if (!AppConfig.instance.textSelectAble) return;
+        if (!AppConfig.instance.textSelectAble || !selectAbleOverride) return;
         column.selected = true;
         if (onSelect != null) {
           onSelect(textPos);

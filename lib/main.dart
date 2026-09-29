@@ -31,6 +31,7 @@ import 'models/shared_js_scope.dart'; // 共享 JS 作用域
 import 'receivers/media_button_receiver.dart'; // 媒体按钮监听器
 import 'services/audio_service_handler.dart'; // 音频服务处理器（物理媒体按钮支持）
 import 'services/http_read_aloud_service.dart'; // HTTP朗读服务
+import 'services/tts_read_aloud_service.dart'; // 系统TTS朗读服务
 import 'services/web_service.dart'; // WebService, WebServiceConfig
 import 'view_models/read_aloud.dart'; // 朗读服务
 import 'view_models/audio_play.dart'; // 音频播放
@@ -313,8 +314,16 @@ void _initMediaButtonCallbacks() {
   final readBookNotifier = container.read(readBookProvider.notifier);
   LegavaAudioHandler.setReadBookNotifier(readBookNotifier);
 
-  // 设置 ReadBookNotifier 引用到 HttpReadAloudService（用于预下载和加载下一章）
+  // 设置 ReadBookNotifier 引用到两个朗读服务（用于预下载、加载下一章、
+  // 以及通过 _getCurTextChapter 取当前章节来上报朗读进度）
+  //
+  // 两者都是单例（factory XxxReadAloudService() => _instance）。
+  // 此前只注入了 HTTP 服务，系统 TTS 服务的 readBookNotifier 恒为 null：
+  // _getCurTextChapter() 直接返回 null -> newReadAloud 提前 return
+  // -> upTtsProgress 从不调用 -> 阅读页收不到进度事件，
+  // 于是「朗读高亮」与「朗读进度」都不生效。
   httpReadAloudService.readBookNotifier = readBookNotifier;
+  TtsReadAloudService().readBookNotifier = readBookNotifier;
 
   // 设置 ReadBookNotifier 全局实例（用于在其他模块中调用）
   ReadBookNotifier.setInstance(readBookNotifier);

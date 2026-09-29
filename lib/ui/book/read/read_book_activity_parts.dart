@@ -2179,6 +2179,8 @@ void _registerEventListenersImpl({
     });
     // 监听 TTS 进度事件 - 对应原项目 ReadBookActivity.observeLiveBusSticky TTS_PROGRESS Line 1668-1681
     state._cancelTtsProgressListener = observeEvent(EventBus.ttsProgress, (data) {
+      // TODO(诊断-朗读高亮): 确认事件是否到达，定位后移除
+      state._diag('收到事件=$data (${data.runtimeType})');
       if (data is int) {
         state._handleTtsProgress(data);
       }

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wakelock_plus/wakelock_plus.dart'; // 保持屏幕常亮
-import 'read_view_model.dart';
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legava/constants/event_bus.dart'; // EventBus, postEvent
@@ -188,12 +187,6 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
       ));
     }
   }
-
-  /// 获取阅读状态
-  ReadState get readState => ref.read(readViewModelProvider);
-
-  /// 获取阅读 Notifier
-  ReadViewModel get readNotifier => ref.read(readViewModelProvider.notifier);
 
   @override
   void initState() {

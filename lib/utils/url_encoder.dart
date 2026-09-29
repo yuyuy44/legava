@@ -26,7 +26,7 @@ library;
 
 import 'dart:convert';
 
-import 'package:charset/charset.dart';
+import 'package:legava/utils/app_charset.dart';
 
 /// URL 编码
 class UrlEncoder {
@@ -92,10 +92,10 @@ class UrlEncoder {
   /// 不编码的字符：A-Za-z0-9 与 `-_.*`；空格 -> '+'；
   /// 其余字符按 [charset] 编码后写成大写 `%XX`。
   ///
-  /// [charset] 走 `Charset.getByName`（与原项目 `Charset.forName` 对齐），
+  /// [charset] 走 [AppCharset.getByName]（与原项目 `Charset.forName` 对齐），
   /// 无法识别的编码名回退 UTF-8。
   static String javaUrlEncode(String str, [String charset = 'UTF-8']) {
-    final encoding = Charset.getByName(charset, utf8) ?? utf8;
+    final encoding = AppCharset.getByName(charset, utf8) ?? utf8;
     final out = StringBuffer();
     final pending = StringBuffer();
     for (final unit in str.codeUnits) {
@@ -119,7 +119,7 @@ class UrlEncoder {
   /// 与 `Uri.decodeComponent` 的差别：`+` 解码为空格。
   /// 连续的 `%XX` 作为一段按 [charset] 解码（与原实现一致）。
   static String javaUrlDecode(String str, [String charset = 'UTF-8']) {
-    final encoding = Charset.getByName(charset, utf8) ?? utf8;
+    final encoding = AppCharset.getByName(charset, utf8) ?? utf8;
     final out = StringBuffer();
     final bytes = <int>[];
     var i = 0;
@@ -159,7 +159,7 @@ class UrlEncoder {
   /// 并上 `!$%&()*+,/:;=?@[\]^`{|}`；其余字符按 [charset] 编码成大写 `%XX`
   /// （空格不在安全集内 -> `%20`，因为 `encodeSpaceAsPlus` 默认 false）。
   static String queryEncode(String str, [String charset = 'UTF-8']) {
-    final encoding = Charset.getByName(charset, utf8) ?? utf8;
+    final encoding = AppCharset.getByName(charset, utf8) ?? utf8;
     final out = StringBuffer();
     final pending = StringBuffer();
     for (final unit in str.codeUnits) {

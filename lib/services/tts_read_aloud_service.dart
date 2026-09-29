@@ -414,10 +414,18 @@ class TtsReadAloudService extends BaseReadAloudController {
     int startIndex = 0,
     int startPos = 0,
   }) async {
+    // 必须初始化 textChapter / pageIndex / readAloudNumber。
+    //
+    // 系统 TTS 走本方法，而 HTTP TTS 走 newReadAloud —— 原先只有后者做了
+    // 这些初始化。缺失 textChapter 时 _onTtsStart 的
+    // `if (textChapter != null ...)` 恒为假，upTtsProgress 永不调用，
+    // 阅读页收不到进度事件，于是「朗读高亮」与「朗读进度」都不生效
+    //（表现为日志里 `朗读页数 null`）。
+    initChapterContext(startPos: startPos);
+
     this.contentList = contentList;
     nowSpeak = startIndex;
     paragraphStartPos = startPos;
-    readAloudNumber = 0;
 
     await play();
   }

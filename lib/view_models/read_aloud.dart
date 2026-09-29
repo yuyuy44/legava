@@ -153,13 +153,20 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
       if (data is Map<String, dynamic>) {
         final play = data['play'] as bool? ?? true;
         final chapterIndex = data['chapterIndex'] as int? ?? 0;
+        // 页码（原项目 ReadAloud.play 的 pageIndex），HTTP TTS 用它定位起始页；
+        // 老版本事件可能不带该字段，回退到 0。
+        final pageIndex = data['pageIndex'] as int? ?? 0;
         final paragraphIndex = data['paragraphIndex'] as int? ?? 0;
+        // 段落内偏移：段落被分页切断时，避免朗读退回上一页的段落开头
+        final startPos = data['startPos'] as int? ?? 0;
         final textContent = data['textContent'] as String?;
 
         if (play) {
           unawaited(start(
             chapterIndex: chapterIndex,
+            pageIndex: pageIndex,
             paragraphIndex: paragraphIndex,
+            startPos: startPos,
             textContent: textContent,
           ));
         } else {
@@ -237,7 +244,9 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
   /// 根据 ttsEngine 自动选择 TTS/HTTP 朗读引擎
   Future<void> start({
     int chapterIndex = 0,
+    int pageIndex = 0,
     int paragraphIndex = 0,
+    int startPos = 0,
     String? textContent,
   }) async {
     try {
@@ -298,14 +307,16 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
         await ttsService.playWithContent(
           contentList: paragraphs,
           startIndex: paragraphIndex.clamp(0, paragraphs.length - 1),
-          startPos: 0,
+          startPos: startPos,
         );
       } else {
         // HTTP TTS 使用 BaseReadAloudController 的 newReadAloud
+        // pageIndex 是**页码**（原项目 ReadBook.durPageIndex），
+        // 此前误传 chapterIndex（章节号），会导致起始页定位错误。
         await controller.newReadAloud(
           playFlag: true,
-          pageIndex: chapterIndex,
-          startPos: 0,
+          pageIndex: pageIndex,
+          startPos: startPos,
         );
       }
 

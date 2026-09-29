@@ -76,6 +76,9 @@ class _AutoReadDialogState extends ConsumerState<AutoReadDialog> {
               handleColor: textColor,
               // 对齐铁律：所有设置弹窗高度为屏幕一半
               initialHeight: MediaQuery.of(context).size.height / 2,
+              // 下限需容纳「速度行 + 滑块 + 50px 按钮行」（约 170px），
+              // 否则向下拖到底时内容被压爆，报 overflow。
+              minHeight: 200,
               child: Padding(
                 // 对应原项目 dialog_auto_read.xml: paddingLeft/Right=16dp, paddingTop/Bottom=6dp
                 padding:

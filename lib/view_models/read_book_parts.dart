@@ -1416,7 +1416,8 @@ mixin _ReadBookBookDataMixin on _$ReadBookNotifier,
 mixin _ReadBookChapterNavMixin on _$ReadBookNotifier,
     _ReadBookChapterLoadMixin {
   // ---- 由 ReadBookNotifier 提供 ----
-  void _onPageChanged();
+  /// [byReadAloud] 本次翻页是否由朗读推进触发
+  void _onPageChanged({bool byReadAloud});
 
   // 下面两个在 _ReadBookChapterLoadMixin 里也声明了，需标 @override
   @override
@@ -1518,7 +1519,7 @@ mixin _ReadBookChapterNavMixin on _$ReadBookNotifier,
   /// 对齐原项目: 通过 curTextChapter.getNextPageLength(durChapterPos) 计算下一页
   /// 字符位置并更新 durChapterPos, 同时同步 durPageIndex 并 saveRead(true)。
   /// 若只更新 durPageIndex 不更新 durChapterPos, 重新打开书籍会回到章节首页。
-  bool moveToNextPage() {
+  bool moveToNextPage({bool byReadAloud = false}) {
     final textChapter = state.curTextChapter;
     if (textChapter == null) return false;
     final nextPagePos = textChapter.getNextPageLength(state.durChapterPos);
@@ -1531,7 +1532,7 @@ mixin _ReadBookChapterNavMixin on _$ReadBookNotifier,
       durPageIndex: state.durPageIndex + 1,
     );
     unawaited(saveProgress(pageChanged: true));
-    _onPageChanged();
+    _onPageChanged(byReadAloud: byReadAloud);
     return true;
   }
 
@@ -1541,7 +1542,7 @@ mixin _ReadBookChapterNavMixin on _$ReadBookNotifier,
   ///
   /// 对齐原项目: 通过 curTextChapter.getPrevPageLength(durChapterPos) 计算上一页
   /// 字符位置并更新 durChapterPos, 同时同步 durPageIndex 并 saveRead(true)。
-  bool moveToPrevPage() {
+  bool moveToPrevPage({bool byReadAloud = false}) {
     final textChapter = state.curTextChapter;
     if (textChapter == null) return false;
     final prevPagePos = textChapter.getPrevPageLength(state.durChapterPos);
@@ -1554,7 +1555,7 @@ mixin _ReadBookChapterNavMixin on _$ReadBookNotifier,
       durPageIndex: state.durPageIndex - 1,
     );
     unawaited(saveProgress(pageChanged: true));
-    _onPageChanged();
+    _onPageChanged(byReadAloud: byReadAloud);
     return true;
   }
 
@@ -1577,11 +1578,46 @@ mixin _ReadBookChapterNavMixin on _$ReadBookNotifier,
       return;
     }
 
+    // 起始位置必须由当前阅读进度推导，不能恒为 0。
+    // 原项目: ReadAloud.play(pageIndex = ReadBook.durPageIndex, startPos = 0)
+    // —— 传的是**页码**；legava 此前传的是 durChapterIndex（章节号），
+    // 语义错配，且 paragraphIndex 写死 0，于是每次朗读都从章节首段开始。
+    final chapter = state.curTextChapter;
+    final rawPageIndex =
+        chapter?.getPageIndexByCharIndex(state.durChapterPos) ?? 0;
+    final pageIndex = rawPageIndex < 0 ? 0 : rawPageIndex;
+
+    int paragraphIndex = 0;
+    int startPos = 0;
+    if (chapter != null) {
+      // getParagraphNum 返回 1 基的段落号（服务里 nowSpeak = num - 1）
+      final num = chapter.getParagraphNum(
+        state.durChapterPos,
+        AppConfig.instance.readAloudByPage,
+      );
+      if (num > 0) {
+        paragraphIndex = num - 1;
+        // 必须带上「段落内偏移」，不能只给段落号：
+        // 一个段落被分页切断时，段落首部位于**上一页底部**，而当前页首
+        // 是它的下半部分。只按段落号起读会导致朗读从上一页的段落开头开始，
+        // 与高亮所在的当前页错位。
+        final paragraphs =
+            chapter.getParagraphs(AppConfig.instance.readAloudByPage);
+        if (paragraphIndex < paragraphs.length) {
+          final offset =
+              state.durChapterPos - paragraphs[paragraphIndex].chapterPosition;
+          if (offset > 0) startPos = offset;
+        }
+      }
+    }
+
     try {
       final eventData = {
         'play': true,
         'chapterIndex': state.durChapterIndex,
-        'paragraphIndex': 0,
+        'pageIndex': pageIndex,
+        'paragraphIndex': paragraphIndex,
+        'startPos': startPos,
         'textContent': textContent,
       };
 

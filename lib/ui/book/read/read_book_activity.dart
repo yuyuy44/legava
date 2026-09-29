@@ -1084,24 +1084,64 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   // ========== 朗读高亮处理（对应原项目 ReadBookActivity.observeLiveBusSticky TTS_PROGRESS Line 1668-1681） ==========
 
+  /// 上一次施加高亮的页，用于翻页时清理上一页的残留高亮
+  int? _lastAloudPageIndex;
+
+  /// 诊断输出（同时进应用内日志与控制台）
+  /// TODO(诊断-朗读高亮): 定位后连同调用点一并移除
+  void _diag(String msg) {
+    final line = '[TTS诊断] $msg';
+    // 必须用 putDebug：与朗读服务既有日志一致，确保出现在同一个日志列表里
+    AppLog().putDebug(line);
+  }
+
   /// 处理 TTS 进度事件 - 更新朗读高亮
   void _handleTtsProgress(int chapterStart) {
     final aloud = ref.read(readAloudProvider);
+    // TODO(诊断-朗读高亮): 定位「高亮不出现 + 进度不保存」，确认后移除。
+    // 同时写 AppLog（应用内「日志」页可见）与控制台。
+    _diag('进度=$chapterStart isSpeaking=${aloud.isSpeaking}');
     if (!aloud.isSpeaking) return;
 
     final curTextChapter = _readState.curTextChapter;
+    _diag('curTextChapter=${curTextChapter != null}');
     if (curTextChapter == null) return;
 
     // 更新朗读位置 - 对应原项目 ReadBook.durChapterPos = chapterStart
     _readNotifier.updateDurChapterPos(chapterStart);
 
+    // 落库：updateDurChapterPos 只改内存状态，而朗读不经过翻页流程
+    //（翻页时才会有 moveToNextPage -> saveProgress），所以这里必须显式保存，
+    // 否则退出重进会回到朗读开始前的进度。
+    unawaited(_readNotifier.saveProgress());
+
+    // updateDurChapterPos 已按 chapterStart 重算 durPageIndex
     final pageIndex = _readState.durPageIndex;
+
+    // 翻到新页时清除上一页残留的高亮：upPageAloudSpan 只清理当前页，
+    // 不处理的话滚回上一页会看到旧段落仍被高亮。
+    if (_lastAloudPageIndex != null && _lastAloudPageIndex != pageIndex) {
+      curTextChapter.getPage(_lastAloudPageIndex!)?.removePageAloudSpan();
+    }
+    _lastAloudPageIndex = pageIndex;
+
     final aloudSpanStart =
         chapterStart - curTextChapter.getReadLength(pageIndex);
     final page = curTextChapter.getPage(pageIndex);
+    _diag('pageIndex=$pageIndex spanStart=$aloudSpanStart page=${page != null}');
     if (page != null) {
       page.upPageAloudSpan(aloudSpanStart);
-      setState(() {});
+      // 必须走 ReadView.upContent 重新下发当前页并让视图重绘。
+      //
+      // 原先只 setState：正文由 ReadView（独立 StatefulWidget）渲染，
+      // 它自己的 build 不受本处 setState 驱动，于是页面对象上的高亮标记
+      // 改了却没重画 —— 表现为旧段落高亮不清除、且高亮明显落后于朗读。
+      // resetPageOffset=false 对应原项目 observeEventSticky 的 upContent
+      // 语义（保持当前页偏移，不跳回页首）。
+      final readViewState = _readViewKey.currentState;
+      if (readViewState != null) {
+        (readViewState as dynamic).upContent(resetPageOffset: false);
+      }
     }
   }
 
