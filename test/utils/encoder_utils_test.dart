@@ -103,6 +103,50 @@ void main() {
       expect(escaped, equals(''));
     });
 
+    // 期望值全部来自 JDK 25 实测（直译 EncoderUtils.kt:11），28 组与 Dart 全一致。
+    //
+    // 关键是**按 UTF-16 码元遍历**：非 BMP 字符（emoji、CJK 扩展 B）要拆成
+    // 代理对分别转义，用 `runes` 会算成一个码位（`%u1f600`）而与原项目/JS 不一致。
+    group('Escape encoding - JDK 基准值', () {
+      test('字母数字原样，控制字符补 %0', () {
+        expect(EncoderUtils.escape('abcXYZ123'), 'abcXYZ123');
+        expect(EncoderUtils.escape('a\u0000b'), 'a%00b');
+        expect(EncoderUtils.escape('\u000f'), '%0f');
+        expect(EncoderUtils.escape('\u0010'), '%10');
+        expect(EncoderUtils.escape('a\tb'), 'a%09b');
+        expect(EncoderUtils.escape('\n'), '%0a');
+      });
+
+      test('Latin-1 段用 % 前缀且十六进制小写', () {
+        expect(EncoderUtils.escape(' '), '%20');
+        expect(EncoderUtils.escape('\u00e9'), '%e9'); // é
+        expect(EncoderUtils.escape('\u00ff'), '%ff');
+        expect(EncoderUtils.escape('~!@#\$%^&*()'), '%7e%21%40%23%24%25%5e%26%2a%28%29');
+      });
+
+      test('>= 256 用 %u 前缀，不补零', () {
+        expect(EncoderUtils.escape('\u0100'), '%u100'); // Ā
+        expect(EncoderUtils.escape('中'), '%u4e2d');
+        expect(EncoderUtils.escape('中文abc'), '%u4e2d%u6587abc');
+        expect(EncoderUtils.escape('，。！？'), '%uff0c%u3002%uff01%uff1f');
+        expect(EncoderUtils.escape('\u3000'), '%u3000');
+      });
+
+      test('非 BMP 字符按代理对分别转义（原项目 / JS escape 语义）', () {
+        expect(EncoderUtils.escape('\u{1F600}'), '%ud83d%ude00'); // 😀
+        expect(EncoderUtils.escape('a\u{1F600}b'), 'a%ud83d%ude00b');
+        expect(
+          EncoderUtils.escape('\u{1F600}\u{1F601}'),
+          '%ud83d%ude00%ud83d%ude01',
+        );
+        expect(EncoderUtils.escape('\u{20B9F}'), '%ud842%udf9f'); // 𠮟
+      });
+
+      test('组合字符逐个转义', () {
+        expect(EncoderUtils.escape('\u00e9\u0301'), '%e9%u301');
+      });
+    });
+
     test('Invalid Base64 returns empty string', () {
       const invalid = '!!!invalid!!!';
       

@@ -93,7 +93,7 @@ void main() {
       const sort = 's';
 
       // 修复前的错误写法：order 本身不变
-      final order = 1000;
+      const order = 1000;
       final articles = List.generate(4, (i) => _article(origin, sort, 'l$i'));
       for (var i = 0; i < articles.length; i++) {
         articles[i].order = order - i;

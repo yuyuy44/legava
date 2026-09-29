@@ -24,31 +24,44 @@ class Base64Flags {
 
 /// 编码工具
 class EncoderUtils {
-  /// JavaScript escape编码
-  /// 
-  /// 将字符串转换为%XX或%uXXXX格式
-  /// 
+  /// JavaScript escape编码（对应原项目 `EncoderUtils.kt:11`）
+  ///
+  /// 将字符串转换为 %XX 或 %uXXXX 格式。
+  ///
+  /// **必须按 UTF-16 code unit 遍历，不能用 `runes`**：原项目是
+  /// `for (char in src)`（Kotlin 的 `String` 迭代器给的是 `Char`，
+  /// 即 UTF-16 码元），JS 的 `escape()` 同样按码元处理。改用 `runes`
+  /// 会把非 BMP 字符（emoji、CJK 扩展 B 等）算成一个码位：
+  ///
+  /// | 输入 | 原项目 / JS `escape` | 改前（`runes`） |
+  /// |---|---|---|
+  /// | 😀 | `%ud83d%ude00` | `%u1f600` |
+  /// | 𠮟（U+20B9F） | `%ud842%udf9f` | `%u20b9f` |
+  ///
+  /// 其余规则：`[0-9A-Za-z]` 原样输出；码元 < 16 用 `%0` 前缀
+  /// （如 `\t` -> `%09`）、< 256 用 `%`、>= 256 用 `%u`；十六进制小写、不补零。
+  ///
   /// [src] 源字符串
-  /// 
+  ///
   /// 返回: escape编码后的字符串
   static String escape(String src) {
     final tmp = StringBuffer();
-    
-    for (final char in src.runes) {
+
+    for (final char in src.codeUnits) {
       // 字母和数字不编码
-      if ((char >= 48 && char <= 57) ||  // 0-9
-          (char >= 65 && char <= 90) ||  // A-Z
+      if ((char >= 48 && char <= 57) || // 0-9
+          (char >= 65 && char <= 90) || // A-Z
           (char >= 97 && char <= 122)) { // a-z
         tmp.writeCharCode(char);
         continue;
       }
-      
+
       final prefix = char < 16 ? '%0' : (char < 256 ? '%' : '%u');
-      
+
       tmp.write(prefix);
       tmp.write(char.toRadixString(16));
     }
-    
+
     return tmp.toString();
   }
   
