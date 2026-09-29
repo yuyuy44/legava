@@ -1661,18 +1661,21 @@ mixin JsExtensions {
       return text;
     }
 
-    // 对应原项目: contentArray.forEachIndexed
-    // 使用 runes 迭代器正确处理多字节 Unicode 字符
+    // 对应原项目 `JsExtensions.kt:874` 的 `text.toStringArray()`
+    // ——按**码位**切分（原项目注释：这里不能用 toCharArray，因为有些文字占多个字节）。
     final contentArray = <String>[];
-    final intArray = Int32List(1);
+    // 原项目是 `s.codePointAt(0)`：元素本身就是一个码位，所以直接记下来即可。
+    // 改前写成 `s.codeUnitAt(0)`，非 BMP 字符（emoji、CJK 扩展 B）会拿到
+    // 高位代理（0xD842 之类的值）而不是完整码位，查字形必然查错。
+    final codePoints = <int>[];
 
     for (final rune in text.runes) {
       contentArray.add(String.fromCharCode(rune));
+      codePoints.add(rune);
     }
 
     for (var index = 0; index < contentArray.length; index++) {
-      final s = contentArray[index];
-      final oldCode = s.codeUnitAt(0);
+      final oldCode = codePoints[index];
 
       // 忽略正常的空白字符（对应原项目 isBlankUnicode 判断）
       if (errorQueryTTF.isBlankUnicode(oldCode)) {
@@ -1694,8 +1697,10 @@ mixin JsExtensions {
       if (glyf != null) {
         final code = correctQueryTTF.getUnicodeByGlyf(glyf);
         if (code != 0) {
-          intArray[0] = code;
-          contentArray[index] = String.fromCharCodes(intArray);
+          // 对应原项目 `String(intArray, 0, 1)`：int 是**码位**而非码元，
+          // 所以这里用单数 `fromCharCode`（实测 `fromCharCodes([0x20B9F])`
+          // 结果相同，但语义上单码位写法才对得上）。
+          contentArray[index] = String.fromCharCode(code);
         }
       }
     }
