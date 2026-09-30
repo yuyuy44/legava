@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:http/http.dart' as http;
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/utils/java_url.dart';
+import 'package:legava/utils/public_suffix_database.dart';
 import 'package:legava/utils/string_extensions.dart';
 
 /// 网络工具类 - 对应原 Android 项目的 NetworkUtils.kt
@@ -192,83 +193,6 @@ class NetworkUtils {
     return Platform.localHostname;
   }
 
-  /// 常见多级公共后缀（对齐 Public Suffix List 常用项）
-  ///
-  /// 原项目使用 okhttp3 的 PublicSuffixDatabase.get().getEffectiveTldPlusOne(host)
-  /// 处理域名，覆盖完整的 Public Suffix List。Flutter 中无对应 pub.dev 依赖，
-  /// 此处扩展常见后缀列表以覆盖原项目支持的主要后缀。
-  // 平台限制：缺少第三方依赖(pub.dev 中无 Public Suffix List 完整实现),使用硬编码后缀列表替代,
-  // 无法覆盖完整 PSL,部分域名可能解析不正确。
-  static const List<String> _multiPartPublicSuffixes = [
-    // 中国大陆
-    'com.cn', 'net.cn', 'org.cn', 'gov.cn', 'edu.cn', 'ac.cn', 'mil.cn',
-    // 中国香港
-    'com.hk', 'net.hk', 'org.hk', 'gov.hk', 'edu.hk', 'idv.hk',
-    // 中国台湾
-    'com.tw', 'net.tw', 'org.tw', 'gov.tw', 'edu.tw', 'idv.tw', 'mil.tw',
-    'game.tw', 'ebiz.tw', 'club.tw',
-    // 日本
-    'co.jp', 'ne.jp', 'or.jp', 'go.jp', 'ac.jp', 'ed.jp', 'lg.jp', 'gr.jp',
-    // 英国
-    'co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'me.uk', 'ltd.uk', 'plc.uk',
-    'net.uk', 'sch.uk', 'nhs.uk', 'police.uk', 'mod.uk',
-    // 澳大利亚
-    'com.au', 'net.au', 'org.au', 'gov.au', 'edu.au', 'asn.au', 'id.au',
-    // 新西兰
-    'co.nz', 'net.nz', 'org.nz', 'govt.nz', 'ac.nz', 'geek.nz', 'school.nz',
-    // 韩国
-    'co.kr', 'ne.kr', 'or.kr', 'go.kr', 're.kr', 'pe.kr', 'mil.kr', 'ac.kr',
-    'hs.kr', 'ms.kr', 'es.kr', 'kg.kr',
-    // 巴西
-    'com.br', 'net.br', 'org.br', 'gov.br', 'edu.br', 'mil.br', 'art.br',
-    'eco.br', 'ind.br', 'inf.br', 'rec.br', 'srv.br', 'tv.br', 'adm.br',
-    'adv.br', 'arq.br', 'ato.br', 'bio.br', 'blog.br', 'bmd.br', 'cim.br',
-    'cng.br', 'cnt.br', 'ecn.br', 'eng.br', 'eti.br', 'fnd.br', 'fot.br',
-    'fst.br', 'g12.br', 'jor.br', 'lel.br', 'med.br', 'mus.br', 'nom.br',
-    'ntr.br', 'odo.br', 'ppg.br', 'pro.br', 'psc.br', 'qsl.br', 'slg.br',
-    'taxi.br', 'teo.br', 'tmp.br', 'trd.br', 'vet.br', 'vlog.br', 'wtc.br',
-    'zlg.br',
-    // 墨西哥
-    'com.mx', 'net.mx', 'org.mx', 'gob.mx', 'edu.mx',
-    // 阿根廷
-    'com.ar', 'net.ar', 'org.ar', 'gov.ar', 'edu.ar', 'int.ar', 'mil.ar',
-    // 俄罗斯
-    'com.ru', 'net.ru', 'org.ru', 'gov.ru', 'edu.ru', 'mil.ru', 'ac.ru',
-    'pp.ru',
-    // 新加坡
-    'com.sg', 'net.sg', 'org.sg', 'gov.sg', 'edu.sg', 'per.sg',
-    // 马来西亚
-    'com.my', 'net.my', 'org.my', 'gov.my', 'edu.my', 'mil.my', 'name.my',
-    // 印度
-    'co.in', 'net.in', 'org.in', 'gov.in', 'gen.in', 'firm.in', 'ind.in',
-    'ac.in', 'res.in', 'edu.in', 'mil.in',
-    // 土耳其
-    'com.tr', 'net.tr', 'org.tr', 'gov.tr', 'edu.tr', 'biz.tr', 'info.tr',
-    'name.tr', 'web.tr', 'dr.tr', 'av.tr', 'bel.tr', 'pol.tr', 'k12.tr',
-    'bbs.tr',
-    // 南非
-    'co.za', 'net.za', 'org.za', 'gov.za', 'ac.za', 'edu.za', 'alt.za',
-    'nom.za', 'web.za', 'school.za', 'mil.za',
-    // 印度尼西亚
-    'co.id', 'net.id', 'or.id', 'go.id', 'ac.id', 'sch.id', 'mil.id',
-    'web.id', 'biz.id', 'my.id',
-    // 泰国
-    'co.th', 'net.th', 'org.th', 'go.th', 'ac.th', 'in.th', 'mi.th',
-    // 菲律宾
-    'com.ph', 'net.ph', 'org.ph', 'gov.ph', 'edu.ph', 'mil.ph',
-    // 越南
-    'com.vn', 'net.vn', 'org.vn', 'gov.vn', 'edu.vn', 'ac.vn', 'biz.vn',
-    'info.vn', 'name.vn', 'pro.vn', 'health.vn',
-    // 以色列
-    'co.il', 'net.il', 'org.il', 'ac.il', 'gov.il', 'muni.il',
-    // 肯尼亚
-    'co.ke', 'ne.ke', 'or.ke', 'go.ke', 'ac.ke',
-    // 坦桑尼亚
-    'co.tz', 'ne.tz', 'or.tz', 'go.tz', 'ac.tz',
-    // 乌干达
-    'co.ug', 'ne.ug', 'or.ug', 'go.ug', 'ac.ug',
-  ];
-
   /// 判断是否为 IPv4 地址（对应原项目 NetworkUtils.isIPv4Address）
   ///
   /// 原项目使用 hutool 的 Validator.isIpv4 进行校验，
@@ -453,25 +377,15 @@ class NetworkUtils {
   /// 1. 走 [JavaUrl] 而不是 `Uri.parse`：`URL.getHost()` 保留主机原始大小写，
   ///    `Uri.host` 会小写化。
   /// 2. okhttp 的 `PublicSuffixDatabase` 规则表是**小写**的，大写主机匹配不上，
-  ///    会落到「取最后两段」的默认分支；这里的大小写敏感匹配与之一致。
+  ///    会落到「取最后两段」的默认分支；[PublicSuffixDatabase] 的大小写敏感
+  ///    匹配与之一致（对拍里 `WWW.Example.COM` => `Example.COM`）。
   static String _effectiveTldPlusOne(String baseUrl) {
     final host = JavaUrl.parse(baseUrl).host ?? '';
+    // 对应原项目 NetworkUtils.kt:218: if (isIPAddress(host)) return host
     if (isIPAddress(host)) return host;
-
-    final parts = host.split('.');
-    if (parts.length <= 2) return host;
-
-    for (final suffix in _multiPartPublicSuffixes) {
-      if (host == suffix || host.endsWith('.$suffix')) {
-        final suffixPartCount = suffix.split('.').length;
-        if (parts.length > suffixPartCount) {
-          return parts.sublist(parts.length - suffixPartCount - 1).join('.');
-        }
-        return host;
-      }
-    }
-
-    return '${parts[parts.length - 2]}.${parts[parts.length - 1]}';
+    // 对应原项目 NetworkUtils.kt:220:
+    // PublicSuffixDatabase.get().getEffectiveTldPlusOne(host) ?: host
+    return PublicSuffixDatabase.getEffectiveTldPlusOne(host) ?? host;
   }
 
   /// 获取 URL 的 base URL（协议 + 域名 + 端口）
