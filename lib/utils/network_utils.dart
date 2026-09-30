@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:http/http.dart' as http;
 import 'package:legava/constants/app_log.dart';
+import 'package:legava/utils/hutool_validator.dart';
 import 'package:legava/utils/java_url.dart';
 import 'package:legava/utils/public_suffix_database.dart';
 import 'package:legava/utils/string_extensions.dart';
@@ -193,32 +194,34 @@ class NetworkUtils {
     return Platform.localHostname;
   }
 
-  /// 判断是否为 IPv4 地址（对应原项目 NetworkUtils.isIPv4Address）
+  /// 判断是否为 IPv4 地址（对应原项目 NetworkUtils.isIPv4Address Line 277-282）
   ///
-  /// 原项目使用 hutool 的 Validator.isIpv4 进行校验，
-  /// Flutter 中使用 InternetAddress.tryParse 等效替代。
+  /// 原项目是 `input[0] in '1'..'9' && input.count{'.'} == 3 && Validator.isIpv4(input)`，
+  /// 其中 `Validator.isIpv4` 是 hutool 的一条**正则**，不是 `InetAddress` 解析。
+  /// 37023 组对拍里 `InternetAddress.tryParse` 有 961 组与原项目不一致
+  /// （带前导零的段如 `1.019.255.062` 原项目算合法、tryParse 拒绝），
+  /// 所以这里走 [HutoolValidator] 的正则移植。
   static bool isIPv4Address(String? input) {
     if (input == null || input.isEmpty) return false;
-    // 对齐原项目：首字符必须在 '1'..'9' 之间（拒绝前导零和 0.0.0.0）
+    // 对齐原项目：首字符必须在 '1'..'9' 之间（拒绝首段前导零和 0.x.x.x）
     final firstCode = input.codeUnitAt(0);
     if (firstCode < '1'.codeUnitAt(0) || firstCode > '9'.codeUnitAt(0)) {
       return false;
     }
     // 对齐原项目：必须恰好包含 3 个 '.'
     if ('.'.allMatches(input).length != 3) return false;
-    // 等效替代 hutool Validator.isIpv4
-    final addr = InternetAddress.tryParse(input);
-    return addr != null && addr.type == InternetAddressType.IPv4;
+    return HutoolValidator.isIpv4(input);
   }
 
-  /// 判断是否为 IPv6 地址（对应原项目 NetworkUtils.isIPv6Address）
+  /// 判断是否为 IPv6 地址（对应原项目 NetworkUtils.isIPv6Address Line 287-289）
   ///
-  /// 原项目使用 hutool 的 Validator.isIpv6 进行校验，
-  /// Flutter 中使用 InternetAddress.tryParse 等效替代。
+  /// 原项目是 `input.contains(":") && Validator.isIpv6(input)`。
+  /// 同样走 [HutoolValidator] 的正则移植——hutool 的 IPv6 正则只认
+  /// `fe80:...%<scope>` 这一种带作用域 ID 的写法，其余 `%eth0` 一律不算，
+  /// 而 `InternetAddress.tryParse` 全都接受。
   static bool isIPv6Address(String? input) {
     if (input == null || !input.contains(':')) return false;
-    final addr = InternetAddress.tryParse(input);
-    return addr != null && addr.type == InternetAddressType.IPv6;
+    return HutoolValidator.isIpv6(input);
   }
 
   /// 判断是否为 IP 地址（对应原项目 NetworkUtils.isIPAddress）
