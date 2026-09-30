@@ -165,6 +165,9 @@ class _FakeReadView implements ReadViewStateInterface {
   final int pageIndex;
 
   @override
+  bool isScroll = false;
+
+  @override
   double startX = 100.0;
 
   @override
@@ -281,6 +284,47 @@ class _FakeReadView implements ReadViewStateInterface {
 
   @override
   int get pageBattery => 100;
+
+  @override
+  void cancelSelect() {
+    // TODO: implement cancelSelect
+  }
+
+  @override
+  String getSelectText() {
+    // TODO: implement getSelectText
+    throw UnimplementedError();
+  }
+
+  @override
+  void invalidateTextPage() {
+    // TODO: implement invalidateTextPage
+  }
+
+  @override
+  void keyTurnPage(PageDirection direction) {
+    // TODO: implement keyTurnPage
+  }
+
+  @override
+  void upBattery(int battery) {
+    // TODO: implement upBattery
+  }
+
+  @override
+  void upContent({int relativePosition = 0, bool resetPageOffset = true}) {
+    // TODO: implement upContent
+  }
+
+  @override
+  void upPageAnim() {
+    // TODO: implement upPageAnim
+  }
+
+  @override
+  void upTime() {
+    // TODO: implement upTime
+  }
 }
 
 /// 测试用 DataSource

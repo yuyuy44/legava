@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'entities/page_direction.dart';
+import 'read_view_state_interface.dart'; // ReadViewStateInterface
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig.getAccentColor
@@ -13,7 +14,11 @@ import 'package:legava/utils/canvasrecorder/canvas_recorder.dart';
 ///    到达底部时翻页。使用 AnimationController 驱动平滑动画。
 /// 2. 墨水屏模式：固定延时后直接翻页（无动画）。
 class AutoPager {
-  final dynamic readView; // _ReadViewState 类型（由于是私有类，使用 dynamic）
+  /// 阅读视图（_ReadViewState 是私有类，通过其公开接口访问）
+  ///
+  /// 此前用 `dynamic`：方法/属性名写错时编译期无法发现，只在运行时抛
+  /// NoSuchMethodError —— upSelectAble、height 两处崩溃都源于此。
+  final ReadViewStateInterface readView;
 
   int progress = 0;
   bool isRunning = false;
@@ -150,7 +155,7 @@ class AutoPager {
   void onDraw(Canvas canvas, Size size) {
     if (!isRunning || _isEInkMode) return;
 
-    if (readView.isScroll ?? false) {
+    if (readView.isScroll) {
       // 滚动模式
       if (!_isPausing) {
         readView.curPage?.scroll(-scrollOffset);
@@ -199,7 +204,7 @@ class AutoPager {
         ReadBookConfig.instance.autoReadSpeed * 1000.0; // 对应原项目 Line 135
     // _ReadViewState 没有 `height`：可用的高度属性是 pageContentHeight
     // （正文区高度，已排除状态栏/导航栏/页眉/页脚），正是自动翻页滚动的量。
-    final height = (readView.pageContentHeight ?? 0) as num;
+    final height = readView.pageContentHeight;
 
     scrollOffsetRemain += height / readTime * elapsedTime;
 
@@ -208,7 +213,7 @@ class AutoPager {
     scrollOffset = scrollOffsetRemain.toInt();
     scrollOffsetRemain -= scrollOffset;
 
-    if (readView.isScroll ?? false) {
+    if (readView.isScroll) {
       // 滚动模式：偏移量在 onDraw 中应用
     } else {
       // 非滚动模式：仅在无 AnimationController 时手动更新进度
@@ -287,7 +292,7 @@ class AutoPager {
 
   /// 进度条动画每帧回调 - 更新 progress 值并触发重绘
   void _onProgressTick() {
-    final height = (readView.pageContentHeight ?? 0) as num;
+    final height = readView.pageContentHeight;
     progress = (_progressController!.value * height).round();
     readView.invalidate();
   }

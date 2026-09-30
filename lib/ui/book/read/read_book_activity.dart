@@ -53,6 +53,7 @@ import 'package:legava/ui/book/read/page/entities/text_pos.dart';
 import 'package:legava/ui/book/read/page/page_view.dart' as legado_page;
 import 'package:legava/ui/book/read/page/provider/chapter_provider.dart';
 import 'package:legava/ui/book/read/page/read_view.dart';
+import 'package:legava/ui/book/read/page/read_view_state_interface.dart'; // ReadViewStateInterface
 import 'package:legava/ui/book/read/read_book_search_bar.dart';
 import 'package:legava/ui/book/read/read_menu.dart';
 import 'package:legava/ui/book/read/text_action_menu.dart';
@@ -150,7 +151,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   String _readViewSelectedText() {
     try {
-      return (_readViewKey.currentState as dynamic).getSelectText() as String;
+      return readViewState?.getSelectText() ?? '';
     } catch (_) {
       return '';
     }
@@ -1099,6 +1100,14 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   /// 上一次施加高亮的页，用于翻页时清理上一页的残留高亮
   int? _lastAloudPageIndex;
 
+  /// 阅读视图状态（_ReadViewState 是私有类，经由公开接口访问）
+  ///
+  /// 这是唯一的强转点。此前各调用处都是
+  /// `(_readViewKey.currentState as dynamic).xxx()`，方法名或参数写错不会被
+  /// 编译期发现（如 `cancelSelect(true)` 传了不存在的参数却被静默忽略）。
+  ReadViewStateInterface? get readViewState =>
+      _readViewKey.currentState as ReadViewStateInterface?;
+
   /// 让朗读高亮的改动真正显示出来
   ///
   /// 高亮是**原地修改** TextPage 上的 isReadAloud，要让它可见必须同时打破
@@ -1118,10 +1127,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       // 某些页面对象可能没有该方法，忽略即可
     }
     ChapterProvider.aloudVersion++;
-    final readViewState = _readViewKey.currentState;
-    if (readViewState != null) {
-      (readViewState as dynamic).invalidate();
-    }
+    readViewState?.invalidate();
   }
 
   /// 处理 TTS 进度事件 - 更新朗读高亮

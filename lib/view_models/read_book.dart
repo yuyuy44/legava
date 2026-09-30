@@ -625,7 +625,7 @@ class ReadBookNotifier extends _$ReadBookNotifier with _ReadBookPreDownloadMixin
     // 3. preDownload() - 预下载下一章
 
     // 1. 更新阅读时间（对应原项目 Line 485: upReadTime()）
-    _upReadTime();
+    upReadTime();
 
     // 2. 预下载下一章（对应原项目 Line 486: preDownload()）
     _preDownload();
@@ -654,7 +654,7 @@ class ReadBookNotifier extends _$ReadBookNotifier with _ReadBookPreDownloadMixin
   }
 
   /// 更新阅读时间（对应原项目 ReadBook.upReadTime Line 285-295）
-  void _upReadTime() {
+  void upReadTime() {
     // 检查是否启用阅读记录（对应原项目 Line 287-289）
     if (!AppConfig.instance.enableReadRecord) {
       return;

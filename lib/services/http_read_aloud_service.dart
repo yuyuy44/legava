@@ -568,10 +568,12 @@ class HttpReadAloudService extends BaseReadAloudController {
 
   /// 预下载下一章音频（对应原项目 HttpReadAloudService.preDownloadAudios Line 193-217）
   Future<void> _preDownloadAudios() async {
-    if (readBookNotifier == null) return;
+    final notifier = readBookNotifier;
+    if (notifier == null) return;
 
     try {
-      final readBookState = readBookNotifier.state;
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      final readBookState = notifier.state;
       final nextTextChapter = readBookState.nextTextChapter;
       if (nextTextChapter == null || _httpTTS == null) return;
 

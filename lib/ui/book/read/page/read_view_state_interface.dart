@@ -17,6 +17,9 @@ abstract class ReadViewStateInterface {
   double get touchX;
   double get touchY;
 
+  // 是否滚动模式（对应原项目 ReadView.isScroll）
+  bool get isScroll;
+
   // 滑动阈值（对应原项目 ReadView.pageSlopSquare）
   int get slopSquare;
 
@@ -109,4 +112,32 @@ abstract class ReadViewStateInterface {
 
   /// 当前电量（对应 PageView.battery）
   int get pageBattery;
+
+  // ========== 供阅读页通过 GlobalKey 调用的方法 ==========
+  // 原先这些调用都是 `(_readViewKey.currentState as dynamic).xxx()`，
+  // 方法名/参数写错不会被编译期发现。纳入接口后由编译器保证。
+
+  /// 更新内容（对应原项目 ReadView.upContent Line 565-587）
+  void upContent({int relativePosition = 0, bool resetPageOffset = true});
+
+  /// 失效文本页面缓存（对应原项目 ReadView.invalidateTextPage Line 682-692）
+  void invalidateTextPage();
+
+  /// 获取当前选中的文本
+  String getSelectText();
+
+  /// 取消选择
+  void cancelSelect();
+
+  /// 键盘/按键翻页（对应原项目 ReadView.keyTurnPage）
+  void keyTurnPage(PageDirection direction);
+
+  /// 更新翻页动画（对应原项目 Line 522-558）
+  void upPageAnim();
+
+  /// 更新时间显示
+  void upTime();
+
+  /// 更新电量显示
+  void upBattery(int battery);
 }

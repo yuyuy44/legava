@@ -906,7 +906,7 @@ void _keyPageImpl({
   required PageDirection direction,
 }) {
   try {
-    (state._readViewKey.currentState as dynamic).keyTurnPage(direction);
+    state.readViewState?.keyTurnPage(direction);
   } catch (e) {
     // 原先为空 catch：键盘翻页一旦失败用户完全无感知，只会觉得「按键没用」。
     // 翻页是高频操作，不宜弹 Toast，改为记录日志便于排查。
@@ -1069,7 +1069,7 @@ void _jumpToPositionImpl({
       state._isSelectingSearchResult = true;
       try {
         // 对应原项目 binding.readView.curPage.selectStartMoveIndex(0, lineIndex, charIndex)
-        (state._readViewKey.currentState as dynamic)?.curPage?.selectStartMoveIndex(
+        state.readViewState?.curPage?.selectStartMoveIndex(
           TextPos(
             relativePagePos: 0,
             lineIndex: lineIndex,
@@ -1079,7 +1079,7 @@ void _jumpToPositionImpl({
         // 对应原项目 selectEndMoveIndex 逻辑
         if (addLine == 0) {
           // 同一行内选中
-          (state._readViewKey.currentState as dynamic)?.curPage?.selectEndMoveIndex(
+          state.readViewState?.curPage?.selectEndMoveIndex(
             TextPos(
               relativePagePos: 0,
               lineIndex: lineIndex,
@@ -1088,7 +1088,7 @@ void _jumpToPositionImpl({
           );
         } else if (addLine == 1) {
           // 跨下一行选中
-          (state._readViewKey.currentState as dynamic)?.curPage?.selectEndMoveIndex(
+          state.readViewState?.curPage?.selectEndMoveIndex(
             TextPos(
               relativePagePos: 0,
               lineIndex: lineIndex + 1,
@@ -1097,7 +1097,7 @@ void _jumpToPositionImpl({
           );
         } else if (addLine == -1) {
           // 跨页选中
-          (state._readViewKey.currentState as dynamic)?.curPage?.selectEndMoveIndex(
+          state.readViewState?.curPage?.selectEndMoveIndex(
             TextPos(
               relativePagePos: 1,
               lineIndex: 0,
@@ -1126,9 +1126,10 @@ void _exitSearchModeImpl({
   });
   state._readNotifier.clearSearchResult();
   // 对应原项目 exitSearchMenu Line 1232-1240: 取消文本选择
-  try {
-    (state._readViewKey.currentState as dynamic)?.cancelSelect(true);
-  } catch (_) {}
+  //
+  // 原先写作 cancelSelect(true)，但 _ReadViewState.cancelSelect() 并不接受
+  // 参数 —— dynamic 调用时多余实参会被静默丢弃，强类型后由编译器暴露。
+  state.readViewState?.cancelSelect();
 }
 
 // ===================== 文本处理菜单回调（对应原项目 menu_set_charset / menu_reverse_content / menu_del_ruby_tag / menu_del_h_tag） =====================
@@ -1371,7 +1372,7 @@ void _startSimulatedReadingImpl({
       }
       // 自动翻到下一页（对应原项目 ReadBook.moveToNextPage）
       try {
-        (state._readViewKey.currentState as dynamic).keyTurnPage(
+        state.readViewState?.keyTurnPage(
           PageDirection.next,
         );
       } catch (_) {}
@@ -2106,7 +2107,7 @@ void _registerEventListenersImpl({
             case 6: // upContent
               // 对齐原项目: readView.upContent(resetPageOffset = false)
               // 刷新当前页面显示（非重新加载内容），确保样式变更后立即重绘
-              (state._readViewKey.currentState as dynamic)?.upContent(
+              state.readViewState?.upContent(
                 resetPageOffset: false,
               );
               break;
@@ -2119,7 +2120,7 @@ void _registerEventListenersImpl({
             case 9: // upTextBold - 对应原项目 readView.invalidateTextPage()
               // invalidateTextPage 在 optimizeRender=true 时失效 CanvasRecorder 缓存
               // 在 optimizeRender=false 时为 no-op（与原项目一致）
-              (state._readViewKey.currentState as dynamic)?.invalidateTextPage();
+              state.readViewState?.invalidateTextPage();
               needsRebuild = true;
               break;
             case 10: // upPadding/upLayout
@@ -2138,7 +2139,7 @@ void _registerEventListenersImpl({
               needsRebuild = true;
               break;
             case 12: // upPageAnim - 翻页动画变更
-              (state._readViewKey.currentState as dynamic)?.upPageAnim();
+              state.readViewState?.upPageAnim();
               needsRebuild = true;
               break;
           }
@@ -2226,7 +2227,7 @@ void _registerEventListenersImpl({
     state._cancelTimeChangedListener = observeEvent(EventBus.timeChanged, (data) {
       if (!state.mounted) return;
       try {
-        (state._readViewKey.currentState as dynamic)?.upTime();
+        state.readViewState?.upTime();
       } catch (_) {}
     });
     // 监听电量变化事件 - 对应原项目 observeEvent<Int>(EventBus.BATTERY_CHANGED) { readView.upBattery(it) }
@@ -2238,7 +2239,7 @@ void _registerEventListenersImpl({
       if (!state.mounted) return;
       if (data is int) {
         try {
-          (state._readViewKey.currentState as dynamic)?.upBattery(data);
+          state.readViewState?.upBattery(data);
         } catch (_) {}
       }
     });

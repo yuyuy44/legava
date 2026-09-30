@@ -26,6 +26,7 @@ import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/ui/book/read/page/entities/text_chapter.dart';
+import 'package:legava/view_models/read_book.dart'; // ReadBookNotifier
 
 /// 朗读状态枚举（对应原项目 Status）
 enum ReadAloudStatus {
@@ -138,8 +139,12 @@ abstract class BaseReadAloudController {
 
   /// ReadBookNotifier 引用（由外部设置，用于章节导航和进度更新）
   ///
-  /// 对应原项目中直接引用 ReadBook 静态对象
-  dynamic readBookNotifier;
+  /// 对应原项目中直接引用 ReadBook 静态对象。
+  ///
+  /// 此前是 `dynamic` 且各调用点用 `catch (_) {}` 兜底 —— 属性名写错会被
+  /// 静默吞掉，表现为「朗读高亮与进度整条失效」却无任何报错。改为强类型后
+  /// 由编译期保证正确，这些 try/catch 也可以去掉。
+  ReadBookNotifier? readBookNotifier;
 
   // ==================== 音频焦点管理（对应原项目 OnAudioFocusChangeListener） ====================
 
@@ -668,22 +673,18 @@ abstract class BaseReadAloudController {
 
   /// 获取当前 TextChapter
   TextChapter? _getCurTextChapter() {
-    if (readBookNotifier == null) return null;
-    try {
-      return readBookNotifier.state.curTextChapter as TextChapter?;
-    } catch (_) {
-      return null;
-    }
+    final notifier = readBookNotifier;
+    if (notifier == null) return null;
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+    return notifier.state.curTextChapter;
   }
 
   /// 获取当前页码（对应原项目 ReadBook.durPageIndex）
   int _getCurPageIndex() {
-    if (readBookNotifier == null) return 0;
-    try {
-      return readBookNotifier.state.durPageIndex as int? ?? 0;
-    } catch (_) {
-      return 0;
-    }
+    final notifier = readBookNotifier;
+    if (notifier == null) return 0;
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+    return notifier.state.durPageIndex;
   }
 
   /// 初始化本章朗读所需的章节上下文
@@ -706,61 +707,52 @@ abstract class BaseReadAloudController {
 
   /// 翻到上一页（对应原项目 ReadBook.moveToPrevPage）
   void moveToPrevPage() {
-    if (readBookNotifier == null) return;
-    try {
-      readBookNotifier.moveToPrevPage();
-    } catch (_) {}
+    final notifier = readBookNotifier;
+    if (notifier == null) return;
+    notifier.moveToPrevPage();
   }
 
   /// 翻到下一页（对应原项目 ReadBook.moveToNextPage）
   void moveToNextPage() {
-    if (readBookNotifier == null) return;
-    try {
-      // 标注由朗读触发：避免走「翻页后重新朗读」分支造成死循环
-      readBookNotifier.moveToNextPage(byReadAloud: true);
-    } catch (_) {}
+    final notifier = readBookNotifier;
+    if (notifier == null) return;
+    // 标注由朗读触发：避免走「翻页后重新朗读」分支造成死循环
+    notifier.moveToNextPage(byReadAloud: true);
   }
 
   /// 切换到上一章（对应原项目 ReadBook.moveToPrevChapter）
   Future<void> moveToPrevChapter({bool toLast = true}) async {
-    if (readBookNotifier == null) return;
-    try {
-      await readBookNotifier.moveToPrevChapter(
-        true,
-        toLast: toLast,
-        byReadAloud: true,
-      );
-    } catch (_) {}
+    final notifier = readBookNotifier;
+    if (notifier == null) return;
+    await notifier.moveToPrevChapter(
+      true,
+      toLast: toLast,
+      byReadAloud: true,
+    );
   }
 
   /// 切换到下一章（对应原项目 ReadBook.moveToNextChapter）
   Future<bool> moveToNextChapter() async {
-    if (readBookNotifier == null) return false;
-    try {
-      return await readBookNotifier.moveToNextChapter(
-            true,
-            byReadAloud: true,
-          ) ??
-          false;
-    } catch (_) {
-      return false;
-    }
+    final notifier = readBookNotifier;
+    if (notifier == null) return false;
+    return await notifier.moveToNextChapter(
+      true,
+      byReadAloud: true,
+    );
   }
 
   /// 更新阅读时间（对应原项目 ReadBook.upReadTime）
   void upReadTime() {
-    if (readBookNotifier == null) return;
-    try {
-      readBookNotifier.upReadTime();
-    } catch (_) {}
+    final notifier = readBookNotifier;
+    if (notifier == null) return;
+    notifier.upReadTime();
   }
 
   /// 上传阅读进度（对应原项目 ReadBook.uploadProgress）
   void uploadProgress() {
-    if (readBookNotifier == null) return;
-    try {
-      readBookNotifier.uploadProgress();
-    } catch (_) {}
+    final notifier = readBookNotifier;
+    if (notifier == null) return;
+    unawaited(notifier.uploadProgress());
   }
 
   // ==================== 工具方法 ====================

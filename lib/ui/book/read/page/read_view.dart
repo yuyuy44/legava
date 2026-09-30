@@ -342,6 +342,7 @@ class _ReadViewState extends ConsumerState<ReadView>
   Rect brRect = Rect.zero;
 
   // 是否滚动模式
+  @override
   bool isScroll = false;
 
   // ========== 页面布局信息（供 PageDelegate 渲染全页使用）==========
@@ -409,6 +410,7 @@ class _ReadViewState extends ConsumerState<ReadView>
   }
 
   /// 更新翻页动画（对应原项目 Line 522-558）
+  @override
   void upPageAnim() {
     // 从 ReadBookConfig.durConfig 读取动画类型（与 UI 保存路径一致）
     final pageAnim = ReadBookConfig.durConfig.curPageAnim();
@@ -585,6 +587,7 @@ class _ReadViewState extends ConsumerState<ReadView>
   }
 
   /// 更新内容（对应原项目 ReadView.upContent Line 565-587）
+  @override
   void upContent({int relativePosition = 0, bool resetPageOffset = true}) {
     // 更新当前页面内容
     curPageKey.currentState?.setContent(
@@ -640,6 +643,7 @@ class _ReadViewState extends ConsumerState<ReadView>
   /// 更新时间信息（对应原项目 ReadView.upTime Line 634-638）
   ///
   /// 原项目批量更新 3 个页面的时间显示。Flutter 中通过 setState 自动重建。
+  @override
   void upTime() {
     setState(() {});
   }
@@ -647,6 +651,7 @@ class _ReadViewState extends ConsumerState<ReadView>
   /// 更新电量信息（对应原项目 ReadView.upBattery Line 643-647）
   ///
   /// 原项目批量更新 3 个页面的电量显示。Flutter 中通过 setState 自动重建。
+  @override
   void upBattery(int battery) {
     curPage?.battery = battery;
     setState(() {});
@@ -692,6 +697,7 @@ class _ReadViewState extends ConsumerState<ReadView>
   }
 
   /// 失效文本页面（对应原项目 ReadView.invalidateTextPage Line 682-692）
+  @override
   void invalidateTextPage() {
     // 对应原项目 Line 683-685: 未启用 optimizeRender 时直接返回
     if (!AppConfig.instance.optimizeRender) {
@@ -1060,10 +1066,12 @@ class _ReadViewState extends ConsumerState<ReadView>
     return Rect.zero;
   }
 
+  @override
   String getSelectText() {
     return curPage?.getSelectedText() ?? '';
   }
 
+  @override
   void cancelSelect() {
     if (isTextSelected) {
       curPage?.cancelSelect();
@@ -1079,6 +1087,7 @@ class _ReadViewState extends ConsumerState<ReadView>
     }
   }
 
+  @override
   void keyTurnPage(PageDirection direction) {
     cancelSelect();
     _pageDelegate?.isCancel = false;
