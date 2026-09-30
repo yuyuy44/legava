@@ -4,6 +4,7 @@ import 'package:charset/charset.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/helpers/rule_big_data_help.dart';
+import 'package:legava/utils/big5_codec.dart';
 
 void main() {
   // 初始化 Flutter binding（用于 path_provider 等平台插件）
@@ -250,10 +251,20 @@ void main() {
       expect(Book(charset: 'not-a-charset').fileCharset(), utf8);
     });
 
-    test('已知限制：big5 回退 UTF-8', () {
-      // charset 包没有实现 big5，这是 Dart 生态缺 codec，不是本函数的问题。
-      // 将来补上 big5 支持时，这条会失败——届时改成期望 big5 即可。
-      expect(Book(charset: 'big5').fileCharset(), utf8);
+    test('big5 解析为 Big5Codec（自带 JDK 导出的码表）', () {
+      // charset 包没有实现 big5，legava 自带一张从 JDK 25 导出的码表
+      // （见 lib/utils/big5_table.dart），所以这里不再是「回退 UTF-8」。
+      // 原项目 Book.kt:175-176 是 Charset.forName("big5")，行为一致。
+      expect(Book(charset: 'big5').fileCharset(), isA<Big5Codec>());
+      expect(Book(charset: 'BIG5').fileCharset(), isA<Big5Codec>());
+      // Big5-HKSCS 在 JDK 里是另一张表，不拿 Big5 顶替（原项目同理）
+      expect(Book(charset: 'big5-hkscs').fileCharset(), utf8);
+    });
+
+    test('Big5 编解码round-trip', () {
+      final codec = Book(charset: 'big5').fileCharset();
+      const text = '繁體中文測試';
+      expect(codec.decode(codec.encode(text)), text);
     });
   });
 }

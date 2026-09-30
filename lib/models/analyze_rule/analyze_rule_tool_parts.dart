@@ -1299,8 +1299,8 @@ extension _AnalyzeRuleTextUtilX on AnalyzeRule {
   /// 获取绝对URL
   ///
   /// 对齐原项目 AnalyzeRule.kt Line 234/323: 直接调用 NetworkUtils.getAbsoluteURL
-  /// 复用 NetworkUtils.getAbsoluteURL 中已有的 HTML 内容、@js:、javascript: 等特殊情况处理，
-  /// 避免 Dart Uri.parse/Uri.resolve 比 Java URL 类更严格而抛出 FormatException。
+  /// URL 解析本身走 JavaUrl（java.net.URL 的移植），与 Dart Uri 语义不同，
+  /// 见 lib/utils/java_url.dart 的说明。
   String _getAbsoluteURL(String baseUrl, String url) {
     return NetworkUtils.getAbsoluteURL(baseUrl, url);
   }

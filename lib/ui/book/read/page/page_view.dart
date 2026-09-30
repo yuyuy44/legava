@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/book.dart'; // Book
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
+import 'package:legava/utils/string_extensions.dart'; // isAbsUrl
 import 'package:legava/helpers/config/read_tip_config.dart'; // ReadTipConfig
 import 'package:legava/view_models/read_book.dart'; // ReadBook
 import 'package:legava/ui/widget/battery_view.dart'; // BatteryView
@@ -882,14 +883,10 @@ class _PageViewCallBack implements CallBack {
     }));
   }
 
-  /// 检查是否为绝对 URL - 对应原项目 StringUtils.isAbsUrl
-  bool _isAbsUrl(String text) {
-    final urlPattern = RegExp(
-      r'^(https?|ftp)://[^\s/$.?#].[^\s]*$',
-      caseSensitive: false,
-    );
-    return urlPattern.hasMatch(text);
-  }
+  /// 检查是否为绝对 URL - 对应原项目 isAbsUrl（TextActionMenu.kt Line 219 同款分支）
+  ///
+  /// 原项目就是 http/https 前缀判断（大小写不敏感），不是校验完整 URL 形状的正则。
+  bool _isAbsUrl(String text) => text.isAbsUrl();
 
   @override
   void onButtonClick() {

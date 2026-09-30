@@ -8,6 +8,7 @@ library;
 
 import 'dart:convert';
 import 'package:xml/xml.dart';
+import 'package:legava/utils/network_utils.dart'; // getAbsoluteURL
 import 'web_dav_file.dart';
 import 'authorization.dart';
 
@@ -303,22 +304,13 @@ class WebDavXmlUtils {
   }
 
   /// 获取绝对URL
+  ///
+  /// 对应原项目 WebDav.kt Line 219: `NetworkUtils.getAbsoluteURL(baseUrl, hrefDecode)`
+  ///
+  /// 原先这里手写了一版：大小写敏感的 http 前缀判断、根节点拼接丢端口、
+  /// 相对路径只是简单拼接（不处理 `../`）。直接复用 NetworkUtils 的实现。
   static String _getAbsoluteUrl(String baseUrl, String href) {
-    if (href.startsWith('http://') || href.startsWith('https://')) {
-      return href;
-    }
-
-    if (href.startsWith('/')) {
-      // 绝对路径
-      final uri = Uri.parse(baseUrl);
-      return '${uri.scheme}://${uri.host}$href';
-    }
-
-    // 相对路径
-    if (!baseUrl.endsWith('/')) {
-      return '$baseUrl/$href';
-    }
-    return '$baseUrl$href';
+    return NetworkUtils.getAbsoluteURL(baseUrl, href);
   }
 
   /// RFC 1123 月份缩写（WebDAV 的 getlastmodified 使用英文月份）
@@ -428,4 +420,4 @@ class WebDavXmlUtils {
    </prop>
 </propfind>''';
   }
-}
+}

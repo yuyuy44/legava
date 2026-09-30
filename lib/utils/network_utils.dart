@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:http/http.dart' as http;
 import 'package:legava/constants/app_log.dart';
+import 'package:legava/utils/java_url.dart';
 import 'package:legava/utils/string_extensions.dart';
 
 /// 网络工具类 - 对应原 Android 项目的 NetworkUtils.kt
@@ -137,11 +138,14 @@ class NetworkUtils {
   /// 原项目逻辑:
   /// 1. val baseUrl = getBaseUrl(url) ?: return url
   /// 2. URL(baseUrl).host,失败返回 baseUrl
+  ///
+  /// 注意走 [JavaUrl] 而不是 `Uri.parse`：`URL.getHost()` **保留主机原始大小写**
+  /// （只小写协议名），而 `Uri.host` 会小写化。
   static String getDomain(String url) {
     final baseUrl = getBaseUrl(url);
     if (baseUrl == null) return url;
     try {
-      return Uri.parse(baseUrl).host;
+      return JavaUrl.parse(baseUrl).host ?? '';
     } catch (_) {
       return baseUrl;
     }
@@ -420,38 +424,54 @@ class NetworkUtils {
     final baseUrl = getBaseUrl(url);
     if (baseUrl == null) return url;
     try {
-      final host = Uri.parse(baseUrl).host;
-      if (host.isEmpty) return baseUrl;
-      if (isIPAddress(host)) return host;
-
-      final parts = host.split('.');
-      if (parts.length <= 2) return host;
-
-      for (final suffix in _multiPartPublicSuffixes) {
-        if (host == suffix || host.endsWith('.$suffix')) {
-          final suffixPartCount = suffix.split('.').length;
-          if (parts.length > suffixPartCount) {
-            return parts.sublist(parts.length - suffixPartCount - 1).join('.');
-          }
-          return host;
-        }
-      }
-
-      return '${parts[parts.length - 2]}.${parts[parts.length - 1]}';
+      return _effectiveTldPlusOne(baseUrl);
     } catch (_) {
+      // 对应原项目 runCatching{...}.getOrDefault(baseUrl)
       return baseUrl;
     }
   }
 
   /// 获取有效顶级域名+1，失败返回 null（对应原项目 getSubDomainOrNull）
+  ///
+  /// 原项目是 `runCatching{...}.getOrDefault(null)`，所以失败时返回 null
+  /// 而不是 baseUrl——不能复用 [getSubDomain]（它在失败时返回 baseUrl）。
   static String? getSubDomainOrNull(String url) {
     final baseUrl = getBaseUrl(url);
     if (baseUrl == null) return null;
     try {
-      return getSubDomain(url);
+      return _effectiveTldPlusOne(baseUrl);
     } catch (_) {
       return null;
     }
+  }
+
+  /// 对应原项目 getSubDomain / getSubDomainOrNull 里 runCatching 包裹的公共部分：
+  /// `URL(baseUrl).host` -> 是 IP 则原样返回 -> 否则取 PublicSuffixDatabase 的
+  /// effective TLD+1。
+  ///
+  /// 两个注意点：
+  /// 1. 走 [JavaUrl] 而不是 `Uri.parse`：`URL.getHost()` 保留主机原始大小写，
+  ///    `Uri.host` 会小写化。
+  /// 2. okhttp 的 `PublicSuffixDatabase` 规则表是**小写**的，大写主机匹配不上，
+  ///    会落到「取最后两段」的默认分支；这里的大小写敏感匹配与之一致。
+  static String _effectiveTldPlusOne(String baseUrl) {
+    final host = JavaUrl.parse(baseUrl).host ?? '';
+    if (isIPAddress(host)) return host;
+
+    final parts = host.split('.');
+    if (parts.length <= 2) return host;
+
+    for (final suffix in _multiPartPublicSuffixes) {
+      if (host == suffix || host.endsWith('.$suffix')) {
+        final suffixPartCount = suffix.split('.').length;
+        if (parts.length > suffixPartCount) {
+          return parts.sublist(parts.length - suffixPartCount - 1).join('.');
+        }
+        return host;
+      }
+    }
+
+    return '${parts[parts.length - 2]}.${parts[parts.length - 1]}';
   }
 
   /// 获取 URL 的 base URL（协议 + 域名 + 端口）
@@ -478,106 +498,60 @@ class NetworkUtils {
 
   /// 将相对URL转换为绝对URL
   ///
-  /// 对应原项目 NetworkUtils.getAbsoluteURL Line 160-189
+  /// 对应原项目 NetworkUtils.getAbsoluteURL Line 159-190
   ///
   /// 合并原项目两个重载:
   /// - getAbsoluteURL(String?, String): 处理可空 baseURL 和逗号分隔的 baseURL
   /// - getAbsoluteURL(URL?, String): 实际的 URL 解析
+  ///
+  /// **为什么不用 Uri.resolve**：原项目用的是 java.net.URL，它与 Dart Uri
+  /// （RFC 3986）有系统性差异，见 [JavaUrl] 的文档。这里走 java.net.URL 的移植，
+  /// 24000 组随机对拍与 JDK 实测结果 100% 一致。
   static String getAbsoluteURL(String? baseUrl, String relativeUrl) {
-    // 对应原项目 Line 161: if (baseURL.isNullOrEmpty()) return relativePath.trim()
+    // 对应原项目 Line 160: if (baseURL.isNullOrEmpty()) return relativePath.trim()
     if (baseUrl == null || baseUrl.isEmpty) return relativeUrl.trim();
 
-    // 对应原项目 Line 164: URL(baseURL.substringBefore(","))
-    // 处理逗号分隔的 baseURL（取第一个），与原项目保持一致
-    final effectiveBaseUrl = baseUrl.contains(',')
-        ? baseUrl.substring(0, baseUrl.indexOf(','))
-        : baseUrl;
-
-    if (relativeUrl.isEmpty) return effectiveBaseUrl;
-
-    final relativeUrlTrim = relativeUrl.trim();
-
-    // 如果已经是绝对URL，直接返回（对应原项目 Line 177: isAbsUrl）
-    if (relativeUrlTrim.startsWith('http://') ||
-        relativeUrlTrim.startsWith('https://')) {
-      return relativeUrlTrim;
-    }
-
-    // 如果是 data: URI，直接返回（对应原项目 Line 178: isDataUrl）
-    if (relativeUrlTrim.isDataUrl()) {
-      return relativeUrlTrim;
-    }
-
-    // 如果是 javascript: 开头，返回空字符串（对应原项目 Line 179）
-    if (relativeUrlTrim.startsWith('javascript')) {
-      return '';
-    }
-
-    // 如果是 @js: 开头（JS 规则未被正确执行），返回空字符串
-    // 对齐原项目对非法 URL 的宽容处理：
-    // 当 JS 规则（@js:...）作为 relativeUrl 传入时，Dart Uri.resolve 会抛出
-    // FormatException（Scheme not starting with alphabetic character），
-    // 而原项目 Java URL 类不会抛异常。此处提前返回避免错误日志噪音。
-    if (relativeUrlTrim.startsWith('@js:') ||
-        relativeUrlTrim.startsWith('@js ')) {
-      return '';
-    }
-
-    // 如果是 HTML 内容（以 < 开头），返回空字符串
-    // 对齐原项目 Java URL 类的宽容行为：
-    // 当书源规则错误提取 HTML 内容（如 <!DOCTYPE html>...）作为 URL 传入时，
-    // Java URL(URL, String) 不会抛异常而是生成畸形 URL，
-    // Dart Uri.resolve 会抛 FormatException（Scheme not starting with alphabetic character）。
-    // 此处提前返回避免错误日志噪音，这类情况属于书源规则问题而非 URL 拼接 bug。
-    if (relativeUrlTrim.startsWith('<')) {
-      return '';
-    }
-
-    // 处理协议相对URL
-    if (relativeUrlTrim.startsWith('//')) {
-      try {
-        final uri = Uri.parse(effectiveBaseUrl);
-        return '${uri.scheme}:$relativeUrlTrim';
-      } catch (e) {
-        return relativeUrlTrim;
-      }
-    }
-
-    // 处理根路径相对URL
-    if (relativeUrlTrim.startsWith('/')) {
-      try {
-        final uri = Uri.parse(effectiveBaseUrl);
-        return '${uri.scheme}://${uri.host}$relativeUrlTrim';
-      } catch (e) {
-        return relativeUrlTrim;
-      }
-    }
-
-    // 处理相对路径（对应原项目 Line 182-184: URL(baseURL, relativePath)）
+    // 对应原项目 Line 163-167: URL(baseURL.substringBefore(","))
+    // 解析失败时 absoluteUrl 为 null，等价于原项目的 catch 分支
+    JavaUrl? absoluteUrl;
     try {
-      final baseUri = Uri.parse(effectiveBaseUrl);
-      final resolved = baseUri.resolve(relativeUrlTrim);
-      return resolved.toString();
+      final base = baseUrl.contains(',')
+          ? baseUrl.substring(0, baseUrl.indexOf(','))
+          : baseUrl;
+      absoluteUrl = JavaUrl.parse(base);
     } catch (e) {
-      // 对齐原项目 Java URL 类的宽容行为：
-      // Java URL(URL, String) 对包含非法字符（如 { } ）的相对路径不会抛异常，
-      // 而是保留原样解析。Dart 的 Uri.resolve 更严格，会抛 FormatException。
-      // 当 relativeUrl 包含 URL 选项部分（如 search.html,{"method":"POST"}）时，
-      // 去除逗号及之后内容（URL 选项部分）后重试，对齐原项目行为。
-      final commaIndex = relativeUrlTrim.indexOf(',');
-      if (commaIndex > 0) {
-        try {
-          final cleanRelativeUrl = relativeUrlTrim.substring(0, commaIndex);
-          final baseUri = Uri.parse(effectiveBaseUrl);
-          final resolved = baseUri.resolve(cleanRelativeUrl);
-          return resolved.toString();
-        } catch (_) {
-          // 去除选项部分后仍然失败，继续走下面的 fallback
-        }
-      }
-      // 对应原项目 Line 186: AppLog.put("网址拼接出错\n${e.localizedMessage}", e)
-      AppLog().put('网址拼接出错\n$e');
-      return relativeUrlTrim;
+      // 对应原项目 Line 166: e.printOnDebug()
     }
+
+    return _getAbsoluteURL(absoluteUrl, relativeUrl);
+  }
+
+  /// 对应原项目 Line 173-190: getAbsoluteURL(URL?, String)
+  static String _getAbsoluteURL(JavaUrl? baseURL, String relativePath) {
+    final relativePathTrim = relativePath.trim();
+
+    // 对应原项目 Line 175: if (baseURL == null) return relativePathTrim
+    if (baseURL == null) return relativePathTrim;
+
+    // 对应原项目 Line 176: isAbsUrl()（http/https 前缀判断大小写不敏感）
+    if (relativePathTrim.isAbsUrl()) return relativePathTrim;
+
+    // 对应原项目 Line 177: isDataUrl()
+    if (relativePathTrim.isDataUrl()) return relativePathTrim;
+
+    // 对应原项目 Line 178: startsWith("javascript")（注意大小写敏感）
+    if (relativePathTrim.startsWith('javascript')) return '';
+
+    var relativeUrl = relativePathTrim;
+    try {
+      // 对应原项目 Line 181: URL(baseURL, relativePath)
+      // 注意原项目传的是**未 trim** 的 relativePath
+      return JavaUrl.resolve(baseURL, relativePath).toExternalForm();
+    } catch (e) {
+      // 对应原项目 Line 185: AppLog.put("网址拼接出错\n${e.localizedMessage}", e)
+      AppLog().put('网址拼接出错\n$e');
+    }
+    // 对应原项目 Line 189: return relativeUrl（解析失败时回退为 trim 后的原值）
+    return relativeUrl;
   }
 }

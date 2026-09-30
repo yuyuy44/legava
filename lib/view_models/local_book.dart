@@ -28,6 +28,7 @@ import 'package:legava/models/local_book/pdf_file.dart'; // PdfFile解析器
 import 'package:legava/models/local_book/mobi_file.dart'; // MobiFile解析器
 import 'package:legava/models/local_book/umd_file.dart'; // UmdFile解析器
 import 'package:legava/utils/md5_utils.dart'; // MD5Utils
+import 'package:legava/utils/string_extensions.dart'; // isAbsUrl / isDataUrl
 import 'package:legava/utils/file_utils.dart'; // FileUtils
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 
@@ -778,15 +779,16 @@ class LocalBookUtils {
     return saveBookFile(inputStream, fileName);
   }
 
-  /// 检查是否为绝对 URL（对应原项目 String.isAbsUrl）
-  static bool _isAbsUrl(String str) {
-    return str.startsWith('http://') || str.startsWith('https://');
-  }
+  /// 检查是否为绝对 URL（对应原项目 StringExtensions.isAbsUrl Line 36-39）
+  ///
+  /// 注意 http/https 前缀判断是**大小写不敏感**的（`startsWith("http://", true)`）。
+  static bool _isAbsUrl(String str) => str.isAbsUrl();
 
-  /// 检查是否为 Data URL（对应原项目 String.isDataUrl）
-  static bool _isDataUrl(String str) {
-    return str.startsWith('data:');
-  }
+  /// 检查是否为 Data URL（对应原项目 StringExtensions.isDataUrl Line 41-44）
+  ///
+  /// 原项目要求 `^data:.*?;base64,`，不是只匹配 `data:` 前缀——否则下面的
+  /// `indexOf('base64,')` 会返回 -1 而切错字节。
+  static bool _isDataUrl(String str) => str.isDataUrl();
 
   /// 从WebDAV下载远程书籍并更新Book（对应原项目 Line 478-516: downloadRemoteBook）
   ///

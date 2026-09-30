@@ -538,11 +538,9 @@ Widget _buildImageStyleDialog({
 // 从 _ReadBookActivityState._isAbsUrl 抽出的纯函数。
 
 bool _isAbsUrl(String text) {
-  final urlPattern = RegExp(
-    r'^(https?|ftp)://[^\s/$.?#].[^\s]*$',
-    caseSensitive: false,
-  );
-  return urlPattern.hasMatch(text);
+  // 原项目 ReadBookActivity.kt Line 1298 用的就是 isAbsUrl()：
+  // http/https 前缀判断（大小写不敏感），不是校验完整 URL 形状的正则。
+  return text.isAbsUrl();
 }
 
 // ===================== 图片查看对话框 =====================

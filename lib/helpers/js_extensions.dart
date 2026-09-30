@@ -32,6 +32,7 @@ import '../utils/chinese_utils.dart';
 import '../utils/encoder_utils.dart';
 import '../utils/file_utils.dart';
 import '../utils/string_extensions.dart';
+import '../utils/java_url.dart'; // JsURL 走 java.net.URL 语义
 import '../utils/url_encoder.dart';
 import 'cache_manager.dart';
 import 'html_formatter.dart';
@@ -2267,33 +2268,47 @@ mixin JsExtensions {
   /// [baseUrl] 基础URL（可选，用于解析相对路径）
   ///
   /// 返回: 包含URL信息的Map（对应原项目 JsURL 对象）
+  ///
+  /// 原项目 `JsURL.kt:16-41` 用 `java.net.URL` 解析，所以这里也走 [JavaUrl]
+  /// （java.net.URL 的移植）而不是 dart:core 的 Uri —— 差异见
+  /// `lib/utils/java_url.dart` 的文档头。最典型的一处是 **origin 的端口**：
+  /// 原项目 `URL.getPort()` 未指定端口时返回 **-1**，判据 `port > 0` 不成立，
+  /// 所以 `http://a.com` 的 origin 是 `http://a.com`；
+  /// 而 `Uri.port` 会返回默认端口（http=80 / https=443），
+  /// 用同样的判据会算成 `http://a.com:80` —— 书源里 `origin` 拼出来的地址就错了。
   Map<String, dynamic> toURL(String urlStr, [String? baseUrl]) {
     try {
-      Uri uri;
+      final JavaUrl mUrl;
       if (baseUrl != null && baseUrl.isNotEmpty) {
-        // 对应原项目: URL(base, url) 使用 baseUrl 解析相对路径
-        final baseUri = Uri.parse(baseUrl);
-        uri = baseUri.resolve(urlStr);
+        // 对应原项目 JsURL.kt:17-19: URL(URL(baseUrl), url)
+        mUrl = JavaUrl.resolve(JavaUrl.parse(baseUrl), urlStr);
       } else {
-        uri = Uri.parse(urlStr);
+        // 对应原项目 JsURL.kt:21: URL(url)
+        mUrl = JavaUrl.parse(urlStr);
       }
 
-      // 对应原项目 JsURL 的属性: host, origin, pathname, searchParams
-      final origin = uri.port > 0
-          ? '${uri.scheme}://${uri.host}:${uri.port}'
-          : '${uri.scheme}://${uri.host}';
+      // 对应原项目 JsURL.kt:23
+      final host = mUrl.host ?? '';
+      // 对应原项目 JsURL.kt:24-28
+      final origin = mUrl.port > 0
+          ? '${mUrl.protocol}://$host:${mUrl.port}'
+          : '${mUrl.protocol}://$host';
+      // 对应原项目 JsURL.kt:29
+      final pathname = mUrl.path ?? '';
+      final query = mUrl.query;
 
       return {
-        'protocol': uri.scheme,
-        'host': uri.host,
-        'port': uri.port,
-        'path': uri.path,
-        'pathname': uri.path,
+        'protocol': mUrl.protocol,
+        'host': host,
+        'port': mUrl.port,
+        'path': pathname,
+        'pathname': pathname,
         'origin': origin,
-        'query': uri.query,
-        'searchParams': _parseSearchParams(uri.query),
-        'queryParameters': _parseSearchParams(uri.query),
-        'fragment': uri.fragment,
+        'query': query ?? '',
+        // 对应 JsURL.kt:31 的 query?.let —— 没有 query 时是 **null** 而不是空 map
+        'searchParams': query == null ? null : _parseSearchParams(query),
+        'queryParameters': query == null ? null : _parseSearchParams(query),
+        'fragment': mUrl.ref ?? '',
       };
     } catch (e) {
       return {'error': 'Invalid URL: $urlStr'};
@@ -2443,10 +2458,10 @@ mixin JsExtensions {
     }
   }
 
-  /// 判断是否为绝对URL
-  bool _isAbsUrl(String str) {
-    return str.startsWith('http://') || str.startsWith('https://');
-  }
+  /// 判断是否为绝对URL（对应原项目 JsExtensions.kt Line 735/763/781/826: url.isAbsUrl()）
+  ///
+  /// 注意 http/https 前缀判断是**大小写不敏感**的（StringExtensions.kt Line 36-39）。
+  bool _isAbsUrl(String str) => str.isAbsUrl();
 
   /// 显示Toast（通过 ScaffoldMessenger）
   void _showToast(

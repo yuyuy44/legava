@@ -36,9 +36,15 @@ extension StringExtensions on String? {
   }
 
   /// 是否为Data URL
+  ///
+  /// 对应原项目 StringExtensions.kt Line 41-44 + AppPattern.kt Line 15:
+  /// `dataUriRegex = Regex("^data:.*?;base64,(.*)")`，用 `matches()` 全串匹配。
+  ///
+  /// 注意是 `.*?` 而不是 `[^;]+`：`data:;base64,x` 与
+  /// `data:text/plain;charset=utf-8;base64,x` 在原项目都算 data URL。
   bool isDataUrl() {
     if (this == null) return false;
-    return RegExp(r'^data:[^;]+;base64,').hasMatch(this!);
+    return RegExp(r'^data:.*?;base64,').hasMatch(this!);
   }
 
   /// 是否为JSON（对象或数组）

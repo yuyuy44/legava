@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/data/entities/rule/toc_rule.dart';
+import 'package:legava/utils/string_extensions.dart'; // isAbsUrl
 import 'package:legava/exceptions/no_stack_trace_exception.dart';
 import 'package:legava/helpers/config/source_config.dart';
 import 'package:legava/helpers/crash_handler.dart';
@@ -861,10 +862,10 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
     return null;
   }
 
-  /// 判断是否为绝对 URL（对应原项目 text.isAbsUrl()）
-  static bool _isAbsUrl(String text) {
-    return text.startsWith('http://') || text.startsWith('https://');
-  }
+  /// 判断是否为绝对 URL（对应原项目 BookSourceEditViewModel.kt Line 112: text.isAbsUrl()）
+  ///
+  /// 注意 http/https 前缀判断是**大小写不敏感**的（StringExtensions.kt Line 36-39）。
+  static bool _isAbsUrl(String text) => text.isAbsUrl();
 
   /// 从 URL 下载内容（对应原项目 okHttpClient.newCallStrResponse）
   static Future<String?> _downloadFromUrl(String url) async {

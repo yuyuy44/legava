@@ -13,6 +13,7 @@ import '../data/entities/book_source.dart'; // BookSource
 import '../data/entities/book.dart'; // Book
 import '../data/entities/book_chapter.dart'; // BookChapter
 import '../view_models/web_book.dart'; // WebBook
+import '../utils/string_extensions.dart'; // isAbsUrl
 import '../helpers/html_formatter.dart'; // HtmlFormatter
 import '../data/entities/rss_source.dart'; // RssSource
 import '../data/entities/rss_article.dart'; // RssArticle
@@ -558,10 +559,10 @@ class Debug {
     return '[${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}.${millis.toString().padLeft(3, '0')}]';
   }
 
-  /// 检查是否是绝对 URL
-  static bool _isAbsUrl(String url) {
-    return url.startsWith('http://') || url.startsWith('https://');
-  }
+  /// 检查是否是绝对 URL（对应原项目 Debug.kt Line 163: key.isAbsUrl()）
+  ///
+  /// 注意 http/https 前缀判断是**大小写不敏感**的（StringExtensions.kt Line 36-39）。
+  static bool _isAbsUrl(String url) => url.isAbsUrl();
 
   /// 创建 Book 对象
   static Book _createBook(String origin, {String? bookUrl, String? tocUrl}) {

@@ -13,6 +13,7 @@ import 'package:dio/dio.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import '../../helpers/http/http_helper.dart';
+import '../../utils/string_extensions.dart'; // isAbsUrl
 
 /// 关联导入辅助类
 class AssociationImportHelper {
@@ -169,10 +170,12 @@ class AssociationImportHelper {
 
   /// 判断文本是否为绝对 URL
   ///
-  /// 对应原项目: StringUtils.isAbsUrl()
-  static bool isAbsUrl(String text) {
-    return text.startsWith('http://') || text.startsWith('https://');
-  }
+  /// 对应原项目各 ImportXxxViewModel 里的 `text.isAbsUrl()`
+  /// （ImportBookSourceViewModel.kt:162、ImportRssSourceViewModel.kt:148、
+  /// ImportReplaceRuleViewModel.kt:98、ImportDictRuleViewModel.kt:94 …）。
+  ///
+  /// 注意 http/https 前缀判断是**大小写不敏感**的（StringExtensions.kt Line 36-39）。
+  static bool isAbsUrl(String text) => text.isAbsUrl();
 
   /// 判断文本是否为 URI
   ///

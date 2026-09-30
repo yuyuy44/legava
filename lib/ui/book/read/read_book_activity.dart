@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/app_const.dart';
 import 'package:legava/constants/book_type.dart';
 import 'package:legava/constants/app_log.dart';
+import 'package:legava/utils/string_extensions.dart'; // isAbsUrl（read_book_activity_parts.dart 用到）
 import 'package:legava/helpers/download_path_helper.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/data/app_database.dart';

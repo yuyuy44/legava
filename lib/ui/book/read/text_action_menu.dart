@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:legava/constants/prefer_key.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/utils/string_extensions.dart'; // isAbsUrl
 
 /// 文本操作菜单 - 对应原 Android 项目的 TextActionMenu.kt
 ///
@@ -145,14 +146,10 @@ class TextActionMenu {
     }
   }
 
-  /// 检查是否为绝对 URL - 对应原项目 isAbsUrl
-  bool _isAbsUrl(String text) {
-    final urlPattern = RegExp(
-      r'^(https?|ftp)://[^\s/$.?#].[^\s]*$',
-      caseSensitive: false,
-    );
-    return urlPattern.hasMatch(text);
-  }
+  /// 检查是否为绝对 URL - 对应原项目 TextActionMenu.kt Line 219: selectedText.isAbsUrl()
+  ///
+  /// 原项目就是 http/https 前缀判断（大小写不敏感），不是校验完整 URL 形状的正则。
+  bool _isAbsUrl(String text) => text.isAbsUrl();
 }
 
 /// 菜单操作枚举 - 对应原项目菜单项 ID

@@ -614,9 +614,10 @@ class BookshelfViewModel extends _$BookshelfViewModel {
   }
 
   /// 判断是否是绝对 URL（对应原项目 String.isAbsUrl）
-  bool _isAbsUrl(String text) {
-    return text.startsWith('http://') || text.startsWith('https://');
-  }
+  /// 判断是否为绝对 URL（对应原项目 BookshelfViewModel.kt Line 135: text.isAbsUrl()）
+  ///
+  /// 注意 http/https 前缀判断是**大小写不敏感**的（StringExtensions.kt Line 36-39）。
+  bool _isAbsUrl(String text) => text.isAbsUrl();
 
   /// 判断是否是 JSON 数组（对应原项目 String.isJsonArray）
   Future<bool> _isJsonArray(String text) async {

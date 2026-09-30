@@ -14,6 +14,7 @@ import '../utils/log_utils.dart';
 import '../helpers/http/http_helper.dart';
 import '../utils/js_engine/js_engine_manager.dart';
 import '../utils/md5_utils.dart';
+import '../utils/string_extensions.dart'; // isAbsUrl
 
 /// 共享 JS 作用域管理器（单例 object）
 class SharedJsScope {
@@ -271,8 +272,8 @@ class SharedJsScope {
     return decoded is Map;
   }
 
-  /// 检查是否是绝对 URL
-  static bool _isAbsUrl(String url) {
-    return url.startsWith('http://') || url.startsWith('https://');
-  }
+  /// 检查是否是绝对 URL（对应原项目 SharedJsScope.kt Line 50: value.isAbsUrl()）
+  ///
+  /// 注意 http/https 前缀判断是**大小写不敏感**的（StringExtensions.kt Line 36-39）。
+  static bool _isAbsUrl(String url) => url.isAbsUrl();
 }

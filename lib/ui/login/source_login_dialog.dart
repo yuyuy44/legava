@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
 // AppStrings
 import 'package:legava/data/entities/rule/row_ui.dart';
+import 'package:legava/utils/string_extensions.dart'; // isAbsUrl
 import 'package:legava/data/entities/rule/flex_child_style.dart';
 import 'package:legava/ui/about/app_log_dialog.dart';
 import 'package:legava/utils/js_engine/js_engine_manager.dart'; // JsEngineManager
@@ -292,16 +293,18 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     return result;
   }
 
-  /// 判断是否为绝对 URL（对应原项目 isAbsUrl()）
+  /// 判断是否为绝对 URL（对应原项目 SourceLoginDialog.kt Line 133: rowUi.action.isAbsUrl()）
+  ///
+  /// http/https 部分走 [StringExtensions.isAbsUrl]（**大小写不敏感**，对齐原项目）。
+  /// `legado://` / `yuedu://` 是 Flutter 侧额外支持的内部 scheme——原项目里
+  /// 这两个会被当成 JavaScript 执行（Line 137），这里保留 URL 语义属移植适配。
   bool _isAbsUrl(String? url) {
     if (url == null || url.isEmpty) return false;
+    if (url.isAbsUrl()) return true;
     final uri = Uri.tryParse(url);
     return uri != null &&
         uri.hasScheme &&
-        (uri.scheme == 'http' ||
-            uri.scheme == 'https' ||
-            uri.scheme == 'legado' ||
-            uri.scheme == 'yuedu');
+        (uri.scheme == 'legado' || uri.scheme == 'yuedu');
   }
 
   /// 处理按钮点击（对应原项目 Line 131-151）
