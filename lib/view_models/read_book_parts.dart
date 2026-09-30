@@ -630,6 +630,9 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
 
   void _updateReadAloudNotification({required bool isPlaying});
 
+  /// 朗读跨章后续接（实现在 _ReadBookChapterNavMixin，那里才有 readAloud）
+  void _continueReadAloudAfterChapterChange();
+
   Future<TextChapter> _buildTextChapter(
     Book book,
     BookChapter chapter,
@@ -978,6 +981,11 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
           await saveProgress();
           if (!ref.mounted) return;
           _updateReadAloudNotification(isPlaying: false);
+
+          // 朗读跨章续接（对应原项目 curPageChanged -> readAloud(!pause)）：
+          // 新章内容就绪后必须重新启动朗读，否则会出现
+          //「翻到下一章没有声音、但按钮仍显示正在朗读」。
+          _continueReadAloudAfterChapterChange();
 
           // 当前章节加载完成后自动加载前后章节（对应原项目 loadContent 逻辑）
           final prevIndex = state.durChapterIndex - 1;
@@ -1431,7 +1439,10 @@ mixin _ReadBookChapterNavMixin on _$ReadBookNotifier,
     bool showToast, {
     bool toLast = true,
     bool upContentInPlace = true,
+    bool byReadAloud = false,
   }) async {
+    // 与 moveToNextChapter 同理：朗读推进的翻章需在内容就绪后续接朗读
+    if (byReadAloud) pendingReadAloudAfterChapterChange = true;
     if (state.book == null || state.durChapterIndex <= 0) {
       return false;
     }
@@ -1477,7 +1488,11 @@ mixin _ReadBookChapterNavMixin on _$ReadBookNotifier,
   Future<bool> moveToNextChapter(
     bool showToast, {
     bool upContentInPlace = true,
+    bool byReadAloud = false,
   }) async {
+    // 朗读推进导致的翻章：新章内容加载完成后需要续接朗读，
+    // 否则服务仍在运行（isRun 为真）却不再发声。
+    if (byReadAloud) pendingReadAloudAfterChapterChange = true;
     if (state.book == null ||
         state.durChapterIndex >= state.chapterList.length - 1) {
       AppLog().putDebug('跳转下一章失败,没有下一章');
@@ -1510,6 +1525,24 @@ mixin _ReadBookChapterNavMixin on _$ReadBookNotifier,
 
     await saveProgress();
     return true;
+  }
+
+  /// 朗读推进导致的翻章，等待新章内容就绪后续接朗读
+  ///
+  /// 对应原项目 curPageChanged -> readAloud(!pause) 的续读机制。
+  /// 缺失时会出现「翻到下一章没有声音、但按钮仍显示正在朗读」。
+  bool pendingReadAloudAfterChapterChange = false;
+
+  /// 朗读跨章后续接：新章内容就绪后重新启动朗读
+  ///
+  /// 由章节加载完成处调用；仅在确实是由朗读触发的翻章时才续接。
+  @override
+  void _continueReadAloudAfterChapterChange() {
+    if (!pendingReadAloudAfterChapterChange) return;
+    pendingReadAloudAfterChapterChange = false;
+    final aloud = ref.read(readAloudProvider);
+    if (!aloud.isRun) return;
+    unawaited(readAloud());
   }
 
   /// 翻到下一页（对应原项目 ReadBook.moveToNextPage Line 303-317）

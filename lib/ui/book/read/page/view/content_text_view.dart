@@ -927,6 +927,9 @@ class _ContentTextViewState extends State<ContentTextView> {
             callBack: widget.callBack,
             repaintCounter: _repaintCounter, // 传递重绘计数器
             styleVersion: ChapterProvider.styleVersion, // 传递样式版本号
+            // 朗读高亮版本号：高亮是原地修改 TextPage，引用不变，
+            // 仅靠 textPage 比较无法触发重绘
+            aloudVersion: ChapterProvider.aloudVersion,
           ),
         );
       },
@@ -942,6 +945,7 @@ class ContentTextPainter extends CustomPainter {
   final CallBack callBack;
   final int repaintCounter; // 重绘计数器，用于触发重绘
   final int styleVersion; // 样式版本号，用于触发重绘
+  final int aloudVersion; // 朗读高亮版本号，用于触发重绘
 
   ContentTextPainter({
     required this.textPage,
@@ -950,6 +954,7 @@ class ContentTextPainter extends CustomPainter {
     required this.callBack,
     this.repaintCounter = 0, // 默认为 0
     this.styleVersion = 0,
+    this.aloudVersion = 0,
   });
 
   @override
@@ -999,7 +1004,8 @@ class ContentTextPainter extends CustomPainter {
     return oldDelegate.textPage != textPage ||
         oldDelegate.pageOffset != pageOffset ||
         oldDelegate.repaintCounter != repaintCounter || // 检查重绘计数器
-        oldDelegate.styleVersion != styleVersion; // 检查样式版本号
+        oldDelegate.styleVersion != styleVersion || // 检查样式版本号
+        oldDelegate.aloudVersion != aloudVersion; // 检查朗读高亮版本号
   }
 }
 

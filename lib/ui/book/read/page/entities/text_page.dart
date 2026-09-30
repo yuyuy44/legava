@@ -280,12 +280,20 @@ class TextPage {
     }
     hasReadAloudSpan = false;
     for (final line in textLines) {
-      line.isReadAloud = false;
+      // 必须走 setter `readAloud`，不能直接给字段 isReadAloud 赋值：
+      // setter 里才会 invalidate() 该行的 CanvasRecorder 缓存。
+      line.readAloud = false;
     }
     return this;
   }
 
   /// 更新朗读标志（对应原项目 Line 208-234）
+  ///
+  /// 注意：给行打标记必须走 [TextLine.readAloud] setter，不能直接给字段
+  /// `isReadAloud` 赋值 —— setter 内才会 `textPage.hasReadAloudSpan = true`
+  /// 并 invalidate() 该行的 CanvasRecorder 缓存。直接赋值会导致
+  /// [removePageAloudSpan] 的 `if (!hasReadAloudSpan) return` 恒成立，
+  /// 旧高亮永远清除不掉，且改动不会重绘。
   void upPageAloudSpan(int aloudSpanStart) {
     removePageAloudSpan();
     var lineStart = 0;
@@ -300,16 +308,16 @@ class TextPage {
           if (textLines[i].isParagraphEnd) {
             break;
           } else {
-            textLines[i].isReadAloud = true;
+            textLines[i].readAloud = true;
           }
         }
         // 向后查找
         for (int i = index; i < textLines.length; i++) {
           if (textLines[i].isParagraphEnd) {
-            textLines[i].isReadAloud = true;
+            textLines[i].readAloud = true;
             break;
           } else {
-            textLines[i].isReadAloud = true;
+            textLines[i].readAloud = true;
           }
         }
         break;

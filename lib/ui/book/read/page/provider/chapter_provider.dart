@@ -63,6 +63,14 @@ class ChapterProvider {
   /// textPage 对象未变导致 shouldRepaint 返回 false
   static int styleVersion = 0;
 
+  /// 朗读高亮版本号（用于触发 ContentTextPainter 重绘）
+  ///
+  /// 与 styleVersion 同理：朗读高亮通过 upPageAloudSpan **原地修改** TextPage
+  /// 上的 isReadAloud 标记，TextPage 引用不变，shouldRepaint 会返回 false，
+  /// 表现为旧段落的高亮不清除、新段落的高亮不出现。
+  /// 每次施加高亮后递增本值即可强制重绘。
+  static int aloudVersion = 0;
+
   // 边距
   static int paddingLeft = 0;
   static int paddingTop = 0;

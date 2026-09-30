@@ -831,13 +831,24 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     final aloud = ref.read(readAloudProvider);
     final notifier = ref.read(readAloudProvider.notifier);
 
-    if (!aloud.isSpeaking) {
-      // 对应原项目: !BaseReadAloudService.isRun -> ReadAloud.upReadAloudClass(); ReadBook.readAloud()
+    // 对应原项目 onClickReadAloud Line 1326-1377 的三态分支：
+    //   !isRun      -> ReadAloud.upReadAloudClass(); ReadBook.readAloud()
+    //   pause       -> ReadAloud.resume()      （仅恢复发声，不重新初始化）
+    //   else        -> ReadAloud.pause()
+    //
+    // 关键：必须用 isRun 判断「是否在运行」，不能用 isSpeaking ——
+    // 暂停后 isSpeaking 也为 false，会误判成未运行而重新 readAloud()，
+    // 于是暂停后再播放总是从首段开始。
+    if (!aloud.isRun) {
       await _readNotifier.readAloud();
       return;
     }
-    // 对应原项目: BaseReadAloudService.pause -> ReadAloud.resume / else -> ReadAloud.pause
-    await notifier.toggle();
+    if (!aloud.isSpeaking) {
+      // 已暂停 -> 只恢复，保持 nowSpeak / readAloudNumber 的位置
+      await notifier.resume();
+      return;
+    }
+    await notifier.pause();
   }
 
   void _exitReaderWhileAloud() {
@@ -1088,24 +1099,37 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   /// 上一次施加高亮的页，用于翻页时清理上一页的残留高亮
   int? _lastAloudPageIndex;
 
-  /// 诊断输出（同时进应用内日志与控制台）
-  /// TODO(诊断-朗读高亮): 定位后连同调用点一并移除
-  void _diag(String msg) {
-    final line = '[TTS诊断] $msg';
-    // 必须用 putDebug：与朗读服务既有日志一致，确保出现在同一个日志列表里
-    AppLog().putDebug(line);
+  /// 让朗读高亮的改动真正显示出来
+  ///
+  /// 高亮是**原地修改** TextPage 上的 isReadAloud，要让它可见必须同时打破
+  /// 两层缓存，缺一不可：
+  ///
+  /// 1. CanvasRecorder 预录制缓存 —— 页面内容是预录制的（optimizeRender），
+  ///    改 TextPage 不会让已录制的画面失效，需 [TextPage.invalidateAll]。
+  /// 2. CustomPainter 的 shouldRepaint —— 它比较 TextPage **引用**，引用不变
+  ///    就判定不重绘，需递增 ChapterProvider.aloudVersion。
+  ///
+  /// 最后再触发视图重建，让新的 painter 带上新版本号。
+  /// 只 setState / upContent 都不够，这正是此前旧高亮不清除的原因。
+  void _repaintAloudHighlight(dynamic page) {
+    try {
+      page.invalidateAll(); // 失效 CanvasRecorder 缓存
+    } catch (_) {
+      // 某些页面对象可能没有该方法，忽略即可
+    }
+    ChapterProvider.aloudVersion++;
+    final readViewState = _readViewKey.currentState;
+    if (readViewState != null) {
+      (readViewState as dynamic).invalidate();
+    }
   }
 
   /// 处理 TTS 进度事件 - 更新朗读高亮
   void _handleTtsProgress(int chapterStart) {
     final aloud = ref.read(readAloudProvider);
-    // TODO(诊断-朗读高亮): 定位「高亮不出现 + 进度不保存」，确认后移除。
-    // 同时写 AppLog（应用内「日志」页可见）与控制台。
-    _diag('进度=$chapterStart isSpeaking=${aloud.isSpeaking}');
     if (!aloud.isSpeaking) return;
 
     final curTextChapter = _readState.curTextChapter;
-    _diag('curTextChapter=${curTextChapter != null}');
     if (curTextChapter == null) return;
 
     // 更新朗读位置 - 对应原项目 ReadBook.durChapterPos = chapterStart
@@ -1129,20 +1153,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     final aloudSpanStart =
         chapterStart - curTextChapter.getReadLength(pageIndex);
     final page = curTextChapter.getPage(pageIndex);
-    _diag('pageIndex=$pageIndex spanStart=$aloudSpanStart page=${page != null}');
     if (page != null) {
       page.upPageAloudSpan(aloudSpanStart);
-      // 必须走 ReadView.upContent 重新下发当前页并让视图重绘。
-      //
-      // 原先只 setState：正文由 ReadView（独立 StatefulWidget）渲染，
-      // 它自己的 build 不受本处 setState 驱动，于是页面对象上的高亮标记
-      // 改了却没重画 —— 表现为旧段落高亮不清除、且高亮明显落后于朗读。
-      // resetPageOffset=false 对应原项目 observeEventSticky 的 upContent
-      // 语义（保持当前页偏移，不跳回页首）。
-      final readViewState = _readViewKey.currentState;
-      if (readViewState != null) {
-        (readViewState as dynamic).upContent(resetPageOffset: false);
-      }
+
+      _repaintAloudHighlight(page);
     }
   }
 

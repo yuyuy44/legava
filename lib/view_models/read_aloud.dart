@@ -34,8 +34,16 @@ enum ReadAloudEngineType {
 
 /// 朗读状态
 class ReadAloudState {
-  /// 是否正在朗读
+  /// 是否正在朗读（播放中）
   final bool isSpeaking;
+
+  /// 朗读服务是否在运行（**含暂停**，对应原项目 BaseReadAloudService.isRun）
+  ///
+  /// 原项目用 `isRun` + `pause` 两个量区分三态：未运行 / 已暂停 / 播放中。
+  /// 只有 isSpeaking 无法区分「未运行」与「已暂停」—— 暂停后 isSpeaking
+  /// 也为 false，会被当作未运行而重新初始化（ReadBook.readAloud），
+  /// 于是暂停后再播放总是从首段开始；原项目此处走的是 ReadAloud.resume()。
+  final bool isRun;
 
   /// 当前朗读的章节索引
   final int chapterIndex;
@@ -67,6 +75,7 @@ class ReadAloudState {
 
   const ReadAloudState({
     this.isSpeaking = false,
+    this.isRun = false,
     this.chapterIndex = 0,
     this.paragraphIndex = 0,
     this.ttsEngine,
@@ -80,6 +89,7 @@ class ReadAloudState {
 
   ReadAloudState copyWith({
     bool? isSpeaking,
+    bool? isRun,
     int? chapterIndex,
     int? paragraphIndex,
     String? ttsEngine,
@@ -93,6 +103,7 @@ class ReadAloudState {
   }) {
     return ReadAloudState(
       isSpeaking: isSpeaking ?? this.isSpeaking,
+      isRun: isRun ?? this.isRun,
       chapterIndex: chapterIndex ?? this.chapterIndex,
       paragraphIndex: paragraphIndex ?? this.paragraphIndex,
       ttsEngine: ttsEngine ?? this.ttsEngine,
@@ -256,6 +267,7 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
       // 2. 更新状态
       state = state.copyWith(
         isSpeaking: true,
+        isRun: true, // 服务已启动（含后续的暂停态），对应原项目 isRun
         chapterIndex: chapterIndex,
         paragraphIndex: paragraphIndex,
         engineType: engine.type,
@@ -302,27 +314,28 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
       }
 
       // 7. 开始朗读
-      if (engine.type == ReadAloudEngineType.systemTts) {
-        final ttsService = controller as TtsReadAloudService;
-        await ttsService.playWithContent(
-          contentList: paragraphs,
-          startIndex: paragraphIndex.clamp(0, paragraphs.length - 1),
-          startPos: startPos,
-        );
-      } else {
-        // HTTP TTS 使用 BaseReadAloudController 的 newReadAloud
-        // pageIndex 是**页码**（原项目 ReadBook.durPageIndex），
-        // 此前误传 chapterIndex（章节号），会导致起始页定位错误。
-        await controller.newReadAloud(
-          playFlag: true,
-          pageIndex: pageIndex,
-          startPos: startPos,
-        );
-      }
+      //
+      // 对齐原项目 BaseReadAloudService.newReadAloud(play, pageIndex, startPos)：
+      // 它是**两个引擎唯一的初始化入口**，负责设置 pageIndex / textChapter /
+      // readAloudNumber / readAloudByPage / contentList，然后由各自 play() 发声
+      // （TTSReadAloudService 只重写 play()，没有别的入口）。
+      //
+      // 此前系统 TTS 走 playWithContent 绕过了它，导致 textChapter 从未赋值、
+      // 进度事件永不上报（朗读高亮与进度因此失效）。这里统一走 newReadAloud。
+      // pageIndex 是**页码**（原项目 ReadBook.durPageIndex）。
+      await controller.newReadAloud(
+        playFlag: true,
+        pageIndex: pageIndex,
+        startPos: startPos,
+      );
 
       postEvent(EventBus.aloudState, 1);
     } catch (e) {
-      state = state.copyWith(isSpeaking: false, error: AppI18n.tFormat('start_aloud_failed', [e]));
+      state = state.copyWith(
+        isSpeaking: false,
+        isRun: false, // 启动失败，服务未运行
+        error: AppI18n.tFormat('start_aloud_failed', [e]),
+      );
       AppLog().put('启动朗读服务出错\n$e', error: e);
     }
   }
@@ -350,15 +363,16 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
 
   /// 停止朗读（对应原项目 ReadAloud.stop Line 96-102）
   Future<void> stop() async {
-    if (!state.isSpeaking) return;
+    if (!state.isRun) return;
 
     try {
       final controller = _getReadAloudController();
       await controller.dispose();
 
-      state = state.copyWith(isSpeaking: false);
+      // 停止：服务结束，对应原项目 isRun = false
+      state = state.copyWith(isSpeaking: false, isRun: false);
 
-      postEvent(EventBus.aloudState, 2); // Status.STOP
+      postEvent(EventBus.aloudState, 0); // Status.STOP（原项目 Status.STOP = 0）
     } catch (e) {
       state = state.copyWith(error: AppI18n.tFormat('stop_aloud_failed', [e]));
     }
@@ -398,6 +412,8 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
       final controller = _getReadAloudController();
       await controller.pauseReadAloud();
 
+      // 暂停：服务**仍在运行**，isRun 保持 true（原项目 isRun 不随暂停变），
+      // 只把发声停掉。这样恢复时才能走 resume 而非重新初始化。
       state = state.copyWith(isSpeaking: false);
 
       postEvent(EventBus.aloudState, 3); // Status.PAUSE
@@ -408,13 +424,23 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
 
   /// 恢复朗读（对应原项目 ReadAloud.resume Line 88-94）
   Future<void> resume() async {
-    if (state.isSpeaking) return;
+    if (state.isSpeaking || !state.isRun) return;
 
     try {
       final controller = _getReadAloudController();
-      await controller.resumeReadAloud();
 
+      // 必须先置 isSpeaking，再 resumeReadAloud()。
+      //
+      // resumeReadAloud() 内部会 play() -> _onTtsStart -> upTtsProgress，
+      // 而阅读页的 _handleTtsProgress 开头就是 `if (!aloud.isSpeaking) return`。
+      // 若等 resumeReadAloud 完成后才置位，本段落的进度事件会被丢弃，
+      // 表现为「恢复后当前段落不高亮，到下一段落才高亮」。
+      //
+      // 对齐原项目：TTSReadAloudService.resumeReadAloud() 先 super（置 pause=false）
+      // 再 play()，进度处理器判断的 isPlay() = isRun && !pause 此时已为真。
       state = state.copyWith(isSpeaking: true);
+
+      await controller.resumeReadAloud();
 
       postEvent(EventBus.aloudState, 1); // Status.PLAY
     } catch (e) {

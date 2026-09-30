@@ -4,7 +4,6 @@ import 'entities/page_direction.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig.getAccentColor
-import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/utils/canvasrecorder/canvas_recorder.dart';
 
 /// 自动翻页 - 对应原 Android 项目的 AutoPager.kt
@@ -50,10 +49,6 @@ class AutoPager {
   /// 开始自动翻页（对应原项目 Line 30-41）
   void start() {
     if (isRunning) return;
-
-    // TODO(诊断-自动翻页): 定位「未点自动翻页却弹出速度页」，确认后移除。
-    // 打印调用栈，直接看出是谁启动了自动翻页。
-    AppLog().putDebug('[自动翻页诊断] start() 被调用, 调用栈:\n${StackTrace.current}');
 
     isRunning = true;
     _isEInkMode = AppConfig.instance.isEInkMode; // 对应原项目 Line 32

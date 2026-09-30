@@ -408,19 +408,16 @@ class TtsReadAloudService extends BaseReadAloudController {
     }
   }
 
-  /// 朗读下一段文本（用于外部调用的 play 方法，兼容旧接口）
+  /// 以指定内容直接开始朗读（RSS 朗读等外部入口使用）
+  ///
+  /// 原项目没有这个方法：书籍朗读由 BaseReadAloudService.newReadAloud 统一
+  /// 初始化后 play()。本方法绕过了 newReadAloud，因此必须自己完成
+  /// initChapterContext，否则 textChapter 为 null，进度事件永不上报。
   Future<void> playWithContent({
     required List<String> contentList,
     int startIndex = 0,
     int startPos = 0,
   }) async {
-    // 必须初始化 textChapter / pageIndex / readAloudNumber。
-    //
-    // 系统 TTS 走本方法，而 HTTP TTS 走 newReadAloud —— 原先只有后者做了
-    // 这些初始化。缺失 textChapter 时 _onTtsStart 的
-    // `if (textChapter != null ...)` 恒为假，upTtsProgress 永不调用，
-    // 阅读页收不到进度事件，于是「朗读高亮」与「朗读进度」都不生效
-    //（表现为日志里 `朗读页数 null`）。
     initChapterContext(startPos: startPos);
 
     this.contentList = contentList;

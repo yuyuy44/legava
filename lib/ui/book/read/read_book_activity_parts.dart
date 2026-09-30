@@ -2160,8 +2160,16 @@ void _registerEventListenersImpl({
     state._cancelAloudStateListener = observeEvent(EventBus.aloudState, (data) {
       if (data is int) {
         // 朗读停止或暂停时，移除朗读高亮
-        if (data == 2 || data == 3) {
-          // Status.STOP=2, Status.PAUSE=3
+        // 对齐原项目 Status.kt: STOP = 0, PLAY = 1, PAUSE = 3
+        if (data == 0 || data == 3) {
+          // Status.STOP=0, Status.PAUSE=3
+          //
+          // 对应原项目 BaseReadAloudService 在暂停/停止时调用
+          // ReadBook.uploadProgress()（Line 202 / 306）：朗读位置必须在此刻
+          // 落库。此前只在 TTS 进度事件里保存，暂停/退出那一刻的最新位置
+          // 会丢失，表现为「朗读进度没了」。
+          unawaited(state._readNotifier.saveProgress());
+
           final curTextChapter = state._readState.curTextChapter;
           if (curTextChapter != null) {
             final page = curTextChapter.getPageByReadPos(
@@ -2169,7 +2177,10 @@ void _registerEventListenersImpl({
             );
             if (page != null) {
               page.removePageAloudSpan();
-              apply(() {});
+              // 与施加高亮同理：必须同时失效 CanvasRecorder 缓存并递增
+              // 高亮版本号，否则 removePageAloudSpan 的改动不会显示出来
+              // （表现为退出朗读后高亮仍在）。
+              state._repaintAloudHighlight(page);
             }
           }
         }
@@ -2177,8 +2188,6 @@ void _registerEventListenersImpl({
     });
     // 监听 TTS 进度事件 - 对应原项目 ReadBookActivity.observeLiveBusSticky TTS_PROGRESS Line 1668-1681
     state._cancelTtsProgressListener = observeEvent(EventBus.ttsProgress, (data) {
-      // TODO(诊断-朗读高亮): 确认事件是否到达，定位后移除
-      state._diag('收到事件=$data (${data.runtimeType})');
       if (data is int) {
         state._handleTtsProgress(data);
       }
