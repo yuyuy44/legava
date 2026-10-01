@@ -63,6 +63,13 @@ class HutoolDigest {
     return pc.Digest(_resolve(algorithm));
   }
 
+  /// 把 JCA 摘要算法名解析成 pointycastle 的注册名
+  ///
+  /// `Sign` 解析 `<摘要>withRSA` 时复用同一套别名表，保证
+  /// `digestHex(data, "SHA256")` 与 `createSign("SHA256withRSA")` 走到
+  /// 同一个 `SHA-256`。
+  static String resolveDigest(String algorithm) => _resolve(algorithm);
+
   /// 对应 `HMac(algorithm, key)`：`Mac.getInstance(name)`
   ///
   /// JCA 的 Mac 名是 `Hmac<摘要名>`（`HmacSHA256`、`HmacSHA1`…），

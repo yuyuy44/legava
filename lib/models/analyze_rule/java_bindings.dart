@@ -57,6 +57,7 @@ const String kJavaObjectScript = '''
         setPublicKey: function(k) { javaSignSetPublicKey(h, k); return this; },
         sign: function(d) { return javaSignSign(h, d); },
         signBase64: function(d) { return javaSignSignBase64(h, d); },
+        signHex: function(d) { return javaSignSignHex(h, d); },
         verify: function(d, s) { return javaSignVerify(h, d, s); }
       };
     },

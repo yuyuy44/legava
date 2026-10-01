@@ -77,8 +77,14 @@ class RsaKeyParser {
     final sequence = parser.nextObject() as ASN1Sequence;
 
     // 第二个元素是subjectPublicKey（BIT STRING）
+    //
+    // 注意 asn1lib 的 `ASN1BitString.valueBytes()` **仍含首字节"未使用位数"**
+    // （`fromBytes` 里就是 `unusedbits = valueBytes()[0]`，
+    //  `stringValue = valueBytes().sublist(1)`）。
+    // 多带这个 0x00 会把内层 PKCS#1 的 SEQUENCE 头错位，抛 ASN1Exception——
+    // 即标准 `-----BEGIN PUBLIC KEY-----` 一律解析失败。
     final publicKeyBitString = sequence.elements[1] as ASN1BitString;
-    final publicKeyBytes = publicKeyBitString.valueBytes();
+    final publicKeyBytes = Uint8List.fromList(publicKeyBitString.stringValue);
 
     // 内部是PKCS#1格式的RSAPublicKey
     return parsePkcs1PublicKey(publicKeyBytes);

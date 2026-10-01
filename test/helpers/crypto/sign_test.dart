@@ -20,9 +20,11 @@ void main() {
         expect(sign.algorithm, 'MD5withRSA');
       });
 
-      test('accepts plain RSA algorithm', () {
-        final sign = Sign('RSA');
-        expect(sign.algorithm, 'RSA');
+      test('rejects plain RSA algorithm', () {
+        // 对齐原项目：hutool 的 Sign(algorithm) 在构造阶段就
+        // Signature.getInstance(algorithm)，JCA 里没有 "RSA" 这个 Signature
+        // 算法（JDK 25 实测 NoSuchAlgorithmException -> CryptoException）。
+        expect(() => Sign('RSA'), throwsA(isA<UnsupportedError>()));
       });
 
       test('accepts lowercase algorithm string', () {
@@ -215,13 +217,20 @@ void main() {
     });
 
     group('algorithm detection', () {
-      test('unsupported algorithm throws ArgumentError on sign', () {
-        final sign = Sign('DSA');
-        // setPrivateKey will fail with invalid key, but we need to test
-        // that _createSigner throws for unsupported algorithms.
-        // Since we can't set a valid private key, we test indirectly
-        // by checking that the algorithm string is stored.
-        expect(sign.algorithm, 'DSA');
+      test('unsupported algorithm throws at construction', () {
+        // DSA/ECDSA 在 legava 里没有对应密钥解析，构造时即报不支持，
+        // 而不是像以前那样退化成 RSA-SHA256 给出错误签名。
+        expect(() => Sign('DSA'), throwsA(isA<UnsupportedError>()));
+        expect(() => Sign('SHA256withECDSA'), throwsA(isA<UnsupportedError>()));
+        expect(() => Sign('NONEwithRSA'), throwsA(isA<UnsupportedError>()));
+      });
+
+      test('SHA512withRSA is not silently downgraded to SHA-256', () {
+        // 改之前：含 "RSA" 且不匹配 SHA1/MD5 就一律 SHA-256，签名值全错。
+        expect(() => Sign('SHA512withRSA'), returnsNormally);
+        expect(() => Sign('SHA384withRSA'), returnsNormally);
+        expect(() => Sign('SHA224withRSA'), returnsNormally);
+        expect(() => Sign('MD2withRSA'), returnsNormally);
       });
 
       test('SHA256withRSA algorithm is stored correctly', () {
@@ -239,9 +248,10 @@ void main() {
         expect(sign.algorithm, 'MD5withRSA');
       });
 
-      test('plain RSA algorithm is stored correctly', () {
-        final sign = Sign('RSA');
-        expect(sign.algorithm, 'RSA');
+      test('invalid algorithm names are rejected', () {
+        expect(() => Sign('RSA'), throwsA(isA<UnsupportedError>()));
+        expect(() => Sign('abc'), throwsA(isA<UnsupportedError>()));
+        expect(() => Sign(''), throwsA(isA<UnsupportedError>()));
       });
     });
   });

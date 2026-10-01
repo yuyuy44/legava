@@ -985,6 +985,21 @@ class JsBridge {
       }
       return null;
     });
+    // 书源文档 jsHelp.md 的签名一节写的是 `sign.sign(data)` /
+    // `sign.signHex(data)`，之前只暴露了 sign / signBase64，
+    // 调用 `signHex` 会直接 TypeError，这里补上。
+    register('javaSignSignHex', (args) {
+      if (args is List && args.length >= 2) {
+        final s = signHandles[args[0]?.toString()];
+        if (s == null) return null;
+        try {
+          return s.signHex(args[1]);
+        } catch (_) {
+          return null;
+        }
+      }
+      return null;
+    });
     register('javaSignVerify', (args) {
       if (args is List && args.length >= 3) {
         final s = signHandles[args[0]?.toString()];

@@ -64,11 +64,18 @@ class AsymmetricCrypto {
   /// 
   /// [data] 待解密数据（字符串或字节数组）
   /// [usePublicKey] 是否使用公钥解密（默认true）
+  ///
+  /// 字符串形式的密文**既可以是 Hex 也可以是 Base64**：原项目
+  /// `AsymmetricDecryptor.decrypt(String, KeyType)` 走
+  /// `SecureUtil.decode(data)` =
+  /// `Validator.isHex(data) ? HexUtil.decodeHex(data) : Base64.decode(data)`
+  /// （书源文档也写明 data 支持 "Base64String|HexString"）。
+  /// 此前这里只做 `base64Decode`，传 Hex 密文会直接失败。
   Uint8List decrypt(dynamic data, {bool? usePublicKey}) {
     final keyType = _getKeyType(usePublicKey);
     
     if (data is String) {
-      data = base64Decode(data);
+      data = _secureUtilDecode(data);
     }
     
     if (data is! Uint8List && data is! List<int>) {
@@ -139,7 +146,30 @@ class AsymmetricCrypto {
   }
   
   // ==================== 内部方法 ====================
-  
+
+  /// 对应 hutool `SecureUtil.decode`：Hex 优先，否则 Base64
+  ///
+  /// 判定用的是 hutool `Validator.isHex` = `RegexPool.HEX`（`^[a-fA-F0-9]+$`）
+  /// 的**全串匹配**，不是"逐字符是否属于 16 进制字符"——空串因此是 false。
+  static Uint8List _secureUtilDecode(String s) {
+    return _isHex(s) ? _hexToBytes(s) : Uint8List.fromList(base64Decode(s));
+  }
+
+  /// 对应 hutool `Validator.isHex`（`PatternPool.HEX` + `matcher.matches()`）
+  static bool _isHex(String s) => RegExp(r'^[a-fA-F0-9]+$').hasMatch(s);
+
+  /// 对应 hutool `HexUtil.decodeHex`（奇数长度会抛，与 Java 一致）
+  static Uint8List _hexToBytes(String hex) {
+    if (hex.length % 2 != 0) {
+      throw ArgumentError('Invalid hex string length: ${hex.length}');
+    }
+    final out = Uint8List(hex.length ~/ 2);
+    for (var i = 0; i < hex.length; i += 2) {
+      out[i ~/ 2] = int.parse(hex.substring(i, i + 2), radix: 16);
+    }
+    return out;
+  }
+
   /// 使用公钥解密
   Uint8List _decryptWithPublicKey(Uint8List data) {
     // RSA公钥解密（较少使用，通常用于签名验证）
