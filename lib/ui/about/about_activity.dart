@@ -85,22 +85,10 @@ class _AboutActivityState extends State<AboutActivity> {
         title: Text('about'.getString(context)),
         actions: [
           // 分享菜单（对应原项目 about.xml menu_share_it，showAsAction="always"）
-          //
-          // 暂时禁用：onPressed: null 使按钮呈禁用态（置灰且不可点击）。
-          // 待分享内容/渠道确认后再启用（恢复为 () => _shareApp(context)）。
           IconButton(
             icon: const Icon(Icons.share),
             tooltip: 'share'.getString(context),
-            onPressed: null,
-          ),
-          // 评分菜单（对应原项目 about.xml menu_scoring，showAsAction="always"）
-          //
-          // 暂时禁用：应用商店评分链接尚未配置（_openStoreRating 内为 TODO），
-          // 点击无实际效果，故先置为不可点击。
-          IconButton(
-            icon: const Icon(Icons.star),
-            tooltip: 'scoring'.getString(context),
-            onPressed: null,
+            onPressed: () => _shareApp(context),
           ),
         ],
       ),
@@ -645,55 +633,6 @@ class _AboutActivityState extends State<AboutActivity> {
     }
   }
 
-  /// 打开应用商店评分
-  ///
-  /// 暂未被调用（评分入口已禁用），但保留实现以备恢复：
-  /// 恢复时把 AppBar 评分按钮的 onPressed 改回 () => _openStoreRating(context)。
-  // TODO(入口恢复): 商店评分链接仍为空（见下方 url），需补齐后重新启用入口；
-  // 长期不启用则应删除本方法与其 ignore 标记。
-  // ignore: unused_element
-  Future<void> _openStoreRating(BuildContext context) async {
-    try {
-      // 评分链接待配置（下方 url 为 TODO），故 packageName 暂未使用
-      // TODO(入口恢复): 商店链接就绪后，packageName 应参与拼接评分地址，
-      // 届时移除本 ignore 标记。
-      // ignore: unused_local_variable
-      final packageName = await PackageInfo.fromPlatform().then((i) => i.packageName);
-
-
-      //TODO: 应用商店评分页面
-      String url;
-      if (Platform.isAndroid) {
-        // Google Play 评分页面
-        url = '';
-      } else if (Platform.isIOS) {
-        // App Store 评分页面
-        url = '';
-      } else {
-        if (context.mounted) {
-          _showToast(context, 'rating_only_mobile'.getString(context));
-        }
-        return;
-      }
-
-      final uri = Uri.parse(url);
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        if (context.mounted) {
-          _showToast(context, 'cannot_open_app_store'.getString(context));
-        }
-      }
-    } catch (e) {
-      if (context.mounted) {
-        _showToast(
-          context,
-          AppI18n.tFormat('open_rating_failed_format', [e]),
-        );
-      }
-    }
-  }
-
   /// 发送邮件
   Future<void> _sendEmail(BuildContext context) async {
     // TODO: 原作者信息已清除，新项目所有者可在此填写自己的反馈邮箱
@@ -768,7 +707,6 @@ ${AppI18n.t('problem_description_label')}
   /// 恢复时把 AppBar 分享按钮的 onPressed 改回 () => _shareApp(context)。
   // TODO(入口恢复): 决定是否重新启用分享入口；长期不启用应删除本方法及
   // 其 ignore 标记，避免死代码堆积。
-  // ignore: unused_element
   Future<void> _shareApp(BuildContext context) async {
     try {
       final packageInfo = await PackageInfo.fromPlatform();

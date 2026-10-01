@@ -12,6 +12,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 // DAO 类型（阶段 5-A：字段初始化器改 getter 后需要显式类型）
 import 'package:legava/data/dao/book_chapter_dao.dart';
 import 'package:legava/data/dao/book_dao.dart';
+import 'package:legava/models/debug.dart'; // Debug
 part 'audio_play_view_model.g.dart';
 
 /// 音频播放状态
@@ -108,7 +109,7 @@ class AudioPlayViewModel extends _$AudioPlayViewModel {
         AudioPlayNotifier.instance.setBookSource(bookSource);
       }
     } catch (e) {
-      // ignore
+      Debug.log(msg: '加载音频书源失败: $e');
     }
   }
 
@@ -194,7 +195,7 @@ class AudioPlayViewModel extends _$AudioPlayViewModel {
       // 更新当前章节信息（对应原项目 AudioPlay.upDurChapter()）
       await AudioPlayNotifier.instance.upDurChapter();
     } catch (e) {
-      // ignore
+      Debug.log(msg: '更新音频章节列表失败: $e');
     } finally {
       // 对应原项目 onFinally { postEvent(EventBus.SOURCE_CHANGED, book.bookUrl) }
       event_bus.postEvent(event_bus.EventBus.sourceChanged, book.bookUrl);
@@ -209,7 +210,7 @@ class AudioPlayViewModel extends _$AudioPlayViewModel {
         await _bookDao.deleteBook(book: book);
       }
     } catch (e) {
-      // ignore
+      Debug.log(msg: '从书架移除失败: $e');
     }
   }
 

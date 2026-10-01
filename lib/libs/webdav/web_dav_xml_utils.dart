@@ -21,7 +21,6 @@ import 'authorization.dart';
 class URLDecoder {
   /// [encoding] 保留只为兼容既有调用点；原项目两处都写死 `UTF-8`
   /// （`decodeForPath(href, UTF-8)`），所以这里不往下传。
-  // ignore: unused_element_parameter
   static String decode(String encoded, {Encoding encoding = utf8}) {
     return UrlEncoder.hutoolDecodeForPath(encoded);
   }
@@ -428,4 +427,4 @@ class WebDavXmlUtils {
    </prop>
 </propfind>''';
   }
-}
+}

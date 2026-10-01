@@ -25,6 +25,7 @@ import 'entities/text_page.dart';
 import 'entities/text_pos.dart';
 import 'provider/text_page_factory.dart';
 import 'view/content_text_view.dart';
+import 'view/content_text_view_state_interface.dart'; // ContentTextViewStateInterface
 
 /// 页面视图 - 对应原 Android 项目的 PageView.kt
 ///
@@ -71,6 +72,15 @@ class PageViewState extends ConsumerState<PageView> {
   // ContentTextView key（用于滚动和获取选中状态）
   final GlobalKey contentTextViewKey = GlobalKey();
 
+  /// ContentTextView 的状态（_ContentTextViewState 是私有类，经接口访问）
+  ///
+  /// 这是本类里唯一的强转点。此前各方法都是 `(state as dynamic).xxx()`，
+  /// 成员写错或**根本不存在**都不会被编译期发现 —— setAutoPager、
+  /// getter selectedText、getter selectStartPos 三处就是这样，运行时必抛
+  /// NoSuchMethodError。
+  ContentTextViewStateInterface? get contentTextViewState =>
+      contentTextViewKey.currentState as ContentTextViewStateInterface?;
+
   // TextPageFactory（对应原项目的 pageFactory）
   late TextPageFactory pageFactory;
 
@@ -116,10 +126,7 @@ class PageViewState extends ConsumerState<PageView> {
 
   /// 重置滚动位置（对应原项目 Line 345-347）
   void _resetPageOffset() {
-    final state = contentTextViewKey.currentState;
-    if (state != null) {
-      (state as dynamic).resetPageOffset();
-    }
+    contentTextViewState?.resetPageOffset();
   }
 
   /// 设置进度信息（对应原项目 Line 352-368）
@@ -141,12 +148,9 @@ class PageViewState extends ConsumerState<PageView> {
   }
 
   /// 设置自动翻页（对应原项目 Line 370-372）
-  void setAutoPager(dynamic autoPager) {
-    final state = contentTextViewKey.currentState;
-    if (state != null) {
-      (state as dynamic).setAutoPager(autoPager);
-    }
-  }
+  ///
+  /// 已移除：_ContentTextViewState 上并没有 setAutoPager，此前经 dynamic
+  /// 调用一执行就抛 NoSuchMethodError；且该方法全项目无调用方。
 
   /// 设置滚动模式（对应原项目 Line 378-381）
   void setIsScroll(bool value) {
@@ -158,74 +162,52 @@ class PageViewState extends ConsumerState<PageView> {
   /// 滚动事件（对应原项目 Line 386-388）
   void scroll(int offset) {
     // 对应原项目: binding.contentTextView.scroll(offset)
-    final state = contentTextViewKey.currentState;
-    if (state != null) {
-      // 调用 ContentTextView 的 scroll 方法
-      // 由于 _ContentTextViewState 是私有的，这里使用 dynamic
-      (state as dynamic).scroll(offset);
-    }
+    // 调用 ContentTextView 的 scroll 方法
+    // 由于 _ContentTextViewState 是私有的，这里使用 dynamic
+    contentTextViewState?.scroll(offset);
   }
 
   /// 更新选择功能（对应原项目 Line 393-395）
   void updateSelectAble(bool selectAble) {
-    final state = contentTextViewKey.currentState;
-    if (state != null) {
-      // 写入 _ContentTextViewState 的逐视图开关。
-      // 该类并没有 updateSelectAble 方法（选择可用性原本只读 AppConfig），
-      // 原先转发到不存在的方法会在自动翻页启停时抛 NoSuchMethodError。
-      (state as dynamic).selectAbleOverride = selectAble;
-    }
+    // 写入 _ContentTextViewState 的逐视图开关。
+    // 该类并没有 updateSelectAble 方法（选择可用性原本只读 AppConfig），
+    // 原先转发到不存在的方法会在自动翻页启停时抛 NoSuchMethodError。
+    contentTextViewState?.selectAbleOverride = selectAble;
   }
 
   /// 取消选择（对应原项目 PageView.cancelSelect）
   void cancelSelect() {
-    final state = contentTextViewKey.currentState;
-    if (state != null) {
-      (state as dynamic).cancelSelect();
-    }
+    contentTextViewState?.cancelSelect();
   }
 
   /// 单击事件（对应原项目 Line 401-403）
   bool onClick(double x, double y) {
-    final state = contentTextViewKey.currentState;
-    if (state != null) {
-      return (state as dynamic).click(x, y - headerHeight);
-    }
-    return false;
+    return contentTextViewState?.click(x, y - headerHeight) ?? false;
   }
 
   /// 长按事件（对应原项目 Line 408-413）
   void longPress(double x, double y, void Function(TextPos textPos) select) {
-    final state = contentTextViewKey.currentState;
-    if (state != null) {
-      (state as dynamic).longPress(x, y - headerHeight, select);
-    }
+    contentTextViewState?.longPress(x, y - headerHeight, select);
   }
 
   /// 选择文本（对应原项目 Line 418-423）
   void selectText(double x, double y, void Function(TextPos textPos) select) {
-    final state = contentTextViewKey.currentState;
-    if (state != null) {
-      (state as dynamic).selectText(x, y - headerHeight, select);
-    }
+    contentTextViewState?.selectText(x, y - headerHeight, select);
   }
 
   /// 获取当前可见页面（对应原项目 Line 425-427）
   TextPage getCurVisiblePage() {
-    final state = contentTextViewKey.currentState;
-    if (state != null) {
-      return (state as dynamic).getCurVisiblePage();
-    }
-    return textPage;
+    return contentTextViewState?.getCurVisiblePage() ?? textPage;
   }
 
   /// 获取朗读位置（对应原项目 Line 429-431）
   Pair<int, dynamic>? getReadAloudPos() {
-    final state = contentTextViewKey.currentState;
-    if (state != null) {
-      return (state as dynamic).getReadAloudPos();
-    }
-    return null;
+    // 注意：本文件末尾也定义了一个 Pair，与 content_text_view.dart 的 Pair
+    // 是两个**互不相干**的类型。此前经 dynamic 返回时类型不被检查，
+    // 调用方拿到的是另一个类的实例；这里显式拆开重建，保持本类声明的类型。
+    final pos = contentTextViewState?.getReadAloudPos();
+    if (pos == null) return null;
+    return Pair<int, dynamic>(pos.first, pos.second);
   }
 
   /// 标记为主视图（对应原项目 Line 433-436）
@@ -237,70 +219,42 @@ class PageViewState extends ConsumerState<PageView> {
 
   /// 创建书签（对应原项目 Line 490-492）
   dynamic createBookmark() {
-    final state = contentTextViewKey.currentState;
-    if (state != null) {
-      return (state as dynamic).createBookmark();
-    }
-    return null;
+    return contentTextViewState?.createBookmark();
   }
 
   /// 获取选中文字（对应原项目 Line 500）
   String get selectedText {
-    final state = contentTextViewKey.currentState;
-    if (state != null) {
-      return (state as dynamic).selectedText;
-    }
-    return '';
+    return contentTextViewState?.selectedText ?? '';
   }
 
   /// 获取选择起始位置（对应原项目 Line 502）
   TextPos? get selectStartPos {
-    final state = contentTextViewKey.currentState;
-    if (state != null) {
-      return (state as dynamic).selectStartPos;
-    }
-    return null;
+    return contentTextViewState?.selectStartPos;
   }
 
   /// 移动选择起始位置（对应原项目 ContentTextView Line 498-500）
   void selectStartMoveIndex(TextPos textPos) {
-    final state = contentTextViewKey.currentState;
-    if (state != null) {
-      (state as dynamic).selectStartMoveIndex(textPos);
-    }
+    contentTextViewState?.selectStartMoveIndex(textPos);
   }
 
   void selectEndMoveIndex(TextPos textPos) {
-    final state = contentTextViewKey.currentState;
-    if (state != null) {
-      (state as dynamic).selectEndMoveIndex(textPos);
-    }
+    contentTextViewState?.selectEndMoveIndex(textPos);
   }
 
   void selectStartMove(double x, double y) {
-    final state = contentTextViewKey.currentState;
-    if (state != null) {
-      (state as dynamic).selectStartMove(x, y - headerHeight);
-    }
+    contentTextViewState?.selectStartMove(x, y - headerHeight);
   }
 
   void selectEndMove(double x, double y) {
-    final state = contentTextViewKey.currentState;
-    if (state != null) {
-      (state as dynamic).selectEndMove(x, y - headerHeight);
-    }
+    contentTextViewState?.selectEndMove(x, y - headerHeight);
   }
 
   String getSelectedText() {
-    final state = contentTextViewKey.currentState;
-    if (state != null) {
-      try {
-        return (state as dynamic).getSelectedText() as String;
-      } catch (_) {
-        return '';
-      }
+    try {
+      return contentTextViewState?.getSelectedText() ?? '';
+    } catch (_) {
+      return '';
     }
-    return '';
   }
 
   /// 截取页面图像（对应原项目 ViewExtensions.kt Line 189-195）

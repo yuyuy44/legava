@@ -675,16 +675,14 @@ abstract class BaseReadAloudController {
   TextChapter? _getCurTextChapter() {
     final notifier = readBookNotifier;
     if (notifier == null) return null;
-    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
-    return notifier.state.curTextChapter;
+    return notifier.curTextChapter;
   }
 
   /// 获取当前页码（对应原项目 ReadBook.durPageIndex）
   int _getCurPageIndex() {
     final notifier = readBookNotifier;
     if (notifier == null) return 0;
-    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
-    return notifier.state.durPageIndex;
+    return notifier.durPageIndex;
   }
 
   /// 初始化本章朗读所需的章节上下文

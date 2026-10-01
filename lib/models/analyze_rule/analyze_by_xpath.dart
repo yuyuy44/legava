@@ -164,9 +164,9 @@ class AnalyzeByXPath {
         // 注：xml 的 XPath 支持仍标为实验性，但语法层面是完整的 XPath 3.1 实现。
         // 行为边界由 test/models/analyze_rule/xpath_capability_probe_test.dart 固化，
         // 升级 xml 包时该测试会捕获变化。
-        return _element!.xpath(normalized); // ignore: experimental_member_use
+        return _element!.xpath(normalized);
       } else if (_document != null) {
-        return _document!.xpath(normalized); // ignore: experimental_member_use
+        return _document!.xpath(normalized);
       }
       return null;
     } catch (e) {
@@ -183,14 +183,28 @@ class AnalyzeByXPath {
   XPathSequence? _evaluate(String xPath) {
     try {
       if (_element != null) {
-        return _element!.xpathEvaluate(xPath); // ignore: experimental_member_use
+        return _element!.xpathEvaluate(xPath);
       } else if (_document != null) {
-        return _document!.xpathEvaluate(xPath); // ignore: experimental_member_use
+        return _document!.xpathEvaluate(xPath);
       }
       return null;
     } catch (e) {
       return null;
     }
+  }
+
+  /// 剥掉 XPath 结果的包装，露出底层 DOM 节点
+  ///
+  /// xml 7.x 起 `xpathEvaluate()` 返回的是 XDM 条目（`XPathNode`），
+  /// **不再直接是 `xml.XmlNode`**。直接写 `o is xml.XmlNode` 恒为 false，
+  /// 于是节点序列会被误判成标量，进而用 `toString()` 拼出整段 XML ——
+  /// 表现为 `//h1` 返回 `<h1 ...>书名一</h1><h1 ...>书名二</h1>`，
+  /// `//h1/@class` 返回 `class="title"class="title"`。
+  ///
+  /// 非节点（字符串/数值/布尔等标量）原样返回。
+  static Object? _unwrapXPathItem(Object? item) {
+    if (item is XPathNode) return item.node;
+    return item;
   }
 
   /// 若XPath结果为标量（非节点），返回其字符串；否则返回 null
@@ -201,7 +215,7 @@ class AnalyzeByXPath {
     final seq = _evaluate(xPath);
     if (seq == null || seq.isEmpty) return null;
     // 只要含节点，就交回原逻辑处理，避免改变现有行为
-    if (seq.any((o) => o is xml.XmlNode)) return null;
+    if (seq.any((o) => _unwrapXPathItem(o) is xml.XmlNode)) return null;
     final text = seq.map((o) => o.toString()).join().trim();
     return text.isEmpty ? null : text;
   }

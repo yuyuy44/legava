@@ -572,9 +572,7 @@ class HttpReadAloudService extends BaseReadAloudController {
     if (notifier == null) return;
 
     try {
-      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
-      final readBookState = notifier.state;
-      final nextTextChapter = readBookState.nextTextChapter;
+      final nextTextChapter = notifier.nextTextChapter;
       if (nextTextChapter == null || _httpTTS == null) return;
 
       final contentList = nextTextChapter

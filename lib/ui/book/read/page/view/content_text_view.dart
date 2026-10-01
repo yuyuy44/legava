@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // Clipboard, ClipboardData
 import '../entities/text_line.dart'; // TextLine
 import '../entities/text_pos.dart'; // TextPos
+import 'content_text_view_state_interface.dart'; // ContentTextViewStateInterface
 import '../entities/column/base_column.dart'; // BaseColumn
 import '../entities/column/image_column.dart'; // ImageColumn
 import '../entities/column/text_column.dart'; // TextColumn
@@ -40,7 +41,8 @@ class ContentTextView extends StatefulWidget {
   State<ContentTextView> createState() => _ContentTextViewState();
 }
 
-class _ContentTextViewState extends State<ContentTextView> {
+class _ContentTextViewState extends State<ContentTextView>
+    implements ContentTextViewStateInterface {
   late TextPage textPage;
   int pageOffset = 0;
   int _repaintCounter = 0; // 重绘计数器，用于触发 CustomPainter 重绘
@@ -51,6 +53,7 @@ class _ContentTextViewState extends State<ContentTextView> {
   /// 没有逐视图开关，而自动翻页需要在翻页期间临时禁用选择。
   /// 此前 PageViewState.updateSelectAble 转发到一个并不存在的
   /// `updateSelectAble` 方法，导致自动翻页启停即抛 NoSuchMethodError。
+  @override
   bool selectAbleOverride = true;
 
   // 选择相关（对应原项目 Line 36-37）
@@ -64,6 +67,22 @@ class _ContentTextViewState extends State<ContentTextView> {
     lineIndex: -1,
     columnIndex: -1,
   );
+
+  /// 当前选中的文本（对应原项目 Line 500）
+  ///
+  /// `PageViewState.selectedText` 此前经 dynamic 读的是**不存在的** getter
+  /// `selectedText`，一取就抛 NoSuchMethodError。实际实现是 `getSelectedText()`。
+  @override
+  String get selectedText => getSelectedText();
+
+  /// 选择起始位置（对应原项目 Line 502）
+  ///
+  /// `PageViewState.selectStartPos` 此前经 dynamic 读的是**不存在的** getter
+  /// `selectStartPos`（`ReadView.aloudStartSelect` 会用到），一取就抛错。
+  /// 真实字段是 [selectStart]；未开始选择时 lineIndex 为 -1，返回 null。
+  @override
+  TextPos? get selectStartPos =>
+      selectStart.lineIndex < 0 ? null : selectStart;
 
   // 光标反转标志（对应原项目 ContentTextView Line 42-43）
   bool reverseStartCursor = false;
@@ -99,6 +118,7 @@ class _ContentTextViewState extends State<ContentTextView> {
   }
 
   /// 滚动事件（对应原项目 Line 138-170）
+  @override
   void scroll(int mOffset) {
     setState(() {
       pageOffset += mOffset;
@@ -131,6 +151,7 @@ class _ContentTextViewState extends State<ContentTextView> {
   }
 
   /// 重置滚动位置（对应原项目 Line 204-206）
+  @override
   void resetPageOffset() {
     setState(() {
       pageOffset = 0;
@@ -190,6 +211,7 @@ class _ContentTextViewState extends State<ContentTextView> {
   }
 
   /// 获取当前可见页面（对应原项目 Line 426-450）
+  @override
   TextPage getCurVisiblePage() {
     final visiblePage = TextPage();
     double relativeOffset;
@@ -223,6 +245,7 @@ class _ContentTextViewState extends State<ContentTextView> {
   }
 
   /// 获取朗读位置（对应原项目 Line 452-475）
+  @override
   Pair<int, TextLine>? getReadAloudPos() {
     double relativeOffset;
 
@@ -323,6 +346,7 @@ class _ContentTextViewState extends State<ContentTextView> {
   }
 
   /// 长按（对应原项目 Line 211-226）
+  @override
   void longPress(double x, double y, [void Function(TextPos)? onSelect]) {
     touch(x, y, (relativeOffset, textPos, textPage, textLine, column) {
       // 根据列类型处理（对应原项目 Line 217-224）
@@ -343,6 +367,7 @@ class _ContentTextViewState extends State<ContentTextView> {
   }
 
   /// 开始选择符移动（对应原项目 ContentTextView.selectStartMove Line 275-294）
+  @override
   void selectStartMove(double x, double y) {
     touchRough(x, y, (relativeOffset, textPos, textPage, textLine, column) {
       if (selectStart.compare(textPos) == 0) {
@@ -371,6 +396,7 @@ class _ContentTextViewState extends State<ContentTextView> {
   }
 
   /// 结束选择符移动（对应原项目 ContentTextView.selectEndMove Line 299-318）
+  @override
   void selectEndMove(double x, double y) {
     touchRough(x, y, (relativeOffset, textPos, textPage, textLine, column) {
       if (textPos.compare(selectEnd) == 0) {
@@ -399,6 +425,7 @@ class _ContentTextViewState extends State<ContentTextView> {
   }
 
   /// 选择开始文字（对应原项目 ContentTextView.selectStartMoveIndex Line 480-500）
+  @override
   void selectStartMoveIndex(TextPos textPos) {
     selectStart.relativePagePos = textPos.relativePagePos;
     selectStart.lineIndex = textPos.lineIndex;
@@ -420,6 +447,7 @@ class _ContentTextViewState extends State<ContentTextView> {
   }
 
   /// 选择结束文字（对应原项目 ContentTextView.selectEndMoveIndex Line 505-524）
+  @override
   void selectEndMoveIndex(TextPos textPos) {
     selectEnd.relativePagePos = textPos.relativePagePos;
     selectEnd.lineIndex = textPos.lineIndex;
@@ -487,6 +515,7 @@ class _ContentTextViewState extends State<ContentTextView> {
   }
 
   /// 单击（对应原项目 Line 233-254）
+  @override
   bool click(double x, double y) {
     var handled = false;
 
@@ -598,6 +627,7 @@ class _ContentTextViewState extends State<ContentTextView> {
   }
 
   /// 选择文字（对应原项目 Line 259-270）
+  @override
   void selectText(double x, double y, void Function(TextPos) onSelect) {
     touchRough(x, y, (relativeOffset, textPos, textPage, textLine, column) {
       if (column is TextColumn) {
@@ -608,6 +638,7 @@ class _ContentTextViewState extends State<ContentTextView> {
   }
 
   /// 取消选择（对应原项目 Line 572-592）
+  @override
   void cancelSelect({bool clearSearchResult = false}) {
     final last = widget.callBack.isScroll ? 2 : 0;
 
@@ -638,6 +669,7 @@ class _ContentTextViewState extends State<ContentTextView> {
   }
 
   /// 获取选中的文本（对应原项目 Line 594-635）
+  @override
   String getSelectedText() {
     final textPos = TextPos(relativePagePos: 0, lineIndex: 0, columnIndex: 0);
     final buffer = StringBuffer();
@@ -757,6 +789,7 @@ class _ContentTextViewState extends State<ContentTextView> {
   /// - chapterPos: 章节位置（基于页面索引和行列位置计算）
   /// - chapterName: 章节名称
   /// - bookText: 选中的文本
+  @override
   Bookmark? createBookmark() {
     // 获取选中位置所在的页面（对应原项目 Line 638）
     final page = _relativePage(selectStart.relativePagePos);

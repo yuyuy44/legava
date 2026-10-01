@@ -35,12 +35,21 @@ void main() {
       expect(r.first.value, 'b1');
     });
 
-    test('string() 命中多个节点 —— 直接抛异常（非静默返回空）', () {
-      // 实测：//title 匹配 2 个节点，string() 无法转换序列 → 抛 XPathEvaluationException
+    test('string() 命中多个节点 —— 静默返回空（xml 7.x 起不再抛异常）', () {
+      // 本用例是"能力探针"，用途就是在升级 xml 包时捕获行为变化。
+      //
+      // xml 7.x 之前：//title 匹配 2 个节点，string() 无法转换序列
+      //   → 抛 XPathEvaluationException
+      // xml 7.1 实测：不再抛异常，而是静默返回空序列
+      //   （标量结果被 xpath() 内部的 whereType<XmlNode>() 丢弃）
+      //
+      // 对上层的影响：getString() 拿到空序列后返回 null，与"无匹配"一致，
+      // 不会把整段 XML 当成文本返回（那才是需要警惕的行为）。
+      final r = doc.xpath('string(//title)');
       expect(
-        () => doc.xpath('string(//title)'),
-        throwsA(isA<XPathEvaluationException>()),
-        reason: '多节点转 string 会抛异常，而非返回空',
+        r,
+        isEmpty,
+        reason: 'xml 7.x 起多节点 string() 静默返回空，不再抛 XPathEvaluationException',
       );
     });
 

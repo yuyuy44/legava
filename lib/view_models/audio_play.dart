@@ -18,6 +18,7 @@ import 'package:legava/view_models/web_book.dart'; // WebBook.getContentAwait
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig.audioPlayUseWakeLock
 import 'package:legava/helpers/book/content_processor.dart'; // ContentProcessor
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
+import 'package:legava/models/debug.dart'; // Debug
 
 part 'audio_play.g.dart';
 
@@ -715,7 +716,7 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
       state = state.copyWith(status: Status.stop);
       postEvent(EventBus.audioState, Status.stop);
     } catch (e) {
-      // ignore
+      Debug.log(msg: '停止播放失败: $e');
     }
   }
 

@@ -2,6 +2,7 @@
 library;
 
 import 'dart:convert';
+import 'package:flutter/foundation.dart'; // debugPrint
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
@@ -74,7 +75,8 @@ String getImageSuffix(String imageUrl) {
       }
     }
   } catch (e) {
-    // ignore
+    // 探测后缀失败时按 jpg 兜底，失败本身不构成测试错误，但需可见
+    debugPrint('探测图片后缀失败: $e');
   }
   return 'jpg';
 }

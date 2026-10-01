@@ -324,6 +324,18 @@ class ReadBookNotifier extends _$ReadBookNotifier with _ReadBookPreDownloadMixin
   /// 提供公开访问入口，供 SourceHelp 等外部模块检查内存缓存
   BookSource? get bookSource => state.bookSource;
 
+  /// 当前页码（对应原项目 ReadBook.durPageIndex）
+  /// 提供公开访问入口，避免外部直接访问受保护成员 state
+  int get durPageIndex => state.durPageIndex;
+
+  /// 当前 TextChapter（对应原项目 ReadBook.curTextChapter）
+  /// 提供公开访问入口，避免外部直接访问受保护成员 state
+  TextChapter? get curTextChapter => state.curTextChapter;
+
+  /// 下一章 TextChapter（供朗读服务预下载下一章音频）
+  /// 提供公开访问入口，避免外部直接访问受保护成员 state
+  TextChapter? get nextTextChapter => state.nextTextChapter;
+
   /// 打开书籍
   Future<void> openBook(Book book, {int chapterIndex = 0}) async {
     state = state.copyWith(
