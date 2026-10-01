@@ -9,6 +9,11 @@ import 'dart:async';
 import 'dart:convert'; // jsonEncode
 import 'dart:collection';
 
+import 'package:flutter/material.dart'; // Navigator, MaterialPageRoute, showDialog
+import '../../ui/app_router.dart'; // navigatorKey
+import '../../ui/book/search/book_search_activity.dart'; // SearchScreen
+import '../../ui/association/add_to_bookshelf_dialog.dart'; // AddToBookshelfDialog
+
 import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime, QuickJsRuntime2
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 

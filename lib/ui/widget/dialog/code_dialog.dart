@@ -93,22 +93,15 @@ class _CodeDialogState extends State<CodeDialog> {
     );
   }
 
-  final GlobalKey _codeViewKey = GlobalKey();
-
-  // 注：此处曾通过 GlobalKey 调用 CodeView 的 addLegadoPattern / addJsonPattern /
-  // addJsPattern 来添加语法高亮，但这三个方法在 _CodeViewState 中并不存在——
-  // 其内部实现是私有的 _addLegadoPatterns()，且已由 CodeView 自身在
-  // enableSyntaxHighlight 为 true 时于 initState 中自动调用。
-  // 对不存在的 getter 做 `state.xxx is Function` 判断并不会返回 false，
-  // 而是直接抛出 NoSuchMethodError，导致每次打开对话框都抛出 3 次异常。
-  // 该逻辑从未生效，故移除。
+  // 带类型参数，避免 currentState 只能 as dynamic 访问
+  final GlobalKey<CodeViewState> _codeViewKey = GlobalKey();
 
   void _saveCode() {
-    final state = _codeViewKey.currentState as dynamic;
+    final state = _codeViewKey.currentState;
     if (state == null) return;
 
     // 获取代码内容（对齐原项目 Line 58）
-    final code = state.getText is Function ? state.getText() : '';
+    final code = state.getText();
 
     // 调用回调（对齐原项目 Line 60-61）
     widget.callback?.onCodeSave(code, widget.requestId);

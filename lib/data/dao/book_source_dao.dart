@@ -4,6 +4,7 @@
 library;
 
 import 'dart:convert'; // JSON 序列化/反序列化
+import 'package:legava/models/debug.dart'; // Debug
 
 import 'package:drift/drift.dart';
 
@@ -1368,65 +1369,39 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     }
   }
 
-  /// 将 ExploreRule 序列化为 JSON 字符串
-  String? _serializeExploreRule(dynamic rule) {
-    if (rule == null) return null;
+  /// 将规则对象序列化为 JSON 字符串（失败需记录，不能静默丢弃规则）
+  String? _encodeRuleJson(Map<String, dynamic> json) {
     try {
-      return jsonEncode((rule as dynamic).toJson());
+      return jsonEncode(json);
     } catch (e) {
+      Debug.log(msg: '序列化书源规则失败: $e');
       return null;
     }
   }
+
+  /// 将 ExploreRule 序列化为 JSON 字符串
+  String? _serializeExploreRule(ExploreRule? rule) =>
+      rule == null ? null : _encodeRuleJson(rule.toJson());
 
   /// 将 SearchRule 序列化为 JSON 字符串
-  String? _serializeSearchRule(dynamic rule) {
-    if (rule == null) return null;
-    try {
-      return jsonEncode((rule as dynamic).toJson());
-    } catch (e) {
-      return null;
-    }
-  }
+  String? _serializeSearchRule(SearchRule? rule) =>
+      rule == null ? null : _encodeRuleJson(rule.toJson());
 
   /// 将 BookInfoRule 序列化为 JSON 字符串
-  String? _serializeBookInfoRule(dynamic rule) {
-    if (rule == null) return null;
-    try {
-      return jsonEncode((rule as dynamic).toJson());
-    } catch (e) {
-      return null;
-    }
-  }
+  String? _serializeBookInfoRule(BookInfoRule? rule) =>
+      rule == null ? null : _encodeRuleJson(rule.toJson());
 
   /// 将 TocRule 序列化为 JSON 字符串
-  String? _serializeTocRule(dynamic rule) {
-    if (rule == null) return null;
-    try {
-      return jsonEncode((rule as dynamic).toJson());
-    } catch (e) {
-      return null;
-    }
-  }
+  String? _serializeTocRule(TocRule? rule) =>
+      rule == null ? null : _encodeRuleJson(rule.toJson());
 
   /// 将 ContentRule 序列化为 JSON 字符串
-  String? _serializeContentRule(dynamic rule) {
-    if (rule == null) return null;
-    try {
-      return jsonEncode((rule as dynamic).toJson());
-    } catch (e) {
-      return null;
-    }
-  }
+  String? _serializeContentRule(ContentRule? rule) =>
+      rule == null ? null : _encodeRuleJson(rule.toJson());
 
   /// 将 ReviewRule 序列化为 JSON 字符串
-  String? _serializeReviewRule(dynamic rule) {
-    if (rule == null) return null;
-    try {
-      return jsonEncode((rule as dynamic).toJson());
-    } catch (e) {
-      return null;
-    }
-  }
+  String? _serializeReviewRule(ReviewRule? rule) =>
+      rule == null ? null : _encodeRuleJson(rule.toJson());
 
   /// 将 Drift 行数据映射到 BookSource 实体
   bs.BookSource _mapToBookSource(dynamic row) {

@@ -89,10 +89,14 @@ class CodeView extends StatefulWidget {
   });
 
   @override
-  State<CodeView> createState() => _CodeViewState();
+  State<CodeView> createState() => CodeViewState();
 }
 
-class _CodeViewState extends State<CodeView> {
+/// CodeView 的状态
+///
+/// 公开类：调用方需 `GlobalKey<CodeViewState>` 强类型访问 getText()，
+/// 私有化会导致只能 as dynamic 调用。
+class CodeViewState extends State<CodeView> {
   late CodeForgeController _controller;
   Timer? _updateTimer;
 
@@ -118,10 +122,6 @@ class _CodeViewState extends State<CodeView> {
     // 监听文本变化
     _controller.addListener(_onTextChanged);
 
-    // 添加 Legado 规则高亮
-    if (widget.enableSyntaxHighlight) {
-      _addLegadoPatterns();
-    }
   }
 
   @override
@@ -157,17 +157,6 @@ class _CodeViewState extends State<CodeView> {
         // code_forge 自动处理语法高亮，无需手动触发
       }
     });
-  }
-
-  /// 添加 Legado 规则高亮模式
-  ///
-  /// 注意：code_forge 使用 re_highlight 的语言定义
-  /// 当前使用 Dart 语言作为基础（支持 JSON/JS 语法）
-  /// 如需更精确的 Legado 规则高亮，可以自定义语言定义
-  void _addLegadoPatterns() {
-    // code_forge 默认使用 Dart 语言，已包含大部分 JS/JSON 语法
-    // Legado 特有的规则（@js:, @css:, @XPath: 等）通过注释或字符串显示
-    // 未来可以通过自定义 Language 实现更精确的高亮
   }
 
   /// 获取当前文本内容

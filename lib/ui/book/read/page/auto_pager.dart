@@ -338,19 +338,21 @@ class AutoPager {
 
     _isRecording = true;
 
-    // 调用 PageViewState.screenshot 异步录制
-    (nextPage as dynamic)
-        .screenshot(canvasRecorder)
-        .then((_) {
+    // 调用 PageViewState.screenshot 异步录制（发起后不管，故显式 unawaited）
+    unawaited(
+      nextPage
+          .screenshot(canvasRecorder)
+          .then((_) {
           _isRecording = false;
           // 录制完成后触发重绘
           if (isRunning && !_isPausing && !_isEInkMode) {
             readView.invalidate();
           }
         })
-        .catchError((e) {
+            .catchError((e) {
           _isRecording = false;
           debugPrint('CanvasRecorder record error: $e');
-        });
+        }),
+    );
   }
 }

@@ -474,6 +474,17 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
     // 各 JS 作用域（规则求值、发现页）共用同一份，避免遗漏方法。
     // 作用域私有方法（依赖当前 result 的规则求值等）随后附加到 java 上。
     bindingsScript.writeln(kJavaObjectScript);
+
+    // 对齐原项目 ReadRssActivity.shouldOverrideUrlLoading：
+    // `source.evalJS(js) { put("java", rssJsExtensions); put("url", ...) }`
+    // —— RSS 作用域下 java 除 JsExtensions 方法外还有 searchBook / addBook。
+    if (_source is RssSource) {
+      bindingsScript.writeln('''
+      java.searchBook = function(key) { return javaSearchBook(key); };
+      java.addBook = function(bookUrl) { return javaAddBook(bookUrl); };
+    ''');
+    }
+
     bindingsScript.writeln('''
       java.getString = function(rule) { return javaGetString(rule); };
       java.getStringList = function(rule) { return javaGetStringList(rule); };
@@ -744,6 +755,12 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
       bindingsScript.writeln('var result = ${_toJsonString(result)};');
     }
 
+    // 对齐原项目 ReadRssActivity.shouldOverrideUrlLoading 的
+    // `put("url", url.toString())`：RSS 跳转拦截规则的 JS 用 url 取当前地址。
+    if (_source is RssSource && result is String) {
+      bindingsScript.writeln('var url = ${_toJsonString(result)};');
+    }
+
     // bindings["chapter"] = chapter
     if (_chapter != null) {
       try {
@@ -937,6 +954,35 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
         baseUrl: args is List && args.length > 1 ? args[1]?.toString() : null,
       );
       return true;
+    });
+
+    // 对齐原项目 RssJsExtensions.searchBook / addBook
+    //（原项目 RssJsExtensions.kt L16-22）。仅 RSS 作用域会绑定这两个方法。
+    _jsBridge!.register('javaSearchBook', (args) {
+      final key = args is List && args.isNotEmpty ? args[0]?.toString() : '';
+      final context = navigatorKey.currentContext;
+      if (context == null) return null;
+      unawaited(
+        Navigator.of(context).push<dynamic>(
+          MaterialPageRoute<dynamic>(
+            builder: (_) => SearchScreen(query: key),
+          ),
+        ),
+      );
+      return null;
+    });
+    _jsBridge!.register('javaAddBook', (args) {
+      final bookUrl = args is List && args.isNotEmpty ? args[0]?.toString() : '';
+      if (bookUrl == null || bookUrl.isEmpty) return null;
+      final context = navigatorKey.currentContext;
+      if (context == null) return null;
+      unawaited(
+        showDialog<dynamic>(
+          context: context,
+          builder: (_) => AddToBookshelfDialog(bookUrl: bookUrl),
+        ),
+      );
+      return null;
     });
 
     // 注册 Rhino `Packages.java.*` 兼容层。
