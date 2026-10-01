@@ -9,13 +9,21 @@ library;
 import 'dart:convert';
 import 'package:xml/xml.dart';
 import 'package:legava/utils/network_utils.dart'; // getAbsoluteURL
+import 'package:legava/utils/url_encoder.dart'; // hutoolDecodeForPath
 import 'web_dav_file.dart';
 import 'authorization.dart';
 
 /// URL解码工具类
+///
+/// 对应原项目 `WebDav.kt:191/201` 的 hutool `URLDecoder.decodeForPath(href, UTF-8)`，
+/// **不是** `Uri.decodeComponent`：后者遇到不合规的 `%`（`%zz`、串尾的 `%4`）会抛
+/// `ArgumentError`，hutool 是原样跳过。
 class URLDecoder {
+  /// [encoding] 保留只为兼容既有调用点；原项目两处都写死 `UTF-8`
+  /// （`decodeForPath(href, UTF-8)`），所以这里不往下传。
+  // ignore: unused_element_parameter
   static String decode(String encoded, {Encoding encoding = utf8}) {
-    return Uri.decodeComponent(encoded);
+    return UrlEncoder.hutoolDecodeForPath(encoded);
   }
 }
 

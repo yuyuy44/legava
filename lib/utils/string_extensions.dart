@@ -7,6 +7,8 @@ library;
 
 import 'package:lpinyin/lpinyin.dart';
 
+import 'url_encoder.dart';
+
 /// 字符串扩展
 extension StringExtensions on String? {
   /// 安全trim，如果为null或空白则返回null
@@ -181,10 +183,15 @@ extension StringExtensions on String? {
     );
   }
 
-  /// URL编码
+  /// URL编码（对应原项目 StringExtensions.kt:142）
+  ///
+  /// 原项目是 hutool 的 `URLEncodeUtil.encodeQuery(this)`，即
+  /// `RFC3986.QUERY` 的安全字符集，**不是** `Uri.encodeComponent`：
+  /// `Uri.encodeComponent` 会把 `$ & + , ; = : @ / ?` 也编码掉，而原项目保留它们
+  /// （例如 `a?b=c&d` 原项目原样输出，`encodeComponent` 输出 `a%3Fb%3Dc%26d`）。
   String encodeURI() {
     if (this == null) return '';
-    return Uri.encodeComponent(this!);
+    return UrlEncoder.hutoolEncodeQuery(this!);
   }
 
   /// 规范化文件名（替换非法字符）

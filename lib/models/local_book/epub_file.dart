@@ -17,6 +17,7 @@ import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import 'base_local_book_parse.dart';
 import '../../utils/md5_utils.dart';
+import '../../utils/string_extensions.dart'; // encodeURI（hutool URLEncodeUtil）
 import '../../utils/url_encoder.dart'; // UrlEncoder（java.net.URLDecoder 语义）
 import '../../helpers/html_formatter.dart';
 
@@ -483,7 +484,15 @@ class EpubFile implements BaseLocalBookParse {
       final src = imgElement.attributes['src']?.trim();
       if (src != null && src.isNotEmpty) {
         try {
-          final resolvedSrc = Uri.parse(href).resolve(src).toString();
+          // 对应原项目 EpubFile.kt:244-246:
+          //   val src = it.attr("src").trim().encodeURI()
+          //   val href = res.href.encodeURI()
+          //   val resolvedHref = URLDecoder.decode(URI(href).resolve(src).toString(), "UTF-8")
+          // 两侧的 encodeURI 是 hutool 的 URLEncodeUtil.encodeQuery，不能省——
+          // 资源路径里的中文、空格要先百分号编码才能交给 URI 解析。
+          final encodedSrc = src.encodeURI();
+          final encodedHref = href.encodeURI();
+          final resolvedSrc = Uri.parse(encodedHref).resolve(encodedSrc).toString();
           // 对应原项目 EpubFile.kt:246 URLDecoder.decode(..., "UTF-8")
           // 是 java.net.URLDecoder，会把 '+' 解成空格；Uri.decodeComponent 不认 '+'
           imgElement.attributes['src'] = UrlEncoder.javaUrlDecode(resolvedSrc);
