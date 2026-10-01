@@ -17,6 +17,7 @@ import 'package:html/parser.dart' as parser;
 
 import '../../data/entities/book_chapter.dart'; // BookChapter
 import '../../data/entities/book.dart'; // Book
+import '../../data/entities/search_book.dart'; // SearchBook
 import '../../data/entities/book_source.dart'; // BookSource
 import '../../data/entities/rss_article.dart'; // RssArticle
 import '../../exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
@@ -1165,11 +1166,13 @@ class AnalyzeRule {
     }
 
     // 尝试保存到各个对象
+    //
+    // 此前这里先 `(_ruleData as dynamic).putVariable(...)`，紧接着又
+    // `_ruleData?.putVariable(...)` —— 同一对象、同一方法被写了两次。
+    // dynamic 版本还多了个 `book.putVariable != null` 判断，而 _ruleData 的
+    // 静态类型就是 RuleDataInterface?，方法必然存在，该判断恒真。
+    // 删掉冗余的 dynamic 分支，保留强类型调用。
     _chapter?.putVariable(key, value);
-    final book = _ruleData as dynamic;
-    if (book != null && book.putVariable != null) {
-      book.putVariable(key, value);
-    }
     _ruleData?.putVariable(key, value);
 
     if (_source != null && _source is Map) {
@@ -1186,10 +1189,18 @@ class AnalyzeRule {
   String get(String key) {
     // 特殊处理 bookName 和 title
     if (key == 'bookName') {
-      final book = _ruleData as dynamic;
-      if (book != null && book.name != null) {
-        return book.name.toString();
-      }
+      // 只有 Book / SearchBook 有 name 字段，RssArticle、BookChapter、
+      // RuleData 都没有。此前写成 (_ruleData as dynamic).name —— 对没有
+      // name 的实现者会抛 NoSuchMethodError，而 dynamic 让编译器无法发现
+      // 这个问题（RSS 规则里取 bookName 就会崩）。
+      // 改为按类型取；取不到则继续走下面的查找链，不再抛异常。
+      final data = _ruleData;
+      final String? name = switch (data) {
+        Book() => data.name,
+        SearchBook() => data.name,
+        _ => null,
+      };
+      if (name != null && name.isNotEmpty) return name;
     }
 
     if (key == 'title') {
@@ -1206,14 +1217,11 @@ class AnalyzeRule {
       if (value.isNotEmpty) return value;
     }
 
-    final book = _ruleData as dynamic;
-    if (book != null && book.getVariable != null) {
-      value = book.getVariable(key);
-      if (value != null && value.isNotEmpty) return value;
-    }
-
-    if (_ruleData is RuleDataInterface) {
-      value = (_ruleData as RuleDataInterface).getVariable(key);
+    // 与 put() 同理：此前先用 dynamic 调一次 getVariable，再用
+    // `_ruleData is RuleDataInterface` 调第二次，二者完全等价。
+    // _ruleData 静态类型已是 RuleDataInterface?，直接强类型调用即可。
+    if (_ruleData != null) {
+      value = _ruleData!.getVariable(key);
       if (value.isNotEmpty) return value;
     }
 

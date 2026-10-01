@@ -55,7 +55,28 @@ linter:
     # 刻意不等待的场景统一写 unawaited(...)，语义明确且可被工具校验
     - discarded_futures
 
+    # 空 catch：静默吞异常是最难排查的一类缺陷。此前库里就有 5 处
+    # `catch (e) { // ignore }`，正是被 ignore 注释掩盖才没被发现。
+    - empty_catches
+    - avoid_empty_else
+    # 跨类型比较恒为 false，几乎总是笔误
+    - unrelated_type_equality_checks
+    - collection_methods_unrelated_type
+    - no_duplicate_case_values
+    # 未取消的 StreamSubscription 会泄漏
+    - cancel_subscriptions
+    # 用 toString() 取类型名，混淆后失效
+    - avoid_type_to_string
+    - unnecessary_this
+    - prefer_final_fields
+
     # ==================== 待启用（已评估，暂不启用）====================
+    #
+    # - close_sinks                    # 2 处，均为误报：lib/constants/event_bus.dart
+    #                                  #   的 broadcast controller 缓存在全局 _eventStreams
+    #                                  #   里，是应用生命周期常驻的事件总线，本就不该关闭。
+    #                                  #   该规则只认「在创建函数内 close」这一种形态，无法
+    #                                  #   表达「有意长驻」，启用后这 2 条会永久告警。
     #
     # - avoid_slow_async_io            # 258 处：dart:io 同步 IO。**刻意不启用**，原因：
     #                                  #   1) helpers/rule_big_data_help.dart（42 处）是 JS 书源

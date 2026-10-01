@@ -62,7 +62,7 @@ dependencies:
   # ==================== 数据解析 ====================
   # HTML/XML
   html: ^0.15.7 # HTML解析
-  xml: ^7.0.1 # XML解析（XPath 3.1 需要 7.x；webdav_client_plus 2.0.0 亦依赖 ^7.0.1）
+  xml: ^7.1.0 # XML解析（XPath 3.1 需要 7.x；webdav_client_plus 2.0.0 亦依赖 ^7.0.1）
 
   # JSON
   json_annotation: ^4.12.0 # JSON注解
@@ -198,7 +198,7 @@ dependency_overrides:
   # 10 个月未更新），而本项目需要 xml 7.x 的 XPath 3.1（书源规则）且
   # webdav_client_plus 2.0.0 亦依赖 ^7.0.1。二者无法共存，故必须 override。
   # 已验证：epub_plus 实际用到的 xml API 在 7.x 全部兼容（全量测试 3118 passed）。
-  xml: ^7.0.1
+  xml: ^7.1.0
 
 dev_dependencies:
   # ==================== 测试 ====================
