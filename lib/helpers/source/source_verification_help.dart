@@ -16,7 +16,8 @@ library;
 import 'dart:async';
 import 'package:legava/constants/app_log.dart'; // AppLog
 import '../../data/app_database.dart'; // 导入 appDb 全局变量
-import '../../ui/app_router.dart';
+import 'package:legava/utils/app_navigator.dart'; // AppNavigator
+import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
 import '../cache_manager.dart';
 
 /// 源验证帮助类
@@ -136,7 +137,7 @@ class SourceVerificationHelp {
       if (!useBrowser) {
         // 对应原项目 Line 48-54: startActivity<VerificationCodeActivity>
         // putExtra("sourceName", source.getTag())
-        await showVerificationCode(
+        await AppNavigator.instance?.showVerificationCode(
           imageUrl: url,
           sourceOrigin: sourceKey,
           sourceName: sourceName,
@@ -209,20 +210,21 @@ class SourceVerificationHelp {
       throw ArgumentError('startBrowser parameter url too long');
     }
 
-    // 获取 BuildContext（通过 navigatorKey）
-    final context = navigatorKey.currentContext;
+    // 获取 BuildContext（通过 appNavigatorKey）
+    final context = appNavigatorKey.currentContext;
     if (context == null) {
       throw StateError('Navigator context not available');
     }
 
     // 导航到 WebView 验证页面（对应原项目 Line 90-99: startActivity<WebViewActivity>）
-    context.goToWebViewVerification(
+    await AppNavigator.instance?.goToWebViewVerification(
+      context: context,
       url: url,
       title: title,
       sourceKey: sourceKey,
       sourceName: sourceName,
-      saveResult: saveResult,
-      refetchAfterSuccess: refetchAfterSuccess,
+      saveResult: saveResult ?? false,
+      refetchAfterSuccess: refetchAfterSuccess ?? true,
     );
   }
 

@@ -30,7 +30,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart'; // WebView User
 import '../constants/app_const.dart';
 import '../constants/app_log.dart';
 import '../view_models/read_aloud.dart'; // ReadAloudNotifier（崩溃时停止朗读）
-import '../ui/app_router.dart'; // navigatorKey（用于显示崩溃 Toast）
+import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
 import 'config/app_config.dart';
 import 'config/local_config.dart';
 
@@ -270,10 +270,10 @@ class CrashHandler {
   /// 显示长时 Toast（对应原项目 ContextExtensions.longToastOnUiLegacy）
   ///
   /// 原项目使用 Toast.makeText 展示长时 Toast，Flutter 使用 SnackBar 等效实现。
-  /// 崩溃处理场景下 BuildContext 不可用，通过全局 navigatorKey 获取 context。
+  /// 崩溃处理场景下 BuildContext 不可用，通过全局 appNavigatorKey 获取 context。
   void _longToastOnUiLegacy(String message) {
     try {
-      final context = navigatorKey.currentContext;
+      final context = appNavigatorKey.currentContext;
       if (context != null) {
         final messenger = ScaffoldMessenger.maybeOf(context);
         if (messenger != null) {

@@ -11,7 +11,7 @@ import 'package:archive/archive_io.dart';
 import 'package:flutter/material.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/view_models/local_book.dart';
-import 'package:legava/ui/app_router.dart';
+import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
 import 'package:path/path.dart' as path;
 import '../../data/entities/book.dart';
 import '../../data/entities/bookmark.dart';
@@ -240,7 +240,7 @@ class Restore {
     //     ThemeConfig.applyDayNight(appCtx)
     //   }
     // ）
-    final context = navigatorKey.currentContext;
+    final context = appNavigatorKey.currentContext;
     if (context != null && context.mounted) {
       ThemeConfig.applyDayNight(context);
     }
@@ -252,9 +252,9 @@ class Restore {
 
   /// 在 UI 上显示 Toast 提示（对应原项目 appCtx.toastOnUi）
   ///
-  /// 使用全局 navigatorKey 获取 BuildContext，避免在静态方法中传递 BuildContext
+  /// 使用全局 appNavigatorKey 获取 BuildContext，避免在静态方法中传递 BuildContext
   static void _toastOnUi(String message) {
-    final context = navigatorKey.currentContext;
+    final context = appNavigatorKey.currentContext;
     if (context != null) {
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(

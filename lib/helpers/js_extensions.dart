@@ -26,7 +26,8 @@ import 'package:legava/constants/app_log.dart';
 import 'crypto/symmetric_crypto.dart'; // AES/DES 对称加密
 import '../models/analyze_rule/analyze_url.dart';
 import '../models/analyze_rule/query_ttf.dart';
-import '../ui/app_router.dart';
+import 'package:legava/utils/app_navigator.dart'; // AppNavigator
+import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
 import '../utils/archive_utils.dart';
 import '../utils/chinese_utils.dart';
 import '../utils/encoder_utils.dart';
@@ -179,12 +180,12 @@ mixin JsExtensions {
   /// 返回: JS执行结果
   ///
   /// 对应原项目: JsExtensions.webView() L170-183
-  /// 使用 BackstageWebViewHelper 实现，需要 BuildContext（通过 navigatorKey 获取）
+  /// 使用 BackstageWebViewHelper 实现，需要 BuildContext（通过 appNavigatorKey 获取）
   Future<String?> webViewAsync(String? html, String? url, String? js) async {
     try {
-      final context = navigatorKey.currentContext;
+      final context = appNavigatorKey.currentContext;
       if (context == null) {
-        throw StateError('navigatorKey.currentContext is null');
+        throw StateError('appNavigatorKey.currentContext is null');
       }
 
       final headerMap = _getSourceHeaderMap();
@@ -1694,7 +1695,7 @@ mixin JsExtensions {
 
     // 启动 OpenUrlConfirmActivity（对应原项目 Line 994-1000）
     unawaited(
-      showOpenUrlConfirm(
+      AppNavigator.instance?.showOpenUrlConfirm(
         uri: url,
         mimeType: mimeType,
         sourceOrigin: source.getKey?.call() ?? '',
@@ -1886,7 +1887,7 @@ mixin JsExtensions {
     String sourceRegex,
   ) async {
     try {
-      final context = navigatorKey.currentContext;
+      final context = appNavigatorKey.currentContext;
       if (context == null) return null;
 
       final headerMap = _getSourceHeaderMap();
@@ -1920,7 +1921,7 @@ mixin JsExtensions {
     String sourceRegex,
   ) async {
     try {
-      final context = navigatorKey.currentContext;
+      final context = appNavigatorKey.currentContext;
       if (context == null) return null;
 
       final headerMap = _getSourceHeaderMap();
@@ -1958,7 +1959,7 @@ mixin JsExtensions {
     String overrideUrlRegex,
   ) async {
     try {
-      final context = navigatorKey.currentContext;
+      final context = appNavigatorKey.currentContext;
       if (context == null) return null;
 
       final headerMap = _getSourceHeaderMap();
@@ -2431,7 +2432,7 @@ mixin JsExtensions {
     String message, {
     Duration duration = const Duration(seconds: 2),
   }) {
-    final context = navigatorKey.currentContext;
+    final context = appNavigatorKey.currentContext;
     if (context != null) {
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(

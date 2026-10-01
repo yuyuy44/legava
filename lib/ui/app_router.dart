@@ -32,8 +32,6 @@ import 'book/info/book_info_activity.dart';
 import 'book/import/local/import_local_activity.dart'; // 导出 ImportBookScreen
 import 'reader_wrapper.dart'; // 阅读器包装器（Riverpod 集成）
 import 'toc_wrapper.dart'; // 目录页包装器（Riverpod 集成）
-import '../ui/association/open_url_confirm_dialog.dart';
-import '../ui/association/verification_code_dialog.dart';
 import '../ui/browser/web_view_activity.dart'; // WebView 验证页面
 import 'book/read/chapter_web_view_page.dart'; // 章节 WebView 页面
 import 'config/config_activity.dart'; // 配置/设置页面
@@ -54,67 +52,6 @@ import 'welcome/welcome_activity.dart'; // 欢迎页面
 final GlobalKey<NavigatorState> navigatorKey = appNavigatorKey;
 
 // ==================== Helper 层导航函数 ====================
-
-/// 显示验证码对话框（对应原项目 VerificationCodeActivity）
-///
-/// [imageUrl] 图片 URL
-/// [sourceOrigin] 书源标识
-/// [sourceName] 书源名称
-/// [sourceType] 书源类型
-Future<void> showVerificationCode({
-  required String imageUrl,
-  required String sourceOrigin,
-  required String sourceName,
-  required int sourceType,
-}) async {
-  final context = navigatorKey.currentContext;
-  if (context == null) {
-    throw StateError('Navigator context not available');
-  }
-
-  await showDialog(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => VerificationCodeDialog(
-      imageUrl: imageUrl,
-      sourceOrigin: sourceOrigin,
-      sourceName: sourceName,
-      sourceType: sourceType,
-    ),
-  );
-}
-
-/// 显示 URL 确认对话框（对应原项目 OpenUrlConfirmActivity）
-///
-/// [uri] URL
-/// [mimeType] MIME 类型
-/// [sourceOrigin] 书源标识
-/// [sourceName] 书源名称
-/// [sourceType] 书源类型
-Future<void> showOpenUrlConfirm({
-  required String uri,
-  String? mimeType,
-  required String sourceOrigin,
-  required String sourceName,
-  required int sourceType,
-}) async {
-  final context = navigatorKey.currentContext;
-  if (context == null) {
-    throw StateError('Navigator context not available');
-  }
-
-  await showDialog(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => OpenUrlConfirmDialog(
-      uri: uri,
-      mimeType: mimeType,
-      sourceOrigin: sourceOrigin,
-      sourceName: sourceName,
-      sourceType: sourceType,
-    ),
-  );
-}
 
 /// 路由配置
 final GoRouter appRouter = GoRouter(
@@ -325,36 +262,6 @@ extension RouterExtension on BuildContext {
 
   /// 导航到导入
   void goToImport() => go('/import');
-
-  /// 导航到 WebView 验证页面（对应原项目 WebViewActivity）
-  ///
-  /// [url] URL
-  /// [title] 标题
-  /// [sourceKey] 源的键
-  /// [sourceName] 源名称
-  /// [saveResult] 是否保存结果
-  /// [refetchAfterSuccess] 成功后是否重新获取
-  void goToWebViewVerification({
-    required String url,
-    required String title,
-    required String sourceKey,
-    required String sourceName,
-    bool? saveResult = false,
-    bool? refetchAfterSuccess = true,
-  }) {
-    final queryParameters = <String, String>{
-      'url': url,
-      'title': title,
-      'sourceKey': sourceKey,
-      'sourceName': sourceName,
-      'saveResult': saveResult.toString(),
-      'refetchAfterSuccess': refetchAfterSuccess.toString(),
-    };
-
-    final uri = Uri(path: '/browser/webview', queryParameters: queryParameters);
-
-    go(uri.toString());
-  }
 
   /// 导航到配置/设置页面
   ///

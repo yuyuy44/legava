@@ -16,7 +16,7 @@ import 'package:legava/helpers/download_path_helper.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:legava/services/web_service.dart';
 import 'package:legava/ui/config/config_view_model.dart';
-import 'package:legava/ui/localization_config.dart';
+import 'package:legava/utils/localization_config.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/log_utils.dart';
 

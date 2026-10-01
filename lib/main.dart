@@ -29,6 +29,8 @@ import 'models/book_cover.dart'; // 书籍封面管理
 import 'models/image_provider.dart'; // 图片提供者
 import 'models/shared_js_scope.dart'; // 共享 JS 作用域
 import 'models/analyze_rule/rss_js_actions.dart'; // RssJsActions
+import 'utils/app_navigator.dart'; // AppNavigator
+import 'ui/app_navigator_impl.dart'; // AppNavigatorImpl
 import 'ui/rss/read/rss_js_actions_impl.dart'; // RssJsActionsImpl
 import 'receivers/media_button_receiver.dart'; // 媒体按钮监听器
 import 'services/audio_service_handler.dart'; // 音频服务处理器（物理媒体按钮支持）
@@ -184,8 +186,9 @@ void main() async {
   // 初始化 MediaButtonReceiver 回调注入（复用 appContainer）
   _initMediaButtonCallbacks();
 
-  // 注入 RSS 的 JS 扩展动作实现（导航/弹窗属表现层，由 UI 提供）
+  // 注入表现层实现（导航/弹窗属 UI，由 UI 提供，下层只面向接口）
   RssJsActions.instance = RssJsActionsImpl();
+  AppNavigator.instance = AppNavigatorImpl();
 
   runApp(
     // 将外部创建的容器注入 widget 树；该容器不会被自动 dispose，

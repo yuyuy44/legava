@@ -25,7 +25,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
-import '../ui/localization_config.dart';
+import 'localization_config.dart';
 
 /// 全局国际化访问器
 ///
