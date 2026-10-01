@@ -42,7 +42,7 @@ import '../../data/entities/base_source.dart'; // BaseSource
 import '../../data/entities/book_source.dart'; // BookSource
 import 'analyze_rule_tool.dart'; // AnalyzeRule
 import 'rule_analyzer.dart'; // RuleAnalyzer（对应原项目 RuleAnalyzer.innerRule）
-import '../../ui/app_router.dart'; // navigatorKey（用于 WebView 模式获取 BuildContext）
+import '../../utils/app_navigator_key.dart'; // appNavigatorKey（用于 WebView 模式获取 BuildContext）
 import '../../utils/app_i18n.dart'; // AppI18n
 
 /// JsExtensions 的包装类，用于实例化
@@ -1155,7 +1155,7 @@ class AnalyzeUrl {
         // BuildContext，避免在 WebBook.exploreBookAwait 等顶层调用处强制传递 context
         // （原项目 BackstageWebView 是纯后台运行无 UI，不需要 BuildContext）
         final BuildContext? effectiveContext =
-            context ?? navigatorKey.currentContext;
+            context ?? appNavigatorKey.currentContext;
         if (effectiveContext == null) {
           throw Exception(
             AppI18n.t('webview_needs_context'),

@@ -9,11 +9,6 @@ import 'dart:async';
 import 'dart:convert'; // jsonEncode
 import 'dart:collection';
 
-import 'package:flutter/material.dart'; // Navigator, MaterialPageRoute, showDialog
-import '../../ui/app_router.dart'; // navigatorKey
-import '../../ui/book/search/book_search_activity.dart'; // SearchScreen
-import '../../ui/association/add_to_bookshelf_dialog.dart'; // AddToBookshelfDialog
-
 import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime, QuickJsRuntime2
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 
@@ -42,6 +37,7 @@ import '../debug.dart'; // Debug（JS 执行失败时输出到调试面板）
 import '../../data/entities/rss_source.dart'; // RssSource
 import 'package:legava/view_models/web_book.dart'; // WebBook（2026-09-24 已从 models/ 迁出）
 import 'java_bindings.dart'; // kJavaObjectScript
+import 'rss_js_actions.dart'; // RssJsActions
 import 'analyze_by_jsonpath.dart';
 import 'analyze_by_jsoup.dart' hide SourceRule;
 import 'analyze_by_regex.dart';

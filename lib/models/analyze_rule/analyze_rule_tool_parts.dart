@@ -959,29 +959,15 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
     // 对齐原项目 RssJsExtensions.searchBook / addBook
     //（原项目 RssJsExtensions.kt L16-22）。仅 RSS 作用域会绑定这两个方法。
     _jsBridge!.register('javaSearchBook', (args) {
-      final key = args is List && args.isNotEmpty ? args[0]?.toString() : '';
-      final context = navigatorKey.currentContext;
-      if (context == null) return null;
-      unawaited(
-        Navigator.of(context).push<dynamic>(
-          MaterialPageRoute<dynamic>(
-            builder: (_) => SearchScreen(query: key),
-          ),
-        ),
-      );
+      final key = args is List && args.isNotEmpty ? args[0]?.toString() ?? '' : '';
+      RssJsActions.instance?.searchBook(key);
       return null;
     });
     _jsBridge!.register('javaAddBook', (args) {
-      final bookUrl = args is List && args.isNotEmpty ? args[0]?.toString() : '';
-      if (bookUrl == null || bookUrl.isEmpty) return null;
-      final context = navigatorKey.currentContext;
-      if (context == null) return null;
-      unawaited(
-        showDialog<dynamic>(
-          context: context,
-          builder: (_) => AddToBookshelfDialog(bookUrl: bookUrl),
-        ),
-      );
+      final bookUrl =
+          args is List && args.isNotEmpty ? args[0]?.toString() ?? '' : '';
+      if (bookUrl.isEmpty) return null;
+      RssJsActions.instance?.addBook(bookUrl);
       return null;
     });
 

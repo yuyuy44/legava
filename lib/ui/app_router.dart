@@ -23,6 +23,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:go_router/go_router.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
 
 // Screens - 已迁移到 ui/book 模块
 import 'main/main_activity.dart'; // 主界面（4个标签页）
@@ -47,7 +48,10 @@ import 'welcome/welcome_activity.dart'; // 欢迎页面
 /// 全局 Router 实例（用于 Helper/Service 层导航）
 ///
 /// 对应原项目: appCtx.startActivity()
-final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+///
+/// 复用 utils/app_navigator_key.dart 的实例：模型层也需要在 WebView 等场景
+/// 取 BuildContext，指向同一个 key 才能避免 models 反向依赖 ui。
+final GlobalKey<NavigatorState> navigatorKey = appNavigatorKey;
 
 // ==================== Helper 层导航函数 ====================
 
