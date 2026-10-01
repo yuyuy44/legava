@@ -41,9 +41,13 @@ class JsEngineManager {
   ///
   /// 在此启用 XMLHttpRequest 与 fetch：
   /// - `enableXhr()` 提供 XHR 能力（quickjs_engine 自带，不依赖旧包）
-  /// - `fetchPolyfillJs` 是基于 XHR 的 fetch 实现；包的 `enableFetch()`
-  ///   会去加载 'packages/flutter_js/assets/js/fetch.js'（旧包 asset），
-  ///   故不调用它，改为注入内联的 polyfill。
+  /// - `fetchPolyfillJs` 是基于 XHR 的 fetch 实现。不用包的 `enableFetch()`
+  ///   是因为它是**异步**的（`await rootBundle.loadString` 读
+  ///   'packages/quickjs_engine/assets/js/fetch.js'），而 [createRuntime] 是
+  ///   同步路径（书源规则在同步上下文里求值），没法 await。
+  ///   （注：0.1.5 时 `enableFetch()` 读的是已移除的旧包 asset
+  ///   'packages/flutter_js/assets/js/fetch.js'，0.1.6 已修正该路径；
+  ///    即便如此仍不采用，理由就是上面的同步问题。）
   ///
   /// 注意：只能注册一次。`enableXhr()` 每次调用都会新建一个 40ms 轮询
   /// Timer，若放在 createEngine 中会随调用次数累积。
@@ -54,9 +58,9 @@ class JsEngineManager {
   /// 供本类以及直接使用 `getJavascriptRuntime` 的调用方复用，
   /// 保证各处的引擎能力一致（都支持 fetch）。
   ///
-  /// `xhr: false` 表示不调用包的 `enableFetch()`——它会去加载
-  /// 'packages/flutter_js/assets/js/fetch.js'（旧包 asset，已移除）而抛异常。
-  /// 这里改为：启用本包自带的 XHR，再注入内联的 fetch polyfill。
+  /// `xhr: false` 表示不让 [getJavascriptRuntime] 去调包的 `enableFetch()`
+  /// （异步读 asset，同步路径用不了）。这里改为：启用本包自带的 XHR，
+  /// 再注入内联的 fetch polyfill。
   static JavascriptRuntime createRuntime() {
     final runtime = getJavascriptRuntime(
       forceJavascriptCoreOnAndroid: false,
