@@ -589,9 +589,16 @@ void main() {
         expect(result.length, 64);
       });
 
-      test('empty key', () {
-        final result = JsEncodeUtils.hmacHex('data', 'SHA-256', '');
-        expect(result.length, 64);
+      test('empty key throws（对齐 SecretKeySpec 的 "Empty key"）', () {
+        // 原项目 HMac(algorithm, key.toByteArray()) -> new SecretKeySpec(key, algorithm)，
+        // 空密钥抛 IllegalArgumentException（JDK 25 + hutool 5.8.22 实测
+        // `HmacSHA256` 等全部算法都是 <err:IllegalArgumentException>）。
+        // legava 早期版本会拿空密钥算出一个 HMAC（且算法还可能回落成 SHA-256），
+        // 与原项目不一致，这里按原项目抛异常。
+        expect(
+          () => JsEncodeUtils.hmacHex('data', 'SHA-256', ''),
+          throwsA(isA<ArgumentError>()),
+        );
       });
 
       test('Chinese characters in data and key', () {
@@ -741,8 +748,16 @@ void main() {
         expect(() => base64Decode(result), returnsNormally);
       });
 
-      test('empty data and key', () {
-        final result = JsEncodeUtils.hmacBase64('', 'SHA-256', '');
+      test('empty data and key throws（对齐 SecretKeySpec 的 "Empty key"）', () {
+        // 同上：空密钥在原项目里就是抛 IllegalArgumentException。
+        expect(
+          () => JsEncodeUtils.hmacBase64('', 'SHA-256', ''),
+          throwsA(isA<ArgumentError>()),
+        );
+      });
+
+      test('empty data with non-empty key', () {
+        final result = JsEncodeUtils.hmacBase64('', 'SHA-256', 'key');
         expect(() => base64Decode(result), returnsNormally);
       });
     });

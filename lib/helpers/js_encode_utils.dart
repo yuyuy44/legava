@@ -3,7 +3,9 @@
 /// 对应原项目: io.legado.app.help.JsEncodeUtils.kt
 ///
 /// **当前状态**:
-/// - ✅ MD5/SHA/HMAC - 100% 实现（使用 crypto 包）
+/// - ✅ MD5/SHA/HMAC —— 摘要走 `HutoolDigest`（按 JCA 算法名解析，对应
+///   `DigestUtil.digester` / `HMac`），不再是写死的 5 个算法；`md5Encode` 仍用
+///   `crypto` 包（结果一致，且 MD5Utils 是原项目自己的实现）
 /// - ✅ SymmetricCrypto - 基于 encrypter_plus 5.1.0（支持 pointycastle 4.0.0）
 /// - ✅ AsymmetricCrypto - 基于 encrypter_plus 5.1.0（RSA 加密/解密/签名）
 /// - ✅ Sign - 基于 encrypter_plus 5.1.0（RSA-SHA256 签名/验签）
@@ -18,6 +20,7 @@ import 'package:encrypter_plus/encrypter_plus.dart' as encrypt_lib;
 import 'crypto/sign.dart' as crypto_sign; // Sign
 // 对称加密统一委托给 helpers/crypto/symmetric_crypto.dart（原项目只有一个实现类）
 import 'crypto/symmetric_crypto.dart' as crypto_sym;
+import '../utils/hutool_digest.dart'; // 摘要/HMAC 按 JCA 算法名解析
 
 /// JS 加解密工具类
 ///
@@ -83,115 +86,35 @@ class JsEncodeUtils {
   /// 生成摘要，并转为16进制字符串
   ///
   /// 对应原项目: fun digestHex(data: String, algorithm: String): String
-  ///
-  /// 支持的算法: MD5, SHA-1, SHA-256, SHA-384, SHA-512
+  /// 原实现是 `DigestUtil.digester(algorithm).digestHex(data)`，即把算法名
+  /// **直接交给 JCA**（`MessageDigest.getInstance`），不是一份固定清单。
+  /// 所以这里也按 JCA 名解析，见 [HutoolDigest.digester]。
   static String digestHex(String data, String algorithm) {
-    final bytes = utf8.encode(data);
-    crypto_lib.Digest? digest;
-
-    switch (algorithm.toUpperCase()) {
-      case 'MD5':
-        digest = crypto_lib.md5.convert(bytes);
-        break;
-      case 'SHA-1':
-      case 'SHA1':
-        digest = crypto_lib.sha1.convert(bytes);
-        break;
-      case 'SHA-256':
-      case 'SHA256':
-        digest = crypto_lib.sha256.convert(bytes);
-        break;
-      case 'SHA-384':
-      case 'SHA384':
-        digest = crypto_lib.sha384.convert(bytes);
-        break;
-      case 'SHA-512':
-      case 'SHA512':
-        digest = crypto_lib.sha512.convert(bytes);
-        break;
-      default:
-        throw UnsupportedError('不支持的摘要算法: $algorithm');
-    }
-
-    return digest.toString();
+    return HutoolDigest.digestHex(algorithm, data);
   }
 
   /// 生成摘要，并转为Base64字符串
   ///
   /// 对应原项目: fun digestBase64Str(data: String, algorithm: String): String
   static String digestBase64Str(String data, String algorithm) {
-    final bytes = utf8.encode(data);
-    Uint8List digest;
-
-    switch (algorithm.toUpperCase()) {
-      case 'MD5':
-        digest = Uint8List.fromList(crypto_lib.md5.convert(bytes).bytes);
-        break;
-      case 'SHA-1':
-      case 'SHA1':
-        digest = Uint8List.fromList(crypto_lib.sha1.convert(bytes).bytes);
-        break;
-      case 'SHA-256':
-      case 'SHA256':
-        digest = Uint8List.fromList(crypto_lib.sha256.convert(bytes).bytes);
-        break;
-      case 'SHA-384':
-      case 'SHA384':
-        digest = Uint8List.fromList(crypto_lib.sha384.convert(bytes).bytes);
-        break;
-      case 'SHA-512':
-      case 'SHA512':
-        digest = Uint8List.fromList(crypto_lib.sha512.convert(bytes).bytes);
-        break;
-      default:
-        throw UnsupportedError('不支持的摘要算法: $algorithm');
-    }
-
-    return base64Encode(digest);
+    return HutoolDigest.digestBase64(algorithm, data);
   }
 
   /// 生成散列消息鉴别码（HMAC），并转为16进制字符串
   ///
   /// 对应原项目: fun HMacHex(data: String, algorithm: String, key: String): String
+  ///
+  /// 注意 JCA 的 Mac 名是 `Hmac<摘要名>`（`HmacSHA256`、`HmacSHA1`…），
+  /// 旧实现只认裸名（`SHA256`），`HmacSHA256` 会抛 UnsupportedError。
   static String hmacHex(String data, String algorithm, String key) {
-    final keyBytes = utf8.encode(key);
-    final dataBytes = utf8.encode(data);
-    final hmac = crypto_lib.Hmac(_getHashAlgorithm(algorithm), keyBytes);
-    final digest = hmac.convert(dataBytes);
-    return digest.toString();
+    return HutoolDigest.hmacHex(algorithm, data, key);
   }
 
   /// 生成散列消息鉴别码（HMAC），并转为Base64字符串
   ///
   /// 对应原项目: fun HMacBase64(data: String, algorithm: String, key: String): String
   static String hmacBase64(String data, String algorithm, String key) {
-    final keyBytes = utf8.encode(key);
-    final dataBytes = utf8.encode(data);
-    final hmac = crypto_lib.Hmac(_getHashAlgorithm(algorithm), keyBytes);
-    final digest = hmac.convert(dataBytes);
-    return base64Encode(digest.bytes);
-  }
-
-  /// 获取哈希算法
-  static crypto_lib.Hash _getHashAlgorithm(String algorithm) {
-    switch (algorithm.toUpperCase()) {
-      case 'MD5':
-        return crypto_lib.md5;
-      case 'SHA-1':
-      case 'SHA1':
-        return crypto_lib.sha1;
-      case 'SHA-256':
-      case 'SHA256':
-        return crypto_lib.sha256;
-      case 'SHA-384':
-      case 'SHA384':
-        return crypto_lib.sha384;
-      case 'SHA-512':
-      case 'SHA512':
-        return crypto_lib.sha512;
-      default:
-        throw UnsupportedError('不支持的 HMAC 算法: $algorithm');
-    }
+    return HutoolDigest.hmacBase64(algorithm, data, key);
   }
 }
 

@@ -34,6 +34,7 @@ import '../utils/file_utils.dart';
 import '../utils/string_extensions.dart';
 import '../utils/java_url.dart'; // JsURL 走 java.net.URL 语义
 import '../utils/url_encoder.dart';
+import '../utils/hutool_digest.dart'; // 摘要/HMAC 按 JCA 算法名解析
 import 'cache_manager.dart';
 import 'html_formatter.dart';
 import 'http/backstage_webview_helper.dart';
@@ -655,33 +656,16 @@ mixin JsExtensions {
 
   // ==================== 摘要 / HMAC ====================
 
-  /// 归一化为 crypto 包接受的摘要名（MD5、SHA-1、SHA-256、SHA-512）
-  String _digestName(String algorithm) {
-    final a = algorithm.toUpperCase().replaceAll('-', '');
-    switch (a) {
-      case 'MD5':
-        return 'MD5';
-      case 'SHA1':
-        return 'SHA-1';
-      case 'SHA224':
-        return 'SHA-224';
-      case 'SHA256':
-        return 'SHA-256';
-      case 'SHA384':
-        return 'SHA-384';
-      case 'SHA512':
-        return 'SHA-512';
-      default:
-        return algorithm.toUpperCase();
-    }
-  }
-
   /// 生成摘要并转十六进制（对应原项目 digestHex）
+  ///
+  /// 原项目是 `DigestUtil.digester(algorithm).digestHex(data)`，算法名**直传
+  /// JCA**，不是固定清单。旧实现用 5 个算法的 switch，且 `_hash` 的 default
+  /// 分支回落到 sha256 —— 于是 `HmacSHA1`、`HmacMD5`、`HmacSHA512` 这类
+  /// JCA 的 Mac 名会被**静默算成 HMAC-SHA256**（不报错，结果错）。
+  /// 现在统一走 [HutoolDigest]，按 JCA 名解析。
   String digestHex(String data, String algorithm) {
     try {
-      return _hash(algorithm)
-          .convert(Uint8List.fromList(utf8.encode(data)))
-          .toString();
+      return HutoolDigest.digestHex(algorithm, data);
     } catch (_) {
       return '';
     }
@@ -690,29 +674,9 @@ mixin JsExtensions {
   /// 生成摘要并转 Base64（对应原项目 digestBase64Str）
   String digestBase64Str(String data, String algorithm) {
     try {
-      final bytes =
-          _hash(algorithm).convert(Uint8List.fromList(utf8.encode(data))).bytes;
-      return base64.encode(bytes);
+      return HutoolDigest.digestBase64(algorithm, data);
     } catch (_) {
       return '';
-    }
-  }
-
-  /// 取 crypto 包的 Hash 实例（HMac 需要 Hash 而非 Digest）
-  crypto.Hash _hash(String algorithm) {
-    switch (_digestName(algorithm)) {
-      case 'MD5':
-        return crypto.md5;
-      case 'SHA-1':
-        return crypto.sha1;
-      case 'SHA-224':
-        return crypto.sha224;
-      case 'SHA-384':
-        return crypto.sha384;
-      case 'SHA-512':
-        return crypto.sha512;
-      default:
-        return crypto.sha256;
     }
   }
 
@@ -720,10 +684,12 @@ mixin JsExtensions {
   ///
   /// 对应原项目 `HMacHex`；Dart 侧用 lowerCamelCase，
   /// 桥接仍以 `HMacHex` 注册，保证书源调用名一致。
+  ///
+  /// JCA 的 Mac 名是 `Hmac<摘要名>`（`HmacSHA1`、`HmacSHA256`…），
+  /// 旧实现只认裸名，其余一律按 SHA-256 算。
   String hmacHex(String data, String algorithm, String key) {
     try {
-      final h = crypto.Hmac(_hash(algorithm), utf8.encode(key));
-      return h.convert(Uint8List.fromList(utf8.encode(data))).toString();
+      return HutoolDigest.hmacHex(algorithm, data, key);
     } catch (_) {
       return '';
     }
@@ -732,10 +698,7 @@ mixin JsExtensions {
   /// HMAC 并转 Base64（对应原项目 HMacBase64）
   String hmacBase64(String data, String algorithm, String key) {
     try {
-      final h = crypto.Hmac(_hash(algorithm), utf8.encode(key));
-      return base64.encode(
-        h.convert(Uint8List.fromList(utf8.encode(data))).bytes,
-      );
+      return HutoolDigest.hmacBase64(algorithm, data, key);
     } catch (_) {
       return '';
     }
