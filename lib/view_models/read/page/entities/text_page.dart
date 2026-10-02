@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart'; // TextPainter, TextSpan, TextStyle, TextDirection, TextAlign
-import 'text_line.dart';
-import 'text_paragraph.dart';
-import 'text_chapter.dart';
-import 'column/text_column.dart';
+import 'package:legava/view_models/read/page/entities/text_line.dart';
+import 'package:legava/view_models/read/page/entities/text_paragraph.dart';
+import 'package:legava/view_models/read/page/entities/text_chapter.dart';
+import 'package:legava/view_models/read/page/entities/column/text_column.dart';
 import 'package:legava/utils/canvasrecorder/canvas_recorder.dart'; // CanvasRecorder
 import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
-import 'package:legava/ui/book/read/page/provider/chapter_provider.dart'; // ChapterProvider
+import 'package:legava/view_models/read/page/provider/chapter_provider.dart'; // ChapterProvider
 import 'package:legava/utils/app_i18n.dart';
 
 /// 文本页实体 - 对应原 Android 项目的 TextPage.kt

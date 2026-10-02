@@ -5,10 +5,10 @@ import 'package:legava/data/entities/book.dart';
 import 'package:legava/ui/book/read/page/api/data_source.dart';
 import 'package:legava/ui/book/read/page/delegate/cover_page_delegate.dart';
 import 'package:legava/ui/book/read/page/page_view.dart';
-import 'package:legava/ui/book/read/page/entities/page_direction.dart';
-import 'package:legava/ui/book/read/page/entities/text_page.dart';
-import 'package:legava/ui/book/read/page/entities/text_chapter.dart';
-import 'package:legava/ui/book/read/page/provider/text_page_factory.dart';
+import 'package:legava/view_models/read/page/entities/page_direction.dart';
+import 'package:legava/view_models/read/page/entities/text_page.dart';
+import 'package:legava/view_models/read/page/entities/text_chapter.dart';
+import 'package:legava/view_models/read/page/provider/text_page_factory.dart';
 import 'package:legava/ui/book/read/page/read_view_state_interface.dart';
 
 void main() {

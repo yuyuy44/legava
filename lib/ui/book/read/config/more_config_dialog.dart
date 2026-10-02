@@ -14,7 +14,7 @@ import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
-import 'package:legava/ui/book/read/page/provider/chapter_provider.dart';
+import 'package:legava/view_models/read/page/provider/chapter_provider.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 

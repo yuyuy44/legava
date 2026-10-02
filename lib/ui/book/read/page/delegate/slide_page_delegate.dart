@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'horizontal_page_delegate.dart';
-import '../entities/page_direction.dart';
+import 'package:legava/view_models/read/page/entities/page_direction.dart';
 
 /// 滑动翻页代理 - 对应原 Android 项目的 SlidePageDelegate.kt
 class SlidePageDelegate extends HorizontalPageDelegate {

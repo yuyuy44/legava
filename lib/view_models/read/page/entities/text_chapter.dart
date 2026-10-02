@@ -1,5 +1,5 @@
-import 'text_page.dart';
-import 'text_paragraph.dart';
+import 'package:legava/view_models/read/page/entities/text_page.dart';
+import 'package:legava/view_models/read/page/entities/text_paragraph.dart';
 
 /// 文本章节实体 - 对应原 Android 项目的 TextChapter.kt
 class TextChapter {

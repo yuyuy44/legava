@@ -1,4 +1,4 @@
-import '../entities/text_chapter.dart';
+import 'package:legava/view_models/read/page/entities/text_chapter.dart';
 
 /// 数据源接口 - 对应原 Android 项目的 DataSource.kt
 ///

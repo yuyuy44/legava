@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart'; // Canvas
-import 'column/base_column.dart';
-import 'column/text_column.dart';
-import 'text_page.dart';
+import 'package:legava/view_models/read/page/entities/column/base_column.dart';
+import 'package:legava/view_models/read/page/entities/column/text_column.dart';
+import 'package:legava/view_models/read/page/entities/text_page.dart';
 import 'package:legava/utils/canvasrecorder/canvas_recorder.dart'; // CanvasRecorder
-import 'package:legava/ui/book/read/page/provider/chapter_provider.dart'; // ChapterProvider
-import 'package:legava/ui/book/read/page/provider/text_chapter_layout.dart'; // FontMetrics
+import 'package:legava/view_models/read/page/provider/chapter_provider.dart'; // ChapterProvider
+import 'package:legava/view_models/read/page/provider/text_chapter_layout.dart'; // FontMetrics
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig

@@ -2,8 +2,8 @@ import 'package:flutter/material.dart'; // Colors, Canvas, Paint
 import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig
 import 'package:legava/helpers/paint_pool.dart'; // PaintPool
-import 'package:legava/ui/book/read/page/provider/chapter_provider.dart'; // ChapterProvider
-import 'base_column.dart';
+import 'package:legava/view_models/read/page/provider/chapter_provider.dart'; // ChapterProvider
+import 'package:legava/view_models/read/page/entities/column/base_column.dart';
 
 /// 文本列实体 - 对应原 Android 项目的 TextColumn.kt
 class TextColumn extends BaseColumn {

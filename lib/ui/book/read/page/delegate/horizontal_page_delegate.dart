@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/config/read_tip_config.dart';
-import '../entities/page_direction.dart';
-import '../entities/text_page.dart';
+import 'package:legava/view_models/read/page/entities/page_direction.dart';
+import 'package:legava/view_models/read/page/entities/text_page.dart';
 import 'page_delegate.dart';
 
 /// 水平翻页代理基类 - 对应原 Android 项目的 HorizontalPageDelegate.kt

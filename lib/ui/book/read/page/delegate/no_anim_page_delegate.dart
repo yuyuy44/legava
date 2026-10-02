@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../entities/page_direction.dart';
+import 'package:legava/view_models/read/page/entities/page_direction.dart';
 import 'horizontal_page_delegate.dart';
 
 class NoAnimPageDelegate extends HorizontalPageDelegate {

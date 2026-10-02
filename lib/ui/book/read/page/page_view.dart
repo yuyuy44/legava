@@ -20,10 +20,10 @@ import 'package:url_launcher/url_launcher.dart'; // launchUrl
 
 import 'api/data_source.dart'; // DataSource（统一接口）
 import 'delegate/page_delegate.dart';
-import 'entities/text_chapter.dart'; // TextChapter
-import 'entities/text_page.dart';
-import 'entities/text_pos.dart';
-import 'provider/text_page_factory.dart';
+import 'package:legava/view_models/read/page/entities/text_chapter.dart'; // TextChapter
+import 'package:legava/view_models/read/page/entities/text_page.dart';
+import 'package:legava/view_models/read/page/entities/text_pos.dart';
+import 'package:legava/view_models/read/page/provider/text_page_factory.dart';
 import 'view/content_text_view.dart';
 import 'view/content_text_view_state_interface.dart'; // ContentTextViewStateInterface
 

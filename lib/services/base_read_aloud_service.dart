@@ -25,7 +25,7 @@ import 'package:legava/constants/app_pattern.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/app_i18n.dart';
-import 'package:legava/ui/book/read/page/entities/text_chapter.dart';
+import 'package:legava/view_models/read/page/entities/text_chapter.dart';
 import 'package:legava/view_models/read_book.dart'; // ReadBookNotifier
 
 /// 朗读状态枚举（对应原项目 Status）

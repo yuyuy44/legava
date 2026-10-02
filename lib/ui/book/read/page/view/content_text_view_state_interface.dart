@@ -1,7 +1,7 @@
 import 'package:legava/data/entities/bookmark.dart';
-import '../entities/text_line.dart';
-import '../entities/text_page.dart';
-import '../entities/text_pos.dart';
+import 'package:legava/view_models/read/page/entities/text_line.dart';
+import 'package:legava/view_models/read/page/entities/text_page.dart';
+import 'package:legava/view_models/read/page/entities/text_pos.dart';
 import 'content_text_view.dart'; // Pair
 
 /// _ContentTextViewState 的公开接口

@@ -3,8 +3,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'horizontal_page_delegate.dart';
-import '../entities/page_direction.dart';
-import '../entities/text_page.dart';
+import 'package:legava/view_models/read/page/entities/page_direction.dart';
+import 'package:legava/view_models/read/page/entities/text_page.dart';
 
 /// 仿真翻页代理 - 对应原 Android 项目的 SimulationPageDelegate.kt
 ///

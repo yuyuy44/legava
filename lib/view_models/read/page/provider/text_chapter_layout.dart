@@ -1,14 +1,14 @@
 import 'dart:async';
 import 'package:flutter/painting.dart'; // TextPainter, TextSpan, TextDirection, TextPosition
-import '../entities/text_chapter.dart';
-import '../entities/text_page.dart';
-import '../entities/text_line.dart';
-import '../entities/column/text_column.dart';
-import '../entities/column/base_column.dart'; // BaseColumn
-import '../entities/column/image_column.dart'; // ImageColumn
-import 'layout_progress_listener.dart';
-import 'chapter_provider.dart'; // ChapterProvider
-import 'zh_layout.dart'; // ZhLayout
+import 'package:legava/view_models/read/page/entities/text_chapter.dart';
+import 'package:legava/view_models/read/page/entities/text_page.dart';
+import 'package:legava/view_models/read/page/entities/text_line.dart';
+import 'package:legava/view_models/read/page/entities/column/text_column.dart';
+import 'package:legava/view_models/read/page/entities/column/base_column.dart'; // BaseColumn
+import 'package:legava/view_models/read/page/entities/column/image_column.dart'; // ImageColumn
+import 'package:legava/view_models/read/page/provider/layout_progress_listener.dart';
+import 'package:legava/view_models/read/page/provider/chapter_provider.dart'; // ChapterProvider
+import 'package:legava/view_models/read/page/provider/zh_layout.dart'; // ZhLayout
 import 'package:legava/data/entities/book.dart'; // Book
 import 'package:legava/models/image_provider.dart'; // ImageProviderManager
 

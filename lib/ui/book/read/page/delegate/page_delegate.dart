@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../entities/page_direction.dart';
+import 'package:legava/view_models/read/page/entities/page_direction.dart';
 import '../read_view_state_interface.dart';
 import 'horizontal_page_delegate.dart';
 // AppStrings

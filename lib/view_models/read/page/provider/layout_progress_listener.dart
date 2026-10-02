@@ -1,4 +1,4 @@
-import '../entities/text_page.dart';
+import 'package:legava/view_models/read/page/entities/text_page.dart';
 
 /// 布局进度监听器 - 对应原 Android 项目的 LayoutProgressListener.kt
 abstract class LayoutProgressListener {

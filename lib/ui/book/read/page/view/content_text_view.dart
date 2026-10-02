@@ -2,18 +2,18 @@ import 'dart:async';
 import 'dart:math' as math; // math.max, math.min
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // Clipboard, ClipboardData
-import '../entities/text_line.dart'; // TextLine
-import '../entities/text_pos.dart'; // TextPos
+import 'package:legava/view_models/read/page/entities/text_line.dart'; // TextLine
+import 'package:legava/view_models/read/page/entities/text_pos.dart'; // TextPos
 import 'content_text_view_state_interface.dart'; // ContentTextViewStateInterface
-import '../entities/column/base_column.dart'; // BaseColumn
-import '../entities/column/image_column.dart'; // ImageColumn
-import '../entities/column/text_column.dart'; // TextColumn
-import '../entities/column/button_column.dart'; // ButtonColumn
-import '../entities/column/review_column.dart'; // ReviewColumn
-import '../entities/text_page.dart';
-import '../provider/text_page_factory.dart';
+import 'package:legava/view_models/read/page/entities/column/base_column.dart'; // BaseColumn
+import 'package:legava/view_models/read/page/entities/column/image_column.dart'; // ImageColumn
+import 'package:legava/view_models/read/page/entities/column/text_column.dart'; // TextColumn
+import 'package:legava/view_models/read/page/entities/column/button_column.dart'; // ButtonColumn
+import 'package:legava/view_models/read/page/entities/column/review_column.dart'; // ReviewColumn
+import 'package:legava/view_models/read/page/entities/text_page.dart';
+import 'package:legava/view_models/read/page/provider/text_page_factory.dart';
 import '../delegate/page_delegate.dart';
-import '../provider/chapter_provider.dart'; // ChapterProvider
+import 'package:legava/view_models/read/page/provider/chapter_provider.dart'; // ChapterProvider
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/data/entities/bookmark.dart'; // Bookmark
 import 'package:legava/view_models/read_book.dart'; // ReadBookNotifier

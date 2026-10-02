@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'entities/page_direction.dart';
+import 'package:legava/view_models/read/page/entities/page_direction.dart';
 import 'read_view_state_interface.dart'; // ReadViewStateInterface
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';

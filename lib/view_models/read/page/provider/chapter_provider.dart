@@ -15,16 +15,16 @@ import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/font_loader_service.dart'; // FontLoaderService
 import 'package:legava/utils/system_utils.dart'; // SystemUtils
 
-import '../entities/column/base_column.dart'; // BaseColumn
-import '../entities/column/image_column.dart'; // ImageColumn
-import '../entities/column/review_column.dart'; // ReviewColumn
-import '../entities/column/text_column.dart'; // TextColumn
-import '../entities/text_chapter.dart';
-import '../entities/text_line.dart';
-import '../entities/text_page.dart';
-import 'text_chapter_layout.dart'; // 导入 FontMetrics
-import 'text_measure.dart'; // TextMeasure
-import 'zh_layout.dart';
+import 'package:legava/view_models/read/page/entities/column/base_column.dart'; // BaseColumn
+import 'package:legava/view_models/read/page/entities/column/image_column.dart'; // ImageColumn
+import 'package:legava/view_models/read/page/entities/column/review_column.dart'; // ReviewColumn
+import 'package:legava/view_models/read/page/entities/column/text_column.dart'; // TextColumn
+import 'package:legava/view_models/read/page/entities/text_chapter.dart';
+import 'package:legava/view_models/read/page/entities/text_line.dart';
+import 'package:legava/view_models/read/page/entities/text_page.dart';
+import 'package:legava/view_models/read/page/provider/text_chapter_layout.dart'; // 导入 FontMetrics
+import 'package:legava/view_models/read/page/provider/text_measure.dart'; // TextMeasure
+import 'package:legava/view_models/read/page/provider/zh_layout.dart';
 
 /// 章节提供者 - 对应原 Android 项目的 ChapterProvider.kt
 ///

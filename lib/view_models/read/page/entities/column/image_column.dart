@@ -1,7 +1,7 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:legava/helpers/paint_pool.dart';
-import 'base_column.dart';
+import 'package:legava/view_models/read/page/entities/column/base_column.dart';
 
 /// 图片列实体 - 对应原 Android 项目的 ImageColumn.kt
 class ImageColumn extends BaseColumn {

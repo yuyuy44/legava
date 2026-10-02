@@ -1,4 +1,4 @@
-import '../text_line.dart';
+import 'package:legava/view_models/read/page/entities/text_line.dart';
 
 /// 基础列实体 - 对应原 Android 项目的 BaseColumn.kt
 abstract class BaseColumn {

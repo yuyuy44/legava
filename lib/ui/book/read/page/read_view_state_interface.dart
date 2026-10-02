@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:legava/data/entities/book.dart';
-import 'entities/page_direction.dart';
-import 'entities/text_page.dart';
+import 'package:legava/view_models/read/page/entities/page_direction.dart';
+import 'package:legava/view_models/read/page/entities/text_page.dart';
 import 'page_view.dart' as legado_page;
-import 'provider/text_page_factory.dart';
+import 'package:legava/view_models/read/page/provider/text_page_factory.dart';
 
 /// ReadView State 接口 - 供 PageDelegate 访问
 ///

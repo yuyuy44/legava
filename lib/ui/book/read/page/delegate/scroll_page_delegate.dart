@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/helpers/config/app_config.dart';
-import 'package:legava/ui/book/read/page/provider/chapter_provider.dart';
+import 'package:legava/view_models/read/page/provider/chapter_provider.dart';
 import 'horizontal_page_delegate.dart';
 
 import 'dart:async';

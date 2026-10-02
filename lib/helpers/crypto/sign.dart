@@ -118,8 +118,10 @@ class Sign {
   
   /// 验证Base64签名
   bool verifyBase64(dynamic data, String signatureBase64) {
-    final signature = base64Decode(signatureBase64);
-    return verify(_asBytes(data), signature);
+    // 先转换 data：类型不支持时应抛 ArgumentError（与 signBase64/signHex 一致）。
+    // 若先解 base64，签名串非法会先抛 FormatException，掩盖真正的类型错误。
+    final bytes = _asBytes(data);
+    return verify(bytes, base64Decode(signatureBase64));
   }
   
   // ==================== 内部方法 ====================

@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/view_models/read_book.dart';
 import 'api/data_source.dart';
-import 'entities/text_chapter.dart';
+import 'package:legava/view_models/read/page/entities/text_chapter.dart';
 
 import 'dart:async';
 /// 将 [readBookProvider] 适配为 [TextPageFactory] 所需的 [DataSource]

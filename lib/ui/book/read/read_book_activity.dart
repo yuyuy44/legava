@@ -48,10 +48,10 @@ import 'package:legava/ui/book/read/config/read_style_dialog.dart';
 import 'package:legava/ui/book/read/content_edit_dialog.dart';
 import 'package:legava/ui/book/read/effective_replaces_dialog.dart';
 import 'package:legava/ui/book/read/page/auto_pager.dart';
-import 'package:legava/ui/book/read/page/entities/page_direction.dart';
-import 'package:legava/ui/book/read/page/entities/text_pos.dart';
+import 'package:legava/view_models/read/page/entities/page_direction.dart';
+import 'package:legava/view_models/read/page/entities/text_pos.dart';
 import 'package:legava/ui/book/read/page/page_view.dart' as legado_page;
-import 'package:legava/ui/book/read/page/provider/chapter_provider.dart';
+import 'package:legava/view_models/read/page/provider/chapter_provider.dart';
 import 'package:legava/ui/book/read/page/read_view.dart';
 import 'package:legava/ui/book/read/page/read_view_state_interface.dart'; // ReadViewStateInterface
 import 'package:legava/ui/book/read/read_book_search_bar.dart';

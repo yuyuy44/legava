@@ -10,7 +10,7 @@ import 'package:legava/helpers/config/read_tip_config.dart'; // ReadTipConfig
 import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig
 import 'package:legava/view_models/read_aloud.dart';
 import 'package:legava/view_models/read_book.dart';
-import 'package:legava/ui/book/read/page/provider/chapter_provider.dart';
+import 'package:legava/view_models/read/page/provider/chapter_provider.dart';
 
 import 'auto_pager.dart';
 import 'delegate/cover_page_delegate.dart';
@@ -19,16 +19,16 @@ import 'delegate/page_delegate.dart';
 import 'delegate/scroll_page_delegate.dart';
 import 'delegate/simulation_page_delegate.dart';
 import 'delegate/slide_page_delegate.dart';
-import 'entities/column/text_column.dart'; // ✅ 新增 - TextColumn
+import 'package:legava/view_models/read/page/entities/column/text_column.dart'; // ✅ 新增 - TextColumn
 // ✅ 新增 - 获取 visibleHeight
 // DataSource
-import 'entities/page_direction.dart';
-import 'entities/text_chapter.dart';
-import 'entities/text_page.dart'; // TextPage
-import 'entities/text_pos.dart'; // ✅ 新增 - TextPos
+import 'package:legava/view_models/read/page/entities/page_direction.dart';
+import 'package:legava/view_models/read/page/entities/text_chapter.dart';
+import 'package:legava/view_models/read/page/entities/text_page.dart'; // TextPage
+import 'package:legava/view_models/read/page/entities/text_pos.dart'; // ✅ 新增 - TextPos
 //import 'package:characters/characters.dart'; // ✅ 新增 - Unicode 字符处理
 import 'page_view.dart' as legado_page;
-import 'provider/text_page_factory.dart';
+import 'package:legava/view_models/read/page/provider/text_page_factory.dart';
 import 'read_book_view_data_source.dart';
 import 'read_view_state_interface.dart';
 
