@@ -451,14 +451,4 @@ final downloadServiceProvider = Provider<DownloadService>((ref) {
   return DownloadService();
 });
 
-/// 便捷访问：获取指定下载任务
-final downloadTaskProvider = Provider.family<DownloadTaskInfo?, int>((ref, id) {
-  final state = ref.watch(downloadViewModelProvider);
-  return state.getTask(id);
-});
 
-/// 便捷访问：获取下载统计信息
-final downloadStatisticsProvider = Provider<DownloadStatistics>((ref) {
-  final state = ref.watch(downloadViewModelProvider);
-  return state.statistics;
-});

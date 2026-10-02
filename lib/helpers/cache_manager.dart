@@ -439,30 +439,6 @@ Future<String?> cacheGet(String key) async {
   return null;
 }
 
-/// 获取整数缓存 - 对应原项目 CacheManager.getInt()
-Future<int?> cacheGetInt(String key) async {
-  final value = await cacheGet(key);
-  return value != null ? int.tryParse(value) : null;
-}
-
-/// 获取长整数缓存 - 对应原项目 CacheManager.getLong()
-Future<int?> cacheGetLong(String key) async {
-  final value = await cacheGet(key);
-  return value != null ? int.tryParse(value) : null;
-}
-
-/// 获取双精度缓存 - 对应原项目 CacheManager.getDouble()
-Future<double?> cacheGetDouble(String key) async {
-  final value = await cacheGet(key);
-  return value != null ? double.tryParse(value) : null;
-}
-
-/// 获取浮点数缓存 - 对应原项目 CacheManager.getFloat()
-Future<double?> cacheGetFloat(String key) async {
-  final value = await cacheGet(key);
-  return value != null ? double.tryParse(value) : null;
-}
-
 /// 获取字节数组缓存 - 对应原项目 CacheManager.getByteArray() 使用 ACache.getAsBinary()
 Future<Uint8List?> cacheGetByteArray(String key) async {
   try {

@@ -1855,22 +1855,6 @@ final webService = WebService();
 
 // ==================== 静态辅助方法（对应原项目 companion object）====================
 
-/// 是否正在运行（对应原项目 Line 39: var isRun = false）
-bool get webServiceIsRun => webService.isRunning;
-
-/// 主机地址（对应原项目 Line 40: var hostAddress = ""）
-String get webServiceHostAddress => webService.hostAddress;
-
-/// 启动服务（对应原项目 Line 42-44: fun start(context: Context)）
-Future<void> startWebService([WebServiceConfig? config]) async {
-  await webService.start(config);
-}
-
-/// 停止服务（对应原项目 Line 51-53: fun stop(context: Context)）
-Future<void> stopWebService() async {
-  await webService.stop();
-}
-
 /// 服务模式（对应原项目 Line 55-59: fun serve()）
 ///
 /// **onStartCommand 处理**：
