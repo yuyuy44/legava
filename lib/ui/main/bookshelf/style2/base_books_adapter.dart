@@ -8,22 +8,10 @@ import '../style1/books/base_books_adapter.dart'
 // 注意：不导出类型，避免与 style1 冲突
 // 如需使用 BookItem 和 BaseBooksAdapterCallback，请直接从 style1 导入
 
-/// 样式2基础书籍适配器回调接口（对应原项目 BaseBooksAdapter.CallBack）
-abstract class Style2BooksAdapterCallback {
-  /// 点击项目（Book 或 BookGroup）
-  void onItemClick(dynamic item);
-
-  /// 长按项目（Book 或 BookGroup）
-  void onItemLongClick(dynamic item);
-
-  /// 是否有更新（对应原项目 isUpdate）
-  bool isUpdate(String bookUrl);
-
-  /// 获取列表项（对应原项目 getItems）
-  List<dynamic> getItems();
-}
-
 /// 样式2基础书籍适配器（抽象基类）
+///
+/// 回调沿用 style1 的 BaseBooksAdapterCallback（见上方 import），
+/// 本文件不再重复声明一份同构接口。
 abstract class BaseBooksAdapter extends StatefulWidget {
   final List<BookItem> books;
   final BaseBooksAdapterCallback callback;

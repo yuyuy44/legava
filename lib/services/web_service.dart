@@ -1415,8 +1415,11 @@ class WebService {
   Future<Uint8List?> _downloadImage(String url) async {
     try {
       final client = HttpClient();
-      // 允许不安全连接（与 HttpHelper 一致）
-      client.badCertificateCallback = (cert, host, port) => true;
+      // 与 HttpHelper 一致：受 AppConfig.allowInsecureHttps 控制。
+      // 此前硬编码 => true，用户在「其他设置」里关闭信任任意证书后这里仍然放行，
+      // 设置形同虚设。
+      client.badCertificateCallback =
+          (cert, host, port) => AppConfig.instance.allowInsecureHttps;
       final request = await client.getUrl(Uri.parse(url));
       final response = await request.close();
       if (response.statusCode == 200) {

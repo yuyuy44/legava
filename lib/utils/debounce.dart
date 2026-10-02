@@ -58,45 +58,6 @@ class Throttle {
   }
 }
 
-/// 异步防抖工具类
-class AsyncDebounce {
-  Timer? _timer;
-  Completer? _completer;
-
-  /// 异步防抖执行
-  ///
-  /// 返回 Future，在所有防抖完成后完成
-  Future<T?> call<T>(int delay, Future<T> Function() action) {
-    _timer?.cancel();
-    _completer?.completeError(StateError('Cancelled by new call'));
-
-    final completer = Completer<T?>();
-    _completer = completer;
-    _timer = Timer(Duration(milliseconds: delay), () async {
-      try {
-        final result = await action();
-        if (!completer.isCompleted) {
-          completer.complete(result);
-        }
-      } catch (e, stackTrace) {
-        if (!completer.isCompleted) {
-          completer.completeError(e, stackTrace);
-        }
-      }
-    });
-
-    return completer.future;
-  }
-
-  /// 取消 pending 的调用
-  void cancel() {
-    _timer?.cancel();
-    _completer?.completeError(StateError('Cancelled'));
-    _timer = null;
-    _completer = null;
-  }
-}
-
 /// 支持前缘/后缘触发的防抖工具类 - 对应原 Android 项目的 Debounce.kt
 ///
 /// 前缘触发（leading）：首次调用时立即执行
