@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:charset/charset.dart';
+import 'package:charset/charset.dart'; // gbk
+import 'package:legava/utils/app_charset.dart';
 import 'package:legava/utils/convert_extensions.dart'; // ConvertUtils.formatFileSize
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:intl/intl.dart';
@@ -1152,10 +1153,11 @@ class FileUtils {
   ///
   /// 原项目 `FileUtils.readText` 是 `String(data, Charset.forName(charset))`
   /// ——任意合法编码名都行。这里原先只认 utf-8/gbk/latin1 三种，
-  /// 其余静默降级。统一改用 [Charset.getByName]（约 330 个编码名，
-  /// 大小写不敏感），与 http_utils / js_extensions / Book.fileCharset 同一套。
+  /// 其余静默降级。统一改用 [AppCharset.getByName]（约 330 个编码名，
+  /// 大小写不敏感，另含 legava 自带的 Big5 / EUC-KR 码表），
+  /// 与 http_utils / js_extensions / Book.fileCharset 同一套。
   static String _decodeBytes(Uint8List data, String charset) {
-    final encoding = Charset.getByName(charset, utf8) ?? utf8;
+    final encoding = AppCharset.getByName(charset, utf8) ?? utf8;
     try {
       return encoding.decode(data);
     } catch (_) {
@@ -1174,7 +1176,7 @@ class FileUtils {
   static Uint8List _encodeString(String content, String charset) {
     // 与 [_decodeBytes] 同理：原项目是 `content.toByteArray(charset(charset))`，
     // 支持任意编码名，不再只认 utf-8/gbk/latin1。
-    final encoding = Charset.getByName(charset, utf8) ?? utf8;
+    final encoding = AppCharset.getByName(charset, utf8) ?? utf8;
     try {
       return Uint8List.fromList(encoding.encode(content));
     } catch (_) {

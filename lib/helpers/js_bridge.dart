@@ -1028,8 +1028,16 @@ class JsBridge {
   }
 
   /// 把十六进制或 Base64 字符串还原为字节
+  ///
+  /// 与 `SymmetricCrypto.decrypt` 的判定保持一致：**hex 优先**。
+  /// 奇数长度的 hex 不再退化成 base64——原项目 `HexUtil.decodeHex` 对它
+  /// 直接抛，退化只会把「非法输入」变成「另一种非法输入的报错」，
+  /// 反而更难定位。
   static Uint8List _hexOrBase64Bytes(String s) {
-    if (RegExp(r'^[0-9a-fA-F]+$').hasMatch(s) && s.length % 2 == 0) {
+    if (RegExp(r'^[0-9a-fA-F]+$').hasMatch(s)) {
+      if (s.length % 2 != 0) {
+        throw FormatException('Invalid hex string length: ${s.length}');
+      }
       final out = Uint8List(s.length ~/ 2);
       for (var i = 0; i < s.length; i += 2) {
         out[i ~/ 2] = int.parse(s.substring(i, i + 2), radix: 16);

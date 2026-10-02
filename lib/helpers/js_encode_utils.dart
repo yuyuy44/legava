@@ -193,15 +193,18 @@ class SymmetricCrypto {
   }
 
   /// 解码输入数据
+  ///
+  /// 对应 legado `SymmetricCryptoAndroid.decrypt(String)`：
+  ///   `if (data.isHex()) HexUtil.decodeHex(data) else Base64.decode(data)`
+  /// —— **hex 优先**。
+  ///
+  /// 以前这里写成「先试 base64、失败再试 hex」，方向反了：像 `"abcd"`
+  /// 既是合法 hex 又是合法 base64，原项目按 hex 解成 2 字节，这里会按
+  /// base64 解成 3 字节，静默错位。与
+  /// `helpers/crypto/symmetric_crypto.dart` 的 `decrypt` 保持一致。
   Uint8List _decodeData(dynamic data) {
     if (data is String) {
-      // 尝试 Base64 解码
-      try {
-        return base64Decode(data);
-      } catch (_) {
-        // 如果不是 Base64，尝试 Hex 解码
-        return _hexToBytes(data);
-      }
+      return _isHex(data) ? _hexToBytes(data) : base64Decode(data);
     } else if (data is Uint8List) {
       return data;
     } else if (data is List<int>) {
@@ -223,6 +226,9 @@ class SymmetricCrypto {
       throw ArgumentError('Unsupported data type: ${data.runtimeType}');
     }
   }
+
+  /// 对应 legado `String.isHex()`（`StringExtensions.kt`）
+  static bool _isHex(String str) => RegExp(r'^[0-9a-fA-F]+$').hasMatch(str);
 
   /// 字节数组转十六进制字符串
   static String _bytesToHex(Uint8List bytes) {
@@ -368,15 +374,17 @@ class AsymmetricCrypto {
   }
 
   /// 解码输入数据
+  ///
+  /// 对应 hutool `AsymmetricDecryptor.decrypt(String, KeyType)` 走的
+  /// `SecureUtil.decode(data)` =
+  /// `Validator.isHex(data) ? HexUtil.decodeHex(data) : Base64.decode(data)`
+  /// —— **hex 优先**（判定是 `PatternPool.HEX` = `^[a-fA-F0-9]+$` 全串匹配）。
+  ///
+  /// 与对称那条链用的是 legado 的 `String.isHex()`，两者只在空串上有差别，
+  /// 空串无论走哪支都得到空字节，结果相同。
   Uint8List _decodeData(dynamic data) {
     if (data is String) {
-      // 尝试 Base64 解码
-      try {
-        return base64Decode(data);
-      } catch (_) {
-        // 如果不是 Base64，尝试 Hex 解码
-        return _hexToBytes(data);
-      }
+      return _isHex(data) ? _hexToBytes(data) : base64Decode(data);
     } else if (data is Uint8List) {
       return data;
     } else if (data is List<int>) {
@@ -385,6 +393,9 @@ class AsymmetricCrypto {
       throw ArgumentError('Unsupported data type: ${data.runtimeType}');
     }
   }
+
+  /// 对应 hutool `Validator.isHex`（`PatternPool.HEX` + `matcher.matches()`）
+  static bool _isHex(String str) => RegExp(r'^[a-fA-F0-9]+$').hasMatch(str);
 
   /// 十六进制字符串转字节数组
   static Uint8List _hexToBytes(String hex) {
