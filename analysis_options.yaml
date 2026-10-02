@@ -79,7 +79,30 @@ linter:
     - avoid_unnecessary_containers
     - dangling_library_doc_comments
 
+    # await 非 Future 是无效等待；async 返回 void 的错误无法被捕获
+    - await_only_futures
+    # 抛出非 Error/Exception 的值，调用方无法按类型区分处理
+    - only_throw_errors
+    - throw_in_finally
+    - literal_only_boolean_expressions
+    # equals 里用 is 而非 runtimeType 比较（后者会漏掉子类）
+    - test_types_in_equals
+    - unnecessary_overrides
+    - avoid_types_as_parameter_names
+    - unnecessary_to_list_in_spreads
+    - avoid_returning_null_for_void
+
     # ==================== 待启用（已评估，暂不启用）====================
+    #
+    # 括号内为实测违规数（2026-10-03），再次评估前无需重测。
+    #
+    # - always_use_package_imports     # 1312 处：全改成 package: 形式。改动量过大且
+    #                                  #   与业务逻辑无关，收益不抵风险。
+    # - unnecessary_await_in_return    # 108 处：纯风格。
+    # - avoid_void_async               # 20 处：async 方法返回 void 应改 Future<void>。
+    #                                  #   语义上值得改，但会牵动全部调用方
+    #                                  #   （需补 unawaited/discarded_futures），单独安排。
+    # - no_default_cases               # 15 处：纯风格。
     #
     # - close_sinks                    # 2 处，均为误报：lib/constants/event_bus.dart
     #                                  #   的 broadcast controller 缓存在全局 _eventStreams

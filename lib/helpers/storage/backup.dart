@@ -602,7 +602,16 @@ class Backup {
       }
     }
 
-    throw lastError!;
+    // catch 捕获的是 Object，可能是任意类型。抛非 Error/Exception 的值会让
+    // 调用方无法用类型区分处理，也不符合 Dart 约定。
+    final err = lastError;
+    if (err is Error) {
+      throw err;
+    }
+    if (err is Exception) {
+      throw err;
+    }
+    throw Exception('备份压缩失败: $err');
   }
 
   /// 复制备份文件（对应原项目的 copyBackup）
