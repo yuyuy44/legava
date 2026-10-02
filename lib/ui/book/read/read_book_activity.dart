@@ -615,7 +615,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   // ========== 章节URL打开（对应原项目 ReadMenu.kt 章节名点击用浏览器打开） ==========
 
-  void _openChapterUrl() async {
+  Future<void> _openChapterUrl() async {
     final chapter = _readState.currentChapter;
     final url = chapter?.url;
     if (url == null || url.isEmpty) return;
@@ -962,7 +962,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   ///
   /// 注：原实现是 `void _chapterPay() async`（async 返回 void），
   /// 抽到 part 后改为返回 Future 便于调用方 await，委派处已 unawaited 保持原语义。
-  void _chapterPay() async {
+  Future<void> _chapterPay() async {
     unawaited(_chapterPayImpl(state: this));
   }
 

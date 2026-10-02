@@ -745,7 +745,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
       _showDirectLinkUploadConfigImpl(context: context, state: this);
 
   /// 导入默认规则（对应原项目 DirectLinkUploadConfig.importDefault）
-  void _importDefaultRule(
+  Future<void> _importDefaultRule(
     BuildContext dialogContext,
     void Function(UploadRule rule) onSelected,
   ) async {
@@ -769,7 +769,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
   }
 
   /// 复制规则到剪贴板（对应原项目 DirectLinkUploadConfig.menu_copy_rule）
-  void _copyRuleToClipboard(BuildContext dialogContext) async {
+  Future<void> _copyRuleToClipboard(BuildContext dialogContext) async {
     final currentConfig = await DirectLinkUpload.getConfig();
     if (currentConfig != null) {
       final json = jsonEncode(currentConfig);
@@ -783,7 +783,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
   }
 
   /// 从剪贴板粘贴规则（对应原项目 DirectLinkUploadConfig.menu_paste_rule）
-  void _pasteRuleFromClipboard(
+  Future<void> _pasteRuleFromClipboard(
     BuildContext dialogContext,
     void Function(UploadRule rule) onSelected,
   ) async {
@@ -815,7 +815,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
   }
 
   /// 测试上传规则（对应原项目 DirectLinkUploadConfig.test）
-  void _testUploadRule(BuildContext dialogContext) async {
+  Future<void> _testUploadRule(BuildContext dialogContext) async {
     // 获取当前对话框中的输入值
     final currentConfig = await DirectLinkUpload.getConfig();
     final defaultRules = await DirectLinkUpload.defaultRules;

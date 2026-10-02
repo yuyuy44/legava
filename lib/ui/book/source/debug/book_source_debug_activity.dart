@@ -43,7 +43,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
               .read(bookSourceDebugProvider(widget.bookSourceUrl).notifier)
               .init();
       if (bookSource != null && mounted) {
-        _initHelpView(bookSource);
+        await _initHelpView(bookSource);
       }
     });
 
@@ -58,7 +58,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
   }
 
   /// 初始化帮助视图（对应原项目 initHelpView Line 93-122）
-  void _initHelpView(dynamic bookSource) async {
+  Future<void> _initHelpView(dynamic bookSource) async {
     // 设置 checkKeyWord（对应原项目 Line 94-98）
     final checkKeyWord = bookSource.ruleSearch?.checkKeyWord;
     if (checkKeyWord != null && checkKeyWord.trim().isNotEmpty) {

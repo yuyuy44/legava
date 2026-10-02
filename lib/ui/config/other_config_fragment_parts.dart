@@ -320,7 +320,7 @@ Future<void> _showDirectLinkUploadConfigImpl({
                 onSelected: (value) async {
                   switch (value) {
                     case 'import_default':
-                      state._importDefaultRule(ctx, (rule) {
+                      await state._importDefaultRule(ctx, (rule) {
                         uploadUrlController.text = rule.uploadUrl;
                         downloadUrlRuleController.text = rule.downloadUrlRule;
                         summaryController.text = rule.summary;
@@ -328,10 +328,10 @@ Future<void> _showDirectLinkUploadConfigImpl({
                       });
                       break;
                     case 'copy_rule':
-                      state._copyRuleToClipboard(ctx);
+                      await state._copyRuleToClipboard(ctx);
                       break;
                     case 'paste_rule':
-                      state._pasteRuleFromClipboard(ctx, (rule) {
+                      await state._pasteRuleFromClipboard(ctx, (rule) {
                         uploadUrlController.text = rule.uploadUrl;
                         downloadUrlRuleController.text = rule.downloadUrlRule;
                         summaryController.text = rule.summary;

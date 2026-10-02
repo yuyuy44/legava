@@ -194,7 +194,7 @@ class BackstageWebView {
   /// 加载内容
   ///
   /// 对应原项目: @Throws(AndroidRuntimeException::class) private fun load()
-  void _load(InAppWebViewController controller) async {
+  Future<void> _load(InAppWebViewController controller) async {
     _controller = controller;
 
     try {
@@ -496,7 +496,7 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
       ),
       onWebViewCreated: (controller) {
         // 加载内容 - 对应原项目: load()
-        widget.webView._load(controller);
+        unawaited(widget.webView._load(controller));
       },
       onLoadStop: useSnifferMode
           ? _onLoadStopSnifferMode
@@ -517,7 +517,7 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
   /// 普通模式的 onLoadStop
   ///
   /// 对应原项目: HtmlWebViewClient.onPageFinished()
-  void _onLoadStopNormalMode(
+  Future<void> _onLoadStopNormalMode(
     InAppWebViewController controller,
     WebUri? uri,
   ) async {
@@ -535,7 +535,7 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
   /// 嗅探模式的 onLoadStop
   ///
   /// 对应原项目: SnifferWebClient.onPageFinished()
-  void _onLoadStopSnifferMode(
+  Future<void> _onLoadStopSnifferMode(
     InAppWebViewController controller,
     WebUri? uri,
   ) async {
@@ -578,7 +578,7 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
         if (!mounted) return;
         int retryCount = 0;
 
-        void tryExecute() async {
+        Future<void> tryExecute() async {
           if (!mounted) return;
           try {
             // 对应原项目: mWebView.get()?.evaluateJavascript(mJavaScript) { handleResult(it) }
@@ -628,7 +628,7 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
           }
         }
 
-        tryExecute();
+        await tryExecute();
       },
     );
   }

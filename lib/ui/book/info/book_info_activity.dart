@@ -1200,7 +1200,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   /// - book.isWebFile 时调用 showWebFileDownloadAlert { readBook(it) }
   /// - 否则直接 readBook(book)
   /// - readBook 内部: 不在书架时 addType(notShelf) + saveBook + saveChapterList
-  void _openReader() async {
+  Future<void> _openReader() async {
     final state = ref.read(bookInfoViewModelProvider);
     final book = state.book;
     if (book == null) return;

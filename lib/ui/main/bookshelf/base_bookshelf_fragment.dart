@@ -57,10 +57,13 @@ export 'style1/books/books_fragment.dart'
 /// 基础书架 Fragment 回调接口
 abstract class BaseBookshelfFragmentCallback {
   /// 点击书籍
-  void clickBook(BookItem book);
+  ///
+  /// 返回 `Future<void>` 而非 void：实现内部需要 await（查库、打开阅读页），
+  /// 返回 void 时这些 await 之后的异常会成为未捕获错误，调用方无从处理。
+  Future<void> clickBook(BookItem book);
 
   /// 长按书籍
-  void longClickBook(BookItem book);
+  Future<void> longClickBook(BookItem book);
 
   /// 搜索
   void search();
@@ -1112,7 +1115,7 @@ class _BookshelfPageCallback
   _BookshelfPageCallback(this.ref, this.context);
 
   @override
-  void clickBook(BookItem book) async {
+  Future<void> clickBook(BookItem book) async {
     final fullBook = await appDb.bookDao.getBook(book.bookUrl);
     if (fullBook == null) {
       // 书籍已被删除，从书架刷新列表
@@ -1125,7 +1128,7 @@ class _BookshelfPageCallback
   }
 
   @override
-  void longClickBook(BookItem book) async {
+  Future<void> longClickBook(BookItem book) async {
     final fullBook = await appDb.bookDao.getBook(book.bookUrl);
     if (fullBook == null) return;
     final ctx = context;
@@ -1170,7 +1173,7 @@ class _DefaultBookshelfCallback implements BaseBookshelfFragmentCallback {
   _DefaultBookshelfCallback(this.ref, this.context);
 
   @override
-  void clickBook(BookItem book) async {
+  Future<void> clickBook(BookItem book) async {
     final fullBook = await appDb.bookDao.getBook(book.bookUrl);
     if (fullBook == null) {
       unawaited(ref.read(bookshelfViewModelProvider.notifier).loadBooks());
@@ -1181,7 +1184,7 @@ class _DefaultBookshelfCallback implements BaseBookshelfFragmentCallback {
   }
 
   @override
-  void longClickBook(BookItem book) async {
+  Future<void> longClickBook(BookItem book) async {
     final fullBook = await appDb.bookDao.getBook(book.bookUrl);
     if (fullBook == null) return;
     if (!context.mounted) return;

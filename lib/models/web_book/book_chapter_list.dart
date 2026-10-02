@@ -3,6 +3,8 @@
 /// 负责从书源规则解析章节列表
 library;
 
+import 'dart:async'; // unawaited
+
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/entities/book_source.dart';
@@ -398,12 +400,12 @@ class BookChapterListParser {
     if (!AppConfig.instance.tocCountWords) {
       return;
     }
-    // 异步获取数据库中的章节列表，然后恢复字数
-    _getWordCountAsync(list, book);
+    // 异步获取数据库中的章节列表，然后恢复字数（发起后不管）
+    unawaited(_getWordCountAsync(list, book));
   }
 
   /// 异步恢复字数信息
-  static void _getWordCountAsync(List<BookChapter> list, Book book) async {
+  static Future<void> _getWordCountAsync(List<BookChapter> list, Book book) async {
     try {
       final chapterList = await appDb.bookChapterDao.getChapterList(book.bookUrl);
       if (chapterList.isNotEmpty) {

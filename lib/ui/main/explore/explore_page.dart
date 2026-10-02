@@ -299,8 +299,9 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     } catch (e) {
       // 执行失败也继续刷新，避免界面无响应
     }
-    // 注意：_refreshExplore 返回 void（内部自行异步处理），不要 await
-    _refreshExplore(source, index, viewModel);
+    // 刷新是「发起后不管」的副作用，无需等待，但必须显式写明，
+    // 否则 discarded_futures 无法区分「刻意不等待」与「忘了等待」。
+    unawaited(_refreshExplore(source, index, viewModel));
   }
 
   /// 显示书源项长按菜单（对应原项目 PopupMenu，不是 BottomSheet）
@@ -391,7 +392,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
             );
             break;
           case 'refresh':
-            _refreshExplore(source, index, viewModel);
+            unawaited(_refreshExplore(source, index, viewModel));
             break;
           case 'delete':
             _showDeleteConfirmDialog(source, viewModel);
@@ -406,7 +407,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
   /// 对应原项目 ExploreAdapter 中刷新分类的逻辑:
   /// 直接调用 BookSourcePart.clearExploreKindsCache() 扩展方法,
   /// 内部委托给 BookSource.clearExploreKindsCache()。
-  void _refreshExplore(
+  Future<void> _refreshExplore(
     BookSourcePart source,
     int index,
     ExploreViewModel viewModel,

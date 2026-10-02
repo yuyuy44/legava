@@ -81,6 +81,7 @@ linter:
 
     # await 非 Future 是无效等待；async 返回 void 的错误无法被捕获
     - await_only_futures
+    - avoid_void_async
     # 抛出非 Error/Exception 的值，调用方无法按类型区分处理
     - only_throw_errors
     - throw_in_finally

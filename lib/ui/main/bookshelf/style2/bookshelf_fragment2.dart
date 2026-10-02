@@ -273,14 +273,14 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
       setState(() {
         _currentGroupId = BookGroup.idRoot;
       });
-      _loadBooksForGroup();
+      unawaited(_loadBooksForGroup());
       return true;
     }
     return false;
   }
 
   /// 加载指定分组的书籍
-  void _loadBooksForGroup() async {
+  Future<void> _loadBooksForGroup() async {
     final bookshelfState = ref.read(bookshelfViewModelProvider);
     final allBooks = bookshelfState.books;
 
@@ -360,7 +360,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     });
     // 通知 ViewModel 更新 groupId，使排序方式跟随分组独立配置
     ref.read(bookshelfViewModelProvider.notifier).setGroupId(group.groupId);
-    _loadBooksForGroup();
+    unawaited(_loadBooksForGroup());
   }
 
   /// 长按分组项（对应原项目 onItemLongClick -> BookGroup -> GroupEditDialog）
@@ -401,7 +401,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   /// - 音频书籍 → AudioPlayActivity
   /// - 漫画书籍（isImage && showMangaUi）→ ReadMangaActivity
   /// - 其他 → ReadBookActivity
-  void _onBookClick(BookItem book) async {
+  Future<void> _onBookClick(BookItem book) async {
     final fullBook = await appDb.bookDao.getBook(book.bookUrl);
     if (fullBook == null) {
       unawaited(ref.read(bookshelfViewModelProvider.notifier).loadBooks());
@@ -413,7 +413,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
 
   /// 长按书籍项（对应原项目 onItemLongClick -> Book -> BookInfoActivity）
   void _onBookLongClick(BookItem book) {
-    widget.callback.longClickBook(book);
+    unawaited(widget.callback.longClickBook(book));
   }
 
   /// 下拉刷新回调（对应原项目 SwipeRefreshLayout.onRefresh -> activityViewModel.upToc）
@@ -1502,7 +1502,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   @override
   void upSort() {
     // 对应原项目 Line 123-125: initBooksData()
-    _loadBooksForGroup();
+    unawaited(_loadBooksForGroup());
   }
 }
 
