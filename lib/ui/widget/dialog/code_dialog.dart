@@ -70,7 +70,10 @@ class _CodeDialogState extends State<CodeDialog> {
                   // 如果不是只读模式，显示保存按钮
                   if (!widget.disableEdit)
                     IconButton(
-                      icon: Icon(Icons.save, color: Theme.of(context).appBarTheme.foregroundColor),
+                      icon: Icon(
+                        Icons.save,
+                        color: Theme.of(context).appBarTheme.foregroundColor,
+                      ),
                       onPressed: _saveCode,
                       tooltip: 'action_save'.getString(context),
                     ),
@@ -83,7 +86,6 @@ class _CodeDialogState extends State<CodeDialog> {
               child: CodeView(
                 key: _codeViewKey,
                 text: widget.code,
-                enableSyntaxHighlight: true,
                 enableAutoIndent: !widget.disableEdit,
               ),
             ),

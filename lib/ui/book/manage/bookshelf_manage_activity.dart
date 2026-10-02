@@ -174,8 +174,9 @@ class _BookshelfManageActivityState
     }
     _displayCacheRef = _allBooks;
     _displayCacheKey = key;
-    _displayCacheValue =
-        key.isEmpty ? _allBooks : _allBooks.where((b) => b.contains(key)).toList();
+    _displayCacheValue = key.isEmpty
+        ? _allBooks
+        : _allBooks.where((b) => b.contains(key)).toList();
     return _displayCacheValue!;
   }
 
@@ -191,17 +192,22 @@ class _BookshelfManageActivityState
   Widget build(BuildContext context) {
     final displayBooks = _displayBooks;
 
-    ref.listen<BookshelfManageState>(bookshelfManageViewModelProvider, (prev, next) {
+    ref.listen<BookshelfManageState>(bookshelfManageViewModelProvider, (
+      prev,
+      next,
+    ) {
       if (next.isBatchChangingSource &&
           (prev == null || !prev.isBatchChangingSource)) {
         if (!mounted) return;
-        unawaited(showWaitDialog(
-          context,
-          message: next.batchChangeSourceProcess.isEmpty
-              ? AppI18n.t('batch_change_source_in_progress')
-              : next.batchChangeSourceProcess,
-          onCancel: () => _vm.cancelBatchChangeSource(),
-        ));
+        unawaited(
+          showWaitDialog(
+            context,
+            message: next.batchChangeSourceProcess.isEmpty
+                ? AppI18n.t('batch_change_source_in_progress')
+                : next.batchChangeSourceProcess,
+            onCancel: () => _vm.cancelBatchChangeSource(),
+          ),
+        );
       } else if (!next.isBatchChangingSource &&
           prev != null &&
           prev.isBatchChangingSource) {
@@ -212,11 +218,13 @@ class _BookshelfManageActivityState
           next.batchChangeSourceProcess != prev?.batchChangeSourceProcess) {
         if (mounted) {
           hideWaitDialog(context);
-          unawaited(showWaitDialog(
-            context,
-            message: next.batchChangeSourceProcess,
-            onCancel: () => _vm.cancelBatchChangeSource(),
-          ));
+          unawaited(
+            showWaitDialog(
+              context,
+              message: next.batchChangeSourceProcess,
+              onCancel: () => _vm.cancelBatchChangeSource(),
+            ),
+          );
         }
       }
     });
@@ -301,13 +309,11 @@ class _BookshelfManageActivityState
             // - DragSelectMode.toggleAndReverse 对齐原项目 Mode.ToggleAndReverse
             child: DragSelectReorderableListView(
               itemCount: displayBooks.length,
-              slideSelect: true,
               reorderEnabled: _canDrag,
               config: const DragSelectConfig(
                 // 对齐原项目 setSlideArea(16, 50)：
                 // slideAreaLeft=16 为绝对像素，slideAreaRight=0 走默认比例 0.5（前 50%）
                 slideAreaLeft: 16,
-                slideAreaRight: 0,
               ),
               callback: _BookshelfDragSelectCallback(
                 books: displayBooks,
@@ -317,7 +323,9 @@ class _BookshelfManageActivityState
                 },
               ),
               selectedIndices: _getSelectedIndices(displayBooks),
-              onReorder: _canDrag ? (oldIndex, newIndex) => _onReorderItem(oldIndex, newIndex) : (_, _) {},
+              onReorder: _canDrag
+                  ? (oldIndex, newIndex) => _onReorderItem(oldIndex, newIndex)
+                  : (_, _) {},
               keyBuilder: (index) => ValueKey(displayBooks[index].bookUrl),
               itemBuilder: (context, index) =>
                   _buildBookItem(displayBooks[index], index),
@@ -335,13 +343,34 @@ class _BookshelfManageActivityState
                   _selectGroup(_groupRequestCode, 0),
             ),
             actions: [
-              PopupMenuItem(value: 'delete', child: Text('delete'.getString(context))),
-              PopupMenuItem(value: 'enable_update', child: Text('allow_update'.getString(context))),
-              PopupMenuItem(value: 'disable_update', child: Text('disable_update'.getString(context))),
-              PopupMenuItem(value: 'add_to_group', child: Text('add_to_group_action'.getString(context))),
-              PopupMenuItem(value: 'change_source', child: Text('change_source_batch'.getString(context))),
-              PopupMenuItem(value: 'clear_cache', child: Text('clear_cache'.getString(context))),
-              PopupMenuItem(value: 'check_interval', child: Text('select_interval'.getString(context))),
+              PopupMenuItem(
+                value: 'delete',
+                child: Text('delete'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'enable_update',
+                child: Text('allow_update'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'disable_update',
+                child: Text('disable_update'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'add_to_group',
+                child: Text('add_to_group_action'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'change_source',
+                child: Text('change_source_batch'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'clear_cache',
+                child: Text('clear_cache'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'check_interval',
+                child: Text('select_interval'.getString(context)),
+              ),
             ],
             onActionSelected: _onSelectBarMenu,
           ),
@@ -398,7 +427,8 @@ class _BookshelfManageActivityState
     } else {
       final group = _groupList.firstWhere(
         (g) => g.groupId == groupId,
-        orElse: () => BookGroup(groupId: groupId, groupName: AppI18n.t('no_group_label'), order: 0),
+        orElse: () =>
+            BookGroup(groupId: groupId, groupName: AppI18n.t('no_group_label')),
       );
       groupName = group.groupName;
     }
@@ -426,9 +456,9 @@ class _BookshelfManageActivityState
     final path = await _vm.saveAllUseBookSourceToFile();
     if (!mounted) return;
     if (path == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.t('export_book_source_failed'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.t('export_book_source_failed'))),
+      );
       return;
     }
     final location = await fs.getSaveLocation(
@@ -441,9 +471,13 @@ class _BookshelfManageActivityState
     final destFile = File(location.path);
     await File(path).copy(destFile.path);
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_success_path_arg', [destFile.path]))));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppI18n.tFormat('export_success_path_arg', [destFile.path]),
+        ),
+      ),
+    );
   }
 
   void _onSelectBarMenu(String action) {
@@ -469,9 +503,9 @@ class _BookshelfManageActivityState
       case 'clear_cache':
         unawaited(_vm.clearCache(selection));
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('cache_cleared'.getString(context))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('cache_cleared'.getString(context))),
+          );
         }
         break;
       case 'check_interval':
@@ -514,14 +548,16 @@ class _BookshelfManageActivityState
   }
 
   void _showChangeSourceDialog(List<Book> books) {
-    unawaited(showDialog(
-      context: context,
-      builder: (_) => SourcePickerDialog(
-        onSourceSelected: (BookSource source) {
-          unawaited(_vm.changeSource(books, source));
-        },
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (_) => SourcePickerDialog(
+          onSourceSelected: (BookSource source) {
+            unawaited(_vm.changeSource(books, source));
+          },
+        ),
       ),
-    ));
+    );
   }
 
   Future<void> _confirmDeleteBooks(List<Book> books) =>

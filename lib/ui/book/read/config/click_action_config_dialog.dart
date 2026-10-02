@@ -67,8 +67,7 @@ class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
   @override
   Widget build(BuildContext context) {
     final isLight = Theme.of(context).brightness == Brightness.light;
-    final bgColor =
-        isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
+    final bgColor = isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
     final textColor = isLight ? Colors.black87 : Colors.white70;
 
     return GestureDetector(
@@ -76,90 +75,125 @@ class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
       onTap: () => Navigator.of(context).pop(),
       behavior: HitTestBehavior.opaque,
       child: Align(
-      alignment: Alignment.bottomCenter,
-      child: Material(
-        color: bgColor,
-        borderRadius:
-            const BorderRadius.vertical(top: Radius.circular(12)),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 顶部标题栏
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-                child: Row(
-                  children: [
-                    Text(
-                      'click_action_config'.getString(context),
-                      style: TextStyle(
-                        color: textColor,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+        alignment: Alignment.bottomCenter,
+        child: Material(
+          color: bgColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 顶部标题栏
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+                  child: Row(
+                    children: [
+                      Text(
+                        'click_action_config'.getString(context),
+                        style: TextStyle(
+                          color: textColor,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      icon: Icon(Icons.close, color: textColor, size: 20),
-                      onPressed: () => Navigator.pop(context),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  ],
+                      const Spacer(),
+                      IconButton(
+                        icon: Icon(Icons.close, color: textColor, size: 20),
+                        onPressed: () => Navigator.pop(context),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              // 3x3 网格布局
-              Flexible(
-                child: GridView.count(
-                  crossAxisCount: 3,
-                  padding: const EdgeInsets.all(16),
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  children: [
-                    _buildClickZone('corner_top_left'.getString(context), _clickActionTL, (action) {
-                      setState(() => _clickActionTL = action);
-                      AppConfig.instance.clickActionTL = action;
-                    }),
-                    _buildClickZone('corner_top_middle'.getString(context), _clickActionTC, (action) {
-                      setState(() => _clickActionTC = action);
-                      AppConfig.instance.clickActionTC = action;
-                    }),
-                    _buildClickZone('corner_top_right'.getString(context), _clickActionTR, (action) {
-                      setState(() => _clickActionTR = action);
-                      AppConfig.instance.clickActionTR = action;
-                    }),
-                    _buildClickZone('corner_middle_left'.getString(context), _clickActionML, (action) {
-                      setState(() => _clickActionML = action);
-                      AppConfig.instance.clickActionML = action;
-                    }),
-                    _buildClickZone('align_middle'.getString(context), _clickActionMC, (action) {
-                      setState(() => _clickActionMC = action);
-                      AppConfig.instance.clickActionMC = action;
-                    }),
-                    _buildClickZone('corner_middle_right'.getString(context), _clickActionMR, (action) {
-                      setState(() => _clickActionMR = action);
-                      AppConfig.instance.clickActionMR = action;
-                    }),
-                    _buildClickZone('corner_bottom_left'.getString(context), _clickActionBL, (action) {
-                      setState(() => _clickActionBL = action);
-                      AppConfig.instance.clickActionBL = action;
-                    }),
-                    _buildClickZone('corner_bottom_middle'.getString(context), _clickActionBC, (action) {
-                      setState(() => _clickActionBC = action);
-                      AppConfig.instance.clickActionBC = action;
-                    }),
-                    _buildClickZone('corner_bottom_right'.getString(context), _clickActionBR, (action) {
-                      setState(() => _clickActionBR = action);
-                      AppConfig.instance.clickActionBR = action;
-                    }),
-                  ],
+                // 3x3 网格布局
+                Flexible(
+                  child: GridView.count(
+                    crossAxisCount: 3,
+                    padding: const EdgeInsets.all(16),
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    children: [
+                      _buildClickZone(
+                        'corner_top_left'.getString(context),
+                        _clickActionTL,
+                        (action) {
+                          setState(() => _clickActionTL = action);
+                          AppConfig.instance.clickActionTL = action;
+                        },
+                      ),
+                      _buildClickZone(
+                        'corner_top_middle'.getString(context),
+                        _clickActionTC,
+                        (action) {
+                          setState(() => _clickActionTC = action);
+                          AppConfig.instance.clickActionTC = action;
+                        },
+                      ),
+                      _buildClickZone(
+                        'corner_top_right'.getString(context),
+                        _clickActionTR,
+                        (action) {
+                          setState(() => _clickActionTR = action);
+                          AppConfig.instance.clickActionTR = action;
+                        },
+                      ),
+                      _buildClickZone(
+                        'corner_middle_left'.getString(context),
+                        _clickActionML,
+                        (action) {
+                          setState(() => _clickActionML = action);
+                          AppConfig.instance.clickActionML = action;
+                        },
+                      ),
+                      _buildClickZone(
+                        'align_middle'.getString(context),
+                        _clickActionMC,
+                        (action) {
+                          setState(() => _clickActionMC = action);
+                          AppConfig.instance.clickActionMC = action;
+                        },
+                      ),
+                      _buildClickZone(
+                        'corner_middle_right'.getString(context),
+                        _clickActionMR,
+                        (action) {
+                          setState(() => _clickActionMR = action);
+                          AppConfig.instance.clickActionMR = action;
+                        },
+                      ),
+                      _buildClickZone(
+                        'corner_bottom_left'.getString(context),
+                        _clickActionBL,
+                        (action) {
+                          setState(() => _clickActionBL = action);
+                          AppConfig.instance.clickActionBL = action;
+                        },
+                      ),
+                      _buildClickZone(
+                        'corner_bottom_middle'.getString(context),
+                        _clickActionBC,
+                        (action) {
+                          setState(() => _clickActionBC = action);
+                          AppConfig.instance.clickActionBC = action;
+                        },
+                      ),
+                      _buildClickZone(
+                        'corner_bottom_right'.getString(context),
+                        _clickActionBR,
+                        (action) {
+                          setState(() => _clickActionBR = action);
+                          AppConfig.instance.clickActionBR = action;
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -168,7 +202,7 @@ class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
     final isLight = Theme.of(context).brightness == Brightness.light;
     return GestureDetector(
       onTap: () => _showActionSelector(label, action, onTap),
-      child: Container(
+      child: DecoratedBox(
         decoration: BoxDecoration(
           color: isLight
               ? Colors.white.withValues(alpha: 0.9)
@@ -206,87 +240,94 @@ class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
     int currentAction,
     Function(int) onSelect,
   ) {
-    unawaited(showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        final isLight = Theme.of(context).brightness == Brightness.light;
-        final bgColor =
-            isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
-        final textColor = isLight ? Colors.black87 : Colors.white70;
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (context) {
+          final isLight = Theme.of(context).brightness == Brightness.light;
+          final bgColor = isLight
+              ? const Color(0xFFEEEEEE)
+              : const Color(0xFF2C2C2C);
+          final textColor = isLight ? Colors.black87 : Colors.white70;
 
-        return GestureDetector(
-          // 点击弹窗外部区域关闭弹窗（对应原项目 BaseDialogFragment 的外部点击关闭）
-          onTap: () => Navigator.pop(context),
-          behavior: HitTestBehavior.opaque,
-          child: Align(
-          alignment: Alignment.bottomCenter,
-          child: Material(
-            color: bgColor,
-            borderRadius:
-                const BorderRadius.vertical(top: Radius.circular(12)),
-            child: SafeArea(
-              top: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // 顶部标题栏
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-                    child: Row(
-                      children: [
-                        Text(
-                          AppI18n.tFormat('select_action_title', [label]),
-                          style: TextStyle(
-                            color: textColor,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
+          return GestureDetector(
+            // 点击弹窗外部区域关闭弹窗（对应原项目 BaseDialogFragment 的外部点击关闭）
+            onTap: () => Navigator.pop(context),
+            behavior: HitTestBehavior.opaque,
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Material(
+                color: bgColor,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(12),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // 顶部标题栏
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+                        child: Row(
+                          children: [
+                            Text(
+                              AppI18n.tFormat('select_action_title', [label]),
+                              style: TextStyle(
+                                color: textColor,
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const Spacer(),
+                            IconButton(
+                              icon: Icon(
+                                Icons.close,
+                                color: textColor,
+                                size: 20,
+                              ),
+                              onPressed: () => Navigator.pop(context),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                            ),
+                          ],
                         ),
-                        const Spacer(),
-                        IconButton(
-                          icon:
-                              Icon(Icons.close, color: textColor, size: 20),
-                          onPressed: () => Navigator.pop(context),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Flexible(
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: actions.length,
-                      itemBuilder: (context, index) {
-                        final entry = actions.entries.elementAt(index);
-                        final isSelected = entry.key == currentAction;
-                        return ListTile(
-                          leading: Icon(
-                            isSelected
-                                ? Icons.radio_button_checked
-                                : Icons.radio_button_unchecked,
-                            color: isSelected
-                                ? Theme.of(context).primaryColor
-                                : null,
-                          ),
-                          title: Text(AppI18n.t(entry.value)),
-                          onTap: () {
-                            Navigator.pop(context);
-                            onSelect(entry.key);
+                      ),
+                      Flexible(
+                        child: ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: actions.length,
+                          itemBuilder: (context, index) {
+                            final entry = actions.entries.elementAt(index);
+                            final isSelected = entry.key == currentAction;
+                            return ListTile(
+                              leading: Icon(
+                                isSelected
+                                    ? Icons.radio_button_checked
+                                    : Icons.radio_button_unchecked,
+                                color: isSelected
+                                    ? Theme.of(context).primaryColor
+                                    : null,
+                              ),
+                              title: Text(AppI18n.t(entry.value)),
+                              onTap: () {
+                                Navigator.pop(context);
+                                onSelect(entry.key);
+                              },
+                            );
                           },
-                        );
-                      },
-                    ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
-          ),
-          ),
-        );
-      },
-    ));
+          );
+        },
+      ),
+    );
   }
 }

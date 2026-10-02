@@ -61,7 +61,6 @@ class ChangeCoverState {
 ///   - threadCount = min(AppConfig.threadCount, MAX_THREAD)
 @Riverpod()
 class ChangeCoverViewModel extends _$ChangeCoverViewModel {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
@@ -89,15 +88,16 @@ class ChangeCoverViewModel extends _$ChangeCoverViewModel {
   }
 
   /// 并发线程数（对应原项目 threadCount = min(AppConfig.threadCount, MAX_THREAD)）
-  int get _threadCount => AppConfig.instance.threadCount.clamp(1, AppConst.maxThread);
+  int get _threadCount =>
+      AppConfig.instance.threadCount.clamp(1, AppConst.maxThread);
 
   /// 默认封面项（对应原项目 defaultCover by lazy）
   SearchBook get _defaultCover => SearchBook(
-        originName: AppI18n.t('default_cover'),
-        name: state.bookName,
-        author: state.bookAuthor,
-        coverUrl: 'use_default_cover',
-      );
+    originName: AppI18n.t('default_cover'),
+    name: state.bookName,
+    author: state.bookAuthor,
+    coverUrl: 'use_default_cover',
+  );
 
   /// 合并默认封面与搜索结果（对应原项目 defaultCover + searchBooks.sortedBy { it.originOrder }）
   List<SearchBook> _mergeWithDefault() {
@@ -121,8 +121,10 @@ class ChangeCoverViewModel extends _$ChangeCoverViewModel {
 
     try {
       // 从数据库获取已有的搜索结果（有封面的）
-      final existingResults =
-          await _searchBookDao.getEnableHasCover(name, author);
+      final existingResults = await _searchBookDao.getEnableHasCover(
+        name,
+        author,
+      );
       _searchBooks.addAll(existingResults);
       state = state.copyWith(searchBooks: _mergeWithDefault());
 
@@ -148,7 +150,7 @@ class ChangeCoverViewModel extends _$ChangeCoverViewModel {
   Future<void> startSearch() async {
     if (state.isSearching) return;
 
-    state = state.copyWith(isSearching: true, error: null);
+    state = state.copyWith(isSearching: true);
 
     // 对应原项目 searchBooks.clear() + upAdapter()
     _searchBooks.clear();
@@ -159,7 +161,10 @@ class ChangeCoverViewModel extends _$ChangeCoverViewModel {
       final sources = await _bookSourceDao.allEnabled;
 
       if (sources.isEmpty) {
-        state = state.copyWith(isSearching: false, error: AppI18n.t('no_available_source'));
+        state = state.copyWith(
+          isSearching: false,
+          error: AppI18n.t('no_available_source'),
+        );
         return;
       }
 
@@ -176,7 +181,10 @@ class ChangeCoverViewModel extends _$ChangeCoverViewModel {
         state = state.copyWith(isSearching: false);
       }
     } catch (e) {
-      state = state.copyWith(isSearching: false, error: AppI18n.tFormat('search_failed_arg', [e]));
+      state = state.copyWith(
+        isSearching: false,
+        error: AppI18n.tFormat('search_failed_arg', [e]),
+      );
     }
   }
 

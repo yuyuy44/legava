@@ -134,7 +134,6 @@ class _PhotoDialogState extends ConsumerState<PhotoDialog> {
     return Dialog(
       backgroundColor: Colors.black,
       child: InteractiveViewer(
-        panEnabled: true,
         boundaryMargin: const EdgeInsets.all(20),
         minScale: 0.5,
         maxScale: 4.0,
@@ -146,7 +145,9 @@ class _PhotoDialogState extends ConsumerState<PhotoDialog> {
   Widget _buildImage() {
     // 加载中状态
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator(color: Colors.white));
+      return const Center(
+        child: CircularProgressIndicator(color: Colors.white),
+      );
     }
 
     // 错误状态
@@ -157,7 +158,10 @@ class _PhotoDialogState extends ConsumerState<PhotoDialog> {
           children: [
             const Icon(Icons.error_outline, color: Colors.white, size: 64),
             const SizedBox(height: 16),
-            Text('load_failed'.getString(context), style: const TextStyle(color: Colors.white, fontSize: 16)),
+            Text(
+              'load_failed'.getString(context),
+              style: const TextStyle(color: Colors.white, fontSize: 16),
+            ),
             if (_errorMessage != null) ...[
               const SizedBox(height: 8),
               Padding(
@@ -185,7 +189,10 @@ class _PhotoDialogState extends ConsumerState<PhotoDialog> {
             children: [
               const Icon(Icons.error_outline, color: Colors.white, size: 64),
               const SizedBox(height: 16),
-              Text('load_failed'.getString(context), style: const TextStyle(color: Colors.white, fontSize: 16)),
+              Text(
+                'load_failed'.getString(context),
+                style: const TextStyle(color: Colors.white, fontSize: 16),
+              ),
             ],
           ),
         );

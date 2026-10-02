@@ -200,22 +200,12 @@ class IndexParser {
             if ((byte & 0x80) != 0) break;
           }
           ptagxs.add(
-            Ptagx(
-              tag: tag.tag,
-              tagValueCount: tag.numValues,
-              valueCount: null,
-              valueBytes: v,
-            ),
+            Ptagx(tag: tag.tag, tagValueCount: tag.numValues, valueBytes: v),
           );
         } else {
           // 单比特标志
           ptagxs.add(
-            Ptagx(
-              tag: tag.tag,
-              tagValueCount: tag.numValues,
-              valueCount: 1,
-              valueBytes: null,
-            ),
+            Ptagx(tag: tag.tag, tagValueCount: tag.numValues, valueCount: 1),
           );
         }
       } else {
@@ -226,12 +216,7 @@ class IndexParser {
           value >>= 1;
         }
         ptagxs.add(
-          Ptagx(
-            tag: tag.tag,
-            tagValueCount: tag.numValues,
-            valueCount: value,
-            valueBytes: null,
-          ),
+          Ptagx(tag: tag.tag, tagValueCount: tag.numValues, valueCount: value),
         );
       }
     }

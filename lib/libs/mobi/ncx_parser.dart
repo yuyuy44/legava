@@ -78,9 +78,7 @@ class NcxParser {
           index: index++,
           label: labelText,
           offset: offset,
-          pos: null, // KF6不使用pos
           headingLevel: 0,
-          parent: null,
           firstChild: children?.isNotEmpty == true ? 1 : null,
           children: children,
         ),

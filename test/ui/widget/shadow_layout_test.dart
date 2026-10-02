@@ -59,7 +59,6 @@ void main() {
     testWidgets('shadowDy 会累加到底部内边距', (tester) async {
       await tester.pumpWidget(
         buildLayout(const ShadowLayout(
-          shadowRadius: 0,
           shadowSide: ShadowSide.bottom,
           shadowDy: 3,
           child: Text('X'),

@@ -111,7 +111,6 @@ class _SearchMenuState extends State<SearchMenu> {
         chapter,
         chapterContent,
         includeTitle: false,
-        useReplace: true,
       );
 
       // 3. 将 BookContent 的 textList 列表转换为字符串
@@ -185,7 +184,7 @@ class _SearchMenuState extends State<SearchMenu> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return ColoredBox(
       color: Theme.of(context).colorScheme.surface,
       child: Column(
         children: [

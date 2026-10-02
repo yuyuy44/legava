@@ -60,7 +60,6 @@ class BackstageWebViewHelper {
 
     // 创建隐藏的 Widget（使用 Offstage）
     final widget = Offstage(
-      offstage: true, // 隐藏但保持渲染
       child: webView.buildWidget(
         onSuccess: (response) {
           // 成功回调

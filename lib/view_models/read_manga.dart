@@ -189,8 +189,8 @@ class ReadMangaState {
   bool get hasPrevChapter => durChapterIndex > 0;
 
   /// 是否有下一章节（对应原项目 ReadManga.hasNextChapter）
-  bool get hasNextChapter => simulatedChapterSize > 0 &&
-      durChapterIndex < simulatedChapterSize - 1;
+  bool get hasNextChapter =>
+      simulatedChapterSize > 0 && durChapterIndex < simulatedChapterSize - 1;
 }
 
 /// 漫画阅读器Notifier
@@ -406,7 +406,9 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
           imageUrl: '',
           index: -1,
           chapterIndex: chapter.index,
-          chapterName: AppI18n.tFormat('manga_reading_chapter_arg', [chapter.title]),
+          chapterName: AppI18n.tFormat('manga_reading_chapter_arg', [
+            chapter.title,
+          ]),
         ),
       );
 
@@ -419,7 +421,9 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
           imageUrl: '',
           index: imageCount,
           chapterIndex: chapter.index,
-          chapterName: AppI18n.tFormat('manga_finished_chapter_arg', [chapter.title]),
+          chapterName: AppI18n.tFormat('manga_finished_chapter_arg', [
+            chapter.title,
+          ]),
         ),
       );
     }
@@ -431,7 +435,10 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
   ///
   /// [chapter] 章节对象
   /// [isPreDownload] 是否是预下载（预下载时使用信号量控制并发）
-  Future<void> _download(BookChapter chapter, {bool isPreDownload = false}) async {
+  Future<void> _download(
+    BookChapter chapter, {
+    bool isPreDownload = false,
+  }) async {
     if (state.book == null) {
       _loadingChapters.remove(chapter.index);
       return;
@@ -494,15 +501,25 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
   /// 从 bookUrl 打开漫画书籍（对应原项目 ReadMangaActivity.initData）
   ///
   /// [inBookshelf] 是否从书架打开（对应原项目 ReadManga.inBookshelf）
-  Future<Book?> openBookFromUrl(String bookUrl, {bool inBookshelf = false}) async {
+  Future<Book?> openBookFromUrl(
+    String bookUrl, {
+    bool inBookshelf = false,
+  }) async {
     try {
       final book = await appDb.bookDao.getBook(bookUrl);
       if (book == null) {
-        state = state.copyWith(isLoading: false, error: AppI18n.t('book_not_exist'));
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.t('book_not_exist'),
+        );
         return null;
       }
 
-      await openBook(book, chapterIndex: book.durChapterIndex, inBookshelf: inBookshelf);
+      await openBook(
+        book,
+        chapterIndex: book.durChapterIndex,
+        inBookshelf: inBookshelf,
+      );
       return book;
     } catch (e) {
       state = state.copyWith(
@@ -522,19 +539,23 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
   }
 
   /// 打开漫画书籍（对应原项目 ReadManga.resetData Line 71-90）
-  Future<void> openBook(Book book, {int chapterIndex = 0, bool inBookshelf = false}) async {
+  Future<void> openBook(
+    Book book, {
+    int chapterIndex = 0,
+    bool inBookshelf = false,
+  }) async {
     state = state.copyWith(
       book: book,
       durChapterIndex: chapterIndex,
       durChapterPos: 0,
       isLoading: true,
-      error: null,
       inBookshelf: inBookshelf,
     );
 
     // 初始化阅读记录（对应原项目 Line 73-74）
     _readStartTime = DateTime.now();
-    final readTime = await appDb.readRecordDao.getReadTime(bookName: book.name) ?? 0;
+    final readTime =
+        await appDb.readRecordDao.getReadTime(bookName: book.name) ?? 0;
     _currentReadRecord = ReadRecord(
       bookName: book.name,
       readTime: readTime,
@@ -618,7 +639,10 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
     );
     // 同步更新模拟章节总数（对应原项目 ReadManga.simulatedChapterSize）
     if (chapterSize != state.simulatedChapterSize) {
-      state = state.copyWith(simulatedChapterSize: chapterSize, chapterSize: chapterSize);
+      state = state.copyWith(
+        simulatedChapterSize: chapterSize,
+        chapterSize: chapterSize,
+      );
     }
     if (state.durChapterIndex >= chapterSize - 1) {
       AppLog().putDebug('跳转下一章失败,没有下一章');
@@ -637,7 +661,6 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
         durChapterPos: 0,
         prevChapter: state.currentChapter,
         currentChapter: state.nextChapter,
-        nextChapter: null,
       );
 
       // 如果当前章节为空，加载它（对应原项目 Line 284-289）
@@ -657,7 +680,10 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
       // 页面变化处理（对应原项目 Line 293: curPageChanged()）
       curPageChanged();
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_next_chapter_failed_arg', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('load_next_chapter_failed_arg', [e]),
+      );
       AppLog().put('加载下一章失败', error: e);
     }
   }
@@ -671,7 +697,10 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
       state.book!.bookUrl,
     );
     if (chapterSize != state.simulatedChapterSize) {
-      state = state.copyWith(simulatedChapterSize: chapterSize, chapterSize: chapterSize);
+      state = state.copyWith(
+        simulatedChapterSize: chapterSize,
+        chapterSize: chapterSize,
+      );
     }
 
     // 检查是否有上一章（对应原项目 Line 302）
@@ -691,7 +720,6 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
         durChapterPos: 0,
         nextChapter: state.currentChapter,
         currentChapter: state.prevChapter,
-        prevChapter: null,
       );
 
       // 如果当前章节为空，加载它（对应原项目 Line 311-315）
@@ -1034,8 +1062,10 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
     final chapterSize = state.chapterSize;
 
     // 计算最大章节索引（对应原项目 Line 391-392）
-    final maxChapterIndex = (durChapterIndex + preDownloadNum)
-        .clamp(0, chapterSize);
+    final maxChapterIndex = (durChapterIndex + preDownloadNum).clamp(
+      0,
+      chapterSize,
+    );
 
     // 遍历章节（对应原项目 Line 393-396）
     for (int i = durChapterIndex + 2; i <= maxChapterIndex; i++) {
@@ -1058,8 +1088,10 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
 
     // 计算最小章节索引（对应原项目 Line 399）
     final minChapterIndex =
-        (durChapterIndex - (5 < preDownloadNum ? 5 : preDownloadNum))
-            .clamp(0, durChapterIndex);
+        (durChapterIndex - (5 < preDownloadNum ? 5 : preDownloadNum)).clamp(
+          0,
+          durChapterIndex,
+        );
 
     // 遍历章节（对应原项目 Line 400-404）
     for (int i = durChapterIndex - 2; i >= minChapterIndex; i--) {

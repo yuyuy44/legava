@@ -84,7 +84,6 @@ class ImportDictRuleState {
 /// 导入字典规则 Notifier
 @Riverpod(keepAlive: true)
 class ImportDictRuleViewModel extends _$ImportDictRuleViewModel {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
@@ -117,7 +116,10 @@ class ImportDictRuleViewModel extends _$ImportDictRuleViewModel {
       final rules = await _parseJsonToRules(jsonText);
 
       if (rules.isEmpty) {
-        state = state.copyWith(isLoading: false, error: AppI18n.t('no_valid_dict_rule'));
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.t('no_valid_dict_rule'),
+        );
         return;
       }
 
@@ -126,7 +128,10 @@ class ImportDictRuleViewModel extends _$ImportDictRuleViewModel {
 
       state = state.copyWith(isLoading: false, successCount: rules.length);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('import_failed_format', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('import_failed_format', [e]),
+      );
     }
   }
 
@@ -236,9 +241,11 @@ class ImportDictRuleViewModel extends _$ImportDictRuleViewModel {
       // 批量插入数据库（单事务，避免逐条 await 的 N 次事务开销）
       await _appDb.dictRuleDao.insertDictRule(dictRuleList: selectedRules);
 
-      state = state.copyWith(error: null, successCount: selectedRules.length);
+      state = state.copyWith(successCount: selectedRules.length);
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('import_failed_format', [e]));
+      state = state.copyWith(
+        error: AppI18n.tFormat('import_failed_format', [e]),
+      );
     }
   }
 
@@ -261,5 +268,3 @@ class ImportDictRuleViewModel extends _$ImportDictRuleViewModel {
     state = state.copyWith(rules: rules);
   }
 }
-
-

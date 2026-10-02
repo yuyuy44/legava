@@ -191,16 +191,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _readNotifier = ref.read(readBookProvider.notifier);
-    _nextPageDebounce = LeadingTrailingDebounce(
-      wait: 600,
-      leading: true,
-      trailing: false,
-    );
-    _prevPageDebounce = LeadingTrailingDebounce(
-      wait: 600,
-      leading: true,
-      trailing: false,
-    );
+    _nextPageDebounce = LeadingTrailingDebounce(leading: true);
+    _prevPageDebounce = LeadingTrailingDebounce(leading: true);
     HardwareKeyboard.instance.addHandler(_handleKeyEvent);
     // EventBus 监听注册（UP_CONFIG / 朗读状态 / TTS 进度 / 屏幕常亮 / 菜单栏 /
     // 进度条 / 目录 / 时间 / 电量）已抽到 `read_book_activity_parts.dart`，
@@ -219,9 +211,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     // 初始化背景平均颜色（对应原项目 ReadView.init Line 123: upBg()）
     // 原项目在 ReadView 构造时即调用 upBg() 计算 bgMeanColor，
     // Flutter 需在此处异步调用，完成后触发重建以应用正确背景色
-    unawaited(ReadBookConfig.upBg().then((_) {
-      if (mounted) setState(() {});
-    }));
+    unawaited(
+      ReadBookConfig.upBg().then((_) {
+        if (mounted) setState(() {});
+      }),
+    );
 
     Book? book = widget.book;
     final url = widget.bookUrl ?? book?.bookUrl;
@@ -312,10 +306,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       // 对应原项目 onResume Line 333-360
       if (_bookChanged) {
         _bookChanged = false;
-        unawaited(_readNotifier.initBookForRead(
-          _readState.book!,
-          inBookshelf: widget.inBookshelf,
-        ));
+        unawaited(
+          _readNotifier.initBookForRead(
+            _readState.book!,
+            inBookshelf: widget.inBookshelf,
+          ),
+        );
         _justInitData = true;
       }
       // 对应原项目 onResume Line 352-359: 网络监听，当从无网切换到网络环境时同步进度
@@ -326,11 +322,13 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
             await NetworkUtils.isAvailable() &&
             !_justInitData &&
             widget.inBookshelf) {
-          unawaited(_readNotifier.syncProgress(
-            newProgressAction: (progress) {
-              if (mounted) sureNewProgress(progress);
-            },
-          ));
+          unawaited(
+            _readNotifier.syncProgress(
+              newProgressAction: (progress) {
+                if (mounted) sureNewProgress(progress);
+              },
+            ),
+          );
         }
       };
     }
@@ -494,7 +492,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         _showMenu = false;
         bottomDialog = 0;
       });
-      upSystemUiVisibility(toolBarHide: true);
+      upSystemUiVisibility();
       _focusNode.requestFocus();
       return;
     }
@@ -509,25 +507,27 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void _showAddToShelfDialog() {
     final book = _readState.book;
     if (book == null) return;
-    unawaited(showDialog(
-      context: context,
-      builder: (ctx) => _buildAddToShelfDialog(
-        dialogContext: ctx,
-        book: book,
-        // 不加入书架，从书架移除并退出 (对应原项目 noButton -> viewModel.removeFromBookshelf { super.finish() })
-        onDoNotAdd: () {
-          unawaited(_readNotifier.removeFromBookshelf());
-          Navigator.of(context).pop();
-        },
-        // 加入书架但不退出 (对应原项目 okButton -> book.removeType(notShelf); book.save(); inBookshelf=true)
-        onAdd: () {
-          book.removeType([BookType.notShelf]);
-          unawaited(_readNotifier.addToBookshelf());
-          // 对应原项目: ReadBook.inBookshelf = true; 不调用 finish()
-          setState(() {});
-        },
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (ctx) => _buildAddToShelfDialog(
+          dialogContext: ctx,
+          book: book,
+          // 不加入书架，从书架移除并退出 (对应原项目 noButton -> viewModel.removeFromBookshelf { super.finish() })
+          onDoNotAdd: () {
+            unawaited(_readNotifier.removeFromBookshelf());
+            Navigator.of(context).pop();
+          },
+          // 加入书架但不退出 (对应原项目 okButton -> book.removeType(notShelf); book.save(); inBookshelf=true)
+          onAdd: () {
+            book.removeType([BookType.notShelf]);
+            unawaited(_readNotifier.addToBookshelf());
+            // 对应原项目: ReadBook.inBookshelf = true; 不调用 finish()
+            setState(() {});
+          },
+        ),
       ),
-    ));
+    );
   }
 
   /// 关闭出错的书籍（本地文件不存在时的关闭逻辑）
@@ -582,16 +582,18 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void _openReplaceRule() {
     setState(() => _showMenu = false);
     // 对应原项目菜单中的"替换"按钮，打开替换规则管理页面
-    unawaited(Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const ReplaceRuleActivity()),
-    ).then((result) {
-      // 对应原项目 replaceActivity 结果回调 Line 172-177
-      if (result == true && mounted) {
-        // 替换规则编辑后刷新（对应原项目 viewModel.replaceRuleChanged()）
-        unawaited(_readNotifier.replaceRuleChanged());
-      }
-    }));
+    unawaited(
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const ReplaceRuleActivity()),
+      ).then((result) {
+        // 对应原项目 replaceActivity 结果回调 Line 172-177
+        if (result == true && mounted) {
+          // 替换规则编辑后刷新（对应原项目 viewModel.replaceRuleChanged()）
+          unawaited(_readNotifier.replaceRuleChanged());
+        }
+      }),
+    );
   }
 
   @override
@@ -602,11 +604,13 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     book.setUseReplaceRule(!book.getUseReplaceRule());
     unawaited(_readNotifier.saveProgress());
     // 重新加载内容以应用替换规则变化
-    unawaited(_readNotifier.loadContentAwait(
-      _readState.durChapterIndex,
-      upContent: true,
-      resetPageOffset: false,
-    ));
+    unawaited(
+      _readNotifier.loadContentAwait(
+        _readState.durChapterIndex,
+        upContent: true,
+        resetPageOffset: false,
+      ),
+    );
   }
 
   // ========== 章节URL打开（对应原项目 ReadMenu.kt 章节名点击用浏览器打开） ==========
@@ -644,22 +648,25 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     setState(() => _showMenu = false);
     final book = _readState.book;
     if (book == null) return;
-    unawaited(Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => BookInfoActivity(name: book.name, author: book.author),
-      ),
-    ).then((result) {
-      // 对应原项目 bookInfoActivity 结果回调 Line 198-206
-      if (!mounted) return;
-      if (result == true) {
-        // 书籍被删除，关闭阅读界面（对应原项目 setResult(RESULT_DELETED); super.finish()）
-        Navigator.of(context).pop();
-      } else {
-        // 重新加载内容（对应原项目 ReadBook.loadOrUpContent()）
-        unawaited(_readNotifier.loadOrUpContent());
-      }
-    }));
+    unawaited(
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              BookInfoActivity(name: book.name, author: book.author),
+        ),
+      ).then((result) {
+        // 对应原项目 bookInfoActivity 结果回调 Line 198-206
+        if (!mounted) return;
+        if (result == true) {
+          // 书籍被删除，关闭阅读界面（对应原项目 setResult(RESULT_DELETED); super.finish()）
+          Navigator.of(context).pop();
+        } else {
+          // 重新加载内容（对应原项目 ReadBook.loadOrUpContent()）
+          unawaited(_readNotifier.loadOrUpContent());
+        }
+      }),
+    );
   }
 
   // ========== 换源对话框（对应原项目 ReadBookActivity Line 456-475 ChangeBookSourceDialog/ChangeChapterSourceDialog） ==========
@@ -669,15 +676,17 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     setState(() => _showMenu = false);
     final book = _readState.book;
     if (book == null || book.isLocal) return;
-    unawaited(showDialog(
-      context: context,
-      builder: (_) => ChangeSourceDialog(currentBook: book),
-    ).then((result) {
-      // 换源对话框关闭后，如果换源成功，重新加载内容
-      if (result == true && mounted) {
-        unawaited(_readNotifier.loadOrUpContent());
-      }
-    }));
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (_) => ChangeSourceDialog(currentBook: book),
+      ).then((result) {
+        // 换源对话框关闭后，如果换源成功，重新加载内容
+        if (result == true && mounted) {
+          unawaited(_readNotifier.loadOrUpContent());
+        }
+      }),
+    );
   }
 
   /// 打开章节换源对话框 - 对应原项目 menu_chapter_change_source
@@ -687,17 +696,19 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (book == null || book.isLocal) return;
     final chapter = _readState.currentChapter;
     if (chapter == null) return;
-    unawaited(showDialog(
-      context: context,
-      builder: (_) => ChangeChapterSourceDialog(
-        bookUrl: book.bookUrl,
-        chapterIndex: chapter.index,
-        chapterTitle: chapter.title,
-        onContentReplaced: (content) {
-          unawaited(replaceContent(content));
-        },
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (_) => ChangeChapterSourceDialog(
+          bookUrl: book.bookUrl,
+          chapterIndex: chapter.index,
+          chapterTitle: chapter.title,
+          onContentReplaced: (content) {
+            unawaited(replaceContent(content));
+          },
+        ),
       ),
-    ));
+    );
   }
 
   /// 换源后切换处理（对应原项目 ReadBookActivity.changeTo Line 1084-1100）
@@ -752,15 +763,15 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     // 对应原项目 showDialogFragment<ReadStyleDialog>()，底部弹出
     // constraints 突破 showModalBottomSheet 在宽屏上默认 maxWidth=640 的限制，
     // 对齐原项目 setLayout(MATCH_PARENT, WRAP_CONTENT) 全屏宽行为
-    unawaited(showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      isDismissible: true,
-      enableDrag: true,
-      constraints: const BoxConstraints(maxWidth: double.infinity),
-      builder: (_) => const ReadStyleDialog(),
-    ));
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        constraints: const BoxConstraints(),
+        builder: (_) => const ReadStyleDialog(),
+      ),
+    );
   }
 
   // ========== 更多设置对话框（对应原项目 showMoreSetting Line 1215-1217） ==========
@@ -769,15 +780,15 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     // 对应原项目 showDialogFragment<MoreConfigDialog>()，底部弹出
     // constraints 突破 showModalBottomSheet 在宽屏上默认 maxWidth=640 的限制，
     // 对齐原项目 setLayout(MATCH_PARENT, ...) 全屏宽行为
-    unawaited(showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      isDismissible: true,
-      enableDrag: true,
-      constraints: const BoxConstraints(maxWidth: double.infinity),
-      builder: (_) => const MoreConfigDialog(),
-    ));
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        constraints: const BoxConstraints(),
+        builder: (_) => const MoreConfigDialog(),
+      ),
+    );
   }
 
   // ========== 自动翻页（对应原项目 autoPage Line 1127-1137 / autoPageStop Line 1139-1146） ==========
@@ -806,14 +817,16 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     // 如果已有底部弹窗显示, 不再弹出
     if (bottomDialog > 0) return;
     bottomDialog = bottomDialog + 1;
-    unawaited(showDialog<void>(
-      context: context,
-      builder: (_) => AutoReadDialog(callBack: _autoReadCallBack),
-    ).then((_) {
-      // 对应原项目 AutoReadDialog.onDismiss: bottomDialog--
-      if (!mounted) return;
-      bottomDialog = bottomDialog - 1;
-    }));
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (_) => AutoReadDialog(callBack: _autoReadCallBack),
+      ).then((_) {
+        // 对应原项目 AutoReadDialog.onDismiss: bottomDialog--
+        if (!mounted) return;
+        bottomDialog = bottomDialog - 1;
+      }),
+    );
   }
 
   // ========== 朗读对话框（对应原项目 showReadAloudDialog Line 1120-1122 / onClickReadAloud Line 1326-1377） ==========
@@ -821,10 +834,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void _showReadAloudDialog() {
     // 对应原项目: showDialogFragment<ReadAloudDialog>()
     setState(() => _showMenu = false);
-    unawaited(showDialog<void>(
-      context: context,
-      builder: (_) => ReadAloudDialog(callBack: _readAloudCallBack),
-    ));
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (_) => ReadAloudDialog(callBack: _readAloudCallBack),
+      ),
+    );
   }
 
   Future<void> _onClickReadAloud() async {
@@ -864,14 +879,16 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     final book = _readState.book;
     if (book == null) return;
 
-    unawaited(Navigator.push<TocActivityResult>(
-      context,
-      MaterialPageRoute(builder: (_) => TocScreen(bookUrl: book.bookUrl)),
-    ).then((result) {
-      if (result != null && mounted) {
-        unawaited(_readNotifier.openChapter(result.index));
-      }
-    }));
+    unawaited(
+      Navigator.push<TocActivityResult>(
+        context,
+        MaterialPageRoute(builder: (_) => TocScreen(bookUrl: book.bookUrl)),
+      ).then((result) {
+        if (result != null && mounted) {
+          unawaited(_readNotifier.openChapter(result.index));
+        }
+      }),
+    );
   }
 
   // ========== 书源操作（对应原项目 openSourceEditActivity Line 1148-1153 / showLogin Line 1265-1272 / disableSource Line 1201-1203） ==========
@@ -897,21 +914,25 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     setState(() => _showMenu = false);
     final bookSource = _readState.bookSource;
     if (bookSource == null) return;
-    unawaited(Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            BookSourceEditActivity(bookSourceUrl: bookSource.bookSourceUrl),
-      ),
-    ).then((result) {
-      // 对应原项目 sourceEditActivity 结果回调 Line 164-170
-      if (result == true && mounted) {
-        // 书源编辑后更新（对应原项目 viewModel.upBookSource { upMenuView() }）
-        unawaited(_readNotifier.upBookSource(() {
-          if (mounted) setState(() {});
-        }));
-      }
-    }));
+    unawaited(
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              BookSourceEditActivity(bookSourceUrl: bookSource.bookSourceUrl),
+        ),
+      ).then((result) {
+        // 对应原项目 sourceEditActivity 结果回调 Line 164-170
+        if (result == true && mounted) {
+          // 书源编辑后更新（对应原项目 viewModel.upBookSource { upMenuView() }）
+          unawaited(
+            _readNotifier.upBookSource(() {
+              if (mounted) setState(() {});
+            }),
+          );
+        }
+      }),
+    );
   }
 
   Future<void> _disableSource() async {
@@ -985,10 +1006,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void _showDictDialog() {
     final selectedText = _readViewSelectedText();
     if (selectedText.isEmpty) return;
-    unawaited(showDialog(
-      context: context,
-      builder: (_) => DictDialog(word: selectedText),
-    ));
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (_) => DictDialog(word: selectedText),
+      ),
+    );
   }
 
   /// 分享选中文本 - 对应原项目 menu_share
@@ -1001,10 +1024,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   // ========== 生效替换规则对话框（对应原项目 EffectiveReplacesDialog） ==========
 
   void _showEffectiveReplacesDialog() {
-    unawaited(showDialog(
-      context: context,
-      builder: (_) => const EffectiveReplacesDialog(),
-    ));
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (_) => const EffectiveReplacesDialog(),
+      ),
+    );
   }
 
   // ========== 搜索内容（对应原项目 openSearchActivity / searchContentActivity） ==========
@@ -1045,22 +1070,24 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       unawaited(_readNotifier.restoreLastBookProgress());
     } else if (_confirmRestoreProcess == null) {
       // 首次询问，弹出确认对话框
-      unawaited(showDialog<void>(
-        context: context,
-        builder: (ctx) => _buildRestoreBookProgressDialog(
-          dialogContext: ctx,
-          onDoNotRestore: () {
-            // 不恢复，清除保存的进度
-            _readNotifier.clearLastBookProgress();
-            _confirmRestoreProcess = false;
-          },
-          onRestore: () {
-            _confirmRestoreProcess = true;
-            // 恢复启动全文搜索前的进度
-            unawaited(_readNotifier.restoreLastBookProgress());
-          },
+      unawaited(
+        showDialog<void>(
+          context: context,
+          builder: (ctx) => _buildRestoreBookProgressDialog(
+            dialogContext: ctx,
+            onDoNotRestore: () {
+              // 不恢复，清除保存的进度
+              _readNotifier.clearLastBookProgress();
+              _confirmRestoreProcess = false;
+            },
+            onRestore: () {
+              _confirmRestoreProcess = true;
+              // 恢复启动全文搜索前的进度
+              unawaited(_readNotifier.restoreLastBookProgress());
+            },
+          ),
         ),
-      ));
+      );
     }
     // confirmRestoreProcess == false: 不恢复，不做任何操作
   }
@@ -1070,14 +1097,16 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   @override
   void sureNewProgress(dynamic progress) {
     if (progress is! BookProgress) return;
-    unawaited(showDialog<void>(
-      context: context,
-      builder: (ctx) => _buildSyncBookProgressDialog(
-        dialogContext: ctx,
-        progress: progress,
-        onJump: () => _readNotifier.setProgress(progress),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => _buildSyncBookProgressDialog(
+          dialogContext: ctx,
+          progress: progress,
+          onJump: () => _readNotifier.setProgress(progress),
+        ),
       ),
-    ));
+    );
   }
 
   // ========== 系统UI可见性（对应原项目 upSystemUiVisibility） ==========
@@ -1233,7 +1262,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     required bool upContent,
     required bool upContentInPlace,
   }) {
-    unawaited(_readNotifier.moveToNextChapter(false, upContentInPlace: upContentInPlace));
+    unawaited(
+      _readNotifier.moveToNextChapter(
+        false,
+        upContentInPlace: upContentInPlace,
+      ),
+    );
   }
 
   @override
@@ -1241,11 +1275,13 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     required bool upContent,
     required bool upContentInPlace,
   }) {
-    unawaited(_readNotifier.moveToPrevChapter(
-      false,
-      toLast: false,
-      upContentInPlace: upContentInPlace,
-    ));
+    unawaited(
+      _readNotifier.moveToPrevChapter(
+        false,
+        toLast: false,
+        upContentInPlace: upContentInPlace,
+      ),
+    );
   }
 
   @override
@@ -1261,12 +1297,14 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     required bool resetPageOffset,
     bool forceReload = false,
   }) {
-    unawaited(_readNotifier.loadContentAwait(
-      chapterIndex,
-      upContent: upContent,
-      resetPageOffset: resetPageOffset,
-      forceReload: forceReload,
-    ));
+    unawaited(
+      _readNotifier.loadContentAwait(
+        chapterIndex,
+        upContent: upContent,
+        resetPageOffset: resetPageOffset,
+        forceReload: forceReload,
+      ),
+    );
   }
 
   @override
@@ -1311,13 +1349,15 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void _showContentEditDialog() {
     if (!mounted) return;
     setState(() => _showMenu = false);
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => const ContentEditDialog(),
-    ).then((result) {
-      // 对应原项目 replaceContent 回调 Line 1102-1106
-      // ContentEditDialog 保存后自动重新加载内容
-    }));
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => const ContentEditDialog(),
+      ).then((result) {
+        // 对应原项目 replaceContent 回调 Line 1102-1106
+        // ContentEditDialog 保存后自动重新加载内容
+      }),
+    );
   }
 
   /// 保存编辑后的内容到缓存并重新加载当前章节（对应原项目 ReadBookActivity.replaceContent Line 1102-1106）

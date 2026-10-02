@@ -37,10 +37,14 @@ class ContentProcessor {
   // ==================== 静态正则（static final 避免重复编译）====================
 
   /// 段落首部控制字符与全角空格（trim 用，对应原项目 it.code <= 0x20 || it == '　'）
-  static final RegExp _leadingCtrlSpaceRegex = RegExp(r'^[\u0000-\u0020\u3000]+');
+  static final RegExp _leadingCtrlSpaceRegex = RegExp(
+    r'^[\u0000-\u0020\u3000]+',
+  );
 
   /// 段落尾部控制字符与全角空格
-  static final RegExp _trailingCtrlSpaceRegex = RegExp(r'[\u0000-\u0020\u3000]+$');
+  static final RegExp _trailingCtrlSpaceRegex = RegExp(
+    r'[\u0000-\u0020\u3000]+$',
+  );
 
   // ==================== 单例管理 ====================
 
@@ -314,7 +318,6 @@ class ContentProcessor {
             escapedTitle = StringUtils.escapeRegex(
               chapter.getDisplayTitle(
                 replaceRules: _titleReplaceRules,
-                useReplace: true,
                 chineseConvert: false,
               ),
             ).replaceAll(AppPattern.spaceRegex, r'\\s*');
@@ -466,13 +469,15 @@ class ContentProcessor {
   /// 异步更新替换规则（用于超时情况）
   void _updateReplaceRuleAsync(replace_rule.ReplaceRule rule) {
     // 异步执行，不阻塞当前流程
-    unawaited(Future.microtask(() async {
-      try {
-        // 使用 appDb 全局变量（对齐原项目）
-        await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
-      } catch (e) {
-        AppLog().put('更新替换规则失败', error: e);
-      }
-    }));
+    unawaited(
+      Future.microtask(() async {
+        try {
+          // 使用 appDb 全局变量（对齐原项目）
+          await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
+        } catch (e) {
+          AppLog().put('更新替换规则失败', error: e);
+        }
+      }),
+    );
   }
 }

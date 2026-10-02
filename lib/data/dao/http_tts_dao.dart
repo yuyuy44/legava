@@ -212,9 +212,7 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
       loginUi: loginUi is String ? loginUi : null,
       header: header is String ? header : null,
       jsLib: jsLib is String ? jsLib : null,
-      enabledCookieJar: enabledCookieJarRaw is int
-          ? enabledCookieJarRaw == 1
-          : false,
+      enabledCookieJar: enabledCookieJarRaw is int && enabledCookieJarRaw == 1,
       loginCheckJs: loginCheckJs is String ? loginCheckJs : null,
       lastUpdateTime: lastUpdateTime is int ? lastUpdateTime : 0,
     );

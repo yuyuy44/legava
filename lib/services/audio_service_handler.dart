@@ -17,6 +17,7 @@ import '../receivers/media_button_receiver.dart';
 import 'dart:async';
 // ReadAloudNotifier
 import '../services/tts_read_aloud_service.dart'; // TtsReadAloudService
+
 // ReadBookNotifier
 
 /// 音频服务处理器
@@ -39,11 +40,7 @@ class LegavaAudioHandler extends BaseAudioHandler {
       config: AudioServiceConfig(
         androidNotificationChannelId: 'io.legava.app.channel.audio',
         androidNotificationChannelName: AppI18n.t('audio_read_aloud_channel'),
-        // 修复断言失败：androidNotificationOngoing 和 androidStopForegroundOnPause 不能同时为 true/false
-        // androidNotificationOngoing: true 要求通知始终存在，但会导致与 androidStopForegroundOnPause 冲突
-        androidNotificationOngoing: false, // 改为 false，允许用户清除通知
         androidShowNotificationBadge: true,
-        androidNotificationIcon: 'mipmap/ic_launcher',
         // iOS 配置
         androidStopForegroundOnPause: false, // 暂停时保持前台服务
       ),
@@ -66,7 +63,7 @@ class LegavaAudioHandler extends BaseAudioHandler {
     AppLog().put('pause() - 暂停');
 
     // 更新播放状态
-    updatePlaybackState(isPlaying: false);
+    updatePlaybackState();
 
     // 通过 MediaButtonReceiver 处理暂停逻辑
     await MediaButtonReceiver.handleMediaButton(MediaButtonType.playPause);
@@ -93,7 +90,7 @@ class LegavaAudioHandler extends BaseAudioHandler {
     AppLog().put('stop() - 停止');
 
     // 更新播放状态
-    updatePlaybackState(isPlaying: false);
+    updatePlaybackState();
 
     // 停止 TTS 朗读服务（对应原项目 stopSelf()）
     final ttsService = TtsReadAloudService();
@@ -212,15 +209,16 @@ class LegavaAudioHandler extends BaseAudioHandler {
     Duration position = Duration.zero,
   }) {
     // 更新媒体项
-    unawaited(updateMediaItem(
-      MediaItem(
-        id: 'read_aloud',
-        title: chapterTitle,
-        artist: bookName,
-        album: AppI18n.t('audio_read_aloud_album'),
-        duration: null, // 朗读没有固定时长
+    unawaited(
+      updateMediaItem(
+        MediaItem(
+          id: 'read_aloud',
+          title: chapterTitle,
+          artist: bookName,
+          album: AppI18n.t('audio_read_aloud_album'),
+        ),
       ),
-    ));
+    );
 
     // 更新播放状态
     updatePlaybackState(isPlaying: isPlaying, position: position);
@@ -235,15 +233,17 @@ class LegavaAudioHandler extends BaseAudioHandler {
     Duration duration = Duration.zero,
   }) {
     // 更新媒体项
-    unawaited(updateMediaItem(
-      MediaItem(
-        id: 'audio_play',
-        title: audioTitle,
-        artist: bookName,
-        album: AppI18n.t('audio_play_album'),
-        duration: duration.inMilliseconds > 0 ? duration : null,
+    unawaited(
+      updateMediaItem(
+        MediaItem(
+          id: 'audio_play',
+          title: audioTitle,
+          artist: bookName,
+          album: AppI18n.t('audio_play_album'),
+          duration: duration.inMilliseconds > 0 ? duration : null,
+        ),
       ),
-    ));
+    );
 
     // 更新播放状态
     updatePlaybackState(isPlaying: isPlaying, position: position);

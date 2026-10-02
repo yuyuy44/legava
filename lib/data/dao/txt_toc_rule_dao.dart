@@ -232,7 +232,7 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
       rule: rule is String ? rule : '',
       example: example is String ? example : null,
       serialNumber: serialNumber is int ? serialNumber : -1,
-      enable: enable is int ? enable == 1 : true,
+      enable: enable is! int || enable == 1,
     );
   }
 

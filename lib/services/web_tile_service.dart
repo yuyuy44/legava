@@ -78,11 +78,13 @@ class WebTileService {
   static Future<void> _initializeQuickActions() async {
     try {
       // 设置快捷方式点击回调
-      unawaited(_quickActions.initialize((String shortcutType) {
-        if (shortcutType == 'toggle_web_service') {
-          unawaited(toggle());
-        }
-      }));
+      unawaited(
+        _quickActions.initialize((String shortcutType) {
+          if (shortcutType == 'toggle_web_service') {
+            unawaited(toggle());
+          }
+        }),
+      );
 
       // 注册快捷方式
       await _quickActions.setShortcutItems(<ShortcutItem>[
@@ -182,7 +184,9 @@ class WebTileService {
       await HomeWidget.saveWidgetData<bool>('is_web_service_running', isActive);
       await HomeWidget.saveWidgetData<String>(
         'web_service_status',
-        isActive ? AppI18n.t('web_tile_running') : AppI18n.t('web_tile_stopped'),
+        isActive
+            ? AppI18n.t('web_tile_running')
+            : AppI18n.t('web_tile_stopped'),
       );
 
       // 更新小部件显示
@@ -283,20 +287,17 @@ class WebTileService {
               'start',
               AppI18n.t('web_tile_start'),
               icon: const DrawableResourceAndroidBitmap('ic_play'),
-              showsUserInterface: false,
             ),
           if (isActive)
             AndroidNotificationAction(
               'stop',
               AppI18n.t('web_tile_stop'),
               icon: const DrawableResourceAndroidBitmap('ic_stop'),
-              showsUserInterface: false,
             ),
           AndroidNotificationAction(
             'toggle',
             AppI18n.t('web_tile_toggle'),
             icon: const DrawableResourceAndroidBitmap('ic_refresh'),
-            showsUserInterface: false,
           ),
         ],
       );
@@ -317,7 +318,9 @@ class WebTileService {
       await _notificationsPlugin.show(
         id: 2, // 通知 ID（区别于其他通知）
         title: AppI18n.t('web_tile_service_name'),
-        body: isActive ? AppI18n.t('web_tile_running') : AppI18n.t('web_tile_stopped'),
+        body: isActive
+            ? AppI18n.t('web_tile_running')
+            : AppI18n.t('web_tile_stopped'),
         notificationDetails: notificationDetails,
         payload: 'web_service_status',
       );

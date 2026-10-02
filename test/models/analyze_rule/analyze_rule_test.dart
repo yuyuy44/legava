@@ -15,7 +15,7 @@ void main() {
     late AnalyzeRule analyzer;
 
     setUp(() {
-      analyzer = AnalyzeRule(ruleData: null);
+      analyzer = AnalyzeRule();
     });
 
     tearDown(() {
@@ -25,7 +25,7 @@ void main() {
     // ==================== 构造函数测试 ====================
 
     test('AnalyzeRule can be created with null ruleData', () {
-      final analyzer = AnalyzeRule(ruleData: null);
+      final analyzer = AnalyzeRule();
       expect(analyzer, isNotNull);
     });
 
@@ -259,7 +259,7 @@ void main() {
     });
 
     test('get returns empty string for non-existent key', () async {
-      final analyzer = AnalyzeRule(ruleData: null);
+      final analyzer = AnalyzeRule();
 
       final result = analyzer.get('nonExistentKey');
       expect(result, equals(''));

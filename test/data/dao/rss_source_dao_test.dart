@@ -1,7 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava/data/app_database_schema.dart'
-    hide RssSource;
+import 'package:legava/data/app_database_schema.dart' hide RssSource;
 import 'package:legava/data/dao/rss_source_dao.dart';
 import 'package:legava/data/entities/rss_source.dart' as rs;
 
@@ -279,7 +278,7 @@ void main() {
     test('returns sources with null or empty sourceGroup', () async {
       await rssSourceDao.insertRssSource(
         rssSourcesList: <rs.RssSource>[
-          _createRssSource(sourceUrl: 'https://a.com', sourceGroup: null),
+          _createRssSource(sourceUrl: 'https://a.com'),
           _createRssSource(sourceUrl: 'https://b.com', sourceGroup: ''),
           _createRssSource(sourceUrl: 'https://c.com', sourceGroup: 'tech'),
         ],
@@ -447,10 +446,7 @@ void main() {
 
     test('disable a single source by sourceUrl', () async {
       await rssSourceDao.insertRssSource(
-        rssSource: _createRssSource(
-          sourceUrl: 'https://rss1.com',
-          enabled: true,
-        ),
+        rssSource: _createRssSource(sourceUrl: 'https://rss1.com'),
       );
       await rssSourceDao.enableRssSource(
         sourceUrl: 'https://rss1.com',
@@ -485,10 +481,7 @@ void main() {
   group('upOrderRssSource', () {
     test('update customOrder by sourceUrl and customOrder', () async {
       await rssSourceDao.insertRssSource(
-        rssSource: _createRssSource(
-          sourceUrl: 'https://rss1.com',
-          customOrder: 0,
-        ),
+        rssSource: _createRssSource(sourceUrl: 'https://rss1.com'),
       );
       await rssSourceDao.upOrderRssSource(
         sourceUrl: 'https://rss1.com',
@@ -500,10 +493,7 @@ void main() {
 
     test('update customOrder by rssSource entity', () async {
       await rssSourceDao.insertRssSource(
-        rssSource: _createRssSource(
-          sourceUrl: 'https://rss1.com',
-          customOrder: 0,
-        ),
+        rssSource: _createRssSource(sourceUrl: 'https://rss1.com'),
       );
       await rssSourceDao.upOrderRssSource(
         rssSource: _createRssSource(
@@ -520,8 +510,8 @@ void main() {
       () async {
         await rssSourceDao.insertRssSource(
           rssSourcesList: <rs.RssSource>[
-            _createRssSource(sourceUrl: 'https://a.com', customOrder: 0),
-            _createRssSource(sourceUrl: 'https://b.com', customOrder: 0),
+            _createRssSource(sourceUrl: 'https://a.com'),
+            _createRssSource(sourceUrl: 'https://b.com'),
           ],
         );
         await rssSourceDao.upOrderRssSource(
@@ -683,7 +673,7 @@ void main() {
     test('excludes empty and null groups', () async {
       await rssSourceDao.insertRssSource(
         rssSourcesList: <rs.RssSource>[
-          _createRssSource(sourceUrl: 'https://a.com', sourceGroup: null),
+          _createRssSource(sourceUrl: 'https://a.com'),
           _createRssSource(sourceUrl: 'https://b.com', sourceGroup: 'tech'),
         ],
       );
@@ -721,7 +711,6 @@ void main() {
       final source = _createRssSource(
         sourceUrl: 'https://roundtrip.com',
         sourceName: 'RoundTrip',
-        enabled: true,
         singleUrl: true,
       );
       await rssSourceDao.insertRssSource(rssSource: source);
@@ -738,7 +727,6 @@ void main() {
           sourceUrl: 'https://roundtrip2.com',
           sourceName: 'RoundTrip2',
           enabled: false,
-          singleUrl: false,
         );
         await rssSourceDao.insertRssSource(rssSource: source);
         final result = await rssSourceDao.getByKey('https://roundtrip2.com');

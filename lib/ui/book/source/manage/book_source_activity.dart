@@ -450,7 +450,6 @@ class _BookSourceManageScreenState
     final isManualSort = state.isDragEnabled && !state.showSourceHost;
     return DragSelectReorderableListView(
       itemCount: state.sources.length,
-      slideSelect: true,
       reorderEnabled: isManualSort,
       useExternalDragHandle: true,
       // 对齐 project_memory: slideAreaLeft=16，缩小滑动选择区域
@@ -747,11 +746,13 @@ class _BookSourceManageScreenState
       if (!context.mounted) return;
 
       // 显示导入对话框（对应原项目 showDialogFragment(ImportBookSourceDialog(uri.toString()))）
-      unawaited(showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => ImportBookSourceDialog(source: file.path),
-      ));
+      unawaited(
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => ImportBookSourceDialog(source: file.path),
+        ),
+      );
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -769,11 +770,13 @@ class _BookSourceManageScreenState
       if (!context.mounted) return;
 
       // 显示导入对话框（对应原项目 showDialogFragment(ImportBookSourceDialog(it))）
-      unawaited(showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => ImportBookSourceDialog(source: result),
-      ));
+      unawaited(
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => ImportBookSourceDialog(source: result),
+        ),
+      );
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -789,13 +792,12 @@ class _BookSourceManageScreenState
     BookSourcePart source,
     BookSourceManageNotifier notifier,
     BookSourceManageState state,
-  ) =>
-      _showSourceActionsImpl(
-        context: context,
-        source: source,
-        notifier: notifier,
-        vmState: state,
-      );
+  ) => _showSourceActionsImpl(
+    context: context,
+    source: source,
+    notifier: notifier,
+    vmState: state,
+  );
 
   /// 显示导入书源对话框（对应原项目 showImportDialog Line 587-615）
   Future<void> _showImportDialog(BuildContext context) async {
@@ -810,11 +812,13 @@ class _BookSourceManageScreenState
 
     if (url != null && url.isNotEmpty && context.mounted) {
       // 显示导入对话框
-      unawaited(showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => ImportBookSourceDialog(source: url),
-      ));
+      unawaited(
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => ImportBookSourceDialog(source: url),
+        ),
+      );
     }
   }
 
@@ -971,7 +975,11 @@ class _BookSourceManageScreenState
     final controller = TextEditingController(text: CheckSource.keyword);
 
     try {
-      final keyword = await _showCheckKeywordDialogImpl(context: context, controller: controller, state: this);
+      final keyword = await _showCheckKeywordDialogImpl(
+        context: context,
+        controller: controller,
+        state: this,
+      );
       if (keyword == null || !context.mounted) return;
 
       // 3. 设置回调监听进度（亮屏由 CheckSourceService 自行管理）
@@ -1021,10 +1029,12 @@ class _BookSourceManageScreenState
 
   /// 显示校验配置对话框（对应原项目 CheckSourceConfig Line 525-527）
   void _showCheckSourceConfigDialog() {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => const CheckSourceConfigDialog(),
-    ));
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => const CheckSourceConfigDialog(),
+      ),
+    );
   }
 
   /// 自动筛选失效源（对应原项目 observeLiveBus CHECK_SOURCE_DONE Line 637-643）
@@ -1232,7 +1242,11 @@ class _BookSourceManageScreenState
 
     // 显示分组名称输入对话框（对应原项目 selectionAddToGroups）
     try {
-      final groupName = await _showAddToGroupDialogImpl(context: context, controller: controller, vmState: state);
+      final groupName = await _showAddToGroupDialogImpl(
+        context: context,
+        controller: controller,
+        vmState: state,
+      );
       if (groupName == null || groupName.isEmpty || !context.mounted) return;
 
       // 执行添加到分组操作
@@ -1269,7 +1283,11 @@ class _BookSourceManageScreenState
 
     // 显示分组名称输入对话框（对应原项目 selectionRemoveFromGroups）
     try {
-      final groupName = await _showRemoveFromGroupDialogImpl(context: context, controller: controller, vmState: state);
+      final groupName = await _showRemoveFromGroupDialogImpl(
+        context: context,
+        controller: controller,
+        vmState: state,
+      );
       if (groupName == null || groupName.isEmpty || !context.mounted) return;
 
       // 执行从分组移除操作
@@ -1296,14 +1314,16 @@ class _BookSourceManageScreenState
       if (!mounted) return;
 
       // 显示文本对话框（对应原项目 showDialogFragment(TextDialog(getString(R.string.help), mdText, TextDialog.Mode.MD))）
-      unawaited(showDialog(
-        context: context,
-        builder: (context) => TextDialog(
-          title: 'help'.getString(context),
-          content: mdText,
-          mode: TextDialogMode.md,
+      unawaited(
+        showDialog(
+          context: context,
+          builder: (context) => TextDialog(
+            title: 'help'.getString(context),
+            content: mdText,
+            mode: TextDialogMode.md,
+          ),
         ),
-      ));
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

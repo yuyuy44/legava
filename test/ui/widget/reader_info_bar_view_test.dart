@@ -41,7 +41,6 @@ void main() {
       await tester.pumpWidget(
         buildBar(const ReaderInfoBarView(
           label: '1 / 100',
-          textInfoAlignment: InfoBarAlignment.center,
         )),
       );
       expect(tester.takeException(), isNull);

@@ -29,7 +29,6 @@ class ServerConfigState {
 /// 注解式 family 的写法是让 `build()` 直接接收 family 参数。
 @Riverpod(keepAlive: true)
 class ServerConfigViewModel extends _$ServerConfigViewModel {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
@@ -38,9 +37,11 @@ class ServerConfigViewModel extends _$ServerConfigViewModel {
     // 原 provider 在 id != null 时构造后立刻 init(id)；
     // build() 期间不允许读写 state，延迟到下一个 microtask
     if (id != null) {
-      unawaited(Future.microtask(() {
-        unawaited(init(id));
-      }));
+      unawaited(
+        Future.microtask(() {
+          unawaited(init(id));
+        }),
+      );
     }
     return const ServerConfigState();
   }
@@ -50,7 +51,7 @@ class ServerConfigViewModel extends _$ServerConfigViewModel {
     // 如果 server 不为空，可能是旋转屏幕界面重新创建，不用更新数据
     if (state.server != null) return;
 
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
 
     try {
       Server? server;
@@ -71,12 +72,12 @@ class ServerConfigViewModel extends _$ServerConfigViewModel {
 
   /// 保存服务器配置
   Future<void> save(Server server) async {
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
 
     try {
       // 删除旧配置
       if (state.server != null) {
-        await _appDb.serverDao.deleteServer(server: state.server!);
+        await _appDb.serverDao.deleteServer(server: state.server);
       }
 
       // 保存新配置

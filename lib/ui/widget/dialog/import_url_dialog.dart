@@ -122,9 +122,10 @@ class _ImportUrlDialogState extends State<ImportUrlDialog> {
                             onTap: () {
                               // 选择历史 URL 填入输入框
                               _controller.text = url;
-                              _controller.selection = TextSelection.fromPosition(
-                                TextPosition(offset: url.length),
-                              );
+                              _controller.selection =
+                                  TextSelection.fromPosition(
+                                    TextPosition(offset: url.length),
+                                  );
                             },
                           );
                         },
@@ -139,7 +140,7 @@ class _ImportUrlDialogState extends State<ImportUrlDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context, null),
+          onPressed: () => Navigator.pop(context),
           child: Text('cancel'.getString(context)),
         ),
         TextButton(

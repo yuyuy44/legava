@@ -12,7 +12,6 @@ RssArticle _article(String origin, String sort, String link) => RssArticle(
       sort: sort,
       link: link,
       title: link,
-      order: 0,
     );
 
 void main() {

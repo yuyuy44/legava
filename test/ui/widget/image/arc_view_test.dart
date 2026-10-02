@@ -22,7 +22,6 @@ void main() {
       await tester.pumpWidget(
         buildArc(const ArcView(
           arcHeight: 20,
-          direction: ArcDirection.bottom,
         )),
       );
       expect(tester.takeException(), isNull);
@@ -39,7 +38,7 @@ void main() {
     });
 
     testWidgets('arcHeight 为 0 的边界不报错', (tester) async {
-      await tester.pumpWidget(buildArc(const ArcView(arcHeight: 0)));
+      await tester.pumpWidget(buildArc(const ArcView()));
       expect(tester.takeException(), isNull);
     });
   });

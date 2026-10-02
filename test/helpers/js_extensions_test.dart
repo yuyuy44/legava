@@ -84,7 +84,7 @@ void main() {
 
     test('strToBytes / bytesToStr 以 UTF-8 往返', () {
       const plain = '书源规则测试';
-      expect(js.bytesToStr(js.strToBytes(plain, 'UTF-8'), 'UTF-8'), plain);
+      expect(js.bytesToStr(js.strToBytes(plain)), plain);
     });
 
     test('gbkEncode 产生非空字节且中文非单字节', () {

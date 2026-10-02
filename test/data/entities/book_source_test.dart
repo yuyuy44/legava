@@ -181,7 +181,7 @@ void main() {
     });
 
     test('getBookType maps type 0 to text(8)', () {
-      final source = BookSource(bookSourceType: 0);
+      final source = BookSource();
       expect(source.getBookType(), 8);
     });
 
@@ -253,7 +253,6 @@ void main() {
         bookSourceUrl: 'https://example.com',
         bookSourceName: '测试',
         bookSourceGroup: '默认',
-        bookSourceType: 0,
         ruleSearch: searchRule,
         ruleExplore: exploreRule,
         ruleBookInfo: bookInfoRule,
@@ -264,7 +263,6 @@ void main() {
         bookSourceUrl: 'https://example.com',
         bookSourceName: '测试',
         bookSourceGroup: '默认',
-        bookSourceType: 0,
         ruleSearch: searchRule,
         ruleExplore: exploreRule,
         ruleBookInfo: bookInfoRule,
@@ -318,7 +316,6 @@ void main() {
         bookSourceUrl: 'https://example.com',
         bookSourceName: '测试源',
         bookSourceType: 1,
-        enabled: true,
         customOrder: 5,
       );
       final json = source.toJson();

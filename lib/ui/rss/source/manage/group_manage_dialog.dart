@@ -65,42 +65,44 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
   void _addGroup() {
     final controller = TextEditingController();
 
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('add_group'.getString(context)),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            hintText: 'group_name'.getString(context),
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('add_group'.getString(context)),
+          content: TextField(
+            controller: controller,
+            decoration: InputDecoration(
+              hintText: 'group_name'.getString(context),
+            ),
+            autofocus: true,
           ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text('cancel'.getString(context)),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final groupName = controller.text.trim();
-              if (groupName.isNotEmpty) {
-                // 提前捕获 navigator
-                final navigator = Navigator.of(context);
-                await ref
-                    .read(rssSourceViewModelProvider.notifier)
-                    .addGroup(groupName);
-                if (mounted) {
-                  navigator.pop();
-                  // Stream 监听会自动更新 UI
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text('cancel'.getString(context)),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final groupName = controller.text.trim();
+                if (groupName.isNotEmpty) {
+                  // 提前捕获 navigator
+                  final navigator = Navigator.of(context);
+                  await ref
+                      .read(rssSourceViewModelProvider.notifier)
+                      .addGroup(groupName);
+                  if (mounted) {
+                    navigator.pop();
+                    // Stream 监听会自动更新 UI
+                  }
                 }
-              }
-            },
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
+              },
+              child: Text('confirm'.getString(context)),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 
   /// 编辑分组（对应原项目 Line 98-110）
@@ -109,42 +111,44 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
   void _editGroup(String oldGroupName) {
     final controller = TextEditingController(text: oldGroupName);
 
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('group_edit'.getString(context)),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            hintText: 'group_name'.getString(context),
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('group_edit'.getString(context)),
+          content: TextField(
+            controller: controller,
+            decoration: InputDecoration(
+              hintText: 'group_name'.getString(context),
+            ),
+            autofocus: true,
           ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text('cancel'.getString(context)),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final newGroupName = controller.text.trim();
-              if (newGroupName.isNotEmpty && newGroupName != oldGroupName) {
-                // 提前捕获 navigator
-                final navigator = Navigator.of(context);
-                await ref
-                    .read(rssSourceViewModelProvider.notifier)
-                    .upGroup(oldGroupName, newGroupName);
-                if (mounted) {
-                  navigator.pop();
-                  // Stream 监听会自动更新 UI
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text('cancel'.getString(context)),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final newGroupName = controller.text.trim();
+                if (newGroupName.isNotEmpty && newGroupName != oldGroupName) {
+                  // 提前捕获 navigator
+                  final navigator = Navigator.of(context);
+                  await ref
+                      .read(rssSourceViewModelProvider.notifier)
+                      .upGroup(oldGroupName, newGroupName);
+                  if (mounted) {
+                    navigator.pop();
+                    // Stream 监听会自动更新 UI
+                  }
                 }
-              }
-            },
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
+              },
+              child: Text('confirm'.getString(context)),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 
   /// 删除分组（对应原项目 Line 139-143）
@@ -163,7 +167,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
       maxChildSize: _maxChildSize,
       snap: true,
       builder: (context, scrollController) {
-        return Container(
+        return ColoredBox(
           // 对齐原项目 dialog_recycler_view.xml 的整体背景色（backgroundColor）
           color: Theme.of(context).scaffoldBackgroundColor,
           child: Column(

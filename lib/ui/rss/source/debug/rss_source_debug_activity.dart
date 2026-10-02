@@ -29,18 +29,30 @@ class _RssSourceDebugActivityState
     // 加载数据并自动启动调试（对应原项目 Line 42-44）
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await ref
-          .read(rssSourceDebugViewModelProvider(widget.sourceUrl ?? '').notifier)
+          .read(
+            rssSourceDebugViewModelProvider(widget.sourceUrl ?? '').notifier,
+          )
           .initData();
       // 自动启动调试
       if (mounted) {
-        unawaited(ref.read(rssSourceDebugViewModelProvider(widget.sourceUrl ?? '').notifier).startDebug());
+        unawaited(
+          ref
+              .read(
+                rssSourceDebugViewModelProvider(
+                  widget.sourceUrl ?? '',
+                ).notifier,
+              )
+              .startDebug(),
+        );
       }
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(rssSourceDebugViewModelProvider(widget.sourceUrl ?? ''));
+    final state = ref.watch(
+      rssSourceDebugViewModelProvider(widget.sourceUrl ?? ''),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -54,9 +66,15 @@ class _RssSourceDebugActivityState
           if (state.sortNames.length > 1)
             PopupMenuButton<int>(
               onSelected: (index) {
-                unawaited(ref
-                    .read(rssSourceDebugViewModelProvider(widget.sourceUrl ?? '').notifier)
-                    .selectSort(index));
+                unawaited(
+                  ref
+                      .read(
+                        rssSourceDebugViewModelProvider(
+                          widget.sourceUrl ?? '',
+                        ).notifier,
+                      )
+                      .selectSort(index),
+                );
               },
               itemBuilder: (context) => [
                 for (var i = 0; i < state.sortNames.length; i++)
@@ -77,9 +95,9 @@ class _RssSourceDebugActivityState
                     const SizedBox(width: 4),
                     Text(
                       (state.selectedSortIndex < state.sortNames.length
-                              ? state.sortNames[state.selectedSortIndex]
-                              : '')
-                          .isEmpty
+                                  ? state.sortNames[state.selectedSortIndex]
+                                  : '')
+                              .isEmpty
                           ? '(默认)'
                           : state.sortNames[state.selectedSortIndex],
                     ),
@@ -112,23 +130,27 @@ class _RssSourceDebugActivityState
             onSelected: (value) {
               switch (value) {
                 case 'list_src':
-                  unawaited(showDialog(
-                    context: context,
-                    builder: (context) => TextDialog(
-                      title: 'Html',
-                      content: state.listSrc!,
-                      mode: TextDialogMode.html,
+                  unawaited(
+                    showDialog(
+                      context: context,
+                      builder: (context) => TextDialog(
+                        title: 'Html',
+                        content: state.listSrc,
+                        mode: TextDialogMode.html,
+                      ),
                     ),
-                  ));
+                  );
                 case 'content_src':
-                  unawaited(showDialog(
-                    context: context,
-                    builder: (context) => TextDialog(
-                      title: 'Html',
-                      content: state.contentSrc!,
-                      mode: TextDialogMode.html,
+                  unawaited(
+                    showDialog(
+                      context: context,
+                      builder: (context) => TextDialog(
+                        title: 'Html',
+                        content: state.contentSrc,
+                        mode: TextDialogMode.html,
+                      ),
                     ),
-                  ));
+                  );
               }
             },
           ),
@@ -147,7 +169,7 @@ class _RssSourceDebugActivityState
           ),
           // 加载动画（对应原项目 Line 64, 74）
           if (state.isLoading)
-            Container(
+            ColoredBox(
               color: Colors.black.withValues(alpha: 0.3),
               // 对齐原项目 RssSourceDebugActivity.kt:64:
               //   binding.rotateLoading.loadingColor = accentColor

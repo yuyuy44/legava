@@ -54,9 +54,9 @@ void main() {
         isNotNull,
         reason: '高度有限时应计算出 maxLines',
       );
-      expect(text.maxLines!, greaterThan(0));
+      expect(text.maxLines, greaterThan(0));
       // 高度 40、单行约 14~20px，合理行数应在 1~4 之间
-      expect(text.maxLines!, lessThanOrEqualTo(4));
+      expect(text.maxLines, lessThanOrEqualTo(4));
     });
 
     testWidgets('高度无界时不限行数', (tester) async {

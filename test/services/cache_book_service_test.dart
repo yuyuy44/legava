@@ -310,7 +310,7 @@ void main() {
     });
 
     test('handles empty string fields', () {
-      final book = Book(name: '', author: '', origin: '', bookUrl: '');
+      final book = Book(author: '', origin: '');
       final result = bookToJson(book);
       final decoded = jsonDecode(result) as Map<String, dynamic>;
 
@@ -341,7 +341,6 @@ void main() {
       final item = CacheTaskItem(
         book: Book(name: 'test', author: 'a', bookUrl: 'url'),
         chapters: [],
-        currentIndex: 0,
       );
       expect(item.progressPercent, 0.0);
     });
@@ -358,7 +357,6 @@ void main() {
             index: i,
           ),
         ),
-        currentIndex: 0,
       );
       expect(item.progressPercent, 0.0);
     });
@@ -401,7 +399,7 @@ void main() {
       final item = CacheTaskItem(
         book: Book(name: 'test', author: 'a', bookUrl: 'url'),
         chapters: [
-          BookChapter(bookUrl: 'url', url: 'ch0', title: 'Ch', index: 0),
+          BookChapter(bookUrl: 'url', url: 'ch0', title: 'Ch'),
         ],
         currentIndex: 1,
       );
@@ -442,8 +440,6 @@ void main() {
             index: i,
           ),
         ),
-        currentIndex: 0,
-        successCount: 0,
       );
       expect(item.successRate, 0.0);
     });
@@ -497,7 +493,6 @@ void main() {
           ),
         ),
         currentIndex: 10,
-        successCount: 0,
       );
       expect(item.successRate, 0.0);
     });

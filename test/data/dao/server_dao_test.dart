@@ -147,7 +147,6 @@ void main() {
       final server = createServer(
         id: 8001,
         name: 'FindMe',
-        type: 0,
         config: '{"url":"http://example.com"}',
       );
       await dao.insertServer(server: server);
@@ -286,7 +285,7 @@ void main() {
 
   group('ServerDao - type mapping', () {
     test('type field is stored as text and parsed back to int', () async {
-      final server = createServer(id: 18001, name: 'TypeTest', type: 0);
+      final server = createServer(id: 18001, name: 'TypeTest');
       await dao.insertServer(server: server);
 
       final result = await dao.get(18001);

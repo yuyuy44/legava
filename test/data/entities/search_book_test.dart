@@ -35,7 +35,6 @@ void main() {
         originName: '源名称',
         name: '测试书名',
         author: '作者',
-        type: 8,
         coverUrl: 'https://example.com/cover.jpg',
         intro: '简介',
       );
@@ -177,7 +176,6 @@ void main() {
         bookUrl: 'https://example.com/book1',
         name: '测试书名',
         author: '作者',
-        type: 8,
       );
       final json = book.toJson();
       final restored = SearchBook.fromJson(json);

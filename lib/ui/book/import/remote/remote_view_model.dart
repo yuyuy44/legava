@@ -57,7 +57,6 @@ class RemoteBookState {
 /// 远程书籍 Notifier - 对应原 Android 项目的 RemoteBookViewModel
 @Riverpod(keepAlive: true)
 class RemoteBookNotifier extends _$RemoteBookNotifier {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
@@ -71,7 +70,6 @@ class RemoteBookNotifier extends _$RemoteBookNotifier {
   String _searchKey = '';
 
   @override
-
   RemoteBookState build() => const RemoteBookState();
 
   /// 初始化 WebDAV 配置（对应原项目 initData）
@@ -147,7 +145,7 @@ class RemoteBookNotifier extends _$RemoteBookNotifier {
       return;
     }
 
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
 
     try {
       // 调用 RemoteBookWebDav.getRemoteBookList（对应原项目 Line 98-101）
@@ -179,7 +177,7 @@ class RemoteBookNotifier extends _$RemoteBookNotifier {
       return;
     }
 
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
 
     try {
       final bookWebDav = _remoteBookWebDav!;
@@ -305,5 +303,3 @@ class RemoteBookNotifier extends _$RemoteBookNotifier {
     return AlphanumComparator.compare(a, b);
   }
 }
-
-

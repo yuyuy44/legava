@@ -176,13 +176,12 @@ void main() {
         origin: 'https://rss1.com',
         sort: 'tech',
         link: 'https://a.com/1',
-        read: false,
       );
       await rssArticleDao.insertRssArticle(article: article);
 
       // Mark as read via read record
       await rssReadRecordDao.insertRecord(
-        record: rrr.RssReadRecord(record: 'https://a.com/1', read: true),
+        record: rrr.RssReadRecord(record: 'https://a.com/1'),
       );
 
       final result = await rssArticleDao
@@ -197,7 +196,6 @@ void main() {
         origin: 'https://rss1.com',
         sort: 'tech',
         link: 'https://a.com/1',
-        read: false,
       );
       await rssArticleDao.insertRssArticle(article: article);
 
@@ -691,7 +689,6 @@ void main() {
       final article = _createRssArticle(
         origin: 'https://rss1.com',
         link: 'https://a.com/1',
-        read: false,
       );
       await rssArticleDao.insertRssArticle(article: article);
 
@@ -736,11 +733,6 @@ void main() {
       final article = _createRssArticle(
         origin: 'https://rss1.com',
         link: 'https://a.com/1',
-        pubDate: null,
-        description: null,
-        content: null,
-        image: null,
-        variable: null,
       );
       await rssArticleDao.insertRssArticle(article: article);
 

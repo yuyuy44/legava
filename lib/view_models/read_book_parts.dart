@@ -639,7 +639,12 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
     String rawContent,
   ) async {
     final processor = await ContentProcessor.getAsync(book);
-    final bookContent = await processor.getContent(book, chapter, rawContent, includeTitle: false);
+    final bookContent = await processor.getContent(
+      book,
+      chapter,
+      rawContent,
+      includeTitle: false,
+    );
     final textChapter = await ChapterProvider.getTextChapter(
       book: book,
       bookChapter: chapter,
@@ -870,19 +875,24 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
     final extension = book.bookUrl.split('.').last.toLowerCase();
     switch (extension) {
       case 'txt':
-        return await TextFile.parseContent(book, chapter) ?? AppI18n.t('content_empty_brackets');
+        return await TextFile.parseContent(book, chapter) ??
+            AppI18n.t('content_empty_brackets');
       case 'epub':
-        return await EpubFile.parseContent(book, chapter) ?? AppI18n.t('content_empty_brackets');
+        return await EpubFile.parseContent(book, chapter) ??
+            AppI18n.t('content_empty_brackets');
       case 'pdf':
-        return await PdfFile.parseContent(book, chapter) ?? AppI18n.t('content_empty_brackets');
+        return await PdfFile.parseContent(book, chapter) ??
+            AppI18n.t('content_empty_brackets');
       case 'mobi':
       case 'azw':
       case 'azw3':
         final mobiFile = MobiFile(book);
-        return await mobiFile.getContent(book, chapter) ?? AppI18n.t('content_empty_brackets');
+        return await mobiFile.getContent(book, chapter) ??
+            AppI18n.t('content_empty_brackets');
       case 'umd':
         final umdFile = UmdFile(book);
-        return await umdFile.getContent(book, chapter) ?? AppI18n.t('content_empty_brackets');
+        return await umdFile.getContent(book, chapter) ??
+            AppI18n.t('content_empty_brackets');
       default:
         throw Exception('不支持的文件格式: .$extension');
     }
@@ -950,8 +960,7 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
     final lock = _getChapterLoadingLock(offset);
 
     try {
-      final textChapter =
-          await _buildTextChapter(book, chapter, content);
+      final textChapter = await _buildTextChapter(book, chapter, content);
       if (!ref.mounted) return;
 
       // 使用锁保护 TextChapter 赋值（对应原项目 withLock）
@@ -969,8 +978,9 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
           // 否则重新打开书籍会停留在章节首页(resetData 设 durPageIndex=0 但 durChapterPos 为保存值)。
           // 不再依赖 resetPageOffset 门控, 因为原项目 durPageIndex 始终由 durChapterPos 派生,
           // 任何当前章节(重新)加载完成后都应同步 durPageIndex。
-          int pageIndex =
-              textChapter.getPageIndexByCharIndex(state.durChapterPos);
+          int pageIndex = textChapter.getPageIndexByCharIndex(
+            state.durChapterPos,
+          );
           if (pageIndex < 0) pageIndex = 0;
           state = state.copyWith(
             durPageIndex: pageIndex,
@@ -1255,9 +1265,11 @@ mixin _ReadBookInitMixin on _$ReadBookNotifier, _ReadBookChangeSourceMixin {
 ///
 /// 必须排在 [_ReadBookInitMixin] 之后：后者把 resetData / upData /
 /// loadOrUpContent 声明为抽象成员，由本 mixin 提供实现。
-mixin _ReadBookBookDataMixin on _$ReadBookNotifier,
-    _ReadBookPreDownloadMixin,
-    _ReadBookChapterLoadMixin {
+mixin _ReadBookBookDataMixin
+    on
+        _$ReadBookNotifier,
+        _ReadBookPreDownloadMixin,
+        _ReadBookChapterLoadMixin {
   // ---- 由 ReadBookNotifier 提供 ----
   @override
   BookChapterDao get _chapterDao;
@@ -1285,10 +1297,8 @@ mixin _ReadBookBookDataMixin on _$ReadBookNotifier,
       durChapterIndex: book.durChapterIndex,
       durPageIndex: 0,
       durChapterPos: book.durChapterPos,
-      chapterContent: null,
       chapterList: chapters,
       status: ReadStatus.loading,
-      error: null,
       clearTextChapters: true,
       clearMsg: true,
       isInitFinish: false,
@@ -1307,7 +1317,7 @@ mixin _ReadBookBookDataMixin on _$ReadBookNotifier,
   Future<void> upWebBook(Book book) async {
     if (book.isLocal) {
       // 本地书籍：清除书源
-      state = state.copyWith(bookSource: null);
+      state = state.copyWith();
       if ((book.getImageStyle() ?? '').isEmpty &&
           (book.isImage || book.isPdf)) {
         book.setImageStyle(Book.imgStyleFull);
@@ -1329,7 +1339,7 @@ mixin _ReadBookBookDataMixin on _$ReadBookNotifier,
           }
         }
       } else {
-        state = state.copyWith(bookSource: null);
+        state = state.copyWith();
       }
     }
   }
@@ -1396,7 +1406,7 @@ mixin _ReadBookBookDataMixin on _$ReadBookNotifier,
   Future<void> loadOrUpContent() async {
     // 当前章节
     if (state.curTextChapter == null) {
-      await loadContentAwait(state.durChapterIndex, upContent: true);
+      await loadContentAwait(state.durChapterIndex);
     } else {
       // 已加载，刷新视图（对应原项目 callBack?.upContent()）
       postEvent(EventBus.upContent);
@@ -1421,8 +1431,8 @@ mixin _ReadBookBookDataMixin on _$ReadBookNotifier,
 }
 
 /// 翻章组（moveToPrevChapter / moveToNextChapter / moveToNextPage / moveToPrevPage / readAloud）
-mixin _ReadBookChapterNavMixin on _$ReadBookNotifier,
-    _ReadBookChapterLoadMixin {
+mixin _ReadBookChapterNavMixin
+    on _$ReadBookNotifier, _ReadBookChapterLoadMixin {
   // ---- 由 ReadBookNotifier 提供 ----
   /// [byReadAloud] 本次翻页是否由朗读推进触发
   void _onPageChanged({bool byReadAloud});
@@ -1463,16 +1473,11 @@ mixin _ReadBookChapterNavMixin on _$ReadBookNotifier,
       durPageIndex: lastPageIndex,
       nextTextChapter: state.curTextChapter,
       curTextChapter: state.prevTextChapter,
-      prevTextChapter: null,
       totalPages: prevChapter?.pageSize ?? 1,
     );
 
     if (state.curTextChapter == null) {
-      await loadContentAwait(
-        state.durChapterIndex,
-        upContent: true,
-        resetPageOffset: false,
-      );
+      await loadContentAwait(state.durChapterIndex);
     }
 
     final preload = state.durChapterIndex - 1;
@@ -1505,17 +1510,12 @@ mixin _ReadBookChapterNavMixin on _$ReadBookNotifier,
       durPageIndex: 0,
       prevTextChapter: state.curTextChapter,
       curTextChapter: state.nextTextChapter,
-      nextTextChapter: null,
       totalPages: state.nextTextChapter?.pageSize ?? 1,
     );
 
     if (state.curTextChapter == null) {
       AppLog().putDebug('moveToNextChapter-章节未加载,开始加载');
-      await loadContentAwait(
-        state.durChapterIndex,
-        upContent: true,
-        resetPageOffset: false,
-      );
+      await loadContentAwait(state.durChapterIndex);
     }
 
     final preload = state.durChapterIndex + 1;
@@ -1634,8 +1634,9 @@ mixin _ReadBookChapterNavMixin on _$ReadBookNotifier,
         // 一个段落被分页切断时，段落首部位于**上一页底部**，而当前页首
         // 是它的下半部分。只按段落号起读会导致朗读从上一页的段落开头开始，
         // 与高亮所在的当前页错位。
-        final paragraphs =
-            chapter.getParagraphs(AppConfig.instance.readAloudByPage);
+        final paragraphs = chapter.getParagraphs(
+          AppConfig.instance.readAloudByPage,
+        );
         if (paragraphIndex < paragraphs.length) {
           final offset =
               state.durChapterPos - paragraphs[paragraphIndex].chapterPosition;
@@ -1735,9 +1736,11 @@ mixin _ReadBookShelfMixin on _$ReadBookNotifier {
 }
 
 /// 刷新与正文处理组（refreshChapterList / refreshContentAfter / refreshContentAll / reverseContent / refreshImage / reverseRemoveSameTitle）
-mixin _ReadBookRefreshMixin on _$ReadBookNotifier,
-    _ReadBookPreDownloadMixin,
-    _ReadBookChapterLoadMixin {
+mixin _ReadBookRefreshMixin
+    on
+        _$ReadBookNotifier,
+        _ReadBookPreDownloadMixin,
+        _ReadBookChapterLoadMixin {
   // ---- 由 ReadBookNotifier 提供 ----
   Future<void> loadChapterList(String bookUrl);
 
@@ -1760,11 +1763,7 @@ mixin _ReadBookRefreshMixin on _$ReadBookNotifier,
     }
     await BookHelp.clearCacheByBook(book);
     // 重新加载当前章节
-    await loadContentAwait(
-      state.durChapterIndex,
-      upContent: true,
-      resetPageOffset: false,
-    );
+    await loadContentAwait(state.durChapterIndex);
   }
 
   /// 刷新全部章节内容（对应原项目 refreshContentAll）
@@ -1776,11 +1775,7 @@ mixin _ReadBookRefreshMixin on _$ReadBookNotifier,
     _downloadFailChapters.clear();
     await BookHelp.clearCacheByBook(book);
     // 重新加载当前章节
-    await loadContentAwait(
-      state.durChapterIndex,
-      upContent: true,
-      resetPageOffset: false,
-    );
+    await loadContentAwait(state.durChapterIndex);
   }
 
   /// 倒序内容（对应原项目 ReadBookViewModel.reverseContent）
@@ -1794,11 +1789,7 @@ mixin _ReadBookRefreshMixin on _$ReadBookNotifier,
       reversedList[i].index = i;
     }
     state = state.copyWith(chapterList: reversedList);
-    await loadContentAwait(
-      state.durChapterIndex,
-      upContent: true,
-      resetPageOffset: false,
-    );
+    await loadContentAwait(state.durChapterIndex);
   }
 
   /// 刷新图片（对应原项目 ReadBookViewModel.refreshImage Line 499-509）
@@ -1814,11 +1805,7 @@ mixin _ReadBookRefreshMixin on _$ReadBookNotifier,
       // 删除缓存失败，继续重新加载
     }
     // 对应原项目: ReadBook.loadContent(false)
-    await loadContentAwait(
-      state.durChapterIndex,
-      upContent: true,
-      resetPageOffset: false,
-    );
+    await loadContentAwait(state.durChapterIndex);
   }
 
   /// 移除重复标题（对应原项目 ReadBookViewModel.reverseRemoveSameTitle）
@@ -1828,18 +1815,13 @@ mixin _ReadBookRefreshMixin on _$ReadBookNotifier,
       // 未找到可移除的重复标题
     }
     clearTextChapter();
-    await loadContentAwait(
-      state.durChapterIndex,
-      upContent: true,
-      resetPageOffset: false,
-    );
+    await loadContentAwait(state.durChapterIndex);
   }
 }
 
 /// 阅读进度组（syncProgress / setProgress / saveCurrentBookProgress / restoreLastBookProgress / clearLastBookProgress / upBookSource / replaceRuleChanged）
-mixin _ReadBookProgressMixin on _$ReadBookNotifier,
-    _ReadBookChapterLoadMixin,
-    _ReadBookInitMixin {
+mixin _ReadBookProgressMixin
+    on _$ReadBookNotifier, _ReadBookChapterLoadMixin, _ReadBookInitMixin {
   // ---- 由 ReadBookNotifier 提供 ----
   // 这三个在前面的 mixin 里也声明过，需标 @override
   @override
@@ -1914,11 +1896,7 @@ mixin _ReadBookProgressMixin on _$ReadBookNotifier,
           durPageIndex: 0,
           clearTextChapters: true,
         );
-        await loadContentAwait(
-          progress.durChapterIndex,
-          upContent: true,
-          resetPageOffset: true,
-        );
+        await loadContentAwait(progress.durChapterIndex, resetPageOffset: true);
         final pageIndex =
             state.curTextChapter?.getPageIndexByCharIndex(
               progress.durChapterPos,
@@ -1975,18 +1953,16 @@ mixin _ReadBookProgressMixin on _$ReadBookNotifier,
     state.curTextChapter?.clearSearchResult();
     state.prevTextChapter?.clearSearchResult();
     state.nextTextChapter?.clearSearchResult();
-    await loadContentAwait(
-      state.durChapterIndex,
-      upContent: true,
-      resetPageOffset: false,
-    );
+    await loadContentAwait(state.durChapterIndex);
   }
 }
 
 /// 生命周期组（closeBook / releaseAndCancel / clearExpiredChapterLoadingJob）
-mixin _ReadBookLifecycleMixin on _$ReadBookNotifier,
-    _ReadBookChangeSourceMixin,
-    _ReadBookPreDownloadMixin {
+mixin _ReadBookLifecycleMixin
+    on
+        _$ReadBookNotifier,
+        _ReadBookChangeSourceMixin,
+        _ReadBookPreDownloadMixin {
   // ---- 由 ReadBookNotifier 提供 ----
   Map<int, Completer<void>> get _chapterLoadingJobs;
 

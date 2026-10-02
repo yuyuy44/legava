@@ -11,7 +11,7 @@ void main() {
   // ==========================================================================
   group('WebServiceConfig._validatePort', () {
     test('valid port 1122 returns 1122', () {
-      final config = WebServiceConfig(httpPort: 1122);
+      final config = WebServiceConfig();
       expect(config.httpPort, 1122);
     });
 

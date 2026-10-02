@@ -49,7 +49,6 @@ class _DictRuleAdapterState extends State<DictRuleAdapter> {
     // slideSelect=true 对齐原项目 activeSlideSelect()：页面打开即处于 SLIDE 选择模式
     return DragSelectReorderableListView(
       itemCount: widget.rules.length,
-      slideSelect: true,
       callback: _DictRuleDragSelectCallback(
         rules: widget.rules,
         onSelectChange: _handleSelectChange,

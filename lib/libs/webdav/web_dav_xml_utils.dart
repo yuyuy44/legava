@@ -1,4 +1,3 @@
-
 /// WebDAV XML解析工具
 ///
 /// 对应原项目: lib/webdav/WebDav.kt parseBody() 和 checkResult() 方法
@@ -61,20 +60,23 @@ class WebDavXmlUtils {
       for (final response in responses) {
         try {
           // 获取href
-          final hrefElement = response.findElements('${nsPrefix}href').firstOrNull;
+          final hrefElement = response
+              .findElements('${nsPrefix}href')
+              .firstOrNull;
           if (hrefElement == null) continue;
 
           // XmlElement.value 对元素恒为 null（只有 text/attribute 节点才有 value），
           // 必须用 innerText 取文本内容，否则 href 恒为空。
           var href = hrefElement.innerText.trim();
-          href = URLDecoder.decode(href, encoding: utf8);
+          href = URLDecoder.decode(href);
 
           // 移除末尾斜杠并提取文件名
-          final hrefWithoutSlash = href.endsWith('/') ? href.substring(0, href.length - 1) : href;
-          final fileName = hrefWithoutSlash.split('/').lastWhere(
-                (s) => s.isNotEmpty,
-                orElse: () => '',
-              );
+          final hrefWithoutSlash = href.endsWith('/')
+              ? href.substring(0, href.length - 1)
+              : href;
+          final fileName = hrefWithoutSlash
+              .split('/')
+              .lastWhere((s) => s.isNotEmpty, orElse: () => '');
 
           // 处理URL名称
           String urlName;
@@ -88,39 +90,45 @@ class WebDavXmlUtils {
           String displayName;
           // 属性嵌套在 propstat/prop 之下，findElements 只搜直接子元素会漏掉，
           // 必须用 findAllElements 递归查找。
-          final displayNameElement =
-              response.findAllElements('${nsPrefix}displayname').firstOrNull;
+          final displayNameElement = response
+              .findAllElements('${nsPrefix}displayname')
+              .firstOrNull;
           final displayNameText = displayNameElement?.innerText.trim() ?? '';
           if (displayNameText.isNotEmpty) {
-            displayName = URLDecoder.decode(displayNameText, encoding: utf8);
+            displayName = URLDecoder.decode(displayNameText);
           } else {
             displayName = fileName;
           }
 
           // 获取contentType
-          final contentTypeElement =
-              response.findAllElements('${nsPrefix}getcontenttype').firstOrNull;
+          final contentTypeElement = response
+              .findAllElements('${nsPrefix}getcontenttype')
+              .firstOrNull;
           final contentType = contentTypeElement?.innerText.trim() ?? '';
 
           // 获取resourceType
           // resourcetype 必须保留 innerXml：判目录依赖 <collection/> 这类子元素标签，
           // 而 innerText 对自闭合元素为空，会导致目录被误判为文件。
-          final resourceTypeElement =
-              response.findAllElements('${nsPrefix}resourcetype').firstOrNull;
+          final resourceTypeElement = response
+              .findAllElements('${nsPrefix}resourcetype')
+              .firstOrNull;
           final resourceType = resourceTypeElement?.innerXml.trim() ?? '';
 
           // 获取size
-          final sizeElement =
-              response.findAllElements('${nsPrefix}getcontentlength').firstOrNull;
+          final sizeElement = response
+              .findAllElements('${nsPrefix}getcontentlength')
+              .firstOrNull;
           final size = sizeElement != null
               ? int.tryParse(sizeElement.innerText.trim()) ?? 0
               : 0;
 
           // 获取lastModify
-          final lastModifyElement =
-              response.findAllElements('${nsPrefix}getlastmodified').firstOrNull;
-          final lastModify =
-              _parseLastModified(lastModifyElement?.innerText.trim());
+          final lastModifyElement = response
+              .findAllElements('${nsPrefix}getlastmodified')
+              .firstOrNull;
+          final lastModify = _parseLastModified(
+            lastModifyElement?.innerText.trim(),
+          );
 
           // 构建完整URL
           var fullUrl = _getAbsoluteUrl(normalizedBaseUrl, href);
@@ -158,12 +166,24 @@ class WebDavXmlUtils {
   }
 
   /// _simpleParseResponse 使用的预编译 RegExp（避免每次调用重复编译）
-  static final RegExp _responsePattern = RegExp(r'<response[^>]*>(.*?)</response>', dotAll: true);
+  static final RegExp _responsePattern = RegExp(
+    r'<response[^>]*>(.*?)</response>',
+    dotAll: true,
+  );
   static final RegExp _hrefPattern = RegExp(r'<href[^>]*>([^<]+)</href>');
-  static final RegExp _displayNamePattern = RegExp(r'<displayname[^>]*>([^<]+)</displayname>');
-  static final RegExp _contentTypePattern = RegExp(r'<getcontenttype[^>]*>([^<]*)</getcontenttype>');
-  static final RegExp _resourceTypePattern = RegExp(r'<resourcetype[^>]*>([^<]*)</resourcetype>', dotAll: true);
-  static final RegExp _contentLengthPattern = RegExp(r'<getcontentlength[^>]*>([^<]+)</getcontentlength>');
+  static final RegExp _displayNamePattern = RegExp(
+    r'<displayname[^>]*>([^<]+)</displayname>',
+  );
+  static final RegExp _contentTypePattern = RegExp(
+    r'<getcontenttype[^>]*>([^<]*)</getcontenttype>',
+  );
+  static final RegExp _resourceTypePattern = RegExp(
+    r'<resourcetype[^>]*>([^<]*)</resourcetype>',
+    dotAll: true,
+  );
+  static final RegExp _contentLengthPattern = RegExp(
+    r'<getcontentlength[^>]*>([^<]+)</getcontentlength>',
+  );
 
   /// 简单解析响应（当标准XML解析失败时使用）
   static List<WebDavFile> _simpleParseResponse(
@@ -185,47 +205,58 @@ class WebDavXmlUtils {
         final hrefMatch = _hrefPattern.firstMatch(responseContent);
         if (hrefMatch == null) continue;
         var href = hrefMatch.group(1)!.trim();
-        href = URLDecoder.decode(href, encoding: utf8);
+        href = URLDecoder.decode(href);
 
         // 提取displayname
-        final displayNameMatch =
-            _displayNamePattern.firstMatch(responseContent);
+        final displayNameMatch = _displayNamePattern.firstMatch(
+          responseContent,
+        );
         String displayName = displayNameMatch?.group(1)?.trim() ?? '';
         if (displayName.isEmpty) {
-          displayName = href.split('/').lastWhere((s) => s.isNotEmpty, orElse: () => '');
+          displayName = href
+              .split('/')
+              .lastWhere((s) => s.isNotEmpty, orElse: () => '');
         }
 
         // 提取contenttype
-        final contentTypeMatch =
-            _contentTypePattern.firstMatch(responseContent);
+        final contentTypeMatch = _contentTypePattern.firstMatch(
+          responseContent,
+        );
         final contentType = contentTypeMatch?.group(1)?.trim() ?? '';
 
         // 提取resourcetype
-        final resourceTypeMatch =
-            _resourceTypePattern.firstMatch(responseContent);
+        final resourceTypeMatch = _resourceTypePattern.firstMatch(
+          responseContent,
+        );
         final resourceType = resourceTypeMatch?.group(1)?.trim() ?? '';
 
         // 提取size
-        final sizeMatch =
-            _contentLengthPattern.firstMatch(responseContent);
-        final size = sizeMatch != null ? int.tryParse(sizeMatch.group(1)!) ?? 0 : 0;
+        final sizeMatch = _contentLengthPattern.firstMatch(responseContent);
+        final size = sizeMatch != null
+            ? int.tryParse(sizeMatch.group(1)!) ?? 0
+            : 0;
 
         // 构建完整URL
         var fullUrl = _getAbsoluteUrl(baseUrl, href);
-        if (WebDavFile.isDirectory(contentType, resourceType) && !fullUrl.endsWith('/')) {
+        if (WebDavFile.isDirectory(contentType, resourceType) &&
+            !fullUrl.endsWith('/')) {
           fullUrl += '/';
         }
 
-        list.add(WebDavFile(
-          urlStr: fullUrl,
-          authorization: authorization,
-          displayName: displayName,
-          urlName: href.split('/').lastWhere((s) => s.isNotEmpty, orElse: () => ''),
-          size: size,
-          contentType: contentType,
-          resourceType: resourceType,
-          lastModify: 0,
-        ));
+        list.add(
+          WebDavFile(
+            urlStr: fullUrl,
+            authorization: authorization,
+            displayName: displayName,
+            urlName: href
+                .split('/')
+                .lastWhere((s) => s.isNotEmpty, orElse: () => ''),
+            size: size,
+            contentType: contentType,
+            resourceType: resourceType,
+            lastModify: 0,
+          ),
+        );
       }
     } catch (e) {
       // 解析失败，返回空列表
@@ -245,9 +276,11 @@ class WebDavXmlUtils {
 
       // 查找异常信息
       // findElements 只搜直接子元素，而错误信息位于根元素内部，需递归查找
-      final exceptionElement = document.findAllElements('exception').firstOrNull ??
+      final exceptionElement =
+          document.findAllElements('exception').firstOrNull ??
           document.findAllElements('s:exception').firstOrNull;
-      final messageElement = document.findAllElements('message').firstOrNull ??
+      final messageElement =
+          document.findAllElements('message').firstOrNull ??
           document.findAllElements('s:message').firstOrNull;
 
       final messageText = messageElement?.innerText.trim() ?? '';
@@ -261,8 +294,10 @@ class WebDavXmlUtils {
       }
     } catch (e) {
       // XML解析失败，尝试简单提取
-      final messageMatch = RegExp(r'<message[^>]*>([^<]+)</message>', caseSensitive: false)
-          .firstMatch(errorXml);
+      final messageMatch = RegExp(
+        r'<message[^>]*>([^<]+)</message>',
+        caseSensitive: false,
+      ).firstMatch(errorXml);
       if (messageMatch != null) {
         return messageMatch.group(1);
       }
@@ -275,7 +310,8 @@ class WebDavXmlUtils {
   static bool isObjectNotFoundError(String errorXml) {
     try {
       final document = XmlDocument.parse(errorXml);
-      final exceptionElement = document.findAllElements('exception').firstOrNull ??
+      final exceptionElement =
+          document.findAllElements('exception').firstOrNull ??
           document.findAllElements('s:exception').firstOrNull;
       return exceptionElement?.innerText.trim() == 'ObjectNotFound';
     } catch (e) {
@@ -361,8 +397,14 @@ class WebDavXmlUtils {
     }
 
     // WebDAV 的 GMT 即 UTC
-    return DateTime.utc(year, month, day, hour, minute, second)
-        .millisecondsSinceEpoch;
+    return DateTime.utc(
+      year,
+      month,
+      day,
+      hour,
+      minute,
+      second,
+    ).millisecondsSinceEpoch;
   }
 
   /// 解析最后修改时间
@@ -384,7 +426,9 @@ class WebDavXmlUtils {
     } catch (e) {
       // 尝试其他格式
       try {
-        final dateTime = DateTime.parse(lastModifiedStr.replaceFirst('GMT', ''));
+        final dateTime = DateTime.parse(
+          lastModifiedStr.replaceFirst('GMT', ''),
+        );
         return dateTime.millisecondsSinceEpoch;
       } catch (_) {
         return 0;

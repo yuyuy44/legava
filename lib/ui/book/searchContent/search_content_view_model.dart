@@ -90,7 +90,6 @@ class SearchContentState {
 ///（全文搜索的命中结果可能很大）。
 @Riverpod()
 class SearchContentNotifier extends _$SearchContentNotifier {
-
   /// family 参数：被搜索的书籍地址
   late final String _bookUrl;
 
@@ -104,7 +103,6 @@ class SearchContentNotifier extends _$SearchContentNotifier {
   bool _cancelSearch = false;
 
   @override
-
   SearchContentState build(String bookUrl) {
     _bookUrl = bookUrl;
     return const SearchContentState();
@@ -113,12 +111,15 @@ class SearchContentNotifier extends _$SearchContentNotifier {
   /// 初始化书籍（对应原项目 initBook Line 26-36 + initCacheFileNames）
   Future<void> initBook() async {
     final bookUrl = _bookUrl;
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
 
     try {
       final book = await _bookDao.getBook(bookUrl);
       if (book == null) {
-        state = state.copyWith(isLoading: false, error: AppI18n.t('book_not_exist'));
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.t('book_not_exist'),
+        );
         return;
       }
 
@@ -277,7 +278,6 @@ class SearchContentNotifier extends _$SearchContentNotifier {
 
     state = state.copyWith(
       isLoading: true,
-      error: null,
       lastQuery: query,
       searchResultCounts: 0,
       searchResults: [],
@@ -294,10 +294,7 @@ class SearchContentNotifier extends _$SearchContentNotifier {
       final cachedChapters = <BookChapter>[];
       for (final chapter in chapters) {
         if (_cancelSearch) {
-          state = state.copyWith(
-            isLoading: false,
-            searchCancelled: true,
-          );
+          state = state.copyWith(isLoading: false, searchCancelled: true);
           return;
         }
         final hasContent = await BookHelp.hasContent(book, chapter);
@@ -306,9 +303,7 @@ class SearchContentNotifier extends _$SearchContentNotifier {
         }
       }
 
-      state = state.copyWith(
-        totalChapters: cachedChapters.length,
-      );
+      state = state.copyWith(totalChapters: cachedChapters.length);
 
       final allResults = <SearchResult>[];
       var resultCount = 0;
@@ -317,10 +312,7 @@ class SearchContentNotifier extends _$SearchContentNotifier {
       for (var i = 0; i < cachedChapters.length; i++) {
         // 检查取消标志
         if (_cancelSearch) {
-          state = state.copyWith(
-            isLoading: false,
-            searchCancelled: true,
-          );
+          state = state.copyWith(isLoading: false, searchCancelled: true);
           return;
         }
 
@@ -337,9 +329,7 @@ class SearchContentNotifier extends _$SearchContentNotifier {
         );
       }
 
-      state = state.copyWith(
-        isLoading: false,
-      );
+      state = state.copyWith(isLoading: false);
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
@@ -357,5 +347,3 @@ class Pair<A, B> {
 
   const Pair(this.first, this.second);
 }
-
-

@@ -241,7 +241,7 @@ void main() {
     });
 
     test('getAlignSelf maps correctly', () {
-      expect(const FlexChildStyle(layoutAlignSelf: 'auto').getAlignSelf(), -1);
+      expect(const FlexChildStyle().getAlignSelf(), -1);
       expect(const FlexChildStyle(layoutAlignSelf: 'flex_start').getAlignSelf(), 0);
       expect(const FlexChildStyle(layoutAlignSelf: 'flex_end').getAlignSelf(), 1);
       expect(const FlexChildStyle(layoutAlignSelf: 'center').getAlignSelf(), 2);
@@ -651,7 +651,7 @@ void main() {
     });
 
     test('toJson fromJson round-trip', () {
-      const ui = RowUi(name: 'field', type: 'text', action: 'submit');
+      const ui = RowUi(name: 'field', action: 'submit');
       final json = ui.toJson();
       final restored = RowUi.fromJson(json);
       expect(restored.name, ui.name);

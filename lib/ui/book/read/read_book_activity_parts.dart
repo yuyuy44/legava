@@ -223,9 +223,7 @@ Widget _buildSyncBookProgressDialog({
   return AlertDialog(
     title: Text('sync_book_progress_t'.getString(dialogContext)),
     content: Text(
-      AppI18n.tFormat('cloud_progress_ahead', [
-        progress.durChapterIndex + 1,
-      ]),
+      AppI18n.tFormat('cloud_progress_ahead', [progress.durChapterIndex + 1]),
     ),
     actions: [
       TextButton(
@@ -566,7 +564,12 @@ Widget _buildPhotoDialog({
           // 三种来源共用加载态与失败态：
           // 此前均无 errorBuilder，坏链图片会永远停在空白，
           // 用户无法区分「还在加载」和「加载失败」。
-          child: _buildPreviewImage(dialogContext, src, cacheWidth, cacheHeight),
+          child: _buildPreviewImage(
+            dialogContext,
+            src,
+            cacheWidth,
+            cacheHeight,
+          ),
         ),
         TextButton(
           onPressed: () => Navigator.pop(dialogContext),
@@ -780,11 +783,19 @@ bool _handleKeyEventImpl({
   if (state.menuLayoutIsVisible) return false;
 
   if (_isPrevKeyImpl(state: state, key: event.logicalKey)) {
-    _handleKeyPageImpl(state: state, direction: PageDirection.prev, longPress: isLongPress);
+    _handleKeyPageImpl(
+      state: state,
+      direction: PageDirection.prev,
+      longPress: isLongPress,
+    );
     return true;
   }
   if (_isNextKeyImpl(state: state, key: event.logicalKey)) {
-    _handleKeyPageImpl(state: state, direction: PageDirection.next, longPress: isLongPress);
+    _handleKeyPageImpl(
+      state: state,
+      direction: PageDirection.next,
+      longPress: isLongPress,
+    );
     return true;
   }
 
@@ -809,13 +820,21 @@ bool _handleKeyEventImpl({
 
   if (event.logicalKey == LogicalKeyboardKey.pageUp ||
       event.logicalKey == LogicalKeyboardKey.arrowLeft) {
-    _handleKeyPageImpl(state: state, direction: PageDirection.prev, longPress: isLongPress);
+    _handleKeyPageImpl(
+      state: state,
+      direction: PageDirection.prev,
+      longPress: isLongPress,
+    );
     return true;
   }
   if (event.logicalKey == LogicalKeyboardKey.pageDown ||
       event.logicalKey == LogicalKeyboardKey.arrowRight ||
       event.logicalKey == LogicalKeyboardKey.space) {
-    _handleKeyPageImpl(state: state, direction: PageDirection.next, longPress: isLongPress);
+    _handleKeyPageImpl(
+      state: state,
+      direction: PageDirection.next,
+      longPress: isLongPress,
+    );
     return true;
   }
 
@@ -831,9 +850,17 @@ void _onPointerSignalImpl({
   if (state.menuLayoutIsVisible || !AppConfig.instance.mouseWheelPage) return;
 
   if (event.scrollDelta.dy > 0) {
-    _keyPageDebounceImpl(state: state, direction: PageDirection.next, mouseWheel: true);
+    _keyPageDebounceImpl(
+      state: state,
+      direction: PageDirection.next,
+      mouseWheel: true,
+    );
   } else if (event.scrollDelta.dy < 0) {
-    _keyPageDebounceImpl(state: state, direction: PageDirection.prev, mouseWheel: true);
+    _keyPageDebounceImpl(
+      state: state,
+      direction: PageDirection.prev,
+      mouseWheel: true,
+    );
   }
 }
 
@@ -862,7 +889,11 @@ void _handleKeyPageImpl({
   if (AppConfig.instance.keyPageOnLongPress) {
     _keyPageImpl(state: state, direction: direction);
   } else {
-    _keyPageDebounceImpl(state: state, direction: direction, longPress: longPress);
+    _keyPageDebounceImpl(
+      state: state,
+      direction: direction,
+      longPress: longPress,
+    );
   }
 }
 
@@ -950,8 +981,9 @@ Future<void> _openSearchActivityImpl({
   if (book == null) return;
 
   // provider 已改为 family，需按书籍地址取对应实例
-  final searchNotifier =
-      state.ref.read(searchContentProvider(book.bookUrl).notifier);
+  final searchNotifier = state.ref.read(
+    searchContentProvider(book.bookUrl).notifier,
+  );
   await searchNotifier.initBook();
 
   if (!state.mounted) return;
@@ -970,14 +1002,16 @@ Future<void> _openSearchActivityImpl({
 Future<void> _enterSearchModeImpl({
   required _ReadBookActivityState state,
   required SearchResult first,
+
   /// [State.setState] 是受保护成员，不能在类外调用，
   /// 故由母文件把引用传进来（在 State 类内取 tear-off 是合法的）。
   required void Function(void Function()) apply,
 }) async {
   // provider 已改为 family，需按书籍地址取对应实例
   final bookUrl = state._readState.book?.bookUrl ?? '';
-  final searchNotifier =
-      state.ref.read(searchContentProvider(bookUrl).notifier);
+  final searchNotifier = state.ref.read(
+    searchContentProvider(bookUrl).notifier,
+  );
   final searchState = state.ref.read(searchContentProvider(bookUrl));
 
   var list = searchState.searchResults;
@@ -1017,7 +1051,9 @@ void _navigateSearchImpl({
   final newIndex = state._searchResultIndex + delta;
   if (newIndex < 0 || newIndex >= state._searchResults.length) return;
   apply(() => state._searchResultIndex = newIndex);
-  unawaited(_skipToSearchImpl(state: state, result: state._searchResults[newIndex]));
+  unawaited(
+    _skipToSearchImpl(state: state, result: state._searchResults[newIndex]),
+  );
 }
 
 /// 跳到指定搜索结果（可能跨章，跨章时先打开章节）
@@ -1070,18 +1106,13 @@ void _jumpToPositionImpl({
       try {
         // 对应原项目 binding.readView.curPage.selectStartMoveIndex(0, lineIndex, charIndex)
         state.readViewState?.curPage?.selectStartMoveIndex(
-          TextPos(
-            relativePagePos: 0,
-            lineIndex: lineIndex,
-            columnIndex: charIndex,
-          ),
+          TextPos(lineIndex: lineIndex, columnIndex: charIndex),
         );
         // 对应原项目 selectEndMoveIndex 逻辑
         if (addLine == 0) {
           // 同一行内选中
           state.readViewState?.curPage?.selectEndMoveIndex(
             TextPos(
-              relativePagePos: 0,
               lineIndex: lineIndex,
               columnIndex: charIndex + state._searchContentQuery.length - 1,
             ),
@@ -1089,20 +1120,12 @@ void _jumpToPositionImpl({
         } else if (addLine == 1) {
           // 跨下一行选中
           state.readViewState?.curPage?.selectEndMoveIndex(
-            TextPos(
-              relativePagePos: 0,
-              lineIndex: lineIndex + 1,
-              columnIndex: charIndex2,
-            ),
+            TextPos(lineIndex: lineIndex + 1, columnIndex: charIndex2),
           );
         } else if (addLine == -1) {
           // 跨页选中
           state.readViewState?.curPage?.selectEndMoveIndex(
-            TextPos(
-              relativePagePos: 1,
-              lineIndex: 0,
-              columnIndex: charIndex2,
-            ),
+            TextPos(relativePagePos: 1, lineIndex: 0, columnIndex: charIndex2),
           );
         }
       } catch (_) {
@@ -1372,9 +1395,7 @@ void _startSimulatedReadingImpl({
       }
       // 自动翻到下一页（对应原项目 ReadBook.moveToNextPage）
       try {
-        state.readViewState?.keyTurnPage(
-          PageDirection.next,
-        );
+        state.readViewState?.keyTurnPage(PageDirection.next);
       } catch (_) {}
     },
   );
@@ -1463,8 +1484,9 @@ void _showActionMenuImpl({
 /// 书签（对应原项目 addBookmark）
 void _addBookmarkImpl({required _ReadBookActivityState state}) {
   final book = state._readState.book;
-  final page =
-      state._readState.curTextChapter?.getPage(state._readState.durPageIndex);
+  final page = state._readState.curTextChapter?.getPage(
+    state._readState.durPageIndex,
+  );
   if (book == null || page == null) return;
 
   final bookmark = book.createBookMark();
@@ -1680,9 +1702,9 @@ Future<void> _chapterPayImpl({required _ReadBookActivityState state}) async {
 
     final payAction = bookSource.ruleContent?.payAction;
     if (payAction == null || payAction.isEmpty) {
-      ScaffoldMessenger.of(state.context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('source_no_pay_rule'))),
-      );
+      ScaffoldMessenger.of(
+        state.context,
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('source_no_pay_rule'))));
       return;
     }
 
@@ -1811,7 +1833,7 @@ void _showPageAnimConfigImpl({
       context: state.context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      constraints: const BoxConstraints(maxWidth: double.infinity),
+      constraints: const BoxConstraints(),
       builder: (_) => const ReadStyleDialog(),
     ),
   );
@@ -2013,10 +2035,7 @@ void _showAppLogDialogImpl({
 }) {
   apply(() => state._showMenu = false);
   unawaited(
-    showDialog(
-      context: state.context,
-      builder: (_) => const AppLogDialog(),
-    ),
+    showDialog(context: state.context, builder: (_) => const AppLogDialog()),
   );
 }
 
@@ -2072,177 +2091,179 @@ void _registerEventListenersImpl({
   required _ReadBookActivityState state,
   required void Function(void Function()) apply,
 }) {
-    // 监听 UP_CONFIG 事件 - 对应原项目 ReadBookActivity.observeLiveBus Line 1640-1656
-    state._cancelUpConfigListener = observeEvent(EventBus.upConfig, (data) {
-      if (data is List) {
-        // 同步 textScaleFactor（对应原项目 spToPx() 中的 fontScale 补偿）
-        // 确保事件触发 upStyle() 时使用最新的系统字体缩放设置
-        ChapterProvider.textScaleFactor = MediaQuery.textScalerOf(
-          state.context,
-        ).scale(1.0);
-        var needsRebuild = false;
-        for (final value in data) {
-          switch (value) {
-            case 0: // state.upSystemUiVisibility
-              state.upSystemUiVisibility();
-              break;
-            case 1: // upBg
-              unawaited(ReadBookConfig.upBg());
-              needsRebuild = true;
-              break;
-            case 2: // upStyle
-              ChapterProvider.upStyle();
-              needsRebuild = true;
-              break;
-            case 5: // loadContent
-              if (state._readState.isInitFinish) {
-                unawaited(state._readNotifier.loadContentAwait(
+  // 监听 UP_CONFIG 事件 - 对应原项目 ReadBookActivity.observeLiveBus Line 1640-1656
+  state._cancelUpConfigListener = observeEvent(EventBus.upConfig, (data) {
+    if (data is List) {
+      // 同步 textScaleFactor（对应原项目 spToPx() 中的 fontScale 补偿）
+      // 确保事件触发 upStyle() 时使用最新的系统字体缩放设置
+      ChapterProvider.textScaleFactor = MediaQuery.textScalerOf(
+        state.context,
+      ).scale(1.0);
+      var needsRebuild = false;
+      for (final value in data) {
+        switch (value) {
+          case 0: // state.upSystemUiVisibility
+            state.upSystemUiVisibility();
+            break;
+          case 1: // upBg
+            unawaited(ReadBookConfig.upBg());
+            needsRebuild = true;
+            break;
+          case 2: // upStyle
+            ChapterProvider.upStyle();
+            needsRebuild = true;
+            break;
+          case 5: // loadContent
+            if (state._readState.isInitFinish) {
+              unawaited(
+                state._readNotifier.loadContentAwait(
                   state._readState.durChapterIndex,
                   upContent: true,
                   resetPageOffset: false,
                   forceReload: true,
-                ));
-              }
-              break;
-            case 6: // upContent
-              // 对齐原项目: readView.upContent(resetPageOffset = false)
-              // 刷新当前页面显示（非重新加载内容），确保样式变更后立即重绘
-              state.readViewState?.upContent(
-                resetPageOffset: false,
+                ),
               );
-              break;
-            case 7: // textSelectAble
-              needsRebuild = true;
-              break;
-            case 8: // upTextLetterSpacing/lineSpacingExtra/paragraphSpacing
-              ChapterProvider.upStyle();
-              break;
-            case 9: // upTextBold - 对应原项目 readView.invalidateTextPage()
-              // invalidateTextPage 在 optimizeRender=true 时失效 CanvasRecorder 缓存
-              // 在 optimizeRender=false 时为 no-op（与原项目一致）
-              state.readViewState?.invalidateTextPage();
-              needsRebuild = true;
-              break;
-            case 10: // upPadding/upLayout
-              ChapterProvider.upLayout();
-              // 布局变化可能影响 doublePage，需要重新加载内容
-              if (state._readState.isInitFinish) {
-                unawaited(state._readNotifier.loadContentAwait(
+            }
+            break;
+          case 6: // upContent
+            // 对齐原项目: readView.upContent(resetPageOffset = false)
+            // 刷新当前页面显示（非重新加载内容），确保样式变更后立即重绘
+            state.readViewState?.upContent(resetPageOffset: false);
+            break;
+          case 7: // textSelectAble
+            needsRebuild = true;
+            break;
+          case 8: // upTextLetterSpacing/lineSpacingExtra/paragraphSpacing
+            ChapterProvider.upStyle();
+            break;
+          case 9: // upTextBold - 对应原项目 readView.invalidateTextPage()
+            // invalidateTextPage 在 optimizeRender=true 时失效 CanvasRecorder 缓存
+            // 在 optimizeRender=false 时为 no-op（与原项目一致）
+            state.readViewState?.invalidateTextPage();
+            needsRebuild = true;
+            break;
+          case 10: // upPadding/upLayout
+            ChapterProvider.upLayout();
+            // 布局变化可能影响 doublePage，需要重新加载内容
+            if (state._readState.isInitFinish) {
+              unawaited(
+                state._readNotifier.loadContentAwait(
                   state._readState.durChapterIndex,
                   upContent: true,
                   resetPageOffset: false,
                   forceReload: true,
-                ));
-              }
-              break;
-            case 11: // upUnderline
-              needsRebuild = true;
-              break;
-            case 12: // upPageAnim - 翻页动画变更
-              state.readViewState?.upPageAnim();
-              needsRebuild = true;
-              break;
-          }
-        }
-        // 合并多次 setState 为一次，避免循环内重复重建（对齐原项目 observeLiveBus 单事件刷新）
-        if (needsRebuild) {
-          apply(() {});
-        }
-        // 屏幕方向（screenOrientation）与屏幕常亮（keep_light）原本只在阅读页
-        // initState 时应用一次：改完设置后不发任何事件，必须退出重进才生效
-        // （keep_light 虽已监听 EventBus.keepLight，但全仓无人发送该事件）。
-        // 两者都只是"读取当前设置重新应用"，属幂等操作，故每次配置刷新时重算，
-        // 代价仅是一次 SystemChrome 调用与计时器重启，使设置即时生效。
-        state.setOrientation();
-        state._upScreenTimeOut();
-      }
-    });
-    // 监听朗读状态事件 - 对应原项目 ReadBookActivity.observeLiveBus ALOUD_STATE Line 1657-1667
-    state._cancelAloudStateListener = observeEvent(EventBus.aloudState, (data) {
-      if (data is int) {
-        // 朗读停止或暂停时，移除朗读高亮
-        // 对齐原项目 Status.kt: STOP = 0, PLAY = 1, PAUSE = 3
-        if (data == 0 || data == 3) {
-          // Status.STOP=0, Status.PAUSE=3
-          //
-          // 对应原项目 BaseReadAloudService 在暂停/停止时调用
-          // ReadBook.uploadProgress()（Line 202 / 306）：朗读位置必须在此刻
-          // 落库。此前只在 TTS 进度事件里保存，暂停/退出那一刻的最新位置
-          // 会丢失，表现为「朗读进度没了」。
-          unawaited(state._readNotifier.saveProgress());
-
-          final curTextChapter = state._readState.curTextChapter;
-          if (curTextChapter != null) {
-            final page = curTextChapter.getPageByReadPos(
-              state._readState.durChapterPos,
-            );
-            if (page != null) {
-              page.removePageAloudSpan();
-              // 与施加高亮同理：必须同时失效 CanvasRecorder 缓存并递增
-              // 高亮版本号，否则 removePageAloudSpan 的改动不会显示出来
-              // （表现为退出朗读后高亮仍在）。
-              state._repaintAloudHighlight(page);
+                ),
+              );
             }
+            break;
+          case 11: // upUnderline
+            needsRebuild = true;
+            break;
+          case 12: // upPageAnim - 翻页动画变更
+            state.readViewState?.upPageAnim();
+            needsRebuild = true;
+            break;
+        }
+      }
+      // 合并多次 setState 为一次，避免循环内重复重建（对齐原项目 observeLiveBus 单事件刷新）
+      if (needsRebuild) {
+        apply(() {});
+      }
+      // 屏幕方向（screenOrientation）与屏幕常亮（keep_light）原本只在阅读页
+      // initState 时应用一次：改完设置后不发任何事件，必须退出重进才生效
+      // （keep_light 虽已监听 EventBus.keepLight，但全仓无人发送该事件）。
+      // 两者都只是"读取当前设置重新应用"，属幂等操作，故每次配置刷新时重算，
+      // 代价仅是一次 SystemChrome 调用与计时器重启，使设置即时生效。
+      state.setOrientation();
+      state._upScreenTimeOut();
+    }
+  });
+  // 监听朗读状态事件 - 对应原项目 ReadBookActivity.observeLiveBus ALOUD_STATE Line 1657-1667
+  state._cancelAloudStateListener = observeEvent(EventBus.aloudState, (data) {
+    if (data is int) {
+      // 朗读停止或暂停时，移除朗读高亮
+      // 对齐原项目 Status.kt: STOP = 0, PLAY = 1, PAUSE = 3
+      if (data == 0 || data == 3) {
+        // Status.STOP=0, Status.PAUSE=3
+        //
+        // 对应原项目 BaseReadAloudService 在暂停/停止时调用
+        // ReadBook.uploadProgress()（Line 202 / 306）：朗读位置必须在此刻
+        // 落库。此前只在 TTS 进度事件里保存，暂停/退出那一刻的最新位置
+        // 会丢失，表现为「朗读进度没了」。
+        unawaited(state._readNotifier.saveProgress());
+
+        final curTextChapter = state._readState.curTextChapter;
+        if (curTextChapter != null) {
+          final page = curTextChapter.getPageByReadPos(
+            state._readState.durChapterPos,
+          );
+          if (page != null) {
+            page.removePageAloudSpan();
+            // 与施加高亮同理：必须同时失效 CanvasRecorder 缓存并递增
+            // 高亮版本号，否则 removePageAloudSpan 的改动不会显示出来
+            // （表现为退出朗读后高亮仍在）。
+            state._repaintAloudHighlight(page);
           }
         }
       }
-    });
-    // 监听 TTS 进度事件 - 对应原项目 ReadBookActivity.observeLiveBusSticky TTS_PROGRESS Line 1668-1681
-    state._cancelTtsProgressListener = observeEvent(EventBus.ttsProgress, (data) {
-      if (data is int) {
-        state._handleTtsProgress(data);
-      }
-    });
-    // 监听屏幕常亮设置变更 - 对应原项目 ReadBookActivity.observeLiveBus PreferKey.keepLight Line 1682-1684
-    state._cancelKeepLightListener = observeEvent(EventBus.keepLight, (data) {
-      state._upScreenTimeOut();
-    });
-    // 监听菜单栏更新事件 - 对应原项目 ReadBookActivity.observeLiveBus UPDATE_READ_ACTION_BAR Line 1694-1696
-    state._cancelUpdateReadActionBarListener = observeEvent(
-      EventBus.updateReadActionBar,
-      (data) {
-        if (state.mounted) apply(() {});
-      },
-    );
-    // 监听进度条更新事件 - 对应原项目 ReadBookActivity.observeLiveBus UP_SEEK_BAR Line 1697-1699
-    state._cancelUpSeekBarListener = observeEvent(EventBus.upSeekBar, (data) {
+    }
+  });
+  // 监听 TTS 进度事件 - 对应原项目 ReadBookActivity.observeLiveBusSticky TTS_PROGRESS Line 1668-1681
+  state._cancelTtsProgressListener = observeEvent(EventBus.ttsProgress, (data) {
+    if (data is int) {
+      state._handleTtsProgress(data);
+    }
+  });
+  // 监听屏幕常亮设置变更 - 对应原项目 ReadBookActivity.observeLiveBus PreferKey.keepLight Line 1682-1684
+  state._cancelKeepLightListener = observeEvent(EventBus.keepLight, (data) {
+    state._upScreenTimeOut();
+  });
+  // 监听菜单栏更新事件 - 对应原项目 ReadBookActivity.observeLiveBus UPDATE_READ_ACTION_BAR Line 1694-1696
+  state._cancelUpdateReadActionBarListener = observeEvent(
+    EventBus.updateReadActionBar,
+    (data) {
       if (state.mounted) apply(() {});
-    });
-    // 监听目录更新事件 - 对应原项目 ReadBook.onChapterListUpdated(book)
-    // 当目录页更新目录规则后，通知阅读页刷新章节列表
-    state._cancelUpBookTocListener = observeEvent(EventBus.upBookShelf, (data) {
-      if (!state.mounted) return;
-      // 对应原项目 ReadBook.onChapterListUpdated(book)
-      // 重新加载当前书籍的章节列表
-      final bookUrl = data is String ? data : null;
-      final currentBook = state._readState.book;
-      if (currentBook != null &&
-          (bookUrl == null || bookUrl == currentBook.bookUrl)) {
-        unawaited(state._readNotifier.loadChapterList(currentBook.bookUrl));
-      }
-    });
-    // 监听时间变化事件 - 对应原项目 observeEvent<String>(EventBus.TIME_CHANGED) { readView.upTime() }
-    // 注意: 不调用 Activity setState，readView.upTime() 内部已通过自身 setState 重建阅读视图，
-    // 对齐原项目仅刷新 readView 的精细度，避免整页重建（原项目 ReadBookActivity 无 recreate 调用）。
-    state._cancelTimeChangedListener = observeEvent(EventBus.timeChanged, (data) {
-      if (!state.mounted) return;
+    },
+  );
+  // 监听进度条更新事件 - 对应原项目 ReadBookActivity.observeLiveBus UP_SEEK_BAR Line 1697-1699
+  state._cancelUpSeekBarListener = observeEvent(EventBus.upSeekBar, (data) {
+    if (state.mounted) apply(() {});
+  });
+  // 监听目录更新事件 - 对应原项目 ReadBook.onChapterListUpdated(book)
+  // 当目录页更新目录规则后，通知阅读页刷新章节列表
+  state._cancelUpBookTocListener = observeEvent(EventBus.upBookShelf, (data) {
+    if (!state.mounted) return;
+    // 对应原项目 ReadBook.onChapterListUpdated(book)
+    // 重新加载当前书籍的章节列表
+    final bookUrl = data is String ? data : null;
+    final currentBook = state._readState.book;
+    if (currentBook != null &&
+        (bookUrl == null || bookUrl == currentBook.bookUrl)) {
+      unawaited(state._readNotifier.loadChapterList(currentBook.bookUrl));
+    }
+  });
+  // 监听时间变化事件 - 对应原项目 observeEvent<String>(EventBus.TIME_CHANGED) { readView.upTime() }
+  // 注意: 不调用 Activity setState，readView.upTime() 内部已通过自身 setState 重建阅读视图，
+  // 对齐原项目仅刷新 readView 的精细度，避免整页重建（原项目 ReadBookActivity 无 recreate 调用）。
+  state._cancelTimeChangedListener = observeEvent(EventBus.timeChanged, (data) {
+    if (!state.mounted) return;
+    try {
+      state.readViewState?.upTime();
+    } catch (_) {}
+  });
+  // 监听电量变化事件 - 对应原项目 observeEvent<Int>(EventBus.BATTERY_CHANGED) { readView.upBattery(it) }
+  // 注意: 不调用 Activity setState，readView.upBattery() 内部已通过自身 setState 重建阅读视图，
+  // 对齐原项目仅刷新 readView 的精细度，避免整页重建。
+  state._cancelBatteryChangedListener = observeEvent(EventBus.batteryChanged, (
+    data,
+  ) {
+    if (!state.mounted) return;
+    if (data is int) {
       try {
-        state.readViewState?.upTime();
+        state.readViewState?.upBattery(data);
       } catch (_) {}
-    });
-    // 监听电量变化事件 - 对应原项目 observeEvent<Int>(EventBus.BATTERY_CHANGED) { readView.upBattery(it) }
-    // 注意: 不调用 Activity setState，readView.upBattery() 内部已通过自身 setState 重建阅读视图，
-    // 对齐原项目仅刷新 readView 的精细度，避免整页重建。
-    state._cancelBatteryChangedListener = observeEvent(EventBus.batteryChanged, (
-      data,
-    ) {
-      if (!state.mounted) return;
-      if (data is int) {
-        try {
-          state.readViewState?.upBattery(data);
-        } catch (_) {}
-      }
-    });
+    }
+  });
 }
 
 // ===================== 阅读页菜单构建 =====================
@@ -2255,132 +2276,134 @@ Widget? _buildReadMenuImpl({
   required BuildContext context,
   required void Function(void Function()) apply,
 }) {
-    if (!state._showMenu) return null;
+  if (!state._showMenu) return null;
 
-    // 菜单只在展开时挂载，这里显式订阅它真正渲染出来的字段，
-    // 而不是订阅整个 ReadBookState（后者会让阅读页整页重建）。
-    final menu = state.ref.watch(
-      readBookProvider.select(
-        (s) => (
-          book: s.book,
-          chapter: s.currentChapter,
-          bookSource: s.bookSource,
-          pageSize: s.curTextChapter?.pageSize ?? 1,
-          pageIndex: s.durPageIndex,
-          chapterSize: s.chapterList.length,
-          chapterIndex: s.durChapterIndex,
-          sameTitleRemoved: s.curTextChapter?.sameTitleRemoved ?? false,
-        ),
+  // 菜单只在展开时挂载，这里显式订阅它真正渲染出来的字段，
+  // 而不是订阅整个 ReadBookState（后者会让阅读页整页重建）。
+  final menu = state.ref.watch(
+    readBookProvider.select(
+      (s) => (
+        book: s.book,
+        chapter: s.currentChapter,
+        bookSource: s.bookSource,
+        pageSize: s.curTextChapter?.pageSize ?? 1,
+        pageIndex: s.durPageIndex,
+        chapterSize: s.chapterList.length,
+        chapterIndex: s.durChapterIndex,
+        sameTitleRemoved: s.curTextChapter?.sameTitleRemoved ?? false,
       ),
-    );
+    ),
+  );
 
-    final book = menu.book;
-    final chapter = menu.chapter;
+  final book = menu.book;
+  final chapter = menu.chapter;
 
-    return ReadMenu(
-      bookName: book?.name,
-      chapterName: chapter?.title ?? book?.durChapterTitle,
-      chapterUrl: chapter?.url,
-      isLocalBook: book?.isLocal ?? false,
-      sourceName: menu.bookSource?.bookSourceName,
-      onClose: () {
-        Navigator.pop(context);
-      },
-      onDismiss: () {
-        apply(() {
-          state._showMenu = false;
-          state.bottomDialog = 0;
-        });
-        state.upSystemUiVisibility(toolBarHide: true);
-        state._focusNode.requestFocus();
-      },
-      onPreviousChapter: () {
-        unawaited(state._readNotifier.moveToPrevChapter(false, toLast: false));
-        apply(() => state._showMenu = false);
-      },
-      onNextChapter: () {
-        unawaited(state._readNotifier.moveToNextChapter(false));
-        apply(() => state._showMenu = false);
-      },
-      // 按页模式跳转（对应原项目 ReadBook.skipToPage）
-      onSkipToPage: (pageIndex) {
-        state._readNotifier.skipToPage(pageIndex);
-      },
-      // 按章节模式跳转（对应原项目 callBack.skipToChapter）
-      onSkipToChapter: (chapterIndex) {
-        state._readNotifier.saveCurrentBookProgress();
-        unawaited(state._readNotifier.loadContentAwait(chapterIndex, upContent: true));
-      },
-      // 当前章节页数和页码（对应原项目 curTextChapter.pageSize / durPageIndex）
-      pageSize: menu.pageSize,
-      currentPageIndex: menu.pageIndex,
-      // 模拟章节总数（对应原项目 ReadBook.simulatedChapterSize）
-      simulatedChapterSize: menu.chapterSize,
-      // 当前章节索引（对应原项目 ReadBook.durChapterIndex）
-      currentChapterIndex: menu.chapterIndex,
-      onCatalog: state._openChapterList,
-      onReadAloud: state._showReadAloudDialog,
-      onReadAloudLongPress: state._showReadAloudDialog,
-      onSearchContent: () => state.openSearchActivity(null),
-      onAutoPage: state._autoPage,
-      isAutoPaging: state._isAutoPage,
-      onNightMode: state._toggleNightMode,
-      onReplaceRule: state._openReplaceRule,
-      onReplaceRuleToggle: state.changeReplaceRuleState,
-      isReplaceRuleEnabled: state._readState.book?.getUseReplaceRule() ?? true,
-      onChapterNameTap: state._openChapterUrl,
-      onBookInfo: state._openBookInfo,
-      onInterfaceSettings: state._showReadStyleDialog,
-      onMoreSettings: state._showMoreConfigDialog,
-      onSourceLogin: state._openSourceLogin,
-      onSourceEdit: state._openSourceEdit,
-      onSourceDisable: state._disableSource,
-      hasVipChapter: state._hasVipChapter(),
-      hasLoginUrl:
-          menu.bookSource?.loginUrl != null &&
-          menu.bookSource!.loginUrl!.isNotEmpty,
-      onChapterPay: state._chapterPay,
-      // 换源回调 - 对应原项目 ReadBookActivity.onCompatOptionsItemSelected menu_change_source
-      onChangeSource: state._openChangeBookSourceDialog,
-      // 章节换源回调 - 对应原项目 ReadBookActivity.onCompatOptionsItemSelected menu_chapter_change_source
-      onChangeChapterSource: state._openChangeChapterSourceDialog,
-      // OptionsMenu 回调 - 对应原项目 book_read.xml 菜单项
-      onRefreshCurrent: state._refreshCurrentChapter,
-      onRefreshAfter: state._refreshAfterChapters,
-      onRefreshAll: state._refreshAllChapters,
-      onAddBookmark: state.addBookmark,
-      onEditContent: state._showContentEditDialog,
-      onPageAnim: state._showPageAnimConfig,
-      onToggleReplaceRule: state.changeReplaceRuleState,
-      onReSegment: state._toggleReSegment,
-      onUpdateToc: state._updateToc,
-      onEffectiveReplaces: state._showEffectiveReplacesDialog,
-      onOpenInBrowser: state._openChapterUrl,
-      onChineseConvert: state._chineseConvert,
-      onCopyUrl: state._copyChapterUrl,
-      // 新增菜单项回调 - 对应原项目 book_read.xml 缺失的菜单项
-      onDownload: state._downloadChapters,
-      onSimulatedReading: state._simulatedReading,
-      onSetCharset: state._setCharset,
-      onReverseContent: state._reverseContent,
-      onDelRubyTag: state._delRubyTag,
-      onDelHTag: state._delHTag,
-      onGetProgress: state._getProgress,
-      onCoverProgress: state._coverProgress,
-      onSameTitleRemoved: state._sameTitleRemoved,
-      onImageStyle: state._imageStyle,
-      // 新增菜单项回调 - 对应原项目 book_read.xml 缺失的菜单项
-      onTocRegex: state._openTocRegexDialog,
-      onLog: state._showAppLogDialog,
-      onHelp: state._showReadMenuHelp,
-      // 菜单项可见性和勾选状态 - 对应原项目 upMenu()
-      isLocalTxt: book?.isLocalTxt ?? false,
-      isEpub: book?.isEpub ?? false,
-      isReplaceRuleChecked: book?.getUseReplaceRule() ?? true,
-      isReSegmentChecked: book?.getReSegment() ?? false,
-      isDelRubyTagChecked: book?.getDelTag(Book.rubyTag) ?? false,
-      isDelHTagChecked: book?.getDelTag(Book.hTag) ?? false,
-      isSameTitleRemovedChecked: menu.sameTitleRemoved,
-      canSyncProgress: state.widget.inBookshelf && state._canSyncProgress,
-    );
-  }
+  return ReadMenu(
+    bookName: book?.name,
+    chapterName: chapter?.title ?? book?.durChapterTitle,
+    chapterUrl: chapter?.url,
+    isLocalBook: book?.isLocal ?? false,
+    sourceName: menu.bookSource?.bookSourceName,
+    onClose: () {
+      Navigator.pop(context);
+    },
+    onDismiss: () {
+      apply(() {
+        state._showMenu = false;
+        state.bottomDialog = 0;
+      });
+      state.upSystemUiVisibility();
+      state._focusNode.requestFocus();
+    },
+    onPreviousChapter: () {
+      unawaited(state._readNotifier.moveToPrevChapter(false, toLast: false));
+      apply(() => state._showMenu = false);
+    },
+    onNextChapter: () {
+      unawaited(state._readNotifier.moveToNextChapter(false));
+      apply(() => state._showMenu = false);
+    },
+    // 按页模式跳转（对应原项目 ReadBook.skipToPage）
+    onSkipToPage: (pageIndex) {
+      state._readNotifier.skipToPage(pageIndex);
+    },
+    // 按章节模式跳转（对应原项目 callBack.skipToChapter）
+    onSkipToChapter: (chapterIndex) {
+      state._readNotifier.saveCurrentBookProgress();
+      unawaited(
+        state._readNotifier.loadContentAwait(chapterIndex, upContent: true),
+      );
+    },
+    // 当前章节页数和页码（对应原项目 curTextChapter.pageSize / durPageIndex）
+    pageSize: menu.pageSize,
+    currentPageIndex: menu.pageIndex,
+    // 模拟章节总数（对应原项目 ReadBook.simulatedChapterSize）
+    simulatedChapterSize: menu.chapterSize,
+    // 当前章节索引（对应原项目 ReadBook.durChapterIndex）
+    currentChapterIndex: menu.chapterIndex,
+    onCatalog: state._openChapterList,
+    onReadAloud: state._showReadAloudDialog,
+    onReadAloudLongPress: state._showReadAloudDialog,
+    onSearchContent: () => state.openSearchActivity(null),
+    onAutoPage: state._autoPage,
+    isAutoPaging: state._isAutoPage,
+    onNightMode: state._toggleNightMode,
+    onReplaceRule: state._openReplaceRule,
+    onReplaceRuleToggle: state.changeReplaceRuleState,
+    isReplaceRuleEnabled: state._readState.book?.getUseReplaceRule() ?? true,
+    onChapterNameTap: state._openChapterUrl,
+    onBookInfo: state._openBookInfo,
+    onInterfaceSettings: state._showReadStyleDialog,
+    onMoreSettings: state._showMoreConfigDialog,
+    onSourceLogin: state._openSourceLogin,
+    onSourceEdit: state._openSourceEdit,
+    onSourceDisable: state._disableSource,
+    hasVipChapter: state._hasVipChapter(),
+    hasLoginUrl:
+        menu.bookSource?.loginUrl != null &&
+        menu.bookSource!.loginUrl!.isNotEmpty,
+    onChapterPay: state._chapterPay,
+    // 换源回调 - 对应原项目 ReadBookActivity.onCompatOptionsItemSelected menu_change_source
+    onChangeSource: state._openChangeBookSourceDialog,
+    // 章节换源回调 - 对应原项目 ReadBookActivity.onCompatOptionsItemSelected menu_chapter_change_source
+    onChangeChapterSource: state._openChangeChapterSourceDialog,
+    // OptionsMenu 回调 - 对应原项目 book_read.xml 菜单项
+    onRefreshCurrent: state._refreshCurrentChapter,
+    onRefreshAfter: state._refreshAfterChapters,
+    onRefreshAll: state._refreshAllChapters,
+    onAddBookmark: state.addBookmark,
+    onEditContent: state._showContentEditDialog,
+    onPageAnim: state._showPageAnimConfig,
+    onToggleReplaceRule: state.changeReplaceRuleState,
+    onReSegment: state._toggleReSegment,
+    onUpdateToc: state._updateToc,
+    onEffectiveReplaces: state._showEffectiveReplacesDialog,
+    onOpenInBrowser: state._openChapterUrl,
+    onChineseConvert: state._chineseConvert,
+    onCopyUrl: state._copyChapterUrl,
+    // 新增菜单项回调 - 对应原项目 book_read.xml 缺失的菜单项
+    onDownload: state._downloadChapters,
+    onSimulatedReading: state._simulatedReading,
+    onSetCharset: state._setCharset,
+    onReverseContent: state._reverseContent,
+    onDelRubyTag: state._delRubyTag,
+    onDelHTag: state._delHTag,
+    onGetProgress: state._getProgress,
+    onCoverProgress: state._coverProgress,
+    onSameTitleRemoved: state._sameTitleRemoved,
+    onImageStyle: state._imageStyle,
+    // 新增菜单项回调 - 对应原项目 book_read.xml 缺失的菜单项
+    onTocRegex: state._openTocRegexDialog,
+    onLog: state._showAppLogDialog,
+    onHelp: state._showReadMenuHelp,
+    // 菜单项可见性和勾选状态 - 对应原项目 upMenu()
+    isLocalTxt: book?.isLocalTxt ?? false,
+    isEpub: book?.isEpub ?? false,
+    isReplaceRuleChecked: book?.getUseReplaceRule() ?? true,
+    isReSegmentChecked: book?.getReSegment() ?? false,
+    isDelRubyTagChecked: book?.getDelTag(Book.rubyTag) ?? false,
+    isDelHTagChecked: book?.getDelTag(Book.hTag) ?? false,
+    isSameTitleRemovedChecked: menu.sameTitleRemoved,
+    canSyncProgress: state.widget.inBookshelf && state._canSyncProgress,
+  );
+}

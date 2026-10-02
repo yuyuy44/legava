@@ -9,7 +9,7 @@ class TextParagraph {
     : textLines = textLines ?? [];
 
   /// 段落文本（对应原项目 Line 8）
-  String get text => textLines.map((line) => line.text).join('');
+  String get text => textLines.map((line) => line.text).join();
 
   /// 段落长度（对应原项目 Line 9）
   int get length => text.length;

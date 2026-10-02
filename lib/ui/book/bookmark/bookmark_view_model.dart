@@ -41,7 +41,6 @@ class BookmarkState {
 /// 所有书签 Notifier（对应原项目 AllBookmarkViewModel）
 @Riverpod(keepAlive: true)
 class BookmarkViewModel extends _$BookmarkViewModel {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
@@ -52,41 +51,47 @@ class BookmarkViewModel extends _$BookmarkViewModel {
   BookmarkState build() {
     // 初始化逻辑原本在构造函数里；Notifier 在 build() 期间不允许读写 state，
     // 因此延迟到下一个 microtask 执行（时序上仍在首帧之前）
-    unawaited(Future.microtask(() {
-      _observeBookmarks();
-    }));
+    unawaited(
+      Future.microtask(() {
+        _observeBookmarks();
+      }),
+    );
 
     ref.onDispose(() {
       unawaited(_bookmarkSubscription?.cancel());
     });
     return const BookmarkState();
-
   }
 
   /// 通过 Flow 实时监听书签数据变化
   /// 对应原项目 appDb.bookmarkDao.flowAll().flowOn(IO).collect { adapter.setItems(it) }
   void _observeBookmarks() {
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
 
     _bookmarkSubscription = _bookmarkDao.flowAll().listen(
       (bookmarks) {
         state = state.copyWith(bookmarkList: bookmarks, isLoading: false);
       },
       onError: (e) {
-        state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_bookmark_failed_arg', [e]));
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.tFormat('load_bookmark_failed_arg', [e]),
+        );
       },
     );
   }
 
-
   /// 加载所有书签（手动刷新用）
   Future<void> loadAllBookmarks() async {
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
     try {
       final bookmarkList = await _bookmarkDao.all;
       state = state.copyWith(bookmarkList: bookmarkList, isLoading: false);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_failed_arg', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('load_failed_arg', [e]),
+      );
     }
   }
 
@@ -125,9 +130,9 @@ class BookmarkViewModel extends _$BookmarkViewModel {
   /// 导出书签为 JSON（对应原项目 exportBookmark）
   Future<void> exportBookmarks(BuildContext context) async {
     if (state.bookmarkList.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('no_bookmark_to_export'.getString(context))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('no_bookmark_to_export'.getString(context))),
+      );
       return;
     }
 
@@ -147,23 +152,25 @@ class BookmarkViewModel extends _$BookmarkViewModel {
       await file.writeAsString(jsonString);
 
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('exported_to_arg', [file.path]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.tFormat('exported_to_arg', [file.path])),
+        ),
+      );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+      );
     }
   }
 
   /// 导出书签为 Markdown（对应原项目 exportBookmarkMd）
   Future<void> exportBookmarksMd(BuildContext context) async {
     if (state.bookmarkList.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('no_bookmark_to_export'.getString(context))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('no_bookmark_to_export'.getString(context))),
+      );
       return;
     }
 
@@ -190,21 +197,27 @@ class BookmarkViewModel extends _$BookmarkViewModel {
         }
 
         buffer.writeln('#### ${bookmark.chapterName}\n');
-        buffer.writeln('###### ${AppI18n.t("bookmark_original_text")}\n ${bookmark.bookText}\n');
-        buffer.writeln('###### ${AppI18n.t("bookmark_summary")}\n ${bookmark.content}\n');
+        buffer.writeln(
+          '###### ${AppI18n.t("bookmark_original_text")}\n ${bookmark.bookText}\n',
+        );
+        buffer.writeln(
+          '###### ${AppI18n.t("bookmark_summary")}\n ${bookmark.content}\n',
+        );
       }
 
       await file.writeAsString(buffer.toString());
 
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('exported_to_arg', [file.path]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.tFormat('exported_to_arg', [file.path])),
+        ),
+      );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+      );
     }
   }
 
@@ -226,8 +239,6 @@ class BookmarkViewModel extends _$BookmarkViewModel {
     return Directory(result);
   }
 }
-
-
 
 /// 文件选择器回调实现（对应 FilePickerCallbackImpl）
 class _BookmarkFilePickerCallback implements FilePickerCallback {

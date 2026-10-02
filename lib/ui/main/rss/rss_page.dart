@@ -142,10 +142,7 @@ class _RssPageState extends ConsumerState<RssPage> {
                 size: 16,
                 color: searchTextColor.withValues(alpha: 0.7),
               ),
-              prefixIconConstraints: const BoxConstraints(
-                minWidth: 28,
-                minHeight: 0,
-              ),
+              prefixIconConstraints: const BoxConstraints(minWidth: 28),
               suffixIcon: _searchKey.isNotEmpty
                   ? GestureDetector(
                       onTap: () {
@@ -160,12 +157,9 @@ class _RssPageState extends ConsumerState<RssPage> {
                       ),
                     )
                   : null,
-              suffixIconConstraints: const BoxConstraints(
-                minWidth: 28,
-                minHeight: 0,
-              ),
+              suffixIconConstraints: const BoxConstraints(minWidth: 28),
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(vertical: 0),
+              contentPadding: const EdgeInsets.symmetric(),
               filled: true,
               fillColor: searchBgColor,
               border: OutlineInputBorder(
@@ -460,47 +454,49 @@ class _RssPageState extends ConsumerState<RssPage> {
       Rect.fromPoints(position, position),
       Offset.zero & overlay.size,
     );
-    unawaited(showMenu<String>(
-      context: context,
-      position: relativeRect,
-      items: [
-        // 置顶（对应原项目 menu_top, R.string.to_top）
-        PopupMenuItem(value: 'top', child: Text('to_top'.getString(context))),
-        // 编辑（对应原项目 menu_edit, R.string.edit）
-        PopupMenuItem(value: 'edit', child: Text('edit'.getString(context))),
-        // 禁用源（对应原项目 menu_disable, R.string.disable_source）
-        PopupMenuItem(
-          value: 'disable',
-          child: Text('disable_source'.getString(context)),
-        ),
-        // 删除（对应原项目 menu_del, R.string.delete）
-        PopupMenuItem(
-          value: 'delete',
-          child: Text('delete'.getString(context)),
-        ),
-      ],
-    ).then((value) {
-      if (value == null || !mounted) return;
-      switch (value) {
-        case 'top':
-          unawaited(notifier.topSource([source]));
-          break;
-        case 'edit':
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) =>
-                  RssSourceEditActivity(sourceUrl: source.sourceUrl),
-            ),
-          );
-          break;
-        case 'disable':
-          unawaited(notifier.disable(source));
-          break;
-        case 'delete':
-          unawaited(_showDeleteConfirmDialog(source, notifier));
-          break;
-      }
-    }));
+    unawaited(
+      showMenu<String>(
+        context: context,
+        position: relativeRect,
+        items: [
+          // 置顶（对应原项目 menu_top, R.string.to_top）
+          PopupMenuItem(value: 'top', child: Text('to_top'.getString(context))),
+          // 编辑（对应原项目 menu_edit, R.string.edit）
+          PopupMenuItem(value: 'edit', child: Text('edit'.getString(context))),
+          // 禁用源（对应原项目 menu_disable, R.string.disable_source）
+          PopupMenuItem(
+            value: 'disable',
+            child: Text('disable_source'.getString(context)),
+          ),
+          // 删除（对应原项目 menu_del, R.string.delete）
+          PopupMenuItem(
+            value: 'delete',
+            child: Text('delete'.getString(context)),
+          ),
+        ],
+      ).then((value) {
+        if (value == null || !mounted) return;
+        switch (value) {
+          case 'top':
+            unawaited(notifier.topSource([source]));
+            break;
+          case 'edit':
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) =>
+                    RssSourceEditActivity(sourceUrl: source.sourceUrl),
+              ),
+            );
+            break;
+          case 'disable':
+            unawaited(notifier.disable(source));
+            break;
+          case 'delete':
+            unawaited(_showDeleteConfirmDialog(source, notifier));
+            break;
+        }
+      }),
+    );
   }
 
   /// 显示删除确认对话框

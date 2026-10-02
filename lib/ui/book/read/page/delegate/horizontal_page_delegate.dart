@@ -52,8 +52,7 @@ abstract class HorizontalPageDelegate extends PageDelegate {
   void drawPageBackground(Canvas canvas) {
     // 复用 _bgPaint，仅更新 color（避免每帧创建新 Paint）
     final bgMeanColor = ReadBookConfig.bgMeanColor;
-    _bgPaint.color =
-        Color(bgMeanColor != 0 ? bgMeanColor : 0xFFFFFFFF);
+    _bgPaint.color = Color(bgMeanColor != 0 ? bgMeanColor : 0xFFFFFFFF);
     canvas.drawRect(
       Rect.fromLTWH(0, 0, viewWidth.toDouble(), viewHeight.toDouble()),
       _bgPaint,
@@ -77,11 +76,7 @@ abstract class HorizontalPageDelegate extends PageDelegate {
 
     // 计算 showHeader/showFooter（与 PageView.build 一致）
     final headerMode = ReadTipConfig.headerMode;
-    final showHeader = headerMode == 1
-        ? true
-        : headerMode == 2
-        ? false
-        : hideStatusBar;
+    final showHeader = headerMode == 1 || (!(headerMode == 2) && hideStatusBar);
     final footerMode = ReadTipConfig.footerMode;
     final showFooter = footerMode != 1;
 
@@ -93,8 +88,7 @@ abstract class HorizontalPageDelegate extends PageDelegate {
     if (showHeader) {
       final statusBarH = readView.pageStatusBarHeight;
       final tipRowY = statusBarH + config.headerPaddingTop;
-      final dividerY =
-          tipRowY + rowHeight + config.headerPaddingBottom;
+      final dividerY = tipRowY + rowHeight + config.headerPaddingBottom;
 
       _drawTipRow(
         canvas,
@@ -175,7 +169,6 @@ abstract class HorizontalPageDelegate extends PageDelegate {
         maxRight: viewW / 2,
         tipColor: tipColor,
         textPage: textPage,
-        alignRight: false,
       );
     }
 
@@ -262,7 +255,10 @@ abstract class HorizontalPageDelegate extends PageDelegate {
     if (text.isEmpty) return;
 
     final tp = TextPainter(
-      text: TextSpan(text: text, style: _tipTextStyle.copyWith(color: tipColor)),
+      text: TextSpan(
+        text: text,
+        style: _tipTextStyle.copyWith(color: tipColor),
+      ),
       textDirection: TextDirection.ltr,
       maxLines: 1,
     )..layout();
@@ -396,7 +392,12 @@ abstract class HorizontalPageDelegate extends PageDelegate {
     final dj = (frameBottom - frameTop) / 3;
     _batteryElectrodePaint.color = color;
     canvas.drawRect(
-      Rect.fromLTRB(batteryEnd, frameTop + dj, batteryEnd + 2, frameBottom - dj),
+      Rect.fromLTRB(
+        batteryEnd,
+        frameTop + dj,
+        batteryEnd + 2,
+        frameBottom - dj,
+      ),
       _batteryElectrodePaint,
     );
   }
@@ -581,7 +582,9 @@ abstract class HorizontalPageDelegate extends PageDelegate {
         readView.setStartPoint(x, y, invalidate: false);
 
         // 对应原项目 Line 102-105: isCancel 和 isRunning 立即设置
-        isCancel = (mDirection == PageDirection.next) ? (x > lastX) : (x < lastX);
+        isCancel = (mDirection == PageDirection.next)
+            ? (x > lastX)
+            : (x < lastX);
         isRunning = true;
         readView.setTouchPoint(x, y);
         return;

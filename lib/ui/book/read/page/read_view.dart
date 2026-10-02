@@ -404,7 +404,7 @@ class _ReadViewState extends ConsumerState<ReadView>
     // curPageKey.currentState 仍为 null，同步调用 setContent 无效。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        upContent(resetPageOffset: true);
+        upContent();
       }
     });
   }
@@ -971,10 +971,7 @@ class _ReadViewState extends ConsumerState<ReadView>
     // 章节加载完成回调，更新 pageFactory 和 UI
     setState(() {
       // 更新当前页面内容
-      curPageKey.currentState?.setContent(
-        pageFactory.curPage,
-        resetPageOffset: true,
-      );
+      curPageKey.currentState?.setContent(pageFactory.curPage);
     });
   }
 
@@ -1148,11 +1145,8 @@ class _ReadViewState extends ConsumerState<ReadView>
         // 使用 instance.config 尊重 shareLayout 配置（与 PageView / delegate 保持一致）
         final config = ReadBookConfig.instance.config;
         final headerMode = ReadTipConfig.headerMode;
-        final showHeader = headerMode == 1
-            ? true
-            : headerMode == 2
-            ? false
-            : hideStatusBar;
+        final showHeader =
+            headerMode == 1 || (!(headerMode == 2) && hideStatusBar);
         final footerMode = ReadTipConfig.footerMode;
         final showFooter = footerMode != 1;
         // divider 高度仅在 showHeaderLine/showFooterLine 时为 0.5（与 PageView.build 一致）
@@ -1428,16 +1422,8 @@ class _SelectionHandlePainter extends CustomPainter {
 
     final path = Path();
     path.moveTo(cx, cy - r);
-    path.arcToPoint(
-      Offset(cx, cy + r),
-      radius: Radius.circular(r),
-      clockwise: true,
-    );
-    path.arcToPoint(
-      Offset(cx, cy - r),
-      radius: Radius.circular(r),
-      clockwise: true,
-    );
+    path.arcToPoint(Offset(cx, cy + r), radius: Radius.circular(r));
+    path.arcToPoint(Offset(cx, cy - r), radius: Radius.circular(r));
     path.close();
 
     canvas.drawPath(path, fillPaint);
@@ -1461,16 +1447,8 @@ class _SelectionHandlePainter extends CustomPainter {
 
     final path = Path();
     path.moveTo(cx, cy - r);
-    path.arcToPoint(
-      Offset(cx, cy + r),
-      radius: Radius.circular(r),
-      clockwise: true,
-    );
-    path.arcToPoint(
-      Offset(cx, cy - r),
-      radius: Radius.circular(r),
-      clockwise: true,
-    );
+    path.arcToPoint(Offset(cx, cy + r), radius: Radius.circular(r));
+    path.arcToPoint(Offset(cx, cy - r), radius: Radius.circular(r));
     path.close();
 
     canvas.drawPath(path, fillPaint);

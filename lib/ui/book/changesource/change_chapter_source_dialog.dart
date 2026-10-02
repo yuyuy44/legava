@@ -65,11 +65,21 @@ class _ChangeChapterSourceDialogState
   void initState() {
     super.initState();
     // 在 initState 中保存 notifier 引用，dispose 中不可使用 ref
-    _chapterSourceNotifier = ref.read(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex).notifier);
+    _chapterSourceNotifier = ref.read(
+      changeChapterSourceViewModelProvider(
+        widget.bookUrl,
+        widget.chapterIndex,
+      ).notifier,
+    );
 
     // 初始化
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final notifier = ref.read(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex).notifier);
+      final notifier = ref.read(
+        changeChapterSourceViewModelProvider(
+          widget.bookUrl,
+          widget.chapterIndex,
+        ).notifier,
+      );
       unawaited(notifier.initChapter());
 
       // 设置搜索完成回调（对应原项目 searchFinishCallback）
@@ -78,30 +88,32 @@ class _ChangeChapterSourceDialogState
         if (isEmpty) {
           final searchGroup = AppConfig.instance.searchGroup;
           if (searchGroup.isNotEmpty) {
-            unawaited(showDialog(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: Text('search_result_empty'.getString(context)),
-                content: Text(
-                  AppI18n.tFormat('search_empty_switch_all_group', [
-                    searchGroup,
-                  ]),
+            unawaited(
+              showDialog(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: Text('search_result_empty'.getString(context)),
+                  content: Text(
+                    AppI18n.tFormat('search_empty_switch_all_group', [
+                      searchGroup,
+                    ]),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text('cancel'.getString(context)),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        unawaited(notifier.changeToAllGroup());
+                      },
+                      child: Text('confirm'.getString(context)),
+                    ),
+                  ],
                 ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: Text('cancel'.getString(context)),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      unawaited(notifier.changeToAllGroup());
-                    },
-                    child: Text('confirm'.getString(context)),
-                  ),
-                ],
               ),
-            ));
+            );
           }
         }
       };
@@ -123,8 +135,15 @@ class _ChangeChapterSourceDialogState
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex));
-    final notifier = ref.read(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex).notifier);
+    final state = ref.watch(
+      changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex),
+    );
+    final notifier = ref.read(
+      changeChapterSourceViewModelProvider(
+        widget.bookUrl,
+        widget.chapterIndex,
+      ).notifier,
+    );
     final displayResults = notifier.filteredResults;
 
     // 全屏宽度对话框（对应原项目 setLayout(1f, MATCH_PARENT)）
@@ -138,7 +157,7 @@ class _ChangeChapterSourceDialogState
         }
       },
       child: Dialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 24),
+        insetPadding: const EdgeInsets.symmetric(vertical: 24),
         child: SizedBox(
           width: MediaQuery.of(context).size.width,
           height: MediaQuery.of(context).size.height - 48,
@@ -240,9 +259,9 @@ class _ChangeChapterSourceDialogState
         ),
         // 加载中覆盖层（对应原项目 loadingToc）
         if (state.loadingToc && state.tocList.isNotEmpty)
-          Container(
+          const ColoredBox(
             color: Colors.black26,
-            child: const Center(child: CircularProgressIndicator()),
+            child: Center(child: CircularProgressIndicator()),
           ),
       ],
     );
@@ -557,7 +576,12 @@ class _ChangeChapterSourceDialogState
 
   /// 处理菜单操作（对应原项目 onMenuItemClick）
   void _handleMenuAction(String action) {
-    final notifier = ref.read(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex).notifier);
+    final notifier = ref.read(
+      changeChapterSourceViewModelProvider(
+        widget.bookUrl,
+        widget.chapterIndex,
+      ).notifier,
+    );
     switch (action) {
       case 'check_author':
         AppConfig().changeSourceCheckAuthor =
@@ -591,229 +615,245 @@ class _ChangeChapterSourceDialogState
 
   /// 显示分组筛选菜单（对应原项目 upGroupMenu）
   void _showGroupMenu() {
-    final state = ref.read(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex));
-    final notifier = ref.read(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex).notifier);
+    final state = ref.read(
+      changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex),
+    );
+    final notifier = ref.read(
+      changeChapterSourceViewModelProvider(
+        widget.bookUrl,
+        widget.chapterIndex,
+      ).notifier,
+    );
 
-    unawaited(showModalBottomSheet(
-      context: context,
-      builder: (context) => SafeArea(
-        child: RadioGroup<String>(
-          groupValue: state.selectedGroup,
-          onChanged: (value) {
-            Navigator.pop(context);
-            if (value == null || value.isEmpty) {
-              unawaited(notifier.changeToAllGroup());
-            } else {
-              unawaited(notifier.changeGroup(value));
-            }
-          },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 全部书源（对应原项目 R.string.all_source）
-              ListTile(
-                leading: const Radio<String>(value: ''),
-                title: Text('all_source'.getString(context)),
-                onTap: () {
-                  Navigator.pop(context);
-                  unawaited(notifier.changeToAllGroup());
-                },
-              ),
-              // 分组列表（对应原项目 groups.forEach）
-              ...state.groups.map(
-                (group) => ListTile(
-                  leading: Radio<String>(value: group),
-                  title: Text(group),
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        builder: (context) => SafeArea(
+          child: RadioGroup<String>(
+            groupValue: state.selectedGroup,
+            onChanged: (value) {
+              Navigator.pop(context);
+              if (value == null || value.isEmpty) {
+                unawaited(notifier.changeToAllGroup());
+              } else {
+                unawaited(notifier.changeGroup(value));
+              }
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 全部书源（对应原项目 R.string.all_source）
+                ListTile(
+                  leading: const Radio<String>(value: ''),
+                  title: Text('all_source'.getString(context)),
                   onTap: () {
                     Navigator.pop(context);
-                    unawaited(notifier.changeGroup(group));
+                    unawaited(notifier.changeToAllGroup());
                   },
                 ),
-              ),
-            ],
+                // 分组列表（对应原项目 groups.forEach）
+                ...state.groups.map(
+                  (group) => ListTile(
+                    leading: Radio<String>(value: group),
+                    title: Text(group),
+                    onTap: () {
+                      Navigator.pop(context);
+                      unawaited(notifier.changeGroup(group));
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ));
+    );
   }
 
   /// 长按菜单（对应原项目 change_source_item.xml）
   ///
   /// 包含：置顶、置底、编辑源、禁用源、删除源
   void _showLongPressMenu(SearchBook searchBook) {
-    final notifier = ref.read(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex).notifier);
+    final notifier = ref.read(
+      changeChapterSourceViewModelProvider(
+        widget.bookUrl,
+        widget.chapterIndex,
+      ).notifier,
+    );
     final bookScore = SourceConfig.getBookScore(
       searchBook.origin,
       searchBook.name,
       searchBook.author,
     );
 
-    unawaited(showModalBottomSheet(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 置顶（对应原项目 menu_top_source）
-            ListTile(
-              leading: const Icon(Icons.arrow_upward),
-              title: Text('to_top'.getString(context)),
-              onTap: () {
-                Navigator.pop(context);
-                unawaited(notifier.topSource(searchBook));
-              },
-            ),
-            // 置底（对应原项目 menu_bottom_source）
-            ListTile(
-              leading: const Icon(Icons.arrow_downward),
-              title: Text('to_bottom'.getString(context)),
-              onTap: () {
-                Navigator.pop(context);
-                unawaited(notifier.bottomSource(searchBook));
-              },
-            ),
-            // 编辑源（对应原项目 menu_edit_source）
-            ListTile(
-              leading: const Icon(Icons.edit),
-              title: Text('edit_source'.getString(context)),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.of(this.context).push(
-                  MaterialPageRoute(
-                    builder: (context) => BookSourceEditActivity(
-                      bookSourceUrl: searchBook.origin,
-                    ),
-                  ),
-                );
-              },
-            ),
-            const Divider(),
-            // 禁用源（对应原项目 menu_disable_source）
-            ListTile(
-              leading: const Icon(Icons.block),
-              title: Text('disable_source'.getString(context)),
-              onTap: () {
-                Navigator.pop(context);
-                unawaited(notifier.disableSource(searchBook));
-              },
-            ),
-            // 删除源（对应原项目 menu_delete_source）
-            ListTile(
-              leading: Icon(
-                Icons.delete,
-                color: Theme.of(this.context).colorScheme.error,
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        builder: (context) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 置顶（对应原项目 menu_top_source）
+              ListTile(
+                leading: const Icon(Icons.arrow_upward),
+                title: Text('to_top'.getString(context)),
+                onTap: () {
+                  Navigator.pop(context);
+                  unawaited(notifier.topSource(searchBook));
+                },
               ),
-              title: Text(
-                'delete_source'.getString(context),
-                style: TextStyle(
+              // 置底（对应原项目 menu_bottom_source）
+              ListTile(
+                leading: const Icon(Icons.arrow_downward),
+                title: Text('to_bottom'.getString(context)),
+                onTap: () {
+                  Navigator.pop(context);
+                  unawaited(notifier.bottomSource(searchBook));
+                },
+              ),
+              // 编辑源（对应原项目 menu_edit_source）
+              ListTile(
+                leading: const Icon(Icons.edit),
+                title: Text('edit_source'.getString(context)),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.of(this.context).push(
+                    MaterialPageRoute(
+                      builder: (context) => BookSourceEditActivity(
+                        bookSourceUrl: searchBook.origin,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const Divider(),
+              // 禁用源（对应原项目 menu_disable_source）
+              ListTile(
+                leading: const Icon(Icons.block),
+                title: Text('disable_source'.getString(context)),
+                onTap: () {
+                  Navigator.pop(context);
+                  unawaited(notifier.disableSource(searchBook));
+                },
+              ),
+              // 删除源（对应原项目 menu_delete_source）
+              ListTile(
+                leading: Icon(
+                  Icons.delete,
                   color: Theme.of(this.context).colorScheme.error,
                 ),
-              ),
-              onTap: () async {
-                // 提前捕获 Navigator/ScaffoldMessenger，避免跨 await 使用 BuildContext
-                final navigator = Navigator.of(context);
-                final messenger = ScaffoldMessenger.of(context);
-                Navigator.pop(context);
-                if (!mounted) return;
-                // 对应原项目 ChangeChapterSourceDialog.deleteSource Line 346-353:
-                // viewModel.del(searchBook)
-                // if (oldBookUrl == searchBook.bookUrl) {
-                //     viewModel.autoChangeSource(callBack?.oldBook?.type) { book, toc, source ->
-                //         callBack?.changeTo(source, book, toc)
-                //     }
-                // }
-                await notifier.deleteSource(searchBook);
-                if (!mounted) return;
-                // 删除的是当前章节所使用的源时，自动换源
-                if (widget.bookUrl == searchBook.bookUrl) {
-                  // bookType 使用被删除源的 type（与原项目 oldBook.type 语义一致：
-                  // 查找同类型的其他源作为替代）
-                  final result = await notifier.autoChangeSource(
-                    searchBook.type,
-                  );
+                title: Text(
+                  'delete_source'.getString(context),
+                  style: TextStyle(
+                    color: Theme.of(this.context).colorScheme.error,
+                  ),
+                ),
+                onTap: () async {
+                  // 提前捕获 Navigator/ScaffoldMessenger，避免跨 await 使用 BuildContext
+                  final navigator = Navigator.of(context);
+                  final messenger = ScaffoldMessenger.of(context);
+                  Navigator.pop(context);
                   if (!mounted) return;
-                  if (result != null) {
-                    // 对应原项目 callBack?.changeTo(source, book, toc)
-                    // 章节换源中 changeTo 迁移整本书到新源
-                    final bookInfoNotifier = ref.read(
-                      bookInfoViewModelProvider.notifier,
-                    );
-                    await bookInfoNotifier.changeToSource(
-                      result.source,
-                      result.book,
-                      result.toc,
+                  // 对应原项目 ChangeChapterSourceDialog.deleteSource Line 346-353:
+                  // viewModel.del(searchBook)
+                  // if (oldBookUrl == searchBook.bookUrl) {
+                  //     viewModel.autoChangeSource(callBack?.oldBook?.type) { book, toc, source ->
+                  //         callBack?.changeTo(source, book, toc)
+                  //     }
+                  // }
+                  await notifier.deleteSource(searchBook);
+                  if (!mounted) return;
+                  // 删除的是当前章节所使用的源时，自动换源
+                  if (widget.bookUrl == searchBook.bookUrl) {
+                    // bookType 使用被删除源的 type（与原项目 oldBook.type 语义一致：
+                    // 查找同类型的其他源作为替代）
+                    final result = await notifier.autoChangeSource(
+                      searchBook.type,
                     );
                     if (!mounted) return;
-                    navigator.pop(true);
-                  } else {
-                    messenger.showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          AppI18n.t('no_same_type_source_available'),
+                    if (result != null) {
+                      // 对应原项目 callBack?.changeTo(source, book, toc)
+                      // 章节换源中 changeTo 迁移整本书到新源
+                      final bookInfoNotifier = ref.read(
+                        bookInfoViewModelProvider.notifier,
+                      );
+                      await bookInfoNotifier.changeToSource(
+                        result.source,
+                        result.book,
+                        result.toc,
+                      );
+                      if (!mounted) return;
+                      navigator.pop(true);
+                    } else {
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            AppI18n.t('no_same_type_source_available'),
+                          ),
                         ),
-                      ),
-                    );
+                      );
+                    }
                   }
-                }
-              },
-            ),
-            const Divider(),
-            // 好评（对应原项目 评分功能）
-            ListTile(
-              leading: Icon(
-                Icons.thumb_up,
-                color: bookScore > 0 ? Colors.red : null,
+                },
               ),
-              title: Text('good_rating'.getString(context)),
-              onTap: () {
-                Navigator.pop(context);
-                SourceConfig.setBookScore(
-                  searchBook.origin,
-                  searchBook.name,
-                  searchBook.author,
-                  1,
-                );
-                setState(() {});
-              },
-            ),
-            // 差评
-            ListTile(
-              leading: Icon(
-                Icons.thumb_down,
-                color: bookScore < 0 ? Colors.blue : null,
-              ),
-              title: Text('bad_rating'.getString(context)),
-              onTap: () {
-                Navigator.pop(context);
-                SourceConfig.setBookScore(
-                  searchBook.origin,
-                  searchBook.name,
-                  searchBook.author,
-                  -1,
-                );
-                setState(() {});
-              },
-            ),
-            // 取消评分
-            if (bookScore != 0)
+              const Divider(),
+              // 好评（对应原项目 评分功能）
               ListTile(
-                leading: const Icon(Icons.remove_circle_outline),
-                title: Text('cancel_rating'.getString(context)),
+                leading: Icon(
+                  Icons.thumb_up,
+                  color: bookScore > 0 ? Colors.red : null,
+                ),
+                title: Text('good_rating'.getString(context)),
                 onTap: () {
                   Navigator.pop(context);
                   SourceConfig.setBookScore(
                     searchBook.origin,
                     searchBook.name,
                     searchBook.author,
-                    0,
+                    1,
                   );
                   setState(() {});
                 },
               ),
-          ],
+              // 差评
+              ListTile(
+                leading: Icon(
+                  Icons.thumb_down,
+                  color: bookScore < 0 ? Colors.blue : null,
+                ),
+                title: Text('bad_rating'.getString(context)),
+                onTap: () {
+                  Navigator.pop(context);
+                  SourceConfig.setBookScore(
+                    searchBook.origin,
+                    searchBook.name,
+                    searchBook.author,
+                    -1,
+                  );
+                  setState(() {});
+                },
+              ),
+              // 取消评分
+              if (bookScore != 0)
+                ListTile(
+                  leading: const Icon(Icons.remove_circle_outline),
+                  title: Text('cancel_rating'.getString(context)),
+                  onTap: () {
+                    Navigator.pop(context);
+                    SourceConfig.setBookScore(
+                      searchBook.origin,
+                      searchBook.name,
+                      searchBook.author,
+                      0,
+                    );
+                    setState(() {});
+                  },
+                ),
+            ],
+          ),
         ),
       ),
-    ));
+    );
   }
 
   /// 滚动到当前源（对应原项目 scrollToDurSource）
@@ -835,7 +875,9 @@ class _ChangeChapterSourceDialogState
       alignment: 0.0,
     );
     final pos = _scrollController.position;
-    pos.jumpTo((pos.pixels - 60.0).clamp(pos.minScrollExtent, pos.maxScrollExtent));
+    pos.jumpTo(
+      (pos.pixels - 60.0).clamp(pos.minScrollExtent, pos.maxScrollExtent),
+    );
   }
 
   /// 选择书源 -> 打开 TOC 面板（对应原项目 openToc）
@@ -845,14 +887,21 @@ class _ChangeChapterSourceDialogState
   /// 2. 用户浏览章节列表 -> 点击目标章节
   /// 3. 获取该章节内容并替换
   Future<void> _onSelectSource(SearchBook searchBook) async {
-    final notifier = ref.read(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex).notifier);
+    final notifier = ref.read(
+      changeChapterSourceViewModelProvider(
+        widget.bookUrl,
+        widget.chapterIndex,
+      ).notifier,
+    );
 
     // 打开 TOC 面板（对应原项目 openToc）
     await notifier.openToc(searchBook);
 
     // TOC 面板打开后，滚动到当前章节位置附近（durChapterIndex - 5）
     // 对应原项目 binding.recyclerViewToc.scrollToPosition(tocAdapter.durChapterIndex - 5)
-    final state = ref.read(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex));
+    final state = ref.read(
+      changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex),
+    );
     if (state.tocVisible && state.tocList.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!_tocScrollController.hasClients) return;
@@ -874,7 +923,12 @@ class _ChangeChapterSourceDialogState
     BookChapter bookChapter,
     ChangeChapterSourceState state,
   ) async {
-    final notifier = ref.read(changeChapterSourceViewModelProvider(widget.bookUrl, widget.chapterIndex).notifier);
+    final notifier = ref.read(
+      changeChapterSourceViewModelProvider(
+        widget.bookUrl,
+        widget.chapterIndex,
+      ).notifier,
+    );
 
     // 获取下一章节的 URL
     final nextChapterUrl = _getNextChapterUrlFromToc(

@@ -34,6 +34,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/helpers/webview_env.dart';
 import 'package:legava/utils/app_toast.dart';
 import 'package:legava/helpers/download_path_helper.dart';
+
 /// RSS 阅读主页面
 class ReadRssActivity extends ConsumerStatefulWidget {
   final String origin;
@@ -79,11 +80,11 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     // 实例与 state，不存在"残留上一篇"的问题，因此无需再手动重置，
     // 也不必用额外标志去推迟 WebView 的创建。
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(ref
-          .read(readRssViewModelProvider(widget.origin, widget.link).notifier)
-          .initData(
-            title: widget.title,
-          ));
+      unawaited(
+        ref
+            .read(readRssViewModelProvider(widget.origin, widget.link).notifier)
+            .initData(title: widget.title),
+      );
     });
   }
 
@@ -102,25 +103,31 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
 
   /// 显示收藏对话框
   void _showFavoriteDialog() {
-    final notifier = ref.read(readRssViewModelProvider(widget.origin, widget.link).notifier);
+    final notifier = ref.read(
+      readRssViewModelProvider(widget.origin, widget.link).notifier,
+    );
     final article = notifier.rssArticle;
 
     if (article == null) return;
 
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => RssFavoritesDialog(
-        title: article.title,
-        group: article.group,
-        callback: this,
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => RssFavoritesDialog(
+          title: article.title,
+          group: article.group,
+          callback: this,
+        ),
       ),
-    ));
+    );
   }
 
   @override
   void updateFavorite(String? title, String? group) {
     // 更新收藏（对应原项目 Line 189-199）
-    final notifier = ref.read(readRssViewModelProvider(widget.origin, widget.link).notifier);
+    final notifier = ref.read(
+      readRssViewModelProvider(widget.origin, widget.link).notifier,
+    );
     final article = notifier.rssArticle;
 
     if (article != null) {
@@ -139,17 +146,28 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
 
   @override
   void deleteFavorite() {
-    unawaited(ref.read(readRssViewModelProvider(widget.origin, widget.link).notifier).delFavorite());
+    unawaited(
+      ref
+          .read(readRssViewModelProvider(widget.origin, widget.link).notifier)
+          .delFavorite(),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     // 仅订阅 body 所需字段（content / url），避免 isStarred/isTtsPlaying 变化触发 WebView 重建
     final content = ref.watch(
-      readRssViewModelProvider(widget.origin, widget.link).select((s) => s.content),
+      readRssViewModelProvider(
+        widget.origin,
+        widget.link,
+      ).select((s) => s.content),
     );
-    final url = ref.watch(readRssViewModelProvider(widget.origin, widget.link).select((s) => s.url));
-    final notifier = ref.read(readRssViewModelProvider(widget.origin, widget.link).notifier);
+    final url = ref.watch(
+      readRssViewModelProvider(widget.origin, widget.link).select((s) => s.url),
+    );
+    final notifier = ref.read(
+      readRssViewModelProvider(widget.origin, widget.link).notifier,
+    );
 
     return PopScope(
       // 对应原项目 onBackPressedDispatcher.addCallback（修复4: 返回键处理）
@@ -210,10 +228,16 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             Consumer(
               builder: (context, ref, _) {
                 final isStarred = ref.watch(
-                  readRssViewModelProvider(widget.origin, widget.link).select((s) => s.isStarred),
+                  readRssViewModelProvider(
+                    widget.origin,
+                    widget.link,
+                  ).select((s) => s.isStarred),
                 );
                 final isTtsPlaying = ref.watch(
-                  readRssViewModelProvider(widget.origin, widget.link).select((s) => s.isTtsPlaying),
+                  readRssViewModelProvider(
+                    widget.origin,
+                    widget.link,
+                  ).select((s) => s.isTtsPlaying),
                 );
                 return Row(
                   mainAxisSize: MainAxisSize.min,
@@ -272,10 +296,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
 
                 if (shareUrl != null && shareUrl.isNotEmpty) {
                   await SharePlus.instance.share(
-                    ShareParams(
-                      text: shareUrl,
-                      subject: shareSubject,
-                    ),
+                    ShareParams(text: shareUrl, subject: shareSubject),
                   );
                 } else {
                   AppToast.show(this.context, nullUrlMsg, bottomMargin: 56);
@@ -615,7 +636,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       if (!mounted) return;
       AppToast.showMessenger(
         messenger,
-        'save_image_success_with_arg'.getString(context).replaceAll('%s', fileName),
+        'save_image_success_with_arg'
+            .getString(context)
+            .replaceAll('%s', fileName),
         bottomMargin: 56,
       );
     } catch (e) {
@@ -643,35 +666,37 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     if (hitTestResult.type == InAppWebViewHitTestResultType.IMAGE_TYPE ||
         hitTestResult.type ==
             InAppWebViewHitTestResultType.SRC_IMAGE_ANCHOR_TYPE) {
-      unawaited(showModalBottomSheet(
-        context: context,
-        builder: (context) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.save),
-                // R.string.action_save = "保存"
-                title: Text('action_save'.getString(context)),
-                onTap: () {
-                  Navigator.pop(context);
-                  unawaited(_saveImage(imgSrc));
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.folder),
-                // R.string.select_folder = "选择文件夹"
-                title: Text('select_folder'.getString(context)),
-                onTap: () {
-                  Navigator.pop(context);
-                  // 选择文件夹保存（对应原项目 selectSaveFolder Line 274-284）
-                  unawaited(_selectFolderAndSave(imgSrc));
-                },
-              ),
-            ],
+      unawaited(
+        showModalBottomSheet(
+          context: context,
+          builder: (context) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.save),
+                  // R.string.action_save = "保存"
+                  title: Text('action_save'.getString(context)),
+                  onTap: () {
+                    Navigator.pop(context);
+                    unawaited(_saveImage(imgSrc));
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.folder),
+                  // R.string.select_folder = "选择文件夹"
+                  title: Text('select_folder'.getString(context)),
+                  onTap: () {
+                    Navigator.pop(context);
+                    // 选择文件夹保存（对应原项目 selectSaveFolder Line 274-284）
+                    unawaited(_selectFolderAndSave(imgSrc));
+                  },
+                ),
+              ],
+            ),
           ),
         ),
-      ));
+      );
     }
   }
 
@@ -710,7 +735,6 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             // 返回空响应（对应原项目 createEmptyResource Line 470-476）
             return WebResourceResponse(
               contentType: 'text/plain',
-              contentEncoding: 'utf-8',
               data: Uint8List(0),
             );
           }
@@ -738,7 +762,6 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         // 不在白名单中，返回空响应
         return WebResourceResponse(
           contentType: 'text/plain',
-          contentEncoding: 'utf-8',
           data: Uint8List(0),
         );
       }
@@ -783,14 +806,16 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   /// Flutter InAppWebView 不支持同步 JS 接口，因此直接注入当前值。
   void _injectThisActivityBridge(InAppWebViewController controller) {
     final isNight = AppConfig.instance.isNightTheme;
-    unawaited(controller.evaluateJavascript(
-      source:
-          '''
+    unawaited(
+      controller.evaluateJavascript(
+        source:
+            '''
       window.thisActivity = {
         isNightTheme: function() { return $isNight; }
       };
     ''',
-    ));
+      ),
+    );
   }
 
   /// 更新页面标题（对应原项目 onPageFinished Line 449-462）
@@ -1116,10 +1141,6 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         // 对应原项目：enableJs == true 时才启用，默认不启用
         javaScriptEnabled: source?.enableJs ?? false,
         useShouldOverrideUrlLoading: true,
-        // 对应原项目：builtInZoomControls = true, displayZoomControls = false
-        supportZoom: true,
-        builtInZoomControls: true,
-        displayZoomControls: false,
         useWideViewPort: false,
         // 修复5: 夜间模式暗化
         forceDark: isNightTheme ? ForceDark.ON : ForceDark.OFF,
@@ -1197,7 +1218,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
           actionLabel: 'action_download'.getString(context),
           bottomMargin: 56,
           onAction: () {
-            unawaited(DownloadService().startDownload(urlStr, fileName: fileName));
+            unawaited(
+              DownloadService().startDownload(urlStr, fileName: fileName),
+            );
           },
         );
       },

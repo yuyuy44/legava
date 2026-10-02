@@ -1,5 +1,5 @@
 /// JSONPath解析器
-/// 
+///
 /// 使用json_path包来解析JSON数据
 library;
 
@@ -10,21 +10,24 @@ import './rule_analyzer.dart';
 /// JSONPath解析结果
 class JsonPathResult {
   final List<dynamic> values;
-  
+
   JsonPathResult(this.values);
-  
+
   /// 获取字符串列表
   List<String> getStringList() {
-    return values.map((v) => v.toString().trim()).where((s) => s.isNotEmpty).toList();
+    return values
+        .map((v) => v.toString().trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
   }
-  
+
   /// 获取单个字符串
   String? getString() {
     final texts = getStringList();
     if (texts.isEmpty) return null;
     return texts.join('\n');
   }
-  
+
   /// 获取原始值列表
   List<dynamic> getValues() {
     return values;
@@ -34,14 +37,14 @@ class JsonPathResult {
 /// JSONPath解析器
 class AnalyzeByJSonPath {
   dynamic _jsonObject;
-  
+
   /// 构造函数
-  /// 
+  ///
   /// [json] 可以是String、Map或List
   AnalyzeByJSonPath(dynamic json) {
     _parse(json);
   }
-  
+
   /// 解析JSON
   void _parse(dynamic json) {
     if (json is String) {
@@ -54,7 +57,7 @@ class AnalyzeByJSonPath {
       _jsonObject = json;
     }
   }
-  
+
   /// 归一化 JSONPath 写法
   ///
   /// 通配符的标准写法有两种：`$.*` 与 `$.[*]`，原项目（Jayway JsonPath）
@@ -120,7 +123,9 @@ class AnalyzeByJSonPath {
 
   /// 解析聚合函数，形如 `$.store.book.length()`
   _AggregateFn? _parseAggregateFunction(String path) {
-    final m = RegExp(r'^(.*)\.(length|size|min|max|avg|sum)\(\)$').firstMatch(path.trim());
+    final m = RegExp(
+      r'^(.*)\.(length|size|min|max|avg|sum)\(\)$',
+    ).firstMatch(path.trim());
     if (m == null) return null;
     return _AggregateFn(m.group(1)!, m.group(2)!);
   }
@@ -168,7 +173,7 @@ class AnalyzeByJSonPath {
     }
     return out;
   }
-  
+
   /// 展开元素
   ///
   /// 确定路径（如 `$.data.books`）命中的是**整个数组**，只产生 1 个匹配；
@@ -192,10 +197,10 @@ class AnalyzeByJSonPath {
   /// 获取元素列表
   List<dynamic>? getElements(String jsonPath) {
     if (jsonPath.isEmpty) return null;
-    
+
     final ruleAnalyzer = RuleAnalyzer(jsonPath);
     final rules = ruleAnalyzer.splitRule(['&&', '||', '%%']);
-    
+
     if (rules.length == 1) {
       final result = _getResult(rules[0]);
       if (result == null) return null;
@@ -211,9 +216,9 @@ class AnalyzeByJSonPath {
           }
         }
       }
-      
+
       if (results.isEmpty) return [];
-      
+
       final jxNodes = <dynamic>[];
       if (ruleAnalyzer.elementsType == '%%') {
         // 交错合并
@@ -230,11 +235,11 @@ class AnalyzeByJSonPath {
           jxNodes.addAll(temp);
         }
       }
-      
+
       return jxNodes;
     }
   }
-  
+
   /// 获取字符串列表
   ///
   /// 对应原项目 AnalyzeByJSonPath.getStringList
@@ -253,7 +258,6 @@ class AnalyzeByJSonPath {
       final st = ruleAnalyzer.innerRule(
         '{\$.',
         startStep: 2,
-        endStep: 1,
         fr: (innerRule) => getString(innerRule),
       );
 
@@ -306,25 +310,24 @@ class AnalyzeByJSonPath {
 
     return result;
   }
-  
+
   /// 获取单个字符串
   String? getString(String rule) {
     if (rule.isEmpty) return null;
-    
+
     final ruleAnalyzer = RuleAnalyzer(rule, code: true); // 代码模式
     final rules = ruleAnalyzer.splitRule(['&&', '||']);
-    
+
     if (rules.length == 1) {
       ruleAnalyzer.reSetPos(); // 将pos重置为0，复用解析器
-      
+
       // 替换内嵌规则
       final result = ruleAnalyzer.innerRule(
         '{\$.',
         startStep: 2,
-        endStep: 1,
         fr: (innerRule) => getString(innerRule),
       );
-      
+
       if (result.isNotEmpty) {
         // 有内嵌规则替换结果
         return result;
@@ -336,7 +339,7 @@ class AnalyzeByJSonPath {
               .map((v) => v.toString().trim())
               .where((t) => t.isNotEmpty)
               .toList();
-          
+
           if (texts.isNotEmpty) {
             return texts.join('\n');
           }
@@ -357,14 +360,14 @@ class AnalyzeByJSonPath {
       return textList.isEmpty ? null : textList.join('\n');
     }
   }
-  
+
   /// 获取原始对象
   dynamic getObject(String jsonPath) {
     final values = _getResult(jsonPath);
     if (values == null || values.isEmpty) return null;
     return values.first;
   }
-  
+
   /// 获取对象列表
   List<dynamic>? getObjectList(String jsonPath) {
     return getElements(jsonPath);

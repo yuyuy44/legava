@@ -167,8 +167,10 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
     // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
     await transaction(() async {
       if (article != null) {
-        await (update(rssArticles)
-              ..where((t) => t.origin.equals(article.origin) & t.link.equals(article.link)))
+        await (update(rssArticles)..where(
+              (t) =>
+                  t.origin.equals(article.origin) & t.link.equals(article.link),
+            ))
             .write(_rssArticleToCompanion(article));
       }
 
@@ -178,7 +180,8 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
             b.update(
               rssArticles,
               _rssArticleToCompanion(item),
-              where: (tbl) => tbl.origin.equals(item.origin) & tbl.link.equals(item.link),
+              where: (tbl) =>
+                  tbl.origin.equals(item.origin) & tbl.link.equals(item.link),
             );
           }
         });
@@ -231,7 +234,7 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
       content: content is String ? content : null,
       image: image is String ? image : null,
       group: group is String ? group : '默认分组',
-      read: read is int ? read == 1 : false,
+      read: read is int && read == 1,
       variable: variable is String ? variable : null,
     );
   }

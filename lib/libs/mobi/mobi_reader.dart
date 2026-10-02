@@ -19,16 +19,16 @@ import 'kf8_book.dart';
 class MobiReader {
   /// EXTH记录类型映射表
   static final Map<int, ExthRecordType> exthRecordTypeMap = {
-    100: const ExthRecordType(name: 'creator', type: 'string', many: true),
+    100: const ExthRecordType(name: 'creator', many: true),
     101: const ExthRecordType(name: 'publisher'),
     103: const ExthRecordType(name: 'description'),
     104: const ExthRecordType(name: 'isbn'),
-    105: const ExthRecordType(name: 'subject', type: 'string', many: true),
+    105: const ExthRecordType(name: 'subject', many: true),
     106: const ExthRecordType(name: 'date'),
-    108: const ExthRecordType(name: 'contributor', type: 'string', many: true),
+    108: const ExthRecordType(name: 'contributor', many: true),
     109: const ExthRecordType(name: 'rights'),
-    110: const ExthRecordType(name: 'subjectCode', type: 'string', many: true),
-    112: const ExthRecordType(name: 'source', type: 'string', many: true),
+    110: const ExthRecordType(name: 'subjectCode', many: true),
+    112: const ExthRecordType(name: 'source', many: true),
     113: const ExthRecordType(name: 'asin'),
     121: const ExthRecordType(name: 'boundary', type: 'uint'),
     122: const ExthRecordType(name: 'fixedLayout'),
@@ -42,7 +42,7 @@ class MobiReader {
     202: const ExthRecordType(name: 'thumbnailOffset', type: 'uint'),
     204: const ExthRecordType(name: 'creatorSoftware', type: 'uint'),
     503: const ExthRecordType(name: 'title'),
-    524: const ExthRecordType(name: 'language', type: 'string', many: true),
+    524: const ExthRecordType(name: 'language', many: true),
     527: const ExthRecordType(name: 'pageProgressionDirection'),
   };
 

@@ -36,63 +36,71 @@ void _showColorPickerImpl({
 
   Color pickerColor = Color(currentColor);
 
-  unawaited(showDialog(
-    context: context,
-    builder: (BuildContext context) {
-      return AlertDialog(
-        title: Text(state._getColorPickerTitle(isPrimary, isBackground, isNight)),
-        content: SingleChildScrollView(
-          child: ColorPicker(
-            pickerColor: pickerColor,
-            onColorChanged: (Color color) {
-              pickerColor = color;
-            },
-            labelTypes: const [],
-            pickerAreaHeightPercent: 0.8,
+  unawaited(
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: Text(
+            state._getColorPickerTitle(isPrimary, isBackground, isNight),
           ),
-        ),
-        actions: [
-          TextButton(
-            child: Text('cancel'.getString(context)),
-            onPressed: () => Navigator.of(context).pop(),
+          content: SingleChildScrollView(
+            child: ColorPicker(
+              pickerColor: pickerColor,
+              onColorChanged: (Color color) {
+                pickerColor = color;
+              },
+              labelTypes: const [],
+              pickerAreaHeightPercent: 0.8,
+            ),
           ),
-          TextButton(
-            child: Text('confirm'.getString(context)),
-            onPressed: () {
-              if (!isPrimary && isBackground) {
-                if (!isNight) {
-                  if (!state._isColorLight(pickerColor.toARGB32())) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('day_bg_not_too_dark'.getString(context)),
-                      ),
-                    );
-                    return;
-                  }
-                } else {
-                  if (state._isColorLight(pickerColor.toARGB32())) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('night_bg_not_too_bright'.getString(context)),
-                      ),
-                    );
-                    return;
+          actions: [
+            TextButton(
+              child: Text('cancel'.getString(context)),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            TextButton(
+              child: Text('confirm'.getString(context)),
+              onPressed: () {
+                if (!isPrimary && isBackground) {
+                  if (!isNight) {
+                    if (!state._isColorLight(pickerColor.toARGB32())) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'day_bg_not_too_dark'.getString(context),
+                          ),
+                        ),
+                      );
+                      return;
+                    }
+                  } else {
+                    if (state._isColorLight(pickerColor.toARGB32())) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'night_bg_not_too_bright'.getString(context),
+                          ),
+                        ),
+                      );
+                      return;
+                    }
                   }
                 }
-              }
-              state._saveColor(
-                isPrimary,
-                isBackground,
-                isNight,
-                pickerColor.toARGB32(),
-              );
-              Navigator.of(context).pop();
-            },
-          ),
-        ],
-      );
-    },
-  ));
+                state._saveColor(
+                  isPrimary,
+                  isBackground,
+                  isNight,
+                  pickerColor.toARGB32(),
+                );
+                Navigator.of(context).pop();
+              },
+            ),
+          ],
+        );
+      },
+    ),
+  );
 }
 
 /// 选择背景图片操作（对应原项目 ThemeConfigFragment.selectBgAction Line 238-274）
@@ -158,51 +166,52 @@ void _alertImageBlurringImpl({
       ? AppConfig.instance.bgImageNBlurring
       : AppConfig.instance.bgImageBlurring;
 
-  unawaited(showDialog(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('bg_image_blur'.getString(context)),
-      content: StatefulBuilder(
-        builder: (context, setDialogState) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Slider(
-                value: currentValue.toDouble(),
-                min: 0,
-                max: 25,
-                divisions: 25,
-                label: '$currentValue',
-                onChanged: (value) {
-                  setDialogState(() => currentValue = value.round());
-                },
-              ),
-              Text(AppI18n.tFormat('blurriness_arg', [currentValue])),
-            ],
-          );
-        },
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text('cancel'.getString(context)),
-        ),
-        TextButton(
-          onPressed: () {
-            state._requestRebuild();
-            if (isNight) {
-              AppConfig.instance.bgImageNBlurring = currentValue;
-            } else {
-              AppConfig.instance.bgImageBlurring = currentValue;
-            }
-            state._upTheme(isNight);
-            Navigator.pop(context);
+  unawaited(
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('bg_image_blur'.getString(context)),
+        content: StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Slider(
+                  value: currentValue.toDouble(),
+                  max: 25,
+                  divisions: 25,
+                  label: '$currentValue',
+                  onChanged: (value) {
+                    setDialogState(() => currentValue = value.round());
+                  },
+                ),
+                Text(AppI18n.tFormat('blurriness_arg', [currentValue])),
+              ],
+            );
           },
-          child: Text('confirm'.getString(context)),
         ),
-      ],
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('cancel'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () {
+              state._requestRebuild();
+              if (isNight) {
+                AppConfig.instance.bgImageNBlurring = currentValue;
+              } else {
+                AppConfig.instance.bgImageBlurring = currentValue;
+              }
+              state._upTheme(isNight);
+              Navigator.pop(context);
+            },
+            child: Text('confirm'.getString(context)),
+          ),
+        ],
+      ),
     ),
-  ));
+  );
 }
 
 /// 保存主题配置（对应原项目 ThemeConfigFragment.alertSaveTheme Line 215-236）
@@ -290,74 +299,76 @@ void _showElevationDialogImpl({
   required _ThemeConfigFragmentState state,
 }) {
   int selectedValue = AppConfig.instance.elevation;
-  unawaited(showDialog(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('navigation_bar_shadow'.getString(context)),
-      content: StatefulBuilder(
-        builder: (context, setDialogState) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.remove),
-                    onPressed: () {
-                      if (selectedValue > 0) {
-                        setDialogState(() => selectedValue--);
-                      }
-                    },
-                  ),
-                  Container(
-                    width: 80,
-                    alignment: Alignment.center,
-                    child: Text(
-                      '$selectedValue',
-                      style: const TextStyle(fontSize: 24),
+  unawaited(
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('navigation_bar_shadow'.getString(context)),
+        content: StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.remove),
+                      onPressed: () {
+                        if (selectedValue > 0) {
+                          setDialogState(() => selectedValue--);
+                        }
+                      },
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.add),
-                    onPressed: () {
-                      if (selectedValue < 32) {
-                        setDialogState(() => selectedValue++);
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ],
-          );
-        },
+                    Container(
+                      width: 80,
+                      alignment: Alignment.center,
+                      child: Text(
+                        '$selectedValue',
+                        style: const TextStyle(fontSize: 24),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.add),
+                      onPressed: () {
+                        if (selectedValue < 32) {
+                          setDialogState(() => selectedValue++);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              state._requestRebuild();
+              AppConfig.instance.elevation = 3;
+              postEvent('RECREATE', '');
+              Navigator.pop(context);
+            },
+            child: Text('default_label'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('cancel'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () {
+              state._requestRebuild();
+              AppConfig.instance.elevation = selectedValue;
+              postEvent('RECREATE', '');
+              Navigator.pop(context);
+            },
+            child: Text('confirm'.getString(context)),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () {
-            state._requestRebuild();
-            AppConfig.instance.elevation = 3;
-            postEvent('RECREATE', '');
-            Navigator.pop(context);
-          },
-          child: Text('default_label'.getString(context)),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text('cancel'.getString(context)),
-        ),
-        TextButton(
-          onPressed: () {
-            state._requestRebuild();
-            AppConfig.instance.elevation = selectedValue;
-            postEvent('RECREATE', '');
-            Navigator.pop(context);
-          },
-          child: Text('confirm'.getString(context)),
-        ),
-      ],
     ),
-  ));
+  );
 }
 
 /// 显示图标选择对话框（对应原项目 IconListPreference）
@@ -376,117 +387,128 @@ void _showLauncherIconDialogImpl({
 
   final currentIcon = AppConfig.instance.launcherIcon ?? 'ic_launcher';
 
-  unawaited(showDialog(
-    context: state.context,
-    builder: (context) => AlertDialog(
-      title: Text('change_app_icon'.getString(context)),
-      content: SizedBox(
-        width: 300,
-        child: GridView.builder(
-          shrinkWrap: true,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 4,
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-          ),
-          itemCount: LauncherIconHelp.availableIcons.length,
-          itemBuilder: (_, index) {
-            final iconInfo = LauncherIconHelp.availableIcons[index];
-            final isSelected = iconInfo.key == currentIcon;
-            return InkWell(
-              onTap: () async {
-                final success = await launcherIconHelp.changeIcon(iconInfo.key);
-                if (!state.mounted) return;
-                if (success) {
-                  AppConfig.instance.launcherIcon = iconInfo.key;
-                  Navigator.pop(state.context);
-                  state._requestRebuild();
-                  ScaffoldMessenger.of(state.context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        AppI18n.tFormat('icon_changed_to_arg', [iconInfo.name]),
+  unawaited(
+    showDialog(
+      context: state.context,
+      builder: (context) => AlertDialog(
+        title: Text('change_app_icon'.getString(context)),
+        content: SizedBox(
+          width: 300,
+          child: GridView.builder(
+            shrinkWrap: true,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 4,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+            ),
+            itemCount: LauncherIconHelp.availableIcons.length,
+            itemBuilder: (_, index) {
+              final iconInfo = LauncherIconHelp.availableIcons[index];
+              final isSelected = iconInfo.key == currentIcon;
+              return InkWell(
+                onTap: () async {
+                  final success = await launcherIconHelp.changeIcon(
+                    iconInfo.key,
+                  );
+                  if (!state.mounted) return;
+                  if (success) {
+                    AppConfig.instance.launcherIcon = iconInfo.key;
+                    Navigator.pop(state.context);
+                    state._requestRebuild();
+                    ScaffoldMessenger.of(state.context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          AppI18n.tFormat('icon_changed_to_arg', [
+                            iconInfo.name,
+                          ]),
+                        ),
                       ),
+                    );
+                  } else {
+                    ScaffoldMessenger.of(state.context).showSnackBar(
+                      SnackBar(content: Text(AppI18n.t('icon_change_failed'))),
+                    );
+                  }
+                },
+                borderRadius: BorderRadius.circular(8),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: isSelected
+                          ? Color(
+                              theme_config_helper.ThemeConfig.getAccentColor(),
+                            )
+                          : Colors.transparent,
+                      width: 2,
                     ),
-                  );
-                } else {
-                  ScaffoldMessenger.of(state.context).showSnackBar(
-                    SnackBar(content: Text(AppI18n.t('icon_change_failed'))),
-                  );
-                }
-              },
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                decoration: BoxDecoration(
-                  border: Border.all(
-                    color: isSelected
-                        ? Color(theme_config_helper.ThemeConfig.getAccentColor())
-                        : Colors.transparent,
-                    width: 2,
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Builder(
-                      builder: (context) {
-                        final iconBgColor = iconInfo.key == 'ic_launcher'
-                            ? const Color(0xFF4D4D4D)
-                            : iconInfo.key == 'Launcher1'
-                                ? const Color(0xFFFDD835)
-                                : iconInfo.key == 'Launcher2'
-                                    ? const Color(0xFFFAFAFA)
-                                    : iconInfo.key == 'Launcher3'
-                                        ? const Color(0xFFFFFFFF)
-                                        : iconInfo.key == 'Launcher4'
-                                            ? const Color(0xFF495867)
-                                            : iconInfo.key == 'Launcher5'
-                                                ? const Color(0xFFFAFAFA)
-                                                : const Color(0xFFEFEFEF);
-                        final iconColor = ColorUtils.isColorLight(iconBgColor)
-                            ? Colors.black
-                            : Colors.white;
-                        return Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(8),
-                            color: iconBgColor,
-                          ),
-                          child: Icon(
-                            Icons.menu_book_rounded,
-                            color: iconColor,
-                            size: 24,
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      iconInfo.name,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: isSelected
-                            ? Color(theme_config_helper.ThemeConfig.getAccentColor())
-                            : null,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Builder(
+                        builder: (context) {
+                          final iconBgColor = iconInfo.key == 'ic_launcher'
+                              ? const Color(0xFF4D4D4D)
+                              : iconInfo.key == 'Launcher1'
+                              ? const Color(0xFFFDD835)
+                              : iconInfo.key == 'Launcher2'
+                              ? const Color(0xFFFAFAFA)
+                              : iconInfo.key == 'Launcher3'
+                              ? const Color(0xFFFFFFFF)
+                              : iconInfo.key == 'Launcher4'
+                              ? const Color(0xFF495867)
+                              : iconInfo.key == 'Launcher5'
+                              ? const Color(0xFFFAFAFA)
+                              : const Color(0xFFEFEFEF);
+                          final iconColor = ColorUtils.isColorLight(iconBgColor)
+                              ? Colors.black
+                              : Colors.white;
+                          return Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              color: iconBgColor,
+                            ),
+                            child: Icon(
+                              Icons.menu_book_rounded,
+                              color: iconColor,
+                              size: 24,
+                            ),
+                          );
+                        },
                       ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      Text(
+                        iconInfo.name,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: isSelected
+                              ? Color(
+                                  theme_config_helper
+                                      .ThemeConfig.getAccentColor(),
+                                )
+                              : null,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('cancel'.getString(context)),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text('cancel'.getString(context)),
-        ),
-      ],
     ),
-  ));
+  );
 }
 
 /// 显示字体缩放设置对话框（对应原项目 ThemeConfigFragment fontScale Line 183-195）
@@ -495,74 +517,76 @@ void _showFontScaleDialogImpl({
   required _ThemeConfigFragmentState state,
 }) {
   int selectedValue = AppConfig.instance.fontScale;
-  unawaited(showDialog(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('font_size'.getString(context)),
-      content: StatefulBuilder(
-        builder: (context, setDialogState) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.remove),
-                    onPressed: () {
-                      if (selectedValue > 8) {
-                        setDialogState(() => selectedValue--);
-                      }
-                    },
-                  ),
-                  Container(
-                    width: 80,
-                    alignment: Alignment.center,
-                    child: Text(
-                      selectedValue == 0
-                          ? AppI18n.t('flow_sys')
-                          : '${(selectedValue / 10).toStringAsFixed(1)}x',
-                      style: const TextStyle(fontSize: 20),
+  unawaited(
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('font_size'.getString(context)),
+        content: StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.remove),
+                      onPressed: () {
+                        if (selectedValue > 8) {
+                          setDialogState(() => selectedValue--);
+                        }
+                      },
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.add),
-                    onPressed: () {
-                      if (selectedValue < 16) {
-                        setDialogState(() => selectedValue++);
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ],
-          );
-        },
+                    Container(
+                      width: 80,
+                      alignment: Alignment.center,
+                      child: Text(
+                        selectedValue == 0
+                            ? AppI18n.t('flow_sys')
+                            : '${(selectedValue / 10).toStringAsFixed(1)}x',
+                        style: const TextStyle(fontSize: 20),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.add),
+                      onPressed: () {
+                        if (selectedValue < 16) {
+                          setDialogState(() => selectedValue++);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              state._requestRebuild();
+              AppConfig.instance.fontScale = 0;
+              postEvent('RECREATE', '');
+              Navigator.pop(context);
+            },
+            child: Text('default_label'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('cancel'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () {
+              state._requestRebuild();
+              AppConfig.instance.fontScale = selectedValue;
+              postEvent('RECREATE', '');
+              Navigator.pop(context);
+            },
+            child: Text('confirm'.getString(context)),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () {
-            state._requestRebuild();
-            AppConfig.instance.fontScale = 0;
-            postEvent('RECREATE', '');
-            Navigator.pop(context);
-          },
-          child: Text('default_label'.getString(context)),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text('cancel'.getString(context)),
-        ),
-        TextButton(
-          onPressed: () {
-            state._requestRebuild();
-            AppConfig.instance.fontScale = selectedValue;
-            postEvent('RECREATE', '');
-            Navigator.pop(context);
-          },
-          child: Text('confirm'.getString(context)),
-        ),
-      ],
     ),
-  ));
+  );
 }

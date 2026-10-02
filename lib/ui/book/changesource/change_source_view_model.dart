@@ -89,7 +89,6 @@ class ChangeSourceState {
 /// 换源 Notifier（对应原项目 ChangeBookSourceViewModel）
 @Riverpod()
 class ChangeSourceViewModel extends _$ChangeSourceViewModel {
-
   /// family 参数（见 build）
   late final String _bookUrl;
 
@@ -127,8 +126,7 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
   final List<SearchBook> _searchBooks = [];
 
   @override
-
-ChangeSourceState build(String bookUrl) {
+  ChangeSourceState build(String bookUrl) {
     _bookUrl = bookUrl;
     return const ChangeSourceState();
   }
@@ -137,7 +135,7 @@ ChangeSourceState build(String bookUrl) {
   Future<void> init() async {
     final bookUrl = _bookUrl;
 
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
 
     try {
       final book = await bookDao.getBook(bookUrl);
@@ -182,7 +180,6 @@ ChangeSourceState build(String bookUrl) {
       isLoading: true,
       searchedCount: 0,
       currentSourceName: '',
-      error: null,
     );
 
     try {
@@ -690,7 +687,7 @@ ChangeSourceState build(String bookUrl) {
       throw Exception('当前书籍为空');
     }
 
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
 
     try {
       // 1. 创建新的 Book 对象（基于 SearchBook）
@@ -719,11 +716,9 @@ ChangeSourceState build(String bookUrl) {
         wordCount: '',
         latestChapterTitle: '',
         origin: oldBook.origin,
-        originName: '',
         coverUrl: oldBook.coverUrl,
         bookUrl: oldBook.bookUrl,
         intro: '',
-        tocUrl: '',
         time: DateTime.now().millisecondsSinceEpoch,
         respondTime: 0,
         variable: '{}',
@@ -939,7 +934,7 @@ ChangeSourceState build(String bookUrl) {
       final book = state.book;
       if (book == null) return;
 
-      state = state.copyWith(isLoading: true, error: null);
+      state = state.copyWith(isLoading: true);
 
       await _searchSource(source, book.name, book.author);
 
@@ -1073,5 +1068,3 @@ class Pair<A, B> {
 
   Pair(this.first, this.second);
 }
-
-

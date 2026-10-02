@@ -199,7 +199,10 @@ class AudioPlayService {
   ///
   /// [action] IntentAction 常量
   /// [extras] 附加参数（对应原项目 Intent extras）
-  Future<void> handleAction(String action, {Map<String, dynamic>? extras}) async {
+  Future<void> handleAction(
+    String action, {
+    Map<String, dynamic>? extras,
+  }) async {
     final audioPlay = _audioPlay;
     if (audioPlay == null) {
       AppLog().put('AudioPlayNotifier 未初始化，无法处理 action: $action');
@@ -364,9 +367,7 @@ class AudioPlayService {
       final headers = analyzeUrl.headerMap;
 
       if (headers.isNotEmpty) {
-        AppLog().putDebug(
-          'AnalyzeUrl 解析到 Header: ${headers.keys.join(", ")}',
-        );
+        AppLog().putDebug('AnalyzeUrl 解析到 Header: ${headers.keys.join(", ")}');
         return headers;
       }
       return null;
@@ -540,33 +541,26 @@ class AudioPlayService {
   /// 每隔1秒发送播放进度，保存到 Book 的 durChapterIndex 和 durChapterPos
   void _upPlayProgress() {
     _upPlayProgressJob?.cancel();
-    _upPlayProgressJob = Timer.periodic(
-      const Duration(seconds: 1),
-      (timer) async {
-        final audioPlay = _audioPlay;
-        if (audioPlay == null) return;
+    _upPlayProgressJob = Timer.periodic(const Duration(seconds: 1), (
+      timer,
+    ) async {
+      final audioPlay = _audioPlay;
+      if (audioPlay == null) return;
 
-        // 更新播放进度到数据库
-        await _upPlayProgressToDb();
+      // 更新播放进度到数据库
+      await _upPlayProgressToDb();
 
-        // 发送缓冲进度事件（对应原项目 postEvent(EventBus.AUDIO_BUFFER_PROGRESS, exoPlayer.bufferedPosition)）
-        postEvent(
-          EventBus.audioBufferProgress,
-          audioPlay.currentState.bufferProgress,
-        );
-        // 发送进度事件（对应原项目 postEvent(EventBus.AUDIO_PROGRESS, AudioPlay.durChapterPos)）
-        postEvent(
-          EventBus.audioProgress,
-          audioPlay.currentState.durChapterPos,
-        );
-        postEvent(
-          EventBus.audioSize,
-          audioPlay.currentState.durAudioSize,
-        );
+      // 发送缓冲进度事件（对应原项目 postEvent(EventBus.AUDIO_BUFFER_PROGRESS, exoPlayer.bufferedPosition)）
+      postEvent(
+        EventBus.audioBufferProgress,
+        audioPlay.currentState.bufferProgress,
+      );
+      // 发送进度事件（对应原项目 postEvent(EventBus.AUDIO_PROGRESS, AudioPlay.durChapterPos)）
+      postEvent(EventBus.audioProgress, audioPlay.currentState.durChapterPos);
+      postEvent(EventBus.audioSize, audioPlay.currentState.durAudioSize);
 
-        _upMediaSessionPlaybackState(isPlaying: true);
-      },
-    );
+      _upMediaSessionPlaybackState(isPlaying: true);
+    });
   }
 
   /// 保存播放进度到数据库（对应原项目 upPlayProgress + AudioPlay.saveRead()）
@@ -621,18 +615,20 @@ class AudioPlayService {
     final album = book?.author ?? 'null';
     final durationMs = audioPlay.currentState.durAudioSize;
 
-    unawaited(_audioHandler!.updateMediaItem(
-      MediaItem(
-        id: 'audio_play',
-        title: title,
-        artist: artist,
-        album: album,
-        duration: durationMs > 0 ? Duration(milliseconds: durationMs) : null,
-        artUri: _coverUrl != null && _coverUrl!.isNotEmpty
-            ? Uri.tryParse(_coverUrl!)
-            : null,
+    unawaited(
+      _audioHandler!.updateMediaItem(
+        MediaItem(
+          id: 'audio_play',
+          title: title,
+          artist: artist,
+          album: album,
+          duration: durationMs > 0 ? Duration(milliseconds: durationMs) : null,
+          artUri: _coverUrl != null && _coverUrl!.isNotEmpty
+              ? Uri.tryParse(_coverUrl!)
+              : null,
+        ),
       ),
-    ));
+    );
   }
 
   /// 更新媒体会话播放状态（对应原项目 upMediaSessionPlaybackState(state: Int)）
@@ -725,25 +721,22 @@ class AudioPlayService {
           avAudioSessionMode: AVAudioSessionMode.defaultMode,
           avAudioSessionRouteSharingPolicy:
               AVAudioSessionRouteSharingPolicy.defaultPolicy,
-          avAudioSessionSetActiveOptions:
-              AVAudioSessionSetActiveOptions.none,
+          avAudioSessionSetActiveOptions: AVAudioSessionSetActiveOptions.none,
           androidAudioAttributes: AndroidAudioAttributes(
             contentType: AndroidAudioContentType.music,
-            flags: AndroidAudioFlags.none,
             usage: AndroidAudioUsage.media,
           ),
-          androidAudioFocusGainType: AndroidAudioFocusGainType.gain,
           androidWillPauseWhenDucked: true,
         ),
       );
 
       // 监听音频中断事件（对应原项目 onAudioFocusChange）
-      _audioInterruptionSubscription =
-          _audioSession!.interruptionEventStream.listen(_onAudioInterruption);
+      _audioInterruptionSubscription = _audioSession!.interruptionEventStream
+          .listen(_onAudioInterruption);
 
       // 监听 becomingNoisy 事件（对应原项目 initBroadcastReceiver ACTION_AUDIO_BECOMING_NOISY）
-      _becomingNoisySubscription =
-          _audioSession!.becomingNoisyEventStream.listen(_onBecomingNoisy);
+      _becomingNoisySubscription = _audioSession!.becomingNoisyEventStream
+          .listen(_onBecomingNoisy);
 
       _audioSessionInitialized = true;
     } catch (e) {

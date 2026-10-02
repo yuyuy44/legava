@@ -138,7 +138,7 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
     final accentColor = Color(ThemeConfig.getAccentColor());
 
     return Scaffold(
-      body: Container(
+      body: DecoratedBox(
         decoration: _backgroundImageExists
             ? BoxDecoration(
                 image: DecorationImage(
@@ -154,7 +154,7 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                   fit: BoxFit.cover,
                 ),
               )
-            : null,
+            : const BoxDecoration(),
         // 对应原项目 activity_welcome.xml: ConstraintLayout 竖直排列
         child: Column(
           children: [
@@ -211,11 +211,11 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                 ),
               ),
             // 中间弹性空间
-            const Spacer(flex: 1),
+            const Spacer(),
             // 图标（对应原项目 iv_book: 120dp, icon_read_book, accent颜色滤镜）
             if (_showIcon)
               Icon(Icons.auto_stories, size: 120, color: accentColor),
-            const Spacer(flex: 1),
+            const Spacer(),
             // 底部公众号信息（对应原项目 tv_gzh: AccentTextView, marginBottom=32dp）
             // 原项目文本: "关注公众号[开源阅读]\n看文章点广告支持作者"
             if (_showText)
@@ -240,11 +240,13 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                             style: TextStyle(fontSize: 14, color: accentColor),
                             recognizer: TapGestureRecognizer()
                               ..onTap = () {
-                                unawaited(Clipboard.setData(
-                                  ClipboardData(
-                                    text: AppI18n.t('official_account'),
+                                unawaited(
+                                  Clipboard.setData(
+                                    ClipboardData(
+                                      text: AppI18n.t('official_account'),
+                                    ),
                                   ),
-                                ));
+                                );
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(

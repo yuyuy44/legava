@@ -614,8 +614,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
       _privacyPolicyImpl(context: context, state: this);
 
   /// 崩溃日志提示（对应原项目 notifyAppCrash）
-  void _notifyAppCrash() =>
-      _notifyAppCrashImpl(context: context, state: this);
+  void _notifyAppCrash() => _notifyAppCrashImpl(context: context, state: this);
 
   /// WebDav 备份同步检查（对应原项目 backupSync）
   Future<void> _backupSync() async {
@@ -746,7 +745,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
           _bookshelfReselected = now;
         } else {
           // 双击：回到顶部（通过 EventBus 通知书架页面）
-          postEvent(EventBus.bookshelfGotoTop, null);
+          postEvent(EventBus.bookshelfGotoTop);
         }
       case MainTab.explore:
         // 双击发现 Tab 折叠分组（对应原项目 300ms 间隔双击 compressExplore）
@@ -755,7 +754,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
           _exploreReselected = now;
         } else {
           // 双击：折叠分组并滚动到顶部（通过 EventBus 通知发现页面）
-          postEvent(EventBus.exploreCompress, null);
+          postEvent(EventBus.exploreCompress);
         }
       default:
         break;
@@ -838,14 +837,12 @@ class _MainActivityState extends ConsumerState<MainActivity>
 
     return Material(
       color: bgColor,
-      child: Container(
+      child: DecoratedBox(
         decoration: showTopBorder
             ? const BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: Color(0x66666666), width: 1),
-                ),
+                border: Border(top: BorderSide(color: Color(0x66666666))),
               )
-            : null,
+            : const BoxDecoration(),
         child: SafeArea(
           top: false,
           child: SizedBox(

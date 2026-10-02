@@ -20,7 +20,13 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart'
-    show BuildContext, Navigator, MaterialPageRoute, SnackBar, Text, ScaffoldMessenger;
+    show
+        BuildContext,
+        Navigator,
+        MaterialPageRoute,
+        SnackBar,
+        Text,
+        ScaffoldMessenger;
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
@@ -76,16 +82,12 @@ class CrashHandler {
     // 初始化 Talker（跨平台日志系统）
     talker = TalkerFlutter.init(
       settings: TalkerSettings(
-        enabled: true,
         useHistory: true,
         maxHistoryItems: 100, // 与原项目 AppLog.maxLogs 保持一致
-        useConsoleLogs: true,
       ),
       // 只输出 warning 和 error 级别日志到控制台
       logger: TalkerLogger(
-        settings: TalkerLoggerSettings(
-          level: LogLevel.warning,
-        ),
+        settings: TalkerLoggerSettings(level: LogLevel.warning),
       ),
     );
 
@@ -210,8 +212,7 @@ class CrashHandler {
     // Dart 异常没有标准的 cause 属性，需要通过字符串匹配
     // 检查异常消息中是否包含 cause 信息
     final str = exception.toString();
-    if (str.contains('Caused by:') &&
-        str.contains('OutOfMemoryError')) {
+    if (str.contains('Caused by:') && str.contains('OutOfMemoryError')) {
       return true;
     }
     return false;
@@ -247,7 +248,8 @@ class CrashHandler {
 
       // 如果是 OOM 且启用了堆转储记录
       // 对齐原项目 Line 81: (ex is OutOfMemoryError || ex.cause is OutOfMemoryError) && AppConfig.recordHeapDump
-      final isOutOfMemory = exception is OutOfMemoryError ||
+      final isOutOfMemory =
+          exception is OutOfMemoryError ||
           exception.toString().contains('OutOfMemoryError') ||
           _isCauseOutOfMemory(exception);
       if (isOutOfMemory && AppConfig.instance.recordHeapDump) {
@@ -568,9 +570,7 @@ class CrashHandler {
 
       // 通过 MethodChannel 调用 Android 原生 Debug.dumpHprofData()
       const channel = MethodChannel('com.legava.app/crash_handler');
-      await channel.invokeMethod<void>('heapDump', {
-        'path': heapDumpName,
-      });
+      await channel.invokeMethod<void>('heapDump', {'path': heapDumpName});
 
       // 对齐原项目 Line 173-186：doHeapDump 没有 AppLog
     } on PlatformException {

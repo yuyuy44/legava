@@ -10,7 +10,8 @@ library;
 import 'package:legava/utils/app_i18n.dart';
 import '../../helpers/config/theme_config.dart';
 import '../../utils/json_utils.dart';
-import 'association_import_helper.dart';
+import 'association_import_helper.dart';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'import_theme_view_model.g.dart';
 
@@ -20,7 +21,11 @@ class ThemeAdapter {
   final Config? existingTheme;
   bool isSelected;
 
-  ThemeAdapter({required this.theme, this.existingTheme, this.isSelected = true});
+  ThemeAdapter({
+    required this.theme,
+    this.existingTheme,
+    this.isSelected = true,
+  });
 
   bool get isNew => existingTheme == null;
   bool get isUpdate => existingTheme != null && theme != existingTheme;
@@ -108,7 +113,10 @@ class ImportThemeViewModel extends _$ImportThemeViewModel {
       final themes = await _parseJsonToThemes(jsonText);
 
       if (themes.isEmpty) {
-        state = state.copyWith(isLoading: false, error: AppI18n.t('no_valid_theme_config'));
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.t('no_valid_theme_config'),
+        );
         return;
       }
 
@@ -117,7 +125,10 @@ class ImportThemeViewModel extends _$ImportThemeViewModel {
 
       state = state.copyWith(isLoading: false, successCount: themes.length);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('import_failed_format', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('import_failed_format', [e]),
+      );
     }
   }
 
@@ -243,11 +254,11 @@ class ImportThemeViewModel extends _$ImportThemeViewModel {
         ThemeConfig.addConfig(theme);
       }
 
-      state = state.copyWith(error: null, successCount: selectedThemes.length);
+      state = state.copyWith(successCount: selectedThemes.length);
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('import_failed_format', [e]));
+      state = state.copyWith(
+        error: AppI18n.tFormat('import_failed_format', [e]),
+      );
     }
   }
 }
-
-

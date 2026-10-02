@@ -262,28 +262,30 @@ class CheckSourceService {
     _runningCount++;
 
     // 异步执行校验任务
-    unawaited(_executeCheckTask(task)
-        .then((_) {
-          _runningCount--;
+    unawaited(
+      _executeCheckTask(task)
+          .then((_) {
+            _runningCount--;
 
-          // 继续处理下一个任务
-          if (_isRunning) {
-            unawaited(_processNextTask());
-          }
-        })
-        .catchError((e) {
-          _runningCount--;
-          task.status = CheckStatus.failed;
-          task.error = e.toString();
-          task.duration = DateTime.now()
-              .difference(task.startTime!)
-              .inMilliseconds;
+            // 继续处理下一个任务
+            if (_isRunning) {
+              unawaited(_processNextTask());
+            }
+          })
+          .catchError((e) {
+            _runningCount--;
+            task.status = CheckStatus.failed;
+            task.error = e.toString();
+            task.duration = DateTime.now()
+                .difference(task.startTime!)
+                .inMilliseconds;
 
-          // 继续处理下一个任务
-          if (_isRunning) {
-            unawaited(_processNextTask());
-          }
-        }));
+            // 继续处理下一个任务
+            if (_isRunning) {
+              unawaited(_processNextTask());
+            }
+          }),
+    );
   }
 
   /// 执行单个校验任务
@@ -407,11 +409,7 @@ class CheckSourceService {
             source.addGroup(AppI18n.t('check_source_search_invalid'));
           } else {
             source.removeGroup(AppI18n.t('check_source_search_invalid'));
-            await _checkBook(
-              searchBooks.first.toBook(),
-              source,
-              isSearchBook: true,
-            );
+            await _checkBook(searchBooks.first.toBook(), source);
           }
         } catch (e) {
           source.addGroup(AppI18n.t('check_source_search_invalid'));

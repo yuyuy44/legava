@@ -404,7 +404,7 @@ class JsBridge {
     _register('queryTTF', (args) {
       final data = _getArgAt(args, 0);
       final useCacheArg = _getArgAt(args, 1);
-      final useCache = useCacheArg is bool ? useCacheArg : true;
+      final useCache = useCacheArg is! bool || useCacheArg;
       final result = jsExt.queryTTF(data, useCache);
       return result != null ? _storeObject(result) : null;
     });
@@ -413,7 +413,7 @@ class JsBridge {
     _registerAsync('queryTTFAsync', (args) async {
       final data = _getArgAt(args, 0);
       final useCacheArg = _getArgAt(args, 1);
-      final useCache = useCacheArg is bool ? useCacheArg : true;
+      final useCache = useCacheArg is! bool || useCacheArg;
       final result = await jsExt.queryTTFAsync(data, useCache);
       return result != null ? _storeObject(result) : null;
     });
@@ -425,7 +425,7 @@ class JsBridge {
       final errorQueryTTF = _retrieveObject(_getArgAt(args, 1)) as QueryTTF?;
       final correctQueryTTF = _retrieveObject(_getArgAt(args, 2)) as QueryTTF?;
       final filterArg = _getArgAt(args, 3);
-      final filter = filterArg is bool ? filterArg : false;
+      final filter = filterArg is bool && filterArg;
       return jsExt.replaceFont(text, errorQueryTTF, correctQueryTTF, filter);
     });
   }
@@ -580,9 +580,13 @@ class JsBridge {
         final millis = args[2] is num
             ? (args[2] as num).toDouble()
             : double.tryParse(args[2].toString()) ?? 0;
-        final tz = args.length > 3 ? args[3] == true : false;
-        return JsIntl.formatDateTime(locale, opts, millis,
-            withTimeZoneName: tz);
+        final tz = args.length > 3 && args[3] == true;
+        return JsIntl.formatDateTime(
+          locale,
+          opts,
+          millis,
+          withTimeZoneName: tz,
+        );
       }
       return '';
     });
@@ -611,6 +615,7 @@ class JsBridge {
       }
       return ('', '', '', '');
     }
+
     _register('aesDecodeToByteArray', (args) {
       final (s, k, t, i) = aesArgs(args);
       return jsExt.aesDecodeToByteArray(s, k, t, i);
@@ -863,7 +868,10 @@ class JsBridge {
       return '';
     });
 
-    dynamic withHandle(dynamic args, dynamic Function(SymmetricCrypto, String) fn) {
+    dynamic withHandle(
+      dynamic args,
+      dynamic Function(SymmetricCrypto, String) fn,
+    ) {
       if (args is List && args.length >= 2) {
         final c = cryptoHandles[args[0]?.toString()];
         if (c == null) return null;
@@ -876,16 +884,27 @@ class JsBridge {
       return null;
     }
 
-    register('javaCryptoEncrypt', (args) =>
-        withHandle(args, (c, d) => c.encrypt(d)));
-    register('javaCryptoEncryptBase64', (args) =>
-        withHandle(args, (c, d) => c.encryptBase64(d)));
-    register('javaCryptoEncryptHex', (args) =>
-        withHandle(args, (c, d) => c.encryptHex(d)));
-    register('javaCryptoDecrypt', (args) =>
-        withHandle(args, (c, d) => c.decryptBytes(_hexOrBase64Bytes(d))));
-    register('javaCryptoDecryptStr', (args) =>
-        withHandle(args, (c, d) => c.decrypt(d)));
+    register(
+      'javaCryptoEncrypt',
+      (args) => withHandle(args, (c, d) => c.encrypt(d)),
+    );
+    register(
+      'javaCryptoEncryptBase64',
+      (args) => withHandle(args, (c, d) => c.encryptBase64(d)),
+    );
+    register(
+      'javaCryptoEncryptHex',
+      (args) => withHandle(args, (c, d) => c.encryptHex(d)),
+    );
+    register(
+      'javaCryptoDecrypt',
+      (args) =>
+          withHandle(args, (c, d) => c.decryptBytes(_hexOrBase64Bytes(d))),
+    );
+    register(
+      'javaCryptoDecryptStr',
+      (args) => withHandle(args, (c, d) => c.decrypt(d)),
+    );
   }
 
   /// createAsymmetricCrypto 返回的非对称加密器句柄表
@@ -919,16 +938,26 @@ class JsBridge {
       return true;
     });
     // 既有 AsymmetricCrypto 的 usePublicKey 为可空布尔，默认公钥
-    register('javaAsymEncrypt',
-        (args) => _asym(args, (c, d) => c.encrypt(d, usePublicKey: true)));
-    register('javaAsymEncryptBase64',
-        (args) => _asym(args, (c, d) => c.encryptBase64(d, usePublicKey: true)));
-    register('javaAsymEncryptHex',
-        (args) => _asym(args, (c, d) => c.encryptHex(d, usePublicKey: true)));
-    register('javaAsymDecrypt',
-        (args) => _asym(args, (c, d) => c.decrypt(d, usePublicKey: true)));
-    register('javaAsymDecryptStr',
-        (args) => _asym(args, (c, d) => c.decryptStr(d, usePublicKey: true)));
+    register(
+      'javaAsymEncrypt',
+      (args) => _asym(args, (c, d) => c.encrypt(d, usePublicKey: true)),
+    );
+    register(
+      'javaAsymEncryptBase64',
+      (args) => _asym(args, (c, d) => c.encryptBase64(d, usePublicKey: true)),
+    );
+    register(
+      'javaAsymEncryptHex',
+      (args) => _asym(args, (c, d) => c.encryptHex(d, usePublicKey: true)),
+    );
+    register(
+      'javaAsymDecrypt',
+      (args) => _asym(args, (c, d) => c.decrypt(d, usePublicKey: true)),
+    );
+    register(
+      'javaAsymDecryptStr',
+      (args) => _asym(args, (c, d) => c.decryptStr(d, usePublicKey: true)),
+    );
 
     // ===== Sign =====
     final signHandles = <String, Sign>{};
@@ -943,15 +972,17 @@ class JsBridge {
     });
     register('javaSignSetPrivateKey', (args) {
       if (args is List && args.length >= 2) {
-        signHandles[args[0]?.toString()]
-            ?.setPrivateKey(args[1]?.toString() ?? '');
+        signHandles[args[0]?.toString()]?.setPrivateKey(
+          args[1]?.toString() ?? '',
+        );
       }
       return true;
     });
     register('javaSignSetPublicKey', (args) {
       if (args is List && args.length >= 2) {
-        signHandles[args[0]?.toString()]
-            ?.setPublicKey(args[1]?.toString() ?? '');
+        signHandles[args[0]?.toString()]?.setPublicKey(
+          args[1]?.toString() ?? '',
+        );
       }
       return true;
     });
@@ -1048,10 +1079,7 @@ class JsBridge {
   }
 
   /// 注册单个异步方法（公开版本）
-  void registerAsync(
-    String name,
-    Future<dynamic> Function(dynamic) callback,
-  ) {
+  void registerAsync(String name, Future<dynamic> Function(dynamic) callback) {
     _registerAsync(name, callback);
   }
 
@@ -1069,9 +1097,7 @@ class JsBridge {
             final resultStr = result?.toString() ?? '';
 
             // 将结果存储到 JS 全局变量中
-            _engine.evaluate(
-              '_bridgeResult_$name = ${_jsString(resultStr)};',
-            );
+            _engine.evaluate('_bridgeResult_$name = ${_jsString(resultStr)};');
           } catch (e) {
             _engine.evaluate('_bridgeResult_$name = "ERROR: $e";');
           }
@@ -1115,42 +1141,41 @@ class JsBridge {
   /// 使用方式：
   /// - JS中: `var result = await ajax(url);`
   /// - JS代码预处理会自动将 `java.ajax(url)` 转换为 `await ajax(url)`
-  void _registerAsync(
-    String name,
-    Future<dynamic> Function(dynamic) callback,
-  ) {
+  void _registerAsync(String name, Future<dynamic> Function(dynamic) callback) {
     try {
       if (_engine is JavascriptRuntime) {
         // 注册 Dart 异步回调
         _engine.onMessage(name, (dynamic args) {
           // 启动异步操作，完成后通过 evaluate 解析 Promise
-          unawaited(callback(args).then((result) {
-            final resultStr = result?.toString() ?? '';
-            try {
-              _engine.evaluate(
-                '_bridgeResolve_$name(${_jsString(resultStr)});',
-              );
-            } catch (e) {
-              // evaluate 失败时尝试直接设置结果
-              try {
-                _engine.evaluate(
-                  '_bridgeResult_$name = ${_jsString(resultStr)};',
-                );
-              } catch (_) {}
-            }
-          }).catchError((e) {
-            try {
-              _engine.evaluate(
-                '_bridgeReject_$name(${_jsString('ERROR: $e')});',
-              );
-            } catch (err) {
-              try {
-                _engine.evaluate(
-                  '_bridgeResult_$name = "ERROR: $e";',
-                );
-              } catch (_) {}
-            }
-          }));
+          unawaited(
+            callback(args)
+                .then((result) {
+                  final resultStr = result?.toString() ?? '';
+                  try {
+                    _engine.evaluate(
+                      '_bridgeResolve_$name(${_jsString(resultStr)});',
+                    );
+                  } catch (e) {
+                    // evaluate 失败时尝试直接设置结果
+                    try {
+                      _engine.evaluate(
+                        '_bridgeResult_$name = ${_jsString(resultStr)};',
+                      );
+                    } catch (_) {}
+                  }
+                })
+                .catchError((e) {
+                  try {
+                    _engine.evaluate(
+                      '_bridgeReject_$name(${_jsString('ERROR: $e')});',
+                    );
+                  } catch (err) {
+                    try {
+                      _engine.evaluate('_bridgeResult_$name = "ERROR: $e";');
+                    } catch (_) {}
+                  }
+                }),
+          );
         });
 
         // 在 JS 中创建返回 Promise 的异步函数

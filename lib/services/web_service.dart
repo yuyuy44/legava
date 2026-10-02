@@ -537,7 +537,7 @@ class WebService {
   /// 提供静态资源（对应原项目 HttpServer.kt Line 97-100）
   Future<shelf.Response> _serveStaticResource(String uri) async {
     // 创建 AssetsWeb 实例（对应原项目 HttpServer.kt Line 23: AssetsWeb("web")）
-    final assetsWeb = AssetsWeb('web');
+    final assetsWeb = AssetsWeb();
 
     // 目录索引处理（对应原项目 HttpServer.kt Line 97-99）
     // 原项目：if (uri.endsWith("/")) uri += "index.html"
@@ -615,7 +615,9 @@ class WebService {
             Debug.debugSource = tag;
             await Debug.startDebugBook(bookSource, key);
           } else {
-            webSocket.add(AppI18n.tFormat('web_book_source_not_exists_arg', [tag]));
+            webSocket.add(
+              AppI18n.tFormat('web_book_source_not_exists_arg', [tag]),
+            );
             unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
           }
         } catch (e) {
@@ -679,7 +681,9 @@ class WebService {
             Debug.debugSource = tag;
             await Debug.startDebugRss(rssSource);
           } else {
-            webSocket.add(AppI18n.tFormat('web_rss_source_not_exists_arg', [tag]));
+            webSocket.add(
+              AppI18n.tFormat('web_rss_source_not_exists_arg', [tag]),
+            );
             unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
           }
         } catch (e) {
@@ -800,10 +804,7 @@ class WebService {
   /// 更新主机地址列表（对应原项目 NetworkChangedListener Line 93-111）
   Future<void> _updateHostAddresses() async {
     try {
-      final interfaces = await NetworkInterface.list(
-        includeLoopback: true,
-        type: InternetAddressType.any,
-      );
+      final interfaces = await NetworkInterface.list(includeLoopback: true);
 
       _hostAddresses = interfaces
           .expand((interface) => interface.addresses)
@@ -965,17 +966,17 @@ class WebService {
 
       if (bookUrl == null || bookUrl.isEmpty) {
         return _jsonResponse({
-        'isSuccess': false,
-        'errorMsg': AppI18n.t('web_book_url_empty'),
-      });
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_book_url_empty'),
+        });
       }
 
       final book = await appDb.bookDao.getBook(bookUrl);
       if (book == null) {
         return _jsonResponse({
-        'isSuccess': false,
-        'errorMsg': AppI18n.t('book_not_exist'),
-      });
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('book_not_exist'),
+        });
       }
 
       // 使用 book.delete() 方法删除（对应原项目 Line 244: book.delete()）
@@ -1001,17 +1002,17 @@ class WebService {
 
       if (bookUrl == null) {
         return _jsonResponse({
-        'isSuccess': false,
-        'errorMsg': AppI18n.t('web_book_url_empty'),
-      });
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_book_url_empty'),
+        });
       }
 
       final book = await appDb.bookDao.getBook(bookUrl);
       if (book == null) {
         return _jsonResponse({
-        'isSuccess': false,
-        'errorMsg': AppI18n.t('book_not_exist'),
-      });
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('book_not_exist'),
+        });
       }
 
       // 更新阅读进度
@@ -1090,14 +1091,18 @@ class WebService {
         // LocalBookUtils 未实现时的错误处理
         return _jsonResponse({
           'isSuccess': false,
-          'errorMsg': AppI18n.tFormat('web_book_import_not_implemented_arg', [e]),
+          'errorMsg': AppI18n.tFormat('web_book_import_not_implemented_arg', [
+            e,
+          ]),
         });
       }
     } on FormatException catch (e) {
       // multipart 解析失败
       return _jsonResponse({
         'isSuccess': false,
-        'errorMsg': AppI18n.tFormat('web_request_format_error_arg', [e.message]),
+        'errorMsg': AppI18n.tFormat('web_request_format_error_arg', [
+          e.message,
+        ]),
       });
     } catch (e) {
       // 其他错误
@@ -1151,9 +1156,9 @@ class WebService {
 
       if (bookUrl == null || bookUrl.isEmpty) {
         return _jsonResponse({
-        'isSuccess': false,
-        'errorMsg': AppI18n.t('web_url_param_empty'),
-      });
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_url_param_empty'),
+        });
       }
 
       final chapters = await appDb.bookChapterDao.getChapterList(bookUrl);
@@ -1247,9 +1252,9 @@ class WebService {
 
       if (bookUrl == null || bookUrl.isEmpty) {
         return _jsonResponse({
-        'isSuccess': false,
-        'errorMsg': AppI18n.t('web_url_param_empty'),
-      });
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_url_param_empty'),
+        });
       }
 
       if (index == null) {
@@ -1263,9 +1268,9 @@ class WebService {
       final book = await appDb.bookDao.getBook(bookUrl);
       if (book == null) {
         return _jsonResponse({
-        'isSuccess': false,
-        'errorMsg': AppI18n.t('book_not_exist'),
-      });
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('book_not_exist'),
+        });
       }
 
       // 获取章节信息
@@ -1318,9 +1323,9 @@ class WebService {
 
       if (coverPath == null || coverPath.isEmpty) {
         return _jsonResponse({
-        'isSuccess': false,
-        'errorMsg': AppI18n.t('web_path_param_empty'),
-      });
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_path_param_empty'),
+        });
       }
 
       // 尝试从本地文件读取封面
@@ -1345,7 +1350,9 @@ class WebService {
 
       return _jsonResponse({
         'isSuccess': false,
-        'errorMsg': AppI18n.tFormat('web_cover_file_not_exist_arg', [coverPath]),
+        'errorMsg': AppI18n.tFormat('web_cover_file_not_exist_arg', [
+          coverPath,
+        ]),
       });
     } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
@@ -1363,16 +1370,16 @@ class WebService {
 
       if (bookUrl == null || bookUrl.isEmpty) {
         return _jsonResponse({
-        'isSuccess': false,
-        'errorMsg': AppI18n.t('web_url_param_empty'),
-      });
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_url_param_empty'),
+        });
       }
 
       if (imgPath == null || imgPath.isEmpty) {
         return _jsonResponse({
-        'isSuccess': false,
-        'errorMsg': AppI18n.t('web_path_param_empty'),
-      });
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_path_param_empty'),
+        });
       }
 
       // 尝试从本地文件读取图片
@@ -1543,9 +1550,9 @@ class WebService {
 
       if (bookSourceUrl == null || bookSourceUrl.isEmpty) {
         return _jsonResponse({
-        'isSuccess': false,
-        'errorMsg': AppI18n.t('web_url_param_empty'),
-      });
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_url_param_empty'),
+        });
       }
 
       final bookSource = await appDb.bookSourceDao.getBookSource(bookSourceUrl);
@@ -1666,9 +1673,9 @@ class WebService {
 
       if (rssSourceUrl == null || rssSourceUrl.isEmpty) {
         return _jsonResponse({
-        'isSuccess': false,
-        'errorMsg': AppI18n.t('web_url_param_empty'),
-      });
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_url_param_empty'),
+        });
       }
 
       final rssSource = await appDb.rssSourceDao.getByKey(rssSourceUrl);

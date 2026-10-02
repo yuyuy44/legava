@@ -19,7 +19,7 @@ const String kBaseUrl =
     'https://www.gomocalc.com/#/【https://i0.hdslb.com/bfs/new_dyn/b73761524d7d856a0333c21e1c16d9b51317919181.jpg@.webp】《五子棋计算器》◎gomoku calculator◎★'
     'https://xionghan.online/zhongmei.html【https://xionghan.online/zhongmei-board.png】《中美象棋》◎象棋新玩法◎';
 
-/// 该源的列表规则（<js> 段），只依赖 baseUrl
+/// 该源的列表规则（`<js>` 段），只依赖 baseUrl
 const String kJs = r'''
 json=[];
 if(baseUrl.match(/★/)){

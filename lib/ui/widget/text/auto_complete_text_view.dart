@@ -175,7 +175,6 @@ class _AppAutoCompleteTextViewState extends State<AppAutoCompleteTextView> {
       child: CompositedTransformFollower(
         link: _layerLink,
         targetAnchor: Alignment.bottomLeft,
-        followerAnchor: Alignment.topLeft,
         offset: const Offset(0, 4),
         child: Material(
           elevation: 4.0,
@@ -214,11 +213,7 @@ class _AppAutoCompleteTextViewState extends State<AppAutoCompleteTextView> {
         child: Row(
           children: [
             Expanded(
-              child: Text(
-                option,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              child: Text(option, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
             // 对齐原项目 Line 68:
             // if (delCallBack != null) ivDelete.visible() else ivDelete.gone()
@@ -230,11 +225,7 @@ class _AppAutoCompleteTextViewState extends State<AppAutoCompleteTextView> {
                 child: SizedBox(
                   width: 24.0,
                   height: 24.0,
-                  child: Icon(
-                    Icons.delete,
-                    size: 24.0,
-                    color: accentColor,
-                  ),
+                  child: Icon(Icons.delete, size: 24.0, color: accentColor),
                 ),
               ),
           ],

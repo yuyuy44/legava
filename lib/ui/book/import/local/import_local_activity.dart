@@ -153,8 +153,8 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         body: _isImporting
             ? _buildImportingView()
             : _isEmpty
-                ? _buildEmptyView()
-                : _buildFileListView(),
+            ? _buildEmptyView()
+            : _buildFileListView(),
         bottomNavigationBar: _isEmpty || _isImporting
             ? null
             : _buildSelectActionBar(),
@@ -177,7 +177,12 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         tooltip: 'sort'.getString(context),
         onSelected: (value) {
           setState(() => _sortMode = value);
-          unawaited(AppConfig.instance.prefs.setInt(PreferKey.localBookImportSort, value));
+          unawaited(
+            AppConfig.instance.prefs.setInt(
+              PreferKey.localBookImportSort,
+              value,
+            ),
+          );
           _sortFileItems();
         },
         itemBuilder: (context) => [
@@ -540,7 +545,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         .length;
     final selectedCount = _selectedItems.length;
 
-    return Container(
+    return DecoratedBox(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
         boxShadow: [
@@ -686,10 +691,10 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('select_folder_failed_arg', [e]))),
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppI18n.tFormat('select_folder_failed_arg', [e])),
+          ),
         );
       }
     }
@@ -816,9 +821,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       _sortFileItems();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(AppI18n.tFormat('load_dir_error_arg', [e]))),
         );
       }
@@ -879,10 +882,10 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isScanning = false);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('scan_folder_error_arg', [e]))),
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppI18n.tFormat('scan_folder_error_arg', [e])),
+          ),
         );
       }
     }
@@ -1077,9 +1080,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
           _isImporting = false;
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppI18n.tFormat('import_failed_arg', [e])),
-          ),
+          SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e]))),
         );
       }
     }

@@ -76,7 +76,7 @@ void main() {
     testWidgets('达到上限时不再变化也不回调', (tester) async {
       int? changed;
       await tester.pumpWidget(
-        buildBar(progress: 100, max: 100, onChanged: (v) => changed = v),
+        buildBar(progress: 100, onChanged: (v) => changed = v),
       );
 
       // 已达 max，_addProgress 中 clamp 后 next == _progress 会直接 return

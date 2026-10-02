@@ -170,8 +170,6 @@ void main() async {
         settings: const TalkerRiverpodLoggerSettings(
           printProviderAdded: false, // 不打印 Provider 添加
           printProviderUpdated: false, // 不打印 Provider 更新
-          printProviderDisposed: false, // 不打印 Provider 销毁
-          printProviderFailed: true, // 打印 Provider 失败
         ),
       ),
     ],
@@ -558,10 +556,8 @@ Future<void> _createNotificationChannels() async {
       AppConst.channelIdDownload,
       AppI18n.t('action_download'),
       description: AppI18n.t('download_service_notification'),
-      importance: Importance.defaultImportance,
       playSound: false,
       enableVibration: false,
-      enableLights: false,
     );
 
     // 朗读服务通知渠道（对应原项目 readAloudChannel）
@@ -569,10 +565,8 @@ Future<void> _createNotificationChannels() async {
       AppConst.channelIdReadAloud,
       AppI18n.t('read_aloud'),
       description: AppI18n.t('read_aloud_service_notification'),
-      importance: Importance.defaultImportance,
       playSound: false,
       enableVibration: false,
-      enableLights: false,
     );
 
     // Web 服务通知渠道（对应原项目 webChannel）
@@ -580,10 +574,8 @@ Future<void> _createNotificationChannels() async {
       AppConst.channelIdWeb,
       AppI18n.t('web_service'),
       description: AppI18n.t('web_service_notification'),
-      importance: Importance.defaultImportance,
       playSound: false,
       enableVibration: false,
-      enableLights: false,
     );
 
     // 创建通知渠道（对应原项目 notificationManager.createNotificationChannels）

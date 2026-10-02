@@ -134,9 +134,9 @@ void main() {
     test('enabled returns only enabled rules', () async {
       await dao.insertDictRule(
         dictRuleList: <DictRule>[
-          createRule(name: 'Enabled1', enabled: true),
+          createRule(name: 'Enabled1'),
           createRule(name: 'Disabled1', enabled: false),
-          createRule(name: 'Enabled2', enabled: true),
+          createRule(name: 'Enabled2'),
         ],
       );
 
@@ -160,8 +160,8 @@ void main() {
     test('enabled returns rules ordered by sortNumber', () async {
       await dao.insertDictRule(
         dictRuleList: <DictRule>[
-          createRule(name: 'E2', enabled: true, sortNumber: 20),
-          createRule(name: 'E1', enabled: true, sortNumber: 10),
+          createRule(name: 'E2', sortNumber: 20),
+          createRule(name: 'E1', sortNumber: 10),
           createRule(name: 'D1', enabled: false, sortNumber: 5),
         ],
       );
@@ -261,9 +261,7 @@ void main() {
     });
 
     test('update can change enabled and sortNumber', () async {
-      await dao.insertDictRule(
-        dictRule: createRule(name: 'R1', enabled: true, sortNumber: 1),
-      );
+      await dao.insertDictRule(dictRule: createRule(name: 'R1', sortNumber: 1));
       await dao.updateDictRule(
         dictRule: createRule(name: 'R1', enabled: false, sortNumber: 99),
       );

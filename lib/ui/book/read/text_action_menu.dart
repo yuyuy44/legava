@@ -28,10 +28,7 @@ class TextActionMenu {
   bool get _expandTextMenu =>
       AppConfig.instance.prefs.getBool(PreferKey.expandTextMenu) ?? false;
 
-  TextActionMenu({
-    required this.selectedText,
-    required this.callback,
-  });
+  TextActionMenu({required this.selectedText, required this.callback});
 
   bool get isShowing => _isShowing;
 
@@ -79,8 +76,11 @@ class TextActionMenu {
   }
 
   /// 更新菜单 - 对应原项目 upMenu()
-  void upMenu(OverlayState overlayState, Rect selectionRect,
-      {double viewportHeight = 0}) {
+  void upMenu(
+    OverlayState overlayState,
+    Rect selectionRect, {
+    double viewportHeight = 0,
+  }) {
     if (_isShowing) {
       dismiss();
       show(overlayState, selectionRect, viewportHeight: viewportHeight);
@@ -216,29 +216,85 @@ class _MenuItemData {
 // 和 Intent.ACTION_PROCESS_TEXT），iOS/Windows 平台无对应机制，Flutter 无法直接实现。
 /// 当前仅包含原项目 content_select_action.xml 中定义的静态菜单项。
 const _allMenuItems = [
-  _MenuItemData(action: TextAction.replace, labelKey: 'replace', icon: Icons.find_replace),
-  _MenuItemData(action: TextAction.copy, labelKey: 'copy_label', icon: Icons.copy),
-  _MenuItemData(action: TextAction.bookmark, labelKey: 'bookmark', icon: Icons.bookmark_add),
-  _MenuItemData(action: TextAction.aloud, labelKey: 'read_aloud', icon: Icons.volume_up),
-  _MenuItemData(action: TextAction.dict, labelKey: 'dict', icon: Icons.menu_book),
-  _MenuItemData(action: TextAction.searchContent, labelKey: 'search_content', icon: Icons.search),
-  _MenuItemData(action: TextAction.browser, labelKey: 'browser', icon: Icons.language),
+  _MenuItemData(
+    action: TextAction.replace,
+    labelKey: 'replace',
+    icon: Icons.find_replace,
+  ),
+  _MenuItemData(
+    action: TextAction.copy,
+    labelKey: 'copy_label',
+    icon: Icons.copy,
+  ),
+  _MenuItemData(
+    action: TextAction.bookmark,
+    labelKey: 'bookmark',
+    icon: Icons.bookmark_add,
+  ),
+  _MenuItemData(
+    action: TextAction.aloud,
+    labelKey: 'read_aloud',
+    icon: Icons.volume_up,
+  ),
+  _MenuItemData(
+    action: TextAction.dict,
+    labelKey: 'dict',
+    icon: Icons.menu_book,
+  ),
+  _MenuItemData(
+    action: TextAction.searchContent,
+    labelKey: 'search_content',
+    icon: Icons.search,
+  ),
+  _MenuItemData(
+    action: TextAction.browser,
+    labelKey: 'browser',
+    icon: Icons.language,
+  ),
   _MenuItemData(action: TextAction.share, labelKey: 'share', icon: Icons.share),
 ];
 
 /// 可见菜单项（前5项） - 对应原项目 visibleMenuItems
 const _visibleMenuItems = [
-  _MenuItemData(action: TextAction.replace, labelKey: 'replace', icon: Icons.find_replace),
-  _MenuItemData(action: TextAction.copy, labelKey: 'copy_label', icon: Icons.copy),
-  _MenuItemData(action: TextAction.bookmark, labelKey: 'bookmark', icon: Icons.bookmark_add),
-  _MenuItemData(action: TextAction.aloud, labelKey: 'read_aloud', icon: Icons.volume_up),
-  _MenuItemData(action: TextAction.dict, labelKey: 'dict', icon: Icons.menu_book),
+  _MenuItemData(
+    action: TextAction.replace,
+    labelKey: 'replace',
+    icon: Icons.find_replace,
+  ),
+  _MenuItemData(
+    action: TextAction.copy,
+    labelKey: 'copy_label',
+    icon: Icons.copy,
+  ),
+  _MenuItemData(
+    action: TextAction.bookmark,
+    labelKey: 'bookmark',
+    icon: Icons.bookmark_add,
+  ),
+  _MenuItemData(
+    action: TextAction.aloud,
+    labelKey: 'read_aloud',
+    icon: Icons.volume_up,
+  ),
+  _MenuItemData(
+    action: TextAction.dict,
+    labelKey: 'dict',
+    icon: Icons.menu_book,
+  ),
 ];
 
 /// 更多菜单项（第6项起） - 对应原项目 moreMenuItems
 const _moreMenuItems = [
-  _MenuItemData(action: TextAction.searchContent, labelKey: 'search_content', icon: Icons.search),
-  _MenuItemData(action: TextAction.browser, labelKey: 'browser', icon: Icons.language),
+  _MenuItemData(
+    action: TextAction.searchContent,
+    labelKey: 'search_content',
+    icon: Icons.search,
+  ),
+  _MenuItemData(
+    action: TextAction.browser,
+    labelKey: 'browser',
+    icon: Icons.language,
+  ),
   _MenuItemData(action: TextAction.share, labelKey: 'share', icon: Icons.share),
 ];
 
@@ -288,10 +344,12 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
     final double menuWidth = expandTextMenu ? 360.0 : 280.0;
     final screenSize = MediaQuery.of(context).size;
     final screenWidth = screenSize.width;
-    final screenHeight =
-        widget.viewportHeight > 0 ? widget.viewportHeight : screenSize.height;
+    final screenHeight = widget.viewportHeight > 0
+        ? widget.viewportHeight
+        : screenSize.height;
 
-    double left = (selectionRect.left + selectionRect.right) / 2 - menuWidth / 2;
+    double left =
+        (selectionRect.left + selectionRect.right) / 2 - menuWidth / 2;
     double top;
 
     final spaceAbove = selectionRect.top;
@@ -331,8 +389,9 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
     setState(() {
       if (_contentSelectSpeakMod == 0) {
         _contentSelectSpeakMod = 1;
-        unawaited(AppConfig.instance.prefs
-            .setInt(PreferKey.contentSelectSpeakMod, 1));
+        unawaited(
+          AppConfig.instance.prefs.setInt(PreferKey.contentSelectSpeakMod, 1),
+        );
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('switch_aloud_from_selection'.getString(context)),
@@ -341,8 +400,9 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
         );
       } else {
         _contentSelectSpeakMod = 0;
-        unawaited(AppConfig.instance.prefs
-            .setInt(PreferKey.contentSelectSpeakMod, 0));
+        unawaited(
+          AppConfig.instance.prefs.setInt(PreferKey.contentSelectSpeakMod, 0),
+        );
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('switch_aloud_selection'.getString(context)),
@@ -414,7 +474,6 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
   /// 所有菜单项在一行中显示（使用 Wrap 自动换行）
   Widget _buildExpandedMenu(BuildContext context) {
     return Wrap(
-      spacing: 0,
       runSpacing: 0,
       children: _allMenuItems.map((item) {
         return _buildMenuItem(
@@ -485,10 +544,7 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
       borderRadius: BorderRadius.circular(4),
       child: isVertical
           ? Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 8,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -535,7 +591,9 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
             ),
             const SizedBox(height: 2),
             Text(
-              _showMore ? 'back'.getString(context) : 'label_more'.getString(context),
+              _showMore
+                  ? 'back'.getString(context)
+                  : 'label_more'.getString(context),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurface,
                 fontSize: 12,

@@ -114,7 +114,6 @@ class ChangeChapterSourceState {
 /// 章节换源 Notifier（对应原项目 ChangeChapterSourceViewModel，继承自 ChangeBookSourceViewModel）
 @Riverpod()
 class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
@@ -203,7 +202,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
   /// 内部方法：并行搜索其他书源（对应原项目 startSearch + search）
   Future<void> _searchOtherSources(Book book) async {
     _isStopped = false;
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
 
     try {
       // 清空旧数据
@@ -948,7 +947,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       // 保存新的章节内容到缓存（对应原项目 BookHelp.saveContent）
       await BookHelp.saveContent(bookSource, book, chapter, newContent);
 
-      state = state.copyWith(isLoading: false, error: null);
+      state = state.copyWith(isLoading: false);
     } catch (e) {
       state = state.copyWith(
         error: AppI18n.tFormat('replace_content_failed_arg', [e]),
@@ -995,7 +994,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       final book = state.book;
       if (book == null) return;
 
-      state = state.copyWith(isLoading: true, error: null);
+      state = state.copyWith(isLoading: true);
 
       final checkAuthor = AppConfig.instance.changeSourceCheckAuthor;
       await _searchSource(source, book.name, book.author, checkAuthor);
@@ -1142,5 +1141,3 @@ class AutoChangeSourceResult {
   final BookSource source;
   AutoChangeSourceResult(this.book, this.toc, this.source);
 }
-
-

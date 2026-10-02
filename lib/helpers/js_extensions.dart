@@ -1671,7 +1671,7 @@ mixin JsExtensions {
       }
     }
 
-    return contentArray.join('');
+    return contentArray.join();
   }
 
   // ==================== 系统功能 ====================
@@ -1713,7 +1713,7 @@ mixin JsExtensions {
   void toast(dynamic msg) {
     final sourceTag = _getSourceTag();
     final message = '$sourceTag: ${msg.toString()}';
-    _showToast(message, duration: const Duration(seconds: 2));
+    _showToast(message);
   }
 
   /// 弹窗提示（长时）

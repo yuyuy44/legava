@@ -78,10 +78,14 @@ class Debug {
     if (kDebugMode && (callback != null || debugSource != null)) {
       if (state == 10 && msg.length > 200) {
         // HTML 内容只输出前 200 字符 + 长度信息
-        debugPrint('sourceDebug: ${msg.substring(0, 200)}... (${msg.length} chars)');
+        debugPrint(
+          'sourceDebug: ${msg.substring(0, 200)}... (${msg.length} chars)',
+        );
       } else if (msg.length > 500) {
         // 其他大段内容截断到 500 字符
-        debugPrint('sourceDebug: ${msg.substring(0, 500)}... (${msg.length} chars)');
+        debugPrint(
+          'sourceDebug: ${msg.substring(0, 500)}... (${msg.length} chars)',
+        );
       } else {
         debugPrint('sourceDebug: $msg');
       }
@@ -132,7 +136,7 @@ class Debug {
 
   /// 简化日志（使用当前 debugSource）
   static void logSimple(String? msg) {
-    log(sourceUrl: debugSource, msg: msg ?? '', print: true);
+    log(sourceUrl: debugSource, msg: msg ?? '');
   }
 
   /// 取消调试
@@ -253,7 +257,7 @@ class Debug {
 
         if (hasRuleArticles && hasNoRuleDescription) {
           log(sourceUrl: debugSource, msg: '︽列表页解析完成', showTime: false);
-          log(sourceUrl: debugSource, msg: '', showTime: false);
+          log(sourceUrl: debugSource, showTime: false);
 
           if (ruleContent == null || ruleContent.isEmpty) {
             log(
@@ -279,12 +283,17 @@ class Debug {
     } on StateError catch (e) {
       // 调试任务被取消，静默处理
       if (e.message == AppI18n.t('debug_task_cancelled')) {
-        log(sourceUrl: debugSource, msg: '︽调试已取消', showTime: false, state: 1000);
+        log(
+          sourceUrl: debugSource,
+          msg: '︽调试已取消',
+          showTime: false,
+          state: 1000,
+        );
       } else {
         rethrow;
       }
     } catch (e) {
-      log(sourceUrl: debugSource, msg: '❌ 错误: $e', showTime: true, state: -1);
+      log(sourceUrl: debugSource, msg: '❌ 错误: $e', state: -1);
     }
   }
 
@@ -314,12 +323,17 @@ class Debug {
       );
     } on StateError catch (e) {
       if (e.message == AppI18n.t('debug_task_cancelled')) {
-        log(sourceUrl: debugSource, msg: '︽调试已取消', showTime: false, state: 1000);
+        log(
+          sourceUrl: debugSource,
+          msg: '︽调试已取消',
+          showTime: false,
+          state: 1000,
+        );
       } else {
         rethrow;
       }
     } catch (e) {
-      log(sourceUrl: debugSource, msg: '❌ 错误: $e', showTime: true, state: -1);
+      log(sourceUrl: debugSource, msg: '❌ 错误: $e', state: -1);
     }
   }
 
@@ -573,14 +587,13 @@ class Debug {
       bookUrl: bookUrl ?? origin,
       tocUrl: tocUrl ?? '',
       origin: origin,
-      originName: '',
     );
   }
 
   /// 创建 BookChapter 对象
   static BookChapter _createChapter(String title, String url) {
     // 创建一个临时的 BookChapter 对象用于调试
-    return BookChapter(url: url, title: title, index: 0, bookUrl: '');
+    return BookChapter(url: url, title: title);
   }
 }
 

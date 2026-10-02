@@ -331,7 +331,6 @@ class _BrowserPageState extends State<BrowserPage> {
             webViewEnvironment: WebViewEnv.instance,
             initialUrlRequest: URLRequest(url: WebUri(_normalize(widget.url))),
             initialSettings: InAppWebViewSettings(
-              javaScriptEnabled: true,
               // 关键：开启 useShouldOverrideUrlLoading 必须同时提供
               // shouldOverrideUrlLoading 回调（与 text_dialog.dart、
               // visible_web_view.dart 等其它 WebView 一致）。
@@ -357,19 +356,21 @@ class _BrowserPageState extends State<BrowserPage> {
                 duration: const Duration(seconds: 10),
                 bottomMargin: 56,
                 onAction: () {
-                  unawaited(Download().start(
-                    url: downloadUrl,
-                    fileName: fileName,
-                    onProgress: (progress) {
-                      AppLog().put('浏览器: 下载进度 $progress%');
-                    },
-                    onComplete: (path) {
-                      AppLog().put('浏览器: 下载完成 $path');
-                    },
-                    onError: (error) {
-                      AppLog().put('浏览器: 下载失败 $error');
-                    },
-                  ));
+                  unawaited(
+                    Download().start(
+                      url: downloadUrl,
+                      fileName: fileName,
+                      onProgress: (progress) {
+                        AppLog().put('浏览器: 下载进度 $progress%');
+                      },
+                      onComplete: (path) {
+                        AppLog().put('浏览器: 下载完成 $path');
+                      },
+                      onError: (error) {
+                        AppLog().put('浏览器: 下载失败 $error');
+                      },
+                    ),
+                  );
                 },
               );
             },

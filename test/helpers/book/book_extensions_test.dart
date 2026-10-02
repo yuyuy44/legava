@@ -20,7 +20,6 @@ void main() {
     test('isLocal - 本地书籍检测', () {
       final book = Book(
         bookUrl: '/path/to/book.txt',
-        origin: BookType.localTag,
         originName: 'book.txt',
         name: '测试书籍',
         author: '作者',
@@ -33,7 +32,6 @@ void main() {
     test('isLocalTxt - TXT文件检测', () {
       final book = Book(
         bookUrl: '/path/to/book.txt',
-        origin: BookType.localTag,
         originName: 'book.txt',
         name: '测试书籍',
         author: '作者',
@@ -46,7 +44,6 @@ void main() {
     test('isEpub - EPUB文件检测', () {
       final book = Book(
         bookUrl: '/path/to/book.epub',
-        origin: BookType.localTag,
         originName: 'book.epub',
         name: '测试书籍',
         author: '作者',
@@ -59,7 +56,6 @@ void main() {
     test('isPdf - PDF文件检测', () {
       final book = Book(
         bookUrl: '/path/to/book.pdf',
-        origin: BookType.localTag,
         originName: 'book.pdf',
         name: '测试书籍',
         author: '作者',
@@ -72,7 +68,6 @@ void main() {
     test('isMobi - MOBI文件检测', () {
       final book = Book(
         bookUrl: '/path/to/book.mobi',
-        origin: BookType.localTag,
         originName: 'book.mobi',
         name: '测试书籍',
         author: '作者',
@@ -85,7 +80,6 @@ void main() {
     test('isUmd - UMD文件检测', () {
       final book = Book(
         bookUrl: '/path/to/book.umd',
-        origin: BookType.localTag,
         originName: 'book.umd',
         name: '测试书籍',
         author: '作者',
@@ -223,7 +217,6 @@ void main() {
         author: '作者',
         type: BookType.text,
         coverUrl: 'https://example.com/cover.jpg',
-        customCoverUrl: null,
       );
 
       expect(book.getDisplayCover(), equals('https://example.com/cover.jpg'));
@@ -253,7 +246,6 @@ void main() {
         author: '作者',
         type: BookType.text,
         intro: '默认简介',
-        customIntro: null,
       );
 
       expect(book.getDisplayIntro(), equals('默认简介'));
@@ -332,10 +324,7 @@ void main() {
         name: '新书名',
         author: '新作者',
         type: BookType.text,
-        durChapterIndex: 0,
         durChapterTitle: '第一章',
-        durChapterPos: 0,
-        durChapterTime: 0,
       );
 
       final updatedBook = await oldBook.updateTo(newBook);
@@ -365,8 +354,6 @@ void main() {
         name: '新书名',
         author: '新作者',
         type: BookType.text,
-        group: 0,
-        order: 0,
       );
 
       final updatedBook = await oldBook.updateTo(newBook);

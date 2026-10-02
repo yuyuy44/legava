@@ -52,7 +52,7 @@ void main() {
     });
 
     test('getRealBookSort returns default when bookSort < 0', () {
-      final group = BookGroup(bookSort: -1);
+      final group = BookGroup();
       expect(group.getRealBookSort(5), 5);
     });
 
@@ -62,7 +62,7 @@ void main() {
     });
 
     test('isSpecialGroup returns false for positive groupId', () {
-      expect(BookGroup(groupId: 1).isSpecialGroup(), false);
+      expect(BookGroup().isSpecialGroup(), false);
       expect(BookGroup(groupId: 100).isSpecialGroup(), false);
     });
 
@@ -95,15 +95,15 @@ void main() {
     });
 
     test('equality compares all fields', () {
-      final group1 = BookGroup(groupId: 1, groupName: '测试', order: 0);
-      final group2 = BookGroup(groupId: 1, groupName: '测试', order: 0);
-      final group3 = BookGroup(groupId: 1, groupName: '不同', order: 0);
+      final group1 = BookGroup(groupName: '测试');
+      final group2 = BookGroup(groupName: '测试');
+      final group3 = BookGroup(groupName: '不同');
       expect(group1 == group2, true);
       expect(group1 == group3, false);
     });
 
     test('copyWith preserves values', () {
-      final group = BookGroup(groupId: 1, groupName: '测试');
+      final group = BookGroup(groupName: '测试');
       final copied = group.copyWith(groupName: '新名称');
       expect(copied.groupId, 1);
       expect(copied.groupName, '新名称');

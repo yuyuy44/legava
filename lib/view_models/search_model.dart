@@ -139,7 +139,6 @@ class SearchModelNotifier extends _$SearchModelNotifier {
   Function(Exception?)? onSearchCancel;
 
   @override
-
   SearchModelState build() => const SearchModelState();
 
   /// 是否为手动停止搜索
@@ -178,7 +177,6 @@ class SearchModelNotifier extends _$SearchModelNotifier {
         searchedSourceCount: 0,
         totalSourceCount: sources.length,
         hasMore: true,
-        error: null,
       );
 
       // 重置工作状态和手动停止标记
@@ -189,7 +187,9 @@ class SearchModelNotifier extends _$SearchModelNotifier {
 
       // 检查书源是否为空（对应原项目 Line 64-67）
       if (sources.isEmpty) {
-        onSearchCancel?.call(NoStackTraceException(AppI18n.t('no_enabled_source')));
+        onSearchCancel?.call(
+          NoStackTraceException(AppI18n.t('no_enabled_source')),
+        );
         return;
       }
     }
@@ -264,10 +264,7 @@ class SearchModelNotifier extends _$SearchModelNotifier {
       hasMore = results.any((books) => books.isNotEmpty);
 
       // 搜索完成（对应原项目 onCompletion { if (it == null) callBack.onSearchFinish(...) }）
-      state = state.copyWith(
-        status: SearchStatus.completed,
-        hasMore: hasMore,
-      );
+      state = state.copyWith(status: SearchStatus.completed, hasMore: hasMore);
       onSearchFinish?.call(state.results.isEmpty, hasMore);
     } catch (e) {
       // 搜索错误（对应原项目 .catch { AppLog.put("书源搜索出错\n${it.localizedMessage}", it) }）
@@ -306,23 +303,24 @@ class SearchModelNotifier extends _$SearchModelNotifier {
 
       // 调用 WebBook.searchBookAwait（对应原项目 Line 91-98）
       // 添加 30 秒超时控制（对应原项目 withTimeout(30000L)）
-      final books = await WebBook.searchBookAwait(
-        bookSource,
-        keyword,
-        page: state.page,
-        filter: (name, author) {
-          return !precision ||
-              name.contains(keyword) ||
-              author.contains(keyword);
-        },
-        shouldBreak: (size) => !_isWorking || _isCancelled, // 支持中断
-      ).timeout(
-        const Duration(seconds: 30),
-        onTimeout: () {
-          Debug.log(msg: '书源 ${bookSource.bookSourceName} 搜索超时');
-          return <SearchBook>[];
-        },
-      );
+      final books =
+          await WebBook.searchBookAwait(
+            bookSource,
+            keyword,
+            page: state.page,
+            filter: (name, author) {
+              return !precision ||
+                  name.contains(keyword) ||
+                  author.contains(keyword);
+            },
+            shouldBreak: (size) => !_isWorking || _isCancelled, // 支持中断
+          ).timeout(
+            const Duration(seconds: 30),
+            onTimeout: () {
+              Debug.log(msg: '书源 ${bookSource.bookSourceName} 搜索超时');
+              return <SearchBook>[];
+            },
+          );
 
       // 检查取消状态（对应原项目 ensureActive）
       if (_isCancelled) return <SearchBook>[];
@@ -560,8 +558,6 @@ class SearchModelNotifier extends _$SearchModelNotifier {
     );
   }
 }
-
-
 
 /// 异步信号量（控制并发数）
 ///

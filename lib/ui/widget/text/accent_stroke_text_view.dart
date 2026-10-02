@@ -53,9 +53,11 @@ class _AccentStrokeTextViewState extends State<AccentStrokeTextView> {
   @override
   Widget build(BuildContext context) {
     // 对齐原项目 Line 30: isLight = isColorLight(context.bottomBackground)
-    final bottomBg = Color(AppConfig.instance.isNightTheme
-        ? AppConfig.instance.colorBottomBackgroundNight
-        : AppConfig.instance.colorBottomBackground);
+    final bottomBg = Color(
+      AppConfig.instance.isNightTheme
+          ? AppConfig.instance.colorBottomBackgroundNight
+          : AppConfig.instance.colorBottomBackground,
+    );
     final isLight = ColorUtils.isColorLight(bottomBg);
 
     // 对齐原项目 Line 31-39:
@@ -64,8 +66,8 @@ class _AccentStrokeTextViewState extends State<AccentStrokeTextView> {
     //     : disabled(#61000000)
     final disableColor = widget.isBottomBackground
         ? (isLight
-            ? const Color(0x61000000) // md_light_disabled
-            : const Color(0x4DFFFFFF)) // md_dark_disabled
+              ? const Color(0x61000000) // md_light_disabled
+              : const Color(0x4DFFFFFF)) // md_dark_disabled
         : const Color(0x61000000); // disabled = md_light_disabled
 
     // 对齐原项目 Line 40-44: accentColor = ThemeStore.accentColor(context)
@@ -88,13 +90,14 @@ class _AccentStrokeTextViewState extends State<AccentStrokeTextView> {
       child: Container(
         padding: widget.padding,
         decoration: BoxDecoration(
-          border: Border.all(color: strokeColor, width: 1),
+          border: Border.all(color: strokeColor),
           borderRadius: BorderRadius.circular(widget.radius),
           color: bgColor,
         ),
         child: Text(
           widget.text,
-          style: widget.style?.copyWith(color: textColor) ??
+          style:
+              widget.style?.copyWith(color: textColor) ??
               TextStyle(color: textColor),
         ),
       ),

@@ -128,7 +128,6 @@ class _ServersDialogState extends ConsumerState<ServersDialog> {
           ),
         ],
       ),
-      leading: null,
       selected: isSelected,
       onTap: () {
         setState(() {
@@ -181,9 +180,7 @@ class _ServersDialogState extends ConsumerState<ServersDialog> {
         await ref.read(serversViewModelProvider.notifier).delete(server);
       } catch (e) {
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(AppI18n.tFormat('delete_failed_arg', [e]))),
         );
       }

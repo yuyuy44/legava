@@ -105,7 +105,8 @@ extension BookExtensions on Book {
   /// 检查是否为MOBI文件（对应原项目 isMobi）
   ///
   /// 支持 .mobi、.azw3、.azw 扩展名
-  bool get isMobi => isLocal &&
+  bool get isMobi =>
+      isLocal &&
       (originName.toLowerCase().endsWith('.mobi') ||
           originName.toLowerCase().endsWith('.azw3') ||
           originName.toLowerCase().endsWith('.azw'));
@@ -137,7 +138,9 @@ extension BookExtensions on Book {
     }
     // local_book::archive.rar -> archive.rar
     // webDav::https://...../archive.rar -> archive.rar
-    final afterTag = origin.contains('::') ? origin.substring(origin.indexOf('::') + 2) : origin;
+    final afterTag = origin.contains('::')
+        ? origin.substring(origin.indexOf('::') + 2)
+        : origin;
     return afterTag.split('/').last;
   }
 
@@ -226,7 +229,8 @@ extension BookExtensions on Book {
       try {
         final manager = JsEngineManager.createSync();
         final runtime = manager.createEngine('export-filename');
-        final jsCode = '''
+        final jsCode =
+            '''
 var name = "${_escapeJsString(name)}";
 var author = "${_escapeJsString(realAuthor)}";
 var epubIndex = $epubIndex;
@@ -249,7 +253,8 @@ $script
     try {
       final manager = JsEngineManager.createSync();
       final runtime = manager.createEngine('export-filename');
-      final jsCode = '''
+      final jsCode =
+          '''
 var epubIndex = "";
 var name = "${_escapeJsString(name)}";
 var author = "${_escapeJsString(realAuthor)}";
@@ -349,7 +354,8 @@ $script
         BookSourceType.file => BookType.webFile,
         _ => BookType.text,
       };
-      if (origin == BookType.localTag || origin.startsWith(BookType.webDavTag)) {
+      if (origin == BookType.localTag ||
+          origin.startsWith(BookType.webDavTag)) {
         type = type | BookType.local;
       }
     }
@@ -367,7 +373,9 @@ $script
     durChapterPos = curBook.durChapterPos;
     if (durChapterIndex != curBook.durChapterIndex) {
       durChapterIndex = curBook.durChapterIndex;
-      final replaceRules = (await ContentProcessor.getAsync(this)).getTitleReplaceRules();
+      final replaceRules = (await ContentProcessor.getAsync(
+        this,
+      )).getTitleReplaceRules();
       final chapter = await appDb.bookChapterDao.getChapterByIndex(
         bookUrl,
         durChapterIndex,
@@ -455,11 +463,7 @@ $script
         AppLog().put('书籍保存目录失效，请重新设置！');
       } else {
         // 对应原项目: treeFileDoc.find(originName, 5, 100)
-        final fileUri = await _findFileInDirectory(
-          defaultBookDir,
-          originName,
-          maxDepth: 5,
-        );
+        final fileUri = await _findFileInDirectory(defaultBookDir, originName);
         if (fileUri != null) {
           _localUriCache[bookUrl] = fileUri;
           // 更新 bookUrl 重启不用再找一遍（对应原项目 Line 143-144）
@@ -475,11 +479,7 @@ $script
         importBookDir.isNotEmpty &&
         defaultBookDir != importBookDir) {
       // 对应原项目: treeFileDoc.find(originName, 5, 100)
-      final fileUri = await _findFileInDirectory(
-        importBookDir,
-        originName,
-        maxDepth: 5,
-      );
+      final fileUri = await _findFileInDirectory(importBookDir, originName);
       if (fileUri != null) {
         _localUriCache[bookUrl] = fileUri;
         // 更新 bookUrl 重启不用再找一遍（对应原项目 Line 161-162）
@@ -500,11 +500,7 @@ $script
     final defaultBookDir = AppConfig.instance.defaultBookTreeUri;
     if (isArchive && defaultBookDir != null && defaultBookDir.isNotEmpty) {
       // 对应原项目: FileDoc.fromUri(defaultBookDir.toUri(), true).find(archiveName)?.uri
-      final fileUri = await _findFileInDirectory(
-        defaultBookDir,
-        archiveName,
-        maxDepth: 5,
-      );
+      final fileUri = await _findFileInDirectory(defaultBookDir, archiveName);
       return fileUri;
     }
     return null;
@@ -567,7 +563,8 @@ bool tryParesExportFileName(String jsStr) {
   try {
     final manager = JsEngineManager.createSync();
     final runtime = manager.createEngine('export-filename-verify');
-    final jsCode = '''
+    final jsCode =
+        '''
 var name = "name";
 var author = "author";
 var epubIndex = "epubIndex";

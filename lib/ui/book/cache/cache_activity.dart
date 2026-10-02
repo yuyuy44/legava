@@ -579,7 +579,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
       );
 
       if (result == 'after') {
-        unawaited(notifier.startCacheDownload(cacheAll: false));
+        unawaited(notifier.startCacheDownload());
       } else if (result == 'all') {
         unawaited(notifier.startCacheDownload(cacheAll: true));
       }
@@ -653,10 +653,12 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
         unawaited(_showCharsetConfigDialog(context));
         break;
       case 'log':
-        unawaited(showDialog(
-          context: context,
-          builder: (context) => const AppLogDialog(),
-        ));
+        unawaited(
+          showDialog(
+            context: context,
+            builder: (context) => const AppLogDialog(),
+          ),
+        );
         break;
     }
   }
@@ -683,17 +685,19 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
 
   /// 显示导出类型选择对话框（对应原项目 showExportTypeConfig）
   void _showExportTypeDialog(BuildContext context) {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => _buildExportTypeDialog(
-        dialogContext: context,
-        onSelect: (key) {
-          AppConfig.instance.exportType = key;
-          Navigator.pop(context);
-          setState(() {});
-        },
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => _buildExportTypeDialog(
+          dialogContext: context,
+          onSelect: (key) {
+            AppConfig.instance.exportType = key;
+            Navigator.pop(context);
+            setState(() {});
+          },
+        ),
       ),
-    ));
+    );
   }
 
   /// 显示字符集配置对话框（对应原项目 showCharsetConfig）
@@ -744,11 +748,13 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
   ///
   /// 增强导出选项：字符集选择、替换规则、不包含章节名
   void _showExportAllDialog(BuildContext context, String exportType) {
-    unawaited(_showExportAllDialogImpl(
-      context: context,
-      exportType: exportType,
-      state: this,
-    ));
+    unawaited(
+      _showExportAllDialogImpl(
+        context: context,
+        exportType: exportType,
+        state: this,
+      ),
+    );
   }
 
   /// 选择导出目录
@@ -759,12 +765,14 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
   ///
   /// 增强导出选项：字符集选择、替换规则、不包含章节名
   void _showExportDialog(BuildContext context, Book book, String exportType) {
-    unawaited(_showExportDialogImpl(
-      context: context,
-      book: book,
-      exportType: exportType,
-      state: this,
-    ));
+    unawaited(
+      _showExportDialogImpl(
+        context: context,
+        book: book,
+        exportType: exportType,
+        state: this,
+      ),
+    );
   }
 
   /// 显示自定义导出章节范围配置对话框（对应原项目 configExportSection）
@@ -775,13 +783,12 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
     BuildContext context,
     Book book,
     String exportPath,
-  ) =>
-      _showConfigExportSectionDialogImpl(
-        context: context,
-        book: book,
-        exportPath: exportPath,
-        state: this,
-      );
+  ) => _showConfigExportSectionDialogImpl(
+    context: context,
+    book: book,
+    exportPath: exportPath,
+    state: this,
+  );
 }
 
 /// 文件选择器回调实现

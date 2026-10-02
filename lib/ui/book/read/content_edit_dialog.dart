@@ -88,12 +88,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
 
             if (bookSource != null) {
               // 使用 WebBook.getContentAwait 从网络重新下载内容
-              await WebBook.getContentAwait(
-                bookSource,
-                book,
-                chapter,
-                needSave: true, // 自动保存
-              );
+              await WebBook.getContentAwait(bookSource, book, chapter);
             }
           } catch (e) {
             debugPrint('ContentEditDialog - 从网络下载失败: $e');
@@ -163,7 +158,6 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
 
     final textPainter = TextPainter(
       text: TextSpan(text: textBeforeCursor, style: textStyle),
-      maxLines: null,
       textDirection: TextDirection.ltr,
     );
 
@@ -217,9 +211,9 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
     } catch (e) {
       debugPrint('ContentEditDialog - 保存失败: $e');
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('save_failed', [e]))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.tFormat('save_failed', [e]))),
+        );
       }
     }
   }
@@ -235,7 +229,9 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
         title: Text('edit_title'.getString(context)),
         content: TextField(
           controller: _titleController,
-          decoration: InputDecoration(labelText: 'chapter_title'.getString(context)),
+          decoration: InputDecoration(
+            labelText: 'chapter_title'.getString(context),
+          ),
         ),
         actions: [
           TextButton(
@@ -267,9 +263,11 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
       } catch (e) {
         debugPrint('ContentEditDialog - 更新标题失败: $e');
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('update_title_failed_arg', [e]))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(AppI18n.tFormat('update_title_failed_arg', [e])),
+            ),
+          );
         }
       }
     }
@@ -284,9 +282,9 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
     unawaited(Clipboard.setData(ClipboardData(text: fullText)));
 
     if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('copied_to_clipboard'.getString(context))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('copied_to_clipboard'.getString(context))),
+      );
     }
   }
 
@@ -399,7 +397,9 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                       maxLines: null,
                       decoration: InputDecoration(
                         border: const OutlineInputBorder(),
-                        hintText: 'edit_chapter_content_hint'.getString(context),
+                        hintText: 'edit_chapter_content_hint'.getString(
+                          context,
+                        ),
                       ),
                     ),
                   ),

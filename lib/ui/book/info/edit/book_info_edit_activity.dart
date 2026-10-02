@@ -59,7 +59,11 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
     super.initState();
     // 加载书籍信息
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(ref.read(bookInfoEditViewModelProvider.notifier).loadBook(widget.bookUrl));
+      unawaited(
+        ref
+            .read(bookInfoEditViewModelProvider.notifier)
+            .loadBook(widget.bookUrl),
+      );
     });
   }
 
@@ -247,7 +251,6 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 5),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(left: 7, right: 3),

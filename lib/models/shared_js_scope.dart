@@ -131,14 +131,14 @@ class SharedJsScope {
               }
 
               // 执行 JS 代码
-              final engine = scope.createEngine('SharedJsScope', source: null);
+              final engine = scope.createEngine('SharedJsScope');
               engine.evaluate(js);
             }
           }
         }
       } else {
         // 直接执行 JS 代码
-        final engine = scope.createEngine('SharedJsScope', source: null);
+        final engine = scope.createEngine('SharedJsScope');
         engine.evaluate(jsLib);
       }
 

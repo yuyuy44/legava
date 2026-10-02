@@ -5,6 +5,7 @@ import 'package:legava/view_models/audio_play.dart';
 import 'package:legava/utils/app_i18n.dart';
 
 import 'dart:async';
+
 /// 定时关闭弹出窗口 - 对应原 Android 项目的 TimerSliderPopup
 class TimerSliderPopup {
   final BuildContext context;
@@ -14,10 +15,12 @@ class TimerSliderPopup {
 
   /// 显示定时关闭对话框
   void show() {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => _TimerSliderDialog(ref: ref),
-    ));
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => _TimerSliderDialog(ref: ref),
+      ),
+    );
   }
 }
 
@@ -42,7 +45,6 @@ class _TimerSliderDialogState extends State<_TimerSliderDialog> {
         children: [
           Slider(
             value: _minutes,
-            min: 0,
             max: 120,
             divisions: 24,
             label: AppI18n.tFormat('minutes_arg', [_minutes.toInt()]),
@@ -53,7 +55,11 @@ class _TimerSliderDialogState extends State<_TimerSliderDialog> {
             },
           ),
           Text(
-            _minutes.toInt() == 0 ? AppI18n.t('no_timer') : AppI18n.tFormat('close_after_minutes_arg', [_minutes.toInt()]),
+            _minutes.toInt() == 0
+                ? AppI18n.t('no_timer')
+                : AppI18n.tFormat('close_after_minutes_arg', [
+                    _minutes.toInt(),
+                  ]),
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ],

@@ -150,7 +150,11 @@ class _VisibleWebViewState extends State<VisibleWebView> {
             context: context,
             builder: (context) => AlertDialog(
               title: Text('jump_hint'.getString(context)),
-              content: Text('jump_to_other_app_confirm_arg'.getString(context).replaceAll('%s', '$uri')),
+              content: Text(
+                'jump_to_other_app_confirm_arg'
+                    .getString(context)
+                    .replaceAll('%s', '$uri'),
+              ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, false),
@@ -196,7 +200,6 @@ class _VisibleWebViewState extends State<VisibleWebView> {
               JavaRegex.matches(url, pattern.trim())) {
             return WebResourceResponse(
               contentType: 'text/plain',
-              contentEncoding: 'utf-8',
               data: Uint8List(0),
             );
           }
@@ -222,7 +225,6 @@ class _VisibleWebViewState extends State<VisibleWebView> {
         }
         return WebResourceResponse(
           contentType: 'text/plain',
-          contentEncoding: 'utf-8',
           data: Uint8List(0),
         );
       }
@@ -237,11 +239,16 @@ class _VisibleWebViewState extends State<VisibleWebView> {
   /// Flutter InAppWebView 不支持同步 JS 接口，因此直接注入当前值。
   void _injectThisActivityBridge(InAppWebViewController controller) {
     final isNight = AppConfig.instance.isNightTheme;
-    unawaited(controller.evaluateJavascript(source: '''
+    unawaited(
+      controller.evaluateJavascript(
+        source:
+            '''
       window.thisActivity = {
         isNightTheme: function() { return $isNight; }
       };
-    '''));
+    ''',
+      ),
+    );
   }
 
   /// 保存图片到下载目录（对应原项目 saveImage Line 265-272）
@@ -251,8 +258,7 @@ class _VisibleWebViewState extends State<VisibleWebView> {
       final directory = await DownloadPathHelper.getDownloadDir();
       if (!mounted) return;
 
-      final fileName =
-          '${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
       final filePath = '${directory.path}${Platform.pathSeparator}$fileName';
 
       if (webPic.startsWith('http')) {
@@ -264,17 +270,37 @@ class _VisibleWebViewState extends State<VisibleWebView> {
         await file.writeAsBytes(bytes);
       } else {
         if (!mounted) return;
-        messenger.showSnackBar(SnackBar(content: Text('unsupported_image_format'.getString(context))));
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('unsupported_image_format'.getString(context)),
+          ),
+        );
         return;
       }
 
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text('save_image_success_with_arg'.getString(context).replaceAll('%s', fileName))));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'save_image_success_with_arg'
+                .getString(context)
+                .replaceAll('%s', fileName),
+          ),
+        ),
+      );
     } catch (e) {
-      AppLog().put('save_image_failed_with_arg'.getString(context).replaceAll('%s', '$e'));
+      AppLog().put(
+        'save_image_failed_with_arg'.getString(context).replaceAll('%s', '$e'),
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('save_image_failed_with_arg'.getString(context).replaceAll('%s', '$e'))),
+        SnackBar(
+          content: Text(
+            'save_image_failed_with_arg'
+                .getString(context)
+                .replaceAll('%s', '$e'),
+          ),
+        ),
       );
     }
   }
@@ -288,33 +314,36 @@ class _VisibleWebViewState extends State<VisibleWebView> {
     if (imgSrc == null || imgSrc.isEmpty) return;
 
     if (hitTestResult.type == InAppWebViewHitTestResultType.IMAGE_TYPE ||
-        hitTestResult.type == InAppWebViewHitTestResultType.SRC_IMAGE_ANCHOR_TYPE) {
-      unawaited(showModalBottomSheet(
-        context: context,
-        builder: (context) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.save),
-                title: Text('save_image'.getString(context)),
-                onTap: () {
-                  Navigator.pop(context);
-                  unawaited(_saveImage(imgSrc));
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.folder),
-                title: Text('select_folder_to_save'.getString(context)),
-                onTap: () {
-                  Navigator.pop(context);
-                  unawaited(_saveImage(imgSrc));
-                },
-              ),
-            ],
+        hitTestResult.type ==
+            InAppWebViewHitTestResultType.SRC_IMAGE_ANCHOR_TYPE) {
+      unawaited(
+        showModalBottomSheet(
+          context: context,
+          builder: (context) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.save),
+                  title: Text('save_image'.getString(context)),
+                  onTap: () {
+                    Navigator.pop(context);
+                    unawaited(_saveImage(imgSrc));
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.folder),
+                  title: Text('select_folder_to_save'.getString(context)),
+                  onTap: () {
+                    Navigator.pop(context);
+                    unawaited(_saveImage(imgSrc));
+                  },
+                ),
+              ],
+            ),
           ),
         ),
-      ));
+      );
     }
   }
 
@@ -333,10 +362,6 @@ class _VisibleWebViewState extends State<VisibleWebView> {
         // 对应原项目：enableJs == true 时才启用，默认不启用
         javaScriptEnabled: widget.rssSource?.enableJs ?? false,
         useShouldOverrideUrlLoading: true,
-        // 对应原项目：builtInZoomControls = true, displayZoomControls = false
-        supportZoom: true,
-        builtInZoomControls: true,
-        displayZoomControls: false,
         // 修复5: 夜间模式暗化
         forceDark: isNightTheme ? ForceDark.ON : ForceDark.OFF,
       ),

@@ -365,33 +365,35 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
 
   /// 长按分组项（对应原项目 onItemLongClick -> BookGroup -> GroupEditDialog）
   void _onGroupLongClick(BookGroup group) {
-    unawaited(showDialog(
-      context: context,
-      builder: (dialogContext) => GroupEditDialog(
-        group: group,
-        onSave: (groupName, bookSort, enableRefresh, cover) async {
-          final updatedGroup = group.copyWith(
-            groupName: groupName,
-            bookSort: bookSort,
-            enableRefresh: enableRefresh,
-            cover: cover,
-          );
-          await appDb.bookGroupDao.updateBookGroup(bookGroup: updatedGroup);
-          if (dialogContext.mounted) {
-            Navigator.of(dialogContext).pop();
-          }
-        },
-        onDelete: () async {
-          // 对应原项目 GroupViewModel.delGroup:
-          // 先删除分组，再清理书籍中该分组引用
-          await appDb.bookGroupDao.deleteBookGroup(bookGroup: group);
-          await appDb.bookDao.removeGroup(group.groupId);
-          if (dialogContext.mounted) {
-            Navigator.of(dialogContext).pop();
-          }
-        },
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (dialogContext) => GroupEditDialog(
+          group: group,
+          onSave: (groupName, bookSort, enableRefresh, cover) async {
+            final updatedGroup = group.copyWith(
+              groupName: groupName,
+              bookSort: bookSort,
+              enableRefresh: enableRefresh,
+              cover: cover,
+            );
+            await appDb.bookGroupDao.updateBookGroup(bookGroup: updatedGroup);
+            if (dialogContext.mounted) {
+              Navigator.of(dialogContext).pop();
+            }
+          },
+          onDelete: () async {
+            // 对应原项目 GroupViewModel.delGroup:
+            // 先删除分组，再清理书籍中该分组引用
+            await appDb.bookGroupDao.deleteBookGroup(bookGroup: group);
+            await appDb.bookDao.removeGroup(group.groupId);
+            if (dialogContext.mounted) {
+              Navigator.of(dialogContext).pop();
+            }
+          },
+        ),
       ),
-    ));
+    );
   }
 
   /// 点击书籍项（对应原项目 onItemClick -> Book -> startActivityForBook）
@@ -529,7 +531,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     }
     final group = _bookGroups.firstWhere(
       (g) => g.groupId == _currentGroupId,
-      orElse: () => BookGroup(groupId: _currentGroupId, groupName: ''),
+      orElse: () => BookGroup(groupId: _currentGroupId),
     );
     return AppI18n.tFormat('bookshelf_with_group_arg', [group.groupName]);
   }
@@ -620,7 +622,9 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   );
                   break;
                 case 'export':
-                  final bookshelfVm = ref.read(bookshelfViewModelProvider.notifier);
+                  final bookshelfVm = ref.read(
+                    bookshelfViewModelProvider.notifier,
+                  );
                   final bookList = await appDb.bookDao.getBooksByBookUrls(
                     _currentBooks.map((e) => e.bookUrl).toList(),
                   );
@@ -667,10 +671,12 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   importBookshelfAlert(groupId);
                   break;
                 case 'log':
-                  unawaited(showDialog(
-                    context: context,
-                    builder: (_) => const AppLogDialog(),
-                  ));
+                  unawaited(
+                    showDialog(
+                      context: context,
+                      builder: (_) => const AppLogDialog(),
+                    ),
+                  );
                   break;
               }
             },
@@ -1075,7 +1081,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                       File(group.cover!),
                       cacheWidth: 100,
                       fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Container(
+                      errorBuilder: (context, error, stackTrace) => ColoredBox(
                         color: Theme.of(
                           context,
                         ).colorScheme.surfaceContainerHighest,
@@ -1086,7 +1092,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                         ),
                       ),
                     )
-                  : Container(
+                  : ColoredBox(
                       color: Theme.of(
                         context,
                       ).colorScheme.surfaceContainerHighest,
@@ -1136,7 +1142,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                       width: 360,
                     ),
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Container(
+                    errorBuilder: (context, error, stackTrace) => ColoredBox(
                       color: Theme.of(
                         context,
                       ).colorScheme.surfaceContainerHighest,
@@ -1149,7 +1155,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                       ),
                     ),
                   )
-                : Container(
+                : ColoredBox(
                     color: Theme.of(
                       context,
                     ).colorScheme.surfaceContainerHighest,
@@ -1196,7 +1202,6 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             SizedBox(
               width: 50,

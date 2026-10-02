@@ -52,7 +52,9 @@ class _ReaderWrapperState extends ConsumerState<ReaderWrapper> {
           _book = book;
           _isLoading = false;
           if (book == null) {
-            _error = AppI18n.tFormat('book_not_exist_with_url', [widget.bookUrl]);
+            _error = AppI18n.tFormat('book_not_exist_with_url', [
+              widget.bookUrl,
+            ]);
           }
         });
       }
@@ -85,7 +87,10 @@ class _ReaderWrapperState extends ConsumerState<ReaderWrapper> {
               const SizedBox(height: 16),
               Text(_error!),
               const SizedBox(height: 16),
-              ElevatedButton(onPressed: _loadBook, child: Text('retry'.getString(context))),
+              ElevatedButton(
+                onPressed: _loadBook,
+                child: Text('retry'.getString(context)),
+              ),
             ],
           ),
         ),
@@ -95,10 +100,7 @@ class _ReaderWrapperState extends ConsumerState<ReaderWrapper> {
     // 显示阅读器（集成 TextReaderActivity）
     if (_book != null) {
       AppLog().put('ReaderWrapper: 加载书籍成功: ${_book!.name}');
-      return ReadBookActivity(
-        book: _book!,
-        inBookshelf: true,
-      );
+      return ReadBookActivity(book: _book);
     }
 
     // 默认状态

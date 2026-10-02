@@ -1,7 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava/data/app_database_schema.dart'
-    hide SearchKeyword;
+import 'package:legava/data/app_database_schema.dart' hide SearchKeyword;
 import 'package:legava/data/dao/search_keyword_dao.dart';
 import 'package:legava/data/entities/search_keyword.dart';
 
@@ -58,7 +57,7 @@ void main() {
   // =========================================================================
   group('flowByUsage', () {
     test('emits keywords ordered by usage descending', () async {
-      final k1 = mkKeyword(word: 'low', usage: 1, lastUseTime: 300);
+      final k1 = mkKeyword(word: 'low', lastUseTime: 300);
       final k2 = mkKeyword(word: 'high', usage: 10, lastUseTime: 100);
       final k3 = mkKeyword(word: 'mid', usage: 5, lastUseTime: 200);
       await dao.insertKeyword(keywordList: [k1, k2, k3]);
@@ -82,7 +81,7 @@ void main() {
   group('flowByTime', () {
     test('emits keywords ordered by lastUseTime descending', () async {
       final k1 = mkKeyword(word: 'old', usage: 10, lastUseTime: 100);
-      final k2 = mkKeyword(word: 'recent', usage: 1, lastUseTime: 900);
+      final k2 = mkKeyword(word: 'recent', lastUseTime: 900);
       final k3 = mkKeyword(word: 'middle', usage: 5, lastUseTime: 500);
       await dao.insertKeyword(keywordList: [k1, k2, k3]);
 
@@ -111,7 +110,7 @@ void main() {
     });
 
     test('returns empty when no keywords match', () async {
-      final k1 = mkKeyword(word: 'dart', usage: 1, lastUseTime: 100);
+      final k1 = mkKeyword(word: 'dart', lastUseTime: 100);
       await dao.insertKeyword(keyword: k1);
 
       final result = await dao.flowSearch('python').first;
@@ -148,7 +147,7 @@ void main() {
     });
 
     test('does not match partial word', () async {
-      final k1 = mkKeyword(word: 'dart', usage: 1, lastUseTime: 100);
+      final k1 = mkKeyword(word: 'dart', lastUseTime: 100);
       await dao.insertKeyword(keyword: k1);
 
       final result = await dao.get('dar');
@@ -172,7 +171,7 @@ void main() {
     });
 
     test('inserts a list of keywords', () async {
-      final k1 = mkKeyword(word: 'a', usage: 1, lastUseTime: 100);
+      final k1 = mkKeyword(word: 'a', lastUseTime: 100);
       final k2 = mkKeyword(word: 'b', usage: 2, lastUseTime: 200);
       await dao.insertKeyword(keywordList: [k1, k2]);
 
@@ -181,7 +180,7 @@ void main() {
     });
 
     test('replaces on conflict (same word)', () async {
-      final k1 = mkKeyword(word: 'dart', usage: 1, lastUseTime: 100);
+      final k1 = mkKeyword(word: 'dart', lastUseTime: 100);
       await dao.insertKeyword(keyword: k1);
 
       final k2 = mkKeyword(word: 'dart', usage: 10, lastUseTime: 999);
@@ -193,7 +192,7 @@ void main() {
     });
 
     test('inserts both single and list when both provided', () async {
-      final k1 = mkKeyword(word: 'single', usage: 1, lastUseTime: 100);
+      final k1 = mkKeyword(word: 'single', lastUseTime: 100);
       final k2 = mkKeyword(word: 'list1', usage: 2, lastUseTime: 200);
       final k3 = mkKeyword(word: 'list2', usage: 3, lastUseTime: 300);
       await dao.insertKeyword(keyword: k1, keywordList: [k2, k3]);
@@ -220,7 +219,7 @@ void main() {
   // =========================================================================
   group('updateKeyword', () {
     test('updates a single keyword', () async {
-      final k1 = mkKeyword(word: 'dart', usage: 1, lastUseTime: 100);
+      final k1 = mkKeyword(word: 'dart', lastUseTime: 100);
       await dao.insertKeyword(keyword: k1);
 
       final updated = mkKeyword(word: 'dart', usage: 20, lastUseTime: 999);
@@ -232,11 +231,11 @@ void main() {
     });
 
     test('updates a list of keywords', () async {
-      final k1 = mkKeyword(word: 'a', usage: 1, lastUseTime: 100);
+      final k1 = mkKeyword(word: 'a', lastUseTime: 100);
       final k2 = mkKeyword(word: 'b', usage: 2, lastUseTime: 200);
       await dao.insertKeyword(keywordList: [k1, k2]);
 
-      final u1 = mkKeyword(word: 'a', usage: 10, lastUseTime: 1000);
+      final u1 = mkKeyword(word: 'a', usage: 10);
       final u2 = mkKeyword(word: 'b', usage: 20, lastUseTime: 2000);
       await dao.updateKeyword(keywordList: [u1, u2]);
 
@@ -249,7 +248,7 @@ void main() {
     test(
       'update with null keyword and null keywordList does nothing',
       () async {
-        final k1 = mkKeyword(word: 'dart', usage: 1, lastUseTime: 100);
+        final k1 = mkKeyword(word: 'dart', lastUseTime: 100);
         await dao.insertKeyword(keyword: k1);
 
         await dao.updateKeyword();
@@ -266,7 +265,7 @@ void main() {
   // =========================================================================
   group('deleteKeyword', () {
     test('deletes a single keyword', () async {
-      final k1 = mkKeyword(word: 'dart', usage: 1, lastUseTime: 100);
+      final k1 = mkKeyword(word: 'dart', lastUseTime: 100);
       await dao.insertKeyword(keyword: k1);
 
       await dao.deleteKeyword(keyword: k1);
@@ -275,7 +274,7 @@ void main() {
     });
 
     test('deletes a list of keywords', () async {
-      final k1 = mkKeyword(word: 'a', usage: 1, lastUseTime: 100);
+      final k1 = mkKeyword(word: 'a', lastUseTime: 100);
       final k2 = mkKeyword(word: 'b', usage: 2, lastUseTime: 200);
       final k3 = mkKeyword(word: 'c', usage: 3, lastUseTime: 300);
       await dao.insertKeyword(keywordList: [k1, k2, k3]);
@@ -287,7 +286,7 @@ void main() {
     });
 
     test('deletes both single and list when both provided', () async {
-      final k1 = mkKeyword(word: 'a', usage: 1, lastUseTime: 100);
+      final k1 = mkKeyword(word: 'a', lastUseTime: 100);
       final k2 = mkKeyword(word: 'b', usage: 2, lastUseTime: 200);
       final k3 = mkKeyword(word: 'c', usage: 3, lastUseTime: 300);
       await dao.insertKeyword(keywordList: [k1, k2, k3]);
@@ -304,7 +303,7 @@ void main() {
   // =========================================================================
   group('deleteAll', () {
     test('removes all keywords', () async {
-      final k1 = mkKeyword(word: 'a', usage: 1, lastUseTime: 100);
+      final k1 = mkKeyword(word: 'a', lastUseTime: 100);
       final k2 = mkKeyword(word: 'b', usage: 2, lastUseTime: 200);
       await dao.insertKeyword(keywordList: [k1, k2]);
 
@@ -325,7 +324,7 @@ void main() {
   // =========================================================================
   group('deleteByWord', () {
     test('deletes keyword by word string', () async {
-      final k1 = mkKeyword(word: 'dart', usage: 1, lastUseTime: 100);
+      final k1 = mkKeyword(word: 'dart', lastUseTime: 100);
       final k2 = mkKeyword(word: 'flutter', usage: 2, lastUseTime: 200);
       await dao.insertKeyword(keywordList: [k1, k2]);
 
@@ -336,7 +335,7 @@ void main() {
     });
 
     test('does nothing when word does not exist', () async {
-      final k1 = mkKeyword(word: 'dart', usage: 1, lastUseTime: 100);
+      final k1 = mkKeyword(word: 'dart', lastUseTime: 100);
       await dao.insertKeyword(keyword: k1);
 
       await dao.deleteByWord('nonexistent');

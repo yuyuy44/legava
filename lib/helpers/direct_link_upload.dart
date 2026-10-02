@@ -32,7 +32,6 @@ class DirectLinkUpload {
       downloadUrlRule:
           r'$.data@js:if (result == "") "" else "https://shuyuan.nyasama.net/shuyuan/" + result',
       summary: '喵公子网盘①(有效期30天·香港G口)',
-      compress: false,
     ),
     Rule(
       uploadUrl:
@@ -40,14 +39,12 @@ class DirectLinkUpload {
       downloadUrlRule:
           r'$.data@js:if (result == "") "" else "https://shuyuan.mgz6.com/shuyuan/" + result',
       summary: '喵公子网盘②(有效期7天)',
-      compress: false,
     ),
     Rule(
       uploadUrl:
           'http://v2.jt12.eu/up-v2.php,{"method":"POST","body": {"file": "fileRequest"},"type": "multipart/form-data"}',
       downloadUrlRule: r'$.msg',
       summary: '橘涂书源网盘2.0 Beta(永久有效)',
-      compress: false,
     ),
   ];
 
@@ -146,7 +143,9 @@ class DirectLinkUpload {
       // 解析下载链接（对应原项目 AnalyzeRule.getString(downloadUrlRule)）
       final analyzeRule = AnalyzeRule();
       analyzeRule.setContent(response.body ?? '', baseUrl: response.url);
-      final downloadUrl = await analyzeRule.getStringAsync(uploadRule.downloadUrlRule);
+      final downloadUrl = await analyzeRule.getStringAsync(
+        uploadRule.downloadUrlRule,
+      );
 
       if (downloadUrl.isEmpty) {
         throw Exception('上传失败,${response.body}');

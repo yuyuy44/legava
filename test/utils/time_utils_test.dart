@@ -9,7 +9,7 @@ void main() {
     group('formatTimestamp', () {
       test('formats known timestamp', () {
         // 2023-01-01 00:00:00 UTC
-        final timestamp = DateTime.utc(2023, 1, 1).millisecondsSinceEpoch;
+        final timestamp = DateTime.utc(2023, 1).millisecondsSinceEpoch;
         final result = TimeUtils.formatTimestamp(timestamp, pattern: 'yyyy-MM-dd');
         expect(result, '2023-01-01');
       });
@@ -79,7 +79,7 @@ void main() {
       });
 
       test('one day apart', () {
-        final from = DateTime(2023, 1, 1).millisecondsSinceEpoch;
+        final from = DateTime(2023, 1).millisecondsSinceEpoch;
         final to = DateTime(2023, 1, 2).millisecondsSinceEpoch;
         expect(TimeUtils.daysBetween(from, to), 1);
       });

@@ -95,7 +95,6 @@ class BookInfoState {
 /// 书籍详情 Notifier（对应原 Android 项目的 BookInfoViewModel）
 @Riverpod(keepAlive: true)
 class BookInfoViewModel extends _$BookInfoViewModel {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
@@ -114,7 +113,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
   /// - 仅当书籍来自 bookDao 时设置 inBookshelf = !book.isNotShelf
   /// - 来自 searchBookDao 的书籍不设置 inBookshelf（保持默认 false）
   Future<void> initData({String? bookUrl, String? name, String? author}) async {
-    state = state.copyWith(isLoading: true, isTocLoading: true, error: null);
+    state = state.copyWith(isLoading: true, isTocLoading: true);
 
     try {
       // 1. 尝试通过 name + author 查找
@@ -163,7 +162,10 @@ class BookInfoViewModel extends _$BookInfoViewModel {
       }
 
       // 4. 未找到书籍
-      state = state.copyWith(isLoading: false, error: AppI18n.t('book_not_found'));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.t('book_not_found'),
+      );
       AppLog().put(
         'BookInfo: 未找到书籍 - bookUrl: $bookUrl, name: $name, author: $author',
       );
@@ -480,10 +482,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
       // 原项目不设置 error 状态（error 仅用于书籍加载失败的致命错误），
       // 仅 postValue 空列表 + toast 提示。UI 通过 chapterList.isEmpty 显示"目录加载失败"。
       // Flutter 中不设置 state.error，避免 error 残留导致页面状态异常。
-      state = state.copyWith(
-        chapterList: [],
-        isTocLoading: false,
-      );
+      state = state.copyWith(chapterList: [], isTocLoading: false);
       AppLog().put('获取目录失败\n$e', error: e);
     }
   }
@@ -493,7 +492,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
     final book = state.book;
     if (book == null) return;
 
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
 
     try {
       if (book.isLocal) {
@@ -563,10 +562,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
       await _upKinds(book);
     } catch (e) {
       // 对齐原项目 loadChapter onError: 不设置 error 状态，仅记录日志 + 空列表
-      state = state.copyWith(
-        isLoading: false,
-        chapterList: [],
-      );
+      state = state.copyWith(isLoading: false, chapterList: []);
       AppLog().put('刷新目录失败\n$e', error: e);
     }
   }
@@ -700,9 +696,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
       state = state.copyWith(book: book);
     } catch (e) {
       // 对齐原项目 save_book_error 格式: "保存书籍错误\n%s"
-      state = state.copyWith(
-        error: AppI18n.tFormat('save_book_error', [e]),
-      );
+      state = state.copyWith(error: AppI18n.tFormat('save_book_error', [e]));
       AppLog().put('BookInfo: 保存书籍异常', error: e);
     }
   }

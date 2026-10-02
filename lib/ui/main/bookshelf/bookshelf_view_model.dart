@@ -295,7 +295,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
         await BookHelp.clearCacheByBook(book);
       }
       // 不需要手动调用 loadBooks()，startListening() 的数据库 Stream 会自动刷新
-      postEvent(EventBus.upBookShelf, null);
+      postEvent(EventBus.upBookShelf);
     } catch (e) {
       state = state.copyWith(
         error: AppI18n.tFormat('delete_book_failed_arg', [e]),
@@ -308,7 +308,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
     try {
       await _books.update(book);
       // 不需要手动调用 loadBooks()，startListening() 的数据库 Stream 会自动刷新
-      postEvent(EventBus.upBookShelf, null); // 发出刷新事件
+      postEvent(EventBus.upBookShelf); // 发出刷新事件
     } catch (e) {
       state = state.copyWith(
         error: AppI18n.tFormat('update_book_failed_arg', [e]),
@@ -492,7 +492,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
 
     if (successCount > 0) {
       await loadBooks(); // 重新加载列表
-      postEvent(EventBus.upBookShelf, null); // 发出刷新事件
+      postEvent(EventBus.upBookShelf); // 发出刷新事件
     }
     return successCount;
   }
@@ -604,7 +604,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
 
       // 重新加载书籍列表
       await loadBooks();
-      postEvent(EventBus.upBookShelf, null); // 发出刷新事件
+      postEvent(EventBus.upBookShelf); // 发出刷新事件
     } catch (e) {
       state = state.copyWith(
         error: AppI18n.tFormat('json_import_failed_arg', [e]),
@@ -670,5 +670,3 @@ class BookshelfViewModel extends _$BookshelfViewModel {
     }
   }
 }
-
-

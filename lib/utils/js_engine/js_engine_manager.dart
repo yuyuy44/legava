@@ -62,10 +62,7 @@ class JsEngineManager {
   /// （异步读 asset，同步路径用不了）。这里改为：启用本包自带的 XHR，
   /// 再注入内联的 fetch polyfill。
   static JavascriptRuntime createRuntime() {
-    final runtime = getJavascriptRuntime(
-      forceJavascriptCoreOnAndroid: false,
-      xhr: false,
-    );
+    final runtime = getJavascriptRuntime(xhr: false);
     runtime.enableXhr();
     runtime.evaluate(fetchPolyfillJs);
     return runtime;

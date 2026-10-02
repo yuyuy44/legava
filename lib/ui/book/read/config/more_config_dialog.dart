@@ -23,10 +23,9 @@ import 'draggable_sheet.dart';
 import 'page_key_dialog.dart';
 
 import 'dart:async';
+
 class MoreConfigDialog extends StatefulWidget {
-  const MoreConfigDialog({
-    super.key,
-  });
+  const MoreConfigDialog({super.key});
 
   @override
   State<MoreConfigDialog> createState() => _MoreConfigDialogState();
@@ -75,7 +74,8 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
   @override
   Widget build(BuildContext context) {
     // 跟随阅读配置的背景色和文字色（与 read_menu 沉浸式颜色一致）
-    final immersiveMenu = AppConfig.instance.readBarStyleFollowPage &&
+    final immersiveMenu =
+        AppConfig.instance.readBarStyleFollowPage &&
         ReadBookConfig.durConfig.curBgType() == 0;
 
     Color bgColor;
@@ -114,372 +114,402 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
         child: SizedBox(
           width: double.infinity,
           child: Material(
-        color: bgColor,
-        // 对应原项目 MoreConfigDialog.onStart: setBackgroundDrawableResource(R.color.background)
-        // 原项目为平面矩形，无圆角
-        child: SafeArea(
-          top: false,
-          child: DraggableSheet(
-            handleColor: textColor,
-            // 对齐铁律：所有设置弹窗高度为屏幕一半
-            initialHeight: MediaQuery.of(context).size.height / 2,
-            child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 顶部标题栏
-              _buildHeader(textColor, accentColor),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    // 顺序对应原项目 pref_config_read.xml（扁平列表，无分类分组）
-                    children: [
-                      // 1. screenOrientation
-                      _buildListPreference(
-                        title: 'screen_direction'.getString(context),
-                        options: _screenOrientationOptions,
-                        currentValue: AppConfig.instance.screenOrientation ?? '0',
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.screenOrientation = value;
-                          setState(() {});
-                        },
+            color: bgColor,
+            // 对应原项目 MoreConfigDialog.onStart: setBackgroundDrawableResource(R.color.background)
+            // 原项目为平面矩形，无圆角
+            child: SafeArea(
+              top: false,
+              child: DraggableSheet(
+                handleColor: textColor,
+                // 对齐铁律：所有设置弹窗高度为屏幕一半
+                initialHeight: MediaQuery.of(context).size.height / 2,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // 顶部标题栏
+                    _buildHeader(textColor, accentColor),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          // 顺序对应原项目 pref_config_read.xml（扁平列表，无分类分组）
+                          children: [
+                            // 1. screenOrientation
+                            _buildListPreference(
+                              title: 'screen_direction'.getString(context),
+                              options: _screenOrientationOptions,
+                              currentValue:
+                                  AppConfig.instance.screenOrientation ?? '0',
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.screenOrientation = value;
+                                setState(() {});
+                              },
+                            ),
+                            // 2. keep_light
+                            _buildListPreference(
+                              title: 'keep_light'.getString(context),
+                              options: _keepLightOptions,
+                              currentValue: AppConfig.instance.keepLight,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.keepLight = value;
+                                postEvent(EventBus.upConfig, [0, 2]);
+                                setState(() {});
+                              },
+                            ),
+                            // 3. hideStatusBar
+                            _buildSwitchTile(
+                              title: 'hide_status_bar_title'.getString(context),
+                              value: AppConfig.instance.hideStatusBar,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.hideStatusBar = value;
+                                postEvent(EventBus.upConfig, [0, 2]);
+                                setState(() {});
+                              },
+                            ),
+                            // 4. hideNavigationBar
+                            _buildSwitchTile(
+                              title: 'hide_navigation_bar_title'.getString(
+                                context,
+                              ),
+                              value: AppConfig.instance.hideNavigationBar,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.hideNavigationBar = value;
+                                postEvent(EventBus.upConfig, [0, 2]);
+                                setState(() {});
+                              },
+                            ),
+                            // 5. readBodyToLh
+                            _buildSwitchTile(
+                              // 对应原项目 R.string.read_body_to_lh = "扩展到刘海"
+                              title: 'extend_to_cutout'.getString(context),
+                              value: AppConfig.instance.readBodyToLh,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.readBodyToLh = value;
+                                // 对应原项目 PreferKey.readBodyToLh -> activity?.recreate()
+                                postEvent(EventBus.upConfig, [0, 2]);
+                                setState(() {});
+                              },
+                            ),
+                            // 6. paddingDisplayCutouts
+                            _buildSwitchTile(
+                              title: 'padding_display_cutouts'.getString(
+                                context,
+                              ),
+                              value: AppConfig.instance.paddingDisplayCutouts,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.paddingDisplayCutouts =
+                                    value;
+                                postEvent(EventBus.upConfig, [2]);
+                                setState(() {});
+                              },
+                            ),
+                            // 7. doubleHorizontalPage
+                            _buildListPreference(
+                              title: 'double_page_horizontal'.getString(
+                                context,
+                              ),
+                              options: _doubleHorizontalPageOptions,
+                              currentValue:
+                                  AppConfig.instance.doublePageHorizontal,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.doublePageHorizontal = value;
+                                ChapterProvider.upStyle();
+                                postEvent(EventBus.upConfig, [2, 10]);
+                                setState(() {});
+                              },
+                            ),
+                            // 8. progressBarBehavior
+                            _buildListPreference(
+                              title: 'progress_bar_behavior'.getString(context),
+                              options: _progressBarBehaviorOptions,
+                              currentValue:
+                                  AppConfig.instance.progressBarBehavior,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.progressBarBehavior = value;
+                                postEvent(EventBus.upSeekBar, true);
+                                setState(() {});
+                              },
+                            ),
+                            // 9. useZhLayout
+                            _buildSwitchTile(
+                              title: 'use_zh_layout'.getString(context),
+                              value: AppConfig.instance.useZhLayout,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.useZhLayout = value;
+                                setState(() {});
+                              },
+                            ),
+                            // 10. textFullJustify
+                            _buildSwitchTile(
+                              title: 'text_full_justify'.getString(context),
+                              value: AppConfig.instance.textFullJustify,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.textFullJustify = value;
+                                setState(() {});
+                              },
+                            ),
+                            // 11. textBottomJustify
+                            _buildSwitchTile(
+                              // 对应原项目 R.string.text_bottom_justify = "文字底部对齐"
+                              title: 'text_bottom_justify'.getString(context),
+                              value: AppConfig.instance.textBottomJustify,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.textBottomJustify = value;
+                                setState(() {});
+                              },
+                            ),
+                            // 12. mouseWheelPage
+                            _buildSwitchTile(
+                              title: 'mouse_wheel_page'.getString(context),
+                              value: AppConfig.instance.mouseWheelPage,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.mouseWheelPage = value;
+                                setState(() {});
+                              },
+                            ),
+                            // 13. volumeKeyPage
+                            _buildSwitchTile(
+                              title: 'volume_key_page'.getString(context),
+                              value: AppConfig.instance.volumeKeyPage,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.volumeKeyPage = value;
+                                setState(() {});
+                              },
+                            ),
+                            // 14. volumeKeyPageOnPlay
+                            _buildSwitchTile(
+                              title: 'volume_key_page_on_play'.getString(
+                                context,
+                              ),
+                              value: AppConfig.instance.volumeKeyPageOnPlay,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.volumeKeyPageOnPlay = value;
+                                setState(() {});
+                              },
+                            ),
+                            // 15. keyPageOnLongPress
+                            _buildSwitchTile(
+                              // 对应原项目 R.string.key_page_on_long_press = "按键长按翻页"
+                              title: 'key_page_on_long_press'.getString(
+                                context,
+                              ),
+                              value: AppConfig.instance.keyPageOnLongPress,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.keyPageOnLongPress = value;
+                                setState(() {});
+                              },
+                            ),
+                            // 16. pageTouchSlop
+                            _buildTapTile(
+                              title: 'page_touch_slop_title'.getString(context),
+                              subtitle: AppI18n.tFormat(
+                                'page_touch_slop_summary',
+                                [AppConfig.instance.pageTouchSlop],
+                              ),
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onTap: () => _showPageTouchSlopDialog(),
+                            ),
+                            // 17. autoChangeSource
+                            _buildSwitchTile(
+                              title: 'auto_change_source'.getString(context),
+                              value: AppConfig.instance.autoChangeSource,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.autoChangeSource = value;
+                                setState(() {});
+                              },
+                            ),
+                            // 18. selectText
+                            _buildSwitchTile(
+                              title: 'selectText'.getString(context),
+                              value: AppConfig.instance.textSelectAble,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.textSelectAble = value;
+                                postEvent(EventBus.upConfig, [7]);
+                                setState(() {});
+                              },
+                            ),
+                            // 19. showBrightnessView
+                            _buildSwitchTile(
+                              title: 'show_brightness_view'.getString(context),
+                              value: AppConfig.instance.showBrightnessView,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.showBrightnessView = value;
+                                setState(() {});
+                              },
+                            ),
+                            // 20. noAnimScrollPage
+                            _buildSwitchTile(
+                              title: 'no_anim_scroll_page'.getString(context),
+                              value: AppConfig.instance.noAnimScrollPage,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.noAnimScrollPage = value;
+                                setState(() {});
+                              },
+                            ),
+                            // 21. previewImageByClick
+                            _buildSwitchTile(
+                              title: 'preview_image_by_click'.getString(
+                                context,
+                              ),
+                              value: AppConfig.instance.previewImageByClick,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.previewImageByClick = value;
+                                setState(() {});
+                              },
+                            ),
+                            // 22. optimizeRender
+                            _buildSwitchTile(
+                              title: 'enable_optimize_render'.getString(
+                                context,
+                              ),
+                              value: AppConfig.instance.optimizeRender,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.optimizeRender = value;
+                                ChapterProvider.upStyle();
+                                postEvent(EventBus.upConfig, [2, 10]);
+                                setState(() {});
+                              },
+                            ),
+                            // 23. clickRegionalConfig
+                            _buildTapTile(
+                              title: 'click_regional_config'.getString(context),
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onTap: () {
+                                unawaited(
+                                  showModalBottomSheet(
+                                    context: context,
+                                    isScrollControlled: true,
+                                    backgroundColor: Colors.transparent,
+                                    constraints: const BoxConstraints(),
+                                    builder: (context) =>
+                                        const ClickActionConfigDialog(),
+                                  ),
+                                );
+                              },
+                            ),
+                            // 24. disableReturnKey
+                            _buildSwitchTile(
+                              title: 'disable_return_key'.getString(context),
+                              value: AppConfig.instance.disableReturnKey,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.disableReturnKey = value;
+                                setState(() {});
+                              },
+                            ),
+                            // 25. customPageKey
+                            _buildTapTile(
+                              title: 'custom_page_key'.getString(context),
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onTap: () {
+                                unawaited(
+                                  showModalBottomSheet(
+                                    context: context,
+                                    isScrollControlled: true,
+                                    backgroundColor: Colors.transparent,
+                                    constraints: const BoxConstraints(),
+                                    builder: (context) => const PageKeyDialog(),
+                                  ),
+                                );
+                              },
+                            ),
+                            // 26. expandTextMenu
+                            _buildSwitchTile(
+                              title: 'expand_text_menu'.getString(context),
+                              value: AppConfig.instance.expandTextMenu,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.expandTextMenu = value;
+                                setState(() {});
+                              },
+                            ),
+                            // 27. showReadTitleAddition
+                            _buildSwitchTile(
+                              title: 'show_read_title_addition'.getString(
+                                context,
+                              ),
+                              value:
+                                  AppConfig.instance.showReadTitleBarAddition,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.showReadTitleBarAddition =
+                                    value;
+                                setState(() {});
+                              },
+                            ),
+                            // 28. readBarStyleFollowPage
+                            _buildSwitchTile(
+                              title: 'read_bar_style_follow_page'.getString(
+                                context,
+                              ),
+                              value: AppConfig.instance.readBarStyleFollowPage,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.readBarStyleFollowPage =
+                                    value;
+                                postEvent(EventBus.updateReadActionBar, true);
+                                setState(() {});
+                              },
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                        ),
                       ),
-                      // 2. keep_light
-                      _buildListPreference(
-                        title: 'keep_light'.getString(context),
-                        options: _keepLightOptions,
-                        currentValue: AppConfig.instance.keepLight,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.keepLight = value;
-                          postEvent(EventBus.upConfig, [0, 2]);
-                          setState(() {});
-                        },
-                      ),
-                      // 3. hideStatusBar
-                      _buildSwitchTile(
-                        title: 'hide_status_bar_title'.getString(context),
-                        value: AppConfig.instance.hideStatusBar,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.hideStatusBar = value;
-                          postEvent(EventBus.upConfig, [0, 2]);
-                          setState(() {});
-                        },
-                      ),
-                      // 4. hideNavigationBar
-                      _buildSwitchTile(
-                        title: 'hide_navigation_bar_title'.getString(context),
-                        value: AppConfig.instance.hideNavigationBar,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.hideNavigationBar = value;
-                          postEvent(EventBus.upConfig, [0, 2]);
-                          setState(() {});
-                        },
-                      ),
-                      // 5. readBodyToLh
-                      _buildSwitchTile(
-                        // 对应原项目 R.string.read_body_to_lh = "扩展到刘海"
-                        title: 'extend_to_cutout'.getString(context),
-                        value: AppConfig.instance.readBodyToLh,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.readBodyToLh = value;
-                          // 对应原项目 PreferKey.readBodyToLh -> activity?.recreate()
-                          postEvent(EventBus.upConfig, [0, 2]);
-                          setState(() {});
-                        },
-                      ),
-                      // 6. paddingDisplayCutouts
-                      _buildSwitchTile(
-                        title: 'padding_display_cutouts'.getString(context),
-                        value: AppConfig.instance.paddingDisplayCutouts,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.paddingDisplayCutouts = value;
-                          postEvent(EventBus.upConfig, [2]);
-                          setState(() {});
-                        },
-                      ),
-                      // 7. doubleHorizontalPage
-                      _buildListPreference(
-                        title: 'double_page_horizontal'.getString(context),
-                        options: _doubleHorizontalPageOptions,
-                        currentValue: AppConfig.instance.doublePageHorizontal,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.doublePageHorizontal = value;
-                          ChapterProvider.upStyle();
-                          postEvent(EventBus.upConfig, [2, 10]);
-                          setState(() {});
-                        },
-                      ),
-                      // 8. progressBarBehavior
-                      _buildListPreference(
-                        title: 'progress_bar_behavior'.getString(context),
-                        options: _progressBarBehaviorOptions,
-                        currentValue: AppConfig.instance.progressBarBehavior,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.progressBarBehavior = value;
-                          postEvent(EventBus.upSeekBar, true);
-                          setState(() {});
-                        },
-                      ),
-                      // 9. useZhLayout
-                      _buildSwitchTile(
-                        title: 'use_zh_layout'.getString(context),
-                        value: AppConfig.instance.useZhLayout,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.useZhLayout = value;
-                          setState(() {});
-                        },
-                      ),
-                      // 10. textFullJustify
-                      _buildSwitchTile(
-                        title: 'text_full_justify'.getString(context),
-                        value: AppConfig.instance.textFullJustify,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.textFullJustify = value;
-                          setState(() {});
-                        },
-                      ),
-                      // 11. textBottomJustify
-                      _buildSwitchTile(
-                        // 对应原项目 R.string.text_bottom_justify = "文字底部对齐"
-                        title: 'text_bottom_justify'.getString(context),
-                        value: AppConfig.instance.textBottomJustify,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.textBottomJustify = value;
-                          setState(() {});
-                        },
-                      ),
-                      // 12. mouseWheelPage
-                      _buildSwitchTile(
-                        title: 'mouse_wheel_page'.getString(context),
-                        value: AppConfig.instance.mouseWheelPage,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.mouseWheelPage = value;
-                          setState(() {});
-                        },
-                      ),
-                      // 13. volumeKeyPage
-                      _buildSwitchTile(
-                        title: 'volume_key_page'.getString(context),
-                        value: AppConfig.instance.volumeKeyPage,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.volumeKeyPage = value;
-                          setState(() {});
-                        },
-                      ),
-                      // 14. volumeKeyPageOnPlay
-                      _buildSwitchTile(
-                        title: 'volume_key_page_on_play'.getString(context),
-                        value: AppConfig.instance.volumeKeyPageOnPlay,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.volumeKeyPageOnPlay = value;
-                          setState(() {});
-                        },
-                      ),
-                      // 15. keyPageOnLongPress
-                      _buildSwitchTile(
-                        // 对应原项目 R.string.key_page_on_long_press = "按键长按翻页"
-                        title: 'key_page_on_long_press'.getString(context),
-                        value: AppConfig.instance.keyPageOnLongPress,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.keyPageOnLongPress = value;
-                          setState(() {});
-                        },
-                      ),
-                      // 16. pageTouchSlop
-                      _buildTapTile(
-                        title: 'page_touch_slop_title'.getString(context),
-                        subtitle: AppI18n.tFormat('page_touch_slop_summary', [AppConfig.instance.pageTouchSlop]),
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onTap: () => _showPageTouchSlopDialog(),
-                      ),
-                      // 17. autoChangeSource
-                      _buildSwitchTile(
-                        title: 'auto_change_source'.getString(context),
-                        value: AppConfig.instance.autoChangeSource,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.autoChangeSource = value;
-                          setState(() {});
-                        },
-                      ),
-                      // 18. selectText
-                      _buildSwitchTile(
-                        title: 'selectText'.getString(context),
-                        value: AppConfig.instance.textSelectAble,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.textSelectAble = value;
-                          postEvent(EventBus.upConfig, [7]);
-                          setState(() {});
-                        },
-                      ),
-                      // 19. showBrightnessView
-                      _buildSwitchTile(
-                        title: 'show_brightness_view'.getString(context),
-                        value: AppConfig.instance.showBrightnessView,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.showBrightnessView = value;
-                          setState(() {});
-                        },
-                      ),
-                      // 20. noAnimScrollPage
-                      _buildSwitchTile(
-                        title: 'no_anim_scroll_page'.getString(context),
-                        value: AppConfig.instance.noAnimScrollPage,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.noAnimScrollPage = value;
-                          setState(() {});
-                        },
-                      ),
-                      // 21. previewImageByClick
-                      _buildSwitchTile(
-                        title: 'preview_image_by_click'.getString(context),
-                        value: AppConfig.instance.previewImageByClick,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.previewImageByClick = value;
-                          setState(() {});
-                        },
-                      ),
-                      // 22. optimizeRender
-                      _buildSwitchTile(
-                        title: 'enable_optimize_render'.getString(context),
-                        value: AppConfig.instance.optimizeRender,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.optimizeRender = value;
-                          ChapterProvider.upStyle();
-                          postEvent(EventBus.upConfig, [2, 10]);
-                          setState(() {});
-                        },
-                      ),
-                      // 23. clickRegionalConfig
-                      _buildTapTile(
-                        title: 'click_regional_config'.getString(context),
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onTap: () {
-                          unawaited(showModalBottomSheet(
-                            context: context,
-                            isScrollControlled: true,
-                            backgroundColor: Colors.transparent,
-                            constraints: const BoxConstraints(
-                                maxWidth: double.infinity),
-                            builder: (context) =>
-                                const ClickActionConfigDialog(),
-                          ));
-                        },
-                      ),
-                      // 24. disableReturnKey
-                      _buildSwitchTile(
-                        title: 'disable_return_key'.getString(context),
-                        value: AppConfig.instance.disableReturnKey,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.disableReturnKey = value;
-                          setState(() {});
-                        },
-                      ),
-                      // 25. customPageKey
-                      _buildTapTile(
-                        title: 'custom_page_key'.getString(context),
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onTap: () {
-                          unawaited(showModalBottomSheet(
-                            context: context,
-                            isScrollControlled: true,
-                            backgroundColor: Colors.transparent,
-                            constraints: const BoxConstraints(
-                                maxWidth: double.infinity),
-                            builder: (context) => const PageKeyDialog(),
-                          ));
-                        },
-                      ),
-                      // 26. expandTextMenu
-                      _buildSwitchTile(
-                        title: 'expand_text_menu'.getString(context),
-                        value: AppConfig.instance.expandTextMenu,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.expandTextMenu = value;
-                          setState(() {});
-                        },
-                      ),
-                      // 27. showReadTitleAddition
-                      _buildSwitchTile(
-                        title: 'show_read_title_addition'.getString(context),
-                        value: AppConfig.instance.showReadTitleBarAddition,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.showReadTitleBarAddition = value;
-                          setState(() {});
-                        },
-                      ),
-                      // 28. readBarStyleFollowPage
-                      _buildSwitchTile(
-                        title: 'read_bar_style_follow_page'.getString(context),
-                        value: AppConfig.instance.readBarStyleFollowPage,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.readBarStyleFollowPage = value;
-                          postEvent(EventBus.updateReadActionBar, true);
-                          setState(() {});
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
-        ),
-        ),
-        ),
         ),
       ),
     );
@@ -551,7 +581,8 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
     required Color accentColor,
     required ValueChanged<String> onChanged,
   }) {
-    final currentLabel = options
+    final currentLabel =
+        options
             .where((o) => o.key == currentValue)
             .map((o) => o.label.getString(context))
             .firstOrNull ??
@@ -604,7 +635,9 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
           ? Text(
               subtitle,
               style: TextStyle(
-                  color: textColor.withValues(alpha: 0.5), fontSize: 12),
+                color: textColor.withValues(alpha: 0.5),
+                fontSize: 12,
+              ),
             )
           : null,
       trailing: Icon(Icons.chevron_right, color: accentColor),
@@ -617,47 +650,52 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
   /// 显示翻页触摸灵敏度对话框（对应原项目 pageTouchSlop Preference）
   void _showPageTouchSlopDialog() {
     int selectedValue = AppConfig.instance.pageTouchSlop;
-    unawaited(showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('page_touch_slop_dialog_title'.getString(context)),
-        content: StatefulBuilder(
-          builder: (ctx, setDialogState) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(AppI18n.tFormat('current_value_with_default', [selectedValue])),
-                const SizedBox(height: 8),
-                Slider(
-                  value: selectedValue.toDouble(),
-                  min: 0,
-                  max: 100,
-                  divisions: 100,
-                  label: '$selectedValue',
-                  onChanged: (value) {
-                    setDialogState(() => selectedValue = value.toInt());
-                  },
-                ),
-              ],
-            );
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('cancel'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () {
-              AppConfig.instance.pageTouchSlop = selectedValue;
-              Navigator.pop(ctx);
-              setState(() {});
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('page_touch_slop_dialog_title'.getString(context)),
+          content: StatefulBuilder(
+            builder: (ctx, setDialogState) {
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    AppI18n.tFormat('current_value_with_default', [
+                      selectedValue,
+                    ]),
+                  ),
+                  const SizedBox(height: 8),
+                  Slider(
+                    value: selectedValue.toDouble(),
+                    max: 100,
+                    divisions: 100,
+                    label: '$selectedValue',
+                    onChanged: (value) {
+                      setDialogState(() => selectedValue = value.toInt());
+                    },
+                  ),
+                ],
+              );
             },
-            child: Text('confirm'.getString(context)),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('cancel'.getString(context)),
+            ),
+            TextButton(
+              onPressed: () {
+                AppConfig.instance.pageTouchSlop = selectedValue;
+                Navigator.pop(ctx);
+                setState(() {});
+              },
+              child: Text('confirm'.getString(context)),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 
   /// 显示下拉选择对话框
@@ -669,36 +707,40 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
     required Color accentColor,
     required ValueChanged<String> onChanged,
   }) {
-    unawaited(showDialog<void>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(title),
-        children: options.map((option) {
-          final isSelected = option.key == currentValue;
-          return SimpleDialogOption(
-            onPressed: () {
-              Navigator.pop(ctx);
-              if (!isSelected) {
-                onChanged(option.key);
-              }
-            },
-            child: Row(
-              children: [
-                Icon(
-                  isSelected
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
-                  size: 18,
-                  color: isSelected ? accentColor : textColor.withValues(alpha: 0.4),
-                ),
-                const SizedBox(width: 8),
-                Text(option.label.getString(context)),
-              ],
-            ),
-          );
-        }).toList(),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: Text(title),
+          children: options.map((option) {
+            final isSelected = option.key == currentValue;
+            return SimpleDialogOption(
+              onPressed: () {
+                Navigator.pop(ctx);
+                if (!isSelected) {
+                  onChanged(option.key);
+                }
+              },
+              child: Row(
+                children: [
+                  Icon(
+                    isSelected
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                    size: 18,
+                    color: isSelected
+                        ? accentColor
+                        : textColor.withValues(alpha: 0.4),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(option.label.getString(context)),
+                ],
+              ),
+            );
+          }).toList(),
+        ),
       ),
-    ));
+    );
   }
 }
 

@@ -69,29 +69,43 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
     switch (AppConfig.instance.screenOrientation) {
       case '0':
         // 不锁定（跟随系统）
-        unawaited(SystemChrome.setPreferredOrientations(DeviceOrientation.values));
+        unawaited(
+          SystemChrome.setPreferredOrientations(DeviceOrientation.values),
+        );
         break;
       case '1':
         // 竖屏
-        unawaited(SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]));
+        unawaited(
+          SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
+        );
         break;
       case '2':
         // 横屏
-        unawaited(SystemChrome.setPreferredOrientations([
-          DeviceOrientation.landscapeLeft,
-        ]));
+        unawaited(
+          SystemChrome.setPreferredOrientations([
+            DeviceOrientation.landscapeLeft,
+          ]),
+        );
         break;
       case '3':
         // 传感器（自动旋转）
-        unawaited(SystemChrome.setPreferredOrientations(DeviceOrientation.values));
+        unawaited(
+          SystemChrome.setPreferredOrientations(DeviceOrientation.values),
+        );
         break;
       case '4':
         // 反向竖屏
-        unawaited(SystemChrome.setPreferredOrientations([DeviceOrientation.portraitDown]));
+        unawaited(
+          SystemChrome.setPreferredOrientations([
+            DeviceOrientation.portraitDown,
+          ]),
+        );
         break;
       default:
         // 默认不锁定
-        unawaited(SystemChrome.setPreferredOrientations(DeviceOrientation.values));
+        unawaited(
+          SystemChrome.setPreferredOrientations(DeviceOrientation.values),
+        );
         break;
     }
   }
@@ -118,12 +132,16 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
     ];
     if (overlays.isEmpty) {
       // 两者都隐藏
-      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+      );
     } else {
-      unawaited(SystemChrome.setEnabledSystemUIMode(
-        SystemUiMode.manual,
-        overlays: overlays,
-      ));
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(
+          SystemUiMode.manual,
+          overlays: overlays,
+        ),
+      );
     }
 
     // 设置状态栏样式
@@ -175,16 +193,20 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
     // Flutter 中使用 SystemChrome 控制刘海屏适配
     if (ReadBookConfig.instance.readBodyToLh) {
       // 允许内容延伸到刘海区域（对应 LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES）
-      unawaited(SystemChrome.setEnabledSystemUIMode(
-        SystemUiMode.edgeToEdge,
-        overlays: [SystemUiOverlay.top, SystemUiOverlay.bottom],
-      ));
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(
+          SystemUiMode.edgeToEdge,
+          overlays: [SystemUiOverlay.top, SystemUiOverlay.bottom],
+        ),
+      );
     } else {
       // 不允许内容延伸到刘海区域（对应 LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER）
-      unawaited(SystemChrome.setEnabledSystemUIMode(
-        SystemUiMode.manual,
-        overlays: [SystemUiOverlay.top, SystemUiOverlay.bottom],
-      ));
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(
+          SystemUiMode.manual,
+          overlays: [SystemUiOverlay.top, SystemUiOverlay.bottom],
+        ),
+      );
     }
   }
 
@@ -198,7 +220,7 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
     // 注册时间和电量监听器（对应原项目 onResume 中 registerReceiver）
     // 回调发送 EventBus 事件,ReadBookActivity 中 observeEvent 监听并调用 readView.upTime()/upBattery()
     _timeBatteryReceiver.onTimeChanged = () {
-      postEvent(EventBus.timeChanged, null);
+      postEvent(EventBus.timeChanged);
     };
     _timeBatteryReceiver.onBatteryChanged = (level) {
       postEvent(EventBus.batteryChanged, level);

@@ -89,7 +89,7 @@ void main() {
       expect(articles.length, equals(1));
       // 验证 content 字段被正确赋值（之前缺失的修复）
       expect(articles[0].content, isNotNull);
-      expect(articles[0].content!, contains('这是完整内容'));
+      expect(articles[0].content, contains('这是完整内容'));
       // 从 content 中提取图片
       expect(articles[0].image, equals('https://example.com/img.jpg'));
     });
@@ -257,7 +257,7 @@ void main() {
       // 验证第二篇文章（有 content，description 为空时使用 summary）
       expect(articles[1].title, equals('Atom文章2'));
       expect(articles[1].content, isNotNull);
-      expect(articles[1].content!, contains('Atom内容2'));
+      expect(articles[1].content, contains('Atom内容2'));
     });
 
     test('Atom entry 的 updated 作为 pubDate', () {
@@ -784,8 +784,6 @@ void main() {
         description: '描述内容',
         content: '<p>正文内容</p>',
         image: 'https://example.com/img.jpg',
-        group: '默认分组',
-        read: false,
         variable: '{"key1":"value1"}',
       );
 
@@ -826,13 +824,11 @@ void main() {
         sourceName: '测试源',
         sourceIcon: 'https://example.com/icon.png',
         sourceGroup: '新闻',
-        enabled: true,
         sortUrl: '最新::https://example.com/latest&&热门::https://example.com/hot',
         ruleArticles: 'div.item',
         ruleTitle: 'h2',
         ruleLink: 'a@href',
         ruleContent: 'div.content',
-        enableJs: true,
       );
 
       final json = source.toJson();

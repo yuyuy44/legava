@@ -79,18 +79,24 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     super.initState();
     // 初始化数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(ref
-          .read(bookInfoViewModelProvider.notifier)
-          .initData(
-            bookUrl: widget.bookUrl,
-            name: widget.name,
-            author: widget.author,
-          ));
+      unawaited(
+        ref
+            .read(bookInfoViewModelProvider.notifier)
+            .initData(
+              bookUrl: widget.bookUrl,
+              name: widget.name,
+              author: widget.author,
+            ),
+      );
     });
     // 监听书籍加载完成后加载分组名称
     ref.listenManual(bookInfoViewModelProvider, (previous, next) {
       if (next.book != null && previous?.book != next.book) {
-        unawaited(ref.read(bookInfoViewModelProvider.notifier).loadGroup(next.book!.group));
+        unawaited(
+          ref
+              .read(bookInfoViewModelProvider.notifier)
+              .loadGroup(next.book!.group),
+        );
       }
     });
   }
@@ -121,11 +127,13 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
               const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: () {
-                  unawaited(notifier.initData(
-                    bookUrl: widget.bookUrl,
-                    name: widget.name,
-                    author: widget.author,
-                  ));
+                  unawaited(
+                    notifier.initData(
+                      bookUrl: widget.bookUrl,
+                      name: widget.name,
+                      author: widget.author,
+                    ),
+                  );
                 },
                 child: Text('retry'.getString(context)),
               ),
@@ -150,7 +158,6 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         : BlurCoverView(
             key: _blurKey,
             url: book.getDisplayCover(),
-            loadOnlyWifi: false,
             sourceOrigin: book.origin,
           );
     // 对应原项目 BookInfoActivity.kt:160-162
@@ -194,8 +201,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
               }
             },
             child: RefreshIndicator(
-              onRefresh: () =>
-                  ref.read(bookInfoViewModelProvider.notifier).refreshBook(book),
+              onRefresh: () => ref
+                  .read(bookInfoViewModelProvider.notifier)
+                  .refreshBook(book),
               // 对应原项目 BookInfoActivity.kt:159
               // refreshLayout.setColorSchemeColors(accentColor)
               color: accentColor,
@@ -232,7 +240,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                           if (book.isLocal)
                             PopupMenuItem(
                               value: 'upload',
-                              child: Text('upload_to_remote'.getString(context)),
+                              child: Text(
+                                'upload_to_remote'.getString(context),
+                              ),
                             ),
                           PopupMenuItem(
                             value: 'refresh',
@@ -425,13 +435,11 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                                       state.isTocLoading
                                           ? 'loading'.getString(context)
                                           : state.chapterList.isEmpty
-                                              ? 'error_load_toc'.getString(
-                                                  context)
-                                              : (book.durChapterTitle
-                                                          ?.isNotEmpty ??
-                                                      false)
-                                                  ? book.durChapterTitle!
-                                                  : '',
+                                          ? 'error_load_toc'.getString(context)
+                                          : (book.durChapterTitle?.isNotEmpty ??
+                                                false)
+                                          ? book.durChapterTitle!
+                                          : '',
                                     ]),
                                     'view_toc'.getString(context),
                                     onTap: () => _viewToc(),
@@ -594,7 +602,11 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                           // 长按封面查看大图（对应原项目 ivCover.setOnLongClickListener → PhotoDialog）
                           final coverUrl = book.getDisplayCover();
                           if (coverUrl != null && coverUrl.isNotEmpty) {
-                            _showCoverPreviewImpl(context, coverUrl, book.origin);
+                            _showCoverPreviewImpl(
+                              context,
+                              coverUrl,
+                              book.origin,
+                            );
                           }
                         },
                         child: Container(
@@ -637,7 +649,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                       Positioned(
                         right: -8,
                         top: -8,
-                        child: Container(
+                        child: DecoratedBox(
                           decoration: BoxDecoration(
                             color: Colors.black.withValues(alpha: 0.4),
                             shape: BoxShape.circle,
@@ -818,9 +830,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         break;
       case 'top':
         unawaited(notifier.topBook());
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('set_to_topped'.getString(context))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('set_to_topped'.getString(context))),
+        );
         break;
       case 'set_source_variable':
         _setSourceVariable();
@@ -830,15 +842,15 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         break;
       case 'copy_book_url':
         unawaited(Clipboard.setData(ClipboardData(text: book.bookUrl)));
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('book_url_copied'.getString(context))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('book_url_copied'.getString(context))),
+        );
         break;
       case 'copy_toc_url':
         unawaited(Clipboard.setData(ClipboardData(text: book.tocUrl)));
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('toc_url_copied'.getString(context))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('toc_url_copied'.getString(context))),
+        );
         break;
       case 'can_update':
         book.canUpdate = !book.canUpdate;
@@ -856,9 +868,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         book.setSplitLongChapter(newSplit);
         unawaited(notifier.loadBookInfo(book, canReName: false));
         if (!newSplit) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(
+          ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('close_split_long_chapter_tip'.getString(context)),
             ),
@@ -868,9 +878,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         break;
       case 'clear_cache':
         unawaited(notifier.clearCache());
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('cache_cleared'.getString(context))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('cache_cleared'.getString(context))),
+        );
         break;
       case 'delete_alert':
         // 对应原项目 menu_delete_alert Line 268
@@ -894,9 +904,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       if (bookWebDav == null) {
         if (!mounted) return;
         Navigator.of(context).pop(); // 关闭加载对话框
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.t('webdav_not_configured'))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('webdav_not_configured'))),
+        );
         return;
       }
       await bookWebDav.upload(book);
@@ -934,13 +944,12 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   }
 
   /// 显示分享二维码对话框（对应原项目 ContextExtensions.shareWithQr）
-  void _showShareQrDialog(String data, String title) =>
-      _showShareQrDialogImpl(
-        context: context,
-        data: data,
-        title: title,
-        state: this,
-      );
+  void _showShareQrDialog(String data, String title) => _showShareQrDialogImpl(
+    context: context,
+    data: data,
+    title: title,
+    state: this,
+  );
 
   /// 设置源变量（对应原项目 menu_set_source_variable）
   void _setSourceVariable() =>
@@ -967,9 +976,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       // 加入书架
       await ref.read(bookInfoViewModelProvider.notifier).addToBookshelf();
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.t('added_to_bookshelf'))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('added_to_bookshelf'))),
+        );
       }
     }
   }
@@ -1037,14 +1046,13 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     String archiveFilePath,
     List<String> fileNames,
     void Function(Book)? onSuccess,
-  ) =>
-      _showDecompressFileImportAlertImpl(
-        context: context,
-        state: this,
-        archiveFilePath: archiveFilePath,
-        fileNames: fileNames,
-        onSuccess: onSuccess,
-      );
+  ) => _showDecompressFileImportAlertImpl(
+    context: context,
+    state: this,
+    archiveFilePath: archiveFilePath,
+    fileNames: fileNames,
+    onSuccess: onSuccess,
+  );
 
   /// 分组选择（对应原项目 tvChangeGroup.setOnClickListener）
   Future<void> _changeGroup(Book book) async {
@@ -1064,9 +1072,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         // 重新加载分组名称
         await ref.read(bookInfoViewModelProvider.notifier).loadGroup(result);
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(AppI18n.t('added_to_bookshelf_with_group'))),
         );
         setState(() {});
@@ -1085,9 +1091,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   void _editSource(Book book, BookSource? bookSource) {
     if (book.isLocal) return;
     if (bookSource == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('source_not_exists'.getString(context))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('source_not_exists'.getString(context))),
+      );
       return;
     }
     // 跳转到书源编辑页（对应原项目 editSourceResult.launch）
@@ -1204,7 +1210,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       _showWebFileDownloadAlert(
         onClick: (importedBook) async {
           if (!mounted) return;
-          await openReadBook(context, book: importedBook, inBookshelf: true);
+          await openReadBook(context, book: importedBook);
         },
       );
       return;

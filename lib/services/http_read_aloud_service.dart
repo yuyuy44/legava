@@ -102,7 +102,9 @@ class HttpReadAloudService extends BaseReadAloudController {
     });
 
     // 监听处理状态变化
-    _processingStateSub = _audioPlayer!.processingStateStream.listen((processingState) {
+    _processingStateSub = _audioPlayer!.processingStateStream.listen((
+      processingState,
+    ) {
       // 对应原项目 onTimelineChanged
       if (processingState == ProcessingState.idle) {
         // 准备播放列表
@@ -110,7 +112,9 @@ class HttpReadAloudService extends BaseReadAloudController {
     });
 
     // 监听序列索引变化（对应原项目 onMediaItemTransition）
-    _sequenceStateSub = _audioPlayer!.sequenceStateStream.listen((sequenceState) {
+    _sequenceStateSub = _audioPlayer!.sequenceStateStream.listen((
+      sequenceState,
+    ) {
       final currentIndex = sequenceState.currentIndex;
       if (currentIndex != null && currentIndex > 0) {
         _onMediaItemTransition(currentIndex);
@@ -323,8 +327,7 @@ class HttpReadAloudService extends BaseReadAloudController {
             await _downloadAudio(fileName, speakText);
             final downloadedFile = await _getSpeakFile(fileName);
             if (await downloadedFile.exists()) {
-              audioSources
-                  .add(AudioSource.uri(Uri.file(downloadedFile.path)));
+              audioSources.add(AudioSource.uri(Uri.file(downloadedFile.path)));
             }
           } catch (e) {
             AppLog().put('流式下载失败: $e');
@@ -369,27 +372,23 @@ class HttpReadAloudService extends BaseReadAloudController {
 
     final sleepMs = duration.inMilliseconds ~/ speakTextLength;
 
-    _progressUpdateTimer = Timer.periodic(
-      Duration(milliseconds: sleepMs),
-      (_) {
-        final position = _audioPlayer?.position;
-        final dur = _audioPlayer?.duration;
-        if (position == null || dur == null || dur.inMilliseconds <= 0) return;
+    _progressUpdateTimer = Timer.periodic(Duration(milliseconds: sleepMs), (_) {
+      final position = _audioPlayer?.position;
+      final dur = _audioPlayer?.duration;
+      if (position == null || dur == null || dur.inMilliseconds <= 0) return;
 
-        final start =
-            speakTextLength * position.inMilliseconds ~/ dur.inMilliseconds;
+      final start =
+          speakTextLength * position.inMilliseconds ~/ dur.inMilliseconds;
 
-        for (int i = start; i <= contentList[nowSpeak].length; i++) {
-          if (pageIndex + 1 < textChapter.pageSize &&
-              readAloudNumber + i >
-                  textChapter.getReadLength(pageIndex + 1)) {
-            pageIndex++;
-            moveToNextPage();
-            upTtsProgress(readAloudNumber + i);
-          }
+      for (int i = start; i <= contentList[nowSpeak].length; i++) {
+        if (pageIndex + 1 < textChapter.pageSize &&
+            readAloudNumber + i > textChapter.getReadLength(pageIndex + 1)) {
+          pageIndex++;
+          moveToNextPage();
+          upTtsProgress(readAloudNumber + i);
         }
-      },
-    );
+      }
+    });
   }
 
   // ==================== 播放器事件处理 ====================
@@ -470,7 +469,10 @@ class HttpReadAloudService extends BaseReadAloudController {
           // 有 JS 检查规则时，先通过 StrResponse 获取响应，执行 JS 后再获取字节数据
           var response = await analyzeUrl.getStrResponseAwait();
           try {
-            final jsResult = await analyzeUrl.evalJSAsync(checkJs, result: response);
+            final jsResult = await analyzeUrl.evalJSAsync(
+              checkJs,
+              result: response,
+            );
             if (jsResult is StrResponse) {
               response = jsResult;
             }
@@ -576,7 +578,7 @@ class HttpReadAloudService extends BaseReadAloudController {
       if (nextTextChapter == null || _httpTTS == null) return;
 
       final contentList = nextTextChapter
-          .getNeedReadAloud(pageIndex: 0, pageSplit: readAloudByPage, startPos: 0, pageEndIndex: 1)
+          .getNeedReadAloud(pageSplit: readAloudByPage, pageEndIndex: 1)
           .split('\n')
           .where((it) => it.isNotEmpty)
           .take(10)
@@ -610,8 +612,12 @@ class HttpReadAloudService extends BaseReadAloudController {
 
   /// 生成 MD5 文件名（对应原项目 HttpReadAloudService.md5SpeakFileName Line 400-403）
   String _md5SpeakFileName(String content, [String? chapterTitle]) {
-    final titleMd5 = MD5Utils.md5Encode16(chapterTitle ?? textChapter?.title ?? '');
-    final contentMd5 = MD5Utils.md5Encode16('${_httpTTS?.url}-|-$_speechRate-|-$content');
+    final titleMd5 = MD5Utils.md5Encode16(
+      chapterTitle ?? textChapter?.title ?? '',
+    );
+    final contentMd5 = MD5Utils.md5Encode16(
+      '${_httpTTS?.url}-|-$_speechRate-|-$content',
+    );
     return '${titleMd5}_$contentMd5';
   }
 

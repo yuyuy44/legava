@@ -32,7 +32,6 @@ class CoverAdapter extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4),
                 border: Border.all(
                   color: Theme.of(context).dividerColor.withValues(alpha: 0.5),
-                  width: 1,
                 ),
               ),
               child: ClipRRect(
@@ -97,7 +96,7 @@ class CoverAdapter extends StatelessWidget {
 
   /// 构建占位符
   Widget _buildPlaceholder(BuildContext context) {
-    return Container(
+    return ColoredBox(
       color: Colors.grey.shade200,
       child: Icon(Icons.book, color: Colors.grey.shade400, size: 32),
     );

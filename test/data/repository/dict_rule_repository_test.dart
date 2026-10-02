@@ -36,7 +36,7 @@ void main() {
     });
 
     test('enabled 仅返回已启用规则', () async {
-      await repo.insert(dictRuleList: [r('a', enabled: true), r('b', enabled: false)]);
+      await repo.insert(dictRuleList: [r('a'), r('b', enabled: false)]);
       expect(await repo.enabled(), hasLength(1));
     });
 

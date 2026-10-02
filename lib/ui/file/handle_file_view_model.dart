@@ -44,7 +44,7 @@ class HandleFileViewModel extends _$HandleFileViewModel {
     required dynamic file,
     required String contentType,
   }) async {
-    state = state.copyWith(isUploading: true, error: null);
+    state = state.copyWith(isUploading: true);
 
     try {
       // 调用 DirectLinkUpload.upLoad()（对应原项目 Line 25）
@@ -66,7 +66,7 @@ class HandleFileViewModel extends _$HandleFileViewModel {
     required String fileName,
     required dynamic data,
   }) async {
-    state = state.copyWith(isSaving: true, error: null);
+    state = state.copyWith(isSaving: true);
 
     try {
       Uint8List bytes;
@@ -103,5 +103,3 @@ class HandleFileViewModel extends _$HandleFileViewModel {
     }
   }
 }
-
-

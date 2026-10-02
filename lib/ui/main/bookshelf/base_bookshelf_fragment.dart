@@ -35,7 +35,7 @@ import 'package:legava/ui/book/info/book_info_activity.dart'; // BookInfoActivit
 import 'package:legava/ui/book/read/open_read_book.dart';
 import 'package:legava/ui/book/search/book_search_activity.dart'; // SearchScreen
 import 'package:legava/ui/file/file_picker_dialog.dart'; // FilePickerDialog
-import 'package:legava/ui/file/handle_file_contract.dart'; // HandleFileContract
+// HandleFileContract
 import 'package:legava/ui/main/bookshelf/bookshelf_view_model.dart'; // bookshelfViewModelProvider
 import 'package:legava/ui/main/bookshelf/style2/bookshelf_fragment2.dart'; // BookshelfFragment2
 import 'package:legava/ui/main/bookshelf/style1/bookshelf_fragment1.dart'; // BookshelfFragment1
@@ -149,12 +149,14 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
       hideWaitDialog(context);
     } else {
       // 进度 >= 0，显示对话框
-      unawaited(showWaitDialog(
-        context,
-        message: AppI18n.tFormat('add_book_progress_arg', [
-          state.addBookProgress,
-        ]),
-      ));
+      unawaited(
+        showWaitDialog(
+          context,
+          message: AppI18n.tFormat('add_book_progress_arg', [
+            state.addBookProgress,
+          ]),
+        ),
+      );
     }
   }
 
@@ -162,65 +164,71 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
   void showAddBookByUrlAlert() {
     final context = this.context; // 捕获 context，避免跨 await 使用
 
-    unawaited(showDialog(
-      context: context,
-      builder: (dialogContext) {
-        final controller = TextEditingController();
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (dialogContext) {
+          final controller = TextEditingController();
 
-        return AlertDialog(
-          title: Text('add_book_url'.getString(context)), // "添加书籍 URL"
-          content: TextField(
-            controller: controller,
-            decoration: const InputDecoration(
-              hintText: 'url',
-              border: OutlineInputBorder(),
+          return AlertDialog(
+            title: Text('add_book_url'.getString(context)), // "添加书籍 URL"
+            content: TextField(
+              controller: controller,
+              decoration: const InputDecoration(
+                hintText: 'url',
+                border: OutlineInputBorder(),
+              ),
+              maxLines: null, // 允许多行输入
             ),
-            maxLines: null, // 允许多行输入
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text('cancel'.getString(context)), // "取消"
-            ),
-            TextButton(
-              onPressed: () async {
-                final url = controller.text.trim();
-                if (url.isEmpty) return;
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text('cancel'.getString(context)), // "取消"
+              ),
+              TextButton(
+                onPressed: () async {
+                  final url = controller.text.trim();
+                  if (url.isEmpty) return;
 
-                Navigator.of(dialogContext).pop();
+                  Navigator.of(dialogContext).pop();
 
-                // 显示等待对话框（对应原项目 Line 156-157）
-                final context = this.context;
-                if (!context.mounted) return;
+                  // 显示等待对话框（对应原项目 Line 156-157）
+                  final context = this.context;
+                  if (!context.mounted) return;
 
-                // 获取 BookshelfViewModel 实例
-                final container = ProviderScope.containerOf(context);
-                final viewModel = container.read(bookshelfViewModelProvider.notifier);
+                  // 获取 BookshelfViewModel 实例
+                  final container = ProviderScope.containerOf(context);
+                  final viewModel = container.read(
+                    bookshelfViewModelProvider.notifier,
+                  );
 
-                // 显示等待对话框并监听取消事件（对应原项目 Line 81-83）
-                // 原项目: waitDialog.setOnCancelListener { viewModel.addBookJob?.cancel() }
-                unawaited(showWaitDialog(
-                  context,
-                  message: AppI18n.t('adding_dots'),
-                  onCancel: () {
-                    // 用户取消对话框时，取消 addBookJob
-                    unawaited(viewModel.addBookJob?.cancel());
-                  },
-                ));
+                  // 显示等待对话框并监听取消事件（对应原项目 Line 81-83）
+                  // 原项目: waitDialog.setOnCancelListener { viewModel.addBookJob?.cancel() }
+                  unawaited(
+                    showWaitDialog(
+                      context,
+                      message: AppI18n.t('adding_dots'),
+                      onCancel: () {
+                        // 用户取消对话框时，取消 addBookJob
+                        unawaited(viewModel.addBookJob?.cancel());
+                      },
+                    ),
+                  );
 
-                // 调用 addBookByUrl 方法
-                await _addBookByUrl(url);
+                  // 调用 addBookByUrl 方法
+                  await _addBookByUrl(url);
 
-                // 隐藏等待对话框
-                if (!context.mounted) return;
-                hideWaitDialog(context);
-              },
-              child: Text('ok'.getString(context)), // "确定"
-            ),
-          ],
-        );
-      },
-    ));
+                  // 隐藏等待对话框
+                  if (!context.mounted) return;
+                  hideWaitDialog(context);
+                },
+                child: Text('ok'.getString(context)), // "确定"
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   /// 添加本地书籍（对应原项目 Line 101: R.id.menu_add_local -&gt; startActivity&lt;ImportBookActivity&gt;()）
@@ -254,13 +262,15 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
       // 判断内容类型并调用对应方法
       if (text.startsWith('http://') || text.startsWith('https://')) {
         // URL：通过 URL 添加书籍（对应原项目 addBookByUrl）
-        unawaited(showWaitDialog(
-          ctx,
-          message: AppI18n.t('adding_dots'),
-          onCancel: () {
-            unawaited(viewModel.addBookJob?.cancel());
-          },
-        ));
+        unawaited(
+          showWaitDialog(
+            ctx,
+            message: AppI18n.t('adding_dots'),
+            onCancel: () {
+              unawaited(viewModel.addBookJob?.cancel());
+            },
+          ),
+        );
         await viewModel.addBookByUrl(text);
         if (!ctx.mounted) return;
         hideWaitDialog(ctx);
@@ -420,352 +430,360 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
   void configBookshelf() {
     final context = this.context; // 捕获 context，避免跨 await 使用
 
-    unawaited(showDialog(
-      context: context,
-      builder: (dialogContext) {
-        // 当前配置值
-        var bookshelfLayout = AppConfig.instance.bookshelfLayout;
-        var bookshelfSort = AppConfig.instance.bookshelfSort;
-        var bookGroupStyle = AppConfig.instance.bookGroupStyle;
-        var showUnread = AppConfig.instance.showUnread;
-        var showLastUpdateTime = AppConfig.instance.showLastUpdateTime;
-        var showWaitUpCount = AppConfig.instance.showWaitUpCount;
-        var showBookshelfFastScroller =
-            AppConfig.instance.showBookshelfFastScroller;
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (dialogContext) {
+          // 当前配置值
+          var bookshelfLayout = AppConfig.instance.bookshelfLayout;
+          var bookshelfSort = AppConfig.instance.bookshelfSort;
+          var bookGroupStyle = AppConfig.instance.bookGroupStyle;
+          var showUnread = AppConfig.instance.showUnread;
+          var showLastUpdateTime = AppConfig.instance.showLastUpdateTime;
+          var showWaitUpCount = AppConfig.instance.showWaitUpCount;
+          var showBookshelfFastScroller =
+              AppConfig.instance.showBookshelfFastScroller;
 
-        // 边界检查（对应原项目 Line 173-183）
-        if (bookGroupStyle < 0 ||
-            bookGroupStyle >= AppArrays.groupStyle.length) {
-          bookGroupStyle = 0;
-        }
-        if (bookshelfLayout < 0 || bookshelfLayout > 4) {
-          bookshelfLayout = 0;
-        }
-        if (bookshelfSort < 0 || bookshelfSort > 5) {
-          bookshelfSort = 0;
-        }
+          // 边界检查（对应原项目 Line 173-183）
+          if (bookGroupStyle < 0 ||
+              bookGroupStyle >= AppArrays.groupStyle.length) {
+            bookGroupStyle = 0;
+          }
+          if (bookshelfLayout < 0 || bookshelfLayout > 4) {
+            bookshelfLayout = 0;
+          }
+          if (bookshelfSort < 0 || bookshelfSort > 5) {
+            bookshelfSort = 0;
+          }
 
-        return StatefulBuilder(
-          builder: (context, setState) {
-            return AlertDialog(
-              title: Text('bookshelf_layout'.getString(context)), // "书架布局"
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // 分组样式选择（对应原项目 Line 184）
-                    Text(
-                      'group_style'.getString(context), // "分组样式"
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    // 分组样式下拉选择（对应原项目 Line 184: spGroupStyle）
-                    DropdownButtonFormField<int>(
-                      initialValue: bookGroupStyle,
-                      decoration: const InputDecoration(
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
+          return StatefulBuilder(
+            builder: (context, setState) {
+              return AlertDialog(
+                title: Text('bookshelf_layout'.getString(context)), // "书架布局"
+                content: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 分组样式选择（对应原项目 Line 184）
+                      Text(
+                        'group_style'.getString(context), // "分组样式"
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                      items: LocalizedAppArrays.groupStyle.asMap().entries.map((
-                        entry,
-                      ) {
-                        return DropdownMenuItem<int>(
-                          value: entry.key,
-                          child: Text(entry.value),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() {
-                            bookGroupStyle = value;
-                          });
-                        }
-                      },
-                    ),
-                    const Divider(),
-                    // 显示未读章节数（对应原项目 Line 185）
-                    SwitchListTile(
-                      title: Text('show_unread'.getString(context)), // "显示未读标记"
-                      value: showUnread,
-                      onChanged: (value) {
-                        setState(() {
-                          showUnread = value;
-                        });
-                      },
-                    ),
-                    // 显示最后更新时间（对应原项目 Line 186）
-                    SwitchListTile(
-                      title: Text(
-                        'show_last_update_time'.getString(context),
-                      ), // "显示最后更新时间"
-                      value: showLastUpdateTime,
-                      onChanged: (value) {
-                        setState(() {
-                          showLastUpdateTime = value;
-                        });
-                      },
-                    ),
-                    // 显示等待更新数（对应原项目 Line 187）
-                    SwitchListTile(
-                      title: Text(
-                        'show_wait_up_count'.getString(context),
-                      ), // "显示等待更新数"
-                      value: showWaitUpCount,
-                      onChanged: (value) {
-                        setState(() {
-                          showWaitUpCount = value;
-                        });
-                      },
-                    ),
-                    // 显示书架快速滚动条（对应原项目 Line 188）
-                    SwitchListTile(
-                      title: Text(
-                        'show_bookshelf_fast_scroller'.getString(context),
-                      ), // "显示快速滚动条"
-                      value: showBookshelfFastScroller,
-                      onChanged: (value) {
-                        setState(() {
-                          showBookshelfFastScroller = value;
-                        });
-                      },
-                    ),
-                    const Divider(),
-                    // 左右并排：布局选项 + 排序选项（对应原项目 DialogBookshelfConfigBinding）
-                    IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // 左侧：布局选项（对应原项目 rgLayout）
-                          Expanded(
-                            child: RadioGroup<int>(
-                              groupValue: bookshelfLayout,
-                              onChanged: (value) {
-                                if (value != null) {
-                                  setState(() => bookshelfLayout = value);
-                                }
-                              },
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'view'.getString(context), // "视图"
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  // bookshelfLayout: 0=列表, 1=网格3列, 2=网格4列, 3=网格5列, 4=网格6列
-                                  RadioListTile<int>(
-                                    value: 0,
-                                    title: Text(
-                                      'layout_list'.getString(context),
-                                    ),
-                                    dense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                  RadioListTile<int>(
-                                    value: 1,
-                                    title: Text(
-                                      'layout_grid3'.getString(context),
-                                    ),
-                                    dense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                  RadioListTile<int>(
-                                    value: 2,
-                                    title: Text(
-                                      'layout_grid4'.getString(context),
-                                    ),
-                                    dense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                  RadioListTile<int>(
-                                    value: 3,
-                                    title: Text(
-                                      'layout_grid5'.getString(context),
-                                    ),
-                                    dense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                  RadioListTile<int>(
-                                    value: 4,
-                                    title: Text(
-                                      'layout_grid6'.getString(context),
-                                    ),
-                                    dense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                ],
-                              ),
-                            ),
+                      const SizedBox(height: 8),
+                      // 分组样式下拉选择（对应原项目 Line 184: spGroupStyle）
+                      DropdownButtonFormField<int>(
+                        initialValue: bookGroupStyle,
+                        decoration: const InputDecoration(
+                          border: OutlineInputBorder(),
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
                           ),
-                          const VerticalDivider(),
-                          // 右侧：排序选项（对应原项目 rgSort）
-                          Expanded(
-                            child: RadioGroup<int>(
-                              groupValue: bookshelfSort,
-                              onChanged: (value) {
-                                if (value != null) {
-                                  setState(() => bookshelfSort = value);
-                                }
-                              },
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'sort'.getString(context), // "排序"
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  RadioListTile<int>(
-                                    value: 0,
-                                    title: Text(
-                                      'bookshelf_px_0'.getString(context),
-                                    ),
-                                    dense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                  RadioListTile<int>(
-                                    value: 1,
-                                    title: Text(
-                                      'bookshelf_px_1'.getString(context),
-                                    ),
-                                    dense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                  RadioListTile<int>(
-                                    value: 2,
-                                    title: Text(
-                                      'bookshelf_px_2'.getString(context),
-                                    ),
-                                    dense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                  RadioListTile<int>(
-                                    value: 3,
-                                    title: Text(
-                                      'bookshelf_px_3'.getString(context),
-                                    ),
-                                    dense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                  RadioListTile<int>(
-                                    value: 4,
-                                    title: Text(
-                                      'bookshelf_px_4'.getString(context),
-                                    ),
-                                    dense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                  RadioListTile<int>(
-                                    value: 5,
-                                    title: Text(
-                                      'bookshelf_px_5'.getString(context),
-                                    ),
-                                    dense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
+                        items: LocalizedAppArrays.groupStyle
+                            .asMap()
+                            .entries
+                            .map((entry) {
+                              return DropdownMenuItem<int>(
+                                value: entry.key,
+                                child: Text(entry.value),
+                              );
+                            })
+                            .toList(),
+                        onChanged: (value) {
+                          if (value != null) {
+                            setState(() {
+                              bookGroupStyle = value;
+                            });
+                          }
+                        },
                       ),
-                    ),
-                  ],
+                      const Divider(),
+                      // 显示未读章节数（对应原项目 Line 185）
+                      SwitchListTile(
+                        title: Text(
+                          'show_unread'.getString(context),
+                        ), // "显示未读标记"
+                        value: showUnread,
+                        onChanged: (value) {
+                          setState(() {
+                            showUnread = value;
+                          });
+                        },
+                      ),
+                      // 显示最后更新时间（对应原项目 Line 186）
+                      SwitchListTile(
+                        title: Text(
+                          'show_last_update_time'.getString(context),
+                        ), // "显示最后更新时间"
+                        value: showLastUpdateTime,
+                        onChanged: (value) {
+                          setState(() {
+                            showLastUpdateTime = value;
+                          });
+                        },
+                      ),
+                      // 显示等待更新数（对应原项目 Line 187）
+                      SwitchListTile(
+                        title: Text(
+                          'show_wait_up_count'.getString(context),
+                        ), // "显示等待更新数"
+                        value: showWaitUpCount,
+                        onChanged: (value) {
+                          setState(() {
+                            showWaitUpCount = value;
+                          });
+                        },
+                      ),
+                      // 显示书架快速滚动条（对应原项目 Line 188）
+                      SwitchListTile(
+                        title: Text(
+                          'show_bookshelf_fast_scroller'.getString(context),
+                        ), // "显示快速滚动条"
+                        value: showBookshelfFastScroller,
+                        onChanged: (value) {
+                          setState(() {
+                            showBookshelfFastScroller = value;
+                          });
+                        },
+                      ),
+                      const Divider(),
+                      // 左右并排：布局选项 + 排序选项（对应原项目 DialogBookshelfConfigBinding）
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // 左侧：布局选项（对应原项目 rgLayout）
+                            Expanded(
+                              child: RadioGroup<int>(
+                                groupValue: bookshelfLayout,
+                                onChanged: (value) {
+                                  if (value != null) {
+                                    setState(() => bookshelfLayout = value);
+                                  }
+                                },
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'view'.getString(context), // "视图"
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    // bookshelfLayout: 0=列表, 1=网格3列, 2=网格4列, 3=网格5列, 4=网格6列
+                                    RadioListTile<int>(
+                                      value: 0,
+                                      title: Text(
+                                        'layout_list'.getString(context),
+                                      ),
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                    RadioListTile<int>(
+                                      value: 1,
+                                      title: Text(
+                                        'layout_grid3'.getString(context),
+                                      ),
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                    RadioListTile<int>(
+                                      value: 2,
+                                      title: Text(
+                                        'layout_grid4'.getString(context),
+                                      ),
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                    RadioListTile<int>(
+                                      value: 3,
+                                      title: Text(
+                                        'layout_grid5'.getString(context),
+                                      ),
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                    RadioListTile<int>(
+                                      value: 4,
+                                      title: Text(
+                                        'layout_grid6'.getString(context),
+                                      ),
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const VerticalDivider(),
+                            // 右侧：排序选项（对应原项目 rgSort）
+                            Expanded(
+                              child: RadioGroup<int>(
+                                groupValue: bookshelfSort,
+                                onChanged: (value) {
+                                  if (value != null) {
+                                    setState(() => bookshelfSort = value);
+                                  }
+                                },
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'sort'.getString(context), // "排序"
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    RadioListTile<int>(
+                                      value: 0,
+                                      title: Text(
+                                        'bookshelf_px_0'.getString(context),
+                                      ),
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                    RadioListTile<int>(
+                                      value: 1,
+                                      title: Text(
+                                        'bookshelf_px_1'.getString(context),
+                                      ),
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                    RadioListTile<int>(
+                                      value: 2,
+                                      title: Text(
+                                        'bookshelf_px_2'.getString(context),
+                                      ),
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                    RadioListTile<int>(
+                                      value: 3,
+                                      title: Text(
+                                        'bookshelf_px_3'.getString(context),
+                                      ),
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                    RadioListTile<int>(
+                                      value: 4,
+                                      title: Text(
+                                        'bookshelf_px_4'.getString(context),
+                                      ),
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                    RadioListTile<int>(
+                                      value: 5,
+                                      title: Text(
+                                        'bookshelf_px_5'.getString(context),
+                                      ),
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: Text('cancel'.getString(context)), // "取消"
-                ),
-                TextButton(
-                  onPressed: () {
-                    // 保存配置（对应原项目 Line 193-235）
-                    var notifyMain = false;
-                    var recreate = false;
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    child: Text('cancel'.getString(context)), // "取消"
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      // 保存配置（对应原项目 Line 193-235）
+                      var notifyMain = false;
+                      var recreate = false;
 
-                    // 保存分组样式（对应原项目 Line 197-200）
-                    if (AppConfig.instance.bookGroupStyle != bookGroupStyle) {
-                      AppConfig.instance.bookGroupStyle = bookGroupStyle;
-                      notifyMain = true;
-                    }
+                      // 保存分组样式（对应原项目 Line 197-200）
+                      if (AppConfig.instance.bookGroupStyle != bookGroupStyle) {
+                        AppConfig.instance.bookGroupStyle = bookGroupStyle;
+                        notifyMain = true;
+                      }
 
-                    // 保存显示未读（对应原项目 Line 201-204）
-                    if (AppConfig.instance.showUnread != showUnread) {
-                      AppConfig.instance.showUnread = showUnread;
-                      postEvent(EventBus.bookshelfRefresh, "");
-                    }
+                      // 保存显示未读（对应原项目 Line 201-204）
+                      if (AppConfig.instance.showUnread != showUnread) {
+                        AppConfig.instance.showUnread = showUnread;
+                        postEvent(EventBus.bookshelfRefresh, "");
+                      }
 
-                    // 保存显示最后更新时间（对应原项目 Line 205-208）
-                    if (AppConfig.instance.showLastUpdateTime !=
-                        showLastUpdateTime) {
-                      AppConfig.instance.showLastUpdateTime =
-                          showLastUpdateTime;
-                      postEvent(EventBus.bookshelfRefresh, "");
-                    }
+                      // 保存显示最后更新时间（对应原项目 Line 205-208）
+                      if (AppConfig.instance.showLastUpdateTime !=
+                          showLastUpdateTime) {
+                        AppConfig.instance.showLastUpdateTime =
+                            showLastUpdateTime;
+                        postEvent(EventBus.bookshelfRefresh, "");
+                      }
 
-                    // 保存显示等待更新数（对应原项目 Line 209-212）
-                    if (AppConfig.instance.showWaitUpCount != showWaitUpCount) {
-                      AppConfig.instance.showWaitUpCount = showWaitUpCount;
-                      // 发送书架刷新事件（对应原项目 activityViewModel.postUpBooksLiveData(true)）
-                      // 原项目通过 LiveData 通知 UI 更新等待更新数
-                      // Flutter 中通过 EventBus 发送刷新事件，效果等效
-                      postEvent(EventBus.bookshelfRefresh, "");
-                    }
+                      // 保存显示等待更新数（对应原项目 Line 209-212）
+                      if (AppConfig.instance.showWaitUpCount !=
+                          showWaitUpCount) {
+                        AppConfig.instance.showWaitUpCount = showWaitUpCount;
+                        // 发送书架刷新事件（对应原项目 activityViewModel.postUpBooksLiveData(true)）
+                        // 原项目通过 LiveData 通知 UI 更新等待更新数
+                        // Flutter 中通过 EventBus 发送刷新事件，效果等效
+                        postEvent(EventBus.bookshelfRefresh, "");
+                      }
 
-                    // 保存显示快速滚动条（对应原项目 Line 213-216）
-                    if (AppConfig.instance.showBookshelfFastScroller !=
-                        showBookshelfFastScroller) {
-                      AppConfig.instance.showBookshelfFastScroller =
-                          showBookshelfFastScroller;
-                      postEvent(EventBus.bookshelfRefresh, "");
-                    }
+                      // 保存显示快速滚动条（对应原项目 Line 213-216）
+                      if (AppConfig.instance.showBookshelfFastScroller !=
+                          showBookshelfFastScroller) {
+                        AppConfig.instance.showBookshelfFastScroller =
+                            showBookshelfFastScroller;
+                        postEvent(EventBus.bookshelfRefresh, "");
+                      }
 
-                    // 保存排序方式（对应原项目 Line 217-220）
-                    if (AppConfig.instance.bookshelfSort != bookshelfSort) {
-                      AppConfig.instance.bookshelfSort = bookshelfSort;
-                      upSort(); // 调用抽象方法更新排序
-                    }
+                      // 保存排序方式（对应原项目 Line 217-220）
+                      if (AppConfig.instance.bookshelfSort != bookshelfSort) {
+                        AppConfig.instance.bookshelfSort = bookshelfSort;
+                        upSort(); // 调用抽象方法更新排序
+                      }
 
-                    // 保存布局样式（对应原项目 Line 221-229）
-                    if (AppConfig.instance.bookshelfLayout != bookshelfLayout) {
-                      AppConfig.instance.bookshelfLayout = bookshelfLayout;
-                      // Flutter 中不需要清除 RecycledViewPool
-                      // 原项目清除 RecycledViewPool 是为了避免 RecyclerView 复用旧的 ViewHolder
-                      // Flutter 的 widget 树重建机制自动处理 widget 复用，无需手动清除缓存
-                      recreate = true;
-                    }
+                      // 保存布局样式（对应原项目 Line 221-229）
+                      if (AppConfig.instance.bookshelfLayout !=
+                          bookshelfLayout) {
+                        AppConfig.instance.bookshelfLayout = bookshelfLayout;
+                        // Flutter 中不需要清除 RecycledViewPool
+                        // 原项目清除 RecycledViewPool 是为了避免 RecyclerView 复用旧的 ViewHolder
+                        // Flutter 的 widget 树重建机制自动处理 widget 复用，无需手动清除缓存
+                        recreate = true;
+                      }
 
-                    // 发送事件（对应原项目 Line 230-234）
-                    if (recreate) {
-                      postEvent(EventBus.recreate, "");
-                    } else if (notifyMain) {
-                      postEvent(EventBus.notifyMain, false);
-                    }
+                      // 发送事件（对应原项目 Line 230-234）
+                      if (recreate) {
+                        postEvent(EventBus.recreate, "");
+                      } else if (notifyMain) {
+                        postEvent(EventBus.notifyMain, false);
+                      }
 
-                    Navigator.of(dialogContext).pop();
-                  },
-                  child: Text('ok'.getString(context)), // "确定"
-                ),
-              ],
-            );
-          },
-        );
-      },
-    ));
+                      Navigator.of(dialogContext).pop();
+                    },
+                    child: Text('ok'.getString(context)), // "确定"
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      ),
+    );
   }
 
   /// 导入书架对话框（对应原项目 Line 242-261: importBookshelfAlert）
@@ -776,105 +794,106 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
     // 在 showDialog 之外创建控制器，避免 Consumer.builder 重建时重建控制器导致泄漏与输入丢失
     final controller = TextEditingController();
 
-    unawaited(showDialog(
-      context: dialogContext,
-      builder: (context) {
-        // 使用 Consumer 访问 Riverpod ref
-        return Consumer(
-          builder: (context, ref, child) {
-            return AlertDialog(
-              title: Text(
-                'import_bookshelf'.getString(context),
-              ), // "Import the list of books"
-              content: TextField(
-                controller: controller,
-                decoration: const InputDecoration(hintText: 'url/json'),
-              ),
-              actions: [
-                // 取消按钮
-                TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                  },
-                  child: Text('cancel'.getString(context)),
+    unawaited(
+      showDialog(
+        context: dialogContext,
+        builder: (context) {
+          // 使用 Consumer 访问 Riverpod ref
+          return Consumer(
+            builder: (context, ref, child) {
+              return AlertDialog(
+                title: Text(
+                  'import_bookshelf'.getString(context),
+                ), // "Import the list of books"
+                content: TextField(
+                  controller: controller,
+                  decoration: const InputDecoration(hintText: 'url/json'),
                 ),
-                // 中性按钮：选择文件
-                TextButton(
-                  onPressed: () async {
-                    // 关闭当前对话框
-                    Navigator.of(context).pop();
+                actions: [
+                  // 取消按钮
+                  TextButton(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                    },
+                    child: Text('cancel'.getString(context)),
+                  ),
+                  // 中性按钮：选择文件
+                  TextButton(
+                    onPressed: () async {
+                      // 关闭当前对话框
+                      Navigator.of(context).pop();
 
-                    // 启动文件选择器（对应原项目 Line 255-258）
-                    final selectedPath = await showDialog<String>(
-                      context: dialogContext,
-                      builder: (pickerContext) => const FilePickerDialog(
-                        mode: HandleFileContract.file, // 文件模式
-                        allowExtensions: ['txt', 'json'], // 允许的文件扩展名
-                      ),
-                    );
+                      // 启动文件选择器（对应原项目 Line 255-258）
+                      final selectedPath = await showDialog<String>(
+                        context: dialogContext,
+                        builder: (pickerContext) => const FilePickerDialog(
+                          allowExtensions: ['txt', 'json'], // 允许的文件扩展名
+                        ),
+                      );
 
-                    // 如果用户选择了文件
-                    if (selectedPath != null && selectedPath.isNotEmpty) {
+                      // 如果用户选择了文件
+                      if (selectedPath != null && selectedPath.isNotEmpty) {
+                        try {
+                          // 读取文件内容
+                          final file = File(selectedPath);
+                          final content = await file.readAsString();
+
+                          // 调用 viewModel.importBookshelf（对应原项目 Line 250）
+                          await ref
+                              .read(bookshelfViewModelProvider.notifier)
+                              .importBookshelf(content, groupId);
+                        } catch (e) {
+                          // 显示错误信息
+                          if (!dialogContext.mounted) return;
+                          ScaffoldMessenger.of(dialogContext).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                AppI18n.tFormat('read_file_failed_arg', [e]),
+                              ),
+                            ),
+                          );
+                        }
+                      }
+                    },
+                    child: Text('select_file'.getString(context)),
+                  ),
+                  // 确定按钮
+                  TextButton(
+                    onPressed: () async {
+                      final value = controller.text.trim();
+                      if (value.isEmpty) return;
+
+                      Navigator.of(context).pop();
+
+                      // 调用 viewModel.importBookshelf（对应原项目 Line 250）
                       try {
-                        // 读取文件内容
-                        final file = File(selectedPath);
-                        final content = await file.readAsString();
-
-                        // 调用 viewModel.importBookshelf（对应原项目 Line 250）
                         await ref
                             .read(bookshelfViewModelProvider.notifier)
-                            .importBookshelf(content, groupId);
+                            .importBookshelf(value, groupId);
                       } catch (e) {
                         // 显示错误信息
                         if (!dialogContext.mounted) return;
                         ScaffoldMessenger.of(dialogContext).showSnackBar(
                           SnackBar(
                             content: Text(
-                              AppI18n.tFormat('read_file_failed_arg', [e]),
+                              AppI18n.tFormat('import_failed_arg', [e]),
                             ),
                           ),
                         );
                       }
-                    }
-                  },
-                  child: Text('select_file'.getString(context)),
-                ),
-                // 确定按钮
-                TextButton(
-                  onPressed: () async {
-                    final value = controller.text.trim();
-                    if (value.isEmpty) return;
-
-                    Navigator.of(context).pop();
-
-                    // 调用 viewModel.importBookshelf（对应原项目 Line 250）
-                    try {
-                      await ref
-                          .read(bookshelfViewModelProvider.notifier)
-                          .importBookshelf(value, groupId);
-                    } catch (e) {
-                      // 显示错误信息
-                      if (!dialogContext.mounted) return;
-                      ScaffoldMessenger.of(dialogContext).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            AppI18n.tFormat('import_failed_arg', [e]),
-                          ),
-                        ),
-                      );
-                    }
-                  },
-                  child: Text('ok'.getString(context)),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    ).whenComplete(() {
-      // 对话框关闭后释放控制器，避免内存泄漏
-      controller.dispose();
-    }));
+                    },
+                    child: Text('ok'.getString(context)),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      ).whenComplete(() {
+        // 对话框关闭后释放控制器，避免内存泄漏
+        controller.dispose();
+      }),
+    );
   }
 
   /// 切换书架展示样式（对应原项目 BaseBookshelfFragment Line 221-228）

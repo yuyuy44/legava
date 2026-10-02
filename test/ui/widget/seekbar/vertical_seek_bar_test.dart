@@ -29,7 +29,7 @@ void main() {
 
     testWidgets('rotationAngle 90 对应 quarterTurns 1', (tester) async {
       await tester.pumpWidget(
-        buildBar(const VerticalSeekBar(value: 50, rotationAngle: 90)),
+        buildBar(const VerticalSeekBar(value: 50)),
       );
       final rotated = tester.widget<RotatedBox>(find.byType(RotatedBox));
       expect(rotated.quarterTurns, 1);
@@ -63,7 +63,7 @@ void main() {
 
     testWidgets('enabled=true 时 Slider 可交互', (tester) async {
       await tester.pumpWidget(
-        buildBar(const VerticalSeekBar(value: 50, enabled: true)),
+        buildBar(const VerticalSeekBar(value: 50)),
       );
       final slider = tester.widget<Slider>(find.byType(Slider));
       expect(slider.onChanged, isNotNull);

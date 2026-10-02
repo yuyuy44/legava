@@ -41,7 +41,7 @@ class JsonExtensions {
   }
 
   /// 将对象编码为 JSON 字符串（紧凑格式）
-  static String encodeCompact(Object? object) => encode(object, pretty: false);
+  static String encodeCompact(Object? object) => encode(object);
 
   /// 将对象编码为 JSON 字符串（美化格式）
   static String encodePretty(Object? object) => encode(object, pretty: true);

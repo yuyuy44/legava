@@ -177,7 +177,10 @@ class ContentHelp {
         .toString()
         .replaceAll(_regexPresegQuotes, '\u201d\n\u201c')
         .replaceAllMapped(_regexPresegQuoteEnd, (m) => '\u201d${m[1]}\n\u201c')
-        .replaceAllMapped(_regexPresegQuoteEndChar, (m) => '\u201d${m[1]}\n${m[2]}')
+        .replaceAllMapped(
+          _regexPresegQuoteEndChar,
+          (m) => '\u201d${m[1]}\n${m[2]}',
+        )
         .replaceAllMapped(_regexSpeakPeriod, (m) => '${m[1]}。\n')
         .split('\n');
 
@@ -195,7 +198,10 @@ class ContentHelp {
         .replaceFirst(_regexLeadingSpace, '')
         .replaceAll(_regexPostQuotes, '\u201d\n\u201c')
         .replaceAll(_regexPostColon, ':\u201c')
-        .replaceAllMapped(_regexPostNewlineQuote, (m) => '\n${m[1]}:\u201c${m[3]}')
+        .replaceAllMapped(
+          _regexPostNewlineQuote,
+          (m) => '\n${m[1]}:\u201c${m[3]}',
+        )
         .replaceAll(_regexPostNewline, '\n');
 
     return content1;
@@ -364,7 +370,8 @@ class ContentHelp {
               // 对应原项目: 合并引号，不删除分隔符，仅规范化引号字符方向
               // 例如："锅"、"碗" → 规范化引号方向，移除中间引号标记，保留分隔符
               chars[i] = '\u201C'; // 规范化为左双引号 (对应原项目 string.setCharAt(i, '"'))
-              chars[i - 2] = '\u201D'; // 规范化为右双引号 (对应原项目 string.setCharAt(i - 2, '"'))
+              chars[i - 2] =
+                  '\u201D'; // 规范化为右双引号 (对应原项目 string.setCharAt(i - 2, '"'))
               arrayQuote.removeAt(size - 1);
               mod[size - 1] = 1;
               mod[size] = -1;
@@ -493,7 +500,7 @@ class ContentHelp {
 
     // 使用字典验证ins_n , 避免插入不必要的换行。
     // 由于目前没有插入、的列表，无法解决 "xx"、"xx""xx" 被插入换行的问题
-    var currentStr = chars.join('');
+    var currentStr = chars.join();
     final insN1 = <int>[];
     for (final i in insN) {
       if (_match('"\'\u201d\u201c', currentStr[i])) {
@@ -609,7 +616,7 @@ class ContentHelp {
     }
 
     // 引号方向修正后，重新计算 currentStr 以反映修正后的字符
-    currentStr = chars.join('');
+    currentStr = chars.join();
 
     insN = insN.toSet().toList();
     insN.sort();

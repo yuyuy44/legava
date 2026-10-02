@@ -15,10 +15,7 @@ class WaitDialog extends StatelessWidget {
   /// 提示文字
   final String message;
 
-  const WaitDialog({
-    super.key,
-    this.message = '',
-  });
+  const WaitDialog({super.key, this.message = ''});
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +37,9 @@ class WaitDialog extends StatelessWidget {
           Flexible(
             child: Text(
               message.isEmpty ? AppI18n.t('loading') : message,
-              style: TextStyle(color: Theme.of(context).textTheme.bodyMedium?.color),
+              style: TextStyle(
+                color: Theme.of(context).textTheme.bodyMedium?.color,
+              ),
             ),
           ),
         ],
@@ -68,8 +67,6 @@ Future<void> showWaitDialog(
       context: context,
       barrierDismissible: false, // 对应原项目 setCanceledOnTouchOutside(false)
       builder: (dialogContext) => PopScope(
-        // 允许返回键/Escape关闭对话框（对应原项目 setOnCancelListener）
-        canPop: true,
         onPopInvokedWithResult: (didPop, result) {
           if (didPop) {
             handleCancel();

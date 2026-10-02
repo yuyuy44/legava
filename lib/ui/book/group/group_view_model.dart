@@ -35,20 +35,23 @@ class GroupState {
 /// 分组管理 Notifier（对应原项目 GroupViewModel）
 @Riverpod(keepAlive: true)
 class GroupViewModel extends _$GroupViewModel {
-  BookGroupRepository get _bookGroupDao => ref.read(bookGroupRepositoryProvider);
+  BookGroupRepository get _bookGroupDao =>
+      ref.read(bookGroupRepositoryProvider);
   BookRepository get _bookDao => ref.read(bookRepositoryProvider);
   @override
   GroupState build() {
     // 原构造函数 body：build() 期间不允许读写 state，延迟到下一个 microtask
-    unawaited(Future.microtask(() {
-      unawaited(loadGroups());
-    }));
+    unawaited(
+      Future.microtask(() {
+        unawaited(loadGroups());
+      }),
+    );
     return const GroupState();
   }
 
   /// 加载所有分组
   Future<void> loadGroups() async {
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
 
     try {
       final groupList = await _bookGroupDao.all();
@@ -152,5 +155,3 @@ class GroupViewModel extends _$GroupViewModel {
     }
   }
 }
-
-

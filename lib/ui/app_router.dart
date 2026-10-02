@@ -115,16 +115,14 @@ final GoRouter appRouter = GoRouter(
       name: 'webviewVerification',
       builder: (context, state) {
         final url = state.uri.queryParameters['url'] ?? '';
-        final title = state.uri.queryParameters['title'] ?? 'verification'.getString(context);
+        final title =
+            state.uri.queryParameters['title'] ??
+            'verification'.getString(context);
         final sourceKey = state.uri.queryParameters['sourceKey'] ?? '';
         final sourceName = state.uri.queryParameters['sourceName'] ?? '';
-        final saveResult = state.uri.queryParameters['saveResult'] == 'true'
-            ? true
-            : false;
+        final saveResult = (state.uri.queryParameters['saveResult'] == 'true');
         final refetchAfterSuccess =
-            state.uri.queryParameters['refetchAfterSuccess'] == 'false'
-            ? false
-            : true;
+            (state.uri.queryParameters['refetchAfterSuccess'] != 'false');
 
         return WebViewVerificationPage(
           url: url,

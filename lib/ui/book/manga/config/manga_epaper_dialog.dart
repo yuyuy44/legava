@@ -150,17 +150,13 @@ class _MangaEpaperDialogState extends State<MangaEpaperDialog> {
           // 标题（对应原项目 DetailSeekBar.title，固定宽 60dp）
           SizedBox(
             width: 60,
-            child: Text(
-              label,
-              style: TextStyle(color: textColor),
-            ),
+            child: Text(label, style: TextStyle(color: textColor)),
           ),
           // SeekBar（对应原项目 DetailSeekBar SeekBar，flex=4）
           Expanded(
             flex: 4,
             child: Slider(
               value: value,
-              min: 0,
               max: 255,
               divisions: 255,
               label: value.toInt().toString(),

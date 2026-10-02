@@ -1,7 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava/data/app_database_schema.dart'
-    hide KeyboardAssist;
+import 'package:legava/data/app_database_schema.dart' hide KeyboardAssist;
 import 'package:legava/data/dao/keyboard_assists_dao.dart';
 import 'package:legava/data/entities/keyboard_assist.dart';
 
@@ -39,7 +38,7 @@ void main() {
 
   group('KeyboardAssistsDao - Insert', () {
     test('insert single assist and retrieve via all', () async {
-      final assist = createAssist(type: 0, key: 'k1', value: 'v1', serialNo: 1);
+      final assist = createAssist(key: 'k1', value: 'v1', serialNo: 1);
       await dao.insertKeyboardAssist(assist: assist);
 
       final all = await dao.all;
@@ -52,9 +51,9 @@ void main() {
 
     test('insert multiple assists via assistList', () async {
       final assists = [
-        createAssist(type: 0, key: 'k1', value: 'v1', serialNo: 2),
+        createAssist(key: 'k1', value: 'v1', serialNo: 2),
         createAssist(type: 1, key: 'k2', value: 'v2', serialNo: 1),
-        createAssist(type: 0, key: 'k3', value: 'v3', serialNo: 3),
+        createAssist(key: 'k3', value: 'v3', serialNo: 3),
       ];
       await dao.insertKeyboardAssist(assistList: assists);
 
@@ -63,12 +62,7 @@ void main() {
     });
 
     test('insert with both single and list inserts all', () async {
-      final single = createAssist(
-        type: 0,
-        key: 'single',
-        value: 'vs',
-        serialNo: 1,
-      );
+      final single = createAssist(key: 'single', value: 'vs', serialNo: 1);
       final list = [
         createAssist(type: 1, key: 'list1', value: 'vl1', serialNo: 2),
         createAssist(type: 2, key: 'list2', value: 'vl2', serialNo: 3),
@@ -86,7 +80,7 @@ void main() {
     });
 
     test('insert with empty assistList does nothing for list part', () async {
-      final single = createAssist(type: 0, key: 'k1', value: 'v1', serialNo: 1);
+      final single = createAssist(key: 'k1', value: 'v1', serialNo: 1);
       await dao.insertKeyboardAssist(assist: single, assistList: []);
       final all = await dao.all;
       expect(all.length, equals(1));
@@ -94,20 +88,10 @@ void main() {
 
     test('insert replaces existing record with same composite key', () async {
       await dao.insertKeyboardAssist(
-        assist: createAssist(
-          type: 0,
-          key: 'k1',
-          value: 'original',
-          serialNo: 1,
-        ),
+        assist: createAssist(key: 'k1', value: 'original', serialNo: 1),
       );
       await dao.insertKeyboardAssist(
-        assist: createAssist(
-          type: 0,
-          key: 'k1',
-          value: 'replaced',
-          serialNo: 2,
-        ),
+        assist: createAssist(key: 'k1', value: 'replaced', serialNo: 2),
       );
 
       final all = await dao.all;
@@ -121,9 +105,9 @@ void main() {
     test('all returns items ordered by serialNo ascending', () async {
       await dao.insertKeyboardAssist(
         assistList: [
-          createAssist(type: 0, key: 'k1', value: 'v1', serialNo: 30),
-          createAssist(type: 0, key: 'k2', value: 'v2', serialNo: 10),
-          createAssist(type: 0, key: 'k3', value: 'v3', serialNo: 20),
+          createAssist(key: 'k1', value: 'v1', serialNo: 30),
+          createAssist(key: 'k2', value: 'v2', serialNo: 10),
+          createAssist(key: 'k3', value: 'v3', serialNo: 20),
         ],
       );
 
@@ -142,9 +126,9 @@ void main() {
     test('getByType returns items matching type ordered by serialNo', () async {
       await dao.insertKeyboardAssist(
         assistList: [
-          createAssist(type: 0, key: 'k1', value: 'v1', serialNo: 3),
+          createAssist(key: 'k1', value: 'v1', serialNo: 3),
           createAssist(type: 1, key: 'k2', value: 'v2', serialNo: 1),
-          createAssist(type: 0, key: 'k3', value: 'v3', serialNo: 1),
+          createAssist(key: 'k3', value: 'v3', serialNo: 1),
           createAssist(type: 1, key: 'k4', value: 'v4', serialNo: 2),
         ],
       );
@@ -161,7 +145,7 @@ void main() {
 
     test('getByType returns empty list for non-existent type', () async {
       await dao.insertKeyboardAssist(
-        assist: createAssist(type: 0, key: 'k1', value: 'v1', serialNo: 1),
+        assist: createAssist(key: 'k1', value: 'v1', serialNo: 1),
       );
       final result = await dao.getByType(99);
       expect(result, isEmpty);
@@ -170,8 +154,8 @@ void main() {
     test('maxSerialNo returns maximum serialNo value', () async {
       await dao.insertKeyboardAssist(
         assistList: [
-          createAssist(type: 0, key: 'k1', value: 'v1', serialNo: 5),
-          createAssist(type: 0, key: 'k2', value: 'v2', serialNo: 15),
+          createAssist(key: 'k1', value: 'v1', serialNo: 5),
+          createAssist(key: 'k2', value: 'v2', serialNo: 15),
           createAssist(type: 1, key: 'k3', value: 'v3', serialNo: 10),
         ],
       );
@@ -190,8 +174,8 @@ void main() {
     test('flowAll emits list ordered by serialNo', () async {
       await dao.insertKeyboardAssist(
         assistList: [
-          createAssist(type: 0, key: 'k1', value: 'v1', serialNo: 20),
-          createAssist(type: 0, key: 'k2', value: 'v2', serialNo: 10),
+          createAssist(key: 'k1', value: 'v1', serialNo: 20),
+          createAssist(key: 'k2', value: 'v2', serialNo: 10),
         ],
       );
 
@@ -209,9 +193,9 @@ void main() {
     test('flowByType emits items matching type ordered by serialNo', () async {
       await dao.insertKeyboardAssist(
         assistList: [
-          createAssist(type: 0, key: 'k1', value: 'v1', serialNo: 5),
+          createAssist(key: 'k1', value: 'v1', serialNo: 5),
           createAssist(type: 1, key: 'k2', value: 'v2', serialNo: 1),
-          createAssist(type: 0, key: 'k3', value: 'v3', serialNo: 2),
+          createAssist(key: 'k3', value: 'v3', serialNo: 2),
         ],
       );
 
@@ -223,7 +207,7 @@ void main() {
 
     test('flowByType emits empty list for non-existent type', () async {
       await dao.insertKeyboardAssist(
-        assist: createAssist(type: 0, key: 'k1', value: 'v1', serialNo: 1),
+        assist: createAssist(key: 'k1', value: 'v1', serialNo: 1),
       );
       final emitted = await dao.flowByType(99).first;
       expect(emitted, isEmpty);
@@ -232,12 +216,7 @@ void main() {
 
   group('KeyboardAssistsDao - Update', () {
     test('update single assist changes value and serialNo', () async {
-      final assist = createAssist(
-        type: 0,
-        key: 'k1',
-        value: 'original',
-        serialNo: 1,
-      );
+      final assist = createAssist(key: 'k1', value: 'original', serialNo: 1);
       await dao.insertKeyboardAssist(assist: assist);
 
       final updated = assist.copyWith(value: 'updated', serialNo: 10);
@@ -251,7 +230,7 @@ void main() {
 
     test('update multiple assists via assistList', () async {
       final assists = [
-        createAssist(type: 0, key: 'k1', value: 'v1', serialNo: 1),
+        createAssist(key: 'k1', value: 'v1', serialNo: 1),
         createAssist(type: 1, key: 'k2', value: 'v2', serialNo: 2),
       ];
       await dao.insertKeyboardAssist(assistList: assists);
@@ -271,14 +250,14 @@ void main() {
     test('update with both single and list updates all', () async {
       await dao.insertKeyboardAssist(
         assistList: [
-          createAssist(type: 0, key: 'k1', value: 'v1', serialNo: 1),
+          createAssist(key: 'k1', value: 'v1', serialNo: 1),
           createAssist(type: 1, key: 'k2', value: 'v2', serialNo: 2),
           createAssist(type: 2, key: 'k3', value: 'v3', serialNo: 3),
         ],
       );
 
       await dao.updateKeyboardAssist(
-        assist: createAssist(type: 0, key: 'k1', value: 'u1', serialNo: 11),
+        assist: createAssist(key: 'k1', value: 'u1', serialNo: 11),
         assistList: [
           createAssist(type: 1, key: 'k2', value: 'u2', serialNo: 22),
         ],
@@ -311,7 +290,7 @@ void main() {
 
   group('KeyboardAssistsDao - Delete', () {
     test('delete single assist removes it', () async {
-      final assist = createAssist(type: 0, key: 'k1', value: 'v1', serialNo: 1);
+      final assist = createAssist(key: 'k1', value: 'v1', serialNo: 1);
       await dao.insertKeyboardAssist(assist: assist);
       expect((await dao.all).length, equals(1));
 
@@ -322,7 +301,7 @@ void main() {
     test('delete multiple assists via assistList', () async {
       await dao.insertKeyboardAssist(
         assistList: [
-          createAssist(type: 0, key: 'k1', value: 'v1', serialNo: 1),
+          createAssist(key: 'k1', value: 'v1', serialNo: 1),
           createAssist(type: 1, key: 'k2', value: 'v2', serialNo: 2),
           createAssist(type: 2, key: 'k3', value: 'v3', serialNo: 3),
         ],
@@ -330,7 +309,7 @@ void main() {
 
       await dao.deleteKeyboardAssist(
         assistList: [
-          createAssist(type: 0, key: 'k1'),
+          createAssist(key: 'k1'),
           createAssist(type: 2, key: 'k3'),
         ],
       );
@@ -343,14 +322,14 @@ void main() {
     test('delete with both single and list deletes all specified', () async {
       await dao.insertKeyboardAssist(
         assistList: [
-          createAssist(type: 0, key: 'k1', value: 'v1', serialNo: 1),
+          createAssist(key: 'k1', value: 'v1', serialNo: 1),
           createAssist(type: 1, key: 'k2', value: 'v2', serialNo: 2),
           createAssist(type: 2, key: 'k3', value: 'v3', serialNo: 3),
         ],
       );
 
       await dao.deleteKeyboardAssist(
-        assist: createAssist(type: 0, key: 'k1'),
+        assist: createAssist(key: 'k1'),
         assistList: [createAssist(type: 1, key: 'k2')],
       );
 
@@ -361,7 +340,7 @@ void main() {
 
     test('delete non-existent assist does not affect other records', () async {
       await dao.insertKeyboardAssist(
-        assist: createAssist(type: 0, key: 'k1', value: 'v1', serialNo: 1),
+        assist: createAssist(key: 'k1', value: 'v1', serialNo: 1),
       );
 
       await dao.deleteKeyboardAssist(
@@ -374,7 +353,7 @@ void main() {
 
     test('delete with null assist and null assistList does nothing', () async {
       await dao.insertKeyboardAssist(
-        assist: createAssist(type: 0, key: 'k1', value: 'v1', serialNo: 1),
+        assist: createAssist(key: 'k1', value: 'v1', serialNo: 1),
       );
       await dao.deleteKeyboardAssist();
       expect((await dao.all).length, equals(1));

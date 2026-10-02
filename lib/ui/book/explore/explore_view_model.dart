@@ -83,7 +83,6 @@ class ExploreState {
 /// autoDispose 使页面关闭即释放。
 @Riverpod()
 class ExploreViewModel extends _$ExploreViewModel {
-
   /// family 参数：书源地址与发现分类地址
   late final String _sourceUrl;
   late final String _exploreUrl;
@@ -110,15 +109,16 @@ class ExploreViewModel extends _$ExploreViewModel {
     _exploreUrl = exploreUrl;
     // 初始化逻辑原本在构造函数里；Notifier 在 build() 期间不允许读写 state，
     // 因此延迟到下一个 microtask 执行（时序上仍在首帧之前）
-    unawaited(Future.microtask(() {
-      _initBookshelfStream();
-    }));
+    unawaited(
+      Future.microtask(() {
+        _initBookshelfStream();
+      }),
+    );
 
     ref.onDispose(() {
       unawaited(_bookshelfSubscription?.cancel());
     });
     return const ExploreState();
-
   }
 
   /// 使用 Stream 监听书架数据变化（对应原项目 init 中的 flowAll + mapLatest + collect）
@@ -135,33 +135,35 @@ class ExploreViewModel extends _$ExploreViewModel {
   /// ```
   void _initBookshelfStream() {
     unawaited(_bookshelfSubscription?.cancel());
-    _bookshelfSubscription = _bookDao.flowAll().listen((books) {
-      if (!ref.mounted) return;
-      // 构建书架标识集合（书名-作者、书名、bookUrl），对应原项目 Line 37-45
-      // 过滤掉不在书架上的书籍（对应原项目 books.filterNot { it.isNotShelf }）
-      final bookshelf = <String>{};
-      for (final book in books) {
-        if (!book.isNotShelf) {
-          if (book.author.isNotEmpty) {
-            bookshelf.add('${book.name}-${book.author}');
+    _bookshelfSubscription = _bookDao.flowAll().listen(
+      (books) {
+        if (!ref.mounted) return;
+        // 构建书架标识集合（书名-作者、书名、bookUrl），对应原项目 Line 37-45
+        // 过滤掉不在书架上的书籍（对应原项目 books.filterNot { it.isNotShelf }）
+        final bookshelf = <String>{};
+        for (final book in books) {
+          if (!book.isNotShelf) {
+            if (book.author.isNotEmpty) {
+              bookshelf.add('${book.name}-${book.author}');
+            }
+            bookshelf.add(book.name);
+            bookshelf.add(book.bookUrl);
           }
-          bookshelf.add(book.name);
-          bookshelf.add(book.bookUrl);
         }
-      }
-      // 对应原项目 upAdapterLiveData.postValue("isInBookshelf")
-      // 通过递增 bookshelfVersion 通知 UI 局部刷新 isInBookshelf 标记
-      state = state.copyWith(
-        bookshelf: bookshelf,
-        bookshelfVersion: state.bookshelfVersion + 1,
-      );
-    }, onError: (e) {
-      // 对应原项目 Line 46-47: .catch { AppLog.put("发现列表界面获取书籍数据失败\n${it.localizedMessage}", it) }
-      if (!ref.mounted) return;
-      AppLog().put('发现列表界面获取书籍数据失败\n${e.toString()}', error: e);
-    });
+        // 对应原项目 upAdapterLiveData.postValue("isInBookshelf")
+        // 通过递增 bookshelfVersion 通知 UI 局部刷新 isInBookshelf 标记
+        state = state.copyWith(
+          bookshelf: bookshelf,
+          bookshelfVersion: state.bookshelfVersion + 1,
+        );
+      },
+      onError: (e) {
+        // 对应原项目 Line 46-47: .catch { AppLog.put("发现列表界面获取书籍数据失败\n${it.localizedMessage}", it) }
+        if (!ref.mounted) return;
+        AppLog().put('发现列表界面获取书籍数据失败\n${e.toString()}', error: e);
+      },
+    );
   }
-
 
   /// 初始化 - 设置书源和发现 URL（对应原项目 initData Line 58-67）
   Future<void> init(String exploreName) async {
@@ -190,7 +192,6 @@ class ExploreViewModel extends _$ExploreViewModel {
       page: 1,
       books: [],
       isLoading: false,
-      error: null,
       loadMoreStatus: LoadMoreStatus.hasMore,
     );
 
@@ -208,7 +209,7 @@ class ExploreViewModel extends _$ExploreViewModel {
       return;
     }
 
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
 
     try {
       // 调用 WebBook.exploreBookAwait（对应原项目 Line 73）
@@ -276,5 +277,3 @@ class ExploreViewModel extends _$ExploreViewModel {
     return state.bookshelf.contains(key) || state.bookshelf.contains(bookUrl);
   }
 }
-
-

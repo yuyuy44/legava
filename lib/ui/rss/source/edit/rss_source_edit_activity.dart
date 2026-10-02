@@ -108,13 +108,15 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
 
     // 加载现有源（对应原项目 Line 83-85）
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(ref
-          .read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier)
-          .initData());
+      unawaited(
+        ref
+            .read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier)
+            .initData(),
+      );
       // 对应原项目 onPostCreate（Line 88-93）:
       // 若本地规则帮助版本号不是最新，则显示 "ruleHelp" 帮助
       if (!LocalConfig.ruleHelpVersionIsLast) {
-        _showHelp('ruleHelp');
+        _showHelp();
       }
     });
   }
@@ -253,7 +255,9 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   RssSource _getSourceFromUI() {
     final state = ref.read(rssSourceEditViewModelProvider(widget.sourceUrl));
     final existingSource = state.rssSource ?? RssSource();
-    final viewModel = ref.read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier);
+    final viewModel = ref.read(
+      rssSourceEditViewModelProvider(widget.sourceUrl).notifier,
+    );
 
     // 获取 ruleArticles 作为 preRule（对应原项目 source.ruleArticles）
     final ruleArticles = _ruleArticlesController.text.isEmpty
@@ -297,8 +301,11 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       // 对应原项目 RssSourceEditActivity.getRssSource() Line 306-331
       // ruleNextPage: type=2 (链接)
       ruleNextPage: viewModel.ruleComplete(
-        _ruleNextPageController.text.isEmpty ? null : _ruleNextPageController.text,
-        ruleArticles, 2,
+        _ruleNextPageController.text.isEmpty
+            ? null
+            : _ruleNextPageController.text,
+        ruleArticles,
+        2,
       ),
       // ruleTitle: type=1 (文字)
       ruleTitle: viewModel.ruleComplete(
@@ -307,18 +314,23 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       ),
       // rulePubDate: type=1 (文字)
       rulePubDate: viewModel.ruleComplete(
-        _rulePubDateController.text.isEmpty ? null : _rulePubDateController.text,
+        _rulePubDateController.text.isEmpty
+            ? null
+            : _rulePubDateController.text,
         ruleArticles,
       ),
       // ruleDescription: type=1 (文字)
       ruleDescription: viewModel.ruleComplete(
-        _ruleDescriptionController.text.isEmpty ? null : _ruleDescriptionController.text,
+        _ruleDescriptionController.text.isEmpty
+            ? null
+            : _ruleDescriptionController.text,
         ruleArticles,
       ),
       // ruleImage: type=3 (图片)
       ruleImage: viewModel.ruleComplete(
         _ruleImageController.text.isEmpty ? null : _ruleImageController.text,
-        ruleArticles, 3,
+        ruleArticles,
+        3,
       ),
       // ruleLink: type=1 (文字，对应原项目 Line 321-322)
       ruleLink: viewModel.ruleComplete(
@@ -327,7 +339,9 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       ),
       // ruleContent: type=1 (文字，对应原项目 Line 330-331)
       ruleContent: viewModel.ruleComplete(
-        _ruleContentController.text.isEmpty ? null : _ruleContentController.text,
+        _ruleContentController.text.isEmpty
+            ? null
+            : _ruleContentController.text,
         ruleArticles,
       ),
       contentWhitelist: _contentWhitelistController.text.isEmpty
@@ -342,8 +356,9 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       style: _styleController.text.isEmpty ? null : _styleController.text,
       enableJs: _enableJs,
       loadWithBaseUrl: _loadWithBaseUrl,
-      injectJs:
-          _injectJsController.text.isEmpty ? null : _injectJsController.text,
+      injectJs: _injectJsController.text.isEmpty
+          ? null
+          : _injectJsController.text,
     );
   }
 
@@ -360,8 +375,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   /// alert(R.string.exit, R.string.exit_no_save) { yesButton {}; noButton { super.finish() } }
   /// R.string.exit = "退出", R.string.exit_no_save = "尚未保存，是否继续编辑"
   /// R.string.yes = "是"（无动作，继续编辑）, R.string.no = "否"（退出）
-  void _showExitConfirmDialog() =>
-      _showExitConfirmDialogImpl(state: this);
+  void _showExitConfirmDialog() => _showExitConfirmDialogImpl(state: this);
 
   /// 判断给定的订阅源是否属于本页面正在编辑的源
   ///
@@ -382,7 +396,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     // 的每帧重建循环，表现为输入框文字选中时闪烁且无法选中。
     //
     // listen 只在状态变化时回调一次，且不会让 build 产生依赖。
-    ref.listen(rssSourceEditViewModelProvider(widget.sourceUrl), (previous, next) {
+    ref.listen(rssSourceEditViewModelProvider(widget.sourceUrl), (
+      previous,
+      next,
+    ) {
       // 仅填充属于**本页面源**的数据。
       //
       // provider 是全局单例，切换不同源进入编辑页时其中仍残留上一个源的数据；
@@ -407,7 +424,9 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     // 表单会全部显示为空——而源图标等数据在库中其实是存在的。
     // 故做一次性兜底填充，同样要校验数据属于当前源。
     if (!_uiLoaded) {
-      final current = ref.read(rssSourceEditViewModelProvider(widget.sourceUrl)).rssSource;
+      final current = ref
+          .read(rssSourceEditViewModelProvider(widget.sourceUrl))
+          .rssSource;
       if (current != null && _isCurrentSource(current)) {
         _uiLoaded = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -423,152 +442,165 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         _showExitConfirmDialog();
       },
       child: Scaffold(
-      appBar: AppBar(
-        // 对齐原项目 activity_rss_source_edit.xml:15:
-        //   app:title="@string/rss_source_edit" (values-zh: "编辑订阅源")
-        // 原项目无论新建还是编辑均使用相同标题
-        title: Text('rss_source_edit'.getString(context)),
-        actions: [
-          // 保存按钮（对应原项目 menu_save，showAsAction="always"，排在调试前面）
-          IconButton(
-            icon: const Icon(Icons.save),
-            tooltip: 'action_save'.getString(context),
-            onPressed: () async {
-              // 提前捕获 Navigator，避免跨 async 间隙使用 BuildContext
-              final navigator = Navigator.of(context);
-              final source = _getSourceFromUI();
-              final success = await ref
-                  .read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier)
-                  .save(source);
+        appBar: AppBar(
+          // 对齐原项目 activity_rss_source_edit.xml:15:
+          //   app:title="@string/rss_source_edit" (values-zh: "编辑订阅源")
+          // 原项目无论新建还是编辑均使用相同标题
+          title: Text('rss_source_edit'.getString(context)),
+          actions: [
+            // 保存按钮（对应原项目 menu_save，showAsAction="always"，排在调试前面）
+            IconButton(
+              icon: const Icon(Icons.save),
+              tooltip: 'action_save'.getString(context),
+              onPressed: () async {
+                // 提前捕获 Navigator，避免跨 async 间隙使用 BuildContext
+                final navigator = Navigator.of(context);
+                final source = _getSourceFromUI();
+                final success = await ref
+                    .read(
+                      rssSourceEditViewModelProvider(widget.sourceUrl).notifier,
+                    )
+                    .save(source);
 
-              if (!mounted) return;
+                if (!mounted) return;
 
-              if (success) {
-                navigator.pop(true);
-              }
-            },
-          ),
-          // 调试源按钮（对应原项目 menu_debug_source，showAsAction="always"）
-          IconButton(
-            icon: const Icon(Icons.bug_report),
-            tooltip: 'debug_source'.getString(context),
-            onPressed: () => _onMenuSelected('debug'),
-          ),
-          // 更多菜单
-          PopupMenuButton<String>(
-            // 同排 IconButton（保存/调试源）会继承 AppBar 前景色，
-            // PopupMenuButton 不会，不显式指定会退回默认黑
-            iconColor: Theme.of(context).appBarTheme.foregroundColor,
-            onSelected: _onMenuSelected,
-            itemBuilder: (context) {
-              final state = ref.read(rssSourceEditViewModelProvider(widget.sourceUrl));
-              final hasLoginUrl = state.rssSource?.loginUrl != null &&
-                  state.rssSource!.loginUrl!.isNotEmpty;
-              return [
-                // 登录菜单 - 仅当源有 loginUrl 时显示（对应原项目 onMenuOpened Line 121）
-                if (hasLoginUrl)
+                if (success) {
+                  navigator.pop(true);
+                }
+              },
+            ),
+            // 调试源按钮（对应原项目 menu_debug_source，showAsAction="always"）
+            IconButton(
+              icon: const Icon(Icons.bug_report),
+              tooltip: 'debug_source'.getString(context),
+              onPressed: () => _onMenuSelected('debug'),
+            ),
+            // 更多菜单
+            PopupMenuButton<String>(
+              // 同排 IconButton（保存/调试源）会继承 AppBar 前景色，
+              // PopupMenuButton 不会，不显式指定会退回默认黑
+              iconColor: Theme.of(context).appBarTheme.foregroundColor,
+              onSelected: _onMenuSelected,
+              itemBuilder: (context) {
+                final state = ref.read(
+                  rssSourceEditViewModelProvider(widget.sourceUrl),
+                );
+                final hasLoginUrl =
+                    state.rssSource?.loginUrl != null &&
+                    state.rssSource!.loginUrl!.isNotEmpty;
+                return [
+                  // 登录菜单 - 仅当源有 loginUrl 时显示（对应原项目 onMenuOpened Line 121）
+                  if (hasLoginUrl)
+                    PopupMenuItem(
+                      value: 'login',
+                      child: Text('login'.getString(context)),
+                    ), // menu_login
+                  // 清除Cookie（对应原项目 menu_clear_cookie）
+                  // R.string.cookie = "清除 Cookie"（含空格）
                   PopupMenuItem(
-                    value: 'login',
-                    child: Text('login'.getString(context)),
-                  ), // menu_login
-                // 清除Cookie（对应原项目 menu_clear_cookie）
-                // R.string.cookie = "清除 Cookie"（含空格）
-                PopupMenuItem(
-                  value: 'clear_cookie',
-                  child: Text('cookie'.getString(context)),
-                ),
-                // 自动补全（可勾选，对应原项目 menu_auto_complete checkable=true）
-                PopupMenuItem(
-                  value: 'auto_complete',
-                  child: Row(
-                    children: [
-                      Expanded(child: Text('auto_complete'.getString(context))),
-                      if (ref.read(rssSourceEditViewModelProvider(widget.sourceUrl)).autoComplete)
-                        const Icon(Icons.check, size: 18),
-                    ],
+                    value: 'clear_cookie',
+                    child: Text('cookie'.getString(context)),
                   ),
-                ),
-                PopupMenuItem(
-                  value: 'copy',
-                  // R.string.copy_source = "拷贝源"
-                  child: Text('copy_source'.getString(context)),
-                ), // menu_copy_source
-                PopupMenuItem(
-                  value: 'paste',
-                  child: Text('paste_source'.getString(context)),
-                ), // menu_paste_source
-                // 设置源变量菜单（对应原项目 menu_set_source_variable）
-                PopupMenuItem(
-                  value: 'set_source_variable',
-                  child: Text('set_source_variable'.getString(context)),
-                ),
-                PopupMenuItem(
-                  value: 'qr_import',
-                  child: Text('import_by_qr_code'.getString(context)),
-                ), // menu_qr_code_camera
-                PopupMenuItem(
-                  value: 'share_qr',
-                  child: Text('qr_share'.getString(context)),
-                ), // menu_share_qr
-                PopupMenuItem(
-                  value: 'share_str',
-                  // R.string.str_share = "字符串分享"
-                  child: Text('str_share'.getString(context)),
-                ), // menu_share_str
-                PopupMenuItem(
-                  value: 'help',
-                  child: Text('help'.getString(context)),
-                ), // menu_help
-              ];
-            },
-          ),
-        ],
-      ),
-      body: Form(
-        key: _formKey,
-        child: Column(
-          children: [
-            // CheckBox区域 - 在Tab外部，对应原项目 HorizontalScrollView 中的 CheckBox
-            // 原项目布局：TitleBar → CheckBox(HorizontalScrollView) → TabLayout → RecyclerView
-            _buildCheckBoxRow(),
-            // TabLayout - 独立于AppBar，对应原项目 TabLayout（有独立背景色和elevation）
-            Material(
-              color: Theme.of(context).colorScheme.surface,
-              elevation: 3,
-              child: TabBar(
-                controller: _tabController,
-                // 对齐原项目 RssSourceEditActivity.kt:177:
-                //   binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
-                // labelColor 也应使用 accent（accent 强调）
-                labelColor: Color(ThemeConfig.getAccentColor()),
-                unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
-                indicatorColor: Color(ThemeConfig.getAccentColor()),
-                tabs: [
-                  Tab(text: 'source_tab_base'.getString(context)),
-                  Tab(text: 'source_tab_list'.getString(context)),
-                  const Tab(text: 'WEB_VIEW'),
-                ],
-              ),
+                  // 自动补全（可勾选，对应原项目 menu_auto_complete checkable=true）
+                  PopupMenuItem(
+                    value: 'auto_complete',
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text('auto_complete'.getString(context)),
+                        ),
+                        if (ref
+                            .read(
+                              rssSourceEditViewModelProvider(widget.sourceUrl),
+                            )
+                            .autoComplete)
+                          const Icon(Icons.check, size: 18),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'copy',
+                    // R.string.copy_source = "拷贝源"
+                    child: Text('copy_source'.getString(context)),
+                  ), // menu_copy_source
+                  PopupMenuItem(
+                    value: 'paste',
+                    child: Text('paste_source'.getString(context)),
+                  ), // menu_paste_source
+                  // 设置源变量菜单（对应原项目 menu_set_source_variable）
+                  PopupMenuItem(
+                    value: 'set_source_variable',
+                    child: Text('set_source_variable'.getString(context)),
+                  ),
+                  PopupMenuItem(
+                    value: 'qr_import',
+                    child: Text('import_by_qr_code'.getString(context)),
+                  ), // menu_qr_code_camera
+                  PopupMenuItem(
+                    value: 'share_qr',
+                    child: Text('qr_share'.getString(context)),
+                  ), // menu_share_qr
+                  PopupMenuItem(
+                    value: 'share_str',
+                    // R.string.str_share = "字符串分享"
+                    child: Text('str_share'.getString(context)),
+                  ), // menu_share_str
+                  PopupMenuItem(
+                    value: 'help',
+                    child: Text('help'.getString(context)),
+                  ), // menu_help
+                ];
+              },
             ),
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  // 基本 Tab
-                  _buildBasicTab(),
-                  // 列表 Tab
-                  _buildListTab(),
-                  // WebView Tab
-                  _buildWebViewTab(),
-                ],
-              ),
-            ),
-            // 软键盘辅助工具（对应原项目 softKeyboardTool）
-            KeyboardToolPop(focusNode: _currentFocusNode, callback: this),
           ],
         ),
+        body: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              // CheckBox区域 - 在Tab外部，对应原项目 HorizontalScrollView 中的 CheckBox
+              // 原项目布局：TitleBar → CheckBox(HorizontalScrollView) → TabLayout → RecyclerView
+              _buildCheckBoxRow(),
+              // TabLayout - 独立于AppBar，对应原项目 TabLayout（有独立背景色和elevation）
+              Material(
+                color: Theme.of(context).colorScheme.surface,
+                elevation: 3,
+                child: TabBar(
+                  controller: _tabController,
+                  // 对齐原项目 RssSourceEditActivity.kt:177:
+                  //   binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
+                  // labelColor 也应使用 accent（accent 强调）
+                  labelColor: Color(ThemeConfig.getAccentColor()),
+                  unselectedLabelColor: Theme.of(
+                    context,
+                  ).colorScheme.onSurfaceVariant,
+                  indicatorColor: Color(ThemeConfig.getAccentColor()),
+                  tabs: [
+                    Tab(text: 'source_tab_base'.getString(context)),
+                    Tab(text: 'source_tab_list'.getString(context)),
+                    const Tab(text: 'WEB_VIEW'),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    // 基本 Tab
+                    _buildBasicTab(),
+                    // 列表 Tab
+                    _buildListTab(),
+                    // WebView Tab
+                    _buildWebViewTab(),
+                  ],
+                ),
+              ),
+              // 软键盘辅助工具（对应原项目 softKeyboardTool）
+              KeyboardToolPop(focusNode: _currentFocusNode, callback: this),
+            ],
+          ),
+        ),
       ),
-    ),
     );
   }
 
@@ -991,7 +1023,9 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           controller: _shouldOverrideUrlLoadingController,
           decoration: InputDecoration(
             labelText: 'label_should_override_url_loading'.getString(context),
-            hintText: 'hint_input_should_override_url_loading'.getString(context),
+            hintText: 'hint_input_should_override_url_loading'.getString(
+              context,
+            ),
             prefixIcon: const Icon(Icons.open_in_browser),
           ),
           maxLines: 3,
@@ -1035,16 +1069,18 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         );
         final variable = source.getVariable();
         if (!mounted) return;
-        unawaited(showDialog(
-          context: context,
-          builder: (context) => VariableDialog(
-            title: AppI18n.t('set_source_variable'),
-            variableKey: source.getKey(),
-            variable: variable,
-            comment: comment,
-            callback: _RssSourceVariableCallback(ref, widget.sourceUrl),
+        unawaited(
+          showDialog(
+            context: context,
+            builder: (context) => VariableDialog(
+              title: AppI18n.t('set_source_variable'),
+              variableKey: source.getKey(),
+              variable: variable,
+              comment: comment,
+              callback: _RssSourceVariableCallback(ref, widget.sourceUrl),
+            ),
           ),
-        ));
+        );
         break;
 
       case 'debug':
@@ -1052,9 +1088,9 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         final source = _getSourceFromUI();
         if (source.sourceUrl.isEmpty) {
           if (!mounted) return;
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.t('tip_input_source_url_first'))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(AppI18n.t('tip_input_source_url_first'))),
+          );
           return;
         }
 
@@ -1079,21 +1115,28 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
             .read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier)
             .clearCookie(source.sourceUrl);
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.t('tip_cookie_cleared'))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('tip_cookie_cleared'))),
+        );
         break;
 
       case 'auto_complete':
         // 切换自动补全（对应原项目 Line 148）
-        ref.read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier).toggleAutoComplete();
+        ref
+            .read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier)
+            .toggleAutoComplete();
         final autoComplete = ref
             .read(rssSourceEditViewModelProvider(widget.sourceUrl))
             .autoComplete;
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('tip_auto_complete_status',
-              [autoComplete ? AppI18n.t('enable') : AppI18n.t('close')]))),
+          SnackBar(
+            content: Text(
+              AppI18n.tFormat('tip_auto_complete_status', [
+                autoComplete ? AppI18n.t('enable') : AppI18n.t('close'),
+              ]),
+            ),
+          ),
         );
         break;
 
@@ -1110,18 +1153,22 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
 
       case 'paste':
         // 从剪贴板粘贴源（对应原项目 Line 151）
-        await ref.read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier).pasteSource();
+        await ref
+            .read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier)
+            .pasteSource();
         if (!mounted) return;
-        final state = ref.read(rssSourceEditViewModelProvider(widget.sourceUrl));
+        final state = ref.read(
+          rssSourceEditViewModelProvider(widget.sourceUrl),
+        );
         if (state.error != null) {
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(SnackBar(content: Text(state.error!)));
         } else {
           _updateUI(state.rssSource);
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.t('tip_paste_success'))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(AppI18n.t('tip_paste_success'))),
+          );
         }
         break;
 
@@ -1135,16 +1182,18 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
               .read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier)
               .importSource(result);
           if (!mounted) return;
-          final state = ref.read(rssSourceEditViewModelProvider(widget.sourceUrl));
+          final state = ref.read(
+            rssSourceEditViewModelProvider(widget.sourceUrl),
+          );
           if (state.error != null) {
             ScaffoldMessenger.of(
               context,
             ).showSnackBar(SnackBar(content: Text(state.error!)));
           } else {
             _updateUI(state.rssSource);
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(AppI18n.t('import_success'))));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(AppI18n.t('import_success'))),
+            );
           }
         }
         break;
@@ -1154,7 +1203,12 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         final source = _getSourceFromUI();
         final jsonStr = jsonEncode(source.toJson());
         await SharePlus.instance.share(
-          ShareParams(text: jsonStr, subject: AppI18n.tFormat('tip_share_rss_source_subject', [source.sourceName])),
+          ShareParams(
+            text: jsonStr,
+            subject: AppI18n.tFormat('tip_share_rss_source_subject', [
+              source.sourceName,
+            ]),
+          ),
         );
         break;
 
@@ -1170,19 +1224,23 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
             'assets/web/help/md/ruleHelp.md',
           );
           if (!mounted) return;
-          unawaited(showDialog(
-            context: context,
-            builder: (context) => TextDialog(
-              title: AppI18n.t('help'),
-              content: mdText,
-              mode: TextDialogMode.md,
+          unawaited(
+            showDialog(
+              context: context,
+              builder: (context) => TextDialog(
+                title: AppI18n.t('help'),
+                content: mdText,
+                mode: TextDialogMode.md,
+              ),
             ),
-          ));
+          );
         } catch (e) {
           if (!mounted) return;
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_help_file_failed', [e]))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(AppI18n.tFormat('load_help_file_failed', [e])),
+            ),
+          );
         }
         break;
     }
@@ -1195,10 +1253,22 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   @override
   List<KeyboardHelpAction> helpActions() {
     return <KeyboardHelpAction>[
-      KeyboardHelpAction(label: AppI18n.t('help_action_insert_url_param'), value: 'urlOption'),
-      KeyboardHelpAction(label: AppI18n.t('help_action_source_tutorial'), value: 'ruleHelp'),
-      KeyboardHelpAction(label: AppI18n.t('help_action_js_tutorial'), value: 'jsHelp'),
-      KeyboardHelpAction(label: AppI18n.t('help_action_regex_tutorial'), value: 'regexHelp'),
+      KeyboardHelpAction(
+        label: AppI18n.t('help_action_insert_url_param'),
+        value: 'urlOption',
+      ),
+      KeyboardHelpAction(
+        label: AppI18n.t('help_action_source_tutorial'),
+        value: 'ruleHelp',
+      ),
+      KeyboardHelpAction(
+        label: AppI18n.t('help_action_js_tutorial'),
+        value: 'jsHelp',
+      ),
+      KeyboardHelpAction(
+        label: AppI18n.t('help_action_regex_tutorial'),
+        value: 'regexHelp',
+      ),
       KeyboardHelpAction(label: AppI18n.t('select_file'), value: 'selectFile'),
     ];
   }
@@ -1209,12 +1279,15 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   void onHelpActionSelect(String action) {
     switch (action) {
       case 'urlOption':
-        unawaited(showDialog(
-          context: context,
-          builder: (_) => UrlOptionDialog(callback: _RssUrlOptionCallback(this)),
-        ));
+        unawaited(
+          showDialog(
+            context: context,
+            builder: (_) =>
+                UrlOptionDialog(callback: _RssUrlOptionCallback(this)),
+          ),
+        );
       case 'ruleHelp':
-        _showHelp('ruleHelp');
+        _showHelp();
       case 'jsHelp':
         _showHelp('jsHelp');
       case 'regexHelp':
@@ -1238,7 +1311,9 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       final currentText = controller.text;
       if (selection.isValid) {
         final newText = currentText.replaceRange(
-          selection.start, selection.end, text,
+          selection.start,
+          selection.end,
+          text,
         );
         controller.text = newText;
         controller.selection = TextSelection.collapsed(
@@ -1256,58 +1331,88 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   /// 根据字段 key 获取对应的 TextEditingController
   TextEditingController? _getControllerByKey(String key) {
     switch (key) {
-      case 'sourceName': return _sourceNameController;
-      case 'sourceUrl': return _sourceUrlController;
-      case 'sourceIcon': return _sourceIconController;
-      case 'sourceGroup': return _sourceGroupController;
-      case 'sourceComment': return _sourceCommentController;
-      case 'sortUrl': return _sortUrlController;
-      case 'loginUrl': return _loginUrlController;
-      case 'header': return _headerController;
-      case 'loginUi': return _loginUiController;
-      case 'loginCheckJs': return _loginCheckJsController;
-      case 'coverDecodeJs': return _coverDecodeJsController;
-      case 'variableComment': return _variableCommentController;
-      case 'concurrentRate': return _concurrentRateController;
-      case 'jsLib': return _jsLibController;
-      case 'ruleArticles': return _ruleArticlesController;
-      case 'ruleNextPage': return _ruleNextPageController;
-      case 'ruleTitle': return _ruleTitleController;
-      case 'rulePubDate': return _rulePubDateController;
-      case 'ruleDescription': return _ruleDescriptionController;
-      case 'ruleImage': return _ruleImageController;
-      case 'ruleLink': return _ruleLinkController;
-      case 'ruleContent': return _ruleContentController;
-      case 'style': return _styleController;
-      case 'injectJs': return _injectJsController;
-      case 'contentWhitelist': return _contentWhitelistController;
-      case 'contentBlacklist': return _contentBlacklistController;
-      case 'shouldOverrideUrlLoading': return _shouldOverrideUrlLoadingController;
-      default: return null;
+      case 'sourceName':
+        return _sourceNameController;
+      case 'sourceUrl':
+        return _sourceUrlController;
+      case 'sourceIcon':
+        return _sourceIconController;
+      case 'sourceGroup':
+        return _sourceGroupController;
+      case 'sourceComment':
+        return _sourceCommentController;
+      case 'sortUrl':
+        return _sortUrlController;
+      case 'loginUrl':
+        return _loginUrlController;
+      case 'header':
+        return _headerController;
+      case 'loginUi':
+        return _loginUiController;
+      case 'loginCheckJs':
+        return _loginCheckJsController;
+      case 'coverDecodeJs':
+        return _coverDecodeJsController;
+      case 'variableComment':
+        return _variableCommentController;
+      case 'concurrentRate':
+        return _concurrentRateController;
+      case 'jsLib':
+        return _jsLibController;
+      case 'ruleArticles':
+        return _ruleArticlesController;
+      case 'ruleNextPage':
+        return _ruleNextPageController;
+      case 'ruleTitle':
+        return _ruleTitleController;
+      case 'rulePubDate':
+        return _rulePubDateController;
+      case 'ruleDescription':
+        return _ruleDescriptionController;
+      case 'ruleImage':
+        return _ruleImageController;
+      case 'ruleLink':
+        return _ruleLinkController;
+      case 'ruleContent':
+        return _ruleContentController;
+      case 'style':
+        return _styleController;
+      case 'injectJs':
+        return _injectJsController;
+      case 'contentWhitelist':
+        return _contentWhitelistController;
+      case 'contentBlacklist':
+        return _contentBlacklistController;
+      case 'shouldOverrideUrlLoading':
+        return _shouldOverrideUrlLoadingController;
+      default:
+        return null;
     }
   }
 
   /// 显示帮助文件（对应原项目 showHelp）
   void _showHelp([String helpName = 'ruleHelp']) {
     try {
-      unawaited(rootBundle
-          .loadString('assets/web/help/md/$helpName.md')
-          .then((mdText) {
-        if (!mounted) return;
-        unawaited(showDialog(
-          context: context,
-          builder: (context) => TextDialog(
-            title: AppI18n.t('help'),
-            content: mdText,
-            mode: TextDialogMode.md,
-          ),
-        ));
-      }));
+      unawaited(
+        rootBundle.loadString('assets/web/help/md/$helpName.md').then((mdText) {
+          if (!mounted) return;
+          unawaited(
+            showDialog(
+              context: context,
+              builder: (context) => TextDialog(
+                title: AppI18n.t('help'),
+                content: mdText,
+                mode: TextDialogMode.md,
+              ),
+            ),
+          );
+        }),
+      );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_help_file_failed', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('load_help_file_failed', [e]))),
+      );
     }
   }
 
@@ -1320,9 +1425,13 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('tip_select_file_failed_with_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppI18n.tFormat('tip_select_file_failed_with_arg', [e]),
+          ),
+        ),
+      );
     }
   }
 }

@@ -72,9 +72,13 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
 
     // 初始化数据（对应原项目 onActivityCreated 中的 viewModel.initData）
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(ref
-          .read(bookSourceEditViewModelProvider(widget.bookSourceUrl).notifier)
-          .initData());
+      unawaited(
+        ref
+            .read(
+              bookSourceEditViewModelProvider(widget.bookSourceUrl).notifier,
+            )
+            .initData(),
+      );
     });
   }
 
@@ -87,8 +91,12 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(bookSourceEditViewModelProvider(widget.bookSourceUrl));
-    final notifier = ref.read(bookSourceEditViewModelProvider(widget.bookSourceUrl).notifier);
+    final state = ref.watch(
+      bookSourceEditViewModelProvider(widget.bookSourceUrl),
+    );
+    final notifier = ref.read(
+      bookSourceEditViewModelProvider(widget.bookSourceUrl).notifier,
+    );
     final theme = Theme.of(context);
 
     return PopScope(
@@ -279,7 +287,6 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
         ),
       ),
       child: Wrap(
-        alignment: WrapAlignment.start,
         spacing: 16,
         runSpacing: 4,
         children: [
@@ -342,7 +349,10 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('type_label'.getString(context), style: const TextStyle(fontSize: 13)),
+        Text(
+          'type_label'.getString(context),
+          style: const TextStyle(fontSize: 13),
+        ),
         DropdownButton<int>(
           value: state.bookSourceType,
           isDense: true,
@@ -573,14 +583,16 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     try {
       final source = notifier.buildCurrentSource();
       final jsonString = jsonEncode(source.toJson());
-      unawaited(SharePlus.instance.share(
-        ShareParams(
-          text: jsonString,
-          subject: AppI18n.tFormat('share_book_source_arg', [
-            source.bookSourceName,
-          ]),
+      unawaited(
+        SharePlus.instance.share(
+          ShareParams(
+            text: jsonString,
+            subject: AppI18n.tFormat('share_book_source_arg', [
+              source.bookSourceName,
+            ]),
+          ),
         ),
-      ));
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -601,16 +613,18 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     final variable = source.getVariable();
 
     if (!mounted) return;
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => VariableDialog(
-        title: AppI18n.t('set_source_variable'),
-        variableKey: source.getKey(),
-        variable: variable,
-        comment: comment,
-        callback: this,
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => VariableDialog(
+          title: AppI18n.t('set_source_variable'),
+          variableKey: source.getKey(),
+          variable: variable,
+          comment: comment,
+          callback: this,
+        ),
       ),
-    ));
+    );
   }
 
   /// 显示帮助（对应原项目 menu_help -> showHelp("ruleHelp")）
@@ -618,25 +632,31 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
   /// [helpName] 帮助文件名称：ruleHelp、jsHelp、regexHelp
   void _showHelp([String helpName = 'ruleHelp']) {
     try {
-      unawaited(rootBundle
-          .loadString('assets/web/help/md/$helpName.md')
-          .then((mdText) {
-            if (!mounted) return;
-            unawaited(showDialog(
-              context: context,
-              builder: (context) => TextDialog(
-                title: 'help'.getString(context),
-                content: mdText,
-                mode: TextDialogMode.md,
-              ),
-            ));
-          })
-          .catchError((e) {
-            if (!mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))),
-            );
-          }));
+      unawaited(
+        rootBundle
+            .loadString('assets/web/help/md/$helpName.md')
+            .then((mdText) {
+              if (!mounted) return;
+              unawaited(
+                showDialog(
+                  context: context,
+                  builder: (context) => TextDialog(
+                    title: 'help'.getString(context),
+                    content: mdText,
+                    mode: TextDialogMode.md,
+                  ),
+                ),
+              );
+            })
+            .catchError((e) {
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(AppI18n.tFormat('load_help_failed', [e])),
+                ),
+              );
+            }),
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -773,13 +793,15 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
       case 'addGroup':
         unawaited(_alertGroups());
       case 'urlOption':
-        unawaited(showDialog(
-          context: context,
-          builder: (_) => UrlOptionDialog(callback: _UrlOptionCallback(this)),
-        ));
+        unawaited(
+          showDialog(
+            context: context,
+            builder: (_) => UrlOptionDialog(callback: _UrlOptionCallback(this)),
+          ),
+        );
         break;
       case 'ruleHelp':
-        _showHelp('ruleHelp');
+        _showHelp();
         break;
       case 'jsHelp':
         _showHelp('jsHelp');
@@ -815,7 +837,9 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
 
   @override
   void setVariable(String key, String? variable) {
-    final notifier = ref.read(bookSourceEditViewModelProvider(widget.bookSourceUrl).notifier);
+    final notifier = ref.read(
+      bookSourceEditViewModelProvider(widget.bookSourceUrl).notifier,
+    );
     // 更新状态中的源变量（对应原项目 viewModel.bookSource?.setVariable(variable)）
     notifier.updateSourceVariable(variable);
   }

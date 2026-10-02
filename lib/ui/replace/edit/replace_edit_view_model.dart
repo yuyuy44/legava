@@ -33,10 +33,10 @@ class ReplaceEditState {
 /// 编辑替换规则 ViewModel
 @Riverpod()
 class ReplaceEditViewModel extends _$ReplaceEditViewModel {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
+
   /// family 参数：替换规则 id（null 表示新建）
   ///
   /// 每条规则一份独立实例与 state，编辑 B 规则不会残留 A 规则的内容。
@@ -50,11 +50,7 @@ class ReplaceEditViewModel extends _$ReplaceEditViewModel {
   }
 
   /// 初始化数据
-  Future<void> initData({
-    String? pattern,
-    bool? isRegex,
-    String? scope,
-  }) async {
+  Future<void> initData({String? pattern, bool? isRegex, String? scope}) async {
     final id = _id;
     try {
       state = state.copyWith(isLoading: true);
@@ -76,7 +72,10 @@ class ReplaceEditViewModel extends _$ReplaceEditViewModel {
 
       state = state.copyWith(rule: rule, isLoading: false);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_data_failed_arg', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('load_data_failed_arg', [e]),
+      );
     }
   }
 
@@ -93,7 +92,7 @@ class ReplaceEditViewModel extends _$ReplaceEditViewModel {
       final rule = ReplaceRule.fromJson(jsonMap);
 
       // 更新状态
-      state = state.copyWith(rule: rule, error: null);
+      state = state.copyWith(rule: rule);
     } catch (e) {
       state = state.copyWith(error: AppI18n.tFormat('wrong_format_arg', [e]));
     }
@@ -123,8 +122,6 @@ class ReplaceEditViewModel extends _$ReplaceEditViewModel {
 
   /// 清除错误
   void clearError() {
-    state = state.copyWith(error: null);
+    state = state.copyWith();
   }
 }
-
-

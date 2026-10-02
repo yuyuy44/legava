@@ -136,7 +136,7 @@ void main() {
     });
 
     test('Book setType uses bitwise OR', () {
-      final book = Book(type: 0);
+      final book = Book();
 
       book.setType([1, 2, 4]);
       expect(book.type, equals(7)); // 1 | 2 | 4 = 7

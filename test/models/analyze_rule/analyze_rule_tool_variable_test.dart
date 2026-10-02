@@ -29,7 +29,7 @@ void main() {
     });
 
     test('未设置 ruleData 时也不抛异常', () {
-      final rule = AnalyzeRule(ruleData: null);
+      final rule = AnalyzeRule();
       expect(() => rule.get('bookName'), returnsNormally);
     });
   });

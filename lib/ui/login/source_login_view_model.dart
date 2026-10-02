@@ -43,10 +43,10 @@ class SourceLoginState {
 /// 换一个源登录不会残留上一个源的信息。autoDispose 使页面关闭即释放。
 @Riverpod()
 class SourceLoginViewModel extends _$SourceLoginViewModel {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
+
   /// family 参数：源标识与源类型
   late final String _key;
   late final String _type;
@@ -64,7 +64,7 @@ class SourceLoginViewModel extends _$SourceLoginViewModel {
   Future<void> initData() async {
     final key = _key;
     final type = _type;
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
 
     try {
       BaseSource? source; // 使用 BaseSource 类型
@@ -88,7 +88,10 @@ class SourceLoginViewModel extends _$SourceLoginViewModel {
       }
 
       if (source == null) {
-        state = state.copyWith(isLoading: false, error: AppI18n.t('book_source_not_found'));
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.t('book_source_not_found'),
+        );
         return;
       }
 
@@ -108,5 +111,3 @@ class SourceLoginViewModel extends _$SourceLoginViewModel {
     }
   }
 }
-
-

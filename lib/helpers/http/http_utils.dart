@@ -56,7 +56,7 @@ class HttpUtils {
     int retry = 0,
     required void Function(RequestOptions) requestOptions,
   }) async {
-    final options = RequestOptions(path: '');
+    final options = RequestOptions();
     requestOptions(options);
 
     Response<dynamic>? response;

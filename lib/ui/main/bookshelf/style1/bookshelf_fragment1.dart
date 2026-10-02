@@ -274,7 +274,9 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   );
                   break;
                 case 'export':
-                  final bookshelfVm = ref.read(bookshelfViewModelProvider.notifier);
+                  final bookshelfVm = ref.read(
+                    bookshelfViewModelProvider.notifier,
+                  );
                   final bookList = await appDb.bookDao.getBooksByBookUrls(
                     books.map((e) => e.bookUrl).toList(),
                   );
@@ -321,10 +323,12 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   importBookshelfAlert(groupId);
                   break;
                 case 'log':
-                  unawaited(showDialog(
-                    context: context,
-                    builder: (_) => const AppLogDialog(),
-                  ));
+                  unawaited(
+                    showDialog(
+                      context: context,
+                      builder: (_) => const AppLogDialog(),
+                    ),
+                  );
                   break;
               }
             },
@@ -544,8 +548,6 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
 
     return books_frag.BooksFragment(
       books: allBookItems,
-      groupId: BookGroup.idAll,
-      enableRefresh: true,
       style: _getBookshelfStyle(),
       callback: widget.callback,
     );
@@ -661,33 +663,35 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
 
   /// 显示分组编辑对话框（对应原项目 GroupEditDialog）
   void _showGroupEditDialog(BookGroup group) {
-    unawaited(showDialog(
-      context: context,
-      builder: (dialogContext) => GroupEditDialog(
-        group: group,
-        onSave: (groupName, bookSort, enableRefresh, cover) async {
-          final updatedGroup = group.copyWith(
-            groupName: groupName,
-            bookSort: bookSort,
-            enableRefresh: enableRefresh,
-            cover: cover,
-          );
-          await appDb.bookGroupDao.updateBookGroup(bookGroup: updatedGroup);
-          if (dialogContext.mounted) {
-            Navigator.of(dialogContext).pop();
-          }
-        },
-        onDelete: () async {
-          // 对应原项目 GroupViewModel.delGroup:
-          // 先删除分组，再清理书籍中该分组引用
-          await appDb.bookGroupDao.deleteBookGroup(bookGroup: group);
-          await appDb.bookDao.removeGroup(group.groupId);
-          if (dialogContext.mounted) {
-            Navigator.of(dialogContext).pop();
-          }
-        },
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (dialogContext) => GroupEditDialog(
+          group: group,
+          onSave: (groupName, bookSort, enableRefresh, cover) async {
+            final updatedGroup = group.copyWith(
+              groupName: groupName,
+              bookSort: bookSort,
+              enableRefresh: enableRefresh,
+              cover: cover,
+            );
+            await appDb.bookGroupDao.updateBookGroup(bookGroup: updatedGroup);
+            if (dialogContext.mounted) {
+              Navigator.of(dialogContext).pop();
+            }
+          },
+          onDelete: () async {
+            // 对应原项目 GroupViewModel.delGroup:
+            // 先删除分组，再清理书籍中该分组引用
+            await appDb.bookGroupDao.deleteBookGroup(bookGroup: group);
+            await appDb.bookDao.removeGroup(group.groupId);
+            if (dialogContext.mounted) {
+              Navigator.of(dialogContext).pop();
+            }
+          },
+        ),
       ),
-    ));
+    );
   }
 
   /// Tab 再次选中回调（对应原项目 onTabReselected）
@@ -730,15 +734,13 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     if (groups.isEmpty) {
       // 对应原项目 appDb.bookGroupDao.enableGroup(BookGroup.IdAll)
       // fire-and-forget 但捕获异常避免静默丢失（对齐原项目 launch{} 协程异常处理）
-      unawaited(
-        () async {
-          try {
-            await appDb.bookGroupDao.enableGroup(BookGroup.idAll);
-          } catch (e) {
-            debugPrint('enableGroup failed: $e');
-          }
-        }(),
-      );
+      unawaited(() async {
+        try {
+          await appDb.bookGroupDao.enableGroup(BookGroup.idAll);
+        } catch (e) {
+          debugPrint('enableGroup failed: $e');
+        }
+      }());
       return;
     }
 

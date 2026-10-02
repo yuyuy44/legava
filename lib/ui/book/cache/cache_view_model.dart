@@ -62,7 +62,6 @@ class CacheState {
 /// 缓存管理 Notifier（对应原项目 CacheViewModel）
 @Riverpod(keepAlive: true)
 class CacheViewModel extends _$CacheViewModel {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
@@ -76,10 +75,12 @@ class CacheViewModel extends _$CacheViewModel {
   @override
   CacheState build() {
     // 原构造函数 body：build() 期间不允许读写 state，延迟到下一个 microtask
-    unawaited(Future.microtask(() {
-      _initGroupStream();
-      unawaited(loadBooks());
-    }));
+    unawaited(
+      Future.microtask(() {
+        _initGroupStream();
+        unawaited(loadBooks());
+      }),
+    );
     // 原 dispose()：Notifier 无 dispose 可覆写，改为注册销毁回调
     ref.onDispose(() {
       unawaited(_groupSubscription?.cancel());
@@ -106,7 +107,7 @@ class CacheViewModel extends _$CacheViewModel {
 
   /// 加载书籍列表
   Future<void> loadBooks() async {
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
 
     try {
       List<Book> books;
@@ -123,13 +124,17 @@ class CacheViewModel extends _$CacheViewModel {
       books = books.where((book) => !book.isLocal && !book.isAudio).toList();
 
       // 排序（对应原项目 getBookSortByGroupId）
-      final sortBy = await AppConfig.instance.getBookSortByGroupId(state.selectedGroupId);
+      final sortBy = await AppConfig.instance.getBookSortByGroupId(
+        state.selectedGroupId,
+      );
       switch (sortBy) {
         case 0: // 按 durChapterTime 降序（默认）
           books.sort((a, b) => b.durChapterTime.compareTo(a.durChapterTime));
           break;
         case 1: // 按 latestChapterTime 降序
-          books.sort((a, b) => (b.latestChapterTime).compareTo(a.latestChapterTime));
+          books.sort(
+            (a, b) => (b.latestChapterTime).compareTo(a.latestChapterTime),
+          );
           break;
         case 2: // 按书名中文排序
           books.sort((a, b) => a.name.cnCompare(b.name));
@@ -141,8 +146,12 @@ class CacheViewModel extends _$CacheViewModel {
           books.sort((a, b) {
             final aLatest = a.latestChapterTime;
             final bLatest = b.latestChapterTime;
-            final aTime = aLatest > a.durChapterTime ? aLatest : a.durChapterTime;
-            final bTime = bLatest > b.durChapterTime ? bLatest : b.durChapterTime;
+            final aTime = aLatest > a.durChapterTime
+                ? aLatest
+                : a.durChapterTime;
+            final bTime = bLatest > b.durChapterTime
+                ? bLatest
+                : b.durChapterTime;
             return bTime.compareTo(aTime);
           });
           break;
@@ -153,7 +162,10 @@ class CacheViewModel extends _$CacheViewModel {
       // 加载缓存文件信息
       await loadCacheFiles(books);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_failed_arg', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('load_failed_arg', [e]),
+      );
       AppLog().put('Cache: 加载书籍异常', error: e);
     }
   }

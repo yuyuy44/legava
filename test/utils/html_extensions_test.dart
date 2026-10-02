@@ -91,7 +91,7 @@ void main() {
         final doc = HtmlExtensions.parseHtml('<a>Link</a>');
         final element = doc!.querySelector('a');
         expect(
-          HtmlExtensions.getAttribute(element, 'href', defaultValue: ''),
+          HtmlExtensions.getAttribute(element, 'href'),
           '',
         );
       });

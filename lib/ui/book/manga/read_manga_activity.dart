@@ -224,13 +224,15 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
           await NetworkUtils.isAvailable() &&
           !_justInitData &&
           ref.read(readMangaProvider).inBookshelf) {
-        unawaited(ref
-            .read(readMangaProvider.notifier)
-            .syncProgress(
-              newProgressAction: (progress) {
-                if (mounted) sureNewProgress(progress);
-              },
-            ));
+        unawaited(
+          ref
+              .read(readMangaProvider.notifier)
+              .syncProgress(
+                newProgressAction: (progress) {
+                  if (mounted) sureNewProgress(progress);
+                },
+              ),
+        );
       }
     };
     // 恢复自动翻页（对应原项目 Line 355-357）
@@ -321,30 +323,22 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   /// 注册事件监听器（对应原项目 Callback 接口）
   void _registerEventListeners() {
     // 监听 showLoading 事件（对应原项目 mCallback?.showLoading() Line 418-422）
-    final showLoadingUnsubscribe = observeEvent(
-      EventBus.showLoading,
-      (_) {
-        _showLoading();
-      },
-    );
+    final showLoadingUnsubscribe = observeEvent(EventBus.showLoading, (_) {
+      _showLoading();
+    });
     _unsubscribers.add(showLoadingUnsubscribe);
 
     // 监听 upContent 事件（对应原项目 mCallback?.upContent() Line 254-290）
-    final upContentUnsubscribe = observeEvent(EventBus.upContent, (
-      _,
-    ) {
+    final upContentUnsubscribe = observeEvent(EventBus.upContent, (_) {
       _upContent();
     });
     _unsubscribers.add(upContentUnsubscribe);
 
     // 监听底部配置更新事件（对应原项目 observeLiveBus Line 182-188）
-    final upMangaConfigUnsubscribe = observeEvent(
-      EventBus.upMangaConfig,
-      (_) {
-        _loadMangaFooterConfig();
-        if (mounted) setState(() {});
-      },
-    );
+    final upMangaConfigUnsubscribe = observeEvent(EventBus.upMangaConfig, (_) {
+      _loadMangaFooterConfig();
+      if (mounted) setState(() {});
+    });
     _unsubscribers.add(upMangaConfigUnsubscribe);
   }
 
@@ -414,9 +408,11 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     final state = ref.watch(readMangaProvider);
 
     // 全屏沉浸式（对应原项目 upSystemUiVisibility）
-    unawaited(SystemChrome.setEnabledSystemUIMode(
-      _isMenuVisible ? SystemUiMode.edgeToEdge : SystemUiMode.immersiveSticky,
-    ));
+    unawaited(
+      SystemChrome.setEnabledSystemUIMode(
+        _isMenuVisible ? SystemUiMode.edgeToEdge : SystemUiMode.immersiveSticky,
+      ),
+    );
 
     // 使用 PopScope 拦截返回键（对应原项目 onBackPressedDispatcher / finish() Line 781-802）
     return PopScope(
@@ -590,9 +586,9 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
 
         // 加载动画覆盖层（对应原项目 binding.flLoading.isVisible）
         if (state.isLoading && currentChapter != null)
-          Container(
+          const ColoredBox(
             color: Colors.black54,
-            child: const Center(
+            child: Center(
               child: CircularProgressIndicator(
                 valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
               ),
@@ -981,7 +977,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
               left: 0,
               right: 0,
               top: 0,
-              child: Container(
+              child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
@@ -1017,7 +1013,10 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                       actions: [
                         // 换源按钮（对应原项目 R.id.menu_change_source, showAsAction=always）
                         IconButton(
-                          icon: const Icon(Icons.swap_horiz, color: Colors.white),
+                          icon: const Icon(
+                            Icons.swap_horiz,
+                            color: Colors.white,
+                          ),
                           tooltip: 'change_origin'.getString(context),
                           onPressed: () {
                             _toggleMenu();
@@ -1042,259 +1041,276 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                             _openChapterList();
                           },
                         ),
-                    // 更多菜单（对应原项目 PopupMenuButton，仅包含 never 项）
-                    PopupMenuButton<String>(
-                      color: Colors.grey[900],
-                      onSelected: (value) {
-                        switch (value) {
-                          case 'toggle_horizontal':
-                            _toggleHorizontalScroll();
-                            break;
-                          case 'toggle_scale':
-                            _toggleMangaScale();
-                            break;
-                          case 'toggle_click_scroll':
-                            _toggleClickScroll();
-                            break;
-                          case 'pre_manga_number':
-                            _showPreMangaNumberDialog();
-                            break;
-                          case 'toggle_auto_page':
-                            _toggleAutoPage();
-                            break;
-                          case 'toggle_auto_scroll':
-                            _toggleAutoScroll();
-                            break;
-                          case 'manga_auto_page_speed':
-                            _showMangaAutoPageSpeedDialog();
-                            break;
-                          case 'toggle_horizontal_page_snap':
-                            _toggleHorizontalPageSnap();
-                            break;
-                          case 'toggle_manga_page_anim':
-                            _toggleMangaPageAnim();
-                            break;
-                          case 'manga_color_filter':
-                            _showMangaColorFilterDialog();
-                            break;
-                          case 'toggle_hide_manga_title':
-                            _toggleHideMangaTitle();
-                            break;
-                          case 'toggle_epaper_manga':
-                            _toggleEpaperManga();
-                            break;
-                          case 'epaper_manga_setting':
-                            _showEpaperMangaSettingDialog();
-                            break;
-                          case 'toggle_gray_manga':
-                            _toggleGrayManga();
-                            break;
-                          case 'manga_footer_config':
-                            _showMangaSettings();
-                            break;
-                        }
-                      },
-                      itemBuilder: (context) => [
-                        // 预下载数量（对应原项目 menu_pre_manga_number）
-                        PopupMenuItem<String>(
-                          value: 'pre_manga_number',
-                          child: Row(
-                            children: [
-                              const Icon(Icons.download, color: Colors.white),
-                              const SizedBox(width: 8),
-                              Text(
-                                AppI18n.tFormat('manga_pre_download_pages', [
-                                  AppConfig.instance.mangaPreDownloadNum,
-                                ]),
-                                style: const TextStyle(color: Colors.white),
+                        // 更多菜单（对应原项目 PopupMenuButton，仅包含 never 项）
+                        PopupMenuButton<String>(
+                          color: Colors.grey[900],
+                          onSelected: (value) {
+                            switch (value) {
+                              case 'toggle_horizontal':
+                                _toggleHorizontalScroll();
+                                break;
+                              case 'toggle_scale':
+                                _toggleMangaScale();
+                                break;
+                              case 'toggle_click_scroll':
+                                _toggleClickScroll();
+                                break;
+                              case 'pre_manga_number':
+                                _showPreMangaNumberDialog();
+                                break;
+                              case 'toggle_auto_page':
+                                _toggleAutoPage();
+                                break;
+                              case 'toggle_auto_scroll':
+                                _toggleAutoScroll();
+                                break;
+                              case 'manga_auto_page_speed':
+                                _showMangaAutoPageSpeedDialog();
+                                break;
+                              case 'toggle_horizontal_page_snap':
+                                _toggleHorizontalPageSnap();
+                                break;
+                              case 'toggle_manga_page_anim':
+                                _toggleMangaPageAnim();
+                                break;
+                              case 'manga_color_filter':
+                                _showMangaColorFilterDialog();
+                                break;
+                              case 'toggle_hide_manga_title':
+                                _toggleHideMangaTitle();
+                                break;
+                              case 'toggle_epaper_manga':
+                                _toggleEpaperManga();
+                                break;
+                              case 'epaper_manga_setting':
+                                _showEpaperMangaSettingDialog();
+                                break;
+                              case 'toggle_gray_manga':
+                                _toggleGrayManga();
+                                break;
+                              case 'manga_footer_config':
+                                _showMangaSettings();
+                                break;
+                            }
+                          },
+                          itemBuilder: (context) => [
+                            // 预下载数量（对应原项目 menu_pre_manga_number）
+                            PopupMenuItem<String>(
+                              value: 'pre_manga_number',
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.download,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    AppI18n.tFormat(
+                                      'manga_pre_download_pages',
+                                      [AppConfig.instance.mangaPreDownloadNum],
+                                    ),
+                                    style: const TextStyle(color: Colors.white),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                        ),
-                        // 禁用漫画缩放（对应原项目 menu_disable_manga_scale）
-                        PopupMenuItem<String>(
-                          value: 'toggle_scale',
-                          child: Row(
-                            children: [
-                              Icon(
-                                _disableMangaScale
-                                    ? Icons.zoom_out_map
-                                    : Icons.zoom_in,
-                                color: Colors.white,
+                            ),
+                            // 禁用漫画缩放（对应原项目 menu_disable_manga_scale）
+                            PopupMenuItem<String>(
+                              value: 'toggle_scale',
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    _disableMangaScale
+                                        ? Icons.zoom_out_map
+                                        : Icons.zoom_in,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    _disableMangaScale
+                                        ? 'enable_manga_scale'.getString(
+                                            context,
+                                          )
+                                        : 'disable_manga_scale'.getString(
+                                            context,
+                                          ),
+                                    style: const TextStyle(color: Colors.white),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 8),
-                              Text(
-                                _disableMangaScale
-                                    ? 'enable_manga_scale'.getString(context)
-                                    : 'disable_manga_scale'.getString(context),
-                                style: const TextStyle(color: Colors.white),
+                            ),
+                            // 禁用点击翻页（对应原项目 menu_disable_click_scroll）
+                            PopupMenuItem<String>(
+                              value: 'toggle_click_scroll',
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    _disableClickScroll
+                                        ? Icons.touch_app
+                                        : Icons.do_not_touch,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    _disableClickScroll
+                                        ? 'enable_click_page'.getString(context)
+                                        : 'disable_manga_click_scroll'
+                                              .getString(context),
+                                    style: const TextStyle(color: Colors.white),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                        ),
-                        // 禁用点击翻页（对应原项目 menu_disable_click_scroll）
-                        PopupMenuItem<String>(
-                          value: 'toggle_click_scroll',
-                          child: Row(
-                            children: [
-                              Icon(
-                                _disableClickScroll
-                                    ? Icons.touch_app
-                                    : Icons.do_not_touch,
-                                color: Colors.white,
+                            ),
+                            // 开启自动翻页（对应原项目 menu_enable_auto_page）
+                            AccentCheckedPopupMenuItem<String>(
+                              value: 'toggle_auto_page',
+                              checked: _enableAutoPage,
+                              label: 'enable_auto_page_scroll'.getString(
+                                context,
                               ),
-                              const SizedBox(width: 8),
-                              Text(
-                                _disableClickScroll
-                                    ? 'enable_click_page'.getString(context)
-                                    : 'disable_manga_click_scroll'.getString(
-                                        context,
+                            ),
+                            // 开启滚动（对应原项目 menu_enable_auto_scroll）
+                            AccentCheckedPopupMenuItem<String>(
+                              value: 'toggle_auto_scroll',
+                              checked: _enableAutoScroll,
+                              label: 'enable_auto_scroll'.getString(context),
+                            ),
+                            // 翻页速度（对应原项目 menu_manga_auto_page_speed，仅当自动翻页启用时显示）
+                            if (_enableAutoPage)
+                              PopupMenuItem<String>(
+                                value: 'manga_auto_page_speed',
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.speed,
+                                      color: Colors.white,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      AppI18n.tFormat('manga_auto_page_speed', [
+                                        AppConfig.instance.mangaAutoPageSpeed,
+                                      ]),
+                                      style: const TextStyle(
+                                        color: Colors.white,
                                       ),
-                                style: const TextStyle(color: Colors.white),
-                              ),
-                            ],
-                          ),
-                        ),
-                        // 开启自动翻页（对应原项目 menu_enable_auto_page）
-                        AccentCheckedPopupMenuItem<String>(
-                          value: 'toggle_auto_page',
-                          checked: _enableAutoPage,
-                          label: 'enable_auto_page_scroll'.getString(context),
-                        ),
-                        // 开启滚动（对应原项目 menu_enable_auto_scroll）
-                        AccentCheckedPopupMenuItem<String>(
-                          value: 'toggle_auto_scroll',
-                          checked: _enableAutoScroll,
-                          label: 'enable_auto_scroll'.getString(context),
-                        ),
-                        // 翻页速度（对应原项目 menu_manga_auto_page_speed，仅当自动翻页启用时显示）
-                        if (_enableAutoPage)
-                          PopupMenuItem<String>(
-                            value: 'manga_auto_page_speed',
-                            child: Row(
-                              children: [
-                                const Icon(Icons.speed, color: Colors.white),
-                                const SizedBox(width: 8),
-                                Text(
-                                  AppI18n.tFormat('manga_auto_page_speed', [
-                                    AppConfig.instance.mangaAutoPageSpeed,
-                                  ]),
-                                  style: const TextStyle(color: Colors.white),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
-                          ),
-                        // 水平滚动（对应原项目 menu_enable_horizontal_scroll）
-                        PopupMenuItem<String>(
-                          value: 'toggle_horizontal',
-                          child: Row(
-                            children: [
-                              Icon(
-                                _isHorizontal
-                                    ? Icons.swap_vert
-                                    : Icons.swap_horiz,
-                                color: Colors.white,
                               ),
-                              const SizedBox(width: 8),
-                              Text(
-                                _isHorizontal
-                                    ? 'vertical_scroll'.getString(context)
-                                    : 'enable_manga_horizontal_scroll'.getString(
-                                        context,
+                            // 水平滚动（对应原项目 menu_enable_horizontal_scroll）
+                            PopupMenuItem<String>(
+                              value: 'toggle_horizontal',
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    _isHorizontal
+                                        ? Icons.swap_vert
+                                        : Icons.swap_horiz,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    _isHorizontal
+                                        ? 'vertical_scroll'.getString(context)
+                                        : 'enable_manga_horizontal_scroll'
+                                              .getString(context),
+                                    style: const TextStyle(color: Colors.white),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            // 禁用水平翻页效果（对应原项目 menu_disable_horizontal_page_snap，仅当水平滚动启用且未禁用翻页动画时显示）
+                            if (_isHorizontal && !_disableMangaPageAnim)
+                              AccentCheckedPopupMenuItem<String>(
+                                value: 'toggle_horizontal_page_snap',
+                                checked:
+                                    _disableHorizontalPageSnap ||
+                                    _disableMangaPageAnim,
+                                label: 'disable_horizontal_page_snap'.getString(
+                                  context,
+                                ),
+                              ),
+                            // 禁用翻页动画（对应原项目 menu_disable_manga_page_anim）
+                            AccentCheckedPopupMenuItem<String>(
+                              value: 'toggle_manga_page_anim',
+                              checked: _disableMangaPageAnim,
+                              label: 'disable_manga_page_anim'.getString(
+                                context,
+                              ),
+                            ),
+                            // 页脚配置（对应原项目 menu_manga_footer_config）
+                            PopupMenuItem<String>(
+                              value: 'manga_footer_config',
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.settings_display,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'manga_footer_config'.getString(context),
+                                    style: const TextStyle(color: Colors.white),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            // 滤镜（对应原项目 menu_manga_color_filter）
+                            PopupMenuItem<String>(
+                              value: 'manga_color_filter',
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.color_lens,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'manga_color_filter'.getString(context),
+                                    style: const TextStyle(color: Colors.white),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            // 隐藏漫画列表标题（对应原项目 menu_hide_manga_title）
+                            AccentCheckedPopupMenuItem<String>(
+                              value: 'toggle_hide_manga_title',
+                              checked: _hideMangaTitle,
+                              label: 'hide_manga_title'.getString(context),
+                            ),
+                            // 墨水屏（对应原项目 menu_epaper_manga）
+                            AccentCheckedPopupMenuItem<String>(
+                              value: 'toggle_epaper_manga',
+                              checked: _enableMangaEInk,
+                              label: 'manga_epaper'.getString(context),
+                            ),
+                            // 墨水屏设置（对应原项目 menu_epaper_manga_setting，仅当墨水屏启用时显示）
+                            if (_enableMangaEInk)
+                              PopupMenuItem<String>(
+                                value: 'epaper_manga_setting',
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.tune, color: Colors.white),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'manga_epaper_stting'.getString(context),
+                                      style: const TextStyle(
+                                        color: Colors.white,
                                       ),
-                                style: const TextStyle(color: Colors.white),
-                              ),
-                            ],
-                          ),
-                        ),
-                        // 禁用水平翻页效果（对应原项目 menu_disable_horizontal_page_snap，仅当水平滚动启用且未禁用翻页动画时显示）
-                        if (_isHorizontal && !_disableMangaPageAnim)
-                          AccentCheckedPopupMenuItem<String>(
-                            value: 'toggle_horizontal_page_snap',
-                            checked:
-                                _disableHorizontalPageSnap ||
-                                _disableMangaPageAnim,
-                            label: 'disable_horizontal_page_snap'.getString(
-                              context,
-                            ),
-                          ),
-                        // 禁用翻页动画（对应原项目 menu_disable_manga_page_anim）
-                        AccentCheckedPopupMenuItem<String>(
-                          value: 'toggle_manga_page_anim',
-                          checked: _disableMangaPageAnim,
-                          label: 'disable_manga_page_anim'.getString(context),
-                        ),
-                        // 页脚配置（对应原项目 menu_manga_footer_config）
-                        PopupMenuItem<String>(
-                          value: 'manga_footer_config',
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.settings_display,
-                                color: Colors.white,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'manga_footer_config'.getString(context),
-                                style: const TextStyle(color: Colors.white),
-                              ),
-                            ],
-                          ),
-                        ),
-                        // 滤镜（对应原项目 menu_manga_color_filter）
-                        PopupMenuItem<String>(
-                          value: 'manga_color_filter',
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.color_lens,
-                                color: Colors.white,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'manga_color_filter'.getString(context),
-                                style: const TextStyle(color: Colors.white),
-                              ),
-                            ],
-                          ),
-                        ),
-                        // 隐藏漫画列表标题（对应原项目 menu_hide_manga_title）
-                        AccentCheckedPopupMenuItem<String>(
-                          value: 'toggle_hide_manga_title',
-                          checked: _hideMangaTitle,
-                          label: 'hide_manga_title'.getString(context),
-                        ),
-                        // 墨水屏（对应原项目 menu_epaper_manga）
-                        AccentCheckedPopupMenuItem<String>(
-                          value: 'toggle_epaper_manga',
-                          checked: _enableMangaEInk,
-                          label: 'manga_epaper'.getString(context),
-                        ),
-                        // 墨水屏设置（对应原项目 menu_epaper_manga_setting，仅当墨水屏启用时显示）
-                        if (_enableMangaEInk)
-                          PopupMenuItem<String>(
-                            value: 'epaper_manga_setting',
-                            child: Row(
-                              children: [
-                                const Icon(Icons.tune, color: Colors.white),
-                                const SizedBox(width: 8),
-                                Text(
-                                  'manga_epaper_stting'.getString(context),
-                                  style: const TextStyle(color: Colors.white),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
+                            // 开启图片灰色（对应原项目 menu_gray_manga）
+                            AccentCheckedPopupMenuItem<String>(
+                              value: 'toggle_gray_manga',
+                              checked: _enableMangaGray,
+                              label: 'enable_manga_gray'.getString(context),
                             ),
-                          ),
-                        // 开启图片灰色（对应原项目 menu_gray_manga）
-                        AccentCheckedPopupMenuItem<String>(
-                          value: 'toggle_gray_manga',
-                          checked: _enableMangaGray,
-                          label: 'enable_manga_gray'.getString(context),
+                          ],
                         ),
                       ],
                     ),
-                  ],
-                ),
                     // title_bar_addition（对应原项目 view_manga_menu.xml ConstraintLayout Line 25-72）
                     // 章节名 + 章节URL + AccentBgTextView 换源按钮
                     // 仅在 AppConfig.showReadTitleBarAddition 为 true 时显示
@@ -1341,7 +1357,9 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        color: Colors.white.withValues(alpha: 0.7),
+                                        color: Colors.white.withValues(
+                                          alpha: 0.7,
+                                        ),
                                         fontSize: 12,
                                       ),
                                     ),
@@ -1352,7 +1370,8 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                             // AccentBgTextView 换源按钮（对应原项目 tv_source_action Line 56-70）
                             // 显示书源名称，点击触发换源
                             AccentBgTextView(
-                              text: state.bookSource?.bookSourceName ??
+                              text:
+                                  state.bookSource?.bookSourceName ??
                                   'book_source'.getString(context),
                               radius: 2,
                               padding: const EdgeInsets.symmetric(
@@ -1420,13 +1439,10 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                                 0,
                                 (totalPages - 1).toDouble(),
                               ),
-                              min: 0,
                               max: totalPages > 1
                                   ? (totalPages - 1).toDouble()
                                   : 1,
-                              divisions: totalPages > 1
-                                  ? totalPages - 1
-                                  : 1,
+                              divisions: totalPages > 1 ? totalPages - 1 : 1,
                               label: totalPages > 0
                                   ? '${currentPage + 1}/$totalPages'
                                   : '',
@@ -1512,7 +1528,9 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     if (_isMenuVisible) {
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     } else {
-      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+      );
     }
   }
 
@@ -1695,7 +1713,6 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   void _showPreMangaNumberDialog() =>
       _showPreMangaNumberDialogImpl(context: context, state: this);
 
-
   /// 切换自动翻页（对应原项目 menu_enable_auto_page Line 516-525）
   void _toggleAutoPage() {
     setState(() {
@@ -1771,8 +1788,10 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
         // 对齐原项目 scrollBy 的 `canScroll(1)` 检查：已到底则停止
         if (position.pixels >= position.maxScrollExtent - 0.5) return;
         _scrollController.animateTo(
-          (position.pixels + pixelsPerTick)
-              .clamp(position.minScrollExtent, position.maxScrollExtent),
+          (position.pixels + pixelsPerTick).clamp(
+            position.minScrollExtent,
+            position.maxScrollExtent,
+          ),
           duration: const Duration(milliseconds: _autoScrollTickMs),
           curve: Curves.linear,
         );
@@ -1817,9 +1836,11 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     });
     AppConfig.instance.hideMangaTitle = _hideMangaTitle;
     // 重新加载内容以应用标题隐藏
-    unawaited(ref
-        .read(readMangaProvider.notifier)
-        .loadContent(ref.read(readMangaProvider).durChapterIndex));
+    unawaited(
+      ref
+          .read(readMangaProvider.notifier)
+          .loadContent(ref.read(readMangaProvider).durChapterIndex),
+    );
   }
 
   /// 切换电子墨水模式（对应原项目 menu_epaper_manga Line 579-586）
@@ -1857,23 +1878,27 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     final book = ref.read(readMangaProvider).book;
     if (book == null) return;
 
-    unawaited(Navigator.push<TocActivityResult>(
-      context,
-      MaterialPageRoute(builder: (_) => TocScreen(bookUrl: book.bookUrl)),
-    ).then((result) {
-      if (result != null && mounted) {
-        // 跳转到选中的章节（对应原项目 ReadManga.moveToChapter）
-        final notifier = ref.read(readMangaProvider.notifier);
-        unawaited(notifier.jumpToChapter(result.index));
-      }
-    }));
+    unawaited(
+      Navigator.push<TocActivityResult>(
+        context,
+        MaterialPageRoute(builder: (_) => TocScreen(bookUrl: book.bookUrl)),
+      ).then((result) {
+        if (result != null && mounted) {
+          // 跳转到选中的章节（对应原项目 ReadManga.moveToChapter）
+          final notifier = ref.read(readMangaProvider.notifier);
+          unawaited(notifier.jumpToChapter(result.index));
+        }
+      }),
+    );
   }
 
   /// 显示漫画设置对话框（对应原项目 Line 45-47, 540-543）
-  void _showMangaSettings() => _showMangaSettingsImpl(context: context, state: this);
+  void _showMangaSettings() =>
+      _showMangaSettingsImpl(context: context, state: this);
 
   /// 换源（对应原项目 Line 53）
-  Future<void> _changeSource() => _changeSourceImpl(context: context, state: this);
+  Future<void> _changeSource() =>
+      _changeSourceImpl(context: context, state: this);
 
   /// 显示加载动画（对应原项目 showLoading Line 418-422）
   void _showLoading() {

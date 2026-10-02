@@ -99,7 +99,6 @@ class ImportBookSourceState {
 /// 导入书源 Notifier
 @Riverpod(keepAlive: true)
 class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
@@ -129,8 +128,7 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
           // 从 sourceUrls 列表中的每个 URL 导入
           for (final url in sourceUrls) {
             try {
-              final jsonText =
-                  await AssociationImportHelper.importFromUrl(url);
+              final jsonText = await AssociationImportHelper.importFromUrl(url);
               allSources.addAll(await _parseJsonToSources(jsonText));
             } catch (_) {
               // 单个 URL 导入失败不影响其他
@@ -142,13 +140,15 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
         }
       } else if (AssociationImportHelper.isAbsUrl(trimmedText)) {
         // URL 导入
-        final jsonText =
-            await AssociationImportHelper.importFromUrl(trimmedText);
+        final jsonText = await AssociationImportHelper.importFromUrl(
+          trimmedText,
+        );
         allSources.addAll(await _parseJsonToSources(jsonText));
       } else if (AssociationImportHelper.isUri(trimmedText)) {
         // URI/文件导入
-        final jsonText =
-            await AssociationImportHelper.importFromUri(trimmedText);
+        final jsonText = await AssociationImportHelper.importFromUri(
+          trimmedText,
+        );
         allSources.addAll(await _parseJsonToSources(jsonText));
       } else {
         // 直接 JSON 字符串（数组等）
@@ -156,14 +156,20 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
       }
 
       if (allSources.isEmpty) {
-        state = state.copyWith(isLoading: false, error: AppI18n.t('no_valid_book_source'));
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.t('no_valid_book_source'),
+        );
         return;
       }
 
       // 对比现有书源
       await _comparisonSource(allSources);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('import_failed_format', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('import_failed_format', [e]),
+      );
     }
   }
 
@@ -213,7 +219,9 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
           for (final url in sourceUrls) {
             if (url is String && url.isNotEmpty) {
               try {
-                final urlJson = await AssociationImportHelper.importFromUrl(url);
+                final urlJson = await AssociationImportHelper.importFromUrl(
+                  url,
+                );
                 final urlSources = await _parseJsonToSources(urlJson);
                 allSources.addAll(urlSources);
               } catch (_) {
@@ -256,7 +264,6 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
       throw Exception('解析失败: $e');
     }
   }
-
 
   /// 对比现有书源
   ///
@@ -469,13 +476,15 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
 
     try {
       // 批量插入数据库（单事务，避免逐条 await 的 N 次事务开销）
-      await _appDb.bookSourceDao.insertBookSource(bookSourcesList: selectedSources);
+      await _appDb.bookSourceDao.insertBookSource(
+        bookSourcesList: selectedSources,
+      );
 
-      state = state.copyWith(error: null, successCount: selectedSources.length);
+      state = state.copyWith(successCount: selectedSources.length);
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('import_failed_format', [e]));
+      state = state.copyWith(
+        error: AppI18n.tFormat('import_failed_format', [e]),
+      );
     }
   }
 }
-
-

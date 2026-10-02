@@ -54,8 +54,7 @@ class ChapterProvider {
   /// 但 0.6 实测偏小（桌面端 textScaleFactor 可能 >1，且窗口物理尺寸与手机不同）
   /// 0.8 为经验折中值：补偿桌面端逻辑像素偏大，同时不至于过小
   /// 移动端（Android/iOS）Flutter 与原生 density 处理一致，因子为 1.0
-  static final double _platformScaleFactor =
-      SystemUtils.isMobile ? 1.0 : 0.8;
+  static final double _platformScaleFactor = SystemUtils.isMobile ? 1.0 : 0.8;
 
   /// 样式版本号（用于触发 ContentTextPainter 重绘）
   /// 每次 upStyle() 递增，shouldRepaint 检查此值判断是否需要重绘
@@ -135,26 +134,28 @@ class ChapterProvider {
     final fontPath = ReadBookConfig.shareConfig?.textFont ?? '';
     if (fontPath.isNotEmpty) {
       // 启动异步加载，不等待完成
-      unawaited(FontLoaderService()
-          .loadFont(fontPath)
-          .then((fontFamily) {
-            if (fontFamily != null) {
-              // 字体加载完成后，需要重新创建 TextPainter 以应用新字体
-              _createTextPainters();
-              // 必须重新计算文本高度和样式，否则新 painters 的 text/style 为空
-              // 导致 TextColumn.draw() 读取 fontWeight 为 null，字重不生效
-              _calculateTextHeight();
-              upLayout();
-              // 递增版本号触发重绘
-              styleVersion++;
-              // 字体加载是异步的，styleVersion++ 不会自动触发重绘
-              // 需发送事件触发 readView.upContent() 刷新当前页面显示
-              postEvent(EventBus.upConfig, [6]);
-            }
-          })
-          .catchError((e) {
-            AppLog().put('字体加载失败', error: e);
-          }));
+      unawaited(
+        FontLoaderService()
+            .loadFont(fontPath)
+            .then((fontFamily) {
+              if (fontFamily != null) {
+                // 字体加载完成后，需要重新创建 TextPainter 以应用新字体
+                _createTextPainters();
+                // 必须重新计算文本高度和样式，否则新 painters 的 text/style 为空
+                // 导致 TextColumn.draw() 读取 fontWeight 为 null，字重不生效
+                _calculateTextHeight();
+                upLayout();
+                // 递增版本号触发重绘
+                styleVersion++;
+                // 字体加载是异步的，styleVersion++ 不会自动触发重绘
+                // 需发送事件触发 readView.upContent() 刷新当前页面显示
+                postEvent(EventBus.upConfig, [6]);
+              }
+            })
+            .catchError((e) {
+              AppLog().put('字体加载失败', error: e);
+            }),
+      );
     }
 
     // 创建 TextPainter
@@ -214,9 +215,13 @@ class ChapterProvider {
     // Flutter 中 fontSize 已包含 density（通过 devicePixelRatio），需手动补偿 fontScale
     // 桌面端额外乘 _platformScaleFactor (96/160)，使字号物理尺寸与 Android 一致
     final textSize =
-        ReadBookConfig().textSize.toDouble() * textScaleFactor * _platformScaleFactor;
+        ReadBookConfig().textSize.toDouble() *
+        textScaleFactor *
+        _platformScaleFactor;
     final titleFontSize =
-        (textSize + titleSize * textScaleFactor * _platformScaleFactor).toInt().toDouble();
+        (textSize + titleSize * textScaleFactor * _platformScaleFactor)
+            .toInt()
+            .toDouble();
 
     // 根据 textBold 配置选择标题和正文的 FontWeight（对应原项目 getPaints Line 917-933）
     final textBold = ReadBookConfig.instance.config.textBold;
@@ -264,7 +269,6 @@ class ChapterProvider {
           descent: titleMetrics.first.descent,
           top: -titleMetrics.first.ascent,
           bottom: titleMetrics.first.descent,
-          leading: 0.0,
         );
       } else {
         titlePaintFontMetrics = FontMetrics();
@@ -289,7 +293,6 @@ class ChapterProvider {
           descent: contentMetrics.first.descent,
           top: -contentMetrics.first.ascent,
           bottom: contentMetrics.first.descent,
-          leading: 0.0,
         );
       } else {
         contentPaintFontMetrics = FontMetrics();
@@ -302,7 +305,9 @@ class ChapterProvider {
     final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
     // 对应原项目 spToPx() 补偿 fontScale，桌面端额外补偿平台缩放
     final textSize =
-        ReadBookConfig().textSize.toDouble() * textScaleFactor * _platformScaleFactor;
+        ReadBookConfig().textSize.toDouble() *
+        textScaleFactor *
+        _platformScaleFactor;
     final painter = TextPainter(
       text: TextSpan(
         text: bodyIndent,
@@ -1380,7 +1385,6 @@ class ChapterProvider {
     final textPainter = TextPainter(
       text: TextSpan(text: text, style: textStyle),
       textDirection: TextDirection.ltr,
-      maxLines: null,
     );
     textPainter.layout(maxWidth: lineWidth);
 

@@ -67,7 +67,7 @@ void main() {
   // ==================== Insert Tests ====================
 
   test('insertChapter inserts a single chapter', () async {
-    final chapter = _createChapter(title: 'Chapter 1', index: 0);
+    final chapter = _createChapter(title: 'Chapter 1');
     await dao.insertChapter(chapter: chapter);
 
     final result = await dao.getChapterByIndex(chapter.bookUrl, 0);
@@ -80,7 +80,7 @@ void main() {
   test('insertChapter inserts a list of chapters', () async {
     const bookUrl = 'https://example.com/mybook';
     final chapters = [
-      _createChapter(bookUrl: bookUrl, title: 'Ch1', index: 0),
+      _createChapter(bookUrl: bookUrl, title: 'Ch1'),
       _createChapter(bookUrl: bookUrl, title: 'Ch2', index: 1),
       _createChapter(bookUrl: bookUrl, title: 'Ch3', index: 2),
     ];
@@ -92,7 +92,7 @@ void main() {
 
   test('insertChapter with both single and list inserts all', () async {
     const bookUrl = 'https://example.com/mybook';
-    final single = _createChapter(bookUrl: bookUrl, title: 'Single', index: 0);
+    final single = _createChapter(bookUrl: bookUrl, title: 'Single');
     final list = [
       _createChapter(bookUrl: bookUrl, title: 'List1', index: 1),
       _createChapter(bookUrl: bookUrl, title: 'List2', index: 2),
@@ -112,7 +112,6 @@ void main() {
         url: chapterUrl,
         bookUrl: bookUrl,
         title: 'Original',
-        index: 0,
       );
       await dao.insertChapter(chapter: original);
 
@@ -120,7 +119,6 @@ void main() {
         url: chapterUrl,
         bookUrl: bookUrl,
         title: 'Updated',
-        index: 0,
       );
       await dao.insertChapter(chapter: updated);
 
@@ -135,7 +133,7 @@ void main() {
     const bookUrl = 'https://example.com/mybook';
     final chapters = [
       _createChapter(bookUrl: bookUrl, title: 'Ch2', index: 2),
-      _createChapter(bookUrl: bookUrl, title: 'Ch0', index: 0),
+      _createChapter(bookUrl: bookUrl, title: 'Ch0'),
       _createChapter(bookUrl: bookUrl, title: 'Ch1', index: 1),
     ];
     await dao.insertChapter(chaptersList: chapters);
@@ -172,7 +170,7 @@ void main() {
     () async {
       const bookUrl = 'https://example.com/mybook';
       await dao.insertChapter(
-        chapter: _createChapter(bookUrl: bookUrl, title: 'Ch0', index: 0),
+        chapter: _createChapter(bookUrl: bookUrl, title: 'Ch0'),
       );
 
       final result = await dao.getChapterListWithRange(bookUrl, 5, 10);
@@ -186,7 +184,7 @@ void main() {
     const bookUrl = 'https://example.com/mybook';
     await dao.insertChapter(
       chaptersList: [
-        _createChapter(bookUrl: bookUrl, title: 'First', index: 0),
+        _createChapter(bookUrl: bookUrl, title: 'First'),
         _createChapter(bookUrl: bookUrl, title: 'Second', index: 1),
       ],
     );
@@ -199,7 +197,7 @@ void main() {
   test('getChapterByIndex returns null for non-existent index', () async {
     const bookUrl = 'https://example.com/mybook';
     await dao.insertChapter(
-      chapter: _createChapter(bookUrl: bookUrl, title: 'Only', index: 0),
+      chapter: _createChapter(bookUrl: bookUrl, title: 'Only'),
     );
 
     final result = await dao.getChapterByIndex(bookUrl, 99);
@@ -210,7 +208,7 @@ void main() {
     const bookUrl = 'https://example.com/mybook';
     await dao.insertChapter(
       chaptersList: [
-        _createChapter(bookUrl: bookUrl, title: 'Alpha', index: 0),
+        _createChapter(bookUrl: bookUrl, title: 'Alpha'),
         _createChapter(bookUrl: bookUrl, title: 'Beta', index: 1),
       ],
     );
@@ -224,7 +222,7 @@ void main() {
   test('getChapterByTitle returns null for non-existent title', () async {
     const bookUrl = 'https://example.com/mybook';
     await dao.insertChapter(
-      chapter: _createChapter(bookUrl: bookUrl, title: 'Alpha', index: 0),
+      chapter: _createChapter(bookUrl: bookUrl, title: 'Alpha'),
     );
 
     final result = await dao.getChapterByTitle(bookUrl, 'NonExistent');
@@ -237,7 +235,7 @@ void main() {
     const bookUrl = 'https://example.com/mybook';
     await dao.insertChapter(
       chaptersList: [
-        _createChapter(bookUrl: bookUrl, title: 'Introduction', index: 0),
+        _createChapter(bookUrl: bookUrl, title: 'Introduction'),
         _createChapter(bookUrl: bookUrl, title: 'Chapter One', index: 1),
         _createChapter(bookUrl: bookUrl, title: 'Intro to Dart', index: 2),
       ],
@@ -252,7 +250,7 @@ void main() {
   test('search returns empty list when no matches', () async {
     const bookUrl = 'https://example.com/mybook';
     await dao.insertChapter(
-      chapter: _createChapter(bookUrl: bookUrl, title: 'Chapter One', index: 0),
+      chapter: _createChapter(bookUrl: bookUrl, title: 'Chapter One'),
     );
 
     final result = await dao.search(bookUrl, 'NonExistent');
@@ -265,7 +263,7 @@ void main() {
       const bookUrl = 'https://example.com/mybook';
       await dao.insertChapter(
         chaptersList: [
-          _createChapter(bookUrl: bookUrl, title: 'Intro Chapter', index: 0),
+          _createChapter(bookUrl: bookUrl, title: 'Intro Chapter'),
           _createChapter(bookUrl: bookUrl, title: 'Main Intro', index: 1),
           _createChapter(bookUrl: bookUrl, title: 'Intro Summary', index: 5),
         ],
@@ -284,7 +282,7 @@ void main() {
     const bookUrl = 'https://example.com/mybook';
     await dao.insertChapter(
       chaptersList: [
-        _createChapter(bookUrl: bookUrl, title: 'Ch0', index: 0),
+        _createChapter(bookUrl: bookUrl, title: 'Ch0'),
         _createChapter(bookUrl: bookUrl, title: 'Ch1', index: 1),
         _createChapter(bookUrl: bookUrl, title: 'Ch2', index: 2),
       ],
@@ -304,11 +302,7 @@ void main() {
 
   test('updateChapter updates an existing chapter', () async {
     const bookUrl = 'https://example.com/mybook';
-    final chapter = _createChapter(
-      bookUrl: bookUrl,
-      title: 'Original',
-      index: 0,
-    );
+    final chapter = _createChapter(bookUrl: bookUrl, title: 'Original');
     await dao.insertChapter(chapter: chapter);
 
     final updated = chapter.copyWith(title: 'Updated Title');
@@ -326,9 +320,9 @@ void main() {
     const otherBookUrl = 'https://example.com/otherbook';
     await dao.insertChapter(
       chaptersList: [
-        _createChapter(bookUrl: bookUrl, title: 'Ch0', index: 0),
+        _createChapter(bookUrl: bookUrl, title: 'Ch0'),
         _createChapter(bookUrl: bookUrl, title: 'Ch1', index: 1),
-        _createChapter(bookUrl: otherBookUrl, title: 'OtherCh0', index: 0),
+        _createChapter(bookUrl: otherBookUrl, title: 'OtherCh0'),
       ],
     );
 
@@ -345,7 +339,6 @@ void main() {
     final chapter = _createChapter(
       bookUrl: bookUrl,
       title: 'Ch0',
-      index: 0,
       wordCount: '1000',
     );
     await dao.insertChapter(chapter: chapter);
@@ -364,7 +357,6 @@ void main() {
     final chapter = _createChapter(
       bookUrl: bookUrl,
       title: 'Special Chapter',
-      index: 0,
       isVolume: true,
       isVip: true,
       isPay: true,
@@ -383,7 +375,6 @@ void main() {
     final chapter = _createChapter(
       bookUrl: bookUrl,
       title: 'Full Chapter',
-      index: 0,
       resourceUrl: 'https://cdn.example.com/res',
       tag: 'important',
       wordCount: '3000',

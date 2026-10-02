@@ -119,377 +119,388 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
         await _handleBackButton();
       },
       child: Scaffold(
-      appBar: _isFullScreen
-          ? null
-          : AppBar(
-              title: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _pageTitle.isNotEmpty ? _pageTitle : widget.title,
-                    style: const TextStyle(fontSize: 18),
-                  ),
-                  if (widget.sourceName.isNotEmpty)
+        appBar: _isFullScreen
+            ? null
+            : AppBar(
+                title: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     Text(
-                      widget.sourceName,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.normal,
-                        color: Theme.of(context).hintColor,
-                      ),
+                      _pageTitle.isNotEmpty ? _pageTitle : widget.title,
+                      style: const TextStyle(fontSize: 18),
                     ),
-                ],
-              ),
-              // 关闭按钮固定在左上角，与其他 webview 页面统一。
-              // 页面内的后退/前进/历史移至左下角按钮组。
-              leading: IconButton(
-                icon: const Icon(Icons.close),
-                tooltip: 'close'.getString(context),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-              actions: [
-                // 完成按钮（对应原项目 menu_ok，showAsAction="always"，自动保存验证结果或直接关闭）
-                IconButton(icon: const Icon(Icons.check), onPressed: _onOkPressed),
-                // 更多菜单（对应原项目 web_view.xml）
-                PopupMenuButton<String>(
-                  iconColor: Theme.of(context).appBarTheme.foregroundColor,
-                  tooltip: 'more_options'.getString(context),
-                  onSelected: _onMenuSelected,
-                  itemBuilder: (context) => [
-                    // 在浏览器中打开（对应原项目 menu_open_in_browser）
-                    PopupMenuItem(
-                      value: 'open_in_browser',
-                      child: Row(
-                        children: [
-                          const Icon(Icons.open_in_browser),
-                          const SizedBox(width: 8),
-                          Text('open_in_browser'.getString(context)),
-                        ],
-                      ),
-                    ),
-                    // 复制URL（对应原项目 menu_copy_url）
-                    PopupMenuItem(
-                      value: 'copy_url',
-                      child: Row(
-                        children: [
-                          const Icon(Icons.content_copy),
-                          const SizedBox(width: 8),
-                          Text('copy_url_label'.getString(context)),
-                        ],
-                      ),
-                    ),
-                    // 全屏（对应原项目 menu_full_screen）
-                    PopupMenuItem(
-                      value: 'full_screen',
-                      child: Row(
-                        children: [
-                          Icon(_isFullScreen
-                              ? Icons.fullscreen_exit
-                              : Icons.fullscreen),
-                          const SizedBox(width: 8),
-                          Text(_isFullScreen ? 'exit_full_screen'.getString(context) : 'full_screen'.getString(context)),
-                        ],
-                      ),
-                    ),
-                    // 禁用书源（对应原项目 menu_disable_source，visible=false 默认隐藏）
-                    if (widget.sourceKey.isNotEmpty)
-                      PopupMenuItem(
-                        value: 'disable_source',
-                        child: Row(
-                          children: [
-                            const Icon(Icons.block),
-                            const SizedBox(width: 8),
-                            Text('disable_book_source'.getString(context)),
-                          ],
-                        ),
-                      ),
-                    // 删除书源（对应原项目 menu_delete_source，visible=false 默认隐藏）
-                    if (widget.sourceKey.isNotEmpty)
-                      PopupMenuItem(
-                        value: 'delete_source',
-                        child: Row(
-                          children: [
-                            const Icon(Icons.delete),
-                            const SizedBox(width: 8),
-                            Text('delete_book_source'.getString(context)),
-                          ],
+                    if (widget.sourceName.isNotEmpty)
+                      Text(
+                        widget.sourceName,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.normal,
+                          color: Theme.of(context).hintColor,
                         ),
                       ),
                   ],
                 ),
+                // 关闭按钮固定在左上角，与其他 webview 页面统一。
+                // 页面内的后退/前进/历史移至左下角按钮组。
+                leading: IconButton(
+                  icon: const Icon(Icons.close),
+                  tooltip: 'close'.getString(context),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+                actions: [
+                  // 完成按钮（对应原项目 menu_ok，showAsAction="always"，自动保存验证结果或直接关闭）
+                  IconButton(
+                    icon: const Icon(Icons.check),
+                    onPressed: _onOkPressed,
+                  ),
+                  // 更多菜单（对应原项目 web_view.xml）
+                  PopupMenuButton<String>(
+                    iconColor: Theme.of(context).appBarTheme.foregroundColor,
+                    tooltip: 'more_options'.getString(context),
+                    onSelected: _onMenuSelected,
+                    itemBuilder: (context) => [
+                      // 在浏览器中打开（对应原项目 menu_open_in_browser）
+                      PopupMenuItem(
+                        value: 'open_in_browser',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.open_in_browser),
+                            const SizedBox(width: 8),
+                            Text('open_in_browser'.getString(context)),
+                          ],
+                        ),
+                      ),
+                      // 复制URL（对应原项目 menu_copy_url）
+                      PopupMenuItem(
+                        value: 'copy_url',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.content_copy),
+                            const SizedBox(width: 8),
+                            Text('copy_url_label'.getString(context)),
+                          ],
+                        ),
+                      ),
+                      // 全屏（对应原项目 menu_full_screen）
+                      PopupMenuItem(
+                        value: 'full_screen',
+                        child: Row(
+                          children: [
+                            Icon(
+                              _isFullScreen
+                                  ? Icons.fullscreen_exit
+                                  : Icons.fullscreen,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              _isFullScreen
+                                  ? 'exit_full_screen'.getString(context)
+                                  : 'full_screen'.getString(context),
+                            ),
+                          ],
+                        ),
+                      ),
+                      // 禁用书源（对应原项目 menu_disable_source，visible=false 默认隐藏）
+                      if (widget.sourceKey.isNotEmpty)
+                        PopupMenuItem(
+                          value: 'disable_source',
+                          child: Row(
+                            children: [
+                              const Icon(Icons.block),
+                              const SizedBox(width: 8),
+                              Text('disable_book_source'.getString(context)),
+                            ],
+                          ),
+                        ),
+                      // 删除书源（对应原项目 menu_delete_source，visible=false 默认隐藏）
+                      if (widget.sourceKey.isNotEmpty)
+                        PopupMenuItem(
+                          value: 'delete_source',
+                          child: Row(
+                            children: [
+                              const Icon(Icons.delete),
+                              const SizedBox(width: 8),
+                              Text('delete_book_source'.getString(context)),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+        body: Stack(
+          children: [
+            Column(
+              children: [
+                // 进度条
+                if (_progress < 1.0) LinearProgressIndicator(value: _progress),
+
+                // WebView
+                Expanded(
+                  child: InAppWebView(
+                    // 修复2b: loadDataWithBaseURL（对应原项目 Line 75-79）
+                    // 原项目逻辑: 如果 html 不为空，使用 loadDataWithBaseURL 加载；否则使用 loadUrl
+                    // Flutter 中: 如果 html 不为空，使用 initialData 加载；否则使用 initialUrlRequest
+                    webViewEnvironment: WebViewEnv.instance,
+                    initialData:
+                        (widget.html != null && widget.html!.isNotEmpty)
+                        ? InAppWebViewInitialData(
+                            data: widget.html!,
+                            baseUrl: WebUri(widget.url),
+                            encoding: 'utf-8',
+                          )
+                        : null,
+                    initialUrlRequest: URLRequest(
+                      url: WebUri(widget.url),
+                      headers: widget.headerMap,
+                    ),
+                    initialSettings: InAppWebViewSettings(
+                      useShouldOverrideUrlLoading: true,
+                      mediaPlaybackRequiresUserGesture: false,
+                      // 对应原项目 initWebView Line 176-178: headerMap[AppConst.UA_NAME]?.let { userAgentString = it }
+                      userAgent: widget.headerMap['User-Agent'],
+                      // 修复2d: 补全 WebSettings 配置（对应原项目 Line 162-179）
+                      // 对应原项目 setDarkeningAllowed(AppConfig.isNightTheme) Line 167
+                      // Flutter 中使用 forceDark 实现夜间模式暗化
+                      forceDark: AppConfig.instance.isNightTheme
+                          ? ForceDark.ON
+                          : ForceDark.OFF,
+                      // 对应原项目 mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW Line 168
+                      // Flutter 中使用 MixedContentMode.MIXED_CONTENT_ALWAYS_ALLOW 允许混合内容
+                      mixedContentMode:
+                          MixedContentMode.MIXED_CONTENT_ALWAYS_ALLOW,
+                      // 修复2a: 启用下载监听（对应原项目 setDownloadListener Line 203-209）
+                      useOnDownloadStart: true,
+                    ),
+                    onWebViewCreated: (controller) {
+                      _controller = controller;
+                    },
+                    onLoadStart: (controller, url) {
+                      setState(() {
+                        _currentUrl = url?.toString() ?? '';
+                        _progress = 0;
+                      });
+                    },
+                    onLoadStop: (controller, url) async {
+                      setState(() {
+                        _progress = 1.0;
+                      });
+
+                      // 对应原项目 onPageFinished Line 288-310
+                      // 1. 更新页面标题（对应原项目 Line 294-299）
+                      try {
+                        final title = await controller.getTitle();
+                        if (title != null &&
+                            title.isNotEmpty &&
+                            title != url.toString()) {
+                          setState(() {
+                            _pageTitle = title;
+                          });
+                        }
+                      } catch (e) {
+                        AppLog().put('WebView: 获取页面标题失败: $e');
+                      }
+
+                      // 2. 保存 Cookie（对应原项目 Line 290-293: CookieStore.setCookie）
+                      try {
+                        if (url != null) {
+                          final cookieManager = CookieManager.instance();
+                          final cookies = await cookieManager.getCookies(
+                            url: url,
+                          );
+                          if (cookies.isNotEmpty) {
+                            final cookieStr = cookies
+                                .map((c) => '${c.name}=${c.value}')
+                                .join('; ');
+                            // 对应原项目 CookieStore.setCookie(url, cookieManager.getCookie(url))
+                            cookieStore.setCookie(url.toString(), cookieStr);
+                            AppLog().put(
+                              'WebView: 保存 Cookie: ${cookieStr.length} 字符',
+                            );
+                          }
+                        }
+                      } catch (e) {
+                        AppLog().put('WebView: 保存 Cookie 失败: $e');
+                      }
+
+                      // 3. 注入 JavaScript 检测 Cloudflare 挑战（对应原项目 Line 300-308）
+                      try {
+                        final result = await controller.evaluateJavascript(
+                          source: '!!window._cf_chl_opt',
+                        );
+
+                        if (result == true || result == 'true') {
+                          // 检测到 Cloudflare 挑战
+                          _isCloudflareChallenge = true;
+                          AppLog().put('WebView: 检测到 Cloudflare 挑战');
+                        } else if (_isCloudflareChallenge &&
+                            widget.saveResult == true) {
+                          // Cloudflare 挑战已完成，自动保存验证结果
+                          AppLog().put('WebView: Cloudflare 挑战完成，自动保存验证结果');
+                          await _autoSaveVerificationResult(controller);
+                        }
+                      } catch (e) {
+                        AppLog().put('WebView: 检测 Cloudflare 挑战失败: $e');
+                      }
+                    },
+                    onProgressChanged: (controller, progress) {
+                      setState(() {
+                        _progress = progress / 100;
+                      });
+                      // 加载完成后刷新「后退/前进」可用性
+                      if (progress >= 100) unawaited(_updateNavState());
+                    },
+                    shouldOverrideUrlLoading: (controller, navigationAction) async {
+                      final url = navigationAction.request.url;
+                      if (url != null) {
+                        final scheme = url.scheme.toLowerCase();
+                        // 对应原项目 shouldOverrideUrlLoading Line 312-331
+                        if (scheme == 'http' || scheme == 'https') {
+                          // http/https 协议，允许加载（对应原项目 Line 314-316）
+                          setState(() {
+                            _currentUrl = url.toString();
+                          });
+                          return NavigationActionPolicy.ALLOW;
+                        }
+                        if (scheme == 'legado' || scheme == 'yuedu') {
+                          // 拦截 legado:// 和 yuedu:// scheme，跳转到 OnLineImportActivity
+                          // （对应原项目 Line 318-323）
+                          if (mounted) {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    OnLineImportActivity(url: url.toString()),
+                              ),
+                            );
+                          }
+                          return NavigationActionPolicy.CANCEL;
+                        }
+                        // 修复2c: 非 http/https 协议，弹出确认对话框（对应原项目 Line 325-330）
+                        // 原项目逻辑: binding.root.longSnackbar(R.string.jump_to_another_app, R.string.confirm) { openUrl(url) }
+                        if (mounted) {
+                          _showJumpConfirmSnackBar(url.toString());
+                        }
+                        return NavigationActionPolicy.CANCEL;
+                      }
+                      return NavigationActionPolicy.ALLOW;
+                    },
+                    // 修复2a: 下载监听（对应原项目 setDownloadListener Line 203-209）
+                    // 原项目逻辑:
+                    //   var fileName = URLUtil.guessFileName(downloadUrl, contentDisposition, null)
+                    //   fileName = URLDecoder.decode(fileName, "UTF-8")
+                    //   binding.llView.longSnackbar(fileName, getString(R.string.action_download)) {
+                    //     Download.start(this, downloadUrl, fileName)
+                    //   }
+                    onDownloadStartRequest: (controller, request) async {
+                      final downloadUrl = request.url.toString();
+                      // 对应原项目 URLUtil.guessFileName(downloadUrl, contentDisposition, null)
+                      var fileName =
+                          request.suggestedFilename ??
+                          Uri.tryParse(downloadUrl)?.pathSegments.lastOrNull ??
+                          downloadUrl;
+                      // 对应原项目 WebViewActivity.kt:205 URLDecoder.decode(fileName, "UTF-8")
+                      // 是 java.net.URLDecoder，会把 '+' 解成空格；Uri.decodeComponent 不认 '+'
+                      try {
+                        fileName = UrlEncoder.javaUrlDecode(fileName);
+                      } catch (_) {
+                        // 解码失败使用原始文件名
+                      }
+                      if (!mounted) return;
+                      // 对应原项目 binding.llView.longSnackbar(fileName, getString(R.string.action_download)) { Download.start(...) }
+                      AppToast.showActionContext(
+                        context,
+                        message: fileName,
+                        actionLabel: 'action_download'.getString(context),
+                        duration: const Duration(seconds: 10),
+                        bottomMargin: 56,
+                        onAction: () {
+                          // 对应原项目 Download.start(this, downloadUrl, fileName)
+                          unawaited(
+                            Download().start(
+                              url: downloadUrl,
+                              fileName: fileName,
+                              onProgress: (progress) {
+                                AppLog().put('WebView: 下载进度 $progress%');
+                              },
+                              onComplete: (path) {
+                                AppLog().put('WebView: 下载完成 $path');
+                              },
+                              onError: (error) {
+                                AppLog().put('WebView: 下载失败 $error');
+                              },
+                            ),
+                          );
+                        },
+                      );
+                    },
+                    // 对应原项目 onReceivedSslError handler?.proceed() Line 334-341
+                    onReceivedServerTrustAuthRequest:
+                        (controller, challenge) async {
+                          return ServerTrustAuthResponse(
+                            action: ServerTrustAuthResponseAction.PROCEED,
+                          );
+                        },
+                    // 对应原项目 setOnLongClickListener 检测 IMAGE_TYPE 保存图片功能
+                    // 对应原项目 WebViewActivity.initWebView Line 181-202
+                    onLongPressHitTestResult: (controller, hitTestResult) {
+                      final imgSrc = hitTestResult.extra;
+                      if (imgSrc == null || imgSrc.isEmpty) return;
+
+                      // 对应原项目 HitTestResult.IMAGE_TYPE || SRC_IMAGE_ANCHOR_TYPE
+                      if (hitTestResult.type ==
+                              InAppWebViewHitTestResultType.IMAGE_TYPE ||
+                          hitTestResult.type ==
+                              InAppWebViewHitTestResultType
+                                  .SRC_IMAGE_ANCHOR_TYPE) {
+                        // 对应原项目 selector 弹出选择对话框
+                        unawaited(
+                          showModalBottomSheet(
+                            context: context,
+                            builder: (sheetContext) => SafeArea(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  // 对应原项目 SelectItem(getString(R.string.action_save), "save")
+                                  ListTile(
+                                    leading: const Icon(Icons.save),
+                                    title: Text(
+                                      'save_image'.getString(context),
+                                    ),
+                                    onTap: () {
+                                      Navigator.pop(sheetContext);
+                                      unawaited(_saveImage(imgSrc));
+                                    },
+                                  ),
+                                  // 对应原项目 SelectItem(getString(R.string.select_folder), "selectFolder")
+                                  ListTile(
+                                    leading: const Icon(Icons.folder),
+                                    title: Text(
+                                      'select_folder'.getString(context),
+                                    ),
+                                    onTap: () {
+                                      Navigator.pop(sheetContext);
+                                      unawaited(_selectFolderAndSave(imgSrc));
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ),
               ],
             ),
-      body: Stack(
-        children: [
-          Column(
-            children: [
-              // 进度条
-              if (_progress < 1.0) LinearProgressIndicator(value: _progress),
-
-          // WebView
-          Expanded(
-            child: InAppWebView(
-              // 修复2b: loadDataWithBaseURL（对应原项目 Line 75-79）
-              // 原项目逻辑: 如果 html 不为空，使用 loadDataWithBaseURL 加载；否则使用 loadUrl
-              // Flutter 中: 如果 html 不为空，使用 initialData 加载；否则使用 initialUrlRequest
-              webViewEnvironment: WebViewEnv.instance,
-              initialData: (widget.html != null && widget.html!.isNotEmpty)
-                  ? InAppWebViewInitialData(
-                      data: widget.html!,
-                      baseUrl: WebUri(widget.url),
-                      mimeType: 'text/html',
-                      encoding: 'utf-8',
-                    )
-                  : null,
-              initialUrlRequest: URLRequest(
-                url: WebUri(widget.url),
-                headers: widget.headerMap,
-              ),
-              initialSettings: InAppWebViewSettings(
-                javaScriptEnabled: true,
-                useShouldOverrideUrlLoading: true,
-                mediaPlaybackRequiresUserGesture: false,
-                // 对应原项目 initWebView Line 176-178: headerMap[AppConst.UA_NAME]?.let { userAgentString = it }
-                userAgent: widget.headerMap['User-Agent'],
-                // 对应原项目：builtInZoomControls = true, displayZoomControls = false
-                supportZoom: true,
-                builtInZoomControls: true,
-                displayZoomControls: false,
-                // 修复2d: 补全 WebSettings 配置（对应原项目 Line 162-179）
-                // 对应原项目 setDarkeningAllowed(AppConfig.isNightTheme) Line 167
-                // Flutter 中使用 forceDark 实现夜间模式暗化
-                forceDark: AppConfig.instance.isNightTheme
-                    ? ForceDark.ON
-                    : ForceDark.OFF,
-                // 对应原项目 mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW Line 168
-                // Flutter 中使用 MixedContentMode.MIXED_CONTENT_ALWAYS_ALLOW 允许混合内容
-                mixedContentMode: MixedContentMode.MIXED_CONTENT_ALWAYS_ALLOW,
-                // 对应原项目 domStorageEnabled = true Line 169
-                domStorageEnabled: true,
-                // 对应原项目 allowContentAccess = true Line 170
-                allowContentAccess: true,
-                // 对应原项目 useWideViewPort = true Line 171
-                useWideViewPort: true,
-                // 对应原项目 loadWithOverviewMode = true Line 172
-                loadWithOverviewMode: true,
-                // 修复2a: 启用下载监听（对应原项目 setDownloadListener Line 203-209）
-                useOnDownloadStart: true,
-              ),
-              onWebViewCreated: (controller) {
-                _controller = controller;
-              },
-              onLoadStart: (controller, url) {
-                setState(() {
-                  _currentUrl = url?.toString() ?? '';
-                  _progress = 0;
-                });
-              },
-              onLoadStop: (controller, url) async {
-                setState(() {
-                  _progress = 1.0;
-                });
-
-                // 对应原项目 onPageFinished Line 288-310
-                // 1. 更新页面标题（对应原项目 Line 294-299）
-                try {
-                  final title = await controller.getTitle();
-                  if (title != null &&
-                      title.isNotEmpty &&
-                      title != url.toString()) {
-                    setState(() {
-                      _pageTitle = title;
-                    });
-                  }
-                } catch (e) {
-                  AppLog().put('WebView: 获取页面标题失败: $e');
-                }
-
-                // 2. 保存 Cookie（对应原项目 Line 290-293: CookieStore.setCookie）
-                try {
-                  if (url != null) {
-                    final cookieManager = CookieManager.instance();
-                    final cookies = await cookieManager.getCookies(url: url);
-                    if (cookies.isNotEmpty) {
-                      final cookieStr = cookies
-                          .map((c) => '${c.name}=${c.value}')
-                          .join('; ');
-                      // 对应原项目 CookieStore.setCookie(url, cookieManager.getCookie(url))
-                      cookieStore.setCookie(url.toString(), cookieStr);
-                      AppLog().put('WebView: 保存 Cookie: ${cookieStr.length} 字符');
-                    }
-                  }
-                } catch (e) {
-                  AppLog().put('WebView: 保存 Cookie 失败: $e');
-                }
-
-                // 3. 注入 JavaScript 检测 Cloudflare 挑战（对应原项目 Line 300-308）
-                try {
-                  final result = await controller.evaluateJavascript(
-                    source: '!!window._cf_chl_opt',
-                  );
-
-                  if (result == true || result == 'true') {
-                    // 检测到 Cloudflare 挑战
-                    _isCloudflareChallenge = true;
-                    AppLog().put('WebView: 检测到 Cloudflare 挑战');
-                  } else if (_isCloudflareChallenge &&
-                      widget.saveResult == true) {
-                    // Cloudflare 挑战已完成，自动保存验证结果
-                    AppLog().put('WebView: Cloudflare 挑战完成，自动保存验证结果');
-                    await _autoSaveVerificationResult(controller);
-                  }
-                } catch (e) {
-                  AppLog().put('WebView: 检测 Cloudflare 挑战失败: $e');
-                }
-              },
-              onProgressChanged: (controller, progress) {
-                setState(() {
-                  _progress = progress / 100;
-                });
-                // 加载完成后刷新「后退/前进」可用性
-                if (progress >= 100) unawaited(_updateNavState());
-              },
-              shouldOverrideUrlLoading: (controller, navigationAction) async {
-                final url = navigationAction.request.url;
-                if (url != null) {
-                  final scheme = url.scheme.toLowerCase();
-                  // 对应原项目 shouldOverrideUrlLoading Line 312-331
-                  if (scheme == 'http' || scheme == 'https') {
-                    // http/https 协议，允许加载（对应原项目 Line 314-316）
-                    setState(() {
-                      _currentUrl = url.toString();
-                    });
-                    return NavigationActionPolicy.ALLOW;
-                  }
-                  if (scheme == 'legado' || scheme == 'yuedu') {
-                    // 拦截 legado:// 和 yuedu:// scheme，跳转到 OnLineImportActivity
-                    // （对应原项目 Line 318-323）
-                    if (mounted) {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (context) =>
-                              OnLineImportActivity(url: url.toString()),
-                        ),
-                      );
-                    }
-                    return NavigationActionPolicy.CANCEL;
-                  }
-                  // 修复2c: 非 http/https 协议，弹出确认对话框（对应原项目 Line 325-330）
-                  // 原项目逻辑: binding.root.longSnackbar(R.string.jump_to_another_app, R.string.confirm) { openUrl(url) }
-                  if (mounted) {
-                    _showJumpConfirmSnackBar(url.toString());
-                  }
-                  return NavigationActionPolicy.CANCEL;
-                }
-                return NavigationActionPolicy.ALLOW;
-              },
-              // 修复2a: 下载监听（对应原项目 setDownloadListener Line 203-209）
-              // 原项目逻辑:
-              //   var fileName = URLUtil.guessFileName(downloadUrl, contentDisposition, null)
-              //   fileName = URLDecoder.decode(fileName, "UTF-8")
-              //   binding.llView.longSnackbar(fileName, getString(R.string.action_download)) {
-              //     Download.start(this, downloadUrl, fileName)
-              //   }
-              onDownloadStartRequest: (controller, request) async {
-                final downloadUrl = request.url.toString();
-                // 对应原项目 URLUtil.guessFileName(downloadUrl, contentDisposition, null)
-                var fileName = request.suggestedFilename ??
-                    Uri.tryParse(downloadUrl)?.pathSegments.lastOrNull ??
-                    downloadUrl;
-                // 对应原项目 WebViewActivity.kt:205 URLDecoder.decode(fileName, "UTF-8")
-                // 是 java.net.URLDecoder，会把 '+' 解成空格；Uri.decodeComponent 不认 '+'
-                try {
-                  fileName = UrlEncoder.javaUrlDecode(fileName);
-                } catch (_) {
-                  // 解码失败使用原始文件名
-                }
-                if (!mounted) return;
-                // 对应原项目 binding.llView.longSnackbar(fileName, getString(R.string.action_download)) { Download.start(...) }
-                AppToast.showActionContext(
-                  context,
-                  message: fileName,
-                  actionLabel: 'action_download'.getString(context),
-                  duration: const Duration(seconds: 10),
-                  bottomMargin: 56,
-                  onAction: () {
-                    // 对应原项目 Download.start(this, downloadUrl, fileName)
-                    unawaited(Download().start(
-                      url: downloadUrl,
-                      fileName: fileName,
-                      onProgress: (progress) {
-                        AppLog().put('WebView: 下载进度 $progress%');
-                      },
-                      onComplete: (path) {
-                        AppLog().put('WebView: 下载完成 $path');
-                      },
-                      onError: (error) {
-                        AppLog().put('WebView: 下载失败 $error');
-                      },
-                    ));
-                  },
-                );
-              },
-              // 对应原项目 onReceivedSslError handler?.proceed() Line 334-341
-              onReceivedServerTrustAuthRequest: (controller, challenge) async {
-                return ServerTrustAuthResponse(
-                  action: ServerTrustAuthResponseAction.PROCEED,
-                );
-              },
-              // 对应原项目 setOnLongClickListener 检测 IMAGE_TYPE 保存图片功能
-              // 对应原项目 WebViewActivity.initWebView Line 181-202
-              onLongPressHitTestResult: (controller, hitTestResult) {
-                final imgSrc = hitTestResult.extra;
-                if (imgSrc == null || imgSrc.isEmpty) return;
-
-                // 对应原项目 HitTestResult.IMAGE_TYPE || SRC_IMAGE_ANCHOR_TYPE
-                if (hitTestResult.type ==
-                        InAppWebViewHitTestResultType.IMAGE_TYPE ||
-                    hitTestResult.type ==
-                        InAppWebViewHitTestResultType
-                            .SRC_IMAGE_ANCHOR_TYPE) {
-                  // 对应原项目 selector 弹出选择对话框
-                  unawaited(showModalBottomSheet(
-                    context: context,
-                    builder: (sheetContext) => SafeArea(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // 对应原项目 SelectItem(getString(R.string.action_save), "save")
-                          ListTile(
-                            leading: const Icon(Icons.save),
-                            title: Text('save_image'.getString(context)),
-                            onTap: () {
-                              Navigator.pop(sheetContext);
-                              unawaited(_saveImage(imgSrc));
-                            },
-                          ),
-                          // 对应原项目 SelectItem(getString(R.string.select_folder), "selectFolder")
-                          ListTile(
-                            leading: const Icon(Icons.folder),
-                            title: Text('select_folder'.getString(context)),
-                            onTap: () {
-                              Navigator.pop(sheetContext);
-                              unawaited(_selectFolderAndSave(imgSrc));
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ));
-                }
-              },
-            ),
-          ),
-        ],
+            // 导航按钮组已改为底部工具栏（见下方 bottomNavigationBar），
+            // 不再悬浮在内容之上。
+          ],
+        ),
+        // 导航作为底部工具栏：占独立空间，内容区自动上移，不遮挡内容。
+        bottomNavigationBar: _buildNavToolbar(context),
       ),
-          // 导航按钮组已改为底部工具栏（见下方 bottomNavigationBar），
-          // 不再悬浮在内容之上。
-        ],
-      ),
-      // 导航作为底部工具栏：占独立空间，内容区自动上移，不遮挡内容。
-      bottomNavigationBar: _buildNavToolbar(context),
-    ),
     );
   }
 
@@ -674,7 +685,11 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       return;
     }
     if (mounted) {
-      AppToast.show(context, 'no_prev_page'.getString(context), bottomMargin: 56);
+      AppToast.show(
+        context,
+        'no_prev_page'.getString(context),
+        bottomMargin: 56,
+      );
     }
   }
 
@@ -812,7 +827,11 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
           context: context,
           builder: (context) => AlertDialog(
             title: Text('draw'.getString(context)),
-            content: Text(AppI18n.tFormat('confirm_delete_source_format', [widget.sourceName])),
+            content: Text(
+              AppI18n.tFormat('confirm_delete_source_format', [
+                widget.sourceName,
+              ]),
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(false),
@@ -873,7 +892,9 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
     // 对应原项目 toggleSystemBar(!isFullScreen)
     if (_isFullScreen) {
       // 全屏模式：隐藏系统状态栏和导航栏
-      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+      );
     } else {
       // 非全屏模式：恢复系统 UI
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
@@ -919,7 +940,9 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
             );
 
             htmlContent = response.body ?? '';
-            AppLog().put('WebView: 通过 AnalyzeUrl 重新获取成功 (${htmlContent.length} 字符)');
+            AppLog().put(
+              'WebView: 通过 AnalyzeUrl 重新获取成功 (${htmlContent.length} 字符)',
+            );
           } else {
             // 书源不存在，降级为 JavaScript 获取
             AppLog().put('WebView: 书源不存在，降级为 JavaScript 获取');
@@ -967,7 +990,6 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       }
     }
   }
-
 }
 
 /// 导航到 WebView 验证页面

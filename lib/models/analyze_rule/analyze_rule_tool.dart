@@ -152,7 +152,7 @@ class AnalyzeRule {
     // 对齐原项目：isJSON 自动检测
     // 如果 content 是 HTML/XML Node，isJSON = false
     // 否则通过 content.toString().isJson() 自动检测
-    _isJSON = content is html.Element ? false : content.toString().isJson();
+    _isJSON = content is! html.Element && content.toString().isJson();
 
     setBaseUrl(baseUrl);
 
@@ -961,7 +961,7 @@ class AnalyzeRule {
     if (o != _content) {
       return AnalyzeByXPath(o);
     } else {
-      _analyzeByXPath ??= AnalyzeByXPath(_content!);
+      _analyzeByXPath ??= AnalyzeByXPath(_content);
       return _analyzeByXPath!;
     }
   }
@@ -971,7 +971,7 @@ class AnalyzeRule {
     if (o != _content) {
       return AnalyzeByJSoup(o);
     } else {
-      _analyzeByJSoup ??= AnalyzeByJSoup(_content!);
+      _analyzeByJSoup ??= AnalyzeByJSoup(_content);
       return _analyzeByJSoup!;
     }
   }

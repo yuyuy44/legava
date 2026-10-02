@@ -118,7 +118,10 @@ class TextFile implements BaseLocalBookParse {
     final modified = await _book.isLocalModified();
 
     // 如果 charset、tocUrl 为空或文件被修改，重新检测
-    if (_book.charset == null || _book.charset!.isEmpty || _book.tocUrl.isEmpty || modified) {
+    if (_book.charset == null ||
+        _book.charset!.isEmpty ||
+        _book.tocUrl.isEmpty ||
+        modified) {
       final raf = await file.open();
       try {
         final buffer = Uint8List(_bufferSize);
@@ -164,9 +167,7 @@ class TextFile implements BaseLocalBookParse {
     for (int i = 0; i < toc.length; i++) {
       toc[i].index = i;
       toc[i].bookUrl = _book.bookUrl;
-      toc[i].url = MD5Utils.md5Encode16(
-        '${_book.originName}$i${toc[i].title}',
-      );
+      toc[i].url = MD5Utils.md5Encode16('${_book.originName}$i${toc[i].title}');
     }
 
     return toc;
@@ -259,7 +260,8 @@ class TextFile implements BaseLocalBookParse {
 
       // 读取前3字节检测BOM（对应原项目 bis.read(buffer, 0, 3)）
       final bomRead = await raf.readInto(buffer, 0, 3);
-      if (bomRead >= 3 && Utf8BomUtils.hasUTF8BOM(Uint8List.sublistView(buffer, 0, 3))) {
+      if (bomRead >= 3 &&
+          Utf8BomUtils.hasUTF8BOM(Uint8List.sublistView(buffer, 0, 3))) {
         bufferStart = 0;
         curOffset = 3;
       }
@@ -359,8 +361,9 @@ class TextFile implements BaseLocalBookParse {
                 qyChapter.title = AppI18n.t('preface');
                 qyChapter.start = curOffset;
                 qyChapter.end = curOffset + chapterLength;
-                qyChapter.wordCount =
-                    StringUtils.wordCountFormat(chapterContent.length);
+                qyChapter.wordCount = StringUtils.wordCountFormat(
+                  chapterContent.length,
+                );
                 toc.add(qyChapter);
                 _book.intro = chapterContent.length <= 500
                     ? chapterContent
@@ -368,7 +371,9 @@ class TextFile implements BaseLocalBookParse {
               }
               // 创建当前章节
               final curChapter = BookChapter();
-              curChapter.title = match.group(0)?.trim() ?? AppI18n.tFormat('chapter_n', [toc.length + 1]);
+              curChapter.title =
+                  match.group(0)?.trim() ??
+                  AppI18n.tFormat('chapter_n', [toc.length + 1]);
               curChapter.start = curOffset + chapterLength;
               curChapter.end = curChapter.start;
               toc.add(curChapter);
@@ -383,14 +388,15 @@ class TextFile implements BaseLocalBookParse {
               // 将当前段落添加到上一章
               lastChapter.end = (lastChapter.end ?? 0) + chapterLength;
               lastChapterWordCount += chapterContent.length;
-              lastChapter.wordCount =
-                  StringUtils.wordCountFormat(lastChapterWordCount);
+              lastChapter.wordCount = StringUtils.wordCountFormat(
+                lastChapterWordCount,
+              );
               // 创建当前章节
               final curChapter = BookChapter();
               curChapter.title =
                   match.group(0)?.trim() ??
                   AppI18n.tFormat('chapter_n', [toc.length + 1]);
-              curChapter.start = lastChapter.end!;
+              curChapter.start = lastChapter.end;
               curChapter.end = curChapter.start;
               toc.add(curChapter);
             }
@@ -405,24 +411,29 @@ class TextFile implements BaseLocalBookParse {
                 chapterContent,
                 lastChapter.title,
               ).trim().isEmpty;
-              lastChapter.end =
-                  (lastChapter.start ?? 0) + chapterLength;
-              lastChapter.wordCount =
-                  StringUtils.wordCountFormat(chapterContent.length);
+              lastChapter.end = (lastChapter.start ?? 0) + chapterLength;
+              lastChapter.wordCount = StringUtils.wordCountFormat(
+                chapterContent.length,
+              );
               // 创建当前章节
               final curChapter = BookChapter();
-              curChapter.title = match.group(0)?.trim() ?? AppI18n.tFormat('chapter_n', [toc.length + 1]);
+              curChapter.title =
+                  match.group(0)?.trim() ??
+                  AppI18n.tFormat('chapter_n', [toc.length + 1]);
               curChapter.start = lastChapter.end;
               curChapter.end = curChapter.start;
               toc.add(curChapter);
             } else {
               // 如果章节不存在则创建章节（对应原项目 Line 283-291）
               final curChapter = BookChapter();
-              curChapter.title = match.group(0)?.trim() ?? AppI18n.tFormat('chapter_n', [toc.length + 1]);
+              curChapter.title =
+                  match.group(0)?.trim() ??
+                  AppI18n.tFormat('chapter_n', [toc.length + 1]);
               curChapter.start = curOffset;
               curChapter.end = curOffset;
-              curChapter.wordCount =
-                  StringUtils.wordCountFormat(chapterContent.length);
+              curChapter.wordCount = StringUtils.wordCountFormat(
+                chapterContent.length,
+              );
               toc.add(curChapter);
             }
             bookWordCount += chapterContent.length;
@@ -453,7 +464,8 @@ class TextFile implements BaseLocalBookParse {
       final lastChapter = toc.lastOrNull;
       if (lastChapter != null &&
           _book.getSplitLongChapter() &&
-          (lastChapter.end ?? 0) - (lastChapter.start ?? 0) > _maxLengthWithToc) {
+          (lastChapter.end ?? 0) - (lastChapter.start ?? 0) >
+              _maxLengthWithToc) {
         final end = lastChapter.end!;
         lastChapter.end = lastChapter.start;
         lastChapter.tag = null;
@@ -529,7 +541,8 @@ class TextFile implements BaseLocalBookParse {
 
       // 获取文件中的数据到buffer，直到没有数据为止
       while (fileEnd - curOffset - bufferStart > 0) {
-        final readLen = (_bufferSize - bufferStart) < (fileEnd - curOffset - bufferStart)
+        final readLen =
+            (_bufferSize - bufferStart) < (fileEnd - curOffset - bufferStart)
             ? (_bufferSize - bufferStart)
             : (fileEnd - curOffset - bufferStart);
         final readResult = await raf.readInto(buffer, bufferStart, readLen);
@@ -566,7 +579,9 @@ class TextFile implements BaseLocalBookParse {
             lastChapterWordCount = content.length;
             final chapter = BookChapter();
             chapter.title = buildChapterTitle(blockPos, chapterPos);
-            chapter.start = toc.isNotEmpty ? (toc.last.end ?? curOffset) : curOffset;
+            chapter.start = toc.isNotEmpty
+                ? (toc.last.end ?? curOffset)
+                : curOffset;
             chapter.end = chapter.start! + (end - chapterOffset);
             chapter.wordCount = StringUtils.wordCountFormat(content.length);
             toc.add(chapter);
@@ -597,7 +612,9 @@ class TextFile implements BaseLocalBookParse {
       if (bufferStart > 100 || toc.isEmpty) {
         final chapter = BookChapter();
         chapter.title = buildChapterTitle(blockPos, chapterPos);
-        chapter.start = toc.isNotEmpty ? (toc.last.end ?? curOffset) : curOffset;
+        chapter.start = toc.isNotEmpty
+            ? (toc.last.end ?? curOffset)
+            : curOffset;
         chapter.end = chapter.start! + bufferStart;
         chapter.wordCount = StringUtils.wordCountFormat(content.length);
         toc.add(chapter);

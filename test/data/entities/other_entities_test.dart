@@ -323,7 +323,11 @@ void main() {
     });
 
     test('getWebDavConfig with non-zero type', () {
-      final server = Server(id: 1, type: 1, config: '{"url":"https://dav.com"}');
+      final server = Server(
+        id: 1,
+        type: 1,
+        config: '{"url":"https://dav.com"}',
+      );
       expect(server.getWebDavConfig(), isNull);
     });
 
@@ -379,7 +383,7 @@ void main() {
     });
 
     test('isExpired with zero deadline returns false', () {
-      final cache = Cache(key: 'test', deadline: 0);
+      final cache = Cache(key: 'test');
       expect(cache.isExpired(), false);
     });
 
@@ -477,7 +481,10 @@ void main() {
 
     test('equality based on bookSourceUrl', () {
       final p1 = BookSourcePart(bookSourceUrl: 'https://example.com');
-      final p2 = BookSourcePart(bookSourceUrl: 'https://example.com', bookSourceName: 'different');
+      final p2 = BookSourcePart(
+        bookSourceUrl: 'https://example.com',
+        bookSourceName: 'different',
+      );
       final p3 = BookSourcePart(bookSourceUrl: 'https://other.com');
       expect(p1 == p2, true);
       expect(p1 == p3, false);
@@ -510,22 +517,52 @@ void main() {
     });
 
     test('equality compares all fields', () {
-      const p1 = BookProgress(name: '书名', author: '作者', durChapterIndex: 5, durChapterPos: 100, durChapterTime: 200);
-      const p2 = BookProgress(name: '书名', author: '作者', durChapterIndex: 5, durChapterPos: 100, durChapterTime: 200);
-      const p3 = BookProgress(name: '书名', author: '作者', durChapterIndex: 6, durChapterPos: 100, durChapterTime: 200);
+      const p1 = BookProgress(
+        name: '书名',
+        author: '作者',
+        durChapterIndex: 5,
+        durChapterPos: 100,
+        durChapterTime: 200,
+      );
+      const p2 = BookProgress(
+        name: '书名',
+        author: '作者',
+        durChapterIndex: 5,
+        durChapterPos: 100,
+        durChapterTime: 200,
+      );
+      const p3 = BookProgress(
+        name: '书名',
+        author: '作者',
+        durChapterIndex: 6,
+        durChapterPos: 100,
+        durChapterTime: 200,
+      );
       expect(p1 == p2, true);
       expect(p1 == p3, false);
     });
 
     test('copyWith', () {
-      const progress = BookProgress(name: '书名', author: '作者', durChapterIndex: 5, durChapterPos: 100, durChapterTime: 200);
+      const progress = BookProgress(
+        name: '书名',
+        author: '作者',
+        durChapterIndex: 5,
+        durChapterPos: 100,
+        durChapterTime: 200,
+      );
       final copied = progress.copyWith(durChapterIndex: 10);
       expect(copied.name, '书名');
       expect(copied.durChapterIndex, 10);
     });
 
     test('toString contains fields', () {
-      const progress = BookProgress(name: '书名', author: '作者', durChapterIndex: 5, durChapterPos: 100, durChapterTime: 200);
+      const progress = BookProgress(
+        name: '书名',
+        author: '作者',
+        durChapterIndex: 5,
+        durChapterPos: 100,
+        durChapterTime: 200,
+      );
       final str = progress.toString();
       expect(str, contains('书名'));
       expect(str, contains('5'));

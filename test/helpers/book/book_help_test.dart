@@ -30,7 +30,6 @@ void main() {
         bookUrl: book.bookUrl,
         url: 'https://example.com/chapter1',
         title: '第一章',
-        index: 0,
       );
 
       const content = '这是测试内容';
@@ -63,7 +62,6 @@ void main() {
         bookUrl: book.bookUrl,
         url: 'https://example.com/chapter1',
         title: '第一章',
-        index: 0,
       );
       await BookHelp.saveText(book, chapter, '测试内容');
 
@@ -101,7 +99,6 @@ void main() {
         bookUrl: oldBook.bookUrl,
         url: 'https://example.com/chapter1',
         title: '第一章',
-        index: 0,
       );
       await BookHelp.saveText(oldBook, chapter, '测试内容');
 
@@ -132,7 +129,6 @@ void main() {
         bookUrl: book.bookUrl,
         url: 'https://example.com/chapter1',
         title: '第一章',
-        index: 0,
       );
 
       // 初始状态应该没有内容
@@ -183,7 +179,6 @@ void main() {
     test('hasContent - TXT本地书直接返回true', () async {
       final book = Book(
         bookUrl: '/path/to/book.txt',
-        origin: BookType.localTag,
         originName: 'book.txt',
         name: '测试TXT',
         author: '作者',
@@ -194,7 +189,6 @@ void main() {
         bookUrl: book.bookUrl,
         url: 'chapter1',
         title: '第一章',
-        index: 0,
       );
 
       // TXT本地书应该直接返回true
@@ -209,7 +203,6 @@ void main() {
         bookUrl: 'https://example.com/book',
         url: 'https://example.com/chapter1',
         title: '第一章',
-        index: 0,
       );
 
       // 注意: 第三个 img 标签的 src 属性没有引号（src=https://...）
@@ -236,7 +229,6 @@ void main() {
         bookUrl: 'https://example.com/book',
         url: 'https://example.com/chapter1',
         title: '第一章',
-        index: 0,
       );
 
       final imageUrls = BookHelp.extractImageUrls(chapter, '');
@@ -249,7 +241,6 @@ void main() {
         bookUrl: 'https://example.com/book',
         url: 'https://example.com/chapter1',
         title: '第一章',
-        index: 0,
       );
 
       const content = '<p>只有文字，没有图片</p>';
@@ -324,7 +315,6 @@ void main() {
         name: '测试书籍',
         author: '作者',
         type: BookType.text,
-        durChapterIndex: 0,
         durChapterTitle: '第一章',
         totalChapterNum: 10,
       );
@@ -364,7 +354,6 @@ void main() {
 
       final book = Book(
         bookUrl: epubFile.path,
-        origin: BookType.localTag,
         originName: 'test.epub',
         name: '测试EPUB',
         author: '作者',
@@ -405,7 +394,6 @@ void main() {
 
       final book = Book(
         bookUrl: bookFile.path,
-        origin: BookType.localTag,
         originName: 'test.txt',
         name: '测试书籍',
         author: '作者',
@@ -439,7 +427,6 @@ void main() {
     test('getBookFilePath - 文件不存在', () async {
       final book = Book(
         bookUrl: '/nonexistent/path/book.txt',
-        origin: BookType.localTag,
         originName: 'book.txt',
         name: '测试书籍',
         author: '作者',

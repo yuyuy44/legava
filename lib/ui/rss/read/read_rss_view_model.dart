@@ -59,7 +59,6 @@ class ReadRssState {
 /// 页面存在期间不会被回收。
 @Riverpod()
 class ReadRssViewModel extends _$ReadRssViewModel {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
@@ -89,7 +88,6 @@ class ReadRssViewModel extends _$ReadRssViewModel {
   late final String? _link;
 
   @override
-
   ReadRssState build(String origin, String? link) {
     _origin = origin;
     _link = link;
@@ -215,7 +213,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
         // 如果已收藏，同步更新收藏的描述
         if (rssStar != null) {
           rssStar!.description = result;
-          await _appDb.rssStarDao.updateRssStar(star: rssStar!);
+          await _appDb.rssStarDao.updateRssStar(star: rssStar);
         }
 
         state = state.copyWith(content: result);
@@ -228,7 +226,9 @@ class ReadRssViewModel extends _$ReadRssViewModel {
         state = state.copyWith(url: article.link);
       }
     } catch (e) {
-      state = state.copyWith(content: AppI18n.tFormat('load_content_failed_arg', [e]));
+      state = state.copyWith(
+        content: AppI18n.tFormat('load_content_failed_arg', [e]),
+      );
       Debug.log(msg: '加载内容失败: $e', print: false);
     }
   }
@@ -518,5 +518,3 @@ class ReadRssViewModel extends _$ReadRssViewModel {
   /// 获取 TTS 状态
   bool get isTtsSpeaking => _ttsService.isSpeaking;
 }
-
-

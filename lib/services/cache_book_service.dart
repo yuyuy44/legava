@@ -496,8 +496,6 @@ class CacheBookService {
 
         await Future.wait(
           batch.map((imageUrl) => _saveSingleImage(book, imageUrl)),
-          // 即使某个图片失败，也继续下载其他图片
-          eagerError: false,
         );
       }
     } catch (e) {
@@ -579,12 +577,7 @@ class CacheBookService {
 
       // 6. 图片解密（对应原项目 ImageUtils.decode）
       // 某些网站的图片被加密，需要根据书源的 imageDecode 规则进行解密
-      final decodedBytes = await _decodeImage(
-        book,
-        imageUrl,
-        bytes,
-        isCover: false, // 章节内容中的图片不是封面
-      );
+      final decodedBytes = await _decodeImage(book, imageUrl, bytes);
 
       if (decodedBytes != null) {
         bytes = decodedBytes;
@@ -602,10 +595,7 @@ class CacheBookService {
       await imageFile.writeAsBytes(bytes, flush: true);
 
       // 9. 发送 EventBus 通知（对应原项目 postEvent(EventBus.SAVE_CONTENT)）
-      postEvent(EventBus.saveContent, {
-        'book': book,
-        'imageUrl': imageUrl,
-      });
+      postEvent(EventBus.saveContent, {'book': book, 'imageUrl': imageUrl});
     } catch (e) {
       // 单个图片下载失败不影响其他图片，只记录错误
       AppLog().put('图片下载错误 [$imageUrl]', error: e);

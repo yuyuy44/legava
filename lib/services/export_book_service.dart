@@ -181,8 +181,16 @@ class ExportBookService {
       }
 
       // 自定义导出（按章节范围分割导出 EPUB）- 对应原项目 CustomExporter
-      if (format == ExportFormat.epub && epubScope != null && epubScope.isNotEmpty) {
-        return await _exportToEpubCustom(book, chapters, outputDir, epubScope, epubSize);
+      if (format == ExportFormat.epub &&
+          epubScope != null &&
+          epubScope.isNotEmpty) {
+        return await _exportToEpubCustom(
+          book,
+          chapters,
+          outputDir,
+          epubScope,
+          epubSize,
+        );
       }
 
       // 生成输出文件名（对应原项目 book.getExportFileName）
@@ -211,7 +219,10 @@ class ExportBookService {
 
           // 导出到 WebDav（对应原项目 AppConfig.exportToWebDav）
           if (AppConfig.instance.exportToWebDav) {
-            await AppWebDav().exportWebDavBytes(Uint8List.fromList(epubBytes), fileName);
+            await AppWebDav().exportWebDavBytes(
+              Uint8List.fromList(epubBytes),
+              fileName,
+            );
           }
 
           _currentTask = _currentTask!.copyWith(
@@ -239,7 +250,10 @@ class ExportBookService {
       // 导出到 WebDav（对应原项目 AppConfig.exportToWebDav）
       if (AppConfig.instance.exportToWebDav) {
         final bytes = await file.readAsBytes();
-        await AppWebDav().exportWebDavBytes(Uint8List.fromList(bytes), fileName);
+        await AppWebDav().exportWebDavBytes(
+          Uint8List.fromList(bytes),
+          fileName,
+        );
       }
 
       _currentTask = _currentTask!.copyWith(
@@ -304,7 +318,9 @@ class ExportBookService {
 
         final book = await appDb.bookDao.getBook(bookUrl);
         if (book == null) {
-          exportMsg[bookUrl] = AppI18n.tFormat('export_get_book_error_arg', [bookUrl]);
+          exportMsg[bookUrl] = AppI18n.tFormat('export_get_book_error_arg', [
+            bookUrl,
+          ]);
           exportProgress.remove(bookUrl);
           postEvent(EventBus.exportBook, bookUrl);
           continue;
@@ -365,14 +381,22 @@ class ExportBookService {
   /// 导出为TXT（对应原项目 exportTxt L235-270 + getAllContents L272-304）
   ///
   /// [outputDir] 输出目录，用于导出图片文件（对应原项目 exportPictureFile）
-  Future<String> _exportToTxt(Book book, List<BookChapter> chapters, [String? outputDir]) async {
+  Future<String> _exportToTxt(
+    Book book,
+    List<BookChapter> chapters, [
+    String? outputDir,
+  ]) async {
     final buffer = StringBuffer();
 
     // 添加书籍信息（对应原项目 L278-286）
     buffer.writeln(book.name);
     buffer.writeln(AppI18n.tFormat('author_show', [book.getRealAuthor()]));
-    buffer.writeln(AppI18n.tFormat('intro_show', ['\n${HtmlFormatter.format(book.getDisplayIntro())}']));
-    buffer.writeln('');
+    buffer.writeln(
+      AppI18n.tFormat('intro_show', [
+        '\n${HtmlFormatter.format(book.getDisplayIntro())}',
+      ]),
+    );
+    buffer.writeln();
 
     // 获取内容处理器（对应原项目 L277）
     final contentProcessor = await ContentProcessor.getAsync(book);
@@ -390,9 +414,11 @@ class ExportBookService {
     // 使用 Future.wait 实现并行章节内容获取，但按顺序写入
     if (threads > 1) {
       // 并行导出：分批处理，每批 threads 个章节
-      for (int batchStart = 0;
-          batchStart < chapters.length;
-          batchStart += threads) {
+      for (
+        int batchStart = 0;
+        batchStart < chapters.length;
+        batchStart += threads
+      ) {
         final batchEnd = (batchStart + threads > chapters.length)
             ? chapters.length
             : batchStart + threads;
@@ -400,13 +426,15 @@ class ExportBookService {
 
         // 并行获取章节内容
         final results = await Future.wait(
-          batch.map((chapter) => _getExportData(
-            book,
-            chapter,
-            contentProcessor,
-            useReplace,
-            includeTitle,
-          )),
+          batch.map(
+            (chapter) => _getExportData(
+              book,
+              chapter,
+              contentProcessor,
+              useReplace,
+              includeTitle,
+            ),
+          ),
         );
 
         // 按顺序写入（对应原项目 collectIndexed）
@@ -432,7 +460,7 @@ class ExportBookService {
             }
           }
 
-          buffer.writeln('');
+          buffer.writeln();
         }
 
         // 更新进度（对应原项目 L299-300）
@@ -485,10 +513,12 @@ class ExportBookService {
             buffer.writeln(AppI18n.t('export_chapter_content_empty'));
           }
         } catch (e) {
-          buffer.writeln(AppI18n.tFormat('export_get_chapter_content_failed_arg', [e]));
+          buffer.writeln(
+            AppI18n.tFormat('export_get_chapter_content_failed_arg', [e]),
+          );
         }
 
-        buffer.writeln('');
+        buffer.writeln();
       }
     }
 
@@ -615,7 +645,10 @@ class ExportBookService {
   /// 导出为EPUB（对应原项目 exportEpub L345-377）
   ///
   /// 返回 EPUB 文件的字节数组
-  Future<List<int>> _exportToEpubBytes(Book book, List<BookChapter> chapters) async {
+  Future<List<int>> _exportToEpubBytes(
+    Book book,
+    List<BookChapter> chapters,
+  ) async {
     try {
       // 创建 ZIP 归档（EPUB 本质上是 ZIP 文件）
       final archive = Archive();
@@ -748,11 +781,7 @@ class ExportBookService {
         final coverBytes = await coverFile.readAsBytes();
         // 对应原项目 epubBook.coverImage = LazyResource(provider, "Images/cover.jpg")
         archive.addFile(
-          ArchiveFile(
-            'OEBPS/Images/cover.jpg',
-            coverBytes.length,
-            coverBytes,
-          ),
+          ArchiveFile('OEBPS/Images/cover.jpg', coverBytes.length, coverBytes),
         );
       }
     } catch (e) {
@@ -828,11 +857,16 @@ class ExportBookService {
 
       // 导出到 WebDav（对应原项目 AppConfig.exportToWebDav）
       if (AppConfig.instance.exportToWebDav) {
-        await AppWebDav().exportWebDavBytes(Uint8List.fromList(epubBytes), fileName);
+        await AppWebDav().exportWebDavBytes(
+          Uint8List.fromList(epubBytes),
+          fileName,
+        );
       }
 
       _currentTask = _currentTask?.copyWith(
-        currentChapterIndex: end > scopedChapters.length ? scopedChapters.length : end,
+        currentChapterIndex: end > scopedChapters.length
+            ? scopedChapters.length
+            : end,
       );
 
       lastOutputPath = outputPath;
@@ -1106,9 +1140,11 @@ p {
     // 使用 Future.wait 实现并行章节内容获取
     if (threads > 1) {
       // 并行导出：分批处理，每批 threads 个章节
-      for (int batchStart = 0;
-          batchStart < chapters.length;
-          batchStart += threads) {
+      for (
+        int batchStart = 0;
+        batchStart < chapters.length;
+        batchStart += threads
+      ) {
         final batchEnd = (batchStart + threads > chapters.length)
             ? chapters.length
             : batchStart + threads;
@@ -1142,9 +1178,7 @@ p {
         }
 
         // 更新进度（对应原项目 L572-573）
-        _currentTask = _currentTask?.copyWith(
-          currentChapterIndex: batchEnd,
-        );
+        _currentTask = _currentTask?.copyWith(currentChapterIndex: batchEnd);
         postEvent(EventBus.exportBook, book.bookUrl);
       }
     } else {
@@ -1200,7 +1234,11 @@ p {
       }
 
       // 对应原项目 L538-543: fixPic 修复图片并嵌入资源
-      final (contentFix, imageResources) = await _fixPic(book, content ?? '', chapter);
+      final (contentFix, imageResources) = await _fixPic(
+        book,
+        content ?? '',
+        chapter,
+      );
 
       // 不导出vip标识
       chapter.isVip = false;
@@ -1338,7 +1376,9 @@ p {
     buffer.writeln('</head>');
     buffer.writeln('<body>');
     buffer.writeln('  <h1>${book.name}</h1>');
-    buffer.writeln('  <p><strong>${AppI18n.t('export_label_author_colon')}</strong>${book.getRealAuthor()}</p>');
+    buffer.writeln(
+      '  <p><strong>${AppI18n.t('export_label_author_colon')}</strong>${book.getRealAuthor()}</p>',
+    );
     buffer.writeln(
       '  <p><strong>${AppI18n.t('export_label_intro_colon')}</strong>${HtmlFormatter.format(book.getDisplayIntro())}</p>',
     );
@@ -1368,10 +1408,14 @@ p {
           final htmlContent = content.replaceAll('\n', '<br>\n    ');
           buffer.writeln('    $htmlContent');
         } else {
-          buffer.writeln('    <p>${AppI18n.t('export_chapter_content_empty')}</p>');
+          buffer.writeln(
+            '    <p>${AppI18n.t('export_chapter_content_empty')}</p>',
+          );
         }
       } catch (e) {
-        buffer.writeln('    <p>${AppI18n.tFormat('export_get_chapter_content_failed_arg', [e])}</p>');
+        buffer.writeln(
+          '    <p>${AppI18n.tFormat('export_get_chapter_content_failed_arg', [e])}</p>',
+        );
       }
 
       buffer.writeln('  </div>');

@@ -182,7 +182,6 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
           ),
           TextField(
             controller: _textControllers[editEntity.key],
-            maxLines: 1,
             decoration: InputDecoration(
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(
@@ -192,13 +191,11 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
               border: UnderlineInputBorder(
                 borderSide: BorderSide(
                   color: Theme.of(context).colorScheme.outlineVariant,
-                  width: 1,
                 ),
               ),
               enabledBorder: UnderlineInputBorder(
                 borderSide: BorderSide(
                   color: Theme.of(context).colorScheme.outlineVariant,
-                  width: 1,
                 ),
               ),
               focusedBorder: UnderlineInputBorder(
@@ -259,7 +256,6 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
               border: Border(
                 bottom: BorderSide(
                   color: Theme.of(context).colorScheme.outlineVariant,
-                  width: 1,
                 ),
               ),
             ),
@@ -368,13 +364,16 @@ class _CodeViewWithSyntaxHighlightState
   /// 4. 返回 最终高度 = displayLines * lineHeight + verticalPadding
   double _calculateHeight(String text, double maxWidth) {
     // 缓存命中检查
-    if (_cachedText == text && _cachedWidth == maxWidth && _cachedHeight != null) {
+    if (_cachedText == text &&
+        _cachedWidth == maxWidth &&
+        _cachedHeight != null) {
       return _cachedHeight!;
     }
 
     // 空文本使用最小高度
     if (text.isEmpty) {
-      final h = widget.minDisplayLines * widget.lineHeight + widget.verticalPadding;
+      final h =
+          widget.minDisplayLines * widget.lineHeight + widget.verticalPadding;
       _cachedText = text;
       _cachedWidth = maxWidth;
       _cachedHeight = h;
@@ -385,10 +384,7 @@ class _CodeViewWithSyntaxHighlightState
     final painter = TextPainter(
       text: TextSpan(
         text: text,
-        style: const TextStyle(
-          fontFamily: 'monospace',
-          fontSize: 14,
-        ),
+        style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
       ),
       textAlign: TextAlign.left,
       textDirection: TextDirection.ltr,
@@ -400,7 +396,10 @@ class _CodeViewWithSyntaxHighlightState
 
     // 转换为行数并 clamp
     final actualLines = (measuredHeight / widget.lineHeight).ceil();
-    final displayLines = actualLines.clamp(widget.minDisplayLines, widget.maxLines);
+    final displayLines = actualLines.clamp(
+      widget.minDisplayLines,
+      widget.maxLines,
+    );
     final h = displayLines * widget.lineHeight + widget.verticalPadding;
 
     // 更新缓存
@@ -435,7 +434,6 @@ class _CodeViewWithSyntaxHighlightState
               child: CodeView(
                 controller: widget.controller,
                 hintText: widget.hintText,
-                enableSyntaxHighlight: true,
                 onChanged: widget.onChanged,
                 // 滚动条自动隐藏（仅在滚动时显示，不始终占用空间）
                 scrollbarDecoration: const ScrollbarDecoration(

@@ -206,7 +206,18 @@ class ReadBookState {
 
 /// 阅读器Notifier
 @Riverpod(keepAlive: true)
-class ReadBookNotifier extends _$ReadBookNotifier with _ReadBookPreDownloadMixin, _ReadBookChangeSourceMixin, _ReadBookChapterLoadMixin, _ReadBookInitMixin, _ReadBookBookDataMixin, _ReadBookChapterNavMixin, _ReadBookShelfMixin, _ReadBookRefreshMixin, _ReadBookProgressMixin, _ReadBookLifecycleMixin {
+class ReadBookNotifier extends _$ReadBookNotifier
+    with
+        _ReadBookPreDownloadMixin,
+        _ReadBookChangeSourceMixin,
+        _ReadBookChapterLoadMixin,
+        _ReadBookInitMixin,
+        _ReadBookBookDataMixin,
+        _ReadBookChapterNavMixin,
+        _ReadBookShelfMixin,
+        _ReadBookRefreshMixin,
+        _ReadBookProgressMixin,
+        _ReadBookLifecycleMixin {
   @override
   BookDao get _bookDao => appDb.bookDao;
   @override
@@ -263,7 +274,6 @@ class ReadBookNotifier extends _$ReadBookNotifier with _ReadBookPreDownloadMixin
   // 阅读时间统计（对应原项目 ReadBook.readStartTime, readRecord）
   DateTime? _readStartTime; // 阅读开始时间
   ReadRecord? _currentReadRecord; // 当前阅读记录
-
 
   bool get inBookshelf => _inBookshelf;
 
@@ -343,7 +353,6 @@ class ReadBookNotifier extends _$ReadBookNotifier with _ReadBookPreDownloadMixin
       durChapterIndex: chapterIndex,
       durPageIndex: 0,
       status: ReadStatus.loading,
-      error: null,
     );
 
     try {
@@ -363,7 +372,10 @@ class ReadBookNotifier extends _$ReadBookNotifier with _ReadBookPreDownloadMixin
       state = state.copyWith(status: ReadStatus.reading);
     } catch (e) {
       if (!ref.mounted) rethrow;
-      state = state.copyWith(status: ReadStatus.error, error: AppI18n.tFormat('open_book_failed_arg', [e]));
+      state = state.copyWith(
+        status: ReadStatus.error,
+        error: AppI18n.tFormat('open_book_failed_arg', [e]),
+      );
     }
   }
 
@@ -427,7 +439,6 @@ class ReadBookNotifier extends _$ReadBookNotifier with _ReadBookPreDownloadMixin
       // 5. 从书源下载内容（已实现）
 
       try {
-
         // 1. 获取或创建缓存任务（对应原项目 CacheBook 初始化）
         final cacheTask = await _cacheBookNotifier.getOrCreate(
           bookSource,
@@ -480,7 +491,7 @@ class ReadBookNotifier extends _$ReadBookNotifier with _ReadBookPreDownloadMixin
       }
 
       // 4. 构建章节文件路径（对应原项目 bookChapter.getFileName()）
-      final chapterFileName = chapter.getFileName(suffix: 'nb');
+      final chapterFileName = chapter.getFileName();
       final cacheFile = File('${bookDir.path}/$chapterFileName');
 
       return cacheFile;
@@ -553,7 +564,7 @@ class ReadBookNotifier extends _$ReadBookNotifier with _ReadBookPreDownloadMixin
     if (moveToPrevPage()) return;
     // 章首, 跨章进入上一章末页
     if (state.hasPrevChapter) {
-      await moveToPrevChapter(true, toLast: true, upContentInPlace: false);
+      await moveToPrevChapter(true, upContentInPlace: false);
     }
   }
 
@@ -680,7 +691,6 @@ class ReadBookNotifier extends _$ReadBookNotifier with _ReadBookPreDownloadMixin
       _readStartTime = DateTime.now();
       _currentReadRecord = ReadRecord(
         bookName: book.name,
-        readTime: 0,
         lastRead: DateTime.now().millisecondsSinceEpoch,
       );
     }
@@ -938,11 +948,7 @@ class ReadBookNotifier extends _$ReadBookNotifier with _ReadBookPreDownloadMixin
   /// 清空当前章节内容缓存，释放内存
   @override
   void clearTextChapter() {
-    state = state.copyWith(
-      chapterContent: null,
-      totalPages: 0,
-      clearTextChapters: true,
-    );
+    state = state.copyWith(totalPages: 0, clearTextChapters: true);
   }
 
   /// 更新阅读页消息（对应原项目 ReadBook.upMsg）
@@ -1018,5 +1024,4 @@ class BookChapterResult {
   final List<BookChapter> toc;
 
   BookChapterResult({required this.book, required this.toc});
-
 }

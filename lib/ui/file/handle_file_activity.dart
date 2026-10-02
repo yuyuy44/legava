@@ -218,25 +218,28 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
 
   /// 显示 App 目录选择器
   void _showAppDirectoryPicker() {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => FilePickerDialog(
-        mode: HandleFileContract.dir,
-        callback: FilePickerCallbackImpl((path) => _returnResult(path ?? '')),
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => FilePickerDialog(
+          mode: HandleFileContract.dir,
+          callback: FilePickerCallbackImpl((path) => _returnResult(path ?? '')),
+        ),
       ),
-    ));
+    );
   }
 
   /// 显示 App 文件选择器
   void _showAppFilePicker() {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => FilePickerDialog(
-        mode: HandleFileContract.file,
-        allowExtensions: widget.allowExtensions,
-        callback: FilePickerCallbackImpl((path) => _returnResult(path ?? '')),
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => FilePickerDialog(
+          allowExtensions: widget.allowExtensions,
+          callback: FilePickerCallbackImpl((path) => _returnResult(path ?? '')),
+        ),
       ),
-    ));
+    );
   }
 
   /// 显示系统目录选择器（对应原项目 Line 104-114）
@@ -254,9 +257,11 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('open_dir_picker_failed_format', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.tFormat('open_dir_picker_failed_format', [e])),
+        ),
+      );
       Navigator.pop(context);
     }
   }
@@ -279,9 +284,11 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('open_file_picker_failed_format', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.tFormat('open_file_picker_failed_format', [e])),
+        ),
+      );
       Navigator.pop(context);
     }
   }
@@ -302,9 +309,13 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('open_image_picker_failed_format', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppI18n.tFormat('open_image_picker_failed_format', [e]),
+          ),
+        ),
+      );
       Navigator.pop(context);
     }
   }

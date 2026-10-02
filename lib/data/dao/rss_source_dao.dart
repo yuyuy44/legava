@@ -358,9 +358,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   /// val all: List< RssSource >
   Future<List<rs.RssSource>> get all async {
     final query = select(rssSources)
-      ..orderBy([
-        (t) => OrderingTerm(expression: t.customOrder, mode: OrderingMode.asc),
-      ]);
+      ..orderBy([(t) => OrderingTerm(expression: t.customOrder)]);
     final rows = await query.get();
     return rows.map(_mapToRssSource).toList();
   }

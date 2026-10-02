@@ -37,10 +37,10 @@ class DictState {
 /// 词典 ViewModel
 @Riverpod()
 class DictViewModel extends _$DictViewModel {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
+
   /// family 参数：被查询的词
   ///
   /// 每个词一份独立实例与 state，查新词时不会残留上一个词的释义。
@@ -76,13 +76,13 @@ class DictViewModel extends _$DictViewModel {
 
     // 空词校验
     if (word.trim().isEmpty) {
-      state = state.copyWith(dictResult: null, isLoading: false);
+      state = state.copyWith(isLoading: false);
       return;
     }
 
     // 必须同时清掉上一次的结果：只设 isLoading 的话，查新词期间
     // 界面仍显示**上一个词**的释义，看起来像是查错了词。
-    state = state.copyWith(dictResult: null, isLoading: true);
+    state = state.copyWith(isLoading: true);
 
     try {
       // 调用 DictRule.search 方法（对应原项目 Line 28）
@@ -103,5 +103,3 @@ class DictViewModel extends _$DictViewModel {
     }
   }
 }
-
-

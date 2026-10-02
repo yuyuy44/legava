@@ -87,7 +87,7 @@ void main() {
     });
 
     test('setEnabled 切换启用状态', () async {
-      await repo.insert(rssSource: s('u1', enabled: true));
+      await repo.insert(rssSource: s('u1'));
       await repo.setEnabled(sourceUrl: 'u1', enable: false);
       expect((await repo.findByKey('u1'))?.enabled, isFalse);
     });
@@ -99,7 +99,7 @@ void main() {
     });
 
     test('updateOrder 变更排序', () async {
-      await repo.insert(rssSource: s('u1', order: 0));
+      await repo.insert(rssSource: s('u1'));
       await repo.updateOrder(sourceUrl: 'u1', customOrder: 7);
       expect((await repo.findByKey('u1'))?.customOrder, 7);
     });

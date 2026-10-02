@@ -31,7 +31,6 @@ void main() {
         scopeTitle: true,
         scopeContent: false,
         isEnabled: false,
-        isRegex: true,
         timeoutMillisecond: 5000,
         order: 1,
       );
@@ -63,7 +62,7 @@ void main() {
     });
 
     test('isValid with empty pattern returns false', () {
-      final rule = ReplaceRule(id: 1, pattern: '');
+      final rule = ReplaceRule(id: 1);
       expect(rule.isValid(), false);
     });
 
@@ -73,7 +72,7 @@ void main() {
     });
 
     test('isValid with invalid regex pattern returns false', () {
-      final rule = ReplaceRule(id: 1, pattern: '[invalid', isRegex: true);
+      final rule = ReplaceRule(id: 1, pattern: '[invalid');
       expect(rule.isValid(), false);
     });
 
@@ -83,12 +82,12 @@ void main() {
     });
 
     test('isValid with trailing pipe returns false', () {
-      final rule = ReplaceRule(id: 1, pattern: 'test|', isRegex: true);
+      final rule = ReplaceRule(id: 1, pattern: 'test|');
       expect(rule.isValid(), false);
     });
 
     test('isValid with escaped trailing pipe returns true', () {
-      final rule = ReplaceRule(id: 1, pattern: r'test\|', isRegex: true);
+      final rule = ReplaceRule(id: 1, pattern: r'test\|');
       expect(rule.isValid(), true);
     });
 
@@ -123,7 +122,7 @@ void main() {
     });
 
     test('checkValid throws on invalid rule', () {
-      final rule = ReplaceRule(id: 1, pattern: '');
+      final rule = ReplaceRule(id: 1);
       expect(() => rule.checkValid(), throwsException);
     });
 
@@ -154,8 +153,6 @@ void main() {
         name: '测试规则',
         pattern: r'\d+',
         replacement: 'NUM',
-        isRegex: true,
-        isEnabled: true,
       );
       final json = rule.toJson();
       final restored = ReplaceRule.fromJson(json);

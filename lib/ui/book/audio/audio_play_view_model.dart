@@ -21,6 +21,7 @@ class AudioPlayActivityState {
   final String? coverUrl;
   final bool isLoading;
   final String? error;
+
   /// 换源后需要跳转阅读界面的书籍 URL（对应原项目非音频分支 startActivityForBook + finish）
   /// Activity 监听此字段，非空时跳转阅读界面并关闭音频播放页
   final String? navigateToReaderBookUrl;
@@ -59,7 +60,6 @@ class AudioPlayActivityState {
 /// 换一本书打开播放页不会残留上一本的状态。autoDispose 使页面关闭即释放。
 @Riverpod()
 class AudioPlayViewModel extends _$AudioPlayViewModel {
-
   /// family 参数：书籍地址
   late final String _bookUrl;
 
@@ -78,12 +78,15 @@ class AudioPlayViewModel extends _$AudioPlayViewModel {
   /// 初始化数据（对应原项目 initData）
   Future<void> initData({bool inBookshelf = true}) async {
     final bookUrl = _bookUrl;
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
 
     try {
       final book = await _bookDao.getBook(bookUrl);
       if (book == null) {
-        state = state.copyWith(isLoading: false, error: AppI18n.t('book_not_exist'));
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.t('book_not_exist'),
+        );
         return;
       }
 
@@ -96,7 +99,10 @@ class AudioPlayViewModel extends _$AudioPlayViewModel {
         coverUrl: book.coverUrl,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('init_failed_arg', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('init_failed_arg', [e]),
+      );
     }
   }
 
@@ -105,7 +111,9 @@ class AudioPlayViewModel extends _$AudioPlayViewModel {
     try {
       final book = AudioPlayNotifier.instance.book;
       if (book != null && book.origin.isNotEmpty) {
-        final bookSource = await _appDb.bookSourceDao.getBookSource(book.origin);
+        final bookSource = await _appDb.bookSourceDao.getBookSource(
+          book.origin,
+        );
         AudioPlayNotifier.instance.setBookSource(bookSource);
       }
     } catch (e) {
@@ -156,7 +164,9 @@ class AudioPlayViewModel extends _$AudioPlayViewModel {
         // 7. 通知 Activity 跳转阅读界面并关闭（对应原项目 startActivityForBook(book) + finish()）
         state = state.copyWith(navigateToReaderBookUrl: book.bookUrl);
       } catch (e) {
-        state = state.copyWith(error: AppI18n.tFormat('change_source_failed_arg', [e]));
+        state = state.copyWith(
+          error: AppI18n.tFormat('change_source_failed_arg', [e]),
+        );
       }
       return;
     }
@@ -275,5 +285,3 @@ class AudioPlayViewModel extends _$AudioPlayViewModel {
     }
   }
 }
-
-

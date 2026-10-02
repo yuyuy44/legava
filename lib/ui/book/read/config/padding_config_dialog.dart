@@ -98,36 +98,36 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
       onTap: () => Navigator.of(context).pop(),
       behavior: HitTestBehavior.opaque,
       child: Align(
-      alignment: Alignment.bottomCenter,
-      child: ConstrainedBox(
+        alignment: Alignment.bottomCenter,
+        child: ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight: (Platform.isWindows || Platform.isMacOS)
                 ? MediaQuery.of(context).size.height / 2
                 : double.infinity,
           ),
-        child: Material(
-        color: bgColor,
-        // 对应原项目 BaseDialogFragment: 平面矩形，无圆角
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // 页眉边距（对应原项目 ll_header_padding）
-                _buildHeaderPaddingSection(textColor),
-                _buildDivider(),
-                // 正文边距（对应原项目 tv_body_padding + dsbPadding*）
-                _buildBodyPaddingSection(textColor),
-                _buildDivider(),
-                // 页脚边距（对应原项目 footer 区域）
-                _buildFooterPaddingSection(textColor),
-              ],
+          child: Material(
+            color: bgColor,
+            // 对应原项目 BaseDialogFragment: 平面矩形，无圆角
+            child: SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // 页眉边距（对应原项目 ll_header_padding）
+                    _buildHeaderPaddingSection(textColor),
+                    _buildDivider(),
+                    // 正文边距（对应原项目 tv_body_padding + dsbPadding*）
+                    _buildBodyPaddingSection(textColor),
+                    _buildDivider(),
+                    // 页脚边距（对应原项目 footer 区域）
+                    _buildFooterPaddingSection(textColor),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
-        ),
-      ),
       ),
     );
   }
@@ -191,7 +191,8 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
             textColor: textColor,
             onChanged: (value) {
               setState(() => _headerPaddingBottom = value.toInt());
-              ReadBookConfig.durConfig.headerPaddingBottom = _headerPaddingBottom;
+              ReadBookConfig.durConfig.headerPaddingBottom =
+                  _headerPaddingBottom;
               postEvent(EventBus.upConfig, [2]);
             },
           ),
@@ -355,7 +356,8 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
             textColor: textColor,
             onChanged: (value) {
               setState(() => _footerPaddingBottom = value.toInt());
-              ReadBookConfig.durConfig.footerPaddingBottom = _footerPaddingBottom;
+              ReadBookConfig.durConfig.footerPaddingBottom =
+                  _footerPaddingBottom;
               postEvent(EventBus.upConfig, [2]);
             },
           ),
@@ -403,10 +405,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
         children: [
           Row(
             children: [
-              Text(
-                title,
-                style: TextStyle(color: textColor, fontSize: 13),
-              ),
+              Text(title, style: TextStyle(color: textColor, fontSize: 13)),
               const Spacer(),
               Text(
                 value.toInt().toString(),
@@ -416,7 +415,6 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
           ),
           Slider(
             value: value.clamp(0, max),
-            min: 0,
             max: max,
             divisions: max.toInt(),
             onChanged: onChanged,

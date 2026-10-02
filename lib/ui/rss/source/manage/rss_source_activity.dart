@@ -280,8 +280,6 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   Widget _buildSelectionListView() {
     return DragSelectReorderableListView(
       itemCount: _sources.length,
-      // 对齐原项目 activeSlideSelect()：页面打开即处于 SLIDE 选择模式
-      slideSelect: true,
       callback: _RssSourceDragSelectCallback(
         sources: _sources,
         onSelectChange: _handleSelectChange,
@@ -487,13 +485,14 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         // 分组管理（对应原项目 menu_group_manage）
         // 原项目使用 DialogFragment，Flutter 改用 showModalBottomSheet + DraggableScrollableSheet
         // 对齐项目规范：半屏可拖拽弹窗
-        unawaited(showModalBottomSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          useSafeArea: false,
-          constraints: const BoxConstraints(maxWidth: double.infinity),
-          builder: (context) => const GroupManageDialog(),
-        ));
+        unawaited(
+          showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            constraints: const BoxConstraints(),
+            builder: (context) => const GroupManageDialog(),
+          ),
+        );
       case 'filter_enabled':
         // 已启用（对应原项目 menu_enabled_group）
         final label = AppI18n.t('enabled');
@@ -547,10 +546,12 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         final result = await QrCodeResult.launch(context);
         if (!mounted) return;
         if (result != null && result.isNotEmpty) {
-          unawaited(showDialog(
-            context: context,
-            builder: (context) => ImportRssSourceDialog(source: result),
-          ));
+          unawaited(
+            showDialog(
+              context: context,
+              builder: (context) => ImportRssSourceDialog(source: result),
+            ),
+          );
         }
         break;
 
@@ -566,14 +567,16 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
             context,
           ).loadString('assets/web/help/md/SourceMRssHelp.md');
           if (!mounted) return;
-          unawaited(showDialog(
-            context: context,
-            builder: (context) => TextDialog(
-              title: AppI18n.t('help'),
-              content: mdText,
-              mode: TextDialogMode.md,
+          unawaited(
+            showDialog(
+              context: context,
+              builder: (context) => TextDialog(
+                title: AppI18n.t('help'),
+                content: mdText,
+                mode: TextDialogMode.md,
+              ),
             ),
-          ));
+          );
         } catch (e) {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
@@ -602,10 +605,12 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     if (!mounted) return;
 
     if (url != null && url.isNotEmpty) {
-      unawaited(showDialog(
-        context: context,
-        builder: (context) => ImportRssSourceDialog(source: url),
-      ));
+      unawaited(
+        showDialog(
+          context: context,
+          builder: (context) => ImportRssSourceDialog(source: url),
+        ),
+      );
     }
   }
 
@@ -635,20 +640,24 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         // 添加分组（对应原项目 Line 158 selectionAddToGroups）
         final selectedSources = _getSelectedSources();
         if (selectedSources.isEmpty) return;
-        unawaited(_showAddGroupDialogImpl(
-          state: this,
-          selectedSources: selectedSources,
-        ));
+        unawaited(
+          _showAddGroupDialogImpl(
+            state: this,
+            selectedSources: selectedSources,
+          ),
+        );
         break;
 
       case 'remove_group':
         // 移除分组（对应原项目 Line 159 selectionRemoveFromGroups）
         final selectedSources = _getSelectedSources();
         if (selectedSources.isEmpty) return;
-        unawaited(_showRemoveGroupDialogImpl(
-          state: this,
-          selectedSources: selectedSources,
-        ));
+        unawaited(
+          _showRemoveGroupDialogImpl(
+            state: this,
+            selectedSources: selectedSources,
+          ),
+        );
         break;
 
       case 'top':
@@ -860,13 +869,17 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
 
   @override
   void onToTop(RssSource source) {
-    unawaited(ref.read(rssSourceViewModelProvider.notifier).topSource([source]));
+    unawaited(
+      ref.read(rssSourceViewModelProvider.notifier).topSource([source]),
+    );
     _listenSourcesStream();
   }
 
   @override
   void onToBottom(RssSource source) {
-    unawaited(ref.read(rssSourceViewModelProvider.notifier).bottomSource([source]));
+    unawaited(
+      ref.read(rssSourceViewModelProvider.notifier).bottomSource([source]),
+    );
     _listenSourcesStream();
   }
 
@@ -889,10 +902,12 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       if (file != null) {
         // 获取文件路径并显示导入对话框
         final uri = file.path;
-        unawaited(showDialog(
-          context: context,
-          builder: (context) => ImportRssSourceDialog(source: uri),
-        ));
+        unawaited(
+          showDialog(
+            context: context,
+            builder: (context) => ImportRssSourceDialog(source: uri),
+          ),
+        );
       }
     } catch (e) {
       if (!mounted) return;
@@ -998,9 +1013,9 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       // 第一级获取（索引地址）失败 / 内容为空 / 未配置 —— 提示确切原因，
       // 而不是笼统的「暂无默认源」，否则无法判断是没配置还是网络问题。
       if (result.hasError) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t(result.errorKey!))),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t(result.errorKey!))));
         return;
       }
 

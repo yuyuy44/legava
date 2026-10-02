@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -20,10 +21,10 @@ void main() {
       String received = '';
       server.listen((req) {
         received = req.requestedUri.toString();
-        req.response
+        final response = req.response
           ..statusCode = HttpStatus.ok
-          ..write('ok')
-          ..close();
+          ..write('ok');
+        unawaited(response.close());
       });
 
       String body;
@@ -52,10 +53,10 @@ void main() {
       String received = '';
       server.listen((req) {
         received = req.requestedUri.toString();
-        req.response
+        final response = req.response
           ..statusCode = HttpStatus.ok
-          ..write('ok')
-          ..close();
+          ..write('ok');
+        unawaited(response.close());
       });
 
       String body;
@@ -81,10 +82,10 @@ void main() {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       final port = server.port;
       server.listen((req) {
-        req.response
+        final response = req.response
           ..statusCode = HttpStatus.badGateway
-          ..write('<html>502 错误页</html>')
-          ..close();
+          ..write('<html>502 错误页</html>');
+        unawaited(response.close());
       });
 
       String body;

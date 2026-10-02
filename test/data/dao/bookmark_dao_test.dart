@@ -64,14 +64,12 @@ void main() {
         time: 2,
         bookName: 'ABook',
         bookAuthor: 'AuthorB',
-        chapterIndex: 1,
         chapterPos: 5,
       );
       final b3 = makeBookmark(
         time: 3,
         bookName: 'ABook',
         bookAuthor: 'AuthorA',
-        chapterIndex: 1,
         chapterPos: 3,
       );
       await dao.insertBookmark(bookmarks: [b1, b2, b3]);
@@ -96,12 +94,7 @@ void main() {
         bookAuthor: 'Auth',
         chapterIndex: 3,
       );
-      final b2 = makeBookmark(
-        time: 11,
-        bookName: 'MyBook',
-        bookAuthor: 'Auth',
-        chapterIndex: 1,
-      );
+      final b2 = makeBookmark(time: 11, bookName: 'MyBook', bookAuthor: 'Auth');
       final b3 = makeBookmark(
         time: 12,
         bookName: 'OtherBook',
@@ -362,11 +355,7 @@ void main() {
 
   test('flowByBook emits bookmarks for specified book', () async {
     await dao.insertBookmark(
-      bookmark: makeBookmark(
-        time: 1000,
-        bookName: 'FlowBook',
-        bookAuthor: 'FlowAuth',
-      ),
+      bookmark: makeBookmark(bookName: 'FlowBook', bookAuthor: 'FlowAuth'),
     );
     final stream = dao.flowByBook('FlowBook', 'FlowAuth');
 

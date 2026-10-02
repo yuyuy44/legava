@@ -215,7 +215,7 @@ void main() {
     });
 
     test('极端长度文本', () {
-      final extremeText = List.generate(1000, (i) => '第${i + 1}段。').join('');
+      final extremeText = List.generate(1000, (i) => '第${i + 1}段。').join();
       const chapterName = '第一章';
 
       final stopwatch = Stopwatch()..start();

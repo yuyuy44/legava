@@ -80,63 +80,64 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
     final keyController = TextEditingController(text: assist?.key ?? '');
     final valueController = TextEditingController(text: assist?.value ?? '');
 
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('assist_keys'.getString(context)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: keyController,
-              decoration: const InputDecoration(labelText: 'key'),
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('assist_keys'.getString(context)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: keyController,
+                decoration: const InputDecoration(labelText: 'key'),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: valueController,
+                decoration: const InputDecoration(labelText: 'value'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text('cancel'.getString(context)),
             ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: valueController,
-              decoration: const InputDecoration(labelText: 'value'),
+            TextButton(
+              onPressed: () async {
+                // 提前捕获 Navigator，避免 BuildContext 跨 await 使用
+                final navigator = Navigator.of(context);
+
+                final newAssist = KeyboardAssist(
+                  key: keyController.text,
+                  value: valueController.text,
+                );
+
+                if (assist == null) {
+                  // 新增（对齐原项目 Line 112-114）
+                  // newKeyboardAssist.serialNo = appDb.keyboardAssistsDao.maxSerialNo + 1
+                  final maxSerialNo = await _assistsRepository.maxSerialNo;
+                  newAssist.serialNo = maxSerialNo + 1;
+                  await _assistsRepository.insert(assist: newAssist);
+                } else {
+                  // 更新（对齐原项目 Line 115-119）
+                  newAssist.serialNo = assist.serialNo;
+                  // 对应原项目：先 delete 再 insert，需 await 确保原子性
+                  await _assistsRepository.remove(assist: assist);
+                  await _assistsRepository.insert(assist: newAssist);
+                }
+
+                if (!mounted) return;
+                navigator.pop();
+                // 数据变化由 flowAll 流式监听自动更新 UI，无需手动刷新
+              },
+              child: Text('sure'.getString(context)),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text('cancel'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () async {
-              // 提前捕获 Navigator，避免 BuildContext 跨 await 使用
-              final navigator = Navigator.of(context);
-
-              final newAssist = KeyboardAssist(
-                type: 0, // 默认类型
-                key: keyController.text,
-                value: valueController.text,
-              );
-
-              if (assist == null) {
-                // 新增（对齐原项目 Line 112-114）
-                // newKeyboardAssist.serialNo = appDb.keyboardAssistsDao.maxSerialNo + 1
-                final maxSerialNo = await _assistsRepository.maxSerialNo;
-                newAssist.serialNo = maxSerialNo + 1;
-                await _assistsRepository.insert(assist: newAssist);
-              } else {
-                // 更新（对齐原项目 Line 115-119）
-                newAssist.serialNo = assist.serialNo;
-                // 对应原项目：先 delete 再 insert，需 await 确保原子性
-                await _assistsRepository.remove(assist: assist);
-                await _assistsRepository.insert(assist: newAssist);
-              }
-
-              if (!mounted) return;
-              navigator.pop();
-              // 数据变化由 flowAll 流式监听自动更新 UI，无需手动刷新
-            },
-            child: Text('sure'.getString(context)),
-          ),
-        ],
       ),
-    ));
+    );
   }
 
   /// 删除按键（对齐原项目 Line 154-160）

@@ -378,7 +378,7 @@ void main() {
     test('contains chapter manifest items', () {
       final book = createTestBook();
       final chapters = [
-        createTestChapter(title: '第一章', index: 0),
+        createTestChapter(index: 0),
         createTestChapter(title: '第二章', index: 1),
       ];
       final opf = generateContentOpf(book, chapters);
@@ -389,7 +389,7 @@ void main() {
     test('contains spine with chapter references', () {
       final book = createTestBook();
       final chapters = [
-        createTestChapter(title: '第一章', index: 0),
+        createTestChapter(index: 0),
       ];
       final opf = generateContentOpf(book, chapters);
       expect(opf, contains('<itemref idref="cover"/>'));
@@ -421,7 +421,7 @@ void main() {
     });
 
     test('contains book URL as uid', () {
-      final book = createTestBook(bookUrl: 'https://example.com/book1');
+      final book = createTestBook();
       final ncx = generateTocNcx(book, []);
       expect(ncx, contains('content="https://example.com/book1"'));
     });
@@ -435,7 +435,7 @@ void main() {
     test('contains navPoint for each chapter', () {
       final book = createTestBook();
       final chapters = [
-        createTestChapter(title: '第一章', index: 0),
+        createTestChapter(index: 0),
         createTestChapter(title: '第二章', index: 1),
       ];
       final ncx = generateTocNcx(book, chapters);
@@ -448,7 +448,7 @@ void main() {
     test('escapes chapter titles in navLabel', () {
       final book = createTestBook();
       final chapters = [
-        createTestChapter(title: 'A&B章', index: 0),
+        createTestChapter(title: 'A&B章'),
       ];
       final ncx = generateTocNcx(book, chapters);
       expect(ncx, contains('<text>A&amp;B章</text>'));
@@ -457,7 +457,7 @@ void main() {
     test('references correct chapter HTML files', () {
       final book = createTestBook();
       final chapters = [
-        createTestChapter(title: '第一章', index: 0),
+        createTestChapter(index: 0),
       ];
       final ncx = generateTocNcx(book, chapters);
       expect(ncx, contains('src="Text/chapter_0.html"'));
@@ -539,7 +539,7 @@ void main() {
     });
 
     test('handles null intro gracefully', () {
-      final book = createTestBook(intro: null);
+      final book = createTestBook();
       final html = generateIntroHtml(book);
       expect(html, contains('<p></p>'));
     });
@@ -554,8 +554,6 @@ void main() {
         book: createTestBook(),
         format: ExportFormat.txt,
         outputPath: '/tmp/test.txt',
-        currentChapterIndex: 0,
-        totalChapters: 0,
       );
       expect(task.progressPercent, 0.0);
     });
@@ -565,7 +563,6 @@ void main() {
         book: createTestBook(),
         format: ExportFormat.txt,
         outputPath: '/tmp/test.txt',
-        currentChapterIndex: 0,
         totalChapters: 10,
       );
       expect(task.progressPercent, closeTo(0.0, 0.001));

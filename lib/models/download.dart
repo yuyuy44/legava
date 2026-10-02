@@ -148,7 +148,7 @@ class Download {
 
       await dio.download(
         url,
-        task.savePath!,
+        task.savePath,
         cancelToken: task.cancelToken,
         onReceiveProgress: (received, total) {
           if (total != -1) {
@@ -260,7 +260,7 @@ class Download {
 
       await dio.download(
         task.url,
-        task.savePath!,
+        task.savePath,
         options: Options(
           headers: {if (startBytes > 0) 'Range': 'bytes=$startBytes-'},
         ),

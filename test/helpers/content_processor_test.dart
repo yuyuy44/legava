@@ -35,7 +35,6 @@ Future<void> testContentProcessor() async {
     url: 'https://example.com/chapter/1',
     bookUrl: book.bookUrl,
     title: '第一章 开始',
-    index: 0,
   );
 
   // ==================== 测试1: 基本内容处理 ====================
@@ -55,7 +54,6 @@ Future<void> testContentProcessor() async {
     book,
     chapter,
     rawContent1,
-    includeTitle: true,
     useReplace: false,
     chineseConvert: false,
     reSegment: false,
@@ -82,7 +80,6 @@ Future<void> testContentProcessor() async {
     book,
     chapter,
     contentWithTitle,
-    includeTitle: true,
     useReplace: false,
     chineseConvert: false,
     reSegment: false,
@@ -111,7 +108,6 @@ Future<void> testContentProcessor() async {
     traditionalContent,
     includeTitle: false,
     useReplace: false,
-    chineseConvert: true,
     reSegment: false,
   );
 
@@ -137,7 +133,6 @@ Future<void> testContentProcessor() async {
     book,
     chapter,
     multiParagraphContent,
-    includeTitle: true,
     useReplace: false,
     chineseConvert: false,
     reSegment: false,
@@ -167,7 +162,6 @@ Future<void> testContentProcessor() async {
     chapter,
     contentWithReplace,
     includeTitle: false,
-    useReplace: true,
     chineseConvert: false,
     reSegment: false,
   );

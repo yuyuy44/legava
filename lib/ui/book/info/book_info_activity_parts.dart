@@ -11,10 +11,13 @@ void _showCoverPreviewImpl(
   String coverUrl,
   String? sourceOrigin,
 ) {
-  unawaited(showDialog(
-    context: context,
-    builder: (context) => PhotoDialog(src: coverUrl, sourceOrigin: sourceOrigin),
-  ));
+  unawaited(
+    showDialog(
+      context: context,
+      builder: (context) =>
+          PhotoDialog(src: coverUrl, sourceOrigin: sourceOrigin),
+    ),
+  );
 }
 
 // ===================== 上传确认弹窗（menu_upload） =====================
@@ -45,38 +48,42 @@ Future<bool?> _confirmUploadImpl(BuildContext context) {
 // （独立 AppLogDialog 的一行委托）。
 
 void _showAppLogImpl(BuildContext context) {
-  unawaited(showDialog(context: context, builder: (context) => const AppLogDialog()));
+  unawaited(
+    showDialog(context: context, builder: (context) => const AppLogDialog()),
+  );
 }
 
 // ===================== 上传中加载弹窗 =====================
 // 从 _BookInfoActivityState._uploadBook 抽出的加载中对话框（非阻塞，由调用方后续 pop）。
 
 Future<void> _showUploadingDialogImpl(BuildContext context) async {
-  unawaited(showDialog(
-    context: context,
-    barrierDismissible: false,
-    builder: (ctx) => PopScope(
-      canPop: false,
-      child: Center(
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CircularProgressIndicator(),
-                const SizedBox(height: 16),
-                Text(
-                  AppI18n.t('uploading'),
-                  style: Theme.of(ctx).textTheme.titleMedium,
-                ),
-              ],
+  unawaited(
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: Center(
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 16),
+                  Text(
+                    AppI18n.t('uploading'),
+                    style: Theme.of(ctx).textTheme.titleMedium,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
     ),
-  ));
+  );
 }
 
 // ===================== 换封面对话框 =====================
@@ -88,22 +95,26 @@ void _showChangeCoverDialogImpl({
   required Book book,
   required _BookInfoActivityState state,
 }) {
-  unawaited(showDialog(
-    context: context,
-    builder: (context) => ChangeCoverDialog(
-      bookName: book.name,
-      bookAuthor: book.author,
-      onCoverSelected: (coverUrl) async {
-        if (!state.mounted) return;
-        await state.ref.read(bookInfoViewModelProvider.notifier).updateCover(coverUrl);
-        if (!state.mounted) return;
-        await Future.wait([
-          state._coverKey.currentState?.reload() ?? Future<void>.value(),
-          state._blurKey.currentState?.reload() ?? Future<void>.value(),
-        ]);
-      },
+  unawaited(
+    showDialog(
+      context: context,
+      builder: (context) => ChangeCoverDialog(
+        bookName: book.name,
+        bookAuthor: book.author,
+        onCoverSelected: (coverUrl) async {
+          if (!state.mounted) return;
+          await state.ref
+              .read(bookInfoViewModelProvider.notifier)
+              .updateCover(coverUrl);
+          if (!state.mounted) return;
+          await Future.wait([
+            state._coverKey.currentState?.reload() ?? Future<void>.value(),
+            state._blurKey.currentState?.reload() ?? Future<void>.value(),
+          ]);
+        },
+      ),
     ),
-  ));
+  );
 }
 
 // ===================== 分享二维码对话框 =====================
@@ -225,18 +236,20 @@ void _showSourceVariableDialogImpl({
 }) {
   final source = state.ref.read(bookInfoViewModelProvider).bookSource;
   if (source == null) return;
-  unawaited(showDialog(
-    context: context,
-    builder: (context) => VariableDialog(
-      title: 'set_source_variable'.getString(context),
-      variableKey: source.bookSourceUrl,
-      variable: source.getVariable(),
-      comment: source.getDisplayVariableComment(
-        'source_variable_js_hint'.getString(context),
+  unawaited(
+    showDialog(
+      context: context,
+      builder: (context) => VariableDialog(
+        title: 'set_source_variable'.getString(context),
+        variableKey: source.bookSourceUrl,
+        variable: source.getVariable(),
+        comment: source.getDisplayVariableComment(
+          'source_variable_js_hint'.getString(context),
+        ),
+        callback: _SourceVariableCallback(state.ref),
       ),
-      callback: _SourceVariableCallback(state.ref),
     ),
-  ));
+  );
 }
 
 // ===================== 设置书籍变量对话框 =====================
@@ -250,18 +263,20 @@ void _setBookVariableDialogImpl({
 }) {
   final source = state.ref.read(bookInfoViewModelProvider).bookSource;
   if (source == null) return;
-  unawaited(showDialog(
-    context: context,
-    builder: (context) => VariableDialog(
-      title: 'set_book_variable'.getString(context),
-      variableKey: book.bookUrl,
-      variable: book.getCustomVariable(),
-      comment: source.getDisplayVariableComment(
-        'book_variable_js_hint'.getString(context),
+  unawaited(
+    showDialog(
+      context: context,
+      builder: (context) => VariableDialog(
+        title: 'set_book_variable'.getString(context),
+        variableKey: book.bookUrl,
+        variable: book.getCustomVariable(),
+        comment: source.getDisplayVariableComment(
+          'book_variable_js_hint'.getString(context),
+        ),
+        callback: _BookVariableCallback(state.ref, book),
       ),
-      callback: _BookVariableCallback(state.ref, book),
     ),
-  ));
+  );
 }
 
 // ===================== WebFile 下载选择 BottomSheet =====================
@@ -275,9 +290,9 @@ Future<void> _showWebFileDownloadAlertImpl({
 }) async {
   final webFiles = state.ref.read(bookInfoViewModelProvider).webFiles;
   if (webFiles.isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('unknown_error'.getString(context))),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('unknown_error'.getString(context))));
     return;
   }
   await showModalBottomSheet(
@@ -299,7 +314,9 @@ Future<void> _showWebFileDownloadAlertImpl({
               title: Text(webFile.name),
               onTap: () {
                 Navigator.of(sheetContext).pop();
-                unawaited(state._handleWebFileSelect(webFile, onClick: onClick));
+                unawaited(
+                  state._handleWebFileSelect(webFile, onClick: onClick),
+                );
               },
             ),
           ),
@@ -336,23 +353,23 @@ Future<void> _showUnsupportedFileDialogImpl(
             await state.ref
                 .read(bookInfoViewModelProvider.notifier)
                 .importOrDownloadWebFile<String>(
-              webFile,
-              success: (filePath) async {
-                final result = await OpenFile.open(filePath);
-                if (!state.mounted) return;
-                if (result.type != ResultType.done) {
-                  ScaffoldMessenger.of(state.context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        AppI18n.tFormat('open_failed_with_arg', [
-                          result.message,
-                        ]),
-                      ),
-                    ),
-                  );
-                }
-              },
-            );
+                  webFile,
+                  success: (filePath) async {
+                    final result = await OpenFile.open(filePath);
+                    if (!state.mounted) return;
+                    if (result.type != ResultType.done) {
+                      ScaffoldMessenger.of(state.context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            AppI18n.tFormat('open_failed_with_arg', [
+                              result.message,
+                            ]),
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                );
           },
           child: Text('open_fun'.getString(context)),
         ),
@@ -400,10 +417,10 @@ Future<void> _showDecompressFileImportAlertImpl({
                 await state.ref
                     .read(bookInfoViewModelProvider.notifier)
                     .importArchiveBook(
-                  archiveFilePath,
-                  name,
-                  success: (book) => onSuccess?.call(book),
-                );
+                      archiveFilePath,
+                      name,
+                      success: (book) => onSuccess?.call(book),
+                    );
               },
             ),
           ),
@@ -487,16 +504,15 @@ Future<void> _confirmDeleteImpl({
       await state.ref
           .read(bookInfoViewModelProvider.notifier)
           .deleteBook(
-        deleteOriginal:
-            book.isLocal ? LocalConfig.deleteBookOriginal : false,
-      );
+            deleteOriginal: book.isLocal && LocalConfig.deleteBookOriginal,
+          );
       if (state.mounted) {
         // 对应原项目 BookInfoActivity.kt:611-612 setResult(RESULT_OK); finish()
         // 传递 true 让调用方（书架）刷新
         Navigator.pop(state.context, true);
-        ScaffoldMessenger.of(state.context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('deleted'))),
-        );
+        ScaffoldMessenger.of(
+          state.context,
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('deleted'))));
       }
     }
   } else {
@@ -504,14 +520,14 @@ Future<void> _confirmDeleteImpl({
     await state.ref
         .read(bookInfoViewModelProvider.notifier)
         .deleteBook(
-      deleteOriginal: book.isLocal ? LocalConfig.deleteBookOriginal : false,
-    );
+          deleteOriginal: book.isLocal && LocalConfig.deleteBookOriginal,
+        );
     if (state.mounted) {
       // 对应原项目 setResult(RESULT_OK); finish()
       Navigator.pop(state.context, true);
-      ScaffoldMessenger.of(state.context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('deleted'))),
-      );
+      ScaffoldMessenger.of(
+        state.context,
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('deleted'))));
     }
   }
 }
@@ -523,8 +539,10 @@ void _showChangeSourceDialogImpl({
   required BuildContext context,
   required Book book,
 }) {
-  unawaited(showDialog(
-    context: context,
-    builder: (context) => ChangeSourceDialog(currentBook: book),
-  ));
+  unawaited(
+    showDialog(
+      context: context,
+      builder: (context) => ChangeSourceDialog(currentBook: book),
+    ),
+  );
 }

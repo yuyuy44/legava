@@ -27,7 +27,7 @@ void main() {
 
   group('ImageButton 渲染', () {
     testWidgets('enabled 时不透明（opacity 1.0）', (tester) async {
-      await tester.pumpWidget(buildButton(enabled: true));
+      await tester.pumpWidget(buildButton());
 
       expect(renderedOpacity(tester), 1.0);
     });
@@ -71,7 +71,7 @@ void main() {
     });
 
     testWidgets('未传 onPressed 时点击不报错', (tester) async {
-      await tester.pumpWidget(buildButton(enabled: true));
+      await tester.pumpWidget(buildButton());
 
       await tester.tap(find.text('btn'));
       await tester.pump();

@@ -38,22 +38,26 @@ class _DictDialogState extends ConsumerState<DictDialog>
 
     // 初始化数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(ref.read(dictViewModelProvider(widget.word).notifier).initData().then((_) {
-        final state = ref.read(dictViewModelProvider(widget.word));
-        if (state.enabledRules.isNotEmpty && mounted) {
-          // 释放旧的 TabController，避免资源泄漏
-          _tabController.dispose();
-          setState(() {
-            _tabController = TabController(
-              length: state.enabledRules.length,
-              vsync: this,
-            );
-            _tabController.addListener(_onTabSelected);
-          });
-          // 首个词典自动查询 - 显式传入索引 0，绕过 indexIsChanging 检查
-          _onTabSelected(0);
-        }
-      }));
+      unawaited(
+        ref.read(dictViewModelProvider(widget.word).notifier).initData().then((
+          _,
+        ) {
+          final state = ref.read(dictViewModelProvider(widget.word));
+          if (state.enabledRules.isNotEmpty && mounted) {
+            // 释放旧的 TabController，避免资源泄漏
+            _tabController.dispose();
+            setState(() {
+              _tabController = TabController(
+                length: state.enabledRules.length,
+                vsync: this,
+              );
+              _tabController.addListener(_onTabSelected);
+            });
+            // 首个词典自动查询 - 显式传入索引 0，绕过 indexIsChanging 检查
+            _onTabSelected(0);
+          }
+        }),
+      );
     });
   }
 
@@ -72,7 +76,9 @@ class _DictDialogState extends ConsumerState<DictDialog>
     final tabIndex = explicitIndex ?? _tabController.index;
     if (tabIndex < state.enabledRules.length) {
       final dictRule = state.enabledRules[tabIndex];
-      unawaited(ref.read(dictViewModelProvider(widget.word).notifier).dict(dictRule));
+      unawaited(
+        ref.read(dictViewModelProvider(widget.word).notifier).dict(dictRule),
+      );
     }
   }
 
@@ -83,11 +89,7 @@ class _DictDialogState extends ConsumerState<DictDialog>
     if (_containsHtmlTags(result)) {
       return InAppWebView(
         webViewEnvironment: WebViewEnv.instance,
-        initialData: InAppWebViewInitialData(
-          data: result,
-          mimeType: 'text/html',
-          encoding: 'utf-8',
-        ),
+        initialData: InAppWebViewInitialData(data: result, encoding: 'utf-8'),
         initialSettings: InAppWebViewSettings(
           javaScriptEnabled: false,
           supportZoom: false,

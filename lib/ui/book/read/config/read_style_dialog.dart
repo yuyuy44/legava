@@ -72,98 +72,104 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
         child: SizedBox(
           width: double.infinity,
           child: Material(
-          color: bgColor,
-          // 对应原项目 ReadStyleDialog.onStart: setBackgroundDrawableResource(R.color.background)
-          // decorView.setPadding(0, 0, 0, 0) 原项目为平面矩形，无圆角
-          child: SafeArea(
-            top: false,
-            child: DraggableSheet(
-              handleColor: textColor,
-              child: SingleChildScrollView(
-                child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                // 顶部按钮行（对应原项目第一行：字体粗细、字体、缩进、繁简转换、边距、提示信息）
-                _buildTopButtonRow(textColor, accentColor),
+            color: bgColor,
+            // 对应原项目 ReadStyleDialog.onStart: setBackgroundDrawableResource(R.color.background)
+            // decorView.setPadding(0, 0, 0, 0) 原项目为平面矩形，无圆角
+            child: SafeArea(
+              top: false,
+              child: DraggableSheet(
+                handleColor: textColor,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // 顶部按钮行（对应原项目第一行：字体粗细、字体、缩进、繁简转换、边距、提示信息）
+                      _buildTopButtonRow(textColor, accentColor),
 
-                // 字号滑块（对应原项目 dsb_text_size，marginTop=8dp）
-                _buildDetailSeekBar(
-                  title: 'text_size'.getString(context),
-                  value: (_textSize - 5).toDouble(),
-                  max: 45,
-                  valueFormat: (_textSize - 5).toString(),
-                  textColor: textColor,
-                  accentColor: accentColor,
-                  marginTop: 8,
-                  onChanged: (value) {
-                    setState(() => _textSize = value.toInt() + 5);
-                    ReadBookConfig.durConfig.textSize = _textSize;
-                    _notifyConfigChanged([8, 5]);
-                  },
+                      // 字号滑块（对应原项目 dsb_text_size，marginTop=8dp）
+                      _buildDetailSeekBar(
+                        title: 'text_size'.getString(context),
+                        value: (_textSize - 5).toDouble(),
+                        max: 45,
+                        valueFormat: (_textSize - 5).toString(),
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        marginTop: 8,
+                        onChanged: (value) {
+                          setState(() => _textSize = value.toInt() + 5);
+                          ReadBookConfig.durConfig.textSize = _textSize;
+                          _notifyConfigChanged([8, 5]);
+                        },
+                      ),
+
+                      // 字间距滑块（对应原项目 dsb_text_letter_spacing，无垂直外边距）
+                      _buildDetailSeekBar(
+                        title: 'text_letter_spacing'.getString(context),
+                        value: (_letterSpacing * 100 + 50),
+                        max: 100,
+                        valueFormat: _letterSpacing.toStringAsFixed(2),
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onChanged: (value) {
+                          setState(() => _letterSpacing = (value - 50) / 100);
+                          ReadBookConfig.durConfig.letterSpacing =
+                              _letterSpacing;
+                          _notifyConfigChanged([8, 5]);
+                        },
+                      ),
+
+                      // 行距滑块（对应原项目 dsb_line_size，无垂直外边距）
+                      _buildDetailSeekBar(
+                        title: 'line_size'.getString(context),
+                        value: _lineSpacingExtra.toDouble(),
+                        max: 20,
+                        valueFormat: ((_lineSpacingExtra - 10) / 10)
+                            .toStringAsFixed(1),
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onChanged: (value) {
+                          setState(() => _lineSpacingExtra = value.toInt());
+                          ReadBookConfig.durConfig.lineSpacingExtra =
+                              _lineSpacingExtra;
+                          _notifyConfigChanged([8, 5]);
+                        },
+                      ),
+
+                      // 段间距滑块（对应原项目 dsb_paragraph_spacing，无垂直外边距）
+                      _buildDetailSeekBar(
+                        title: 'paragraph_size'.getString(context),
+                        value: _paragraphSpacing.toDouble(),
+                        max: 20,
+                        valueFormat: (_paragraphSpacing / 10).toStringAsFixed(
+                          1,
+                        ),
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onChanged: (value) {
+                          setState(() => _paragraphSpacing = value.toInt());
+                          ReadBookConfig.durConfig.paragraphSpacing =
+                              _paragraphSpacing;
+                          _notifyConfigChanged([8, 5]);
+                        },
+                      ),
+
+                      // 分隔线
+                      _buildDivider(),
+
+                      // 翻页动画（对应原项目 tv_page_anim + rg_page_anim）
+                      _buildPageAnimSection(textColor, accentColor),
+
+                      // 分隔线
+                      _buildDivider(),
+
+                      // 背景主题样式（对应原项目 tv_bg_ts + rv_style）
+                      _buildStyleSection(textColor, accentColor),
+                    ],
+                  ),
                 ),
-
-                // 字间距滑块（对应原项目 dsb_text_letter_spacing，无垂直外边距）
-                _buildDetailSeekBar(
-                  title: 'text_letter_spacing'.getString(context),
-                  value: (_letterSpacing * 100 + 50),
-                  max: 100,
-                  valueFormat: _letterSpacing.toStringAsFixed(2),
-                  textColor: textColor,
-                  accentColor: accentColor,
-                  onChanged: (value) {
-                    setState(() => _letterSpacing = (value - 50) / 100);
-                    ReadBookConfig.durConfig.letterSpacing = _letterSpacing;
-                    _notifyConfigChanged([8, 5]);
-                  },
-                ),
-
-                // 行距滑块（对应原项目 dsb_line_size，无垂直外边距）
-                _buildDetailSeekBar(
-                  title: 'line_size'.getString(context),
-                  value: _lineSpacingExtra.toDouble(),
-                  max: 20,
-                  valueFormat: ((_lineSpacingExtra - 10) / 10).toStringAsFixed(1),
-                  textColor: textColor,
-                  accentColor: accentColor,
-                  onChanged: (value) {
-                    setState(() => _lineSpacingExtra = value.toInt());
-                    ReadBookConfig.durConfig.lineSpacingExtra = _lineSpacingExtra;
-                    _notifyConfigChanged([8, 5]);
-                  },
-                ),
-
-                // 段间距滑块（对应原项目 dsb_paragraph_spacing，无垂直外边距）
-                _buildDetailSeekBar(
-                  title: 'paragraph_size'.getString(context),
-                  value: _paragraphSpacing.toDouble(),
-                  max: 20,
-                  valueFormat: (_paragraphSpacing / 10).toStringAsFixed(1),
-                  textColor: textColor,
-                  accentColor: accentColor,
-                  onChanged: (value) {
-                    setState(() => _paragraphSpacing = value.toInt());
-                    ReadBookConfig.durConfig.paragraphSpacing = _paragraphSpacing;
-                    _notifyConfigChanged([8, 5]);
-                  },
-                ),
-
-                // 分隔线
-                _buildDivider(),
-
-                // 翻页动画（对应原项目 tv_page_anim + rg_page_anim）
-                _buildPageAnimSection(textColor, accentColor),
-
-                // 分隔线
-                _buildDivider(),
-
-                // 背景主题样式（对应原项目 tv_bg_ts + rv_style）
-                _buildStyleSection(textColor, accentColor),
-              ],
+              ),
             ),
           ),
-        ),
-        ),
-        ),
         ),
       ),
     );
@@ -280,9 +286,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         decoration: BoxDecoration(
           // 对应原项目 StrokeTextView: 未选中边框色 = getPrimaryTextColor(isLight)（100%不透明）
-          border: Border.all(
-            color: isSelected ? accentColor : textColor,
-          ),
+          border: Border.all(color: isSelected ? accentColor : textColor),
           borderRadius: BorderRadius.circular(3),
         ),
         // 对齐原项目 android:gravity="center"，文字在按钮内居中
@@ -333,8 +337,6 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
       // 原项目 DetailSeekBar 自身无垂直 padding（纵向紧邻排列），marginTop 仅第一项为 8dp
       padding: EdgeInsets.fromLTRB(16, marginTop, 16, 0),
       child: Row(
-        // 对应原项目 gravity=center（垂直居中）
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           // 标题（对应原项目 tv_seek_title，宽度60dp，默认 textSize=14sp）
           SizedBox(
@@ -373,7 +375,6 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
                 ),
                 child: Slider(
                   value: value.clamp(0, max),
-                  min: 0,
                   max: max,
                   // 对应原项目 SeekBar 连续滑动，无 divisions
                   onChanged: onChanged,
@@ -578,10 +579,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           shape: BoxShape.circle,
           // 对应原项目 civ_border_width=1dp（固定，不随选中状态变化）
           // 对应原项目 StyleAdapter.convert: 选中=accentColor, 未选中=item.curTextColor()
-          border: Border.all(
-            color: isSelected ? accentColor : fgColor,
-            width: 1,
-          ),
+          border: Border.all(color: isSelected ? accentColor : fgColor),
         ),
         alignment: Alignment.center,
         child: SizedBox(
@@ -632,7 +630,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           // 对应原项目 ivStyle.borderColor = textColor（100%不透明）
-          border: Border.all(color: textColor, width: 1),
+          border: Border.all(color: textColor),
         ),
         // 对应原项目 setPadding(6,6,6,6): 图标内边距 6dp
         padding: const EdgeInsets.all(6),
@@ -675,56 +673,56 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
       'weight_thin'.getString(context),
     ];
     final accentColor = _getAccentColor();
-    unawaited(showDialog(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text('text_font_weight_converter'.getString(context)),
-        children: options.asMap().entries.map((entry) {
-          return SimpleDialogOption(
-            onPressed: () {
-              Navigator.pop(ctx);
-              setState(() {
-                _textBold = entry.key;
-                ReadBookConfig.instance.textBold = _textBold;
-              });
-              _notifyConfigChanged([8, 9, 6]);
-            },
-            child: Row(
-              children: [
-                Icon(
-                  entry.key == _textBold
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
-                  size: 18,
-                  color: entry.key == _textBold
-                      ? accentColor
-                      : Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.color
-                          ?.withValues(alpha: 0.4),
-                ),
-                const SizedBox(width: 8),
-                Text(entry.value),
-              ],
-            ),
-          );
-        }).toList(),
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: Text('text_font_weight_converter'.getString(context)),
+          children: options.asMap().entries.map((entry) {
+            return SimpleDialogOption(
+              onPressed: () {
+                Navigator.pop(ctx);
+                setState(() {
+                  _textBold = entry.key;
+                  ReadBookConfig.instance.textBold = _textBold;
+                });
+                _notifyConfigChanged([8, 9, 6]);
+              },
+              child: Row(
+                children: [
+                  Icon(
+                    entry.key == _textBold
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                    size: 18,
+                    color: entry.key == _textBold
+                        ? accentColor
+                        : Theme.of(
+                            context,
+                          ).textTheme.bodySmall?.color?.withValues(alpha: 0.4),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(entry.value),
+                ],
+              ),
+            );
+          }).toList(),
+        ),
       ),
-    ));
+    );
   }
 
   /// 显示字体选择（对应原项目 tvTextFont.setOnClickListener）
   void _showFontSelect() {
-    unawaited(showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      constraints: const BoxConstraints(maxWidth: double.infinity),
-      builder: (_) => FontSelectDialog(
-        callback: _FontSelectCallback(this),
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        constraints: const BoxConstraints(),
+        builder: (_) => FontSelectDialog(callback: _FontSelectCallback(this)),
       ),
-    ));
+    );
   }
 
   /// 显示缩进选择（对应原项目 tvTextIndent.setOnClickListener）
@@ -743,37 +741,41 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
     }
     final accentColor = _getAccentColor();
 
-    unawaited(showDialog(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text('text_indent'.getString(context)),
-        children: indentOptions.asMap().entries.map((entry) {
-          return SimpleDialogOption(
-            onPressed: () {
-              Navigator.pop(ctx);
-              final indent = '\u3000' * entry.key;
-              ReadBookConfig.durConfig.paragraphIndent = indent;
-              _notifyConfigChanged([8, 5]);
-            },
-            child: Row(
-              children: [
-                Icon(
-                  entry.key == selectedIndex
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
-                  size: 18,
-                  color: entry.key == selectedIndex
-                      ? accentColor
-                      : Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.4),
-                ),
-                const SizedBox(width: 8),
-                Text(entry.value),
-              ],
-            ),
-          );
-        }).toList(),
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: Text('text_indent'.getString(context)),
+          children: indentOptions.asMap().entries.map((entry) {
+            return SimpleDialogOption(
+              onPressed: () {
+                Navigator.pop(ctx);
+                final indent = '\u3000' * entry.key;
+                ReadBookConfig.durConfig.paragraphIndent = indent;
+                _notifyConfigChanged([8, 5]);
+              },
+              child: Row(
+                children: [
+                  Icon(
+                    entry.key == selectedIndex
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                    size: 18,
+                    color: entry.key == selectedIndex
+                        ? accentColor
+                        : Theme.of(
+                            context,
+                          ).textTheme.bodySmall?.color?.withValues(alpha: 0.4),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(entry.value),
+                ],
+              ),
+            );
+          }).toList(),
+        ),
       ),
-    ));
+    );
   }
 
   /// 构建简繁转换按钮文本（对应原项目 ChineseConverter.upUi）
@@ -811,43 +813,43 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
     ];
     final currentType = AppConfig.instance.chineseConverterType;
     final accentColor = _getAccentColor();
-    unawaited(showDialog(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text('chinese_converter'.getString(context)),
-        children: options.asMap().entries.map((entry) {
-          return SimpleDialogOption(
-            onPressed: () {
-              Navigator.pop(ctx);
-              AppConfig.instance.chineseConverterType = entry.key;
-              // 对应原项目 ChineseUtils.unLoad(*TransType.entries.toTypedArray())
-              ChineseUtils.unLoad(TransType.values);
-              setState(() {});
-              _notifyConfigChanged([5]);
-            },
-            child: Row(
-              children: [
-                Icon(
-                  entry.key == currentType
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
-                  size: 18,
-                  color: entry.key == currentType
-                      ? accentColor
-                      : Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.color
-                          ?.withValues(alpha: 0.4),
-                ),
-                const SizedBox(width: 8),
-                Text(entry.value),
-              ],
-            ),
-          );
-        }).toList(),
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: Text('chinese_converter'.getString(context)),
+          children: options.asMap().entries.map((entry) {
+            return SimpleDialogOption(
+              onPressed: () {
+                Navigator.pop(ctx);
+                AppConfig.instance.chineseConverterType = entry.key;
+                // 对应原项目 ChineseUtils.unLoad(*TransType.entries.toTypedArray())
+                ChineseUtils.unLoad(TransType.values);
+                setState(() {});
+                _notifyConfigChanged([5]);
+              },
+              child: Row(
+                children: [
+                  Icon(
+                    entry.key == currentType
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                    size: 18,
+                    color: entry.key == currentType
+                        ? accentColor
+                        : Theme.of(
+                            context,
+                          ).textTheme.bodySmall?.color?.withValues(alpha: 0.4),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(entry.value),
+                ],
+              ),
+            );
+          }).toList(),
+        ),
       ),
-    ));
+    );
   }
 
   /// 显示边距配置（对应原项目 tvPadding.setOnClickListener）
@@ -859,26 +861,30 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
     // 使用 WidgetsBinding 在下一帧打开新对话框，避免 context 失效
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        unawaited(showModalBottomSheet(
-          context: context,
-          isScrollControlled: true,
-          backgroundColor: Colors.transparent,
-          constraints: const BoxConstraints(maxWidth: double.infinity),
-          builder: (_) => const PaddingConfigDialog(),
-        ));
+        unawaited(
+          showModalBottomSheet(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: Colors.transparent,
+            constraints: const BoxConstraints(),
+            builder: (_) => const PaddingConfigDialog(),
+          ),
+        );
       }
     });
   }
 
   /// 显示提示信息配置（对应原项目 tvTip.setOnClickListener）
   void _showTipConfig() {
-    unawaited(showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      constraints: const BoxConstraints(maxWidth: double.infinity),
-      builder: (_) => const TipConfigDialog(),
-    ));
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        constraints: const BoxConstraints(),
+        builder: (_) => const TipConfigDialog(),
+      ),
+    );
   }
 
   /// 设置翻页动画（对应原项目 rgPageAnim.setOnCheckedChangeListener）
@@ -919,13 +925,15 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
     // 对应原项目 dismissAllowingStateLoss() 后 callBack?.showBgTextConfig()
     Navigator.pop(context);
     if (mounted) {
-      unawaited(showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        constraints: const BoxConstraints(maxWidth: double.infinity),
-        builder: (_) => BgTextConfigDialog(configIndex: index),
-      ));
+      unawaited(
+        showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          constraints: const BoxConstraints(),
+          builder: (_) => BgTextConfigDialog(configIndex: index),
+        ),
+      );
     }
   }
 

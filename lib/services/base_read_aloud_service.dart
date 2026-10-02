@@ -161,29 +161,34 @@ abstract class BaseReadAloudController {
       final session = await AudioSession.instance;
 
       // 配置音频会话（对应原项目 MediaHelp.buildAudioFocusRequestCompat）
-      unawaited(session.configure(const AudioSessionConfiguration(
-        avAudioSessionCategory: AVAudioSessionCategory.playback,
-        avAudioSessionCategoryOptions:
-            AVAudioSessionCategoryOptions.duckOthers,
-        avAudioSessionMode: AVAudioSessionMode.defaultMode,
-        avAudioSessionRouteSharingPolicy:
-            AVAudioSessionRouteSharingPolicy.defaultPolicy,
-        avAudioSessionSetActiveOptions:
-            AVAudioSessionSetActiveOptions.notifyOthersOnDeactivation,
-        androidAudioAttributes: AndroidAudioAttributes(
-          contentType: AndroidAudioContentType.speech,
-          usage: AndroidAudioUsage.media,
+      unawaited(
+        session.configure(
+          const AudioSessionConfiguration(
+            avAudioSessionCategory: AVAudioSessionCategory.playback,
+            avAudioSessionCategoryOptions:
+                AVAudioSessionCategoryOptions.duckOthers,
+            avAudioSessionMode: AVAudioSessionMode.defaultMode,
+            avAudioSessionRouteSharingPolicy:
+                AVAudioSessionRouteSharingPolicy.defaultPolicy,
+            avAudioSessionSetActiveOptions:
+                AVAudioSessionSetActiveOptions.notifyOthersOnDeactivation,
+            androidAudioAttributes: AndroidAudioAttributes(
+              contentType: AndroidAudioContentType.speech,
+              usage: AndroidAudioUsage.media,
+            ),
+          ),
         ),
-        androidAudioFocusGainType: AndroidAudioFocusGainType.gain,
-      )));
+      );
 
       // 监听音频中断事件（对应原项目 onAudioFocusChange Line 538-571）
-      _audioInterruptionSubscription =
-          session.interruptionEventStream.listen(_onAudioInterruption);
+      _audioInterruptionSubscription = session.interruptionEventStream.listen(
+        _onAudioInterruption,
+      );
 
       // 监听 becomingNoisy 事件（对应原项目 ACTION_AUDIO_BECOMING_NOISY Line 136-142）
-      _becomingNoisySubscription =
-          session.becomingNoisyEventStream.listen(_onBecomingNoisy);
+      _becomingNoisySubscription = session.becomingNoisyEventStream.listen(
+        _onBecomingNoisy,
+      );
 
       _audioSessionInitialized = true;
     } catch (e) {
@@ -345,7 +350,8 @@ abstract class BaseReadAloudController {
     // Android 上来电会导致音频焦点丢失，_onAudioInterruption 会处理暂停
     // 来电结束后音频焦点恢复，会自动恢复朗读
     // onPhoneRinging()/onPhoneIdle() 供外部 Platform Channel 调用实现精确控制
-    final needRegister = AppConfig.instance.ignoreAudioFocus &&
+    final needRegister =
+        AppConfig.instance.ignoreAudioFocus &&
         AppConfig.instance.pauseReadAloudWhilePhoneCalls;
     if (needRegister) {
       AppLog().putDebug('来电暂停: 通过音频焦点间接处理（需集成 phone_state 插件实现精确监听）');
@@ -413,7 +419,7 @@ abstract class BaseReadAloudController {
       readAloudNumber = textChapter!.getReadLength(pageIndex) + startPos;
       readAloudByPage = _getReadAloudByPage();
       contentList = textChapter!
-          .getNeedReadAloud(pageIndex: 0, pageSplit: readAloudByPage, startPos: 0)
+          .getNeedReadAloud(pageSplit: readAloudByPage)
           .split('\n')
           .where((it) => it.isNotEmpty)
           .toList();
@@ -432,10 +438,11 @@ abstract class BaseReadAloudController {
 
       nowSpeak =
           textChapter!.getParagraphNum(readAloudNumber + 1, readAloudByPage) -
-              1;
+          1;
 
       if (!readAloudByPage && startPos == 0 && !toLast) {
-        pos = page.chapterPosition -
+        pos =
+            page.chapterPosition -
             textChapter!.paragraphs[nowSpeak].chapterPosition;
       }
 
@@ -444,7 +451,8 @@ abstract class BaseReadAloudController {
         readAloudNumber = textChapter!.getLastParagraphPosition();
         nowSpeak = contentList.length - 1;
         if (page.paragraphs.length == 1) {
-          pos = page.chapterPosition -
+          pos =
+              page.chapterPosition -
               textChapter!.paragraphs[nowSpeak].chapterPosition;
         }
       }
@@ -478,8 +486,7 @@ abstract class BaseReadAloudController {
       await playStop();
       do {
         nowSpeak--;
-        readAloudNumber -=
-            contentList[nowSpeak].length + 1 + paragraphStartPos;
+        readAloudNumber -= contentList[nowSpeak].length + 1 + paragraphStartPos;
         paragraphStartPos = 0;
       } while (contentList[nowSpeak].contains(AppPattern.notReadAloudRegex));
 
@@ -498,7 +505,7 @@ abstract class BaseReadAloudController {
       await play();
     } else {
       toLast = true;
-      unawaited(moveToPrevChapter(toLast: true));
+      unawaited(moveToPrevChapter());
     }
   }
 
@@ -506,8 +513,7 @@ abstract class BaseReadAloudController {
   Future<void> nextP() async {
     if (nowSpeak < contentList.length - 1) {
       await playStop();
-      readAloudNumber +=
-          contentList[nowSpeak].length + 1 - paragraphStartPos;
+      readAloudNumber += contentList[nowSpeak].length + 1 - paragraphStartPos;
       paragraphStartPos = 0;
       nowSpeak++;
 
@@ -695,7 +701,8 @@ abstract class BaseReadAloudController {
     this.pageIndex = pageIndex ?? _getCurPageIndex();
     textChapter = _getCurTextChapter();
     readAloudByPage = _getReadAloudByPage();
-    readAloudNumber = (textChapter?.getReadLength(this.pageIndex) ?? 0) + startPos;
+    readAloudNumber =
+        (textChapter?.getReadLength(this.pageIndex) ?? 0) + startPos;
   }
 
   /// 获取是否按页朗读
@@ -722,21 +729,14 @@ abstract class BaseReadAloudController {
   Future<void> moveToPrevChapter({bool toLast = true}) async {
     final notifier = readBookNotifier;
     if (notifier == null) return;
-    await notifier.moveToPrevChapter(
-      true,
-      toLast: toLast,
-      byReadAloud: true,
-    );
+    await notifier.moveToPrevChapter(true, toLast: toLast, byReadAloud: true);
   }
 
   /// 切换到下一章（对应原项目 ReadBook.moveToNextChapter）
   Future<bool> moveToNextChapter() async {
     final notifier = readBookNotifier;
     if (notifier == null) return false;
-    return await notifier.moveToNextChapter(
-      true,
-      byReadAloud: true,
-    );
+    return await notifier.moveToNextChapter(true, byReadAloud: true);
   }
 
   /// 更新阅读时间（对应原项目 ReadBook.upReadTime）
@@ -772,7 +772,9 @@ abstract class BaseReadAloudController {
         return AppI18n.t('read_aloud_paused');
       case ReadAloudStatus.playing:
         return timeMinute > 0
-            ? AppI18n.tFormat('read_aloud_playing_timer_arg', [timerDisplayText])
+            ? AppI18n.tFormat('read_aloud_playing_timer_arg', [
+                timerDisplayText,
+              ])
             : AppI18n.t('read_aloud_playing');
     }
   }

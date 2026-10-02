@@ -41,27 +41,27 @@ void main() {
 
   group('SelectActionBar 选中态', () {
     testWidgets('未选中时复选框未勾选', (tester) async {
-      await tester.pumpWidget(buildBar(buildSample(selectCount: 0)));
+      await tester.pumpWidget(buildBar(buildSample()));
 
       expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
     });
 
     testWidgets('全部选中时复选框勾选', (tester) async {
       await tester
-          .pumpWidget(buildBar(buildSample(selectCount: 10, allCount: 10)));
+          .pumpWidget(buildBar(buildSample(selectCount: 10)));
 
       expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
     });
 
     testWidgets('部分选中时复选框未勾选', (tester) async {
       await tester
-          .pumpWidget(buildBar(buildSample(selectCount: 5, allCount: 10)));
+          .pumpWidget(buildBar(buildSample(selectCount: 5)));
 
       expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
     });
 
     testWidgets('全选与取消全选的文案不同', (tester) async {
-      await tester.pumpWidget(buildBar(buildSample(selectCount: 0)));
+      await tester.pumpWidget(buildBar(buildSample()));
       final partial = tester.widget<Text>(
         find.descendant(
           of: find.byType(SelectActionBar),
@@ -70,7 +70,7 @@ void main() {
       );
 
       await tester
-          .pumpWidget(buildBar(buildSample(selectCount: 10, allCount: 10)));
+          .pumpWidget(buildBar(buildSample(selectCount: 10)));
       final all = tester.widget<Text>(
         find.descendant(
           of: find.byType(SelectActionBar),
@@ -85,7 +85,7 @@ void main() {
 
   group('SelectActionBar 未选中时禁用操作', () {
     testWidgets('未选中时反选按钮禁用', (tester) async {
-      await tester.pumpWidget(buildBar(buildSample(selectCount: 0)));
+      await tester.pumpWidget(buildBar(buildSample()));
 
       // find.byIcon 命中的是 Icon，需上溯到 IconButton 才能取 onPressed
       final btn = tester.widget<IconButton>(find.ancestor(
@@ -96,7 +96,7 @@ void main() {
     });
 
     testWidgets('未选中时主操作按钮禁用', (tester) async {
-      await tester.pumpWidget(buildBar(buildSample(selectCount: 0)));
+      await tester.pumpWidget(buildBar(buildSample()));
 
       final btn =
           tester.widget<ElevatedButton>(find.byType(ElevatedButton));
@@ -105,7 +105,6 @@ void main() {
 
     testWidgets('未选中时更多菜单禁用', (tester) async {
       await tester.pumpWidget(buildBar(buildSample(
-        selectCount: 0,
         actions: const [PopupMenuItem<String>(value: 'a', child: Text('A'))],
       )));
 
@@ -121,7 +120,7 @@ void main() {
     testWidgets('点击复选框触发全选回调', (tester) async {
       final recorder = _Recorder();
       await tester
-          .pumpWidget(buildBar(buildSample(selectCount: 0, recorder: recorder)));
+          .pumpWidget(buildBar(buildSample(recorder: recorder)));
 
       await tester.tap(find.byType(Checkbox));
       await tester.pump();
@@ -132,7 +131,7 @@ void main() {
     testWidgets('全选态下点击复选框触发取消全选', (tester) async {
       final recorder = _Recorder();
       await tester.pumpWidget(
-          buildBar(buildSample(selectCount: 10, allCount: 10, recorder: recorder)));
+          buildBar(buildSample(selectCount: 10, recorder: recorder)));
 
       await tester.tap(find.byType(Checkbox));
       await tester.pump();

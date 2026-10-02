@@ -83,7 +83,6 @@ class ImportHttpTtsState {
 /// 导入 HTTP TTS Notifier
 @Riverpod(keepAlive: true)
 class ImportHttpTtsViewModel extends _$ImportHttpTtsViewModel {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
@@ -116,7 +115,10 @@ class ImportHttpTtsViewModel extends _$ImportHttpTtsViewModel {
       final ttsList = await _parseJsonToTts(jsonText);
 
       if (ttsList.isEmpty) {
-        state = state.copyWith(isLoading: false, error: AppI18n.t('no_valid_http_tts'));
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.t('no_valid_http_tts'),
+        );
         return;
       }
 
@@ -125,7 +127,10 @@ class ImportHttpTtsViewModel extends _$ImportHttpTtsViewModel {
 
       state = state.copyWith(isLoading: false, successCount: ttsList.length);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('import_failed_format', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('import_failed_format', [e]),
+      );
     }
   }
 
@@ -240,9 +245,11 @@ class ImportHttpTtsViewModel extends _$ImportHttpTtsViewModel {
       // 批量插入数据库（单事务，避免逐条 await 的 N 次事务开销）
       await _appDb.httpTTSDao.insertHttpTTS(ttsList: selectedTts);
 
-      state = state.copyWith(error: null, successCount: selectedTts.length);
+      state = state.copyWith(successCount: selectedTts.length);
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('import_failed_format', [e]));
+      state = state.copyWith(
+        error: AppI18n.tFormat('import_failed_format', [e]),
+      );
     }
   }
 
@@ -265,5 +272,3 @@ class ImportHttpTtsViewModel extends _$ImportHttpTtsViewModel {
     state = state.copyWith(ttsList: ttsList);
   }
 }
-
-

@@ -200,7 +200,7 @@ class RssNotifier extends _$RssNotifier {
       return;
     }
 
-    state = state.copyWith(isLoading: !loadMore, error: null);
+    state = state.copyWith(isLoading: !loadMore);
 
     try {
       final rssSource = state.currentSource!;
@@ -241,7 +241,10 @@ class RssNotifier extends _$RssNotifier {
         hasMore: nextUrl != null && nextUrl.isNotEmpty,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('get_articles_failed_arg', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('get_articles_failed_arg', [e]),
+      );
     }
   }
 
@@ -270,7 +273,7 @@ class RssNotifier extends _$RssNotifier {
       return;
     }
 
-    state = state.copyWith(isLoadingContent: true, error: null);
+    state = state.copyWith(isLoadingContent: true);
 
     try {
       final rssSource = state.currentSource!;
@@ -328,7 +331,7 @@ class RssNotifier extends _$RssNotifier {
 
   /// 刷新文章列表
   Future<void> refresh() async {
-    await getArticles(page: 1, loadMore: false);
+    await getArticles(loadMore: false);
   }
 
   /// 清除状态
@@ -336,5 +339,3 @@ class RssNotifier extends _$RssNotifier {
     state = const RssState();
   }
 }
-
-

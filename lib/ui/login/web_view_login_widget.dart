@@ -171,7 +171,9 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(sourceLoginViewModelProvider(widget.sourceKey, widget.sourceType));
+    final state = ref.watch(
+      sourceLoginViewModelProvider(widget.sourceKey, widget.sourceType),
+    );
     final source = state.source;
 
     if (source == null) {
@@ -202,17 +204,16 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
           InAppWebView(
             webViewEnvironment: WebViewEnv.instance,
             initialUrlRequest: URLRequest(
-              url: WebUri(NetworkUtils.getAbsoluteURL(source.getKey(), source.loginUrl ?? '')),
+              url: WebUri(
+                NetworkUtils.getAbsoluteURL(
+                  source.getKey(),
+                  source.loginUrl ?? '',
+                ),
+              ),
               headers: state.headerMap,
             ),
             initialSettings: InAppWebViewSettings(
               mixedContentMode: MixedContentMode.MIXED_CONTENT_ALWAYS_ALLOW,
-              javaScriptEnabled: true,
-              domStorageEnabled: true,
-              useWideViewPort: true,
-              loadWithOverviewMode: true,
-              builtInZoomControls: true,
-              displayZoomControls: false,
               userAgent: state.headerMap['User-Agent'],
             ),
             onWebViewCreated: (controller) {
@@ -329,13 +330,18 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
     }
 
     // 重新加载页面以触发 Cookie 检查
-    final state = ref.read(sourceLoginViewModelProvider(widget.sourceKey, widget.sourceType));
+    final state = ref.read(
+      sourceLoginViewModelProvider(widget.sourceKey, widget.sourceType),
+    );
     final source = state.source;
 
     if (source != null && _webViewController != null) {
       final loginUrl = source.loginUrl;
       if (loginUrl != null) {
-        final absoluteUrl = NetworkUtils.getAbsoluteURL(source.getKey(), loginUrl);
+        final absoluteUrl = NetworkUtils.getAbsoluteURL(
+          source.getKey(),
+          loginUrl,
+        );
         await _webViewController!.loadUrl(
           urlRequest: URLRequest(
             url: WebUri(absoluteUrl),

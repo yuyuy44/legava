@@ -1,0 +1,15 @@
+# 测试目录的分析配置
+#
+# 唯一差异：关闭 avoid_print。
+#
+# 测试里的 print 是**有意的控制台报告**（性能对比、解析结果对照、失败诊断），
+# 集中在 content_processor_test / content_help_comparison_test 等 4 个文件。
+# 换成 debugPrint 反而会被节流丢弃输出，逐行 // ignore 则会掩盖真正的问题，
+# 两者都不合适，故在此按目录显式关闭。
+#
+# 注意：这只作用于 test/，lib/ 仍然禁止 print。
+include: ../analysis_options.yaml
+
+linter:
+  rules:
+    avoid_print: false

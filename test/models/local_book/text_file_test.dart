@@ -73,9 +73,9 @@ void main() {
         final c = chapters[i];
         expect(c.start, isNotNull);
         expect(c.end, isNotNull);
-        expect(c.start!, lessThan(c.end!));
+        expect(c.start, lessThan(c.end!));
         if (i > 0) {
-          expect(c.start!, greaterThan(chapters[i - 1].start!));
+          expect(c.start, greaterThan(chapters[i - 1].start!));
         }
       }
 

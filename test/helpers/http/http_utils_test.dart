@@ -113,7 +113,6 @@ void main() {
       final result = HttpUtils.buildGetUrl(
         'https://example.com/api',
         {'q': 'hello world'},
-        encoded: false,
       );
       // 'hello world' -> Uri.replace(queryParameters:) -> 'hello+world' (单次编码)
       expect(result, contains('q=hello+world'));

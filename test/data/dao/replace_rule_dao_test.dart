@@ -106,9 +106,9 @@ void main() {
     test('allEnabled returns only enabled rules', () async {
       await dao.insertReplaceRule(
         replaceRulesList: <ReplaceRule>[
-          createRule(id: 1, name: 'Enabled1', isEnabled: true),
+          createRule(id: 1, name: 'Enabled1'),
           createRule(id: 2, name: 'Disabled1', isEnabled: false),
-          createRule(id: 3, name: 'Enabled2', isEnabled: true),
+          createRule(id: 3, name: 'Enabled2'),
         ],
       );
 
@@ -156,7 +156,7 @@ void main() {
     test('noGroup returns rules with null or empty group', () async {
       await dao.insertReplaceRule(
         replaceRulesList: <ReplaceRule>[
-          createRule(id: 1, name: 'R1', group: null),
+          createRule(id: 1, name: 'R1'),
           createRule(id: 2, name: 'R2', group: ''),
           createRule(id: 3, name: 'R3', group: 'GroupA'),
         ],
@@ -173,34 +173,20 @@ void main() {
       () async {
         await dao.insertReplaceRule(
           replaceRulesList: <ReplaceRule>[
-            createRule(
-              id: 1,
-              name: 'ContentMatch',
-              isEnabled: true,
-              scopeContent: true,
-              scope: 'myBook',
-            ),
+            createRule(id: 1, name: 'ContentMatch', scope: 'myBook'),
             createRule(
               id: 2,
               name: 'DisabledRule',
               isEnabled: false,
-              scopeContent: true,
               scope: 'myBook',
             ),
             createRule(
               id: 3,
               name: 'NoScopeContent',
-              isEnabled: true,
               scopeContent: false,
               scope: 'myBook',
             ),
-            createRule(
-              id: 4,
-              name: 'ContentNoScope',
-              isEnabled: true,
-              scopeContent: true,
-              scope: null,
-            ),
+            createRule(id: 4, name: 'ContentNoScope'),
           ],
         );
 
@@ -216,22 +202,8 @@ void main() {
       () async {
         await dao.insertReplaceRule(
           replaceRulesList: <ReplaceRule>[
-            createRule(
-              id: 1,
-              name: 'Excluded',
-              isEnabled: true,
-              scopeContent: true,
-              scope: null,
-              excludeScope: 'myBook',
-            ),
-            createRule(
-              id: 2,
-              name: 'NotExcluded',
-              isEnabled: true,
-              scopeContent: true,
-              scope: null,
-              excludeScope: 'otherBook',
-            ),
+            createRule(id: 1, name: 'Excluded', excludeScope: 'myBook'),
+            createRule(id: 2, name: 'NotExcluded', excludeScope: 'otherBook'),
           ],
         );
 
@@ -249,18 +221,10 @@ void main() {
             createRule(
               id: 1,
               name: 'TitleMatch',
-              isEnabled: true,
               scopeTitle: true,
               scope: 'myBook',
             ),
-            createRule(
-              id: 2,
-              name: 'ContentOnly',
-              isEnabled: true,
-              scopeTitle: false,
-              scopeContent: true,
-              scope: 'myBook',
-            ),
+            createRule(id: 2, name: 'ContentOnly', scope: 'myBook'),
           ],
         );
 
@@ -387,10 +351,7 @@ void main() {
 
     test('enableAll(false) disables all rules', () async {
       await dao.insertReplaceRule(
-        replaceRulesList: <ReplaceRule>[
-          createRule(id: 1, isEnabled: true),
-          createRule(id: 2, isEnabled: true),
-        ],
+        replaceRulesList: <ReplaceRule>[createRule(id: 1), createRule(id: 2)],
       );
       await dao.enableAll(false);
 
@@ -420,7 +381,7 @@ void main() {
     test('summary returns count of disabled rules', () async {
       await dao.insertReplaceRule(
         replaceRulesList: <ReplaceRule>[
-          createRule(id: 1, isEnabled: true),
+          createRule(id: 1),
           createRule(id: 2, isEnabled: false),
           createRule(id: 3, isEnabled: false),
         ],
@@ -454,7 +415,7 @@ void main() {
       await dao.insertReplaceRule(
         replaceRulesList: <ReplaceRule>[
           createRule(id: 1, group: 'GroupA,GroupB'),
-          createRule(id: 2, group: null),
+          createRule(id: 2),
           createRule(id: 3, group: ''),
         ],
       );
@@ -504,7 +465,7 @@ void main() {
 
       await dao.insertReplaceRule(
         replaceRulesList: <ReplaceRule>[
-          createRule(id: 1, name: 'Enabled', isEnabled: true),
+          createRule(id: 1, name: 'Enabled'),
           createRule(id: 2, name: 'Disabled', isEnabled: false),
         ],
       );
@@ -519,7 +480,7 @@ void main() {
 
       await dao.insertReplaceRule(
         replaceRulesList: <ReplaceRule>[
-          createRule(id: 1, name: 'Enabled', isEnabled: true),
+          createRule(id: 1, name: 'Enabled'),
           createRule(id: 2, name: 'Disabled', isEnabled: false),
         ],
       );
@@ -536,7 +497,7 @@ void main() {
 
         await dao.insertReplaceRule(
           replaceRulesList: <ReplaceRule>[
-            createRule(id: 1, name: 'NoGroup1', group: null),
+            createRule(id: 1, name: 'NoGroup1'),
             createRule(id: 2, name: 'NoGroup2', group: ''),
             createRule(id: 3, name: 'Ungrouped', group: '未分组'),
             createRule(id: 4, name: 'HasGroup', group: 'GroupA'),

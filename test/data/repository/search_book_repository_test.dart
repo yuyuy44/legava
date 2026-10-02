@@ -44,7 +44,7 @@ void main() {
   group('查询', () {
     test('findByUrl / findFirstByNameAuthor（需匹配书源）', () async {
       await sourceDao.insertBookSource(bookSource: BookSource(bookSourceUrl: 'o'));
-      await repo.insert(searchBook: sb('u1', name: 'n', author: 'a', origin: 'o'));
+      await repo.insert(searchBook: sb('u1'));
 
       expect((await repo.findByUrl('u1'))?.name, 'n');
       expect((await repo.findFirstByNameAuthor('n', 'a'))?.bookUrl, 'u1');
@@ -60,7 +60,7 @@ void main() {
     test('getEnableHasCover 需书源启用且有封面', () async {
       await sourceDao.insertBookSource(bookSource: BookSource(bookSourceUrl: 'o'));
       await repo.insert(
-        searchBook: sb('u1', name: 'n', author: 'a', origin: 'o', coverUrl: 'c'),
+        searchBook: sb('u1', coverUrl: 'c'),
       );
       expect(await repo.getEnableHasCover('n', 'a'), hasLength(1));
     });
@@ -80,13 +80,13 @@ void main() {
     });
 
     test('clear 按书名作者清空', () async {
-      await repo.insert(searchBook: sb('u1', name: 'n', author: 'a'));
+      await repo.insert(searchBook: sb('u1'));
       await repo.clear('n', 'a');
       expect(await repo.findByUrl('u1'), isNull);
     });
 
     test('removeByOrigin 按书源删除', () async {
-      await repo.insert(searchBook: sb('u1', origin: 'o'));
+      await repo.insert(searchBook: sb('u1'));
       await repo.removeByOrigin('o');
       expect(await repo.findByUrl('u1'), isNull);
     });

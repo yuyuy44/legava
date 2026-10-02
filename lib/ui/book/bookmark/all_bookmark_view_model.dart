@@ -39,7 +39,6 @@ class AllBookmarkState {
 /// 所有书签 Notifier（对应原项目 AllBookmarkViewModel）
 @Riverpod(keepAlive: true)
 class AllBookmarkViewModel extends _$AllBookmarkViewModel {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
@@ -50,41 +49,47 @@ class AllBookmarkViewModel extends _$AllBookmarkViewModel {
   AllBookmarkState build() {
     // 初始化逻辑原本在构造函数里；Notifier 在 build() 期间不允许读写 state，
     // 因此延迟到下一个 microtask 执行（时序上仍在首帧之前）
-    unawaited(Future.microtask(() {
-      _observeBookmarks();
-    }));
+    unawaited(
+      Future.microtask(() {
+        _observeBookmarks();
+      }),
+    );
 
     ref.onDispose(() {
       unawaited(_bookmarkSubscription?.cancel());
     });
     return const AllBookmarkState();
-
   }
 
   /// 通过 Flow 实时监听书签数据变化（对应原项目使用 LiveData 观察数据）
   void _observeBookmarks() {
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
 
     _bookmarkSubscription = _bookmarkDao.flowAll().listen(
       (bookmarks) {
         state = state.copyWith(bookmarks: bookmarks, isLoading: false);
       },
       onError: (e) {
-        state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_bookmark_failed_arg', [e]));
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.tFormat('load_bookmark_failed_arg', [e]),
+        );
       },
     );
   }
 
-
   /// 加载所有书签（手动刷新用）
   Future<void> loadAllBookmarks() async {
     // Flow 已自动监听，此方法保留用于手动刷新场景
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
     try {
       final bookmarks = await _bookmarkDao.all;
       state = state.copyWith(bookmarks: bookmarks, isLoading: false);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_bookmark_failed_arg', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('load_bookmark_failed_arg', [e]),
+      );
     }
   }
 
@@ -170,10 +175,14 @@ class AllBookmarkViewModel extends _$AllBookmarkViewModel {
         buffer.writeln('#### ${bookmark.chapterName}\n');
 
         // 添加原文
-        buffer.writeln('###### ${AppI18n.t("bookmark_original_text")}\n ${bookmark.bookText}\n');
+        buffer.writeln(
+          '###### ${AppI18n.t("bookmark_original_text")}\n ${bookmark.bookText}\n',
+        );
 
         // 添加摘要
-        buffer.writeln('###### ${AppI18n.t("bookmark_summary")}\n ${bookmark.content}\n');
+        buffer.writeln(
+          '###### ${AppI18n.t("bookmark_summary")}\n ${bookmark.content}\n',
+        );
       }
 
       // 写入文件
@@ -186,5 +195,3 @@ class AllBookmarkViewModel extends _$AllBookmarkViewModel {
     }
   }
 }
-
-

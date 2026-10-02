@@ -92,7 +92,7 @@ class RssReadRecordDao extends DatabaseAccessor<AppDatabase>
       record: record is String ? record : '',
       title: title is String ? title : null,
       readTime: readTime is int ? readTime : null,
-      read: read is int ? read == 1 : true,
+      read: read is! int || read == 1,
     );
   }
 

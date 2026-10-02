@@ -115,7 +115,10 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
 
   /// 加载当前配置
   void _loadConfig() {
-    final index = widget.configIndex.clamp(0, ReadBookConfig.configList.length - 1);
+    final index = widget.configIndex.clamp(
+      0,
+      ReadBookConfig.configList.length - 1,
+    );
     _config = ReadBookConfig.configList[index];
     _nameController.text = _config.name;
   }
@@ -239,75 +242,75 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       child: Align(
         alignment: Alignment.bottomCenter,
         child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: (Platform.isWindows || Platform.isMacOS)
-                  ? MediaQuery.of(context).size.height / 2
-                  : double.infinity,
-            ),
+          constraints: BoxConstraints(
+            maxHeight: (Platform.isWindows || Platform.isMacOS)
+                ? MediaQuery.of(context).size.height / 2
+                : double.infinity,
+          ),
           child: Material(
-          color: dialogBgColor,
-          // 对应原项目 BaseDialogFragment: 平面矩形，无圆角
-          child: SafeArea(
-            top: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // 顶部标题栏（固定在顶部，不随内容滚动）
-                _buildTitleBar(dialogTextColor),
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // 配置内容区域
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // 恢复预设按钮（对应原项目 tvRestore）
-                              _buildRestoreButton(dialogTextColor),
+            color: dialogBgColor,
+            // 对应原项目 BaseDialogFragment: 平面矩形，无圆角
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // 顶部标题栏（固定在顶部，不随内容滚动）
+                  _buildTitleBar(dialogTextColor),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // 配置内容区域
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // 恢复预设按钮（对应原项目 tvRestore）
+                                _buildRestoreButton(dialogTextColor),
 
-                              const SizedBox(height: 8),
+                                const SizedBox(height: 8),
 
-                              // 暗色状态栏图标开关（对应原项目 swDarkStatusIcon）
-                              _buildDarkStatusIconSwitch(dialogTextColor),
+                                // 暗色状态栏图标开关（对应原项目 swDarkStatusIcon）
+                                _buildDarkStatusIconSwitch(dialogTextColor),
 
-                              // 下划线开关（对应原项目 swUnderline，图片书籍时隐藏）
-                              if (!ReadBookConfig.isComic)
-                                _buildUnderlineSwitch(dialogTextColor),
+                                // 下划线开关（对应原项目 swUnderline，图片书籍时隐藏）
+                                if (!ReadBookConfig.isComic)
+                                  _buildUnderlineSwitch(dialogTextColor),
 
-                              const SizedBox(height: 8),
+                                const SizedBox(height: 8),
 
-                              // 文字颜色选择（对应原项目 tvTextColor）
-                              _buildTextColorRow(dialogTextColor),
+                                // 文字颜色选择（对应原项目 tvTextColor）
+                                _buildTextColorRow(dialogTextColor),
 
-                              const SizedBox(height: 8),
+                                const SizedBox(height: 8),
 
-                              // 背景颜色选择（对应原项目 tvBgColor）
-                              _buildBgColorRow(dialogTextColor),
+                                // 背景颜色选择（对应原项目 tvBgColor）
+                                _buildBgColorRow(dialogTextColor),
 
-                              const SizedBox(height: 8),
+                                const SizedBox(height: 8),
 
-                              // 背景透明度滑块（对应原项目 sbBgAlpha）
-                              _buildBgAlphaSlider(dialogTextColor),
+                                // 背景透明度滑块（对应原项目 sbBgAlpha）
+                                _buildBgAlphaSlider(dialogTextColor),
 
-                              const SizedBox(height: 12),
+                                const SizedBox(height: 12),
 
-                              // 背景图片横向列表（对应原项目 recyclerView）
-                              _buildBgImageList(dialogTextColor),
-                            ],
+                                // 背景图片横向列表（对应原项目 recyclerView）
+                                _buildBgImageList(dialogTextColor),
+                              ],
+                            ),
                           ),
-                        ),
 
-                        const SizedBox(height: 16),
-                      ],
+                          const SizedBox(height: 16),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
           ),
         ),
       ),
@@ -354,7 +357,9 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
                       children: [
                         Flexible(
                           child: Text(
-                            _config.name.isEmpty ? 'unnamed'.getString(context) : _config.name,
+                            _config.name.isEmpty
+                                ? 'unnamed'.getString(context)
+                                : _config.name,
                             style: TextStyle(
                               color: textColor,
                               fontSize: 16,
@@ -365,14 +370,22 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
                           ),
                         ),
                         const SizedBox(width: 4),
-                        Icon(Icons.edit, color: textColor.withValues(alpha: 0.6), size: 16),
+                        Icon(
+                          Icons.edit,
+                          color: textColor.withValues(alpha: 0.6),
+                          size: 16,
+                        ),
                       ],
                     ),
                   ),
           ),
           // 导入配置（对应原项目 ivImport）
           IconButton(
-            icon: Icon(Icons.file_download, color: textColor.withValues(alpha: 0.7), size: 20),
+            icon: Icon(
+              Icons.file_download,
+              color: textColor.withValues(alpha: 0.7),
+              size: 20,
+            ),
             onPressed: _importConfig,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
@@ -380,7 +393,11 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
           ),
           // 导出配置（对应原项目 ivExport）
           IconButton(
-            icon: Icon(Icons.file_upload, color: textColor.withValues(alpha: 0.7), size: 20),
+            icon: Icon(
+              Icons.file_upload,
+              color: textColor.withValues(alpha: 0.7),
+              size: 20,
+            ),
             onPressed: _exportConfig,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
@@ -388,7 +405,11 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
           ),
           // 删除配置（对应原项目 ivDelete）
           IconButton(
-            icon: Icon(Icons.delete_outline, color: textColor.withValues(alpha: 0.7), size: 20),
+            icon: Icon(
+              Icons.delete_outline,
+              color: textColor.withValues(alpha: 0.7),
+              size: 20,
+            ),
             onPressed: _deleteConfig,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
@@ -419,7 +440,10 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
   /// 构建暗色状态栏图标开关（对应原项目 swDarkStatusIcon）
   Widget _buildDarkStatusIconSwitch(Color textColor) {
     return SwitchListTile(
-      title: Text('dark_status_icon_title'.getString(context), style: TextStyle(color: textColor, fontSize: 14)),
+      title: Text(
+        'dark_status_icon_title'.getString(context),
+        style: TextStyle(color: textColor, fontSize: 14),
+      ),
       subtitle: Text(
         'dark_status_icon_summary'.getString(context),
         style: TextStyle(color: textColor.withValues(alpha: 0.6), fontSize: 12),
@@ -437,7 +461,10 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
   /// 构建下划线开关（对应原项目 swUnderline）
   Widget _buildUnderlineSwitch(Color textColor) {
     return SwitchListTile(
-      title: Text('text_underline'.getString(context), style: TextStyle(color: textColor, fontSize: 14)),
+      title: Text(
+        'text_underline'.getString(context),
+        style: TextStyle(color: textColor, fontSize: 14),
+      ),
       subtitle: Text(
         'text_underline_summary'.getString(context),
         style: TextStyle(color: textColor.withValues(alpha: 0.6), fontSize: 12),
@@ -460,7 +487,10 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       children: [
         Row(
           children: [
-            Text('text_color'.getString(context), style: TextStyle(color: textColor, fontSize: 13)),
+            Text(
+              'text_color'.getString(context),
+              style: TextStyle(color: textColor, fontSize: 13),
+            ),
             const Spacer(),
             // 当前颜色预览
             Container(
@@ -497,7 +527,13 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: isSelected
-                    ? Icon(Icons.check, size: 16, color: _isColorLight(color) ? Colors.black : Colors.white)
+                    ? Icon(
+                        Icons.check,
+                        size: 16,
+                        color: _isColorLight(color)
+                            ? Colors.black
+                            : Colors.white,
+                      )
                     : null,
               ),
             );
@@ -530,7 +566,10 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       children: [
         Row(
           children: [
-            Text('bg_color'.getString(context), style: TextStyle(color: textColor, fontSize: 13)),
+            Text(
+              'bg_color'.getString(context),
+              style: TextStyle(color: textColor, fontSize: 13),
+            ),
             const Spacer(),
             // 当前颜色预览
             Container(
@@ -567,7 +606,13 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: isSelected
-                    ? Icon(Icons.check, size: 16, color: _isColorLight(color) ? Colors.black : Colors.white)
+                    ? Icon(
+                        Icons.check,
+                        size: 16,
+                        color: _isColorLight(color)
+                            ? Colors.black
+                            : Colors.white,
+                      )
                     : null,
               ),
             );
@@ -599,7 +644,10 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       children: [
         Row(
           children: [
-            Text('bg_alpha'.getString(context), style: TextStyle(color: textColor, fontSize: 13)),
+            Text(
+              'bg_alpha'.getString(context),
+              style: TextStyle(color: textColor, fontSize: 13),
+            ),
             const Spacer(),
             Text(
               '${_config.bgAlpha}%',
@@ -609,7 +657,6 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
         ),
         Slider(
           value: _config.bgAlpha.toDouble(),
-          min: 0,
           max: 100,
           divisions: 100,
           onChanged: (value) {
@@ -647,7 +694,8 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             // 0: "选择图片"按钮, 1: 间隔, 2..: 预设色块 + 背景图片
-            itemCount: 2 + _presetBgColors.length + _bgAdapter.bgFileNames.length,
+            itemCount:
+                2 + _presetBgColors.length + _bgAdapter.bgFileNames.length,
             itemBuilder: (context, index) {
               if (index == 0) {
                 // "选择图片"按钮（对应原项目 recyclerView addHeaderView）
@@ -715,15 +763,15 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
                             height: 56,
                             errorBuilder: (context, error, stackTrace) =>
                                 Container(
-                              width: 56,
-                              height: 56,
-                              color: const Color(0xFFEEEEEE),
-                              child: Icon(
-                                Icons.broken_image,
-                                size: 20,
-                                color: textColor.withValues(alpha: 0.4),
-                              ),
-                            ),
+                                  width: 56,
+                                  height: 56,
+                                  color: const Color(0xFFEEEEEE),
+                                  child: Icon(
+                                    Icons.broken_image,
+                                    size: 20,
+                                    color: textColor.withValues(alpha: 0.4),
+                                  ),
+                                ),
                           ),
                         ),
                       ),
@@ -919,7 +967,10 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('select_bg_image_failed', [e])), duration: const Duration(seconds: 2)),
+        SnackBar(
+          content: Text(AppI18n.tFormat('select_bg_image_failed', [e])),
+          duration: const Duration(seconds: 2),
+        ),
       );
     }
   }
@@ -978,7 +1029,10 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e])), duration: const Duration(seconds: 2)),
+        SnackBar(
+          content: Text(AppI18n.tFormat('import_failed_arg', [e])),
+          duration: const Duration(seconds: 2),
+        ),
       );
     }
   }
@@ -1018,14 +1072,17 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       // 下载 ZIP 文件（对应原项目 okHttpClient.newCallResponseBody）
       final response = await HttpHelper().dio.get<List<int>>(
         url,
-        options: Options(responseType:ResponseType.bytes),
+        options: Options(responseType: ResponseType.bytes),
       );
       final bytes = Uint8List.fromList(response.data!);
       await _doImport(bytes);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('network_import_failed_arg', [e])), duration: const Duration(seconds: 2)),
+        SnackBar(
+          content: Text(AppI18n.tFormat('network_import_failed_arg', [e])),
+          duration: const Duration(seconds: 2),
+        ),
       );
     }
   }
@@ -1045,12 +1102,18 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
         _loadConfig();
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('import_success')), duration: const Duration(seconds: 1)),
+        SnackBar(
+          content: Text(AppI18n.t('import_success')),
+          duration: const Duration(seconds: 1),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e])), duration: const Duration(seconds: 2)),
+        SnackBar(
+          content: Text(AppI18n.tFormat('import_failed_arg', [e])),
+          duration: const Duration(seconds: 2),
+        ),
       );
     }
   }
@@ -1149,12 +1212,20 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('export_success_arg', [exportFileName])), duration: const Duration(seconds: 2)),
+        SnackBar(
+          content: Text(
+            AppI18n.tFormat('export_success_arg', [exportFileName]),
+          ),
+          duration: const Duration(seconds: 2),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e])), duration: const Duration(seconds: 2)),
+        SnackBar(
+          content: Text(AppI18n.tFormat('export_failed_arg', [e])),
+          duration: const Duration(seconds: 2),
+        ),
       );
     }
   }
@@ -1164,7 +1235,8 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
   /// 复制当前配置，如果共享排版则合并 shareConfig 的排版属性
   Config _getExportConfig() {
     final exportConfig = _config.copyWith();
-    if (ReadBookConfig.instance.shareLayout && ReadBookConfig.shareConfig != null) {
+    if (ReadBookConfig.instance.shareLayout &&
+        ReadBookConfig.shareConfig != null) {
       final shareConfig = ReadBookConfig.shareConfig!;
       exportConfig.textFont = shareConfig.textFont;
       exportConfig.textBold = shareConfig.textBold;
@@ -1227,7 +1299,10 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
   void _deleteConfig() {
     if (ReadBookConfig.configList.length <= 5) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('at_least_keep_5_configs')), duration: const Duration(seconds: 1)),
+        SnackBar(
+          content: Text(AppI18n.t('at_least_keep_5_configs')),
+          duration: const Duration(seconds: 1),
+        ),
       );
       return;
     }
@@ -1236,7 +1311,9 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text(AppI18n.t('delete_config')),
-          content: Text(AppI18n.tFormat('confirm_delete_config', [_config.name])),
+          content: Text(
+            AppI18n.tFormat('confirm_delete_config', [_config.name]),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
@@ -1247,8 +1324,10 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
                 Navigator.pop(ctx);
                 ReadBookConfig.configList.removeAt(widget.configIndex);
                 // 调整 styleSelect 索引
-                if (ReadBookConfig.styleSelect >= ReadBookConfig.configList.length) {
-                  ReadBookConfig.styleSelect = ReadBookConfig.configList.length - 1;
+                if (ReadBookConfig.styleSelect >=
+                    ReadBookConfig.configList.length) {
+                  ReadBookConfig.styleSelect =
+                      ReadBookConfig.configList.length - 1;
                 }
                 unawaited(ReadBookConfig.saveConfigList());
                 unawaited(ReadBookConfig.upBg());
@@ -1303,103 +1382,110 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
     ValueChanged<Color> onColorSelected,
   ) {
     final controller = TextEditingController(
-      text: '#${currentColor.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}',
+      text:
+          '#${currentColor.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}',
     );
     Color selectedColor = currentColor;
 
-    unawaited(showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(AppI18n.t('custom_color')),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 颜色预览
-              Container(
-                width: double.infinity,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: selectedColor,
-                  border: Border.all(color: Colors.grey),
-                  borderRadius: BorderRadius.circular(4),
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: Text(AppI18n.t('custom_color')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 颜色预览
+                Container(
+                  width: double.infinity,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: selectedColor,
+                    border: Border.all(color: Colors.grey),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              // 颜色输入框
-              TextField(
-                controller: controller,
-                decoration: InputDecoration(
-                  labelText: AppI18n.t('color_value_hint'),
-                  hintText: '#RRGGBB',
-                  isDense: true,
-                ),
-                onChanged: (value) {
-                  final color = _parseColor(value);
-                  if (color != null) {
-                    setDialogState(() => selectedColor = color);
-                  }
-                },
-              ),
-              const SizedBox(height: 12),
-              // 预设色板
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  const Color(0xFF000000),
-                  const Color(0xFF444444),
-                  const Color(0xFF888888),
-                  const Color(0xFFCCCCCC),
-                  const Color(0xFFFFFFFF),
-                  const Color(0xFFFF4444),
-                  const Color(0xFF44AA44),
-                  const Color(0xFF4444FF),
-                  const Color(0xFFFFFF44),
-                  const Color(0xFFAA44AA),
-                  const Color(0xFF44AAAA),
-                  const Color(0xFFFFAA44),
-                  const Color(0xFF8B4513),
-                  const Color(0xFFFF6B6B),
-                  const Color(0xFF4ECDC4),
-                  const Color(0xFF45B7D1),
-                ].map((color) {
-                  return GestureDetector(
-                    onTap: () {
-                      final hex = '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
-                      controller.text = hex;
+                const SizedBox(height: 12),
+                // 颜色输入框
+                TextField(
+                  controller: controller,
+                  decoration: InputDecoration(
+                    labelText: AppI18n.t('color_value_hint'),
+                    hintText: '#RRGGBB',
+                    isDense: true,
+                  ),
+                  onChanged: (value) {
+                    final color = _parseColor(value);
+                    if (color != null) {
                       setDialogState(() => selectedColor = color);
-                    },
-                    child: Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: color,
-                        border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  );
-                }).toList(),
+                    }
+                  },
+                ),
+                const SizedBox(height: 12),
+                // 预设色板
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children:
+                      [
+                        const Color(0xFF000000),
+                        const Color(0xFF444444),
+                        const Color(0xFF888888),
+                        const Color(0xFFCCCCCC),
+                        const Color(0xFFFFFFFF),
+                        const Color(0xFFFF4444),
+                        const Color(0xFF44AA44),
+                        const Color(0xFF4444FF),
+                        const Color(0xFFFFFF44),
+                        const Color(0xFFAA44AA),
+                        const Color(0xFF44AAAA),
+                        const Color(0xFFFFAA44),
+                        const Color(0xFF8B4513),
+                        const Color(0xFFFF6B6B),
+                        const Color(0xFF4ECDC4),
+                        const Color(0xFF45B7D1),
+                      ].map((color) {
+                        return GestureDetector(
+                          onTap: () {
+                            final hex =
+                                '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
+                            controller.text = hex;
+                            setDialogState(() => selectedColor = color);
+                          },
+                          child: Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: color,
+                              border: Border.all(
+                                color: Colors.grey.withValues(alpha: 0.3),
+                              ),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(AppI18n.t('cancel')),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  onColorSelected(selectedColor);
+                },
+                child: Text(AppI18n.t('confirm')),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(AppI18n.t('cancel')),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                onColorSelected(selectedColor);
-              },
-              child: Text(AppI18n.t('confirm')),
-            ),
-          ],
         ),
       ),
-    ));
+    );
   }
 
   /// 解析颜色字符串

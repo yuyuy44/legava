@@ -105,14 +105,17 @@ class WebBookNotifier extends _$WebBookNotifier {
 
   /// 搜索书籍
   Future<void> searchBooks(String keyword, {int page = 1}) async {
-    state = state.copyWith(isSearching: true, error: null, searchResults: []);
+    state = state.copyWith(isSearching: true, searchResults: []);
 
     try {
       // 获取所有启用的书源（对应原项目 Line 103）
       final enabledSources = await _sourceDao.allEnabled;
 
       if (enabledSources.isEmpty) {
-        state = state.copyWith(isSearching: false, error: AppI18n.t('no_enabled_book_source'));
+        state = state.copyWith(
+          isSearching: false,
+          error: AppI18n.t('no_enabled_book_source'),
+        );
         return;
       }
 
@@ -141,13 +144,16 @@ class WebBookNotifier extends _$WebBookNotifier {
 
       state = state.copyWith(isSearching: false, searchResults: mergedResults);
     } catch (e) {
-      state = state.copyWith(isSearching: false, error: AppI18n.tFormat('search_failed_arg', [e]));
+      state = state.copyWith(
+        isSearching: false,
+        error: AppI18n.tFormat('search_failed_arg', [e]),
+      );
     }
   }
 
   /// 获取书籍详情
   Future<void> getBookDetail(BookSource source, String bookUrl) async {
-    state = state.copyWith(isLoadingChapters: true, error: null);
+    state = state.copyWith(isLoadingChapters: true);
 
     try {
       // 创建 Book 对象（对应原项目 Line 152-193）
@@ -156,9 +162,6 @@ class WebBookNotifier extends _$WebBookNotifier {
         tocUrl: bookUrl,
         origin: source.bookSourceUrl,
         originName: source.bookSourceName,
-        name: '',
-        author: '',
-        type: 0,
       );
 
       // 获取书籍信息（对应原项目 Line 152-193）
@@ -173,7 +176,10 @@ class WebBookNotifier extends _$WebBookNotifier {
         chapterList: chapterList,
       );
     } catch (e) {
-      state = state.copyWith(isLoadingChapters: false, error: AppI18n.tFormat('get_book_info_failed', [e]));
+      state = state.copyWith(
+        isLoadingChapters: false,
+        error: AppI18n.tFormat('get_book_info_failed', [e]),
+      );
     }
   }
 
@@ -183,7 +189,7 @@ class WebBookNotifier extends _$WebBookNotifier {
     Book book,
     BookChapter chapter,
   ) async {
-    state = state.copyWith(isLoadingContent: true, error: null);
+    state = state.copyWith(isLoadingContent: true);
 
     try {
       // 获取章节内容（对应原项目 Line 269-345）
@@ -282,7 +288,6 @@ class WebBook {
       ruleWordCount: searchRule.wordCount ?? '',
       ruleLastChapter: ruleAsInterface.lastChapter ?? '',
       baseUrl: res.url,
-      isSearch: true,
       // 检测是否为重定向响应（对应原项目 isRedirect = res.raw.priorResponse?.isRedirect == true）
       isRedirect: res.dioResponse?.redirects.isNotEmpty == true,
       variable: ruleData.getAllVariablesAsJson(), // 传递变量 JSON 字符串
@@ -350,10 +355,9 @@ class WebBook {
     // 即：发现页场景下，若发现规则的 bookList 为空，则 fallback 到搜索规则
     final exploreRule = bookSource.getExploreRule();
     final searchRule = bookSource.getSearchRule();
-    final bool isExploreListEmpty = exploreRule.bookList == null ||
-        exploreRule.bookList!.trim().isEmpty;
-    final BookListRule rule =
-        isExploreListEmpty ? searchRule : exploreRule;
+    final bool isExploreListEmpty =
+        exploreRule.bookList == null || exploreRule.bookList!.trim().isEmpty;
+    final BookListRule rule = isExploreListEmpty ? searchRule : exploreRule;
 
     return await BookListParser.parseBookList(
       source: bookSource,
@@ -657,8 +661,6 @@ class WebBook {
         originName: bookSource.bookSourceName,
         bookUrl: searchBook.bookUrl,
         tocUrl: searchBook.tocUrl,
-        canUpdate: true,
-        type: 0, // 在线书籍
       );
 
       return book;

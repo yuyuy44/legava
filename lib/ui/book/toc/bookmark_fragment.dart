@@ -71,7 +71,9 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
       if (!mounted) return;
 
       // 更新 ViewModel 中的书签列表
-      ref.read(tocProvider(widget.bookUrl).notifier).updateBookmarkList(bookmarks);
+      ref
+          .read(tocProvider(widget.bookUrl).notifier)
+          .updateBookmarkList(bookmarks);
 
       // 滚动到当前章节附近的书签（对应原项目 Line 67-76）
       _scrollToCurrentChapter(bookmarks);
@@ -130,7 +132,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context, null),
+              onPressed: () => Navigator.pop(context),
               child: Text('cancel'.getString(context)),
             ),
             TextButton(

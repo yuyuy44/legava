@@ -39,7 +39,9 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final state = ref.read(fileManageViewModelProvider);
       if (state.rootDoc != null) {
-        unawaited(ref.read(fileManageViewModelProvider.notifier).upFiles(state.rootDoc));
+        unawaited(
+          ref.read(fileManageViewModelProvider.notifier).upFiles(state.rootDoc),
+        );
       }
     });
   }
@@ -89,7 +91,9 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     if (_subDocs.isNotEmpty) {
       _subDocs.removeLast();
       final lastDir = _subDocs.isNotEmpty ? _subDocs.last : null;
-      unawaited(ref.read(fileManageViewModelProvider.notifier).upFiles(lastDir));
+      unawaited(
+        ref.read(fileManageViewModelProvider.notifier).upFiles(lastDir),
+      );
     }
   }
 
@@ -113,102 +117,104 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
         if (didPop) return;
         _gotoLastDir();
       },
-      child: Builder(builder: (context) {
-        // 过滤结果只计算一次，避免 O(N²)（对应原项目 updateFiles 后 RecyclerView 增量更新）
-        final displayFiles = _getFilteredFiles(viewModel.files);
-        return Scaffold(
-        appBar: AppBar(
-          // 对应原项目 TitleBar: 嵌入 SearchView（search_view）在标题区域
-          title: SizedBox(
-            height: 30,
-            // 对应原项目 bg_searchview: 圆角35dp半透明背景
-            child: TextField(
-              controller: _searchController,
-              focusNode: _searchFocusNode,
-              decoration: InputDecoration(
-                // 对应原项目 queryHint = "屏幕查找 • 文件管理"
-                hintText: '${'screen'.getString(context)} • ${'file_manage'.getString(context)}',
-                hintStyle: const TextStyle(fontSize: 14),
-                // 对应原项目 searchHintIcon = ic_search_hint
-                prefixIcon: const Icon(Icons.search, size: 16),
-                prefixIconConstraints:
-                    const BoxConstraints(minWidth: 28, minHeight: 0),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? GestureDetector(
-                        onTap: () {
-                          _searchController.clear();
-                          setState(() {
-                            _searchQuery = '';
-                          });
-                        },
-                        child: const Icon(Icons.clear, size: 16),
-                      )
-                    : null,
-                suffixIconConstraints:
-                    const BoxConstraints(minWidth: 28, minHeight: 0),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                filled: true,
-                fillColor: searchBgColor,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(35),
-                  borderSide: BorderSide.none,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(35),
-                  borderSide: BorderSide.none,
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(35),
-                  borderSide: BorderSide.none,
+      child: Builder(
+        builder: (context) {
+          // 过滤结果只计算一次，避免 O(N²)（对应原项目 updateFiles 后 RecyclerView 增量更新）
+          final displayFiles = _getFilteredFiles(viewModel.files);
+          return Scaffold(
+            appBar: AppBar(
+              // 对应原项目 TitleBar: 嵌入 SearchView（search_view）在标题区域
+              title: SizedBox(
+                height: 30,
+                // 对应原项目 bg_searchview: 圆角35dp半透明背景
+                child: TextField(
+                  controller: _searchController,
+                  focusNode: _searchFocusNode,
+                  decoration: InputDecoration(
+                    // 对应原项目 queryHint = "屏幕查找 • 文件管理"
+                    hintText:
+                        '${'screen'.getString(context)} • ${'file_manage'.getString(context)}',
+                    hintStyle: const TextStyle(fontSize: 14),
+                    // 对应原项目 searchHintIcon = ic_search_hint
+                    prefixIcon: const Icon(Icons.search, size: 16),
+                    prefixIconConstraints: const BoxConstraints(minWidth: 28),
+                    suffixIcon: _searchController.text.isNotEmpty
+                        ? GestureDetector(
+                            onTap: () {
+                              _searchController.clear();
+                              setState(() {
+                                _searchQuery = '';
+                              });
+                            },
+                            child: const Icon(Icons.clear, size: 16),
+                          )
+                        : null,
+                    suffixIconConstraints: const BoxConstraints(minWidth: 28),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(),
+                    filled: true,
+                    fillColor: searchBgColor,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(35),
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(35),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(35),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                  style: const TextStyle(fontSize: 14),
+                  // 对应原项目 onQueryTextChange: 实时过滤
+                  onChanged: (value) {
+                    setState(() {
+                      _searchQuery = value.toLowerCase();
+                    });
+                  },
                 ),
               ),
-              style: const TextStyle(fontSize: 14),
-              // 对应原项目 onQueryTextChange: 实时过滤
-              onChanged: (value) {
-                setState(() {
-                  _searchQuery = value.toLowerCase();
-                });
-              },
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () {
+                  if (_isInSubDir) {
+                    _gotoLastDir();
+                  } else {
+                    Navigator.pop(context);
+                  }
+                },
+              ),
             ),
-          ),
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () {
-              if (_isInSubDir) {
-                _gotoLastDir();
-              } else {
-                Navigator.pop(context);
-              }
-            },
-          ),
-        ),
-        body: Column(
-          children: [
-            // 路径导航栏
-            _buildPathBar(),
+            body: Column(
+              children: [
+                // 路径导航栏
+                _buildPathBar(),
 
-            // 文件列表
-            Expanded(
-              child: viewModel.isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : ListView.separated(
-                      itemCount: displayFiles.length,
-                      separatorBuilder: (context, index) => const VerticalDivider(
-                        width: 1,
-                        indent: 16,
-                        endIndent: 16,
-                      ),
-                      itemBuilder: (context, index) {
-                        final file = displayFiles[index];
-                        return _buildFileItem(file);
-                      },
-                    ),
+                // 文件列表
+                Expanded(
+                  child: viewModel.isLoading
+                      ? const Center(child: CircularProgressIndicator())
+                      : ListView.separated(
+                          itemCount: displayFiles.length,
+                          separatorBuilder: (context, index) =>
+                              const VerticalDivider(
+                                width: 1,
+                                indent: 16,
+                                endIndent: 16,
+                              ),
+                          itemBuilder: (context, index) {
+                            final file = displayFiles[index];
+                            return _buildFileItem(file);
+                          },
+                        ),
+                ),
+              ],
             ),
-          ],
-        ),
-      );
-      }),
+          );
+        },
+      ),
     );
   }
 
@@ -225,9 +231,11 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
               onTap: () {
                 _subDocs.clear();
                 final state = ref.read(fileManageViewModelProvider);
-                unawaited(ref
-                    .read(fileManageViewModelProvider.notifier)
-                    .upFiles(state.rootDoc));
+                unawaited(
+                  ref
+                      .read(fileManageViewModelProvider.notifier)
+                      .upFiles(state.rootDoc),
+                );
               },
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -249,7 +257,9 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
           return InkWell(
             onTap: () {
               _subDocs.removeRange(index, _subDocs.length);
-              unawaited(ref.read(fileManageViewModelProvider.notifier).upFiles(dir));
+              unawaited(
+                ref.read(fileManageViewModelProvider.notifier).upFiles(dir),
+              );
             },
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -290,7 +300,9 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
           _gotoLastDir();
         } else if (isDirectory) {
           _subDocs.add(file);
-          unawaited(ref.read(fileManageViewModelProvider.notifier).upFiles(file));
+          unawaited(
+            ref.read(fileManageViewModelProvider.notifier).upFiles(file),
+          );
         } else {
           // 打开文件（对应原项目 Line 178-184）
           unawaited(_openFile(file));
@@ -317,26 +329,28 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
       offset.dy + size.height,
     );
 
-    unawaited(showMenu<String>(
-      context: context,
-      position: position,
-      items: [
-        PopupMenuItem(
-          value: 'delete',
-          child: Row(
-            children: [
-              const Icon(Icons.delete, size: 20),
-              const SizedBox(width: 8),
-              Text('delete'.getString(context)),
-            ],
+    unawaited(
+      showMenu<String>(
+        context: context,
+        position: position,
+        items: [
+          PopupMenuItem(
+            value: 'delete',
+            child: Row(
+              children: [
+                const Icon(Icons.delete, size: 20),
+                const SizedBox(width: 8),
+                Text('delete'.getString(context)),
+              ],
+            ),
           ),
-        ),
-      ],
-    ).then((value) {
-      if (value == 'delete') {
-        unawaited(_deleteFile(file));
-      }
-    }));
+        ],
+      ).then((value) {
+        if (value == 'delete') {
+          unawaited(_deleteFile(file));
+        }
+      }),
+    );
   }
 
   /// 删除文件
@@ -362,15 +376,21 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
 
       // 检查打开结果
       if (result.type != ResultType.done) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('cannot_open_file_msg_format', [result.message]))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppI18n.tFormat('cannot_open_file_msg_format', [result.message]),
+            ),
+          ),
+        );
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('open_file_failed_format', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.tFormat('open_file_failed_format', [e])),
+        ),
+      );
     }
   }
 }

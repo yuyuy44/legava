@@ -72,52 +72,51 @@ void _showPreMangaNumberDialogImpl({
   required _ReadMangaActivityState state,
 }) {
   final currentValue = AppConfig.instance.mangaPreDownloadNum;
-  unawaited(showDialog<int>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('pre_download_count'.getString(context)),
-      content: StatefulBuilder(
-        builder: (context, setState) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                AppI18n.tFormat('current_value_pages', ['$currentValue']),
-              ),
-              Slider(
-                value: currentValue.toDouble(),
-                min: 0,
-                max: 30,
-                divisions: 30,
-                label: '$currentValue',
-                onChanged: (value) {
-                  setState(() {});
-                },
-                onChangeEnd: (value) {
-                  // 值在 onEnd 时更新
-                },
-              ),
-            ],
-          );
-        },
+  unawaited(
+    showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('pre_download_count'.getString(context)),
+        content: StatefulBuilder(
+          builder: (context, setState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(AppI18n.tFormat('current_value_pages', ['$currentValue'])),
+                Slider(
+                  value: currentValue.toDouble(),
+                  max: 30,
+                  divisions: 30,
+                  label: '$currentValue',
+                  onChanged: (value) {
+                    setState(() {});
+                  },
+                  onChangeEnd: (value) {
+                    // 值在 onEnd 时更新
+                  },
+                ),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('cancel'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, currentValue),
+            child: Text('confirm'.getString(context)),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text('cancel'.getString(context)),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, currentValue),
-          child: Text('confirm'.getString(context)),
-        ),
-      ],
-    ),
-  ).then((value) {
-    if (value != null) {
-      AppConfig.instance.mangaPreDownloadNum = value;
-      state._requestRebuild();
-    }
-  }));
+    ).then((value) {
+      if (value != null) {
+        AppConfig.instance.mangaPreDownloadNum = value;
+        state._requestRebuild();
+      }
+    }),
+  );
 }
 
 /// 显示自动翻页速度对话框（对应原项目 menu_manga_auto_page_speed Line 527-539）
@@ -127,57 +126,59 @@ void _showMangaAutoPageSpeedDialogImpl({
 }) {
   final currentValue = AppConfig.instance.mangaAutoPageSpeed;
   int tempValue = currentValue;
-  unawaited(showDialog<int>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('setting_manga_auto_page_speed'.getString(context)),
-      content: StatefulBuilder(
-        builder: (context, setDialogState) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(AppI18n.tFormat('speed_value', ['$tempValue'])),
-              Slider(
-                value: tempValue.toDouble(),
-                min: 1,
-                max: 10,
-                divisions: 9,
-                label: '$tempValue',
-                onChanged: (value) {
-                  setDialogState(() {
-                    tempValue = value.toInt();
-                  });
-                },
-              ),
-            ],
-          );
-        },
+  unawaited(
+    showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('setting_manga_auto_page_speed'.getString(context)),
+        content: StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(AppI18n.tFormat('speed_value', ['$tempValue'])),
+                Slider(
+                  value: tempValue.toDouble(),
+                  min: 1,
+                  max: 10,
+                  divisions: 9,
+                  label: '$tempValue',
+                  onChanged: (value) {
+                    setDialogState(() {
+                      tempValue = value.toInt();
+                    });
+                  },
+                ),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('cancel'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, tempValue),
+            child: Text('confirm'.getString(context)),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text('cancel'.getString(context)),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, tempValue),
-          child: Text('confirm'.getString(context)),
-        ),
-      ],
-    ),
-  ).then((value) {
-    if (value != null) {
-      AppConfig.instance.mangaAutoPageSpeed = value;
-      if (state._enableAutoPage) {
-        state._startAutoPageTimer();
+    ).then((value) {
+      if (value != null) {
+        AppConfig.instance.mangaAutoPageSpeed = value;
+        if (state._enableAutoPage) {
+          state._startAutoPageTimer();
+        }
+        // 自动滚动的速率同样由该设置决定，改速度后需重启才生效。
+        // 原实现只重启了自动翻页定时器，导致滚动中调速无效。
+        if (state._enableAutoScroll) {
+          state._startAutoScrollTimer();
+        }
+        state._requestRebuild();
       }
-      // 自动滚动的速率同样由该设置决定，改速度后需重启才生效。
-      // 原实现只重启了自动翻页定时器，导致滚动中调速无效。
-      if (state._enableAutoScroll) {
-        state._startAutoScrollTimer();
-      }
-      state._requestRebuild();
-    }
-  }));
+    }),
+  );
 }
 
 /// 显示颜色滤镜对话框（对应原项目 menu_manga_color_filter Line 553-556）
@@ -191,21 +192,23 @@ void _showMangaColorFilterDialogImpl({
       ? MangaColorFilterConfig.fromJson(configJson)
       : MangaColorFilterConfig();
   // 对齐铁律：所有设置弹窗使用 showModalBottomSheet + DraggableSheet
-  unawaited(showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    constraints: const BoxConstraints(maxWidth: double.infinity),
-    builder: (context) => MangaColorFilterDialog(
-      initialConfig: initialConfig,
-      onConfigChanged: (config) {
-        // 实时更新颜色滤镜（对应原项目 Callback.updateColorFilter）
-        // 同时更新窗口亮度（对应原项目 updateColorFilter 中调用 updateWindowBrightness）
-        unawaited(state.updateWindowBrightness(config.l));
-        state._requestRebuild();
-      },
+  unawaited(
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      constraints: const BoxConstraints(),
+      builder: (context) => MangaColorFilterDialog(
+        initialConfig: initialConfig,
+        onConfigChanged: (config) {
+          // 实时更新颜色滤镜（对应原项目 Callback.updateColorFilter）
+          // 同时更新窗口亮度（对应原项目 updateColorFilter 中调用 updateWindowBrightness）
+          unawaited(state.updateWindowBrightness(config.l));
+          state._requestRebuild();
+        },
+      ),
     ),
-  ));
+  );
 }
 
 /// 显示电子墨水设置对话框（对应原项目 menu_epaper_manga_setting Line 588-590）
@@ -215,20 +218,22 @@ void _showEpaperMangaSettingDialogImpl({
 }) {
   state._toggleMenu();
   // 对齐铁律：所有设置弹窗使用 showModalBottomSheet + DraggableSheet
-  unawaited(showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    constraints: const BoxConstraints(maxWidth: double.infinity),
-    builder: (context) => MangaEpaperDialog(
-      onThresholdChanged: (value) {
-        // 实时更新电子墨水阈值（对应原项目 Callback.updateEepaper Line 853-855）
-        // 原项目逻辑: mAdapter.updateThreshold(value)
-        // Flutter 中通过更新 _mangaEInkThreshold 触发 ColorFilter.matrix 重新计算
-        state._setMangaEInkThreshold(value);
-      },
+  unawaited(
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      constraints: const BoxConstraints(),
+      builder: (context) => MangaEpaperDialog(
+        onThresholdChanged: (value) {
+          // 实时更新电子墨水阈值（对应原项目 Callback.updateEepaper Line 853-855）
+          // 原项目逻辑: mAdapter.updateThreshold(value)
+          // Flutter 中通过更新 _mangaEInkThreshold 触发 ColorFilter.matrix 重新计算
+          state._setMangaEInkThreshold(value);
+        },
+      ),
     ),
-  ));
+  );
 }
 
 /// 显示漫画设置对话框（对应原项目 Line 45-47, 540-543）
@@ -237,13 +242,15 @@ void _showMangaSettingsImpl({
   required _ReadMangaActivityState state,
 }) {
   // 对齐铁律：所有设置弹窗使用 showModalBottomSheet + DraggableSheet
-  unawaited(showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    constraints: const BoxConstraints(maxWidth: double.infinity),
-    builder: (context) => const MangaFooterSettingDialog(),
-  ));
+  unawaited(
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      constraints: const BoxConstraints(),
+      builder: (context) => const MangaFooterSettingDialog(),
+    ),
+  );
 }
 
 /// 换源（对应原项目 Line 53）
@@ -274,9 +281,7 @@ Future<void> _changeSourceImpl({
     } else {
       // 所选源不是漫画源（对应原项目 Line 450: toastOnUi("所选择的源不是漫画源")）
       if (!state.mounted) return;
-      ScaffoldMessenger.of(
-        state.context,
-      ).showSnackBar(
+      ScaffoldMessenger.of(state.context).showSnackBar(
         SnackBar(content: Text('manga_not_source'.getString(state.context))),
       );
     }
@@ -293,28 +298,34 @@ void _sureNewProgressImpl({
 }) {
   if (!state.mounted) return;
 
-  unawaited(showDialog<void>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(AppI18n.t('sync_book_progress_t')),
-      content: Text(
-        AppI18n.tFormat('cloud_progress_ahead', [
-          progress.durChapterIndex + 1,
-        ]),
+  unawaited(
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(AppI18n.t('sync_book_progress_t')),
+        content: Text(
+          AppI18n.tFormat('cloud_progress_ahead', [
+            progress.durChapterIndex + 1,
+          ]),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(AppI18n.t('cancel')),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              unawaited(
+                state.ref
+                    .read(readMangaProvider.notifier)
+                    .setProgress(progress),
+              );
+            },
+            child: Text(AppI18n.t('jump')),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: Text(AppI18n.t('cancel')),
-        ),
-        TextButton(
-          onPressed: () {
-            Navigator.pop(ctx);
-            unawaited(state.ref.read(readMangaProvider.notifier).setProgress(progress));
-          },
-          child: Text(AppI18n.t('jump')),
-        ),
-      ],
     ),
-  ));
+  );
 }

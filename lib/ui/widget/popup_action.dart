@@ -156,13 +156,15 @@ class _PopupActionViewState extends State<_PopupActionView> {
   /// 构建 Flexbox 横向流式布局（对应 FlexboxLayoutManager row + wrap）
   Widget _buildFlexbox() {
     return Wrap(
-      direction: Axis.horizontal,
       spacing: 0,
-      runSpacing: 0,
-      children: widget.items.map((item) => _ItemView(
-        item: item,
-        onTap: () => widget.onActionClick(item.value),
-      )).toList(),
+      children: widget.items
+          .map(
+            (item) => _ItemView(
+              item: item,
+              onTap: () => widget.onActionClick(item.value),
+            ),
+          )
+          .toList(),
     );
   }
 }
@@ -212,7 +214,8 @@ class _ItemViewState extends State<_ItemView> {
           // Flutter 中 textTheme.bodyLarge?.color 会随主题切换，等价于 primaryText
           style: TextStyle(
             fontSize: 14,
-            color: Theme.of(context).textTheme.bodyLarge?.color ??
+            color:
+                Theme.of(context).textTheme.bodyLarge?.color ??
                 const Color(0xDE000000),
           ),
         ),
@@ -244,32 +247,32 @@ class AccentCheckedPopupMenuItem<T> extends PopupMenuItem<T> {
     required this.label,
     super.onTap,
   }) : super(
-          child: Builder(
-            builder: (context) {
-              final accentColor = Color(ThemeConfig.getAccentColor());
-              // 对齐原项目: isColorLight(accentColor) ? BLACK : WHITE
-              // 浅色 accentColor 时使用黑色勾选符号，避免白字看不清
-              final checkColor = ColorUtils.isColorLight(accentColor)
-                  ? Colors.black
-                  : Colors.white;
-              return Row(
-                children: [
-                  Expanded(child: Text(label)),
-                  SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: Checkbox(
-                      value: checked,
-                      onChanged: null,
-                      activeColor: accentColor,
-                      checkColor: checkColor,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        );
+         child: Builder(
+           builder: (context) {
+             final accentColor = Color(ThemeConfig.getAccentColor());
+             // 对齐原项目: isColorLight(accentColor) ? BLACK : WHITE
+             // 浅色 accentColor 时使用黑色勾选符号，避免白字看不清
+             final checkColor = ColorUtils.isColorLight(accentColor)
+                 ? Colors.black
+                 : Colors.white;
+             return Row(
+               children: [
+                 Expanded(child: Text(label)),
+                 SizedBox(
+                   width: 24,
+                   height: 24,
+                   child: Checkbox(
+                     value: checked,
+                     onChanged: null,
+                     activeColor: accentColor,
+                     checkColor: checkColor,
+                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                     visualDensity: VisualDensity.compact,
+                   ),
+                 ),
+               ],
+             );
+           },
+         ),
+       );
 }

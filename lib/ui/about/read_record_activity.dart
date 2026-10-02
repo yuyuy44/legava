@@ -73,9 +73,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     } catch (e) {
       setState(() => _isLoading = false);
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(AppI18n.tFormat('load_failed_arg', [e]))),
         );
       }
@@ -120,8 +118,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
               hintStyle: const TextStyle(fontSize: 14),
               // 对应原项目 searchHintIcon = ic_search_hint
               prefixIcon: const Icon(Icons.search, size: 16),
-              prefixIconConstraints:
-                  const BoxConstraints(minWidth: 28, minHeight: 0),
+              prefixIconConstraints: const BoxConstraints(minWidth: 28),
               suffixIcon: _searchController.text.isNotEmpty
                   ? GestureDetector(
                       onTap: () {
@@ -132,10 +129,9 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                       child: const Icon(Icons.clear, size: 16),
                     )
                   : null,
-              suffixIconConstraints:
-                  const BoxConstraints(minWidth: 28, minHeight: 0),
+              suffixIconConstraints: const BoxConstraints(minWidth: 28),
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(vertical: 0),
+              contentPadding: const EdgeInsets.symmetric(),
               filled: true,
               fillColor: searchBgColor,
               border: OutlineInputBorder(
@@ -286,10 +282,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                           alignment: Alignment.centerRight,
                           padding: const EdgeInsets.only(right: 20),
                           color: Colors.red,
-                          child: const Icon(
-                            Icons.delete,
-                            color: Colors.white,
-                          ),
+                          child: const Icon(Icons.delete, color: Colors.white),
                         ),
                         confirmDismiss: (direction) =>
                             _confirmDeleteRecord(record),
@@ -305,8 +298,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                           trailing: IconButton(
                             icon: const Icon(Icons.close, size: 18),
                             tooltip: 'delete_record'.getString(context),
-                            onPressed: () =>
-                                _deleteRecordWithConfirm(record),
+                            onPressed: () => _deleteRecordWithConfirm(record),
                           ),
                           onTap: () => _openBook(record),
                         ),
@@ -339,9 +331,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(AppI18n.tFormat('open_book_failed_arg', [e]))),
         );
       }
@@ -356,9 +346,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('delete'.getString(context)),
-        content: Text(
-          AppI18n.tFormat('sure_del_any', [record.bookName]),
-        ),
+        content: Text(AppI18n.tFormat('sure_del_any', [record.bookName])),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -382,9 +370,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
         setState(() {
           _records.removeWhere((r) => r.bookName == record.bookName);
         });
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               AppI18n.tFormat('read_record_deleted_format', [record.bookName]),
@@ -394,9 +380,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(AppI18n.tFormat('delete_failed_arg', [e]))),
         );
       }
@@ -437,7 +421,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
       parts.add(AppI18n.tFormat('duration_seconds_format', [secs]));
     }
 
-    return parts.join('');
+    return parts.join();
   }
 
   /// 格式化时间（仅显示日期，对应原项目 yyyy-MM-dd 格式）
@@ -475,17 +459,13 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
           setState(() {
             _records.clear();
           });
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(
+          ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(AppI18n.t('read_records_cleared'))),
           );
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(
+          ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(AppI18n.tFormat('clear_failed_arg', [e]))),
           );
         }

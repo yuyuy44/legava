@@ -226,10 +226,8 @@ class _TextDialogState extends State<TextDialog> {
       initialData: InAppWebViewInitialData(data: _wrapHtml(htmlContent)),
       initialSettings: InAppWebViewSettings(
         transparentBackground: true,
-        useHybridComposition: true,
         supportZoom: false,
         disableHorizontalScroll: true,
-        disableVerticalScroll: false,
         useShouldOverrideUrlLoading: true,
       ),
       shouldOverrideUrlLoading: (controller, navigationAction) async {

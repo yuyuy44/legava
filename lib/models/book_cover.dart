@@ -175,11 +175,7 @@ class BookCover {
             'drawBookAuthor',
             defaultValue: true,
           );
-          _defaultCoverPath = JsonExtensions.getString(
-            config,
-            'defaultCover',
-            defaultValue: '',
-          );
+          _defaultCoverPath = JsonExtensions.getString(config, 'defaultCover');
           if (_defaultCoverPath!.isEmpty) _defaultCoverPath = null;
         }
       } catch (e) {
@@ -222,7 +218,6 @@ class BookCover {
       cache: Cache(
         key: coverRuleConfigKey,
         value: JsonExtensions.encodeCompact(config),
-        deadline: 0,
       ).toCompanion(),
     );
   }
@@ -247,11 +242,7 @@ class BookCover {
         'drawBookAuthor',
         defaultValue: true,
       );
-      _defaultCoverPath = JsonExtensions.getString(
-        config,
-        'defaultCover',
-        defaultValue: '',
-      );
+      _defaultCoverPath = JsonExtensions.getString(config, 'defaultCover');
       if (_defaultCoverPath!.isEmpty) _defaultCoverPath = null;
 
       // 保存到缓存
@@ -290,7 +281,10 @@ class BookCover {
         image: _defaultCoverPath != null && _defaultCoverPath!.isNotEmpty
             ? DecorationImage(
                 // ResizeImage 限制解码尺寸，对齐原项目 Glide 自动降采样
-                image: ResizeImage(FileImage(File(_defaultCoverPath!)), width: 360),
+                image: ResizeImage(
+                  FileImage(File(_defaultCoverPath!)),
+                  width: 360,
+                ),
                 fit: fit,
               )
             : null,
@@ -524,11 +518,7 @@ class BookCover {
 
     if (width != null || height != null) {
       return RepaintBoundary(
-        child: SizedBox(
-          width: width,
-          height: height,
-          child: croppedBlur,
-        ),
+        child: SizedBox(width: width, height: height, child: croppedBlur),
       );
     }
     // 无显式尺寸时：填充父容器（用于 Stack with StackFit.expand 场景）
@@ -784,9 +774,7 @@ class BlurCoverViewState extends State<BlurCoverView> {
   Future<void> reload() async {
     final url = widget.url;
     // useDefaultCover 时无网络图片缓存可清，直接重建
-    if (url != null &&
-        url.isNotEmpty &&
-        !AppConfig.instance.useDefaultCover) {
+    if (url != null && url.isNotEmpty && !AppConfig.instance.useDefaultCover) {
       try {
         if (url.startsWith('http://') || url.startsWith('https://')) {
           final headers = widget.sourceOrigin != null

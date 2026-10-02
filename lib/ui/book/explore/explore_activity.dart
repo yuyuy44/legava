@@ -33,9 +33,16 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
 
     // 初始化
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(ref
-          .read(exploreViewModelProvider(widget.sourceUrl, widget.exploreUrl).notifier)
-          .init(widget.exploreName));
+      unawaited(
+        ref
+            .read(
+              exploreViewModelProvider(
+                widget.sourceUrl,
+                widget.exploreUrl,
+              ).notifier,
+            )
+            .init(widget.exploreName),
+      );
     });
 
     // 监听滚动到底部
@@ -54,16 +61,31 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
   }
 
   void _loadMore() {
-    final state = ref.read(exploreViewModelProvider(widget.sourceUrl, widget.exploreUrl));
+    final state = ref.read(
+      exploreViewModelProvider(widget.sourceUrl, widget.exploreUrl),
+    );
     if (!state.isLoading && state.loadMoreStatus != LoadMoreStatus.noMore) {
-      unawaited(ref.read(exploreViewModelProvider(widget.sourceUrl, widget.exploreUrl).notifier).loadMore());
+      unawaited(
+        ref
+            .read(
+              exploreViewModelProvider(
+                widget.sourceUrl,
+                widget.exploreUrl,
+              ).notifier,
+            )
+            .loadMore(),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(exploreViewModelProvider(widget.sourceUrl, widget.exploreUrl));
-    final notifier = ref.read(exploreViewModelProvider(widget.sourceUrl, widget.exploreUrl).notifier);
+    final state = ref.watch(
+      exploreViewModelProvider(widget.sourceUrl, widget.exploreUrl),
+    );
+    final notifier = ref.read(
+      exploreViewModelProvider(widget.sourceUrl, widget.exploreUrl).notifier,
+    );
 
     return Scaffold(
       appBar: AppBar(title: Text(widget.exploreName)),
@@ -138,7 +160,12 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: () => ref
-                      .read(exploreViewModelProvider(widget.sourceUrl, widget.exploreUrl).notifier)
+                      .read(
+                        exploreViewModelProvider(
+                          widget.sourceUrl,
+                          widget.exploreUrl,
+                        ).notifier,
+                      )
                       .loadMore(),
                   child: Text('retry'.getString(context)),
                 ),
@@ -192,31 +219,33 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
                     ? CachedNetworkImage(
                         imageUrl: book.coverUrl!,
                         fit: BoxFit.cover,
-                        placeholder: (context, url) => Container(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .surfaceContainerHighest,
+                        placeholder: (context, url) => ColoredBox(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.surfaceContainerHighest,
                           child: Icon(
                             Icons.book,
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        errorWidget: (context, url, error) => Container(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .surfaceContainerHighest,
+                        errorWidget: (context, url, error) => ColoredBox(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.surfaceContainerHighest,
                           child: Icon(
                             Icons.book,
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       )
-                    : Container(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHighest,
+                    : ColoredBox(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerHighest,
                         child: Icon(
                           Icons.book,
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -292,18 +321,18 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
                                 vertical: 1,
                               ),
                               decoration: BoxDecoration(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .secondaryContainer,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.secondaryContainer,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 kind,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSecondaryContainer,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSecondaryContainer,
                                 ),
                               ),
                             );
@@ -332,8 +361,7 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
                         const SizedBox(height: 2),
                         Text(
                           book.trimIntro(
-                            nullIntroText:
-                                'intro_show_null'.getString(context),
+                            nullIntroText: 'intro_show_null'.getString(context),
                             introFormat: 'intro_show'.getString(context),
                           ),
                           style: const TextStyle(fontSize: 12),

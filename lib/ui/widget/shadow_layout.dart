@@ -96,7 +96,7 @@ class ShadowLayout extends StatelessWidget {
         right: paddingRight,
         bottom: paddingBottom,
       ),
-      child: Container(
+      child: DecoratedBox(
         decoration: BoxDecoration(
           boxShadow: [
             BoxShadow(

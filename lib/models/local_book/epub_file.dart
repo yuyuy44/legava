@@ -178,7 +178,8 @@ class EpubFile implements BaseLocalBookParse {
     );
 
     // 获取第一个TOC章节的href（不含fragment）
-    final firstRefHref = firstTocChapter.contentFileName?.split('#').first ?? '';
+    final firstRefHref =
+        firstTocChapter.contentFileName?.split('#').first ?? '';
 
     // 遍历HTML文件，找到第一个TOC章节之前的文件
     for (final entry in htmlFiles.entries) {
@@ -198,14 +199,17 @@ class EpubFile implements BaseLocalBookParse {
       try {
         final doc = html_parser.parse(content);
         final titleElements = doc.getElementsByTagName('title');
-        if (titleElements.isNotEmpty && titleElements.first.text.trim().isNotEmpty) {
+        if (titleElements.isNotEmpty &&
+            titleElements.first.text.trim().isNotEmpty) {
           title = titleElements.first.text.trim();
         }
       } catch (e) {
         // 忽略解析错误
       }
 
-      chapter.title = title?.isNotEmpty == true ? title! : AppI18n.t('volume_start');
+      chapter.title = title?.isNotEmpty == true
+          ? title!
+          : AppI18n.t('volume_start');
       chapter.url = href;
 
       // 提取fragmentId（对应原项目 startFragmentId）
@@ -223,10 +227,7 @@ class EpubFile implements BaseLocalBookParse {
   }
 
   /// 从TOC解析章节（对应原项目 parseMenu Line 409-431）
-  void _parseMenu(
-    List<EpubChapter> tocChapters,
-    List<BookChapter> chapters,
-  ) {
+  void _parseMenu(List<EpubChapter> tocChapters, List<BookChapter> chapters) {
     for (final tocChapter in tocChapters) {
       if (tocChapter.contentFileName != null) {
         final chapter = BookChapter();
@@ -295,7 +296,9 @@ class EpubFile implements BaseLocalBookParse {
       if (index == 0 && (title == null || title.isEmpty)) {
         chapter.title = AppI18n.t('img_cover');
       } else {
-        chapter.title = title?.isNotEmpty == true ? title! : AppI18n.tFormat('chapter_index_n', [index + 1]);
+        chapter.title = title?.isNotEmpty == true
+            ? title!
+            : AppI18n.tFormat('chapter_index_n', [index + 1]);
       }
 
       // 设置上一章的 nextUrl（对应原项目 Line 343）
@@ -318,8 +321,10 @@ class EpubFile implements BaseLocalBookParse {
       }
 
       final htmlFiles = epubBook.content!.html;
-      final nextChapterFirstResourceHref =
-          chapter.getVariable('nextUrl').split('#').first;
+      final nextChapterFirstResourceHref = chapter
+          .getVariable('nextUrl')
+          .split('#')
+          .first;
       final currentChapterFirstResourceHref = chapter.url.split('#').first;
       final isLastChapter = nextChapterFirstResourceHref.isEmpty;
       final startFragmentId = chapter.startFragmentId;
@@ -341,9 +346,7 @@ class EpubFile implements BaseLocalBookParse {
           if (currentChapterFirstResourceHref != href) continue;
           findChapterFirstSource = true;
           // 第一个xhtml文件（对应原项目 Line 141-143）
-          elements.add(
-            _getBody(content, href, startFragmentId, endFragmentId),
-          );
+          elements.add(_getBody(content, href, startFragmentId, endFragmentId));
           // 不是最后章节 且 已经遍历到下一章节的内容时停止
           if (!isLastChapter && href == nextChapterFirstResourceHref) break;
           continue;
@@ -401,7 +404,7 @@ class EpubFile implements BaseLocalBookParse {
       }
 
       // 拼接HTML并格式化（对应原项目 Line 178-179）
-      final html = elements.map((e) => e.outerHtml).join('');
+      final html = elements.map((e) => e.outerHtml).join();
       return HtmlFormatter.formatKeepImg(html);
     } catch (e) {
       return null;
@@ -443,7 +446,8 @@ class EpubFile implements BaseLocalBookParse {
         final tagStart = startElement.outerHtml.split('\n').first;
         final tagStartIndex = bodyString.indexOf(tagStart);
         if (tagStartIndex >= 0) {
-          bodyString = tagStart + bodyString.substring(tagStartIndex + tagStart.length);
+          bodyString =
+              tagStart + bodyString.substring(tagStartIndex + tagStart.length);
         }
       }
     }
@@ -470,13 +474,17 @@ class EpubFile implements BaseLocalBookParse {
     // H标签处理（对应原项目 Line 232-238）
     // 根据book.getDelTag(Book.hTag)决定是否删除h1-h6标签
     if (_book.getDelTag(Book.hTag)) {
-      bodyElement.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach((e) => e.remove());
+      bodyElement
+          .querySelectorAll('h1, h2, h3, h4, h5, h6')
+          .forEach((e) => e.remove());
     }
 
     // 处理image标签（对应原项目 Line 239-248）
     bodyElement.querySelectorAll('image').forEach((imgElement) {
-      imgElement.replaceWith(dom.Element.tag('img')
-        ..attributes['src'] = imgElement.attributes['xlink:href'] ?? '');
+      imgElement.replaceWith(
+        dom.Element.tag('img')
+          ..attributes['src'] = imgElement.attributes['xlink:href'] ?? '',
+      );
     });
 
     // 处理img标签的相对路径
@@ -492,7 +500,9 @@ class EpubFile implements BaseLocalBookParse {
           // 资源路径里的中文、空格要先百分号编码才能交给 URI 解析。
           final encodedSrc = src.encodeURI();
           final encodedHref = href.encodeURI();
-          final resolvedSrc = Uri.parse(encodedHref).resolve(encodedSrc).toString();
+          final resolvedSrc = Uri.parse(
+            encodedHref,
+          ).resolve(encodedSrc).toString();
           // 对应原项目 EpubFile.kt:246 URLDecoder.decode(..., "UTF-8")
           // 是 java.net.URLDecoder，会把 '+' 解成空格；Uri.decodeComponent 不认 '+'
           imgElement.attributes['src'] = UrlEncoder.javaUrlDecode(resolvedSrc);
@@ -559,8 +569,10 @@ class EpubFile implements BaseLocalBookParse {
       // epub_plus 的 EpubMetadataCreator 字段为 creator（未覆写 toString()）
       final authors = metadata?.creators ?? [];
       if (authors.isNotEmpty) {
-        _book.author =
-            (authors.first.creator ?? '').replaceAll(RegExp(r'^, |, $'), '');
+        _book.author = (authors.first.creator ?? '').replaceAll(
+          RegExp(r'^, |, $'),
+          '',
+        );
       }
 
       // 更新简介（对应原项目 Line 299-306）

@@ -41,7 +41,6 @@ class ImportBookState {
 /// 导入书籍 Notifier - 对应原 Android 项目的 ImportBookViewModel
 @Riverpod(keepAlive: true)
 class ImportBookNotifier extends _$ImportBookNotifier {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
@@ -50,7 +49,7 @@ class ImportBookNotifier extends _$ImportBookNotifier {
 
   /// 加载指定目录的书籍文件
   Future<void> loadDirectory(Directory directory) async {
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
 
     try {
       final books = <ImportBook>[];
@@ -87,7 +86,6 @@ class ImportBookNotifier extends _$ImportBookNotifier {
         state = ImportBookState(
           books: books,
           selectedBooks: {},
-          isLoading: false,
           currentDirectory: directory,
         );
       } else {
@@ -222,5 +220,3 @@ class ImportBookNotifier extends _$ImportBookNotifier {
     return a.length.compareTo(b.length);
   }
 }
-
-

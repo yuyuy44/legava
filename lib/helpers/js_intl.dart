@@ -90,11 +90,7 @@ class JsIntl {
   }
 
   /// 按 NumberFormat 的选项格式化数字
-  static String formatNumber(
-    String locale,
-    String optionsJson,
-    num value,
-  ) {
+  static String formatNumber(String locale, String optionsJson, num value) {
     try {
       final opts = _decode(optionsJson);
       final style = opts['style']?.toString() ?? 'decimal';
@@ -106,7 +102,8 @@ class JsIntl {
           final currency = opts['currency']?.toString();
           // intl 在没有显式 symbol 时会把货币代码当符号（输出 USD1,234.50），
           // 与标准 Intl 不符，故这里自行提供符号。
-          final symbol = opts['currencySymbol']?.toString() ??
+          final symbol =
+              opts['currencySymbol']?.toString() ??
               (currency == null ? null : _currencySymbol(currency));
           f = NumberFormat.currency(
             locale: loc,
@@ -163,7 +160,7 @@ class JsIntl {
     ];
     for (final l in <String>{...defaults, ...extra}) {
       try {
-        await initializeDateFormatting(l, null);
+        await initializeDateFormatting(l);
       } catch (_) {
         // 单个语种失败不影响其余
       }

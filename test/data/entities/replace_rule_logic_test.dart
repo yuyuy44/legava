@@ -32,21 +32,13 @@ void main() {
       id: 1,
       name: '去广告',
       pattern: '广告',
-      replacement: '',
       isRegex: false,
-      scopeContent: true,
-      scopeTitle: false,
-      isEnabled: true,
     );
     final regexRule = ReplaceRule(
       id: 2,
       name: '净化空格',
       pattern: r'\s+',
       replacement: ' ',
-      isRegex: true,
-      scopeContent: true,
-      scopeTitle: false,
-      isEnabled: true,
     );
     // 禁用规则：不应生效
     final disabledRule = ReplaceRule(
@@ -55,7 +47,6 @@ void main() {
       pattern: 'XYZ',
       replacement: 'ABC',
       isRegex: false,
-      scopeContent: true,
       isEnabled: false,
     );
     // 仅标题作用域：不应作用于正文
@@ -67,7 +58,6 @@ void main() {
       isRegex: false,
       scopeContent: false,
       scopeTitle: true,
-      isEnabled: true,
     );
 
     await appDb.replaceRuleDao.insertReplaceRule(
@@ -91,7 +81,6 @@ void main() {
       chapter,
       raw,
       includeTitle: false,
-      useReplace: true,
       chineseConvert: false,
       reSegment: false,
     );
@@ -108,8 +97,9 @@ void main() {
     expect(text, contains('标题'));
 
     // effectiveReplaceRules 只包含实际改变内容的规则
-    final names =
-        (result.effectiveReplaceRules ?? []).map((r) => r.name).toList();
+    final names = (result.effectiveReplaceRules ?? [])
+        .map((r) => r.name)
+        .toList();
     expect(names, contains('去广告'));
     expect(names, contains('净化空格'));
     expect(names, isNot(contains('禁用规则')));
@@ -119,14 +109,7 @@ void main() {
   test('ContentProcessor：关闭 useReplace 时不做任何替换', () async {
     await appDb.replaceRuleDao.insertReplaceRule(
       replaceRulesList: [
-        ReplaceRule(
-          name: '去广告',
-          pattern: '广告',
-          replacement: '',
-          isRegex: false,
-          scopeContent: true,
-          isEnabled: true,
-        ),
+        ReplaceRule(name: '去广告', pattern: '广告', isRegex: false),
       ],
     );
 

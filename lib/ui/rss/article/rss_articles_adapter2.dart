@@ -93,7 +93,7 @@ class _RssArticlesAdapter2State extends State<RssArticlesAdapter2> {
                   image: ResizeImage(NetworkImage(article.image!), width: 480),
                   fit: BoxFit.cover,
                   errorBuilder: (context, error, stackTrace) {
-                    return Container(
+                    return ColoredBox(
                       color: Theme.of(
                         context,
                       ).colorScheme.surfaceContainerHighest,

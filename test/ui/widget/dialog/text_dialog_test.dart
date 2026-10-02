@@ -25,7 +25,6 @@ void main() {
         buildDialog(const TextDialog(
           title: '标题',
           content: '正文内容',
-          mode: TextDialogMode.text,
         )),
       );
       expect(find.text('标题'), findsOneWidget);
@@ -37,8 +36,6 @@ void main() {
         buildDialog(const TextDialog(
           title: '标题',
           content: '正文',
-          mode: TextDialogMode.text,
-          time: 0,
         )),
       );
       // 倒计时为 0 -> SizedBox.shrink()，不应出现任何秒数文本
@@ -50,7 +47,6 @@ void main() {
         buildDialog(const TextDialog(
           title: '标题',
           content: '正文',
-          mode: TextDialogMode.text,
           time: 3000,
         )),
       );
@@ -73,7 +69,6 @@ void main() {
         buildDialog(TextDialog(
           title: '标题',
           content: longContent,
-          mode: TextDialogMode.text,
         )),
       );
 

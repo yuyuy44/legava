@@ -48,9 +48,9 @@ void main() {
 
     test('allEnabled / allDisabled 按启用状态过滤', () async {
       await repo.insert(bookSourcesList: [
-        src(1, enabled: true),
+        src(1),
         src(2, enabled: false),
-        src(3, enabled: true),
+        src(3),
       ]);
 
       expect(await repo.allEnabled(), hasLength(2));
@@ -135,7 +135,7 @@ void main() {
   group('精简信息（Part）', () {
     test('allEnabledPart 只返回已启用书源的精简信息', () async {
       await repo.insert(bookSourcesList: [
-        src(1, enabled: true),
+        src(1),
         src(2, enabled: false),
       ]);
 

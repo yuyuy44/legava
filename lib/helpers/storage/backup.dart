@@ -127,7 +127,7 @@ class Backup {
       }
 
       // 执行备份
-      await backupLocked(path: null);
+      await backupLocked();
     } catch (e) {
       AppLog().put('自动备份失败\n$e');
     }

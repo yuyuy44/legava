@@ -105,10 +105,7 @@ void main() {
     });
 
     test('returns search book by bookUrl', () async {
-      final book = createTestSearchBook(
-        bookUrl: 'https://example.com/book1',
-        name: 'MyBook',
-      );
+      final book = createTestSearchBook(name: 'MyBook');
       await dao.insertSearchBook(searchBook: book);
       final result = await dao.getSearchBook('https://example.com/book1');
       expect(result, isNotNull);
@@ -117,7 +114,7 @@ void main() {
     });
 
     test('returns null for non-matching bookUrl', () async {
-      final book = createTestSearchBook(bookUrl: 'https://example.com/book1');
+      final book = createTestSearchBook();
       await dao.insertSearchBook(searchBook: book);
       final result = await dao.getSearchBook('https://example.com/other');
       expect(result, isNull);
@@ -135,11 +132,7 @@ void main() {
     test(
       'returns null when search book exists but no matching book source',
       () async {
-        final book = createTestSearchBook(
-          name: 'Book1',
-          author: 'Author1',
-          origin: 'https://source1.com',
-        );
+        final book = createTestSearchBook(name: 'Book1', author: 'Author1');
         await dao.insertSearchBook(searchBook: book);
         // No book source inserted, so origin is not in book_sources table
         final result = await dao.getFirstByNameAuthor('Book1', 'Author1');
@@ -151,10 +144,7 @@ void main() {
       'returns first result matching name and author with enabled source',
       () async {
         await sourceDao.insertBookSource(
-          bookSource: createTestBookSource(
-            url: 'https://source1.com',
-            customOrder: 10,
-          ),
+          bookSource: createTestBookSource(customOrder: 10),
         );
         await sourceDao.insertBookSource(
           bookSource: createTestBookSource(
@@ -165,10 +155,8 @@ void main() {
         await dao.insertSearchBook(
           searchBookList: [
             createTestSearchBook(
-              bookUrl: 'https://example.com/book1',
               name: 'Book1',
               author: 'Author1',
-              origin: 'https://source1.com',
               originOrder: 10,
             ),
             createTestSearchBook(
@@ -203,34 +191,18 @@ void main() {
     test('returns results matching name, author, and source group', () async {
       await sourceDao.insertBookSource(
         bookSourcesList: [
-          createTestBookSource(
-            url: 'https://source1.com',
-            group: 'Fantasy,SciFi',
-            customOrder: 2,
-            enabled: true,
-          ),
+          createTestBookSource(group: 'Fantasy,SciFi', customOrder: 2),
           createTestBookSource(
             url: 'https://source2.com',
             group: 'SciFi',
             customOrder: 1,
-            enabled: true,
           ),
-          createTestBookSource(
-            url: 'https://source3.com',
-            group: 'Horror',
-            customOrder: 0,
-            enabled: true,
-          ),
+          createTestBookSource(url: 'https://source3.com', group: 'Horror'),
         ],
       );
       await dao.insertSearchBook(
         searchBookList: [
-          createTestSearchBook(
-            bookUrl: 'https://example.com/book1',
-            name: 'Book1',
-            author: 'Author1',
-            origin: 'https://source1.com',
-          ),
+          createTestSearchBook(name: 'Book1', author: 'Author1'),
           createTestSearchBook(
             bookUrl: 'https://example.com/book2',
             name: 'Book1',
@@ -260,11 +232,7 @@ void main() {
     test('excludes disabled sources', () async {
       await sourceDao.insertBookSource(
         bookSourcesList: [
-          createTestBookSource(
-            url: 'https://source1.com',
-            group: 'Fantasy',
-            enabled: true,
-          ),
+          createTestBookSource(group: 'Fantasy'),
           createTestBookSource(
             url: 'https://source2.com',
             group: 'Fantasy',
@@ -274,12 +242,7 @@ void main() {
       );
       await dao.insertSearchBook(
         searchBookList: [
-          createTestSearchBook(
-            bookUrl: 'https://example.com/book1',
-            name: 'Book1',
-            author: 'Author1',
-            origin: 'https://source1.com',
-          ),
+          createTestSearchBook(name: 'Book1', author: 'Author1'),
           createTestSearchBook(
             bookUrl: 'https://example.com/book2',
             name: 'Book1',
@@ -317,28 +280,23 @@ void main() {
         await sourceDao.insertBookSource(
           bookSourcesList: [
             createTestBookSource(
-              url: 'https://source1.com',
               name: 'SourceA',
               group: 'Fantasy',
               customOrder: 2,
-              enabled: true,
             ),
             createTestBookSource(
               url: 'https://source2.com',
               name: 'SourceB',
               group: 'Fantasy',
               customOrder: 1,
-              enabled: true,
             ),
           ],
         );
         await dao.insertSearchBook(
           searchBookList: [
             createTestSearchBook(
-              bookUrl: 'https://example.com/book1',
               name: 'Book1',
               author: 'Author1',
-              origin: 'https://source1.com',
               originName: 'SourceA',
               latestChapterTitle: 'Chapter 100',
             ),
@@ -366,19 +324,12 @@ void main() {
 
     test('returns results matching key in originName', () async {
       await sourceDao.insertBookSource(
-        bookSource: createTestBookSource(
-          url: 'https://source1.com',
-          name: 'AlphaSource',
-          group: 'Fantasy',
-          enabled: true,
-        ),
+        bookSource: createTestBookSource(name: 'AlphaSource', group: 'Fantasy'),
       );
       await dao.insertSearchBook(
         searchBook: createTestSearchBook(
-          bookUrl: 'https://example.com/book1',
           name: 'Book1',
           author: 'Author1',
-          origin: 'https://source1.com',
           originName: 'AlphaSource',
         ),
       );
@@ -406,30 +357,16 @@ void main() {
       () async {
         await sourceDao.insertBookSource(
           bookSourcesList: [
-            createTestBookSource(
-              url: 'https://source1.com',
-              customOrder: 1,
-              enabled: true,
-            ),
-            createTestBookSource(
-              url: 'https://source2.com',
-              customOrder: 2,
-              enabled: true,
-            ),
-            createTestBookSource(
-              url: 'https://source3.com',
-              customOrder: 3,
-              enabled: true,
-            ),
+            createTestBookSource(customOrder: 1),
+            createTestBookSource(url: 'https://source2.com', customOrder: 2),
+            createTestBookSource(url: 'https://source3.com', customOrder: 3),
           ],
         );
         await dao.insertSearchBook(
           searchBookList: [
             createTestSearchBook(
-              bookUrl: 'https://example.com/book1',
               name: 'Book1',
               author: 'Author1',
-              origin: 'https://source1.com',
               coverUrl: 'https://cover1.com/img.jpg',
             ),
             createTestSearchBook(
@@ -444,7 +381,6 @@ void main() {
               name: 'Book1',
               author: 'Author1',
               origin: 'https://source3.com',
-              coverUrl: null,
             ),
           ],
         );
@@ -456,16 +392,12 @@ void main() {
 
     test('excludes results from disabled sources', () async {
       await sourceDao.insertBookSource(
-        bookSourcesList: [
-          createTestBookSource(url: 'https://source1.com', enabled: false),
-        ],
+        bookSourcesList: [createTestBookSource(enabled: false)],
       );
       await dao.insertSearchBook(
         searchBook: createTestSearchBook(
-          bookUrl: 'https://example.com/book1',
           name: 'Book1',
           author: 'Author1',
-          origin: 'https://source1.com',
           coverUrl: 'https://cover1.com/img.jpg',
         ),
       );
@@ -478,10 +410,7 @@ void main() {
 
   group('insertSearchBook', () {
     test('insert single search book', () async {
-      final book = createTestSearchBook(
-        bookUrl: 'https://example.com/book1',
-        name: 'SingleBook',
-      );
+      final book = createTestSearchBook(name: 'SingleBook');
       await dao.insertSearchBook(searchBook: book);
       final result = await dao.getSearchBook('https://example.com/book1');
       expect(result, isNotNull);
@@ -491,10 +420,7 @@ void main() {
     test('insert multiple search books', () async {
       await dao.insertSearchBook(
         searchBookList: [
-          createTestSearchBook(
-            bookUrl: 'https://example.com/book1',
-            name: 'Book1',
-          ),
+          createTestSearchBook(name: 'Book1'),
           createTestSearchBook(
             bookUrl: 'https://example.com/book2',
             name: 'Book2',
@@ -515,12 +441,7 @@ void main() {
           bookUrl: 'https://example.com/book0',
           name: 'Book0',
         ),
-        searchBookList: [
-          createTestSearchBook(
-            bookUrl: 'https://example.com/book1',
-            name: 'Book1',
-          ),
-        ],
+        searchBookList: [createTestSearchBook(name: 'Book1')],
       );
       final result0 = await dao.getSearchBook('https://example.com/book0');
       final result1 = await dao.getSearchBook('https://example.com/book1');
@@ -530,16 +451,10 @@ void main() {
 
     test('insert replaces existing book with same bookUrl', () async {
       await dao.insertSearchBook(
-        searchBook: createTestSearchBook(
-          bookUrl: 'https://example.com/book1',
-          name: 'Original',
-        ),
+        searchBook: createTestSearchBook(name: 'Original'),
       );
       await dao.insertSearchBook(
-        searchBook: createTestSearchBook(
-          bookUrl: 'https://example.com/book1',
-          name: 'Replaced',
-        ),
+        searchBook: createTestSearchBook(name: 'Replaced'),
       );
       final result = await dao.getSearchBook('https://example.com/book1');
       expect(result!.name, 'Replaced');
@@ -552,11 +467,7 @@ void main() {
     test('deletes search books by name and author', () async {
       await dao.insertSearchBook(
         searchBookList: [
-          createTestSearchBook(
-            bookUrl: 'https://example.com/book1',
-            name: 'Book1',
-            author: 'Author1',
-          ),
+          createTestSearchBook(name: 'Book1', author: 'Author1'),
           createTestSearchBook(
             bookUrl: 'https://example.com/book2',
             name: 'Book1',
@@ -585,11 +496,8 @@ void main() {
     test('deletes search books with time less than threshold', () async {
       await dao.insertSearchBook(
         searchBookList: [
-          createTestSearchBook(bookUrl: 'https://example.com/book1', time: 500),
-          createTestSearchBook(
-            bookUrl: 'https://example.com/book2',
-            time: 1000,
-          ),
+          createTestSearchBook(time: 500),
+          createTestSearchBook(bookUrl: 'https://example.com/book2'),
           createTestSearchBook(
             bookUrl: 'https://example.com/book3',
             time: 1500,
@@ -611,18 +519,10 @@ void main() {
   group('updateSearchBook', () {
     test('updates a single search book', () async {
       await dao.insertSearchBook(
-        searchBook: createTestSearchBook(
-          bookUrl: 'https://example.com/book1',
-          name: 'OldName',
-          author: 'OldAuthor',
-        ),
+        searchBook: createTestSearchBook(name: 'OldName', author: 'OldAuthor'),
       );
       await dao.updateSearchBook(
-        searchBook: createTestSearchBook(
-          bookUrl: 'https://example.com/book1',
-          name: 'NewName',
-          author: 'NewAuthor',
-        ),
+        searchBook: createTestSearchBook(name: 'NewName', author: 'NewAuthor'),
       );
       final result = await dao.getSearchBook('https://example.com/book1');
       expect(result, isNotNull);
@@ -633,10 +533,7 @@ void main() {
     test('updates multiple search books', () async {
       await dao.insertSearchBook(
         searchBookList: [
-          createTestSearchBook(
-            bookUrl: 'https://example.com/book1',
-            name: 'Old1',
-          ),
+          createTestSearchBook(name: 'Old1'),
           createTestSearchBook(
             bookUrl: 'https://example.com/book2',
             name: 'Old2',
@@ -645,10 +542,7 @@ void main() {
       );
       await dao.updateSearchBook(
         searchBookList: [
-          createTestSearchBook(
-            bookUrl: 'https://example.com/book1',
-            name: 'New1',
-          ),
+          createTestSearchBook(name: 'New1'),
           createTestSearchBook(
             bookUrl: 'https://example.com/book2',
             name: 'New2',
@@ -666,7 +560,7 @@ void main() {
 
   group('deleteSearchBook', () {
     test('deletes a single search book', () async {
-      final book = createTestSearchBook(bookUrl: 'https://example.com/book1');
+      final book = createTestSearchBook();
       await dao.insertSearchBook(searchBook: book);
       await dao.deleteSearchBook(searchBook: book);
       final result = await dao.getSearchBook('https://example.com/book1');
@@ -674,7 +568,7 @@ void main() {
     });
 
     test('deletes multiple search books', () async {
-      final book1 = createTestSearchBook(bookUrl: 'https://example.com/book1');
+      final book1 = createTestSearchBook();
       final book2 = createTestSearchBook(bookUrl: 'https://example.com/book2');
       final book3 = createTestSearchBook(bookUrl: 'https://example.com/book3');
       await dao.insertSearchBook(searchBookList: [book1, book2, book3]);
@@ -688,7 +582,7 @@ void main() {
     });
 
     test('does nothing when both parameters are null', () async {
-      final book = createTestSearchBook(bookUrl: 'https://example.com/book1');
+      final book = createTestSearchBook();
       await dao.insertSearchBook(searchBook: book);
       await dao.deleteSearchBook();
       final result = await dao.getSearchBook('https://example.com/book1');

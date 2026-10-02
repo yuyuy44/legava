@@ -231,7 +231,12 @@ class CacheBookState {
       waitCount += task.waitCount;
     }
 
-    return AppI18n.tFormat('download_status_format', [onDownloadCount, waitCount, errorDownloadMap.length, successDownloadSet.length]);
+    return AppI18n.tFormat('download_status_format', [
+      onDownloadCount,
+      waitCount,
+      errorDownloadMap.length,
+      successDownloadSet.length,
+    ]);
   }
 
   /// 是否正在运行（对应原项目 isRun）
@@ -569,22 +574,22 @@ class CacheBookNotifier extends _$CacheBookNotifier {
             activeDownloads.add(completer);
 
             // 并发下载章节（对应原项目 Line 147-149: onEachParallel）
-            unawaited(_concurrentDownload(
-              semaphore,
-              bookUrl,
-              chapterIndex,
-            ).whenComplete(() {
-              if (!completer.isCompleted) {
-                completer.complete();
-              }
-            }));
+            unawaited(
+              _concurrentDownload(
+                semaphore,
+                bookUrl,
+                chapterIndex,
+              ).whenComplete(() {
+                if (!completer.isCompleted) {
+                  completer.complete();
+                }
+              }),
+            );
           }
         }
 
         // 清理已完成的下载任务（通过 Completer.isCompleted 同步判断）
-        activeDownloads.removeWhere(
-          (c) => c.isCompleted,
-        );
+        activeDownloads.removeWhere((c) => c.isCompleted);
 
         // 如果没有任务，等待 1 秒（对应原项目 Line 141-143）
         if (!hasTask) {
@@ -642,7 +647,10 @@ class CacheBookNotifier extends _$CacheBookNotifier {
         chapterIndex,
       );
       if (chapter == null) {
-        task.onError(BookChapter(index: chapterIndex, title: AppI18n.t('unknown_chapter')), 0);
+        task.onError(
+          BookChapter(index: chapterIndex, title: AppI18n.t('unknown_chapter')),
+          0,
+        );
         return;
       }
 
@@ -652,7 +660,10 @@ class CacheBookNotifier extends _$CacheBookNotifier {
       AppLog().put('下载章节失败', error: e);
 
       // 错误处理
-      final chapter = BookChapter(index: chapterIndex, title: AppI18n.t('unknown_chapter'));
+      final chapter = BookChapter(
+        index: chapterIndex,
+        title: AppI18n.t('unknown_chapter'),
+      );
       task.onError(chapter, 0);
 
       // 更新状态
@@ -693,10 +704,7 @@ class CacheBookNotifier extends _$CacheBookNotifier {
     // 卷名章节不需要下载正文，发送 SAVE_CONTENT 事件通知 UI 更新缓存状态
     if (chapter.isVolume) {
       // 发送 SAVE_CONTENT 事件（对应原项目 postEvent(EventBus.SAVE_CONTENT, Pair(book, chapter))）
-      postEvent(EventBus.saveContent, {
-        'book': task.book,
-        'chapter': chapter,
-      });
+      postEvent(EventBus.saveContent, {'book': task.book, 'chapter': chapter});
       // 修正下载计数：从等待列表移除
       task.waitDownloadSet.remove(chapter.index);
 
@@ -754,7 +762,9 @@ class CacheBookNotifier extends _$CacheBookNotifier {
         final errorMap = Map<String, int>.from(state.errorDownloadMap);
         errorMap.remove('${chapter.bookUrl}_${chapter.index}');
 
-        final updatedMapCached = Map<String, CacheTask>.from(state.cacheBookMap);
+        final updatedMapCached = Map<String, CacheTask>.from(
+          state.cacheBookMap,
+        );
         updatedMapCached[bookUrl] = task;
         state = state.copyWith(
           cacheBookMap: updatedMapCached,
@@ -763,8 +773,7 @@ class CacheBookNotifier extends _$CacheBookNotifier {
         );
 
         // 通知 ReadBook 内容加载完成（对应原项目 downloadFinish）
-        _downloadFinish(task.book, chapter, cachedContent ?? '',
-            resetPageOffset: false);
+        _downloadFinish(task.book, chapter, cachedContent ?? '');
 
         return cachedContent ?? '';
       }
@@ -774,7 +783,6 @@ class CacheBookNotifier extends _$CacheBookNotifier {
         task.bookSource,
         task.book,
         chapter,
-        needSave: true, // 自动保存到缓存
       );
 
       // 7. 下载成功（对应原项目 Line 388-390）
@@ -797,7 +805,7 @@ class CacheBookNotifier extends _$CacheBookNotifier {
       );
 
       // 通知 ReadBook 内容加载完成（对应原项目 downloadFinish L443-456）
-      _downloadFinish(task.book, chapter, content, resetPageOffset: false);
+      _downloadFinish(task.book, chapter, content);
 
       return content;
     } catch (e) {
@@ -837,7 +845,6 @@ class CacheBookNotifier extends _$CacheBookNotifier {
           task.book,
           chapter,
           AppI18n.tFormat('get_content_failed_arg', [e]),
-          resetPageOffset: false,
         );
       }
 

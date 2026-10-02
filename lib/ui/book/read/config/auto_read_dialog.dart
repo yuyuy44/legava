@@ -81,10 +81,11 @@ class _AutoReadDialogState extends ConsumerState<AutoReadDialog> {
               minHeight: 200,
               child: Padding(
                 // 对应原项目 dialog_auto_read.xml: paddingLeft/Right=16dp, paddingTop/Bottom=6dp
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
+                ),
                 child: Column(
-                  mainAxisSize: MainAxisSize.max,
                   children: [
                     // ==================== 顶部: 速度行 + SeekBar ====================
                     // 对应原项目 ll_tts_SpeechRate (vertical LinearLayout)
@@ -100,14 +101,18 @@ class _AutoReadDialogState extends ConsumerState<AutoReadDialog> {
                               Text(
                                 'auto_page_speed'.getString(context),
                                 style: TextStyle(
-                                    color: textColor, fontSize: 14),
+                                  color: textColor,
+                                  fontSize: 14,
+                                ),
                               ),
                               const Spacer(),
                               // 对应原项目 tv_read_speed: text=String.format("%ds", speed)
                               Text(
                                 '${_autoReadSpeed}s',
                                 style: TextStyle(
-                                    color: textColor, fontSize: 14),
+                                  color: textColor,
+                                  fontSize: 14,
+                                ),
                               ),
                             ],
                           ),
@@ -127,8 +132,9 @@ class _AutoReadDialogState extends ConsumerState<AutoReadDialog> {
                               //   val speed = if (progress < 1) 1 else progress
                               //   binding.tvReadSpeed.text = String.format("%ds", speed)
                               setState(() {
-                                _autoReadSpeed =
-                                    value.toInt() < 1 ? 1 : value.toInt();
+                                _autoReadSpeed = value.toInt() < 1
+                                    ? 1
+                                    : value.toInt();
                               });
                             },
                             onChangeEnd: (value) {
@@ -255,11 +261,13 @@ class _AutoReadDialogState extends ConsumerState<AutoReadDialog> {
 
   /// 打开翻页动画配置（对应原项目 llSetting -> showPageAnimConfig）
   void _openReadStyleDialog() {
-    unawaited(showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => const ReadStyleDialog(),
-    ));
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (context) => const ReadStyleDialog(),
+      ),
+    );
   }
 }

@@ -84,32 +84,20 @@ class CheckSource {
         Cache(
           key: 'checkSourceTimeout',
           value: timeout.toString(),
-          deadline: 0,
         ).toCompanion(),
-        Cache(
-          key: 'checkSearch',
-          value: checkSearch.toString(),
-          deadline: 0,
-        ).toCompanion(),
+        Cache(key: 'checkSearch', value: checkSearch.toString()).toCompanion(),
         Cache(
           key: 'checkDiscovery',
           value: checkDiscovery.toString(),
-          deadline: 0,
         ).toCompanion(),
-        Cache(
-          key: 'checkInfo',
-          value: checkInfo.toString(),
-          deadline: 0,
-        ).toCompanion(),
+        Cache(key: 'checkInfo', value: checkInfo.toString()).toCompanion(),
         Cache(
           key: 'checkCategory',
           value: checkCategory.toString(),
-          deadline: 0,
         ).toCompanion(),
         Cache(
           key: 'checkContent',
           value: checkContent.toString(),
-          deadline: 0,
         ).toCompanion(),
       ],
     );

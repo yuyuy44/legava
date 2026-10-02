@@ -106,9 +106,7 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
   @override
   void setViewSize(int width, int height) {
     super.setViewSize(width, height);
-    mMaxLength = math.sqrt(
-      math.pow(viewWidth, 2) + math.pow(viewHeight, 2),
-    );
+    mMaxLength = math.sqrt(math.pow(viewWidth, 2) + math.pow(viewHeight, 2));
   }
 
   @override
@@ -130,10 +128,7 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
       case PageDirection.next:
         // 下一页：如果起始点在左半边，翻页角在右侧
         if (viewWidth / 2 > startX) {
-          _calcCornerXY(
-            (viewWidth - startX).toDouble(),
-            startY,
-          );
+          _calcCornerXY((viewWidth - startX).toDouble(), startY);
         }
         break;
       default:
@@ -254,13 +249,20 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     _calcPoints();
 
     // 检查关键贝塞尔点是否有效，防止 NaN 导致崩溃
-    if (mBezierStart1.dx.isNaN || mBezierStart1.dy.isNaN ||
-        mBezierStart2.dx.isNaN || mBezierStart2.dy.isNaN ||
-        mBezierControl1.dx.isNaN || mBezierControl1.dy.isNaN ||
-        mBezierControl2.dx.isNaN || mBezierControl2.dy.isNaN ||
-        mBezierEnd1.dx.isNaN || mBezierEnd1.dy.isNaN ||
-        mBezierEnd2.dx.isNaN || mBezierEnd2.dy.isNaN ||
-        _mTouchX.isNaN || _mTouchY.isNaN ||
+    if (mBezierStart1.dx.isNaN ||
+        mBezierStart1.dy.isNaN ||
+        mBezierStart2.dx.isNaN ||
+        mBezierStart2.dy.isNaN ||
+        mBezierControl1.dx.isNaN ||
+        mBezierControl1.dy.isNaN ||
+        mBezierControl2.dx.isNaN ||
+        mBezierControl2.dy.isNaN ||
+        mBezierEnd1.dx.isNaN ||
+        mBezierEnd1.dy.isNaN ||
+        mBezierEnd2.dx.isNaN ||
+        mBezierEnd2.dy.isNaN ||
+        _mTouchX.isNaN ||
+        _mTouchY.isNaN ||
         mTouchToCornerDis.isNaN) {
       return;
     }
@@ -322,8 +324,7 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
       return;
     }
     mBezierControl1 = Offset(
-      mMiddleX -
-          (mCornerY - mMiddleY) * (mCornerY - mMiddleY) / denominator1,
+      mMiddleX - (mCornerY - mMiddleY) * (mCornerY - mMiddleY) / denominator1,
       mCornerY.toDouble(),
     );
 
@@ -339,7 +340,9 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
       mBezierControl2 = Offset(
         mCornerX.toDouble(),
         mMiddleY -
-            (mCornerX - mMiddleX) * (mCornerX - mMiddleX) / (mCornerY - mMiddleY),
+            (mCornerX - mMiddleX) *
+                (mCornerX - mMiddleX) /
+                (mCornerY - mMiddleY),
       );
     }
 
@@ -353,7 +356,10 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     if (_mTouchX > 0 && _mTouchX < viewWidth) {
       if (mBezierStart1.dx < 0 || mBezierStart1.dx > viewWidth) {
         if (mBezierStart1.dx < 0) {
-          mBezierStart1 = Offset(viewWidth - mBezierStart1.dx, mBezierStart1.dy);
+          mBezierStart1 = Offset(
+            viewWidth - mBezierStart1.dx,
+            mBezierStart1.dy,
+          );
         }
 
         final f1 = (mCornerX - _mTouchX).abs();
@@ -379,8 +385,7 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
         if (f5 == 0) {
           mBezierControl2 = Offset(
             mCornerX.toDouble(),
-            mMiddleY -
-                (mCornerX - mMiddleX) * (mCornerX - mMiddleX) / 0.1,
+            mMiddleY - (mCornerX - mMiddleX) * (mCornerX - mMiddleX) / 0.1,
           );
         } else {
           mBezierControl2 = Offset(
@@ -407,8 +412,7 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
 
     // 计算触摸点到角落的距离（对应原项目 Line 579-582）
     mTouchToCornerDis = math.sqrt(
-      math.pow(_mTouchX - mCornerX, 2) +
-          math.pow(_mTouchY - mCornerY, 2),
+      math.pow(_mTouchX - mCornerX, 2) + math.pow(_mTouchY - mCornerY, 2),
     );
 
     // 计算贝塞尔终点（对应原项目 Line 584-591，使用 getCross 求交点）
@@ -565,7 +569,6 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
       leftX = mBezierStart1.dx;
       rightX = mBezierStart1.dx + mTouchToCornerDis / 4;
       backShadowGradient = const LinearGradient(
-        begin: Alignment.centerLeft,
         end: Alignment.centerRight,
         colors: [_backShadowStart, _backShadowEnd],
       );
@@ -583,9 +586,9 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
 
     canvas.save();
     // 先裁剪到翻转区域内（对应原项目 clipPath(mPath0)）
-    canvas.clipPath(path0, doAntiAlias: true);
+    canvas.clipPath(path0);
     // 再裁剪到下一页可见区域（对应原项目 clipPath(mPath1, INTERSECT)）
-    canvas.clipPath(path1, doAntiAlias: true);
+    canvas.clipPath(path1);
 
     // 绘制下一页（含 header/footer）
     drawFullPage(canvas, page);
@@ -619,13 +622,15 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     // 计算阴影角度（对应原项目 Line 341-345）
     final double degree;
     if (mIsRtOrLb) {
-      degree = math.pi / 4 -
+      degree =
+          math.pi / 4 -
           math.atan2(
             mBezierControl1.dy - _mTouchY,
             _mTouchX - mBezierControl1.dx,
           );
     } else {
-      degree = math.pi / 4 -
+      degree =
+          math.pi / 4 -
           math.atan2(
             _mTouchY - mBezierControl1.dy,
             _mTouchX - mBezierControl1.dx,
@@ -664,7 +669,6 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
       leftX1 = mBezierControl1.dx;
       rightX1 = mBezierControl1.dx + _shadowWidth;
       frontShadowGradient1 = const LinearGradient(
-        begin: Alignment.centerLeft,
         end: Alignment.centerRight,
         colors: [_frontShadowStart, _frontShadowEnd],
       );
@@ -678,7 +682,8 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
       );
     }
 
-    final rotateDegrees1 = math.atan2(
+    final rotateDegrees1 =
+        math.atan2(
           _mTouchX - mBezierControl1.dx,
           mBezierControl1.dy - _mTouchY,
         ) *
@@ -737,7 +742,8 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
       );
     }
 
-    final rotateDegrees2 = math.atan2(
+    final rotateDegrees2 =
+        math.atan2(
           mBezierControl2.dy - _mTouchY,
           mBezierControl2.dx - _mTouchX,
         ) *
@@ -752,13 +758,10 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     );
 
     // 对应原项目 Line 419-432：处理 hmg > mMaxLength 的情况
-    final temp =
-        mBezierControl2.dy < 0
-            ? mBezierControl2.dy - viewHeight
-            : mBezierControl2.dy;
-    final hmg = math.sqrt(
-      math.pow(mBezierControl2.dx, 2) + math.pow(temp, 2),
-    );
+    final temp = mBezierControl2.dy < 0
+        ? mBezierControl2.dy - viewHeight
+        : mBezierControl2.dy;
+    final hmg = math.sqrt(math.pow(mBezierControl2.dx, 2) + math.pow(temp, 2));
 
     Rect shadowRect2;
     if (hmg > mMaxLength) {
@@ -815,7 +818,6 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
       folderLeft = mBezierStart1.dx - 1;
       folderRight = mBezierStart1.dx + f3 + 1;
       folderShadowGradient = const LinearGradient(
-        begin: Alignment.centerLeft,
         end: Alignment.centerRight,
         colors: [_folderShadowEnd, _folderShadowStart],
       );
@@ -833,9 +835,9 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
 
     canvas.save();
     // 先裁剪到翻转区域内（对应原项目 clipPath(mPath0)）
-    canvas.clipPath(path0, doAntiAlias: true);
+    canvas.clipPath(path0);
     // 再裁剪到背面区域（对应原项目 clipPath(mPath1, INTERSECT)）
-    canvas.clipPath(backPath, doAntiAlias: true);
+    canvas.clipPath(backPath);
 
     // ---- 绘制背景色（对应原项目 Line 325: canvas.drawColor(ReadBookConfig.bgMeanColor)）----
     // Android 的 drawColor 使用 SRC 模式直接覆盖，Flutter 需使用 BlendMode.src
@@ -911,7 +913,9 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
       mBezierStart1.dy + mMaxLength,
     );
     // 复用 _folderShadowPaint，仅更新 shader（避免每帧创建新 Paint）
-    _folderShadowPaint.shader = folderShadowGradient.createShader(folderShadowRect);
+    _folderShadowPaint.shader = folderShadowGradient.createShader(
+      folderShadowRect,
+    );
     canvas.drawRect(folderShadowRect, _folderShadowPaint);
     canvas.restore();
 

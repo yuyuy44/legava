@@ -48,8 +48,7 @@ class RssParserByRule {
 
     // 如果列表规则为空，使用默认解析器（对应原项目 Line 35-38）
     if (ruleArticles == null || ruleArticles.isEmpty) {
-      Debug.log(
-          sourceUrl: sourceUrl, msg: '⇒列表规则为空, 使用默认规则解析');
+      Debug.log(sourceUrl: sourceUrl, msg: '⇒列表规则为空, 使用默认规则解析');
       return RssParserDefault.parseXML(
         sortName: sortName,
         xml: body,
@@ -88,7 +87,7 @@ class RssParserByRule {
       if (rssSource.ruleNextPage!.toUpperCase() == 'PAGE') {
         nextUrl = sortUrl;
       } else {
-        nextUrl = await analyzeRule.getStringAsync(rssSource.ruleNextPage!);
+        nextUrl = await analyzeRule.getStringAsync(rssSource.ruleNextPage);
         if (nextUrl.isNotEmpty) {
           nextUrl = NetworkUtils.getAbsoluteURL(sortUrl, nextUrl);
         }
@@ -99,7 +98,9 @@ class RssParserByRule {
     // 分割规则（使用AnalyzeRule的方法，对应原项目 Line 67-72）
     final ruleTitle = analyzeRule.splitSourceRule(rssSource.ruleTitle);
     final rulePubDate = analyzeRule.splitSourceRule(rssSource.rulePubDate);
-    final ruleDescription = analyzeRule.splitSourceRule(rssSource.ruleDescription);
+    final ruleDescription = analyzeRule.splitSourceRule(
+      rssSource.ruleDescription,
+    );
     final ruleImage = analyzeRule.splitSourceRule(rssSource.ruleImage);
     final ruleLink = analyzeRule.splitSourceRule(rssSource.ruleLink);
 
@@ -183,7 +184,9 @@ class RssParserByRule {
       // 规则为空时设为null，后续会通过 ruleContent 获取内容
       rssArticle.description = null;
     } else {
-      rssArticle.description = await analyzeRule.getStringFromRulesAsync(ruleDescription);
+      rssArticle.description = await analyzeRule.getStringFromRulesAsync(
+        ruleDescription,
+      );
     }
     if (log) {
       Debug.log(sourceUrl: sourceUrlForLog, msg: '┌描述');
@@ -191,7 +194,10 @@ class RssParserByRule {
     }
 
     // 获取图片URL（对应原项目 Line 111: isUrl = true）
-    rssArticle.image = await analyzeRule.getStringFromRulesAsync(ruleImage, isUrl: true);
+    rssArticle.image = await analyzeRule.getStringFromRulesAsync(
+      ruleImage,
+      isUrl: true,
+    );
     if (log) {
       Debug.log(sourceUrl: sourceUrlForLog, msg: '┌图片');
       Debug.log(sourceUrl: sourceUrlForLog, msg: '└${rssArticle.image}');

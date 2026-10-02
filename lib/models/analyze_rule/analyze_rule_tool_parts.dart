@@ -277,7 +277,6 @@ const Map<String, int> _htmlEntityMap = {
   'quot': 0x0022,
 };
 
-
 /// 解码单个HTML实体
 String? _decodeEntity(String entity) {
   if (entity.length < 3 || !entity.endsWith(';')) return null;
@@ -309,7 +308,6 @@ String? _decodeEntity(String entity) {
   }
   return null;
 }
-
 
 /// HTML 实体解码（extension：方法体与原实现完全一致）
 extension _AnalyzeRuleHtmlEntityX on AnalyzeRule {
@@ -737,9 +735,13 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
       // 单个 html.Element：创建 JSoup Element 包装
       final htmlStr = jsonEncode(result.outerHtml);
       bindingsScript.writeln('var result = _wrapElement($htmlStr);');
-    } else if (result is List && result.isNotEmpty && result.every((e) => e is html.Element)) {
+    } else if (result is List &&
+        result.isNotEmpty &&
+        result.every((e) => e is html.Element)) {
       // List<html.Element>：创建 JSoup Elements 包装
-      final htmlStrs = jsonEncode(result.map((e) => (e as html.Element).outerHtml).toList());
+      final htmlStrs = jsonEncode(
+        result.map((e) => (e as html.Element).outerHtml).toList(),
+      );
       bindingsScript.writeln('var result = _wrapElements($htmlStrs);');
     } else if (result is StrResponse) {
       // 注入为对象而非字符串。
@@ -902,7 +904,7 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
     final jsExt = _source != null
         ? _createJsExtensionsWithSource(_source)
         : _JsExtensionsWrapper();
-    _jsBridge = JsBridge(_jsRuntime!, jsExt: jsExt);
+    _jsBridge = JsBridge(_jsRuntime, jsExt: jsExt);
     _jsBridge!.registerAllSync(); // 同步注册！
 
     // 注册 java.put 和 java.get 桥接方法
@@ -959,13 +961,16 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
     // 对齐原项目 RssJsExtensions.searchBook / addBook
     //（原项目 RssJsExtensions.kt L16-22）。仅 RSS 作用域会绑定这两个方法。
     _jsBridge!.register('javaSearchBook', (args) {
-      final key = args is List && args.isNotEmpty ? args[0]?.toString() ?? '' : '';
+      final key = args is List && args.isNotEmpty
+          ? args[0]?.toString() ?? ''
+          : '';
       RssJsActions.instance?.searchBook(key);
       return null;
     });
     _jsBridge!.register('javaAddBook', (args) {
-      final bookUrl =
-          args is List && args.isNotEmpty ? args[0]?.toString() ?? '' : '';
+      final bookUrl = args is List && args.isNotEmpty
+          ? args[0]?.toString() ?? ''
+          : '';
       if (bookUrl.isEmpty) return null;
       RssJsActions.instance?.addBook(bookUrl);
       return null;
@@ -1124,13 +1129,15 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
 
   /// 触发异步缓存读取（fire-and-forget，结果写入内存供下次同步读取）
   void _triggerAsyncCacheGet(String key) {
-    unawaited(cacheGet(key)
-        .then((value) {
-          if (value != null && value.isNotEmpty) {
-            cachePutMemory(key, value);
-          }
-        })
-        .catchError((_) {}));
+    unawaited(
+      cacheGet(key)
+          .then((value) {
+            if (value != null && value.isNotEmpty) {
+              cachePutMemory(key, value);
+            }
+          })
+          .catchError((_) {}),
+    );
   }
 
   /// 触发异步缓存删除（fire-and-forget）
@@ -1158,14 +1165,22 @@ final RegExp _webViewRegex = RegExp(r'\bwebView\s*\(');
 /// 预处理：在 java.ajax( / java.webView( 等前添加 await（避免重复添加）
 final RegExp _awaitJavaAjaxRegex = RegExp(r'(?<!await\s)java\.ajax\(');
 final RegExp _awaitJavaWebViewRegex = RegExp(r'(?<!await\s)java\.webView\(');
-final RegExp _awaitJavaAjaxAsyncRegex = RegExp(r'(?<!await\s)java\.ajaxAsync\(');
-final RegExp _awaitJavaWebViewAsyncRegex = RegExp(r'(?<!await\s)java\.webViewAsync\(');
+final RegExp _awaitJavaAjaxAsyncRegex = RegExp(
+  r'(?<!await\s)java\.ajaxAsync\(',
+);
+final RegExp _awaitJavaWebViewAsyncRegex = RegExp(
+  r'(?<!await\s)java\.webViewAsync\(',
+);
 
 /// 预处理：独立 ajax( / webView( / ajaxAsync( / webViewAsync(（不在 java. 后面）
 final RegExp _standaloneAjaxRegex = RegExp(r'(?<!\.)(?<!\w)ajax\s*\(');
 final RegExp _standaloneWebViewRegex = RegExp(r'(?<!\.)(?<!\w)webView\s*\(');
-final RegExp _standaloneAjaxAsyncRegex = RegExp(r'(?<!\.)(?<!\w)ajaxAsync\s*\(');
-final RegExp _standaloneWebViewAsyncRegex = RegExp(r'(?<!\.)(?<!\w)webViewAsync\s*\(');
+final RegExp _standaloneAjaxAsyncRegex = RegExp(
+  r'(?<!\.)(?<!\w)ajaxAsync\s*\(',
+);
+final RegExp _standaloneWebViewAsyncRegex = RegExp(
+  r'(?<!\.)(?<!\w)webViewAsync\s*\(',
+);
 
 extension _AnalyzeRuleAsyncPreprocessX on AnalyzeRule {
   /// 检测JS脚本是否包含异步调用（ajax/webView等）

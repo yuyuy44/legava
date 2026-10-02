@@ -331,7 +331,7 @@ void main() {
     test('deleteByGroup removes stars in specified group', () async {
       final star1 = makeStar(link: 'link1', group: 'Sports');
       final star2 = makeStar(link: 'link2', group: 'Sports');
-      final star3 = makeStar(link: 'link3', group: '默认分组');
+      final star3 = makeStar(link: 'link3');
       await dao.insertRssStar(starList: [star1, star2, star3]);
 
       await dao.deleteByGroup('Sports');

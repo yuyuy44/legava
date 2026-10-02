@@ -493,9 +493,7 @@ class ChineseUtils {
     // 构建排除词汇正则表达式（按长度降序，确保最长匹配优先）
     final sortedExclude = _excludeList.toList()
       ..sort((a, b) => b.length.compareTo(a.length));
-    final excludePattern = RegExp(
-      sortedExclude.map(RegExp.escape).join('|'),
-    );
+    final excludePattern = RegExp(sortedExclude.map(RegExp.escape).join('|'));
     final matches = excludePattern.allMatches(text).toList();
 
     if (matches.isEmpty) {
@@ -514,7 +512,7 @@ class ChineseUtils {
         buffer.write(await ChineseConverter.convert(part, T2S()));
       }
       // 排除词保持原样
-      buffer.write(match.group(0)!);
+      buffer.write(match.group(0));
       lastEnd = match.end;
     }
 
@@ -543,9 +541,7 @@ class ChineseUtils {
     // 构建排除词汇正则表达式（按长度降序，确保最长匹配优先）
     final sortedExclude = _excludeList.toList()
       ..sort((a, b) => b.length.compareTo(a.length));
-    final excludePattern = RegExp(
-      sortedExclude.map(RegExp.escape).join('|'),
-    );
+    final excludePattern = RegExp(sortedExclude.map(RegExp.escape).join('|'));
     final matches = excludePattern.allMatches(text).toList();
 
     if (matches.isEmpty) {
@@ -564,7 +560,7 @@ class ChineseUtils {
         buffer.write(_convertChinese(part, _traditionalToSimplified));
       }
       // 排除词保持原样
-      buffer.write(match.group(0)!);
+      buffer.write(match.group(0));
       lastEnd = match.end;
     }
 

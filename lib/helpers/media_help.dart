@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../utils/app_i18n.dart'; // AppI18n
+
 // AudioPlayService
 // BaseReadAloudService
 
@@ -54,10 +55,8 @@ class MediaHelp {
           avAudioSessionSetActiveOptions: AVAudioSessionSetActiveOptions.none,
           androidAudioAttributes: AndroidAudioAttributes(
             contentType: AndroidAudioContentType.music,
-            flags: AndroidAudioFlags.none,
             usage: AndroidAudioUsage.media,
           ),
-          androidAudioFocusGainType: AndroidAudioFocusGainType.gain,
           androidWillPauseWhenDucked: true,
         ),
       );

@@ -44,9 +44,16 @@ class _ChangeCoverDialogState extends ConsumerState<ChangeCoverDialog> {
     super.initState();
     // 初始化只在 createState 时执行一次，避免 build 中重复调用导致抖动
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(ref
-          .read(changeCoverViewModelProvider(widget.bookName, widget.bookAuthor).notifier)
-          .init());
+      unawaited(
+        ref
+            .read(
+              changeCoverViewModelProvider(
+                widget.bookName,
+                widget.bookAuthor,
+              ).notifier,
+            )
+            .init(),
+      );
     });
   }
 
@@ -56,14 +63,27 @@ class _ChangeCoverDialogState extends ConsumerState<ChangeCoverDialog> {
     // 原项目 DialogFragment 销毁时 viewModelScope 自动取消所有搜索协程。
     // Flutter StateNotifierProvider 生命周期独立于 widget, 需手动停止搜索,
     // 否则退出页面后搜索任务仍在后台继续运行。
-    unawaited(ref.read(changeCoverViewModelProvider(widget.bookName, widget.bookAuthor).notifier).stopSearch());
+    unawaited(
+      ref
+          .read(
+            changeCoverViewModelProvider(
+              widget.bookName,
+              widget.bookAuthor,
+            ).notifier,
+          )
+          .stopSearch(),
+    );
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final notifier = ref.read(changeCoverViewModelProvider(widget.bookName, widget.bookAuthor).notifier);
-    final state = ref.watch(changeCoverViewModelProvider(widget.bookName, widget.bookAuthor));
+    final notifier = ref.read(
+      changeCoverViewModelProvider(widget.bookName, widget.bookAuthor).notifier,
+    );
+    final state = ref.watch(
+      changeCoverViewModelProvider(widget.bookName, widget.bookAuthor),
+    );
     // 对应原项目 dark 主题 Toolbar: primaryColor 背景 + 白色前景
     final primaryColor = Theme.of(context).primaryColor;
     // tvSource 文字色（对应原项目 textColor=primaryText）
@@ -90,7 +110,9 @@ class _ChangeCoverDialogState extends ConsumerState<ChangeCoverDialog> {
             actions: [
               IconButton(
                 icon: Icon(state.isSearching ? Icons.stop : Icons.refresh),
-                tooltip: state.isSearching ? 'stop'.getString(context) : 'refresh'.getString(context),
+                tooltip: state.isSearching
+                    ? 'stop'.getString(context)
+                    : 'refresh'.getString(context),
                 onPressed: () => notifier.toggleSearch(),
               ),
             ],
@@ -122,8 +144,7 @@ class _ChangeCoverDialogState extends ConsumerState<ChangeCoverDialog> {
               // 对应原项目 RecyclerView + GridLayoutManager(3)
               : GridView.builder(
                   padding: const EdgeInsets.all(8),
-                  gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 3,
                     crossAxisSpacing: 4,
                     mainAxisSpacing: 4,
@@ -163,10 +184,7 @@ class _ChangeCoverDialogState extends ConsumerState<ChangeCoverDialog> {
                                     : searchBook.coverUrl,
                                 name: searchBook.name,
                                 author: searchBook.author,
-                                // 对应原项目 load(..., false, item.origin) 第4参数 loadOnlyWifi=false
-                                loadOnlyWifi: false,
                                 sourceOrigin: searchBook.origin,
-                                fit: BoxFit.cover,
                                 radius: 0,
                               ),
                             ),

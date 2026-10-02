@@ -359,7 +359,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       await searchModel.search(
         searchKey,
         sources,
-        page: 1,
         precision: AppConfig().precisionSearch, // 精确搜索模式
       );
 
@@ -390,12 +389,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   void _showEmptyResultDialog(
     String message, {
     required VoidCallback onConfirm,
-  }) =>
-      _showEmptyResultDialogImpl(
-        context: context,
-        message: message,
-        onConfirm: onConfirm,
-      );
+  }) => _showEmptyResultDialogImpl(
+    context: context,
+    message: message,
+    onConfirm: onConfirm,
+  );
   Future<void> _saveSearchHistory(String keyword) async {
     try {
       // 检查是否已存在
@@ -410,7 +408,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
         // 如果不存在，创建新的搜索关键词
         final newKeyword = SearchKeyword(
           word: keyword,
-          usage: 1,
           lastUseTime: DateTime.now().millisecondsSinceEpoch,
         );
         await appDb.searchKeywordDao.insertKeyword(keyword: newKeyword);
@@ -432,6 +429,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   }
 
   void _clearHistory() => _clearHistoryImpl(context: context, state: this);
+
   /// 供分片文件触发重建（避免在 part 中直接调用受保护的 setState）
   void _requestRebuild() {
     if (mounted) setState(() {});
@@ -652,10 +650,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
         break;
       case 'log':
         // 日志（对应原项目 menu_log -> AppLogDialog）
-        unawaited(showDialog(
-          context: context,
-          builder: (context) => const AppLogDialog(),
-        ));
+        unawaited(
+          showDialog(
+            context: context,
+            builder: (context) => const AppLogDialog(),
+          ),
+        );
         break;
       default:
         // 动态分组菜单项处理（对应原项目 onCompatOptionsItemSelected else 分支）
@@ -732,17 +732,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
 
   /// 显示搜索范围对话框（对应原项目 alertSearchScope）
   void _showSearchScopeDialog() {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => SearchScopeDialog(
-        currentScope: _searchScope,
-        onConfirm: (scope) {
-          setState(() {
-            _searchScope = scope;
-          });
-        },
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => SearchScopeDialog(
+          currentScope: _searchScope,
+          onConfirm: (scope) {
+            setState(() {
+              _searchScope = scope;
+            });
+          },
+        ),
       ),
-    ));
+    );
   }
 
   Widget _buildHistoryView() {
@@ -912,7 +914,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                             cacheWidth: 160,
                             fit: BoxFit.cover,
                             errorBuilder: (context, error, stackTrace) {
-                              return Container(
+                              return ColoredBox(
                                 color: Theme.of(
                                   context,
                                 ).colorScheme.surfaceContainerHighest,
@@ -925,7 +927,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                               );
                             },
                           )
-                        : Container(
+                        : ColoredBox(
                             color: Theme.of(
                               context,
                             ).colorScheme.surfaceContainerHighest,

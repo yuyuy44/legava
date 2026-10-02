@@ -118,7 +118,7 @@ class TextPageFactory {
   TextPage get curPage {
     // 如果有消息，显示消息页
     if (dataSource.msg != null) {
-      return TextPage(text: dataSource.msg!).format();
+      return TextPage(text: dataSource.msg).format();
     }
 
     final chapter = dataSource.currentChapter;
@@ -136,7 +136,7 @@ class TextPageFactory {
   TextPage get nextPage {
     // 如果有消息，显示消息页
     if (dataSource.msg != null) {
-      return TextPage(text: dataSource.msg!).format();
+      return TextPage(text: dataSource.msg).format();
     }
 
     final chapter = dataSource.currentChapter;
@@ -164,7 +164,7 @@ class TextPageFactory {
   TextPage get prevPage {
     // 如果有消息，显示消息页
     if (dataSource.msg != null) {
-      return TextPage(text: dataSource.msg!).format();
+      return TextPage(text: dataSource.msg).format();
     }
 
     final chapter = dataSource.currentChapter;

@@ -119,9 +119,9 @@ void main() {
     test('enabled returns only enabled rules', () async {
       await dao.insertTxtTocRule(
         ruleList: <TxtTocRule>[
-          createRule(id: 1, name: 'Enabled1', enable: true),
+          createRule(id: 1, name: 'Enabled1'),
           createRule(id: 2, name: 'Disabled1', enable: false),
-          createRule(id: 3, name: 'Enabled2', enable: true),
+          createRule(id: 3, name: 'Enabled2'),
         ],
       );
 
@@ -133,7 +133,7 @@ void main() {
     test('disabled returns only disabled rules', () async {
       await dao.insertTxtTocRule(
         ruleList: <TxtTocRule>[
-          createRule(id: 1, name: 'Enabled1', enable: true),
+          createRule(id: 1, name: 'Enabled1'),
           createRule(id: 2, name: 'Disabled1', enable: false),
           createRule(id: 3, name: 'Disabled2', enable: false),
         ],

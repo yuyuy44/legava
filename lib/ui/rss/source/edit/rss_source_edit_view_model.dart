@@ -47,7 +47,6 @@ class RssSourceEditState {
 /// 编辑 B 源不会先渲染出 A 源的字段。autoDispose 使页面关闭即释放。
 @Riverpod()
 class RssSourceEditViewModel extends _$RssSourceEditViewModel {
-
   /// family 参数：被编辑的订阅源地址
   late final String? _sourceUrl;
 
@@ -131,7 +130,7 @@ class RssSourceEditViewModel extends _$RssSourceEditViewModel {
 
       // 插入新源（对应原项目 Line 66-67）
       await _appDb.rssSourceDao.insertRssSource(rssSource: source);
-      state = state.copyWith(rssSource: source, error: null);
+      state = state.copyWith(rssSource: source);
       return true;
     } catch (e) {
       state = state.copyWith(error: AppI18n.tFormat('save_failed_arg', [e]));
@@ -154,7 +153,7 @@ class RssSourceEditViewModel extends _$RssSourceEditViewModel {
 
       final source = await _parseSource(json);
       if (source != null) {
-        state = state.copyWith(rssSource: source, error: null);
+        state = state.copyWith(rssSource: source);
       } else {
         state = state.copyWith(error: AppI18n.t('wrong_format'));
       }
@@ -174,7 +173,7 @@ class RssSourceEditViewModel extends _$RssSourceEditViewModel {
     try {
       final source = await _parseSource(text.trim());
       if (source != null) {
-        state = state.copyWith(rssSource: source, error: null);
+        state = state.copyWith(rssSource: source);
       } else {
         state = state.copyWith(error: AppI18n.t('wrong_format'));
       }
@@ -290,9 +289,11 @@ class RssSourceEditViewModel extends _$RssSourceEditViewModel {
     try {
       // 清除指定 URL 的 Cookie（对应原项目 CookieStore.removeCookie）
       cookieStore.removeCookie(sourceUrl);
-      state = state.copyWith(error: null);
+      state = state.copyWith();
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('clear_cookie_failed_arg', [e]));
+      state = state.copyWith(
+        error: AppI18n.tFormat('clear_cookie_failed_arg', [e]),
+      );
     }
   }
 
@@ -327,5 +328,3 @@ class RssSourceEditViewModel extends _$RssSourceEditViewModel {
         a.singleUrl == b.singleUrl;
   }
 }
-
-

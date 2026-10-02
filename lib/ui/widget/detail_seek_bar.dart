@@ -71,9 +71,11 @@ class _DetailSeekBarState extends State<DetailSeekBar> {
       return Theme.of(context).textTheme.bodyLarge?.color ??
           const Color(0xDE000000);
     }
-    final bottomBg = Color(AppConfig.instance.isNightTheme
-        ? AppConfig.instance.colorBottomBackgroundNight
-        : AppConfig.instance.colorBottomBackground);
+    final bottomBg = Color(
+      AppConfig.instance.isNightTheme
+          ? AppConfig.instance.colorBottomBackgroundNight
+          : AppConfig.instance.colorBottomBackground,
+    );
     return ColorUtils.getPrimaryTextColor(ColorUtils.isColorLight(bottomBg));
   }
 
@@ -96,7 +98,6 @@ class _DetailSeekBarState extends State<DetailSeekBar> {
     return Row(
       // 对齐原项目 LinearLayout gravity=center
       mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         // tv_seek_title: width=60dp, singleLine, textColor=primaryText
         SizedBox(
@@ -137,7 +138,6 @@ class _DetailSeekBarState extends State<DetailSeekBar> {
               value: widget.max > 0
                   ? _progress.toDouble().clamp(0, widget.max.toDouble())
                   : 0.0,
-              min: 0,
               max: (widget.max > 0 ? widget.max : 1).toDouble(),
               onChanged: (value) {
                 setState(() => _progress = value.toInt());

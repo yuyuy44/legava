@@ -1,7 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava/data/app_database_schema.dart'
-    hide RssReadRecord;
+import 'package:legava/data/app_database_schema.dart' hide RssReadRecord;
 import 'package:legava/data/dao/rss_read_record_dao.dart';
 import 'package:legava/data/entities/rss_read_record.dart';
 
@@ -63,7 +62,7 @@ void main() {
 
     test('getRecords returns records with null readTime', () async {
       final r1 = makeRecord(record: 'rec1', readTime: 100);
-      final r2 = makeRecord(record: 'rec2', readTime: null);
+      final r2 = makeRecord(record: 'rec2');
 
       await dao.insertRecord(recordList: [r1, r2]);
 
@@ -113,7 +112,6 @@ void main() {
         record: 'single-rec',
         title: 'Single Article',
         readTime: 500,
-        read: true,
       );
       await dao.insertRecord(record: record);
 
@@ -236,12 +234,7 @@ void main() {
     test(
       'inserted record with null optional fields returns null for those fields',
       () async {
-        final record = makeRecord(
-          record: 'minimal-rec',
-          title: null,
-          readTime: null,
-          read: true,
-        );
+        final record = makeRecord(record: 'minimal-rec');
         await dao.insertRecord(record: record);
 
         final result = await dao.getRecords();

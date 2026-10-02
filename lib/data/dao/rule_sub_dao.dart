@@ -176,7 +176,7 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
       url: url is String ? url : '',
       type: type is int ? type : 0,
       customOrder: customOrder is int ? customOrder : 0,
-      autoUpdate: autoUpdate is int ? autoUpdate == 1 : false,
+      autoUpdate: autoUpdate is int && autoUpdate == 1,
       update: update is int ? update : DateTime.now().millisecondsSinceEpoch,
     );
   }

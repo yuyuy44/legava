@@ -271,7 +271,7 @@ class PageViewState extends ConsumerState<PageView> {
         if (renderObject.debugNeedsPaint) return;
       }
 
-      final image = await renderObject.toImage(pixelRatio: 1.0);
+      final image = await renderObject.toImage();
 
       // 将 image 绘制到 canvasRecorder
       if (canvasRecorder is ui.PictureRecorder) {
@@ -308,11 +308,9 @@ class PageViewState extends ConsumerState<PageView> {
 
     // headerMode: 0=状态栏显示时隐藏, 1=始终显示, 2=始终隐藏
     final headerMode = ReadTipConfig.headerMode;
-    final showHeader = headerMode == 1
-        ? true
-        : headerMode == 2
-        ? false
-        : hideStatusBar; // 0: 状态栏隐藏时才显示header
+    final showHeader =
+        headerMode == 1 ||
+        (!(headerMode == 2) && hideStatusBar); // 0: 状态栏隐藏时才显示header
 
     // footerMode: 0=始终显示, 1=始终隐藏
     final footerMode = ReadTipConfig.footerMode;
@@ -352,29 +350,39 @@ class PageViewState extends ConsumerState<PageView> {
     final bgColor = _getBackgroundColor();
     // 背景图按屏幕宽度降采样（对应原项目 Glide 自动降采样到 View 尺寸）
     final bgTargetWidth =
-        (MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context))
+        (MediaQuery.sizeOf(context).width *
+                MediaQuery.devicePixelRatioOf(context))
             .round();
     DecorationImage? bgImage;
     if (bgDrawable.isAsset) {
       bgImage = DecorationImage(
-        image: ResizeImage(AssetImage('assets/${bgDrawable.assetPath}'), width: bgTargetWidth),
+        image: ResizeImage(
+          AssetImage('assets/${bgDrawable.assetPath}'),
+          width: bgTargetWidth,
+        ),
         fit: BoxFit.cover,
       );
     } else if (bgDrawable.isImage) {
       bgImage = DecorationImage(
-        image: ResizeImage(FileImage(File(bgDrawable.imagePath!)), width: bgTargetWidth),
+        image: ResizeImage(
+          FileImage(File(bgDrawable.imagePath!)),
+          width: bgTargetWidth,
+        ),
         fit: BoxFit.cover,
       );
     } else if (bgDrawable.isNetwork) {
       bgImage = DecorationImage(
-        image: ResizeImage(NetworkImage(bgDrawable.networkUrl!), width: bgTargetWidth),
+        image: ResizeImage(
+          NetworkImage(bgDrawable.networkUrl!),
+          width: bgTargetWidth,
+        ),
         fit: BoxFit.cover,
       );
     }
 
     return RepaintBoundary(
       key: repaintKey,
-      child: Container(
+      child: DecoratedBox(
         decoration: BoxDecoration(color: bgColor, image: bgImage),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -756,85 +764,98 @@ class _PageViewCallBack implements CallBack {
     // 在异步操作前捕获 ScaffoldMessenger，避免跨 async gap 使用 BuildContext
     final scaffoldMessenger = ScaffoldMessenger.of(context);
 
-    unawaited(showMenu<String>(
-      context: context,
-      position: RelativeRect.fromSize(
-        Rect.fromLTWH(
-          offset.dx + size.width / 2,
-          offset.dy + size.height / 2,
-          0,
-          0,
+    unawaited(
+      showMenu<String>(
+        context: context,
+        position: RelativeRect.fromSize(
+          Rect.fromLTWH(
+            offset.dx + size.width / 2,
+            offset.dy + size.height / 2,
+            0,
+            0,
+          ),
+          MediaQuery.sizeOf(context),
         ),
-        MediaQuery.sizeOf(context),
-      ),
-      items: [
-        PopupMenuItem(value: 'copy', child: Text('copy_label'.getString(context))),
-        PopupMenuItem(value: 'share', child: Text('share'.getString(context))),
-        PopupMenuItem(value: 'search', child: Text('action_search'.getString(context))),
-      ],
-    ).then((value) async {
-      if (value == 'copy') {
-        // 复制选中的文本到剪贴板（对应原项目 menu_copy -> context.sendToClip）
-        final selectedText = getSelectedText();
-        if (selectedText.isNotEmpty) {
-          await Clipboard.setData(ClipboardData(text: selectedText));
-          // 使用预先捕获的 scaffoldMessenger，避免跨 async gap 使用 BuildContext
-          scaffoldMessenger.showSnackBar(
-            SnackBar(
-              content: Text(AppI18n.t('copied_to_clipboard')),
-              duration: const Duration(seconds: 1),
-            ),
-          );
-        }
-      } else if (value == 'share') {
-        // 分享选中文本（对应原项目 menu_share_str -> context.share）
-        // 原项目使用 Intent.ACTION_SEND + Intent.createChooser，
-        // Flutter 对应实现为 SharePlus.instance.share(ShareParams(text: ...))
-        final selectedText = getSelectedText();
-        if (selectedText.isNotEmpty) {
-          unawaited(SharePlus.instance.share(ShareParams(text: selectedText)));
-        }
-      } else if (value == 'search') {
-        // 搜索选中文本（对应原项目 menu_browser）
-        // 原项目逻辑：
-        //   - 若 selectedText.isAbsUrl() 使用 Intent.ACTION_VIEW 打开 URL
-        //   - 否则使用 Intent.ACTION_WEB_SEARCH 调用系统搜索引擎
-        // Flutter 无法直接调用 ACTION_WEB_SEARCH，使用 url_launcher 打开外部浏览器搜索
-        final selectedText = getSelectedText().trim();
-        if (selectedText.isEmpty) return;
-        try {
-          final Uri url;
-          if (_isAbsUrl(selectedText)) {
-            // 对应原项目: Intent(Intent.ACTION_VIEW).apply { data = Uri.parse(callBack.selectedText) }
-            url = Uri.parse(selectedText);
-          } else {
-            // 对应原项目: Intent(Intent.ACTION_WEB_SEARCH).apply { putExtra(SearchManager.QUERY, ...) }
-            // Flutter 无 ACTION_WEB_SEARCH，使用搜索引擎 URL 替代
-            url = Uri.parse(
-              'https://www.google.com/search?q=${Uri.encodeComponent(selectedText)}',
-            );
-          }
-          if (await canLaunchUrl(url)) {
-            await launchUrl(url, mode: LaunchMode.externalApplication);
-          } else {
+        items: [
+          PopupMenuItem(
+            value: 'copy',
+            child: Text('copy_label'.getString(context)),
+          ),
+          PopupMenuItem(
+            value: 'share',
+            child: Text('share'.getString(context)),
+          ),
+          PopupMenuItem(
+            value: 'search',
+            child: Text('action_search'.getString(context)),
+          ),
+        ],
+      ).then((value) async {
+        if (value == 'copy') {
+          // 复制选中的文本到剪贴板（对应原项目 menu_copy -> context.sendToClip）
+          final selectedText = getSelectedText();
+          if (selectedText.isNotEmpty) {
+            await Clipboard.setData(ClipboardData(text: selectedText));
+            // 使用预先捕获的 scaffoldMessenger，避免跨 async gap 使用 BuildContext
             scaffoldMessenger.showSnackBar(
               SnackBar(
-                content: Text(AppI18n.t('cannot_open_search')),
+                content: Text(AppI18n.t('copied_to_clipboard')),
                 duration: const Duration(seconds: 1),
               ),
             );
           }
-        } catch (e) {
-          // 对应原项目: it.printOnDebug(); context.toastOnUi(it.localizedMessage ?: "ERROR")
-          scaffoldMessenger.showSnackBar(
-            SnackBar(
-              content: Text(e.toString()),
-              duration: const Duration(seconds: 1),
-            ),
-          );
+        } else if (value == 'share') {
+          // 分享选中文本（对应原项目 menu_share_str -> context.share）
+          // 原项目使用 Intent.ACTION_SEND + Intent.createChooser，
+          // Flutter 对应实现为 SharePlus.instance.share(ShareParams(text: ...))
+          final selectedText = getSelectedText();
+          if (selectedText.isNotEmpty) {
+            unawaited(
+              SharePlus.instance.share(ShareParams(text: selectedText)),
+            );
+          }
+        } else if (value == 'search') {
+          // 搜索选中文本（对应原项目 menu_browser）
+          // 原项目逻辑：
+          //   - 若 selectedText.isAbsUrl() 使用 Intent.ACTION_VIEW 打开 URL
+          //   - 否则使用 Intent.ACTION_WEB_SEARCH 调用系统搜索引擎
+          // Flutter 无法直接调用 ACTION_WEB_SEARCH，使用 url_launcher 打开外部浏览器搜索
+          final selectedText = getSelectedText().trim();
+          if (selectedText.isEmpty) return;
+          try {
+            final Uri url;
+            if (_isAbsUrl(selectedText)) {
+              // 对应原项目: Intent(Intent.ACTION_VIEW).apply { data = Uri.parse(callBack.selectedText) }
+              url = Uri.parse(selectedText);
+            } else {
+              // 对应原项目: Intent(Intent.ACTION_WEB_SEARCH).apply { putExtra(SearchManager.QUERY, ...) }
+              // Flutter 无 ACTION_WEB_SEARCH，使用搜索引擎 URL 替代
+              url = Uri.parse(
+                'https://www.google.com/search?q=${Uri.encodeComponent(selectedText)}',
+              );
+            }
+            if (await canLaunchUrl(url)) {
+              await launchUrl(url, mode: LaunchMode.externalApplication);
+            } else {
+              scaffoldMessenger.showSnackBar(
+                SnackBar(
+                  content: Text(AppI18n.t('cannot_open_search')),
+                  duration: const Duration(seconds: 1),
+                ),
+              );
+            }
+          } catch (e) {
+            // 对应原项目: it.printOnDebug(); context.toastOnUi(it.localizedMessage ?: "ERROR")
+            scaffoldMessenger.showSnackBar(
+              SnackBar(
+                content: Text(e.toString()),
+                duration: const Duration(seconds: 1),
+              ),
+            );
+          }
         }
-      }
-    }));
+      }),
+    );
   }
 
   /// 检查是否为绝对 URL - 对应原项目 isAbsUrl（TextActionMenu.kt Line 219 同款分支）
@@ -847,7 +868,10 @@ class _PageViewCallBack implements CallBack {
     // 显示按钮点击提示（对应原项目 Line 237-240）
     final context = pageViewState.context;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('button_clicked'.getString(context)), duration: const Duration(seconds: 1)),
+      SnackBar(
+        content: Text('button_clicked'.getString(context)),
+        duration: const Duration(seconds: 1),
+      ),
     );
   }
 
@@ -860,9 +884,11 @@ class _PageViewCallBack implements CallBack {
     // 使用 SnackBar 显示段评提示，与原项目 Toast 效果类似
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(count > 0
-            ? AppI18n.tFormat('review_button_clicked_arg', [count])
-            : 'review_button_clicked'.getString(context)),
+        content: Text(
+          count > 0
+              ? AppI18n.tFormat('review_button_clicked_arg', [count])
+              : 'review_button_clicked'.getString(context),
+        ),
         duration: const Duration(seconds: 1),
       ),
     );
@@ -871,47 +897,50 @@ class _PageViewCallBack implements CallBack {
   @override
   void onImageClick(String imageUrl) {
     // 显示图片预览对话框（对应原项目 PhotoDialog）
-    unawaited(showDialog(
-      context: pageViewState.context,
-      builder: (context) => Dialog(
-        backgroundColor: Colors.black,
-        child: GestureDetector(
-          onTap: () => Navigator.of(context).pop(),
-          child: InteractiveViewer(
-            child: Image.network(
-              imageUrl,
-              fit: BoxFit.contain,
-              // 限制解码尺寸为屏幕宽度×DPR×3，保留 InteractiveViewer 缩放质量
-              // 同时避免超高清图全分辨率解码浪费内存（对应原项目 Glide 降采样）
-              cacheWidth: (MediaQuery.sizeOf(context).width *
-                      MediaQuery.devicePixelRatioOf(context) *
-                      3)
-                  .round(),
-              errorBuilder: (context, error, stackTrace) {
-                return const Center(
-                  child: Icon(
-                    Icons.broken_image,
-                    color: Colors.white,
-                    size: 64,
-                  ),
-                );
-              },
-              loadingBuilder: (context, child, loadingProgress) {
-                if (loadingProgress == null) return child;
-                return Center(
-                  child: CircularProgressIndicator(
-                    value: loadingProgress.expectedTotalBytes != null
-                        ? loadingProgress.cumulativeBytesLoaded /
-                              loadingProgress.expectedTotalBytes!
-                        : null,
-                  ),
-                );
-              },
+    unawaited(
+      showDialog(
+        context: pageViewState.context,
+        builder: (context) => Dialog(
+          backgroundColor: Colors.black,
+          child: GestureDetector(
+            onTap: () => Navigator.of(context).pop(),
+            child: InteractiveViewer(
+              child: Image.network(
+                imageUrl,
+                fit: BoxFit.contain,
+                // 限制解码尺寸为屏幕宽度×DPR×3，保留 InteractiveViewer 缩放质量
+                // 同时避免超高清图全分辨率解码浪费内存（对应原项目 Glide 降采样）
+                cacheWidth:
+                    (MediaQuery.sizeOf(context).width *
+                            MediaQuery.devicePixelRatioOf(context) *
+                            3)
+                        .round(),
+                errorBuilder: (context, error, stackTrace) {
+                  return const Center(
+                    child: Icon(
+                      Icons.broken_image,
+                      color: Colors.white,
+                      size: 64,
+                    ),
+                  );
+                },
+                loadingBuilder: (context, child, loadingProgress) {
+                  if (loadingProgress == null) return child;
+                  return Center(
+                    child: CircularProgressIndicator(
+                      value: loadingProgress.expectedTotalBytes != null
+                          ? loadingProgress.cumulativeBytesLoaded /
+                                loadingProgress.expectedTotalBytes!
+                          : null,
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
   }
 
   @override
@@ -1041,12 +1070,14 @@ class _ReadBookDataSource implements DataSource {
     // 原项目：moveToNextChapter 会将 nextTextChapter 提升为 curTextChapter
     // 如果 nextTextChapter 为 null，则异步加载
     // 加载完成后通过回调 upContent 刷新视图
-    unawaited(ref.read(readBookProvider.notifier).moveToNextChapter(false).then((_) {
-      // 章节加载完成后刷新内容（对应原项目 loadContentAwait 中的 upContent 回调）
-      if (upContent) {
-        this.upContent(resetPageOffset: false);
-      }
-    }));
+    unawaited(
+      ref.read(readBookProvider.notifier).moveToNextChapter(false).then((_) {
+        // 章节加载完成后刷新内容（对应原项目 loadContentAwait 中的 upContent 回调）
+        if (upContent) {
+          this.upContent(resetPageOffset: false);
+        }
+      }),
+    );
   }
 
   @override
@@ -1056,11 +1087,13 @@ class _ReadBookDataSource implements DataSource {
   }) {
     // 对应原项目 ReadBook.moveToPrevChapter Line 393-420
     // 异步切换到上一章
-    unawaited(ref.read(readBookProvider.notifier).moveToPrevChapter(false).then((_) {
-      if (upContent) {
-        this.upContent(resetPageOffset: false);
-      }
-    }));
+    unawaited(
+      ref.read(readBookProvider.notifier).moveToPrevChapter(false).then((_) {
+        if (upContent) {
+          this.upContent(resetPageOffset: false);
+        }
+      }),
+    );
   }
 
   @override

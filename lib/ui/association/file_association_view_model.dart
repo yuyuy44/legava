@@ -84,7 +84,7 @@ class FileAssociationViewModel extends _$FileAssociationViewModel
 
   /// 清空导入数据状态
   void clearImportData() {
-    state = state.copyWith(importData: null);
+    state = state.copyWith();
   }
 
   /// 分发 Intent（根据 URI 类型判断处理方式）
@@ -106,7 +106,9 @@ class FileAssociationViewModel extends _$FileAssociationViewModel
         throw Exception('不支持的 URI 格式: $uri');
       }
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('cannot_open_file_format', [e]));
+      state = state.copyWith(
+        error: AppI18n.tFormat('cannot_open_file_format', [e]),
+      );
       rethrow;
     }
   }
@@ -193,7 +195,9 @@ class FileAssociationViewModel extends _$FileAssociationViewModel
 
       return book;
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('import_book_failed_format', [e]));
+      state = state.copyWith(
+        error: AppI18n.tFormat('import_book_failed_format', [e]),
+      );
       rethrow;
     }
   }

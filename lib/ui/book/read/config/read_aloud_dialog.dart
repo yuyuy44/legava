@@ -97,9 +97,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   @override
   Widget build(BuildContext context) {
     // 仅订阅 isSpeaking 字段，避免 paragraphIndex 等高频字段变化导致整对话框重建
-    final isPlaying = ref.watch(
-      readAloudProvider.select((s) => s.isSpeaking),
-    );
+    final isPlaying = ref.watch(readAloudProvider.select((s) => s.isSpeaking));
     final speechRateEnabled = !_ttsFlowSys;
     // 对应原项目 upTtsSpeechRateText: ((value + 5) / 10f).toString()
     // Kotlin Float.toString() 在整数值时输出 "1.0" "2.0"，与 toStringAsFixed(1) 等价
@@ -118,37 +116,37 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
       onTap: () => Navigator.of(context).pop(),
       behavior: HitTestBehavior.opaque,
       child: Align(
-      alignment: Alignment.bottomCenter,
-      child: Material(
-        color: bgColor,
-        // 对应原项目 onStart: setBackgroundDrawableResource(R.color.background) + decorView.setPadding(0,0,0,0)
-        // 原项目无圆角，移除 BorderRadius
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            // 对应原项目 paddingLeft/Right=16dp, paddingTop/Bottom=6dp
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // ========== Row 1: 上一章 | spacer | 上一句 | 播放 | 停止 | 下一句 | spacer | 下一章 ==========
-                _buildChapterAndMediaRow(textColor, isPlaying),
-                // ========== Row 2: 定时icon(保存) | seekbar(max=180) | "X 分钟"text(选择器) ==========
-                _buildTimerRow(textColor, iconColor),
-                // ========== Row 3: 语速区域（标签行 + 滑块行） ==========
-                _buildSpeechRateSection(
-                  textColor,
-                  iconColor,
-                  speechRateEnabled,
-                  speechRateValueText,
-                ),
-                // ========== Row 4: 底部按钮 60dp + weight-2 spacer ==========
-                _buildBottomButtons(iconColor, textColor),
-              ],
+        alignment: Alignment.bottomCenter,
+        child: Material(
+          color: bgColor,
+          // 对应原项目 onStart: setBackgroundDrawableResource(R.color.background) + decorView.setPadding(0,0,0,0)
+          // 原项目无圆角，移除 BorderRadius
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              // 对应原项目 paddingLeft/Right=16dp, paddingTop/Bottom=6dp
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // ========== Row 1: 上一章 | spacer | 上一句 | 播放 | 停止 | 下一句 | spacer | 下一章 ==========
+                  _buildChapterAndMediaRow(textColor, isPlaying),
+                  // ========== Row 2: 定时icon(保存) | seekbar(max=180) | "X 分钟"text(选择器) ==========
+                  _buildTimerRow(textColor, iconColor),
+                  // ========== Row 3: 语速区域（标签行 + 滑块行） ==========
+                  _buildSpeechRateSection(
+                    textColor,
+                    iconColor,
+                    speechRateEnabled,
+                    speechRateValueText,
+                  ),
+                  // ========== Row 4: 底部按钮 60dp + weight-2 spacer ==========
+                  _buildBottomButtons(iconColor, textColor),
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -172,7 +170,10 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
             minimumSize: const Size(0, 0),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-          child: Text('previous_chapter'.getString(context), style: const TextStyle(fontSize: 14)),
+          child: Text(
+            'previous_chapter'.getString(context),
+            style: const TextStyle(fontSize: 14),
+          ),
         ),
         // spacer weight=1（对应 View weight=1）
         const Expanded(child: SizedBox(height: 1)),
@@ -181,13 +182,14 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
           icon: Icons.skip_previous,
           tooltip: 'prev_sentence'.getString(context),
           textColor: textColor,
-          onPressed: () =>
-              ref.read(readAloudProvider.notifier).prevParagraph(),
+          onPressed: () => ref.read(readAloudProvider.notifier).prevParagraph(),
         ),
         // 播放/暂停（对应 iv_play_pause 30x30）
         _buildMediaIconButton(
           icon: isPlaying ? Icons.pause : Icons.play_arrow,
-          tooltip: isPlaying ? 'pause'.getString(context) : 'audio_play'.getString(context),
+          tooltip: isPlaying
+              ? 'pause'.getString(context)
+              : 'audio_play'.getString(context),
           textColor: textColor,
           onPressed: () {
             final cb = widget.callBack?.onClickReadAloud;
@@ -217,17 +219,14 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
           icon: Icons.skip_next,
           tooltip: 'next_sentence'.getString(context),
           textColor: textColor,
-          onPressed: () =>
-              ref.read(readAloudProvider.notifier).nextParagraph(),
+          onPressed: () => ref.read(readAloudProvider.notifier).nextParagraph(),
         ),
         // spacer weight=1
         const Expanded(child: SizedBox(height: 1)),
         // 下一章（对应 tv_next）
         TextButton(
           onPressed: () async {
-            await ref
-                .read(readBookProvider.notifier)
-                .moveToNextChapter(true);
+            await ref.read(readBookProvider.notifier).moveToNextChapter(true);
           },
           style: TextButton.styleFrom(
             foregroundColor: textColor,
@@ -235,7 +234,10 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
             minimumSize: const Size(0, 0),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-          child: Text('next_chapter'.getString(context), style: const TextStyle(fontSize: 14)),
+          child: Text(
+            'next_chapter'.getString(context),
+            style: const TextStyle(fontSize: 14),
+          ),
         ),
       ],
     );
@@ -297,7 +299,6 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
           Expanded(
             child: Slider(
               value: _ttsTimer.toDouble().clamp(0, 180),
-              min: 0,
               max: 180,
               // 对应原项目 SeekBar 连续滑动，无 divisions
               onChanged: (value) {
@@ -373,7 +374,9 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                     _ttsFlowSys = value;
                     AppConfig.instance.ttsFlowSys = value;
                   });
-                  unawaited(ref.read(readAloudProvider.notifier).upTtsSpeechRate());
+                  unawaited(
+                    ref.read(readAloudProvider.notifier).upTtsSpeechRate(),
+                  );
                 },
               ),
             ],
@@ -401,7 +404,6 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
               Expanded(
                 child: Slider(
                   value: _ttsSpeechRate.toDouble().clamp(0, 45),
-                  min: 0,
                   max: 45,
                   // 对应原项目 SeekBar 连续滑动，无 divisions
                   // 对应原项目 onStopTrackingTouch 保存：onChanged 仅更新文本，onChangeEnd 保存
@@ -490,12 +492,14 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                 // 对应原项目 Kotlin llSetting.setOnClickListener:
                 // ReadAloudConfigDialog().show(childFragmentManager, "readAloudConfigDialog")
                 // 原项目使用 childFragmentManager，父对话框保持打开
-                unawaited(showModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  backgroundColor: Colors.transparent,
-                  builder: (_) => const ReadAloudConfigDialog(),
-                ));
+                unawaited(
+                  showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (_) => const ReadAloudConfigDialog(),
+                  ),
+                );
               },
             ),
           ),
@@ -532,47 +536,50 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
           onTap: () => Navigator.pop(dialogContext),
           behavior: HitTestBehavior.opaque,
           child: Align(
-          alignment: Alignment.bottomCenter,
-          child: Material(
-            color: bgColor,
-            // 对应原项目无圆角，移除 BorderRadius
-            child: SafeArea(
-              top: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-                    child: Row(
-                      children: [
-                        Text(
-                          'set_time_title'.getString(context),
-                          style: TextStyle(
-                            color: textColor,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
+            alignment: Alignment.bottomCenter,
+            child: Material(
+              color: bgColor,
+              // 对应原项目无圆角，移除 BorderRadius
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+                      child: Row(
+                        children: [
+                          Text(
+                            'set_time_title'.getString(context),
+                            style: TextStyle(
+                              color: textColor,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                        ),
-                        const Spacer(),
-                        IconButton(
-                          icon: Icon(Icons.close, color: textColor, size: 20),
-                          onPressed: () => Navigator.pop(dialogContext),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                        ),
-                      ],
+                          const Spacer(),
+                          IconButton(
+                            icon: Icon(Icons.close, color: textColor, size: 20),
+                            onPressed: () => Navigator.pop(dialogContext),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  ...times.map(
-                    (m) => ListTile(
-                      title: Text(AppI18n.tFormat('timer_m', [m]), style: TextStyle(color: textColor)),
-                      onTap: () => Navigator.pop(dialogContext, m),
+                    ...times.map(
+                      (m) => ListTile(
+                        title: Text(
+                          AppI18n.tFormat('timer_m', [m]),
+                          style: TextStyle(color: textColor),
+                        ),
+                        onTap: () => Navigator.pop(dialogContext, m),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
           ),
         );
       },
@@ -616,10 +623,7 @@ class _BottomButton extends StatelessWidget {
             Icon(icon, size: 20, color: iconColor),
             // 对应原项目 marginTop=3dp
             const SizedBox(height: 3),
-            Text(
-              label,
-              style: TextStyle(fontSize: 12, color: textColor),
-            ),
+            Text(label, style: TextStyle(fontSize: 12, color: textColor)),
           ],
         ),
       ),

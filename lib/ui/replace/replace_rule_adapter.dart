@@ -49,7 +49,10 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
           children: [
             const Icon(Icons.rule, size: 64, color: Colors.grey),
             const SizedBox(height: 16),
-            Text('no_replace_rule'.getString(context), style: const TextStyle(fontSize: 18, color: Colors.grey)),
+            Text(
+              'no_replace_rule'.getString(context),
+              style: const TextStyle(fontSize: 18, color: Colors.grey),
+            ),
           ],
         ),
       );
@@ -61,7 +64,6 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
     // slideSelect=true 对齐原项目 activeSlideSelect()：页面打开即处于 SLIDE 选择模式
     return DragSelectReorderableListView(
       itemCount: widget.rules.length,
-      slideSelect: true,
       callback: _ReplaceRuleDragSelectCallback(
         rules: widget.rules,
         onSelectChange: _handleSelectChange,
@@ -107,10 +109,7 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
         widget.selected.remove(rule);
       }
     });
-    widget.callback.upCountView(
-      widget.selected.length,
-      widget.rules.length,
-    );
+    widget.callback.upCountView(widget.selected.length, widget.rules.length);
   }
 
   /// 构建规则项 - 对应原项目 item_replace_rule.xml
@@ -120,8 +119,9 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
   Widget _buildRuleItem(ReplaceRule rule, bool isSelected) {
     return Container(
       // 对应原项目 root.setBackgroundColor(ColorUtils.withAlpha(context.backgroundColor, 0.5f))
-      color: Theme.of(context).colorScheme.surfaceContainerHighest
-          .withValues(alpha: 0.5),
+      color: Theme.of(
+        context,
+      ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
       child: Row(
         children: [
@@ -167,9 +167,18 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
             itemBuilder: (context) => [
-              PopupMenuItem(value: 'top', child: Text('to_top'.getString(context))),
-              PopupMenuItem(value: 'bottom', child: Text('to_bottom'.getString(context))),
-              PopupMenuItem(value: 'delete', child: Text('action_del'.getString(context))),
+              PopupMenuItem(
+                value: 'top',
+                child: Text('to_top'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'bottom',
+                child: Text('to_bottom'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'delete',
+                child: Text('action_del'.getString(context)),
+              ),
             ],
           ),
         ],

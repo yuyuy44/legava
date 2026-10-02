@@ -72,9 +72,6 @@ void main() {
         isInitFinish: true,
         book: Book(bookUrl: 'test-url'),
         curTextChapter: TextChapter.emptyTextChapter,
-        durChapterIndex: 0,
-        durPageIndex: 0,
-        totalPages: 1,
       );
       await tester.pump();
 
@@ -106,9 +103,6 @@ void main() {
         isInitFinish: true,
         book: Book(bookUrl: 'test-url'),
         curTextChapter: TextChapter.emptyTextChapter,
-        durChapterIndex: 0,
-        durPageIndex: 0,
-        totalPages: 1,
       );
       // 单帧 pump：不等待动画/排版 settle，避免测试卡死
       await tester.pump();

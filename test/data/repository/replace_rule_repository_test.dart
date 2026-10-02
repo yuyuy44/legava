@@ -161,8 +161,8 @@ void main() {
   group('启用 / 禁用', () {
     test('setEnabled 批量启用与禁用', () async {
       await repo.insertAll([
-        rule(id: 1, enabled: true),
-        rule(id: 2, enabled: true),
+        rule(id: 1),
+        rule(id: 2),
       ]);
 
       await repo.setEnabled(await repo.all(), enabled: false);

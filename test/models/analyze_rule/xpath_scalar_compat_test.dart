@@ -4,7 +4,7 @@ import 'package:legava/models/analyze_rule/analyze_by_xpath.dart';
 
 /// XPath 标量支持 + 兼容性回归
 ///
-/// 背景：xml 包的 xpath() 内部有 whereType<XmlNode>()，会丢弃
+/// 背景：xml 包的 `xpath()` 内部有 `whereType<XmlNode>()`，会丢弃
 /// string()/count() 等标量结果。改造后通过 xpathEvaluate() 取标量，
 /// 但**必须保证节点类规则的行为完全不变**（与原项目兼容）。
 void main() {

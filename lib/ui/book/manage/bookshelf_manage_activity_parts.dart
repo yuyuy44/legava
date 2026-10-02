@@ -62,7 +62,7 @@ Future<void> _confirmDeleteBooksImpl({
   if (confirmed != true) return;
   await state._vm.deleteBooks(
     books,
-    deleteOriginal: hasLocalBook ? LocalConfig.deleteBookOriginal : false,
+    deleteOriginal: hasLocalBook && LocalConfig.deleteBookOriginal,
   );
   state._vm.setSelectAll(false, state._displayBooks);
   // 删除后刷新书架
@@ -125,7 +125,7 @@ Future<void> _confirmDeleteBookImpl({
   if (confirmed != true) return;
   await state._vm.deleteBook(
     book,
-    deleteOriginal: book.isLocal ? LocalConfig.deleteBookOriginal : false,
+    deleteOriginal: book.isLocal && LocalConfig.deleteBookOriginal,
   );
   // 删除后刷新书架
   if (state.mounted) {

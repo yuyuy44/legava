@@ -255,8 +255,6 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
     // - 长按其余区域（规则名 + 右侧控件）→ 进入多选模式
     return DragSelectReorderableListView(
       itemCount: state.rules.length,
-      slideSelect: true, // 对齐原项目 Line 97 activeSlideSelect()
-      reorderEnabled: true,
       useExternalDragHandle: true,
       callback: _DragSelectCallbackImpl(
         state: state,
@@ -284,7 +282,6 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
           key: ValueKey(rule.id),
           rule: rule,
           isSelected: isSelected,
-          isDragEnabled: true,
           // 多选模式下显示 CheckBox（替代 dragHandle），对齐原项目
           // "长按进入多选模式再显示多选框"的设计
           isSelectionMode: _isSelectionMode,
@@ -399,91 +396,99 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
 
   /// 显示编辑对话框（对应原项目 showDialogFragment(TxtTocRuleEditDialog)）
   void _showEditDialog(TxtTocRule? rule, TxtTocRuleViewModel notifier) {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => TxtTocRuleEditDialog(
-        rule: rule,
-        onSave: (newRule) {
-          if (rule == null) {
-            unawaited(notifier.save(newRule));
-          } else {
-            unawaited(notifier.update([newRule]));
-          }
-        },
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => TxtTocRuleEditDialog(
+          rule: rule,
+          onSave: (newRule) {
+            if (rule == null) {
+              unawaited(notifier.save(newRule));
+            } else {
+              unawaited(notifier.update([newRule]));
+            }
+          },
+        ),
       ),
-    ));
+    );
   }
 
   /// 显示规则操作菜单
   void _showRuleActions(TxtTocRule rule, TxtTocRuleViewModel notifier) {
-    unawaited(showModalBottomSheet(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit),
-              title: Text('edit'.getString(context)),
-              onTap: () {
-                Navigator.pop(context);
-                _showEditDialog(rule, notifier);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.arrow_upward),
-              title: Text('to_top'.getString(context)),
-              onTap: () {
-                Navigator.pop(context);
-                unawaited(notifier.toTop([rule]));
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.arrow_downward),
-              title: Text('to_bottom'.getString(context)),
-              onTap: () {
-                Navigator.pop(context);
-                unawaited(notifier.toBottom([rule]));
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete),
-              title: Text('action_del'.getString(context)),
-              onTap: () {
-                Navigator.pop(context);
-                _showDeleteConfirmDialog(rule, notifier);
-              },
-            ),
-          ],
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        builder: (context) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.edit),
+                title: Text('edit'.getString(context)),
+                onTap: () {
+                  Navigator.pop(context);
+                  _showEditDialog(rule, notifier);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.arrow_upward),
+                title: Text('to_top'.getString(context)),
+                onTap: () {
+                  Navigator.pop(context);
+                  unawaited(notifier.toTop([rule]));
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.arrow_downward),
+                title: Text('to_bottom'.getString(context)),
+                onTap: () {
+                  Navigator.pop(context);
+                  unawaited(notifier.toBottom([rule]));
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete),
+                title: Text('action_del'.getString(context)),
+                onTap: () {
+                  Navigator.pop(context);
+                  _showDeleteConfirmDialog(rule, notifier);
+                },
+              ),
+            ],
+          ),
         ),
       ),
-    ));
+    );
   }
 
   /// 显示删除确认对话框（对应原项目 del Line 143-151）
   ///
   /// 原项目: alert(R.string.draw) { setMessage(R.string.sure_del + "\n" + name); noButton(); yesButton() }
   void _showDeleteConfirmDialog(TxtTocRule rule, TxtTocRuleViewModel notifier) {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('draw'.getString(context)),
-        content: Text(AppI18n.tFormat('confirm_delete_with_name', [rule.name])),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('no'.getString(context)),
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('draw'.getString(context)),
+          content: Text(
+            AppI18n.tFormat('confirm_delete_with_name', [rule.name]),
           ),
-          TextButton(
-            onPressed: () {
-              unawaited(notifier.delete([rule]));
-              Navigator.pop(context);
-            },
-            child: Text('yes'.getString(context)),
-          ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text('no'.getString(context)),
+            ),
+            TextButton(
+              onPressed: () {
+                unawaited(notifier.delete([rule]));
+                Navigator.pop(context);
+              },
+              child: Text('yes'.getString(context)),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 
   /// 显示网络导入对话框（对应原项目 showImportDialog Line 206-239）

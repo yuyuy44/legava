@@ -78,7 +78,6 @@ class TocState {
 /// autoDispose 使页面关闭即释放（章节列表可能很长）。
 @Riverpod()
 class TocNotifier extends _$TocNotifier {
-
   /// family 参数：书籍地址
   late final String _bookUrl;
 
@@ -98,7 +97,7 @@ class TocNotifier extends _$TocNotifier {
   /// 加载书籍和章节列表
   Future<void> loadBook() async {
     final bookUrl = _bookUrl;
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
 
     try {
       // 1. 加载书籍信息
@@ -192,7 +191,7 @@ class TocNotifier extends _$TocNotifier {
     final book = state.book;
     if (book == null) return;
 
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
 
     try {
       List<BookChapter> newChapterList;
@@ -206,17 +205,15 @@ class TocNotifier extends _$TocNotifier {
         AppLog().put('Toc: 刷新在线书籍目录 - ${book.name}');
 
         // 获取书源
-        final bookSource = await _appDb.bookSourceDao.getBookSource(book.origin);
+        final bookSource = await _appDb.bookSourceDao.getBookSource(
+          book.origin,
+        );
         if (bookSource == null) {
           throw Exception(AppI18n.t('book_source_not_found'));
         }
 
         // 调用 WebBook.getChapterListAwait 获取新章节列表
-        newChapterList = await WebBook.getChapterListAwait(
-          bookSource,
-          book,
-          runPreJs: false, // 目录页刷新不执行 preUpdateJs
-        );
+        newChapterList = await WebBook.getChapterListAwait(bookSource, book);
 
         // 更新书籍信息（书源可能会修改 bookUrl）
         await _appDb.bookDao.updateBook(book: book);
@@ -302,7 +299,7 @@ class TocNotifier extends _$TocNotifier {
   ///
   /// 返回：null 表示成功，Exception 表示失败（对应原项目 complete: (Throwable?) -> Unit）
   Future<Exception?> upBookAndToc(Book book) async {
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
 
     try {
       // 更新书籍信息
@@ -556,5 +553,3 @@ class TocNotifier extends _$TocNotifier {
     }
   }
 }
-
-

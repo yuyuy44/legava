@@ -236,38 +236,42 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
   }
 
   void _deleteRule(TxtTocRule rule) {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('draw'.getString(context)),
-        content: Text(AppI18n.tFormat('confirm_delete_with_name', [rule.name])),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('no'.getString(context)),
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('draw'.getString(context)),
+          content: Text(
+            AppI18n.tFormat('confirm_delete_with_name', [rule.name]),
           ),
-          TextButton(
-            onPressed: () async {
-              try {
-                await appDb.txtTocRuleDao.deleteTxtTocRule(rule: rule);
-                if (!context.mounted) return;
-                Navigator.pop(context);
-                // 重新加载列表
-                await _loadRules();
-              } catch (e) {
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(AppI18n.tFormat('delete_failed', [e])),
-                  ),
-                );
-              }
-            },
-            child: Text('yes'.getString(context)),
-          ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text('no'.getString(context)),
+            ),
+            TextButton(
+              onPressed: () async {
+                try {
+                  await appDb.txtTocRuleDao.deleteTxtTocRule(rule: rule);
+                  if (!context.mounted) return;
+                  Navigator.pop(context);
+                  // 重新加载列表
+                  await _loadRules();
+                } catch (e) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(AppI18n.tFormat('delete_failed', [e])),
+                    ),
+                  );
+                }
+              },
+              child: Text('yes'.getString(context)),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 
   Future<void> _addNewRule() async {
@@ -333,7 +337,6 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                   example: exampleController.text.isEmpty
                       ? null
                       : exampleController.text,
-                  enable: true,
                   serialNumber: 0,
                 );
 

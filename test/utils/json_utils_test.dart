@@ -37,7 +37,7 @@ void main() {
           (map) => map['name'] as String,
         );
         expect(result, isNotNull);
-        expect(result!, ['a', 'b']);
+        expect(result, ['a', 'b']);
       });
 
       test('returns null for null input', () {

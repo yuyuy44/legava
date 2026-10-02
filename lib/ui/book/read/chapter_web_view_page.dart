@@ -256,7 +256,6 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
             webViewEnvironment: WebViewEnv.instance,
             initialUrlRequest: URLRequest(url: WebUri(widget.url)),
             initialSettings: InAppWebViewSettings(
-              javaScriptEnabled: true,
               useShouldOverrideUrlLoading: true,
               mediaPlaybackRequiresUserGesture: false,
               allowsInlineMediaPlayback: true,
@@ -310,19 +309,21 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
                 duration: const Duration(seconds: 10),
                 bottomMargin: 56,
                 onAction: () {
-                  unawaited(Download().start(
-                    url: downloadUrl,
-                    fileName: fileName,
-                    onProgress: (progress) {
-                      AppLog().put('章节页: 下载进度 $progress%');
-                    },
-                    onComplete: (path) {
-                      AppLog().put('章节页: 下载完成 $path');
-                    },
-                    onError: (error) {
-                      AppLog().put('章节页: 下载失败 $error');
-                    },
-                  ));
+                  unawaited(
+                    Download().start(
+                      url: downloadUrl,
+                      fileName: fileName,
+                      onProgress: (progress) {
+                        AppLog().put('章节页: 下载进度 $progress%');
+                      },
+                      onComplete: (path) {
+                        AppLog().put('章节页: 下载完成 $path');
+                      },
+                      onError: (error) {
+                        AppLog().put('章节页: 下载失败 $error');
+                      },
+                    ),
+                  );
                 },
               );
             },
@@ -351,7 +352,10 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
                   try {
                     final uri = Uri.parse(url.toString());
                     if (await canLaunchUrl(uri)) {
-                      await launchUrl(uri, mode: LaunchMode.externalApplication);
+                      await launchUrl(
+                        uri,
+                        mode: LaunchMode.externalApplication,
+                      );
                     }
                   } catch (e) {
                     AppLog().put('ChapterWebViewPage: 打开外部链接失败: $e');

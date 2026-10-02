@@ -40,7 +40,7 @@ void main() {
     });
 
     test('enabled / disabled 按启用状态过滤', () async {
-      await repo.insert(ruleList: [tr(2, enable: true), tr(3, enable: false)]);
+      await repo.insert(ruleList: [tr(2), tr(3, enable: false)]);
       expect(await repo.enabled(), hasLength(1));
       expect(await repo.disabled(), hasLength(1));
     });

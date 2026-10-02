@@ -138,7 +138,7 @@ void main() {
 
   group('AnalyzeRule Tests', () {
     test('splitSourceRule splits by @js: prefix', () {
-      final analyzer = AnalyzeRule(ruleData: null);
+      final analyzer = AnalyzeRule();
 
       // splitSourceRule 按 JS 嵌入模式分割，不是按 &&/||/%% 分割
       // 对齐原项目 AnalyzeRule.splitSourceRule()：使用 JS_PATTERN 分离嵌入的 JS 代码
@@ -150,7 +150,7 @@ void main() {
     });
 
     test('splitSourceRule handles && as part of single rule', () {
-      final analyzer = AnalyzeRule(ruleData: null);
+      final analyzer = AnalyzeRule();
 
       // &&/||/%% 不是 splitSourceRule 的分割符，它们由 RuleAnalyzer.splitRule 处理
       // 对齐原项目：splitSourceRule 只分离 JS 代码，&&/||/%% 在 SourceRule 内部处理
@@ -160,7 +160,7 @@ void main() {
     });
 
     test('splitSourceRule handles %% as part of single rule', () {
-      final analyzer = AnalyzeRule(ruleData: null);
+      final analyzer = AnalyzeRule();
 
       final rules = analyzer.splitSourceRule('@css:.title%%@css:.content');
 
@@ -168,7 +168,7 @@ void main() {
     });
 
     test('splitSourceRule caches results', () {
-      final analyzer = AnalyzeRule(ruleData: null);
+      final analyzer = AnalyzeRule();
 
       final rules1 = analyzer.splitSourceRule('@css:.title');
       final rules2 = analyzer.splitSourceRule('@css:.title');
@@ -178,7 +178,7 @@ void main() {
     });
 
     test('splitSourceRule handles null input', () {
-      final analyzer = AnalyzeRule(ruleData: null);
+      final analyzer = AnalyzeRule();
 
       final rules = analyzer.splitSourceRule(null);
 
@@ -186,7 +186,7 @@ void main() {
     });
 
     test('splitSourceRule handles empty input', () {
-      final analyzer = AnalyzeRule(ruleData: null);
+      final analyzer = AnalyzeRule();
 
       final rules = analyzer.splitSourceRule('');
 
@@ -194,7 +194,7 @@ void main() {
     });
 
     test('clearCache removes all cached rules', () {
-      final analyzer = AnalyzeRule(ruleData: null);
+      final analyzer = AnalyzeRule();
 
       analyzer.splitSourceRule('@css:.title');
       analyzer.splitSourceRule('@css:.author');

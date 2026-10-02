@@ -117,7 +117,6 @@ class BackstageWebView {
 
     // 创建隐藏的 Widget（使用 Offstage）- 对齐原项目的 runOnUI + load()
     final widget = Offstage(
-      offstage: true, // 隐藏但保持渲染
       child: buildWidget(
         onSuccess: (response) {
           // 成功回调
@@ -209,30 +208,31 @@ class BackstageWebView {
       if (html != null && html!.isNotEmpty) {
         if (url == null || url!.isEmpty) {
           // webView.loadData(html, "text/html", getEncoding())
-          unawaited(controller.loadData(
-            data: html!,
-            mimeType: 'text/html',
-            encoding: _getEncoding(),
-          ));
+          unawaited(controller.loadData(data: html!, encoding: _getEncoding()));
         } else {
           // webView.loadDataWithBaseURL(url, html, "text/html", getEncoding(), url)
-          unawaited(controller.loadData(
-            data: html!,
-            mimeType: 'text/html',
-            encoding: _getEncoding(),
-            baseUrl: WebUri(url!),
-            historyUrl: WebUri(url!),
-          ));
+          unawaited(
+            controller.loadData(
+              data: html!,
+              encoding: _getEncoding(),
+              baseUrl: WebUri(url!),
+              historyUrl: WebUri(url!),
+            ),
+          );
         }
       } else if (url != null && url!.isNotEmpty) {
         if (headerMap == null) {
           // webView.loadUrl(url!!)
-          unawaited(controller.loadUrl(urlRequest: URLRequest(url: WebUri(url!))));
+          unawaited(
+            controller.loadUrl(urlRequest: URLRequest(url: WebUri(url!))),
+          );
         } else {
           // webView.loadUrl(url!!, headerMap)
-          unawaited(controller.loadUrl(
-            urlRequest: URLRequest(url: WebUri(url!), headers: headerMap),
-          ));
+          unawaited(
+            controller.loadUrl(
+              urlRequest: URLRequest(url: WebUri(url!), headers: headerMap),
+            ),
+          );
         }
       }
     } catch (e) {
@@ -438,13 +438,16 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
   ///
   /// 对应原项目: withTimeout(60000L)
   void _setupTimeout() {
-    _timeoutTimer = Timer(const Duration(milliseconds: BackstageWebView.timeout), () {
-      if (!_isCompleted) {
-        _isCompleted = true;
-        widget.webView._destroy();
-        widget.webView._callback?.onError(Exception('WebView执行超时'));
-      }
-    });
+    _timeoutTimer = Timer(
+      const Duration(milliseconds: BackstageWebView.timeout),
+      () {
+        if (!_isCompleted) {
+          _isCompleted = true;
+          widget.webView._destroy();
+          widget.webView._callback?.onError(Exception('WebView执行超时'));
+        }
+      },
+    );
   }
 
   @override
@@ -473,7 +476,6 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
           widget.webView.html != null && widget.webView.html!.isNotEmpty
           ? InAppWebViewInitialData(
               data: widget.webView.html!,
-              mimeType: 'text/html',
               encoding: widget.webView._getEncoding(),
               baseUrl: widget.webView.url != null
                   ? WebUri(widget.webView.url!)
@@ -481,8 +483,6 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
             )
           : null,
       initialSettings: InAppWebViewSettings(
-        // 对应原项目: settings.javaScriptEnabled = true
-        javaScriptEnabled: true,
         // 对应原项目: settings.domStorageEnabled = true
         domStorageEnabled: true,
         // 对应原项目: settings.blockNetworkImage = true
@@ -551,12 +551,17 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
     if (widget.webView.javaScript != null &&
         widget.webView.javaScript!.isNotEmpty) {
       _jsEvalTimer?.cancel();
-      _jsEvalTimer = Timer(Duration(milliseconds: 1000 + widget.webView.delayTime), () {
-        if (!mounted) return;
-        unawaited(controller.evaluateJavascript(
-          source: 'javascript:${widget.webView.javaScript}',
-        ));
-      });
+      _jsEvalTimer = Timer(
+        Duration(milliseconds: 1000 + widget.webView.delayTime),
+        () {
+          if (!mounted) return;
+          unawaited(
+            controller.evaluateJavascript(
+              source: 'javascript:${widget.webView.javaScript}',
+            ),
+          );
+        },
+      );
     }
   }
 
@@ -567,59 +572,65 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
     // 对应原项目: mHandler.removeCallbacks(runnable!!)
     //           mHandler.postDelayed(runnable!!, 1000 + delayTime)
     _jsEvalTimer?.cancel();
-    _jsEvalTimer = Timer(Duration(milliseconds: 1000 + widget.webView.delayTime), () async {
-      if (!mounted) return;
-      int retryCount = 0;
-
-      void tryExecute() async {
+    _jsEvalTimer = Timer(
+      Duration(milliseconds: 1000 + widget.webView.delayTime),
+      () async {
         if (!mounted) return;
-        try {
-          // 对应原项目: mWebView.get()?.evaluateJavascript(mJavaScript) { handleResult(it) }
-          final result = await controller.evaluateJavascript(
-            source: widget.webView._getJs(),
-          );
+        int retryCount = 0;
 
-          if (result != null &&
-              result.toString().isNotEmpty &&
-              result.toString() != 'null') {
-            // 处理结果
-            // 对应原项目: val content = StringEscapeUtils.unescapeJson(result).replace(quoteRegex, "")
-            final content = _unescapeJson(
-              result.toString(),
-            ).replaceAll(BackstageWebView.quoteRegex, '');
+        void tryExecute() async {
+          if (!mounted) return;
+          try {
+            // 对应原项目: mWebView.get()?.evaluateJavascript(mJavaScript) { handleResult(it) }
+            final result = await controller.evaluateJavascript(
+              source: widget.webView._getJs(),
+            );
 
-            try {
-              // 对应原项目: val response = buildStrResponse(content)
-              final response = widget.webView._buildStrResponse(content, url);
-              widget.webView._callback?.onResult(response);
-            } catch (e) {
-              widget.webView._callback?.onError(e);
+            if (result != null &&
+                result.toString().isNotEmpty &&
+                result.toString() != 'null') {
+              // 处理结果
+              // 对应原项目: val content = StringEscapeUtils.unescapeJson(result).replace(quoteRegex, "")
+              final content = _unescapeJson(
+                result.toString(),
+              ).replaceAll(BackstageWebView.quoteRegex, '');
+
+              try {
+                // 对应原项目: val response = buildStrResponse(content)
+                final response = widget.webView._buildStrResponse(content, url);
+                widget.webView._callback?.onResult(response);
+              } catch (e) {
+                widget.webView._callback?.onError(e);
+              }
+
+              // 对应原项目: mHandler.post { destroy() }
+              widget.webView._destroy();
+              return;
             }
 
-            // 对应原项目: mHandler.post { destroy() }
-            widget.webView._destroy();
-            return;
-          }
+            // 重试逻辑 - 对应原项目: if (retry > 30) { callback?.onError(...) }
+            if (retryCount > 30) {
+              widget.webView._callback?.onError(Exception('JS执行超时'));
+              widget.webView._destroy();
+              return;
+            }
 
-          // 重试逻辑 - 对应原项目: if (retry > 30) { callback?.onError(...) }
-          if (retryCount > 30) {
-            widget.webView._callback?.onError(Exception('JS执行超时'));
+            retryCount++;
+            // 对应原项目: mHandler.postDelayed(this@EvalJsRunnable, 1000)
+            _jsEvalTimer?.cancel();
+            _jsEvalTimer = Timer(
+              const Duration(milliseconds: 1000),
+              tryExecute,
+            );
+          } catch (e) {
+            widget.webView._callback?.onError(e);
             widget.webView._destroy();
-            return;
           }
-
-          retryCount++;
-          // 对应原项目: mHandler.postDelayed(this@EvalJsRunnable, 1000)
-          _jsEvalTimer?.cancel();
-          _jsEvalTimer = Timer(const Duration(milliseconds: 1000), tryExecute);
-        } catch (e) {
-          widget.webView._callback?.onError(e);
-          widget.webView._destroy();
         }
-      }
 
-      tryExecute();
-    });
+        tryExecute();
+      },
+    );
   }
 
   /// URL拦截（异步版本）

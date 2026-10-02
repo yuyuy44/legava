@@ -57,16 +57,8 @@ class _ContentTextViewState extends State<ContentTextView>
   bool selectAbleOverride = true;
 
   // 选择相关（对应原项目 Line 36-37）
-  final TextPos selectStart = TextPos(
-    relativePagePos: 0,
-    lineIndex: -1,
-    columnIndex: -1,
-  );
-  final TextPos selectEnd = TextPos(
-    relativePagePos: 0,
-    lineIndex: -1,
-    columnIndex: -1,
-  );
+  final TextPos selectStart = TextPos(lineIndex: -1);
+  final TextPos selectEnd = TextPos(lineIndex: -1);
 
   /// 当前选中的文本（对应原项目 Line 500）
   ///
@@ -81,8 +73,7 @@ class _ContentTextViewState extends State<ContentTextView>
   /// `selectStartPos`（`ReadView.aloudStartSelect` 会用到），一取就抛错。
   /// 真实字段是 [selectStart]；未开始选择时 lineIndex 为 -1，返回 null。
   @override
-  TextPos? get selectStartPos =>
-      selectStart.lineIndex < 0 ? null : selectStart;
+  TextPos? get selectStartPos => selectStart.lineIndex < 0 ? null : selectStart;
 
   // 光标反转标志（对应原项目 ContentTextView Line 42-43）
   bool reverseStartCursor = false;
@@ -475,7 +466,7 @@ class _ContentTextViewState extends State<ContentTextView>
     }
 
     final last = widget.callBack.isScroll ? 2 : 0;
-    final textPos = TextPos(relativePagePos: 0, lineIndex: 0, columnIndex: 0);
+    final textPos = TextPos(lineIndex: 0, columnIndex: 0);
 
     for (int relativePos = 0; relativePos <= last; relativePos++) {
       textPos.relativePagePos = relativePos;
@@ -671,7 +662,7 @@ class _ContentTextViewState extends State<ContentTextView>
   /// 获取选中的文本（对应原项目 Line 594-635）
   @override
   String getSelectedText() {
-    final textPos = TextPos(relativePagePos: 0, lineIndex: 0, columnIndex: 0);
+    final textPos = TextPos(lineIndex: 0, columnIndex: 0);
     final buffer = StringBuffer();
 
     for (
@@ -804,7 +795,8 @@ class _ContentTextViewState extends State<ContentTextView>
     // 创建书签（对应原项目 book.createBookMark().apply { ... }）
     return book.createBookMark().copyWith(
       chapterIndex: page.chapterIndex,
-      chapterPos: chapter.getReadLength(page.index) +
+      chapterPos:
+          chapter.getReadLength(page.index) +
           page.getPosByLineColumn(
             selectStart.lineIndex,
             selectStart.columnIndex,
@@ -943,7 +935,9 @@ class _ContentTextViewState extends State<ContentTextView>
   Widget build(BuildContext context) {
     // 对应原项目 spToPx() 中的 fontScale 补偿
     // Flutter 中 TextPainter 不自动应用 MediaQuery.textScaler，需手动设置
-    ChapterProvider.textScaleFactor = MediaQuery.textScalerOf(context).scale(1.0);
+    ChapterProvider.textScaleFactor = MediaQuery.textScalerOf(
+      context,
+    ).scale(1.0);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -997,12 +991,14 @@ class ContentTextPainter extends CustomPainter {
     // 使用 visibleRight/visibleBottom 而非 visibleWidth/visibleHeight，
     // 因为双页模式下 visibleWidth 仅为半屏宽度，会导致右列文字被裁剪掉
     canvas.save();
-    canvas.clipRect(Rect.fromLTRB(
-      ChapterProvider.paddingLeft.toDouble(),
-      ChapterProvider.paddingTop.toDouble(),
-      ChapterProvider.visibleRight.toDouble(),
-      ChapterProvider.visibleBottom.toDouble(),
-    ));
+    canvas.clipRect(
+      Rect.fromLTRB(
+        ChapterProvider.paddingLeft.toDouble(),
+        ChapterProvider.paddingTop.toDouble(),
+        ChapterProvider.visibleRight.toDouble(),
+        ChapterProvider.visibleBottom.toDouble(),
+      ),
+    );
 
     // 绘制当前页（对应原项目 Line 300-311）
     textPage.draw(this, canvas, pageOffset);

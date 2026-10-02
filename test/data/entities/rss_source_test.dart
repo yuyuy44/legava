@@ -92,13 +92,11 @@ void main() {
         sourceUrl: 'https://rss.example.com',
         sourceName: '测试',
         sourceGroup: '默认',
-        enabled: true,
       );
       final source2 = RssSource(
         sourceUrl: 'https://rss.example.com',
         sourceName: '测试',
         sourceGroup: '默认',
-        enabled: true,
       );
       expect(source1.equal(source2), true);
     });
@@ -136,7 +134,6 @@ void main() {
         sourceUrl: 'https://rss.example.com',
         sourceName: '测试RSS',
         sourceGroup: '新闻',
-        enabled: true,
       );
       final json = source.toJson();
       final restored = RssSource.fromJson(json);

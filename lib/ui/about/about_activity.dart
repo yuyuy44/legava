@@ -244,10 +244,7 @@ class _AboutActivityState extends State<AboutActivity> {
             const SizedBox(height: 16),
             Text(
               'app_name'.getString(context),
-              style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(
@@ -342,11 +339,12 @@ class _AboutActivityState extends State<AboutActivity> {
             text: TextSpan(
               style: TextStyle(fontSize: 12, color: defaultColor),
               children: [
-                if (beforeText.isNotEmpty)
-                  TextSpan(text: beforeText),
-                TextSpan(text: highlightText, style: TextStyle(color: highlightColor)),
-                if (afterText.isNotEmpty)
-                  TextSpan(text: afterText),
+                if (beforeText.isNotEmpty) TextSpan(text: beforeText),
+                TextSpan(
+                  text: highlightText,
+                  style: TextStyle(color: highlightColor),
+                ),
+                if (afterText.isNotEmpty) TextSpan(text: afterText),
               ],
             ),
           );
@@ -399,19 +397,21 @@ class _AboutActivityState extends State<AboutActivity> {
   /// 对应原项目: AboutFragment.checkUpdate() 调用 AppUpdate.check()
   Future<void> _checkUpdate(BuildContext context) async {
     // 显示加载对话框
-    unawaited(showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        content: Row(
-          children: [
-            const CircularProgressIndicator(),
-            const SizedBox(width: 16),
-            Text('checking_update'.getString(context)),
-          ],
+    unawaited(
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          content: Row(
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(width: 16),
+              Text('checking_update'.getString(context)),
+            ],
+          ),
         ),
       ),
-    ));
+    );
 
     try {
       final gitHubUpdate = AppUpdate.gitHubUpdate;
@@ -429,10 +429,12 @@ class _AboutActivityState extends State<AboutActivity> {
       Navigator.of(context).pop();
 
       // 显示更新对话框（有新版本）
-      unawaited(showDialog(
-        context: context,
-        builder: (context) => UpdateDialog(updateInfo: updateInfo),
-      ));
+      unawaited(
+        showDialog(
+          context: context,
+          builder: (context) => UpdateDialog(updateInfo: updateInfo),
+        ),
+      );
     } catch (e) {
       if (!context.mounted) return;
       // 关闭加载对话框
@@ -479,60 +481,37 @@ class _AboutActivityState extends State<AboutActivity> {
 
       if (!context.mounted) return;
 
-      unawaited(showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(title),
-          content: SizedBox(
-            width: double.maxFinite,
-            height: 400,
-            // MarkdownBody 自身不提供滚动，直接放进固定高度的 SizedBox 时，
-            // 内容超出即溢出（开源许可文本远超一屏，实测溢出 8324px）。
-            // 故用 SingleChildScrollView 包裹，使其在限定高度内可滚动。
-            child: SingleChildScrollView(
-              child: MarkdownBody(
-                data: content,
-                selectable: true,
-                // 关闭内部收缩 wrap，避免与外层滚动产生布局冲突
-                shrinkWrap: true,
-                styleSheet: MarkdownStyleSheet(
-                  p: const TextStyle(fontSize: 14),
-                  h1: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  h2: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  h3: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text('close'.getString(context)),
-            ),
-          ],
-        ),
-      ));
-    } catch (e) {
-      if (context.mounted) {
-        unawaited(showDialog(
+      unawaited(
+        showDialog(
           context: context,
           builder: (context) => AlertDialog(
             title: Text(title),
-            content: SingleChildScrollView(
-              child: Text(
-                AppI18n.tFormat('load_failed_with_path_format', [
-                  e,
-                  assetPath,
-                ]),
+            content: SizedBox(
+              width: double.maxFinite,
+              height: 400,
+              // MarkdownBody 自身不提供滚动，直接放进固定高度的 SizedBox 时，
+              // 内容超出即溢出（开源许可文本远超一屏，实测溢出 8324px）。
+              // 故用 SingleChildScrollView 包裹，使其在限定高度内可滚动。
+              child: SingleChildScrollView(
+                child: MarkdownBody(
+                  data: content,
+                  selectable: true,
+                  styleSheet: MarkdownStyleSheet(
+                    p: const TextStyle(fontSize: 14),
+                    h1: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    h2: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    h3: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
               ),
             ),
             actions: [
@@ -542,33 +521,65 @@ class _AboutActivityState extends State<AboutActivity> {
               ),
             ],
           ),
-        ));
+        ),
+      );
+    } catch (e) {
+      if (context.mounted) {
+        unawaited(
+          showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text(title),
+              content: SingleChildScrollView(
+                child: Text(
+                  AppI18n.tFormat('load_failed_with_path_format', [
+                    e,
+                    assetPath,
+                  ]),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text('close'.getString(context)),
+                ),
+              ],
+            ),
+          ),
+        );
       }
     }
   }
 
   /// 显示崩溃日志
   void _showCrashLogs(BuildContext context) {
-    unawaited(showDialog(context: context, builder: (context) => const CrashLogsDialog()));
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => const CrashLogsDialog(),
+      ),
+    );
   }
 
   /// 保存日志
   Future<void> _saveLog(BuildContext context) async {
     try {
       // 显示加载对话框
-      unawaited(showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          content: Row(
-            children: [
-              const CircularProgressIndicator(),
-              const SizedBox(width: 16),
-              Text('saving_log'.getString(context)),
-            ],
+      unawaited(
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => AlertDialog(
+            content: Row(
+              children: [
+                const CircularProgressIndicator(),
+                const SizedBox(width: 16),
+                Text('saving_log'.getString(context)),
+              ],
+            ),
           ),
         ),
-      ));
+      );
 
       // 调用内联的 _saveLogInternal() 方法
       await _saveLogInternal();
@@ -582,10 +593,7 @@ class _AboutActivityState extends State<AboutActivity> {
       // 关闭加载对话框
       if (context.mounted) {
         Navigator.pop(context);
-        _showToast(
-          context,
-          AppI18n.tFormat('save_log_failed_format', [e]),
-        );
+        _showToast(context, AppI18n.tFormat('save_log_failed_format', [e]));
       }
     }
   }
@@ -599,19 +607,21 @@ class _AboutActivityState extends State<AboutActivity> {
 
     try {
       // 显示加载对话框
-      unawaited(showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          content: Row(
-            children: [
-              const CircularProgressIndicator(),
-              const SizedBox(width: 16),
-              Text('creating_heap_dump'.getString(context)),
-            ],
+      unawaited(
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => AlertDialog(
+            content: Row(
+              children: [
+                const CircularProgressIndicator(),
+                const SizedBox(width: 16),
+                Text('creating_heap_dump'.getString(context)),
+              ],
+            ),
           ),
         ),
-      ));
+      );
 
       // 调用内联的 _createHeapDumpInternal() 方法
       await _createHeapDumpInternal();
@@ -670,10 +680,7 @@ ${AppI18n.t('problem_description_label')}
       }
     } catch (e) {
       if (context.mounted) {
-        _showToast(
-          context,
-          AppI18n.tFormat('send_email_failed_format', [e]),
-        );
+        _showToast(context, AppI18n.tFormat('send_email_failed_format', [e]));
       }
     }
   }

@@ -16,7 +16,6 @@ void main() {
       final bytes = await QRCodeUtils.createQRCode(
         testContent,
         size: 256,
-        errorCorrectionLevel: 3, // H
       );
 
       // 验证结果
@@ -54,7 +53,6 @@ void main() {
 
       final bytes = await QRCodeUtils.createQRCode(
         longText,
-        size: 512,
         errorCorrectionLevel: 2, // Q
       );
 

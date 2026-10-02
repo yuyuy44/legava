@@ -98,7 +98,7 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
     try {
       // 如果存在旧规则，先删除
       if (_dictRule != null) {
-        await appDb.dictRuleDao.deleteDictRule(dictRule: _dictRule!);
+        await appDb.dictRuleDao.deleteDictRule(dictRule: _dictRule);
       }
 
       // 插入新规则

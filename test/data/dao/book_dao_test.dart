@@ -341,7 +341,7 @@ void main() {
   test('hasUpdateBooks returns non-local books with canUpdate true', () async {
     await bookDao.insertBook(
       booksList: [
-        _createBook(name: 'Updatable', type: BookType.text, canUpdate: true),
+        _createBook(name: 'Updatable', type: BookType.text),
         _createBook(
           name: 'NotUpdatable',
           type: BookType.text,
@@ -350,7 +350,6 @@ void main() {
         _createBook(
           name: 'LocalUpdatable',
           type: BookType.text | BookType.local,
-          canUpdate: true,
         ),
       ],
     );
@@ -407,7 +406,7 @@ void main() {
   // ==================== Progress / Group Update Tests ====================
 
   test('upProgress updates durChapterPos', () async {
-    final book = _createBook(durChapterPos: 0);
+    final book = _createBook();
     await bookDao.insertBook(book: book);
 
     await bookDao.upProgress(book.bookUrl, 42);
@@ -524,7 +523,7 @@ void main() {
   test('getHasUpdateBooks returns non-local updatable books', () async {
     await bookDao.insertBook(
       booksList: [
-        _createBook(name: 'CanUpdate', type: BookType.text, canUpdate: true),
+        _createBook(name: 'CanUpdate', type: BookType.text),
         _createBook(
           name: 'CannotUpdate',
           type: BookType.text,

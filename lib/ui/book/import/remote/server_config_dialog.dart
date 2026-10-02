@@ -7,6 +7,7 @@ import 'package:legava/utils/app_i18n.dart';
 import 'server_config_view_model.dart';
 
 import 'dart:async';
+
 /// 服务器配置对话框 - 对应原 Android 项目的 ServerConfigDialog
 class ServerConfigDialog extends ConsumerStatefulWidget {
   final int? serverId;
@@ -29,9 +30,11 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
     super.initState();
     // 初始化时加载服务器配置
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(ref
-          .read(serverConfigViewModelProvider(widget.serverId).notifier)
-          .init(widget.serverId));
+      unawaited(
+        ref
+            .read(serverConfigViewModelProvider(widget.serverId).notifier)
+            .init(widget.serverId),
+      );
     });
   }
 
@@ -161,7 +164,6 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
     final server = Server(
       id: widget.serverId,
       name: _nameController.text,
-      type: 0, // Server.TYPE.WEBDAV
       config: jsonEncode(webDavConfig.toJson()), // 将 Map 转换为 JSON 字符串
     );
 
@@ -173,9 +175,7 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
       Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppI18n.tFormat('save_failed_arg', [e]))),
       );
     }

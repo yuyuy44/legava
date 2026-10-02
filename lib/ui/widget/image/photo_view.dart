@@ -58,9 +58,6 @@ class PhotoView extends StatelessWidget {
           maxScale: maxScale,
           animationMinScale: minScale * 0.8,
           animationMaxScale: maxScale * 1.2,
-          inPageView: false,
-          initialScale: 1.0,
-          cacheGesture: false,
         );
       },
       loadStateChanged: (state) {

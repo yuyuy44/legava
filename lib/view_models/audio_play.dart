@@ -223,7 +223,10 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
   ///
   /// 供外部模块调用：直接读写 `state` 是 StateNotifier 的受保护成员，
   /// 外部赋值在其他 notifier 迁移到 Riverpod Notifier 后会不合法。
-  void updateChapterSize({required int chapterSize, required int simulatedChapterSize}) {
+  void updateChapterSize({
+    required int chapterSize,
+    required int simulatedChapterSize,
+  }) {
     state = state.copyWith(
       chapterSize: chapterSize,
       simulatedChapterSize: simulatedChapterSize,
@@ -268,9 +271,7 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
   /// 是 StateNotifier 时代的遗留，容易误导，已更正。
   static AudioPlayNotifier get instance {
     if (_instance == null) {
-      throw StateError(
-        'AudioPlayNotifier 尚未初始化：audioPlayProvider 还没有被读取过。',
-      );
+      throw StateError('AudioPlayNotifier 尚未初始化：audioPlayProvider 还没有被读取过。');
     }
     return _instance!;
   }
@@ -285,9 +286,11 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
     // 原 provider 里设置的全局单例，改到 build() 内（保证外部访问时序不变）
     _instance = this;
     // 原构造函数 body：回调内会写 state，延迟到下一个 microtask 再注册
-    unawaited(Future.microtask(() {
-      _initPlayerListeners();
-    }));
+    unawaited(
+      Future.microtask(() {
+        _initPlayerListeners();
+      }),
+    );
     // 原 dispose()：Notifier 无 dispose 可覆写，改为注册销毁回调
     ref.onDispose(() {
       unawaited(_positionSub?.cancel());
@@ -317,10 +320,7 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
         durChapterPos: positionMs,
       );
       // 发送音频进度事件（对应原项目 AudioPlay.audioProgress）
-      postEvent(
-        EventBus.audioProgress,
-        positionMs,
-      );
+      postEvent(EventBus.audioProgress, positionMs);
       // 播放位置变更时自动保存进度（对应原项目 playPositionChanged，节流3秒）
       playPositionChanged(positionMs);
       _updateAudioPlayNotification(
@@ -360,13 +360,11 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
       if (!ref.mounted) return;
       final duration = state.duration;
       if (duration > 0) {
-        final progress = (buffer.inMilliseconds / 1000.0 / duration * 100).toInt();
+        final progress = (buffer.inMilliseconds / 1000.0 / duration * 100)
+            .toInt();
         state = state.copyWith(bufferProgress: progress.clamp(0, 100));
         // 发送音频缓冲进度事件（对应原项目 AudioPlay.audioBufferProgress）
-        postEvent(
-          EventBus.audioBufferProgress,
-          progress.clamp(0, 100),
-        );
+        postEvent(EventBus.audioBufferProgress, progress.clamp(0, 100));
       }
     });
 
@@ -498,9 +496,9 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
 
   /// 检测是否播放到当前章节末尾（对应原项目 isPlayToEnd）
   bool isPlayToEnd() {
-    return state.currentIndex + 1 == state.simulatedChapterSize
-        && state.durChapterPos >= state.durAudioSize
-        && state.durAudioSize > 0;
+    return state.currentIndex + 1 == state.simulatedChapterSize &&
+        state.durChapterPos >= state.durAudioSize &&
+        state.durAudioSize > 0;
   }
 
   // ==================== 内容加载完成回调 ====================
@@ -655,7 +653,7 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
     final playUrl = state.currentPlayUrl;
     if (playUrl == null || playUrl.isEmpty) return;
 
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true);
     postEvent(EventBus.audioState, Status.stop);
 
     try {
@@ -666,7 +664,10 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
       _updateAudioPlayNotification(isPlaying: true);
       _updateWakeLock(true);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('play_failed', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('play_failed', [e]),
+      );
       postEvent(EventBus.audioState, Status.stop);
     }
   }
@@ -738,7 +739,8 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
         if (state.currentIndex + 1 < state.simulatedChapterSize) {
           state = state.copyWith(
             currentIndex: state.currentIndex + 1,
-            currentChapter: state.chapterList.isNotEmpty &&
+            currentChapter:
+                state.chapterList.isNotEmpty &&
                     state.currentIndex + 1 < state.chapterList.length
                 ? state.chapterList[state.currentIndex + 1]
                 : state.currentChapter,
@@ -746,7 +748,6 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
             duration: 0.0,
             durChapterPos: 0,
             durAudioSize: 0,
-            currentPlayUrl: null,
             bufferProgress: 0,
           );
           await saveRead();
@@ -754,11 +755,7 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
         }
         break;
       case PlayMode.singleLoop:
-        state = state.copyWith(
-          currentPosition: 0.0,
-          durChapterPos: 0,
-          currentPlayUrl: null,
-        );
+        state = state.copyWith(currentPosition: 0.0, durChapterPos: 0);
         await saveRead();
         await _loadPlayUrl();
         break;
@@ -766,7 +763,8 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
         final randomIndex = Random().nextInt(state.simulatedChapterSize);
         state = state.copyWith(
           currentIndex: randomIndex,
-          currentChapter: state.chapterList.isNotEmpty &&
+          currentChapter:
+              state.chapterList.isNotEmpty &&
                   randomIndex < state.chapterList.length
               ? state.chapterList[randomIndex]
               : state.currentChapter,
@@ -774,7 +772,6 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
           duration: 0.0,
           durChapterPos: 0,
           durAudioSize: 0,
-          currentPlayUrl: null,
           bufferProgress: 0,
         );
         await saveRead();
@@ -784,7 +781,8 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
         final nextIndex = (state.currentIndex + 1) % state.simulatedChapterSize;
         state = state.copyWith(
           currentIndex: nextIndex,
-          currentChapter: state.chapterList.isNotEmpty &&
+          currentChapter:
+              state.chapterList.isNotEmpty &&
                   nextIndex < state.chapterList.length
               ? state.chapterList[nextIndex]
               : state.currentChapter,
@@ -792,7 +790,6 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
           duration: 0.0,
           durChapterPos: 0,
           durAudioSize: 0,
-          currentPlayUrl: null,
           bufferProgress: 0,
         );
         await saveRead();
@@ -808,15 +805,14 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
       final prevIndex = state.currentIndex - 1;
       state = state.copyWith(
         currentIndex: prevIndex,
-        currentChapter: state.chapterList.isNotEmpty &&
-                prevIndex < state.chapterList.length
+        currentChapter:
+            state.chapterList.isNotEmpty && prevIndex < state.chapterList.length
             ? state.chapterList[prevIndex]
             : state.currentChapter,
         currentPosition: 0.0,
         duration: 0.0,
         durChapterPos: 0,
         durAudioSize: 0,
-        currentPlayUrl: null,
         bufferProgress: 0,
       );
       await saveRead();
@@ -831,14 +827,14 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
 
     state = state.copyWith(
       currentIndex: index,
-      currentChapter: state.chapterList.isNotEmpty && index < state.chapterList.length
+      currentChapter:
+          state.chapterList.isNotEmpty && index < state.chapterList.length
           ? state.chapterList[index]
           : state.currentChapter,
       currentPosition: 0.0,
       duration: 0.0,
       durChapterPos: 0,
       durAudioSize: 0,
-      currentPlayUrl: null,
       bufferProgress: 0,
     );
 
@@ -861,7 +857,8 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
       return;
     }
 
-    final audioTitle = state.currentChapter?.title ?? AppI18n.t('unknown_audio');
+    final audioTitle =
+        state.currentChapter?.title ?? AppI18n.t('unknown_audio');
 
     _audioHandler!.updateAudioPlayNotification(
       bookName: state.book!.name,
@@ -946,7 +943,6 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
         duration: 0.0,
         durChapterPos: book.durChapterPos,
         durAudioSize: 0,
-        currentPlayUrl: null,
       );
     }
 
@@ -984,7 +980,6 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
       duration: 0.0,
       durChapterPos: book.durChapterPos,
       durAudioSize: 0,
-      currentPlayUrl: null,
       bufferProgress: 0, // 重置缓冲进度（对应原项目 Line 109）
     );
 
@@ -1042,7 +1037,6 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
       }
     });
   }
-
 
   /// 更新 WakeLock 状态（对应原项目 wakeLock.acquire/release）
   ///

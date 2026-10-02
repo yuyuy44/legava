@@ -155,7 +155,7 @@ class FileUtils {
       if (!file.existsSync()) {
         // 创建父类文件夹
         createFolderIfNotExistFromPath(file.parent.path);
-        file.createSync(recursive: false);
+        file.createSync();
       }
     } catch (e) {
       // 对应原项目 e.printOnDebug()
@@ -182,10 +182,7 @@ class FileUtils {
   }
 
   /// 创建文件夹（如果不存在）- 对应原项目 FileUtils.createFolderIfNotExist(root, subDirs)
-  static Directory createFolderIfNotExist(
-    String root,
-    List<String> subDirs,
-  ) {
+  static Directory createFolderIfNotExist(String root, List<String> subDirs) {
     final filePath = getPath(root, subDirs);
     return createFolderIfNotExistFromPath(filePath);
   }
@@ -790,7 +787,7 @@ class FileUtils {
   ///
   /// 内部调用同步 [deletePath] 以对齐原项目行为。
   static Future<bool> deleteFile(String filePath) async {
-    return deletePath(filePath, deleteRootDir: true);
+    return deletePath(filePath);
   }
 
   /// 获取文件大小 - 异步便捷方法
@@ -889,10 +886,7 @@ class FileUtils {
   }
 
   /// 写入字符串到文件 - 异步便捷方法
-  static Future<bool> writeStringToFile(
-    String filePath,
-    String content,
-  ) async {
+  static Future<bool> writeStringToFile(String filePath, String content) async {
     try {
       final file = File(filePath);
       await file.writeAsString(content);
@@ -1024,10 +1018,7 @@ class FileUtils {
   }
 
   /// 按指定方式排序目录列表 - 与 sortFiles 类似，但操作 Directory
-  static List<Directory> sortDirectories(
-    List<Directory> dirs,
-    int sortType,
-  ) {
+  static List<Directory> sortDirectories(List<Directory> dirs, int sortType) {
     final sorted = List<Directory>.from(dirs);
     // Flutter 优化：预缓存 statSync 数据，避免排序比较器内重复系统调用
     final statCache = {for (final d in sorted) d.path: d.statSync()};
@@ -1085,8 +1076,10 @@ class FileUtils {
     final isDir2 = isDir(f2);
     if (isDir1 && !isDir2) return -1;
     if (!isDir1 && isDir2) return 1;
-    final t1 = statCache[f1.path]?.modified ?? DateTime.fromMillisecondsSinceEpoch(0);
-    final t2 = statCache[f2.path]?.modified ?? DateTime.fromMillisecondsSinceEpoch(0);
+    final t1 =
+        statCache[f1.path]?.modified ?? DateTime.fromMillisecondsSinceEpoch(0);
+    final t2 =
+        statCache[f2.path]?.modified ?? DateTime.fromMillisecondsSinceEpoch(0);
     return t1.isAfter(t2) ? -1 : 1;
   }
 
@@ -1119,8 +1112,10 @@ class FileUtils {
     Directory d2,
     Map<String, FileStat> statCache,
   ) {
-    final t1 = statCache[d1.path]?.modified ?? DateTime.fromMillisecondsSinceEpoch(0);
-    final t2 = statCache[d2.path]?.modified ?? DateTime.fromMillisecondsSinceEpoch(0);
+    final t1 =
+        statCache[d1.path]?.modified ?? DateTime.fromMillisecondsSinceEpoch(0);
+    final t2 =
+        statCache[d2.path]?.modified ?? DateTime.fromMillisecondsSinceEpoch(0);
     return t1.isAfter(t2) ? -1 : 1;
   }
 

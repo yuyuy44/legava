@@ -75,7 +75,7 @@ void main() {
       test('returns empty list for empty array', () {
         final result = ReplaceAnalyzer.jsonToReplaceRules('[]');
         expect(result.isSuccess, true);
-        expect(result.value!, []);
+        expect(result.value, []);
       });
     });
   });
