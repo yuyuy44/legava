@@ -137,31 +137,20 @@ class SymmetricCrypto {
   /// 原项目只有 `SymmetricCryptoAndroid` 一个对称加密实现，供 BaseSource 与
   /// JsEncodeUtils 共用。此处不再维护第二份加解密逻辑，避免两份实现行为分歧
   /// （原实现还存在 iv 未透传、仅支持 AES 等问题）。
+  /// transformation **原样透传**给底层。
+  ///
+  /// 这里以前做过一次"Java 填充名 -> pointycastle 名"的归一化
+  /// （`PKCS7Padding` → `PKCS7`），但那只覆盖了 PKCS5/PKCS7 两种，
+  /// 而且把单段写法（如 `AES`）直接判成非法。现在底层
+  /// `helpers/crypto/symmetric_crypto.dart` 已经能解析完整的 JCE
+  /// transformation（`PKCS5Padding` / `PKCS7Padding` / `NoPadding` /
+  /// `ZeroPadding`、模式与缺省规则都对齐 `Cipher.getInstance`），
+  /// 这层再转一次只会重新引入差异，故直接透传。
   crypto_sym.SymmetricCrypto get _impl => crypto_sym.SymmetricCrypto(
-        _normalizeTransformation(transformation),
+        transformation,
         _toUint8List(key),
         iv == null ? null : _toUint8List(iv),
       );
-
-  /// 归一化 transformation：Java 风格填充名 -> pointycastle 名称
-  ///
-  /// 调用方常写 "AES/CBC/PKCS7Padding"（Java 习惯），而底层
-  /// PaddedBlockCipher 需要 "AES/CBC/PKCS7"。
-  /// PKCS5Padding 与 PKCS7 在 AES 下等价，统一映射为 PKCS7。
-  static String _normalizeTransformation(String t) {
-    final parts = t.split('/');
-    if (parts.length < 2) {
-      throw ArgumentError('Invalid transformation format: $t');
-    }
-    final algo = parts[0];
-    final mode = parts[1].toUpperCase();
-    var padding = parts.length > 2 ? parts[2] : 'PKCS7';
-    final p = padding.toUpperCase();
-    if (p.contains('PKCS7') || p.contains('PKCS5')) {
-      padding = 'PKCS7';
-    }
-    return '$algo/$mode/$padding';
-  }
 
   /// 解密为字节数组
   Uint8List decrypt(dynamic data) {
