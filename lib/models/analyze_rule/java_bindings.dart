@@ -22,6 +22,7 @@ const String kJavaObjectScript = '''
     // ===== 规则求值（result 为当前内容） =====
     getString: function(rule) { return javaGetString(rule); },
     getStringList: function(rule) { return javaGetStringList(rule); },
+    getElement: function(rule) { return javaGetElement(rule); },
     getElements: function(rule) { return javaGetElements(rule); },
     setContent: function(content, baseUrl) { return javaSetContent(content, baseUrl); },
 

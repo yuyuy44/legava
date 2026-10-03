@@ -149,6 +149,9 @@ extension BookSourceExtensions on BookSource {
     for (final name in <String>['javaGetStringList', 'javaGetElements']) {
       bridge.register(name, (args) => <dynamic>[]);
     }
+    // java.getElement 返回的是单个对象（不是列表），兜底给 null：
+    // 原项目 getElement 求不到时同样返回 null。
+    bridge.register('javaGetElement', (args) => null);
     bridge.register('javaSetContent', (args) => true);
     bridge.register('cookieGetCookie', (args) {
       if (args is List && args.isNotEmpty) {

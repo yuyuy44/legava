@@ -424,7 +424,7 @@ class AnalyzeRule {
         if (result == null) continue;
 
         final rule = sourceRule.rule;
-        result = await _executeRuleForElementsAsync(sourceRule, rule, result);
+        result = await _executeRuleForElementAsync(sourceRule, rule, result);
 
         // 替换正则
         if (result != null && sourceRule.replaceRegex.isNotEmpty) {
@@ -714,7 +714,7 @@ class AnalyzeRule {
         if (result == null) continue;
 
         final rule = sourceRule.rule;
-        result = _executeRuleForElements(sourceRule, rule, result);
+        result = _executeRuleForElement(sourceRule, rule, result);
 
         // 替换正则
         if (result != null && sourceRule.replaceRegex.isNotEmpty) {
@@ -908,6 +908,28 @@ class AnalyzeRule {
     }
   }
 
+  /// 执行规则获取**单个**元素
+  ///
+  /// 对齐原项目 AnalyzeRule.getElement 的 `when (sourceRule.mode)` 分支。
+  /// 与 [_executeRuleForElements] 的唯一差异在 JSON 模式：原项目用
+  /// `getAnalyzeByJSonPath(result).getObject(rule)`（取单个对象），
+  /// 而 getElements 用 `getList(rule)`（取列表）。
+  ///
+  /// 实测影响：原项目 BookInfo.kt:62 用
+  /// `analyzeRule.setContent(analyzeRule.getElement(infoRule.init))` 处理
+  /// 「详情页初始化规则」。若 JSON 模式返回 List，
+  /// 后续所有字段规则都作用在 List 上而取不到值。
+  dynamic _executeRuleForElement(
+    SourceRule sourceRule,
+    String rule,
+    dynamic content,
+  ) {
+    if (sourceRule.mode == AnalyzeMode.json) {
+      return _getAnalyzeByJSonPath(content).getObject(rule);
+    }
+    return _executeRuleForElements(sourceRule, rule, content);
+  }
+
   /// 执行规则（异步版本 - 支持ajax/webView等异步操作）
   Future<dynamic> _executeRuleAsync(
     SourceRule sourceRule,
@@ -954,6 +976,20 @@ class AnalyzeRule {
       default: // AnalyzeMode.defaultMode
         return _getAnalyzeByJSoup(content).getElements(rule);
     }
+  }
+
+  /// 执行规则获取**单个**元素（异步版本）
+  ///
+  /// 与 [_executeRuleForElementsAsync] 的差异见 [_executeRuleForElement]。
+  Future<dynamic> _executeRuleForElementAsync(
+    SourceRule sourceRule,
+    String rule,
+    dynamic content,
+  ) async {
+    if (sourceRule.mode == AnalyzeMode.json) {
+      return _getAnalyzeByJSonPath(content).getObject(rule);
+    }
+    return await _executeRuleForElementsAsync(sourceRule, rule, content);
   }
 
   /// 获取XPath解析器（带缓存）

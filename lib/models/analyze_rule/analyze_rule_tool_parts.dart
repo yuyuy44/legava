@@ -486,6 +486,7 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
     bindingsScript.writeln('''
       java.getString = function(rule) { return javaGetString(rule); };
       java.getStringList = function(rule) { return javaGetStringList(rule); };
+      java.getElement = function(rule) { return javaGetElement(rule); };
       java.getElements = function(rule) { return javaGetElements(rule); };
       java.setContent = function(content, baseUrl) { return javaSetContent(content, baseUrl); };
     ''');
@@ -936,13 +937,24 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
       return '';
     });
 
-    // java.getStringList / java.getElements / java.setContent
-    //（原项目 JsExtensions 同名方法，供规则内嵌套求值使用）
+    // java.getStringList / java.getElement / java.getElements / java.setContent
+    //（原项目 AnalyzeRule 同名方法，供规则内嵌套求值使用）
+    //
+    // 原项目 AnalyzeRule.evalJS 里 `bindings["java"] = this`，即 JS 里的
+    // `java` 就是 AnalyzeRule 实例本身，所以 java.getElement 直接对应
+    // AnalyzeRule.getElement —— 只按当前 content 求值，没有 mContent 参数
+    //（原项目 getElement 的签名也只有 ruleStr 一个参数）。
     _jsBridge!.register('javaGetStringList', (args) {
       if (args is List && args.isNotEmpty) {
         return getStringList(args[0].toString());
       }
       return <String>[];
+    });
+    _jsBridge!.register('javaGetElement', (args) {
+      if (args is List && args.isNotEmpty) {
+        return getElement(args[0].toString());
+      }
+      return null;
     });
     _jsBridge!.register('javaGetElements', (args) {
       if (args is List && args.isNotEmpty) {
