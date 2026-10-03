@@ -928,9 +928,29 @@ mixin JsExtensions {
     }
   }
 
-  /// 时间格式化（对应原项目 timeFormat L523-525）
+  /// 时间格式化（对应原项目 timeFormat，旧版 JsExtensions.kt:523-525 /
+  /// LegadoTeam 版 L747-749）
+  ///
+  /// 原项目是 `AppConst.dateFormat.format(Date(time))`，而
+  /// `AppConst.dateFormat = FastDateFormat.getInstance("yyyy/MM/dd HH:mm")`
+  ///（Apache Commons Lang3，`AppConst.kt:38`）——**pattern 固定为
+  /// `yyyy/MM/dd HH:mm`，分隔符是斜杠，且没有秒**，时区取系统默认。
+  ///
+  /// 早期这里委托给本文件的 [formatDate]（默认 `yyyy-MM-dd HH:mm:ss`），
+  /// 于是 `java.timeFormat(ts)` 会多出秒数、且用 `-` 而不是 `/` 分隔
+  ///（`2025/11/01 12:26` 被写成 `2025-11-01 12:26:40`）。
+  /// 注：[formatDate] 本身原项目并没有——两份 legado 源码都搜不到
+  /// `fun formatDate`，它是 legava 自造的，只保留给 `java.formatDate`
+  ///（书源不会调用，因为原项目没有这个方法）。
   String timeFormat(int time) {
-    return formatDate(time);
+    // DateTime.fromMillisecondsSinceEpoch 取的是本地时间，其 timeZoneOffset
+    // 是该时刻的偏移（含 DST），等价于 FastDateFormat 用系统默认时区。
+    final local = DateTime.fromMillisecondsSinceEpoch(time);
+    return JavaDateFormat.formatWithOffset(
+      time,
+      'yyyy/MM/dd HH:mm',
+      local.timeZoneOffset.inMilliseconds,
+    );
   }
 
   /// HTML格式化（对应原项目 htmlFormat L543-545）

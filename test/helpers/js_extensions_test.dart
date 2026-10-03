@@ -230,6 +230,38 @@ void main() {
     });
   });
 
+  group('timeFormat（对齐原项目 AppConst.dateFormat）', () {
+    // 原项目是 `FastDateFormat.getInstance("yyyy/MM/dd HH:mm")`，
+    // 固定 pattern、斜杠分隔、**没有秒**，时区取系统默认。
+    // 早期这里委托给自造的 formatDate（yyyy-MM-dd HH:mm:ss），会多出秒数。
+
+    test('固定输出 yyyy/MM/dd HH:mm，不含秒', () {
+      // 用本地字段构造时间戳，期望值与时区无关
+      final ts = DateTime(2025, 11, 1, 12, 26, 40).millisecondsSinceEpoch;
+
+      expect(js.timeFormat(ts), equals('2025/11/01 12:26'));
+    });
+
+    test('月日时分补零到两位', () {
+      final ts = DateTime(2025, 1, 2, 3, 4, 5).millisecondsSinceEpoch;
+
+      expect(js.timeFormat(ts), equals('2025/01/02 03:04'));
+    });
+
+    test('与本地 DateTime 字段一致（含 DST 边界也走本地时区）', () {
+      for (final ts in [0, 1730435200000, 1893456000000]) {
+        final d = DateTime.fromMillisecondsSinceEpoch(ts);
+        final expected =
+            '${d.year}/'
+            '${d.month.toString().padLeft(2, '0')}/'
+            '${d.day.toString().padLeft(2, '0')} '
+            '${d.hour.toString().padLeft(2, '0')}:'
+            '${d.minute.toString().padLeft(2, '0')}';
+        expect(js.timeFormat(ts), equals(expected));
+      }
+    });
+  });
+
   group('utf8ToGbk', () {
     test('中文可转为 GBK 字节序列', () {
       final gbk = js.utf8ToGbk('中文');
