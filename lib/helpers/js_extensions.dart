@@ -17,7 +17,6 @@ import 'package:charset/charset.dart';
 import 'package:legava/utils/app_charset.dart';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:device_info_plus/device_info_plus.dart';
-import 'package:intl/intl.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as path;
@@ -36,6 +35,7 @@ import '../utils/string_extensions.dart';
 import '../utils/java_url.dart'; // JsURL 走 java.net.URL 语义
 import '../utils/url_encoder.dart';
 import '../utils/hutool_digest.dart'; // 摘要/HMAC 按 JCA 算法名解析
+import '../utils/java_date_format.dart'; // SimpleDateFormat 语义
 import 'cache_manager.dart';
 import 'html_formatter.dart';
 import 'http/backstage_webview_helper.dart';
@@ -914,12 +914,15 @@ mixin JsExtensions {
   }
 
   /// 格式化UTC时间（对应原项目 timeFormatUTC L512-518）
+  ///
+  /// 走 [JavaDateFormat.formatWithOffset]：`sh` 是**毫秒**偏移
+  ///（`SimpleTimeZone(sh, "UTC")` 的 rawOffset），并且要补 intl 不支持的
+  /// `Z` / `z` / `X` 时区字段。之前写的是 `sh ~/ 3600000`（小时），会把
+  /// `+05:30`、`+05:45`、`-03:30` 这类非整小时时区砍成整小时。
+  /// 详见 `legava_architecture_review.md` 待办 35。
   String? timeFormatUTC(int time, String format, int sh) {
     try {
-      final utc = DateTime.fromMillisecondsSinceEpoch(time, isUtc: true);
-      final offsetHours = sh ~/ 3600000;
-      final adjusted = utc.add(Duration(hours: offsetHours));
-      return _formatDate(adjusted, format);
+      return JavaDateFormat.formatWithOffset(time, format, sh);
     } catch (e) {
       return null;
     }
@@ -2441,25 +2444,4 @@ mixin JsExtensions {
     }
   }
 
-  /// 格式化日期（对应原项目 `SimpleDateFormat(format, Locale.getDefault())`）
-  ///
-  /// pattern 由**书源 JS 传入**，原项目用 SimpleDateFormat 所以任意合法
-  /// pattern 都支持。之前这里是 7 个占位符的手写替换，表外的原样输出：
-  /// - `SSS` 会被替换三遍（毫秒 123 → "123123123"）；
-  /// - `yy`、`M`、`d`、`H`（不补零形式）原样输出成 "yy"、"M"；
-  /// - `E`(星期) / `a`(上下午) / `Z`(时区) / `D`(年内天数) 完全不支持。
-  ///
-  /// 改用 intl 的 [DateFormat]，语法与 SimpleDateFormat 基本一致。
-  /// **已实测**（2026-09-26）：`yyyy-MM-dd HH:mm:ss`、`yyyyMMdd`、
-  /// `yyyyMMddHHmmss`、`yyyy年MM月dd日` 等常见 pattern 输出与改前**完全一致**，
-  /// 只有原本就错的那些会变正确，因此是纯修复、无回归。
-  ///
-  /// 已知差异：月份名/星期名走 en locale（未初始化中文 locale 数据），
-  /// 而原项目跟随系统 Locale。书源极少用 `MMM`/`E`，暂不处理。
-  ///
-  /// 非法 pattern 会抛异常，由 [timeFormatUTC] 的 try/catch 兜住返回 null，
-  /// 与 SimpleDateFormat 抛 IllegalArgumentException 的行为一致。
-  String _formatDate(DateTime date, String format) {
-    return DateFormat(format).format(date);
-  }
 }

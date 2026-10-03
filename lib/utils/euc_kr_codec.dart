@@ -2,8 +2,10 @@
 ///
 /// 原项目跑在 Android JVM 上，书源声明的编码名直接交给 `Charset.forName`，
 /// 编解码全部由 **JDK 的 EUC-KR** 决定。legava 用的 `charset` 包的 EUC-KR
-/// 码表不全：缺希腊字母等映射，`encode` 对查不到的字符直接返回**空**
-/// （原项目给 `%A5%C1`），实测 594 组不一致。
+/// 码表是坏的：`charset` 2.0.1 把两张码表**用反了**（详见
+/// `legava_architecture_review.md` 待办 25-C），非 ASCII 字符 `encode`
+/// 直接返回**空**（原项目给 `%A5%C1`），实测编码 63488 组里错 63360 组、
+/// 解码 8836 组里错 8827 组——不是「缺几条映射」，是整体不可用。
 ///
 /// 所以这里用**从本机 JDK 25 导出**的码表（见 `euc_kr_table.dart`），
 /// 保证与原项目逐字节一致。背景见 `legava_architecture_review.md` 待办 25-C

@@ -1,0 +1,219 @@
+/// `java.text.SimpleDateFormat` 格式化测试
+///
+/// 书源 API `java.timeFormatUTC(time, format, sh)` 在原项目里是
+/// `SimpleDateFormat(format, Locale.getDefault())` +
+/// `setTimeZone(SimpleTimeZone(sh, "UTC"))`。legava 用 intl 的 `DateFormat`
+/// 顶替，但 intl 有两个坑（详见 `legava_architecture_review.md` 待办 35）：
+///
+/// 1. `sh` 是**毫秒**偏移，不是小时
+/// 2. intl 对 `Z` / `z` / `X` 一律输出空串，得自己补
+///
+/// 期望值全部按 JDK 25 实测（定向 1848 组 + 随机 8000 组 + 真实 pattern 252 组
+/// 对拍，时区部分 0 差异），不是从文档推的。
+library;
+
+import 'package:test/test.dart';
+import 'package:legava/utils/java_date_format.dart';
+
+void main() {
+  // 2025-11-01T12:26:40.000Z
+  const t = 1762000000000;
+
+  group('sh 是毫秒偏移，不是小时', () {
+    test('整小时时区', () {
+      expect(
+        JavaDateFormat.formatWithOffset(t, 'yyyy-MM-dd HH:mm:ss', 0),
+        '2025-11-01 12:26:40',
+      );
+      expect(
+        JavaDateFormat.formatWithOffset(t, 'yyyy-MM-dd HH:mm:ss', 28800000),
+        '2025-11-01 20:26:40',
+      );
+      expect(
+        JavaDateFormat.formatWithOffset(t, 'yyyy-MM-dd HH:mm:ss', -18000000),
+        '2025-11-01 07:26:40',
+      );
+    });
+
+    test('半小时 / 45 分钟时区不再被砍成整小时', () {
+      // +05:30 印度：旧实现 `sh ~/ 3600000` 会算成 +5
+      expect(
+        JavaDateFormat.formatWithOffset(t, 'yyyy-MM-dd HH:mm:ss', 19800000),
+        '2025-11-01 17:56:40',
+      );
+      // +05:45 尼泊尔
+      expect(JavaDateFormat.formatWithOffset(t, 'HH:mm', 20700000), '18:11');
+      // -03:30 纽芬兰
+      expect(
+        JavaDateFormat.formatWithOffset(t, 'yyyy-MM-dd HH:mm', -12600000),
+        '2025-11-01 08:56',
+      );
+    });
+  });
+
+  group('时区字段（intl 输出空串，必须自己补）', () {
+    test('Z / ZZZZ 是 RFC822 偏移，与个数无关', () {
+      expect(
+        JavaDateFormat.formatWithOffset(t, 'yyyy-MM-dd HH:mm:ss Z', 28800000),
+        '2025-11-01 20:26:40 +0800',
+      );
+      expect(
+        JavaDateFormat.formatWithOffset(
+          t,
+          'yyyy-MM-dd HH:mm:ss ZZZZ',
+          28800000,
+        ),
+        '2025-11-01 20:26:40 +0800',
+      );
+      expect(
+        JavaDateFormat.formatWithOffset(t, 'yyyy-MM-dd HH:mm:ss Z', 19800000),
+        '2025-11-01 17:56:40 +0530',
+      );
+      expect(
+        JavaDateFormat.formatWithOffset(t, 'yyyy-MM-dd HH:mm:ss Z', 0),
+        '2025-11-01 12:26:40 +0000',
+      );
+    });
+
+    test('z 是常量 UTC（SimpleTimeZone 的 ID 就叫 UTC，与 Locale 无关）', () {
+      for (final sh in [0, 28800000, 19800000, -12600000]) {
+        expect(
+          JavaDateFormat.formatWithOffset(t, 'yyyy-MM-dd z', sh),
+          '2025-11-01 UTC',
+          reason: 'sh=$sh',
+        );
+      }
+    });
+
+    test('zzzz 是 Locale 长名（en，与月份名/星期名走 en 的既有约定一致）', () {
+      expect(
+        JavaDateFormat.formatWithOffset(
+          t,
+          'yyyy-MM-dd HH:mm:ss zzzz',
+          28800000,
+        ),
+        '2025-11-01 20:26:40 Coordinated Universal Time',
+      );
+    });
+
+    test('X 按个数输出，偏移为 0 时是字母 Z', () {
+      expect(
+        JavaDateFormat.formatWithOffset(t, "yyyy-MM-dd'T'HH:mm:ssX", 28800000),
+        '2025-11-01T20:26:40+08',
+      );
+      expect(
+        JavaDateFormat.formatWithOffset(t, "yyyy-MM-dd'T'HH:mm:ssXX", 28800000),
+        '2025-11-01T20:26:40+0800',
+      );
+      expect(
+        JavaDateFormat.formatWithOffset(t, 'yyyy-MM-dd HH:mm:ssXXX', 19800000),
+        '2025-11-01 17:56:40+05:30',
+      );
+      expect(
+        JavaDateFormat.formatWithOffset(t, 'yyyy-MM-dd HH:mm:ssXXX', 0),
+        '2025-11-01 12:26:40Z',
+      );
+    });
+
+    test('只有偏移恰好为 0 才是 Z（8 秒偏移 JDK 给 +00 不是 Z）', () {
+      expect(JavaDateFormat.formatWithOffset(t, 'X', 28800), '+00');
+      expect(JavaDateFormat.formatWithOffset(t, 'XXX', 28800), '+00:00');
+      expect(JavaDateFormat.formatWithOffset(t, 'Z', 28800), '+0000');
+    });
+
+    test('4 个及以上 X 抛异常（JDK 同样抛 IllegalArgumentException）', () {
+      expect(
+        () => JavaDateFormat.formatWithOffset(t, 'yyyy XXXX', 28800000),
+        throwsA(isA<FormatException>()),
+      );
+    });
+  });
+
+  group('单引号字面量不能被当成字段', () {
+    test("'Z' 是字母 Z", () {
+      expect(JavaDateFormat.formatWithOffset(t, "'Z'", 28800000), 'Z');
+      expect(
+        JavaDateFormat.formatWithOffset(t, "yyyy'Z'Z", 28800000),
+        '2025Z+0800',
+      );
+      expect(JavaDateFormat.formatWithOffset(t, "'Z'Z", 0), 'Z+0000');
+    });
+
+    test("官方默认书源 httpTTS.json 用的 'Z' 字面量", () {
+      expect(
+        JavaDateFormat.formatWithOffset(t, "yyyy-MM-dd'T'HH:mm:ss'Z'", 0),
+        '2025-11-01T12:26:40Z',
+      );
+      expect(
+        JavaDateFormat.formatWithOffset(
+          t,
+          "yyyy-MM-dd'T'HH:mm:ss'Z'",
+          28800000,
+        ),
+        '2025-11-01T20:26:40Z',
+      );
+    });
+
+    test('HH:mm 里的冒号不受影响', () {
+      expect(JavaDateFormat.formatWithOffset(t, "HH'Z'mm", 28800000), '20Z26');
+    });
+  });
+
+  group('常见 pattern 与 JDK 一致', () {
+    test('一批真实书源写法', () {
+      expect(
+        JavaDateFormat.formatWithOffset(t, 'yyyyMMddHHmmss', 0),
+        '20251101122640',
+      );
+      expect(
+        JavaDateFormat.formatWithOffset(t, 'yyyyMMddHHmmss', 28800000),
+        '20251101202640',
+      );
+      expect(
+        JavaDateFormat.formatWithOffset(t, 'yyyyMMddHHmmss', 19800000),
+        '20251101175640',
+      );
+      expect(
+        JavaDateFormat.formatWithOffset(t, 'yyyy年MM月dd日 HH:mm', 0),
+        '2025年11月01日 12:26',
+      );
+      expect(
+        JavaDateFormat.formatWithOffset(t, 'yyyy年MM月dd日 HH:mm', 28800000),
+        '2025年11月01日 20:26',
+      );
+      expect(
+        JavaDateFormat.formatWithOffset(t, 'yyyy年MM月dd日 HH:mm', 19800000),
+        '2025年11月01日 17:56',
+      );
+      expect(
+        JavaDateFormat.formatWithOffset(t, 'yyyy/MM/dd', 28800000),
+        '2025/11/01',
+      );
+      expect(
+        JavaDateFormat.formatWithOffset(
+          t,
+          'EEE, dd MMM yyyy HH:mm:ss Z',
+          28800000,
+        ),
+        'Sat, 01 Nov 2025 20:26:40 +0800',
+      );
+    });
+  });
+
+  group('时间戳边界', () {
+    test('0 与负数时间戳', () {
+      expect(
+        JavaDateFormat.formatWithOffset(0, 'yyyy-MM-dd HH:mm:ss', 0),
+        '1970-01-01 00:00:00',
+      );
+      expect(
+        JavaDateFormat.formatWithOffset(-1000, 'yyyy-MM-dd HH:mm:ss', 0),
+        '1969-12-31 23:59:59',
+      );
+      expect(
+        JavaDateFormat.formatWithOffset(-1000, 'yyyy-MM-dd HH:mm:ss', 28800000),
+        '1970-01-01 07:59:59',
+      );
+    });
+  });
+}
