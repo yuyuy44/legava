@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/models/analyze_rule/analyze_rule_tool.dart';
+import 'package:legava/models/analyze_rule/java_bindings.dart'; // kJavaObjectScript
 import 'package:legava/models/analyze_rule/source_rule.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/helpers/rule_big_data_help.dart';
@@ -203,6 +204,63 @@ void main() {
       final result = analyzer.getElements('@css:.not-exist');
       expect(result, isA<List>());
       expect(result.length, equals(0));
+    });
+
+    // ==================== getElement / getElements 的差异 ====================
+    //
+    // 原项目这两个方法刻意不同（AnalyzeRule.kt L332 / L367，
+    // LegadoTeam 版 L387 / L453），legava 早期被合并成同一个实现。
+    // 下面这组用例固定差异，防止再次抹平。
+
+    const jsonContent =
+        '{"data":{"book":{"name":"三体","author":"刘慈欣"},'
+        'books":[{"name":"a"},{"name":"b"}]},"key":"books"}';
+
+    test('getElement 在 JSON 模式返回单个对象（对齐原项目 getObject）', () {
+      analyzer.setContent(jsonContent);
+
+      final element = analyzer.getElement(r'$.data.book');
+      expect(element, isA<Map>());
+      expect((element as Map)['name'], equals('三体'));
+      expect(element['author'], equals('刘慈欣'));
+    });
+
+    test('getElements 在同一条规则返回列表（对齐原项目 getList）', () {
+      analyzer.setContent(jsonContent);
+
+      final elements = analyzer.getElements(r'$.data.book');
+      expect(elements, isA<List>());
+      expect(elements.length, equals(1));
+      expect(elements.first, isA<Map>());
+    });
+
+    test('getElementAsync 同样返回单个对象（详情页初始化规则走它）', () async {
+      analyzer.setContent(jsonContent);
+
+      final element = await analyzer.getElementAsync(r'$.data.book');
+      expect(element, isA<Map>());
+      expect((element as Map)['name'], equals('三体'));
+    });
+
+    test('getElements 不替换 {{}}（对齐原项目：不调 makeUpRule）', () {
+      analyzer.setContent(jsonContent);
+
+      // 若误加 makeUpRule，规则会变成 $.data.books 并返回 2 项；
+      // 原项目保留字面量，JSONPath 解析不到 -> 空列表。
+      final elements = analyzer.getElements(r'$.data.{{$.key}}');
+      expect(elements.length, equals(0));
+    });
+
+    test('getString 仍然替换 {{}}（与 getElements 的差异是刻意的）', () {
+      analyzer.setContent(jsonContent);
+
+      final value = analyzer.getString(r'$.data.{{$.key}}[0].name');
+      expect(value, equals('a'));
+    });
+
+    test('java 绑定脚本暴露 getElement', () {
+      expect(kJavaObjectScript, contains('getElement: function(rule)'));
+      expect(kJavaObjectScript, contains('getElements: function(rule)'));
     });
 
     // ==================== splitSourceRule 测试 ====================

@@ -190,15 +190,19 @@ class SourceRule {
 
       if (regType > _defaultRuleType) {
         // 正则分组引用 $1, $2...
+        //
+        // 对齐原项目 SourceRule.makeUpRule 的这一支（旧版 AnalyzeRule.kt:666-675、
+        // LegadoTeam 版 L783-792，两份完全一致）——原项目只认 List，
+        // 且四种边界行为各不相同，别再按「差不多」合并：
+        //   result 是 List 且下标有效且元素非 null -> 插入该元素
+        //   result 是 List 且下标有效但元素为 null -> 插回字面量 $N
+        //   result 是 List 但下标越界             -> 什么都不插
+        //   result 不是 List（含 String）          -> 插回字面量 $N
+        // 早期这里多写了一个 `result is String -> split('##')` 分支，
+        // 两份 legado 源码都没有，已删除。
         if (result is List) {
-          if (result.length > regType && result[regType] != null) {
-            infoVal.insert(0, result[regType]);
-          }
-        } else if (result is String) {
-          // 如果是字符串，尝试按 ## 分割
-          final parts = result.split('##');
-          if (parts.length > regType) {
-            infoVal.insert(0, parts[regType].trim());
+          if (result.length > regType) {
+            infoVal.insert(0, result[regType]?.toString() ?? _ruleParam[i]);
           }
         } else {
           infoVal.insert(0, _ruleParam[i]);
@@ -266,15 +270,19 @@ class SourceRule {
 
       if (regType > _defaultRuleType) {
         // 正则分组引用 $1, $2...
+        //
+        // 对齐原项目 SourceRule.makeUpRule 的这一支（旧版 AnalyzeRule.kt:666-675、
+        // LegadoTeam 版 L783-792，两份完全一致）——原项目只认 List，
+        // 且四种边界行为各不相同，别再按「差不多」合并：
+        //   result 是 List 且下标有效且元素非 null -> 插入该元素
+        //   result 是 List 且下标有效但元素为 null -> 插回字面量 $N
+        //   result 是 List 但下标越界             -> 什么都不插
+        //   result 不是 List（含 String）          -> 插回字面量 $N
+        // 早期这里多写了一个 `result is String -> split('##')` 分支，
+        // 两份 legado 源码都没有，已删除。
         if (result is List) {
-          if (result.length > regType && result[regType] != null) {
-            infoVal.insert(0, result[regType]);
-          }
-        } else if (result is String) {
-          // 如果是字符串，尝试按 ## 分割
-          final parts = result.split('##');
-          if (parts.length > regType) {
-            infoVal.insert(0, parts[regType].trim());
+          if (result.length > regType) {
+            infoVal.insert(0, result[regType]?.toString() ?? _ruleParam[i]);
           }
         } else {
           infoVal.insert(0, _ruleParam[i]);

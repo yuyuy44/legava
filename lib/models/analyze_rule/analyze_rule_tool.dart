@@ -437,6 +437,8 @@ class AnalyzeRule {
   }
 
   /// 获取元素列表（异步版本）
+  ///
+  /// 与原项目 getElements 的四点差异见 [getElements] 的注释。
   Future<List<dynamic>> getElementsAsync(String ruleStr) async {
     dynamic result;
     final content = _content;
@@ -447,7 +449,6 @@ class AnalyzeRule {
 
       for (final sourceRule in ruleList) {
         _putRule(sourceRule.putMap);
-        await sourceRule.makeUpRuleAsync(result);
 
         if (result == null) continue;
 
@@ -697,6 +698,11 @@ class AnalyzeRule {
   ///
   /// [ruleStr] 规则字符串
   /// 返回：解析后的元素，失败返回 null
+  ///
+  /// 对齐原项目 AnalyzeRule.getElement（L332 / LegadoTeam 版 L387）。
+  /// 与 [getElements] 的差异是原项目刻意的三处，见 [getElements] 的注释。
+  /// 唯一的调用点是「详情页初始化规则」：原项目 BookInfo.kt:62
+  /// `analyzeRule.setContent(analyzeRule.getElement(infoRule.init))`。
   dynamic getElement(String ruleStr) {
     if (ruleStr.isEmpty) return null;
 
@@ -729,6 +735,18 @@ class AnalyzeRule {
   /// 获取元素列表
   ///
   /// [ruleStr] 规则字符串
+  ///
+  /// 对齐原项目 AnalyzeRule.getElements（L367 / LegadoTeam 版 L453）。
+  /// 与 [getElement] 的差异是原项目**刻意**的，搬运时别再抹平：
+  /// 1. 不调 `sourceRule.makeUpRule(result)` —— 所以列表规则里的
+  ///    `{{...}}` / `@get:{...}` / `$N` **不会被替换**，保留字面量。
+  ///    两份独立 legado 源码（`legado/`、`LegadoTeam/legado`）都是这样，
+  ///    不是漏写。`@put:` 仍然生效（`_putRule` 照常调用）。
+  ///    若列表规则需要动态拼装，书源应该用 `<js>...</js>` / `@js:`
+  ///    ——那会被 [splitSourceRule] 切成独立的 Mode.Js 规则，与本方法无关。
+  /// 2. JSON 模式用 `getList`（取列表）而不是 `getObject`（取单个对象）。
+  /// 3. 不应用 `replaceRegex`。
+  /// 4. 结果强制归一化成 List（原项目 `result as? List<Any>`）。
   List<dynamic> getElements(String ruleStr) {
     dynamic result;
     final content = _content;
@@ -739,7 +757,6 @@ class AnalyzeRule {
 
       for (final sourceRule in ruleList) {
         _putRule(sourceRule.putMap);
-        sourceRule.makeUpRule(result);
 
         if (result == null) continue;
 

@@ -125,6 +125,49 @@ void main() {
       expect(rule.rule, equals('@css:.title'));
     });
 
+    // ==================== makeUpRule 的 $N 分支 ====================
+    //
+    // 对齐原项目 SourceRule.makeUpRule（旧版 AnalyzeRule.kt:666-675、
+    // LegadoTeam 版 L783-792，两份完全一致）。原项目只认 List，
+    // 四种边界行为各不相同，早期 legava 多了一个 String 的 split('##') 分支。
+
+    test(r'$N 命中 List 的有效下标 -> 插入该分组', () {
+      final mockAnalyzer = MockAnalyzeRule();
+      final rule = SourceRule(mockAnalyzer as dynamic, r'a$1b');
+
+      rule.makeUpRule(<String>['x', 'y', 'z']);
+
+      expect(rule.rule, equals('ayb'));
+    });
+
+    test(r'$N 遇到 String 结果 -> 插回字面量（原项目不按 ## 分割）', () {
+      final mockAnalyzer = MockAnalyzeRule();
+      final rule = SourceRule(mockAnalyzer as dynamic, r'a$1b');
+
+      // 若误保留 `result is String -> split('##')` 分支，会得到 'ayb'
+      rule.makeUpRule('x##y##z');
+
+      expect(rule.rule, equals(r'a$1b'));
+    });
+
+    test(r'$N 下标越界 -> 什么都不插', () {
+      final mockAnalyzer = MockAnalyzeRule();
+      final rule = SourceRule(mockAnalyzer as dynamic, r'a$1b');
+
+      rule.makeUpRule(<String>['x']);
+
+      expect(rule.rule, equals('ab'));
+    });
+
+    test(r'$N 下标有效但元素为 null -> 插回字面量', () {
+      final mockAnalyzer = MockAnalyzeRule();
+      final rule = SourceRule(mockAnalyzer as dynamic, r'a$1b');
+
+      rule.makeUpRule(<String?>['x', null]);
+
+      expect(rule.rule, equals(r'a$1b'));
+    });
+
     test('SourceRule toString returns formatted string', () {
       final mockAnalyzer = MockAnalyzeRule();
       final rule = SourceRule(mockAnalyzer as dynamic, '@css:.title');
