@@ -1294,8 +1294,13 @@ class _ReadViewState extends ConsumerState<ReadView>
                     },
                   );
 
-                  _pageDelegate?.onDown();
+                  // 顺序不能调换（对应原项目 ReadView.kt Line 338-339）：
+                  // 先 onTouch 触发 abortAnim，让它在状态被清空前用上一次的
+                  // mDirection 完成翻页；后 onDown 才重置 isCancel/mDirection。
+                  // 反过来的话 abortAnim 拿到 NONE，fillPage 空转 —— 表现为
+                  // 「动画中再次点击会取消翻页、停回原页」。
                   _pageDelegate?.onTouch({'action': 'down'});
+                  _pageDelegate?.onDown();
                 },
                 onPanUpdate: (details) {
                   if (_draggingStartHandle) {
