@@ -7,6 +7,7 @@ import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/view_models/rss.dart';
 import 'package:legava/models/debug.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'rss_pagination_state.dart'; // RssPaginationState
 part 'rss_articles_view_model.g.dart';
 
 /// 给一批文章分配排序值，返回推进后的下一个可用值
@@ -76,14 +77,18 @@ class RssArticlesViewModel extends _$RssArticlesViewModel {
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
 
+  /// 分页状态（页面号、下一页 URL、请求去重都在这里）
+  final _pagination = RssPaginationState();
+
   /// 分类名（每次进入分类页由 init 写入）
   ///
   /// 注意不要声明 `sortUrl` 字段：family 参数本身会由生成基类提供同名
   /// getter，再声明一个就是「覆盖继承成员」，且两者会各自独立变化。
   String sortName = '';
-  int page = 1;
   int order = DateTime.now().millisecondsSinceEpoch;
-  String? nextPageUrl;
+
+  bool get isLoading => _pagination.isLoading;
+  int get page => _pagination.page;
 
   @override
   RssArticlesState build(String sortUrl) => const RssArticlesState();
@@ -97,18 +102,27 @@ class RssArticlesViewModel extends _$RssArticlesViewModel {
   }
 
   /// 加载文章
-  Future<void> loadArticles(RssSource rssSource) async {
+  ///
+  /// 返回 false 表示已有请求在进行中、本次被忽略（对齐原项目返回 Boolean）。
+  /// 响应回来时先用 requestId 校验是否仍是最新的，不是则整体丢弃，
+  /// 避免慢响应覆盖新数据。
+  Future<bool> loadArticles(RssSource rssSource) async {
+    final action = _pagination.startRefresh();
+    if (action is RssRefreshInProgress) return false;
+    final request = action as RssRefreshRequest;
+
     try {
       state = state.copyWith(isLoading: true);
-      page = 1;
       order = DateTime.now().millisecondsSinceEpoch;
 
       final (articles, nextUrl) = await RssNotifier.getArticlesAwait(
         sortName,
         sortUrl,
         rssSource,
-        page,
+        request.page,
       );
+
+      if (!_pagination.isActive(request.requestId)) return false;
 
       // 设置排序顺序（后置自减，见 assignArticleOrder 注释）
       order = assignArticleOrder(articles, order);
@@ -126,14 +140,15 @@ class RssArticlesViewModel extends _$RssArticlesViewModel {
         );
       }
 
-      final hasMore =
-          articles.isNotEmpty &&
-          rssSource.ruleNextPage != null &&
-          rssSource.ruleNextPage!.isNotEmpty;
+      // 对齐原项目：hasMore 看**实际返回的下一页 URL**，
+      // 而不是「源里配没配下一页规则」。配了规则但本次没返回 URL，
+      // 就说明真的没有下一页了 —— 此前按规则判断会一直显示可加载。
+      final hasMore = articles.isNotEmpty && (nextUrl?.isNotEmpty ?? false);
 
-      nextPageUrl = nextUrl;
+      if (!_pagination.completeRefresh(request, nextUrl)) return false;
       state = state.copyWith(isLoading: false, hasMore: hasMore);
     } catch (e) {
+      if (!_pagination.failRefresh(request)) return false;
       Debug.log(msg: 'RSS获取内容失败: $e', print: false);
       state = state.copyWith(
         isLoading: false,
@@ -141,54 +156,40 @@ class RssArticlesViewModel extends _$RssArticlesViewModel {
         error: e.toString(),
       );
     }
+    return true;
   }
 
   /// 加载更多
-  Future<void> loadMore(RssSource rssSource) async {
-    try {
-      if (nextPageUrl == null || nextPageUrl!.isEmpty) {
-        state = state.copyWith(hasMore: false);
-        return;
-      }
+  ///
+  /// 同 [loadArticles]：返回 false 表示被忽略，响应需通过 requestId 校验。
+  Future<bool> loadMore(RssSource rssSource) async {
+    final action = _pagination.startNextPage();
+    if (action is RssNextPageInProgress) return false;
+    if (action is RssNextPageNoMore) {
+      state = state.copyWith(hasMore: false);
+      return true;
+    }
+    final request = action as RssNextPageRequest;
 
+    try {
       state = state.copyWith(isLoading: true);
-      page++;
 
       final (articles, nextUrl) = await RssNotifier.getArticlesAwait(
         sortName,
-        nextPageUrl!,
+        request.url,
         rssSource,
-        page,
+        request.page,
       );
 
-      if (articles.isEmpty) {
-        state = state.copyWith(isLoading: false, hasMore: false);
-        return;
-      }
+      if (!_pagination.isActive(request.requestId)) return false;
 
-      // 检查是否重复
-      final firstArticle = articles.first;
-      final dbFirstArticle = await _appDb.rssArticleDao.get(
-        firstArticle.origin,
-        firstArticle.link,
-      );
+      final added = await _appendIfNew(articles);
+      final hasMore = added && (nextUrl?.isNotEmpty ?? false);
 
-      final lastArticle = articles.last;
-      final dbLastArticle = await _appDb.rssArticleDao.get(
-        lastArticle.origin,
-        lastArticle.link,
-      );
-
-      if (dbFirstArticle != null && dbLastArticle != null) {
-        state = state.copyWith(isLoading: false, hasMore: false);
-      } else {
-        // 追加新文章（排序值接续当前 order 递减，保证跨页整体有序）
-        order = assignArticleOrder(articles, order);
-        await _appDb.rssArticleDao.appendRssArticle(articleList: articles);
-        nextPageUrl = nextUrl;
-        state = state.copyWith(isLoading: false);
-      }
+      if (!_pagination.completeNextPage(request, nextUrl)) return false;
+      state = state.copyWith(isLoading: false, hasMore: hasMore);
     } catch (e) {
+      if (!_pagination.failNextPage(request)) return false;
       Debug.log(msg: 'RSS加载更多失败: $e', print: false);
       state = state.copyWith(
         isLoading: false,
@@ -196,6 +197,32 @@ class RssArticlesViewModel extends _$RssArticlesViewModel {
         error: e.toString(),
       );
     }
+    return true;
+  }
+
+  /// 追加本页文章；返回 false 表示没有可追加的内容（空列表或整页重复）
+  Future<bool> _appendIfNew(List<RssArticle> articles) async {
+    if (articles.isEmpty) return false;
+
+    // 检查是否重复
+    final firstArticle = articles.first;
+    final dbFirstArticle = await _appDb.rssArticleDao.get(
+      firstArticle.origin,
+      firstArticle.link,
+    );
+
+    final lastArticle = articles.last;
+    final dbLastArticle = await _appDb.rssArticleDao.get(
+      lastArticle.origin,
+      lastArticle.link,
+    );
+
+    if (dbFirstArticle != null && dbLastArticle != null) return false;
+
+    // 排序值接续当前 order 递减，保证跨页整体有序
+    order = assignArticleOrder(articles, order);
+    await _appDb.rssArticleDao.appendRssArticle(articleList: articles);
+    return true;
   }
 }
 
