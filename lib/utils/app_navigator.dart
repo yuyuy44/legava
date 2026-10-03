@@ -26,6 +26,9 @@ abstract class AppNavigator {
     required int sourceType,
   });
 
+  /// 显示图片预览对话框（对应原项目 PhotoDialog）
+  Future<void> showPhoto(String src, String? sourceOrigin);
+
   /// 导航到 WebView 验证页面（对应原项目 WebViewActivity）
   Future<void> goToWebViewVerification({
     required BuildContext context,

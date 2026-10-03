@@ -214,7 +214,7 @@ void main() {
 
     const jsonContent =
         '{"data":{"book":{"name":"三体","author":"刘慈欣"},'
-        'books":[{"name":"a"},{"name":"b"}]},"key":"books"}';
+        '"books":[{"name":"a"},{"name":"b"}]},"key":"books"}';
 
     test('getElement 在 JSON 模式返回单个对象（对齐原项目 getObject）', () {
       analyzer.setContent(jsonContent);

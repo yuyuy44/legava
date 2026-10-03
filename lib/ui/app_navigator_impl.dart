@@ -5,6 +5,7 @@ import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
 import 'app_router.dart'; // appRouter
 import 'association/open_url_confirm_dialog.dart'; // OpenUrlConfirmDialog
 import 'association/verification_code_dialog.dart'; // VerificationCodeDialog
+import 'widget/dialog/photo_dialog.dart'; // PhotoDialog
 
 /// [AppNavigator] 的 UI 实现
 ///
@@ -56,6 +57,18 @@ class AppNavigatorImpl implements AppNavigator {
         sourceName: sourceName,
         sourceType: sourceType,
       ),
+    );
+  }
+
+  @override
+  Future<void> showPhoto(String src, String? sourceOrigin) async {
+    final context = appNavigatorKey.currentContext;
+    if (context == null) {
+      throw StateError('Navigator context not available');
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (_) => PhotoDialog(src: src, sourceOrigin: sourceOrigin),
     );
   }
 

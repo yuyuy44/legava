@@ -480,6 +480,10 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
       bindingsScript.writeln('''
       java.searchBook = function(key) { return javaSearchBook(key); };
       java.addBook = function(bookUrl) { return javaAddBook(bookUrl); };
+      java.getTag = function() { return javaGetTag(); };
+      java.showPhoto = function(src) { return javaShowPhoto(src); };
+      java.setBaseUrl = function(url) { return javaSetBaseUrl(url); };
+      java.setRedirectUrl = function(url) { return javaSetRedirectUrl(url); };
     ''');
     }
 
@@ -970,8 +974,8 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
       return true;
     });
 
-    // 对齐原项目 RssJsExtensions.searchBook / addBook
-    //（原项目 RssJsExtensions.kt L16-22）。仅 RSS 作用域会绑定这两个方法。
+    // 对齐原项目 RssJsExtensions（RssJsExtensions.kt）。
+    // 仅 RSS 作用域会绑定这些方法。
     _jsBridge!.register('javaSearchBook', (args) {
       final key = args is List && args.isNotEmpty
           ? args[0]?.toString() ?? ''
@@ -986,6 +990,29 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
       if (bookUrl.isEmpty) return null;
       RssJsActions.instance?.addBook(bookUrl);
       return null;
+    });
+    _jsBridge!.register('javaGetTag', (args) {
+      return _source?.getTag?.call() ?? '';
+    });
+    _jsBridge!.register('javaShowPhoto', (args) {
+      final src =
+          args is List && args.isNotEmpty ? args[0]?.toString() ?? '' : '';
+      if (src.isEmpty) return null;
+      unawaited(
+        AppNavigator.instance?.showPhoto(src, _source?.getKey?.call()) ??
+            Future<void>.value(),
+      );
+      return null;
+    });
+    _jsBridge!.register('javaSetBaseUrl', (args) {
+      setBaseUrl(args is List && args.isNotEmpty ? args[0]?.toString() : null);
+      return null;
+    });
+    _jsBridge!.register('javaSetRedirectUrl', (args) {
+      final url =
+          args is List && args.isNotEmpty ? args[0]?.toString() ?? '' : '';
+      if (url.isEmpty) return null;
+      return setRedirectUrl(url);
     });
 
     // 注册 Rhino `Packages.java.*` 兼容层。
