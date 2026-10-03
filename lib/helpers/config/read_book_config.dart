@@ -431,6 +431,14 @@ class ReadBookConfig {
     config.showFooterLine = value;
   }
 
+  /// 是否拆分章节标题（对应原项目 ReadBookConfig.splitChapterTitle Line 550-554）
+  ///
+  /// 开启后「第一章 标题名」分两行排版：第一行序号，第二行名称
+  bool get splitChapterTitle => config.splitChapterTitle;
+  set splitChapterTitle(bool value) {
+    config.splitChapterTitle = value;
+  }
+
   // ==================== 状态栏和导航栏 ====================
 
   /// 文本底部对齐（对应原项目 ReadBookConfig.textBottomJustify Line 238）
@@ -757,6 +765,7 @@ class ReadBookConfig {
       exportConfig.lineSpacingExtra = shareConfig!.lineSpacingExtra;
       exportConfig.paragraphSpacing = shareConfig!.paragraphSpacing;
       exportConfig.titleMode = shareConfig!.titleMode;
+      exportConfig.splitChapterTitle = shareConfig!.splitChapterTitle;
       exportConfig.titleSize = shareConfig!.titleSize;
       exportConfig.titleTopSpacing = shareConfig!.titleTopSpacing;
       exportConfig.titleBottomSpacing = shareConfig!.titleBottomSpacing;
@@ -1098,6 +1107,9 @@ class Config {
   /// 标题位置 (0:居左, 1:居中, 2:隐藏)
   int titleMode;
 
+  /// 是否拆分章节标题（序号与名称分两行显示）
+  bool splitChapterTitle;
+
   /// 标题大小
   int titleSize;
 
@@ -1210,6 +1222,7 @@ class Config {
     this.lineSpacingExtra = 12,
     this.paragraphSpacing = 2,
     this.titleMode = 0,
+    this.splitChapterTitle = false,
     this.titleSize = 0,
     this.titleTopSpacing = 0,
     this.titleBottomSpacing = 0,
@@ -1267,6 +1280,7 @@ class Config {
       lineSpacingExtra: json['lineSpacingExtra'] as int? ?? 12,
       paragraphSpacing: json['paragraphSpacing'] as int? ?? 2,
       titleMode: json['titleMode'] as int? ?? 0,
+      splitChapterTitle: json['splitChapterTitle'] as bool? ?? false,
       titleSize: json['titleSize'] as int? ?? 0,
       titleTopSpacing: json['titleTopSpacing'] as int? ?? 0,
       titleBottomSpacing: json['titleBottomSpacing'] as int? ?? 0,
@@ -1325,6 +1339,7 @@ class Config {
       'lineSpacingExtra': lineSpacingExtra,
       'paragraphSpacing': paragraphSpacing,
       'titleMode': titleMode,
+      'splitChapterTitle': splitChapterTitle,
       'titleSize': titleSize,
       'titleTopSpacing': titleTopSpacing,
       'titleBottomSpacing': titleBottomSpacing,
@@ -1382,6 +1397,7 @@ class Config {
     int? lineSpacingExtra,
     int? paragraphSpacing,
     int? titleMode,
+    bool? splitChapterTitle,
     int? titleSize,
     int? titleTopSpacing,
     int? titleBottomSpacing,
@@ -1436,6 +1452,7 @@ class Config {
       lineSpacingExtra: lineSpacingExtra ?? this.lineSpacingExtra,
       paragraphSpacing: paragraphSpacing ?? this.paragraphSpacing,
       titleMode: titleMode ?? this.titleMode,
+      splitChapterTitle: splitChapterTitle ?? this.splitChapterTitle,
       titleSize: titleSize ?? this.titleSize,
       titleTopSpacing: titleTopSpacing ?? this.titleTopSpacing,
       titleBottomSpacing: titleBottomSpacing ?? this.titleBottomSpacing,

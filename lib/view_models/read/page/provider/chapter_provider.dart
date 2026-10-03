@@ -18,6 +18,7 @@ import 'package:legava/utils/system_utils.dart'; // SystemUtils
 import 'package:legava/view_models/read/page/entities/column/base_column.dart'; // BaseColumn
 import 'package:legava/view_models/read/page/entities/column/image_column.dart'; // ImageColumn
 import 'package:legava/view_models/read/page/entities/column/review_column.dart'; // ReviewColumn
+import 'package:legava/view_models/read/page/provider/chapter_title_parser.dart'; // ChapterTitleParser
 import 'package:legava/view_models/read/page/entities/column/text_column.dart'; // TextColumn
 import 'package:legava/view_models/read/page/entities/text_chapter.dart';
 import 'package:legava/view_models/read/page/entities/text_line.dart';
@@ -500,11 +501,15 @@ class ChapterProvider {
     //（居中判定见 isMiddleTitle：titleMode == 1）
     // 因此「排版标题」的条件是「非隐藏」，卷标题即使隐藏模式也要排版。
     final titleMode = ReadBookConfig.shareConfig?.titleMode ?? 0;
+    final splitTitle = ChapterTitleParser.split(
+      displayTitle,
+      enabled: ReadBookConfig.shareConfig?.splitChapterTitle ?? false,
+      isVolume: bookChapter.isVolume,
+    );
     if (titleMode != 2 || bookChapter.isVolume) {
-      final titles = displayTitle
-          .split('\n')
-          .where((t) => t.trim().isNotEmpty)
-          .toList();
+      final titles = splitTitle == null
+          ? displayTitle.split('\n').where((t) => t.trim().isNotEmpty).toList()
+          : <String>[splitTitle.prefix, splitTitle.name];
 
       for (final title in titles) {
         final result = await _setTypeText(
