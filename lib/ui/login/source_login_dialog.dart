@@ -35,6 +35,12 @@ class SourceLoginDialog extends ConsumerStatefulWidget {
 class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
   final Map<String, TextEditingController> _controllers = {};
 
+  /// RowUiType.toggle 的当前值，键为 rowUi.name
+  final Map<String, bool> _toggleValues = {};
+
+  /// RowUiType.select 的当前选项，键为 rowUi.name
+  final Map<String, String> _selectValues = {};
+
   @override
   void initState() {
     super.initState();
@@ -147,9 +153,10 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
           case RowUiType.text:
             // 文本输入框（对应原项目 Line 62-71，ItemSourceEditBinding / TextInputLayout 下划线风格）
             // 复用已存在的控制器，避免 build() 重建时丢失用户输入与内存泄漏
+            // 初值优先级：loginInfo > value > default（对应原项目 Line 181）
             final controller = _controllers.putIfAbsent(
               rowUi.name,
-              () => TextEditingController(text: loginInfo?[rowUi.name] ?? ''),
+              () => TextEditingController(text: rowUi.resolveValue(loginInfo)),
             );
 
             widgets.add(
@@ -158,7 +165,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
                 child: TextField(
                   controller: controller,
                   decoration: InputDecoration(
-                    labelText: rowUi.name,
+                    labelText: rowUi.hint ?? rowUi.name,
                     border: const UnderlineInputBorder(),
                   ),
                 ),
@@ -171,7 +178,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
             // 复用已存在的控制器，避免 build() 重建时丢失用户输入与内存泄漏
             final controller = _controllers.putIfAbsent(
               rowUi.name,
-              () => TextEditingController(text: loginInfo?[rowUi.name] ?? ''),
+              () => TextEditingController(text: rowUi.resolveValue(loginInfo)),
             );
 
             widgets.add(
@@ -181,9 +188,70 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
                   controller: controller,
                   obscureText: true,
                   decoration: InputDecoration(
-                    labelText: rowUi.name,
+                    labelText: rowUi.hint ?? rowUi.name,
                     border: const UnderlineInputBorder(),
                   ),
+                ),
+              ),
+            );
+            break;
+
+          case RowUiType.label:
+            // 静态文本（对应原项目 Line 141-160）
+            widgets.add(
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8.0),
+                child: Text(rowUi.hint ?? rowUi.displayName),
+              ),
+            );
+            break;
+
+          case RowUiType.toggle:
+            // 开关（对应原项目 Line 162-190）
+            final selected = _toggleValues.putIfAbsent(
+              rowUi.name,
+              () => rowUi.defaultValue == 'true',
+            );
+            widgets.add(
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8.0),
+                child: SwitchListTile(
+                  title: Text(rowUi.hint ?? rowUi.displayName),
+                  value: selected,
+                  onChanged: (v) => setState(() => _toggleValues[rowUi.name] = v),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+            );
+            break;
+
+          case RowUiType.select:
+            // 下拉选择，候选来自 chars（其次 options），对应原项目 Line 192-215
+            final opts = rowUi.selectOptions;
+            if (opts.isEmpty) break;
+            final current = _selectValues.putIfAbsent(
+              rowUi.name,
+              () => rowUi.resolveValue(loginInfo),
+            );
+            final value = opts.contains(current) ? current : opts.first;
+            widgets.add(
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8.0),
+                child: DropdownButtonFormField<String>(
+                  initialValue: value,
+                  decoration: InputDecoration(
+                    labelText: rowUi.hint ?? rowUi.name,
+                    border: const UnderlineInputBorder(),
+                  ),
+                  items: opts
+                      .map((o) => DropdownMenuItem<String>(value: o, child: Text(o)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) {
+                      setState(() => _selectValues[rowUi.name] = v);
+                    }
+                  },
                 ),
               ),
             );
