@@ -4,7 +4,7 @@ import 'package:legava/view_models/read/page/entities/column/text_column.dart';
 import 'package:legava/view_models/read/page/entities/text_page.dart';
 import 'package:legava/utils/canvasrecorder/canvas_recorder.dart'; // CanvasRecorder
 import 'package:legava/view_models/read/page/provider/chapter_provider.dart'; // ChapterProvider
-import 'package:legava/view_models/read/page/provider/text_chapter_layout.dart'; // FontMetrics
+import 'package:legava/view_models/read/page/entities/font_metrics.dart'; // FontMetrics
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig
@@ -110,7 +110,7 @@ class TextLine {
     lineBottom = lineTop + textHeight;
 
     // 对应原项目 Line 96: lineBase = lineBottom - fontMetrics.descent
-    // fontMetrics 是 FontMetrics 对象（来自 text_chapter_layout.dart）
+    // fontMetrics 是 FontMetrics 对象
     if (fontMetrics is FontMetrics) {
       lineBase = lineBottom - fontMetrics.descent;
     } else {

@@ -23,7 +23,7 @@ import 'package:legava/view_models/read/page/entities/column/text_column.dart'; 
 import 'package:legava/view_models/read/page/entities/text_chapter.dart';
 import 'package:legava/view_models/read/page/entities/text_line.dart';
 import 'package:legava/view_models/read/page/entities/text_page.dart';
-import 'package:legava/view_models/read/page/provider/text_chapter_layout.dart'; // 导入 FontMetrics
+import 'package:legava/view_models/read/page/entities/font_metrics.dart'; // 导入 FontMetrics
 import 'package:legava/view_models/read/page/provider/text_measure.dart'; // TextMeasure
 import 'package:legava/view_models/read/page/provider/zh_layout.dart';
 
