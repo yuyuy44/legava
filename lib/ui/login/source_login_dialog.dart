@@ -2,6 +2,8 @@
 library;
 
 import 'dart:async';
+import 'dart:convert'; // jsonEncode
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,12 +11,12 @@ import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
+import 'package:legava/helpers/js_bridge.dart'; // JsBridge
 // AppStrings
 import 'package:legava/data/entities/rule/row_ui.dart';
 import 'package:legava/utils/string_extensions.dart'; // isAbsUrl
 import 'package:legava/data/entities/rule/flex_child_style.dart';
 import 'package:legava/ui/about/app_log_dialog.dart';
-import 'package:legava/utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 import 'source_login_view_model.dart';
 
 /// 书源登录对话框 - 对应原 Android 项目的 SourceLoginDialog.kt
@@ -40,6 +42,9 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
 
   /// RowUiType.select 的当前选项，键为 rowUi.name
   final Map<String, String> _selectValues = {};
+
+  /// rowUi.viewName 求值结果（可为一段 JS），键为 rowUi.name
+  final Map<String, String> _resolvedLabels = {};
 
   @override
   void initState() {
@@ -113,7 +118,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
           padding: const EdgeInsets.all(16.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: _buildLoginFormItems(loginUi, loginInfo),
+            children: _buildLoginFormItems(loginUi, loginInfo, source),
           ),
         ),
       ),
@@ -124,6 +129,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
   List<Widget> _buildLoginFormItems(
     List<RowUi>? loginUi,
     Map<String, String>? loginInfo,
+    dynamic source,
   ) {
     if (loginUi == null || loginUi.isEmpty) {
       return [Text('no_login_config'.getString(context))];
@@ -165,7 +171,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
                 child: TextField(
                   controller: controller,
                   decoration: InputDecoration(
-                    labelText: rowUi.hint ?? rowUi.name,
+                    labelText: _labelFor(rowUi, loginUi, source),
                     border: const UnderlineInputBorder(),
                   ),
                 ),
@@ -188,7 +194,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
                   controller: controller,
                   obscureText: true,
                   decoration: InputDecoration(
-                    labelText: rowUi.hint ?? rowUi.name,
+                    labelText: _labelFor(rowUi, loginUi, source),
                     border: const UnderlineInputBorder(),
                   ),
                 ),
@@ -201,7 +207,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
             widgets.add(
               Padding(
                 padding: const EdgeInsets.only(bottom: 8.0),
-                child: Text(rowUi.hint ?? rowUi.displayName),
+                child: Text(_labelFor(rowUi, loginUi, source)),
               ),
             );
             break;
@@ -216,7 +222,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 8.0),
                 child: SwitchListTile(
-                  title: Text(rowUi.hint ?? rowUi.displayName),
+                  title: Text(_labelFor(rowUi, loginUi, source)),
                   value: selected,
                   onChanged: (v) => setState(() => _toggleValues[rowUi.name] = v),
                   dense: true,
@@ -241,7 +247,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
                 child: DropdownButtonFormField<String>(
                   initialValue: value,
                   decoration: InputDecoration(
-                    labelText: rowUi.hint ?? rowUi.name,
+                    labelText: _labelFor(rowUi, loginUi, source),
                     border: const UnderlineInputBorder(),
                   ),
                   items: opts
@@ -425,18 +431,18 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       // 获取登录数据（对应原项目 Line 142）
       final loginData = _getLoginData(loginUi);
 
-      // 创建 JS 引擎（对应原项目 Line 140）
-      final manager = JsEngineManager.createSync();
-      final engine = manager.createEngine('SourceLogin', source: source);
-
-      // 注入登录数据到 JS 上下文
-      // 对应原项目: put("result", getLoginData(loginUi))
+      // 注入登录数据到 JS 上下文（对应原项目 put("result", getLoginData(loginUi))）
+      // 走 source.evalJS：其内部用 JsEngineManager.withEngine，执行完自动释放
+      // QuickJS 运行时。此前这里手动 createEngine 却从不释放，每次点击都会
+      // 泄漏一个运行时（base_source.dart Line 403-409 明确警告过该模式）。
       final jsonData = _mapToJsonString(loginData);
-      engine.evaluate('var result = $jsonData;');
-
-      // 执行 JS 代码（对应原项目 Line 141）
-      final jsCode = '$loginJS\n$buttonFunctionJS';
-      engine.evaluate(jsCode);
+      await source.evalJS(
+        '$loginJS\n$buttonFunctionJS',
+        bindingsConfig: (engine) {
+          engine.evaluate('var result = $jsonData;');
+          _registerLoginUiBridge(engine);
+        },
+      );
 
       if (mounted) {
         ScaffoldMessenger.of(
@@ -456,11 +462,122 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     }
   }
 
-  /// 将 Map 转换为 JSON 字符串
-  String _mapToJsonString(Map<String, String> map) {
-    final entries = map.entries.map((e) => '"${e.key}":"${e.value}"').join(',');
-    return '{$entries}';
+  /// 把 java.upLoginData / java.reLoginView 暴露给登录 UI 的 JS
+  /// （对应原项目 SourceLoginJsExtensions Line 34-45）
+  ///
+  /// JsBridge.register 只注册 Dart 侧的 onMessage 通道，JS 侧仍要显式挂到
+  /// java 对象上——与 analyze_rule_tool_parts 里挂 java.searchBook 同一套路。
+  void _registerLoginUiBridge(dynamic engine) {
+    final bridge = JsBridge(engine);
+    bridge.register('javaUpLoginData', (args) {
+      _applyUpUiData(_toStringMap(args));
+      return null;
+    });
+    bridge.register('javaReLoginView', (args) {
+      // deltaUp：上游用它做增量重排（只动变化的行）；本端直接整表重建，
+      // 行为一致但省掉按 name 的差分逻辑。
+      if (mounted) setState(() {});
+      return null;
+    });
+    engine.evaluate('''
+      var java = java || {};
+      java.upLoginData = function(d) { return javaUpLoginData(d); };
+      java.reLoginView = function(d) { return javaReLoginView(d); };
+    ''');
   }
+
+  /// JS 回传的对象转成 `Map<String, String>`
+  Map<String, String> _toStringMap(dynamic args) {
+    final map = <String, String>{};
+    dynamic raw = args;
+    if (raw is List && raw.isNotEmpty) raw = raw[0];
+    if (raw is Map) {
+      raw.forEach((k, v) => map[k.toString()] = v?.toString() ?? '');
+    }
+    return map;
+  }
+
+  /// 应用 java.upLoginData 回传的字段值（对应原项目 handleUpUiData）
+  void _applyUpUiData(Map<String, String> data) {
+    if (data.isEmpty || !mounted) return;
+    setState(() {
+      for (final e in data.entries) {
+        final controller = _controllers[e.key];
+        if (controller != null && controller.text != e.value) {
+          controller.text = e.value;
+        }
+        _selectValues[e.key] = e.value;
+      }
+    });
+  }
+
+  /// 执行 loginUi 相关 JS 并取字符串结果（对应原项目 evalUiJs Line 225-256）
+  ///
+  /// 原项目注入 result/book/chapter 三个绑定；book/chapter 在本端 ViewModel
+  /// 里不存在，故只注入 result（登录表单当前值）。
+  /// 失败返回 null，由调用方决定兜底文案。
+  Future<String?> _evalUiJs(
+    dynamic source,
+    List<RowUi>? loginUi,
+    String jsStr,
+  ) async {
+    final loginJs = source.getLoginJs() as String?;
+    final jsonData = _mapToJsonString(_getLoginData(loginUi));
+    try {
+      final res = await source.evalJS(
+        '${loginJs ?? ''}\n$jsStr',
+        bindingsConfig: (engine) {
+          engine.evaluate('var result = $jsonData;');
+          _registerLoginUiBridge(engine);
+        },
+      );
+      if (res == null) return null;
+      final str = res.toString();
+      return str.isEmpty ? null : str;
+    } catch (e) {
+      AppLog().put('loginUi JS 执行失败\n$e', error: e);
+      return null;
+    }
+  }
+
+  /// 计算一行的标题（对应原项目 Line 324-341）
+  ///
+  /// viewName 若在 3-19 字符且首尾为单引号，视为字面量；否则当作 JS 求值，
+  /// 求值失败分别兜底为 'null' / 'err'，与原项目一致。
+  String _labelFor(RowUi rowUi, List<RowUi>? loginUi, dynamic source) {
+    final viewName = rowUi.viewName;
+    if (viewName == null || viewName.isEmpty) return rowUi.hint ?? rowUi.name;
+
+    if (viewName.length >= 3 &&
+        viewName.length <= 19 &&
+        viewName.startsWith("'") &&
+        viewName.endsWith("'")) {
+      return viewName.substring(1, viewName.length - 1);
+    }
+
+    final cached = _resolvedLabels[rowUi.name];
+    if (cached != null) return cached;
+    unawaited(_resolveViewName(rowUi, loginUi, source));
+    return rowUi.name;
+  }
+
+  /// 异步求值 viewName 并刷新该行标题
+  Future<void> _resolveViewName(
+    RowUi rowUi,
+    List<RowUi>? loginUi,
+    dynamic source,
+  ) async {
+    final res = await _evalUiJs(source, loginUi, rowUi.viewName!);
+    if (!mounted) return;
+    setState(() => _resolvedLabels[rowUi.name] = res ?? 'null');
+  }
+
+  /// 将 Map 转换为 JSON 字符串
+  ///
+  /// 必须走 jsonEncode：此前手工拼 `"k":"v"`，值里含 `"`、`\` 或换行时，
+  /// 注入到 JS 的 `var result = {...}` 会成为非法字面量，表现为登录直接报错。
+  /// 密码里带引号就会触发。
+  String _mapToJsonString(Map<String, String> map) => jsonEncode(map);
 
   /// 收集登录数据（对应原项目 Line 153-166）
   Map<String, String> _getLoginData(List<RowUi>? loginUi) {
@@ -517,13 +634,9 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       final loginJS = source.getLoginJs();
 
       if (loginJS != null && loginJS.isNotEmpty) {
-        // 创建 JS 引擎
-        final manager = JsEngineManager.createSync();
-        final engine = manager.createEngine('SourceLogin', source: source);
-
         // 执行 login() 函数（对应原项目 BaseSource.login()）
-        engine.evaluate(loginJS);
-        engine.evaluate('''
+        // 同上：走 source.evalJS 以便执行完释放 QuickJS 运行时
+        await source.evalJS('''$loginJS
 if(typeof login=='function'){
     login.apply(this);
 } else {
