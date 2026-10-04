@@ -10,7 +10,9 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/constants/prefer_key.dart';
+import 'package:legava/helpers/app_freeze_monitor.dart'; // AppFreezeMonitor
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/event_loop_monitor.dart'; // EventLoopMonitor
 import 'package:legava/helpers/direct_link_upload.dart';
 import 'package:legava/helpers/download_path_helper.dart';
 import 'package:file_selector/file_selector.dart';
@@ -510,6 +512,13 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
             // 控制台日志由 BuildConfig.DEBUG 决定（Flutter 对应 kDebugMode）
             // 不能调用 LogUtils.setEnabled(value)，否则会错误地禁用/启用所有控制台日志
             unawaited(LogUtils.upLevel());
+            // 对应原项目 OtherConfigFragment L266-270：开启 recordLog 时
+            // 一并初始化 AppFreezeMonitor 与 DispatchersMonitor（本端为
+            // EventLoopMonitor）。两者内部都受 recordLog 守卫，重复调用安全。
+            if (value) {
+              AppFreezeMonitor().init();
+              EventLoopMonitor().init();
+            }
           },
         ),
 

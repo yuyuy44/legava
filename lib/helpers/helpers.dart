@@ -50,7 +50,6 @@ export 'event_loop_monitor.dart'; // 事件循环监控器（对齐原项目 Dis
 export 'executor_service.dart'; // 执行器服务（对齐原项目 ExecutorService.kt）
 export 'intent_data.dart'; // Intent 数据管理器（对齐原项目 IntentData.kt）
 export 'launcher_icon_help.dart'; // 启动器图标帮助（对齐原项目 LauncherIconHelp.kt，Android 特定）
-export 'layout_manager_help.dart'; // 布局管理器帮助（对齐原项目 LayoutManager.kt）
 export 'lifecycle_help.dart'; // 生命周期帮助（对齐原项目 LifecycleHelp.kt）
 export 'crash_handler.dart'; // 崩溃处理器（对齐原项目 CrashHandler.kt）
 

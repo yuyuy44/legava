@@ -37,7 +37,7 @@ void main() {
     });
 
     test('toJson 输出 default 键名而非 defaultValue', () {
-      final json = RowUi(name: 'u', defaultValue: 'abc').toJson();
+      final json = const RowUi(name: 'u', defaultValue: 'abc').toJson();
       expect(json['default'], 'abc');
       expect(json.containsKey('defaultValue'), isFalse);
     });
@@ -45,17 +45,17 @@ void main() {
 
   group('RowUi.selectOptions', () {
     test('chars 优先且过滤 null', () {
-      final r = RowUi(chars: ['A', null, 'B'], options: ['X']);
+      const r = RowUi(chars: ['A', null, 'B'], options: ['X']);
       expect(r.selectOptions, ['A', 'B']);
     });
 
     test('chars 全为 null 时视为无效，回退到 options', () {
-      expect(RowUi(chars: [null], options: ['X']).selectOptions, ['X']);
-      expect(RowUi(chars: [null]).selectOptions, isEmpty);
+      expect(const RowUi(chars: [null], options: ['X']).selectOptions, ['X']);
+      expect(const RowUi(chars: [null]).selectOptions, isEmpty);
     });
 
     test('两者都无则为空', () {
-      expect(RowUi().selectOptions, isEmpty);
+      expect(const RowUi().selectOptions, isEmpty);
     });
   });
 

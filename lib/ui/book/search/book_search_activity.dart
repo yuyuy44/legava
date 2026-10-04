@@ -15,6 +15,7 @@ import 'package:legava/view_models/search_model.dart'; // SearchModelNotifier, s
 import 'package:legava/ui/about/app_log_dialog.dart'; // AppLogDialog
 import 'package:legava/ui/book/info/book_info_activity.dart'; // BookInfoActivity
 import 'package:legava/ui/book/source/manage/book_source_activity.dart'; // BookSourceManageScreen
+import 'package:legava/ui/widget/anima/explosion_field/explosion_field.dart'; // ExplosionField
 import 'package:legava/ui/widget/popup_action.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
@@ -804,9 +805,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
           spacing: 8,
           runSpacing: 8,
           children: _searchHistory.map((keyword) {
-            return InkWell(
-              onLongPress: () {
-                // 长按删除单条历史（对应原项目 HistoryKeyAdapter.onLongClick -> deleteHistory）
+            // 用 GestureDetector 而非 InkWell：只有它提供 onLongPressStart，
+            // 能拿到长按位置用于播放动画；点击反馈由 ActionChip 自身提供。
+            return GestureDetector(
+              onLongPressStart: (details) {
+                // 长按先播放爆炸动画，再删除该条
+                //（对应原项目 HistoryKeyAdapter L42-47：
+                //  explosionField.explode(this, true) -> callBack.deleteHistory(it)）
+                ExplosionField().explode(context, details.globalPosition);
                 unawaited(_deleteHistory(keyword));
               },
               child: ActionChip(

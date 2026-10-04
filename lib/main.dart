@@ -24,6 +24,8 @@ import 'package:flutter_localization/flutter_localization.dart'; // flutter_loca
 import 'helpers/app_webdav.dart'; // AppWebDav
 import 'helpers/webview_env.dart'; // WebViewEnv
 import 'view_models/local_book.dart'; // 本地书籍服务
+import 'helpers/app_freeze_monitor.dart'; // AppFreezeMonitor
+import 'helpers/event_loop_monitor.dart'; // EventLoopMonitor
 import 'models/check_source.dart'; // 书源校验配置
 import 'models/book_cover.dart'; // 书籍封面管理
 import 'models/image_provider.dart'; // 图片提供者
@@ -187,6 +189,12 @@ void main() async {
   // 注入表现层实现（导航/弹窗属 UI，由 UI 提供，下层只面向接口）
   RssJsActions.instance = RssJsActionsImpl();
   AppNavigator.instance = AppNavigatorImpl();
+
+  // 对应原项目 App.kt L107-108：启动时初始化冻结监控与事件循环监控。
+  // 两者内部受 AppConfig.recordLog 守卫，未开启记录日志时不启动定时器；
+  // 开启记录日志的开关里也会再调一次（见 OtherConfigFragment）。
+  AppFreezeMonitor().init();
+  EventLoopMonitor().init();
 
   runApp(
     // 将外部创建的容器注入 widget 树；该容器不会被自动 dispose，
