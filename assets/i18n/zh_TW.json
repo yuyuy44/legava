@@ -2401,6 +2401,7 @@
   "text_too_long_qr_error": "文字太多，生成二維碼失敗",
   "text_type": "文本",
   "text_underline": "文字下划线",
+  "split_chapter_title": "章節序號與標題分行顯示",
   "text_underline_summary": "為文字新增底線",
   "text_wrap": "文字环绕",
   "thanks": "您的支援是我更新的動力",

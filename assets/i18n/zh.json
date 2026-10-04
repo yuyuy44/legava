@@ -2406,6 +2406,7 @@
   "text_too_long_qr_error": "文字太多，生成二维码失败",
   "text_type": "文本",
   "text_underline": "文字下划线",
+  "split_chapter_title": "章节序号与标题分行显示",
   "text_underline_summary": "为文字添加下划线",
   "text_wrap": "文字环绕",
   "thanks": "您的支持是我更新的动力",

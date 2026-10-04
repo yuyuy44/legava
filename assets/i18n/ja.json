@@ -2401,6 +2401,7 @@
   "text_too_long_qr_error": "There are too many words to create a QR code",
   "text_type": "Text",
   "text_underline": "文字下划线",
+  "split_chapter_title": "Separate chapter number and title",
   "text_underline_summary": "テキストに下線を追加",
   "text_wrap": "文字环绕",
   "thanks": "Supporting me will be appreciated",

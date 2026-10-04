@@ -280,6 +280,10 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
                                 if (!ReadBookConfig.isComic)
                                   _buildUnderlineSwitch(dialogTextColor),
 
+                                // 章节序号与标题分行开关（对应原项目 swSplitChapterTitle）
+                                if (!ReadBookConfig.isComic)
+                                  _buildSplitChapterTitleSwitch(dialogTextColor),
+
                                 const SizedBox(height: 8),
 
                                 // 文字颜色选择（对应原项目 tvTextColor）
@@ -473,6 +477,26 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       onChanged: (value) {
         _config.underline = value;
         _notifyConfigChanged([6, 9, 11]);
+      },
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+    );
+  }
+
+  /// 构建章节序号与标题分行开关（对应原项目 swSplitChapterTitle）
+  ///
+  /// 开启后「第一章 标题名」分两行排版：第一行序号，第二行名称
+  Widget _buildSplitChapterTitleSwitch(Color textColor) {
+    return SwitchListTile(
+      title: Text(
+        'split_chapter_title'.getString(context),
+        style: TextStyle(color: textColor, fontSize: 14),
+      ),
+      value: _config.splitChapterTitle,
+      onChanged: (value) {
+        _config.splitChapterTitle = value;
+        // 标题行数变化会改变分页结果，需重排样式并重载内容
+        _notifyConfigChanged([2, 5]);
       },
       dense: true,
       contentPadding: EdgeInsets.zero,
