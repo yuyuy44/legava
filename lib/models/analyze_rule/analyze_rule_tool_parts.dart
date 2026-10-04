@@ -1221,6 +1221,43 @@ final RegExp _standaloneWebViewAsyncRegex = RegExp(
   r'(?<!\.)(?<!\w)webViewAsync\s*\(',
 );
 
+/// 除 ajax / webView 系列外，还有一批 `java.xxx` 在原项目是**同步**返回的，
+/// 但本端只能注册成返回 Promise 的异步函数，同样需要自动补 `await`。
+///
+/// 依据：原项目 `JsExtensions.kt` 里 `suspend fun` 数量为 0，所有 java.* 在
+/// Rhino 里同步返回（网络走 `rateLimiter.withLimitBlocking { }` 或
+/// `runBlocking`），书源写 `var r = java.post(u, b, h);` 拿到的是 Response。
+///
+/// **刻意不含 `get`**：`java.get` 在原项目按元数重载——1 个参数是变量读取
+///（`jsHelp.md:100`），2 个参数才是 HTTP GET（`jsHelp.md:124`）。
+/// 变量读取在本端是同步注册的（对应 `javaGet`），给它补 await 会把大量
+/// 本来同步的脚本强行拖进 async 模式。
+const List<String> _awaitExtraJavaMethodNames = <String>[
+  'ajaxAll',
+  'ajaxAllAsync',
+  'cacheFile',
+  'connect',
+  'connectAsync',
+  'downloadFile',
+  'head',
+  'importScript',
+  'post',
+  'androidId',
+  'startBrowserAwait',
+  'getVerificationCode',
+  'queryTTFAsync',
+];
+
+/// 在 `java.xxx(` 前添加 await（避免重复添加）
+final List<RegExp> _awaitExtraJavaRegexes = _awaitExtraJavaMethodNames
+    .map((n) => RegExp('(?<!await\\s)java\\.$n\\('))
+    .toList(growable: false);
+
+/// 独立 `xxx(`（不在 java. 后面、不是别的标识符的一部分）
+final List<RegExp> _standaloneExtraRegexes = _awaitExtraJavaMethodNames
+    .map((n) => RegExp('(?<![.\\w])$n\\s*\\('))
+    .toList(growable: false);
+
 extension _AnalyzeRuleAsyncPreprocessX on AnalyzeRule {
   /// 检测JS脚本是否包含异步调用（ajax/webView等）
   bool _containsAsyncCall(String script) {
@@ -1238,6 +1275,14 @@ extension _AnalyzeRuleAsyncPreprocessX on AnalyzeRule {
     final webViewMatches = _webViewRegex.allMatches(script);
     final javaWebViewMatches = _javaWebViewRegex.allMatches(script);
     if (webViewMatches.length > javaWebViewMatches.length) return true;
+
+    // 其余异步注册的 java 方法（见 [_awaitExtraJavaMethodNames]）
+    for (final reg in _awaitExtraJavaRegexes) {
+      if (script.contains(reg)) return true;
+    }
+    for (final reg in _standaloneExtraRegexes) {
+      if (reg.hasMatch(script)) return true;
+    }
     return false;
   }
 
@@ -1300,6 +1345,19 @@ extension _AnalyzeRuleAsyncPreprocessX on AnalyzeRule {
       _standaloneWebViewAsyncRegex,
       (match) => 'await webViewAsync(',
     );
+
+    // 其余异步注册的 java 方法：java.xxx(...) -> await java.xxx(...)
+    for (var i = 0; i < _awaitExtraJavaMethodNames.length; i++) {
+      final name = _awaitExtraJavaMethodNames[i];
+      processed = processed.replaceAllMapped(
+        _awaitExtraJavaRegexes[i],
+        (match) => 'await java.$name(',
+      );
+      processed = processed.replaceAllMapped(
+        _standaloneExtraRegexes[i],
+        (match) => 'await $name(',
+      );
+    }
 
     return processed;
   }
