@@ -891,6 +891,16 @@ class AnalyzeRule {
       case AnalyzeMode.xpath:
         return _getAnalyzeByXPath(content).getString(rule);
       case AnalyzeMode.regex:
+        // 对齐原项目：getString / getStringList 的 `when (sourceRule.mode)`
+        // **没有** Mode.Regex 分支，会落到 `else -> rule`——返回规则本身
+        //（`$1`/`$2` 已由 makeUpRule 用上一次的分组替换过），
+        // 即「把分组拼成一个字符串」而不是拿它再去匹配内容。
+        //
+        // 早期这里无条件跑正则：像 `第$1章` 拼成 `第$1章` 后，`$` 是行尾锚点，
+        // 必然匹配不到，字段就空了；而原项目直接返回 `第$1章`。
+        //
+        // 只有显式 `@regex:` 前缀（legava 扩展，原项目没有）才真的跑正则。
+        if (!sourceRule.isExplicitRegex) return rule;
         return _getAnalyzeByRegex(content.toString(), rule);
       default: // AnalyzeMode.defaultMode
         // 对齐原项目：isUrl 时使用 getString0 只取第一个结果
@@ -963,6 +973,8 @@ class AnalyzeRule {
       case AnalyzeMode.xpath:
         return _getAnalyzeByXPath(content).getString(rule);
       case AnalyzeMode.regex:
+        // 与同步版本同因，见 _executeRule 里的说明
+        if (!sourceRule.isExplicitRegex) return rule;
         return _getAnalyzeByRegex(content.toString(), rule);
       default: // AnalyzeMode.defaultMode
         // 对齐原项目：isUrl 时使用 getString0 只取第一个结果

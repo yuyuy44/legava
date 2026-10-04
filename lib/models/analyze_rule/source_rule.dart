@@ -40,6 +40,19 @@ class SourceRule {
   /// 是否只替换第一个匹配
   bool replaceFirst;
 
+  /// 是否由**显式** `@regex:` 前缀进入正则模式
+  ///
+  /// 原项目没有 `@regex:` 前缀（两份 legado 源码都搜不到，`jsHelp.md` 也没记载），
+  /// 它是 legava 自己的扩展。区别在于：
+  /// - 显式 `@regex:...` -> 真的对内容跑正则（本端扩展行为，保留）
+  /// - 隐式（规则里出现 `$1` 这类分组引用，`splitRegex` 会把 mode 改成 Regex）
+  ///   -> 原项目 `getString` / `getStringList` 的 `when` **没有** `Mode.Regex`
+  ///      分支，落到 `else -> rule`，即**返回规则本身**（`$1` 已由
+  ///      `makeUpRule` 替换成上一次的分组）。
+  ///
+  /// 详见 `analyze_rule_tool.dart` 的 `_executeRule`。
+  bool isExplicitRegex = false;
+
   /// 变量映射表（put操作）
   final Map<String, String> putMap;
 
@@ -148,6 +161,7 @@ class SourceRule {
         mode = AnalyzeMode.defaultMode;
       } else if (lowerRule.startsWith('@regex:')) {
         mode = AnalyzeMode.regex;
+        isExplicitRegex = true; // 见 [isExplicitRegex] 的说明
         processedRule = processedRule.substring(7);
       } else if (lowerRule.startsWith('@@')) {
         // 对齐原项目: ruleStr.startsWith("@@") -> Default, substring(2)

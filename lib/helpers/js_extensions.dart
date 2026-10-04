@@ -33,6 +33,7 @@ import '../utils/encoder_utils.dart';
 import '../utils/file_utils.dart';
 import '../utils/string_extensions.dart';
 import '../utils/string_utils.dart'; // StringUtils.stringToInt（中文数字 -> int）
+import '../exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
 import '../utils/java_url.dart'; // JsURL 走 java.net.URL 语义
 import '../utils/url_encoder.dart';
 import '../utils/hutool_digest.dart'; // 摘要/HMAC 按 JCA 算法名解析
@@ -1465,6 +1466,10 @@ mixin JsExtensions {
   /// 返回: 下载后的文件相对路径
   ///
   /// 对应原项目: JsExtensions.downloadFile() L322-344
+  ///
+  /// 文件名是 `${MD5Utils.md5Encode16(url)}.${type}`——**16 位**摘要。
+  /// 早期写成 32 位的 `md5(url)`，写和读都用的是同一个名字所以功能不受影响，
+  /// 但与原项目的缓存文件名不一致（原项目 `cacheFile` 也用 md5Encode16）。
   Future<String?> downloadFile(String url) async {
     try {
       final analyzeUrl = AnalyzeUrl(mUrl: url);
@@ -1472,7 +1477,7 @@ mixin JsExtensions {
       if (bytes.isEmpty) return null;
 
       final type = analyzeUrl.type ?? FileUtils.getSuffix(url);
-      final fileName = '${md5(url)}.$type';
+      final fileName = '${md5Encode16(url)}.$type';
       final relativePath = await FileUtils.saveCacheFile(
         fileName,
         Uint8List.fromList(bytes),
@@ -1547,13 +1552,24 @@ mixin JsExtensions {
   /// 返回: 脚本内容
   ///
   /// 对应原项目: JsExtensions.importScript() L264-271
+  /// 对应原项目 JsExtensions.importScript L264-271：
+  /// ```kotlin
+  /// val result = when {
+  ///     path.startsWith("http") -> cacheFile(path)
+  ///     else -> readTxtFile(path)
+  /// }
+  /// if (result.isBlank()) throw NoStackTraceException("$path 内容获取失败或者为空")
+  /// return result
+  /// ```
+  /// 两处细节对齐：判空是 `isBlank()`（**纯空白也算空**，不只是 isEmpty），
+  /// 抛的是 `NoStackTraceException`（原项目用它来避免在调试面板刷无用堆栈）。
   Future<String> importScript(String scriptPath) async {
     final result = scriptPath.startsWith('http')
         ? await cacheFile(scriptPath)
         : readTxtFile(scriptPath);
 
-    if (result.isEmpty) {
-      throw Exception('$scriptPath 内容获取失败或者为空');
+    if (result.trim().isEmpty) {
+      throw NoStackTraceException('$scriptPath 内容获取失败或者为空');
     }
     return result;
   }

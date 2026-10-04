@@ -103,6 +103,27 @@ void main() {
       expect(result, contains('123'));
     });
 
+    // 原项目 getString / getStringList 的 `when (sourceRule.mode)` 没有
+    // Mode.Regex 分支，会落到 `else -> rule`——返回规则本身。
+    // Mode.Regex 只可能来自两种情形，行为必须分开：
+    test('显式 @regex: —— 真的对内容跑正则', () {
+      analyzer.setContent('第123章 标题');
+
+      expect(analyzer.getString(r'@regex:第(\d+)章'), contains('123'));
+    });
+
+    test(r'隐式 $N —— 返回拼好的规则文本，不再拿它去匹配内容', () {
+      analyzer.setContent('这里根本没有章节号');
+
+      // $1 由上一次的分组（这里是 mContent 列表的第 1 项）替换成 '12'，
+      // 规则变成 `第12章`；原项目直接返回它。
+      // 改前会拿 `第12章`（$1 未替换时是 `第$1章`，`$` 是行尾锚点）去匹配内容，
+      // 必然匹配不到 -> 空串。
+      final result = analyzer.getString('第\$1章', mContent: <String>['x', '12']);
+
+      expect(result, equals('第12章'));
+    });
+
     test('getString returns empty string for null rule', () {
       analyzer.setContent('<div>内容</div>');
 

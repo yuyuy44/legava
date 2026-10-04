@@ -1089,22 +1089,42 @@ class ElementsSingle {
   /// 根据选择器获取元素
   /// 对齐原项目 ElementsSingle.getElementsSingle 中的 when(rules[0]) 分支
   List<html.Element> _selectElements(html.Element temp, String selector) {
-    if (selector.startsWith('children.')) {
+    // 对齐原项目：`val rules = beforeRule.split(".")`，取的是 **rules[1]**
+    // ——即前缀后的**第一个点分段**。所以 `class.a.b` 在原项目里是 `a`
+    //（不是 `a.b`）。本端早期用 `substring(prefix)` 取了剩下的整串。
+    String seg(int prefixLength) {
+      final rest = selector.substring(prefixLength);
+      final i = rest.indexOf('.');
+      return i < 0 ? rest : rest.substring(0, i);
+    }
+
+    if (selector == 'children' || selector.startsWith('children.')) {
       return temp.children.toList();
     } else if (selector.startsWith('class.')) {
-      final className = selector.substring(6); // 'class.'.length
+      final className = seg(6); // 'class.'.length
       return temp.querySelectorAll('.$className').toList();
     } else if (selector.startsWith('tag.')) {
-      final tagName = selector.substring(4); // 'tag.'.length
+      final tagName = seg(4); // 'tag.'.length
       return temp.querySelectorAll(tagName).toList();
     } else if (selector.startsWith('id.')) {
-      final id = selector.substring(3); // 'id.'.length
-      final element = temp.querySelector('#$id');
-      return element != null ? [element] : [];
+      // 对齐原项目 `Collector.collect(Evaluator.Id(rules[1]), temp)`：
+      // NodeTraversor 从 root 开始，所以**包含 temp 自身**，且 id 重复时
+      // 会有多个结果。本端早期用 querySelector('#id')——不含根元素、最多一个。
+      final id = seg(3); // 'id.'.length
+      final found = <html.Element>[];
+      void walk(html.Element el) {
+        if (el.id == id) found.add(el);
+        for (final child in el.children) {
+          walk(child);
+        }
+      }
+
+      walk(temp);
+      return found;
     } else if (selector.startsWith('text.')) {
       // 对齐原项目: "text" -> temp.getElementsContainingOwnText(rules[1])
       // 查找包含指定文本的元素（仅匹配元素自身直接文本，不含子元素文本）
-      final searchText = selector.substring(5); // 'text.'.length
+      final searchText = seg(5); // 'text.'.length
       return _getElementsContainingOwnText(temp, searchText);
     } else {
       // 剥离 JSoup 伪选择器后再查询，否则底层库遇到 :contains() 等会抛异常
@@ -1125,7 +1145,11 @@ class ElementsSingle {
 
   /// 获取包含指定文本的元素（对应原项目 Element.getElementsContainingOwnText）
   ///
-  /// 仅匹配元素自身的直接文本内容，不包含子元素的文本
+  /// 仅匹配元素自身的直接文本内容，不包含子元素的文本。
+  ///
+  /// 对齐 jsoup `Evaluator.ContainsOwnText.matches`：
+  /// `element.ownText().toLowerCase().contains(searchText.toLowerCase())`
+  /// ——**大小写不敏感**。早期写成大小写敏感，`text.Chapter` 这类规则会匹配不到。
   List<html.Element> _getElementsContainingOwnText(html.Element root, String searchText) {
     final result = <html.Element>[];
     _collectElementsContainingOwnText(root, searchText, result);
@@ -1145,7 +1169,8 @@ class ElementsSingle {
         .where((t) => t.isNotEmpty)
         .join(' ');
 
-    if (ownText.contains(searchText)) {
+    // 对齐 jsoup ContainsOwnText：两端都转小写再 contains（大小写不敏感）
+    if (ownText.toLowerCase().contains(searchText.toLowerCase())) {
       result.add(element);
     }
 
