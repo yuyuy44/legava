@@ -230,6 +230,36 @@ void main() {
     });
   });
 
+  group('toNumChapter（对齐原项目 AppPattern.titleNumPattern）', () {
+    // 原项目是把 `(第)(.+?)(章)` 中间那段转成 int 再拼回去，
+    // **只返回三个分组的拼接**（标题后半段会被丢掉）。
+    // 早期这里写成了「补零到 maxLength」的双参数版本，签名和语义都不对。
+
+    test('阿拉伯数字章节号：只返回「第N章」', () {
+      // 注意原项目丢掉了「 标题」后缀
+      expect(js.toNumChapter('第123章 标题'), equals('第123章'));
+    });
+
+    test('中文数字章节号转成阿拉伯数字', () {
+      // 二十 -> 20、三十五 -> 35 由 string_utils_test.dart 覆盖（有据）
+      expect(js.toNumChapter('第二十章'), equals('第20章'));
+      expect(js.toNumChapter('第三十五章'), equals('第35章'));
+    });
+
+    test('数字中带空白也会被归一（stringToInt 会去空白）', () {
+      expect(js.toNumChapter('第 12 章'), equals('第12章'));
+    });
+
+    test('不含「第…章」则原样返回', () {
+      expect(js.toNumChapter('序章'), equals('序章'));
+      expect(js.toNumChapter('Chapter 1'), equals('Chapter 1'));
+    });
+
+    test('null 返回 null（原项目 s ?: return null）', () {
+      expect(js.toNumChapter(null), isNull);
+    });
+  });
+
   group('timeFormat（对齐原项目 AppConst.dateFormat）', () {
     // 原项目是 `FastDateFormat.getInstance("yyyy/MM/dd HH:mm")`，
     // 固定 pattern、斜杠分隔、**没有秒**，时区取系统默认。

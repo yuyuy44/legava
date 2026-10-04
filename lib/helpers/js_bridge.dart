@@ -320,28 +320,28 @@ class JsBridge {
 
   /// 注册压缩/解压方法
   void _registerArchiveMethods() {
-    // unzipFile - 解压 ZIP
-    _registerAsync('unzipFile', (args) async {
+    // 解压族：原项目在 Rhino 里是**同步**返回路径字符串
+    //（`fun unzipFile(zipPath: String): String`），书源不会写 await。
+    // 注册成异步会让 `var dir = java.unzipFile(p)` 拿到 Promise，
+    // 后续 getTxtInFolder(dir) 直接失效。解压是纯本地 IO，改同步注册。
+    _register('unzipFile', (args) {
       final zipPath = _getNullableString(args, 0) ?? '';
-      return await jsExt.unzipFile(zipPath);
+      return jsExt.unzipFile(zipPath);
     });
 
-    // un7zFile - 解压 7z
-    _registerAsync('un7zFile', (args) async {
+    _register('un7zFile', (args) {
       final zipPath = _getNullableString(args, 0) ?? '';
-      return await jsExt.un7zFile(zipPath);
+      return jsExt.un7zFile(zipPath);
     });
 
-    // unrarFile - 解压 RAR
-    _registerAsync('unrarFile', (args) async {
+    _register('unrarFile', (args) {
       final zipPath = _getNullableString(args, 0) ?? '';
-      return await jsExt.unrarFile(zipPath);
+      return jsExt.unrarFile(zipPath);
     });
 
-    // unArchiveFile - 解压归档（自动识别格式）
-    _registerAsync('unArchiveFile', (args) async {
+    _register('unArchiveFile', (args) {
       final zipPath = _getNullableString(args, 0) ?? '';
-      return await jsExt.unArchiveFile(zipPath);
+      return jsExt.unArchiveFile(zipPath);
     });
 
     // getZipByteArrayContent - 获取 ZIP 内文件字节数组
@@ -468,9 +468,12 @@ class JsBridge {
       return jsExt.t2s(_getString(args));
     });
 
-    // s2t - 简体转繁体
-    _registerAsync('s2t', (args) async {
-      return await jsExt.s2t(_getString(args));
+    // s2t - 简体转繁体。与上面的 t2s 同理：必须**同步**注册。
+    // 原项目 `fun s2t(text: String): String`（JsExtensions.kt:551）是同步的，
+    // 书源写 `var t = java.s2t(x)` 期望拿到字符串；异步注册会让它拿到 Promise。
+    // 早期只有 t2s 改成了同步，s2t 漏了，同一族两种注册方式。
+    _register('s2t', (args) {
+      return jsExt.s2t(_getString(args));
     });
 
     // timeFormatUTC - 格式化UTC时间
@@ -487,10 +490,10 @@ class JsBridge {
     });
 
     // toNumChapter - 章节数转数字
+    // 原项目只有 `toNumChapter(s: String?)` 一个参数（JsExtensions.kt:916），
+    // 早期这里按「补零到 maxLength」的双参数版本传参，语义不对。
     _register('toNumChapter', (args) {
-      final s = _getNullableString(args, 0) ?? '';
-      final maxLength = _getIntAt(args, 1);
-      return jsExt.toNumChapter(s, maxLength);
+      return jsExt.toNumChapter(_getNullableString(args, 0));
     });
 
     // randomUUID - 生成UUID

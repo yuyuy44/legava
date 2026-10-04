@@ -32,6 +32,7 @@ import '../utils/chinese_utils.dart';
 import '../utils/encoder_utils.dart';
 import '../utils/file_utils.dart';
 import '../utils/string_extensions.dart';
+import '../utils/string_utils.dart'; // StringUtils.stringToInt（中文数字 -> int）
 import '../utils/java_url.dart'; // JsURL 走 java.net.URL 语义
 import '../utils/url_encoder.dart';
 import '../utils/hutool_digest.dart'; // 摘要/HMAC 按 JCA 算法名解析
@@ -61,8 +62,8 @@ mixin JsExtensions {
   /// Unicode 转义序列 \uXXXX
   static final RegExp _unicodeEscapeRegex = RegExp(r'\\u([0-9a-fA-F]{4})');
 
-  /// 压缩包扩展名后缀
-  static final RegExp _archiveExtensionRegex = RegExp(r'\.(zip|gz|7z|rar)$');
+  /// 对应原项目 `ArchiveUtils.TEMP_FOLDER_NAME`（`ArchiveUtils.kt:14`）
+  static const String _archiveTempFolderName = 'ArchiveTemp';
 
   // ==================== 网络请求 ====================
 
@@ -976,10 +977,18 @@ mixin JsExtensions {
   }
 
   /// 简体转繁体（对应原项目 s2t L551-553）
-  /// 使用 ChineseUtils 的完整 OpenCC 转换
-  Future<String> s2t(String text) async {
+  ///
+  /// **必须是同步方法**，理由与 [t2s] 完全一致（书源规则里普遍同步调用
+  /// `java.s2t(x)`，`await` 也救不了——自动 await 只覆盖 ajax / webView 系列）：
+  /// 若这里返回 Future，`js_bridge` 只能异步注册，JS 拿到的是 Promise，
+  /// `String(...)` 会得到空串。
+  ///
+  /// 因此与 [t2s] 对称地改用 [ChineseUtils.s2t] 的同步字表实现
+  /// （精度略低于完整 OpenCC，但能保证同步可用）。
+  /// 原项目这里同样是同步的 `ChineseUtils.s2t(text)`。
+  String s2t(String text) {
     if (text.isEmpty) return text;
-    return ChineseUtils.s2tConvert(text);
+    return ChineseUtils.s2t(text);
   }
 
   /// Hex解码为字节数组（对应原项目 hexDecodeToByteArray L495-497）
@@ -2053,21 +2062,49 @@ mixin JsExtensions {
     return HttpHelper.defaultUserAgent;
   }
 
-  /// 解压文件（对应原项目 JsExtensions.kt L646-652）
-  /// 支持 ZIP/GZIP/TAR.GZ 等格式
-  Future<String?> unArchiveFile(String zipPath, [String? toPath]) async {
+  /// 解压文件（对应原项目 JsExtensions.unArchiveFile L646-652）
+  ///
+  /// 原项目：
+  /// ```kotlin
+  /// if (zipPath.isEmpty()) return ""
+  /// val zipFile = getFile(zipPath)
+  /// return ArchiveUtils.deCompress(zipFile.absolutePath).let {
+  ///     ArchiveUtils.TEMP_FOLDER_NAME + File.separator + MD5Utils.md5Encode16(zipFile.name)
+  /// }
+  /// ```
+  /// 解压目录固定是 `<cache>/ArchiveTemp/<md5Encode16(文件名)>`
+  ///（`ArchiveUtils.TEMP_FOLDER_NAME = "ArchiveTemp"`，
+  /// `getCacheFolderFileDoc(name, TEMP_PATH)` 用 `md5Encode16` 建子目录），
+  /// 返回的是**相对路径** `ArchiveTemp/<md5>`——书源拿到后通常再传给
+  /// `getTxtInFolder` / `readFile`，由 `FileUtils.getFile()` 解析回 cachePath。
+  ///
+  /// 早期这里把 zipPath 去掉扩展名当解压目录（仍是相对路径，会落到**进程 CWD**
+  /// 而不是缓存目录），返回又多套了一层 `cache/`，两侧对不上——
+  /// 解压出来的文件根本读不到。
+  ///
+  /// 注：原项目用 libarchive，zip/7z/rar/tar/gz 通吃；本端的
+  /// `ArchiveUtils.unzip` 只支持 zip（7z / rar 的能力缺口另记）。
+  ///
+  /// **必须是同步方法**：原项目
+  /// `fun unzipFile(zipPath: String): String = unArchiveFile(zipPath)` 在 Rhino 里
+  /// 同步返回路径，书源写 `var dir = java.unzipFile(path);` 期望拿到字符串。
+  /// 本端若注册成异步，JS 拿到的是 Promise，`getTxtInFolder(dir)` 会直接失效。
+  /// 解压是纯本地 IO，走 [ArchiveUtils.unzipSync] 即可同步完成。
+  String unArchiveFile(String zipPath) {
     if (zipPath.isEmpty) return '';
     try {
       final zipFile = FileUtils.getFile(zipPath);
       if (!zipFile.existsSync()) return '';
 
-      final destPath =
-          toPath ?? zipPath.replaceAll(_archiveExtensionRegex, '');
-      await ArchiveUtils.unzip(zipFile.absolute.path, destPath);
+      final folderName = md5Encode16(path.basename(zipFile.path));
+      final destPath = path.join(
+        FileUtils.cachePath,
+        _archiveTempFolderName,
+        folderName,
+      );
+      ArchiveUtils.unzipSync(zipFile.path, destPath);
 
-      // 返回解压后的相对路径（对应原项目 ArchiveUtils.TEMP_FOLDER_NAME + md5）
-      final resultPath = 'cache/${path.basename(destPath)}';
-      return resultPath;
+      return '$_archiveTempFolderName/$folderName';
     } catch (e) {
       log('unArchiveFile error: $e');
       return '';
@@ -2075,17 +2112,17 @@ mixin JsExtensions {
   }
 
   /// 解压ZIP文件（对应原项目 JsExtensions.unzipFile L619-621）
-  Future<String?> unzipFile(String zipPath) async {
+  String unzipFile(String zipPath) {
     return unArchiveFile(zipPath);
   }
 
   /// 解压7z文件（对应原项目 JsExtensions.un7zFile L627-629）
-  Future<String?> un7zFile(String zipPath) async {
+  String un7zFile(String zipPath) {
     return unArchiveFile(zipPath);
   }
 
   /// 解压RAR文件（对应原项目 JsExtensions.unrarFile L635-637）
-  Future<String?> unrarFile(String zipPath) async {
+  String unrarFile(String zipPath) {
     // RAR 格式支持有限，尝试使用 archive 包
     return unArchiveFile(zipPath);
   }
@@ -2242,12 +2279,40 @@ mixin JsExtensions {
   }
 
   /// 章节编号转换（对应原项目 JsExtensions.kt L916-924）
-  String toNumChapter(String numStr, int maxLength) {
-    // 将数字转换为固定长度的字符串，不足前面补0
-    final num = int.tryParse(numStr);
-    if (num == null) return numStr;
-    return num.toString().padLeft(maxLength, '0');
+  /// 章节数转数字（对应原项目 JsExtensions.toNumChapter）
+  ///
+  /// 原项目（旧版 L916-923 / LegadoTeam 版 L1167-1174）：
+  /// ```kotlin
+  /// fun toNumChapter(s: String?): String? {
+  ///     s ?: return null
+  ///     val matcher = AppPattern.titleNumPattern.matcher(s)   // "(第)(.+?)(章)"
+  ///     if (matcher.find()) {
+  ///         val intStr = StringUtils.stringToInt(matcher.group(2))
+  ///         return "${matcher.group(1)}${intStr}${matcher.group(3)}"
+  ///     }
+  ///     return s
+  /// }
+  /// ```
+  /// 作用是把「第一百二十三章」里的**中文数字章节号归一成阿拉伯数字**
+  /// （`第123章`），供章节排序/去重使用。
+  /// 数字转换复用 [StringUtils.stringToInt]（全角转半角 + 去空白 +
+  /// `int.tryParse`，失败才走 [StringUtils.chineseNumToInt]）。
+  ///
+  /// 早期这里被写成了「数字串补零到 maxLength」的**双参数**版本，签名和语义
+  /// 都与原项目不同：书源 `java.toNumChapter(name)` 只传一个参数，
+  /// maxLength 恒为 null，中文数字也根本没被转换——等于整个方法失效。
+  String? toNumChapter(String? s) {
+    if (s == null) return null;
+
+    // AppPattern.titleNumPattern = Pattern.compile("(第)(.+?)(章)")
+    final m = _titleNumPattern.firstMatch(s);
+    if (m == null) return s;
+
+    return '${m.group(1)}${StringUtils.stringToInt(m.group(2))}${m.group(3)}';
   }
+
+  /// 对应原项目 `AppPattern.titleNumPattern`（`AppPattern.kt:22`）
+  static final RegExp _titleNumPattern = RegExp('(第)(.+?)(章)');
 
   /// 构造URL对象（对应原项目 JsExtensions.kt L927-933）
   ///

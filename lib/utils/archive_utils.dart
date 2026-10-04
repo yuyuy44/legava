@@ -88,6 +88,40 @@ class ArchiveUtils {
     }
   }
 
+  /// 解压 ZIP 文件（同步版本）
+  ///
+  /// 与原项目对齐：`JsExtensions.unzipFile` / `unArchiveFile` 在 Rhino 里是
+  /// **同步**返回路径的（`fun unArchiveFile(zipPath: String): String`），
+  /// 书源写成 `var dir = java.unzipFile(path);` 拿到的是字符串。
+  /// 本端若注册成异步，JS 拿到的是 Promise，后续 `getTxtInFolder(dir)` 直接失效。
+  /// 解压是纯本地 IO，用同步 API 即可，无需 Future。
+  static void unzipSync(String zipPath, String destPath) {
+    final bytes = File(zipPath).readAsBytesSync();
+    final archive = ZipDecoder().decodeBytes(bytes);
+
+    final destDir = Directory(destPath);
+    if (!destDir.existsSync()) {
+      destDir.createSync(recursive: true);
+    }
+
+    for (final file in archive) {
+      final filePath = '$destPath/${file.name}';
+
+      if (file.isFile) {
+        final outFile = File(filePath);
+        if (!outFile.parent.existsSync()) {
+          outFile.parent.createSync(recursive: true);
+        }
+        outFile.writeAsBytesSync(file.content as List<int>);
+      } else {
+        final dir = Directory(filePath);
+        if (!dir.existsSync()) {
+          dir.createSync(recursive: true);
+        }
+      }
+    }
+  }
+
   /// 压缩为 TAR.GZ
   static Future<void> tarGz(String sourcePath, String tarGzPath) async {
     final archive = Archive();
