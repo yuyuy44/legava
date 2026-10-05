@@ -35,6 +35,7 @@ import 'utils/app_navigator.dart'; // AppNavigator
 import 'ui/app_navigator_impl.dart'; // AppNavigatorImpl
 import 'ui/rss/read/rss_js_actions_impl.dart'; // RssJsActionsImpl
 import 'receivers/media_button_receiver.dart'; // 媒体按钮监听器
+import 'receivers/shared_receiver_activity.dart'; // SharedReceiverActivity
 import 'services/audio_service_handler.dart'; // 音频服务处理器（物理媒体按钮支持）
 import 'services/http_read_aloud_service.dart'; // HTTP朗读服务
 import 'services/tts_read_aloud_service.dart'; // 系统TTS朗读服务
@@ -195,6 +196,15 @@ void main() async {
   // 开启记录日志的开关里也会再调一次（见 OtherConfigFragment）。
   AppFreezeMonitor().init();
   EventLoopMonitor().init();
+
+  // 接收系统分享与文件关联（对应原项目 SharedReceiverActivity.onCreate + initIntent）
+  //
+  // AndroidManifest.xml 已声明 txt/epub/pdf/mobi/json 的 intent-filter，
+  // 且 flutter_deeplink_enabled 已开启；但 app_links 的 uriLinkStream 必须
+  // 在此订阅才会收到——此前 register() 从无调用方，系统把文件递给本应用
+  // 后没有任何响应。与 TimeBatteryReceiver / NetworkChangedListener 一样，
+  // 属于"实现了却没接线"。
+  SharedReceiverActivity.register();
 
   runApp(
     // 将外部创建的容器注入 widget 树；该容器不会被自动 dispose，

@@ -40,6 +40,7 @@ import 'replace/replace_rule_activity.dart'; // 替换规则页面
 import 'file/file_manage_activity.dart'; // 文件管理页面
 import 'download/download_activity.dart'; // 下载管理页面
 import 'login/source_login_activity.dart'; // 登录页面
+import 'association/file_association_activity.dart'; // 文件关联导入页面
 import 'qrcode/qrcode_activity.dart'; // 二维码页面
 import 'welcome/welcome_activity.dart'; // 欢迎页面
 
@@ -107,6 +108,18 @@ final GoRouter appRouter = GoRouter(
       path: '/import',
       name: 'import',
       builder: (context, state) => const ImportBookScreen(),
+    ),
+
+    // 文件关联导入（对应原项目 OnLineImportActivity 里 "bookshelf" 分支启动的
+    // FileAssociationActivity）。由系统「用其他应用打开」或 legado://
+    // 链接触发，最终走 LocalBookUtils.importFile 导入本地书籍。
+    GoRoute(
+      path: '/fileAssociation',
+      name: 'fileAssociation',
+      builder: (context, state) {
+        final filePath = state.uri.queryParameters['path'] ?? '';
+        return FileAssociationActivity(filePath: filePath);
+      },
     ),
 
     // WebView 验证页面（对应原项目 WebViewActivity）

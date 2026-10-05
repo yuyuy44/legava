@@ -7,7 +7,7 @@ import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/ui/widget/popup_action.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'search_content_view_model.dart';
-import 'search_result.dart';
+import 'search_content_adapter.dart'; // SearchContentItem
 
 import 'dart:async';
 /// 全文搜索界面 - 对应原 Android 项目的 SearchContentActivity
@@ -260,9 +260,10 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                 itemCount: searchResults.length,
                 itemBuilder: (context, index) {
                   final result = searchResults[index];
-                  return _buildSearchResultItem(
-                    result,
-                    durChapterIndex,
+                  return SearchContentItem(
+                    result: result,
+                    isCurrentChapter: durChapterIndex == result.chapterIndex,
+                    onTap: () => Navigator.pop(context, result),
                   );
                 },
               );
@@ -348,31 +349,4 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
   ///
   /// [durChapterIndex] 当前阅读章节索引（对应原项目 SearchContentAdapter.Callback.durChapterIndex()）
   /// 当搜索结果的 chapterIndex 与 durChapterIndex 相同时，使用粗体高亮显示
-  Widget _buildSearchResultItem(SearchResult result, int durChapterIndex) {
-    // 对应原项目 SearchContentAdapter.convert: val isDur = callback.durChapterIndex() == item.chapterIndex
-    final isDur = durChapterIndex == result.chapterIndex;
-
-    return ListTile(
-      title: Text(
-        result.chapterTitle,
-        style: TextStyle(
-          fontWeight: isDur ? FontWeight.bold : FontWeight.normal,
-        ),
-      ),
-      subtitle: Text(
-        result.resultText,
-        maxLines: 3,
-        overflow: TextOverflow.ellipsis,
-        // 对应原项目 tvSearchResult.paint.isFakeBoldText = isDur
-        style: TextStyle(
-          fontWeight: isDur ? FontWeight.bold : FontWeight.normal,
-        ),
-      ),
-      onTap: () {
-        // 跳转到对应章节和位置（对应原项目 SearchContentActivity.openSearchResult Line 241-252）
-        // 返回 SearchResult 给调用者（通常是阅读器）
-        Navigator.pop(context, result);
-      },
-    );
-  }
 }
