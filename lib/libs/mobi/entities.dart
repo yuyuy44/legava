@@ -7,11 +7,9 @@ library;
 export 'entities/mobi_header.dart';
 export 'entities/palm_doc_header.dart';
 export 'entities/kf8_header.dart';
-export 'entities/mobi_metadata.dart';
 export 'entities/exth_record_type.dart';
 
 // P1优先级 - 重要实体
-export 'entities/fdst_header.dart';
 export 'entities/indx_header.dart';
 export 'entities/tagx_header.dart';
 export 'entities/tagx_tag.dart';

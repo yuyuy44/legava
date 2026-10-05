@@ -31,6 +31,7 @@ import 'package:legava/utils/md5_utils.dart'; // MD5Utils
 import 'package:legava/utils/string_extensions.dart'; // isAbsUrl / isDataUrl
 import 'package:legava/utils/file_utils.dart'; // FileUtils
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
+import 'package:legava/exceptions/empty_file_exception.dart'; // EmptyFileException
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'local_book.g.dart';
@@ -639,7 +640,9 @@ class LocalBookUtils {
 
       final stat = await file.stat();
       if (stat.size == 0) {
-        throw Exception(AppI18n.t('file_is_empty'));
+        // 对应原项目 LocalBook.kt L287/L320: throw EmptyFileException(...)
+        // 消息沿用本端的 i18n 文案（上游是英文硬编码 "Unexpected empty File"）
+        throw EmptyFileException(AppI18n.t('file_is_empty'));
       }
 
       final fileName = path.basename(filePath);

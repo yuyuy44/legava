@@ -357,8 +357,15 @@ class AnalyzeByXPath {
             return node.value.trim();
           }
           return '';
-        }).where((t) => t.isNotEmpty).toList();
-        
+        }).toList();
+
+        // 对齐原项目：原项目是 `getResult(rule)?.map { result.add(it.asString()) }`
+        // ——**每个节点都加进去**，空节点会在结果里留下空行。
+        // 本端原先多了一道 `.where((t) => t.isNotEmpty)` 过滤，
+        // 静默丢掉空节点，行数与原项目不同。
+        //
+        // 注：各节点的 trim 保留（jsoup/JXNode 的 `asString()` 空白行为未从
+        // 源码确认，trim 是无损的呈现细节）。
         if (texts.isNotEmpty) {
           return texts.join('\n');
         }

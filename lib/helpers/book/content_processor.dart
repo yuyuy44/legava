@@ -297,9 +297,15 @@ class ContentProcessor {
         try {
           // 第一次尝试：使用原始章节标题
           final escapedName = StringUtils.escapeRegex(book.name);
+          // 原项目 L107：`chapter.title.escapeRegex().replace(spaceRegex, "\\\\s*")`
+          // ——替换串在 Kotlin 里是 `\s*`（一个反斜杠），即「空白 -> 零个或多个空白」。
+          // 本端早期写成 `r'\\s*'`：Dart 的 replaceAll **不做转义处理**，
+          // 会真的插入**两个**反斜杠，得到 `第\\s*1\\s*章`——那是「字面反斜杠 +
+          // 零个或多个 s」，匹配不到 `第1章`。
+          // 于是**标题里含空格时，正文开头的重复标题去不掉**。
           var escapedTitle = StringUtils.escapeRegex(
             chapter.title,
-          ).replaceAll(AppPattern.spaceRegex, r'\\s*');
+          ).replaceAll(AppPattern.spaceRegex, r'\s*');
 
           // 构建正则表达式模式（对应原项目 Line 109）
           // 使用 unicode 模式以支持 \p{P} Unicode 标点属性转义
@@ -313,14 +319,16 @@ class ContentProcessor {
             mContent = mContent.substring(matcher.end);
             sameTitleRemoved = true;
           } else if (useReplace && book.getUseReplaceRule()) {
-            // 第二次尝试：使用替换后的标题
-            // 直接调用 chapter.getDisplayTitle()（对齐原项目 BookChapter.getDisplayTitle）
+            // 第二次尝试：使用替换后的标题。
+            // 原项目 L119 是 `Pattern.quote(chapter.getDisplayTitle(...))`
+            // ——**只做字面量转义，不再把空格换成 \s***（与第一次尝试不同）。
+            // 本端早期也套了 spaceRegex 替换，与第一次尝试混同了。
             escapedTitle = StringUtils.escapeRegex(
               chapter.getDisplayTitle(
                 replaceRules: _titleReplaceRules,
                 chineseConvert: false,
               ),
-            ).replaceAll(AppPattern.spaceRegex, r'\\s*');
+            );
 
             // 构建正则表达式模式（对应原项目 Line 121）
             pattern = RegExp(

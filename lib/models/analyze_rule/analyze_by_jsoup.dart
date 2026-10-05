@@ -307,19 +307,31 @@ class AnalyzeByJSoup {
     for (final p in pseudoList) {
       final arg = p.arg;
       switch (p.name) {
+        // 对齐 jsoup：这三个判的是 `element.elementSiblingIndex()`
+        // （**在父节点的子元素中的序号**），不是候选集里的下标。
+        // 多数写法（同级列表，如 `li:eq(0)`）两者一致；
+        // 匹配到的元素分属不同父节点时，用候选集下标会静默选错。
+        //
+        // 负索引是 jsoup 没有的能力（`:eq(-1)` 在 jsoup 里恒为空），
+        // 本端按「末位倒数」保留，属于本端多支持，不影响 n >= 0 的对齐。
         case 'eq':
           final n = int.tryParse(arg);
           if (n == null) break;
-          final idx = n < 0 ? result.length + n : n;
-          result = (idx >= 0 && idx < result.length) ? [result[idx]] : <html.Element>[];
+          result = result.where((e) {
+            final siblings = _siblingElements(e);
+            final idx = n < 0 ? siblings.length + n : n;
+            return idx >= 0 && idx < siblings.length && siblings[idx] == e;
+          }).toList();
         case 'gt':
           final n = int.tryParse(arg);
           if (n == null) break;
-          result = result.asMap().entries.where((e) => e.key > n).map((e) => e.value).toList();
+          result =
+              result.where((e) => _siblingElementIndex(e) > n).toList();
         case 'lt':
           final n = int.tryParse(arg);
           if (n == null) break;
-          result = result.asMap().entries.where((e) => e.key < n).map((e) => e.value).toList();
+          result =
+              result.where((e) => _siblingElementIndex(e) < n).toList();
         // jsoup 的 ContainsText / ContainsOwnText / ContainsData 判据都是
         // `xxx.toLowerCase().contains(searchText.toLowerCase())`
         // ——**大小写不敏感**（Evaluator.ContainsText 等）。
@@ -378,6 +390,25 @@ class AnalyzeByJSoup {
       }
     }
     return sb.toString();
+  }
+
+  /// 父节点的**子元素**列表（对应 jsoup `Element.parent().children()`）
+  ///
+  /// `elementSiblingIndex()` 就是这个列表里的下标。
+  static List<html.Element> _siblingElements(html.Element e) {
+    final parent = e.parent;
+    if (parent == null) return <html.Element>[];
+    return parent.children;
+  }
+
+  /// 对应 jsoup `Element.elementSiblingIndex()`
+  ///
+  /// jsoup 在没有父节点时返回 0；本端返回 0 保持一致。
+  static int _siblingElementIndex(html.Element e) {
+    final siblings = _siblingElements(e);
+    if (siblings.isEmpty) return 0;
+    final i = siblings.indexOf(e);
+    return i < 0 ? 0 : i;
   }
 
   /// 判断元素自身是否匹配 [selector]（供 `:not()` 使用）
@@ -1244,7 +1275,16 @@ class ElementsSingle {
         try {
           els = temp.querySelectorAll(base).toList();
         } catch (e) {
-          els = temp.querySelectorAll('*').toList();
+          // 对齐原项目：解析不了就**没有结果**，不要退化成「取全部元素」。
+          //
+          // 早期这里兜底 `querySelectorAll('*')`，后果是：书源写了本端不支持的
+          // jsoup 伪类（`:first-of-type`、`:only-child`、`:empty` 等）时，
+          // 伪类被留在 base 里交给底层库 -> 抛异常 -> 返回**整个文档**且不过滤，
+          // 比返回空难排查得多。
+          //
+          // 注意 `base.isEmpty` 那条分支是**有意**取全部（规则只有伪类、
+          // 没有基础选择器，如 `:contains(正文)`），不要一起改掉。
+          els = <html.Element>[];
         }
       }
       return AnalyzeByJSoup._applyJsoupPseudo(els, pseudoList);

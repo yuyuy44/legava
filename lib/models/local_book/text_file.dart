@@ -19,6 +19,7 @@ import 'package:legava/utils/app_i18n.dart'; // AppI18n
 
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
+import '../../exceptions/empty_file_exception.dart'; // EmptyFileException
 import '../../utils/java_regex.dart';
 import '../../utils/md5_utils.dart';
 import '../../utils/string_utils.dart';
@@ -127,7 +128,10 @@ class TextFile implements BaseLocalBookParse {
         final buffer = Uint8List(_bufferSize);
         final length = await raf.readInto(buffer);
         if (length == -1 || length == 0) {
-          throw Exception('Unexpected Empty Txt File');
+          // 对应原项目 TextFile.kt L95:
+          //   throw EmptyFileException("Unexpected Empty Txt File")
+          // 用专用异常而非通用 Exception，调用方可据此区分"空文件"
+          throw const EmptyFileException('Unexpected Empty Txt File');
         }
         if (_book.charset == null || _book.charset!.isEmpty || modified) {
           final charsetName = await EncodingDetect.getEncode(

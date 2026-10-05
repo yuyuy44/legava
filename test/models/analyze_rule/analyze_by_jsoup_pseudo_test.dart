@@ -85,6 +85,28 @@ void main() {
     expect(j.getElements(r'li:not(:nth-child(2))')?.length, 2);
   });
 
+  test('不支持的伪类返回空，而不是全部元素', () {
+    // jsoup 的 `:header` 本端不实现。改前：伪类留在 base 里交给底层库 -> 抛异常
+    // -> 兜底 querySelectorAll('*') -> 返回整个文档（2 个元素）且不过滤。
+    // 改后：解析不了就是没有结果。
+    final j = AnalyzeByJSoup('<h1>标题</h1><p>正文</p>');
+    expect(j.getElements(':header')?.length, 0);
+  });
+
+  test('eq 按兄弟序号判定（不是候选集下标）', () {
+    // 两组 span 分属不同父节点。jsoup 的 :eq(0) 取「在父节点子元素里排第 0 个」
+    // ——两组各自的第一个，共 2 个；
+    // 若按候选集下标则只有 1 个（文档里第一个 span）。
+    const html = '<html><body>'
+        '<div><span>a</span><span>b</span></div>'
+        '<div><span>c</span><span>d</span></div>'
+        '</body></html>';
+    final j = AnalyzeByJSoup(html);
+    expect(j.getElements('span:eq(0)')?.length, 2);
+    expect(j.getElements('span:gt(0)')?.length, 2);
+    expect(j.getElements('span:lt(1)')?.length, 2);
+  });
+
   test('containsData 匹配 data 节点文本', () {
     const html = '<html><body><script>var a = 1;</script>'
         '<div>正文</div></body></html>';
