@@ -59,4 +59,28 @@ void main() {
       expect(list, contains('第三章'));
     });
   });
+
+  // ==================== ownText 的空白语义 ====================
+  //
+  // 对齐 jsoup `Element.ownText()`：文本节点**直接拼接**、`<br>` 补一个空格、
+  // 各段做空白归一化、最后整体 trim。
+  // 本端早期是「各节点 trim 后用空格 join」，中间会多出空格。
+
+  group('ownText（对齐 jsoup Element.ownText）', () {
+    String ownTextOf(String inner) =>
+        AnalyzeByJSoup('<div><p id="t">$inner</p></div>').getOwnText('#t')!;
+
+    test('文本节点直接拼接，中间不加分隔符', () {
+      expect(ownTextOf('第1章<span>·</span>标题'), equals('第1章标题'));
+    });
+
+    test('<br> 补一个空格', () {
+      expect(ownTextOf('a<br>b'), equals('a b'));
+    });
+
+    test('整体 trim，连续空白压成一个空格', () {
+      expect(ownTextOf('  正文  '), equals('正文'));
+      expect(ownTextOf('a   <span>·</span>   b'), equals('a b'));
+    });
+  });
 }

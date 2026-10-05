@@ -176,11 +176,20 @@ class AnalyzeByJSoup {
   /// 注意：只处理函数调用形式（`:name(...)`），形如 `:first-child`
   /// 这类标准伪类交给底层库处理。
   static (String, List<_JsoupPseudo>) _extractJsoupPseudo(String selector) {
+    // 顺序有讲究：长的要排在前面，否则 `:matchesOwn(` 会被 `:matches(`
+    // 之类的短名抢先（这里 names 逐个 startsWith 判断）。
+    //
+    // 用 jsoup 的**真名**：`:matchesOwn`（不是 matchOwn）、`:containsOwn`、
+    // `:containsData`、`:not`。写错名字的后果很严重——伪类留在 base 里交给
+    // 底层选择器库会抛异常，兜底分支会退化成「取全部元素」。
     const names = <String>[
       'containsOwn',
+      'containsData',
       'contains',
-      'matchOwn',
+      'matchesOwn',
+      'matchOwn', // 兼容本端早期写法
       'matches',
+      'not',
       'has',
       'eq',
       'gt',
@@ -311,18 +320,35 @@ class AnalyzeByJSoup {
           final n = int.tryParse(arg);
           if (n == null) break;
           result = result.asMap().entries.where((e) => e.key < n).map((e) => e.value).toList();
+        // jsoup 的 ContainsText / ContainsOwnText / ContainsData 判据都是
+        // `xxx.toLowerCase().contains(searchText.toLowerCase())`
+        // ——**大小写不敏感**（Evaluator.ContainsText 等）。
         case 'contains':
-          result = result.where((e) => e.text.contains(arg)).toList();
+          result = result
+              .where((e) => e.text.toLowerCase().contains(arg.toLowerCase()))
+              .toList();
         case 'containsOwn':
-          result = result.where((e) => _ownTextOf(e).contains(arg)).toList();
+          result = result
+              .where(
+                (e) => _ownTextOf(e).toLowerCase().contains(arg.toLowerCase()),
+              )
+              .toList();
+        case 'containsData':
+          result = result
+              .where((e) => _dataOf(e).toLowerCase().contains(arg.toLowerCase()))
+              .toList();
         case 'matches':
           final re = _tryRegExp(arg);
           if (re == null) break;
           result = result.where((e) => re.hasMatch(e.text)).toList();
         case 'matchOwn':
+        case 'matchesOwn':
           final re = _tryRegExp(arg);
           if (re == null) break;
           result = result.where((e) => re.hasMatch(_ownTextOf(e))).toList();
+        case 'not':
+          if (arg.isEmpty) break;
+          result = result.where((e) => !_elementMatches(e, arg)).toList();
         case 'has':
           if (arg.isEmpty) break;
           result = result.where((e) {
@@ -342,12 +368,100 @@ class AnalyzeByJSoup {
     return JavaRegex.tryCompile(pattern);
   }
 
-  /// 元素直属文本（不含子元素文本）
-  static String _ownTextOf(html.Element e) => e.nodes
-      .whereType<html.Text>()
-      .map((n) => n.text.trim())
-      .where((t) => t.isNotEmpty)
-      .join(' ');
+  /// 对应 jsoup `Element.data()`：元素下所有 data 节点（script / style 里的
+  /// 文本也算是 data）拼接。`:containsData` 用它作判据。
+  static String _dataOf(html.Element e) {
+    final sb = StringBuffer();
+    for (final node in e.nodes) {
+      if (node is html.Text) {
+        sb.write(node.data);
+      }
+    }
+    return sb.toString();
+  }
+
+  /// 判断元素自身是否匹配 [selector]（供 `:not()` 使用）
+  ///
+  /// package:html 没有 `Element.matches()`，改为在父节点上跑一次选择器再比对
+  /// 引用。jsoup 的 `Not` 判据是 `!eval.matches(root, element)`，语义一致。
+  static bool _elementMatches(html.Element e, String selector) {
+    final parent = e.parent;
+    if (parent == null) return false;
+    try {
+      return parent.querySelectorAll(selector).contains(e);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 元素直属文本（不含子元素文本）——对齐 jsoup `Element.ownText()`
+  ///
+  /// jsoup 的实现是
+  /// ```java
+  /// public String ownText() {
+  ///     StringBuilder sb = new StringBuilder();
+  ///     ownText(sb);
+  ///     return sb.toString().trim();
+  /// }
+  /// void ownText(StringBuilder accum) {
+  ///     for (Node child : childNodes) {
+  ///         if (child instanceof TextNode) appendNormalisedText(accum, (TextNode) child);
+  ///         else if (child instanceof Element) appendWhitespaceIfBr((Element) child, accum);
+  ///     }
+  /// }
+  /// ```
+  /// 三个必须对齐的点：
+  /// 1. 文本节点是**直接拼接**、中间不加分隔符。本端早期用空格 `join`，
+  ///    于是 `<p>第1章<span>·</span>标题</p>` 会多出一个空格
+  ///    （jsoup 是 `第1章标题`）。
+  /// 2. `<br>` 元素补一个空格（`appendWhitespaceIfBr`）。
+  /// 3. 每段文本做 jsoup 的空白归一化（连续空白压成一个空格；累加器已以空白
+  ///    结尾时跳过本段开头的空白），最后整体 `trim()`。
+  ///
+  /// 本方法同时供 `@ownText`、`text.xxx` 选择器与 `:containsOwn()` 伪类使用，
+  /// 保证三处语义一致。
+  static String _ownTextOf(html.Element e) {
+    final sb = StringBuffer();
+    for (final node in e.nodes) {
+      if (node is html.Text) {
+        _appendNormalisedWhitespace(sb, node.text, _lastCharIsWhitespace(sb));
+      } else if (node is html.Element) {
+        if (node.localName == 'br' && !_lastCharIsWhitespace(sb)) {
+          sb.write(' ');
+        }
+      }
+    }
+    return sb.toString().trim();
+  }
+
+  static bool _lastCharIsWhitespace(StringBuffer sb) {
+    if (sb.isEmpty) return false;
+    return _isWhitespace(sb.toString().codeUnitAt(sb.length - 1));
+  }
+
+  static bool _isWhitespace(int c) =>
+      c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0C || c == 0x0D;
+
+  /// 对应 jsoup `StringUtil.appendNormalisedWhitespace`
+  static void _appendNormalisedWhitespace(
+    StringBuffer sb,
+    String text,
+    bool stripLeading,
+  ) {
+    var lastWasWhite = false;
+    var reachedNonWhite = false;
+    for (final rune in text.runes) {
+      if (_isWhitespace(rune)) {
+        if ((stripLeading && !reachedNonWhite) || lastWasWhite) continue;
+        sb.write(' ');
+        lastWasWhite = true;
+      } else {
+        sb.writeCharCode(rune);
+        lastWasWhite = false;
+        reachedNonWhite = true;
+      }
+    }
+  }
   
   /// 获取元素列表
   ///
@@ -654,12 +768,10 @@ class AnalyzeByJSoup {
 
       case 'owntext':
         for (final element in elements) {
-          final directTexts = element.nodes
-              .whereType<html.Text>()
-              .map((n) => n.text.trim())
-              .where((t) => t.isNotEmpty);
-          if (directTexts.isNotEmpty) {
-            textS.add(directTexts.join(' '));
+          // 走 _ownTextOf（jsoup ownText 语义），不再自己拼
+          final text = _ownTextOf(element);
+          if (text.isNotEmpty) {
+            textS.add(text);
           }
         }
 
@@ -758,14 +870,10 @@ class AnalyzeByJSoup {
     
     final ownTexts = <String>[];
     for (final element in elements) {
-      // 获取元素直属文本节点
-      for (final node in element.nodes) {
-        if (node is html.Text) {
-          final text = node.text.trim();
-          if (text.isNotEmpty) {
-            ownTexts.add(text);
-          }
-        }
+      // 与 @ownText / text.xxx 共用同一份 ownText 语义（jsoup Element.ownText）
+      final text = _ownTextOf(element);
+      if (text.isNotEmpty) {
+        ownTexts.add(text);
       }
     }
     
@@ -1163,11 +1271,7 @@ class ElementsSingle {
     List<html.Element> result,
   ) {
     // 获取元素自身的直接文本（不含子元素文本）
-    final ownText = element.nodes
-        .whereType<html.Text>()
-        .map((n) => n.text.trim())
-        .where((t) => t.isNotEmpty)
-        .join(' ');
+    final ownText = AnalyzeByJSoup._ownTextOf(element);
 
     // 对齐 jsoup ContainsOwnText：两端都转小写再 contains（大小写不敏感）
     if (ownText.toLowerCase().contains(searchText.toLowerCase())) {

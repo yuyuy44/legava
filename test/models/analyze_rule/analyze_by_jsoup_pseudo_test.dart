@@ -56,4 +56,40 @@ void main() {
     expect(j.getElements(r'a[href^=http]')?.length, 2);
     expect(j.getElements(r'a[href]')?.length, 2);
   });
+
+  // ==================== 伪类名与大小写 ====================
+  //
+  // jsoup 的 Evaluator.ContainsText / ContainsOwnText / ContainsData 判据都是
+  // `xxx.toLowerCase().contains(searchText.toLowerCase())`——大小写不敏感。
+  // 真名是 `:matchesOwn`（不是 matchOwn）；写错名字的伪类会被留在 base 里交给
+  // 底层库 -> 抛异常 -> 兜底取全部元素。
+
+  test('contains / containsOwn 大小写不敏感', () {
+    final j = AnalyzeByJSoup(_html);
+    expect(j.getElements(r'p:contains(hello)')?.length, 1);
+    expect(j.getElements(r'p:containsOwn(hello)')?.length, 1);
+    // 大写同样命中（改前只有小写能命中）
+    expect(j.getElements(r'p:contains(HELLO)')?.length, 1);
+  });
+
+  test('jsoup 真名 :matchesOwn 可用（早期只认 :matchOwn）', () {
+    final j = AnalyzeByJSoup(_html);
+    expect(j.getElements(r'p:matchesOwn(^Hello)')?.length, 1);
+    // 早期写法保留兼容
+    expect(j.getElements(r'p:matchOwn(^Hello)')?.length, 1);
+  });
+
+  test('not() 排除匹配的元素', () {
+    final j = AnalyzeByJSoup(_html);
+    expect(j.getElements(r'p:not(.t)')?.length, 0);
+    expect(j.getElements(r'li:not(:nth-child(2))')?.length, 2);
+  });
+
+  test('containsData 匹配 data 节点文本', () {
+    const html = '<html><body><script>var a = 1;</script>'
+        '<div>正文</div></body></html>';
+    final j = AnalyzeByJSoup(html);
+    expect(j.getElements(r'script:containsData(var a)')?.length, 1);
+    expect(j.getElements(r'div:containsData(var a)')?.length, 0);
+  });
 }
