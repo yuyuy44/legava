@@ -153,6 +153,8 @@
   "background_image_blurring_radius": "虛化半徑",
   "background_image_hint": "0為停用，啟用範圍1~25\n半徑數值越大，虛化效果越高",
   "backup": "備份",
+  "cookie_backup_password_required": "備份含 Cookie，請先設定備份密碼",
+  "source_variables_backup_password_required": "備份含書源變數，請先設定備份密碼",
   "backup_confirmation": "確認備份嗎？",
   "backup_fail": "備份失敗\n%s",
   "backup_failed_arg": "備份失敗: %s",

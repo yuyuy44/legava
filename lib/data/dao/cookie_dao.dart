@@ -36,6 +36,15 @@ class CookieDao extends DatabaseAccessor<AppDatabase> with _$CookieDaoMixin {
     return rows.map((row) => _mapToCookie(row)).toList();
   }
 
+  /// 获取全部 Cookie（备份用）
+  ///
+  /// [getOkHttpCookies] 只取 url 含 '|' 的 OkHttp 记录，是子集，
+  /// 不能用于备份——否则恢复后非 OkHttp 的 Cookie 会丢失。
+  Future<List<Cookie>> all() async {
+    final rows = await select(cookies).get();
+    return rows.map((row) => _mapToCookie(row)).toList();
+  }
+
   // ==================== 插入/更新/删除方法 ====================
 
   /// 插入 Cookie（对应原项目 insert）

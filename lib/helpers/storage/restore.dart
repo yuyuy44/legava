@@ -28,6 +28,10 @@ import '../../data/entities/dict_rule.dart';
 import '../../data/entities/keyboard_assist.dart';
 import '../../data/entities/read_record.dart';
 import '../../data/entities/server.dart';
+// 必须加别名：dart:io 也导出 Cookie，不加别名会解析到 dart:io 的版本
+import '../../data/entities/cookie.dart' as cookie_entity;
+import '../../data/entities/cache.dart' as cache_entity;
+import '../../data/dao/cache_dao.dart'; // CacheDao（前缀白名单）
 import '../book/book_extensions.dart';
 import '../storage/backup_config.dart';
 import '../storage/backup_aes.dart';
@@ -161,6 +165,13 @@ class Restore {
     // Step 18: 恢复服务器配置（加密）
     await _restoreServers(path, aes);
     onProgress?.call(0.92);
+
+    // Step 18.1: 恢复 Cookie（加密，对应登录态）
+    //
+    // 放在服务器配置之后：两者都是加密项，且 Cookie 恢复失败会抛错，
+    // 靠后执行可避免影响前面已恢复的数据。
+    await _restoreCookies(path, aes);
+    await _restoreRuntimeSourceCaches(path, aes);
 
     // Step 19: 恢复直链上传规则
     await _restoreDirectLinkUpload(path);
@@ -584,6 +595,83 @@ class Restore {
       await appDb.serverDao.insertServer(serverList: serverList);
     } catch (e) {
       AppLog().put('恢复服务器配置出错\n$e', error: e);
+    }
+  }
+
+  /// 恢复 Cookie（对应原项目 Restore.kt parseCookieBackup）
+  ///
+  /// Cookie 即登录态，备份里是**加密**的。若备份含 Cookie 却没设密码，
+  /// 这里**向上抛错**而不是静默跳过——否则用户以为恢复成功了，
+  /// 登录态其实悄悄丢了（对应原项目 cookie_backup_password_required）。
+  static Future<void> _restoreCookies(String dir, BackupAES aes) async {
+    final file = File('$dir/cookies.json');
+    if (!await file.exists()) return;
+
+    final password = LocalConfig.password;
+    if (password == null || password.isEmpty) {
+      throw Exception(AppI18n.t('cookie_backup_password_required'));
+    }
+
+    try {
+      var json = await file.readAsString();
+
+      // 不是 JSON 数组说明是加密的（与 servers.json 同一判断方式）
+      if (!json.trim().startsWith('[')) {
+        json = aes.decryptStr(json);
+      }
+
+      final list = await JsonExtensions.decodeInIsolate(json) as List;
+      final cookieList = list
+          .map((c) => cookie_entity.Cookie.fromJson(c as Map<String, dynamic>))
+          .toList();
+
+      await appDb.cookieDao.insertCookie(cookieList: cookieList);
+    } catch (e) {
+      AppLog().put('恢复 Cookie 出错\n$e', error: e);
+    }
+  }
+
+  /// 恢复运行时源缓存（对应原项目 Restore.kt parseRuntimeSourceCacheBackup）
+  ///
+  /// 两点安全约束：
+  /// 1. 只接受白名单前缀的 key，避免把无关缓存（甚至敏感数据）写回
+  /// 2. 同 key 出现多条时保留 deadline 最大的一条（对应原项目 latestByKey）
+  static Future<void> _restoreRuntimeSourceCaches(
+    String dir,
+    BackupAES aes,
+  ) async {
+    final file = File('$dir/runtimeSourceCache.json');
+    if (!await file.exists()) return;
+
+    final password = LocalConfig.password;
+    if (password == null || password.isEmpty) {
+      throw Exception(
+        AppI18n.t('source_variables_backup_password_required'),
+      );
+    }
+
+    try {
+      var json = await file.readAsString();
+      if (!json.trim().startsWith('[')) {
+        json = aes.decryptStr(json);
+      }
+
+      final list = await JsonExtensions.decodeInIsolate(json) as List;
+      final latest = <String, cache_entity.Cache>{};
+      for (final item in list) {
+        final cache = cache_entity.Cache.fromJson(item as Map<String, dynamic>);
+        if (!CacheDao.isRuntimeSourceCacheKey(cache.key)) continue;
+        final exist = latest[cache.key];
+        if (exist == null || cache.deadline > exist.deadline) {
+          latest[cache.key] = cache;
+        }
+      }
+
+      await appDb.cacheDao.insert(
+        cachesList: latest.values.map((c) => c.toCompanion()).toList(),
+      );
+    } catch (e) {
+      AppLog().put('恢复运行时源缓存出错\n$e', error: e);
     }
   }
 

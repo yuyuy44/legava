@@ -76,6 +76,37 @@ class CacheDao extends DatabaseAccessor<AppDatabase> with _$CacheDaoMixin {
     });
   }
 
+  /// 运行时源缓存的 key 前缀（对应原项目 Restore.kt runtimeSourceCachePrefixes）
+  ///
+  /// 这些前缀存的是书源运行时状态（变量、登录头、用户信息等）。备份需一并
+  /// 带走，否则恢复后书源要重新登录、重新计算变量。
+  static const runtimeSourceCachePrefixes = <String>[
+    'v_',
+    'userInfo_',
+    'loginHeader_',
+    'sourceVariable_',
+    'infoMap_',
+  ];
+
+  /// key 是否为运行时源缓存（对应原项目 isRuntimeSourceCacheKey）
+  ///
+  /// 要求长度大于前缀，避免把裸前缀本身当成有效 key。
+  static bool isRuntimeSourceCacheKey(String key) {
+    return runtimeSourceCachePrefixes
+        .any((p) => key.startsWith(p) && key.length > p.length);
+  }
+
+  /// 获取全部运行时源缓存（备份用）
+  ///
+  /// 只取上述前缀的条目，普通缓存不备份。
+  Future<List<Cache>> allRuntimeSourceCaches() async {
+    final rows = await select(caches).get();
+    return rows
+        .where((r) => isRuntimeSourceCacheKey(r.key))
+        .map((r) => Cache(key: r.key, value: r.value, deadline: r.deadline))
+        .toList();
+  }
+
   /// 删除缓存
   Future<void> deleteByKey(String key) async {
     await (delete(caches)..where((t) => t.key.equals(key))).go();

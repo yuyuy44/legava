@@ -153,6 +153,8 @@
   "background_image_blurring_radius": "Bán kính làm mờ",
   "background_image_hint": "Tắt khi là 0, phạm vi bật từ 1 đến 25\nBán kính càng lớn, hiệu ứng làm mờ càng mạnh",
   "backup": "Sao lưu",
+  "cookie_backup_password_required": "Bản sao lưu chứa cookie, hãy đặt mật khẩu trước",
+  "source_variables_backup_password_required": "Bản sao lưu chứa biến nguồn, hãy đặt mật khẩu trước",
   "backup_confirmation": "Xác nhận sao lưu",
   "backup_fail": "Sao lưu thất bại\n%s",
   "backup_failed_arg": "Sao lưu thất bại: %s",

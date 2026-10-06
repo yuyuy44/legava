@@ -48,4 +48,21 @@ class Cache {
       deadline: Value(deadline),
     );
   }
+
+  /// 序列化（备份写入用）
+  ///
+  /// 没有这两个方法时 `jsonEncode(List<Cache>)` 会在**运行时**抛
+  /// Converting object to an encodable object failed——编译期发现不了。
+  Map<String, dynamic> toJson() => {
+        'key': key,
+        'value': value,
+        'deadline': deadline,
+      };
+
+  /// 反序列化（备份恢复用）
+  factory Cache.fromJson(Map<String, dynamic> json) => Cache(
+        key: json['key'] as String? ?? '',
+        value: json['value'] as String?,
+        deadline: json['deadline'] as int? ?? 0,
+      );
 }

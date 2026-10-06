@@ -51,6 +51,8 @@ class Backup {
     'keyboardAssists.json',
     'dictRule.json',
     'servers.json',
+    'cookies.json',
+    'runtimeSourceCache.json',
     DirectLinkUpload.ruleFileName,
     ReadBookConfig.configFileName,
     ReadBookConfig.shareConfigFileName,
@@ -254,6 +256,27 @@ class Backup {
     await _writeEncryptedJson(
       await appDb.serverDao.all,
       'servers.json',
+      bp,
+      aes,
+    );
+
+    // Cookie 备份（对应原项目 Backup.kt Line 318）
+    //
+    // 必须加密：Cookie 即登录态，明文落盘等同泄露账号。
+    // 用全量 [CookieDao.all]，不能用 getOkHttpCookies（那是子集）。
+    await _writeEncryptedJson(
+      await appDb.cookieDao.all(),
+      'cookies.json',
+      bp,
+      aes,
+    );
+
+    // 运行时源缓存备份（对应原项目 Backup.kt Line 325）
+    //
+    // 只备份白名单前缀的条目（书源变量、登录头等），普通缓存不带走。
+    await _writeEncryptedJson(
+      await appDb.cacheDao.allRuntimeSourceCaches(),
+      'runtimeSourceCache.json',
       bp,
       aes,
     );
