@@ -44,17 +44,37 @@ class JavaDateFormat {
   /// 非法 pattern 会抛（[FormatException] / intl 自己的异常），调用方按需兜住
   /// ——`SimpleDateFormat` 对非法 pattern 抛的是 `IllegalArgumentException`，
   /// 原项目 `timeFormatUTC` 的调用方同样要处理。
-  static String formatWithOffset(int millis, String pattern, int offsetMillis) {
+  /// [firstDayOfWeek] 对应 `GregorianCalendar` 的 `firstDayOfWeek`
+  /// （Java 编号：SUNDAY=1 … SATURDAY=7）。只影响 `w` / `W` / `Y`。
+  /// JDK 25 实测：zh_CN 是 2（周一），en_US 是 1（周日）；
+  /// 两者的 `minimalDaysInFirstWeek` 都是 1。
+  static String formatWithOffset(
+    int millis,
+    String pattern,
+    int offsetMillis, {
+    int firstDayOfWeek = 1,
+  }) {
     final shifted = DateTime.fromMillisecondsSinceEpoch(
       millis,
       isUtc: true,
     ).add(Duration(milliseconds: offsetMillis));
     return DateFormat(
-      _substituteZoneFields(pattern, offsetMillis),
+      _substituteUnsupportedFields(
+        pattern,
+        offsetMillis,
+        shifted,
+        firstDayOfWeek,
+      ),
     ).format(shifted);
   }
 
-  /// 把 pattern 里 intl 不支持的时区字段（`Z` / `z` / `X`）替换成字面量
+  /// 把 pattern 里 intl 不支持的字段替换成字面量
+  ///
+  /// 两类：
+  /// - 时区字段 `Z` / `z` / `X`；
+  /// - 周相关字段 `w`（年中的周）/ `W`（月中的周）/ `F`（月中第几个周几）/
+  ///   `u`（周几编号，1=周一）/ `Y`（周所属的年）。intl 不支持这几个，
+  ///   **直接透传会把字母原样输出**（`yyyy-MM-dd-w` 会渲染出 `...-w`）。
   ///
   /// 单引号包起来的部分是字面量，原样保留（`'Z'` 就是字母 Z）。
   /// 其余字段（`y` `M` `d` `H` `m` `s` `S` `E` `D` `a` `k` `K` 等）intl 与
@@ -64,7 +84,12 @@ class JavaDateFormat {
   /// 紧跟时区字段」的写法，边扫边写会得到 `'Z''+0000'`，其中的 `''` 被 intl
   /// 当成转义的单引号，解出 `Z'+0000`（JDK 是 `Z+0000`）。相邻字面量合并后
   /// 写成 `'Z+0000'` 才对。
-  static String _substituteZoneFields(String pattern, int offsetMillis) {
+  static String _substituteUnsupportedFields(
+    String pattern,
+    int offsetMillis,
+    DateTime shifted,
+    int firstDayOfWeek,
+  ) {
     final tokens = <_Token>[];
     final literal = StringBuffer();
 
@@ -110,6 +135,17 @@ class JavaDateFormat {
         }
         // 写进 literal 而不是立刻输出，好和相邻字面量合并成一段引号
         literal.write(_zoneText(c, j - i, offsetMillis));
+        i = j;
+        continue;
+      }
+      if (_weekFields.contains(c)) {
+        var j = i;
+        while (j < pattern.length && pattern[j] == c) {
+          j += 1;
+        }
+        literal.write(
+          _weekFieldText(c, j - i, shifted, firstDayOfWeek),
+        );
         i = j;
         continue;
       }
@@ -170,6 +206,81 @@ class JavaDateFormat {
   }
 
   static String _pad2(int v) => v.toString().padLeft(2, '0');
+
+  /// intl 不支持、需要自己算的周字段
+  static const String _weekFields = 'wWFuY';
+
+  /// 周字段的渲染（算法是拿 JDK 25 的实测值反推并逐条验证的，不是从文档抄的）
+  ///
+  /// - `u`：周几编号，**1=周一 … 7=周日**，与 locale 无关。
+  ///   Dart 的 [DateTime.weekday] 恰好就是这个编号，直接用。
+  /// - `F`：这个月的第几个周几，`((day - 1) ~/ 7) + 1`，与 locale 无关。
+  /// - `W`：月中的周。先算本月 1 号那周往前偏了几天
+  ///   `offset = (dow(1号) - firstDayOfWeek + 7) % 7`，
+  ///   再 `((day + offset - 1) ~/ 7) + 1`。
+  /// - `w` / `Y`：年中的周与**周所属的年**（年界处可能与日历年不同）。
+  ///   算法（对应 `GregorianCalendar`）：
+  ///   `week1(y)` = 含 `y` 年 1 月 1 日的那周的开始日（minimalDays=1 时成立），
+  ///   `woy = (今天 - week1(y)) / 7 + 1`，
+  ///   `weeksIn(y) = (week1(y+1) - week1(y)) / 7`；
+  ///   **`woy > weeksIn(y)` 时进位到下一年并把周数减去 `weeksIn(y)`**
+  ///   ——实测 `2023-12-31`（en_US）是 `w=53, Y=2022` vs（zh）`w=1, Y=2023`，
+  ///   正是这一步造成的差异。
+  static String _weekFieldText(
+    String field,
+    int count,
+    DateTime dt,
+    int firstDayOfWeek,
+  ) {
+    final v = switch (field) {
+      'u' => dt.weekday,
+      'F' => ((dt.day - 1) ~/ 7) + 1,
+      'W' => _weekOfMonth(dt, firstDayOfWeek),
+      'w' => _weekOfYear(dt, firstDayOfWeek).$1,
+      _ => _weekOfYear(dt, firstDayOfWeek).$2, // 'Y'
+    };
+    // 数字字段：个数表示最小位数，不足补零（与 SimpleDateFormat 一致）
+    return v.toString().padLeft(count, '0');
+  }
+
+  /// Java 的周几编号：SUNDAY=1 … SATURDAY=7
+  /// （[DateTime.weekday] 是 1=周一 … 7=周日，取个模换过来）
+  static int _javaDow(DateTime dt) => dt.weekday % 7 + 1;
+
+  /// 那一年第 1 周的开始日（minimalDaysInFirstWeek = 1）
+  static DateTime _week1OfYear(int year, int firstDayOfWeek) {
+    final jan1 = DateTime.utc(year, 1, 1);
+    return jan1.subtract(
+      Duration(days: (_javaDow(jan1) - firstDayOfWeek + 7) % 7),
+    );
+  }
+
+  static int _weekOfMonth(DateTime dt, int firstDayOfWeek) {
+    final first = DateTime.utc(dt.year, dt.month, 1);
+    final offset = (_javaDow(first) - firstDayOfWeek + 7) % 7;
+    return ((dt.day + offset - 1) ~/ 7) + 1;
+  }
+
+  /// 返回 `(周数, 周所属的年)`
+  static (int, int) _weekOfYear(DateTime dt, int firstDayOfWeek) {
+    final year = dt.year;
+    final w1 = _week1OfYear(year, firstDayOfWeek);
+    final days = dt.difference(w1).inDays;
+    var woy = days ~/ 7 + 1;
+    final weeksInYear =
+        _week1OfYear(year + 1, firstDayOfWeek).difference(w1).inDays ~/ 7;
+    if (woy > weeksInYear) {
+      return (woy - weeksInYear, year + 1);
+    }
+    if (woy < 1) {
+      return (_week1OfYear(year, firstDayOfWeek)
+                  .difference(_week1OfYear(year - 1, firstDayOfWeek))
+                  .inDays ~/
+              7,
+          year - 1);
+    }
+    return (woy, year);
+  }
 }
 
 /// pattern 的一段：字面量或字段

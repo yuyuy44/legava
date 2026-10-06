@@ -216,4 +216,83 @@ void main() {
       );
     });
   });
+
+  // ==================== 周字段（intl 不支持，必须自己算）====================
+  //
+  // 期望值全部来自 **JDK 25 实测**（本机 javac/java 跑 SimpleDateFormat，
+  // Locale.US 与 Locale.CHINA 各一份），不是从文档推的。
+  // 关键差异：zh_CN 的 firstDayOfWeek 是 2（周一），en_US 是 1（周日），
+  // 两者的 minimalDaysInFirstWeek 都是 1。
+
+  group('周字段（JDK 25 实测值）', () {
+    const sh = 28800000; // UTC+8，与实测机的默认时区一致
+
+    int field(String pattern, int ts, int fdow) => int.parse(
+          JavaDateFormat.formatWithOffset(
+            ts,
+            pattern,
+            sh,
+            firstDayOfWeek: fdow,
+          ),
+        );
+
+    // [ts, u, F, W, w, Y]
+    const us = <List<int>>[
+      [0, 4, 1, 1, 1, 1970],
+      [1700000000000, 3, 3, 3, 46, 2023],
+      [1740000000000, 4, 3, 4, 8, 2025],
+      [1703980800000, 7, 5, 6, 1, 2024],
+      [1672444800000, 6, 5, 5, 53, 2022],
+      [1577606400000, 7, 5, 5, 1, 2020],
+    ];
+    const zh = <List<int>>[
+      [1700000000000, 3, 3, 3, 47, 2023],
+      [1703980800000, 7, 5, 5, 53, 2023],
+      [1672444800000, 6, 5, 5, 1, 2023],
+      [1577606400000, 7, 5, 5, 52, 2019],
+      [1735603200000, 2, 5, 6, 1, 2025],
+    ];
+
+    test('u / F 与 locale 无关', () {
+      for (final row in us) {
+        expect(field('u', row[0], 1), row[1]);
+        expect(field('u', row[0], 2), row[1]);
+        expect(field('F', row[0], 1), row[2]);
+        expect(field('F', row[0], 2), row[2]);
+      }
+    });
+
+    test('W / w / Y —— en_US（firstDayOfWeek=1）', () {
+      for (final row in us) {
+        expect(field('W', row[0], 1), row[3]);
+        expect(field('w', row[0], 1), row[4]);
+        expect(field('Y', row[0], 1), row[5]);
+      }
+    });
+
+    test('W / w / Y —— zh_CN（firstDayOfWeek=2）', () {
+      for (final row in zh) {
+        expect(field('W', row[0], 2), row[3]);
+        expect(field('w', row[0], 2), row[4]);
+        expect(field('Y', row[0], 2), row[5]);
+      }
+    });
+
+    test('年界：w 溢出时 Y 进位到明年（两边差一周）', () {
+      // 2022-12-31：en_US 是 2022 年第 53 周，zh_CN 已经是 2023 年第 1 周
+      expect(field('Y', 1672444800000, 1), 2022);
+      expect(field('w', 1672444800000, 1), 53);
+      expect(field('Y', 1672444800000, 2), 2023);
+      expect(field('w', 1672444800000, 2), 1);
+    });
+
+    test('不再是字母原样输出，且引号里的仍是字面量', () {
+      expect(
+        JavaDateFormat.formatWithOffset(1740000000000, 'yyyy-MM-dd-w', sh),
+        '2025-02-20-8',
+      );
+      expect(JavaDateFormat.formatWithOffset(1740000000000, 'ww', sh), '08');
+      expect(JavaDateFormat.formatWithOffset(1740000000000, "'w'", sh), 'w');
+    });
+  });
 }

@@ -138,13 +138,20 @@ class BookChapterListParser {
       chapterList = chapterList.reversed.toList();
     }
 
-    // 去重（对应原项目 Line 123-125，使用 LinkedHashSet）
+    // 去重（对应原项目 Line 123-125 的 `LinkedHashSet(chapterList)`）
+    //
+    // 去重键必须是 **url 一个字段**：原项目 `BookChapter.equals` 是
+    // `other.url == url`、`hashCode = url.hashCode()`
+    //（`BookChapter.kt:87-94`），本端 `BookChapter.operator ==` 同样如此。
+    // 早期这里用 `'${url}_${title}'`，与实体自身的相等性定义矛盾——
+    // 同一个 url、标题不同的条目会被当成两条保留，章节数与序号都和原项目不同。
+    //
+    // ⚠️ 可见影响：章节 url 取不到时会回退成 baseUrl（见上方 L324），
+    // 这类条目在原项目里会被折叠成一条；本端此前会全部保留。
     final seen = <String>{};
     var uniqueChapters = <BookChapter>[];
     for (final chapter in chapterList) {
-      final key = '${chapter.url}_${chapter.title}';
-      if (!seen.contains(key)) {
-        seen.add(key);
+      if (seen.add(chapter.url)) {
         uniqueChapters.add(chapter);
       }
     }
