@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart'; // 路径提供者
 import 'package:archive/archive_io.dart'; // 压缩/解压库
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart'; // BookChapter
+import '../exceptions/toc_empty_exception.dart'; // TocEmptyException
 import 'package:legava/constants/constants.dart';
 // Book扩展方法
 import 'package:legava/helpers/book/book_help.dart'; // BookHelp
@@ -112,15 +113,23 @@ class LocalBookUtils {
           break;
       }
 
+      // 空目录要抛（对应原项目 Line 140-142）
+      if (chapters.isEmpty) {
+        throw TocEmptyException(AppI18n.t('chapter_list_empty'));
+      }
+
       // 后处理（对应原项目 Line 141-159）
 
       // 1. 章节列表去重（对应原项目 ArrayList(LinkedHashSet(chapters))）
-      // 基于 url+title 去重，保持顺序
+      //
+      // 去重键是 **url 一个字段**：`BookChapter.equals` 是
+      // `other.url == url`（`BookChapter.kt:89-94`），本端 `operator ==` 同样如此。
+      // 早期用 `'${url}_${title}'`，与实体自身的相等性定义矛盾——
+      // 同一个 url、标题不同的条目会被当成两条保留，章节总数与 index 编号都不同。
       final seen = <String>{};
       chapters = chapters.where((ch) {
-        final key = '${ch.url}_${ch.title}';
-        if (seen.contains(key)) return false;
-        seen.add(key);
+        if (seen.contains(ch.url)) return false;
+        seen.add(ch.url);
         return true;
       }).toList();
 

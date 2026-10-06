@@ -149,6 +149,27 @@ class JavaDateFormat {
         i = j;
         continue;
       }
+      // 个数语义与 JDK 不同的字段：先数出连着几个，能自己算就替换成字面量，
+      // 不能（比如 `HH` / `MMM` 本来就一致）就原样透传给 intl。
+      if (_countSensitiveFields.contains(c)) {
+        var j = i;
+        while (j < pattern.length && pattern[j] == c) {
+          j += 1;
+        }
+        final count = j - i;
+        final text = _countSensitiveText(c, count, shifted);
+        if (text != null) {
+          literal.write(text);
+        } else {
+          // 这一段与 JDK 一致，交回 intl：逐字符写回 field
+          for (var k = 0; k < count; k++) {
+            flushLiteral();
+            tokens.add(_Field(c));
+          }
+        }
+        i = j;
+        continue;
+      }
       flushLiteral();
       tokens.add(_Field(c));
       i += 1;
@@ -209,6 +230,72 @@ class JavaDateFormat {
 
   /// intl 不支持、需要自己算的周字段
   static const String _weekFields = 'wWFuY';
+
+  /// **个数语义**与 JDK 不一致的字段（不是"intl 不支持"，是"同一串字符
+  /// JDK 和 intl 解出来的结果不同"）
+  ///
+  /// JDK 25 实测（`Locale.US`，时刻 04:26:40.336）对 intl 实测：
+  ///
+  /// | pattern | JDK | intl | 处理 |
+  /// | --- | --- | --- | --- |
+  /// | `H` | `4` | `04` | 只有 **1 个**时不同，替换 |
+  /// | `HH` | `04` | `04` | 一致，透传 |
+  /// | `SSSS` | `0336` | `3360` | `S` 一律替换 |
+  /// | `SSSSS` | `00336` | `33600` | 同上 |
+  /// | `MMMMM` | `November` | `N` | **>= 5** 个时替换 |
+  /// | `EEEEE` | `Saturday` | `S` | **>= 5** 个时替换 |
+  ///
+  /// 根因是两套规则：JDK 的数字字段是「**值按个数左补零、不截断**」，
+  /// intl 的 `S` 是「小数秒**截断**到个数位」、`H` 强制补两位。
+  /// 边界实测（毫秒 0 / 7 / 40 / 336）：JDK 的 `S` 是 `0 / 7 / 40 / 336`，
+  /// intl 是 `000 / 007 / 040 / 336`。
+  static const String _countSensitiveFields = 'SHME';
+
+  /// 返回 null 表示「与 JDK 一致，交回 intl 处理」
+  static String? _countSensitiveText(String field, int count, DateTime dt) {
+    switch (field) {
+      case 'S':
+        // 毫秒值按个数左补零（JDK 不截断）
+        return dt.millisecond.toString().padLeft(count, '0');
+      case 'H':
+        // 只有 1 个 H 时 JDK 不补零；2 个及以上与 intl 一致
+        return count == 1 ? dt.hour.toString() : null;
+      case 'M':
+        // JDK 25 的 MMMMM 在 en_US 下给的是**全名**（不是窄名）
+        return count >= 5 ? _enMonths[dt.month - 1] : null;
+      case 'E':
+        return count >= 5 ? _enWeekdays[dt.weekday - 1] : null;
+      default:
+        return null;
+    }
+  }
+
+  /// en 月份全名（与 `_zoneText` 里「月份名/星期名走 en locale」的既有约定一致）
+  static const List<String> _enMonths = <String>[
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
+  /// en 星期全名，按 [DateTime.weekday] 排列（1=周一 … 7=周日）
+  static const List<String> _enWeekdays = <String>[
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
 
   /// 周字段的渲染（算法是拿 JDK 25 的实测值反推并逐条验证的，不是从文档抄的）
   ///

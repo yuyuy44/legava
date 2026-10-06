@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'entities/index_data.dart';
@@ -23,15 +24,22 @@ class IndexParser {
   /// PDB文件对象
   final PDBFile pdbFile;
 
-  IndexParser(this.pdbFile);
+  /// KF8边界偏移量（对应原项目 MobiBook.getRecord 中的 kf8BoundaryOffset）
+  final int kf8BoundaryOffset;
+
+  /// 文本字符集（对应原项目 MobiBook.charset，用于CNCX字符串解码）
+  final Encoding charset;
+
+  IndexParser(this.pdbFile, [this.kf8BoundaryOffset = 0, Encoding? charset])
+      : charset = charset ?? latin1;
 
   /// 获取索引数据
   ///
   /// [indxIndex] INDX记录的索引
   /// 返回解析后的IndexData对象
   IndexData getIndexData(int indxIndex) {
-    // 1. 读取INDX记录
-    final indxRecord = pdbFile.getRecordData(indxIndex);
+    // 1. 读取INDX记录（对齐原项目 MobiBook.getRecord: kf8BoundaryOffset + index）
+    final indxRecord = pdbFile.getRecordData(kf8BoundaryOffset + indxIndex);
 
     // 2. 解析INDX头部
     final indx = _readIndxHeader(indxRecord);
@@ -52,8 +60,8 @@ class IndexParser {
     final table = <IndexEntry>[];
 
     for (var i = 0; i < indx.numRecords; i++) {
-      // 读取每个INDX子记录
-      final indxBuffer = pdbFile.getRecordData(indxIndex + 1 + i);
+      // 读取每个INDX子记录（对齐原项目 MobiBook.getRecord）
+      final indxBuffer = pdbFile.getRecordData(kf8BoundaryOffset + indxIndex + 1 + i);
       final indxHeader = _readIndxHeader(indxBuffer);
 
       // 读取IDXT偏移量表
@@ -270,7 +278,7 @@ class IndexParser {
     var cncxRecordOffset = 0;
 
     for (var i = 0; i < indx.numCncx; i++) {
-      final record = pdbFile.getRecordData(indxIndex + indx.numRecords + i + 1);
+      final record = pdbFile.getRecordData(kf8BoundaryOffset + indxIndex + indx.numRecords + i + 1);
       final array = record;
       var pos = 0;
 
@@ -289,8 +297,10 @@ class IndexParser {
 
         pos += length;
 
-        // 读取字符串
-        final result = ByteBufferExtensions.readString(record, pos, value);
+        // 读取字符串（对齐原项目 readString(pos, value, charset)）
+        final result = ByteBufferExtensions.readStringWithEncoding(
+          record, pos, value, charset,
+        );
         pos += value;
 
         cncx[cncxRecordOffset + index] = result;

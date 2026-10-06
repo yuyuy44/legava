@@ -295,4 +295,64 @@ void main() {
       expect(JavaDateFormat.formatWithOffset(1740000000000, "'w'", sh), 'w');
     });
   });
+
+  // ==================== 字段「个数」语义 ====================
+  //
+  // 期望值同样来自 **JDK 25 实测**（Locale.US，时刻 04:26:40.336）。
+  // 两套规则的根因：JDK 的数字字段是「**值按个数左补零、不截断**」，
+  // intl 的 `S` 是「小数秒截断到个数位」、`H` 强制补两位。
+
+  group('字段个数语义（JDK 25 实测值）', () {
+    const ts = 1761971200000 + 336; // 2025-11-01 04:26:40.336 UTC
+
+    String fmt(String pattern) =>
+        JavaDateFormat.formatWithOffset(ts, pattern, 0);
+
+    test('S：毫秒值按个数左补零（intl 是截断小数秒）', () {
+      expect(fmt('S'), '336');
+      expect(fmt('SS'), '336');
+      expect(fmt('SSS'), '336');
+      expect(fmt('SSSS'), '0336'); // intl 会给 3360
+      expect(fmt('SSSSS'), '00336'); // intl 会给 33600
+    });
+
+    test('S 的毫秒边界（JDK 不补零到 3 位）', () {
+      for (final ms in <int>[0, 7, 40, 336]) {
+        final base = 1761971200000 + ms;
+        expect(
+          JavaDateFormat.formatWithOffset(base, 'S', 0),
+          ms.toString(),
+        );
+        expect(
+          JavaDateFormat.formatWithOffset(base, 'SS', 0),
+          ms.toString().padLeft(2, '0'),
+        );
+        expect(
+          JavaDateFormat.formatWithOffset(base, 'SSSS', 0),
+          ms.toString().padLeft(4, '0'),
+        );
+      }
+    });
+
+    test('H：只有 1 个时不补零（intl 一律补两位）', () {
+      expect(fmt('H'), '4'); // intl 会给 04
+      expect(fmt('HH'), '04'); // 一致，透传
+    });
+
+    test('M / E：5 个及以上 JDK 给全名（intl 给首字母）', () {
+      expect(fmt('MMMMM'), 'November'); // intl 给 N
+      expect(fmt('EEEEE'), 'Saturday'); // intl 给 S
+      // 小于等于 4 个两边一致
+      expect(fmt('MMM'), 'Nov');
+      expect(fmt('MMMM'), 'November');
+      expect(fmt('EEE'), 'Sat');
+      expect(fmt('EEEE'), 'Saturday');
+    });
+
+    test('引号里的同名字母仍是字面量', () {
+      expect(fmt("'H'"), 'H');
+      expect(fmt("'MMMMM'"), 'MMMMM');
+      expect(fmt("HH'H'"), '04H');
+    });
+  });
 }

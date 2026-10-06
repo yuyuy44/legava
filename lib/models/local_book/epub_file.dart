@@ -164,6 +164,52 @@ class EpubFile implements BaseLocalBookParse {
     }
   }
 
+  /// 按 spine 顺序排好 HTML 文件；拿不到 spine 时退回 Map 原顺序
+  ///
+  /// spine 项给的是 `idRef`，manifest 项给的是 `id` + `href`，
+  /// 两者对不上时（比如 href 带了 contentDirectoryPath 前缀）再试一次带前缀的键。
+  List<MapEntry<String, EpubTextContentFile>> _orderedHtmlBySpine(
+    EpubBook epubBook,
+    Map<String, EpubTextContentFile> htmlFiles,
+  ) {
+    final spineItems = epubBook.schema?.package?.spine?.items;
+    final manifestItems = epubBook.schema?.package?.manifest?.items;
+    if (spineItems == null ||
+        spineItems.isEmpty ||
+        manifestItems == null ||
+        manifestItems.isEmpty) {
+      return htmlFiles.entries.toList();
+    }
+
+    final hrefById = <String, String>{};
+    for (final m in manifestItems) {
+      final id = m.id;
+      final href = m.href;
+      if (id == null || href == null) continue;
+      hrefById.putIfAbsent(id, () => href);
+    }
+
+    final contentDir = epubBook.schema?.contentDirectoryPath;
+    final result = <MapEntry<String, EpubTextContentFile>>[];
+    for (final s in spineItems) {
+      final idRef = s.idRef;
+      if (idRef == null) continue;
+      final href = hrefById[idRef];
+      if (href == null) continue;
+
+      final file = htmlFiles[href] ??
+          (contentDir != null && contentDir.isNotEmpty
+              ? htmlFiles['$contentDir/$href']
+              : null);
+      if (file == null) continue;
+      result.add(MapEntry(htmlFiles.containsKey(href) ? href : '$contentDir/$href', file));
+    }
+
+    // 一个都没对上（比如 manifest 的 id 与 spine 的 idRef 命名不一致）时回退，
+    // 不要让整本书的目录变空
+    return result.isEmpty ? htmlFiles.entries.toList() : result;
+  }
+
   /// 获取书籍起始页内容（对应原项目 parseFirstPage Line 361-407）
   ///
   /// 部分书籍第一章之前存在封面、引言、扉页等内容
@@ -264,12 +310,19 @@ class EpubFile implements BaseLocalBookParse {
   }
 
   /// 从HTML文件解析章节（对应原项目 spineReferences 逻辑 Line 317-346）
+  ///
+  /// **遍历顺序必须是 spine**（原项目 `eBook.spine.spineReferences`）。
+  /// 本端早期直接遍历 `content.html` 这个 Map，那是 manifest/插入顺序，
+  /// 与 spine 顺序不一定相同——无 NCX 目录的 epub 会因此章节顺序错乱。
+  /// spine 里是 `idRef`，要经 manifest 的 `id` 换回 `href`。
   void _parseChaptersFromHtml(EpubBook epubBook, List<BookChapter> chapters) {
     final htmlFiles = epubBook.content?.html;
     if (htmlFiles == null) return;
 
+    final ordered = _orderedHtmlBySpine(epubBook, htmlFiles);
+
     int index = 0;
-    for (final entry in htmlFiles.entries) {
+    for (final entry in ordered) {
       final href = entry.key;
       final contentFile = entry.value;
       final content = contentFile.content;

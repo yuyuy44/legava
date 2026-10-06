@@ -117,7 +117,7 @@ class MobiFile implements BaseLocalBookParse {
       final exthTitle = exth['title'] as String?;
       book.name = (exthTitle != null && exthTitle.isNotEmpty)
           ? exthTitle
-          : (metadata.title ?? '');
+          : (metadata['title'] as String? ?? '');
 
       // 书名为空时使用 originName 去掉扩展名作为备选（对应原项目 Line 306-307）
       if (book.name.isEmpty) {

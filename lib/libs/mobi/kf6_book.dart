@@ -1,14 +1,13 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'mobi_book.dart';
 import 'entities/kf6_section.dart';
+import 'entities/ncx.dart';
 import 'entities/toc.dart';
 import 'decompress/decompressor.dart';
 import 'decompress/plain_decompressor.dart';
 import 'decompress/lz77_decompressor.dart';
 import 'decompress/huffcdic_decompressor.dart';
-import 'ncx_parser.dart';
 
 /// KF6书籍（Kindle Format 6）
 ///
@@ -72,7 +71,8 @@ class KF6Book extends MobiBook {
 
     // 获取文本记录输入流
     final inputStream = _getTextRecordInputStream();
-    final available = inputStream.length;
+    // 对齐原项目 inputStream.available()（总字节数，非记录数）
+    final available = inputStream.fold<int>(0, (sum, r) => sum + r.length);
 
     var buffer = StringBuffer();
     var droppedOffset = 0;
@@ -149,30 +149,30 @@ class KF6Book extends MobiBook {
     return records;
   }
 
-  /// 处理NCX目录
+  /// 处理NCX目录（对应原项目 KF6Book.processNCX）
+  ///
+  /// 使用 MobiBook.getNCX() 解析INDX二进制格式的导航索引，
+  /// 然后将NCX转换为TOC（KF6使用filepos格式）
   void _processNCX() {
-    try {
-      // 尝试从 EXTH 获取 NCX 记录索引
-      final ncxIndex = headers.exth['ncx'] as int?;
-      if (ncxIndex == null || ncxIndex == -1) {
-        toc = [];
-        return;
-      }
-
-      // 读取 NCX 记录
-      final ncxRecord = getRecord(ncxIndex);
-      if (ncxRecord.isEmpty) {
-        toc = [];
-        return;
-      }
-
-      // 解析 NCX
-      final ncxList = NcxParser.parseNcx(ncxRecord);
-      toc = NcxParser.ncxToToc(ncxList);
-    } catch (e) {
-      // 解析失败，返回空目录
+    final ncx = getNCX();
+    if (ncx == null || ncx.isEmpty) {
       toc = [];
+      return;
     }
+
+    TOC fmap(NCX item) {
+      final filepos = item.offset;
+      final href = filepos != null
+          ? 'filepos:${filepos.toString().padLeft(10, '0')}'
+          : '';
+      return TOC(
+        label: item.label,
+        href: href,
+        subitems: item.children?.map(fmap).toList(),
+      );
+    }
+
+    toc = ncx.map(fmap).toList();
   }
 
   /// 构建章节 ID 映射表（对应原项目 processSectionsMap）
@@ -214,15 +214,6 @@ class KF6Book extends MobiBook {
 
     // recindex 从 1 开始，数组索引从 0 开始
     return Uint8List.fromList(getResource(recindex - 1));
-  }
-
-  /// 获取资源（对应原项目 MobiBook.getResource）
-  List<int> getResource(int index) {
-    final resourceIndex = resourceStart + index;
-    if (resourceIndex < 0 || resourceIndex >= pdbFile.recordCount) {
-      return [];
-    }
-    return pdbFile.getRecordData(resourceIndex);
   }
 
   /// 获取章节文本（对应原项目 getSectionText）
@@ -269,8 +260,8 @@ class KF6Book extends MobiBook {
       }
     }
 
-    // 解码文本
-    return _decodeText(result);
+    // 解码文本（使用基类 decodeText，对齐原项目 String(byteArray, charset)）
+    return decodeText(result);
   }
 
   /// 根据 href 获取章节（对应原项目 getSectionByHref）
@@ -296,8 +287,8 @@ class KF6Book extends MobiBook {
         final decompressed = decompressor.decompress(record);
         if (decompressed.isEmpty) continue;
 
-        // 根据编码解码文本
-        final text = _decodeText(decompressed);
+        // 根据编码解码文本（使用基类 decodeText）
+        final text = decodeText(decompressed);
         if (text.isNotEmpty) {
           texts.add(text);
         }
@@ -308,23 +299,6 @@ class KF6Book extends MobiBook {
     }
 
     return texts.join('\n');
-  }
-
-  /// 解码文本
-  String _decodeText(List<int> data) {
-    final encoding = headers.mobi.encoding;
-    try {
-      switch (encoding) {
-        case 65001: // UTF-8
-          return utf8.decode(data, allowMalformed: true);
-        case 1252: // Windows-1252
-          return latin1.decode(data);
-        default:
-          return utf8.decode(data, allowMalformed: true);
-      }
-    } catch (e) {
-      return String.fromCharCodes(data.where((b) => b < 128));
-    }
   }
 
   @override

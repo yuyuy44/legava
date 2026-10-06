@@ -48,7 +48,7 @@ class KF8Book extends MobiBook {
     int resourceStart,
   ) : super(pdbFile, headers, kf8BoundaryOffset, resourceStart) {
     _initDecompressor();
-    _indexParser = IndexParser(pdbFile);
+    _indexParser = IndexParser(pdbFile, kf8BoundaryOffset, charset);
     _readFdstTable();
     _readSkelTable();
     _readFragTable();
@@ -501,6 +501,7 @@ class KF8Book extends MobiBook {
   }
 
   /// 获取资源（对应原项目 MobiBook.getResource）
+  @override
   List<int> getResource(int index) {
     final resourceIndex = resourceStart + index;
     if (resourceIndex < 0 || resourceIndex >= pdbFile.recordCount) {
