@@ -84,6 +84,39 @@ void main() {
     });
   });
 
+  group('RowUi.literalViewName（viewName 字面量判定）', () {
+    test('单引号包裹时返回去引号文本', () {
+      expect(RowUi.literalViewName("'用户名'"), '用户名');
+    });
+
+    test('未用单引号包裹时返回 null（需按 JS 求值）', () {
+      expect(RowUi.literalViewName('getName()'), isNull);
+    });
+
+    test('空值返回 null', () {
+      expect(RowUi.literalViewName(null), isNull);
+      expect(RowUi.literalViewName(''), isNull);
+    });
+
+    test('长度不足 3 不视为字面量', () {
+      expect(RowUi.literalViewName("''"), isNull);
+    });
+
+    test('长度超过 19 不视为字面量', () {
+      expect(RowUi.literalViewName("'${'a' * 20}'"), isNull);
+    });
+
+    test('边界长度 3 与 19 均视为字面量', () {
+      expect(RowUi.literalViewName("'a'"), 'a');
+      expect(RowUi.literalViewName("'${'a' * 17}'"), 'a' * 17);
+    });
+
+    test('仅单侧有引号不视为字面量', () {
+      expect(RowUi.literalViewName("'abc"), isNull);
+      expect(RowUi.literalViewName("abc'"), isNull);
+    });
+  });
+
   group('RowUiType 常量', () {
     test('覆盖六种类型', () {
       expect(

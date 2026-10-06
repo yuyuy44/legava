@@ -77,6 +77,22 @@ class RowUi {
     return style ?? FlexChildStyle.defaultStyle;
   }
 
+  /// viewName 是否为单引号包裹的字面量
+  ///
+  /// 是则返回去引号后的文本；否则返回 null，表示需按 JS 求值。
+  /// 对应原项目 SourceLoginDialog.kt Line 326 的判定：
+  /// `viewName.length in 3..19 && viewName.first() == '\'' && viewName.last() == '\''`
+  static String? literalViewName(String? viewName) {
+    if (viewName == null || viewName.isEmpty) return null;
+    if (viewName.length >= 3 &&
+        viewName.length <= 19 &&
+        viewName.startsWith("'") &&
+        viewName.endsWith("'")) {
+      return viewName.substring(1, viewName.length - 1);
+    }
+    return null;
+  }
+
   /// 该行的显示标题优先级：value > viewName > key（原项目 Line 192）
   String get displayName => value ?? viewName ?? key ?? name;
 

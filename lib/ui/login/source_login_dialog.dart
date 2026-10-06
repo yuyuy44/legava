@@ -548,12 +548,8 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     final viewName = rowUi.viewName;
     if (viewName == null || viewName.isEmpty) return rowUi.hint ?? rowUi.name;
 
-    if (viewName.length >= 3 &&
-        viewName.length <= 19 &&
-        viewName.startsWith("'") &&
-        viewName.endsWith("'")) {
-      return viewName.substring(1, viewName.length - 1);
-    }
+    final literal = RowUi.literalViewName(viewName);
+    if (literal != null) return literal;
 
     final cached = _resolvedLabels[rowUi.name];
     if (cached != null) return cached;
