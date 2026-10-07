@@ -209,6 +209,30 @@ class SystemUtils {
     }
   }
 
+  /// 获取指定路径所在分区的可用空间（字节）
+  ///
+  /// 对应原项目 `File.usableSpace`。局域网备份必须在写文件**之前**确认空间
+  /// 足够——等到写一半才失败时，明文备份可能已经落到磁盘上了。
+  ///
+  /// **平台差异**：
+  /// - Android: 通过平台通道调用 StatFs（MainActivity.getFreeSpace）
+  /// - 其它平台: 原生侧未实现，返回 null
+  ///
+  /// 返回 null 表示「查不到」。调用方必须**跳过检查**，绝不能当成 0 处理：
+  /// 那会被判成空间不足，功能在这些平台上直接不可用。
+  static Future<int?> freeSpaceBytes(String path) async {
+    if (!Platform.isAndroid) return null;
+    try {
+      return await _platformChannel.invokeMethod<int>(
+        'getFreeSpace',
+        <String, Object?>{'path': path},
+      );
+    } catch (e) {
+      // 原生侧未实现或调用失败
+      return null;
+    }
+  }
+
   /// 屏幕像素宽度（对应原项目 SystemUtils.screenWidthPx）
   ///
   /// 原项目使用 appCtx.resources.displayMetrics.widthPixels 获取物理像素宽度。

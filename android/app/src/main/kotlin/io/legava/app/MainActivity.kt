@@ -81,6 +81,9 @@ class MainActivity : FlutterActivity() {
                     "getScreenOffTimeout" -> {
                         result.success(getScreenOffTimeout())
                     }
+                    "getFreeSpace" -> {
+                        result.success(getFreeSpace(call.argument<String>("path")))
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -145,6 +148,28 @@ class MainActivity : FlutterActivity() {
                 ?: return true
         return displayManager.displays.filterNotNull().any {
             it.state != Display.STATE_OFF
+        }
+    }
+
+    /**
+     * 获取指定路径所在分区的可用空间（字节），对应原项目 File.usableSpace
+     *
+     * Android 上通过 StatFs 获取。路径尚不存在时（接收端会先建目录）逐级
+     * 回退到最近的已存在父目录，否则 StatFs 会直接抛错。
+     * 取不到时返回 0，由调用方按「空间不足」处理——与误判为空间充足相比，
+     * 这是安全的方向。
+     */
+    private fun getFreeSpace(path: String?): Long {
+        if (path.isNullOrBlank()) return 0L
+        return try {
+            var probe = java.io.File(path)
+            while (!probe.exists() && probe.parent != null) {
+                probe = java.io.File(probe.parent)
+            }
+            val stat = android.os.StatFs(probe.path)
+            stat.availableBlocksLong * stat.blockSizeLong
+        } catch (_: Throwable) {
+            0L
         }
     }
 

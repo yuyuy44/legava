@@ -150,8 +150,10 @@ class Backup {
   ///
   /// [path] 备份保存路径（null=默认路径）
   /// [onProgress] 进度回调（0.0 - 1.0）
-  static Future<void> backupLocked({
+  static Future<String?> backupLocked({
     String? path,
+    bool lanTransfer = false,
+    String? zipOutputPath,
     void Function(double progress)? onProgress,
   }) async {
     if (_isBackingUp) {
@@ -161,10 +163,42 @@ class Backup {
     _isBackingUp = true;
 
     try {
-      await backup(path: path, onProgress: onProgress);
+      return await backup(
+        path: path,
+        lanTransfer: lanTransfer,
+        zipOutputPath: zipOutputPath,
+        onProgress: onProgress,
+      );
     } finally {
       _isBackingUp = false;
     }
+  }
+
+  /// 为局域网传输生成备份 zip（对应原项目 backupForLanTransferLocked）
+  ///
+  /// 与普通备份的差异都源于「这个包会落到别人的设备上」：
+  /// 1. `lanTransfer=true`：不写入 Cookie 与源缓存，不带走本机登录态
+  /// 2. 输出到**专用临时目录**，而不是共享的 `tmp_backup.zip`。后者位于应用
+  ///    支持目录下，而发送会话结束时会递归删除 zip 所在目录——指向它等于
+  ///    删掉整个应用支持目录
+  /// 3. 不复制到备份目录、不上传 WebDAV、不上传背景图
+  ///
+  /// 返回待发送的 zip 路径。
+  static Future<String> backupForLanTransfer({
+    void Function(double progress)? onProgress,
+  }) async {
+    final dir = await getApplicationSupportDirectory();
+    final sendDir =
+        '${dir.path}/lan_backup/send/'
+        '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+    await Directory(sendDir).create(recursive: true);
+    final zip = '$sendDir/backup.zip';
+    await backupLocked(
+      lanTransfer: true,
+      zipOutputPath: zip,
+      onProgress: onProgress,
+    );
+    return zip;
   }
 
   /// 执行备份（对应原项目的 backup）
@@ -173,10 +207,14 @@ class Backup {
   /// [lanTransfer] 是否为局域网传输而备份（true=**不写入** Cookie 与源缓存，
   ///   对应原项目 Backup.kt 中 lanTransfer 时跳过这两项。传输包可能落到
   ///   别人的设备上，不能带走本机登录态）
+  /// [zipOutputPath] 指定 zip 输出位置。给定时表示「只产出 zip、不做后续
+  ///   分发」：跳过复制到备份目录、WebDAV 上传与背景图上传，且**保留** zip
+  ///   并返回其路径。局域网传输走这条路径。
   /// [onProgress] 进度回调（0.0 - 1.0）
-  static Future<void> backup({
+  static Future<String?> backup({
     String? path,
     bool lanTransfer = false,
+    String? zipOutputPath,
     void Function(double progress)? onProgress,
   }) async {
     // Step 1: 更新最后备份时间
@@ -325,9 +363,16 @@ class Backup {
     onProgress?.call(0.90);
 
     // Step 11: 压缩为 ZIP
-    final zf = await zipFilePath;
+    final zf = zipOutputPath ?? await zipFilePath;
     await _compressToZip(bp, zf);
     onProgress?.call(0.95);
+
+    // 局域网传输：zip 留在专用临时目录，跳过分发步骤，直接返回其路径
+    if (zipOutputPath != null) {
+      await _deleteDirectory(bp);
+      onProgress?.call(1.0);
+      return zf;
+    }
 
     // Step 12: 复制备份文件到目标位置
     final zipFileName = getNowZipFileName();
@@ -411,6 +456,7 @@ class Backup {
     } catch (e) {
       // 原项目此处无 AppLog.put，忽略
     }
+    return null;
   }
 
   /// 写入列表到 JSON 文件（对应原项目的 writeListToJson）

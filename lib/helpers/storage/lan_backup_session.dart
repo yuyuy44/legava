@@ -14,6 +14,8 @@ import 'dart:math';
 import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
 
+import 'package:legava/utils/system_utils.dart'; // SystemUtils
+
 import 'lan_backup_cipher.dart';
 import 'lan_backup_descriptor.dart';
 import 'lan_backup_transport.dart';
@@ -48,6 +50,15 @@ class LanBackupSession {
 /// 局域网备份的编排入口（对应原项目 internal object LanBackupTransfer）
 class LanBackupTransfer {
   const LanBackupTransfer._();
+
+  /// 供 prepare / receive 使用的磁盘空间查询实现
+  ///
+  /// 查不到可用空间时返回极大值以**跳过检查**：只有 Android 实现了原生查询，
+  /// 若此时返回 0，局域网备份在其它平台上会直接不可用。
+  static Future<int> freeSpaceOf(String path) async {
+    final free = await SystemUtils.freeSpaceBytes(path);
+    return free ?? 0x3FFFFFFFFFFFFFFF;
+  }
 
   /// 取本机私网 IPv4 地址，最多 8 个（对应原项目 prepare Line 100-105）
   ///
