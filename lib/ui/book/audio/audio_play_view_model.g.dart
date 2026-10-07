@@ -71,7 +71,7 @@ final class AudioPlayViewModelProvider
 }
 
 String _$audioPlayViewModelHash() =>
-    r'd9af62addfe9e1e42a379780f9ea07945c86d4b9';
+    r'fa6603c97667433bd26983f70fba976c5cb98b2d';
 
 /// 音频播放 Notifier（对应原项目 AudioPlayViewModel）
 ///

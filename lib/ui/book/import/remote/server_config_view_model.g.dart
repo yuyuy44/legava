@@ -71,7 +71,7 @@ final class ServerConfigViewModelProvider
 }
 
 String _$serverConfigViewModelHash() =>
-    r'62371433c67c59b1f2ed8d8b90236580257abcd4';
+    r'24209b16ec7ecd31b8cf8d8bcdc0905733c940cf';
 
 /// 服务器配置 Notifier - 对应原 Android 项目的 ServerConfigViewModel
 ///

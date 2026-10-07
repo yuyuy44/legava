@@ -16,7 +16,7 @@ import '../constants/app_log.dart'; // AppLog
 // 导入 Drift 数据库定义（包含 AppDatabase 类）
 import 'app_database_schema.dart';
 
-// 导入所有 DAO（共 21 个）
+// 导入所有 DAO（共 23 个）
 import 'dao/book_dao.dart';
 import 'dao/book_group_dao.dart';
 import 'dao/book_source_dao.dart';
@@ -26,6 +26,8 @@ import 'dao/search_book_dao.dart';
 import 'dao/search_keyword_dao.dart';
 import 'dao/rss_source_dao.dart';
 import 'dao/bookmark_dao.dart';
+import 'dao/highlight_dao.dart';
+import 'dao/highlight_rule_dao.dart';
 import 'dao/rss_article_dao.dart';
 import 'dao/rss_star_dao.dart';
 import 'dao/rss_read_record_dao.dart';
@@ -181,6 +183,12 @@ class AppDb {
 
   /// 书签 DAO（对应原项目 bookmarkDao）
   BookmarkDao get bookmarkDao => BookmarkDao(driftDb);
+
+  /// 高亮规则 DAO（对应原项目 highlightRuleDao）
+  HighlightRuleDao get highlightRuleDao => HighlightRuleDao(driftDb);
+
+  /// 正文标注 DAO（对应原项目 bookHighlightDao）
+  HighlightDao get highlightDao => HighlightDao(driftDb);
 
   /// RSS 文章 DAO（对应原项目 rssArticleDao）
   RssArticleDao get rssArticleDao => RssArticleDao(driftDb);

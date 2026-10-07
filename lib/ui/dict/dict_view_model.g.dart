@@ -61,7 +61,7 @@ final class DictViewModelProvider
   }
 }
 
-String _$dictViewModelHash() => r'edd727fbe394924964a56b43b9ac41e016192b6f';
+String _$dictViewModelHash() => r'dcea04eac8349db5045ca41fbfcaa1c1e8bedad4';
 
 /// 词典 ViewModel
 

@@ -72,7 +72,7 @@ final class RssSourceEditViewModelProvider
 }
 
 String _$rssSourceEditViewModelHash() =>
-    r'dd0b11fe0ce528e97c94b18397e9475c0b9493c1';
+    r'ebf7b53d7ae8addb9fb1638bc307e86477973ccc';
 
 /// 订阅源编辑 ViewModel
 ///

@@ -1,0 +1,163 @@
+/// HighlightDao - 正文标注（手动划线）的持久化
+///
+/// 对应原项目: data/dao/BookHighlightDao.kt
+library;
+
+import 'package:drift/drift.dart';
+import '../app_database_schema.dart';
+import '../entities/book_highlight.dart' as bh;
+
+part 'highlight_dao.g.dart';
+
+/// 正文标注 DAO
+@DriftAccessor(tables: [Highlights])
+class HighlightDao extends DatabaseAccessor<AppDatabase>
+    with _$HighlightDaoMixin {
+  HighlightDao(super.db);
+
+  /// 全部标注（对应原项目 val all）
+  Future<List<bh.BookHighlight>> get all async {
+    final rows = await (select(highlights)..orderBy([
+          (t) => OrderingTerm.asc(t.bookName),
+          (t) => OrderingTerm.asc(t.bookAuthor),
+          (t) => OrderingTerm.asc(t.chapterIndex),
+          (t) => OrderingTerm.asc(t.chapterPos),
+          (t) => OrderingTerm.asc(t.time),
+        ]))
+        .get();
+    return rows.map(_mapRow).toList();
+  }
+
+  /// 某本书的标注（对应原项目 getByBook）
+  Future<List<bh.BookHighlight>> getByBook(String bookUrl) async {
+    final rows = await (select(highlights)
+          ..where((t) => t.bookUrl.equals(bookUrl))
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.chapterIndex),
+            (t) => OrderingTerm.asc(t.chapterPos),
+            (t) => OrderingTerm.asc(t.time),
+          ]))
+        .get();
+    return rows.map(_mapRow).toList();
+  }
+
+  /// 某本书的标注（流式，对应原项目 flowByBook）
+  Stream<List<bh.BookHighlight>> watchByBook(String bookUrl) {
+    return (select(highlights)
+          ..where((t) => t.bookUrl.equals(bookUrl))
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.chapterIndex),
+            (t) => OrderingTerm.asc(t.chapterPos),
+            (t) => OrderingTerm.asc(t.time),
+          ]))
+        .watch()
+        .map((rows) => rows.map(_mapRow).toList());
+  }
+
+  /// 在章节名 / 原文 / 备注里搜索（对应原项目 flowSearch）
+  Future<List<bh.BookHighlight>> search(String bookUrl, String key) async {
+    final rows = await (select(highlights)
+          ..where(
+            (t) =>
+                t.bookUrl.equals(bookUrl) &
+                (t.chapterName.contains(key) |
+                    t.bookText.contains(key) |
+                    t.note.contains(key)),
+          )
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.chapterIndex),
+            (t) => OrderingTerm.asc(t.chapterPos),
+            (t) => OrderingTerm.asc(t.time),
+          ]))
+        .get();
+    return rows.map(_mapRow).toList();
+  }
+
+  /// 插入（对应原项目 insert，冲突替换）
+  Future<int> insertHighlight(bh.BookHighlight highlight) =>
+      into(highlights).insert(_toCompanion(highlight));
+
+  /// 更新（对应原项目 update）
+  Future<bool> updateHighlight(bh.BookHighlight highlight) =>
+      update(highlights).replace(_toCompanion(highlight));
+
+  /// 删除（对应原项目 delete）
+  Future<int> deleteHighlight(bh.BookHighlight highlight) =>
+      (delete(highlights)..where((t) => t.time.equals(highlight.time))).go();
+
+  /// 钉住标题长度（对应原项目 pinLayoutTitleLength）
+  ///
+  /// 只更新**尚未记录**的行（`layout_title_length < 0`）：标题长度是创建
+  /// 那一刻的事实，后续重排不该改写它。
+  Future<int> pinLayoutTitleLength(
+    String bookUrl,
+    String chapterUrl,
+    int layoutTitleLength,
+  ) =>
+      (update(highlights)
+            ..where(
+              (t) =>
+                  t.bookUrl.equals(bookUrl) &
+                  t.chapterUrl.equals(chapterUrl) &
+                  t.layoutTitleLength.isSmallerThanValue(0),
+            ))
+          .write(HighlightsCompanion(
+        layoutTitleLength: Value(layoutTitleLength),
+      ));
+
+  /// 补齐章节归属（对应原项目 bindChapterUrl）
+  ///
+  /// 只补 chapterUrl 为空的行，用于把旧备份里的标注挂到当前章节上。
+  Future<int> bindChapterUrl(List<int> times, String chapterUrl) =>
+      (update(highlights)
+            ..where(
+              (t) => t.time.isIn(times) & t.chapterUrl.equals(''),
+            ))
+          .write(HighlightsCompanion(chapterUrl: Value(chapterUrl)));
+
+  /// 同步书名与作者（对应原项目 updateBookMetadata）
+  Future<int> updateBookMetadata(
+    String bookUrl,
+    String bookName,
+    String bookAuthor,
+  ) =>
+      (update(highlights)..where((t) => t.bookUrl.equals(bookUrl))).write(
+        HighlightsCompanion(
+          bookName: Value(bookName),
+          bookAuthor: Value(bookAuthor),
+        ),
+      );
+
+  bh.BookHighlight _mapRow(BookHighlightRow row) => bh.BookHighlight(
+        time: row.time,
+        bookUrl: row.bookUrl,
+        chapterUrl: row.chapterUrl,
+        bookName: row.bookName,
+        bookAuthor: row.bookAuthor,
+        chapterIndex: row.chapterIndex,
+        chapterPos: row.chapterPos,
+        chapterPosEnd: row.chapterPosEnd,
+        layoutTitleLength: row.layoutTitleLength,
+        chapterName: row.chapterName,
+        bookText: row.bookText,
+        style: row.style,
+        note: row.note,
+      );
+
+  HighlightsCompanion _toCompanion(bh.BookHighlight h) =>
+      HighlightsCompanion.insert(
+        time: Value(h.time),
+        bookUrl: Value(h.bookUrl),
+        chapterUrl: Value(h.chapterUrl),
+        bookName: Value(h.bookName),
+        bookAuthor: Value(h.bookAuthor),
+        chapterIndex: Value(h.chapterIndex),
+        chapterPos: Value(h.chapterPos),
+        chapterPosEnd: Value(h.chapterPosEnd),
+        layoutTitleLength: Value(h.layoutTitleLength),
+        chapterName: Value(h.chapterName),
+        bookText: Value(h.bookText),
+        style: Value(h.style),
+        note: Value(h.note),
+      );
+}

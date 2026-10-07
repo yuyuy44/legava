@@ -45,7 +45,7 @@ final class HandleFileViewModelProvider
 }
 
 String _$handleFileViewModelHash() =>
-    r'3f9d9826de69ddd0c95baa634953ade33eeaf4d9';
+    r'28a74cd79872caeeb1c416bcc32637fc60bd34da';
 
 /// 文件处理 ViewModel
 

@@ -174,6 +174,10 @@ class DatabaseMigrations {
         await _migration_77_78(db);
         break;
 
+      case 78:
+        await _migration_78_79(db);
+        break;
+
       default:
         // 版本低于 10（v1~v9 的旧库）或高于当前支持范围：
         // 没有可执行的迁移路径，直接放行会导致「表结构与实体字段不一致」，
@@ -256,6 +260,55 @@ class DatabaseMigrations {
   /// 上的 `@TableIndex` 声明一一对应，新增索引时请同步两边。
   ///
   /// 全部使用 `IF NOT EXISTS`，重复执行安全（幂等）。
+  /// 78 → 79：新增正文高亮的两张表（自动规则 + 手动标注）
+  ///
+  /// 列名必须与 drift 由 getter 名推导出的 snake_case 完全一致，否则迁移后
+  /// 查询会报 "no such column"。
+  static Future<void> _migration_78_79(AppDatabase db) async {
+    await db.customStatement('''
+      CREATE TABLE IF NOT EXISTS highlightRules (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        uuid TEXT NOT NULL,
+        name TEXT NOT NULL DEFAULT '',
+        pattern TEXT NOT NULL DEFAULT '',
+        is_regex INTEGER NOT NULL DEFAULT 0,
+        scope TEXT,
+        is_enabled INTEGER NOT NULL DEFAULT 1,
+        style TEXT NOT NULL DEFAULT '',
+        sort_order INTEGER NOT NULL DEFAULT -2147483648,
+        timeout_millisecond INTEGER NOT NULL DEFAULT 3000,
+        "group" TEXT,
+        apply_to_title INTEGER NOT NULL DEFAULT 0,
+        apply_to_body INTEGER NOT NULL DEFAULT 1
+      )
+    ''');
+    await db.customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS index_highlightRules_uuid '
+      'ON highlightRules (uuid)',
+    );
+    await db.customStatement('''
+      CREATE TABLE IF NOT EXISTS highlights (
+        time INTEGER NOT NULL PRIMARY KEY,
+        book_url TEXT NOT NULL DEFAULT '',
+        chapter_url TEXT NOT NULL DEFAULT '',
+        book_name TEXT NOT NULL DEFAULT '',
+        book_author TEXT NOT NULL DEFAULT '',
+        chapter_index INTEGER NOT NULL DEFAULT 0,
+        chapter_pos INTEGER NOT NULL DEFAULT 0,
+        chapter_pos_end INTEGER NOT NULL DEFAULT 0,
+        layout_title_length INTEGER NOT NULL DEFAULT -1,
+        chapter_name TEXT NOT NULL DEFAULT '',
+        book_text TEXT NOT NULL DEFAULT '',
+        style TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT ''
+      )
+    ''');
+    await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS index_highlights_bookUrl '
+      'ON highlights (book_url)',
+    );
+  }
+
   static Future<void> _migration_77_78(AppDatabase db) async {
     // books: 书架列表几乎都以 durChapterTime 降序排序（book_dao 中 15+ 处）
     await db.customStatement(

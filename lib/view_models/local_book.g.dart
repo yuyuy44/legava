@@ -44,7 +44,7 @@ final class LocalBookNotifierProvider
   }
 }
 
-String _$localBookNotifierHash() => r'ba05e141897f03417fa3e537027bd98200ba4dbd';
+String _$localBookNotifierHash() => r'a339a169a90d8469b4c9e255dc61c5a5bbdebe90';
 
 /// 本地书籍Notifier
 

@@ -44,7 +44,7 @@ final class GroupViewModelProvider
   }
 }
 
-String _$groupViewModelHash() => r'9aba776cfcb0a254de8571f82881d4392f7275db';
+String _$groupViewModelHash() => r'5b3d360767c7e6fe80d460016ecc0784a3c055a3';
 
 /// 分组管理 Notifier（对应原项目 GroupViewModel）
 

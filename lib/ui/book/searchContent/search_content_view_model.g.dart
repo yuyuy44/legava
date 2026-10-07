@@ -74,7 +74,7 @@ final class SearchContentNotifierProvider
 }
 
 String _$searchContentNotifierHash() =>
-    r'db37bcb1d802b830e0b2241dc8f81f391a6d04ef';
+    r'0baa802523c3e9c85f3d514f330498a836d58322';
 
 /// 全文搜索 Notifier（对应原项目 SearchContentViewModel）
 ///

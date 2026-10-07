@@ -80,7 +80,7 @@ final class RssArticlesViewModelProvider
 }
 
 String _$rssArticlesViewModelHash() =>
-    r'534e0acaf6e26ef5dea260c16a9b1917a1a101a0';
+    r'631003bcdb220c38d200acb2fccecaa93345ef5a';
 
 /// RSS 文章 ViewModel
 ///

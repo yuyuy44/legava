@@ -546,6 +546,81 @@ class Servers extends Table {
 // ==================== Database Class ====================
 
 /// Legado 数据库类
+// ==================== 22. Highlight Rules Table ====================
+
+/// 高亮规则表（自动高亮）
+///
+/// 对应原项目: @Entity(tableName = "highlightRules")
+///
+/// 列名一律用 drift 默认的 snake_case（如 sortOrder → sort_order）。原项目
+/// 的列名是 sortOrder，但本项目的旧表已经统一为 snake_case，新表跟随本地
+/// 约定；备份导出走的是 JSON，不依赖列名与上游一致。
+/// uuid 唯一：导入合并时靠它判定「同一条规则」。
+// 数据类名加 Row 后缀：drift 默认会把 HighlightRules 推导成 HighlightRule，
+// 与实体类 HighlightRule 重名
+@DataClassName('HighlightRuleRow')
+@TableIndex(name: 'index_highlightRules_uuid', columns: {#uuid}, unique: true)
+class HighlightRules extends Table {
+  @override
+  String get tableName => 'highlightRules';
+
+  IntColumn get id => integer().autoIncrement()(); // 主键
+  TextColumn get uuid => text()(); // 唯一标识（导入合并用）
+  TextColumn get name => text().withDefault(const Constant(''))(); // 规则名
+  TextColumn get pattern => text().withDefault(const Constant(''))(); // 关键词/正则
+  BoolColumn get isRegex => boolean().withDefault(const Constant(false))(); // 是否正则
+  TextColumn? get scope => text().nullable()(); // 作用范围（书名/书源）
+  BoolColumn get isEnabled => boolean().withDefault(const Constant(true))(); // 是否启用
+  TextColumn get style => text().withDefault(const Constant(''))(); // 样式 JSON
+
+  /// 排序；默认取 Int.MIN_VALUE，未显式排序的规则排在最后
+  IntColumn get sortOrder =>
+      integer().withDefault(const Constant(-2147483648))();
+
+  IntColumn get timeoutMillisecond =>
+      integer().withDefault(const Constant(3000))(); // 正则超时
+  TextColumn? get group => text().nullable()(); // 分组
+  BoolColumn get applyToTitle =>
+      boolean().withDefault(const Constant(false))(); // 作用于标题
+  BoolColumn get applyToBody =>
+      boolean().withDefault(const Constant(true))(); // 作用于正文
+}
+
+// ==================== 23. Highlights Table ====================
+
+/// 正文标注表（手动划线）
+///
+/// 对应原项目: @Entity(tableName = "highlights")
+///
+/// 主键是创建时间戳（与上游一致，非自增）。
+/// `layoutTitleLength` 记录**创建时**的标题长度：正文重排后标题长度可能变化，
+/// 用它才能把标注稳定映射回正文区间，-1 表示未知。
+// 同理，避免与实体类 BookHighlight 重名
+@DataClassName('BookHighlightRow')
+@TableIndex(name: 'index_highlights_bookUrl', columns: {#bookUrl})
+class Highlights extends Table {
+  @override
+  String get tableName => 'highlights';
+
+  IntColumn get time => integer()(); // 创建时间（主键）
+  TextColumn get bookUrl => text().withDefault(const Constant(''))(); // 书籍
+  TextColumn get chapterUrl => text().withDefault(const Constant(''))(); // 章节
+  TextColumn get bookName => text().withDefault(const Constant(''))(); // 书名
+  TextColumn get bookAuthor => text().withDefault(const Constant(''))(); // 作者
+  IntColumn get chapterIndex => integer().withDefault(const Constant(0))(); // 章节序号
+  IntColumn get chapterPos => integer().withDefault(const Constant(0))(); // 起始布局位置
+  IntColumn get chapterPosEnd => integer().withDefault(const Constant(0))(); // 结束布局位置
+  IntColumn get layoutTitleLength =>
+      integer().withDefault(const Constant(-1))(); // 创建时的标题长度
+  TextColumn get chapterName => text().withDefault(const Constant(''))(); // 章节名
+  TextColumn get bookText => text().withDefault(const Constant(''))(); // 划中的文本
+  TextColumn get style => text().withDefault(const Constant(''))(); // 样式 JSON
+  TextColumn get note => text().withDefault(const Constant(''))(); // 备注
+
+  @override
+  Set<Column> get primaryKey => {time};
+}
+
 @DriftDatabase(
   tables: [
     Books,
@@ -569,13 +644,15 @@ class Servers extends Table {
     DictRules,
     KeyboardAssists,
     Servers,
+    HighlightRules,
+    Highlights,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 78;
+  int get schemaVersion => 79;
 
   @override
   MigrationStrategy get migration {

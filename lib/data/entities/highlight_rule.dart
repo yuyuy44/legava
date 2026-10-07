@@ -117,7 +117,7 @@ class HighlightRule {
   /// 导入的 JSON 可能来自旧版本或被手改过，字段可能是 null 或非法值。
   /// 这里统一修正，保证后续绘制与匹配不会拿到脏数据。
   HighlightRule normalizeForRestore() {
-    if (!_uuidPattern.hasMatch(uuid)) {
+    if (!highlightRuleUuidPattern.hasMatch(uuid)) {
       uuid = _randomUuid();
     }
     name = name;
@@ -237,7 +237,8 @@ class HighlightRuleFile {
   }
 }
 
-final RegExp _uuidPattern = RegExp(
+/// UUID 格式校验（导入时用：非法 uuid 无法参与「同规则覆盖」的判定）
+final RegExp highlightRuleUuidPattern = RegExp(
   r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
 );
 

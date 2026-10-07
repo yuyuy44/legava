@@ -46,7 +46,7 @@ final class ImportTxtTocRuleViewModelProvider
 }
 
 String _$importTxtTocRuleViewModelHash() =>
-    r'fe85de53234540fe62fc117f291ca9c70870f998';
+    r'9ab7f1a195bd89cc67db8e44403f3462fc6e85c4';
 
 /// 导入 TXT 目录规则 Notifier
 

@@ -45,7 +45,7 @@ final class BookSourceManageNotifierProvider
 }
 
 String _$bookSourceManageNotifierHash() =>
-    r'288ef87e953d61aeaf5b5e2434dbd88e4c4a1fdb';
+    r'e300ca8bff64da7d70d645fec4593b16367cec59';
 
 /// 书源管理 Notifier（对应原项目 BookSourceViewModel）
 

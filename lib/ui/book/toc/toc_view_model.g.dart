@@ -73,7 +73,7 @@ final class TocNotifierProvider
   }
 }
 
-String _$tocNotifierHash() => r'7e05a9c8e03dd55c0751be8a014f2dacfcb43a7b';
+String _$tocNotifierHash() => r'8c0dad7ea47ca84490854631d2e4b82a0782f1f3';
 
 /// 目录页 Notifier（对应原项目 TocViewModel）
 ///

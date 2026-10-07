@@ -14211,6 +14211,1492 @@ class ServersCompanion extends UpdateCompanion<Server> {
   }
 }
 
+class $HighlightRulesTable extends HighlightRules
+    with TableInfo<$HighlightRulesTable, HighlightRuleRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HighlightRulesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _uuidMeta = const VerificationMeta('uuid');
+  @override
+  late final GeneratedColumn<String> uuid = GeneratedColumn<String>(
+    'uuid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _patternMeta = const VerificationMeta(
+    'pattern',
+  );
+  @override
+  late final GeneratedColumn<String> pattern = GeneratedColumn<String>(
+    'pattern',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _isRegexMeta = const VerificationMeta(
+    'isRegex',
+  );
+  @override
+  late final GeneratedColumn<bool> isRegex = GeneratedColumn<bool>(
+    'is_regex',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_regex" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _scopeMeta = const VerificationMeta('scope');
+  @override
+  late final GeneratedColumn<String> scope = GeneratedColumn<String>(
+    'scope',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _isEnabledMeta = const VerificationMeta(
+    'isEnabled',
+  );
+  @override
+  late final GeneratedColumn<bool> isEnabled = GeneratedColumn<bool>(
+    'is_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _styleMeta = const VerificationMeta('style');
+  @override
+  late final GeneratedColumn<String> style = GeneratedColumn<String>(
+    'style',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(-2147483648),
+  );
+  static const VerificationMeta _timeoutMillisecondMeta =
+      const VerificationMeta('timeoutMillisecond');
+  @override
+  late final GeneratedColumn<int> timeoutMillisecond = GeneratedColumn<int>(
+    'timeout_millisecond',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(3000),
+  );
+  static const VerificationMeta _groupMeta = const VerificationMeta('group');
+  @override
+  late final GeneratedColumn<String> group = GeneratedColumn<String>(
+    'group',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _applyToTitleMeta = const VerificationMeta(
+    'applyToTitle',
+  );
+  @override
+  late final GeneratedColumn<bool> applyToTitle = GeneratedColumn<bool>(
+    'apply_to_title',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("apply_to_title" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _applyToBodyMeta = const VerificationMeta(
+    'applyToBody',
+  );
+  @override
+  late final GeneratedColumn<bool> applyToBody = GeneratedColumn<bool>(
+    'apply_to_body',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("apply_to_body" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    uuid,
+    name,
+    pattern,
+    isRegex,
+    scope,
+    isEnabled,
+    style,
+    sortOrder,
+    timeoutMillisecond,
+    group,
+    applyToTitle,
+    applyToBody,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'highlightRules';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HighlightRuleRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('uuid')) {
+      context.handle(
+        _uuidMeta,
+        uuid.isAcceptableOrUnknown(data['uuid']!, _uuidMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_uuidMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
+    if (data.containsKey('pattern')) {
+      context.handle(
+        _patternMeta,
+        pattern.isAcceptableOrUnknown(data['pattern']!, _patternMeta),
+      );
+    }
+    if (data.containsKey('is_regex')) {
+      context.handle(
+        _isRegexMeta,
+        isRegex.isAcceptableOrUnknown(data['is_regex']!, _isRegexMeta),
+      );
+    }
+    if (data.containsKey('scope')) {
+      context.handle(
+        _scopeMeta,
+        scope.isAcceptableOrUnknown(data['scope']!, _scopeMeta),
+      );
+    }
+    if (data.containsKey('is_enabled')) {
+      context.handle(
+        _isEnabledMeta,
+        isEnabled.isAcceptableOrUnknown(data['is_enabled']!, _isEnabledMeta),
+      );
+    }
+    if (data.containsKey('style')) {
+      context.handle(
+        _styleMeta,
+        style.isAcceptableOrUnknown(data['style']!, _styleMeta),
+      );
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    if (data.containsKey('timeout_millisecond')) {
+      context.handle(
+        _timeoutMillisecondMeta,
+        timeoutMillisecond.isAcceptableOrUnknown(
+          data['timeout_millisecond']!,
+          _timeoutMillisecondMeta,
+        ),
+      );
+    }
+    if (data.containsKey('group')) {
+      context.handle(
+        _groupMeta,
+        group.isAcceptableOrUnknown(data['group']!, _groupMeta),
+      );
+    }
+    if (data.containsKey('apply_to_title')) {
+      context.handle(
+        _applyToTitleMeta,
+        applyToTitle.isAcceptableOrUnknown(
+          data['apply_to_title']!,
+          _applyToTitleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('apply_to_body')) {
+      context.handle(
+        _applyToBodyMeta,
+        applyToBody.isAcceptableOrUnknown(
+          data['apply_to_body']!,
+          _applyToBodyMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HighlightRuleRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HighlightRuleRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      uuid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}uuid'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      pattern: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pattern'],
+      )!,
+      isRegex: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_regex'],
+      )!,
+      scope: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}scope'],
+      ),
+      isEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_enabled'],
+      )!,
+      style: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}style'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+      timeoutMillisecond: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}timeout_millisecond'],
+      )!,
+      group: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}group'],
+      ),
+      applyToTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}apply_to_title'],
+      )!,
+      applyToBody: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}apply_to_body'],
+      )!,
+    );
+  }
+
+  @override
+  $HighlightRulesTable createAlias(String alias) {
+    return $HighlightRulesTable(attachedDatabase, alias);
+  }
+}
+
+class HighlightRuleRow extends DataClass
+    implements Insertable<HighlightRuleRow> {
+  final int id;
+  final String uuid;
+  final String name;
+  final String pattern;
+  final bool isRegex;
+  final String? scope;
+  final bool isEnabled;
+  final String style;
+
+  /// 排序；默认取 Int.MIN_VALUE，未显式排序的规则排在最后
+  final int sortOrder;
+  final int timeoutMillisecond;
+  final String? group;
+  final bool applyToTitle;
+  final bool applyToBody;
+  const HighlightRuleRow({
+    required this.id,
+    required this.uuid,
+    required this.name,
+    required this.pattern,
+    required this.isRegex,
+    this.scope,
+    required this.isEnabled,
+    required this.style,
+    required this.sortOrder,
+    required this.timeoutMillisecond,
+    this.group,
+    required this.applyToTitle,
+    required this.applyToBody,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['uuid'] = Variable<String>(uuid);
+    map['name'] = Variable<String>(name);
+    map['pattern'] = Variable<String>(pattern);
+    map['is_regex'] = Variable<bool>(isRegex);
+    if (!nullToAbsent || scope != null) {
+      map['scope'] = Variable<String>(scope);
+    }
+    map['is_enabled'] = Variable<bool>(isEnabled);
+    map['style'] = Variable<String>(style);
+    map['sort_order'] = Variable<int>(sortOrder);
+    map['timeout_millisecond'] = Variable<int>(timeoutMillisecond);
+    if (!nullToAbsent || group != null) {
+      map['group'] = Variable<String>(group);
+    }
+    map['apply_to_title'] = Variable<bool>(applyToTitle);
+    map['apply_to_body'] = Variable<bool>(applyToBody);
+    return map;
+  }
+
+  HighlightRulesCompanion toCompanion(bool nullToAbsent) {
+    return HighlightRulesCompanion(
+      id: Value(id),
+      uuid: Value(uuid),
+      name: Value(name),
+      pattern: Value(pattern),
+      isRegex: Value(isRegex),
+      scope: scope == null && nullToAbsent
+          ? const Value.absent()
+          : Value(scope),
+      isEnabled: Value(isEnabled),
+      style: Value(style),
+      sortOrder: Value(sortOrder),
+      timeoutMillisecond: Value(timeoutMillisecond),
+      group: group == null && nullToAbsent
+          ? const Value.absent()
+          : Value(group),
+      applyToTitle: Value(applyToTitle),
+      applyToBody: Value(applyToBody),
+    );
+  }
+
+  factory HighlightRuleRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HighlightRuleRow(
+      id: serializer.fromJson<int>(json['id']),
+      uuid: serializer.fromJson<String>(json['uuid']),
+      name: serializer.fromJson<String>(json['name']),
+      pattern: serializer.fromJson<String>(json['pattern']),
+      isRegex: serializer.fromJson<bool>(json['isRegex']),
+      scope: serializer.fromJson<String?>(json['scope']),
+      isEnabled: serializer.fromJson<bool>(json['isEnabled']),
+      style: serializer.fromJson<String>(json['style']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      timeoutMillisecond: serializer.fromJson<int>(json['timeoutMillisecond']),
+      group: serializer.fromJson<String?>(json['group']),
+      applyToTitle: serializer.fromJson<bool>(json['applyToTitle']),
+      applyToBody: serializer.fromJson<bool>(json['applyToBody']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'uuid': serializer.toJson<String>(uuid),
+      'name': serializer.toJson<String>(name),
+      'pattern': serializer.toJson<String>(pattern),
+      'isRegex': serializer.toJson<bool>(isRegex),
+      'scope': serializer.toJson<String?>(scope),
+      'isEnabled': serializer.toJson<bool>(isEnabled),
+      'style': serializer.toJson<String>(style),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'timeoutMillisecond': serializer.toJson<int>(timeoutMillisecond),
+      'group': serializer.toJson<String?>(group),
+      'applyToTitle': serializer.toJson<bool>(applyToTitle),
+      'applyToBody': serializer.toJson<bool>(applyToBody),
+    };
+  }
+
+  HighlightRuleRow copyWith({
+    int? id,
+    String? uuid,
+    String? name,
+    String? pattern,
+    bool? isRegex,
+    Value<String?> scope = const Value.absent(),
+    bool? isEnabled,
+    String? style,
+    int? sortOrder,
+    int? timeoutMillisecond,
+    Value<String?> group = const Value.absent(),
+    bool? applyToTitle,
+    bool? applyToBody,
+  }) => HighlightRuleRow(
+    id: id ?? this.id,
+    uuid: uuid ?? this.uuid,
+    name: name ?? this.name,
+    pattern: pattern ?? this.pattern,
+    isRegex: isRegex ?? this.isRegex,
+    scope: scope.present ? scope.value : this.scope,
+    isEnabled: isEnabled ?? this.isEnabled,
+    style: style ?? this.style,
+    sortOrder: sortOrder ?? this.sortOrder,
+    timeoutMillisecond: timeoutMillisecond ?? this.timeoutMillisecond,
+    group: group.present ? group.value : this.group,
+    applyToTitle: applyToTitle ?? this.applyToTitle,
+    applyToBody: applyToBody ?? this.applyToBody,
+  );
+  HighlightRuleRow copyWithCompanion(HighlightRulesCompanion data) {
+    return HighlightRuleRow(
+      id: data.id.present ? data.id.value : this.id,
+      uuid: data.uuid.present ? data.uuid.value : this.uuid,
+      name: data.name.present ? data.name.value : this.name,
+      pattern: data.pattern.present ? data.pattern.value : this.pattern,
+      isRegex: data.isRegex.present ? data.isRegex.value : this.isRegex,
+      scope: data.scope.present ? data.scope.value : this.scope,
+      isEnabled: data.isEnabled.present ? data.isEnabled.value : this.isEnabled,
+      style: data.style.present ? data.style.value : this.style,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      timeoutMillisecond: data.timeoutMillisecond.present
+          ? data.timeoutMillisecond.value
+          : this.timeoutMillisecond,
+      group: data.group.present ? data.group.value : this.group,
+      applyToTitle: data.applyToTitle.present
+          ? data.applyToTitle.value
+          : this.applyToTitle,
+      applyToBody: data.applyToBody.present
+          ? data.applyToBody.value
+          : this.applyToBody,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HighlightRuleRow(')
+          ..write('id: $id, ')
+          ..write('uuid: $uuid, ')
+          ..write('name: $name, ')
+          ..write('pattern: $pattern, ')
+          ..write('isRegex: $isRegex, ')
+          ..write('scope: $scope, ')
+          ..write('isEnabled: $isEnabled, ')
+          ..write('style: $style, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('timeoutMillisecond: $timeoutMillisecond, ')
+          ..write('group: $group, ')
+          ..write('applyToTitle: $applyToTitle, ')
+          ..write('applyToBody: $applyToBody')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    uuid,
+    name,
+    pattern,
+    isRegex,
+    scope,
+    isEnabled,
+    style,
+    sortOrder,
+    timeoutMillisecond,
+    group,
+    applyToTitle,
+    applyToBody,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HighlightRuleRow &&
+          other.id == this.id &&
+          other.uuid == this.uuid &&
+          other.name == this.name &&
+          other.pattern == this.pattern &&
+          other.isRegex == this.isRegex &&
+          other.scope == this.scope &&
+          other.isEnabled == this.isEnabled &&
+          other.style == this.style &&
+          other.sortOrder == this.sortOrder &&
+          other.timeoutMillisecond == this.timeoutMillisecond &&
+          other.group == this.group &&
+          other.applyToTitle == this.applyToTitle &&
+          other.applyToBody == this.applyToBody);
+}
+
+class HighlightRulesCompanion extends UpdateCompanion<HighlightRuleRow> {
+  final Value<int> id;
+  final Value<String> uuid;
+  final Value<String> name;
+  final Value<String> pattern;
+  final Value<bool> isRegex;
+  final Value<String?> scope;
+  final Value<bool> isEnabled;
+  final Value<String> style;
+  final Value<int> sortOrder;
+  final Value<int> timeoutMillisecond;
+  final Value<String?> group;
+  final Value<bool> applyToTitle;
+  final Value<bool> applyToBody;
+  const HighlightRulesCompanion({
+    this.id = const Value.absent(),
+    this.uuid = const Value.absent(),
+    this.name = const Value.absent(),
+    this.pattern = const Value.absent(),
+    this.isRegex = const Value.absent(),
+    this.scope = const Value.absent(),
+    this.isEnabled = const Value.absent(),
+    this.style = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.timeoutMillisecond = const Value.absent(),
+    this.group = const Value.absent(),
+    this.applyToTitle = const Value.absent(),
+    this.applyToBody = const Value.absent(),
+  });
+  HighlightRulesCompanion.insert({
+    this.id = const Value.absent(),
+    required String uuid,
+    this.name = const Value.absent(),
+    this.pattern = const Value.absent(),
+    this.isRegex = const Value.absent(),
+    this.scope = const Value.absent(),
+    this.isEnabled = const Value.absent(),
+    this.style = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.timeoutMillisecond = const Value.absent(),
+    this.group = const Value.absent(),
+    this.applyToTitle = const Value.absent(),
+    this.applyToBody = const Value.absent(),
+  }) : uuid = Value(uuid);
+  static Insertable<HighlightRuleRow> custom({
+    Expression<int>? id,
+    Expression<String>? uuid,
+    Expression<String>? name,
+    Expression<String>? pattern,
+    Expression<bool>? isRegex,
+    Expression<String>? scope,
+    Expression<bool>? isEnabled,
+    Expression<String>? style,
+    Expression<int>? sortOrder,
+    Expression<int>? timeoutMillisecond,
+    Expression<String>? group,
+    Expression<bool>? applyToTitle,
+    Expression<bool>? applyToBody,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (uuid != null) 'uuid': uuid,
+      if (name != null) 'name': name,
+      if (pattern != null) 'pattern': pattern,
+      if (isRegex != null) 'is_regex': isRegex,
+      if (scope != null) 'scope': scope,
+      if (isEnabled != null) 'is_enabled': isEnabled,
+      if (style != null) 'style': style,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (timeoutMillisecond != null) 'timeout_millisecond': timeoutMillisecond,
+      if (group != null) 'group': group,
+      if (applyToTitle != null) 'apply_to_title': applyToTitle,
+      if (applyToBody != null) 'apply_to_body': applyToBody,
+    });
+  }
+
+  HighlightRulesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? uuid,
+    Value<String>? name,
+    Value<String>? pattern,
+    Value<bool>? isRegex,
+    Value<String?>? scope,
+    Value<bool>? isEnabled,
+    Value<String>? style,
+    Value<int>? sortOrder,
+    Value<int>? timeoutMillisecond,
+    Value<String?>? group,
+    Value<bool>? applyToTitle,
+    Value<bool>? applyToBody,
+  }) {
+    return HighlightRulesCompanion(
+      id: id ?? this.id,
+      uuid: uuid ?? this.uuid,
+      name: name ?? this.name,
+      pattern: pattern ?? this.pattern,
+      isRegex: isRegex ?? this.isRegex,
+      scope: scope ?? this.scope,
+      isEnabled: isEnabled ?? this.isEnabled,
+      style: style ?? this.style,
+      sortOrder: sortOrder ?? this.sortOrder,
+      timeoutMillisecond: timeoutMillisecond ?? this.timeoutMillisecond,
+      group: group ?? this.group,
+      applyToTitle: applyToTitle ?? this.applyToTitle,
+      applyToBody: applyToBody ?? this.applyToBody,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (uuid.present) {
+      map['uuid'] = Variable<String>(uuid.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (pattern.present) {
+      map['pattern'] = Variable<String>(pattern.value);
+    }
+    if (isRegex.present) {
+      map['is_regex'] = Variable<bool>(isRegex.value);
+    }
+    if (scope.present) {
+      map['scope'] = Variable<String>(scope.value);
+    }
+    if (isEnabled.present) {
+      map['is_enabled'] = Variable<bool>(isEnabled.value);
+    }
+    if (style.present) {
+      map['style'] = Variable<String>(style.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (timeoutMillisecond.present) {
+      map['timeout_millisecond'] = Variable<int>(timeoutMillisecond.value);
+    }
+    if (group.present) {
+      map['group'] = Variable<String>(group.value);
+    }
+    if (applyToTitle.present) {
+      map['apply_to_title'] = Variable<bool>(applyToTitle.value);
+    }
+    if (applyToBody.present) {
+      map['apply_to_body'] = Variable<bool>(applyToBody.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HighlightRulesCompanion(')
+          ..write('id: $id, ')
+          ..write('uuid: $uuid, ')
+          ..write('name: $name, ')
+          ..write('pattern: $pattern, ')
+          ..write('isRegex: $isRegex, ')
+          ..write('scope: $scope, ')
+          ..write('isEnabled: $isEnabled, ')
+          ..write('style: $style, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('timeoutMillisecond: $timeoutMillisecond, ')
+          ..write('group: $group, ')
+          ..write('applyToTitle: $applyToTitle, ')
+          ..write('applyToBody: $applyToBody')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $HighlightsTable extends Highlights
+    with TableInfo<$HighlightsTable, BookHighlightRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HighlightsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _timeMeta = const VerificationMeta('time');
+  @override
+  late final GeneratedColumn<int> time = GeneratedColumn<int>(
+    'time',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _bookUrlMeta = const VerificationMeta(
+    'bookUrl',
+  );
+  @override
+  late final GeneratedColumn<String> bookUrl = GeneratedColumn<String>(
+    'book_url',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _chapterUrlMeta = const VerificationMeta(
+    'chapterUrl',
+  );
+  @override
+  late final GeneratedColumn<String> chapterUrl = GeneratedColumn<String>(
+    'chapter_url',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _bookNameMeta = const VerificationMeta(
+    'bookName',
+  );
+  @override
+  late final GeneratedColumn<String> bookName = GeneratedColumn<String>(
+    'book_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _bookAuthorMeta = const VerificationMeta(
+    'bookAuthor',
+  );
+  @override
+  late final GeneratedColumn<String> bookAuthor = GeneratedColumn<String>(
+    'book_author',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _chapterIndexMeta = const VerificationMeta(
+    'chapterIndex',
+  );
+  @override
+  late final GeneratedColumn<int> chapterIndex = GeneratedColumn<int>(
+    'chapter_index',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _chapterPosMeta = const VerificationMeta(
+    'chapterPos',
+  );
+  @override
+  late final GeneratedColumn<int> chapterPos = GeneratedColumn<int>(
+    'chapter_pos',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _chapterPosEndMeta = const VerificationMeta(
+    'chapterPosEnd',
+  );
+  @override
+  late final GeneratedColumn<int> chapterPosEnd = GeneratedColumn<int>(
+    'chapter_pos_end',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _layoutTitleLengthMeta = const VerificationMeta(
+    'layoutTitleLength',
+  );
+  @override
+  late final GeneratedColumn<int> layoutTitleLength = GeneratedColumn<int>(
+    'layout_title_length',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(-1),
+  );
+  static const VerificationMeta _chapterNameMeta = const VerificationMeta(
+    'chapterName',
+  );
+  @override
+  late final GeneratedColumn<String> chapterName = GeneratedColumn<String>(
+    'chapter_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _bookTextMeta = const VerificationMeta(
+    'bookText',
+  );
+  @override
+  late final GeneratedColumn<String> bookText = GeneratedColumn<String>(
+    'book_text',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _styleMeta = const VerificationMeta('style');
+  @override
+  late final GeneratedColumn<String> style = GeneratedColumn<String>(
+    'style',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    time,
+    bookUrl,
+    chapterUrl,
+    bookName,
+    bookAuthor,
+    chapterIndex,
+    chapterPos,
+    chapterPosEnd,
+    layoutTitleLength,
+    chapterName,
+    bookText,
+    style,
+    note,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'highlights';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BookHighlightRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('time')) {
+      context.handle(
+        _timeMeta,
+        time.isAcceptableOrUnknown(data['time']!, _timeMeta),
+      );
+    }
+    if (data.containsKey('book_url')) {
+      context.handle(
+        _bookUrlMeta,
+        bookUrl.isAcceptableOrUnknown(data['book_url']!, _bookUrlMeta),
+      );
+    }
+    if (data.containsKey('chapter_url')) {
+      context.handle(
+        _chapterUrlMeta,
+        chapterUrl.isAcceptableOrUnknown(data['chapter_url']!, _chapterUrlMeta),
+      );
+    }
+    if (data.containsKey('book_name')) {
+      context.handle(
+        _bookNameMeta,
+        bookName.isAcceptableOrUnknown(data['book_name']!, _bookNameMeta),
+      );
+    }
+    if (data.containsKey('book_author')) {
+      context.handle(
+        _bookAuthorMeta,
+        bookAuthor.isAcceptableOrUnknown(data['book_author']!, _bookAuthorMeta),
+      );
+    }
+    if (data.containsKey('chapter_index')) {
+      context.handle(
+        _chapterIndexMeta,
+        chapterIndex.isAcceptableOrUnknown(
+          data['chapter_index']!,
+          _chapterIndexMeta,
+        ),
+      );
+    }
+    if (data.containsKey('chapter_pos')) {
+      context.handle(
+        _chapterPosMeta,
+        chapterPos.isAcceptableOrUnknown(data['chapter_pos']!, _chapterPosMeta),
+      );
+    }
+    if (data.containsKey('chapter_pos_end')) {
+      context.handle(
+        _chapterPosEndMeta,
+        chapterPosEnd.isAcceptableOrUnknown(
+          data['chapter_pos_end']!,
+          _chapterPosEndMeta,
+        ),
+      );
+    }
+    if (data.containsKey('layout_title_length')) {
+      context.handle(
+        _layoutTitleLengthMeta,
+        layoutTitleLength.isAcceptableOrUnknown(
+          data['layout_title_length']!,
+          _layoutTitleLengthMeta,
+        ),
+      );
+    }
+    if (data.containsKey('chapter_name')) {
+      context.handle(
+        _chapterNameMeta,
+        chapterName.isAcceptableOrUnknown(
+          data['chapter_name']!,
+          _chapterNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('book_text')) {
+      context.handle(
+        _bookTextMeta,
+        bookText.isAcceptableOrUnknown(data['book_text']!, _bookTextMeta),
+      );
+    }
+    if (data.containsKey('style')) {
+      context.handle(
+        _styleMeta,
+        style.isAcceptableOrUnknown(data['style']!, _styleMeta),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {time};
+  @override
+  BookHighlightRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BookHighlightRow(
+      time: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}time'],
+      )!,
+      bookUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book_url'],
+      )!,
+      chapterUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}chapter_url'],
+      )!,
+      bookName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book_name'],
+      )!,
+      bookAuthor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book_author'],
+      )!,
+      chapterIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}chapter_index'],
+      )!,
+      chapterPos: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}chapter_pos'],
+      )!,
+      chapterPosEnd: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}chapter_pos_end'],
+      )!,
+      layoutTitleLength: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}layout_title_length'],
+      )!,
+      chapterName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}chapter_name'],
+      )!,
+      bookText: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book_text'],
+      )!,
+      style: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}style'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      )!,
+    );
+  }
+
+  @override
+  $HighlightsTable createAlias(String alias) {
+    return $HighlightsTable(attachedDatabase, alias);
+  }
+}
+
+class BookHighlightRow extends DataClass
+    implements Insertable<BookHighlightRow> {
+  final int time;
+  final String bookUrl;
+  final String chapterUrl;
+  final String bookName;
+  final String bookAuthor;
+  final int chapterIndex;
+  final int chapterPos;
+  final int chapterPosEnd;
+  final int layoutTitleLength;
+  final String chapterName;
+  final String bookText;
+  final String style;
+  final String note;
+  const BookHighlightRow({
+    required this.time,
+    required this.bookUrl,
+    required this.chapterUrl,
+    required this.bookName,
+    required this.bookAuthor,
+    required this.chapterIndex,
+    required this.chapterPos,
+    required this.chapterPosEnd,
+    required this.layoutTitleLength,
+    required this.chapterName,
+    required this.bookText,
+    required this.style,
+    required this.note,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['time'] = Variable<int>(time);
+    map['book_url'] = Variable<String>(bookUrl);
+    map['chapter_url'] = Variable<String>(chapterUrl);
+    map['book_name'] = Variable<String>(bookName);
+    map['book_author'] = Variable<String>(bookAuthor);
+    map['chapter_index'] = Variable<int>(chapterIndex);
+    map['chapter_pos'] = Variable<int>(chapterPos);
+    map['chapter_pos_end'] = Variable<int>(chapterPosEnd);
+    map['layout_title_length'] = Variable<int>(layoutTitleLength);
+    map['chapter_name'] = Variable<String>(chapterName);
+    map['book_text'] = Variable<String>(bookText);
+    map['style'] = Variable<String>(style);
+    map['note'] = Variable<String>(note);
+    return map;
+  }
+
+  HighlightsCompanion toCompanion(bool nullToAbsent) {
+    return HighlightsCompanion(
+      time: Value(time),
+      bookUrl: Value(bookUrl),
+      chapterUrl: Value(chapterUrl),
+      bookName: Value(bookName),
+      bookAuthor: Value(bookAuthor),
+      chapterIndex: Value(chapterIndex),
+      chapterPos: Value(chapterPos),
+      chapterPosEnd: Value(chapterPosEnd),
+      layoutTitleLength: Value(layoutTitleLength),
+      chapterName: Value(chapterName),
+      bookText: Value(bookText),
+      style: Value(style),
+      note: Value(note),
+    );
+  }
+
+  factory BookHighlightRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BookHighlightRow(
+      time: serializer.fromJson<int>(json['time']),
+      bookUrl: serializer.fromJson<String>(json['bookUrl']),
+      chapterUrl: serializer.fromJson<String>(json['chapterUrl']),
+      bookName: serializer.fromJson<String>(json['bookName']),
+      bookAuthor: serializer.fromJson<String>(json['bookAuthor']),
+      chapterIndex: serializer.fromJson<int>(json['chapterIndex']),
+      chapterPos: serializer.fromJson<int>(json['chapterPos']),
+      chapterPosEnd: serializer.fromJson<int>(json['chapterPosEnd']),
+      layoutTitleLength: serializer.fromJson<int>(json['layoutTitleLength']),
+      chapterName: serializer.fromJson<String>(json['chapterName']),
+      bookText: serializer.fromJson<String>(json['bookText']),
+      style: serializer.fromJson<String>(json['style']),
+      note: serializer.fromJson<String>(json['note']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'time': serializer.toJson<int>(time),
+      'bookUrl': serializer.toJson<String>(bookUrl),
+      'chapterUrl': serializer.toJson<String>(chapterUrl),
+      'bookName': serializer.toJson<String>(bookName),
+      'bookAuthor': serializer.toJson<String>(bookAuthor),
+      'chapterIndex': serializer.toJson<int>(chapterIndex),
+      'chapterPos': serializer.toJson<int>(chapterPos),
+      'chapterPosEnd': serializer.toJson<int>(chapterPosEnd),
+      'layoutTitleLength': serializer.toJson<int>(layoutTitleLength),
+      'chapterName': serializer.toJson<String>(chapterName),
+      'bookText': serializer.toJson<String>(bookText),
+      'style': serializer.toJson<String>(style),
+      'note': serializer.toJson<String>(note),
+    };
+  }
+
+  BookHighlightRow copyWith({
+    int? time,
+    String? bookUrl,
+    String? chapterUrl,
+    String? bookName,
+    String? bookAuthor,
+    int? chapterIndex,
+    int? chapterPos,
+    int? chapterPosEnd,
+    int? layoutTitleLength,
+    String? chapterName,
+    String? bookText,
+    String? style,
+    String? note,
+  }) => BookHighlightRow(
+    time: time ?? this.time,
+    bookUrl: bookUrl ?? this.bookUrl,
+    chapterUrl: chapterUrl ?? this.chapterUrl,
+    bookName: bookName ?? this.bookName,
+    bookAuthor: bookAuthor ?? this.bookAuthor,
+    chapterIndex: chapterIndex ?? this.chapterIndex,
+    chapterPos: chapterPos ?? this.chapterPos,
+    chapterPosEnd: chapterPosEnd ?? this.chapterPosEnd,
+    layoutTitleLength: layoutTitleLength ?? this.layoutTitleLength,
+    chapterName: chapterName ?? this.chapterName,
+    bookText: bookText ?? this.bookText,
+    style: style ?? this.style,
+    note: note ?? this.note,
+  );
+  BookHighlightRow copyWithCompanion(HighlightsCompanion data) {
+    return BookHighlightRow(
+      time: data.time.present ? data.time.value : this.time,
+      bookUrl: data.bookUrl.present ? data.bookUrl.value : this.bookUrl,
+      chapterUrl: data.chapterUrl.present
+          ? data.chapterUrl.value
+          : this.chapterUrl,
+      bookName: data.bookName.present ? data.bookName.value : this.bookName,
+      bookAuthor: data.bookAuthor.present
+          ? data.bookAuthor.value
+          : this.bookAuthor,
+      chapterIndex: data.chapterIndex.present
+          ? data.chapterIndex.value
+          : this.chapterIndex,
+      chapterPos: data.chapterPos.present
+          ? data.chapterPos.value
+          : this.chapterPos,
+      chapterPosEnd: data.chapterPosEnd.present
+          ? data.chapterPosEnd.value
+          : this.chapterPosEnd,
+      layoutTitleLength: data.layoutTitleLength.present
+          ? data.layoutTitleLength.value
+          : this.layoutTitleLength,
+      chapterName: data.chapterName.present
+          ? data.chapterName.value
+          : this.chapterName,
+      bookText: data.bookText.present ? data.bookText.value : this.bookText,
+      style: data.style.present ? data.style.value : this.style,
+      note: data.note.present ? data.note.value : this.note,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BookHighlightRow(')
+          ..write('time: $time, ')
+          ..write('bookUrl: $bookUrl, ')
+          ..write('chapterUrl: $chapterUrl, ')
+          ..write('bookName: $bookName, ')
+          ..write('bookAuthor: $bookAuthor, ')
+          ..write('chapterIndex: $chapterIndex, ')
+          ..write('chapterPos: $chapterPos, ')
+          ..write('chapterPosEnd: $chapterPosEnd, ')
+          ..write('layoutTitleLength: $layoutTitleLength, ')
+          ..write('chapterName: $chapterName, ')
+          ..write('bookText: $bookText, ')
+          ..write('style: $style, ')
+          ..write('note: $note')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    time,
+    bookUrl,
+    chapterUrl,
+    bookName,
+    bookAuthor,
+    chapterIndex,
+    chapterPos,
+    chapterPosEnd,
+    layoutTitleLength,
+    chapterName,
+    bookText,
+    style,
+    note,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BookHighlightRow &&
+          other.time == this.time &&
+          other.bookUrl == this.bookUrl &&
+          other.chapterUrl == this.chapterUrl &&
+          other.bookName == this.bookName &&
+          other.bookAuthor == this.bookAuthor &&
+          other.chapterIndex == this.chapterIndex &&
+          other.chapterPos == this.chapterPos &&
+          other.chapterPosEnd == this.chapterPosEnd &&
+          other.layoutTitleLength == this.layoutTitleLength &&
+          other.chapterName == this.chapterName &&
+          other.bookText == this.bookText &&
+          other.style == this.style &&
+          other.note == this.note);
+}
+
+class HighlightsCompanion extends UpdateCompanion<BookHighlightRow> {
+  final Value<int> time;
+  final Value<String> bookUrl;
+  final Value<String> chapterUrl;
+  final Value<String> bookName;
+  final Value<String> bookAuthor;
+  final Value<int> chapterIndex;
+  final Value<int> chapterPos;
+  final Value<int> chapterPosEnd;
+  final Value<int> layoutTitleLength;
+  final Value<String> chapterName;
+  final Value<String> bookText;
+  final Value<String> style;
+  final Value<String> note;
+  const HighlightsCompanion({
+    this.time = const Value.absent(),
+    this.bookUrl = const Value.absent(),
+    this.chapterUrl = const Value.absent(),
+    this.bookName = const Value.absent(),
+    this.bookAuthor = const Value.absent(),
+    this.chapterIndex = const Value.absent(),
+    this.chapterPos = const Value.absent(),
+    this.chapterPosEnd = const Value.absent(),
+    this.layoutTitleLength = const Value.absent(),
+    this.chapterName = const Value.absent(),
+    this.bookText = const Value.absent(),
+    this.style = const Value.absent(),
+    this.note = const Value.absent(),
+  });
+  HighlightsCompanion.insert({
+    this.time = const Value.absent(),
+    this.bookUrl = const Value.absent(),
+    this.chapterUrl = const Value.absent(),
+    this.bookName = const Value.absent(),
+    this.bookAuthor = const Value.absent(),
+    this.chapterIndex = const Value.absent(),
+    this.chapterPos = const Value.absent(),
+    this.chapterPosEnd = const Value.absent(),
+    this.layoutTitleLength = const Value.absent(),
+    this.chapterName = const Value.absent(),
+    this.bookText = const Value.absent(),
+    this.style = const Value.absent(),
+    this.note = const Value.absent(),
+  });
+  static Insertable<BookHighlightRow> custom({
+    Expression<int>? time,
+    Expression<String>? bookUrl,
+    Expression<String>? chapterUrl,
+    Expression<String>? bookName,
+    Expression<String>? bookAuthor,
+    Expression<int>? chapterIndex,
+    Expression<int>? chapterPos,
+    Expression<int>? chapterPosEnd,
+    Expression<int>? layoutTitleLength,
+    Expression<String>? chapterName,
+    Expression<String>? bookText,
+    Expression<String>? style,
+    Expression<String>? note,
+  }) {
+    return RawValuesInsertable({
+      if (time != null) 'time': time,
+      if (bookUrl != null) 'book_url': bookUrl,
+      if (chapterUrl != null) 'chapter_url': chapterUrl,
+      if (bookName != null) 'book_name': bookName,
+      if (bookAuthor != null) 'book_author': bookAuthor,
+      if (chapterIndex != null) 'chapter_index': chapterIndex,
+      if (chapterPos != null) 'chapter_pos': chapterPos,
+      if (chapterPosEnd != null) 'chapter_pos_end': chapterPosEnd,
+      if (layoutTitleLength != null) 'layout_title_length': layoutTitleLength,
+      if (chapterName != null) 'chapter_name': chapterName,
+      if (bookText != null) 'book_text': bookText,
+      if (style != null) 'style': style,
+      if (note != null) 'note': note,
+    });
+  }
+
+  HighlightsCompanion copyWith({
+    Value<int>? time,
+    Value<String>? bookUrl,
+    Value<String>? chapterUrl,
+    Value<String>? bookName,
+    Value<String>? bookAuthor,
+    Value<int>? chapterIndex,
+    Value<int>? chapterPos,
+    Value<int>? chapterPosEnd,
+    Value<int>? layoutTitleLength,
+    Value<String>? chapterName,
+    Value<String>? bookText,
+    Value<String>? style,
+    Value<String>? note,
+  }) {
+    return HighlightsCompanion(
+      time: time ?? this.time,
+      bookUrl: bookUrl ?? this.bookUrl,
+      chapterUrl: chapterUrl ?? this.chapterUrl,
+      bookName: bookName ?? this.bookName,
+      bookAuthor: bookAuthor ?? this.bookAuthor,
+      chapterIndex: chapterIndex ?? this.chapterIndex,
+      chapterPos: chapterPos ?? this.chapterPos,
+      chapterPosEnd: chapterPosEnd ?? this.chapterPosEnd,
+      layoutTitleLength: layoutTitleLength ?? this.layoutTitleLength,
+      chapterName: chapterName ?? this.chapterName,
+      bookText: bookText ?? this.bookText,
+      style: style ?? this.style,
+      note: note ?? this.note,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (time.present) {
+      map['time'] = Variable<int>(time.value);
+    }
+    if (bookUrl.present) {
+      map['book_url'] = Variable<String>(bookUrl.value);
+    }
+    if (chapterUrl.present) {
+      map['chapter_url'] = Variable<String>(chapterUrl.value);
+    }
+    if (bookName.present) {
+      map['book_name'] = Variable<String>(bookName.value);
+    }
+    if (bookAuthor.present) {
+      map['book_author'] = Variable<String>(bookAuthor.value);
+    }
+    if (chapterIndex.present) {
+      map['chapter_index'] = Variable<int>(chapterIndex.value);
+    }
+    if (chapterPos.present) {
+      map['chapter_pos'] = Variable<int>(chapterPos.value);
+    }
+    if (chapterPosEnd.present) {
+      map['chapter_pos_end'] = Variable<int>(chapterPosEnd.value);
+    }
+    if (layoutTitleLength.present) {
+      map['layout_title_length'] = Variable<int>(layoutTitleLength.value);
+    }
+    if (chapterName.present) {
+      map['chapter_name'] = Variable<String>(chapterName.value);
+    }
+    if (bookText.present) {
+      map['book_text'] = Variable<String>(bookText.value);
+    }
+    if (style.present) {
+      map['style'] = Variable<String>(style.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HighlightsCompanion(')
+          ..write('time: $time, ')
+          ..write('bookUrl: $bookUrl, ')
+          ..write('chapterUrl: $chapterUrl, ')
+          ..write('bookName: $bookName, ')
+          ..write('bookAuthor: $bookAuthor, ')
+          ..write('chapterIndex: $chapterIndex, ')
+          ..write('chapterPos: $chapterPos, ')
+          ..write('chapterPosEnd: $chapterPosEnd, ')
+          ..write('layoutTitleLength: $layoutTitleLength, ')
+          ..write('chapterName: $chapterName, ')
+          ..write('bookText: $bookText, ')
+          ..write('style: $style, ')
+          ..write('note: $note')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -14237,6 +15723,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $ServersTable servers = $ServersTable(this);
+  late final $HighlightRulesTable highlightRules = $HighlightRulesTable(this);
+  late final $HighlightsTable highlights = $HighlightsTable(this);
   late final Index indexBooksNameAuthor = Index(
     'index_books_name_author',
     'CREATE UNIQUE INDEX index_books_name_author ON books (name, author)',
@@ -14309,6 +15797,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'index_caches_key',
     'CREATE UNIQUE INDEX index_caches_key ON caches ("key")',
   );
+  late final Index indexHighlightRulesUuid = Index(
+    'index_highlightRules_uuid',
+    'CREATE UNIQUE INDEX index_highlightRules_uuid ON highlightRules (uuid)',
+  );
+  late final Index indexHighlightsBookUrl = Index(
+    'index_highlights_bookUrl',
+    'CREATE INDEX index_highlights_bookUrl ON highlights (book_url)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -14335,6 +15831,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     dictRules,
     keyboardAssists,
     servers,
+    highlightRules,
+    highlights,
     indexBooksNameAuthor,
     indexBooksDurChapterTime,
     indexBooksOrigin,
@@ -14353,6 +15851,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     indexRssStarsGroupStarTime,
     indexReadRecordsBookName,
     indexCachesKey,
+    indexHighlightRulesUuid,
+    indexHighlightsBookUrl,
   ];
 }
 
@@ -21312,6 +22812,742 @@ typedef $$ServersTableProcessedTableManager =
       Server,
       PrefetchHooks Function()
     >;
+typedef $$HighlightRulesTableCreateCompanionBuilder =
+    HighlightRulesCompanion Function({
+      Value<int> id,
+      required String uuid,
+      Value<String> name,
+      Value<String> pattern,
+      Value<bool> isRegex,
+      Value<String?> scope,
+      Value<bool> isEnabled,
+      Value<String> style,
+      Value<int> sortOrder,
+      Value<int> timeoutMillisecond,
+      Value<String?> group,
+      Value<bool> applyToTitle,
+      Value<bool> applyToBody,
+    });
+typedef $$HighlightRulesTableUpdateCompanionBuilder =
+    HighlightRulesCompanion Function({
+      Value<int> id,
+      Value<String> uuid,
+      Value<String> name,
+      Value<String> pattern,
+      Value<bool> isRegex,
+      Value<String?> scope,
+      Value<bool> isEnabled,
+      Value<String> style,
+      Value<int> sortOrder,
+      Value<int> timeoutMillisecond,
+      Value<String?> group,
+      Value<bool> applyToTitle,
+      Value<bool> applyToBody,
+    });
+
+class $$HighlightRulesTableFilterComposer
+    extends Composer<_$AppDatabase, $HighlightRulesTable> {
+  $$HighlightRulesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get uuid => $composableBuilder(
+    column: $table.uuid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pattern => $composableBuilder(
+    column: $table.pattern,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isRegex => $composableBuilder(
+    column: $table.isRegex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get scope => $composableBuilder(
+    column: $table.scope,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isEnabled => $composableBuilder(
+    column: $table.isEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get style => $composableBuilder(
+    column: $table.style,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get timeoutMillisecond => $composableBuilder(
+    column: $table.timeoutMillisecond,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get group => $composableBuilder(
+    column: $table.group,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get applyToTitle => $composableBuilder(
+    column: $table.applyToTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get applyToBody => $composableBuilder(
+    column: $table.applyToBody,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$HighlightRulesTableOrderingComposer
+    extends Composer<_$AppDatabase, $HighlightRulesTable> {
+  $$HighlightRulesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get uuid => $composableBuilder(
+    column: $table.uuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pattern => $composableBuilder(
+    column: $table.pattern,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isRegex => $composableBuilder(
+    column: $table.isRegex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get scope => $composableBuilder(
+    column: $table.scope,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isEnabled => $composableBuilder(
+    column: $table.isEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get style => $composableBuilder(
+    column: $table.style,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get timeoutMillisecond => $composableBuilder(
+    column: $table.timeoutMillisecond,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get group => $composableBuilder(
+    column: $table.group,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get applyToTitle => $composableBuilder(
+    column: $table.applyToTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get applyToBody => $composableBuilder(
+    column: $table.applyToBody,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HighlightRulesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HighlightRulesTable> {
+  $$HighlightRulesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get uuid =>
+      $composableBuilder(column: $table.uuid, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get pattern =>
+      $composableBuilder(column: $table.pattern, builder: (column) => column);
+
+  GeneratedColumn<bool> get isRegex =>
+      $composableBuilder(column: $table.isRegex, builder: (column) => column);
+
+  GeneratedColumn<String> get scope =>
+      $composableBuilder(column: $table.scope, builder: (column) => column);
+
+  GeneratedColumn<bool> get isEnabled =>
+      $composableBuilder(column: $table.isEnabled, builder: (column) => column);
+
+  GeneratedColumn<String> get style =>
+      $composableBuilder(column: $table.style, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<int> get timeoutMillisecond => $composableBuilder(
+    column: $table.timeoutMillisecond,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get group =>
+      $composableBuilder(column: $table.group, builder: (column) => column);
+
+  GeneratedColumn<bool> get applyToTitle => $composableBuilder(
+    column: $table.applyToTitle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get applyToBody => $composableBuilder(
+    column: $table.applyToBody,
+    builder: (column) => column,
+  );
+}
+
+class $$HighlightRulesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HighlightRulesTable,
+          HighlightRuleRow,
+          $$HighlightRulesTableFilterComposer,
+          $$HighlightRulesTableOrderingComposer,
+          $$HighlightRulesTableAnnotationComposer,
+          $$HighlightRulesTableCreateCompanionBuilder,
+          $$HighlightRulesTableUpdateCompanionBuilder,
+          (
+            HighlightRuleRow,
+            BaseReferences<
+              _$AppDatabase,
+              $HighlightRulesTable,
+              HighlightRuleRow
+            >,
+          ),
+          HighlightRuleRow,
+          PrefetchHooks Function()
+        > {
+  $$HighlightRulesTableTableManager(
+    _$AppDatabase db,
+    $HighlightRulesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HighlightRulesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HighlightRulesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HighlightRulesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> uuid = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> pattern = const Value.absent(),
+                Value<bool> isRegex = const Value.absent(),
+                Value<String?> scope = const Value.absent(),
+                Value<bool> isEnabled = const Value.absent(),
+                Value<String> style = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<int> timeoutMillisecond = const Value.absent(),
+                Value<String?> group = const Value.absent(),
+                Value<bool> applyToTitle = const Value.absent(),
+                Value<bool> applyToBody = const Value.absent(),
+              }) => HighlightRulesCompanion(
+                id: id,
+                uuid: uuid,
+                name: name,
+                pattern: pattern,
+                isRegex: isRegex,
+                scope: scope,
+                isEnabled: isEnabled,
+                style: style,
+                sortOrder: sortOrder,
+                timeoutMillisecond: timeoutMillisecond,
+                group: group,
+                applyToTitle: applyToTitle,
+                applyToBody: applyToBody,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String uuid,
+                Value<String> name = const Value.absent(),
+                Value<String> pattern = const Value.absent(),
+                Value<bool> isRegex = const Value.absent(),
+                Value<String?> scope = const Value.absent(),
+                Value<bool> isEnabled = const Value.absent(),
+                Value<String> style = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<int> timeoutMillisecond = const Value.absent(),
+                Value<String?> group = const Value.absent(),
+                Value<bool> applyToTitle = const Value.absent(),
+                Value<bool> applyToBody = const Value.absent(),
+              }) => HighlightRulesCompanion.insert(
+                id: id,
+                uuid: uuid,
+                name: name,
+                pattern: pattern,
+                isRegex: isRegex,
+                scope: scope,
+                isEnabled: isEnabled,
+                style: style,
+                sortOrder: sortOrder,
+                timeoutMillisecond: timeoutMillisecond,
+                group: group,
+                applyToTitle: applyToTitle,
+                applyToBody: applyToBody,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$HighlightRulesTable, HighlightRuleRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $HighlightRulesTable,
+                    HighlightRuleRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$HighlightRulesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HighlightRulesTable,
+      HighlightRuleRow,
+      $$HighlightRulesTableFilterComposer,
+      $$HighlightRulesTableOrderingComposer,
+      $$HighlightRulesTableAnnotationComposer,
+      $$HighlightRulesTableCreateCompanionBuilder,
+      $$HighlightRulesTableUpdateCompanionBuilder,
+      (
+        HighlightRuleRow,
+        BaseReferences<_$AppDatabase, $HighlightRulesTable, HighlightRuleRow>,
+      ),
+      HighlightRuleRow,
+      PrefetchHooks Function()
+    >;
+typedef $$HighlightsTableCreateCompanionBuilder =
+    HighlightsCompanion Function({
+      Value<int> time,
+      Value<String> bookUrl,
+      Value<String> chapterUrl,
+      Value<String> bookName,
+      Value<String> bookAuthor,
+      Value<int> chapterIndex,
+      Value<int> chapterPos,
+      Value<int> chapterPosEnd,
+      Value<int> layoutTitleLength,
+      Value<String> chapterName,
+      Value<String> bookText,
+      Value<String> style,
+      Value<String> note,
+    });
+typedef $$HighlightsTableUpdateCompanionBuilder =
+    HighlightsCompanion Function({
+      Value<int> time,
+      Value<String> bookUrl,
+      Value<String> chapterUrl,
+      Value<String> bookName,
+      Value<String> bookAuthor,
+      Value<int> chapterIndex,
+      Value<int> chapterPos,
+      Value<int> chapterPosEnd,
+      Value<int> layoutTitleLength,
+      Value<String> chapterName,
+      Value<String> bookText,
+      Value<String> style,
+      Value<String> note,
+    });
+
+class $$HighlightsTableFilterComposer
+    extends Composer<_$AppDatabase, $HighlightsTable> {
+  $$HighlightsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get time => $composableBuilder(
+    column: $table.time,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bookUrl => $composableBuilder(
+    column: $table.bookUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get chapterUrl => $composableBuilder(
+    column: $table.chapterUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bookName => $composableBuilder(
+    column: $table.bookName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bookAuthor => $composableBuilder(
+    column: $table.bookAuthor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get chapterIndex => $composableBuilder(
+    column: $table.chapterIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get chapterPos => $composableBuilder(
+    column: $table.chapterPos,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get chapterPosEnd => $composableBuilder(
+    column: $table.chapterPosEnd,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get layoutTitleLength => $composableBuilder(
+    column: $table.layoutTitleLength,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get chapterName => $composableBuilder(
+    column: $table.chapterName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bookText => $composableBuilder(
+    column: $table.bookText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get style => $composableBuilder(
+    column: $table.style,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$HighlightsTableOrderingComposer
+    extends Composer<_$AppDatabase, $HighlightsTable> {
+  $$HighlightsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get time => $composableBuilder(
+    column: $table.time,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bookUrl => $composableBuilder(
+    column: $table.bookUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get chapterUrl => $composableBuilder(
+    column: $table.chapterUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bookName => $composableBuilder(
+    column: $table.bookName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bookAuthor => $composableBuilder(
+    column: $table.bookAuthor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get chapterIndex => $composableBuilder(
+    column: $table.chapterIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get chapterPos => $composableBuilder(
+    column: $table.chapterPos,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get chapterPosEnd => $composableBuilder(
+    column: $table.chapterPosEnd,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get layoutTitleLength => $composableBuilder(
+    column: $table.layoutTitleLength,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get chapterName => $composableBuilder(
+    column: $table.chapterName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bookText => $composableBuilder(
+    column: $table.bookText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get style => $composableBuilder(
+    column: $table.style,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HighlightsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HighlightsTable> {
+  $$HighlightsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get time =>
+      $composableBuilder(column: $table.time, builder: (column) => column);
+
+  GeneratedColumn<String> get bookUrl =>
+      $composableBuilder(column: $table.bookUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get chapterUrl => $composableBuilder(
+    column: $table.chapterUrl,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get bookName =>
+      $composableBuilder(column: $table.bookName, builder: (column) => column);
+
+  GeneratedColumn<String> get bookAuthor => $composableBuilder(
+    column: $table.bookAuthor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get chapterIndex => $composableBuilder(
+    column: $table.chapterIndex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get chapterPos => $composableBuilder(
+    column: $table.chapterPos,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get chapterPosEnd => $composableBuilder(
+    column: $table.chapterPosEnd,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get layoutTitleLength => $composableBuilder(
+    column: $table.layoutTitleLength,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get chapterName => $composableBuilder(
+    column: $table.chapterName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get bookText =>
+      $composableBuilder(column: $table.bookText, builder: (column) => column);
+
+  GeneratedColumn<String> get style =>
+      $composableBuilder(column: $table.style, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+}
+
+class $$HighlightsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HighlightsTable,
+          BookHighlightRow,
+          $$HighlightsTableFilterComposer,
+          $$HighlightsTableOrderingComposer,
+          $$HighlightsTableAnnotationComposer,
+          $$HighlightsTableCreateCompanionBuilder,
+          $$HighlightsTableUpdateCompanionBuilder,
+          (
+            BookHighlightRow,
+            BaseReferences<_$AppDatabase, $HighlightsTable, BookHighlightRow>,
+          ),
+          BookHighlightRow,
+          PrefetchHooks Function()
+        > {
+  $$HighlightsTableTableManager(_$AppDatabase db, $HighlightsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HighlightsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HighlightsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HighlightsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> time = const Value.absent(),
+                Value<String> bookUrl = const Value.absent(),
+                Value<String> chapterUrl = const Value.absent(),
+                Value<String> bookName = const Value.absent(),
+                Value<String> bookAuthor = const Value.absent(),
+                Value<int> chapterIndex = const Value.absent(),
+                Value<int> chapterPos = const Value.absent(),
+                Value<int> chapterPosEnd = const Value.absent(),
+                Value<int> layoutTitleLength = const Value.absent(),
+                Value<String> chapterName = const Value.absent(),
+                Value<String> bookText = const Value.absent(),
+                Value<String> style = const Value.absent(),
+                Value<String> note = const Value.absent(),
+              }) => HighlightsCompanion(
+                time: time,
+                bookUrl: bookUrl,
+                chapterUrl: chapterUrl,
+                bookName: bookName,
+                bookAuthor: bookAuthor,
+                chapterIndex: chapterIndex,
+                chapterPos: chapterPos,
+                chapterPosEnd: chapterPosEnd,
+                layoutTitleLength: layoutTitleLength,
+                chapterName: chapterName,
+                bookText: bookText,
+                style: style,
+                note: note,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> time = const Value.absent(),
+                Value<String> bookUrl = const Value.absent(),
+                Value<String> chapterUrl = const Value.absent(),
+                Value<String> bookName = const Value.absent(),
+                Value<String> bookAuthor = const Value.absent(),
+                Value<int> chapterIndex = const Value.absent(),
+                Value<int> chapterPos = const Value.absent(),
+                Value<int> chapterPosEnd = const Value.absent(),
+                Value<int> layoutTitleLength = const Value.absent(),
+                Value<String> chapterName = const Value.absent(),
+                Value<String> bookText = const Value.absent(),
+                Value<String> style = const Value.absent(),
+                Value<String> note = const Value.absent(),
+              }) => HighlightsCompanion.insert(
+                time: time,
+                bookUrl: bookUrl,
+                chapterUrl: chapterUrl,
+                bookName: bookName,
+                bookAuthor: bookAuthor,
+                chapterIndex: chapterIndex,
+                chapterPos: chapterPos,
+                chapterPosEnd: chapterPosEnd,
+                layoutTitleLength: layoutTitleLength,
+                chapterName: chapterName,
+                bookText: bookText,
+                style: style,
+                note: note,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$HighlightsTable, BookHighlightRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $HighlightsTable,
+                    BookHighlightRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$HighlightsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HighlightsTable,
+      BookHighlightRow,
+      $$HighlightsTableFilterComposer,
+      $$HighlightsTableOrderingComposer,
+      $$HighlightsTableAnnotationComposer,
+      $$HighlightsTableCreateCompanionBuilder,
+      $$HighlightsTableUpdateCompanionBuilder,
+      (
+        BookHighlightRow,
+        BaseReferences<_$AppDatabase, $HighlightsTable, BookHighlightRow>,
+      ),
+      BookHighlightRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -21358,4 +23594,8 @@ class $AppDatabaseManager {
       $$KeyboardAssistsTableTableManager(_db, _db.keyboardAssists);
   $$ServersTableTableManager get servers =>
       $$ServersTableTableManager(_db, _db.servers);
+  $$HighlightRulesTableTableManager get highlightRules =>
+      $$HighlightRulesTableTableManager(_db, _db.highlightRules);
+  $$HighlightsTableTableManager get highlights =>
+      $$HighlightsTableTableManager(_db, _db.highlights);
 }

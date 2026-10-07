@@ -45,7 +45,7 @@ final class AllBookmarkViewModelProvider
 }
 
 String _$allBookmarkViewModelHash() =>
-    r'53ebecc863e98bb4ea4c25867ca880ea0ba0f926';
+    r'1c74feb344e787561851dc69f97dfc54d3cf5a37';
 
 /// 所有书签 Notifier（对应原项目 AllBookmarkViewModel）
 

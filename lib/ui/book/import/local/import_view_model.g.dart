@@ -45,7 +45,7 @@ final class ImportBookNotifierProvider
 }
 
 String _$importBookNotifierHash() =>
-    r'fe6b8290af5d7bdb25b143866cccd877bffae62e';
+    r'a9201f18ab3135616aa9d52231603248135a076d';
 
 /// 导入书籍 Notifier - 对应原 Android 项目的 ImportBookViewModel
 
