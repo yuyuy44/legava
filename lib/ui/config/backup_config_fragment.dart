@@ -12,6 +12,7 @@ import 'package:legava/helpers/app_webdav.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/local_config.dart';
 import 'package:legava/helpers/storage/import_old_data.dart';
+import 'package:legava/ui/config/lan_backup_dialog.dart'; // LanBackupFlow
 import 'package:legava/utils/app_i18n.dart';
 import 'package:file_selector/file_selector.dart';
 import 'dart:io';
@@ -498,6 +499,13 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 subtitle: Text('import_old_summary'.getString(context)),
                 trailing: const Icon(Icons.import_export),
                 onTap: _importOldBackup,
+              ),
+
+              // 局域网传输（对应原项目 lan_backup_transfer，BackupConfigFragment Line 278）
+              ListTile(
+                title: Text('lan_backup_transfer'.getString(context)),
+                trailing: const Icon(Icons.wifi),
+                onTap: () => LanBackupFlow.choose(context),
               ),
 
               const Divider(),
