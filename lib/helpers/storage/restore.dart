@@ -60,11 +60,14 @@ class Restore {
   ///
   /// [backupFile] 备份文件路径
   /// [incremental] 是否增量恢复（true=保留现有数据，false=完全替换）
+  /// [lanTransfer] 是否为局域网传输来的备份（true=不恢复 Cookie 与源缓存，
+  ///   并清空书籍的 variable，避免把本机登录态/变量带到别人的设备上）
   /// [onProgress] 进度回调（0.0 - 1.0）
   static Future<void> restore({
     required String backupFile,
     // 注意：如需显示进度对话框，请在调用方使用 BuildContext
     bool incremental = true,
+    bool lanTransfer = false,
     void Function(double progress)? onProgress,
   }) async {
     if (_isRestoring) {
@@ -74,7 +77,7 @@ class Restore {
     _isRestoring = true;
 
     try {
-      await _performRestore(backupFile, incremental, onProgress);
+      await _performRestore(backupFile, incremental, lanTransfer, onProgress);
     } catch (e) {
       AppLog().put('恢复备份出错\n$e', error: e);
       rethrow;
@@ -87,6 +90,7 @@ class Restore {
   static Future<void> _performRestore(
     String backupFile,
     bool incremental,
+    bool lanTransfer,
     void Function(double progress)? onProgress,
   ) async {
     final path = await Backup.backupPath;
@@ -107,7 +111,7 @@ class Restore {
     final aes = BackupAES();
 
     // Step 4: 恢复书籍数据
-    await _restoreBooks(path, incremental);
+    await _restoreBooks(path, incremental, lanTransfer);
     onProgress?.call(0.2);
 
     // Step 5: 恢复书签
@@ -170,8 +174,8 @@ class Restore {
     //
     // 放在服务器配置之后：两者都是加密项，且 Cookie 恢复失败会抛错，
     // 靠后执行可避免影响前面已恢复的数据。
-    await _restoreCookies(path, aes);
-    await _restoreRuntimeSourceCaches(path, aes);
+    await _restoreCookies(path, aes, lanTransfer);
+    await _restoreRuntimeSourceCaches(path, aes, lanTransfer);
 
     // Step 19: 恢复直链上传规则
     await _restoreDirectLinkUpload(path);
@@ -350,11 +354,20 @@ class Restore {
   ///       newBooks.add(book)
   ///   }
   ///   appDb.bookDao.insert(*newBooks.toTypedArray())
-  static Future<void> _restoreBooks(String dir, bool incremental) async {
+  static Future<void> _restoreBooks(
+    String dir,
+    bool incremental,
+    bool lanTransfer,
+  ) async {
     final books = await _fileToList(dir, 'bookshelf.json', Book.fromJson);
     if (books == null || books.isEmpty) return;
 
     for (final book in books) {
+      // 局域网传输：清空书籍的 variable（对应原项目 lanTransfer 时的
+      // book.variable = null）。书籍变量里可能有机器的本地路径等，
+      // 不该跟着传输包跑到别的设备上。
+      if (lanTransfer) book.variable = null;
+
       // 类型升级（对应原项目 book.upType()）
       book.upType();
       // 本地书籍更新封面路径（对应原项目 LocalBook.getCoverPath(book)）
@@ -603,7 +616,14 @@ class Restore {
   /// Cookie 即登录态，备份里是**加密**的。若备份含 Cookie 却没设密码，
   /// 这里**向上抛错**而不是静默跳过——否则用户以为恢复成功了，
   /// 登录态其实悄悄丢了（对应原项目 cookie_backup_password_required）。
-  static Future<void> _restoreCookies(String dir, BackupAES aes) async {
+  static Future<void> _restoreCookies(
+    String dir,
+    BackupAES aes,
+    bool lanTransfer,
+  ) async {
+    // 局域网传输的包不恢复 Cookie：登录态属于原设备，不应被带到别处
+    if (lanTransfer) return;
+
     final file = File('$dir/cookies.json');
     if (!await file.exists()) return;
 
@@ -639,7 +659,11 @@ class Restore {
   static Future<void> _restoreRuntimeSourceCaches(
     String dir,
     BackupAES aes,
+    bool lanTransfer,
   ) async {
+    // 同 Cookie：书源变量与登录头属原设备，局域网传输时不恢复
+    if (lanTransfer) return;
+
     final file = File('$dir/runtimeSourceCache.json');
     if (!await file.exists()) return;
 

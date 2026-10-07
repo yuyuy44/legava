@@ -170,9 +170,13 @@ class Backup {
   /// 执行备份（对应原项目的 backup）
   ///
   /// [path] 备份保存路径（null=默认路径）
+  /// [lanTransfer] 是否为局域网传输而备份（true=**不写入** Cookie 与源缓存，
+  ///   对应原项目 Backup.kt 中 lanTransfer 时跳过这两项。传输包可能落到
+  ///   别人的设备上，不能带走本机登录态）
   /// [onProgress] 进度回调（0.0 - 1.0）
   static Future<void> backup({
     String? path,
+    bool lanTransfer = false,
     void Function(double progress)? onProgress,
   }) async {
     // Step 1: 更新最后备份时间
@@ -260,26 +264,30 @@ class Backup {
       aes,
     );
 
-    // Cookie 备份（对应原项目 Backup.kt Line 318）
-    //
-    // 必须加密：Cookie 即登录态，明文落盘等同泄露账号。
-    // 用全量 [CookieDao.all]，不能用 getOkHttpCookies（那是子集）。
-    await _writeEncryptedJson(
-      await appDb.cookieDao.all(),
-      'cookies.json',
-      bp,
-      aes,
-    );
+    // 局域网传输：跳过 Cookie 与源缓存（对应原项目 Backup.kt lanTransfer
+    // 分支）。这两项是本机登录态与书源变量，不应随传输包被带走。
+    if (!lanTransfer) {
+      // Cookie 备份（对应原项目 Backup.kt Line 318）
+      //
+      // 必须加密：Cookie 即登录态，明文落盘等同泄露账号。
+      // 用全量 [CookieDao.all]，不能用 getOkHttpCookies（那是子集）。
+      await _writeEncryptedJson(
+        await appDb.cookieDao.all(),
+        'cookies.json',
+        bp,
+        aes,
+      );
 
-    // 运行时源缓存备份（对应原项目 Backup.kt Line 325）
-    //
-    // 只备份白名单前缀的条目（书源变量、登录头等），普通缓存不带走。
-    await _writeEncryptedJson(
-      await appDb.cacheDao.allRuntimeSourceCaches(),
-      'runtimeSourceCache.json',
-      bp,
-      aes,
-    );
+      // 运行时源缓存备份（对应原项目 Backup.kt Line 325）
+      //
+      // 只备份白名单前缀的条目（书源变量、登录头等），普通缓存不带走。
+      await _writeEncryptedJson(
+        await appDb.cacheDao.allRuntimeSourceCaches(),
+        'runtimeSourceCache.json',
+        bp,
+        aes,
+      );
+    }
     onProgress?.call(0.75);
 
     // Step 6: 导出阅读配置
