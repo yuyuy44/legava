@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+import 'package:go_router/go_router.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
@@ -1488,6 +1489,11 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         value: 'effective_replaces',
         child: Text('effective_replaces'.getString(context)),
       ),
+      // 高亮规则（对应原项目 menu_highlight_rule Line 847）
+      PopupMenuItem(
+        value: 'highlight_rule',
+        child: Text('highlight_rule'.getString(context)),
+      ),
       PopupMenuItem(value: 'log', child: Text('log'.getString(context))),
       PopupMenuItem(value: 'help', child: Text('help'.getString(context))),
     ]);
@@ -1594,6 +1600,10 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         break;
       case 'help':
         widget.onHelp?.call();
+        break;
+      case 'highlight_rule':
+        // 高亮规则是独立页面，直接走路由跳转（对应原项目 startActivity<HighlightRuleActivity>()）
+        unawaited(context.push('/highlightRule'));
         break;
     }
   }

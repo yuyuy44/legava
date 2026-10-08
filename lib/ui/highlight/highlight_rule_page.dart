@@ -14,11 +14,19 @@ import 'package:legava/ui/highlight/highlight_rule_view_model.dart'; // highligh
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 
 /// 高亮规则管理页
-class HighlightRulePage extends ConsumerWidget {
+class HighlightRulePage extends ConsumerStatefulWidget {
   const HighlightRulePage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HighlightRulePage> createState() => _HighlightRulePageState();
+}
+
+class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
+  /// 当前分组筛选，空串表示全部
+  String _groupFilter = '';
+
+  @override
+  Widget build(BuildContext context) {
     final asyncRules = ref.watch(highlightRuleListProvider);
 
     return Scaffold(
@@ -30,19 +38,21 @@ class HighlightRulePage extends ConsumerWidget {
             onPressed: () =>
                 ref.read(highlightRuleListProvider.notifier).reload(),
           ),
+          _buildGroupMenu(asyncRules.value ?? const []),
         ],
       ),
       body: asyncRules.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
         data: (rules) {
-          if (rules.isEmpty) {
+          final shown = _filter(rules);
+          if (shown.isEmpty) {
             return Center(child: Text(AppI18n.t('highlight_rule_empty')));
           }
           return ListView.builder(
-            itemCount: rules.length,
+            itemCount: shown.length,
             itemBuilder: (context, index) =>
-                _buildTile(context, ref, rules[index]),
+                _buildTile(context, ref, shown[index]),
           );
         },
       ),
@@ -52,6 +62,32 @@ class HighlightRulePage extends ConsumerWidget {
       ),
     );
   }
+
+  /// 分组筛选菜单
+  ///
+  /// 分组直接从已加载的规则里派生，不再单独查库：列表变化时分组必然同步，
+  /// 也省掉一次异步查询。
+  Widget _buildGroupMenu(List<HighlightRule> rules) {
+    final groups = <String>{
+      for (final r in rules)
+        if ((r.group ?? '').trim().isNotEmpty) (r.group ?? '').trim(),
+    }.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+    return PopupMenuButton<String>(
+      icon: const Icon(Icons.filter_list),
+      tooltip: AppI18n.t('highlight_rule_group_manage'),
+      onSelected: (value) => setState(() => _groupFilter = value),
+      itemBuilder: (context) => [
+        const PopupMenuItem(value: '', child: Text('全部')),
+        for (final g in groups) PopupMenuItem(value: g, child: Text(g)),
+      ],
+    );
+  }
+
+  List<HighlightRule> _filter(List<HighlightRule> rules) => _groupFilter.isEmpty
+      ? rules
+      : rules.where((r) => (r.group ?? '').trim() == _groupFilter).toList();
 
   Widget _buildTile(
     BuildContext context,
