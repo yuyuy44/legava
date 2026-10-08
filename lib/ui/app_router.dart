@@ -37,6 +37,7 @@ import 'book/read/chapter_web_view_page.dart'; // 章节 WebView 页面
 import 'config/config_activity.dart'; // 配置/设置页面
 import 'about/about_activity.dart'; // 关于页面
 import 'replace/replace_rule_activity.dart'; // 替换规则页面
+import 'highlight/highlight_rule_page.dart'; // 高亮规则管理页
 import 'file/file_manage_activity.dart'; // 文件管理页面
 import 'download/download_activity.dart'; // 下载管理页面
 import 'login/source_login_activity.dart'; // 登录页面
@@ -217,6 +218,12 @@ final GoRouter appRouter = GoRouter(
       path: '/qrcode',
       name: 'qrcode',
       builder: (context, state) => const QrCodeActivity(),
+    ),
+
+    GoRoute(
+      path: '/highlightRule',
+      name: 'highlightRule',
+      builder: (context, state) => const HighlightRulePage(),
     ),
 
     // 欢迎页面

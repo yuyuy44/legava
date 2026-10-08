@@ -1,0 +1,85 @@
+/// 高亮规则列表的视图模型
+///
+/// 对应原项目: ui/highlight/HighlightRuleViewModel.kt
+///
+/// 手写 Riverpod 而非用 @riverpod 代码生成：本项目跑 build_runner 代价较高，
+/// 而这里没有需要生成的样板。
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:legava/data/app_database.dart'; // appDatabaseProvider, AppDb
+import 'package:legava/data/dao/highlight_rule_dao.dart'; // HighlightRuleDao
+import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule
+import 'package:legava/utils/app_i18n.dart'; // AppI18n
+
+/// 高亮规则列表
+final highlightRuleListProvider = AsyncNotifierProvider<
+    HighlightRuleListViewModel, List<HighlightRule>>(
+  HighlightRuleListViewModel.new,
+);
+
+class HighlightRuleListViewModel extends AsyncNotifier<List<HighlightRule>> {
+  @override
+  Future<List<HighlightRule>> build() => _dao.all;
+
+  AppDb get _db => ref.read(appDatabaseProvider);
+  HighlightRuleDao get _dao => _db.highlightRuleDao;
+
+  /// 重新加载
+  Future<void> reload() async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() => _dao.all);
+  }
+
+  /// 已有分组
+  Future<List<String>> groups() => _dao.groups();
+
+  /// 保存（新增或更新）
+  ///
+  /// 返回 null 表示成功，否则返回可直接展示的错误文案。
+  /// 规则**必须先校验再落库**：正则写错却存进去，之后每次匹配都会静默跳过，
+  /// 用户只会觉得"高亮没生效"，无从排查。
+  Future<String?> save(HighlightRule rule) async {
+    if (!rule.isValid()) {
+      return AppI18n.tFormat('highlight_rule_invalid', [rule.displayName]);
+    }
+    if (rule.id == 0) {
+      await _dao.insertRule(rule);
+    } else {
+      await _dao.updateRule(rule);
+    }
+    await reload();
+    return null;
+  }
+
+  /// 删除
+  Future<void> remove(HighlightRule rule) async {
+    await _dao.deleteRule(rule);
+    await reload();
+  }
+
+  /// 启停
+  Future<void> setEnabled(HighlightRule rule, bool enabled) async {
+    await _dao.updateRule(rule.copyWith(isEnabled: enabled));
+    await reload();
+  }
+
+  /// 移到最前 / 最后
+  Future<void> move(Set<String> uuids, bool toTop) async {
+    await _dao.move(uuids, toTop);
+    await reload();
+  }
+
+  /// 分组重命名
+  Future<void> renameGroup(String source, String? target) async {
+    await _dao.moveGroup(source, target);
+    await reload();
+  }
+
+  /// 删除分组
+  Future<void> deleteGroup(String group) async {
+    await _dao.deleteGroup(group);
+    await reload();
+  }
+}
