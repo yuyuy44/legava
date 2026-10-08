@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/app_database.dart'; // appDatabaseProvider, AppDb
 import 'package:legava/data/dao/highlight_rule_dao.dart'; // HighlightRuleDao
 import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule
+import 'package:legava/helpers/highlight/highlight_rule_loader.dart'; // HighlightRuleLoader
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 
 /// 高亮规则列表
@@ -27,7 +28,11 @@ class HighlightRuleListViewModel extends AsyncNotifier<List<HighlightRule>> {
   HighlightRuleDao get _dao => _db.highlightRuleDao;
 
   /// 重新加载
+  ///
+  /// 所有写操作都以它收尾，因此缓存失效只需放在这里：排版侧缓存了"某本书
+  /// 适用的规则"，不改会让用户在管理页改完规则后**看不到任何变化**。
   Future<void> reload() async {
+    HighlightRuleLoader.invalidate();
     state = const AsyncLoading();
     state = await AsyncValue.guard(() => _dao.all);
   }

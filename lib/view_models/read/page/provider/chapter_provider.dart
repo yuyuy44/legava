@@ -10,6 +10,9 @@ import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/helpers/book/book_content.dart'; // BookContent
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/read_book_config.dart';
+import 'package:legava/helpers/highlight/highlight_line_range.dart'; // rangesForLine
+import 'package:legava/helpers/highlight/highlight_rule_loader.dart'; // HighlightRuleLoader
+import 'package:legava/helpers/highlight/highlight_rule_matcher.dart'; // HighlightRuleMatcher
 import 'package:legava/models/image_provider.dart'; // ImageProviderManager
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/font_loader_service.dart'; // FontLoaderService
@@ -506,6 +509,10 @@ class ChapterProvider {
       enabled: ReadBookConfig.shareConfig?.splitChapterTitle ?? false,
       isVolume: bookChapter.isVolume,
     );
+    // 正文在整章文本中的起点（标题及其后换行之后）。
+    // 高亮规则靠它在「标题段 / 正文段」之间切分：标题也被排成了行，因此
+    // chapterPosition 与整章文本下标是同一坐标系，两者可以直接对上。
+    var titleLength = 0;
     if (titleMode != 2 || bookChapter.isVolume) {
       final titles = splitTitle == null
           ? displayTitle.split('\n').where((t) => t.trim().isNotEmpty).toList()
@@ -535,6 +542,7 @@ class ChapterProvider {
         textPages.last.lines.last.isParagraphEnd = true;
       }
       stringBuilder.write('\n');
+      titleLength = stringBuilder.length;
       durY += titleBottomSpacing;
     }
 
@@ -672,6 +680,16 @@ class ChapterProvider {
 
     textPage.text = stringBuilder.toString();
 
+    // 正文高亮：整章排完版后统一映射
+    //
+    // 必须放在所有行生成之后——chapterPosition 是跨页累加的，只有此时才确定。
+    await _applyHighlights(
+      book: book,
+      textPages: textPages,
+      chapterText: textPage.text,
+      titleLength: titleLength,
+    );
+
     for (var index = 0; index < textPages.length; index++) {
       final item = textPages[index];
       item.index = index;
@@ -697,6 +715,45 @@ class ChapterProvider {
           [], // 从 bookContent 获取（对应原项目 Line 314）
       textPages: textPages,
     );
+  }
+
+  /// 把高亮命中映射到每一行（排版完成后调用）
+  ///
+  /// 失败时**静默降级为无高亮**：排版在主线程路径上，不能因为读规则失败
+  /// 就让整章打不开。规则有问题的后果只是"没高亮"，不影响阅读。
+  static Future<void> _applyHighlights({
+    required Book book,
+    required List<TextPage> textPages,
+    required String chapterText,
+    required int titleLength,
+  }) async {
+    if (chapterText.isEmpty) return;
+    List<HighlightMatchRule> matchRules;
+    try {
+      matchRules = await HighlightRuleLoader.forBook(book);
+    } catch (e) {
+      AppLog().put('加载高亮规则失败\n$e');
+      return;
+    }
+    if (matchRules.isEmpty) return;
+
+    try {
+      final result = HighlightRuleMatcher.matchDetailed(
+        chapterText,
+        matchRules,
+        titleLength: titleLength,
+      );
+      if (result.matches.isEmpty) return;
+      for (final page in textPages) {
+        for (final line in page.lines) {
+          line.highlightRanges =
+              rangesForLine(result.matches, line.chapterPosition, line.charSize);
+        }
+      }
+    } catch (e) {
+      // 匹配失败同样降级，绝不影响正文显示
+      AppLog().put('高亮匹配失败\n$e');
+    }
   }
 
   /// 排版文字（对应原项目 Line 468-612）
