@@ -10,6 +10,11 @@ import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig
 import 'package:legava/helpers/paint_pool.dart'; // PaintPool
 import 'package:legava/view_models/read_book.dart'; // ReadBookNotifier (对应原项目 ReadBook)
+import 'package:legava/helpers/highlight/highlight_geometry.dart'; // HighlightGeometry
+import 'package:legava/helpers/highlight/highlight_line_range.dart'; // LineHighlightRange
+import 'package:legava/helpers/highlight/highlight_segments.dart'; // buildSegments
+
+import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle
 
 /// 文本行实体 - 对应原 Android 项目的 TextLine.kt
 class TextLine {
@@ -32,6 +37,12 @@ class TextLine {
   double wordSpacing;
   bool exceed;
   bool onlyTextColumn;
+
+  /// 本行的高亮区间（**行内**字符索引，起点含终点不含）
+  ///
+  /// 由整章命中区间经 [rangesForLine] 映射而来。为空表示该行无高亮，
+  /// 绘制走原有的单样式整行路径——**不会**因此退回逐列绘制。
+  List<LineHighlightRange> highlightRanges;
 
   // 计算属性
   List<BaseColumn> get columns => textColumns;
@@ -73,6 +84,7 @@ class TextLine {
     this.wordSpacing = 0.0,
     this.exceed = false,
     this.onlyTextColumn = true,
+    this.highlightRanges = const <LineHighlightRange>[],
   }) : textColumns = textColumns ?? [] {
     // 初始化 CanvasRecorder（对应原项目 Line 56）
     canvasRecorder = CanvasRecorder();
@@ -286,24 +298,29 @@ class TextLine {
                 ? FontWeight.w300
                 : FontWeight.normal);
 
-      final span = TextSpan(
-        text: drawText,
-        style: TextStyle(
-          fontSize: fontSize,
-          fontWeight: fontWeight,
-          color: Color(textColor),
-          letterSpacing: letterSpacing + extraLetterSpacing,
-          // 对应原项目 TextLine.fastDrawTextLine Line 201-202
-          // 当 wordSpacing != 0 时应用到 paint，使整行文本的字间距与列位置匹配
-          wordSpacing: wordSpacing != 0.0 ? wordSpacing : null,
-        ),
+      final baseStyle = TextStyle(
+        fontSize: fontSize,
+        fontWeight: fontWeight,
+        color: Color(textColor),
+        letterSpacing: letterSpacing + extraLetterSpacing,
+        // 对应原项目 TextLine.fastDrawTextLine Line 201-202
+        // 当 wordSpacing != 0 时应用到 paint，使整行文本的字间距与列位置匹配
+        wordSpacing: wordSpacing != 0.0 ? wordSpacing : null,
       );
+
+      // 有高亮时拼成 TextSpan 树：整行仍然只有一次 layout + 一次 paint，
+      // 不需要退回逐列绘制（那是 N 次 layout + N 次 paint）。
+      final span = _buildLineSpan(baseStyle);
 
       final painter = TextPainter(
         text: span,
         textDirection: TextDirection.ltr,
       );
       painter.layout();
+
+      // 填充带必须画在文字**之前**，否则会盖住字形
+      _drawHighlightBands(canvas, painter, fontSize, startX + offsetX);
+
       painter.paint(canvas, Offset(startX + offsetX, y));
     }
 
@@ -315,6 +332,133 @@ class TextLine {
           Rect.fromLTWH(column.start, 0.0, column.end - column.start, height),
           PaintPool.selectedPaint,
         );
+      }
+    }
+  }
+
+  /// 构造整行的 TextSpan（无高亮时为单样式，有高亮时为 span 树）
+  TextSpan _buildLineSpan(TextStyle base) {
+    if (highlightRanges.isEmpty) {
+      return TextSpan(text: text.substring(indentSize), style: base);
+    }
+    final children = <InlineSpan>[];
+    for (final seg in buildSegments(text, highlightRanges)) {
+      // 缩进部分不绘制，需把区间裁剪到 [indentSize, text.length)
+      final start = seg.start < indentSize ? indentSize : seg.start;
+      final end = seg.end > text.length ? text.length : seg.end;
+      if (end <= start) continue;
+      children.add(TextSpan(
+        text: text.substring(start, end),
+        style: seg.style.isEmpty ? base : _mergeStyle(base, seg.style),
+      ));
+    }
+    if (children.isEmpty) {
+      return TextSpan(text: text.substring(indentSize), style: base);
+    }
+    return TextSpan(children: children);
+  }
+
+  /// 把高亮样式叠加到基础文字样式上
+  ///
+  /// 只覆盖"已开启"的通道：值为 0 / false / null 的保持基础样式不变。
+  TextStyle _mergeStyle(TextStyle base, HighlightStyle hl) => base.copyWith(
+        color: hl.textColor != 0 ? Color(hl.textColor) : null,
+        fontWeight: hl.bold ? FontWeight.bold : null,
+        fontStyle: hl.italic ? FontStyle.italic : null,
+        fontSize: hl.resolvedFontSize,
+        letterSpacing: hl.resolvedLetterSpacing,
+        decoration: _decorationOf(hl),
+        decorationColor: _decorationColorOf(hl),
+        shadows: hl.shadow == null
+            ? null
+            : [
+                Shadow(
+                  color: Color(hl.shadow!.color),
+                  blurRadius: hl.shadow!.radius,
+                  offset: Offset(hl.shadow!.dx, hl.shadow!.dy),
+                ),
+              ],
+      );
+
+  /// 下划线与删除线（可叠加）
+  TextDecoration? _decorationOf(HighlightStyle hl) {
+    final list = <TextDecoration>[];
+    if (hl.underline != null) list.add(TextDecoration.underline);
+    if (hl.strike != null) list.add(TextDecoration.lineThrough);
+    if (list.isEmpty) return null;
+    if (list.length == 1) return list.single;
+    return TextDecoration.combine(list);
+  }
+
+  Color? _decorationColorOf(HighlightStyle hl) {
+    if (hl.underline != null && hl.underline!.color != 0) {
+      return Color(hl.underline!.color);
+    }
+    if (hl.strike != null && hl.strike!.color != 0) {
+      return Color(hl.strike!.color);
+    }
+    return null;
+  }
+
+  /// 绘制高亮的背景填充带（对应原项目 HighlightDraw 的填充部分）
+  ///
+  /// 用 [TextPainter.getBoxesForSelection] 取每个区间的实际横向范围，避免
+  /// 自己按字符宽度累加——那样遇到字距、标点压缩就会错位。
+  void _drawHighlightBands(
+    Canvas canvas,
+    TextPainter painter,
+    double fontSize,
+    double originX,
+  ) {
+    if (highlightRanges.isEmpty) return;
+    final baseline = lineBase - lineTop;
+    final lineHeight = height;
+    final paint = Paint()..style = PaintingStyle.fill;
+
+    for (final range in highlightRanges) {
+      if (range.isEmpty || range.style.fill == 0) continue;
+      // 转成 drawText（去掉缩进后）的下标
+      final start =
+          (range.start < indentSize ? indentSize : range.start) - indentSize;
+      final end =
+          (range.end > text.length ? text.length : range.end) - indentSize;
+      if (end <= start) continue;
+
+      final boxes = painter.getBoxesForSelection(
+        TextSelection(baseOffset: start, extentOffset: end),
+      );
+      if (boxes.isEmpty) continue;
+
+      final shape = range.style.resolvedFillShape;
+      final band = HighlightGeometry.fillBand(
+        baseline,
+        fontSize,
+        lineHeight,
+        shape,
+        1.0,
+      );
+      paint.color = Color(range.style.fill);
+
+      final radius = switch (shape) {
+        HighlightFillShape.pill => band.height / 2,
+        HighlightFillShape.rounded => band.height / 4,
+        _ => 0.0,
+      };
+      for (final box in boxes) {
+        final rect = Rect.fromLTRB(
+          originX + box.left,
+          band.top,
+          originX + box.right,
+          band.bottom,
+        );
+        if (radius <= 0) {
+          canvas.drawRect(rect, paint);
+        } else {
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(rect, Radius.circular(radius)),
+            paint,
+          );
+        }
       }
     }
   }
