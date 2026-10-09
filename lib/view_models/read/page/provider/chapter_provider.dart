@@ -733,73 +733,32 @@ class ChapterProvider {
       AppLog().put('高亮：加载规则失败\n$e');
       return;
     }
-    if (matchRules.isEmpty) {
-      AppLog().put('高亮：本书没有适用的规则');
-      return;
-    }
+    // 没有适用规则是常态（大多数书都没配），不记日志
+    if (matchRules.isEmpty) return;
 
     try {
-      var touched = 0;
-      var totalMatches = 0;
-      var completed = true;
-      // 区间存在 ≠ 画得出来：样式为空的规则命中了也会被绘制阶段跳过。
-      // 这两个计数分开记，才能区分「没匹配到」和「匹配到了但没样式」。
-      var drawable = 0;
-      // 只有走「整行绘制」的行才会画高亮；逐列绘制完全不看 highlightRanges。
-      // 这个计数用来判断是不是被 onlyTextColumn / exceed / isImage 拦下了。
-      var wholeLine = 0;
-      final hitPages = <int>{};
       for (var pageIndex = 0; pageIndex < textPages.length; pageIndex++) {
-        final page = textPages[pageIndex];
-        final pageText = page.text;
+        final pageText = textPages[pageIndex].text;
         if (pageText.isEmpty) continue;
 
-        // 必须**按页**匹配：stringBuilder 在每页写完后被 clear()（929 行），
+        // 必须**按页**匹配：stringBuilder 在每页写完后被 clear()，
         // 所以 page.text 只是本页文本，pagePosition 是**页内**偏移——两者
-        // 刚好配套。用「整章文本」去匹配会把后面几页全部算错。
+        // 刚好配套。若拿「整章文本」去匹配，后面几页会全部算错。
         // 标题只排在第一页，因此只有第一页需要传 titleLength。
         final result = HighlightRuleMatcher.matchDetailed(
           pageText,
           matchRules,
           titleLength: pageIndex == 0 ? titleLength : 0,
         );
-        totalMatches += result.matches.length;
-        if (!result.completed) completed = false;
-
-        for (final line in page.lines) {
+        for (final line in textPages[pageIndex].lines) {
           // pagePosition 在该行文本写入前取得，就是本页内的起始下标
-          final lineStart = line.pagePosition;
-          line.highlightRanges =
-              rangesForLine(result.matches, lineStart, line.charSize);
-          if (line.highlightRanges.isEmpty) continue;
-          touched++;
-          hitPages.add(pageIndex);
-          if (line.highlightRanges.any((r) => !r.style.isEmpty)) drawable++;
-          if (line.shouldUseWholeLineDraw()) wholeLine++;
+          line.highlightRanges = rangesForLine(
+            result.matches,
+            line.pagePosition,
+            line.charSize,
+          );
         }
       }
-      // 坐标自检：pagePosition + charSize 在**本页**文本里应能还原出该行文本。
-      // 这是对"按页匹配 + 页内偏移"这套坐标最直接的验证。
-      final probes = <String>[];
-      for (var pi = 0; pi < textPages.length && probes.length < 4; pi++) {
-        final pt = textPages[pi].text;
-        if (pt.isEmpty) continue;
-        for (final line in textPages[pi].lines) {
-          if (probes.length >= 4) break;
-          final s = line.pagePosition;
-          final e = (s + line.charSize).clamp(0, pt.length);
-          final ok = s >= 0 &&
-              e >= s &&
-              e <= pt.length &&
-              pt.substring(s, e) == line.text;
-          probes.add('$s:${ok ? "ok" : "不符"}');
-        }
-      }
-      AppLog().put(
-        '高亮：规则 ${matchRules.length} 条，命中 $totalMatches 处，'
-        '影响 $touched 行（页码 ${hitPages.toList()}），可绘制 $drawable 行，'
-        '走整行 $wholeLine 行，完成=$completed，坐标自检=$probes',
-      );
     } catch (e) {
       // 匹配失败同样降级，绝不影响正文显示
       AppLog().put('高亮：匹配失败\n$e');

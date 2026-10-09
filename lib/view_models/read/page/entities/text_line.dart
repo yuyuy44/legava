@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart'; // Canvas
 import 'package:legava/view_models/read/page/entities/column/base_column.dart';
 import 'package:legava/view_models/read/page/entities/column/text_column.dart';
@@ -342,7 +344,18 @@ class TextLine {
     }
   }
 
-  /// 是否用「整行一次绘制」而非逐列绘制
+  /// 屏幕像素密度（dp ↔ px 的换算系数）
+///
+/// TextLine 拿不到 BuildContext，因此直接向 PlatformDispatcher 取。
+/// 取不到时退回 1.0，保证不会因异常影响绘制。
+double get _density {
+  final views = ui.PlatformDispatcher.instance.views;
+  if (views.isEmpty) return 1.0;
+  final dpr = views.first.devicePixelRatio;
+  return dpr > 0 ? dpr : 1.0;
+}
+
+/// 是否用「整行一次绘制」而非逐列绘制
   ///
   /// 有高亮时**必须**走整行：高亮靠 TextSpan 树实现，逐列绘制完全不看
   /// highlightRanges，画不出任何效果。这一条不能受 `optimizeRender` 开关
@@ -454,12 +467,14 @@ class TextLine {
       if (boxes.isEmpty) continue;
 
       final shape = range.style.resolvedFillShape;
+      // dp 必须按屏幕密度换算：写死 1.0 会让高 DPI 设备上的填充带
+      // 上下留白偏小，看起来像"高亮只有细细一条"
       final band = HighlightGeometry.fillBand(
         baseline,
         fontSize,
         lineHeight,
         shape,
-        1.0,
+        _density,
       );
       paint.color = Color(range.style.fill);
 
