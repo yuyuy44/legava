@@ -150,17 +150,24 @@ class ChapterProvider {
   /// extent 的口径与上游 HighlightGeometry.underlineRenderBottom 一致：
   /// 波浪按 1.5 倍线宽、双线多留一条的间距、其余按半线宽。
   static double underlineReserveOf(List<HighlightMatchRule> rules) {
-    final descent = contentPaintFontMetrics?.descent ?? 0.0;
     var need = 0.0;
     for (final rule in rules) {
       final u = rule.style.underline;
       if (u == null) continue;
-      final extent = switch (u.kind) {
-        HighlightUnderlineKind.wavy => u.width * 1.5,
-        HighlightUnderlineKind.double => u.width + 1,
-        _ => u.width / 2,
-      };
-      final value = (u.distance + extent) * density - descent;
+      // 线画在行盒下边界（baseline + descent）上，因此要预留的是它在边界
+      // **以下**占的部分：distance + 波浪振幅 + 半个线宽。
+      //
+      // 不能减去 descent：descent 通常比上面这些大，一减就成了 0，等于没预留
+      // （实测页底线仍被裁）。descent 描述的是文字占的空间，与下划线无关。
+      final amplitude =
+          u.kind == HighlightUnderlineKind.wavy ? 0.8 * density : 0.0;
+      // 双线还要再往下多一条的间距
+      final secondLine =
+          u.kind == HighlightUnderlineKind.double ? u.width * density + 1 : 0.0;
+      final value = u.distance * density +
+          amplitude +
+          secondLine +
+          u.width * density / 2;
       if (value > need) need = value;
     }
     return need < 0 ? 0.0 : need;

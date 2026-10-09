@@ -485,7 +485,23 @@ double get _density {
       // 反而造成间距不一致。
       //
       // 因此这里只用常量：baseline、descent、以及样式自带的 distance。
-      final y = baseline + descent + offset;
+      // 把整条线**内缩**进行盒：线宽是居中描边的，波浪还有振幅，因此必须
+      // 按线型减去各自的外扩量，线的外沿才会落在行盒内。
+      //
+      // 之前画在 baseline + descent（即行盒边界）上，再由排版预留外部空间来
+      // 补——结果单双页都被 clipRect 裁掉。改成内缩后，线始终在行盒里，
+      // 与页面裁切无关。
+      //
+      // 注意这里减的是**常量**（只取决于线型/线宽/密度），不像之前按
+      // height 条件钳制那样逐行不同——那正是当时间距不一致的原因。
+      final outer = switch (underline.kind) {
+        HighlightUnderlineKind.wavy => 0.8 * _density + paint.strokeWidth / 2,
+        // 双线：第二条在 y + width + 1，其下沿还要再算半个线宽
+        HighlightUnderlineKind.double =>
+          paint.strokeWidth * 1.5 + 1 + paint.strokeWidth / 2,
+        _ => paint.strokeWidth / 2,
+      };
+      final y = baseline + descent + offset - outer;
 
       for (final box in boxes) {
         final left = originX + box.left;
