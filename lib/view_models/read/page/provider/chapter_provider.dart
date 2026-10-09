@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart'; // WidgetsBinding
 import 'package:legava/constants/app_log.dart';
@@ -13,6 +14,7 @@ import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/highlight/highlight_line_range.dart'; // rangesForLine
 import 'package:legava/helpers/highlight/highlight_rule_loader.dart'; // HighlightRuleLoader
 import 'package:legava/helpers/highlight/highlight_rule_matcher.dart'; // HighlightRuleMatcher
+import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightUnderlineKind
 import 'package:legava/models/image_provider.dart'; // ImageProviderManager
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/font_loader_service.dart'; // FontLoaderService
@@ -124,6 +126,45 @@ class ChapterProvider {
 
   // 是否双页
   static bool doublePage = false;
+
+  /// 下划线需要在行高里额外预留的高度（px）
+  ///
+  /// 行的几何是 `lineBase = lineBottom - descent`，即 `baseline + descent`
+  /// 恒等于行盒下边界。下划线画在那里必然有一半在盒外，页面底部那行会被
+  /// clipRect 裁掉。因此必须在**行高**里预留出来——这正是上游
+  /// HighlightSpacing 用 PaddingSpan 撑大 fm.descent/fm.bottom 的目的。
+  ///
+  /// 由 [getTextChapter] 在排版前按规则算出。
+  static double underlineReserve = 0.0;
+
+  /// 屏幕像素密度（dp ↔ px）
+  static double get density {
+    final views = ui.PlatformDispatcher.instance.views;
+    if (views.isEmpty) return 1.0;
+    final dpr = views.first.devicePixelRatio;
+    return dpr > 0 ? dpr : 1.0;
+  }
+
+  /// 下划线所需的额外行高：最低点（distance + extent）超出 descent 的部分
+  ///
+  /// extent 的口径与上游 HighlightGeometry.underlineRenderBottom 一致：
+  /// 波浪按 1.5 倍线宽、双线多留一条的间距、其余按半线宽。
+  static double underlineReserveOf(List<HighlightMatchRule> rules) {
+    final descent = contentPaintFontMetrics?.descent ?? 0.0;
+    var need = 0.0;
+    for (final rule in rules) {
+      final u = rule.style.underline;
+      if (u == null) continue;
+      final extent = switch (u.kind) {
+        HighlightUnderlineKind.wavy => u.width * 1.5,
+        HighlightUnderlineKind.double => u.width + 1,
+        _ => u.width / 2,
+      };
+      final value = (u.distance + extent) * density - descent;
+      if (value > need) need = value;
+    }
+    return need < 0 ? 0.0 : need;
+  }
 
   // 视图尺寸更新防抖 Timer（对应原项目 upViewSizeRunnable）
   static Timer? _upViewSizeTimer;
@@ -495,6 +536,7 @@ class ChapterProvider {
     // 高亮规则必须在排版**之前**加载：下划线要占用行高，排版时就得知道
     // 需要预留多少，事后才知道就来不及了（会把线画到行盒外被裁掉）。
     final matchRules = await _loadMatchRules(book);
+    underlineReserve = underlineReserveOf(matchRules);
 
     var absStartX = paddingLeft + columnOffset;
     var durY = 0.0;
@@ -977,7 +1019,9 @@ class ChapterProvider {
       final textPage = textPages.last;
       textPage.addLine(textLine);
 
-      durY += effectiveTextHeight * lineSpacingExtra;
+      // 加上下划线的预留高度：既撑开了行间距，也让页面断行判定留出空间，
+      // 否则最后一行仍会被裁（线画在行盒边界上，一半在盒外）
+      durY += effectiveTextHeight * lineSpacingExtra + underlineReserve;
 
       if (textPage.height < durY) {
         textPage.height = durY;
