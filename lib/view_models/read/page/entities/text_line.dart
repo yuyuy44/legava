@@ -328,6 +328,15 @@ class TextLine {
 
       // 填充带必须画在文字**之前**，否则会盖住字形
       _drawHighlightBands(canvas, painter, fontSize, startX + offsetX);
+      // 下划线必须手绘：TextStyle.decoration 只有实线一种
+      _drawHighlightUnderlines(
+        canvas,
+        painter,
+        startX + offsetX,
+        baseline: lineBase - lineTop,
+        descent: fontMetrics?.descent ?? 0.0,
+        fallbackColor: textColor,
+      );
 
       painter.paint(canvas, Offset(startX + offsetX, y));
     }
@@ -417,14 +426,119 @@ double get _density {
               ],
       );
 
-  /// 下划线与删除线（可叠加）
-  TextDecoration? _decorationOf(HighlightStyle hl) {
-    final list = <TextDecoration>[];
-    if (hl.underline != null) list.add(TextDecoration.underline);
-    if (hl.strike != null) list.add(TextDecoration.lineThrough);
-    if (list.isEmpty) return null;
-    if (list.length == 1) return list.single;
-    return TextDecoration.combine(list);
+  /// 删除线（Flutter 的 TextDecoration.lineThrough 是直线，够用）
+  ///
+  /// 下划线**不在这里处理**：Flutter 的 TextDecoration 只有 underline 一种，
+  /// 无法表达波浪/虚线/点线/双线，必须自己在 Canvas 上画，见
+  /// [_drawHighlightUnderlines]。
+  TextDecoration? _decorationOf(HighlightStyle hl) =>
+      hl.strike != null ? TextDecoration.lineThrough : null;
+
+  /// 手绘下划线（实线 / 双线 / 虚线 / 点线 / 波浪）
+  ///
+  /// 不用 TextStyle.decoration 的原因见 [_decorationOf]。这里按上游
+  /// HighlightDraw 的做法直接用 Canvas 绘制，波浪线的采样点来自
+  /// [HighlightGeometry.wavePoints]。
+  void _drawHighlightUnderlines(
+    Canvas canvas,
+    TextPainter painter,
+    double originX, {
+    required double baseline,
+    required double descent,
+    required int fallbackColor,
+  }) {
+    if (highlightRanges.isEmpty) return;
+    final paint = Paint()..style = PaintingStyle.stroke;
+
+    for (final range in highlightRanges) {
+      final underline = range.style.underline;
+      if (underline == null || range.isEmpty) continue;
+
+      final start =
+          (range.start < indentSize ? indentSize : range.start) - indentSize;
+      final end =
+          (range.end > text.length ? text.length : range.end) - indentSize;
+      if (end <= start) continue;
+
+      final boxes = painter.getBoxesForSelection(
+        TextSelection(baseOffset: start, extentOffset: end),
+      );
+      if (boxes.isEmpty) continue;
+
+      // 颜色优先级：下划线自身 > 规则的文字色 > 正文颜色
+      final color = underline.color != 0
+          ? underline.color
+          : (range.style.textColor != 0 ? range.style.textColor : fallbackColor);
+      paint.color = Color(color);
+      // 线宽与距离都是 dp，必须按屏幕密度换算成物理像素
+      paint.strokeWidth = underline.width * _density;
+      final offset = underline.distance * _density;
+
+      // 纵向位置用**整章统一**的字体度量，不能用 box.bottom（那是按选区
+      // 实测的，会逐行浮动）。
+      //
+      // baseline + descent 是**文字盒的下边界**，行盒内到此为止。再往下
+      // 挪就会溢出页面底部被裁掉（实测：加 2dp 后底部行的波浪线完全消失）。
+      //
+      // 想要更大的文字—下划线间距，必须在排版时预留行高，不能靠绘制阶段
+      // 硬挪。同理也不按行盒 height 钳制：height 逐行不同，钳制量逐行不同，
+      // 反而造成间距不一致。
+      //
+      // 因此这里只用常量：baseline、descent、以及样式自带的 distance。
+      final y = baseline + descent + offset;
+
+      for (final box in boxes) {
+        final left = originX + box.left;
+        final right = originX + box.right;
+        if (right <= left) continue;
+
+        switch (underline.kind) {
+          case HighlightUnderlineKind.solid:
+            canvas.drawLine(Offset(left, y), Offset(right, y), paint);
+            break;
+
+          case HighlightUnderlineKind.double:
+            // 两条线之间留出线宽 + 1 的间距
+            canvas.drawLine(Offset(left, y), Offset(right, y), paint);
+            final second = y + underline.width + 1;
+            canvas.drawLine(Offset(left, second), Offset(right, second), paint);
+            break;
+
+          case HighlightUnderlineKind.dashed:
+          case HighlightUnderlineKind.dotted:
+            final isDashed =
+                underline.kind == HighlightUnderlineKind.dashed;
+            final dash = (isDashed ? 6.0 : 2.0) * _density;
+            final gap = (isDashed ? 4.0 : 2.0) * _density;
+            var x = left;
+            while (x < right) {
+              var stop = x + dash;
+              if (stop > right) stop = right;
+              canvas.drawLine(Offset(x, y), Offset(stop, y), paint);
+              x = stop + gap;
+            }
+            break;
+
+          case HighlightUnderlineKind.wavy:
+            final points = HighlightGeometry.wavePoints(
+              left,
+              right,
+              y,
+              // 振幅压到 0.8dp：波浪向下摆动的幅度越小，越不容易溢出底部
+              0.8 * _density,
+              6 * _density,
+              2 * _density,
+            );
+            if (points.length < 4) break;
+            final path = Path()..moveTo(points[0], points[1]);
+            for (var i = 2; i + 1 < points.length; i += 2) {
+              path.lineTo(points[i], points[i + 1]);
+            }
+            canvas.drawPath(path, paint);
+            break;
+        }
+      }
+    }
   }
 
   Color? _decorationColorOf(HighlightStyle hl) {

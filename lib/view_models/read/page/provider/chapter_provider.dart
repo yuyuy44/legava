@@ -492,6 +492,10 @@ class ChapterProvider {
     final textPages = <TextPage>[];
     final stringBuilder = StringBuffer();
 
+    // 高亮规则必须在排版**之前**加载：下划线要占用行高，排版时就得知道
+    // 需要预留多少，事后才知道就来不及了（会把线画到行盒外被裁掉）。
+    final matchRules = await _loadMatchRules(book);
+
     var absStartX = paddingLeft + columnOffset;
     var durY = 0.0;
 
@@ -684,9 +688,9 @@ class ChapterProvider {
     //
     // 必须放在所有行生成之后——chapterPosition 是跨页累加的，只有此时才确定。
     await _applyHighlights(
-      book: book,
       textPages: textPages,
       titleLength: titleLength,
+      matchRules: matchRules,
     );
 
     for (var index = 0; index < textPages.length; index++) {
@@ -716,25 +720,30 @@ class ChapterProvider {
     );
   }
 
+  /// 加载本书适用的高亮规则
+  ///
+  /// 失败时返回空列表（静默降级为无高亮）：排版不能因为读规则失败就中断。
+  static Future<List<HighlightMatchRule>> _loadMatchRules(Book book) async {
+    try {
+      return await HighlightRuleLoader.forBook(book);
+    } catch (e) {
+      AppLog().put('高亮：加载规则失败\n$e');
+      return const <HighlightMatchRule>[];
+    }
+  }
+
   /// 把高亮命中映射到每一行（排版完成后调用）
   ///
   /// 失败时**静默降级为无高亮**：排版在主线程路径上，不能因为读规则失败
   /// 就让整章打不开。规则有问题的后果只是"没高亮"，不影响阅读。
+  /// [matchRules] 由 [getTextChapter] 在排版前加载后传入
   static Future<void> _applyHighlights({
-    required Book book,
     required List<TextPage> textPages,
     required int titleLength,
+    required List<HighlightMatchRule> matchRules,
   }) async {
-    if (textPages.isEmpty) return;
-    List<HighlightMatchRule> matchRules;
-    try {
-      matchRules = await HighlightRuleLoader.forBook(book);
-    } catch (e) {
-      AppLog().put('高亮：加载规则失败\n$e');
-      return;
-    }
     // 没有适用规则是常态（大多数书都没配），不记日志
-    if (matchRules.isEmpty) return;
+    if (textPages.isEmpty || matchRules.isEmpty) return;
 
     try {
       for (var pageIndex = 0; pageIndex < textPages.length; pageIndex++) {
