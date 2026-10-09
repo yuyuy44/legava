@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/app_database.dart'; // appDatabaseProvider, AppDb
 import 'package:legava/data/dao/highlight_rule_dao.dart'; // HighlightRuleDao
 import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule
+import 'package:legava/constants/event_bus.dart'; // EventBus, postEvent
 import 'package:legava/helpers/highlight/highlight_rule_loader.dart'; // HighlightRuleLoader
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 
@@ -35,6 +36,12 @@ class HighlightRuleListViewModel extends AsyncNotifier<List<HighlightRule>> {
     HighlightRuleLoader.invalidate();
     state = const AsyncLoading();
     state = await AsyncValue.guard(() => _dao.all);
+
+    // 必须触发重新排版：highlightRanges 是排版时写进 TextLine 的，已经排好版
+    // 的章节仍带着旧结果。不重新排版的话，删掉的规则会一直显示高亮。
+    // upConfig 的 5 = 重新加载内容（与 read_style_dialog / chapter_provider
+    // 里通知配置变更用的是同一套 code）。
+    postEvent(EventBus.upConfig, [5]);
   }
 
   /// 已有分组

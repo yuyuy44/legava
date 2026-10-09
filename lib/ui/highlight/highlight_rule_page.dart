@@ -74,8 +74,13 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
     }.toList()
       ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
 
+    // 图标颜色必须显式取 AppBar 的 foregroundColor：PopupMenuButton 不会
+    // 自动继承 AppBar 的 actionsIconTheme，退回全局 iconTheme（深色）后
+    // 会与相邻的刷新按钮不一致。这是本项目 AppBar 内菜单的通行写法
+    // （参见 rss_source_activity.dart / dict_rule_activity.dart）。
     return PopupMenuButton<String>(
       icon: const Icon(Icons.filter_list),
+      iconColor: Theme.of(context).appBarTheme.foregroundColor,
       tooltip: AppI18n.t('highlight_rule_group_manage'),
       onSelected: (value) => setState(() => _groupFilter = value),
       itemBuilder: (context) => [
@@ -94,8 +99,27 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
     WidgetRef ref,
     HighlightRule rule,
   ) {
+    // 色块直接显示规则的填充色：样式为空时是个透明方块（只剩边框），
+    // 用户一眼能看出"这条规则没有颜色，所以不会显示高亮"。
+    final fill = rule.styleObj().fill;
     return ListTile(
-      title: Text(rule.displayName),
+      title: Row(
+        children: [
+          Container(
+            width: 14,
+            height: 14,
+            decoration: BoxDecoration(
+              color: Color(fill),
+              border: Border.all(color: Colors.grey),
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(rule.displayName, overflow: TextOverflow.ellipsis),
+          ),
+        ],
+      ),
       subtitle: Text(
         rule.isRegex ? '/${rule.pattern}/' : rule.pattern,
         maxLines: 1,

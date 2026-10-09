@@ -219,8 +219,14 @@ class TextLine {
 
   /// 绘制文本行（对应原项目 TextLine.drawTextLine Line 155-177）
   void drawTextLine(dynamic view, Canvas canvas) {
-    // 对应原项目 Line 156-162: 满足条件时使用快速绘制
-    if (checkFastDraw()) {
+    // 有高亮时必须走**整行绘制**：高亮是用 TextSpan 树实现的，而逐列绘制
+    // （TextColumn.draw）完全不看 highlightRanges，画不出任何效果。
+    //
+    // 不能沿用 checkFastDraw() 的 optimizeRender 条件——该开关默认关闭，
+    // 照它判断的话高亮代码永远不会执行（实测"设了规则却没高亮"即由此而来）。
+    // 这里只放宽这一条；其余安全条件保留：有图片/段评列、行超出、msg 页
+    // 仍走逐列，避免整行绘制在这些场景下画错。
+    if (shouldUseWholeLineDraw()) {
       fastDrawTextLine(view, canvas);
     } else {
       // 遍历所有列，调用列的 draw 方法（对应原项目 Line 159-161）
@@ -334,6 +340,24 @@ class TextLine {
         );
       }
     }
+  }
+
+  /// 是否用「整行一次绘制」而非逐列绘制
+  ///
+  /// 有高亮时**必须**走整行：高亮靠 TextSpan 树实现，逐列绘制完全不看
+  /// highlightRanges，画不出任何效果。这一条不能受 `optimizeRender` 开关
+  /// 影响——该开关默认关闭，若沿用 [checkFastDraw] 会导致高亮永远不生效。
+  ///
+  /// 只放宽这一条，其余安全条件保留：有图片/段评列、行超出、msg 页仍逐列。
+  bool shouldUseWholeLineDraw() {
+    if (highlightRanges.isNotEmpty &&
+        onlyTextColumn &&
+        !isImage &&
+        !exceed &&
+        !textPage.isMsgPage) {
+      return true;
+    }
+    return checkFastDraw();
   }
 
   /// 构造整行的 TextSpan（无高亮时为单样式，有高亮时为 span 树）
