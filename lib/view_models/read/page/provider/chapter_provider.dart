@@ -895,7 +895,10 @@ class ChapterProvider {
       final breakResult = layout[lineIndex];
 
       // 检查是否需要换页（对应原项目 Line 521-542）
-      if (durY + effectiveTextHeight > visibleHeight) {
+      // 必须把下划线的预留量算进断行判定：裁剪线是 visibleBottom = paddingTop +
+      // visibleHeight，若只按 effectiveTextHeight 判定，最后一行会被放进
+      // "行高塞得下、但下划线塞不下"的位置，页底那条线就会被切掉。
+      if (durY + effectiveTextHeight + underlineReserve > visibleHeight) {
         final textPage = textPages.last;
 
         if (doublePage && absStartX < viewWidth ~/ 2) {
