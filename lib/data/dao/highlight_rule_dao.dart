@@ -88,6 +88,34 @@ class HighlightRuleDao extends DatabaseAccessor<AppDatabase>
   Future<int> insertRule(hr.HighlightRule rule) =>
       into(highlightRules).insert(_toCompanion(rule));
 
+  /// 批量插入（恢复备份用，对应原项目 @Insert(onConflict = REPLACE)）
+  ///
+  /// 走事务 + `insertAllOnConflictUpdate`：uuid 有唯一索引，同一条规则重复
+  /// 恢复时按 uuid 覆盖而不是报错。与 bookmarkDao 的批量插入同一套写法。
+  ///
+  /// 不用 `insertAllOnConflictUpdate`：drift 的 upsert 只针对**主键**，而
+  /// id 是自增的（恢复进来的行 id 各不相同），不会触发冲突，反而会撞上 uuid
+  /// 的唯一索引抛 UNIQUE constraint failed。因此显式「先删同 uuid、再插入」。
+  Future<void> insertRules(List<hr.HighlightRule> rules) async {
+    if (rules.isEmpty) return;
+    await transaction(() async {
+      final uuids = rules.map((r) => r.uuid).toList();
+      // SQLite 的 IN 参数上限通常是 999，分块避免超限
+      for (var i = 0; i < uuids.length; i += 500) {
+        final chunk = uuids.sublist(
+          i,
+          i + 500 > uuids.length ? uuids.length : i + 500,
+        );
+        await (delete(highlightRules)
+              ..where((t) => t.uuid.isIn(chunk)))
+            .go();
+      }
+      await batch((b) {
+        b.insertAll(highlightRules, rules.map(_toCompanion).toList());
+      });
+    });
+  }
+
   /// 更新（对应原项目 update）
   Future<bool> updateRule(hr.HighlightRule rule) =>
       update(highlightRules).replace(_toCompanion(rule).copyWith(id: Value(rule.id)));

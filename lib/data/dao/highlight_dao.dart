@@ -77,6 +77,29 @@ class HighlightDao extends DatabaseAccessor<AppDatabase>
   Future<int> insertHighlight(bh.BookHighlight highlight) =>
       into(highlights).insert(_toCompanion(highlight));
 
+  /// 批量插入（恢复备份用，对应原项目 @Insert(onConflict = REPLACE)）
+  ///
+  /// 主键是创建时间戳，同一条标注重复恢复时按 time 覆盖。
+  ///
+  /// 同 [HighlightRuleDao.insertRules] 的理由：显式「先删同主键、再插入」，
+  /// 不依赖 drift 的 upsert（它只认主键，语义在这里不够明确）。
+  Future<void> insertHighlights(List<bh.BookHighlight> list) async {
+    if (list.isEmpty) return;
+    await transaction(() async {
+      final times = list.map((h) => h.time).toList();
+      for (var i = 0; i < times.length; i += 500) {
+        final chunk = times.sublist(
+          i,
+          i + 500 > times.length ? times.length : i + 500,
+        );
+        await (delete(highlights)..where((t) => t.time.isIn(chunk))).go();
+      }
+      await batch((b) {
+        b.insertAll(highlights, list.map(_toCompanion).toList());
+      });
+    });
+  }
+
   /// 更新（对应原项目 update）
   Future<bool> updateHighlight(bh.BookHighlight highlight) =>
       update(highlights).replace(_toCompanion(highlight));

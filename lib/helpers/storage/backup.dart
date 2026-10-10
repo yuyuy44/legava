@@ -38,6 +38,10 @@ class Backup {
   static const List<String> backupFileNames = [
     'bookshelf.json',
     'bookmark.json',
+    // 对应原项目 Backup.kt Line 57：bookmark.json, highlight.json,
+    // highlightRule.json
+    'highlight.json',
+    'highlightRule.json',
     'bookGroup.json',
     'bookSource.json',
     'rssSources.json',
@@ -233,6 +237,21 @@ class Backup {
 
     await _writeListToJson(await appDb.bookmarkDao.all, 'bookmark.json', bp);
     onProgress?.call(0.10);
+
+    // 正文标注（手动划线）
+    await _writeListToJson(await appDb.highlightDao.all, 'highlight.json', bp);
+    onProgress?.call(0.12);
+
+    // 高亮规则（自动高亮）
+    //
+    // 这两张表是本项目新增的（schema 79）。不导出的话，用户配好的规则与
+    // 划过的线在换机/重装后就全丢了 —— 备份形同不完整。
+    await _writeListToJson(
+      await appDb.highlightRuleDao.all,
+      'highlightRule.json',
+      bp,
+    );
+    onProgress?.call(0.13);
 
     await _writeListToJson(await appDb.bookGroupDao.all, 'bookGroup.json', bp);
     onProgress?.call(0.15);

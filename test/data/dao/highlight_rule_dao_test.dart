@@ -43,6 +43,34 @@ void main() {
         scope: scope,
       );
 
+  group('批量插入（恢复备份用）', () {
+    test('空列表不报错', () async {
+      await dao.insertRules(const []);
+      expect(await dao.all, isEmpty);
+    });
+
+    test('同 uuid 重复恢复按 uuid 覆盖，不产生重复项', () async {
+      const uuid = '00000000-0000-4000-8000-000000000002';
+      await dao.insertRules([rule(uuid: uuid, name: '旧', pattern: '旧')]);
+      await dao.insertRules([rule(uuid: uuid, name: '新', pattern: '新')]);
+
+      final all = await dao.all;
+      expect(all.length, 1, reason: 'uuid 唯一，重复恢复必须覆盖而不是累积');
+      expect(all.single.name, '新');
+      expect(all.single.pattern, '新');
+    });
+
+    test('不同 uuid 正常共存', () async {
+      await dao.insertRules([
+        rule(uuid: '00000000-0000-4000-8000-00000000000a', name: 'a'),
+        rule(uuid: '00000000-0000-4000-8000-00000000000b', name: 'b'),
+      ]);
+      final all = await dao.all;
+      expect(all.length, 2);
+      expect(all.map((e) => e.name).toSet(), {'a', 'b'});
+    });
+  });
+
   group('迁移 78→79', () {
     test('在空表上跑迁移后 DAO 可正常读写', () async {
       // 先删掉 drift 按当前版本建好的表，强制走手写 SQL 的建表路径。

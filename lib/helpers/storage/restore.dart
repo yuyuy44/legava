@@ -15,6 +15,8 @@ import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
 import 'package:path/path.dart' as path;
 import '../../data/entities/book.dart';
 import '../../data/entities/bookmark.dart';
+import '../../data/entities/book_highlight.dart';
+import '../../data/entities/highlight_rule.dart';
 import '../../data/entities/book_group.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/rss_source.dart';
@@ -117,6 +119,10 @@ class Restore {
     // Step 5: 恢复书签
     await _restoreBookmarks(path);
     onProgress?.call(0.25);
+
+    // Step 5b: 恢复正文标注与高亮规则（本项目新增的两张表）
+    await _restoreHighlights(path);
+    await _restoreHighlightRules(path);
 
     // Step 6: 恢复书籍分组
     await _restoreBookGroups(path);
@@ -425,6 +431,31 @@ class Restore {
 
     // 批量插入（单事务，避免逐条 await 的 N 次事务开销）
     await appDb.bookmarkDao.insertBookmark(bookmarks: bookmarks);
+  }
+
+  /// 恢复正文标注（对应原项目的 highlight.json 恢复逻辑）
+  static Future<void> _restoreHighlights(String dir) async {
+    final list = await _fileToList<BookHighlight>(
+      dir,
+      'highlight.json',
+      BookHighlight.fromJson,
+    );
+    if (list == null || list.isEmpty) return;
+    await appDb.highlightDao.insertHighlights(list);
+  }
+
+  /// 恢复高亮规则（对应原项目的 highlightRule.json 恢复逻辑）
+  ///
+  /// 规则靠 uuid 判定「同一条」，重复恢复按 uuid 覆盖（见
+  /// [HighlightRuleDao.insertRules]），因此不会累积重复项。
+  static Future<void> _restoreHighlightRules(String dir) async {
+    final list = await _fileToList<HighlightRule>(
+      dir,
+      'highlightRule.json',
+      HighlightRule.fromJson,
+    );
+    if (list == null || list.isEmpty) return;
+    await appDb.highlightRuleDao.insertRules(list);
   }
 
   /// 恢复书籍分组（对应原项目的 bookGroup.json 恢复逻辑）
