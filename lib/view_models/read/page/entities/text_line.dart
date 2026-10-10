@@ -480,7 +480,8 @@ double get _density {
     // buildSegments 会把重叠区间切成互不重叠的片段并合并样式。
     for (final range in buildSegments(text, _shiftedRanges())) {
       final underline = range.style.underline;
-      if (underline == null) continue;
+      // 对应原项目 .takeIf { it.width > 0f }：线宽为 0 时整条不画
+      if (underline == null || underline.width <= 0) continue;
       final start = range.start;
       final end = range.end;
       if (end <= start) continue;
@@ -524,24 +525,44 @@ double get _density {
             break;
 
           case HighlightUnderlineKind.double:
-            // 两条线之间留出线宽 + 1 的间距
-            canvas.drawLine(Offset(left, y), Offset(right, y), paint);
-            final second = y + underline.width + 1;
-            canvas.drawLine(Offset(left, second), Offset(right, second), paint);
+            // 对应原项目：separation = width + 1f.dpToPx()，两条线画在
+            // y ± separation/2 —— **以 y 为中心**，不是从 y 往下排两条。
+            final separation = paint.strokeWidth + _density;
+            canvas.drawLine(
+              Offset(left, y - separation / 2),
+              Offset(right, y - separation / 2),
+              paint,
+            );
+            canvas.drawLine(
+              Offset(left, y + separation / 2),
+              Offset(right, y + separation / 2),
+              paint,
+            );
             break;
 
           case HighlightUnderlineKind.dashed:
-          case HighlightUnderlineKind.dotted:
-            final isDashed =
-                underline.kind == HighlightUnderlineKind.dashed;
-            final dash = (isDashed ? 6.0 : 2.0) * _density;
-            final gap = (isDashed ? 4.0 : 2.0) * _density;
+            // 对应原项目：dashLength = 6dp，step = dashLength + 4dp
+            final dash = 6.0 * _density;
+            final dashedStep = dash + 4.0 * _density;
             var x = left;
             while (x < right) {
-              var stop = x + dash;
-              if (stop > right) stop = right;
+              final stop = x + dash > right ? right : x + dash;
               canvas.drawLine(Offset(x, y), Offset(stop, y), paint);
-              x = stop + gap;
+              x += dashedStep;
+            }
+            break;
+
+          case HighlightUnderlineKind.dotted:
+            // 对应原项目：画**圆点**（fillPaint），半径 = width/2，步进 3.5dp，
+            // 圆心从 x0 + radius 开始。不是画短线段。
+            final radius = paint.strokeWidth / 2;
+            final dotPaint = Paint()
+              ..color = paint.color
+              ..style = PaintingStyle.fill;
+            var center = left + radius;
+            while (center <= right) {
+              canvas.drawCircle(Offset(center, y), radius, dotPaint);
+              center += 3.5 * _density;
             }
             break;
 

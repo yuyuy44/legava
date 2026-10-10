@@ -156,24 +156,11 @@ class ChapterProvider {
   /// 与字底本就隔着整个 descent，不需要额外间隙。
   static const double underlineGapDp = 0.5;
 
-  /// 下划线的纵向几何
-  ///
-  /// 返回 `(offsetBelow, reserve)`：
-  /// - `offsetBelow`：线中心相对**行盒下边界**的偏移（可为负，表示画在行盒内）
-  /// - `reserve`：需要在行盒下方预留的高度（0 表示不需要预留）
-  ///
-  /// 线型的取舍是**行距优先**：
-  /// - 实线（默认样式）画在行盒内，reserve = 0 —— 不占用行距，绝大多数用户
-  ///   看不到任何行距变化
-  /// - 波浪/双线需要的高度远超 descent，只能画在行盒下方，由排版预留
-  ///
-  /// 绘制端与排版端**必须共用**这个函数：以前两处各算一套，出现过预留算得
-  /// 比实际占用小、末行被裁的情况。
   /// 波浪线振幅
   ///
-  /// 必须**不小于线宽**：振幅只有 0.8dp 而默认线宽是 1dp 时，相邻波峰与波谷
-  /// 的中心距小于线宽，描边互相重叠把中间糊死，画出来像「一条粗实线带波浪
-  /// 边」——这正是波浪线看起来异常的原因。
+  /// 必须**不小于线宽**：振幅小于线宽时，相邻波峰与波谷的中心距小于线宽，
+  /// 描边互相重叠把中间糊死，画出来像「一条粗实线带波浪边」——这正是波浪线
+  /// 看起来异常的原因。
   ///
   /// 绘制端与排版端共用此函数，避免两处算出不同的振幅。
   static double underlineAmplitudeOf(HighlightUnderline u) {
@@ -185,13 +172,29 @@ class ChapterProvider {
     return amp > sw ? amp : sw;
   }
 
+  /// 下划线的纵向几何
+  ///
+  /// 返回 `(offsetBelow, reserve)`：
+  /// - `offsetBelow`：线中心相对**行盒下边界**的偏移（可为负，表示画在行盒内）
+  /// - `reserve`：需要在行盒下方预留的高度（0 表示不需要预留）
+  ///
+  /// 线型的取舍是**行距优先**：
+  /// - 实线（默认样式）画在行盒内 —— 不占用行距，绝大多数用户看不到行距变化
+  /// - 波浪/双线需要的高度远超 descent，只能画在行盒下方，由排版预留
+  ///
+  /// 绘制端与排版端**必须共用**这个函数：以前两处各算一套，出现过预留算得
+  /// 比实际占用小、末行被裁的情况。
   static (double, double) underlineGeometryOf(HighlightUnderline u) {
     final sw = u.width * density;
     final gap = underlineGapDp * density;
     final amplitude = underlineAmplitudeOf(u);
-    // 双线：第二条线在 y + width + 1
-    final secondLine =
-        u.kind == HighlightUnderlineKind.double ? sw + 1 : 0.0;
+
+    // 双线：对应原项目 separation = width + 1f.dpToPx()，两条线画在
+    // y ± separation/2（**以 y 为中心**），不是从 y 往下排两条。
+    if (u.kind == HighlightUnderlineKind.double) {
+      final half = (sw + density) / 2 + sw / 2;
+      return (gap + half, gap + half + half);
+    }
 
     // 实线：主体放进 descent 区域（不占行距），只把线的**下沿**探出行盒
     // gap 那么多，让线与字底之间再宽出一点。
@@ -204,8 +207,9 @@ class ChapterProvider {
     }
 
     // 线中心以上的外扩量 / 以下的外扩量
+    // 点线是圆点，半径 = width/2，上下外扩量都是 sw/2（此处 amplitude 为 0）
     final above = amplitude + sw / 2;
-    final below = amplitude + secondLine + sw / 2;
+    final below = amplitude + sw / 2;
     // 让线的上沿落在「行盒下边界 + gap」，下沿即 行盒下边界 + gap + above + below
     return (gap + above, gap + above + below);
   }

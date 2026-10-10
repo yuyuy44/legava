@@ -234,18 +234,32 @@ void main() {
       final geometry = ChapterProvider.underlineGeometryOf(underlined);
 
       final sw = underlined.width * density;
-      final amplitude =
-          kind == HighlightUnderlineKind.wavy ? 0.8 * density : 0.0;
-      final secondLine =
-          kind == HighlightUnderlineKind.double ? sw + 1 : 0.0;
-      final above = amplitude + sw / 2;
-      final below = amplitude + secondLine + sw / 2;
+      final amplitude = ChapterProvider.underlineAmplitudeOf(underlined);
+      // 双线以 y 为中心（y ± separation/2），因此上下外扩量相等
+      final half = kind == HighlightUnderlineKind.double
+          ? (sw + density) / 2 + sw / 2
+          : amplitude + sw / 2;
+      final above = kind == HighlightUnderlineKind.double
+          ? half
+          : amplitude + sw / 2;
+      final below = above;
 
       final y = lineBottom + geometry.$1;
       expect(y - above, greaterThan(baseline),
           reason: '$kind 的上沿必须在字底（baseline）之下');
       expect(y + below, lessThanOrEqualTo(lineBottom + geometry.$2 + 0.01),
           reason: '$kind 的下沿不能超出预留范围，否则末行会被裁');
+
+      // 双线：两条线对称分布在 y 两侧（原项目 y ± separation/2），之前画成
+      // 「y 与 y + separation」整体偏下。对称即「预留带以 y 为中心」：
+      // 上沿到 y 的距离 == y 到下沿的距离。
+      if (kind == HighlightUnderlineKind.double) {
+        expect(
+          (geometry.$2 - geometry.$1 - half).abs(),
+          lessThan(0.01),
+          reason: '双线必须以 y 为中心对称',
+        );
+      }
       expect(u.width, 1.5); // 常量未被改写
     }
   });
