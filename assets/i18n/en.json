@@ -571,9 +571,8 @@
   "source_code": "Source code",
   "release_page": "Releases",
   "developer": "Developer",
-  "contributors_summary": "gedoor,Invinciblelee,Xwite etc. Checking in github for details",
-  "contributors_link_not_configured": "Contributors link not configured",
   "contributors_summary": "",
+  "contributors_link_not_configured": "Contributors link not configured",
   "convert_off": "Off",
   "convert_s2t": "Simplified to Traditional",
   "convert_source_failed": "Failed to convert source",
@@ -2781,5 +2780,15 @@
   "yes": "Yes",
   "yesterday": "Yesterday",
   "yuepiao_demo_url": "  Monthly ticket::https://www.qidian.com/rank/yuepiao?page={{page}}",
-  "zip_file": "ZIP file"
+  "zip_file": "ZIP file",
+  "highlight_box": "Box",
+  "highlight_emphasis": "Emphasis mark",
+  "highlight_fill_rectangle": "Rectangle",
+  "highlight_fill_rounded": "Rounded",
+  "highlight_fill_marker": "Marker",
+  "highlight_fill_half": "Half height",
+  "highlight_fill_baseline": "Baseline",
+  "highlight_fill_pill": "Pill",
+  "highlight_pill_padding": "Pill margin (%)",
+  "highlight_pill_padding_value": "Margin %1$d%%"
 }

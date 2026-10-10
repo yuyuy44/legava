@@ -91,6 +91,23 @@ double? _avgYExcept(ByteData data, int r, int g, int b) {
   return count == 0 ? null : sum / count;
 }
 
+/// 匹配指定颜色的像素的 y 范围 (minY, maxY)；无匹配返回 null
+(double, double)? _yRangeOfColor(ByteData data, int r, int g, int b) {
+  double? minY;
+  double? maxY;
+  for (var i = 0; i < data.lengthInBytes; i += 4) {
+    if (data.getUint8(i + 3) == 0) continue;
+    if ((data.getUint8(i) - r).abs() > 8) continue;
+    if ((data.getUint8(i + 1) - g).abs() > 8) continue;
+    if ((data.getUint8(i + 2) - b).abs() > 8) continue;
+    final y = ((i ~/ 4) ~/ _w).toDouble();
+    if (minY == null || y < minY) minY = y;
+    if (maxY == null || y > maxY) maxY = y;
+  }
+  if (minY == null || maxY == null) return null;
+  return (minY, maxY);
+}
+
 TextLine _line({List<LineHighlightRange> ranges = const []}) => TextLine(
       text: '这里有高亮的字',
       highlightRanges: ranges,
@@ -358,6 +375,81 @@ void main() {
       reason: '重叠区间必须合并成一条线，实际像素数=$both'
           '（实线=$solid，波浪线=$wavy）',
     );
+  });
+
+  test('六种填充形状都能画出填充色', () async {
+    // 之前绘制端只支持矩形/圆角，marker 与 pill 会退化或不画。
+    // 这里遍历全部形状，确保每一种都能把填充色画到画布上。
+    for (final shape in HighlightFillShape.values) {
+      final data = await _render(_line(ranges: [
+        LineHighlightRange(
+          start: 3,
+          end: 5,
+          style: HighlightStyle(fill: 0xFFFFFF00, fillShape: shape),
+        ),
+      ]));
+      expect(_hasColor(data!, 255, 255, 0), isTrue,
+          reason: '$shape 必须画出填充色');
+    }
+  });
+
+  test('胶囊填充比矩形宽（带左右内边距）', () async {
+    Future<int> count(HighlightFillShape shape) async {
+      final data = await _render(_line(ranges: [
+        LineHighlightRange(
+          start: 3,
+          end: 5,
+          style: HighlightStyle(fill: 0xFFFFFF00, fillShape: shape),
+        ),
+      ]));
+      return _opaqueCount(data!);
+    }
+
+    final rect = await count(HighlightFillShape.rectangle);
+    final pill = await count(HighlightFillShape.pill);
+    expect(pill, greaterThan(rect),
+        reason: '胶囊左右各有内边距，覆盖面积必须大于矩形');
+  });
+
+  test('边框与着重号能画出内容', () async {
+    final boxed = await _render(_line(ranges: const [
+      LineHighlightRange(
+        start: 3,
+        end: 5,
+        style: HighlightStyle(box: HighlightDeco(color: 0xFF0000FF)),
+      ),
+    ]));
+    expect(_hasColor(boxed!, 0, 0, 255), isTrue, reason: '边框必须画出来');
+
+    final emphasized = await _render(_line(ranges: const [
+      LineHighlightRange(
+        start: 3,
+        end: 5,
+        style: HighlightStyle(emphasis: HighlightDeco(color: 0xFF0000FF)),
+      ),
+    ]));
+    expect(_hasColor(emphasized!, 0, 0, 255), isTrue,
+        reason: '着重号必须画出来');
+  });
+
+  test('矩形填充贴合字形盒，而不是整个行盒', () async {
+    // setUp 里给的是 ascent=-14 / descent=6，_line 的 lineBase=24、lineBottom=32。
+    // 因此字形盒 = [24-14, 24+6] = [10, 30]；行盒 = [0, 32]。
+    //
+    // 之前按行盒算，矩形铺满 0..32，明显高于文字；现在必须锚到字形盒。
+    final data = await _render(_line(ranges: const [
+      LineHighlightRange(
+        start: 3,
+        end: 5,
+        style: HighlightStyle(fill: 0xFFFFFF00),
+      ),
+    ]));
+
+    final range = _yRangeOfColor(data!, 255, 255, 0);
+    expect(range, isNotNull, reason: '必须画出填充色');
+    // 抗锯齿会让边缘外扩约 1px
+    expect(range!.$1, closeTo(10, 1.5), reason: '填充上沿应贴合字形盒顶');
+    expect(range.$2, closeTo(30, 1.5), reason: '填充下沿应贴合字形盒底');
   });
 
   test('经 draw() 入口、optimizeRender 关闭时能画出填充带', () async {

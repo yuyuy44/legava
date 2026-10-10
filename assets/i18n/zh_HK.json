@@ -571,9 +571,8 @@
   "source_code": "原始碼",
   "release_page": "發佈地址",
   "developer": "開發者",
-  "contributors_summary": "gedoor,Invinciblelee,Xwite等,詳情請在github中查看",
-  "contributors_link_not_configured": "貢獻者連結未配置",
   "contributors_summary": "",
+  "contributors_link_not_configured": "貢獻者連結未配置",
   "convert_off": "關閉",
   "convert_s2t": "簡體轉繁體",
   "convert_source_failed": "轉換源失敗",
@@ -2781,5 +2780,15 @@
   "yes": "係",
   "yesterday": "昨天",
   "yuepiao_demo_url": "  月票榜::https://www.qidian.com/rank/yuepiao?page={{page}}",
-  "zip_file": "ZIP 檔案"
+  "zip_file": "ZIP 檔案",
+  "highlight_box": "方框",
+  "highlight_emphasis": "着重号",
+  "highlight_fill_rectangle": "矩形",
+  "highlight_fill_rounded": "圆角",
+  "highlight_fill_marker": "马克笔",
+  "highlight_fill_half": "半高",
+  "highlight_fill_baseline": "底衬",
+  "highlight_fill_pill": "胶囊",
+  "highlight_pill_padding": "胶囊弧度边距（%）",
+  "highlight_pill_padding_value": "边距 %1$d%%"
 }

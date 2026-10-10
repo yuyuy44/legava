@@ -38,6 +38,46 @@ class _HighlightRuleEditDialog extends ConsumerStatefulWidget {
       _HighlightRuleEditDialogState();
 }
 
+/// 由表单字段构造样式
+///
+/// 抽成顶层函数是为了**可测**：之前测试另写了一套构造逻辑，结果
+/// `fillShape` 忘记接 UI（一直读 base.fillShape）这个 bug 完全没被覆盖到——
+/// 测试用的是自己的代码，不是真实代码。
+/// 现在对话框与测试共用同一份，接线漏了就会红。
+///
+/// [base] 承载本对话框未暴露的样式位（阴影、字体、字号字距），保持原样。
+HighlightStyle buildHighlightStyleFromForm({
+  required int fill,
+  required HighlightFillShape? fillShape,
+  required int textColor,
+  required bool bold,
+  required bool italic,
+  required HighlightUnderlineKind? underlineKind,
+  required bool strike,
+  required bool box,
+  required bool emphasis,
+  required double pillPaddingScale,
+  HighlightStyle base = const HighlightStyle(),
+}) =>
+    HighlightStyle(
+      fill: fill,
+      fillShape: fillShape,
+      textColor: textColor,
+      bold: bold,
+      italic: italic,
+      underline: underlineKind == null
+          ? null
+          : HighlightUnderline(kind: underlineKind),
+      strike: strike ? const HighlightDeco() : null,
+      box: box ? const HighlightDeco() : null,
+      emphasis: emphasis ? const HighlightDeco() : null,
+      shadow: base.shadow,
+      fontPath: base.fontPath,
+      pillPaddingScale: pillPaddingScale,
+      fontSize: base.fontSize,
+      letterSpacing: base.letterSpacing,
+    );
+
 class _HighlightRuleEditDialogState
     extends ConsumerState<_HighlightRuleEditDialog> {
   late final TextEditingController _name;
@@ -57,6 +97,10 @@ class _HighlightRuleEditDialogState
   late bool _italic;
   late HighlightUnderlineKind? _underlineKind;
   late bool _strike;
+  late HighlightFillShape? _fillShape;
+  late bool _box;
+  late bool _emphasis;
+  late double _pillPaddingScale;
 
   String? _error;
 
@@ -87,6 +131,10 @@ class _HighlightRuleEditDialogState
     _italic = s.italic;
     _underlineKind = s.underline?.kind;
     _strike = s.strike != null;
+    _fillShape = s.fillShape;
+    _box = s.box != null;
+    _emphasis = s.emphasis != null;
+    _pillPaddingScale = s.resolvedPillPaddingScale;
   }
 
   @override
@@ -128,26 +176,22 @@ class _HighlightRuleEditDialogState
       applyToBody: _applyToBody,
     );
 
-    // 未在本对话框暴露的样式位（方框、着重号、阴影、字体、字号字距）保持原样
     final base = widget.rule?.styleObj() ?? const HighlightStyle();
-    rule.applyStyle(HighlightStyle(
-      fill: _fill,
-      fillShape: base.fillShape,
-      textColor: _textColor,
-      bold: _bold,
-      italic: _italic,
-      underline: _underlineKind == null
-          ? null
-          : HighlightUnderline(kind: _underlineKind!),
-      strike: _strike ? const HighlightDeco() : null,
-      box: base.box,
-      emphasis: base.emphasis,
-      shadow: base.shadow,
-      fontPath: base.fontPath,
-      pillPaddingScale: base.pillPaddingScale,
-      fontSize: base.fontSize,
-      letterSpacing: base.letterSpacing,
-    ));
+    rule.applyStyle(
+      buildHighlightStyleFromForm(
+        fill: _fill,
+        fillShape: _fillShape,
+        textColor: _textColor,
+        bold: _bold,
+        italic: _italic,
+        underlineKind: _underlineKind,
+        strike: _strike,
+        box: _box,
+        emphasis: _emphasis,
+        pillPaddingScale: _pillPaddingScale,
+        base: base,
+      ),
+    );
     return rule;
   }
 
@@ -250,6 +294,34 @@ class _HighlightRuleEditDialogState
               ],
             ),
             _buildUnderlinePicker(),
+
+            // 填充形状：决定背景色铺成什么样子（矩形/圆角/马克笔/半高/底衬/胶囊）
+            _buildFillShapePicker(),
+            // 胶囊边距只在胶囊形状下有意义，其余形状不显示以免误导
+            if (_fillShape == HighlightFillShape.pill) _buildPillPadding(),
+
+            Row(
+              children: [
+                Expanded(
+                  child: CheckboxListTile(
+                    title: Text(AppI18n.t('highlight_box')),
+                    value: _box,
+                    onChanged: (v) => setState(() => _box = v ?? false),
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+                Expanded(
+                  child: CheckboxListTile(
+                    title: Text(AppI18n.t('highlight_emphasis')),
+                    value: _emphasis,
+                    onChanged: (v) => setState(() => _emphasis = v ?? false),
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+              ],
+            ),
 
             const Divider(),
             TextField(
@@ -383,6 +455,73 @@ class _HighlightRuleEditDialogState
             ],
             onChanged: (v) => setState(() => _underlineKind = v),
           ),
+        ),
+      ],
+    );
+  }
+
+  /// 填充形状选择（对应原项目 FillShape）
+  ///
+  /// 只有 6 个选项，**没有**额外的「未设置」项：`_fillShape` 为 null 表示用户
+  /// 没设过，语义上等同矩形（见 [HighlightStyle.resolvedFillShape]），若也放
+  /// 一个标签为「矩形」的 null 项，下拉里就会出现两个矩形。
+  ///
+  /// 因此这里把 null 归一成 rectangle 再交给 DropdownButton——它要求 value
+  /// 必须是 items 之一，否则会抛断言错误。
+  Widget _buildFillShapePicker() {
+    return Row(
+      children: [
+        Text('${AppI18n.t('highlight_style')}：'),
+        const SizedBox(width: 8),
+        Expanded(
+          child: DropdownButton<HighlightFillShape>(
+            value: _fillShape ?? HighlightFillShape.rectangle,
+            isExpanded: true,
+            items: [
+              for (final shape in HighlightFillShape.values)
+                DropdownMenuItem<HighlightFillShape>(
+                  value: shape,
+                  child: Text(_fillShapeLabel(shape)),
+                ),
+            ],
+            onChanged: (v) => setState(() => _fillShape = v),
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _fillShapeLabel(HighlightFillShape shape) => switch (shape) {
+        HighlightFillShape.rectangle =>
+          AppI18n.t('highlight_fill_rectangle'),
+        HighlightFillShape.rounded => AppI18n.t('highlight_fill_rounded'),
+        HighlightFillShape.marker => AppI18n.t('highlight_fill_marker'),
+        HighlightFillShape.half => AppI18n.t('highlight_fill_half'),
+        HighlightFillShape.baseline => AppI18n.t('highlight_fill_baseline'),
+        HighlightFillShape.pill => AppI18n.t('highlight_fill_pill'),
+      };
+
+  /// 胶囊弧度边距（对应原项目 pillPaddingScale）
+  ///
+  /// 上游用百分比整数表示，这里换算成 0.25–2.0 的倍率；[HighlightStyle]
+  /// 内部已有同样的钳制，滑杆范围与之保持一致。
+  Widget _buildPillPadding() {
+    final percent = (_pillPaddingScale * 100).round();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppI18n.tFormat(
+            'highlight_pill_padding_value',
+            [percent],
+          ),
+        ),
+        Slider(
+          value: _pillPaddingScale,
+          min: 0.25,
+          max: 2,
+          divisions: 7,
+          onChanged: (v) => setState(() => _pillPaddingScale = v),
         ),
       ],
     );

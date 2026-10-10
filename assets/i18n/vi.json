@@ -571,9 +571,8 @@
   "source_code": "Mã nguồn",
   "release_page": "Bản phát hành",
   "developer": "Nhà phát triển",
-  "contributors_summary": "gedoor, Invinciblelee, Xwite, v.v. Kiểm tra trên github để biết chi tiết",
-  "contributors_link_not_configured": "Liên kết người đóng góp chưa được cấu hình",
   "contributors_summary": "",
+  "contributors_link_not_configured": "Liên kết người đóng góp chưa được cấu hình",
   "convert_off": "Tắt",
   "convert_s2t": "Giản chuyển Phồn",
   "convert_source_failed": "Chuyển đổi nguồn thất bại",
@@ -2781,5 +2780,15 @@
   "yes": "Có",
   "yesterday": "Hôm qua",
   "yuepiao_demo_url": "  Monthly ticket::https://www.qidian.com/rank/yuepiao?page={{page}}",
-  "zip_file": "Tệp ZIP"
+  "zip_file": "Tệp ZIP",
+  "highlight_box": "Box",
+  "highlight_emphasis": "Emphasis mark",
+  "highlight_fill_rectangle": "Rectangle",
+  "highlight_fill_rounded": "Rounded",
+  "highlight_fill_marker": "Marker",
+  "highlight_fill_half": "Half height",
+  "highlight_fill_baseline": "Baseline",
+  "highlight_fill_pill": "Pill",
+  "highlight_pill_padding": "Pill margin (%)",
+  "highlight_pill_padding_value": "Margin %1$d%%"
 }

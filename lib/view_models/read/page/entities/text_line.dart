@@ -327,7 +327,13 @@ class TextLine {
       painter.layout();
 
       // 填充带必须画在文字**之前**，否则会盖住字形
-      _drawHighlightBands(canvas, painter, fontSize, startX + offsetX);
+      _drawHighlightBands(
+        canvas,
+        painter,
+        fontSize,
+        startX + offsetX,
+        fontMetrics: fontMetrics,
+      );
       // 下划线必须手绘：TextStyle.decoration 只有实线一种
       _drawHighlightUnderlines(
         canvas,
@@ -339,6 +345,17 @@ class TextLine {
       );
 
       painter.paint(canvas, Offset(startX + offsetX, y));
+
+      // 边框与着重号画在文字**之后**（文字之前会被字盖住；它们都在字形外侧，
+      // 覆盖到字形边缘才是上游的效果）
+      _drawHighlightDecorations(
+        canvas,
+        painter,
+        startX + offsetX,
+        baseline: lineBase - lineTop,
+        fontMetrics: fontMetrics,
+        fallbackColor: textColor,
+      );
     }
 
     // 绘制选中列的背景矩形（对应原项目 Line 207-212）
@@ -611,12 +628,24 @@ double get _density {
     Canvas canvas,
     TextPainter painter,
     double fontSize,
-    double originX,
-  ) {
+    double originX, {
+    required FontMetrics? fontMetrics,
+  }) {
     if (highlightRanges.isEmpty) return;
     final baseline = lineBase - lineTop;
-    final lineHeight = height;
     final paint = Paint()..style = PaintingStyle.fill;
+
+    // 填充带要锚定到**字形盒**，而不是行盒。
+    //
+    // 上游的 height 是 contentPaint.textHeight（= descent - ascent，字体度量），
+    // 而 legava 的行盒用的是 Flutter 的 preferredLineHeight —— 它比字体度量
+    // 高出一截。若照行盒算，矩形填充就会铺满整段行距，明显高于文字。
+    //
+    // 因此这里以字形盒为基准调用 fillBand（baseline 取「盒顶到基线」的距离），
+    // 再把结果平移回行内坐标。这样六种形状都与上游逐值一致，且与 legava 的
+    // 行高取值无关。
+    final box = _glyphBox(baseline, fontMetrics);
+    final lineHeight = box.height;
 
     // 同 _drawHighlightUnderlines：走合并后的片段，避免重叠区间把半透明
     // 填充叠深、也避免重复绘制。
@@ -631,40 +660,314 @@ double get _density {
       );
       if (boxes.isEmpty) continue;
 
-      final shape = range.style.resolvedFillShape;
+      final style = range.style;
+      final shape = style.resolvedFillShape;
       // dp 必须按屏幕密度换算：写死 1.0 会让高 DPI 设备上的填充带
       // 上下留白偏小，看起来像"高亮只有细细一条"
-      final band = HighlightGeometry.fillBand(
-        baseline,
+      final raw = HighlightGeometry.fillBand(
+        baseline - box.top, // 相对字形盒顶的基线
         fontSize,
         lineHeight,
         shape,
         _density,
       );
-      paint.color = Color(range.style.fill);
+      // 平移回行内坐标
+      final band = HighlightBand(raw.top + box.top, raw.bottom + box.top);
 
-      final radius = switch (shape) {
-        HighlightFillShape.pill => band.height / 2,
-        HighlightFillShape.rounded => band.height / 4,
-        _ => 0.0,
-      };
       for (final box in boxes) {
-        final rect = Rect.fromLTRB(
-          originX + box.left,
-          band.top,
-          originX + box.right,
-          band.bottom,
+        final left = originX + box.left;
+        final right = originX + box.right;
+        if (right <= left || band.height <= 0) continue;
+        _drawFillRun(
+          canvas,
+          paint,
+          left: left,
+          right: right,
+          top: band.top,
+          bottom: band.bottom,
+          fill: style.fill,
+          shape: shape,
+          pillPaddingScale: style.resolvedPillPaddingScale,
         );
-        if (radius <= 0) {
-          canvas.drawRect(rect, paint);
-        } else {
-          canvas.drawRRect(
-            RRect.fromRectAndRadius(rect, Radius.circular(radius)),
-            paint,
+      }
+    }
+  }
+
+  /// 画一段填充（对应原项目 HighlightDraw.drawFillRun）
+  ///
+  /// 六种形状的纵向范围由 [HighlightGeometry.fillBand] 决定，这里只负责形状
+  /// 本身。对应上游：
+  /// - rectangle / half / baseline：都是矩形，区别只在 fillBand 算出的上下边界
+  /// - rounded：圆角 3dp
+  /// - marker：横向渐变（两端透明）+ 四角半径各异的圆角矩形
+  /// - pill：半透明胶囊 + 1dp 描边（用 even-odd 双路径保证描边在边界内）
+  void _drawFillRun(
+    Canvas canvas,
+    Paint paint, {
+    required double left,
+    required double right,
+    required double top,
+    required double bottom,
+    required int fill,
+    required HighlightFillShape shape,
+    required double pillPaddingScale,
+  }) {
+    final rect = Rect.fromLTRB(left, top, right, bottom);
+
+    switch (shape) {
+      case HighlightFillShape.rectangle:
+      case HighlightFillShape.half:
+      case HighlightFillShape.baseline:
+        paint
+          ..shader = null
+          ..color = Color(fill);
+        canvas.drawRect(rect, paint);
+        break;
+
+      case HighlightFillShape.rounded:
+        paint
+          ..shader = null
+          ..color = Color(fill);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(rect, Radius.circular(3 * _density)),
+          paint,
+        );
+        break;
+
+      case HighlightFillShape.marker:
+        // 对应原项目：LinearGradient 两端取「去掉 alpha 的同色」做透明收尾，
+        // 让马克笔笔迹两端渐隐而不是硬切。
+        paint
+          ..color = Color(fill)
+          ..shader = ui.Gradient.linear(
+            Offset(left, 0),
+            Offset(right, 0),
+            <Color>[
+              Color(fill & 0x00FFFFFF),
+              Color(fill),
+              Color(fill),
+              Color(fill & 0x00FFFFFF),
+            ],
+            const <double>[0.0, 0.04, 0.96, 1.0],
           );
+        final unit = 2 * _density;
+        canvas.drawRRect(
+          RRect.fromRectAndCorners(
+            rect,
+            topLeft: Radius.elliptical(unit, unit * 2),
+            topRight: Radius.elliptical(unit * 2.5, unit),
+            bottomRight: Radius.elliptical(unit * 1.5, unit * 2),
+            bottomLeft: Radius.elliptical(unit * 2, unit),
+          ),
+          paint,
+        );
+        paint.shader = null;
+        break;
+
+      case HighlightFillShape.pill:
+        _drawPill(
+          canvas,
+          paint,
+          rect: rect,
+          fill: fill,
+          paddingScale: pillPaddingScale,
+        );
+        break;
+    }
+  }
+
+  /// 胶囊填充（对应原项目 FillShape.PILL）
+  ///
+  /// 主体是半透明（alpha × 0.35）的胶囊，再叠一圈 1dp 的同色描边。描边用
+  /// **even-odd 的双路径**（外轮廓 + 内缩一圈的轮廓）填出来，而不是给胶囊
+  /// 描边——后者在横向压扁时线宽会探到墨迹里。
+  ///
+  /// 简化：上游还会按每个字的**墨迹边界**收缩端头半径（pillRadiusX），避免
+  /// 把字削掉一角；legava 排版不保留逐字墨迹，这里用 padding 直接做半径。
+  void _drawPill(
+    Canvas canvas,
+    Paint paint, {
+    required Rect rect,
+    required int fill,
+    required double paddingScale,
+  }) {
+    final radiusY = rect.height / 2;
+    final padding = radiusY * paddingScale;
+    final left = rect.left - padding;
+    final right = rect.right + padding;
+    if (right <= left) return;
+
+    var leftRadius = padding;
+    var rightRadius = padding;
+    // 端头半径之和超过宽度时按比例压缩（对应原项目 radiusScale）
+    final total = leftRadius + rightRadius;
+    if (total > 1 && right - left < total) {
+      final scale = (right - left) / total;
+      leftRadius *= scale;
+      rightRadius *= scale;
+    }
+
+    paint
+      ..shader = null
+      ..color = _scaleAlpha(fill, 0.35);
+    canvas.drawRRect(
+      _pillRRect(left, rect.top, right, rect.bottom, leftRadius, rightRadius,
+          radiusY),
+      paint,
+    );
+
+    final border = 1 * _density;
+    if (right - left > border * 2 && rect.height > border * 2) {
+      final innerRadiusY = (radiusY - border) < 0 ? 0.0 : radiusY - border;
+      var innerLeft = (leftRadius - border) < 0 ? 0.0 : leftRadius - border;
+      var innerRight = (rightRadius - border) < 0 ? 0.0 : rightRadius - border;
+      final innerTotal = innerLeft + innerRight;
+      final available = right - left - border * 2;
+      if (innerTotal > 1 && available < innerTotal) {
+        final s = available / innerTotal;
+        innerLeft *= s;
+        innerRight *= s;
+      }
+      final path = ui.Path()..fillType = ui.PathFillType.evenOdd;
+      path.addRRect(_pillRRect(
+          left, rect.top, right, rect.bottom, leftRadius, rightRadius,
+          radiusY));
+      path.addRRect(_pillRRect(
+        left + border,
+        rect.top + border,
+        right - border,
+        rect.bottom - border,
+        innerLeft,
+        innerRight,
+        innerRadiusY,
+      ));
+      paint.color = Color(fill);
+      canvas.drawPath(path, paint);
+    }
+  }
+
+  static RRect _pillRRect(
+    double left,
+    double top,
+    double right,
+    double bottom,
+    double leftRadius,
+    double rightRadius,
+    double radiusY,
+  ) =>
+      RRect.fromLTRBAndCorners(
+        left,
+        top,
+        right,
+        bottom,
+        topLeft: Radius.elliptical(leftRadius, radiusY),
+        topRight: Radius.elliptical(rightRadius, radiusY),
+        bottomRight: Radius.elliptical(rightRadius, radiusY),
+        bottomLeft: Radius.elliptical(leftRadius, radiusY),
+      );
+
+  /// 按比例缩放颜色的 alpha（对应原项目 scaleAlpha）
+  static Color _scaleAlpha(int color, double factor) {
+    final a = ((color >> 24) & 0xFF) * factor;
+    return Color((color & 0x00FFFFFF) | ((a.round() & 0xFF) << 24));
+  }
+
+  /// 绘制边框与着重号（对应原项目 HighlightDraw.drawRun 的 box 部分与
+  /// drawEmphasis）
+  ///
+  /// 删除线不在这里：legava 走 TextStyle.decoration = lineThrough，由
+  /// Flutter 画在中线上，与上游 strikeY 的差别很小。
+  void _drawHighlightDecorations(
+    Canvas canvas,
+    TextPainter painter,
+    double originX, {
+    required double baseline,
+    required FontMetrics? fontMetrics,
+    required int fallbackColor,
+  }) {
+    if (highlightRanges.isEmpty) return;
+    // 注意别叫 box：下面 `final box = style.box` 会遮蔽它
+    final glyphBox = _glyphBox(baseline, fontMetrics);
+    final ascent = fontMetrics?.ascent ?? 0.0;
+    final descent = fontMetrics?.descent ?? 0.0;
+
+    for (final range in buildSegments(text, _shiftedRanges())) {
+      final style = range.style;
+      if (style.box == null && style.emphasis == null) continue;
+
+      final boxes = painter.getBoxesForSelection(
+        TextSelection(baseOffset: range.start, extentOffset: range.end),
+      );
+      if (boxes.isEmpty) continue;
+
+      final box = style.box;
+      if (box != null) {
+        final stroke = 1.5 * _density;
+        final paint = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke
+          ..color = Color(box.color != 0 ? box.color : fallbackColor);
+        final inset = stroke / 2;
+        // 与填充带同理：以字形盒为基准算，再平移回行内坐标
+        final top = HighlightGeometry.glyphTop(
+              baseline - glyphBox.top,
+              ascent,
+              glyphBox.height,
+            ) +
+            inset +
+            glyphBox.top;
+        final bottom = HighlightGeometry.glyphBottom(
+              baseline - glyphBox.top,
+              descent,
+              glyphBox.height,
+            ) -
+            inset +
+            glyphBox.top;
+        for (final b in boxes) {
+          final left = originX + b.left + inset;
+          final right = originX + b.right - inset;
+          if (right <= left || bottom <= top) continue;
+          canvas.drawRect(Rect.fromLTRB(left, top, right, bottom), paint);
+        }
+      }
+
+      final emphasis = style.emphasis;
+      if (emphasis != null) {
+        final radius = 1.6 * _density;
+        final paint = Paint()
+          ..style = PaintingStyle.fill
+          ..color = Color(emphasis.color != 0 ? emphasis.color : fallbackColor);
+        // 对应原项目：圆点画在**行底部**，y = height - radius - 0.5dp
+        final cy = height - radius - 0.5 * _density;
+        // 上游是**逐字**一个点；legava 的区间可能覆盖多个字，因此按字符逐个
+        // 取横向范围，否则整段只在正中画一个点。
+        for (var i = range.start; i < range.end; i++) {
+          final charBoxes = painter.getBoxesForSelection(
+            TextSelection(baseOffset: i, extentOffset: i + 1),
+          );
+          for (final b in charBoxes) {
+            canvas.drawCircle(
+              Offset(originX + (b.left + b.right) / 2, cy),
+              radius,
+              paint,
+            );
+          }
         }
       }
     }
+  }
+
+  /// 字形盒（字体度量的 ascent..descent），对应上游的 contentPaint.textHeight
+  ///
+  /// [FontMetrics.ascent] 存的是**负值**（Android 约定），因此盒顶是
+  /// `baseline + ascent`、盒底是 `baseline + descent`。
+  ///
+  /// 取不到度量时退回行盒，保证不因缺度量导致填充消失。
+  HighlightBand _glyphBox(double baseline, FontMetrics? fm) {
+    final top = baseline + (fm?.ascent ?? 0.0);
+    final bottom = baseline + (fm?.descent ?? 0.0);
+    if (bottom <= top) return HighlightBand(0, height);
+    return HighlightBand(top, bottom);
   }
 
   /// 判断是否可以使用快速绘制（对应原项目 TextLine.checkFastDraw Line 229-237）
