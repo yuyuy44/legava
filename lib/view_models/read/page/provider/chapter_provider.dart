@@ -6,6 +6,7 @@ import 'package:legava/constants/app_log.dart';
 import 'package:legava/constants/app_pattern.dart'; // AppPattern
 // AppLog
 import 'package:legava/constants/event_bus.dart'; // EventBus, postEvent
+import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/helpers/book/book_content.dart'; // BookContent
@@ -149,25 +150,73 @@ class ChapterProvider {
   ///
   /// extent 的口径与上游 HighlightGeometry.underlineRenderBottom 一致：
   /// 波浪按 1.5 倍线宽、双线多留一条的间距、其余按半线宽。
+  /// 文字与下划线之间的最小间隙（dp）
+  ///
+  /// 只用于画在行盒**下方**的线型（波浪/双线）。实线画在 descent 区域里，
+  /// 与字底本就隔着整个 descent，不需要额外间隙。
+  static const double underlineGapDp = 0.5;
+
+  /// 下划线的纵向几何
+  ///
+  /// 返回 `(offsetBelow, reserve)`：
+  /// - `offsetBelow`：线中心相对**行盒下边界**的偏移（可为负，表示画在行盒内）
+  /// - `reserve`：需要在行盒下方预留的高度（0 表示不需要预留）
+  ///
+  /// 线型的取舍是**行距优先**：
+  /// - 实线（默认样式）画在行盒内，reserve = 0 —— 不占用行距，绝大多数用户
+  ///   看不到任何行距变化
+  /// - 波浪/双线需要的高度远超 descent，只能画在行盒下方，由排版预留
+  ///
+  /// 绘制端与排版端**必须共用**这个函数：以前两处各算一套，出现过预留算得
+  /// 比实际占用小、末行被裁的情况。
+  /// 波浪线振幅
+  ///
+  /// 必须**不小于线宽**：振幅只有 0.8dp 而默认线宽是 1dp 时，相邻波峰与波谷
+  /// 的中心距小于线宽，描边互相重叠把中间糊死，画出来像「一条粗实线带波浪
+  /// 边」——这正是波浪线看起来异常的原因。
+  ///
+  /// 绘制端与排版端共用此函数，避免两处算出不同的振幅。
+  static double underlineAmplitudeOf(HighlightUnderline u) {
+    if (u.kind != HighlightUnderlineKind.wavy) return 0.0;
+    // 对应原项目 drawWave：paint.strokeWidth.coerceAtLeast(1f.dpToPx())
+    // 下限是 1dp，不是 0.8dp
+    final sw = u.width * density;
+    final amp = 1.0 * density;
+    return amp > sw ? amp : sw;
+  }
+
+  static (double, double) underlineGeometryOf(HighlightUnderline u) {
+    final sw = u.width * density;
+    final gap = underlineGapDp * density;
+    final amplitude = underlineAmplitudeOf(u);
+    // 双线：第二条线在 y + width + 1
+    final secondLine =
+        u.kind == HighlightUnderlineKind.double ? sw + 1 : 0.0;
+
+    // 实线：主体放进 descent 区域（不占行距），只把线的**下沿**探出行盒
+    // gap 那么多，让线与字底之间再宽出一点。
+    //
+    // 之前实线完全塞进行盒（线中心 = 行盒下边界 - 半个线宽），descent 减去
+    // 线宽后只剩不到 1px，线几乎贴着字——这就是「间距不足」的来源。代价是
+    // 行距多 0.5dp，基本看不出来。
+    if (u.kind == HighlightUnderlineKind.solid) {
+      return (-sw / 2 + gap, gap);
+    }
+
+    // 线中心以上的外扩量 / 以下的外扩量
+    final above = amplitude + sw / 2;
+    final below = amplitude + secondLine + sw / 2;
+    // 让线的上沿落在「行盒下边界 + gap」，下沿即 行盒下边界 + gap + above + below
+    return (gap + above, gap + above + below);
+  }
+
   static double underlineReserveOf(List<HighlightMatchRule> rules) {
     var need = 0.0;
     for (final rule in rules) {
       final u = rule.style.underline;
       if (u == null) continue;
-      // 线画在行盒下边界（baseline + descent）上，因此要预留的是它在边界
-      // **以下**占的部分：distance + 波浪振幅 + 半个线宽。
-      //
-      // 不能减去 descent：descent 通常比上面这些大，一减就成了 0，等于没预留
-      // （实测页底线仍被裁）。descent 描述的是文字占的空间，与下划线无关。
-      final amplitude =
-          u.kind == HighlightUnderlineKind.wavy ? 0.8 * density : 0.0;
-      // 双线还要再往下多一条的间距
-      final secondLine =
-          u.kind == HighlightUnderlineKind.double ? u.width * density + 1 : 0.0;
-      final value = u.distance * density +
-          amplitude +
-          secondLine +
-          u.width * density / 2;
+      // distance 是样式自带的额外下移，同样要占预留
+      final value = u.distance * density + underlineGeometryOf(u).$2;
       if (value > need) need = value;
     }
     return need < 0 ? 0.0 : need;
@@ -740,6 +789,11 @@ class ChapterProvider {
       textPages: textPages,
       titleLength: titleLength,
       matchRules: matchRules,
+      manualMatches: await _loadManualMatches(
+        bookUrl: book.bookUrl,
+        chapterIndex: bookChapter.index,
+        titleLength: titleLength,
+      ),
     );
 
     for (var index = 0; index < textPages.length; index++) {
@@ -781,18 +835,60 @@ class ChapterProvider {
     }
   }
 
+  /// 加载本章的手动标注，换算成**正文坐标**的命中区间
+  ///
+  /// 标注存的是布局坐标（含标题），这里用 [BookHighlight.bodyStart] /
+  /// [bodyEnd] 减掉标题长度，与规则匹配所用的坐标系对齐。
+  ///
+  /// 失败时返回空列表（静默降级）：读标注失败不该让整章打不开。
+  static Future<List<RuleMatch>> _loadManualMatches({
+    required String bookUrl,
+    required int chapterIndex,
+    required int titleLength,
+  }) async {
+    try {
+      final list = await appDb.highlightDao.getByBook(bookUrl);
+      final matches = <RuleMatch>[];
+      for (final h in list) {
+        if (h.chapterIndex != chapterIndex) continue;
+        final start = h.bodyStart(titleLength);
+        final end = h.bodyEnd(titleLength);
+        // 标题长度变化时可能算成空区间或反向，丢弃
+        if (end <= start) continue;
+        matches.add(
+          RuleMatch(
+            start: start,
+            end: end,
+            // 手动标注没有规则归属，ruleId 用固定负值以便与规则命中区分
+            ruleId: -1,
+            style: h.styleObj(),
+            applyToTitle: false,
+            applyToBody: true,
+          ),
+        );
+      }
+      return matches;
+    } catch (e) {
+      AppLog().put('高亮：加载标注失败\n$e');
+      return const <RuleMatch>[];
+    }
+  }
+
   /// 把高亮命中映射到每一行（排版完成后调用）
   ///
   /// 失败时**静默降级为无高亮**：排版在主线程路径上，不能因为读规则失败
   /// 就让整章打不开。规则有问题的后果只是"没高亮"，不影响阅读。
   /// [matchRules] 由 [getTextChapter] 在排版前加载后传入
+  /// [manualMatches] 手动标注，坐标系与 [matchRules] 的命中一致（正文坐标）
   static Future<void> _applyHighlights({
     required List<TextPage> textPages,
     required int titleLength,
     required List<HighlightMatchRule> matchRules,
+    List<RuleMatch> manualMatches = const <RuleMatch>[],
   }) async {
-    // 没有适用规则是常态（大多数书都没配），不记日志
-    if (textPages.isEmpty || matchRules.isEmpty) return;
+    // 没有适用规则也没有标注是常态（大多数书都没配），不记日志
+    if (textPages.isEmpty) return;
+    if (matchRules.isEmpty && manualMatches.isEmpty) return;
 
     try {
       for (var pageIndex = 0; pageIndex < textPages.length; pageIndex++) {
@@ -803,15 +899,39 @@ class ChapterProvider {
         // 所以 page.text 只是本页文本，pagePosition 是**页内**偏移——两者
         // 刚好配套。若拿「整章文本」去匹配，后面几页会全部算错。
         // 标题只排在第一页，因此只有第一页需要传 titleLength。
-        final result = HighlightRuleMatcher.matchDetailed(
-          pageText,
-          matchRules,
-          titleLength: pageIndex == 0 ? titleLength : 0,
-        );
+        final matches = <RuleMatch>[];
+        if (matchRules.isNotEmpty) {
+          matches.addAll(
+            HighlightRuleMatcher.matchDetailed(
+              pageText,
+              matchRules,
+              titleLength: pageIndex == 0 ? titleLength : 0,
+            ).matches,
+          );
+        }
+
+        // 手动标注是**整章**坐标，而本页匹配与行映射用的是**页内**坐标，
+        // 因此要减掉本页在章内的起始偏移。
+        if (manualMatches.isNotEmpty) {
+          final pageBase = textPages[pageIndex].chapterPosition;
+          for (final m in manualMatches) {
+            matches.add(
+              RuleMatch(
+                start: m.start - pageBase,
+                end: m.end - pageBase,
+                ruleId: m.ruleId,
+                style: m.style,
+                applyToTitle: m.applyToTitle,
+                applyToBody: m.applyToBody,
+              ),
+            );
+          }
+        }
+
         for (final line in textPages[pageIndex].lines) {
           // pagePosition 在该行文本写入前取得，就是本页内的起始下标
           line.highlightRanges = rangesForLine(
-            result.matches,
+            matches,
             line.pagePosition,
             line.charSize,
           );

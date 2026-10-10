@@ -1580,7 +1580,30 @@ void _onTextActionImpl({
     case TextAction.share:
       state._shareSelectedText();
       break;
+    case TextAction.highlight:
+      unawaited(_addHighlightImpl(state: state));
+      break;
   }
+}
+
+/// 手动划线（对应原项目 menu_highlight）
+///
+/// 选区坐标在 `ContentTextView` 里换算（见其 createHighlight），这里负责落库。
+/// 选区为空时 createHighlight 返回 null，此时不写入也不提示——与上游一致，
+/// 空选区不构成一次标注。
+Future<void> _addHighlightImpl({
+  required _ReadBookActivityState state,
+}) async {
+  final highlight = state.readViewState?.createHighlight();
+  if (highlight == null) return;
+  await appDb.highlightDao.insertHighlight(highlight);
+  if (!state.mounted) return;
+  ScaffoldMessenger.of(state.context).showSnackBar(
+    SnackBar(
+      content: Text(AppI18n.t('highlight')),
+      duration: const Duration(seconds: 1),
+    ),
+  );
 }
 
 /// 在浏览器中搜索选中文本 - 对应原项目 menu_browser

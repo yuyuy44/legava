@@ -142,11 +142,17 @@ class TextPage {
     if (ChapterProvider.visibleHeight - pageHeight >= lastLineHeight) return;
 
     // 对应原项目 Line 109/127：计算剩余空间
-    final surplus =
-        ChapterProvider.visibleBottom.toDouble() - lastLine.lineBottom;
+    //
+    // **必须扣掉下划线预留**：本函数是「底部对齐」，会把剩余空间全部分给行
+    // 间距，最后一行正好顶到 visibleBottom。若不扣，排版阶段为下划线预留的
+    // 空间会被这里吃光，末行下划线必然被 clipRect 裁掉——单双页都如此，
+    // 因为单页也走 _adjustLinesPosition(0, leftLineSize)。
+    final surplus = ChapterProvider.visibleBottom.toDouble() -
+        lastLine.lineBottom -
+        ChapterProvider.underlineReserve;
 
-    // 对应原项目 Line 110/128：如果剩余空间为 0，不需要调整
-    if (surplus == 0) return;
+    // 对应原项目 Line 110/128：预留之后没有剩余空间就不做调整
+    if (surplus <= 0) return;
 
     // 对应原项目 Line 111：增加页面高度
     height += surplus;

@@ -15,6 +15,7 @@ import 'package:legava/view_models/read/page/provider/text_page_factory.dart';
 import '../delegate/page_delegate.dart';
 import 'package:legava/view_models/read/page/provider/chapter_provider.dart'; // ChapterProvider
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
 import 'package:legava/data/entities/bookmark.dart'; // Bookmark
 import 'package:legava/view_models/read_book.dart'; // ReadBookNotifier
 
@@ -802,6 +803,52 @@ class _ContentTextViewState extends State<ContentTextView>
             selectStart.columnIndex,
           ),
       chapterName: chapter.title,
+      bookText: getSelectedText(),
+    );
+  }
+
+  // ==================== 手动划线（对应原项目 menu_highlight）====================
+
+  /// 从当前选中区间创建标注，选区无效时返回 null
+  ///
+  /// 坐标换算与 [createBookmark] 同一套范式：页面在章节内的偏移
+  /// （`getReadLength(page.index)`）加上页内行列位置。
+  ///
+  /// 起止可能落在**不同页**（跨页选择），因此两端各自取所属页的章节偏移，
+  /// 不能用同一个 page。
+  ///
+  /// [layoutTitleLength] 留 -1（未知）而非在创建时钉住：钉住是一次性的、
+  /// 改不回来，而「当前标题长度」在不同版本的排版里口径未必一致；留 -1 时
+  /// [BookHighlight.bodyStart] 会回退到调用方传入的当前标题长度，行为更稳。
+  @override
+  BookHighlight? createHighlight() {
+    final book = ReadBookNotifier.instance?.book;
+    if (book == null) return null;
+
+    final startPage = _relativePage(selectStart.relativePagePos);
+    final endPage = _relativePage(selectEnd.relativePagePos);
+    final start = startPage.textChapter.getReadLength(startPage.index) +
+        startPage.getPosByLineColumn(
+          selectStart.lineIndex,
+          selectStart.columnIndex,
+        );
+    final end = endPage.textChapter.getReadLength(endPage.index) +
+        endPage.getPosByLineColumn(
+          selectEnd.lineIndex,
+          selectEnd.columnIndex,
+        );
+    // 空选区（起止相同或反向）不产生标注
+    if (end <= start) return null;
+
+    return BookHighlight(
+      time: DateTime.now().microsecondsSinceEpoch,
+      bookUrl: book.bookUrl,
+      bookName: book.name,
+      bookAuthor: book.author,
+      chapterIndex: startPage.chapterIndex,
+      chapterPos: start,
+      chapterPosEnd: end,
+      chapterName: startPage.textChapter.title,
       bookText: getSelectedText(),
     );
   }

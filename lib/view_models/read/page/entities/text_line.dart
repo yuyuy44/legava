@@ -434,6 +434,30 @@ double get _density {
   TextDecoration? _decorationOf(HighlightStyle hl) =>
       hl.strike != null ? TextDecoration.lineThrough : null;
 
+  /// 把行内区间换算到**去掉缩进后的文本坐标**
+  ///
+  /// `highlightRanges` 的下标含首行缩进，而绘制用的 [text] 与 TextPainter
+  /// 都不含缩进，因此要先平移。区间可能是重叠的（多条规则命中同一处），
+  /// 这里**不合并**——合并交给 [buildSegments]。
+  List<LineHighlightRange> _shiftedRanges() {
+    final result = <LineHighlightRange>[];
+    for (final r in highlightRanges) {
+      final start =
+          (r.start < indentSize ? indentSize : r.start) - indentSize;
+      final end = (r.end > text.length ? text.length : r.end) - indentSize;
+      if (end <= start) continue;
+      result.add(
+        LineHighlightRange(
+          start: start < 0 ? 0 : start,
+          end: end,
+          style: r.style,
+          ruleId: r.ruleId,
+        ),
+      );
+    }
+    return result;
+  }
+
   /// 手绘下划线（实线 / 双线 / 虚线 / 点线 / 波浪）
   ///
   /// 不用 TextStyle.decoration 的原因见 [_decorationOf]。这里按上游
@@ -450,14 +474,15 @@ double get _density {
     if (highlightRanges.isEmpty) return;
     final paint = Paint()..style = PaintingStyle.stroke;
 
-    for (final range in highlightRanges) {
+    // 必须走**合并后的片段**，不能直接遍历 highlightRanges：
+    // 两条规则命中同一段文字时会产生两个重叠区间，逐区间各画一条线就成了
+    // 「实线 + 波浪线叠加」。实线重叠看不出来，波浪线叠加就很明显。
+    // buildSegments 会把重叠区间切成互不重叠的片段并合并样式。
+    for (final range in buildSegments(text, _shiftedRanges())) {
       final underline = range.style.underline;
-      if (underline == null || range.isEmpty) continue;
-
-      final start =
-          (range.start < indentSize ? indentSize : range.start) - indentSize;
-      final end =
-          (range.end > text.length ? text.length : range.end) - indentSize;
+      if (underline == null) continue;
+      final start = range.start;
+      final end = range.end;
       if (end <= start) continue;
 
       final boxes = painter.getBoxesForSelection(
@@ -477,31 +502,16 @@ double get _density {
       // 纵向位置用**整章统一**的字体度量，不能用 box.bottom（那是按选区
       // 实测的，会逐行浮动）。
       //
-      // baseline + descent 是**文字盒的下边界**，行盒内到此为止。再往下
-      // 挪就会溢出页面底部被裁掉（实测：加 2dp 后底部行的波浪线完全消失）。
+      // baseline + descent 就是行盒下边界，线与它的关系由
+      // ChapterProvider.underlineGeometryOf 统一决定：实线画在行盒内（贴着
+      // descent 区域，与字底隔着整个 descent），波浪/双线画在行盒下方并留出
+      // 间隙，其占用高度由排版预留。
       //
-      // 想要更大的文字—下划线间距，必须在排版时预留行高，不能靠绘制阶段
-      // 硬挪。同理也不按行盒 height 钳制：height 逐行不同，钳制量逐行不同，
-      // 反而造成间距不一致。
-      //
-      // 因此这里只用常量：baseline、descent、以及样式自带的 distance。
-      // 把整条线**内缩**进行盒：线宽是居中描边的，波浪还有振幅，因此必须
-      // 按线型减去各自的外扩量，线的外沿才会落在行盒内。
-      //
-      // 之前画在 baseline + descent（即行盒边界）上，再由排版预留外部空间来
-      // 补——结果单双页都被 clipRect 裁掉。改成内缩后，线始终在行盒里，
-      // 与页面裁切无关。
-      //
-      // 注意这里减的是**常量**（只取决于线型/线宽/密度），不像之前按
-      // height 条件钳制那样逐行不同——那正是当时间距不一致的原因。
-      final outer = switch (underline.kind) {
-        HighlightUnderlineKind.wavy => 0.8 * _density + paint.strokeWidth / 2,
-        // 双线：第二条在 y + width + 1，其下沿还要再算半个线宽
-        HighlightUnderlineKind.double =>
-          paint.strokeWidth * 1.5 + 1 + paint.strokeWidth / 2,
-        _ => paint.strokeWidth / 2,
-      };
-      final y = baseline + descent + offset - outer;
+      // **必须与排版端共用一个函数**：各算一套时曾出现预留小于实际占用，
+      // 末行线被页面 clipRect 裁掉。也正因如此，这里不再按行盒 height 做
+      // 条件钳制——height 逐行不同会导致间距不一致。
+      final geometry = ChapterProvider.underlineGeometryOf(underline);
+      final y = baseline + descent + offset + geometry.$1;
 
       for (final box in boxes) {
         final left = originX + box.left;
@@ -536,14 +546,19 @@ double get _density {
             break;
 
           case HighlightUnderlineKind.wavy:
+            // 采样步长取波长的 1/8：原来是 1/3（一个周期只 3 个点），画出来是
+            // 折线，再被粗描边一糊就成了「实线 + 波浪」的观感；而且命中很短时
+            // 只有 2 个点，直接退化成一条直线。
+            //
+            // 振幅与排版端共用同一个函数，见 ChapterProvider.underlineAmplitudeOf。
+            final wavelength = 6 * _density;
             final points = HighlightGeometry.wavePoints(
               left,
               right,
               y,
-              // 振幅压到 0.8dp：波浪向下摆动的幅度越小，越不容易溢出底部
-              0.8 * _density,
-              6 * _density,
-              2 * _density,
+              ChapterProvider.underlineAmplitudeOf(underline),
+              wavelength,
+              wavelength / 8,
             );
             if (points.length < 4) break;
             final path = Path()..moveTo(points[0], points[1]);
@@ -582,13 +597,12 @@ double get _density {
     final lineHeight = height;
     final paint = Paint()..style = PaintingStyle.fill;
 
-    for (final range in highlightRanges) {
-      if (range.isEmpty || range.style.fill == 0) continue;
-      // 转成 drawText（去掉缩进后）的下标
-      final start =
-          (range.start < indentSize ? indentSize : range.start) - indentSize;
-      final end =
-          (range.end > text.length ? text.length : range.end) - indentSize;
+    // 同 _drawHighlightUnderlines：走合并后的片段，避免重叠区间把半透明
+    // 填充叠深、也避免重复绘制。
+    for (final range in buildSegments(text, _shiftedRanges())) {
+      if (range.style.fill == 0) continue;
+      final start = range.start;
+      final end = range.end;
       if (end <= start) continue;
 
       final boxes = painter.getBoxesForSelection(

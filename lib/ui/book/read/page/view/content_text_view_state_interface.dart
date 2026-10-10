@@ -1,3 +1,4 @@
+import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
 import 'package:legava/data/entities/bookmark.dart';
 import 'package:legava/view_models/read/page/entities/text_line.dart';
 import 'package:legava/view_models/read/page/entities/text_page.dart';
@@ -45,6 +46,9 @@ abstract class ContentTextViewStateInterface {
 
   /// 由当前选择创建书签
   Bookmark? createBookmark();
+
+  /// 从当前选区创建标注（对应原项目 menu_highlight），选区无效时返回 null
+  BookHighlight? createHighlight();
 
   /// 当前选中的文本（对应原项目 Line 500）
   String get selectedText;

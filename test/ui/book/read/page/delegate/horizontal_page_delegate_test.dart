@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
 import 'package:legava/ui/book/read/page/api/data_source.dart';
 import 'package:legava/ui/book/read/page/delegate/cover_page_delegate.dart';
 import 'package:legava/ui/book/read/page/page_view.dart';
@@ -294,6 +295,12 @@ class _FakeReadView implements ReadViewStateInterface {
   String getSelectText() {
     // TODO: implement getSelectText
     throw UnimplementedError();
+  }
+
+  @override
+  BookHighlight? createHighlight() {
+    // 该桩对象不参与选区相关测试
+    return null;
   }
 
   @override

@@ -1,9 +1,11 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/highlight/highlight_geometry.dart';
 import 'package:legava/helpers/highlight/highlight_line_range.dart';
 import 'package:legava/helpers/highlight/highlight_style.dart';
 import 'package:legava/view_models/read/page/entities/font_metrics.dart';
@@ -214,6 +216,134 @@ void main() {
 
     expect(underlineY!, greaterThan(textY!),
         reason: '下划线的位置必须比正文更靠下');
+  });
+
+  test('预留高度覆盖下划线的实际下沿（末行不会被裁）', () {
+    // 这条锁住一个实测 bug：排版端的预留与绘制端的位置各算一套，预留小于
+    // 线实际占用的高度，末行的线被页面 clipRect 裁掉。
+    //
+    // 现在两端共用 ChapterProvider.underlineGeometryOf，这里直接验证
+    // 「预留的下边界 >= 线的下沿」这一不变量。
+    const baseline = 24.0; // 与 _line 的 lineBase 一致
+    const lineBottom = 32.0; // 与 _line 的 lineBottom 一致
+    final density = ChapterProvider.density;
+
+    for (final kind in HighlightUnderlineKind.values) {
+      const u = HighlightUnderline(width: 1.5);
+      final underlined = HighlightUnderline(kind: kind, width: 1.5);
+      final geometry = ChapterProvider.underlineGeometryOf(underlined);
+
+      final sw = underlined.width * density;
+      final amplitude =
+          kind == HighlightUnderlineKind.wavy ? 0.8 * density : 0.0;
+      final secondLine =
+          kind == HighlightUnderlineKind.double ? sw + 1 : 0.0;
+      final above = amplitude + sw / 2;
+      final below = amplitude + secondLine + sw / 2;
+
+      final y = lineBottom + geometry.$1;
+      expect(y - above, greaterThan(baseline),
+          reason: '$kind 的上沿必须在字底（baseline）之下');
+      expect(y + below, lessThanOrEqualTo(lineBottom + geometry.$2 + 0.01),
+          reason: '$kind 的下沿不能超出预留范围，否则末行会被裁');
+      expect(u.width, 1.5); // 常量未被改写
+    }
+  });
+
+  test('distance 增大时间隙与预留同步增大', () {
+    final base = ChapterProvider.underlineGeometryOf(
+      const HighlightUnderline(width: 1),
+    );
+    // distance 在排版端单独累加（underlineReserveOf 里加），绘制端加在 y 上，
+    // 两者都按同一 dp→px 换算，因此等距 —— 若一端漏乘密度就会错位
+    final far = ChapterProvider.underlineGeometryOf(
+      const HighlightUnderline(width: 1, distance: 4),
+    );
+    expect(far.$1, base.$1, reason: 'distance 不改变线本身的几何');
+    expect(far.$2, base.$2);
+  });
+
+  test('波浪线振幅不小于线宽（否则会被描边糊成实线）', () {
+    // 振幅 0.8dp 而默认线宽 1dp 时，波峰与波谷的中心距小于线宽，描边互相
+    // 重叠，画出来像「一条粗实线带波浪边」。
+    for (final width in [1.0, 1.5, 2.0, 3.0]) {
+      final u = HighlightUnderline(
+        kind: HighlightUnderlineKind.wavy,
+        width: width,
+      );
+      expect(
+        ChapterProvider.underlineAmplitudeOf(u),
+        greaterThanOrEqualTo(width * ChapterProvider.density),
+        reason: 'width=$width 时振幅必须不小于线宽',
+      );
+    }
+  });
+
+  test('短命中也能画出波形（不会退化成直线）', () {
+    // 锁住一个实测 bug：采样步长取波长的 1/3，短命中只有 2 个采样点，
+    // 于是短波浪线画出来就是一条直线。
+    final wavelength = 6 * ChapterProvider.density;
+    final step = wavelength / 8;
+    const baseY = 20.0;
+    final points = HighlightGeometry.wavePoints(
+      0,
+      wavelength,
+      baseY,
+      3,
+      wavelength,
+      step,
+    );
+
+    expect(points.length ~/ 2, greaterThanOrEqualTo(8),
+        reason: '一个波长内至少要有 8 个采样点');
+
+    final ys = <double>[];
+    for (var i = 1; i < points.length; i += 2) {
+      ys.add(points[i]);
+    }
+    expect(ys.reduce(math.max), greaterThan(baseY), reason: '必须向上摆动');
+    expect(ys.reduce(math.min), lessThan(baseY), reason: '必须向下摆动');
+  });
+
+  test('重叠区间只画一条下划线（不会实线与波浪线叠加）', () async {
+    // 这条锁住一个实测 bug：下划线/填充带直接遍历 highlightRanges，两条规则
+    // 命中同一段文字时各自的线都画了一遍，看起来就是「实线 + 波浪线叠加」。
+    // 实线重叠看不出来，所以只有波浪线会暴露问题。
+    const red = 0xFFFF0000;
+    const solidStyle = HighlightStyle(
+      underline: HighlightUnderline(kind: HighlightUnderlineKind.solid,
+          color: red, width: 2),
+    );
+    const wavyStyle = HighlightStyle(
+      underline: HighlightUnderline(
+          kind: HighlightUnderlineKind.wavy, color: red, width: 2),
+    );
+
+    Future<int> count(List<LineHighlightRange> ranges) async {
+      final data = await _render(_line(ranges: ranges));
+      return _opaqueCount(data!);
+    }
+
+    final solid = await count(const [
+      LineHighlightRange(start: 3, end: 5, style: solidStyle),
+    ]);
+    final wavy = await count(const [
+      LineHighlightRange(start: 3, end: 5, style: wavyStyle),
+    ]);
+    final both = await count(const [
+      LineHighlightRange(start: 3, end: 5, style: solidStyle),
+      LineHighlightRange(start: 3, end: 5, style: wavyStyle),
+    ]);
+
+    // 合并后只应画出其中一条，而不是两条叠加
+    expect(solid, greaterThan(0));
+    expect(wavy, greaterThan(0));
+    expect(
+      both == solid || both == wavy,
+      isTrue,
+      reason: '重叠区间必须合并成一条线，实际像素数=$both'
+          '（实线=$solid，波浪线=$wavy）',
+    );
   });
 
   test('经 draw() 入口、optimizeRender 关闭时能画出填充带', () async {

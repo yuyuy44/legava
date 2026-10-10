@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
 import 'package:legava/view_models/read/page/entities/page_direction.dart';
 import 'package:legava/view_models/read/page/entities/text_page.dart';
 import 'page_view.dart' as legado_page;
@@ -125,6 +126,9 @@ abstract class ReadViewStateInterface {
 
   /// 获取当前选中的文本
   String getSelectText();
+
+  /// 从当前选区创建标注（对应原项目 menu_highlight），选区无效时返回 null
+  BookHighlight? createHighlight();
 
   /// 取消选择
   void cancelSelect();

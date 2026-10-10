@@ -222,6 +222,11 @@ class PageViewState extends ConsumerState<PageView> {
     return contentTextViewState?.createBookmark();
   }
 
+  /// 从当前选区创建标注（对应原项目 menu_highlight）
+  dynamic createHighlight() {
+    return contentTextViewState?.createHighlight();
+  }
+
   /// 获取选中文字（对应原项目 Line 500）
   String get selectedText {
     return contentTextViewState?.selectedText ?? '';

@@ -177,6 +177,12 @@ enum TextAction {
 
   /// 分享 - menu_share_str
   share,
+
+  /// 高亮（手动划线） - menu_highlight
+  ///
+  /// 加在枚举末尾而非按菜单顺序插入，避免改变既有成员的序号：菜单显示顺序
+  /// 由 [_allMenuItems] 决定，与枚举序号无关。
+  highlight,
 }
 
 /// 回调接口 - 对应原项目 TextActionMenu.CallBack
@@ -230,6 +236,12 @@ const _allMenuItems = [
     action: TextAction.bookmark,
     labelKey: 'bookmark',
     icon: Icons.bookmark_add,
+  ),
+  // 对应原项目 menu_highlight
+  _MenuItemData(
+    action: TextAction.highlight,
+    labelKey: 'highlight',
+    icon: Icons.border_color,
   ),
   _MenuItemData(
     action: TextAction.aloud,
