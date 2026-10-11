@@ -4,9 +4,12 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart'; // Clipboard
+import 'package:file_selector/file_selector.dart'; // getSaveLocation, XTypeGroup
 
 import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule
 import 'package:legava/ui/highlight/edit/highlight_rule_edit_dialog.dart'; // showHighlightRuleEditDialog
@@ -26,6 +29,50 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
   /// 当前分组筛选，空串表示全部
   String _groupFilter = '';
 
+  /// 导出规则为 JSON（对应原项目 exportRules Line 175-190）
+  ///
+  /// 与导入配套：用 [HighlightRuleFile] 包装，带 type 字段。空列表时提示，
+  /// 不弹文件选择器。
+  Future<void> _exportRules(List<HighlightRule> rules) async {
+    if (rules.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.t('highlight_rule_empty'))),
+      );
+      return;
+    }
+
+    try {
+      const fileName = 'HighlightRules.json';
+      final location = await getSaveLocation(
+        suggestedName: fileName,
+        acceptedTypeGroups: const [
+          XTypeGroup(label: 'JSON', extensions: ['json']),
+        ],
+      );
+      if (location == null) return;
+
+      final file = File(location.path);
+      await file.writeAsString(encodeRulesForExport(rules));
+
+      // 与替换规则页一致：路径进剪贴板，方便用户找到文件
+      await Clipboard.setData(ClipboardData(text: location.path));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppI18n.tFormat('export_success_path_copied_arg', [location.path]),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final asyncRules = ref.watch(highlightRuleListProvider);
@@ -44,6 +91,14 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
               );
               if (ok == true && mounted) setState(() {});
             },
+          ),
+          // 导出全部（对应原项目 menu_export_all）
+          IconButton(
+            icon: const Icon(Icons.file_download),
+            tooltip: AppI18n.t('export'),
+            onPressed: () => unawaited(
+              _exportRules(asyncRules.value ?? const []),
+            ),
           ),
           IconButton(
             icon: const Icon(Icons.refresh),

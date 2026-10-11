@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/highlight_rule.dart';
 import 'package:legava/helpers/highlight/highlight_rule_merge.dart';
+import 'package:legava/helpers/highlight/highlight_style.dart';
 import 'package:legava/ui/highlight/import_highlight_rule_dialog.dart'
     show encodeRulesForExport;
 
@@ -87,6 +88,23 @@ void main() {
       final upper = rule(uuid: uuidA.toUpperCase());
       final parsed = parseHighlightRuleFile(fileOf([upper]));
       expect(parsed.single.uuid, uuidA);
+    });
+
+    test('导出再导入能保留样式', () {
+      // 样式是**嵌套的 JSON 字符串**，最容易在序列化时被破坏（转义或丢失）
+      final r = rule();
+      r.applyStyle(
+        const HighlightStyle(
+          fill: 0x80FFF176,
+          fillShape: HighlightFillShape.pill,
+        ),
+      );
+      final parsed = parseHighlightRuleFile(encodeRulesForExport([r]));
+      expect(parsed.single.styleObj().fill, r.styleObj().fill);
+      expect(
+        parsed.single.styleObj().resolvedFillShape,
+        HighlightFillShape.pill,
+      );
     });
 
     test('空白 scope 归一为 null', () {
