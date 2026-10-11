@@ -11,6 +11,7 @@ import 'package:legava/ui/book/toc/rule/txt_toc_rule_dialog.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'bookmark_fragment.dart';
+import 'highlight_fragment.dart';
 import 'chapter_list_fragment.dart';
 import 'toc_view_model.dart';
 
@@ -34,7 +35,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
 
     // 初始化 Notifier
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -99,6 +100,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
                 tabs: [
                   Tab(text: 'chapter_list'.getString(context)),
                   Tab(text: 'bookmark'.getString(context)),
+                  Tab(text: 'highlight'.getString(context)),
                 ],
                 onTap: (index) {
                   // 切换标签时清空搜索
@@ -303,6 +305,11 @@ class _TocScreenState extends ConsumerState<TocScreen>
                 ChapterListFragment(bookUrl: widget.bookUrl),
                 // 书签标签页 - 对应 BookmarkFragment
                 BookmarkFragment(
+                  durChapterIndex: tocState.currentChapterIndex ?? 0,
+                  bookUrl: widget.bookUrl,
+                ),
+                // 标注标签页 - 对应 HighlightFragment
+                HighlightFragment(
                   durChapterIndex: tocState.currentChapterIndex ?? 0,
                   bookUrl: widget.bookUrl,
                 ),
