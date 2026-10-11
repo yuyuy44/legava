@@ -2800,5 +2800,8 @@
   "import_status_new": "新增",
   "import_status_update": "更新",
   "import_status_exist": "已有",
-  "import": "导入"
+  "import": "导入",
+  "highlight_rule_group_delete": "删除分组",
+  "highlight_rule_group_delete_message": "删除该分组中的全部规则，还是移动到其他分组？",
+  "highlight_rule_group_filter": "按高亮分组筛选"
 }

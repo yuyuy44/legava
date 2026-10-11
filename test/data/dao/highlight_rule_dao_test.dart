@@ -71,6 +71,61 @@ void main() {
     });
   });
 
+  group('分组管理', () {
+    /// 建三条规则：a 组两条、b 组一条、一条无分组
+    Future<void> seed() => dao.insertRules([
+          rule(
+            uuid: '00000000-0000-4000-8000-000000000101',
+            name: 'a1',
+            group: 'a',
+          ),
+          rule(
+            uuid: '00000000-0000-4000-8000-000000000102',
+            name: 'a2',
+            group: 'a',
+          ),
+          rule(
+            uuid: '00000000-0000-4000-8000-000000000103',
+            name: 'b1',
+            group: 'b',
+          ),
+          rule(
+            uuid: '00000000-0000-4000-8000-000000000104',
+            name: 'none',
+          ),
+        ]);
+
+    test('groups 去重且不含空分组', () async {
+      await seed();
+      final groups = await dao.groups();
+      expect(groups..sort(), ['a', 'b']);
+    });
+
+    test('moveGroup 改名只影响该分组', () async {
+      await seed();
+      await dao.moveGroup('a', 'c');
+      final names = {
+        for (final r in await dao.all) '${r.name}:${r.group}',
+      };
+      expect(names, {'a1:c', 'a2:c', 'b1:b', 'none:null'});
+    });
+
+    test('moveGroup 到 null 表示移入「未分组」', () async {
+      await seed();
+      await dao.moveGroup('a', null);
+      expect((await dao.groups())..sort(), ['b']);
+      final a1 = (await dao.all).firstWhere((e) => e.name == 'a1');
+      expect(a1.group, isNull);
+    });
+
+    test('deleteGroup 删掉该分组下的规则，其余保留', () async {
+      await seed();
+      await dao.deleteGroup('a');
+      final names = [for (final r in await dao.all) r.name]..sort();
+      expect(names, ['b1', 'none']);
+    });
+  });
+
   group('迁移 78→79', () {
     test('在空表上跑迁移后 DAO 可正常读写', () async {
       // 先删掉 drift 按当前版本建好的表，强制走手写 SQL 的建表路径。

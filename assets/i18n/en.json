@@ -2796,5 +2796,8 @@
   "import_status_new": "New",
   "import_status_update": "Update",
   "import_status_exist": "Exists",
-  "import": "Import"
+  "import": "Import",
+  "highlight_rule_group_delete": "Delete group",
+  "highlight_rule_group_delete_message": "Delete all rules in this group or move them to another group?",
+  "highlight_rule_group_filter": "Filter by highlight group"
 }

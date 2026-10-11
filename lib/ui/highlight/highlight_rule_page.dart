@@ -14,6 +14,7 @@ import 'package:file_selector/file_selector.dart'; // getSaveLocation, XTypeGrou
 import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule
 import 'package:legava/ui/highlight/edit/highlight_rule_edit_dialog.dart'; // showHighlightRuleEditDialog
 import 'package:legava/ui/highlight/import_highlight_rule_dialog.dart'; // ImportHighlightRuleDialog
+import 'package:legava/ui/highlight/highlight_group_manage_dialog.dart'; // HighlightGroupManageDialog
 import 'package:legava/ui/highlight/highlight_rule_view_model.dart'; // highlightRuleListProvider
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 
@@ -148,14 +149,35 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
     return PopupMenuButton<String>(
       icon: const Icon(Icons.filter_list),
       iconColor: Theme.of(context).appBarTheme.foregroundColor,
-      tooltip: AppI18n.t('highlight_rule_group_manage'),
-      onSelected: (value) => setState(() => _groupFilter = value),
+      tooltip: AppI18n.t('highlight_rule_group_filter'),
+      onSelected: (value) {
+        // 管理入口与筛选项放在同一个菜单里（对应原项目 menu_highlight_group_manage
+        // 与 menu_highlight_group_filter 两个菜单项）
+        if (value == _manageGroupValue) {
+          unawaited(
+            showDialog(
+              context: context,
+              builder: (_) => const HighlightGroupManageDialog(),
+            ),
+          );
+          return;
+        }
+        setState(() => _groupFilter = value);
+      },
       itemBuilder: (context) => [
+        PopupMenuItem(
+          value: _manageGroupValue,
+          child: Text(AppI18n.t('highlight_rule_group_manage')),
+        ),
         const PopupMenuItem(value: '', child: Text('全部')),
         for (final g in groups) PopupMenuItem(value: g, child: Text(g)),
       ],
     );
   }
+
+  /// 菜单里「管理分组」的取值；与真实分组名不会冲突（分组名不可能为空？
+  /// 仍用一个不可能出现的前缀，避免与用户建的分组同名）
+  static const String _manageGroupValue = '__manage_group__';
 
   List<HighlightRule> _filter(List<HighlightRule> rules) => _groupFilter.isEmpty
       ? rules
