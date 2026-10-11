@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/book.dart'; // Book
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
+import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle
 import 'package:legava/utils/string_extensions.dart'; // isAbsUrl
 import 'package:legava/helpers/config/read_tip_config.dart'; // ReadTipConfig
 import 'package:legava/view_models/read_book.dart'; // ReadBook
@@ -223,8 +224,8 @@ class PageViewState extends ConsumerState<PageView> {
   }
 
   /// 从当前选区创建标注（对应原项目 menu_highlight）
-  dynamic createHighlight() {
-    return contentTextViewState?.createHighlight();
+  dynamic createHighlight([HighlightStyle? style]) {
+    return contentTextViewState?.createHighlight(style);
   }
 
   /// 获取选中文字（对应原项目 Line 500）

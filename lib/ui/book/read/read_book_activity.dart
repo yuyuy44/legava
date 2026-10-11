@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/app_const.dart';
 import 'package:legava/constants/book_type.dart';
 import 'package:legava/constants/app_log.dart';
+import 'package:legava/constants/prefer_key.dart'; // PreferKey
 import 'package:legava/utils/string_extensions.dart'; // isAbsUrl（read_book_activity_parts.dart 用到）
 import 'package:legava/helpers/download_path_helper.dart';
 import 'package:legava/constants/event_bus.dart';
@@ -54,6 +55,8 @@ import 'package:legava/ui/book/read/page/page_view.dart' as legado_page;
 import 'package:legava/view_models/read/page/provider/chapter_provider.dart';
 import 'package:legava/ui/book/read/page/read_view.dart';
 import 'package:legava/ui/book/read/page/read_view_state_interface.dart'; // ReadViewStateInterface
+import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle, HighlightStyles
+import 'package:legava/ui/book/read/highlight_preset_sheet.dart'; // showHighlightPresetSheet
 import 'package:legava/ui/book/read/read_book_search_bar.dart';
 import 'package:legava/ui/book/read/read_menu.dart';
 import 'package:legava/ui/book/read/text_action_menu.dart';

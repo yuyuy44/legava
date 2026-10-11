@@ -5,6 +5,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/book.dart'; // Book
 import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
+import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/read_book_config.dart'; // ✅ 新增 - 读取配置
 import 'package:legava/helpers/config/read_tip_config.dart'; // ReadTipConfig
@@ -1070,9 +1071,9 @@ class _ReadViewState extends ConsumerState<ReadView>
   }
 
   @override
-  BookHighlight? createHighlight() {
+  BookHighlight? createHighlight([HighlightStyle? style]) {
     // createHighlight 经 PageViewState 转发，静态类型是 dynamic，这里断言回来
-    return curPage?.createHighlight() as BookHighlight?;
+    return curPage?.createHighlight(style) as BookHighlight?;
   }
 
   @override

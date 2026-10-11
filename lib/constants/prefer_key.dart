@@ -94,6 +94,8 @@ class PreferKey {
   static const String useZhLayout = 'useZhLayout';
   static const String textFullJustify = 'textFullJustify';
   static const String textBottomJustify = 'textBottomJustify';
+  /// 上次使用的正文标注样式（JSON），对应原项目 PreferKey.highlightLastStyle
+  static const String highlightLastStyle = 'highlightLastStyle';
   static const String showReadTitleAddition = 'showReadTitleAddition';
   static const String readBarStyleFollowPage = 'readBarStyleFollowPage';
   static const String disableClickScroll = 'disableClickScroll';

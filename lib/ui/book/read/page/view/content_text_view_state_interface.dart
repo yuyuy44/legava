@@ -1,4 +1,5 @@
 import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
+import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle
 import 'package:legava/data/entities/bookmark.dart';
 import 'package:legava/view_models/read/page/entities/text_line.dart';
 import 'package:legava/view_models/read/page/entities/text_page.dart';
@@ -48,7 +49,10 @@ abstract class ContentTextViewStateInterface {
   Bookmark? createBookmark();
 
   /// 从当前选区创建标注（对应原项目 menu_highlight），选区无效时返回 null
-  BookHighlight? createHighlight();
+  ///
+  /// [style] 为 null 时样式留空 —— 调用方**必须**先过 HighlightStyles.visible
+  /// 兜底，否则划完看不见。
+  BookHighlight? createHighlight([HighlightStyle? style]);
 
   /// 当前选中的文本（对应原项目 Line 500）
   String get selectedText;

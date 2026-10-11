@@ -16,6 +16,7 @@ import '../delegate/page_delegate.dart';
 import 'package:legava/view_models/read/page/provider/chapter_provider.dart'; // ChapterProvider
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
+import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle
 import 'package:legava/data/entities/bookmark.dart'; // Bookmark
 import 'package:legava/view_models/read_book.dart'; // ReadBookNotifier
 
@@ -821,7 +822,7 @@ class _ContentTextViewState extends State<ContentTextView>
   /// 改不回来，而「当前标题长度」在不同版本的排版里口径未必一致；留 -1 时
   /// [BookHighlight.bodyStart] 会回退到调用方传入的当前标题长度，行为更稳。
   @override
-  BookHighlight? createHighlight() {
+  BookHighlight? createHighlight([HighlightStyle? style]) {
     final book = ReadBookNotifier.instance?.book;
     if (book == null) return null;
 
@@ -850,7 +851,7 @@ class _ContentTextViewState extends State<ContentTextView>
       chapterPosEnd: end,
       chapterName: startPage.textChapter.title,
       bookText: getSelectedText(),
-    );
+    )..applyStyle(style ?? const HighlightStyle());
   }
 
   // ==================== 预渲染机制（对应原项目 preRenderPage Line 176-199）====================

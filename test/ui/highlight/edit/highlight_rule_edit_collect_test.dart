@@ -81,8 +81,8 @@ void main() {
   });
 
   test('未暴露的样式位保持原样', () {
-    final base = HighlightStyle(
-      shadow: const HighlightShadow(color: 0xFF123456),
+    const base = HighlightStyle(
+      shadow: HighlightShadow(color: 0xFF123456),
       fontSize: 20,
       letterSpacing: 1.5,
     );

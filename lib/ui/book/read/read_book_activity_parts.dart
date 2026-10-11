@@ -1591,19 +1591,60 @@ void _onTextActionImpl({
 /// 选区坐标在 `ContentTextView` 里换算（见其 createHighlight），这里负责落库。
 /// 选区为空时 createHighlight 返回 null，此时不写入也不提示——与上游一致，
 /// 空选区不构成一次标注。
+/// 上次使用的标注样式（对应原项目 PreferKey.highlightLastStyle）
+///
+/// 读不到或解析失败时返回 null，由 [HighlightStyles.visible] 兜底成预设。
+HighlightStyle? _lastHighlightStyle() {
+  final raw = AppConfig.instance.prefs.getString(PreferKey.highlightLastStyle);
+  if (raw == null || raw.isEmpty) return null;
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is Map<String, dynamic>) {
+      return HighlightStyle.fromJson(decoded);
+    }
+  } catch (_) {
+    // 旧数据或损坏：忽略，走预设
+  }
+  return null;
+}
+
+/// 记录上次使用的标注样式
+Future<void> _saveLastHighlightStyle(HighlightStyle style) =>
+    AppConfig.instance.prefs.setString(
+      PreferKey.highlightLastStyle,
+      jsonEncode(style.toJson()),
+    );
+
 Future<void> _addHighlightImpl({
   required _ReadBookActivityState state,
 }) async {
-  final highlight = state.readViewState?.createHighlight();
+  // 样式必须可见：空样式会让划线画不出来，看起来像没生效
+  var style = HighlightStyles.visible(_lastHighlightStyle());
+  final highlight = state.readViewState?.createHighlight(style);
   if (highlight == null) return;
   await appDb.highlightDao.insertHighlight(highlight);
+  await _saveLastHighlightStyle(style);
   if (!state.mounted) return;
-  ScaffoldMessenger.of(state.context).showSnackBar(
-    SnackBar(
-      content: Text(AppI18n.t('highlight')),
-      duration: const Duration(seconds: 1),
-    ),
+
+  // 划完弹出预设面板（对应原项目 showHighlightActionMenu）：可换样式或撤销。
+  // 不弹的话用户只能一直用「上次那个」样式，而没有任何入口去改。
+  final result = await showHighlightPresetSheet(
+    state.context,
+    current: style,
   );
+  if (result == null) return;
+
+  if (result.deleted) {
+    await appDb.highlightDao.deleteHighlight(highlight);
+    return;
+  }
+
+  final picked = result.style;
+  if (picked == null || picked == style) return;
+  style = picked;
+  highlight.applyStyle(style);
+  await appDb.highlightDao.updateHighlight(highlight);
+  await _saveLastHighlightStyle(style);
 }
 
 /// 在浏览器中搜索选中文本 - 对应原项目 menu_browser

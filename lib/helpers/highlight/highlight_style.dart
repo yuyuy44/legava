@@ -162,6 +162,49 @@ class HighlightShadow {
 }
 
 /// 正文高亮样式（对应原项目 HighlightStyle）
+/// 标注预设样式（对应原项目 HighlightStyles.presets）
+///
+/// 手动划线**必须**有一个可见的样式：上游在 ReadBookActivity Line 1336 用
+/// `visibleHighlightStyle()` 兜底为空样式的情况，否则划完什么也看不见。
+/// 第一个预设即兜底值。
+class HighlightStyles {
+  const HighlightStyles._();
+
+  static const List<HighlightStyle> presets = [
+    // 半透明黄绿，矩形
+    HighlightStyle(fill: 0x80FFF176),
+    // 半透明浅蓝，圆角
+    HighlightStyle(fill: 0x804FC3F7, fillShape: HighlightFillShape.rounded),
+    // 半透明浅绿，半高
+    HighlightStyle(fill: 0x8069F0AE, fillShape: HighlightFillShape.half),
+    // 红色波浪线
+    HighlightStyle(
+      underline: HighlightUnderline(
+        kind: HighlightUnderlineKind.wavy,
+        color: 0xFFE53935,
+      ),
+    ),
+    // 蓝色实线 + 加粗
+    HighlightStyle(
+      underline: HighlightUnderline(
+        kind: HighlightUnderlineKind.solid,
+        color: 0xFF1E88E5,
+      ),
+      bold: true,
+    ),
+    // 灰色删除线
+    HighlightStyle(strike: HighlightDeco(color: 0xFF9E9E9E)),
+    // 红色着重号
+    HighlightStyle(emphasis: HighlightDeco(color: 0xFFE53935)),
+  ];
+
+  /// 保证样式**可见**（对应原项目 visibleHighlightStyle）
+  ///
+  /// 空样式或 null 都退回第一个预设。
+  static HighlightStyle visible(HighlightStyle? style) =>
+      (style == null || style.isEmpty) ? presets.first : style;
+}
+
 class HighlightStyle {
   const HighlightStyle({
     this.fill = 0,

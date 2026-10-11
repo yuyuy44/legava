@@ -101,6 +101,28 @@ void main() {
     });
   });
 
+  group('标注预设样式', () {
+    test('全部预设都可见且能 JSON 往返', () {
+      // 手动划线靠预设兜底：若某个预设 isEmpty，划完就什么都看不见
+      for (final preset in HighlightStyles.presets) {
+        expect(preset.isEmpty, isFalse, reason: '预设样式必须可见');
+        expect(HighlightStyle.fromJson(preset.toJson()), preset,
+            reason: '预设必须能 JSON 往返');
+      }
+    });
+
+    test('visible 对空样式与 null 都兜底成第一个预设', () {
+      expect(HighlightStyles.visible(null), HighlightStyles.presets.first);
+      expect(
+        HighlightStyles.visible(const HighlightStyle()),
+        HighlightStyles.presets.first,
+      );
+      // 非空样式原样返回
+      const custom = HighlightStyle(fill: 0x80FFF176);
+      expect(HighlightStyles.visible(custom), custom);
+    });
+  });
+
   group('HighlightStyle JSON', () {
     test('往返一致', () {
       const s = HighlightStyle(
