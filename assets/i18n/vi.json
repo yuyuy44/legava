@@ -2136,7 +2136,7 @@
   "select_action": "Hành động chọn",
   "select_action_title": "%s - Chọn hành động",
   "select_all": "Chọn tất cả",
-  "select_all_count": "Chọn tất cả (%1$d/%2$d)",
+  "select_all_count": "Select all(%1$d/%2$d)",
   "select_all_format": "Chọn tất cả (%d/%d)",
   "select_all_need_update": "Chọn tất cả cần cập nhật",
   "select_all_new_source": "Chọn tất cả nguồn mới",
@@ -2148,7 +2148,7 @@
   "select_book_source_to_check": "Select book sources to check",
   "select_book_storage_dir": "Chọn thư mục lưu trữ sách",
   "select_cache_method_tip": "Vui lòng chọn phương thức lưu",
-  "select_cancel_count": "Hủy chọn tất cả (%1$d/%2$d)",
+  "select_cancel_count": "Cancel select all(%1$d/%2$d)",
   "select_chapter_export": "Chọn chương xuất",
   "select_charset": "选择编码",
   "select_count": "(%1$d/%2$d)",
@@ -2774,7 +2774,7 @@
   "word_count_rule": "Word count rule",
   "word_count_wan_arg": "%s vạn ký tự",
   "word_count_yi_arg": "%s ức ký tự",
-  "wrong_format": "Sai định dạng",
+  "wrong_format": "Wrong format",
   "wrong_format_arg": "Wrong format: %s",
   "xxx": "xxx",
   "yes": "Có",
@@ -2792,5 +2792,9 @@
   "highlight_pill_padding": "Pill margin (%)",
   "highlight_pill_padding_value": "Margin %1$d%%",
   "no_highlight": "No highlights",
-  "search_highlight": "Search highlights"
+  "search_highlight": "Search highlights",
+  "import_status_new": "New",
+  "import_status_update": "Update",
+  "import_status_exist": "Exists",
+  "import": "Import"
 }

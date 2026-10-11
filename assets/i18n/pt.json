@@ -2136,7 +2136,7 @@
   "select_action": "Ação de seleção",
   "select_action_title": "%s - Selecionar ação",
   "select_all": "Selecionar tudo",
-  "select_all_count": "Selecionar tudo(%1$d/%2$d)",
+  "select_all_count": "Select all(%1$d/%2$d)",
   "select_all_format": "Selecionar tudo (%d/%d)",
   "select_all_need_update": "Selecionar todas que precisam atualização",
   "select_all_new_source": "Selecionar todas as novas fontes",
@@ -2148,7 +2148,7 @@
   "select_book_source_to_check": "Select book sources to check",
   "select_book_storage_dir": "Selecionar diretório de armazenamento de livros",
   "select_cache_method_tip": "Por favor, selecione o método de cache",
-  "select_cancel_count": "Cancelar a seleção de todos(%1$d/%2$d)",
+  "select_cancel_count": "Cancel select all(%1$d/%2$d)",
   "select_chapter_export": "Selecionar capítulo para exportar",
   "select_charset": "选择编码",
   "select_count": "(%1$d/%2$d)",
@@ -2774,7 +2774,7 @@
   "word_count_rule": "Word count rule",
   "word_count_wan_arg": "%s0k caracteres",
   "word_count_yi_arg": "%s00M caracteres",
-  "wrong_format": "Formato incorreto",
+  "wrong_format": "Wrong format",
   "wrong_format_arg": "Wrong format: %s",
   "xxx": "xxx",
   "yes": "Sim",
@@ -2792,5 +2792,9 @@
   "highlight_pill_padding": "Pill margin (%)",
   "highlight_pill_padding_value": "Margin %1$d%%",
   "no_highlight": "No highlights",
-  "search_highlight": "Search highlights"
+  "search_highlight": "Search highlights",
+  "import_status_new": "New",
+  "import_status_update": "Update",
+  "import_status_exist": "Exists",
+  "import": "Import"
 }

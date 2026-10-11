@@ -8,7 +8,108 @@
 /// 它们：uuid 是判定「导入的规则是否就是本地已有那条」的唯一依据。
 library;
 
-import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule, highlightRuleUuidPattern
+import 'dart:convert';
+
+import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule, HighlightRuleFile, highlightRuleUuidPattern
+
+/// 导入状态（对应原项目 HighlightRuleImportStatus）
+enum HighlightRuleImportStatus {
+  /// 本地没有同 uuid 的规则
+  newRule,
+
+  /// 本地已有一条**完全相同**的规则，导入没有意义
+  existing,
+
+  /// 本地有同 uuid 但内容不同 —— 导入会覆盖
+  update,
+}
+
+/// 导入预览项（对应原项目 HighlightRuleImportItem）
+class HighlightRuleImportItem {
+  const HighlightRuleImportItem(this.rule, this.status);
+
+  final HighlightRule rule;
+  final HighlightRuleImportStatus status;
+
+  /// 默认是否勾选：已存在的（完全一样）不勾选，其余勾选
+  bool get defaultSelected => status != HighlightRuleImportStatus.existing;
+}
+
+/// 比对导入规则与本地规则（对应原项目 compareImportedHighlightRules）
+///
+/// 判定完全相同时**忽略 id 与 order** —— 这两个是本地的存储字段，导入文件里
+/// 带的往往不同，若参与比较会把"其实一样"的规则误判成需要更新。
+List<HighlightRuleImportItem> compareImportedHighlightRules(
+  List<HighlightRule> imported,
+  List<HighlightRule> local,
+) {
+  final localByUuid = <String, HighlightRule>{
+    for (final r in local) r.uuid.toLowerCase(): r,
+  };
+  return imported.map((rule) {
+    final existing = localByUuid[rule.uuid.toLowerCase()];
+    final status = switch (existing) {
+      null => HighlightRuleImportStatus.newRule,
+      _ when _sameRule(existing, rule) =>
+        HighlightRuleImportStatus.existing,
+      _ => HighlightRuleImportStatus.update,
+    };
+    return HighlightRuleImportItem(rule, status);
+  }).toList();
+}
+
+bool _sameRule(HighlightRule a, HighlightRule b) =>
+    jsonEncode(a.copyWith(id: 0, order: 0).toJson()) ==
+    jsonEncode(b.copyWith(id: 0, order: 0).toJson());
+
+/// 解析导入文件（对应原项目 parseHighlightRuleFile）
+///
+/// 非法内容直接抛异常，由调用方转成错误提示——导入必须"要么全成、要么明确
+/// 失败"，不能默默丢掉几条。
+List<HighlightRule> parseHighlightRuleFile(String text) {
+  final decoded = jsonDecode(text);
+  if (decoded is! Map<String, dynamic>) {
+    throw const FormatException('导入文件格式错误：根节点必须是对象');
+  }
+  return validateHighlightRuleFile(HighlightRuleFile.fromJson(decoded));
+}
+
+/// 校验导入文件（对应原项目 validateHighlightRuleFile）
+List<HighlightRule> validateHighlightRuleFile(HighlightRuleFile file) {
+  if (file.type != HighlightRuleFile.typeValue) {
+    throw FormatException(
+      '不是高亮规则文件：type=${file.type}',
+    );
+  }
+  final rules = file.rules;
+  if (rules == null) {
+    throw const FormatException('导入文件缺少 rules');
+  }
+
+  final seen = <String>{};
+  return rules.map((nullable) {
+    final rule = nullable;
+    if (rule == null) {
+      throw const FormatException('导入文件含有空的规则');
+    }
+    // 与上游一致：uuid 规范化为小写后再去重
+    final uuid = rule.uuid.toLowerCase();
+    if (!highlightRuleUuidPattern.hasMatch(uuid)) {
+      throw FormatException('规则 uuid 无效: ${rule.uuid}');
+    }
+    if (!seen.add(uuid)) {
+      throw FormatException('规则 uuid 重复: $uuid');
+    }
+    final prepared = rule.copyWith(uuid: uuid);
+    // copyWith 用的是 `??`，无法把可空字段置回 null，因此直接赋值
+    if ((prepared.scope ?? '').trim().isEmpty) prepared.scope = null;
+    final normalized = prepared.normalizeForRestore();
+    if (!normalized.isValid()) {
+      throw FormatException('规则内容无效: ${normalized.displayName}');
+    }
+    return normalized;
+  }).toList();
+}
 
 /// 校验 uuid 合法且互不重复，否则抛 [ArgumentError]
 ///

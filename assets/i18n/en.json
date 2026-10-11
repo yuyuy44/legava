@@ -2792,5 +2792,9 @@
   "highlight_pill_padding": "Pill margin (%)",
   "highlight_pill_padding_value": "Margin %1$d%%",
   "no_highlight": "No highlights",
-  "search_highlight": "Search highlights"
+  "search_highlight": "Search highlights",
+  "import_status_new": "New",
+  "import_status_update": "Update",
+  "import_status_exist": "Exists",
+  "import": "Import"
 }

@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule
 import 'package:legava/ui/highlight/edit/highlight_rule_edit_dialog.dart'; // showHighlightRuleEditDialog
+import 'package:legava/ui/highlight/import_highlight_rule_dialog.dart'; // ImportHighlightRuleDialog
 import 'package:legava/ui/highlight/highlight_rule_view_model.dart'; // highlightRuleListProvider
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 
@@ -33,6 +34,17 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
       appBar: AppBar(
         title: Text(AppI18n.t('highlight_rule')),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.file_upload),
+            tooltip: AppI18n.t('import'),
+            onPressed: () async {
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (_) => const ImportHighlightRuleDialog(),
+              );
+              if (ok == true && mounted) setState(() {});
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: () =>

@@ -2796,5 +2796,9 @@
   "highlight_pill_padding": "胶囊弧度边距（%）",
   "highlight_pill_padding_value": "边距 %1$d%%",
   "no_highlight": "暂无标注",
-  "search_highlight": "搜索标注"
+  "search_highlight": "搜索标注",
+  "import_status_new": "新增",
+  "import_status_update": "更新",
+  "import_status_exist": "已有",
+  "import": "导入"
 }

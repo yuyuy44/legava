@@ -2136,7 +2136,7 @@
   "select_action": "選擇操作",
   "select_action_title": "%s - 選擇動作",
   "select_all": "全選",
-  "select_all_count": "全選 (%1$d/%2$d)",
+  "select_all_count": "全选（%1$d/%2$d）",
   "select_all_format": "全選 (%d/%d)",
   "select_all_need_update": "全選需更新",
   "select_all_new_source": "全選新書源",
@@ -2148,7 +2148,7 @@
   "select_book_source_to_check": "選擇書源進行校驗",
   "select_book_storage_dir": "選擇書籍儲存目錄",
   "select_cache_method_tip": "請選擇快取方式",
-  "select_cancel_count": "取消全選 (%1$d/%2$d)",
+  "select_cancel_count": "取消全选（%1$d/%2$d）",
   "select_chapter_export": "選擇匯出章節",
   "select_charset": "选择编码",
   "select_count": "(%1$d/%2$d)",
@@ -2774,7 +2774,7 @@
   "word_count_rule": "字數規則",
   "word_count_wan_arg": "%s萬字",
   "word_count_yi_arg": "%s億字",
-  "wrong_format": "格式不對",
+  "wrong_format": "格式不对",
   "wrong_format_arg": "格式不對: %s",
   "xxx": "xxx",
   "yes": "係",
@@ -2792,5 +2792,9 @@
   "highlight_pill_padding": "胶囊弧度边距（%）",
   "highlight_pill_padding_value": "边距 %1$d%%",
   "no_highlight": "暂无标注",
-  "search_highlight": "搜索标注"
+  "search_highlight": "搜索标注",
+  "import_status_new": "新增",
+  "import_status_update": "更新",
+  "import_status_exist": "已有",
+  "import": "导入"
 }
