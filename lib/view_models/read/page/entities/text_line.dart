@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart'; // Canvas
@@ -674,6 +675,24 @@ double get _density {
       // 平移回行内坐标
       final band = HighlightBand(raw.top + box.top, raw.bottom + box.top);
 
+      // 逐字横向边界 + 墨迹范围：只有胶囊需要（墨迹感知的端头半径）
+      final charLefts = <double>[];
+      final charRights = <double>[];
+      if (shape == HighlightFillShape.pill) {
+        for (var i = range.start; i < range.end && charLefts.length < 64; i++) {
+          final cb = painter.getBoxesForSelection(
+            TextSelection(baseOffset: i, extentOffset: i + 1),
+          );
+          for (final b in cb) {
+            charLefts.add(originX + b.left);
+            charRights.add(originX + b.right);
+          }
+        }
+      }
+      // 墨迹近似：Flutter 无逐字 ink，用字体度量的字形盒（保守方向）
+      final inkTop = baseline + (fontMetrics?.ascent ?? 0.0);
+      final inkBottom = baseline + (fontMetrics?.descent ?? 0.0);
+
       for (final box in boxes) {
         final left = originX + box.left;
         final right = originX + box.right;
@@ -688,6 +707,10 @@ double get _density {
           fill: style.fill,
           shape: shape,
           pillPaddingScale: style.resolvedPillPaddingScale,
+          inkTop: inkTop,
+          inkBottom: inkBottom,
+          charLefts: charLefts,
+          charRights: charRights,
         );
       }
     }
@@ -711,6 +734,10 @@ double get _density {
     required int fill,
     required HighlightFillShape shape,
     required double pillPaddingScale,
+    required double inkTop,
+    required double inkBottom,
+    required List<double> charLefts,
+    required List<double> charRights,
   }) {
     final rect = Rect.fromLTRB(left, top, right, bottom);
 
@@ -771,9 +798,43 @@ double get _density {
           rect: rect,
           fill: fill,
           paddingScale: pillPaddingScale,
+          inkTop: inkTop,
+          inkBottom: inkBottom,
+          charLefts: charLefts,
+          charRights: charRights,
         );
         break;
     }
+  }
+
+  /// 把胶囊的左右边界从非文本列（图片）上挪开
+  ///
+  /// 对应原项目 TextLine.drawHighlightFills Line 519-536：外扩之后向前后遍历
+  /// 列，遇到不是文本列的就把它挡在外面。图片列没有"字"可衬，胶囊压上去会
+  /// 盖住图片边缘。
+  @visibleForTesting
+  (double, double) avoidNonTextColumns(
+    double left,
+    double right,
+    double runStart,
+    double runEnd,
+  ) {
+    var l = left;
+    var r = right;
+    for (final column in columns) {
+      // 只关心与外扩后区间相交的列
+      if (column.end <= l || column.start >= r) continue;
+      // 文本列可以覆盖（胶囊衬在字下面正是想要的效果）
+      if (column is TextColumn) continue;
+      if (column.start < runStart) {
+        // 位于标注左侧：把左边界推到它之后
+        if (column.end > l) l = column.end;
+      } else if (column.end > runEnd) {
+        // 位于标注右侧：把右边界收到它之前
+        if (column.start < r) r = column.start;
+      }
+    }
+    return (l, r);
   }
 
   /// 胶囊填充（对应原项目 FillShape.PILL）
@@ -782,23 +843,67 @@ double get _density {
   /// **even-odd 的双路径**（外轮廓 + 内缩一圈的轮廓）填出来，而不是给胶囊
   /// 描边——后者在横向压扁时线宽会探到墨迹里。
   ///
-  /// 简化：上游还会按每个字的**墨迹边界**收缩端头半径（pillRadiusX），避免
-  /// 把字削掉一角；legava 排版不保留逐字墨迹，这里用 padding 直接做半径。
+  /// 对齐上游的两处细节：
+  /// 1. 左右外扩后会**避开非文本列**（图片等），胶囊不压到图片上
+  /// 2. 端头半径按**墨迹边界**收缩（pillRadiusX），墨迹离端头不足一个描边
+  ///    宽度时半径归零，避免圆角切到字
+  ///
+  /// 平台差异：Flutter 拿不到**逐字**墨迹（TextPainter 只给行盒/选区盒，
+  /// 没有 Android `getTextBounds` 那样的 ink 矩形），因此墨迹用字体度量
+  /// （ascent..descent）近似。这是保守方向：只用得到"字有多高"，不会低估。
   void _drawPill(
     Canvas canvas,
     Paint paint, {
     required Rect rect,
     required int fill,
     required double paddingScale,
+    required double inkTop,
+    required double inkBottom,
+    required List<double> charLefts,
+    required List<double> charRights,
   }) {
     final radiusY = rect.height / 2;
     final padding = radiusY * paddingScale;
-    final left = rect.left - padding;
-    final right = rect.right + padding;
+
+    // 1) 先外扩，再避开非文本列（对应原项目 Line 519-536）
+    var left = rect.left - padding;
+    var right = rect.right + padding;
+    final clamped = avoidNonTextColumns(left, right, rect.left, rect.right);
+    left = clamped.$1;
+    right = clamped.$2;
     if (right <= left) return;
 
+    // 2) 墨迹感知的端头半径（对应原项目 Line 537-562）
+    final border = 1 * _density;
     var leftRadius = padding;
     var rightRadius = padding;
+    for (var i = 0; i < charLefts.length && i < charRights.length; i++) {
+      leftRadius = math.min(
+        leftRadius,
+        HighlightGeometry.pillRadiusX(
+          padding,
+          charLefts[i] - left,
+          inkTop,
+          inkBottom,
+          rect.top,
+          rect.bottom,
+          border,
+        ),
+      );
+      rightRadius = math.min(
+        rightRadius,
+        HighlightGeometry.pillRadiusX(
+          padding,
+          right - charRights[i],
+          inkTop,
+          inkBottom,
+          rect.top,
+          rect.bottom,
+          border,
+        ),
+      );
+    }
+
     // 端头半径之和超过宽度时按比例压缩（对应原项目 radiusScale）
     final total = leftRadius + rightRadius;
     if (total > 1 && right - left < total) {
@@ -816,7 +921,7 @@ double get _density {
       paint,
     );
 
-    final border = 1 * _density;
+    // border 已在上面算过（墨迹感知用），这里直接用
     if (right - left > border * 2 && rect.height > border * 2) {
       final innerRadiusY = (radiusY - border) < 0 ? 0.0 : radiusY - border;
       var innerLeft = (leftRadius - border) < 0 ? 0.0 : leftRadius - border;

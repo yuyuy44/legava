@@ -9,6 +9,8 @@ import 'package:legava/helpers/highlight/highlight_geometry.dart';
 import 'package:legava/helpers/highlight/highlight_line_range.dart';
 import 'package:legava/helpers/highlight/highlight_style.dart';
 import 'package:legava/view_models/read/page/entities/font_metrics.dart';
+import 'package:legava/view_models/read/page/entities/column/image_column.dart';
+import 'package:legava/view_models/read/page/entities/column/text_column.dart';
 import 'package:legava/view_models/read/page/entities/text_line.dart';
 import 'package:legava/view_models/read/page/provider/chapter_provider.dart';
 
@@ -450,6 +452,44 @@ void main() {
     // 抗锯齿会让边缘外扩约 1px
     expect(range!.$1, closeTo(10, 1.5), reason: '填充上沿应贴合字形盒顶');
     expect(range.$2, closeTo(30, 1.5), reason: '填充下沿应贴合字形盒底');
+  });
+
+  test('胶囊避开非文本列（图片）', () {
+    // 对应原项目 Line 519-536：外扩后遇到图片列要把边界收回来，
+    // 否则胶囊会压在图片边缘上。
+    final line = TextLine(
+      text: '这里有高亮的字',
+      lineTop: 0,
+      lineBase: 24,
+      lineBottom: 32,
+      textColumns: [
+        ImageColumn(start: 0, end: 20, imageUrl: 'left'),
+        TextColumn(start: 20, end: 40, charData: '这'),
+        TextColumn(start: 40, end: 60, charData: '里'),
+        ImageColumn(start: 60, end: 80, imageUrl: 'right'),
+      ],
+    );
+
+    // 标注覆盖 20..40，外扩后是 5..55；两侧各有一张图片
+    final r = line.avoidNonTextColumns(5, 55, 20, 40);
+    expect(r.$1, 20, reason: '左边界必须推到左侧图片之后');
+    expect(r.$2, 55, reason: '右侧图片在标注右边之外，不该收窄');
+  });
+
+  test('文本列不参与避让', () {
+    final line = TextLine(
+      text: '这里有高亮的字',
+      lineTop: 0,
+      lineBase: 24,
+      lineBottom: 32,
+      textColumns: [
+        TextColumn(start: 0, end: 20, charData: '这'),
+        TextColumn(start: 20, end: 40, charData: '里'),
+      ],
+    );
+    final r = line.avoidNonTextColumns(-10, 50, 20, 40);
+    expect(r.$1, -10, reason: '文本列可以覆盖，胶囊衬在字下正是要的效果');
+    expect(r.$2, 50);
   });
 
   test('经 draw() 入口、optimizeRender 关闭时能画出填充带', () async {
