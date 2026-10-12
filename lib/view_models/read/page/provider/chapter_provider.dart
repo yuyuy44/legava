@@ -9,6 +9,7 @@ import 'package:legava/constants/event_bus.dart'; // EventBus, postEvent
 import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
+import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
 import 'package:legava/helpers/book/book_content.dart'; // BookContent
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/read_book_config.dart';
@@ -789,15 +790,17 @@ class ChapterProvider {
     // 正文高亮：整章排完版后统一映射
     //
     // 必须放在所有行生成之后——chapterPosition 是跨页累加的，只有此时才确定。
+    final manual = await _loadManualMatches(
+      bookUrl: book.bookUrl,
+      chapterIndex: bookChapter.index,
+      titleLength: titleLength,
+    );
     await _applyHighlights(
       textPages: textPages,
       titleLength: titleLength,
       matchRules: matchRules,
-      manualMatches: await _loadManualMatches(
-        bookUrl: book.bookUrl,
-        chapterIndex: bookChapter.index,
-        titleLength: titleLength,
-      ),
+      manualMatches: manual.$1,
+      manualItems: manual.$2,
     );
 
     for (var index = 0; index < textPages.length; index++) {
@@ -845,7 +848,10 @@ class ChapterProvider {
   /// [bodyEnd] 减掉标题长度，与规则匹配所用的坐标系对齐。
   ///
   /// 失败时返回空列表（静默降级）：读标注失败不该让整章打不开。
-  static Future<List<RuleMatch>> _loadManualMatches({
+  ///
+  /// 同时返回**标注本身**：渲染只需要样式，但点击/长按命中要能知道"点中的是
+  /// 哪一条"，否则无法在阅读页直接编辑。两者下标一一对应。
+  static Future<(List<RuleMatch>, List<BookHighlight>)> _loadManualMatches({
     required String bookUrl,
     required int chapterIndex,
     required int titleLength,
@@ -853,12 +859,14 @@ class ChapterProvider {
     try {
       final list = await appDb.highlightDao.getByBook(bookUrl);
       final matches = <RuleMatch>[];
+      final items = <BookHighlight>[];
       for (final h in list) {
         if (h.chapterIndex != chapterIndex) continue;
         final start = h.bodyStart(titleLength);
         final end = h.bodyEnd(titleLength);
         // 标题长度变化时可能算成空区间或反向，丢弃
         if (end <= start) continue;
+        items.add(h);
         matches.add(
           RuleMatch(
             start: start,
@@ -871,10 +879,10 @@ class ChapterProvider {
           ),
         );
       }
-      return matches;
+      return (matches, items);
     } catch (e) {
       AppLog().put('高亮：加载标注失败\n$e');
-      return const <RuleMatch>[];
+      return (const <RuleMatch>[], const <BookHighlight>[]);
     }
   }
 
@@ -889,6 +897,7 @@ class ChapterProvider {
     required int titleLength,
     required List<HighlightMatchRule> matchRules,
     List<RuleMatch> manualMatches = const <RuleMatch>[],
+    List<BookHighlight> manualItems = const <BookHighlight>[],
   }) async {
     // 没有适用规则也没有标注是常态（大多数书都没配），不记日志
     if (textPages.isEmpty) return;
@@ -916,8 +925,8 @@ class ChapterProvider {
 
         // 手动标注是**整章**坐标，而本页匹配与行映射用的是**页内**坐标，
         // 因此要减掉本页在章内的起始偏移。
+        final pageBase = textPages[pageIndex].chapterPosition;
         if (manualMatches.isNotEmpty) {
-          final pageBase = textPages[pageIndex].chapterPosition;
           for (final m in manualMatches) {
             matches.add(
               RuleMatch(
@@ -937,6 +946,14 @@ class ChapterProvider {
           line.highlightRanges = rangesForLine(
             matches,
             line.pagePosition,
+            line.charSize,
+          );
+          // 手动标注的**身份**也要逐行记录：命中测试需要知道"点中的是哪一条"
+          line.manualHighlights = manualRangesForLine(
+            manualMatches,
+            manualItems,
+            // 标注是整章坐标，行的 pagePosition 是页内坐标，相加得章内坐标
+            line.pagePosition + pageBase,
             line.charSize,
           );
         }

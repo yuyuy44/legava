@@ -14,7 +14,8 @@ import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig
 import 'package:legava/helpers/paint_pool.dart'; // PaintPool
 import 'package:legava/view_models/read_book.dart'; // ReadBookNotifier (对应原项目 ReadBook)
 import 'package:legava/helpers/highlight/highlight_geometry.dart'; // HighlightGeometry
-import 'package:legava/helpers/highlight/highlight_line_range.dart'; // LineHighlightRange
+import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
+import 'package:legava/helpers/highlight/highlight_line_range.dart'; // LineHighlightRange, LineManualHighlight
 import 'package:legava/helpers/highlight/highlight_segments.dart'; // buildSegments
 
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle
@@ -29,6 +30,23 @@ class TextLine {
   double indentWidth;
   int paragraphNum;
   int chapterPosition;
+
+  /// 本行覆盖的手动标注（行内字符索引），供命中测试用
+  ///
+  /// 由 ChapterProvider 在映射高亮时填入。注意它**不参与绘制**——绘制用的是
+  /// [highlightRanges]。
+  List<LineManualHighlight> manualHighlights;
+
+  /// 命中测试：返回覆盖第 [index] 个字符的标注（最靠后的一条优先）
+  ///
+  /// 取"最后一条"与绘制顺序一致：视觉上叠在最上面的是后画的。
+  BookHighlight? manualHighlightAt(int index) {
+    for (var i = manualHighlights.length - 1; i >= 0; i--) {
+      final m = manualHighlights[i];
+      if (index >= m.start && index < m.end) return m.highlight;
+    }
+    return null;
+  }
   int pagePosition;
   bool isTitle;
   bool isParagraphEnd;
@@ -88,6 +106,7 @@ class TextLine {
     this.exceed = false,
     this.onlyTextColumn = true,
     this.highlightRanges = const <LineHighlightRange>[],
+    this.manualHighlights = const <LineManualHighlight>[],
   }) : textColumns = textColumns ?? [] {
     // 初始化 CanvasRecorder（对应原项目 Line 56）
     canvasRecorder = CanvasRecorder();

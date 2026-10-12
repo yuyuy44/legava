@@ -7,6 +7,8 @@
 /// 高亮错位，而错位在真机上很难一眼看出来。
 library;
 
+import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
+
 import 'highlight_rule_matcher.dart'; // RuleMatch
 import 'highlight_style.dart'; // HighlightStyle
 
@@ -60,6 +62,54 @@ List<LineHighlightRange> rangesForLine(
       style: m.style,
       ruleId: m.ruleId,
     ));
+  }
+  return result;
+}
+
+/// 一行内的手动标注（行内字符索引，起点含、终点不含）
+///
+/// 与 [LineHighlightRange] 的区别是**带标注身份**：渲染只需要样式，但命中测试
+/// （点击/长按正文里的标注）必须知道点中的是哪一条，否则无法就地编辑。
+class LineManualHighlight {
+  const LineManualHighlight({
+    required this.highlight,
+    required this.start,
+    required this.end,
+  });
+
+  final BookHighlight highlight;
+  final int start;
+  final int end;
+
+  bool get isEmpty => end <= start;
+}
+
+/// 求手动标注与某一行的重叠部分（下标一一对应的 [matches] / [items]）
+///
+/// 坐标系同 [rangesForLine]：[chapterPosition] 是整章正文坐标。
+/// 跨行的标注会被切成多段——一行一个命中单元。
+List<LineManualHighlight> manualRangesForLine(
+  List<RuleMatch> matches,
+  List<BookHighlight> items,
+  int chapterPosition,
+  int charSize,
+) {
+  if (charSize <= 0 || matches.isEmpty) return const <LineManualHighlight>[];
+  final lineEnd = chapterPosition + charSize;
+  final result = <LineManualHighlight>[];
+  for (var i = 0; i < matches.length && i < items.length; i++) {
+    final m = matches[i];
+    if (m.end <= chapterPosition || m.start >= lineEnd) continue;
+    final start = m.start > chapterPosition ? m.start : chapterPosition;
+    final end = m.end < lineEnd ? m.end : lineEnd;
+    if (end <= start) continue;
+    result.add(
+      LineManualHighlight(
+        highlight: items[i],
+        start: start - chapterPosition,
+        end: end - chapterPosition,
+      ),
+    );
   }
   return result;
 }

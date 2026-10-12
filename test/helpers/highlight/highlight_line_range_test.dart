@@ -1,9 +1,117 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:legava/data/entities/book_highlight.dart';
+import 'package:legava/view_models/read/page/entities/text_line.dart';
 import 'package:legava/helpers/highlight/highlight_rule_matcher.dart';
 import 'package:legava/helpers/highlight/highlight_line_range.dart';
 import 'package:legava/helpers/highlight/highlight_style.dart';
 
 void main() {
+  BookHighlight hl(int time, String bookText) => BookHighlight(
+        time: time,
+        bookText: bookText,
+      );
+
+  /// 造一对「命中区间 + 标注实体」，下标一一对应
+  (List<RuleMatch>, List<BookHighlight>) pair(
+    List<(int start, int end, String text)> src,
+  ) {
+    final matches = <RuleMatch>[];
+    final items = <BookHighlight>[];
+    for (var i = 0; i < src.length; i++) {
+      final e = src[i];
+      items.add(hl(i + 1, e.$3));
+      matches.add(
+        RuleMatch(
+          start: e.$1,
+          end: e.$2,
+          ruleId: -1,
+          style: const HighlightStyle(),
+          applyToTitle: false,
+        ),
+      );
+    }
+    return (matches, items);
+  }
+
+  group('手动标注的行内映射', () {
+    test('映射到行内并保留标注身份', () {
+      final p = pair([(3, 7, '甲')]);
+      final r = manualRangesForLine(p.$1, p.$2, 0, 10);
+      expect(r.length, 1);
+      expect(r.single.start, 3);
+      expect(r.single.end, 7);
+      expect(r.single.highlight.bookText, '甲', reason: '必须能知道是哪一条');
+    });
+
+    test('跨行标注被切成多段，两段指向同一条', () {
+      final p = pair([(3, 17, '乙')]);
+      final first = manualRangesForLine(p.$1, p.$2, 0, 10);
+      final second = manualRangesForLine(p.$1, p.$2, 10, 10);
+      expect(first.single.start, 3);
+      expect(first.single.end, 10);
+      expect(second.single.start, 0);
+      expect(second.single.end, 7);
+      expect(first.single.highlight, same(second.single.highlight));
+    });
+
+    test('items 比 matches 短时不会越界', () {
+      const matches = <RuleMatch>[
+        RuleMatch(
+          start: 0,
+          end: 5,
+          ruleId: -1,
+          style: HighlightStyle(),
+          applyToTitle: false,
+        ),
+        RuleMatch(
+          start: 6,
+          end: 9,
+          ruleId: -1,
+          style: HighlightStyle(),
+          applyToTitle: false,
+        ),
+      ];
+      final items = <BookHighlight>[hl(1, '只有一条')];
+      final r = manualRangesForLine(matches, items, 0, 10);
+      expect(r.length, 1, reason: '多余区间必须丢弃，不能取到不存在的标注');
+    });
+  });
+
+  group('命中测试', () {
+    test('命中的字符返回对应标注', () {
+      final p = pair([(3, 7, '甲')]);
+      final line = TextLine(
+        text: '0123456789',
+        manualHighlights: manualRangesForLine(p.$1, p.$2, 0, 10),
+      );
+      expect(line.manualHighlightAt(3)?.bookText, '甲');
+      expect(line.manualHighlightAt(6)?.bookText, '甲');
+    });
+
+    test('区间外返回 null', () {
+      final p = pair([(3, 7, '甲')]);
+      final line = TextLine(
+        text: '0123456789',
+        manualHighlights: manualRangesForLine(p.$1, p.$2, 0, 10),
+      );
+      expect(line.manualHighlightAt(2), isNull);
+      expect(line.manualHighlightAt(7), isNull, reason: '终点不含');
+    });
+
+    test('重叠时返回最后一条（与绘制顺序一致）', () {
+      final p = pair([
+        (2, 6, '先'),
+        (4, 8, '后'),
+      ]);
+      final line = TextLine(
+        text: '0123456789',
+        manualHighlights: manualRangesForLine(p.$1, p.$2, 0, 10),
+      );
+      expect(line.manualHighlightAt(5)?.bookText, '后');
+      expect(line.manualHighlightAt(3)?.bookText, '先');
+    });
+  });
+
   const s1 = HighlightStyle(fill: 0x11111111);
   const s2 = HighlightStyle(textColor: 0xFF222222);
 
