@@ -1263,7 +1263,10 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
         ReadBookConfig.shareConfig != null) {
       final shareConfig = ReadBookConfig.shareConfig!;
       exportConfig.textFont = shareConfig.textFont;
+      exportConfig.titleFont = shareConfig.titleFont;
       exportConfig.textBold = shareConfig.textBold;
+      exportConfig.titleBold = shareConfig.titleBold;
+      exportConfig.titleLineSpacingExtra = shareConfig.titleLineSpacingExtra;
       exportConfig.textSize = shareConfig.textSize;
       exportConfig.letterSpacing = shareConfig.letterSpacing;
       exportConfig.lineSpacingExtra = shareConfig.lineSpacingExtra;

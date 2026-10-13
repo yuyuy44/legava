@@ -252,6 +252,42 @@ class ReadBookConfig {
     config.textFont = value;
   }
 
+  /// 标题字体路径（对应原项目 ReadBookConfig.titleFont Line 467-471）
+  ///
+  /// 空值表示跟随正文字体（见 [resolvedTitleFont]）。
+  String get titleFont => config.titleFont;
+  set titleFont(String value) {
+    config.titleFont = value;
+  }
+
+  /// 实际生效的标题字体（对应原项目 ReadBookConfig.resolvedTitleFont）
+  ///
+  /// 标题字体未设置时与正文字体相同——此时标题不应触发额外的字体加载。
+  String get resolvedTitleFont =>
+      config.titleFont.isNotEmpty ? config.titleFont : config.textFont;
+
+  /// 标题字重（对应原项目 ReadBookConfig.titleBold Line 476-480）
+  ///
+  /// -1 跟随正文（原效果），0 正常，1 粗体，2 细体。
+  int get titleBold {
+    final v = config.titleBold;
+    return (v >= -1 && v <= 2) ? v : -1;
+  }
+  set titleBold(int value) {
+    config.titleBold = (value >= -1 && value <= 2) ? value : -1;
+  }
+
+  /// 章节名行距偏移（对应原项目 ReadBookConfig.titleLineSpacingExtra Line 506-510）
+  ///
+  /// 单位 0.1，范围 -20..30（即 -2.0 ~ +3.0），默认 0（= 1.0 倍行高）。
+  int get titleLineSpacingExtra {
+    final v = config.titleLineSpacingExtra;
+    return v.clamp(-20, 30);
+  }
+  set titleLineSpacingExtra(int value) {
+    config.titleLineSpacingExtra = value.clamp(-20, 30);
+  }
+
   /// 文字粗细 (0:正常, 1:粗体, 2:细体)（对应原项目 ReadBookConfig.textBold Line 263-267）
   ///
   /// 代理到 config.textBold
@@ -759,7 +795,10 @@ class ReadBookConfig {
     if (instance.shareLayout && shareConfig != null) {
       // 共享排版时，合并 shareConfig 的排版相关字段
       exportConfig.textFont = shareConfig!.textFont;
+      exportConfig.titleFont = shareConfig!.titleFont;
       exportConfig.textBold = shareConfig!.textBold;
+      exportConfig.titleBold = shareConfig!.titleBold;
+      exportConfig.titleLineSpacingExtra = shareConfig!.titleLineSpacingExtra;
       exportConfig.textSize = shareConfig!.textSize;
       exportConfig.letterSpacing = shareConfig!.letterSpacing;
       exportConfig.lineSpacingExtra = shareConfig!.lineSpacingExtra;
@@ -906,26 +945,9 @@ class ReadBookConfig {
       final config = Config.fromJson(jsonMap);
 
       // 3. 处理字体文件（对应原项目 Line 470-483）
-      if (config.textFont.isNotEmpty) {
-        final fontName = config.textFont;
-        final appDocDir = await getApplicationDocumentsDirectory();
-        final fontPath = '${appDocDir.path}/legado/font/$fontName';
-        final fontFile = File('${configDir.path}/$fontName');
-
-        if (await fontFile.exists()) {
-          final fontDir = Directory('${appDocDir.path}/legado/font');
-          if (!await fontDir.exists()) {
-            await fontDir.create(recursive: true);
-          }
-
-          if (!await File(fontPath).exists()) {
-            await fontFile.copy(fontPath);
-          }
-          config.textFont = fontPath;
-        } else {
-          config.textFont = '';
-        }
-      }
+      // 正文字体与标题字体各处理一次（对应原项目 importFont 对两个字段都调用）
+      config.textFont = await _importFont(config.textFont, configDir.path);
+      config.titleFont = await _importFont(config.titleFont, configDir.path);
 
       // 4. 处理背景图片（对应原项目 Line 484-525）
       // 日间模式背景
@@ -1032,6 +1054,34 @@ class ReadBookConfig {
   static String _getFileName(String path) {
     return path.split('/').last.split('\\').last;
   }
+
+  /// 导入时把 ZIP 内的字体文件拷到应用字体目录（对应原项目 importFont）
+  ///
+  /// [fontName] 配置里保存的字体文件名（导入方存的是文件名而非绝对路径）
+  /// [configDirPath] 解压后的配置目录
+  ///
+  /// 返回: 应用字体目录下的绝对路径；文件不存在或原值为空时返回空串
+  static Future<String> _importFont(
+    String fontName,
+    String configDirPath,
+  ) async {
+    if (fontName.isEmpty) return '';
+    final appDocDir = await getApplicationDocumentsDirectory();
+    final fontPath = '${appDocDir.path}/legado/font/$fontName';
+    final fontFile = File('$configDirPath/$fontName');
+
+    if (await fontFile.exists()) {
+      final fontDir = Directory('${appDocDir.path}/legado/font');
+      if (!await fontDir.exists()) {
+        await fontDir.create(recursive: true);
+      }
+      if (!await File(fontPath).exists()) {
+        await fontFile.copy(fontPath);
+      }
+      return fontPath;
+    }
+    return '';
+  }
 }
 
 /// 阅读配置数据类 - 对应原项目 ReadBookConfig.Config (L531-755)
@@ -1089,8 +1139,20 @@ class Config {
   /// 字体路径
   String textFont;
 
+  /// 标题字体路径（空值跟随正文字体，对应原项目 ReadBookConfig.titleFont）
+  String titleFont;
+
   /// 文字粗细 (0:正常, 1:粗体, 2:细体)
   int textBold;
+
+  /// 标题字重（对应原项目 ReadBookConfig.titleBold）
+  ///
+  /// -1: 跟随原有的「随正文变化」效果, 0:正常, 1:粗体, 2:细体
+  int titleBold;
+
+  /// 章节名行距相对字体行高的偏移，单位 0.1（对应原项目
+  /// ReadBookConfig.titleLineSpacingExtra，范围 -20..30，默认 0）
+  int titleLineSpacingExtra;
 
   /// 文字大小
   int textSize;
@@ -1216,7 +1278,10 @@ class Config {
     this.pageAnim = 0,
     this.pageAnimEInk = 4,
     this.textFont = '',
+    this.titleFont = '',
     this.textBold = 0,
+    this.titleBold = -1,
+    this.titleLineSpacingExtra = 0,
     this.textSize = 20,
     this.letterSpacing = 0.1,
     this.lineSpacingExtra = 12,
@@ -1274,7 +1339,11 @@ class Config {
       pageAnim: json['pageAnim'] as int? ?? 0,
       pageAnimEInk: json['pageAnimEInk'] as int? ?? 4,
       textFont: json['textFont'] as String? ?? '',
+      titleFont: json['titleFont'] as String? ?? '',
       textBold: json['textBold'] as int? ?? 0,
+      // -1 = 跟随正文（与原项目 titleBold 默认值一致）
+      titleBold: json['titleBold'] as int? ?? -1,
+      titleLineSpacingExtra: json['titleLineSpacingExtra'] as int? ?? 0,
       textSize: json['textSize'] as int? ?? 20,
       letterSpacing: (json['letterSpacing'] as num?)?.toDouble() ?? 0.1,
       lineSpacingExtra: json['lineSpacingExtra'] as int? ?? 12,
@@ -1333,7 +1402,10 @@ class Config {
       'pageAnim': pageAnim,
       'pageAnimEInk': pageAnimEInk,
       'textFont': textFont,
+      'titleFont': titleFont,
       'textBold': textBold,
+      'titleBold': titleBold,
+      'titleLineSpacingExtra': titleLineSpacingExtra,
       'textSize': textSize,
       'letterSpacing': letterSpacing,
       'lineSpacingExtra': lineSpacingExtra,
@@ -1392,6 +1464,8 @@ class Config {
     int? pageAnimEInk,
     String? textFont,
     int? textBold,
+    int? titleBold,
+    int? titleLineSpacingExtra,
     int? textSize,
     double? letterSpacing,
     int? lineSpacingExtra,
@@ -1447,6 +1521,8 @@ class Config {
       pageAnimEInk: pageAnimEInk ?? this.pageAnimEInk,
       textFont: textFont ?? this.textFont,
       textBold: textBold ?? this.textBold,
+      titleBold: titleBold ?? this.titleBold,
+      titleLineSpacingExtra: titleLineSpacingExtra ?? this.titleLineSpacingExtra,
       textSize: textSize ?? this.textSize,
       letterSpacing: letterSpacing ?? this.letterSpacing,
       lineSpacingExtra: lineSpacingExtra ?? this.lineSpacingExtra,
