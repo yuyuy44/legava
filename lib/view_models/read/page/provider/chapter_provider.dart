@@ -793,7 +793,6 @@ class ChapterProvider {
     final manual = await _loadManualMatches(
       bookUrl: book.bookUrl,
       chapterIndex: bookChapter.index,
-      titleLength: titleLength,
     );
     await _applyHighlights(
       textPages: textPages,
@@ -842,10 +841,15 @@ class ChapterProvider {
     }
   }
 
-  /// 加载本章的手动标注，换算成**正文坐标**的命中区间
+  /// 加载本章的手动标注，换算成**整章坐标**的命中区间
   ///
-  /// 标注存的是布局坐标（含标题），这里用 [BookHighlight.bodyStart] /
-  /// [bodyEnd] 减掉标题长度，与规则匹配所用的坐标系对齐。
+  /// 坐标系是这里最容易错的地方，必须三处一致：
+  /// - `BookHighlight.chapterPos`：布局坐标，**含标题**（= 整章下标）
+  /// - `TextPage.chapterPosition`（即 [TextChapter.getReadLength]）：整章下标
+  /// - `TextLine.chapterPosition`：整章下标
+  ///
+  /// 三者都是整章坐标，因此**不能**用 bodyStart/bodyEnd 去减标题长度——
+  /// 那样会让标注整体偏移 titleLength，表现为"高亮画在别处、字数也不对"。
   ///
   /// 失败时返回空列表（静默降级）：读标注失败不该让整章打不开。
   ///
@@ -854,7 +858,6 @@ class ChapterProvider {
   static Future<(List<RuleMatch>, List<BookHighlight>)> _loadManualMatches({
     required String bookUrl,
     required int chapterIndex,
-    required int titleLength,
   }) async {
     try {
       final list = await appDb.highlightDao.getByBook(bookUrl);
@@ -862,8 +865,9 @@ class ChapterProvider {
       final items = <BookHighlight>[];
       for (final h in list) {
         if (h.chapterIndex != chapterIndex) continue;
-        final start = h.bodyStart(titleLength);
-        final end = h.bodyEnd(titleLength);
+        // 直接用布局坐标（含标题），与 TextPage.chapterPosition 同一坐标系
+        final start = h.chapterPos;
+        final end = h.chapterPosEnd;
         // 标题长度变化时可能算成空区间或反向，丢弃
         if (end <= start) continue;
         items.add(h);

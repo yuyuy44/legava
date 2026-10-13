@@ -478,10 +478,15 @@ double get _density {
   /// 这里**不合并**——合并交给 [buildSegments]。
   List<LineHighlightRange> _shiftedRanges() {
     final result = <LineHighlightRange>[];
+    // 行的有效终点是 charSize（= 缩进 + text.length）。
+    //
+    // 之前拿 text.length 当上界，而 text **不含**缩进，于是区间被多截掉
+    // indentSize 个字符 —— 表现为"高亮少最后一字"（行尾附近最明显）。
+    final lineEnd = indentSize + text.length;
     for (final r in highlightRanges) {
       final start =
           (r.start < indentSize ? indentSize : r.start) - indentSize;
-      final end = (r.end > text.length ? text.length : r.end) - indentSize;
+      final end = (r.end > lineEnd ? lineEnd : r.end) - indentSize;
       if (end <= start) continue;
       result.add(
         LineHighlightRange(

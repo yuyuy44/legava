@@ -828,29 +828,51 @@ class _ContentTextViewState extends State<ContentTextView>
 
     final startPage = _relativePage(selectStart.relativePagePos);
     final endPage = _relativePage(selectEnd.relativePagePos);
+
+    // 以下四项保护对应原项目 Line 948-951：跨章、落在标题行上都不该产生标注
+    if (startPage.chapterIndex != endPage.chapterIndex) return null;
+    final startLine = startPage.getLine(selectStart.lineIndex);
+    final endLine = endPage.getLine(selectEnd.lineIndex);
+    if (startLine.isTitle || endLine.isTitle) return null;
+
     final start = startPage.textChapter.getReadLength(startPage.index) +
         startPage.getPosByLineColumn(
           selectStart.lineIndex,
           selectStart.columnIndex,
         );
+
+    // 终点：原项目是 `getPosByLineColumn(endCol) + endColumn.positionLength`，
+    // 即"末字符的起始位置 + 该字符的长度"，得到末字符之后的位置。
+    //
+    // 不能直接写 columnIndex + 1：getPosByLineColumn 按 charData.length 累加，
+    // 遇上一个字占多个码元（代理对）时两者不等价。
+    final endColumn = endLine.getColumn(selectEnd.columnIndex);
+    final endLength =
+        endColumn is TextColumn ? endColumn.charData.length : 0;
     final end = endPage.textChapter.getReadLength(endPage.index) +
         endPage.getPosByLineColumn(
           selectEnd.lineIndex,
           selectEnd.columnIndex,
-        );
-    // 空选区（起止相同或反向）不产生标注
+        ) +
+        endLength;
+
     if (end <= start) return null;
+
+    // 对应原项目 Line 965-966：只有换行符的选区没有可标注内容
+    final bookText = getSelectedText();
+    if (bookText.trim().isEmpty) return null;
 
     return BookHighlight(
       time: DateTime.now().microsecondsSinceEpoch,
       bookUrl: book.bookUrl,
+      chapterUrl: startPage.textChapter.chapter?.url ?? '',
       bookName: book.name,
       bookAuthor: book.author,
       chapterIndex: startPage.chapterIndex,
       chapterPos: start,
       chapterPosEnd: end,
       chapterName: startPage.textChapter.title,
-      bookText: getSelectedText(),
+      bookText: bookText,
     )..applyStyle(style ?? const HighlightStyle());
   }
 

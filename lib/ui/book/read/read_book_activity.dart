@@ -19,6 +19,8 @@ import 'package:legava/helpers/download_path_helper.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
+import 'package:legava/ui/highlight/highlight_edit_sheet.dart'; // showHighlightEditSheet
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/data/entities/book_progress.dart';
 import 'package:legava/data/entities/book_source.dart';
@@ -991,6 +993,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void showTextActionMenu(Rect selectionRect) {
     _showTextActionMenuImpl(state: this, selectionRect: selectionRect);
   }
+
+  @override
+  Future<void> onManualHighlightTap(BookHighlight highlight) =>
+      _onManualHighlightTapImpl(state: this, highlight: highlight);
 
   void _dismissTextActionMenu() {
     _textActionMenu?.dismiss();

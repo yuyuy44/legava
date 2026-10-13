@@ -181,7 +181,7 @@ enum TextAction {
   /// 高亮（手动划线） - menu_highlight
   ///
   /// 加在枚举末尾而非按菜单顺序插入，避免改变既有成员的序号：菜单显示顺序
-  /// 由 [_allMenuItems] 决定，与枚举序号无关。
+  /// 由 [allMenuItems] 决定，与枚举序号无关。
   highlight,
 }
 
@@ -213,6 +213,7 @@ class _MenuItemData {
   });
 }
 
+@visibleForTesting
 /// 所有菜单项 - 对应原项目 content_select_action.xml 中的菜单项顺序
 ///
 /// 原项目在 init 中通过 onInitializeMenu(otherMenu) 动态添加第三方 app 文本处理菜单
@@ -221,7 +222,7 @@ class _MenuItemData {
 // 平台差异：第三方 app 文本处理菜单为 Android 特有功能（依赖 PackageManager.queryIntentActivities
 // 和 Intent.ACTION_PROCESS_TEXT），iOS/Windows 平台无对应机制，Flutter 无法直接实现。
 /// 当前仅包含原项目 content_select_action.xml 中定义的静态菜单项。
-const _allMenuItems = [
+const allMenuItems = [
   _MenuItemData(
     action: TextAction.replace,
     labelKey: 'replace',
@@ -266,8 +267,9 @@ const _allMenuItems = [
   _MenuItemData(action: TextAction.share, labelKey: 'share', icon: Icons.share),
 ];
 
+@visibleForTesting
 /// 可见菜单项（前5项） - 对应原项目 visibleMenuItems
-const _visibleMenuItems = [
+const visibleMenuItems = [
   _MenuItemData(
     action: TextAction.replace,
     labelKey: 'replace',
@@ -283,20 +285,28 @@ const _visibleMenuItems = [
     labelKey: 'bookmark',
     icon: Icons.bookmark_add,
   ),
+  // 对应原项目 content_select_action.xml 的 menu_highlight（在 bookmark 之后）
+  _MenuItemData(
+    action: TextAction.highlight,
+    labelKey: 'highlight',
+    icon: Icons.border_color,
+  ),
   _MenuItemData(
     action: TextAction.aloud,
     labelKey: 'read_aloud',
     icon: Icons.volume_up,
   ),
+];
+
+@visibleForTesting
+/// 更多菜单项（第6项起） - 对应原项目 moreMenuItems
+const moreMenuItems = [
+  // 字典原在可见区第 5 位，加入高亮后顺延到这里
   _MenuItemData(
     action: TextAction.dict,
     labelKey: 'dict',
     icon: Icons.menu_book,
   ),
-];
-
-/// 更多菜单项（第6项起） - 对应原项目 moreMenuItems
-const _moreMenuItems = [
   _MenuItemData(
     action: TextAction.searchContent,
     labelKey: 'search_content',
@@ -487,7 +497,7 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
   Widget _buildExpandedMenu(BuildContext context) {
     return Wrap(
       runSpacing: 0,
-      children: _allMenuItems.map((item) {
+      children: allMenuItems.map((item) {
         return _buildMenuItem(
           context: context,
           item: item,
@@ -508,7 +518,7 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ..._visibleMenuItems.map((item) {
+            ...visibleMenuItems.map((item) {
               return _buildMenuItem(
                 context: context,
                 item: item,
@@ -525,7 +535,7 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
           Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: _moreMenuItems.map((item) {
+            children: moreMenuItems.map((item) {
               return _buildMenuItem(
                 context: context,
                 item: item,

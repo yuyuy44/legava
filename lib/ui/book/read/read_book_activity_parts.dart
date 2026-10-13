@@ -1615,6 +1615,20 @@ Future<void> _saveLastHighlightStyle(HighlightStyle style) =>
       jsonEncode(style.toJson()),
     );
 
+/// 重新排版当前章节
+///
+/// 高亮区间是在**排版阶段**算进每一行的（line.highlightRanges），数据库改了
+/// 不等于屏幕上变了。新建/改样式/删除之后都必须调它，否则表现为"操作没生效"。
+void _reloadCurrentChapter(_ReadBookActivityState state) {
+  unawaited(
+    state._readNotifier.loadContentAwait(
+      state._readState.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
+    ),
+  );
+}
+
 Future<void> _addHighlightImpl({
   required _ReadBookActivityState state,
 }) async {
@@ -1632,19 +1646,52 @@ Future<void> _addHighlightImpl({
     state.context,
     current: style,
   );
-  if (result == null) return;
 
-  if (result.deleted) {
+  if (result?.deleted == true) {
     await appDb.highlightDao.deleteHighlight(highlight);
-    return;
+  } else {
+    final picked = result?.style;
+    if (picked != null && picked != style) {
+      style = picked;
+      highlight.applyStyle(style);
+      await appDb.highlightDao.updateHighlight(highlight);
+      await _saveLastHighlightStyle(style);
+    }
   }
 
-  final picked = result.style;
-  if (picked == null || picked == style) return;
-  style = picked;
-  highlight.applyStyle(style);
-  await appDb.highlightDao.updateHighlight(highlight);
-  await _saveLastHighlightStyle(style);
+  // 无论选了样式还是撤销，都要重新排版：
+  // - 保留 → 让它显示出来（少了这步就是"划了没反应"）
+  // - 撤销 → 清掉可能已经画上的部分
+  if (state.mounted) _reloadCurrentChapter(state);
+}
+
+/// 点中正文里的手动标注（对应原项目 CallBack.onHighlightClick）
+///
+/// 改完要**重新排版**：高亮区间是在排版阶段算进每一行的（line.highlightRanges），
+/// 不重新加载章节的话，改了样式/备注当页看不到变化。
+Future<void> _onManualHighlightTapImpl({
+  required _ReadBookActivityState state,
+  required BookHighlight highlight,
+}) async {
+  var changed = false;
+  var deleted = false;
+
+  await showHighlightEditSheet(
+    state.context,
+    highlight: highlight,
+    onSave: (h) async {
+      await appDb.highlightDao.updateHighlight(h);
+      changed = true;
+    },
+    onDelete: (h) async {
+      await appDb.highlightDao.deleteHighlight(h);
+      deleted = true;
+    },
+  );
+
+  if (!changed && !deleted) return;
+  if (!state.mounted) return;
+  _reloadCurrentChapter(state);
 }
 
 /// 在浏览器中搜索选中文本 - 对应原项目 menu_browser

@@ -58,6 +58,9 @@ abstract class ReadViewCallBack {
   /// [selectionRect] 选区在阅读视图中的位置
   void showTextActionMenu(Rect selectionRect);
 
+  /// 点中了正文里的手动标注（对应原项目 CallBack.onHighlightClick）
+  void onManualHighlightTap(BookHighlight highlight);
+
   /// 更新系统 UI 可见性
   void upSystemUiVisibility();
 
@@ -771,6 +774,24 @@ class _ReadViewState extends ConsumerState<ReadView>
   @override
   Book? get book => ref.read(readBookProvider).book;
 
+  /// 命中测试：返回触点下的手动标注，没有则返回 null
+  ///
+  /// 借用了选区的定位逻辑（selectStartMove），用完必须 cancelSelect，否则会
+  /// 留下一个选区、进而弹出文本操作菜单。
+  ///
+  /// 行号属于**当前可见页**（滚动模式下不一定等于 textPage），所以取
+  /// getCurVisiblePage 而不是 textPage。
+  BookHighlight? _manualHighlightAt(double x, double y) {
+    final page = curPage;
+    if (page == null) return null;
+    page.selectStartMove(x, y);
+    final pos = page.selectStartPos;
+    final visible = page.getCurVisiblePage();
+    page.cancelSelect();
+    if (pos == null) return null;
+    return visible.getLine(pos.lineIndex).manualHighlightAt(pos.columnIndex);
+  }
+
   /// 单击处理（对应原项目 Line 391-430）
   void _onSingleTapUp() {
     if (isAbortAnim) return;
@@ -1374,6 +1395,12 @@ class _ReadViewState extends ConsumerState<ReadView>
                   pressDown = false;
 
                   if (!isMove && !longPressed && !pressOnTextSelected) {
+                    // 点中手动标注时优先打开编辑，不再走翻页/点击
+                    final tapped = _manualHighlightAt(startX, startY);
+                    if (tapped != null) {
+                      widget.callBack.onManualHighlightTap(tapped);
+                      return;
+                    }
                     // 对应原项目：startY 为 ReadView 级全屏坐标，onClick 内部会减去 headerHeight
                     if (!(curPage?.onClick(startX, startY) ?? false)) {
                       _onSingleTapUp();

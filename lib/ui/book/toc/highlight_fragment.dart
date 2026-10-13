@@ -9,12 +9,8 @@ import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book_highlight.dart';
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle
 import 'toc_view_model.dart';
-import 'package:legava/ui/book/read/highlight_preset_sheet.dart';
-import 'highlight_note_dialog.dart';
+import 'package:legava/ui/highlight/highlight_edit_sheet.dart'; // showHighlightEditSheet
 import 'package:legava/utils/app_i18n.dart';
-
-/// 长按标注后的编辑入口
-enum _HighlightEditAction { note, style }
 
 /// 目录里的标注排序：章节序号 → 正文位置 → 创建时间
 ///
@@ -114,66 +110,15 @@ class _HighlightFragmentState extends ConsumerState<HighlightFragment> {
     });
   }
 
-  /// 长按后的动作选择：编辑备注 / 换样式
-  ///
-  /// 上游长按直接进 HighlightNoteDialog。这里多一层：样式与备注是两个独立
-  /// 的编辑入口，塞进同一个菜单会互相挤占。
+  /// 长按：走阅读页共用的编辑入口（备注 / 样式 / 删除）
   Future<void> _showEditSheet(BookHighlight highlight) async {
-    final action = await showModalBottomSheet<_HighlightEditAction>(
-      context: context,
-      showDragHandle: true,
-      builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit_note),
-              title: Text(AppI18n.t('highlight_note')),
-              onTap: () => Navigator.of(context).pop(
-                _HighlightEditAction.note,
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.palette),
-              title: Text(AppI18n.t('highlight_style')),
-              onTap: () => Navigator.of(context).pop(
-                _HighlightEditAction.style,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (!mounted) return;
-    if (action == _HighlightEditAction.note) {
-      final changed = await showHighlightNoteDialog(
-        context,
-        highlight,
-        onSave: (h) => appDb.highlightDao.updateHighlight(h),
-        onDelete: (h) => appDb.highlightDao.deleteHighlight(h),
-      );
-      if (changed == true) await _loadHighlights();
-      return;
-    }
-    if (action != _HighlightEditAction.style) return;
-
-    final result = await showHighlightPresetSheet(
+    await showHighlightEditSheet(
       context,
-      current: highlight.styleObj(),
+      highlight: highlight,
+      onSave: (h) => appDb.highlightDao.updateHighlight(h),
+      onDelete: (h) => appDb.highlightDao.deleteHighlight(h),
     );
-    if (result == null) return;
-
-    if (result.deleted) {
-      await appDb.highlightDao.deleteHighlight(highlight);
-      await _loadHighlights();
-      return;
-    }
-
-    final style = result.style;
-    if (style == null || style == highlight.styleObj()) return;
-    highlight.applyStyle(style);
-    await appDb.highlightDao.updateHighlight(highlight);
+    if (!mounted) return;
     await _loadHighlights();
   }
 
