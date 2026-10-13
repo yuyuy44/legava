@@ -40,6 +40,125 @@ enum ReadAloudStatus {
   paused,
 }
 
+/// 按章节定时的最大章节数（对应原项目 MAX_CHAPTER_STOP_COUNT）
+const int maxChapterStopCount = 99;
+
+/// 分钟内定时上限（对应原项目 SleepTimerDialog.MAX_MINUTES）
+const int maxSleepTimerMinutes = 180;
+
+/// 句末标点（对应上游 BreakIterator 的句子边界口径）
+///
+/// 中文句末标点 + 英文问叹号 + 省略号。不含英文句点：原项目 ContentHelp
+/// 注释说明「有些网站常把「，」写成「.」」，英文句点按句中标点处理，
+/// 这里保持一致，避免把 "3.14" 之类的写法判成句边界。
+const String _kSentenceEndMarks = '。！？!?…~';
+
+/// 句末标点后的收尾字符：右引号 / 右括号 / 空白
+const String _kSentenceEndTails = '”’"』》）)]} \t\r\n\u3000';
+
+/// 是否应把朗读位置回退到所在句子的句首
+///
+/// 对应原项目 `shouldRewindReadAloudToSentenceStart`：
+/// 仅当配置了句首起读、且不是「跳到上一章最后一段」时才回退。
+bool shouldRewindReadAloudToSentenceStart(
+  bool rewindToSentenceStart,
+  bool toLast,
+) => rewindToSentenceStart && !toLast;
+
+/// 查找 [text] 中 [visibleOffset] 所在句子的起始偏移
+///
+/// 对应原项目 `findReadAloudSentenceStart`（上游用 `java.text.BreakIterator`
+/// 的 `preceding(searchOffset)` 取前一个句子边界）。Dart 标准库没有
+/// BreakIterator，这里用等价的口径实现：从 visibleOffset 向前找最后一个
+/// 句末标点，返回其后（含收尾引号/括号/空白）的位置；找不到返回 0。
+int findReadAloudSentenceStart(String text, int visibleOffset) {
+  if (text.isEmpty) return 0;
+  final limit = visibleOffset.clamp(0, text.length);
+  var i = limit - 1;
+  while (i >= 0) {
+    if (_kSentenceEndMarks.contains(text[i])) {
+      var j = i + 1;
+      while (j < text.length && _kSentenceEndTails.contains(text[j])) {
+        j++;
+      }
+      return j;
+    }
+    i--;
+  }
+  return 0;
+}
+
+/// 章节定时的一次 decrement 结果（对应原项目 ChapterStopResult）
+class ChapterStopResult {
+  final int remaining;
+  final bool shouldStop;
+
+  const ChapterStopResult(this.remaining, this.shouldStop);
+}
+
+/// 按章节定时器（对应原项目 ChapterStopTimer）
+///
+/// 未启用（remaining <= 0）时 decrement 返回 null；否则每完成一章减一，
+/// 减到 0 时 shouldStop = true（朗读服务随即停止）。
+class ChapterStopTimer {
+  int remaining;
+  ChapterStopTimer([int initialCount = 0]) : remaining = normalize(initialCount);
+
+  /// 归一化章节数（对应原项目 normalizeChapterStopCount）
+  static int normalize(int count) => count.clamp(0, maxChapterStopCount);
+
+  /// 重设剩余章节数，返回归一化后的值
+  int set(int count) {
+    remaining = normalize(count);
+    return remaining;
+  }
+
+  /// 清零（设置分钟定时时调用，两者互斥）
+  void clear() => remaining = 0;
+
+  /// 章读完一次；未启用返回 null
+  ChapterStopResult? onChapterCompleted() {
+    if (remaining <= 0) return null;
+    remaining--;
+    return ChapterStopResult(remaining, remaining == 0);
+  }
+}
+
+/// 睡眠定时步进结果（对应原项目 SleepTimerIncrement）
+class SleepTimerIncrement {
+  final int minute;
+  final int chapter;
+  const SleepTimerIncrement({this.minute = 0, this.chapter = 0});
+}
+
+/// 「+10 分钟」按钮的步进逻辑（对应原项目 nextSleepTimerIncrement）
+///
+/// 规则（与上游一致）：
+/// - 已启用章节定时 → 只继续加章节（分钟与章节互斥，不能叠加）；
+/// - 分钟为 0 且用户上次选的是按章节 → 从 1 章开始；
+/// - 分钟到上限 180 → 归零（关闭定时）；
+/// - 否则 +10 分钟（上限 180）。
+SleepTimerIncrement nextSleepTimerIncrement(
+  int timeMinute,
+  int chapterToStop,
+  bool preferChapter,
+) {
+  final minute = timeMinute.clamp(0, maxSleepTimerMinutes);
+  final chapter = ChapterStopTimer.normalize(chapterToStop);
+  if (chapter > 0) {
+    return SleepTimerIncrement(
+      chapter: (chapter + 1).clamp(0, maxChapterStopCount),
+    );
+  }
+  if (minute == 0 && preferChapter) {
+    return const SleepTimerIncrement(chapter: 1);
+  }
+  if (minute == maxSleepTimerMinutes) {
+    return const SleepTimerIncrement();
+  }
+  return SleepTimerIncrement(minute: (minute + 10).clamp(0, maxSleepTimerMinutes));
+}
+
 /// 基础朗读控制器抽象类
 ///
 /// 对应原项目 BaseReadAloudService，提取了与 Android Service 无关的通用功能。
@@ -56,6 +175,12 @@ abstract class BaseReadAloudController {
 
   /// 定时剩余分钟数
   int timeMinute = 0;
+
+  /// 按章节定时的剩余章节数（对应原项目 BaseReadAloudService.chapterToStop）
+  ///
+  /// 0 表示未启用章节定时。与 [timeMinute] 互斥：设置章节定时会清空分钟定时，
+  /// 反之亦然（对应原项目 setTimer / setChapterStop 的相互清除）。
+  int chapterToStop = 0;
 
   /// 待朗读的文本列表
   List<String> contentList = [];
@@ -405,10 +530,14 @@ abstract class BaseReadAloudController {
   /// [playFlag] 是否立即播放
   /// [pageIndex] 起始页面索引
   /// [startPos] 段落内起始位置
+  /// [rewindToSentenceStart] 是否把起始位置回退到所在句的句首
+  ///   （对应原项目 rewindToSentenceStart，由 AppConfig.readAloudStartAtSentence
+  ///   决定；开启后从当前阅读进度所在句的句首开始朗读，而不是段首/页首）
   Future<void> newReadAloud({
     required bool playFlag,
     int pageIndex = 0,
     int startPos = 0,
+    bool rewindToSentenceStart = false,
   }) async {
     try {
       this.pageIndex = pageIndex;
@@ -423,6 +552,23 @@ abstract class BaseReadAloudController {
           .split('\n')
           .where((it) => it.isNotEmpty)
           .toList();
+
+      // 句首起读：把 readAloudNumber 回退到所在句子的句首。
+      // 对应原项目 Line 374-381：定位当前字符所在段落，再在段内向前找句边界。
+      // 必须在 nowSpeak / paragraphStartPos 计算**之前**做，否则它们仍按
+      // 回退前的位置计算，朗读内容与高亮位置会错位。
+      if (shouldRewindReadAloudToSentenceStart(rewindToSentenceStart, toLast)) {
+        final paragraphs = textChapter!.paragraphs;
+        final pi = textChapter!.getParagraphNum(readAloudNumber + 1, false) - 1;
+        if (pi >= 0 && pi < paragraphs.length) {
+          final paragraph = paragraphs[pi];
+          final sentenceStart = findReadAloudSentenceStart(
+            paragraph.text,
+            readAloudNumber - paragraph.chapterPosition,
+          );
+          readAloudNumber = paragraph.chapterPosition + sentenceStart;
+        }
+      }
 
       var pos = startPos;
       final page = textChapter!.getPage(pageIndex);
@@ -532,7 +678,8 @@ abstract class BaseReadAloudController {
       upTtsProgress(readAloudNumber + 1);
       await play();
     } else {
-      await nextChapter();
+      // 段落朗读完毕自动跳章：消耗章节定时
+      await nextChapter(auto: true);
     }
   }
 
@@ -557,9 +704,25 @@ abstract class BaseReadAloudController {
     unawaited(moveToPrevChapter(toLast: false));
   }
 
-  /// 下一章（对应原项目 BaseReadAloudService.nextChapter Line 688-695）
-  Future<void> nextChapter() async {
+  /// 下一章（对应原项目 BaseReadAloudService.nextChapter Line 855-882）
+  ///
+  /// [auto] 是否为朗读自然结束产生的自动跳章。
+  /// 仅自动跳章会消耗章节定时（与上游一致：用户手动点「下一章」不扣次数）。
+  Future<void> nextChapter({bool auto = false}) async {
     upReadTime();
+    if (auto) {
+      final stopResult = _chapterStopTimer.onChapterCompleted();
+      if (stopResult != null) {
+        chapterToStop = stopResult.remaining;
+        postEvent(EventBus.readAloudChapterStop, chapterToStop);
+        if (stopResult.shouldStop) {
+          // 章节数用完：直接停止朗读服务（对应原项目 stopSelf()）
+          AppLog().putDebug('按章节定时结束，停止朗读');
+          await dispose();
+          return;
+        }
+      }
+    }
     AppLog().putDebug('${textChapter?.title} 朗读结束跳转下一章并朗读');
     _resumeReadAloudInternal();
     final success = await moveToNextChapter();
@@ -572,21 +735,49 @@ abstract class BaseReadAloudController {
 
   Timer? _timer;
 
-  /// 设置定时器（分钟）（对应原项目 BaseReadAloudService.setTimer Line 382-385）
+  /// 按章节定时器（对应原项目 chapterStopTimer）
+  final ChapterStopTimer _chapterStopTimer = ChapterStopTimer();
+
+  /// 设置定时器（分钟）（对应原项目 BaseReadAloudService.setTimer Line 525-531）
+  ///
+  /// 分钟与章节定时互斥：设分钟会清空章节定时（对应原项目 setTimer 里
+  /// chapterStopTimer.clear() + postEvent(READ_ALOUD_CHAPTER_STOP, 0)）。
   void setTimer(int minute) {
-    timeMinute = minute;
+    timeMinute = minute.clamp(0, maxSleepTimerMinutes);
+    if (chapterToStop != 0 || _chapterStopTimer.remaining != 0) {
+      chapterToStop = 0;
+      _chapterStopTimer.clear();
+      postEvent(EventBus.readAloudChapterStop, 0);
+    }
     _doDs();
   }
 
-  /// 增加定时器（对应原项目 BaseReadAloudService.addTimer Line 387-395）
+  /// 设置按章节定时（对应原项目 BaseReadAloudService.setChapterStop Line 540-547）
+  ///
+  /// 与分钟定时互斥：设置章节定时会清空分钟定时并取消分钟计时器。
+  /// [count] 剩余章节数，0 表示关闭章节定时。
+  void setChapterStop(int count) {
+    chapterToStop = _chapterStopTimer.set(count);
+    timeMinute = 0;
+    _timer?.cancel();
+    postEvent(EventBus.readAloudDs, 0);
+    postEvent(EventBus.readAloudChapterStop, chapterToStop);
+  }
+
+  /// 增加定时器（对应原项目 BaseReadAloudService.addTimer Line 533-538）
+  ///
+  /// 步进逻辑（分钟/章节互斥、按上次偏好）见 [nextSleepTimerIncrement]。
   void addTimer() {
-    if (timeMinute >= 180) {
-      timeMinute = 0;
+    final next = nextSleepTimerIncrement(
+      timeMinute,
+      chapterToStop,
+      AppConfig.instance.sleepTimerPreferChapter,
+    );
+    if (next.chapter > 0) {
+      setChapterStop(next.chapter);
     } else {
-      timeMinute += 10;
-      if (timeMinute > 180) timeMinute = 180;
+      setTimer(next.minute);
     }
-    _doDs();
   }
 
   /// 定时器逻辑（对应原项目 BaseReadAloudService.doDs Line 400-422）
@@ -756,7 +947,13 @@ abstract class BaseReadAloudController {
   // ==================== 工具方法 ====================
 
   /// 获取定时器显示文本
+  ///
+  /// 章节定时优先展示（与原项目 upStopText 的排序一致：chapterToStop > 0
+  /// 时显示「还剩 N 章」，否则显示分钟）。
   String get timerDisplayText {
+    if (chapterToStop > 0) {
+      return AppI18n.tFormat('read_aloud_timer_chapter', [chapterToStop]);
+    }
     if (timeMinute <= 0) {
       return '';
     }
@@ -771,7 +968,7 @@ abstract class BaseReadAloudController {
       case ReadAloudStatus.paused:
         return AppI18n.t('read_aloud_paused');
       case ReadAloudStatus.playing:
-        return timeMinute > 0
+        return (chapterToStop > 0 || timeMinute > 0)
             ? AppI18n.tFormat('read_aloud_playing_timer_arg', [
                 timerDisplayText,
               ])

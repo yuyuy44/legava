@@ -32,6 +32,11 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
   late bool _mediaButtonPerNext;
   late bool _readAloudByPage;
   late bool _streamReadAloudAudio;
+  late bool _readAloudFollowManualPage;
+
+  /// 首次朗读起始位置：true=句首（默认），false=页首
+  /// 对应原项目 AppConfig.readAloudStartAtSentence
+  late bool _readAloudStartAtSentence;
 
   @override
   void initState() {
@@ -44,6 +49,8 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
     _mediaButtonPerNext = AppConfig.instance.mediaButtonPerNext;
     _readAloudByPage = AppConfig.instance.readAloudByPage;
     _streamReadAloudAudio = AppConfig.instance.streamReadAloudAudio;
+    _readAloudFollowManualPage = AppConfig.instance.readAloudFollowManualPage;
+    _readAloudStartAtSentence = AppConfig.instance.readAloudStartAtSentence;
   }
 
   /// 获取 TTS 引擎摘要（对应原项目 speakEngineSummary）
@@ -161,6 +168,19 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                   AppConfig.instance.readAloudByPage = value;
                 },
               ),
+              // 手动翻页时跟随朗读（对应原项目 pref_config_aloud.xml 的
+              // readAloudFollowManualPage，默认关闭）
+              SwitchListTile(
+                title: Text('read_aloud_follow_manual_page'.getString(context)),
+                subtitle: Text(
+                  'read_aloud_follow_manual_page_summary'.getString(context),
+                ),
+                value: _readAloudFollowManualPage,
+                onChanged: (value) {
+                  setState(() => _readAloudFollowManualPage = value);
+                  AppConfig.instance.readAloudFollowManualPage = value;
+                },
+              ),
               SwitchListTile(
                 title: Text('streaming_audio_title'.getString(context)),
                 subtitle: Text('streaming_audio_summary'.getString(context)),
@@ -168,6 +188,67 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                 onChanged: (value) {
                   setState(() => _streamReadAloudAudio = value);
                   AppConfig.instance.streamReadAloudAudio = value;
+                },
+              ),
+              // 首次朗读起始位置（对应原项目 pref_config_aloud.xml 的
+              // readAloudStart NameListPreference：页首 / 句首，默认句首）
+              ListTile(
+                title: Text('read_aloud_start'.getString(context)),
+                subtitle: Text(
+                  _readAloudStartAtSentence
+                      ? 'read_aloud_start_sentence'.getString(context)
+                      : 'read_aloud_start_page'.getString(context),
+                ),
+                onTap: () async {
+                  // RadioGroup + RadioListTile（对齐仓内既有写法，
+                  // 规避旧 groupValue/onChanged 弃用 API）
+                  final selected = await showDialog<bool>(
+                    context: context,
+                    builder: (dialogContext) => StatefulBuilder(
+                      builder: (dialogContext, setDialogState) {
+                        var value = _readAloudStartAtSentence;
+                        return AlertDialog(
+                          title: Text(
+                            'read_aloud_start'.getString(dialogContext),
+                          ),
+                          content: RadioGroup<bool>(
+                            groupValue: value,
+                            onChanged: (next) {
+                              if (next == null) return;
+                              setDialogState(() => value = next);
+                              Navigator.pop(dialogContext, next);
+                            },
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                RadioListTile<bool>(
+                                  dense: true,
+                                  value: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(
+                                    'read_aloud_start_sentence'
+                                        .getString(dialogContext),
+                                  ),
+                                ),
+                                RadioListTile<bool>(
+                                  dense: true,
+                                  value: false,
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(
+                                    'read_aloud_start_page'
+                                        .getString(dialogContext),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  );
+                  if (selected == null || !mounted) return;
+                  setState(() => _readAloudStartAtSentence = selected);
+                  AppConfig.instance.readAloudStartAtSentence = selected;
                 },
               ),
               // TTS 引擎选择（对应原项目 pref_config_aloud.xml 中 appTtsEngine Preference）

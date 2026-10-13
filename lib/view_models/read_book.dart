@@ -653,24 +653,38 @@ class ReadBookNotifier extends _$ReadBookNotifier
     // 2. 预下载下一章（对应原项目 Line 486: preDownload()）
     _preDownload();
 
-    // 3. 翻页后的朗读处理（对应原项目 Line 476-484）
+    // 3. 翻页后的朗读处理（对应原项目 curPageChanged Line 1147-1176）
     //
     // 原项目:
-    //   val scrollPageAnim = pageAnim() == 3
-    //   if (scrollPageAnim && pageChanged) ReadAloud.pause(appCtx)
-    //   else readAloud(!BaseReadAloudService.pause)
-    // 即手动翻页后，朗读要按新位置重新开始；滚动动画模式下则改为暂停。
+    //   val restartReadAloud = ReadAloudManualPagePolicy.shouldRestartFromVisiblePage(
+    //       isReadAloudRunning, syncReadAloudFollow,
+    //       AppConfig.readAloudFollowManualPage, ReadAloud.followReadAloudPosition)
+    //   if (!restartReadAloud) ReadAloud.detachReadAloudFollow()
+    //   if (restartReadAloud) readAloud(!pause)
+    //
+    // 即：开启「手动翻页跟随朗读」时，翻页后从新页重新起读（与显示页保持同步）；
+    // 关闭时朗读保持原位继续，显示页与朗读位置脱离（后续由「回到朗读位置」
+    // 之类的入口重新跟回）。
     //
     // 必须排除朗读自己触发的翻页：朗读推进时会调 moveToNextPage ->
     // 本方法，若不加区分就会变成「翻页 -> 重新朗读 -> 翻页」的死循环。
     if (!byReadAloud) {
+      final aloudNotifier = ref.read(readAloudProvider.notifier);
       final aloud = ref.read(readAloudProvider);
       if (aloud.isSpeaking) {
-        if (ReadBookConfig.instance.pageAnim == 3) {
-          // 滚动动画模式（原项目 scrollPageAnim）
-          unawaited(ref.read(readAloudProvider.notifier).pause());
+        final restartReadAloud =
+            aloud.followReadAloudPosition &&
+            AppConfig.instance.readAloudFollowManualPage;
+        if (restartReadAloud) {
+          if (ReadBookConfig.instance.pageAnim == 3) {
+            // 滚动动画模式（原项目 scrollPageAnim && pageChanged）
+            unawaited(aloudNotifier.pause());
+          } else {
+            unawaited(readAloud());
+          }
         } else {
-          unawaited(readAloud());
+          // 关闭跟随时：仅脱离跟随，不重启朗读（对应 ReadAloud.detachReadAloudFollow）
+          aloudNotifier.detachReadAloudFollow();
         }
       }
     }

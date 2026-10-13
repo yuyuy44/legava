@@ -1195,6 +1195,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     final aloud = ref.read(readAloudProvider);
     if (!aloud.isSpeaking) return;
 
+    // 脱离跟随后不再把朗读进度写到显示页（对应原项目
+    // TTS_PROGRESS 观察里 `if (!ReadAloud.followReadAloudPosition) return`）：
+    // 用户手动翻到了别的位置，朗读仍按自己的位置继续，
+    // 显示页不应该被朗读进度拖回去。
+    if (!aloud.followReadAloudPosition) return;
+
     final curTextChapter = _readState.curTextChapter;
     if (curTextChapter == null) return;
 

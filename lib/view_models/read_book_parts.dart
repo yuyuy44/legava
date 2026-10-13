@@ -1592,10 +1592,14 @@ mixin _ReadBookChapterNavMixin
     return true;
   }
 
-  /// 开始朗读（对应原项目 ReadBook.readAloud Line 492-498）
+  /// 开始朗读（对应原项目 ReadBook.readAloud Line 1181-1196）
   ///
-  /// 如果当前章节已加载完成，则启动朗读服务
-  Future<void> readAloud() async {
+  /// 如果当前章节已加载完成，则启动朗读服务。
+  ///
+  /// [rewindToSentenceStart] 是否回退到句首起读。
+  /// 传 null 时取 [AppConfig.readAloudStartAtSentence]（默认句首，随备份恢复）；
+  /// 「朗读选中内容」类入口应显式传 false，从选中位置精确起读。
+  Future<void> readAloud({bool? rewindToSentenceStart}) async {
     if (state.book == null) {
       return;
     }
@@ -1652,6 +1656,8 @@ mixin _ReadBookChapterNavMixin
         'pageIndex': pageIndex,
         'paragraphIndex': paragraphIndex,
         'startPos': startPos,
+        'rewindToSentenceStart':
+            rewindToSentenceStart ?? AppConfig.instance.readAloudStartAtSentence,
         'textContent': textContent,
       };
 

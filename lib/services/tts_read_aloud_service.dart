@@ -296,8 +296,8 @@ class TtsReadAloudService extends BaseReadAloudController {
       paragraphStartPos = 0;
       nowSpeak++;
       if (nowSpeak >= contentList.length) {
-        // 所有段落朗读完毕，跳转下一章
-        unawaited(nextChapter());
+        // 所有段落朗读完毕，跳转下一章（自动跳章，消耗章节定时）
+        unawaited(nextChapter(auto: true));
         return;
       }
     } while (contentList[nowSpeak].contains(AppPattern.notReadAloudRegex));
@@ -365,7 +365,7 @@ class TtsReadAloudService extends BaseReadAloudController {
       // 对应原项目 Line 139-143：如果没有可朗读的内容，跳到下一章
       await playStop();
       await Future.delayed(const Duration(seconds: 1));
-      await nextChapter();
+      await nextChapter(auto: true);
       return;
     }
 
@@ -380,8 +380,8 @@ class TtsReadAloudService extends BaseReadAloudController {
   /// 对应原项目首段使用 QUEUE_FLUSH，后续段使用 QUEUE_ADD 的语义。
   Future<void> _speakNextParagraph() async {
     if (nowSpeak >= contentList.length) {
-      // 所有段落朗读完毕，跳转下一章
-      await nextChapter();
+      // 所有段落朗读完毕，跳转下一章（自动跳章，消耗章节定时）
+      await nextChapter(auto: true);
       return;
     }
 

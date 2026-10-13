@@ -438,7 +438,8 @@ class HttpReadAloudService extends BaseReadAloudController {
     if (nowSpeak < contentList.length - 1) {
       nowSpeak++;
     } else {
-      unawaited(nextChapter());
+      // 本章朗读完毕自动跳章，消耗章节定时
+      unawaited(nextChapter(auto: true));
     }
   }
 

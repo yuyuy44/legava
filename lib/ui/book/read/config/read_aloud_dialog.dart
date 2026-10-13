@@ -9,6 +9,7 @@ import 'package:legava/view_models/read_book.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'read_aloud_config_dialog.dart';
+import 'sleep_timer_dialog.dart';
 
 /// 朗读对话框回调（对应原项目 ReadAloudDialog.CallBack）
 class ReadAloudDialogCallBack {
@@ -45,6 +46,11 @@ class ReadAloudDialog extends ConsumerStatefulWidget {
 class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   late int _ttsSpeechRate;
   late int _ttsTimer;
+
+  /// 按章节定时的剩余章节数（对应原项目 BaseReadAloudService.chapterToStop）
+  ///
+  /// 与 [_ttsTimer] 互斥：>0 时定时行展示「还剩 N 章」且分钟滑块归零。
+  int _chapterToStop = 0;
   late bool _ttsFlowSys;
   late final List<void Function()> _disposeListeners;
 
@@ -61,6 +67,16 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
       observeEvent(EventBus.readAloudDs, (minute) {
         if (mounted && minute is int) {
           setState(() => _ttsTimer = minute);
+        }
+      }),
+      // 章节定时剩余数变化（对应原项目 observeEvent READ_ALOUD_CHAPTER_STOP）
+      observeEvent(EventBus.readAloudChapterStop, (count) {
+        if (mounted && count is int) {
+          setState(() {
+            _chapterToStop = count;
+            // 章节定时生效时分钟滑块归零（对应原项目 upSeekTimer 的排序）
+            if (count > 0) _ttsTimer = 0;
+          });
         }
       }),
     ];
@@ -298,7 +314,12 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
           // seek_timer weight=1, max=180（原项目 SeekBar 连续，无 divisions）
           Expanded(
             child: Slider(
-              value: _ttsTimer.toDouble().clamp(0, 180),
+              // 章节定时生效时滑块归零（对应原项目 upSeekTimer：
+              // chapterToStop > 0 -> 0，两者互斥）
+              value: (_chapterToStop > 0 ? 0 : _ttsTimer).toDouble().clamp(
+                0,
+                180,
+              ),
               max: 180,
               // 对应原项目 SeekBar 连续滑动，无 divisions
               onChanged: (value) {
@@ -313,17 +334,30 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
               },
             ),
           ),
-          // tv_timer "%d 分钟" - 点击弹出选择器
+          // tv_timer "X 分钟" / "还剩 N 章" - 点击弹出定时选择器
           GestureDetector(
             onTap: _showTimerSelector,
             child: Text(
-              AppI18n.tFormat('timer_m', [_ttsTimer]),
+              _timerText(),
               style: TextStyle(color: textColor),
             ),
           ),
         ],
       ),
     );
+  }
+
+  /// 定时行文本（对应原项目 upStopText）
+  ///
+  /// 优先级：章节定时 > 分钟定时 > 未设置。
+  String _timerText() {
+    if (_chapterToStop > 0) {
+      return AppI18n.tFormat('sleep_timer_chapters', [_chapterToStop]);
+    }
+    if (_ttsTimer > 0) {
+      return AppI18n.tFormat('timer_m', [_ttsTimer]);
+    }
+    return 'set_timer'.getString(context);
   }
 
   /// Row 3: 语速区域
@@ -520,75 +554,27 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   }
 
   Future<void> _showTimerSelector() async {
-    const times = [0, 5, 10, 15, 30, 60, 90, 180];
-    final selected = await showModalBottomSheet<int>(
+    // 对应原项目 tvTimer 点击 -> SleepTimerDialog.newInstance(timeMinute, chapterToStop)
+    // 分钟与章节定时互斥，两者当前只有一个非零。
+    await showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (dialogContext) {
-        final bgColor = _getBottomBackgroundColor();
-        final isLight = !ColorUtils.isDarkColor(bgColor);
-        // 对应原项目 getPrimaryTextColor(isLight)
-        final textColor = ColorUtils.getPrimaryTextColor(isLight);
-
-        return GestureDetector(
-          // 点击弹窗外部区域关闭弹窗（对应原项目 BaseDialogFragment 的外部点击关闭）
-          onTap: () => Navigator.pop(dialogContext),
-          behavior: HitTestBehavior.opaque,
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: Material(
-              color: bgColor,
-              // 对应原项目无圆角，移除 BorderRadius
-              child: SafeArea(
-                top: false,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-                      child: Row(
-                        children: [
-                          Text(
-                            'set_time_title'.getString(context),
-                            style: TextStyle(
-                              color: textColor,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const Spacer(),
-                          IconButton(
-                            icon: Icon(Icons.close, color: textColor, size: 20),
-                            onPressed: () => Navigator.pop(dialogContext),
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
-                          ),
-                        ],
-                      ),
-                    ),
-                    ...times.map(
-                      (m) => ListTile(
-                        title: Text(
-                          AppI18n.tFormat('timer_m', [m]),
-                          style: TextStyle(color: textColor),
-                        ),
-                        onTap: () => Navigator.pop(dialogContext, m),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
+      builder: (dialogContext) => SleepTimerDialog(
+        minute: _ttsTimer,
+        chapter: _chapterToStop,
+        onMinute: (minute) {
+          AppConfig.instance.ttsTimer = minute;
+          ref.read(readAloudProvider.notifier).setTimer(minute);
+          postEvent(EventBus.readAloudDs, minute);
+        },
+        onChapter: (chapter) {
+          ref.read(readAloudProvider.notifier).setChapterStop(chapter);
+        },
+      ),
     );
-    if (selected == null || !mounted) return;
-    setState(() => _ttsTimer = selected);
-    AppConfig.instance.ttsTimer = selected;
-    ref.read(readAloudProvider.notifier).setTimer(selected);
-    postEvent(EventBus.readAloudDs, selected);
+    if (!mounted) return;
+    // 定时运行中会通过 readAloudDs / readAloudChapterStop 事件回传最新值；
+    // 未运行（不会产生事件）时读回服务当前值，保证状态一致。
+    setState(() {});
   }
 }
 

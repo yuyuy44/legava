@@ -39,6 +39,16 @@ class EventBus {
   /// 朗读数据源
   static const String readAloudDs = 'readAloudDs';
 
+  /// 朗读按章节定时剩余数（对应原项目 EventBus.READ_ALOUD_CHAPTER_STOP）
+  ///
+  /// 载荷为剩余章节数（int），0 表示未启用章节定时。
+  static const String readAloudChapterStop = 'readAloudChapterStop';
+
+  /// 朗读位置跟随状态变化（对应原项目 EventBus.READ_ALOUD_FOLLOW）
+  ///
+  /// 载荷为 bool：true 跟随显示页，false 已脱离（朗读原位继续）。
+  static const String readAloudFollow = 'readAloudFollow';
+
   /// 电池变化
   static const String batteryChanged = 'batteryChanged';
 

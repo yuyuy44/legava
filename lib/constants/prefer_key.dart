@@ -116,6 +116,24 @@ class PreferKey {
   static const String ttsSpeechRate = 'ttsSpeechRate';
   static const String ttsTimer = 'ttsTimer';
   static const String streamReadAloudAudio = 'streamReadAloudAudio';
+
+  /// 首次朗读起始位置（对应原项目 PreferKey.readAloudStart）
+  /// 取值 "sentence"（默认，句首）或 "page"（页首）
+  static const String readAloudStart = 'readAloudStart';
+
+  /// 手动翻页时跟随朗读（对应原项目 PreferKey.readAloudFollowManualPage）
+  /// 开启后手动翻页会从新显示的页重新起读；关闭则朗读保持原位继续
+  static const String readAloudFollowManualPage = 'readAloudFollowManualPage';
+
+  /// 定时停止偏好章节计时（对应原项目 PreferKey.sleepTimerPreferChapter）
+  /// 定时对话框里最后一次选的是「按章节」时为 true，用于 addTimer 的步进方向
+  static const String sleepTimerPreferChapter = 'sleepTimerPreferChapter';
+
+  /// 定时对话框上次自定义的分钟数（对应原项目 PreferKey.lastSleepTimer）
+  static const String lastSleepTimer = 'lastSleepTimer';
+
+  /// 定时对话框上次自定义的章节数（对应原项目 PreferKey.lastSleepChapter）
+  static const String lastSleepChapter = 'lastSleepChapter';
   static const String pauseReadAloudWhilePhoneCalls =
       'pauseReadAloudWhilePhoneCalls';
   static const String readAloudByMediaButton = 'readAloudByMediaButton';

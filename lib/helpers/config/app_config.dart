@@ -796,6 +796,45 @@ class AppConfig {
   int get ttsTimer => prefs.getInt('ttsTimer') ?? 0;
   set ttsTimer(int value) => prefs.setInt('ttsTimer', value);
 
+  /// 首次朗读起始位置（对应原项目 AppConfig.readAloudStartAtSentence Line 732-734）
+  ///
+  /// 取值为 [PreferKey.readAloudStart]："sentence"（默认）句首起读；
+  /// "page" 页首起读。默认句首与上游一致。
+  bool get readAloudStartAtSentence =>
+      (prefs.getString(PreferKey.readAloudStart) ?? 'sentence') != 'page';
+  set readAloudStartAtSentence(bool value) => prefs.setString(
+    PreferKey.readAloudStart,
+    value ? 'sentence' : 'page',
+  );
+
+  /// 手动翻页时跟随朗读（对应原项目 AppConfig.readAloudFollowManualPage Line 735-736）
+  ///
+  /// 开启后手动翻页会从新显示的页重新起读，朗读不中断；
+  /// 关闭时朗读保持原位继续（与显示页脱离）。
+  bool get readAloudFollowManualPage =>
+      prefs.getBool(PreferKey.readAloudFollowManualPage) ?? false;
+  set readAloudFollowManualPage(bool value) =>
+      prefs.setBool(PreferKey.readAloudFollowManualPage, value);
+
+  /// 定时对话框偏好（对应原项目 AppConfig.sleepTimerPreferChapter Line 435-438）
+  ///
+  /// true 表示用户在定时对话框里最后选择的是「按章节」，
+  /// 之后点「+10 分钟」按钮时优先按章节步进（与上游行为一致）。
+  bool get sleepTimerPreferChapter =>
+      prefs.getBool(PreferKey.sleepTimerPreferChapter) ?? false;
+  set sleepTimerPreferChapter(bool value) =>
+      prefs.setBool(PreferKey.sleepTimerPreferChapter, value);
+
+  /// 定时对话框上次自定义的分钟数（对应原项目 SleepTimerDialog 的 lastSleepTimer）
+  int get lastSleepTimer => prefs.getInt(PreferKey.lastSleepTimer) ?? 0;
+  set lastSleepTimer(int value) =>
+      prefs.setInt(PreferKey.lastSleepTimer, value);
+
+  /// 定时对话框上次自定义的章节数（对应原项目 SleepTimerDialog 的 lastSleepChapter）
+  int get lastSleepChapter => prefs.getInt(PreferKey.lastSleepChapter) ?? 0;
+  set lastSleepChapter(int value) =>
+      prefs.setInt(PreferKey.lastSleepChapter, value);
+
   // ==================== 书籍相关 ====================
 
   /// 目录是否显示字数（对应原项目 AppConfig.tocCountWords）

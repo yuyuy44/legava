@@ -73,6 +73,13 @@ class ReadAloudState {
   /// 错误信息
   final String? error;
 
+  /// 朗读位置是否跟随显示页（对应原项目 SpeechFollowState.followReadAloudPosition）
+  ///
+  /// true：朗读进度会驱动显示页滚动（正常同步态）；
+  /// false：用户手动翻页后脱离，朗读原位继续，显示页不再被朗读进度拖动，
+  /// 直到开始新一轮朗读（restore）或用户主动回位。
+  final bool followReadAloudPosition;
+
   const ReadAloudState({
     this.isSpeaking = false,
     this.isRun = false,
@@ -85,6 +92,7 @@ class ReadAloudState {
     this.pitch = 1.0,
     this.volume = 1.0,
     this.error,
+    this.followReadAloudPosition = true,
   });
 
   ReadAloudState copyWith({
@@ -100,6 +108,7 @@ class ReadAloudState {
     double? volume,
     String? error,
     bool clearHttpTTS = false,
+    bool? followReadAloudPosition,
   }) {
     return ReadAloudState(
       isSpeaking: isSpeaking ?? this.isSpeaking,
@@ -113,6 +122,8 @@ class ReadAloudState {
       pitch: pitch ?? this.pitch,
       volume: volume ?? this.volume,
       error: error,
+      followReadAloudPosition:
+          followReadAloudPosition ?? this.followReadAloudPosition,
     );
   }
 }
@@ -170,6 +181,10 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
         final paragraphIndex = data['paragraphIndex'] as int? ?? 0;
         // 段落内偏移：段落被分页切断时，避免朗读退回上一页的段落开头
         final startPos = data['startPos'] as int? ?? 0;
+        // 是否回退到句首起读（对应原项目 ReadAloud.play 的 rewindToSentenceStart）。
+        // 老版本事件可能不带该字段，回退到 false（页首起读），保持兼容。
+        final rewindToSentenceStart =
+            data['rewindToSentenceStart'] as bool? ?? false;
         final textContent = data['textContent'] as String?;
 
         if (play) {
@@ -178,6 +193,7 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
             pageIndex: pageIndex,
             paragraphIndex: paragraphIndex,
             startPos: startPos,
+            rewindToSentenceStart: rewindToSentenceStart,
             textContent: textContent,
           ));
         } else {
@@ -258,9 +274,17 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
     int pageIndex = 0,
     int paragraphIndex = 0,
     int startPos = 0,
+    bool rewindToSentenceStart = false,
     String? textContent,
   }) async {
     try {
+      // 新一轮朗读启动：恢复位置跟随（对应原项目 ReadAloud.play 里
+      // `if (!BaseReadAloudService.isRun) restoreReadAloudFollow()`）。
+      // 服务未运行时上次的 detach 状态不应带进新会话。
+      if (!state.isRun) {
+        restoreReadAloudFollow();
+      }
+
       // 1. 根据配置选择朗读引擎（对应原项目 getReadAloudClass）
       final engine = await _getReadAloudEngine();
 
@@ -327,6 +351,7 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
         playFlag: true,
         pageIndex: pageIndex,
         startPos: startPos,
+        rewindToSentenceStart: rewindToSentenceStart,
       );
 
       postEvent(EventBus.aloudState, 1);
@@ -554,6 +579,40 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
     } catch (e) {
       state = state.copyWith(error: AppI18n.tFormat('set_auto_stop_failed', [e]));
     }
+  }
+
+  /// 设置按章节定时（对应原项目 ReadAloud.setChapterStop Line 193-199）
+  ///
+  /// [count] 为剩余章节数，0 表示关闭章节定时。与分钟定时互斥。
+  void setChapterStop(int count) {
+    if (!state.isSpeaking) return;
+
+    try {
+      final controller = _getReadAloudController();
+      controller.setChapterStop(count);
+    } catch (e) {
+      state = state.copyWith(error: AppI18n.tFormat('set_auto_stop_failed', [e]));
+    }
+  }
+
+  /// 脱离朗读位置跟随（对应原项目 ReadAloud.detachReadAloudFollow）
+  ///
+  /// 手动翻页且未开启「手动翻页跟随朗读」时调用：朗读原位继续，
+  /// 之后 ttsProgress 不再驱动显示页。
+  void detachReadAloudFollow() {
+    if (!state.followReadAloudPosition) return;
+    state = state.copyWith(followReadAloudPosition: false);
+    postEvent(EventBus.readAloudFollow, false);
+  }
+
+  /// 恢复朗读位置跟随（对应原项目 ReadAloud.restoreReadAloudFollow）
+  ///
+  /// 新一轮朗读启动时调用（原项目在 ReadAloud.play 里
+  /// `if (!BaseReadAloudService.isRun) restoreReadAloudFollow()`）。
+  void restoreReadAloudFollow() {
+    if (state.followReadAloudPosition) return;
+    state = state.copyWith(followReadAloudPosition: true);
+    postEvent(EventBus.readAloudFollow, true);
   }
 
   /// 清除朗读状态
