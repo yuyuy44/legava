@@ -25,6 +25,7 @@ import 'package:legava/view_models/read/page/entities/text_chapter.dart'; // Tex
 import 'package:legava/view_models/read/page/entities/text_page.dart';
 import 'package:legava/view_models/read/page/entities/text_pos.dart';
 import 'package:legava/view_models/read/page/provider/text_page_factory.dart';
+import 'package:legava/ui/book/read/review_detail_dialog.dart'; // ReviewDetailDialog
 import 'view/content_text_view.dart';
 import 'view/content_text_view_state_interface.dart'; // ContentTextViewStateInterface
 
@@ -882,20 +883,60 @@ class _PageViewCallBack implements CallBack {
   }
 
   @override
-  void onReviewClick({int count = 0}) {
-    // 显示段评提示（对应原项目 Line 242-245）
-    // 原项目中段评功能只是显示一个简单的 Toast "Button Pressed!"
+  void onReviewClick({int count = 0, int paragraphNum = 0}) {
+    // 段评点击（对应原项目 ReadBookActivity.onReviewClick）
     final context = pageViewState.context;
-
-    // 使用 SnackBar 显示段评提示，与原项目 Toast 效果类似
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          count > 0
-              ? AppI18n.tFormat('review_button_clicked_arg', [count])
-              : 'review_button_clicked'.getString(context),
+    if (paragraphNum != -1 && paragraphNum <= 0) return;
+    if (count <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.t('review_empty')),
+          duration: const Duration(seconds: 1),
         ),
-        duration: const Duration(seconds: 1),
+      );
+      return;
+    }
+    final readState = pageViewState.ref.read(readBookProvider);
+    final source = readState.bookSource;
+    if (source == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.t('review_rule_missing'))),
+      );
+      return;
+    }
+    final rule = source.ruleReview;
+    if (rule == null || !rule.enabled) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.t('review_rule_missing'))),
+      );
+      return;
+    }
+    if ((rule.reviewDetailUrl ?? '').trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.t('review_detail_url_missing'))),
+      );
+      return;
+    }
+    if ((rule.detailListRule ?? '').trim().isEmpty ||
+        (rule.detailContentRule ?? '').trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.t('review_detail_rule_missing'))),
+      );
+      return;
+    }
+    final book = readState.book;
+    final chapter = readState.curTextChapter?.chapter;
+    if (book == null || chapter == null) return;
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (dialogContext) => ReviewDetailDialog(
+          book: book,
+          source: source,
+          chapter: chapter,
+          paragraphNum: paragraphNum,
+          totalCount: count,
+        ),
       ),
     );
   }

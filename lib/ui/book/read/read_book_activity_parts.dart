@@ -2191,6 +2191,83 @@ void _startBackupJobImpl({required _ReadBookActivityState state}) {
 }
 
 // ===================== 阅读页事件监听注册 =====================
+// ===================== 段评统计加载 =====================
+// 对应原项目 ReadBookActivity.loadReviewSummaryIfNeeded / applyReviewSummary
+// （2026/09 上游段评统计链路）。
+
+/// 加载当前章节的段评统计并按需刷新排版
+Future<void> _loadReviewSummaryIfNeededImpl({
+  required _ReadBookActivityState state,
+}) async {
+  final book = state._readState.book;
+  final source = state._readState.bookSource;
+  if (book == null || source == null) {
+    ChapterProvider.clearReviewCounts();
+    return;
+  }
+  final rule = source.ruleReview;
+  final summaryUrl = rule?.configuredSummaryUrl();
+  if (rule == null || summaryUrl == null) {
+    state._reviewSummaryAppliedKey = null;
+    state._reviewSummaryLoadingKey = null;
+    ChapterProvider.clearReviewCounts();
+    return;
+  }
+  final chapterIndex = state._readState.durChapterIndex;
+  final key =
+      '${source.bookSourceUrl}|${book.bookUrl}|${rule.hashCode}#$chapterIndex';
+  if (state._reviewSummaryAppliedKey == key ||
+      state._reviewSummaryLoadingKey == key) {
+    return;
+  }
+
+  // 章节未就绪时不清旧计数（翻章过程中旧章仍有展示价值）
+  var chapter = state._readState.curTextChapter?.chapter;
+  if (chapter == null || chapter.index != chapterIndex) {
+    chapter = await appDb.bookChapterDao.getChapterByIndex(
+      book.bookUrl,
+      chapterIndex,
+    );
+  }
+  if (chapter == null || chapter.isVolume) return;
+
+  state._reviewSummaryLoadingKey = key;
+  if (state._reviewSummaryAppliedKey != key) {
+    ChapterProvider.clearReviewCounts();
+  }
+  try {
+    final result = await ReviewService().getSummary(
+      book: book,
+      source: source,
+      chapter: chapter,
+    );
+    if (!state.mounted) return;
+    // 陈旧检查：加载期间已翻章则丢弃
+    if (state._readState.durChapterIndex != chapterIndex) return;
+    if (result == null) {
+      state._reviewSummaryAppliedKey = key;
+      ChapterProvider.clearReviewCounts();
+      return;
+    }
+    ChapterProvider.setReviewCounts(chapterIndex, result.counts, result.keys);
+    state._reviewSummaryAppliedKey = key;
+    // 重新排版以插入/移除评论列（对应上游 upContent(relativePosition = 0, resetPageOffset = false)）
+    state.readViewState?.upContent(
+      relativePosition: 0,
+      resetPageOffset: false,
+    );
+  } catch (e) {
+    AppLog().put('加载段评统计出错\n$e', error: e);
+    if (state.mounted && state._readState.durChapterIndex == chapterIndex) {
+      ChapterProvider.clearReviewCounts();
+    }
+  } finally {
+    if (state._reviewSummaryLoadingKey == key) {
+      state._reviewSummaryLoadingKey = null;
+    }
+  }
+}
+
 // 从 _ReadBookActivityState.initState 整块抽出的 observeEvent 注册逻辑，
 // 对应原项目 ReadBookActivity.observeLiveBus Line 1640-1699。
 // 纯位移：注册顺序与条件完全一致，仅把 setState 换成传入的 apply。

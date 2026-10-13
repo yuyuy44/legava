@@ -63,6 +63,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     AppI18n.t('source_tab_info'),
     AppI18n.t('chapter_list'),
     AppI18n.t('main_body'),
+    AppI18n.t('review_tab_label'),
   ];
 
   @override
@@ -261,6 +262,12 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
                     values: state.contentFields,
                     onUpdate: notifier.updateContentField,
                   ),
+                  _buildTabContent(
+                    tabIndex: 6,
+                    fields: reviewFieldDefs,
+                    values: state.reviewFields,
+                    onUpdate: notifier.updateReviewField,
+                  ),
                 ],
               ),
             ),
@@ -309,6 +316,12 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
             label: 'auto_save_cookie_label'.getString(context),
             value: state.enabledCookieJar,
             onChanged: (v) => notifier.toggleEnabledCookieJar(v),
+          ),
+          // 启用段评（对应上游 ruleReview.enabled）
+          _buildSwitchItem(
+            label: 'enable_review'.getString(context),
+            value: state.enabledReview,
+            onChanged: (v) => notifier.toggleEnabledReview(v),
           ),
         ],
       ),

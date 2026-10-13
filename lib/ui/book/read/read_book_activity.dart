@@ -61,6 +61,7 @@ import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyl
 import 'package:legava/ui/book/read/highlight_preset_sheet.dart'; // showHighlightPresetSheet
 import 'package:legava/ui/book/read/read_book_search_bar.dart';
 import 'package:legava/ui/book/read/read_menu.dart';
+import 'package:legava/services/review_service.dart'; // ReviewService
 import 'package:legava/ui/book/read/text_action_menu.dart';
 import 'package:legava/ui/book/searchContent/search_content_activity.dart';
 import 'package:legava/ui/book/searchContent/search_content_view_model.dart';
@@ -176,6 +177,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   ReadBookState get _readState => ref.watch(readBookProvider);
   late final ReadBookNotifier _readNotifier;
 
+  /// 段评统计已应用的键（对应上游 reviewSummaryAppliedKey）
+  String? _reviewSummaryAppliedKey;
+
+  /// 段评统计正在加载的键（对应上游 reviewSummaryLoadingKey）
+  String? _reviewSummaryLoadingKey;
+
   bool get _isAutoPage => _autoPager?.isRunning ?? false;
 
   AutoReadDialogCallBack get _autoReadCallBack => AutoReadDialogCallBack(
@@ -253,7 +260,14 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
     // 启动定时备份任务（对应原项目 pageChanged 中 startBackupJob）
     _startBackupJob();
+
+    // 初始段评统计加载（对应上游 initData 后的 loadReviewSummaryIfNeeded）
+    unawaited(_loadReviewSummaryIfNeeded());
   }
+
+  /// 加载当前章节段评统计（实现见 read_book_activity_parts.dart）
+  Future<void> _loadReviewSummaryIfNeeded() =>
+      _loadReviewSummaryIfNeededImpl(state: this);
 
   @override
   void dispose() {
@@ -357,6 +371,14 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     // PopScope → AnnotatedRegion → Scaffold → Stack 子树（含 ReadView）。
     final localFileError = ref.watch(
       readBookProvider.select((s) => s.localFileError),
+    );
+
+    // 段评统计：章节内容就绪/翻章后按需加载（对应上游 loadReviewSummaryIfNeeded）
+    ref.listen(
+      readBookProvider.select(
+        (s) => '${s.durChapterIndex}|${s.isLoadingChapter}|${s.isInitFinish}',
+      ),
+      (_, _) => unawaited(_loadReviewSummaryIfNeeded()),
     );
 
     // 根据夜间模式确定状态栏图标亮度（对应原项目 upSystemUiVisibility）

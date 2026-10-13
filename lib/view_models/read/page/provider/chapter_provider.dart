@@ -46,6 +46,79 @@ class ChapterProvider {
 
   static const String indentChar = "\u3000";
 
+  // ==================== 段评计数（对应原项目 ChapterProvider reviewCountProvider）====================
+
+  /// 段落评论数（reviewId -> count；标题段 reviewId 为 -1）
+  static final Map<int, int> _reviewCounts = {};
+
+  /// 段落评论数据键（reviewId -> paraData）
+  static final Map<int, String> _reviewKeys = {};
+
+  /// 计数对应的章节索引（-1 表示无数据）
+  static int _reviewChapterIndex = -1;
+
+  /// 设置当前章节的段评计数（对应原项目 setReviewProviders）
+  static void setReviewCounts(
+    int chapterIndex,
+    Map<int, int> counts,
+    Map<int, String> keys,
+  ) {
+    _reviewCounts
+      ..clear()
+      ..addAll(counts);
+    _reviewKeys
+      ..clear()
+      ..addAll(keys);
+    _reviewChapterIndex = chapterIndex;
+  }
+
+  /// 清除段评计数（对应原项目 clearReviewProviders）
+  static void clearReviewCounts() {
+    _reviewCounts.clear();
+    _reviewKeys.clear();
+    _reviewChapterIndex = -1;
+  }
+
+  /// 指定章节是否有段评计数（对应原项目 hasReviewCountProvider）
+  static bool hasReviewCounts(int chapterIndex) =>
+      _reviewChapterIndex == chapterIndex && _reviewCounts.isNotEmpty;
+
+  /// 获取段落评论数（对应原项目 getReviewCount）
+  ///
+  /// [paragraphNum] 段落序号（正文从 1 开始）；[isTitle] 为标题段时取 -1 键。
+  static int getReviewCount(int paragraphNum, {bool isTitle = false}) {
+    if (_reviewChapterIndex < 0) return 0;
+    if (isTitle) return _reviewCounts[-1] ?? 0;
+    return _reviewCounts[paragraphNum] ?? 0;
+  }
+
+  /// 获取段落评论数据键（对应原项目 getReviewKeyById）
+  static String? getReviewKeyById(int paragraphNum) {
+    if (_reviewChapterIndex < 0) return null;
+    final key = _reviewKeys[paragraphNum]?.trim();
+    return (key == null || key.isEmpty) ? null : key;
+  }
+
+  /// 段落结束时如该段有评论，则在行尾追加评论列（对应原项目 appendReviewColumnIfNeeded）
+  static void appendReviewColumnIfNeeded(
+    TextLine line, {
+    required int paragraphNum,
+    required bool isTitle,
+  }) {
+    final count = getReviewCount(paragraphNum, isTitle: isTitle);
+    if (count <= 0) return;
+    if (line.columns.any((c) => c is ReviewColumn)) return;
+    // 评论列宽度：与图标 + 计数文本比例对齐（原项目 reviewCharWidth 的近似）
+    final width = (isTitle
+            ? (titlePaint?.text?.style?.fontSize ?? 16.0)
+            : (contentPaint?.text?.style?.fontSize ?? 16.0)) *
+        1.8;
+    final start = line.columns.isNotEmpty ? line.columns.last.end : line.startX;
+    line.addColumn(
+      ReviewColumn(start: start, end: start + width, count: count),
+    );
+  }
+
   // 视图尺寸
   static int viewWidth = 0;
   static int viewHeight = 0;
@@ -630,7 +703,8 @@ class ChapterProvider {
           book: book,
           x: absStartX,
           y: durY,
-          text: AppConfig.instance.enableReview ? '$title$reviewChar' : title,
+          // 段评评论列不再内嵌在文本中，改为段尾追加（对应上游新版 TextChapterLayout）
+          text: title,
           textPages: textPages,
           stringBuilder: stringBuilder,
           isTitle: true,
@@ -646,7 +720,14 @@ class ChapterProvider {
       }
 
       if (textPages.last.lines.isNotEmpty) {
-        textPages.last.lines.last.isParagraphEnd = true;
+        final titleLine = textPages.last.lines.last;
+        titleLine.isParagraphEnd = true;
+        // 标题段评论列（reviewId = -1，对应上游 appendReviewColumnIfNeeded）
+        appendReviewColumnIfNeeded(
+          titleLine,
+          paragraphNum: 0,
+          isTitle: true,
+        );
       }
       stringBuilder.write('\n');
       titleLength = stringBuilder.length;
@@ -654,7 +735,10 @@ class ChapterProvider {
     }
 
     // 正文处理（对应原项目 Line 199-285）
-    for (final content in contents) {
+    for (var contentIndex = 0; contentIndex < contents.length; contentIndex++) {
+      final content = contents[contentIndex];
+      // 正文段序号从 1 开始（对应上游 paragraphNum）
+      final paragraphNum = contentIndex + 1;
       final imageStyle = book.getImageStyle();
 
       // 如果图片样式为文字嵌入类型（对应原项目 Line 200-228）
@@ -691,9 +775,7 @@ class ChapterProvider {
           book: book,
           x: absStartX,
           y: durY,
-          text: AppConfig.instance.enableReview
-              ? '$processedText$reviewChar'
-              : processedText,
+          text: processedText,
           textPages: textPages,
           stringBuilder: stringBuilder,
           isTitle: false,
@@ -754,9 +836,7 @@ class ChapterProvider {
               book: book,
               x: absStartX,
               y: durY,
-              text: AppConfig.instance.enableReview
-                  ? '$textAfter$reviewChar'
-                  : textAfter,
+              text: textAfter,
               textPages: textPages,
               stringBuilder: stringBuilder,
               isTitle: false,
@@ -769,7 +849,14 @@ class ChapterProvider {
       }
 
       if (textPages.last.lines.isNotEmpty) {
-        textPages.last.lines.last.isParagraphEnd = true;
+        final lastLine = textPages.last.lines.last;
+        lastLine.isParagraphEnd = true;
+        // 正文段评论列（对应上游 appendReviewColumnIfNeeded）
+        appendReviewColumnIfNeeded(
+          lastLine,
+          paragraphNum: paragraphNum,
+          isTitle: false,
+        );
       }
       stringBuilder.write('\n');
     }

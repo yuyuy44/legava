@@ -128,6 +128,39 @@ final List<EditFieldDef> contentFieldDefs = [
   EditFieldDef(key: 'payAction', label: AppI18n.t('pay_action'), maxLines: 2),
 ];
 
+/// 段评 Tab 字段定义（对应上游 2026/07-09 段评规则全字段）
+final List<EditFieldDef> reviewFieldDefs = [
+  EditFieldDef(key: 'reviewUrl', label: AppI18n.t('review_field_reviewUrl'), maxLines: 2),
+  EditFieldDef(key: 'avatarRule', label: AppI18n.t('review_field_avatarRule')),
+  EditFieldDef(key: 'contentRule', label: AppI18n.t('review_field_contentRule'), maxLines: 2),
+  EditFieldDef(key: 'postTimeRule', label: AppI18n.t('review_field_postTimeRule')),
+  EditFieldDef(key: 'reviewQuoteUrl', label: AppI18n.t('review_field_reviewQuoteUrl'), maxLines: 2),
+  EditFieldDef(key: 'voteUpUrl', label: AppI18n.t('review_vote_up'), maxLines: 2),
+  EditFieldDef(key: 'voteDownUrl', label: AppI18n.t('review_vote_down'), maxLines: 2),
+  EditFieldDef(key: 'postReviewUrl', label: AppI18n.t('post_review_url'), maxLines: 2),
+  EditFieldDef(key: 'postQuoteUrl', label: AppI18n.t('review_field_postQuoteUrl'), maxLines: 2),
+  EditFieldDef(key: 'deleteUrl', label: AppI18n.t('delete_review_url'), maxLines: 2),
+  EditFieldDef(key: 'reviewSummaryUrl', label: AppI18n.t('review_field_reviewSummaryUrl'), maxLines: 2),
+  EditFieldDef(key: 'summaryListRule', label: AppI18n.t('review_field_summaryListRule'), maxLines: 3),
+  EditFieldDef(key: 'summaryParagraphIndexRule', label: AppI18n.t('review_field_summaryParagraphIndexRule'), maxLines: 2),
+  EditFieldDef(key: 'summaryParagraphDataRule', label: AppI18n.t('review_field_summaryParagraphDataRule'), maxLines: 2),
+  EditFieldDef(key: 'summaryCountRule', label: AppI18n.t('review_field_summaryCountRule'), maxLines: 2),
+  EditFieldDef(key: 'reviewDetailUrl', label: AppI18n.t('review_field_reviewDetailUrl'), maxLines: 2),
+  EditFieldDef(key: 'reviewDetailNextPageUrl', label: AppI18n.t('review_field_reviewDetailNextPageUrl'), maxLines: 2),
+  EditFieldDef(key: 'detailListRule', label: AppI18n.t('review_field_detailListRule'), maxLines: 3),
+  EditFieldDef(key: 'detailIdRule', label: AppI18n.t('review_field_detailIdRule'), maxLines: 2),
+  EditFieldDef(key: 'detailAvatarRule', label: AppI18n.t('review_field_detailAvatarRule'), maxLines: 2),
+  EditFieldDef(key: 'detailNameRule', label: AppI18n.t('review_field_detailNameRule'), maxLines: 2),
+  EditFieldDef(key: 'detailBadgeRule', label: AppI18n.t('review_field_detailBadgeRule'), maxLines: 2),
+  EditFieldDef(key: 'detailContentRule', label: AppI18n.t('review_field_detailContentRule'), maxLines: 3),
+  EditFieldDef(key: 'replyListRule', label: AppI18n.t('review_field_replyListRule'), maxLines: 3),
+  EditFieldDef(key: 'replyIdRule', label: AppI18n.t('review_field_replyIdRule'), maxLines: 2),
+  EditFieldDef(key: 'replyAvatarRule', label: AppI18n.t('review_field_replyAvatarRule'), maxLines: 2),
+  EditFieldDef(key: 'replyNameRule', label: AppI18n.t('review_field_replyNameRule'), maxLines: 2),
+  EditFieldDef(key: 'replyBadgeRule', label: AppI18n.t('review_field_replyBadgeRule'), maxLines: 2),
+  EditFieldDef(key: 'replyContentRule', label: AppI18n.t('review_field_replyContentRule'), maxLines: 3),
+];
+
 /// 书源编辑状态
 class BookSourceEditState {
   /// 原始书源（用于退出时比较是否有变更）
@@ -137,6 +170,7 @@ class BookSourceEditState {
   final bool enabled;
   final bool enabledExplore;
   final bool enabledCookieJar;
+  final bool enabledReview;
   final int bookSourceType; // 0=默认, 1=音频, 2=图片, 3=文件
   final bool autoComplete;
 
@@ -147,6 +181,7 @@ class BookSourceEditState {
   final Map<String, String?> infoFields;
   final Map<String, String?> tocFields;
   final Map<String, String?> contentFields;
+  final Map<String, String?> reviewFields;
 
   /// 源变量（对应原项目 viewModel.bookSource?.variable）
   final String? sourceVariable;
@@ -156,6 +191,7 @@ class BookSourceEditState {
     this.enabled = true,
     this.enabledExplore = true,
     this.enabledCookieJar = false,
+    this.enabledReview = false,
     this.bookSourceType = 0,
     this.autoComplete = false,
     this.sourceFields = const {},
@@ -164,6 +200,7 @@ class BookSourceEditState {
     this.infoFields = const {},
     this.tocFields = const {},
     this.contentFields = const {},
+    this.reviewFields = const {},
     this.sourceVariable,
   });
 
@@ -175,11 +212,11 @@ class BookSourceEditState {
 
   /// 从字段映射构建 BookSource（对应原项目 getSource()）
   BookSource buildSource() {
-    final source = BookSource();
-    source.enabled = enabled;
-    source.enabledExplore = enabledExplore;
-    source.enabledCookieJar = enabledCookieJar;
-    source.bookSourceType = bookSourceType;
+  final source = BookSource();
+  source.enabled = enabled;
+  source.enabledExplore = enabledExplore;
+  source.enabledCookieJar = enabledCookieJar;
+  source.bookSourceType = bookSourceType;
 
     final searchRule = SearchRule();
     final exploreRule = ExploreRule();
@@ -394,6 +431,74 @@ class BookSourceEditState {
     source.ruleToc = tocRule;
     source.ruleContent = contentRule;
 
+    // 段评规则字段（对应原项目 BookSourceEditActivity 段评分区）
+    final reviewRule = source.ruleReview ?? ReviewRule();
+    reviewRule.enabled = enabledReview;
+    for (final entry in reviewFields.entries) {
+      final value = _blankToNull(entry.value);
+      switch (entry.key) {
+        case 'reviewUrl':
+          reviewRule.reviewUrl = value;
+        case 'avatarRule':
+          reviewRule.avatarRule = value;
+        case 'contentRule':
+          reviewRule.contentRule = value;
+        case 'postTimeRule':
+          reviewRule.postTimeRule = value;
+        case 'reviewQuoteUrl':
+          reviewRule.reviewQuoteUrl = value;
+        case 'voteUpUrl':
+          reviewRule.voteUpUrl = value;
+        case 'voteDownUrl':
+          reviewRule.voteDownUrl = value;
+        case 'postReviewUrl':
+          reviewRule.postReviewUrl = value;
+        case 'postQuoteUrl':
+          reviewRule.postQuoteUrl = value;
+        case 'deleteUrl':
+          reviewRule.deleteUrl = value;
+        case 'reviewSummaryUrl':
+          reviewRule.reviewSummaryUrl = value;
+        case 'summaryListRule':
+          reviewRule.summaryListRule = value;
+        case 'summaryParagraphIndexRule':
+          reviewRule.summaryParagraphIndexRule = value;
+        case 'summaryParagraphDataRule':
+          reviewRule.summaryParagraphDataRule = value;
+        case 'summaryCountRule':
+          reviewRule.summaryCountRule = value;
+        case 'reviewDetailUrl':
+          reviewRule.reviewDetailUrl = value;
+        case 'reviewDetailNextPageUrl':
+          reviewRule.reviewDetailNextPageUrl = value;
+        case 'detailListRule':
+          reviewRule.detailListRule = value;
+        case 'detailIdRule':
+          reviewRule.detailIdRule = value;
+        case 'detailAvatarRule':
+          reviewRule.detailAvatarRule = value;
+        case 'detailNameRule':
+          reviewRule.detailNameRule = value;
+        case 'detailBadgeRule':
+          reviewRule.detailBadgeRule = value;
+        case 'detailContentRule':
+          reviewRule.detailContentRule = value;
+        case 'replyListRule':
+          reviewRule.replyListRule = value;
+        case 'replyIdRule':
+          reviewRule.replyIdRule = value;
+        case 'replyAvatarRule':
+          reviewRule.replyAvatarRule = value;
+        case 'replyNameRule':
+          reviewRule.replyNameRule = value;
+        case 'replyBadgeRule':
+          reviewRule.replyBadgeRule = value;
+        case 'replyContentRule':
+          reviewRule.replyContentRule = value;
+      }
+    }
+    source.ruleReview = reviewRule;
+
     // 应用源变量（对应原项目 viewModel.bookSource?.variable）
     source.setVariable(sourceVariable);
 
@@ -427,6 +532,7 @@ class BookSourceEditState {
     bool? enabled,
     bool? enabledExplore,
     bool? enabledCookieJar,
+    bool? enabledReview,
     int? bookSourceType,
     bool? autoComplete,
     Map<String, String?>? sourceFields,
@@ -435,6 +541,7 @@ class BookSourceEditState {
     Map<String, String?>? infoFields,
     Map<String, String?>? tocFields,
     Map<String, String?>? contentFields,
+    Map<String, String?>? reviewFields,
     String? sourceVariable,
     bool clearSourceVariable = false,
   }) {
@@ -443,6 +550,7 @@ class BookSourceEditState {
       enabled: enabled ?? this.enabled,
       enabledExplore: enabledExplore ?? this.enabledExplore,
       enabledCookieJar: enabledCookieJar ?? this.enabledCookieJar,
+      enabledReview: enabledReview ?? this.enabledReview,
       bookSourceType: bookSourceType ?? this.bookSourceType,
       autoComplete: autoComplete ?? this.autoComplete,
       sourceFields: sourceFields ?? this.sourceFields,
@@ -493,6 +601,7 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
         infoFields: _populateInfoFields(newSource),
         tocFields: _populateTocFields(newSource),
         contentFields: _populateContentFields(newSource),
+        reviewFields: _populateReviewFields(newSource),
       );
       return;
     }
@@ -516,6 +625,7 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
       enabled: source.enabled,
       enabledExplore: source.enabledExplore,
       enabledCookieJar: source.enabledCookieJar,
+      enabledReview: source.ruleReview?.enabled ?? false,
       bookSourceType: source.bookSourceType,
       sourceFields: _populateSourceFields(source),
       searchFields: _populateSearchFields(source),
@@ -523,6 +633,7 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
       infoFields: _populateInfoFields(source),
       tocFields: _populateTocFields(source),
       contentFields: _populateContentFields(source),
+      reviewFields: _populateReviewFields(source),
       sourceVariable: source.getVariable(),
     );
   }
@@ -637,6 +748,43 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
     };
   }
 
+  /// 填充段评规则字段
+  Map<String, String?> _populateReviewFields(BookSource bs) {
+    final rr = bs.ruleReview;
+    if (rr == null) return const {};
+    return {
+      'reviewUrl': rr.reviewUrl,
+      'avatarRule': rr.avatarRule,
+      'contentRule': rr.contentRule,
+      'postTimeRule': rr.postTimeRule,
+      'reviewQuoteUrl': rr.reviewQuoteUrl,
+      'voteUpUrl': rr.voteUpUrl,
+      'voteDownUrl': rr.voteDownUrl,
+      'postReviewUrl': rr.postReviewUrl,
+      'postQuoteUrl': rr.postQuoteUrl,
+      'deleteUrl': rr.deleteUrl,
+      'reviewSummaryUrl': rr.reviewSummaryUrl,
+      'summaryListRule': rr.summaryListRule,
+      'summaryParagraphIndexRule': rr.summaryParagraphIndexRule,
+      'summaryParagraphDataRule': rr.summaryParagraphDataRule,
+      'summaryCountRule': rr.summaryCountRule,
+      'reviewDetailUrl': rr.reviewDetailUrl,
+      'reviewDetailNextPageUrl': rr.reviewDetailNextPageUrl,
+      'detailListRule': rr.detailListRule,
+      'detailIdRule': rr.detailIdRule,
+      'detailAvatarRule': rr.detailAvatarRule,
+      'detailNameRule': rr.detailNameRule,
+      'detailBadgeRule': rr.detailBadgeRule,
+      'detailContentRule': rr.detailContentRule,
+      'replyListRule': rr.replyListRule,
+      'replyIdRule': rr.replyIdRule,
+      'replyAvatarRule': rr.replyAvatarRule,
+      'replyNameRule': rr.replyNameRule,
+      'replyBadgeRule': rr.replyBadgeRule,
+      'replyContentRule': rr.replyContentRule,
+    };
+  }
+
   // ==================== 字段更新方法 ====================
 
   /// 更新基础字段
@@ -679,6 +827,18 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
     final newFields = Map<String, String?>.from(state.contentFields);
     newFields[key] = value;
     state = state.copyWith(contentFields: newFields);
+  }
+
+  /// 更新段评规则字段
+  void updateReviewField(String key, String? value) {
+    final newFields = Map<String, String?>.from(state.reviewFields);
+    newFields[key] = value;
+    state = state.copyWith(reviewFields: newFields);
+  }
+
+  /// 切换段评启用状态（对应原项目 ruleReview.enabled）
+  void toggleEnabledReview(bool value) {
+    state = state.copyWith(enabledReview: value);
   }
 
   /// 切换启用状态

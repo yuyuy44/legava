@@ -519,8 +519,12 @@ class _ContentTextViewState extends State<ContentTextView>
         widget.callBack.onButtonClick();
         handled = true;
       } else if (column is ReviewColumn) {
-        // 评论列点击：调用回调（对应原项目 Line 242-245）
-        widget.callBack.onReviewClick(count: column.count);
+        // 评论列点击：调用回调（对应原项目 ContentTextView 段评点击）
+        // 标题段按上游约定传 -1，正文段传段落序号
+        widget.callBack.onReviewClick(
+          count: column.count,
+          paragraphNum: textLine.isTitle ? -1 : textLine.paragraphNum,
+        );
         handled = true;
       } else if (column is ImageColumn) {
         // 图片列点击：如果启用预览，则调用回调（对应原项目 Line 247-250）
@@ -1124,7 +1128,7 @@ abstract class CallBack {
   void onImageLongPress(double x, double y, String src);
   void onTextLongPress(TextPos textPos); // 文本长按回调（显示选择菜单）
   void onButtonClick(); // 按钮点击回调
-  void onReviewClick({int count = 0}); // 评论点击回调（显示段评对话框）
+  void onReviewClick({int count = 0, int paragraphNum = 0}); // 评论点击回调（显示段评对话框）
   void onImageClick(String imageUrl); // 图片点击回调（预览）
   void onCancelSelect();
   bool onLongScreenshotTouchEvent(dynamic event);
