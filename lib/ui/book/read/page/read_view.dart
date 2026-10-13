@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/book.dart'; // Book
 import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle
+import 'package:legava/helpers/read/pull_bookmark.dart'; // 下拉书签手势判定
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/read_book_config.dart'; // ✅ 新增 - 读取配置
 import 'package:legava/helpers/config/read_tip_config.dart'; // ReadTipConfig
@@ -60,6 +61,11 @@ abstract class ReadViewCallBack {
 
   /// 点中了正文里的手动标注（对应原项目 CallBack.onHighlightClick）
   void onManualHighlightTap(BookHighlight highlight);
+
+  /// 下拉切换书签（对应原项目 CallBack.toggleBookmark）
+  ///
+  /// 语义是**切换**：当前页已有书签则删除，没有则添加。
+  void toggleBookmark();
 
   /// 更新系统 UI 可见性
   void upSystemUiVisibility();
@@ -774,22 +780,71 @@ class _ReadViewState extends ConsumerState<ReadView>
   @override
   Book? get book => ref.read(readBookProvider).book;
 
+  /// 下拉书签的当前状态
+  PullBookmarkGestureState _pullState = PullBookmarkGestureState.none;
+
+  /// 下拉时页面跟随下移的偏移
+  double _pullOffset = 0;
+
+  void _resetPull() {
+    _pullState = PullBookmarkGestureState.none;
+    _pullOffset = 0;
+    if (mounted) setState(() {});
+  }
+
+  /// 判定当前位移是否构成下拉书签手势
+  ///
+  /// 关闭开关时一律返回 none；滚动模式只在**章节顶部**才允许（与上游文案
+  /// 一致：滚动模式下拉会与滚动本身冲突）。
+  PullBookmarkGestureState _classifyPull(Offset position) {
+    if (!AppConfig.instance.pullToToggleBookmark) {
+      return PullBookmarkGestureState.none;
+    }
+    if (isScroll && !_atChapterTop) {
+      return PullBookmarkGestureState.none;
+    }
+    final deltaX = position.dx - startX;
+    final deltaY = position.dy - startY;
+    return classifyPullBookmarkGesture(
+      deltaX: deltaX,
+      deltaY: deltaY,
+      touchSlop: slopSquare.toDouble(),
+      triggerDistance: resolvePullBookmarkDistance(
+        AppConfig.instance.pullBookmarkDistance.toDouble(),
+        slopSquare.toDouble(),
+      ),
+    );
+  }
+
+  /// 是否位于章节顶部（滚动模式下用于限定下拉生效范围）
+  bool get _atChapterTop {
+    final page = curPage?.getCurVisiblePage();
+    if (page == null) return false;
+    return page.index <= 0;
+  }
+
   /// 命中测试：返回触点下的手动标注，没有则返回 null
   ///
-  /// 借用了选区的定位逻辑（selectStartMove），用完必须 cancelSelect，否则会
-  /// 留下一个选区、进而弹出文本操作菜单。
+  /// 用只读的 [PageViewState.textPosAt]，**不碰选择状态**：
+  /// - 早期版本用 selectStartMove，它会把 textPos 与 selectEnd 比较；无选区时
+  ///   selectEnd 是 (-1,-1)，任何有效位置都大于它，于是 selectStartMoveIndex
+  ///   永不执行 —— 单击始终解析不出位置（拖选能用，是因为长按已设好 selectEnd）
+  /// - 也就不需要 cancelSelect，不会残留选区
   ///
   /// 行号属于**当前可见页**（滚动模式下不一定等于 textPage），所以取
   /// getCurVisiblePage 而不是 textPage。
   BookHighlight? _manualHighlightAt(double x, double y) {
     final page = curPage;
     if (page == null) return null;
-    page.selectStartMove(x, y);
-    final pos = page.selectStartPos;
-    final visible = page.getCurVisiblePage();
-    page.cancelSelect();
-    if (pos == null) return null;
-    return visible.getLine(pos.lineIndex).manualHighlightAt(pos.columnIndex);
+    final found = page.textPosAt(x, y);
+    if (found == null) {
+      debugPrint('高亮命中: 定位失败 ($x,$y)');
+      return null;
+    }
+    final pos = found.pos;
+    // 用触点所在页取行，不能用 getCurVisiblePage：lineIndex 是页内序号
+    final line = found.page.getLine(pos.lineIndex);
+    return line.manualHighlightAt(pos.columnIndex);
   }
 
   /// 单击处理（对应原项目 Line 391-430）
@@ -1243,7 +1298,15 @@ class _ReadViewState extends ConsumerState<ReadView>
             // 当前页 - 对应原项目 curPage 始终 VISIBLE
             // 原项目 curPage 始终可见，PageDelegate.onDraw 在 dispatchDraw 中叠加绘制覆盖 curPage
             // Flutter 中同样保持始终可见，动画层叠加在上方
-            Positioned.fill(child: curPageWidget),
+            //
+            // 下拉书签时整页跟着下移（对应原项目 resolvePullBookmarkPageOffset），
+            // 给用户"拉得够了吗"的直观反馈。
+            Positioned.fill(
+              child: Transform.translate(
+                offset: Offset(0, _pullOffset),
+                child: curPageWidget,
+              ),
+            ),
 
             // 翻页动画绘制层（对应原项目 ReadView.dispatchDraw 中 pageDelegate.onDraw）
             // 原项目：dispatchDraw 先绘制子 View（curPage 可见），再叠加 PageDelegate.onDraw
@@ -1366,6 +1429,30 @@ class _ReadViewState extends ConsumerState<ReadView>
                     longPressed = false;
                     _longPressTimer?.cancel();
 
+                    // 选区存在时，拖动是**移动选区终点**，不能再把 move 交给
+                    // 翻页代理 —— 否则会一边选词一边翻页。
+                    if (isTextSelected) {
+                      curPage?.selectEndMove(
+                        details.localPosition.dx,
+                        details.localPosition.dy,
+                      );
+                      return;
+                    }
+
+                    // 下拉切换书签：命中时页面跟随下移作为反馈，且不交给翻页
+                    // 代理（否则会一边拉书签一边翻页）
+                    final pull = _classifyPull(details.localPosition);
+                    _pullState = pull;
+                    if (pull != PullBookmarkGestureState.none) {
+                      final deltaY = details.localPosition.dy - startY;
+                      _pullOffset = resolvePullBookmarkPageOffset(
+                        deltaY,
+                        MediaQuery.of(context).size.height,
+                      );
+                      if (mounted) setState(() {});
+                      return;
+                    }
+
                     setTouchPoint(
                       details.localPosition.dx,
                       details.localPosition.dy,
@@ -1393,6 +1480,17 @@ class _ReadViewState extends ConsumerState<ReadView>
 
                   if (!pressDown) return;
                   pressDown = false;
+
+                  // 下拉书签：松手时按状态决定是否切换
+                  if (_pullState != PullBookmarkGestureState.none) {
+                    final wasReady =
+                        _pullState == PullBookmarkGestureState.ready;
+                    _resetPull();
+                    if (wasReady) {
+                      widget.callBack.toggleBookmark();
+                      return;
+                    }
+                  }
 
                   if (!isMove && !longPressed && !pressOnTextSelected) {
                     // 点中手动标注时优先打开编辑，不再走翻页/点击

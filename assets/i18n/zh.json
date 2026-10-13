@@ -2052,13 +2052,9 @@
   "review_field_replyContentRule": "回复内容规则",
   "review_vote_up": "点赞URL（voteUpUrl）",
   "review_vote_down": "点踩URL（voteDownUrl）",
-  "post_review_url": "发送回复URL（postReviewUrl）",
-  "delete_review_url": "删除段评URL（deleteUrl）",
   "review_total_count": "共 %d 条评论",
   "review_button_clicked": "段评按钮被点击",
   "review_button_clicked_arg": "段评按钮被点击 (%s 条评论)",
-  "review_vote_down": "点踩URL（voteDownUrl）",
-  "review_vote_up": "点赞URL（voteUpUrl）",
   "right": "右",
   "right_side": "右侧",
   "rss": "订阅",
@@ -2869,5 +2865,13 @@
   "import": "导入",
   "highlight_rule_group_delete": "删除分组",
   "highlight_rule_group_delete_message": "删除该分组中的全部规则，还是移动到其他分组？",
-  "highlight_rule_group_filter": "按高亮分组筛选"
+  "highlight_rule_group_filter": "按高亮分组筛选",
+  "pull_to_toggle_bookmark": "下拉切换书签",
+  "pull_to_toggle_bookmark_summary": "适用于翻页模式；滚动模式仅在章节顶部触发",
+  "pull_bookmark_distance_title": "下拉书签阈值",
+  "pull_bookmark_distance_dialog_title": "下拉书签阈值（0 = 默认值）",
+  "pull_bookmark_distance_summary": "下拉多远距离才会切换书签（默认值 %s px）",
+  "bookmark_added": "已添加书签",
+  "bookmark_removed": "已删除书签",
+  "delete_page_bookmarks": "当前页有 %1$d 个书签，是否全部删除？"
 }

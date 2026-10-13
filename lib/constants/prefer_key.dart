@@ -96,6 +96,12 @@ class PreferKey {
   static const String textBottomJustify = 'textBottomJustify';
   /// 上次使用的正文标注样式（JSON），对应原项目 PreferKey.highlightLastStyle
   static const String highlightLastStyle = 'highlightLastStyle';
+
+  /// 下拉切换书签开关，对应原项目 PreferKey.pullToToggleBookmark
+  static const String pullToToggleBookmark = 'pullToToggleBookmark';
+
+  /// 下拉书签阈值（0 = 默认），对应原项目 PreferKey.pullBookmarkDistance
+  static const String pullBookmarkDistance = 'pullBookmarkDistance';
   static const String showReadTitleAddition = 'showReadTitleAddition';
   static const String readBarStyleFollowPage = 'readBarStyleFollowPage';
   static const String disableClickScroll = 'disableClickScroll';

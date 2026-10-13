@@ -42,6 +42,16 @@ abstract class ContentTextViewStateInterface {
   /// 当前可见页面（对应原项目 Line 426-450）
   TextPage getCurVisiblePage();
 
+  /// 只读命中查询：返回触点下的 TextPos **及其所属页**，没有则 null
+  ///
+  /// 不能用 selectStartMove 代替：它会拿 textPos 与 selectEnd 比较，无选区时
+  /// selectEnd 是 (-1,-1)，任何有效位置都"大于"它，于是永远走 else 分支，
+  /// selectStartMoveIndex 不会被调用 —— 表现为单击解析不出位置。
+  ///
+  /// 必须连页一起返回：TextPos.lineIndex 是**该页内**的行号，用"当前可见页"
+  /// 去取会取到别的页上（滚动模式下尤其明显）。
+  ({TextPos pos, TextPage page})? textPosAt(double x, double y);
+
   /// 朗读位置（对应原项目 Line 452-475）
   Pair<int, TextLine>? getReadAloudPos();
 

@@ -156,6 +156,9 @@ class _FakeCallBack implements ReadViewCallBack {
   void onManualHighlightTap(BookHighlight highlight) {}
 
   @override
+  void toggleBookmark() {}
+
+  @override
   void upSystemUiVisibility() {}
 
   @override

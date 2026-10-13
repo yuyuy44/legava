@@ -21,6 +21,7 @@ import 'package:url_launcher/url_launcher.dart'; // launchUrl
 
 import 'api/data_source.dart'; // DataSource（统一接口）
 import 'delegate/page_delegate.dart';
+import 'package:legava/view_models/read/page/entities/bookmark_indicator_geometry.dart';
 import 'package:legava/view_models/read/page/entities/text_chapter.dart'; // TextChapter
 import 'package:legava/view_models/read/page/entities/text_page.dart';
 import 'package:legava/view_models/read/page/entities/text_pos.dart';
@@ -252,6 +253,10 @@ class PageViewState extends ConsumerState<PageView> {
     contentTextViewState?.selectStartMove(x, y - headerHeight);
   }
 
+  /// 只读命中查询（不改动选择状态）
+  ({TextPos pos, TextPage page})? textPosAt(double x, double y) =>
+      contentTextViewState?.textPosAt(x, y - headerHeight);
+
   void selectEndMove(double x, double y) {
     contentTextViewState?.selectEndMove(x, y - headerHeight);
   }
@@ -391,9 +396,11 @@ class PageViewState extends ConsumerState<PageView> {
       key: repaintKey,
       child: DecoratedBox(
         decoration: BoxDecoration(color: bgColor, image: bgImage),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Stack(
           children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
             // 状态栏占位（对应原项目 vwStatusBar）
             // 仅占用状态栏高度，header 区域由下方 Padding+TipRow+Divider 自行布局
             // 此前误用 headerHeight 导致内容起始 Y 比 delegate 的 pageContentOffsetY
@@ -457,9 +464,52 @@ class PageViewState extends ConsumerState<PageView> {
 
             // 导航栏占位（对应原项目 vwNavigationBar）
             if (!hideNavigationBar) SizedBox(height: footerHeight),
+              ],
+            ),
+            // 书签标志（对应原项目 pageBookmarkIndicator）：开启下拉切换书签后
+            // 显示在右上角，提示"这里可以下拉加/删书签"
+            if (AppConfig.instance.pullToToggleBookmark)
+              _buildBookmarkIndicator(
+                tipColor: tipColor,
+                statusBarHeight: statusBarHeight,
+                hideStatusBar: hideStatusBar,
+                showHeader: showHeader,
+                config: config,
+              ),
           ],
         ),
       ),
+    );
+  }
+
+  /// 书签标志（对应原项目 PageView.pageBookmarkIndicator + BookmarkIndicatorGeometry）
+  ///
+  /// 位置与 header 右提示行基线对齐，用已移植的几何函数算 top / marginRight。
+  /// 只在下拉切换书签开启时显示（[AppConfig.pullToToggleBookmark]）。
+  Widget _buildBookmarkIndicator({
+    required Color tipColor,
+    required double statusBarHeight,
+    required bool hideStatusBar,
+    required bool showHeader,
+    required Config config,
+  }) {
+    const size = 14.0;
+    final rootTop = hideStatusBar ? 0.0 : statusBarHeight;
+    // header 右提示行的近似基线：状态栏 + 顶部内边距 + 行内基线下移量。
+    // Flutter 里没有 Text 的 baseline 可直接拿，这里用行高 * 0.75 近似。
+    final baseline = rootTop +
+        (showHeader ? config.headerPaddingTop.toDouble() : 0.0) +
+        (showHeader ? 20.0 : 0.0) * 0.75;
+    final top = BookmarkIndicatorGeometry.top(baseline, size, 0, rootTop);
+    final right = BookmarkIndicatorGeometry.marginRight(
+      0,
+      showHeader ? config.headerPaddingRight.toDouble() : 0.0,
+      0,
+    );
+    return Positioned(
+      top: top,
+      right: right,
+      child: Icon(Icons.bookmark, size: size, color: tipColor),
     );
   }
 

@@ -19,6 +19,8 @@ import 'package:legava/helpers/download_path_helper.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/bookmark.dart'; // Bookmark
+import 'package:legava/view_models/read/page/entities/text_page.dart'; // TextPage
 import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
 import 'package:legava/ui/highlight/highlight_edit_sheet.dart'; // showHighlightEditSheet
 import 'package:legava/data/entities/book_chapter.dart';
@@ -910,10 +912,22 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       Navigator.push<TocActivityResult>(
         context,
         MaterialPageRoute(builder: (_) => TocScreen(bookUrl: book.bookUrl)),
-      ).then((result) {
-        if (result != null && mounted) {
-          unawaited(_readNotifier.openChapter(result.index));
+      ).then((result) async {
+        if (!mounted) return;
+        if (result != null) {
+          // 有结果 = 跳转，openChapter 内部已按 chapterPos 重新加载
+          await _readNotifier.openChapter(
+            result.index,
+            chapterPos: result.chapterPos,
+          );
+          if (!mounted) return;
+          // 仍要重排一次：目录页里可能同时改过标注（删除/换样式）
+          _reloadCurrentChapter(this);
+          return;
         }
+        // 没结果 = 多半在目录页做了标注操作（删除/换样式），此时不会 pop 值，
+        // 但阅读页的排版缓存必须失效，否则"目录里删了，阅读页还在"。
+        _reloadCurrentChapter(this);
       }),
     );
   }
@@ -1006,6 +1020,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void addBookmark() {
     _addBookmarkImpl(state: this);
   }
+
+  @override
+  Future<void> toggleBookmark() =>
+      _toggleBookmarkImpl(state: this, apply: setState);
 
   // ========== 文本选择操作菜单（对应原项目 showTextActionMenu / TextActionMenu.CallBack） ==========
 

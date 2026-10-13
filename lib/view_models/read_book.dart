@@ -921,18 +921,22 @@ class ReadBookNotifier extends _$ReadBookNotifier
   ///
   /// 从目录跳转、进度条跳转等场景使用
   /// 先更新 durChapterIndex，再加载内容
-  Future<void> openChapter(int index, {VoidCallback? success}) async {
+  ///
+  /// [chapterPos] 章节内的目标位置（标注/书签跳转要用）。之前写死 0，
+  /// 于是"点标注条目"只会跳到章节开头。
+  ///
+  /// 同章时**不再直接返回**：标注与书签大多就在当前章，早退会导致点了没反应。
+  Future<void> openChapter(
+    int index, {
+    int chapterPos = 0,
+    VoidCallback? success,
+  }) async {
     if (state.book == null) return;
     if (index < 0 || index >= state.chapterList.length) return;
 
-    if (index == state.durChapterIndex) {
-      success?.call();
-      return;
-    }
-
     state = state.copyWith(
       durChapterIndex: index,
-      durChapterPos: 0,
+      durChapterPos: chapterPos,
       durPageIndex: 0,
       clearTextChapters: true,
       isLoadingChapter: true,

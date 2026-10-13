@@ -538,6 +538,25 @@ class _ContentTextViewState extends State<ContentTextView>
     return handled;
   }
 
+  /// 只读命中查询（见接口说明）
+  ///
+  /// 用 [touch] 而不是 [touchRough]：touch 只做命中判定、不改选择状态。
+  @override
+  ({TextPos pos, TextPage page})? textPosAt(double x, double y) {
+    ({TextPos pos, TextPage page})? found;
+    touch(x, y, (relativeOffset, textPos, textPage, textLine, column) {
+      found ??= (
+        pos: TextPos(
+          relativePagePos: textPos.relativePagePos,
+          lineIndex: textPos.lineIndex,
+          columnIndex: textPos.columnIndex,
+        ),
+        page: textPage,
+      );
+    });
+    return found;
+  }
+
   /// 粗略触摸检测（对应原项目 Line 368-424）
   void touchRough(
     double x,

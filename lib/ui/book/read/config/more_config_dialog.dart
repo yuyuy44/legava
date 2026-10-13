@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/read/pull_bookmark.dart'; // 下拉书签默认距离
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/view_models/read/page/provider/chapter_provider.dart';
@@ -245,6 +246,44 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                                 postEvent(EventBus.upSeekBar, true);
                                 setState(() {});
                               },
+                            ),
+                            // 下拉切换书签（对应原项目 PreferKey.pullToToggleBookmark）
+                            _buildSwitchTile(
+                              title: 'pull_to_toggle_bookmark'.getString(
+                                context,
+                              ),
+                              subtitle: 'pull_to_toggle_bookmark_summary'
+                                  .getString(context),
+                              value: AppConfig.instance.pullToToggleBookmark,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.pullToToggleBookmark =
+                                    value;
+                                // 开关变化要刷新书签标志的显示
+                                postEvent(EventBus.upConfig, [0, 2]);
+                                setState(() {});
+                              },
+                            ),
+                            // 下拉书签阈值（对应原项目 PreferKey.pullBookmarkDistance）
+                            _buildTapTile(
+                              title: 'pull_bookmark_distance_title'.getString(
+                                context,
+                              ),
+                              subtitle: AppI18n.tFormat(
+                                'pull_bookmark_distance_summary',
+                                [
+                                  resolvePullBookmarkDistance(
+                                    0,
+                                    defaultPullBookmarkTouchSlop,
+                                  ).round().toString(),
+                                ],
+                              ),
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onTap: () => unawaited(
+                                _showPullDistanceDialog(context),
+                              ),
                             ),
                             // 9. useZhLayout
                             _buildSwitchTile(
@@ -556,6 +595,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
   /// 构建开关设置项（对应原项目 SwitchPreference）
   Widget _buildSwitchTile({
     required String title,
+    String? subtitle,
     required bool value,
     required Color textColor,
     required Color accentColor,
@@ -563,6 +603,9 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
   }) {
     return SwitchListTile(
       title: Text(title, style: TextStyle(color: textColor, fontSize: 14)),
+      subtitle: subtitle == null
+          ? null
+          : Text(subtitle, style: TextStyle(color: textColor, fontSize: 12)),
       value: value,
       onChanged: onChanged,
       dense: true,
@@ -648,6 +691,54 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
   }
 
   /// 显示翻页触摸灵敏度对话框（对应原项目 pageTouchSlop Preference）
+  /// 下拉书签阈值（对应原项目 PreferKey.pullBookmarkDistance 的输入对话框）
+  ///
+  /// 0 表示用默认值（touchSlop * 6），这一点必须在标题里写清，否则用户填 0
+  /// 会以为阈值是 0 像素。
+  Future<void> _showPullDistanceDialog(BuildContext context) async {
+    var selectedValue = AppConfig.instance.pullBookmarkDistance;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          'pull_bookmark_distance_dialog_title'.getString(context),
+        ),
+        content: StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('$selectedValue'),
+                Slider(
+                  value: selectedValue.toDouble(),
+                  max: 300,
+                  divisions: 60,
+                  label: '$selectedValue',
+                  onChanged: (value) {
+                    setDialogState(() => selectedValue = value.toInt());
+                  },
+                ),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('cancel'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('confirm'.getString(context)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    AppConfig.instance.pullBookmarkDistance = selectedValue;
+    if (mounted) setState(() {});
+  }
+
   void _showPageTouchSlopDialog() {
     int selectedValue = AppConfig.instance.pageTouchSlop;
     unawaited(

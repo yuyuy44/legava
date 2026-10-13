@@ -910,6 +910,23 @@ class AppConfig {
   set previewImageByClick(bool value) =>
       prefs.setBool(PreferKey.previewImageByClick, value);
 
+  /// 下拉切换书签（对应原项目 AppConfig.pullToToggleBookmark Line 848）
+  ///
+  /// 开启后：阅读页向下拉可切换当前页书签（有则删、无则加）。默认关闭 ——
+  /// 这是会改变用户数据的手势，不该默认启用。
+  bool get pullToToggleBookmark =>
+      prefs.getBool(PreferKey.pullToToggleBookmark) ?? false;
+  set pullToToggleBookmark(bool value) =>
+      prefs.setBool(PreferKey.pullToToggleBookmark, value);
+
+  /// 下拉书签阈值（对应原项目 AppConfig.pullBookmarkDistance Line 851）
+  ///
+  /// 0 表示用默认值（touchSlop * 6），实际取值见 [resolvePullBookmarkDistance]。
+  int get pullBookmarkDistance =>
+      prefs.getInt(PreferKey.pullBookmarkDistance) ?? 0;
+  set pullBookmarkDistance(int value) =>
+      prefs.setInt(PreferKey.pullBookmarkDistance, value);
+
   // ==================== 漫画阅读相关 ====================
 
   /// 隐藏漫画标题（对应原项目 AppConfig.hideMangaTitle）

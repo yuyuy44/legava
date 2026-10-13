@@ -10,6 +10,7 @@ import 'package:legava/data/entities/book_highlight.dart';
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle
 import 'toc_view_model.dart';
 import 'package:legava/ui/highlight/highlight_edit_sheet.dart'; // showHighlightEditSheet
+import 'toc_activity_result.dart';
 import 'package:legava/utils/app_i18n.dart';
 
 /// 目录里的标注排序：章节序号 → 正文位置 → 创建时间
@@ -182,10 +183,18 @@ class _HighlightFragmentState extends ConsumerState<HighlightFragment> {
                 subtitle: Text(h.chapterName),
                 onTap: () {
                   // 跳转（对应原项目 onClick Line 139-160）
-                  Navigator.pop(context, {
-                    'index': h.chapterIndex,
-                    'chapterPos': h.chapterPos,
-                  });
+                  //
+                  // 必须返回 TocActivityResult：目录页路由是
+                  // MaterialPageRoute<TocActivityResult>，返回裸 Map 会直接抛
+                  // 类型错误。chapterPos 用布局坐标（含标题），与书签页一致。
+                  Navigator.pop(
+                    context,
+                    TocActivityResult(
+                      index: h.chapterIndex,
+                      chapterPos: h.chapterPos,
+                      chapterChanged: h.chapterIndex != widget.durChapterIndex,
+                    ),
+                  );
                 },
                 onLongPress: () => unawaited(_showEditSheet(h)),
               );

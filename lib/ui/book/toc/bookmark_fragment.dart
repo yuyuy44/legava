@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 import 'toc_view_model.dart';
+import 'toc_activity_result.dart';
 import 'bookmark_adapter.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/bookmark.dart';
@@ -373,10 +374,18 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
                 bookmark: bookmark,
                 onTap: () {
                   // 跳转到书签位置（对应原项目 onClick Line 82-90）
-                  Navigator.pop(context, {
-                    'index': bookmark.chapterIndex,
-                    'chapterPos': bookmark.chapterPos,
-                  });
+                  //
+                  // 必须返回 TocActivityResult：目录页路由是
+                  // MaterialPageRoute<TocActivityResult>，返回裸 Map 会抛类型错误
+                  Navigator.pop(
+                    context,
+                    TocActivityResult(
+                      index: bookmark.chapterIndex,
+                      chapterPos: bookmark.chapterPos,
+                      chapterChanged:
+                          bookmark.chapterIndex != widget.durChapterIndex,
+                    ),
+                  );
                 },
                 onLongPress: () {
                   // 显示编辑/删除菜单（对应原项目 onLongClick Line 92-94）

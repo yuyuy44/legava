@@ -1625,6 +1625,9 @@ void _reloadCurrentChapter(_ReadBookActivityState state) {
       state._readState.durChapterIndex,
       upContent: true,
       resetPageOffset: false,
+      // 必须强制重排：不加 forceReload 会命中已有的排版缓存，高亮区间不会
+      // 重算 —— 表现就是"改了样式/删了标注，屏幕上没变化"。
+      forceReload: true,
     ),
   );
 }
@@ -1663,6 +1666,55 @@ Future<void> _addHighlightImpl({
   // - 保留 → 让它显示出来（少了这步就是"划了没反应"）
   // - 撤销 → 清掉可能已经画上的部分
   if (state.mounted) _reloadCurrentChapter(state);
+}
+
+/// 下拉切换书签（对应原项目 ReadBookActivity.toggleBookmark Line 2708）
+///
+/// 语义是**切换**：当前页已有书签则删除，没有则添加。
+/// 判定"当前页"用的是 durChapterIndex + durChapterPos 所在页 —— 与书签
+/// 列表按章节/位置过滤的口径一致。
+Future<void> _toggleBookmarkImpl({
+  required _ReadBookActivityState state,
+  required void Function(void Function()) apply,
+}) async {
+  final book = state._readState.book;
+  if (book == null) return;
+
+  final chapterIndex = state._readState.durChapterIndex;
+  final page = state.readViewState?.getCurVisiblePage();
+
+  final marks = await appDb.bookmarkDao.getByBook(book.name, book.author);
+  final onPage = marks
+      .where((m) => m.chapterIndex == chapterIndex && _posOnPage(m, page))
+      .toList();
+
+  if (onPage.isNotEmpty) {
+    for (final m in onPage) {
+      await appDb.bookmarkDao.deleteBookmark(bookmark: m);
+    }
+    _toastBookmark(state, AppI18n.t('bookmark_removed'));
+  } else {
+    // _addBookmarkImpl 是 void（内部自己 unawaited），不能 await
+    _addBookmarkImpl(state: state);
+    _toastBookmark(state, AppI18n.t('bookmark_added'));
+  }
+  apply(() {});
+}
+
+/// 书签是否落在当前页上
+bool _posOnPage(Bookmark m, TextPage? page) {
+  if (page == null) return false;
+  // 页在章节中的起始下标（书签的 chapterPos 也是章节坐标，两者可比）
+  final start = page.chapterPosition;
+  final end = start + page.charSize;
+  return m.chapterPos >= start && m.chapterPos < end;
+}
+
+void _toastBookmark(_ReadBookActivityState state, String msg) {
+  if (!state.mounted) return;
+  ScaffoldMessenger.of(state.context).showSnackBar(
+    SnackBar(content: Text(msg), duration: const Duration(seconds: 1)),
+  );
 }
 
 /// 点中正文里的手动标注（对应原项目 CallBack.onHighlightClick）
