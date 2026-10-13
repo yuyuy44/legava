@@ -1344,6 +1344,47 @@ class AppConfig {
   set webServiceWakeLock(bool value) =>
       prefs.setBool(PreferKey.webServiceWakeLock, value);
 
+  /// Web 与 MCP 访问令牌（对应原项目 AppConfig.jsSourceApiToken）
+  ///
+  /// 空字符串/纯空白按 null 处理（对应原项目 normalizeJsSourceApiToken）。
+  String? get jsSourceApiToken =>
+      normalizeJsSourceApiToken(prefs.getString(PreferKey.jsSourceApiToken));
+  set jsSourceApiToken(String? value) {
+    final normalized = normalizeJsSourceApiToken(value);
+    if (normalized == null) {
+      unawaited(prefs.remove(PreferKey.jsSourceApiToken));
+    } else {
+      unawaited(prefs.setString(PreferKey.jsSourceApiToken, normalized));
+    }
+  }
+
+  /// 是否启用访问令牌保护（对应原项目 AppConfig.jsSourceApiTokenRequired，默认 true）
+  bool get jsSourceApiTokenRequired =>
+      prefs.getBool(PreferKey.jsSourceApiTokenRequired) ?? true;
+  set jsSourceApiTokenRequired(bool value) =>
+      prefs.setBool(PreferKey.jsSourceApiTokenRequired, value);
+
+  /// 令牌归一化：去除首尾空白，空串转 null（对应原项目 normalizeJsSourceApiToken）
+  static String? normalizeJsSourceApiToken(String? value) {
+    final trimmed = value?.trim();
+    return (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+  }
+
+  /// 常量时间比较令牌，避免时序侧信道（对应原项目 matchesJsSourceApiToken，
+  /// 使用 MessageDigest.isEqual 做常数时间比较）
+  static bool matchesJsSourceApiToken(String? expected, String? actual) {
+    if (expected == null || expected.isEmpty || actual == null) return false;
+    final expectedBytes = utf8.encode(expected);
+    final actualBytes = utf8.encode(actual);
+    if (expectedBytes.length != actualBytes.length) return false;
+    // 常数时间比较：遍历全部字节，不因首个不同字节提前返回
+    var diff = 0;
+    for (var i = 0; i < expectedBytes.length; i++) {
+      diff |= expectedBytes[i] ^ actualBytes[i];
+    }
+    return diff == 0;
+  }
+
   /// 自动清除过期（对应原项目 AppConfig.autoClearExpired）
   bool get autoClearExpired =>
       prefs.getBool(PreferKey.autoClearExpired) ?? true;

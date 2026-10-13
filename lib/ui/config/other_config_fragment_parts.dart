@@ -92,6 +92,48 @@ Future<void> _showUserAgentDialogImpl({
   }
 }
 
+/// 显示 Web 与 MCP 访问令牌编辑对话框
+/// （对应原项目 OtherConfigFragment EditTextPreference jsSourceApiToken）
+Future<void> _showWebServiceTokenDialogImpl({
+  required BuildContext context,
+  required _OtherConfigFragmentState state,
+}) async {
+  final controller = TextEditingController(
+    text: AppConfig.instance.jsSourceApiToken ?? '',
+  );
+  try {
+    await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('web_service_token'.getString(context)),
+        content: TextField(
+          controller: controller,
+          decoration: InputDecoration(
+            hintText: 'web_service_token_summary'.getString(context),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('cancel'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () {
+              // 空值表示删除令牌（对应原项目 normalizeJsSourceApiToken 后 remove）
+              AppConfig.instance.jsSourceApiToken = controller.text;
+              Navigator.pop(context);
+              state._requestRebuild();
+            },
+            child: Text('confirm'.getString(context)),
+          ),
+        ],
+      ),
+    );
+  } finally {
+    controller.dispose();
+  }
+}
+
 /// 显示书籍存储目录对话框
 Future<void> _showBookTreeUriDialogImpl({
   required BuildContext context,

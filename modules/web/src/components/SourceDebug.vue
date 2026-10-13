@@ -47,12 +47,18 @@ const startDebug = async () => {
     store.debugFinish()
     throw e
   }
-  API.debug(
-    store.currentSourceUrl,
-    searchKey.value || store.searchKey,
-    appendDebugMsg,
-    store.debugFinish,
-  )
+  try {
+    await API.debug(
+      store.currentSourceUrl,
+      searchKey.value || store.searchKey,
+      appendDebugMsg,
+      store.debugFinish,
+    )
+  } catch (e) {
+    // 令牌输入取消等情况：结束调试状态，避免 watcher 中未处理的拒绝
+    store.debugFinish()
+    if (e !== 'cancel' && e !== 'close') throw e
+  }
 }
 
 const isBookSource = computed(() => {

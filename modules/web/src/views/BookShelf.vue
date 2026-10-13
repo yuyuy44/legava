@@ -86,6 +86,7 @@ import githubUrl from '@/assets/imgs/github.png'
 import { useLoading } from '@/hooks/loading'
 import { Search as SearchIcon } from '@element-plus/icons-vue'
 import { baseURL_localStorage_key } from '@/api/axios'
+import { requestSourceApiToken } from '@/api/sourceToken'
 import API, {
   legado_http_entry_point,
   parseLeagdoHttpUrlWithDefault,
@@ -144,14 +145,22 @@ watchEffect(() => {
   })
 })
 //搜索在线书籍
-const searchBook = () => {
+let searchToken: string | undefined
+const searchBook = async () => {
   if (searchWord.value == '') return
+  try {
+    searchToken ||= await requestSourceApiToken({ remember: false })
+  } catch (error) {
+    if (error === 'cancel' || error === 'close') return
+    throw error
+  }
   books.value = []
   store.clearSearchBooks()
   showLoading()
   isSearching.value = true
   API.search(
     searchWord.value,
+    searchToken,
     searcBooks => {
       if (isLoading) {
         closeLoading()
@@ -201,6 +210,7 @@ const setLegadoRetmoteUrl = () => {
               applyReadConfig(config)
               instance.confirmButtonLoading = false
               store.clearSearchBooks()
+              searchToken = undefined
               setApiEntryPoint(...parseLeagdoHttpUrlWithDefault(url))
               if (url === location.origin) {
                 localStorage.removeItem(baseURL_localStorage_key)

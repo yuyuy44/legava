@@ -152,6 +152,34 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           onTap: () => _showUserAgentDialog(),
         ),
 
+        // Web 与 MCP 访问令牌（对应原项目 XML jsSourceApiToken）
+        ListTile(
+          title: Text('web_service_token'.getString(context)),
+          subtitle: Text(
+            AppConfig.instance.jsSourceApiToken == null
+                ? 'web_service_token_summary'.getString(context)
+                : 'web_service_token_configured'.getString(context),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: const Icon(Icons.vpn_key),
+          onTap: () => _showWebServiceTokenDialog(),
+        ),
+
+        // 访问令牌保护开关（对应原项目 XML jsSourceApiTokenRequired，默认开启）
+        SwitchListTile(
+          title: Text('web_service_token_required'.getString(context)),
+          subtitle: Text(
+            'web_service_token_required_summary'.getString(context),
+          ),
+          value: AppConfig.instance.jsSourceApiTokenRequired,
+          onChanged: (value) {
+            setState(() {
+              AppConfig.instance.jsSourceApiTokenRequired = value;
+            });
+          },
+        ),
+
         // 允许不安全的 HTTPS（对应原项目 unsafeTrustManager）
         SwitchListTile(
           title: Text('allow_insecure_https'.getString(context)),
@@ -715,6 +743,10 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
   /// 显示 UserAgent 编辑对话框（对应原项目 OtherConfigFragment.showUserAgentDialog Line 254-271）
   Future<void> _showUserAgentDialog() =>
       _showUserAgentDialogImpl(context: context, state: this);
+
+  /// 显示 Web 与 MCP 访问令牌编辑对话框（对应原项目 OtherConfigFragment jsSourceApiToken）
+  Future<void> _showWebServiceTokenDialog() =>
+      _showWebServiceTokenDialogImpl(context: context, state: this);
 
   /// 显示书籍存储目录对话框（对应原项目 XML Line 77-80）
   Future<void> _showBookTreeUriDialog() =>

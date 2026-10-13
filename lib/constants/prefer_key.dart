@@ -201,6 +201,13 @@ class PreferKey {
   static const String webPort = 'webPort';
   static const String webServiceWakeLock = 'webServiceWakeLock';
 
+  // ==================== Web/MCP 访问令牌 ====================
+  /// Web 与 MCP 访问令牌（对应原项目 PreferKey.jsSourceApiToken）
+  static const String jsSourceApiToken = 'jsSourceApiToken';
+
+  /// 是否启用访问令牌保护（对应原项目 PreferKey.jsSourceApiTokenRequired，默认 true）
+  static const String jsSourceApiTokenRequired = 'jsSourceApiTokenRequired';
+
   // ==================== 漫画阅读 ====================
   static const String comicStyleSelect = 'comicStyleSelect';
   static const String readStyleSelect = 'readStyleSelect';

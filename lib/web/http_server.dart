@@ -6,6 +6,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' as io; // 使用别名避免与 HttpServer 类名冲突
+
 import 'package:shelf/shelf.dart' as shelf;
 import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:shelf_multipart/shelf_multipart.dart'; // multipart/form-data 支持
@@ -14,11 +15,44 @@ import '../api/controller/book_controller.dart'; // BookController
 import '../api/controller/book_source_controller.dart'; // BookSourceController
 import '../api/controller/rss_source_controller.dart'; // RssSourceController
 import '../api/controller/replace_rule_controller.dart'; // ReplaceRuleController
+import '../api/return_data.dart'; // ReturnData
+import '../helpers/config/app_config.dart'; // AppConfig
 import '../utils/app_i18n.dart';
 import 'utils/assets_web.dart'; // AssetsWeb
 
 /// HTTP 服务器类（对应原项目 HttpServer）
 class HttpServer {
+  /// 令牌请求头（对应原项目 JS_SOURCE_TOKEN_HEADER）
+  static const String tokenHeader = 'x-legado-token';
+
+  /// 需要令牌保护的写操作路由（对应原项目 PROTECTED_SOURCE_WRITE_ROUTES）
+  static const Set<String> protectedSourceWriteRoutes = {
+    '/saveBookSource',
+    '/saveBookSources',
+    '/deleteBookSources',
+    '/saveRssSource',
+    '/saveRssSources',
+    '/deleteRssSources',
+    '/saveReplaceRule',
+    '/deleteReplaceRule',
+  };
+
+  /// 令牌未配置或不正确时的错误文案（对应原项目 ReturnData 错误消息）
+  static String get tokenInvalidErrorMsg =>
+      AppI18n.t('web_service_token_invalid');
+
+  /// 校验请求是否携带有效令牌（对应原项目 BookSourceController.hasValidJsSourceApiToken）
+  ///
+  /// 关闭令牌保护时一律放行（对应原项目 tokenRequired=false 分支）。
+  static bool hasValidToken(shelf.Request request) {
+    if (!AppConfig.instance.jsSourceApiTokenRequired) return true;
+    final provided = request.headers[tokenHeader];
+    return AppConfig.matchesJsSourceApiToken(
+      AppConfig.instance.jsSourceApiToken,
+      provided,
+    );
+  }
+
   final int port;
   bool _isRunning = false;
   io.HttpServer? _server; // shelf_io.serve 返回的服务器引用
@@ -69,18 +103,30 @@ class HttpServer {
       shelf.Response response;
 
       if (method == 'OPTIONS') {
-        // CORS 预检请求（对应原项目 Line 39-45）
-        response = shelf.Response.ok(
-          '',
-          headers: {
-            'Access-Control-Allow-Methods': 'POST',
-            'Access-Control-Allow-Headers': 'content-type',
-            'Access-Control-Allow-Origin': request.headers['origin'] ?? '*',
-          },
-        );
+        // CORS 预检请求（对应原项目 Line 46-57）
+        // Allow-Headers 需包含 x-legado-token，否则浏览器无法携带令牌头
+        final headers = <String, String>{
+          'Access-Control-Allow-Methods': 'GET, POST',
+          'Access-Control-Allow-Headers': 'content-type, x-legado-token',
+          'X-Content-Type-Options': 'nosniff',
+        };
+        // 仅在有 Origin 请求头时才回显该值（对齐上游 addWebHeaders）
+        final origin = request.headers['origin'];
+        if (origin != null) {
+          headers['Access-Control-Allow-Origin'] = origin;
+        }
+        response = shelf.Response.ok('', headers: headers);
       } else if (method == 'POST') {
-        // POST 请求（对应原项目 Line 48-71）
-        response = await _handlePostRequest(request, uri);
+        // POST 请求（对应原项目 Line 59-113）
+        // 受保护写路由先校验令牌（对应原项目 PROTECTED_SOURCE_WRITE_ROUTES 校验）
+        if (protectedSourceWriteRoutes.contains(uri) &&
+            !hasValidToken(request)) {
+          response = _jsonResponse(
+            ReturnData().setErrorMsg(tokenInvalidErrorMsg).toJson(),
+          );
+        } else {
+          response = await _handlePostRequest(request, uri);
+        }
       } else if (method == 'GET') {
         // GET 请求（对应原项目 Line 74-91）
         response = await _handleGetRequest(request, uri);
@@ -229,6 +275,14 @@ class HttpServer {
         // 获取单个书源（对应原项目 Line 75-78）
         final result = await BookSourceController.getSource(parameters);
         return _jsonResponse(result.toJson());
+      case '/getJsSourceApiTokenRequired':
+        // 是否需要访问令牌（对应原项目 isJsSourceApiTokenRequired）
+        // Web 前端据此判断是否提示用户输入令牌
+        return _jsonResponse(
+          ReturnData()
+              .setData(AppConfig.instance.jsSourceApiTokenRequired)
+              .toJson(),
+        );
       case '/getBookSources':
         // 获取所有书源（对应原项目 Line 79-82）
         final result = await BookSourceController.sources;
@@ -285,15 +339,24 @@ class HttpServer {
     return await _assetsWeb.getResponse(uri);
   }
 
-  /// CORS 中间件（对应原项目 Line 41-44, 133-134）
+  /// CORS 中间件（对应原项目 addWebHeaders Line 274-287）
+  ///
+  /// 与上游一致的安全响应头：
+  /// - `Access-Control-Allow-Origin` 仅在有 Origin 请求头时回显该值，
+  ///   不再无脑回显 `*`（避免与携带凭证的请求组合时的安全隐患）；
+  /// - 补 `Vary: Origin` 使缓存按 Origin 区分；
+  /// - 补 `X-Content-Type-Options: nosniff`。
   shelf.Middleware _corsMiddleware() {
     return (shelf.Handler innerHandler) {
       return (shelf.Request request) async {
         final response = await innerHandler(request);
+        final origin = request.headers['origin'];
         return response.change(
           headers: {
             'Access-Control-Allow-Methods': 'GET, POST',
-            'Access-Control-Allow-Origin': request.headers['origin'] ?? '*',
+            'X-Content-Type-Options': 'nosniff',
+            'Vary': 'Origin',
+            'Access-Control-Allow-Origin': ?origin,
           },
         );
       };

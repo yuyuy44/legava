@@ -11,6 +11,12 @@ import type {
   SeachBook,
 } from '@/book'
 import type { Source } from '@/source'
+import {
+  bindSourceApiTokenEndpoint,
+  getSourceApiToken,
+  requestSourceApiToken,
+  sourceApiTokenWebSocketProtocols,
+} from './sourceToken'
 
 export type LeagdoApiResponse<T> = {
   isSuccess: boolean
@@ -34,7 +40,10 @@ export const setApiEntryPoint = (
   http_entry_point: string,
   webSocket_entry_point: string,
 ) => {
-  legado_http_entry_point = new URL(http_entry_point).toString()
+  const nextHttpEntryPoint = new URL(http_entry_point).toString()
+  // 端点变化时清理已缓存的令牌（对应原项目 bindSourceApiTokenEndpoint）
+  bindSourceApiTokenEndpoint(nextHttpEntryPoint)
+  legado_http_entry_point = nextHttpEntryPoint
   legado_webSocket_entry_point = new URL(webSocket_entry_point).toString()
   ajax.defaults.baseURL = legado_http_entry_point
 }
@@ -90,13 +99,25 @@ const getBookContent = (
 // webSocket
 const search = (
   searchKey: string,
+  token: string | undefined,
   onReceive: (data: SeachBook[]) => void,
   onFinish: () => void,
+  onAuthFailure?: () => void,
 ) => {
+  let handshakeFailureReported = false
+  const reportHandshakeFailure = () => {
+    if (handshakeFailureReported) return
+    handshakeFailureReported = true
+    onAuthFailure?.()
+  }
   const socket = new WebSocket(
     new URL('searchBook', legado_webSocket_entry_point),
+    sourceApiTokenWebSocketProtocols(token),
   )
-  socket.onerror = wsOnError
+  socket.onerror = event => {
+    reportHandshakeFailure()
+    wsOnError?.call(socket, event)
+  }
 
   socket.onopen = () => {
     socket.send(`{"key":"${searchKey}"}`)
@@ -110,7 +131,8 @@ const search = (
     }
   }
 
-  socket.onclose = () => {
+  socket.onclose = event => {
+    if (event.code === 1008) reportHandshakeFailure()
     onFinish()
   }
 }
@@ -143,18 +165,19 @@ const deleteSource = (data: Source[]) =>
     : ajax.post<LeagdoApiResponse<string>>('deleteRssSources', data)
 
 // webSocket
-const debug = (
+const debug = async (
   /** @type {string} */ sourceUrl: string,
   /** @type {string} */ searchKey: string,
   /** @type {(data: string) => void} */ onReceive: (data: string) => void,
   /** @type {() => void} */ onFinish: () => void,
 ) => {
+  const token = getSourceApiToken() || (await requestSourceApiToken())
   const url = new URL(
     `${isBookSource ? 'bookSource' : 'rssSource'}Debug`,
     legado_webSocket_entry_point,
   )
 
-  const socket = new WebSocket(url)
+  const socket = new WebSocket(url, sourceApiTokenWebSocketProtocols(token))
   socket.onerror = wsOnError
   socket.onopen = () => {
     socket.send(JSON.stringify({ tag: sourceUrl, key: searchKey }))
