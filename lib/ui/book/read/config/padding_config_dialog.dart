@@ -98,7 +98,8 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
       onTap: () => Navigator.of(context).pop(),
       behavior: HitTestBehavior.opaque,
       child: Align(
-        alignment: Alignment.bottomCenter,
+        // 边距调整面板移至屏幕中间（对应上游 2026/08/20：Gravity.CENTER）
+        alignment: Alignment.center,
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight: (Platform.isWindows || Platform.isMacOS)

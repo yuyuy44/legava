@@ -118,17 +118,23 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
                         },
                       ),
 
-                      // 行距滑块（对应原项目 dsb_line_size，无垂直外边距）
+                      // 行距滑块（对应原项目 dsb_line_size + lineSpacingToProgress）
+                      // 上游配置范围 -10..40（即 -2.0~+3.0），进度 0..50 偏移 10
                       _buildDetailSeekBar(
                         title: 'line_size'.getString(context),
-                        value: _lineSpacingExtra.toDouble(),
-                        max: 20,
+                        value: (_lineSpacingExtra + 10).clamp(0, 50).toDouble(),
+                        max: 50,
                         valueFormat: ((_lineSpacingExtra - 10) / 10)
                             .toStringAsFixed(1),
                         textColor: textColor,
                         accentColor: accentColor,
                         onChanged: (value) {
-                          setState(() => _lineSpacingExtra = value.toInt());
+                          setState(() {
+                            _lineSpacingExtra = (value.toInt() - 10).clamp(
+                              -10,
+                              40,
+                            );
+                          });
                           ReadBookConfig.durConfig.lineSpacingExtra =
                               _lineSpacingExtra;
                           _notifyConfigChanged([8, 5]);
