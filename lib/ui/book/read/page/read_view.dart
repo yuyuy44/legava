@@ -786,9 +786,18 @@ class _ReadViewState extends ConsumerState<ReadView>
   /// 下拉时页面跟随下移的偏移
   double _pullOffset = 0;
 
+  /// 下拉书签候选（对应原项目 pullBookmarkCandidate）
+  ///
+  /// 按下时确定：开关开 && 未点击已选文本 && 非自动翻页 && (非滚动 || 章节顶部)。
+  /// 候选激活期间，纵向主导的 move 优先判定为下拉、不交给翻页 delegate ——
+  /// 否则纵向移动会被翻页 delegate 的 `distance = deltaX² + deltaY²` 判定误判
+  /// 成翻页（方向只看 x 符号），用户看到的就是「下拉却翻了页」。
+  bool _pullBookmarkCandidate = false;
+
   void _resetPull() {
     _pullState = PullBookmarkGestureState.none;
     _pullOffset = 0;
+    _pullBookmarkCandidate = false;
     if (mounted) setState(() {});
   }
 
@@ -1375,6 +1384,12 @@ class _ReadViewState extends ConsumerState<ReadView>
                     details.localPosition.dy,
                   );
 
+                  // 下拉书签候选（对应原项目 Line 335-337）
+                  _pullBookmarkCandidate = AppConfig.instance.pullToToggleBookmark &&
+                      !pressOnTextSelected &&
+                      !isAutoPage &&
+                      (!isScroll || _atChapterTop);
+
                   _longPressTimer?.cancel();
                   _longPressTimer = Timer(
                     const Duration(milliseconds: _longPressTimeout),
@@ -1421,6 +1436,34 @@ class _ReadViewState extends ConsumerState<ReadView>
                   final absX = (startX - details.localPosition.dx).abs();
                   final absY = (startY - details.localPosition.dy).abs();
 
+                  // 下拉书签候选（对应原项目 Line 348-374）
+                  // 候选激活期间，纵向主导的 move 优先判定为下拉；只有确定是
+                  // 横向（超过阈值）才取消候选交给翻页。否则纵向移动会被翻页
+                  // delegate 的 distance 判定（含 deltaY²）误判成翻页。
+                  if (_pullBookmarkCandidate ||
+                      _pullState != PullBookmarkGestureState.none) {
+                    final pull = _classifyPull(details.localPosition);
+                    if (_pullState != PullBookmarkGestureState.none ||
+                        pull != PullBookmarkGestureState.none) {
+                      _pullState = pull == PullBookmarkGestureState.none
+                          ? PullBookmarkGestureState.pulling
+                          : pull;
+                      isMove = true;
+                      longPressed = false;
+                      _longPressTimer?.cancel();
+                      final deltaY = details.localPosition.dy - startY;
+                      _pullOffset = resolvePullBookmarkPageOffset(
+                        deltaY,
+                        MediaQuery.of(context).size.height,
+                      );
+                      if (mounted) setState(() {});
+                      return;
+                    }
+                    if (absX > slopSquare || absY > slopSquare) {
+                      _pullBookmarkCandidate = false;
+                    }
+                  }
+
                   if (!isMove) {
                     isMove = absX > slopSquare || absY > slopSquare;
                   }
@@ -1436,20 +1479,6 @@ class _ReadViewState extends ConsumerState<ReadView>
                         details.localPosition.dx,
                         details.localPosition.dy,
                       );
-                      return;
-                    }
-
-                    // 下拉切换书签：命中时页面跟随下移作为反馈，且不交给翻页
-                    // 代理（否则会一边拉书签一边翻页）
-                    final pull = _classifyPull(details.localPosition);
-                    _pullState = pull;
-                    if (pull != PullBookmarkGestureState.none) {
-                      final deltaY = details.localPosition.dy - startY;
-                      _pullOffset = resolvePullBookmarkPageOffset(
-                        deltaY,
-                        MediaQuery.of(context).size.height,
-                      );
-                      if (mounted) setState(() {});
                       return;
                     }
 
@@ -1481,15 +1510,18 @@ class _ReadViewState extends ConsumerState<ReadView>
                   if (!pressDown) return;
                   pressDown = false;
 
-                  // 下拉书签：松手时按状态决定是否切换
+                  // 下拉书签：松手时按状态决定是否切换（对应原项目 ACTION_UP 分支）
                   if (_pullState != PullBookmarkGestureState.none) {
                     final wasReady =
                         _pullState == PullBookmarkGestureState.ready;
                     _resetPull();
                     if (wasReady) {
                       widget.callBack.toggleBookmark();
-                      return;
                     }
+                    // 无论是否达到触发距离，下拉手势都不该再走翻页/点击逻辑
+                    // （对应上游 return true）。之前漏了这个 return，未到阈值
+                    // 松手时会继续往下走，可能触发翻页。
+                    return;
                   }
 
                   if (!isMove && !longPressed && !pressOnTextSelected) {

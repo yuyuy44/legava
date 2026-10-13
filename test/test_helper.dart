@@ -24,7 +24,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/bookmark.dart'; // Bookmark
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/ui/book/read/page/page_view.dart' show bookmarksProvider;
 import 'package:legava/view_models/read_book.dart';
 
 /// 初始化共享测试依赖。每个 widget 测试的 `setUp` 中调用。
@@ -55,6 +57,12 @@ ProviderContainer makeReadBookContainer() {
   return ProviderContainer(
     overrides: [
       readBookProvider.overrideWith(() => FakeReadBookNotifier()),
+      // 阅读页书签标志用 Drift 的 watch() 流观察书签；在 fake async 测试环境里
+      // 该流会留下 pending timer，导致 tearDown 的 closeDriftDatabase 超时。
+      // 这里用空流替代，隔离 Drift 流与 widget 测试。
+      bookmarksProvider.overrideWith(
+        (ref, arg) => Stream.value(const <Bookmark>[]),
+      ),
     ],
   );
 }

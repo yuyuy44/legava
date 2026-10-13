@@ -7,7 +7,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart'; // Clipboard, ClipboardData
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/data/entities/book.dart'; // Book
+import 'package:legava/data/entities/bookmark.dart'; // Bookmark
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle
@@ -29,6 +31,18 @@ import 'package:legava/view_models/read/page/provider/text_page_factory.dart';
 import 'package:legava/ui/book/read/review_detail_dialog.dart'; // ReviewDetailDialog
 import 'view/content_text_view.dart';
 import 'view/content_text_view_state_interface.dart'; // ContentTextViewStateInterface
+
+/// 当前书籍的书签流（对应原项目 observeBookmarks + flowByBook）
+///
+/// 书签标志需要**响应式**地跟随书签表变化：加/删书签后，标志要立即出现/消失。
+/// 上游在 ReadBookActivity 里用 flowByBook 收集书签再 upBookmarkIndicator；
+/// legava 用 Riverpod 观察同一个流，page_view 里 watch 它即可自动刷新。
+///
+/// key 为 (bookName, bookAuthor)；书籍未加载时用空串，flowByBook('','') 返回空流。
+final bookmarksProvider = StreamProvider.autoDispose
+    .family<List<Bookmark>, (String, String)>((ref, key) {
+  return appDb.bookmarkDao.flowByBook(key.$1, key.$2);
+});
 
 /// 页面视图 - 对应原 Android 项目的 PageView.kt
 ///
@@ -350,6 +364,20 @@ class PageViewState extends ConsumerState<PageView> {
         ? 0.0
         : MediaQuery.paddingOf(context).bottom;
 
+    // 当前书籍的书签列表（响应式）：加/删书签后，书签标志自动刷新。
+    // 对应原项目 observeBookmarks 收集的 bookmarks 字段。
+    final book = ref.watch(readBookProvider).book;
+    final bookmarksAsync = ref.watch(
+      bookmarksProvider((book?.name ?? '', book?.author ?? '')),
+    );
+    final bookmarks = bookmarksAsync.value ?? const <Bookmark>[];
+    // 当前页是否有书签（对应原项目 upBookmarkIndicator 的 hasBookmark）
+    final hasBookmark = bookmarks.any(
+      (m) =>
+          m.chapterIndex == textPage.chapterIndex &&
+          textPage.containPos(m.chapterPos),
+    );
+
     // 提示文字颜色（对应原项目 upStyle 中 tipColor 逻辑）
     final tipColor = _getTipColor();
 
@@ -466,9 +494,11 @@ class PageViewState extends ConsumerState<PageView> {
             if (!hideNavigationBar) SizedBox(height: footerHeight),
               ],
             ),
-            // 书签标志（对应原项目 pageBookmarkIndicator）：开启下拉切换书签后
-            // 显示在右上角，提示"这里可以下拉加/删书签"
-            if (AppConfig.instance.pullToToggleBookmark)
+            // 书签标志（对应原项目 pageBookmarkIndicator）：开关开启、非滚动模式
+            // 且**当前页有书签**时才显示。之前只判断开关，导致标志在所有页面常驻。
+            if (AppConfig.instance.pullToToggleBookmark &&
+                !widget.isScroll &&
+                hasBookmark)
               _buildBookmarkIndicator(
                 tipColor: tipColor,
                 statusBarHeight: statusBarHeight,

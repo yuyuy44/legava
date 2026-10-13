@@ -113,6 +113,29 @@ void main() {
 
       expect(delegate.isRunning, isFalse);
     });
+
+    testWidgets('纯纵向移动不触发翻页（下拉书签/滚动不被误判）', (tester) async {
+      final vsync = await _provideVsync(tester);
+      final readView = _FakeReadView(
+        vsync: vsync,
+        hasPrevChapter: true,
+        hasNextChapter: true,
+        pageIndex: 0,
+      );
+      final delegate = CoverPageDelegate(readView)..setViewSize(400, 800);
+
+      delegate.onDown();
+      // 纯纵向移动：横向 0、纵向 100。翻页是横向手势，纵向主导不应触发。
+      // 修复前 isMoved 用 distance（含 deltaY²）判定，这里会误判为翻页。
+      delegate.onTouch({'action': 'move', 'x': 100.0, 'y': 500.0});
+
+      expect(delegate.isMoved, isFalse);
+      expect(delegate.mDirection, PageDirection.none);
+
+      delegate.onTouch({'action': 'up'});
+
+      expect(delegate.isRunning, isFalse);
+    });
   });
 }
 

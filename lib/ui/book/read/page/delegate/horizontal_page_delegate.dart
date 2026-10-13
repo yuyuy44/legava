@@ -558,7 +558,13 @@ abstract class HorizontalPageDelegate extends PageDelegate {
       final deltaX = (x - startX).toInt();
       final deltaY = (y - startY).toInt();
       final distance = deltaX * deltaX + deltaY * deltaY;
-      isMoved = distance > readView.slopSquare2;
+      // 翻页是**横向**手势：只有横向分量占主导才算翻页。
+      //
+      // 原项目用 distance（含 deltaY²）判定 isMoved，方向又只看 x 符号 ——
+      // 纯纵向移动（下拉书签、纵向滚动）会被误判成 next/prev 翻页，用户看到的
+      // 就是「下拉却翻了页」。这里加横向主导判定：纵向主导的移动不触发翻页，
+      // 交给 read_view 的下拉书签 / 滚动逻辑处理。
+      isMoved = distance > readView.slopSquare2 && deltaX.abs() > deltaY.abs();
 
       if (isMoved) {
         // 判断翻页方向（对应原项目 Line 86-100）
