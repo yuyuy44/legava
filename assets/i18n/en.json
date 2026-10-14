@@ -932,6 +932,8 @@
   "error_get_web_content": "Failed to access website:%s",
   "error_image_url_empty": "Image url is empty, check replacement rules",
   "error_load_msg": "Failed to load\n%s",
+  "collapse_volume": "Collapse volume",
+  "expand_volume": "Expand volume",
   "error_load_toc": "Failed to load chapters list",
   "error_msg": "error_msg",
   "error_no_source": "No source",

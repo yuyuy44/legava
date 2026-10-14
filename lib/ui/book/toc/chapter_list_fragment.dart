@@ -1,4 +1,6 @@
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -74,11 +76,31 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
   }
 
   /// 按序号定位到章节的公共前置检查
+  ///
+  /// 折叠后列表位置与章节序号不再一致，需经显示列表映射；
+  /// 目标被折叠隐藏时先展开所在分卷（对应上游自动展开当前章节所在卷）。
   int? _resolveIndex(int index) {
     if (!_scrollController.hasClients) return null;
-    final count = ref.read(tocProvider(widget.bookUrl)).chapterList.length;
-    if (count == 0) return null;
-    return index.clamp(0, count - 1);
+    final tocState = ref.read(tocProvider(widget.bookUrl));
+    if (tocState.chapterList.isEmpty) return null;
+    final visible = _visibleChapters(tocState);
+    var position = visible.indexWhere((chapter) => chapter.index == index);
+    if (position >= 0) return position;
+    // 目标被折叠隐藏：展开所在分卷后重新映射
+    final volumeIndex = _volumeIndexOf(tocState.chapterList, index);
+    if (volumeIndex != null && tocState.foldedVolumes.contains(volumeIndex)) {
+      unawaited(
+        ref.read(tocProvider(widget.bookUrl).notifier).toggleVolumeFold(
+          volumeIndex,
+        ),
+      );
+      final updated = ref.read(tocProvider(widget.bookUrl));
+      position = _visibleChapters(
+        updated,
+      ).indexWhere((chapter) => chapter.index == index);
+      if (position >= 0) return position;
+    }
+    return null;
   }
 
 
@@ -90,9 +112,10 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
   ///
   /// 用 alignment = 1.0 让最后一项的底部与视口底部对齐，确保完整露出。
   void _scrollToBottom() {
-    final count = ref.read(tocProvider(widget.bookUrl)).chapterList.length;
-    if (count == 0) return;
-    _jumpToIndex(count - 1, alignment: 1.0);
+    final tocState = ref.read(tocProvider(widget.bookUrl));
+    final visible = _visibleChapters(tocState);
+    if (visible.isEmpty) return;
+    _jumpToIndex(visible.last.index, alignment: 1.0);
   }
 
   @override
@@ -146,6 +169,25 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
     }
   }
 
+  /// 折叠后的显示列表（分卷标题保留，折叠卷章节隐藏；搜索时忽略折叠）
+  List<BookChapter> _visibleChapters(TocState tocState) {
+    return TocNotifier.visibleChapters(
+      tocState.chapterList,
+      tocState.foldedVolumes,
+      ignoreFold: tocState.searchKey.isNotEmpty,
+    );
+  }
+
+  /// 目标章节所在的分卷索引（无分卷返回 null）
+  int? _volumeIndexOf(List<BookChapter> chapters, int chapterIndex) {
+    int? volumeIndex;
+    for (final chapter in chapters) {
+      if (chapter.index > chapterIndex) break;
+      if (chapter.isVolume) volumeIndex = chapter.index;
+    }
+    return volumeIndex;
+  }
+
   // Check if chapter is cached (corresponds to ChapterListAdapter.upHasCache)
   bool _isChapterCached(
     BookChapter chapter,
@@ -162,7 +204,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
   @override
   Widget build(BuildContext context) {
     final tocState = ref.watch(tocProvider(widget.bookUrl));
-    final chapters = tocState.chapterList;
+    final chapters = _visibleChapters(tocState);
     final book = tocState.book;
     final isLocalBook = book?.isLocal ?? false;
     final cacheFileNames = tocState.cacheFileNames;
@@ -201,6 +243,17 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
                       isCurrentChapter: isCurrent,
                       hasCache: hasCache,
                       displayTitle: displayTitle,
+                      isFolded: chapter.isVolume &&
+                          tocState.foldedVolumes.contains(chapter.index),
+                      onToggleFold: chapter.isVolume
+                          ? () {
+                              unawaited(
+                                ref
+                                    .read(tocProvider(widget.bookUrl).notifier)
+                                    .toggleVolumeFold(chapter.index),
+                              );
+                            }
+                          : null,
                       onTap: () => _openChapter(chapter, currentChapterIndex),
                       onLongPress: () {
                         // Show chapter title (corresponds to longToastOnUi L182-187)

@@ -255,6 +255,28 @@ class _TocScreenState extends ConsumerState<TocScreen>
                       ],
                     ),
                   ),
+                  // 折叠全部分卷（对应上游 2026/08/26 目录分卷折叠）
+                  PopupMenuItem(
+                    value: 'fold_all_volumes',
+                    child: Row(
+                      children: [
+                        Icon(Icons.unfold_less, color: menuIconColor),
+                        const SizedBox(width: 8),
+                        Text('collapse_volume'.getString(context)),
+                      ],
+                    ),
+                  ),
+                  // 展开全部分卷（对应上游 2026/08/26 目录分卷折叠）
+                  PopupMenuItem(
+                    value: 'expand_all_volumes',
+                    child: Row(
+                      children: [
+                        Icon(Icons.unfold_more, color: menuIconColor),
+                        const SizedBox(width: 8),
+                        Text('expand_volume'.getString(context)),
+                      ],
+                    ),
+                  ),
                 ],
 
                 // ===== menu_group_bookmark（书签标签页显示，对应原项目 menu_group_bookmark）=====
@@ -399,6 +421,14 @@ class _TocScreenState extends ConsumerState<TocScreen>
         // 对应原项目: viewModel.upChapterListAdapter() = adapter.notifyItemRangeChanged(0, itemCount)
         // 仅触发重建, 不清 displayTitleMap, 不重新加载列表
         notifier.notifyItemRangeChanged();
+        break;
+
+      // 折叠/展开全部分卷（对应上游 2026/08/26 目录分卷折叠）
+      case 'fold_all_volumes':
+        unawaited(notifier.setAllVolumesFolded(true));
+        break;
+      case 'expand_all_volumes':
+        unawaited(notifier.setAllVolumesFolded(false));
         break;
 
       // 导出书签

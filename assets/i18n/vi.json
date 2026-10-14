@@ -932,6 +932,8 @@
   "error_get_web_content": "Không thể truy cập trang web: %s",
   "error_image_url_empty": "URL hình ảnh trống, kiểm tra quy tắc thay thế",
   "error_load_msg": "Không tải được\n%s",
+  "collapse_volume": "Thu gọn tập",
+  "expand_volume": "Mở rộng tập",
   "error_load_toc": "Không thể tải danh sách chương",
   "error_msg": "error_msg",
   "error_no_source": "Không có nguồn",

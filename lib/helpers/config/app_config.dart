@@ -1484,6 +1484,29 @@ class AppConfig {
     unawaited(prefs.setString(PreferKey.myMoreItems, value.join(',')));
   }
 
+  /// 目录已折叠的分卷章节索引集合（对应上游按书保存的展开/折叠偏好）
+  ///
+  /// 默认全部展开，故只持久化"已折叠"的分卷；键按 bookUrl 隔离。
+  Set<int> getTocFoldedVolumes(String bookUrl) {
+    final raw = prefs.getString('tocFoldedVolumes_$bookUrl');
+    if (raw == null || raw.isEmpty) return const {};
+    return raw
+        .split(',')
+        .where((s) => s.isNotEmpty)
+        .map(int.tryParse)
+        .whereType<int>()
+        .toSet();
+  }
+
+  /// 设置目录已折叠的分卷章节索引集合（持久化，键按 bookUrl 隔离）
+  Future<void> saveTocFoldedVolumes(String bookUrl, Set<int> volumes) async {
+    final sorted = volumes.toList()..sort();
+    await prefs.setString(
+      'tocFoldedVolumes_$bookUrl',
+      sorted.join(','),
+    );
+  }
+
   /// 语言变更通知器（用于 MaterialApp 的 locale 属性动态切换）
   ///
   /// 语言切换时更新此 ValueNotifier，触发 MaterialApp 重建，

@@ -37,6 +37,14 @@ class TocState {
   /// 章节标题替换映射（对应原项目 ChapterListAdapter.displayTitleMap）
   final Map<String, String> displayTitleMap;
 
+  /// 已折叠的分卷章节索引集合（对应上游 2026/08/26 目录分卷折叠）
+  ///
+  /// 只存"已折叠"的分卷，默认全部展开；按书持久化于 AppConfig。
+  final Set<int> foldedVolumes;
+
+  /// 当前搜索关键词（空表示未搜索；搜索时忽略折叠保证匹配可见）
+  final String searchKey;
+
   const TocState({
     this.book,
     this.chapterList = const [],
@@ -46,6 +54,8 @@ class TocState {
     this.currentChapterIndex,
     this.cacheFileNames = const {},
     this.displayTitleMap = const {},
+    this.foldedVolumes = const {},
+    this.searchKey = '',
   });
 
   TocState copyWith({
@@ -57,6 +67,8 @@ class TocState {
     int? currentChapterIndex,
     Set<String>? cacheFileNames,
     Map<String, String>? displayTitleMap,
+    Set<int>? foldedVolumes,
+    String? searchKey,
   }) {
     return TocState(
       book: book ?? this.book,
@@ -67,6 +79,8 @@ class TocState {
       currentChapterIndex: currentChapterIndex ?? this.currentChapterIndex,
       cacheFileNames: cacheFileNames ?? this.cacheFileNames,
       displayTitleMap: displayTitleMap ?? this.displayTitleMap,
+      foldedVolumes: foldedVolumes ?? this.foldedVolumes,
+      searchKey: searchKey ?? this.searchKey,
     );
   }
 }
@@ -130,6 +144,8 @@ class TocNotifier extends _$TocNotifier {
         currentChapterIndex: book.durChapterIndex,
         cacheFileNames: cacheFileNames,
         displayTitleMap: displayTitleMap,
+        foldedVolumes: _loadFoldedVolumes(book, chapterList),
+        searchKey: '',
         isLoading: false,
       );
 
@@ -340,6 +356,89 @@ class TocNotifier extends _$TocNotifier {
     state = state.copyWith();
   }
 
+  // ==================== 分卷折叠（对应上游 2026/08/26 目录分卷折叠）====================
+
+  /// 读取按书持久化的折叠分卷，并自动展开当前章节所在卷
+  Set<int> _loadFoldedVolumes(Book book, List<BookChapter> chapterList) {
+    final folded = AppConfig.instance.getTocFoldedVolumes(book.bookUrl);
+    // 自动展开当前章节所在卷（对应上游默认展开并自动展开当前章节所在卷）
+    final current = book.durChapterIndex;
+    if (folded.isNotEmpty) {
+      final volumeIndex = _volumeIndexOf(chapterList, current);
+      if (volumeIndex != null && folded.remove(volumeIndex)) {
+        unawaited(
+          AppConfig.instance.saveTocFoldedVolumes(book.bookUrl, folded),
+        );
+      }
+    }
+    return folded;
+  }
+
+  /// 目标章节所在的分卷索引（无分卷返回 null）
+  static int? _volumeIndexOf(List<BookChapter> chapters, int chapterIndex) {
+    int? volumeIndex;
+    for (final chapter in chapters) {
+      if (chapter.index > chapterIndex) break;
+      if (chapter.isVolume) volumeIndex = chapter.index;
+    }
+    return volumeIndex;
+  }
+
+  /// 计算折叠后的显示列表（分卷标题始终显示，折叠卷的章节隐藏）
+  ///
+  /// [ignoreFold] 搜索时传入 true：忽略折叠状态，保证匹配项可见
+  /// （对应上游搜索时补充分卷上下文）。
+  static List<BookChapter> visibleChapters(
+    List<BookChapter> chapters,
+    Set<int> folded, {
+    bool ignoreFold = false,
+  }) {
+    if (folded.isEmpty || ignoreFold) return chapters;
+    final result = <BookChapter>[];
+    var hiding = false;
+    for (final chapter in chapters) {
+      if (chapter.isVolume) {
+        hiding = folded.contains(chapter.index);
+        result.add(chapter);
+        continue;
+      }
+      if (!hiding) result.add(chapter);
+    }
+    return result;
+  }
+
+  /// 切换分卷折叠状态并持久化（对应上游卷标题右侧折叠按钮）
+  Future<void> toggleVolumeFold(int volumeChapterIndex) async {
+    final book = state.book;
+    if (book == null) return;
+    final folded = Set<int>.from(state.foldedVolumes);
+    if (!folded.remove(volumeChapterIndex)) {
+      folded.add(volumeChapterIndex);
+    }
+    state = state.copyWith(foldedVolumes: folded);
+    await AppConfig.instance.saveTocFoldedVolumes(book.bookUrl, folded);
+  }
+
+  /// 全部折叠 / 全部展开（对应上游目录菜单）
+  Future<void> setAllVolumesFolded(bool foldedAll) async {
+    final book = state.book;
+    if (book == null) return;
+    final folded = <int>{};
+    if (foldedAll) {
+      for (final chapter in state.chapterList) {
+        if (chapter.isVolume) folded.add(chapter.index);
+      }
+      // 保留当前章节所在卷展开
+      final volumeIndex = _volumeIndexOf(
+        state.chapterList,
+        book.durChapterIndex,
+      );
+      if (volumeIndex != null) folded.remove(volumeIndex);
+    }
+    state = state.copyWith(foldedVolumes: folded);
+    await AppConfig.instance.saveTocFoldedVolumes(book.bookUrl, folded);
+  }
+
   /// 搜索章节
   Future<void> searchChapters(String? key) async {
     final book = state.book;
@@ -363,7 +462,11 @@ class TocNotifier extends _$TocNotifier {
         );
       }
 
-      state = state.copyWith(chapterList: chapterList, isLoading: false);
+      state = state.copyWith(
+        chapterList: chapterList,
+        searchKey: (key == null || key.isEmpty) ? '' : key,
+        isLoading: false,
+      );
 
       // 更新显示标题
       await _updateDisplayTitles(chapterList, 0);

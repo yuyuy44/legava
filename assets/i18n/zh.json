@@ -932,6 +932,8 @@
   "error_get_web_content": "访问网站失败：%s",
   "error_image_url_empty": "图片链接为空，检查替换净化规则",
   "error_load_msg": "加载失败\n%s",
+  "collapse_volume": "折叠分卷",
+  "expand_volume": "展开分卷",
   "error_load_toc": "加载目录失败",
   "error_msg": "error_msg",
   "error_no_source": "没有源",

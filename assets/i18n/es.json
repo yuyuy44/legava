@@ -932,6 +932,8 @@
   "error_get_web_content": "Error al acceder al sitio: %s",
   "error_image_url_empty": "Image url is empty, check replacement rules",
   "error_load_msg": "Error al cargar\n%s",
+  "collapse_volume": "Contraer volumen",
+  "expand_volume": "Expandir volumen",
   "error_load_toc": "Error al cargar la lista de capítulos",
   "error_msg": "error_msg",
   "error_no_source": "Sin fuentes",

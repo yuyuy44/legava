@@ -17,6 +17,12 @@ class ChapterListAdapter extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
+  /// 分卷是否已折叠（仅卷名行有效；对应上游卷标题右侧折叠按钮）
+  final bool isFolded;
+
+  /// 点击分卷折叠按钮回调（仅卷名行有效）
+  final VoidCallback? onToggleFold;
+
   const ChapterListAdapter({
     super.key,
     required this.chapter,
@@ -27,6 +33,8 @@ class ChapterListAdapter extends StatelessWidget {
     this.displayTitle,
     this.onTap,
     this.onLongPress,
+    this.isFolded = false,
+    this.onToggleFold,
   });
 
   @override
@@ -142,6 +150,19 @@ class ChapterListAdapter extends StatelessWidget {
               ),
             ),
 
+            // 右侧：分卷折叠按钮（对应上游卷标题右侧折叠/展开按钮）
+            if (chapter.isVolume && onToggleFold != null)
+              IconButton(
+                onPressed: onToggleFold,
+                iconSize: 20,
+                visualDensity: VisualDensity.compact,
+                tooltip: isFolded ? 'expand_volume' : 'collapse_volume',
+                icon: Icon(
+                  isFolded ? Icons.expand_more : Icons.expand_less,
+                  color: theme.hintColor,
+                ),
+              ),
+
             // 右侧：缓存/当前章节标记（对应原项目 iv_checked）
             // item_chapter_list.xml: 24dp, padding=4dp
             if (isCurrentChapter)
@@ -155,7 +176,7 @@ class ChapterListAdapter extends StatelessWidget {
                   color: Color(ThemeConfig.getAccentColor()),
                 ),
               )
-            else if (!hasCache)
+            else if (!hasCache && !chapter.isVolume)
               Padding(
                 padding: const EdgeInsets.all(4),
                 child: Icon(

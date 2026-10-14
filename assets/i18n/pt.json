@@ -932,6 +932,8 @@
   "error_get_web_content": "Falha ao acessar o site:%s",
   "error_image_url_empty": "Image url is empty, check replacement rules",
   "error_load_msg": "Falha ao carregar\n%s",
+  "collapse_volume": "Recolher volume",
+  "expand_volume": "Expandir volume",
   "error_load_toc": "Falha ao carregar a lista de capítulos",
   "error_msg": "error_msg",
   "error_no_source": "Nenhum fonte",
