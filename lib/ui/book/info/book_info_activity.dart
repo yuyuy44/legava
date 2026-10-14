@@ -67,6 +67,19 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   /// 简介是否有选中文本（对应原项目 binding.tvIntro.hasSelection()）
   bool _introHasSelection = false;
 
+  /// 简介是否展开（对应上游默认展开；仅长简介显示折叠按钮）
+  bool _introExpanded = true;
+
+  /// 简介是否可折叠（长度超过阈值时显示展开/收起按钮）
+  bool get _introCollapsible {
+    final currentBook = ref.read(bookInfoViewModelProvider).book;
+    return (currentBook?.getDisplayIntro() ?? '').length >
+        _introCollapseThreshold;
+  }
+
+  /// 简介折叠阈值（对应上游长文本折叠）
+  static const int _introCollapseThreshold = 100;
+
   /// 封面 GlobalKey（功能增强：用于调用 CoverImageView.reload() 刷新封面）
   final GlobalKey<CoverImageViewState> _coverKey = GlobalKey();
 
@@ -186,6 +199,17 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       body: Stack(
         fit: StackFit.expand,
         children: [
+          // 顶部加载进度提示（对应上游 2026/07/22：网络加载书籍信息或目录时显示）
+          if (state.isLoading || state.isTocLoading)
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: LinearProgressIndicator(
+                minHeight: 2,
+                backgroundColor: Colors.transparent,
+              ),
+            ),
           // 背景模糊图（占满整个屏幕，对应原项目 bg_book + BookCover.loadBlur Line 372）
           // 原项目 bg_book 为 match_parent x match_parent，固定不随滚动变化
           blurWidget,
@@ -357,17 +381,15 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                               ),
                             ),
                           ),
-                          // kind 标签（对应原项目 lb_kind LabelsBar，居中, 可水平滚动）
-                          // 原项目: HorizontalScrollView(layout_gravity=center) > LabelsBar
+                          // kind 标签（对应原项目 lb_kind LabelsBar，居中）
+                          // 上游 2026/07/14：书籍详情页标签支持自动换行和逐行居中
+                          // （LabelsBar 内部即 Wrap，多行时逐行居中；搜索/发现列表仍单行）
                           // 调用 upKinds(book) 获取 kindList（字数+类型，本地书籍含文件大小）
                           if (state.kinds.isNotEmpty)
                             Padding(
                               padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
                               child: Center(
-                                child: SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  child: LabelsBar(labels: state.kinds),
-                                ),
+                                child: LabelsBar(labels: state.kinds),
                               ),
                             ),
                           // 信息行列表（对应原项目 LinearLayout padding 8/8/8）
@@ -431,15 +453,13 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                                 //   chapterList 非空 -> durChapterTitle (可能为空)
                                 if (!book.isWebFile)
                                   _buildInfoRowWithAction(
+                                    // 上游 2026/07/31：目录信息支持显示阅读进度 (x/y)
                                     AppI18n.tFormat('toc_s', [
                                       state.isTocLoading
                                           ? 'loading'.getString(context)
                                           : state.chapterList.isEmpty
                                           ? 'error_load_toc'.getString(context)
-                                          : (book.durChapterTitle?.isNotEmpty ??
-                                                false)
-                                          ? book.durChapterTitle!
-                                          : '',
+                                          : _tocDisplayText(book, state),
                                     ]),
                                     'view_toc'.getString(context),
                                     onTap: () => _viewToc(),
@@ -454,21 +474,57 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                           // 简介（对应原项目 tv_intro ScrollTextView）
                           // 原项目: marginTop 8dp, paddingLeft 8dp, paddingBottom 8dp, 14sp, secondaryText, textIsSelectable
                           // 无"简介"标题，直接显示简介内容
+                          // 上游 2026/07/22：长文本简介支持折叠和展开，默认展开
                           Padding(
                             padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-                            child: SelectableText(
-                              book.getDisplayIntro() ?? '',
-                              focusNode: _introFocusNode,
-                              // 对应原项目 binding.tvIntro.hasSelection()
-                              // 用于 dispatchTouchEvent 中判断是否有选中文本
-                              onSelectionChanged: (selection, cause) {
-                                _introHasSelection = !selection.isCollapsed;
-                              },
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: secondaryTextColor,
-                                height: 1.6,
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SelectableText(
+                                  book.getDisplayIntro() ?? '',
+                                  focusNode: _introFocusNode,
+                                  maxLines: _introExpanded ? null : 3,
+                                  // 对应原项目 binding.tvIntro.hasSelection()
+                                  // 用于 dispatchTouchEvent 中判断是否有选中文本
+                                  onSelectionChanged: (selection, cause) {
+                                    _introHasSelection =
+                                        !selection.isCollapsed;
+                                  },
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: secondaryTextColor,
+                                    height: 1.6,
+                                  ),
+                                ),
+                                if (_introCollapsible)
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: TextButton(
+                                      onPressed: () {
+                                        setState(() {
+                                          _introExpanded = !_introExpanded;
+                                        });
+                                      },
+                                      style: TextButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                        ),
+                                        minimumSize: const Size(0, 32),
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      child: Text(
+                                        _introExpanded
+                                            ? 'collapse'.getString(context)
+                                            : 'expand'.getString(context),
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: accentColor,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         ],
@@ -794,6 +850,18 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
           : 'no_group'.getString(context);
     }
     return groupName;
+  }
+
+  /// 目录行显示文本（对应上游 2026/07/31：目录信息显示阅读进度）
+  ///
+  /// 格式：`当前章节标题 (x/y)`；无标题时仅显示进度。
+  String _tocDisplayText(Book book, BookInfoState state) {
+    final total = state.chapterList.length;
+    final title = book.durChapterTitle ?? '';
+    if (total <= 0) return title;
+    final index = book.durChapterIndex + 1;
+    final progress = '($index/$total)';
+    return title.isEmpty ? progress : '$title $progress';
   }
 
   /// 处理菜单操作（对应原项目 onCompatOptionsItemSelected）
