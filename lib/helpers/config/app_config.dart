@@ -1467,6 +1467,23 @@ class AppConfig {
     localeNotifier.value = _getLocaleFromLanguage(value);
   }
 
+  /// 我的页面移入「更多」的入口 key 集合（对应上游 PreferKey.myMoreItems）
+  ///
+  /// 默认 {check_update, check_beta_update}：检查更新类入口默认在更多页。
+  /// 以逗号分隔字符串存储，随配置备份（config.xml）自动保存/恢复。
+  Set<String> get myMoreItems {
+    final raw = prefs.getString(PreferKey.myMoreItems);
+    if (raw == null) return const {'check_update', 'check_beta_update'};
+    return raw
+        .split(',')
+        .where((key) => key.isNotEmpty)
+        .toSet();
+  }
+
+  set myMoreItems(Set<String> value) {
+    unawaited(prefs.setString(PreferKey.myMoreItems, value.join(',')));
+  }
+
   /// 语言变更通知器（用于 MaterialApp 的 locale 属性动态切换）
   ///
   /// 语言切换时更新此 ValueNotifier，触发 MaterialApp 重建，

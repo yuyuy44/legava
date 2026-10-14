@@ -34,6 +34,10 @@ class AppUpdateGitHub implements AppUpdateInterface {
   static const String _latestReleaseUrl =
       'https://api.github.com/repos/yuyuy44/legava/releases/latest';
 
+  /// 全量 Release 列表 API（含 prerelease，用于测试版检查）
+  static const String _allReleasesUrl =
+      'https://api.github.com/repos/yuyuy44/legava/releases';
+
   /// 检查的版本变体
   ///
   /// 对应原项目: private val checkVariant: AppVariant
@@ -129,6 +133,54 @@ class AppUpdateGitHub implements AppUpdateInterface {
     }
 
     // 如果没有更新的版本，抛出异常（对应原项目 ?: throw NoStackTraceException("已是最新版本")）
+    throw Exception('已是最新版本');
+  }
+
+  /// 检查最新测试版（对应上游关于页「检查并打开与当前安装包匹配的最新测试版」）
+  ///
+  /// `/releases/latest` 只返回最新正式版；测试版是 prerelease，需拉取
+  /// `/releases` 全量列表后筛 beta 变体（betaRelease / betaReleaseA）。
+  @override
+  Future<UpdateInfo> checkBeta() async {
+    final currentVersion = await AppConst.versionName;
+    final response = await http
+        .get(Uri.parse(_allReleasesUrl))
+        .timeout(const Duration(seconds: 10));
+    if (!_isSuccessful(response.statusCode)) {
+      throw Exception('获取新版本出错(${response.statusCode})');
+    }
+    if (response.body.isEmpty) {
+      throw Exception('获取新版本出错');
+    }
+    final List<dynamic> jsonList;
+    try {
+      jsonList = jsonDecode(response.body) as List<dynamic>;
+    } catch (e) {
+      throw Exception('获取新版本出错: $e');
+    }
+    final releases = <AppReleaseInfo>[];
+    for (final item in jsonList) {
+      if (item is! Map<String, dynamic>) continue;
+      try {
+        releases.addAll(GithubRelease.fromJson(item).toAppReleaseInfo());
+      } catch (_) {
+        // 单个 release 解析失败不影响其余
+      }
+    }
+    releases.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final betaReleases = releases
+        .where((release) => release.appVariant.isBeta())
+        .toList();
+    for (final release in betaReleases) {
+      if (_compareVersions(release.versionName, currentVersion) > 0) {
+        return UpdateInfo(
+          tagName: release.versionName,
+          updateLog: release.note,
+          downloadUrl: release.downloadUrl,
+          fileName: release.name,
+        );
+      }
+    }
     throw Exception('已是最新版本');
   }
 

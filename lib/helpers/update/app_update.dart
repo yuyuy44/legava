@@ -75,4 +75,9 @@ abstract class AppUpdateInterface {
   ///
   /// 对应原项目: fun check()
   Future<UpdateInfo> check();
+
+  /// 检查最新测试版（对应上游 checkBetaUpdate）
+  ///
+  /// 默认实现回退到 [check]；支持测试版渠道的实现应覆盖。
+  Future<UpdateInfo> checkBeta() => check();
 }

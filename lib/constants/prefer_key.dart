@@ -6,6 +6,9 @@
 class PreferKey {
   // ==================== 系统相关 ====================
   static const String language = 'language';
+
+  /// 我的页面移入「更多」的入口集合（对应上游 PreferKey.myMoreItems）
+  static const String myMoreItems = 'myMoreItems';
   static const String fontScale = 'fontScale';
   static const String customWelcome = 'customWelcome';
   static const String welcomeImage = 'welcomeImagePath';

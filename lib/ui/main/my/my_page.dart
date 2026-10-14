@@ -18,6 +18,8 @@ import 'package:legava/ui/file/file_manage_activity.dart'; // FileManageActivity
 import 'package:legava/ui/download/download_activity.dart'; // DownloadActivity
 import 'package:legava/ui/about/read_record_activity.dart'; // ReadRecordActivity
 import 'package:legava/ui/about/about_activity.dart'; // AboutActivity
+import 'package:legava/ui/about/update_dialog.dart'; // UpdateDialog
+import 'package:legava/helpers/update/app_update.dart'; // AppUpdate, UpdateInfo
 import 'package:legava/ui/widget/dialog/text_dialog.dart'; // TextDialog, TextDialogMode
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/theme_config.dart' as theme_config_helper; // ThemeConfig
@@ -25,9 +27,42 @@ import 'package:legava/services/web_service.dart'; // WebService, webService
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/constants/event_bus.dart'; // postEvent, EventBus
 
+/// 我的页面入口项（对应上游 pref_main.xml 的 Preference）
+class _MyPageItem {
+  /// 入口 key（对应上游 Preference key，用于自定义显隐）
+  final String key;
+
+  /// 图标
+  final IconData icon;
+
+  /// 标题 i18n key
+  final String titleKey;
+
+  /// 摘要 i18n key（可空）
+  final String? subtitleKey;
+
+  /// 点击回调（普通入口）
+  final VoidCallback? onTap;
+
+  /// 自定义构造（开关类入口，如 Web 服务/剪贴板导入）
+  final Widget Function(_MyPageState state)? customBuilder;
+
+  const _MyPageItem({
+    required this.key,
+    required this.icon,
+    required this.titleKey,
+    this.subtitleKey,
+    this.onTap,
+    this.customBuilder,
+  });
+}
+
 /// 我的页面
 class MyPage extends ConsumerStatefulWidget {
-  const MyPage({super.key});
+  /// 是否为「更多」页（对应上游 configTag = MY_MORE）
+  final bool isMore;
+
+  const MyPage({super.key, this.isMore = false});
 
   @override
   ConsumerState<MyPage> createState() => _MyPageState();
@@ -68,10 +103,28 @@ class _MyPageState extends ConsumerState<MyPage> {
 
   @override
   Widget build(BuildContext context) {
+    final moreItems = AppConfig.instance.myMoreItems;
+    final allItems = _buildItems();
+    // 对应上游 applyVisibility：(key in moreItems) == isMore
+    final visibleItems = allItems
+        .where((item) => moreItems.contains(item.key) == widget.isMore)
+        .toList();
+
     return Scaffold(
       appBar: AppBar(
-        title: Text('my'.getString(context)),
+        title: Text(
+          widget.isMore
+              ? 'reader_menu_more'.getString(context)
+              : 'my'.getString(context),
+        ),
+        automaticallyImplyLeading: widget.isMore,
         actions: [
+          // 自定义入口（对应上游 menu_customize_my）
+          IconButton(
+            icon: const Icon(Icons.dashboard_customize_outlined),
+            tooltip: 'customize_my'.getString(context),
+            onPressed: _showCustomizeDialog,
+          ),
           // 帮助按钮（对应原项目 Line 70: showHelp("appHelp")）
           IconButton(
             icon: const Icon(Icons.help_outline),
@@ -83,227 +136,384 @@ class _MyPageState extends ConsumerState<MyPage> {
       ),
       body: ListView(
         children: [
-          // 书源管理（对应原项目 pref_main.xml Line 7-12: bookSourceManage，图标 ic_cfg_source）
-          ListTile(
-            leading: const Icon(Icons.menu_book_outlined),
-            title: Text('book_source_manage'.getString(context)),
-            subtitle: Text('book_source_manage_desc'.getString(context)),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const BookSourceManageScreen(),
-                ),
-              );
-            },
-          ),
-
-          // TXT 目录规则（对应原项目 pref_main.xml Line 14-19: txtTocRuleManage，图标 ic_cfg_source）
-          ListTile(
-            leading: const Icon(Icons.menu_book_outlined),
-            title: Text('txt_toc_rule'.getString(context)),
-            subtitle: Text('config_txt_toc_rule'.getString(context)),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const TxtTocRuleActivity()),
-              );
-            },
-          ),
-
-          // 替换净化（对应原项目 pref_main.xml Line 21-26: replaceManage，图标 ic_cfg_replace）
-          ListTile(
-            leading: const Icon(Icons.find_replace),
-            title: Text('replace_purify'.getString(context)),
-            subtitle: Text('replace_purify_desc'.getString(context)),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ReplaceRuleActivity()),
-              );
-            },
-          ),
-
-          // 字典规则（对应原项目 pref_main.xml Line 28-33: dictRuleManage，图标 ic_translate）
-          ListTile(
-            leading: const Icon(Icons.translate),
-            title: Text('dict_rule'.getString(context)),
-            subtitle: Text('config_dict_rule'.getString(context)),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const DictRuleActivity()),
-              );
-            },
-          ),
-
-          // 下载管理（查看/取消/打开下载任务，对应原项目 DownloadActivity）
-          ListTile(
-            leading: const Icon(Icons.download_outlined),
-            title: Text('download_manage'.getString(context)),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const DownloadActivity()),
-              );
-            },
-          ),
-
-          // 主题模式快捷切换（对应原项目 pref_main.xml Line 35-43: themeMode，图标 ic_cfg_theme）
-          ListTile(
-            leading: Icon(_currentThemeIcon),
-            title: Text('theme_mode'.getString(context)),
-            subtitle: Text('theme_mode_desc'.getString(context)),
-            onTap: () => _showThemeModeDialog(),
-          ),
-
-          // Web 服务开关（对应原项目 pref_main.xml Line 45-52: webService，图标 ic_cfg_web）
-          GestureDetector(
-            onLongPress: () => _showWebServiceMenu(),
-            child: SwitchListTile(
-              secondary: const Icon(Icons.language),
-              title: Text('web_service'.getString(context)),
-              subtitle: Text(_webServiceSubtitle),
-              value: AppConfig.instance.webServiceEnable,
-              onChanged: (value) => _toggleWebService(value),
+          for (var i = 0; i < visibleItems.length; i++) ...[
+            // 「设置」分组标题：其下首个可见项前插入
+            if (i == 0 && visibleItems.first.key == 'web_dav_setting')
+              _buildSectionHeader(context, 'setting'),
+            // 「其它」分组标题：其下首个可见项前插入
+            if (visibleItems[i].key == 'bookmark' &&
+                (i == 0 || visibleItems[i - 1].key != 'bookmark'))
+              _buildSectionHeader(context, 'other'),
+            _buildItemTile(context, visibleItems[i]),
+          ],
+          // 更多入口（仅主页面显示，对应上游 myMore）
+          if (!widget.isMore)
+            ListTile(
+              leading: const Icon(Icons.more_horiz),
+              title: Text('reader_menu_more'.getString(context)),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const MyPage(isMore: true)),
+                );
+              },
             ),
-          ),
-
-          // 剪贴板监听导入（Flutter 新增功能，原项目无此功能）
-          // 原位于「其他设置」页，按需要移至本页 Web 服务下方。
-          SwitchListTile(
-            secondary: const Icon(Icons.content_paste_go),
-            title: Text('clipboard_import_t'.getString(context)),
-            subtitle: Text('clipboard_import_s'.getString(context)),
-            value: AppConfig.instance.clipboardImport,
-            onChanged: (value) {
-              setState(() {
-                AppConfig.instance.clipboardImport = value;
-              });
-            },
-          ),
-
-          // "设置"分组标题（对应原项目 PreferenceCategory title="设置"）
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Text(
-              'setting'.getString(context),
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: Colors.grey,
-              ),
+          // 退出（仅主页面显示，对应上游 exit）
+          if (!widget.isMore)
+            ListTile(
+              leading: const Icon(Icons.exit_to_app),
+              title: Text('exit'.getString(context)),
+              onTap: () {
+                _exitApp(context);
+              },
             ),
-          ),
-
-          // 备份与恢复（对应原项目 pref_main.xml Line 60-65: web_dav_setting，图标 ic_cfg_backup）
-          ListTile(
-            leading: const Icon(Icons.backup),
-            title: Text('backup_restore'.getString(context)),
-            subtitle: Text('web_dav_set_import_old'.getString(context)),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ConfigActivity(configTag: ConfigTag.backupConfig),
-                ),
-              );
-            },
-          ),
-
-          // 主题设置（对应原项目 pref_main.xml Line 67-72: theme_setting，图标 ic_cfg_theme）
-          ListTile(
-            leading: const Icon(Icons.palette),
-            title: Text('theme_setting'.getString(context)),
-            subtitle: Text('theme_setting_s'.getString(context)),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ConfigActivity(configTag: ConfigTag.themeConfig),
-                ),
-              );
-            },
-          ),
-
-          // 其它设置（对应原项目 pref_main.xml Line 74-80: setting，图标 ic_cfg_other）
-          ListTile(
-            leading: const Icon(Icons.tune),
-            title: Text('other_setting'.getString(context)),
-            subtitle: Text('other_setting_s'.getString(context)),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ConfigActivity(configTag: ConfigTag.otherConfig),
-                ),
-              );
-            },
-          ),
-
-          // "其它"分组标题（对应原项目 PreferenceCategory title="其它"）
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Text(
-              'other'.getString(context),
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: Colors.grey,
-              ),
-            ),
-          ),
-
-          // 书签（对应原项目 pref_main.xml Line 92-97: bookmark，图标 ic_bookmark）
-          ListTile(
-            leading: const Icon(Icons.bookmark_border),
-            title: Text('bookmark'.getString(context)),
-            subtitle: Text('all_bookmark'.getString(context)),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const AllBookmarkActivity()),
-              );
-            },
-          ),
-
-          // 阅读记录（对应原项目 pref_main.xml Line 99-104: readRecord，图标 ic_history）
-          ListTile(
-            leading: const Icon(Icons.history),
-            title: Text('read_record'.getString(context)),
-            subtitle: Text('read_record_summary'.getString(context)),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ReadRecordActivity()),
-              );
-            },
-          ),
-
-          // 文件管理（对应原项目 pref_main.xml Line 106-111: fileManage，图标 ic_folder_outline）
-          ListTile(
-            leading: const Icon(Icons.folder_open),
-            title: Text('file_manage'.getString(context)),
-            subtitle: Text('file_manage_summary'.getString(context)),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const FileManageActivity()),
-              );
-            },
-          ),
-
-          // 关于（对应原项目 pref_main.xml Line 113-117: about，图标 ic_cfg_about）
-          ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: Text('about'.getString(context)),
-            onTap: () {
-              Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const AboutActivity()));
-            },
-          ),
-
-          // 退出（对应原项目 pref_main.xml Line 119-123: exit，图标 ic_exit）
-          ListTile(
-            leading: const Icon(Icons.exit_to_app),
-            title: Text('exit'.getString(context)),
-            onTap: () {
-              _exitApp(context);
-            },
-          ),
         ],
       ),
     );
+  }
+
+  /// 构建分组标题（对应原项目 PreferenceCategory）
+  Widget _buildSectionHeader(BuildContext context, String titleKey) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Text(
+        titleKey.getString(context),
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.bold,
+          color: Colors.grey,
+        ),
+      ),
+    );
+  }
+
+  /// 构建入口项
+  Widget _buildItemTile(BuildContext context, _MyPageItem item) {
+    if (item.customBuilder != null) {
+      return item.customBuilder!(this);
+    }
+    return ListTile(
+      leading: Icon(item.icon),
+      title: Text(item.titleKey.getString(context)),
+      subtitle: item.subtitleKey == null
+          ? null
+          : Text(item.subtitleKey!.getString(context)),
+      onTap: item.onTap,
+    );
+  }
+
+  /// 全部入口（顺序对应上游 pref_main.xml；legava 额外保留下载管理与剪贴板导入）
+  List<_MyPageItem> _buildItems() {
+    return [
+      _MyPageItem(
+        key: 'bookSourceManage',
+        icon: Icons.menu_book_outlined,
+        titleKey: 'book_source_manage',
+        subtitleKey: 'book_source_manage_desc',
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const BookSourceManageScreen()),
+          );
+        },
+      ),
+      _MyPageItem(
+        key: 'txtTocRuleManage',
+        icon: Icons.menu_book_outlined,
+        titleKey: 'txt_toc_rule',
+        subtitleKey: 'config_txt_toc_rule',
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const TxtTocRuleActivity()),
+          );
+        },
+      ),
+      _MyPageItem(
+        key: 'replaceManage',
+        icon: Icons.find_replace,
+        titleKey: 'replace_purify',
+        subtitleKey: 'replace_purify_desc',
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const ReplaceRuleActivity()),
+          );
+        },
+      ),
+      _MyPageItem(
+        key: 'dictRuleManage',
+        icon: Icons.translate,
+        titleKey: 'dict_rule',
+        subtitleKey: 'config_dict_rule',
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const DictRuleActivity()),
+          );
+        },
+      ),
+      _MyPageItem(
+        key: 'downloadManage',
+        icon: Icons.download_outlined,
+        titleKey: 'download_manage',
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const DownloadActivity()),
+          );
+        },
+      ),
+      _MyPageItem(
+        key: 'themeMode',
+        icon: _currentThemeIcon,
+        titleKey: 'theme_mode',
+        subtitleKey: 'theme_mode_desc',
+        onTap: _showThemeModeDialog,
+      ),
+      _MyPageItem(
+        key: 'webService',
+        icon: Icons.language,
+        titleKey: 'web_service',
+        customBuilder: (state) => GestureDetector(
+          onLongPress: () => state._showWebServiceMenu(),
+          child: SwitchListTile(
+            secondary: const Icon(Icons.language),
+            title: Text('web_service'.getString(state.context)),
+            subtitle: Text(state._webServiceSubtitle),
+            value: AppConfig.instance.webServiceEnable,
+            onChanged: (value) => state._toggleWebService(value),
+          ),
+        ),
+      ),
+      // 剪贴板监听导入（Flutter 增强项，保留原位置）
+      _MyPageItem(
+        key: 'clipboardImport',
+        icon: Icons.content_paste_go,
+        titleKey: 'clipboard_import_t',
+        subtitleKey: 'clipboard_import_s',
+        customBuilder: (state) => SwitchListTile(
+          secondary: const Icon(Icons.content_paste_go),
+          title: Text('clipboard_import_t'.getString(state.context)),
+          subtitle: Text('clipboard_import_s'.getString(state.context)),
+          value: AppConfig.instance.clipboardImport,
+          onChanged: (value) {
+            state.setState(() {
+              AppConfig.instance.clipboardImport = value;
+            });
+          },
+        ),
+      ),
+      // ===== 设置分组 =====
+      _MyPageItem(
+        key: 'web_dav_setting',
+        icon: Icons.backup,
+        titleKey: 'backup_restore',
+        subtitleKey: 'web_dav_set_import_old',
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) =>
+                  const ConfigActivity(configTag: ConfigTag.backupConfig),
+            ),
+          );
+        },
+      ),
+      _MyPageItem(
+        key: 'theme_setting',
+        icon: Icons.palette,
+        titleKey: 'theme_setting',
+        subtitleKey: 'theme_setting_s',
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) =>
+                  const ConfigActivity(configTag: ConfigTag.themeConfig),
+            ),
+          );
+        },
+      ),
+      _MyPageItem(
+        key: 'setting',
+        icon: Icons.tune,
+        titleKey: 'other_setting',
+        subtitleKey: 'other_setting_s',
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) =>
+                  const ConfigActivity(configTag: ConfigTag.otherConfig),
+            ),
+          );
+        },
+      ),
+      // ===== 其它分组 =====
+      _MyPageItem(
+        key: 'bookmark',
+        icon: Icons.bookmark_border,
+        titleKey: 'bookmark',
+        subtitleKey: 'all_bookmark',
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const AllBookmarkActivity()),
+          );
+        },
+      ),
+      _MyPageItem(
+        key: 'readRecord',
+        icon: Icons.history,
+        titleKey: 'read_record',
+        subtitleKey: 'read_record_summary',
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const ReadRecordActivity()),
+          );
+        },
+      ),
+      _MyPageItem(
+        key: 'fileManage',
+        icon: Icons.folder_open,
+        titleKey: 'file_manage',
+        subtitleKey: 'file_manage_summary',
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const FileManageActivity()),
+          );
+        },
+      ),
+      _MyPageItem(
+        key: 'about',
+        icon: Icons.info_outline,
+        titleKey: 'about',
+        onTap: () {
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const AboutActivity()));
+        },
+      ),
+      // 检查更新类入口（默认移入更多页，对应上游默认值）
+      _MyPageItem(
+        key: 'check_update',
+        icon: Icons.system_update_alt,
+        titleKey: 'check_update',
+        onTap: () => _checkUpdate(false),
+      ),
+      _MyPageItem(
+        key: 'check_beta_update',
+        icon: Icons.new_releases_outlined,
+        titleKey: 'check_beta_update',
+        onTap: () => _checkUpdate(true),
+      ),
+    ];
+  }
+
+  /// 自定义入口对话框（对应上游 MultiSelectListPreference myMoreItems）
+  Future<void> _showCustomizeDialog() async {
+    final selected = Set<String>.from(AppConfig.instance.myMoreItems);
+    final allItems = _buildItems();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text('customize_my'.getString(dialogContext)),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: StatefulBuilder(
+              builder: (builderContext, setDialogState) {
+                return ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final item in allItems)
+                      CheckboxListTile(
+                        value: selected.contains(item.key),
+                        title: Text(item.titleKey.getString(builderContext)),
+                        onChanged: (value) {
+                          setDialogState(() {
+                            if (value == true) {
+                              selected.add(item.key);
+                            } else {
+                              selected.remove(item.key);
+                            }
+                          });
+                        },
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text('cancel'.getString(dialogContext)),
+            ),
+            TextButton(
+              onPressed: () {
+                AppConfig.instance.myMoreItems = selected;
+                Navigator.pop(dialogContext);
+                setState(() {});
+              },
+              child: Text('ok'.getString(dialogContext)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// 检查更新 / 检查测试版更新（对应上游 check_update / check_beta_update）
+  Future<void> _checkUpdate(bool beta) async {
+    unawaited(
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          content: Row(
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(width: 16),
+              Text('checking_update'.getString(context)),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    try {
+      final gitHubUpdate = AppUpdate.gitHubUpdate;
+      if (gitHubUpdate == null) {
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        _showToast(context, 'is_latest_version'.getString(context));
+        return;
+      }
+
+      final updateInfo = beta
+          ? await gitHubUpdate.checkBeta()
+          : await gitHubUpdate.check();
+
+      if (!mounted) return;
+      Navigator.of(context).pop();
+
+      unawaited(
+        showDialog(
+          context: context,
+          builder: (context) => UpdateDialog(updateInfo: updateInfo),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      final msg = e.toString();
+      if (msg.contains('已是最新版本')) {
+        _showToast(context, 'is_latest_version'.getString(context));
+      } else {
+        _showToast(
+          context,
+          AppI18n.tFormat('check_update_failed_format', [msg]),
+        );
+      }
+    }
+  }
+
+  void _showToast(BuildContext context, String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   // ==================== Web 服务相关 ====================
