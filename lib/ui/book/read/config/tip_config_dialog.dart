@@ -8,13 +8,14 @@ import 'package:legava/helpers/config/read_tip_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
+import 'package:legava/ui/font/font_select_dialog.dart';
 
 import 'draggable_sheet.dart';
 
 /// 提示配置对话框 - 对应原 Android 项目的 TipConfigDialog.kt / dialog_tip_config.xml
 ///
 /// 提供阅读器顶部/底部提示信息的配置功能，包括：
-/// - 标题设置（位置、字号偏移、上下间距）
+/// - 标题设置（位置、标题字体/字重/行距、字号偏移、上下间距）
 /// - 页眉设置（显示模式、左中右内容）
 /// - 页脚设置（显示模式、左中右内容）
 /// - 颜色设置（提示文字颜色、分隔线颜色）
@@ -31,6 +32,15 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
   late int _titleSize;
   late int _titleTopSpacing;
   late int _titleBottomSpacing;
+
+  /// 标题字体路径（空 = 跟随正文字体，对应原项目 ReadBookConfig.titleFont）
+  late String _titleFont;
+
+  /// 标题字重（-1 跟随文字，0 正常，1 粗体，2 细体，对应原项目 titleBold）
+  late int _titleBold;
+
+  /// 标题行距偏移，单位 0.1，范围 -20..30（对应原项目 titleLineSpacingExtra）
+  late int _titleLineSpacingExtra;
 
   // ==================== 页眉设置 ====================
   late int _headerMode;
@@ -137,6 +147,9 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
     _titleSize = config.titleSize;
     _titleTopSpacing = config.titleTopSpacing;
     _titleBottomSpacing = config.titleBottomSpacing;
+    _titleFont = ReadBookConfig().titleFont;
+    _titleBold = ReadBookConfig().titleBold;
+    _titleLineSpacingExtra = ReadBookConfig().titleLineSpacingExtra;
     _headerMode = config.headerMode;
     _tipHeaderLeft = config.tipHeaderLeft;
     _tipHeaderMiddle = config.tipHeaderMiddle;
@@ -198,6 +211,37 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                           textColor,
                         ),
                         _buildTitleModeRow(textColor),
+                        // 标题字体（对应原项目 llTitleFont -> FontSelectDialog）
+                        _buildValueRow(
+                          label: 'title_font'.getString(context),
+                          value: _titleFontDisplay(),
+                          textColor: textColor,
+                          onTap: _showTitleFontSelect,
+                        ),
+                        // 标题字重（对应原项目 llTitleFontWeight -> selector）
+                        _buildValueRow(
+                          label: 'title_font_weight'.getString(context),
+                          value: _titleFontWeightOptions()[_titleBold + 1],
+                          textColor: textColor,
+                          onTap: _showTitleFontWeightSelect,
+                        ),
+                        // 标题行距（对应原项目 dsbTitleLineSpacing）
+                        _buildSliderRow(
+                          label: 'title_line_spacing'.getString(context),
+                          value: _titleLineSpacingExtra.toDouble(),
+                          min: -20,
+                          max: 30,
+                          valueText: _titleLineSpacingDisplay(),
+                          textColor: textColor,
+                          onChanged: (value) {
+                            setState(
+                              () => _titleLineSpacingExtra = value.toInt(),
+                            );
+                            ReadBookConfig().titleLineSpacingExtra =
+                                _titleLineSpacingExtra;
+                            _saveTitleConfig();
+                          },
+                        ),
                         _buildSliderRow(
                           label: 'text_size_offset'.getString(context),
                           value: _titleSize.toDouble(),
@@ -501,6 +545,74 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
     );
   }
 
+  /// 标题字重选项（对应原项目 titleFontWeightOptions）
+  ///
+  /// 索引即 titleBold + 1：0→跟随文字，1→正常，2→粗体，3→细体。
+  List<String> _titleFontWeightOptions() => [
+    'title_font_weight_follow'.getString(context),
+    'weight_normal'.getString(context),
+    'weight_bold'.getString(context),
+    'weight_thin'.getString(context),
+  ];
+
+  /// 标题字重显示值（0.1 精度的偏移值，如 "1.2" / "-0.5"）
+  String _titleLineSpacingDisplay() =>
+      (_titleLineSpacingExtra / 10).toStringAsFixed(1);
+
+  /// 标题字体显示值：未设置时显示「跟随正文字体」，否则显示文件名
+  /// （对应原项目 upTitleFont 的 Uri.decode + substringAfterLast('/')）
+  String _titleFontDisplay() {
+    if (_titleFont.isEmpty) return 'follow_text_font'.getString(context);
+    final decoded = Uri.decodeComponent(_titleFont);
+    final name = decoded.split('/').last.split('\\').last;
+    return name.isEmpty ? _titleFont : name;
+  }
+
+  /// 打开标题字体选择（对应原项目 llTitleFont 弹出的 FontSelectDialog）
+  void _showTitleFontSelect() {
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        constraints: const BoxConstraints(),
+        builder: (_) => FontSelectDialog(callback: _TitleFontCallback(this)),
+      ),
+    );
+  }
+
+  /// 打开标题字重选择（对应原项目 llTitleFontWeight -> context.selector）
+  Future<void> _showTitleFontWeightSelect() async {
+    final options = _titleFontWeightOptions();
+    final selected = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text('title_font_weight'.getString(dialogContext)),
+        children: options.asMap().entries.map((entry) {
+          return SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, entry.key - 1),
+            child: Row(
+              children: [
+                Icon(
+                  entry.key - 1 == _titleBold
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Text(entry.value),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    setState(() => _titleBold = selected);
+    ReadBookConfig().titleBold = selected;
+    _saveTitleConfig();
+  }
+
   /// 构建模式选择行（对应原项目 llHeaderShow / llFooterShow）
   Widget _buildModeRow({
     required String label,
@@ -550,6 +662,45 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
             );
           }),
         ],
+      ),
+    );
+  }
+
+  /// 构建「标签 + 当前值 + 箭头」行（对应原项目 llTitleFont / llTitleFontWeight）
+  Widget _buildValueRow({
+    required String label,
+    required String value,
+    required Color textColor,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Row(
+          children: [
+            SizedBox(
+              width: 72,
+              child: Text(
+                label,
+                style: TextStyle(color: textColor, fontSize: 13),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: textColor, fontSize: 13),
+              ),
+            ),
+            Icon(
+              Icons.chevron_right,
+              color: textColor.withValues(alpha: 0.5),
+              size: 18,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -960,5 +1111,44 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
   void _saveConfig() {
     unawaited(ReadBookConfig.saveConfigList());
     postEvent(EventBus.upConfig, [2]);
+  }
+
+  /// 保存标题排版相关配置
+  ///
+  /// 标题字体/字重/行距改变后，必须同时 upStyle（8：重建 painters/measures）
+  /// 与 loadContent（5：按新行距重新排版当前章），否则只对新加载的章节生效。
+  /// 对应原项目 postEvent(EventBus.UP_CONFIG, arrayListOf(8, 5))。
+  void _saveTitleConfig() {
+    unawaited(ReadBookConfig.saveConfigList());
+    postEvent(EventBus.upConfig, [8, 5]);
+  }
+
+  /// 标题字体选择完成（对应原项目 TipConfigDialog.selectFont）
+  ///
+  /// 空路径表示选择「系统默认字体」——上游此时把 titleFont 置空，
+  /// 即回到「跟随正文字体」。
+  void _onTitleFontSelected(String path) {
+    if (path == _titleFont) return;
+    setState(() => _titleFont = path);
+    ReadBookConfig().titleFont = path;
+    // 触发重新排版（对应原项目 postEvent(EventBus.UP_CONFIG, arrayListOf(8, 5))）
+    _saveTitleConfig();
+  }
+}
+
+/// 标题字体选择回调（对应原项目 TipConfigDialog 实现 FontSelectDialog.CallBack）
+///
+/// 原项目 `override val curFontPath get() = ReadBookConfig.titleFont`，
+/// selectFont 后写回 titleFont 并发 UP_CONFIG 触发重新排版。
+class _TitleFontCallback implements FontSelectDialogCallback {
+  final _TipConfigDialogState state;
+  _TitleFontCallback(this.state);
+
+  @override
+  String get curFontPath => state._titleFont;
+
+  @override
+  void selectFont(String path) {
+    state._onTitleFontSelected(path);
   }
 }

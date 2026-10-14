@@ -173,6 +173,12 @@ class ChapterProvider {
 
   // 间距
   static double lineSpacingExtra = 0.0;
+
+  /// 标题行距系数（对应原项目 ChapterProvider.titleLineSpacingExtra）
+  ///
+  /// = (100 + ReadBookConfig.titleLineSpacingExtra.coerceIn(-20, 30)) / 100，
+  /// 即 0.8 ~ 1.3，默认 1.0。只在标题行推进时使用，正文仍用 [lineSpacingExtra]。
+  static double titleLineSpacingFactor = 1.0;
   static int paragraphSpacing = 0;
   static int titleTopSpacing = 0;
   static int titleBottomSpacing = 0;
@@ -198,6 +204,18 @@ class ChapterProvider {
   static TextPainter? titlePaint;
   static TextPainter? contentPaint;
   static TextPainter? reviewPaint;
+
+  // ==================== 自定义字体 ====================
+
+  /// 正文字体家族名（对应原项目 getTypeface(ReadBookConfig.textFont) 的结果）
+  ///
+  /// 由 [upStyle] 异步加载后写入；为空表示使用系统默认字体。
+  static String? textFontFamily;
+
+  /// 标题字体家族名（对应原项目 getTypeface(ReadBookConfig.resolvedTitleFont)）
+  ///
+  /// 标题字体未配置（跟随正文）时与 [textFontFamily] 相同。
+  static String? titleFontFamily;
 
   // 是否双页
   static bool doublePage = false;
@@ -310,32 +328,16 @@ class ChapterProvider {
     styleVersion++;
 
     // 异步加载自定义字体（对应原项目 getTypeface(ReadBookConfig.textFont)）
-    final fontPath = ReadBookConfig.shareConfig?.textFont ?? '';
-    if (fontPath.isNotEmpty) {
-      // 启动异步加载，不等待完成
-      unawaited(
-        FontLoaderService()
-            .loadFont(fontPath)
-            .then((fontFamily) {
-              if (fontFamily != null) {
-                // 字体加载完成后，需要重新创建 TextPainter 以应用新字体
-                _createTextPainters();
-                // 必须重新计算文本高度和样式，否则新 painters 的 text/style 为空
-                // 导致 TextColumn.draw() 读取 fontWeight 为 null，字重不生效
-                _calculateTextHeight();
-                upLayout();
-                // 递增版本号触发重绘
-                styleVersion++;
-                // 字体加载是异步的，styleVersion++ 不会自动触发重绘
-                // 需发送事件触发 readView.upContent() 刷新当前页面显示
-                postEvent(EventBus.upConfig, [6]);
-              }
-            })
-            .catchError((e) {
-              AppLog().put('字体加载失败', error: e);
-            }),
-      );
-    }
+    //
+    // 上游把 Typeface 直接设进 TextPaint，Flutter 只能通过 TextStyle.fontFamily
+    // 引用，因此这里加载完成后要把家族名写进静态字段、重建 painters/measures
+    // 并整体重新排版，否则「选完字体没有任何变化」。
+    unawaited(
+      _loadFonts(
+        textFontPath: ReadBookConfig().textFont,
+        titleFontPath: ReadBookConfig().titleFont,
+      ),
+    );
 
     // 创建 TextPainter
     _createTextPainters();
@@ -347,6 +349,11 @@ class ChapterProvider {
         (ReadBookConfig.shareConfig?.lineSpacingExtra ?? 12) / 10.0;
     // 同理：paragraphSpacing 使用 shareConfig（默认2），不是 ReadBookConfig().paragraphSpacing（默认12.0）
     paragraphSpacing = ReadBookConfig.shareConfig?.paragraphSpacing ?? 2;
+
+    // 标题行距偏移（对应原项目 ChapterProvider.upStyle Line 309-310）：
+    // titleLineSpacingExtra = (100 + extra.coerceIn(-20, 30)) / 100f
+    titleLineSpacingFactor =
+        (100 + ReadBookConfig().titleLineSpacingExtra.clamp(-20, 30)) / 100.0;
 
     // 标题间距 - 从 Config 加载（对应原项目 Line 865-866）
     final config = ReadBookConfig.shareConfig;
@@ -362,6 +369,79 @@ class ChapterProvider {
     _calculateTextHeight();
 
     upLayout();
+  }
+
+  /// 加载正文字体与标题字体（对应原项目 upStyle 里对两个 typeface 的获取）
+  ///
+  /// 两个路径相同（标题跟随正文）时只加载一次。加载完成后必须重建
+  /// painters / measures 并重新排版，否则字体不生效。
+  static Future<void> _loadFonts({
+    required String textFontPath,
+    required String titleFontPath,
+  }) async {
+    final textFamily = textFontPath.isEmpty
+        ? null
+        : await FontLoaderService().loadFont(textFontPath);
+    // 标题未配置时与正文相同；相同路径只加载一次
+    final titleFamily =
+        titleFontPath.isEmpty || titleFontPath == textFontPath
+        ? textFamily
+        : await FontLoaderService().loadFont(titleFontPath);
+
+    if (textFontFamily == textFamily && titleFontFamily == titleFamily) {
+      // 字体没有变化（含两侧都未配置自定义字体的常见情况）：
+      // 不重建、不发事件，避免每次 upStyle 都触发一次无意义重排
+      return;
+    }
+
+    textFontFamily = textFamily;
+    titleFontFamily = titleFamily;
+
+    // 字体加载完成后，需要重新创建 TextPainter 以应用新字体
+    _createTextPainters();
+    // 必须重新计算文本高度和样式，否则新 painters 的 text/style 为空
+    // 导致 TextColumn.draw() 读取 fontWeight 为 null，字重不生效
+    _calculateTextHeight();
+    upLayout();
+    // 递增版本号触发重绘
+    styleVersion++;
+    // 字体加载是异步的，styleVersion++ 不会自动触发重绘
+    // 需发送事件触发 readView.upContent() 刷新当前页面显示
+    postEvent(EventBus.upConfig, [6]);
+  }
+
+  /// 标题字重（对应原项目 getPaints 的 titleFont 分支）
+  ///
+  /// [titleBold] 取值来自 [ReadBookConfig.titleBold]：
+  /// -1 → 跟随 legacy 效果（由 textBold 派生）；0/1/2 → 正常/粗体/细体。
+  static FontWeight titleFontWeightOf(int titleBold, int textBold) {
+    switch (titleBold) {
+      case 0:
+        return FontWeight.normal;
+      case 1:
+        return FontWeight.bold;
+      case 2:
+        return FontWeight.w300;
+      default:
+        // legacy：与上游 getPaints 的 (legacyTitleFont, textFont) 一致
+        return switch (textBold) {
+          1 => FontWeight.w900,
+          2 => FontWeight.normal,
+          _ => FontWeight.bold,
+        };
+    }
+  }
+
+  /// 正文字重（对应原项目 getPaints 的 textFont 分支）
+  static FontWeight textFontWeightOf(int textBold) {
+    switch (textBold) {
+      case 1:
+        return FontWeight.bold;
+      case 2:
+        return FontWeight.w300;
+      default:
+        return FontWeight.normal;
+    }
   }
 
   /// 创建 TextPainter（对应原项目 getPaints）
@@ -402,19 +482,25 @@ class ChapterProvider {
             .toInt()
             .toDouble();
 
-    // 根据 textBold 配置选择标题和正文的 FontWeight（对应原项目 getPaints Line 917-933）
+    // 根据 textBold / titleBold 配置选择标题和正文的 FontWeight
+    // （对应原项目 getPaints Line 658-692：标题字重优先由 titleBold 决定，
+    // -1 时保持原有「随正文变化」的效果）
     final textBold = ReadBookConfig.instance.config.textBold;
-    final (titleFontWeight, contentFontWeight) = switch (textBold) {
-      1 => (FontWeight.w900, FontWeight.bold),
-      2 => (FontWeight.normal, FontWeight.w300),
-      _ => (FontWeight.bold, FontWeight.normal),
-    };
+    final titleBold = ReadBookConfig().titleBold;
+    final titleFontWeight = titleFontWeightOf(titleBold, textBold);
+    final contentFontWeight = textFontWeightOf(textBold);
+
+    // 自定义字体（对应原项目 typeface / titleTypeface）
+    // family 为空时 TextStyle.fontFamily 传 null，使用系统默认字体
+    final textFamily = textFontFamily;
+    final titleFamily = titleFontFamily;
 
     if (contentPaint != null) {
       textMeasure = TextMeasure(
         TextStyle(
           fontSize: textSize,
           fontWeight: contentFontWeight,
+          fontFamily: textFamily,
           letterSpacing: letterSpacing,
         ),
       );
@@ -425,6 +511,7 @@ class ChapterProvider {
         TextStyle(
           fontSize: titleFontSize,
           fontWeight: titleFontWeight,
+          fontFamily: titleFamily,
           letterSpacing: letterSpacing,
         ),
       );
@@ -436,6 +523,7 @@ class ChapterProvider {
         style: TextStyle(
           fontSize: titleFontSize,
           fontWeight: titleFontWeight,
+          fontFamily: titleFamily,
           letterSpacing: letterSpacing,
         ),
       );
@@ -460,6 +548,7 @@ class ChapterProvider {
         style: TextStyle(
           fontSize: textSize,
           fontWeight: contentFontWeight,
+          fontFamily: textFamily,
           letterSpacing: letterSpacing,
         ),
       );
@@ -490,7 +579,16 @@ class ChapterProvider {
     final painter = TextPainter(
       text: TextSpan(
         text: bodyIndent,
-        style: TextStyle(fontSize: textSize, letterSpacing: letterSpacing),
+        // 用正文的字体/字重测量（对应原项目 StaticLayout.getDesiredWidth
+        // 传入的 contentPaint）
+        style: TextStyle(
+          fontSize: textSize,
+          fontWeight: textFontWeightOf(
+            ReadBookConfig.instance.config.textBold,
+          ),
+          fontFamily: textFontFamily,
+          letterSpacing: letterSpacing,
+        ),
       ),
       textDirection: TextDirection.ltr,
     );
@@ -1078,6 +1176,9 @@ class ChapterProvider {
     final effectiveTextHeight = textHeight ?? contentPaintTextHeight;
     final effectiveFontMetrics = fontMetrics ?? contentPaintFontMetrics;
     final effectiveMeasure = measureForLayout ?? textMeasure;
+    // 标题行使用独立的行距系数（见 [_setTypeText] 里 durY 推进处）
+    final effectiveLineSpacing =
+        isTitle ? titleLineSpacingFactor : lineSpacingExtra;
 
     final useZhLayout = ReadBookConfig().useZhLayout;
     final cnCharWidth = effectiveMeasure?.chineseCharWidth ?? 0.0;
@@ -1263,7 +1364,12 @@ class ChapterProvider {
 
       // 加上下划线的预留高度：既撑开了行间距，也让页面断行判定留出空间，
       // 否则最后一行仍会被裁（线画在行盒边界上，一半在盒外）
-      durY += effectiveTextHeight * lineSpacingExtra + underlineReserve;
+      //
+      // 标题行用 titleLineSpacingFactor（默认 1.0），正文用 lineSpacingExtra
+      // （默认 1.2）——对应原项目 TextChapterLayout Line 1083-1087 的
+      // `val lineSpacing = if (isTitle && !isTitleNumber) titleLineSpacingExtra
+      //  else lineSpacingExtra`。
+      durY += effectiveTextHeight * effectiveLineSpacing + underlineReserve;
 
       if (textPage.height < durY) {
         textPage.height = durY;

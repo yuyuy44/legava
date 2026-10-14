@@ -1,0 +1,106 @@
+import 'package:flutter/painting.dart' show FontWeight;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/config/read_book_config.dart';
+import 'package:legava/view_models/read/page/provider/chapter_provider.dart';
+
+/// 对应上游 ReadBookConfig（titleFont/titleBold/titleLineSpacingExtra）与
+/// ChapterProvider.getPaints 的口径。
+///
+/// 覆盖：
+/// - Config 三个新字段的 JSON 往返（含老配置缺字段时的默认值）；
+/// - 标题字重映射（titleBold: -1 跟随 / 0 / 1 / 2）；
+/// - ReadBookConfig 访问器的越界收敛。
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    await AppConfig.instance.init();
+    // initConfigs 会填充 configList（读不到配置文件时回落 assets 默认配置），
+    // durConfig setter 需要非空列表。
+    await ReadBookConfig.initConfigs();
+  });
+
+  group('Config 标题排版字段', () {
+    test('默认值：标题跟随正文、行距偏移 0', () {
+      final c = Config();
+      expect(c.titleFont, '');
+      expect(c.titleBold, -1);
+      expect(c.titleLineSpacingExtra, 0);
+    });
+
+    test('JSON 往返保留三个新字段', () {
+      final c = Config(
+        titleFont: '/tmp/font/Title.ttf',
+        titleBold: 2,
+        titleLineSpacingExtra: 15,
+      );
+      final restored = Config.fromJson(c.toJson());
+      expect(restored.titleFont, '/tmp/font/Title.ttf');
+      expect(restored.titleBold, 2);
+      expect(restored.titleLineSpacingExtra, 15);
+    });
+
+    test('老配置（无新字段）回落到默认值', () {
+      final c = Config.fromJson(const {'name': 'old', 'textBold': 1});
+      expect(c.titleFont, '');
+      expect(c.titleBold, -1);
+      expect(c.titleLineSpacingExtra, 0);
+    });
+
+    test('copyWith 可单独覆盖标题字段', () {
+      final c = Config(titleBold: 0).copyWith(titleBold: 1);
+      expect(c.titleBold, 1);
+      expect(c.textBold, 0);
+    });
+  });
+
+  group('标题字重映射（对应原项目 getPaints titleFont 分支）', () {
+    test('titleBold = 0/1/2 覆盖正文派生', () {
+      expect(ChapterProvider.titleFontWeightOf(0, 1), FontWeight.normal);
+      expect(ChapterProvider.titleFontWeightOf(1, 1), FontWeight.bold);
+      expect(ChapterProvider.titleFontWeightOf(2, 1), FontWeight.w300);
+    });
+
+    test('titleBold = -1 时按 legacy 规则随 textBold 派生', () {
+      expect(ChapterProvider.titleFontWeightOf(-1, 1), FontWeight.w900);
+      expect(ChapterProvider.titleFontWeightOf(-1, 2), FontWeight.normal);
+      expect(ChapterProvider.titleFontWeightOf(-1, 0), FontWeight.bold);
+    });
+
+    test('正文字重映射不变', () {
+      expect(ChapterProvider.textFontWeightOf(0), FontWeight.normal);
+      expect(ChapterProvider.textFontWeightOf(1), FontWeight.bold);
+      expect(ChapterProvider.textFontWeightOf(2), FontWeight.w300);
+    });
+  });
+
+  group('ReadBookConfig 标题排版访问器', () {
+    test('titleBold 访问器越界收敛到 -1', () {
+      // Config 本身不做 clamp（对齐原项目 Config 裸字段），
+      // clamp 发生在 ReadBookConfig 访问器：读非法值回落 -1。
+      ReadBookConfig.durConfig = Config(titleBold: 99);
+      expect(ReadBookConfig().titleBold, -1);
+      ReadBookConfig.durConfig = Config(titleBold: 1);
+      expect(ReadBookConfig().titleBold, 1);
+    });
+
+    test('titleLineSpacingExtra 收敛到 -20..30', () {
+      ReadBookConfig.durConfig = Config(titleLineSpacingExtra: 99);
+      expect(ReadBookConfig().titleLineSpacingExtra, 30);
+      ReadBookConfig.durConfig = Config(titleLineSpacingExtra: -99);
+      expect(ReadBookConfig().titleLineSpacingExtra, -20);
+    });
+
+    test('resolvedTitleFont 为空时回落到 textFont', () {
+      ReadBookConfig.durConfig = Config(textFont: '/f/a.ttf', titleFont: '');
+      expect(ReadBookConfig().resolvedTitleFont, '/f/a.ttf');
+      ReadBookConfig.durConfig = Config(
+        textFont: '/f/a.ttf',
+        titleFont: '/f/b.ttf',
+      );
+      expect(ReadBookConfig().resolvedTitleFont, '/f/b.ttf');
+    });
+  });
+}

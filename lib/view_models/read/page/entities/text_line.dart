@@ -314,21 +314,23 @@ class TextLine {
           ? ChapterProvider.titlePaint?.text?.style?.fontSize ?? 16.0
           : ChapterProvider.contentPaint?.text?.style?.fontSize ?? 16.0;
       final textBold = ReadBookConfig.instance.config.textBold;
+      // 字重/字体统一走 ChapterProvider 的静态入口：排版侧（_calculateTextHeight）
+      // 与绘制侧必须同源，否则会出现「量的是粗体、画的是细体」错位。
+      // 标题优先用 titleBold，-1 时按 legacy 规则由 textBold 派生。
       final fontWeight = isTitle
-          ? (textBold == 1
-                ? FontWeight.w900
-                : textBold == 2
-                ? FontWeight.normal
-                : FontWeight.bold)
-          : (textBold == 1
-                ? FontWeight.bold
-                : textBold == 2
-                ? FontWeight.w300
-                : FontWeight.normal);
+          ? ChapterProvider.titleFontWeightOf(
+              ReadBookConfig().titleBold,
+              textBold,
+            )
+          : ChapterProvider.textFontWeightOf(textBold);
+      final fontFamily = isTitle
+          ? ChapterProvider.titleFontFamily
+          : ChapterProvider.textFontFamily;
 
       final baseStyle = TextStyle(
         fontSize: fontSize,
         fontWeight: fontWeight,
+        fontFamily: fontFamily,
         color: Color(textColor),
         letterSpacing: letterSpacing + extraLetterSpacing,
         // 对应原项目 TextLine.fastDrawTextLine Line 201-202

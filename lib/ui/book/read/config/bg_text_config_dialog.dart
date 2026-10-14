@@ -1180,18 +1180,33 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       exportFiles.add(configFile);
 
       // 2. 处理字体文件（对应原项目 fontPath 处理）
-      if (exportConfig.textFont.isNotEmpty) {
-        final fontFile = File(exportConfig.textFont);
+      // 正文字体与标题字体分别处理；两者相同时只导出一次（importFont 幂等）。
+      for (final isTitle in const [false, true]) {
+        final fontPath = isTitle ? exportConfig.titleFont : exportConfig.textFont;
+        // 与正文字体相同的标题字体已导出，跳过（避免重复拷贝与覆盖）
+        if (isTitle && fontPath == exportConfig.textFont) continue;
+        if (fontPath.isEmpty) continue;
+        final fontFile = File(fontPath);
         if (await fontFile.exists()) {
-          final fontName = path.basename(exportConfig.textFont);
+          final fontName = path.basename(fontPath);
           final fontExportFile = File('${configDir.path}/$fontName');
-          await fontFile.copy(fontExportFile.path);
-          exportConfig.textFont = fontName;
-          exportFiles.add(fontExportFile);
+          if (!await fontExportFile.exists()) {
+            await fontFile.copy(fontExportFile.path);
+            exportFiles.add(fontExportFile);
+          }
+          if (isTitle) {
+            exportConfig.titleFont = fontName;
+          } else {
+            exportConfig.textFont = fontName;
+          }
           // 更新配置文件中的字体路径为相对文件名
           await configFile.writeAsString(jsonEncode(exportConfig.toJson()));
         } else {
-          exportConfig.textFont = '';
+          if (isTitle) {
+            exportConfig.titleFont = '';
+          } else {
+            exportConfig.textFont = '';
+          }
           await configFile.writeAsString(jsonEncode(exportConfig.toJson()));
         }
       }
