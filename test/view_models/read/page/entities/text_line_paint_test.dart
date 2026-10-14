@@ -296,6 +296,34 @@ void main() {
     expect(far.$2, base.$2);
   });
 
+  test('手动标注的下划线也要计入预留', () {
+    // 预留此前只按规则算（underlineReserveOf 只吃 HighlightMatchRule），手动
+    // 标注在排版**之后**才加载，其下划线完全没算进去。而预设样式里有带下划线
+    // 的（波浪线 / 实线），标注用了它们就会被末行裁掉 —— 因此预留必须也能按
+    // 样式算，让标注走同一套。
+    final wavy = ChapterProvider.underlineReserveOfStyles(const [
+      HighlightStyle(
+        underline: HighlightUnderline(kind: HighlightUnderlineKind.wavy),
+      ),
+    ]);
+    final none = ChapterProvider.underlineReserveOfStyles(const [
+      HighlightStyle(fill: 0x80FFF176),
+    ]);
+
+    expect(wavy, greaterThan(0), reason: '波浪线标注必须预留行高');
+    expect(none, 0, reason: '无下划线的样式不需要预留');
+
+    // 多个样式取最大值：规则和标注同时有下划线时按更大的那个预留
+    final mixed = ChapterProvider.underlineReserveOfStyles(const [
+      HighlightStyle(underline: HighlightUnderline(width: 1)),
+      HighlightStyle(
+        underline:
+            HighlightUnderline(kind: HighlightUnderlineKind.wavy, width: 3),
+      ),
+    ]);
+    expect(mixed, greaterThanOrEqualTo(wavy));
+  });
+
   test('波浪线振幅不小于线宽（否则会被描边糊成实线）', () {
     // 振幅 0.8dp 而默认线宽 1dp 时，波峰与波谷的中心距小于线宽，描边互相
     // 重叠，画出来像「一条粗实线带波浪边」。

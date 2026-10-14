@@ -306,10 +306,15 @@ class ChapterProvider {
     return (gap + above, gap + above + below);
   }
 
-  static double underlineReserveOf(List<HighlightMatchRule> rules) {
+  /// 按**样式**算下划线需要预留的行高（取最大值）
+  ///
+  /// 抽成「按样式」而不是「按规则」，是为了让**手动标注**也能复用：标注不是
+  /// 规则（没有 HighlightMatchRule），但同样带下划线样式，画上后一样会超出
+  /// 行盒、不预留就会被末行裁掉。
+  static double underlineReserveOfStyles(Iterable<HighlightStyle> styles) {
     var need = 0.0;
-    for (final rule in rules) {
-      final u = rule.style.underline;
+    for (final style in styles) {
+      final u = style.underline;
       if (u == null) continue;
       // distance 是样式自带的额外下移，同样要占预留
       final value = u.distance * density + underlineGeometryOf(u).$2;
@@ -317,6 +322,9 @@ class ChapterProvider {
     }
     return need < 0 ? 0.0 : need;
   }
+
+  static double underlineReserveOf(List<HighlightMatchRule> rules) =>
+      underlineReserveOfStyles(rules.map((r) => r.style));
 
   // 视图尺寸更新防抖 Timer（对应原项目 upViewSizeRunnable）
   static Timer? _upViewSizeTimer;
@@ -768,7 +776,19 @@ class ChapterProvider {
     // 高亮规则必须在排版**之前**加载：下划线要占用行高，排版时就得知道
     // 需要预留多少，事后才知道就来不及了（会把线画到行盒外被裁掉）。
     final matchRules = await _loadMatchRules(book);
-    underlineReserve = underlineReserveOf(matchRules);
+    // 手动标注同样要提前加载：预设样式里有带下划线的（波浪线 / 实线），标注
+    // 画上下划线后一样会超出行盒，不预留的话末行照样被裁。标注用布局坐标、
+    // 不依赖 titleLength，所以能提前到这里；顺带让排版后复用，省一次查库。
+    final manual = await _loadManualMatches(
+      bookUrl: book.bookUrl,
+      chapterIndex: bookChapter.index,
+    );
+    final ruleReserve = underlineReserveOf(matchRules);
+    final manualReserve = underlineReserveOfStyles(
+      manual.$1.map((m) => m.style),
+    );
+    underlineReserve =
+        ruleReserve > manualReserve ? ruleReserve : manualReserve;
 
     var absStartX = paddingLeft + columnOffset;
     var durY = 0.0;
@@ -975,10 +995,7 @@ class ChapterProvider {
     // 正文高亮：整章排完版后统一映射
     //
     // 必须放在所有行生成之后——chapterPosition 是跨页累加的，只有此时才确定。
-    final manual = await _loadManualMatches(
-      bookUrl: book.bookUrl,
-      chapterIndex: bookChapter.index,
-    );
+    // manual 复用排版前已加载的结果（见本函数开头），不再重复查库。
     await _applyHighlights(
       textPages: textPages,
       titleLength: titleLength,
