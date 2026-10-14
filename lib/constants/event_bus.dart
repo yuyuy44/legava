@@ -49,6 +49,11 @@ class EventBus {
   /// 载荷为 bool：true 跟随显示页，false 已脱离（朗读原位继续）。
   static const String readAloudFollow = 'readAloudFollow';
 
+  /// 重新导入本书书源（对应上游 ReadBookViewModel.pendingSourceReimport）
+  ///
+  /// 载荷为 [bookUrl, sourceUrl, sourceJson] 三元组。
+  static const String sourceReimport = 'sourceReimport';
+
   /// 电池变化
   static const String batteryChanged = 'batteryChanged';
 

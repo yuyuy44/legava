@@ -345,6 +345,8 @@
   "custom": "自定义",
   "go": "访问",
   "add_bookmark": "收藏",
+  "reimport_source": "重新导入本书书源",
+  "reimport_source_no_source": "未找到本书书源",
   "remove_bookmark": "取消收藏",
   "added_to_bookmarks": "已加入收藏",
   "removed_from_bookmarks": "已取消收藏",

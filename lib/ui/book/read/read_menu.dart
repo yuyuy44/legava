@@ -72,6 +72,9 @@ class ReadMenu extends StatefulWidget {
   /// 章节换源回调 - 对应原项目 ReadBookActivity.onCompatOptionsItemSelected menu_chapter_change_source
   final VoidCallback? onChangeChapterSource;
 
+  /// 重新导入本书书源 - 对应上游 menu_reimport_source
+  final VoidCallback? onReimportSource;
+
   // ========== OptionsMenu 回调 - 对应原项目 book_read.xml 菜单项 ==========
   /// 刷新当前章节 - menu_refresh / menu_refresh_dur
   final VoidCallback? onRefreshCurrent;
@@ -214,6 +217,7 @@ class ReadMenu extends StatefulWidget {
     this.onChapterPay,
     this.onChapterNameTap,
     this.onChangeSource,
+    this.onReimportSource,
     this.onChangeChapterSource,
     this.onRefreshCurrent,
     this.onRefreshAfter,
@@ -1511,6 +1515,11 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
           value: 'copy_url',
           child: Text('copy_url_label'.getString(context)),
         ),
+        // 重新导入本书书源 - 对应上游 menu_reimport_source
+        PopupMenuItem(
+          value: 'reimport_source',
+          child: Text('reimport_source'.getString(context)),
+        ),
       ]);
     }
 
@@ -1561,6 +1570,9 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         break;
       case 'copy_url':
         widget.onCopyUrl?.call();
+        break;
+      case 'reimport_source':
+        widget.onReimportSource?.call();
         break;
       case 'download':
         widget.onDownload?.call();

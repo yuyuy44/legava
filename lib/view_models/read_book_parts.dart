@@ -1961,6 +1961,23 @@ mixin _ReadBookProgressMixin
     state.nextTextChapter?.clearSearchResult();
     await loadContentAwait(state.durChapterIndex);
   }
+
+  /// 准备重新导入本书书源（对应上游 ReadBookViewModel.prepareSourceReimport）
+  ///
+  /// 读取当前书籍的来源书源并序列化为 JSON，通过 [EventBus.sourceReimport]
+  /// 通知阅读页打开导入对比弹窗（复用已安装书源的替换与预览）。
+  /// 载荷为 [bookUrl, sourceUrl, sourceJson]；sourceJson 为空表示未找到书源
+  /// （由阅读页提示）。取消则保留原书源；确认后由导入流程刷新 [bookSource]，
+  /// 下一次未缓存请求即使用更新规则，阅读进度不变。
+  Future<void> prepareSourceReimport() async {
+    final book = state.book;
+    if (book == null || book.isLocal) return;
+    final bookUrl = book.bookUrl;
+    final sourceUrl = book.origin;
+    final source = await appDb.bookSourceDao.getBookSource(sourceUrl);
+    final json = source == null ? '' : jsonEncode(source.toJson());
+    postEvent(EventBus.sourceReimport, [bookUrl, sourceUrl, json]);
+  }
 }
 
 /// 生命周期组（closeBook / releaseAndCancel / clearExpiredChapterLoadingJob）

@@ -345,6 +345,8 @@
   "custom": "Personalizado",
   "go": "Ir",
   "add_bookmark": "Favorito",
+  "reimport_source": "Reimportar fonte do livro",
+  "reimport_source_no_source": "Fonte do livro não encontrada",
   "remove_bookmark": "Remover favorito",
   "added_to_bookmarks": "Adicionado aos favoritos",
   "removed_from_bookmarks": "Removido dos favoritos",

@@ -345,6 +345,8 @@
   "custom": "Tùy chỉnh",
   "go": "Truy cập",
   "add_bookmark": "Bookmark",
+  "reimport_source": "Nhập lại nguồn sách",
+  "reimport_source_no_source": "Không tìm thấy nguồn sách",
   "remove_bookmark": "Xóa bookmark",
   "added_to_bookmarks": "Đã thêm vào bookmark",
   "removed_from_bookmarks": "Đã xóa khỏi bookmark",

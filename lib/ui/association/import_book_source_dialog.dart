@@ -29,10 +29,19 @@ class ImportBookSourceDialog extends ConsumerStatefulWidget {
   /// 关闭时是否结束 Activity
   final bool finishOnDismiss;
 
+  /// 重新导入本书书源的书源 URL（对应上游 reimportSourceUrl）
+  ///
+  /// 非空时表示从阅读页发起：确认导入后刷新阅读页书源，
+  /// 下一次未缓存请求即使用更新规则（取消则保留原书源）。
+  final String? reimportBookUrl;
+  final String? reimportSourceUrl;
+
   const ImportBookSourceDialog({
     super.key,
     required this.source,
     this.finishOnDismiss = false,
+    this.reimportBookUrl,
+    this.reimportSourceUrl,
   });
 
   @override
@@ -51,7 +60,13 @@ class _ImportBookSourceDialogState
 
     // 自动触发导入
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(notifier.importSource(widget.source));
+      unawaited(
+        notifier.importSource(
+          widget.source,
+          reimportBookUrl: widget.reimportBookUrl,
+          reimportSourceUrl: widget.reimportSourceUrl,
+        ),
+      );
     });
   }
 

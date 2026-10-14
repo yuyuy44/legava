@@ -345,6 +345,8 @@
   "custom": "カスタム",
   "go": "移動",
   "add_bookmark": "ブックマーク",
+  "reimport_source": "本書のソースを再インポート",
+  "reimport_source_no_source": "本書のソースが見つかりません",
   "remove_bookmark": "ブックマーク解除",
   "added_to_bookmarks": "ブックマークに追加しました",
   "removed_from_bookmarks": "ブックマークを解除しました",

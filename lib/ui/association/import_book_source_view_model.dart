@@ -7,9 +7,12 @@
 /// - 导入到数据库
 library;
 
+import 'dart:async';
+
 import 'package:legava/constants/app_pattern.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/string_extensions.dart';
+import 'package:legava/view_models/read_book.dart'; // readBookProvider
 import '../../data/app_database.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book_source_part.dart';
@@ -111,7 +114,17 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
   /// 导入书源（从 JSON 字符串/URL/URI）
   ///
   /// 对应原项目: ImportBookSourceViewModel.importSource() L131-187
-  Future<void> importSource(String text) async {
+  /// 重新导入本书书源的书源 URL（对应上游 reimportSourceUrl）
+  String? _reimportBookUrl;
+  String? _reimportSourceUrl;
+
+  Future<void> importSource(
+    String text, {
+    String? reimportBookUrl,
+    String? reimportSourceUrl,
+  }) async {
+    _reimportBookUrl = reimportBookUrl;
+    _reimportSourceUrl = reimportSourceUrl;
     state = state.copyWith(isLoading: true);
 
     try {
@@ -481,6 +494,22 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
       );
 
       state = state.copyWith(successCount: selectedSources.length);
+
+      // 重新导入本书书源：刷新阅读页书源（对应上游 importSelect 尾部逻辑）
+      // 确认后下一次未缓存请求即使用更新规则；取消则不走到此处，保留原书源。
+      final reimportUrl = _reimportSourceUrl;
+      if (reimportUrl != null &&
+          selectedSources.any((s) => s.bookSourceUrl == reimportUrl)) {
+        final source = await _appDb.bookSourceDao.getBookSource(reimportUrl);
+        final readState = ref.read(readBookProvider);
+        final book = readState.book;
+        if (source != null &&
+            book != null &&
+            book.bookUrl == _reimportBookUrl &&
+            book.origin == reimportUrl) {
+          unawaited(ref.read(readBookProvider.notifier).upBookSource(null));
+        }
+      }
     } catch (e) {
       state = state.copyWith(
         error: AppI18n.tFormat('import_failed_format', [e]),

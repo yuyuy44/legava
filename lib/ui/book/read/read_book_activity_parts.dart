@@ -2320,6 +2320,32 @@ Future<void> _loadReviewSummaryIfNeededImpl({
   }
 }
 
+/// 显示重新导入本书书源弹窗（对应上游 showPendingSourceReimport + ImportBookSourceDialog）
+void _showSourceReimportDialogImpl({
+  required _ReadBookActivityState state,
+  required String bookUrl,
+  required String sourceUrl,
+  required String sourceJson,
+}) {
+  if (!state.mounted) return;
+  final current = state._readState.book;
+  if (current == null ||
+      current.bookUrl != bookUrl ||
+      current.origin != sourceUrl) {
+    return;
+  }
+  unawaited(
+    showDialog(
+      context: state.context,
+      builder: (dialogContext) => ImportBookSourceDialog(
+        source: sourceJson,
+        reimportBookUrl: bookUrl,
+        reimportSourceUrl: sourceUrl,
+      ),
+    ),
+  );
+}
+
 // 从 _ReadBookActivityState.initState 整块抽出的 observeEvent 注册逻辑，
 // 对应原项目 ReadBookActivity.observeLiveBus Line 1640-1699。
 // 纯位移：注册顺序与条件完全一致，仅把 setState 换成传入的 apply。
@@ -2446,6 +2472,29 @@ void _registerEventListenersImpl({
           }
         }
       }
+    }
+  });
+  // 监听重新导入本书书源（对应上游 ReadBookActivity pendingSourceReimport 观察者）
+  state._cancelSourceReimportListener = observeEvent(EventBus.sourceReimport, (
+    data,
+  ) {
+    if (data is List && data.length == 3) {
+      final bookUrl = data[0] as String;
+      final sourceUrl = data[1] as String;
+      final sourceJson = data[2] as String;
+      if (sourceJson.isEmpty) {
+        // 未找到本书书源（对应上游 error_no_source 提示）
+        ScaffoldMessenger.of(state.context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('reimport_source_no_source'))),
+        );
+        return;
+      }
+      _showSourceReimportDialogImpl(
+        state: state,
+        bookUrl: bookUrl,
+        sourceUrl: sourceUrl,
+        sourceJson: sourceJson,
+      );
     }
   });
   // 监听 TTS 进度事件 - 对应原项目 ReadBookActivity.observeLiveBusSticky TTS_PROGRESS Line 1668-1681
@@ -2607,6 +2656,11 @@ Widget? _buildReadMenuImpl({
     onChangeSource: state._openChangeBookSourceDialog,
     // 章节换源回调 - 对应原项目 ReadBookActivity.onCompatOptionsItemSelected menu_chapter_change_source
     onChangeChapterSource: state._openChangeChapterSourceDialog,
+    // 重新导入本书书源 - 对应上游 menu_reimport_source
+    onReimportSource: () {
+      unawaited(state._readNotifier.prepareSourceReimport());
+      apply(() => state._showMenu = false);
+    },
     // OptionsMenu 回调 - 对应原项目 book_read.xml 菜单项
     onRefreshCurrent: state._refreshCurrentChapter,
     onRefreshAfter: state._refreshAfterChapters,

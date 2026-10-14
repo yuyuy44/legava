@@ -345,6 +345,8 @@
   "custom": "Custom",
   "go": "Go",
   "add_bookmark": "Bookmark",
+  "reimport_source": "Reimport book source",
+  "reimport_source_no_source": "Book source not found",
   "remove_bookmark": "Remove bookmark",
   "added_to_bookmarks": "Added to bookmarks",
   "removed_from_bookmarks": "Removed from bookmarks",

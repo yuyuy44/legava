@@ -64,6 +64,7 @@ import 'package:legava/ui/book/read/highlight_preset_sheet.dart'; // showHighlig
 import 'package:legava/ui/book/read/read_book_search_bar.dart';
 import 'package:legava/ui/book/read/read_menu.dart';
 import 'package:legava/services/review_service.dart'; // ReviewService
+import 'package:legava/ui/association/import_book_source_dialog.dart'; // ImportBookSourceDialog
 import 'package:legava/ui/book/read/text_action_menu.dart';
 import 'package:legava/ui/book/searchContent/search_content_activity.dart';
 import 'package:legava/ui/book/searchContent/search_content_view_model.dart';
@@ -185,6 +186,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   /// 段评统计正在加载的键（对应上游 reviewSummaryLoadingKey）
   String? _reviewSummaryLoadingKey;
 
+  /// 重新导入本书书源监听取消器（对应上游 pendingSourceReimport 观察）
+  VoidCallback? _cancelSourceReimportListener;
+
   bool get _isAutoPage => _autoPager?.isRunning ?? false;
 
   AutoReadDialogCallBack get _autoReadCallBack => AutoReadDialogCallBack(
@@ -285,6 +289,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _cancelUpdateReadActionBarListener?.call();
     _cancelUpSeekBarListener?.call();
     _cancelUpBookTocListener?.call();
+    _cancelSourceReimportListener?.call();
     _cancelTimeChangedListener?.call();
     _cancelBatteryChangedListener?.call();
     _screenOffTimer?.cancel();
