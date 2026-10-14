@@ -50,6 +50,16 @@ class _TocScreenState extends ConsumerState<TocScreen>
     super.dispose();
   }
 
+  /// 搜索匹配数量（对应上游 2026/07/15：搜索时显示匹配数量）
+  ///
+  /// 仅在章节列表页且有查询词时显示，格式 `(N)`。
+  String? _searchMatchCount(BuildContext context, TocState tocState) {
+    if (_tabController.index != 0) return null;
+    final query = _searchController.text.trim();
+    if (query.isEmpty) return null;
+    return '(${tocState.chapterList.length})';
+  }
+
   @override
   Widget build(BuildContext context) {
     final tocState = ref.watch(tocProvider(widget.bookUrl));
@@ -71,6 +81,8 @@ class _TocScreenState extends ConsumerState<TocScreen>
                       context,
                     ).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
                   ),
+                  // 上游 2026/07/15：目录搜索时显示匹配数量
+                  suffixText: _searchMatchCount(context, tocState),
                 ),
                 style: TextStyle(
                   color: Theme.of(context).appBarTheme.foregroundColor,
@@ -195,11 +207,17 @@ class _TocScreenState extends ConsumerState<TocScreen>
                 // ===== menu_group_toc（章节列表标签页显示，对应原项目 menu_group_toc）=====
                 if (!isBookmarkTab) ...[
                   // 反转目录（对应原项目 menu_reverse_toc）
+                  // 上游 2026/09/09：目录菜单显示反转顺序的选中状态
                   PopupMenuItem(
                     value: 'reverse',
                     child: Row(
                       children: [
-                        Icon(Icons.swap_vert, color: menuIconColor),
+                        Icon(
+                          (book?.getReverseToc() ?? false)
+                              ? Icons.check_box
+                              : Icons.check_box_outline_blank,
+                          color: checkColor,
+                        ),
                         const SizedBox(width: 8),
                         Text('reverse_toc'.getString(context)),
                       ],
