@@ -80,6 +80,17 @@ class ReadAloudState {
   /// 直到开始新一轮朗读（restore）或用户主动回位。
   final bool followReadAloudPosition;
 
+  /// 朗读游标所在章节索引（对应原项目 ReadAloud.readAloudChapterIndex）
+  ///
+  /// -1 表示尚无朗读进度事件。脱离跟随后与显示章节不同，
+  /// 「回到朗读位置」用它定位。
+  final int speechChapterIndex;
+
+  /// 朗读游标在章内的字符偏移（对应原项目 ReadAloud.readAloudChapterStart）
+  ///
+  /// -1 表示未知。
+  final int speechChapterStart;
+
   const ReadAloudState({
     this.isSpeaking = false,
     this.isRun = false,
@@ -93,6 +104,8 @@ class ReadAloudState {
     this.volume = 1.0,
     this.error,
     this.followReadAloudPosition = true,
+    this.speechChapterIndex = -1,
+    this.speechChapterStart = -1,
   });
 
   ReadAloudState copyWith({
@@ -109,6 +122,8 @@ class ReadAloudState {
     String? error,
     bool clearHttpTTS = false,
     bool? followReadAloudPosition,
+    int? speechChapterIndex,
+    int? speechChapterStart,
   }) {
     return ReadAloudState(
       isSpeaking: isSpeaking ?? this.isSpeaking,
@@ -124,6 +139,8 @@ class ReadAloudState {
       error: error,
       followReadAloudPosition:
           followReadAloudPosition ?? this.followReadAloudPosition,
+      speechChapterIndex: speechChapterIndex ?? this.speechChapterIndex,
+      speechChapterStart: speechChapterStart ?? this.speechChapterStart,
     );
   }
 }
@@ -135,6 +152,9 @@ class ReadAloudState {
 @Riverpod(keepAlive: true)
 class ReadAloudNotifier extends _$ReadAloudNotifier {
   /// 事件订阅者（用于清理）
+  /// 事件订阅取消句柄列表（对应原项目 BaseReadAloudService 的多个 observeEvent）
+  final List<void Function()> _subscriptions = [];
+
   void Function()? _subscription;
 
   /// 全局单例实例（用于非 Riverpod 上下文访问，如 CrashHandler）
@@ -162,6 +182,10 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
     ref.onDispose(() {
       _subscription?.call();
       _subscription = null;
+      for (final cancel in _subscriptions) {
+        cancel();
+      }
+      _subscriptions.clear();
       if (_instance == this) {
         _instance = null;
       }
@@ -171,6 +195,20 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
 
   /// 注册事件监听器（对应原项目 BaseReadAloudService.observeLiveBus Line 171-177）
   void _registerEventListeners() {
+    _subscriptions.add(observeEvent(EventBus.ttsProgress, (data) {
+      // 记录朗读游标（章节 + 章内字符偏移），供「回到朗读位置」定位。
+      // 脱离跟随后显示章与朗读章不同，必须按事件里带来的章节记录。
+      if (data is Map) {
+        final chapterIndex = data['chapterIndex'] as int?;
+        final progress = data['progress'] as int?;
+        if (chapterIndex != null || progress != null) {
+          state = state.copyWith(
+            speechChapterIndex: chapterIndex ?? state.speechChapterIndex,
+            speechChapterStart: progress ?? state.speechChapterStart,
+          );
+        }
+      }
+    }));
     _subscription = observeEvent(EventBus.readAloudPlay, (data) {
       if (data is Map<String, dynamic>) {
         final play = data['play'] as bool? ?? true;
@@ -294,6 +332,9 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
         isRun: true, // 服务已启动（含后续的暂停态），对应原项目 isRun
         chapterIndex: chapterIndex,
         paragraphIndex: paragraphIndex,
+        // 朗读游标初始章；章内位置等首个进度事件落地后补齐
+        speechChapterIndex: chapterIndex,
+        speechChapterStart: -1,
         engineType: engine.type,
         httpTTS: engine.httpTTS,
       );
@@ -618,5 +659,4 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
   /// 清除朗读状态
   void clear() {
     state = const ReadAloudState();
-  }
-}
+  }}

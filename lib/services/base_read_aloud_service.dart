@@ -209,6 +209,12 @@ abstract class BaseReadAloudController {
   /// 是否按页朗读
   bool readAloudByPage = false;
 
+  /// 朗读游标所在章节索引（对应原项目 BaseReadAloudService.readAloudChapterIndex）
+  ///
+  /// 与显示章节分离：用户手动翻章后显示章改变，朗读仍在自己那章继续，
+  /// 「回到朗读位置」靠它定位。由 [newReadAloud] 在每章起读时刷新。
+  int speechChapterIndex = -1;
+
   // ==================== 音频焦点相关（对应原项目 Line 123-125） ====================
 
   /// 音频焦点获得后是否需要恢复朗读（对应原项目 needResumeOnAudioFocusGain）
@@ -547,6 +553,8 @@ abstract class BaseReadAloudController {
 
       readAloudNumber = textChapter!.getReadLength(pageIndex) + startPos;
       readAloudByPage = _getReadAloudByPage();
+      // 记录朗读游标所在章节（对应原项目 updateReadAloudChapterIndex）
+      speechChapterIndex = textChapter!.position;
       contentList = textChapter!
           .getNeedReadAloud(pageSplit: readAloudByPage)
           .split('\n')
@@ -620,8 +628,12 @@ abstract class BaseReadAloudController {
   /// 发送 TTS 进度事件（对应原项目 BaseReadAloudService.upTtsProgress Line 327-329）
   ///
   /// [progress] 当前朗读字符位置
-  void upTtsProgress(int progress) {
-    postEvent(EventBus.ttsProgress, progress);
+  /// [chapterIndex] 该位置所属章节（朗读游标所在章；脱离跟随后与显示章不同）
+  void upTtsProgress(int progress, {int chapterIndex = -1}) {
+    postEvent(EventBus.ttsProgress, {
+      'progress': progress,
+      'chapterIndex': chapterIndex >= 0 ? chapterIndex : speechChapterIndex,
+    });
   }
 
   // ==================== 段落导航 ====================

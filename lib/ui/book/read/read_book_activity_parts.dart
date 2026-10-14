@@ -2499,7 +2499,15 @@ void _registerEventListenersImpl({
   });
   // 监听 TTS 进度事件 - 对应原项目 ReadBookActivity.observeLiveBusSticky TTS_PROGRESS Line 1668-1681
   state._cancelTtsProgressListener = observeEvent(EventBus.ttsProgress, (data) {
-    if (data is int) {
+    // 载荷为 {'progress': 字符偏移, 'chapterIndex': 朗读游标所在章}
+    // （对应原项目 BaseReadAloudService.upTtsProgress + READ_ALOUD 章节游标）
+    if (data is Map) {
+      final progress = data['progress'] as int?;
+      if (progress != null) {
+        state._handleTtsProgress(progress);
+      }
+    } else if (data is int) {
+      // 兼容旧载荷（纯字符偏移）
       state._handleTtsProgress(data);
     }
   });
