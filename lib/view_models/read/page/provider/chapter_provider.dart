@@ -326,6 +326,36 @@ class ChapterProvider {
   static double underlineReserveOf(List<HighlightMatchRule> rules) =>
       underlineReserveOfStyles(rules.map((r) => r.style));
 
+  /// 这一行需要预留多少下划线行高（对应上游 PaddingSpan 只作用于命中范围）
+  ///
+  /// 上游把 PaddingSpan `setSpan` 到**命中范围**上，因此只有命中的行被撑高。
+  /// legava 用的是全局预留，此前无条件加到每一行 —— 只要有一条带下划线的
+  /// 规则，整章行距都会变大，分页随之剧变。
+  ///
+  /// 这里按行匹配：只有命中了「带下划线」样式的行才返回 [underlineReserve]，
+  /// 其余返回 0，让未命中行的行距回到正常。
+  static double _underlineReserveForLine(
+    String lineText,
+    bool isTitle,
+    List<HighlightMatchRule> matchRules,
+  ) {
+    if (underlineReserve <= 0 || matchRules.isEmpty || lineText.isEmpty) {
+      return 0;
+    }
+    // 只有带下划线的规则命中才会撑高行；其余规则命中与行高无关，不必参与匹配
+    // （按行匹配是每行一次，缩小规则集能省下不少正则开销）。
+    final underlineRules =
+        matchRules.where((r) => r.style.underline != null).toList();
+    if (underlineRules.isEmpty) return 0;
+    final result = HighlightRuleMatcher.matchDetailed(
+      lineText,
+      underlineRules,
+      // 标题行：整行都算标题段，让规则的 applyToTitle 生效
+      titleLength: isTitle ? lineText.length : 0,
+    );
+    return result.matches.isNotEmpty ? underlineReserve : 0;
+  }
+
   // 视图尺寸更新防抖 Timer（对应原项目 upViewSizeRunnable）
   static Timer? _upViewSizeTimer;
 
@@ -818,6 +848,7 @@ class ChapterProvider {
 
       for (final title in titles) {
         final result = await _setTypeText(
+     matchRules: matchRules,
           book: book,
           x: absStartX,
           y: durY,
@@ -890,6 +921,7 @@ class ChapterProvider {
 
         // 调用 _setTypeText，传入 srcList
         final result = await _setTypeText(
+     matchRules: matchRules,
           book: book,
           x: absStartX,
           y: durY,
@@ -912,6 +944,7 @@ class ChapterProvider {
           final textBefore = content.substring(start, match.start);
           if (textBefore.isNotEmpty) {
             final result = await _setTypeText(
+     matchRules: matchRules,
               book: book,
               x: absStartX,
               y: durY,
@@ -951,6 +984,7 @@ class ChapterProvider {
           final textAfter = content.substring(start);
           if (textAfter.isNotEmpty) {
             final result = await _setTypeText(
+     matchRules: matchRules,
               book: book,
               x: absStartX,
               y: durY,
@@ -1174,6 +1208,7 @@ class ChapterProvider {
   ///
   /// 实现完整的文本断行、对齐、缩进等逻辑
   static Future<(int, double)> _setTypeText({
+    required List<HighlightMatchRule> matchRules,
     required Book book,
     required int x,
     required double y,
@@ -1366,6 +1401,15 @@ class ChapterProvider {
         textLine.isLeftLine = absStartX < viewWidth ~/ 2;
       }
 
+      // 只有**命中了带下划线高亮**的行才需要预留行高（对应上游 PaddingSpan
+      // 只挂在命中范围上）。此前给每一行都加，导致整章行距变大、分页随之剧变
+      // —— 表现为「开了波浪线规则后底部内容跑到下一页」。
+      final lineReserve = _underlineReserveForLine(
+        lineText,
+        textLine.isTitle,
+        matchRules,
+      );
+
       // 计算行位置（对应原项目 Line 600）
       _calcTextLinePosition(textPages, textLine, stringBuilder.length);
 
@@ -1386,7 +1430,7 @@ class ChapterProvider {
       // （默认 1.2）——对应原项目 TextChapterLayout Line 1083-1087 的
       // `val lineSpacing = if (isTitle && !isTitleNumber) titleLineSpacingExtra
       //  else lineSpacingExtra`。
-      durY += effectiveTextHeight * effectiveLineSpacing + underlineReserve;
+      durY += effectiveTextHeight * effectiveLineSpacing + lineReserve;
 
       if (textPage.height < durY) {
         textPage.height = durY;

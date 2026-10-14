@@ -55,6 +55,8 @@ HighlightStyle buildHighlightStyleFromForm({
   required bool bold,
   required bool italic,
   required HighlightUnderlineKind? underlineKind,
+  required double underlineWidth,
+  required double underlineDistance,
   required bool strike,
   required bool box,
   required bool emphasis,
@@ -69,7 +71,11 @@ HighlightStyle buildHighlightStyleFromForm({
       italic: italic,
       underline: underlineKind == null
           ? null
-          : HighlightUnderline(kind: underlineKind),
+          : HighlightUnderline(
+              kind: underlineKind,
+              width: underlineWidth,
+              distance: underlineDistance,
+            ),
       strike: strike ? const HighlightDeco() : null,
       box: box ? const HighlightDeco() : null,
       emphasis: emphasis ? const HighlightDeco() : null,
@@ -98,6 +104,8 @@ class _HighlightRuleEditDialogState
   late bool _bold;
   late bool _italic;
   late HighlightUnderlineKind? _underlineKind;
+  late double _underlineWidth;
+  late double _underlineDistance;
   late bool _strike;
   late HighlightFillShape? _fillShape;
   late bool _box;
@@ -132,6 +140,9 @@ class _HighlightRuleEditDialogState
     _bold = s.bold;
     _italic = s.italic;
     _underlineKind = s.underline?.kind;
+    _underlineWidth = s.underline?.width ?? HighlightUnderline.defaultWidth;
+    _underlineDistance =
+        s.underline?.distance ?? HighlightUnderline.defaultDistance;
     _strike = s.strike != null;
     _fillShape = s.fillShape;
     _box = s.box != null;
@@ -187,6 +198,8 @@ class _HighlightRuleEditDialogState
         bold: _bold,
         italic: _italic,
         underlineKind: _underlineKind,
+        underlineWidth: _underlineWidth,
+        underlineDistance: _underlineDistance,
         strike: _strike,
         box: _box,
         emphasis: _emphasis,
@@ -296,6 +309,10 @@ class _HighlightRuleEditDialogState
               ],
             ),
             _buildUnderlinePicker(),
+            // 下划线的粗细 / 距离（对应原项目 UnderlineEditDialog）
+            // 上游是单独的下级对话框，这里内联在样式区：只有两个滑杆，
+            // 多一层跳转没必要。范围与 HighlightUnderline 的 min/max 一致。
+            if (_underlineKind != null) _buildUnderlineTune(),
 
             // 填充形状：决定背景色铺成什么样子（矩形/圆角/马克笔/半高/底衬/胶囊）
             _buildFillShapePicker(),
@@ -508,6 +525,52 @@ class _HighlightRuleEditDialogState
   /// 胶囊弧度边距（对应原项目 pillPaddingScale）
   ///
   /// 上游用百分比整数表示，这里换算成 0.25–2.0 的倍率；[HighlightStyle]
+  /// 下划线的粗细与距离（对应原项目 UnderlineEditDialog）
+  ///
+  /// 只在选中线型时出现 —— 没有下划线时这两个值无意义。
+  Widget _buildUnderlineTune() {
+    final widthKey = AppI18n.t('highlight_underline_width');
+    final distanceKey = AppI18n.t('highlight_underline_distance');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${AppI18n.t('highlight_underline_adjust')}：'
+          '$widthKey ${_underlineWidth.toStringAsFixed(1)}'
+          ' · $distanceKey ${_underlineDistance.toStringAsFixed(1)}',
+        ),
+        Row(
+          children: [
+            SizedBox(width: 48, child: Text(widthKey)),
+            Expanded(
+              child: Slider(
+                value: _underlineWidth,
+                min: HighlightUnderline.minWidth,
+                max: HighlightUnderline.maxWidth,
+                divisions: 10,
+                onChanged: (v) => setState(() => _underlineWidth = v),
+              ),
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            SizedBox(width: 48, child: Text(distanceKey)),
+            Expanded(
+              child: Slider(
+                value: _underlineDistance,
+                min: HighlightUnderline.minDistance,
+                max: HighlightUnderline.maxDistance,
+                divisions: 30,
+                onChanged: (v) => setState(() => _underlineDistance = v),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   /// 填充预览（对应原项目 HighlightFillPreviewDrawable）
   ///
   /// 用**真实绘制代码**（[HighlightFillPainter]）画出来：预览若另写一套形状 /

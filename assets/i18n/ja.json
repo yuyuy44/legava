@@ -2895,5 +2895,8 @@
   "pull_bookmark_distance_summary": "How far to pull down before toggling a bookmark (default %s px)",
   "bookmark_added": "Bookmark added",
   "bookmark_removed": "Bookmark removed",
-  "delete_page_bookmarks": "This page contains %1$d bookmarks. Delete them all?"
+  "delete_page_bookmarks": "This page contains %1$d bookmarks. Delete them all?",
+  "highlight_underline_adjust": "Width / distance",
+  "highlight_underline_width": "Width",
+  "highlight_underline_distance": "Distance"
 }

@@ -43,6 +43,17 @@ class ContentTextView extends StatefulWidget {
   State<ContentTextView> createState() => _ContentTextViewState();
 }
 
+/// 选区是否有可标注内容（对应原项目 Line 965-966）
+///
+/// 抽成顶层纯函数是为了**可测**。
+///
+/// 这里**不能**用 [String.trim]：首行缩进常常是原文里真实存在的全角空格
+/// 「　」(U+3000)，而 trim() 会剔除所有 Unicode 空白、它正在其中 —— 于是选中
+/// 段首缩进后 trim() 得到空串，被当成"没内容"拒绝标注，表现为"段首缩进划不
+/// 了线"。上游排除的只是换行符，空白字符是真实内容、可以划线。
+bool hasHighlightableContent(String text) =>
+    text.replaceAll('\n', '').replaceAll('\r', '').isNotEmpty;
+
 class _ContentTextViewState extends State<ContentTextView>
     implements ContentTextViewStateInterface {
   late TextPage textPage;
@@ -318,6 +329,10 @@ class _ContentTextViewState extends State<ContentTextView>
 
             if (textColumn.isTouch(x)) {
               // 调用回调（对应原项目 Line 349-353）
+              //
+              // 缩进列也是普通 TextColumn（上游 TextChapterLayout Line 1373 用
+              // `charData = ChapterProvider.indentChar` 建列），因此**可以被
+              // 选中**，与上游一致，不在此处做特殊钳制。
               touched(
                 relativeOffset,
                 TextPos(
@@ -881,9 +896,8 @@ class _ContentTextViewState extends State<ContentTextView>
 
     if (end <= start) return null;
 
-    // 对应原项目 Line 965-966：只有换行符的选区没有可标注内容
     final bookText = getSelectedText();
-    if (bookText.trim().isEmpty) return null;
+    if (!hasHighlightableContent(bookText)) return null;
 
     return BookHighlight(
       time: DateTime.now().microsecondsSinceEpoch,

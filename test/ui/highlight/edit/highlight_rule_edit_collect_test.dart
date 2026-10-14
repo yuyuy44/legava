@@ -21,6 +21,9 @@ void main() {
     bool box = false,
     bool emphasis = false,
     double pillPaddingScale = 1,
+    HighlightUnderlineKind? underlineKind,
+    double underlineWidth = HighlightUnderline.defaultWidth,
+    double underlineDistance = HighlightUnderline.defaultDistance,
     HighlightStyle base = const HighlightStyle(),
   }) {
     final rule = HighlightRule(id: 0, uuid: uuid, name: 'n', pattern: 'p');
@@ -31,7 +34,9 @@ void main() {
         textColor: 0,
         bold: false,
         italic: false,
-        underlineKind: null,
+        underlineKind: underlineKind,
+        underlineWidth: underlineWidth,
+        underlineDistance: underlineDistance,
         strike: false,
         box: box,
         emphasis: emphasis,
@@ -78,6 +83,25 @@ void main() {
       pillPaddingScale: 0.5,
     );
     expect(style.resolvedPillPaddingScale, 0.5);
+  });
+
+  test('下划线的粗细与距离能保存并还原', () {
+    // 宽度与距离此前只有数据字段、没有 UI 入口，这里锁住「UI 的值真的写进样式」。
+    // 若哪天又漏接（像 fillShape 那样读 base），width/distance 会退回默认值。
+    final style = roundTrip(
+      underlineKind: HighlightUnderlineKind.wavy,
+      underlineWidth: 3,
+      underlineDistance: 8,
+    );
+    expect(style.underline, isNotNull);
+    expect(style.underline!.kind, HighlightUnderlineKind.wavy);
+    expect(style.underline!.width, 3, reason: '粗细必须写入，不能退回默认 1');
+    expect(style.underline!.distance, 8, reason: '距离必须写入，不能退回默认 0');
+  });
+
+  test('未选线型时不写入下划线', () {
+    final style = roundTrip();
+    expect(style.underline, isNull);
   });
 
   test('未暴露的样式位保持原样', () {

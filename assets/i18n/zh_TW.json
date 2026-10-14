@@ -2895,5 +2895,8 @@
   "pull_bookmark_distance_summary": "下拉多远距离才会切换书签（默认值 %s px）",
   "bookmark_added": "已添加书签",
   "bookmark_removed": "已删除书签",
-  "delete_page_bookmarks": "当前页有 %1$d 个书签，是否全部删除？"
+  "delete_page_bookmarks": "当前页有 %1$d 个书签，是否全部删除？",
+  "highlight_underline_adjust": "距离/粗细",
+  "highlight_underline_width": "粗细",
+  "highlight_underline_distance": "距离"
 }
