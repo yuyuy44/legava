@@ -94,6 +94,37 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     return result?.data['count'] as int? ?? 0;
   }
 
+  /// 书架书籍数量（对应原项目 flowShelfBookCount）
+  Future<int> getShelfBookCount() async {
+    final result = await customSelect(
+      'SELECT COUNT(*) as count FROM books WHERE (type & ${BookType.notShelf}) = 0',
+      readsFrom: {books},
+    ).getSingleOrNull();
+    return result?.data['count'] as int? ?? 0;
+  }
+
+  /// 在读书籍数量（对应原项目 readingCount）
+  Future<int> getReadingCount() async {
+    final result = await customSelect(
+      'SELECT COUNT(*) as count FROM books '
+      'WHERE (dur_chapter_index > 0 OR dur_chapter_pos > 0) '
+      'AND (type & ${BookType.notShelf}) = 0',
+      readsFrom: {books},
+    ).getSingleOrNull();
+    return result?.data['count'] as int? ?? 0;
+  }
+
+  /// 书架上最后阅读的书籍（对应原项目 lastReadBookOnShelf）
+  Future<b.Book?> getLastReadBookOnShelf() async {
+    final rows = await customSelect(
+      'SELECT * FROM books WHERE (type & ${BookType.notShelf}) = 0 '
+      'ORDER BY dur_chapter_time DESC LIMIT 1',
+      readsFrom: {books},
+    ).get();
+    if (rows.isEmpty) return null;
+    return _mapRowToBook(rows.first);
+  }
+
   /// 根据 URL 获取书籍（对应原项目 getBook）
   Future<b.Book?> getBook(String bookUrl) async {
     final row =

@@ -28,6 +28,7 @@ import 'package:legava/constants/event_bus.dart';
 import 'package:legava/ui/main/bookshelf/base_bookshelf_fragment.dart';
 import 'package:legava/ui/main/main_view_model.dart';
 import 'package:legava/ui/main/bookshelf/bookshelf_view_model.dart';
+import 'package:legava/ui/main/bookshelf/bookshelf_header.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/ui/book/import/remote/remote_book_activity.dart';
 import 'package:legava/ui/book/import/local/import_local_activity.dart';
@@ -824,9 +825,17 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               notificationPredicate: _enableRefresh
                   ? defaultScrollNotificationPredicate
                   : (_) => false,
-              child: isList
-                  ? _buildListView(items, bookshelfState.bookSort)
-                  : _buildGridView(items, layout, bookshelfState.bookSort),
+              child: Column(
+                children: [
+                  // 书架头部（统计/继续阅读，开关默认关闭，对应上游 2026/07/25）
+                  const BookshelfHeader(),
+                  Expanded(
+                    child: isList
+                        ? _buildListView(items, bookshelfState.bookSort)
+                        : _buildGridView(items, layout, bookshelfState.bookSort),
+                  ),
+                ],
+              ),
             ),
     );
   }

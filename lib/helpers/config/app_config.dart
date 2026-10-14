@@ -1467,6 +1467,30 @@ class AppConfig {
     localeNotifier.value = _getLocaleFromLanguage(value);
   }
 
+  /// 书架阅读进度显示模式（对应上游 BookshelfReadProgressMode）
+  ///
+  /// 0=隐藏 1=标准(2dp) 2=增强(4dp)。默认标准。
+  int get bookshelfReadProgressMode =>
+      prefs.getInt('bookshelfReadProgressMode') ?? 1;
+  set bookshelfReadProgressMode(int value) {
+    final mode = value.clamp(0, 2);
+    unawaited(prefs.setInt('bookshelfReadProgressMode', mode));
+  }
+
+  /// 书架是否显示「继续阅读」入口（对应上游 showBookshelfRecentReading，默认关闭）
+  bool get showBookshelfRecentReading =>
+      prefs.getBool('showBookshelfRecentReading') ?? false;
+  set showBookshelfRecentReading(bool value) {
+    unawaited(prefs.setBool('showBookshelfRecentReading', value));
+  }
+
+  /// 书架是否显示统计信息（对应上游 showBookshelfStats，默认关闭）
+  bool get showBookshelfStats =>
+      prefs.getBool('showBookshelfStats') ?? false;
+  set showBookshelfStats(bool value) {
+    unawaited(prefs.setBool('showBookshelfStats', value));
+  }
+
   /// 我的页面移入「更多」的入口 key 集合（对应上游 PreferKey.myMoreItems）
   ///
   /// 默认 {check_update, check_beta_update}：检查更新类入口默认在更多页。

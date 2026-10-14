@@ -24,6 +24,7 @@ import 'package:legava/ui/main/bookshelf/base_bookshelf_fragment.dart';
 import 'package:legava/ui/main/main_view_model.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/ui/main/bookshelf/bookshelf_view_model.dart';
+import 'package:legava/ui/main/bookshelf/bookshelf_header.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'package:legava/helpers/config/theme_config.dart';
@@ -470,12 +471,20 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
             : Text('bookshelf'.getString(context)),
       ),
       // 对应原项目 ViewPager：使用 TabBarView
-      body: _bookGroups.isNotEmpty
-          ? TabBarView(
-              controller: _tabController,
-              children: _buildTabViews(bookshelfState),
-            )
-          : _buildEmptyBooksFragment(bookshelfState),
+      // 书架头部（统计/继续阅读，开关默认关闭，对应上游 2026/07/25）
+      body: Column(
+        children: [
+          const BookshelfHeader(),
+          Expanded(
+            child: _bookGroups.isNotEmpty
+                ? TabBarView(
+                    controller: _tabController,
+                    children: _buildTabViews(bookshelfState),
+                  )
+                : _buildEmptyBooksFragment(bookshelfState),
+          ),
+        ],
+      ),
     );
   }
 

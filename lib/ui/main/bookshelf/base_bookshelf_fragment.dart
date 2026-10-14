@@ -429,6 +429,18 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
     }
   }
 
+  /// 阅读进度显示模式标签（对应上游 BookshelfReadProgressMode 三档）
+  String _readProgressModeLabel(BuildContext context) {
+    switch (AppConfig.instance.bookshelfReadProgressMode) {
+      case 0:
+        return 'hidden'.getString(context);
+      case 2:
+        return 'enhanced_mode'.getString(context);
+      default:
+        return 'standard_mode'.getString(context);
+    }
+  }
+
   /// 配置书架（对应原项目 Line 166-239: configBookshelf）
   void configBookshelf() {
     final context = this.context; // 捕获 context，避免跨 await 使用
@@ -446,6 +458,9 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
           var showWaitUpCount = AppConfig.instance.showWaitUpCount;
           var showBookshelfFastScroller =
               AppConfig.instance.showBookshelfFastScroller;
+          var showRecentReading = AppConfig.instance.showBookshelfRecentReading;
+          var showBookshelfStats = AppConfig.instance.showBookshelfStats;
+          var readProgressMode = AppConfig.instance.bookshelfReadProgressMode;
 
           // 边界检查（对应原项目 Line 173-183）
           if (bookGroupStyle < 0 ||
@@ -553,6 +568,59 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                             showBookshelfFastScroller = value;
                           });
                         },
+                      ),
+                      // 显示最近阅读（对应上游 showBookshelfRecentReading，默认关闭）
+                      SwitchListTile(
+                        title: Text(
+                          'show_recent_reading'.getString(context),
+                        ), // "显示最近阅读"
+                        value: showRecentReading,
+                        onChanged: (value) {
+                          setState(() {
+                            showRecentReading = value;
+                          });
+                        },
+                      ),
+                      // 显示书架统计（对应上游 showBookshelfStats，默认关闭）
+                      SwitchListTile(
+                        title: Text(
+                          'show_bookshelf_stats'.getString(context),
+                        ), // "显示书架统计"
+                        value: showBookshelfStats,
+                        onChanged: (value) {
+                          setState(() {
+                            showBookshelfStats = value;
+                          });
+                        },
+                      ),
+                      // 阅读进度显示（对应上游 BookshelfReadProgressMode 三档）
+                      ListTile(
+                        title: Text(
+                          'bookshelf_read_progress'.getString(context),
+                        ), // "阅读进度显示"
+                        subtitle: Text(_readProgressModeLabel(context)),
+                        trailing: DropdownButton<int>(
+                          value: readProgressMode,
+                          items: [
+                            DropdownMenuItem(
+                              value: 0,
+                              child: Text('hidden'.getString(context)),
+                            ),
+                            DropdownMenuItem(
+                              value: 1,
+                              child: Text('standard_mode'.getString(context)),
+                            ),
+                            DropdownMenuItem(
+                              value: 2,
+                              child: Text('enhanced_mode'.getString(context)),
+                            ),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => readProgressMode = value);
+                            }
+                          },
+                        ),
                       ),
                       const Divider(),
                       // 左右并排：布局选项 + 排序选项（对应原项目 DialogBookshelfConfigBinding）
@@ -750,6 +818,30 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                           showBookshelfFastScroller) {
                         AppConfig.instance.showBookshelfFastScroller =
                             showBookshelfFastScroller;
+                        postEvent(EventBus.bookshelfRefresh, "");
+                      }
+
+                      // 保存显示最近阅读（对应上游 showBookshelfRecentReading）
+                      if (AppConfig.instance.showBookshelfRecentReading !=
+                          showRecentReading) {
+                        AppConfig.instance.showBookshelfRecentReading =
+                            showRecentReading;
+                        postEvent(EventBus.bookshelfRefresh, "");
+                      }
+
+                      // 保存显示书架统计（对应上游 showBookshelfStats）
+                      if (AppConfig.instance.showBookshelfStats !=
+                          showBookshelfStats) {
+                        AppConfig.instance.showBookshelfStats =
+                            showBookshelfStats;
+                        postEvent(EventBus.bookshelfRefresh, "");
+                      }
+
+                      // 保存阅读进度显示模式（对应上游 bookshelfReadProgressMode）
+                      if (AppConfig.instance.bookshelfReadProgressMode !=
+                          readProgressMode) {
+                        AppConfig.instance.bookshelfReadProgressMode =
+                            readProgressMode;
                         postEvent(EventBus.bookshelfRefresh, "");
                       }
 

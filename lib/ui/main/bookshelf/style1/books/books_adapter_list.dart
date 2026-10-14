@@ -8,6 +8,7 @@ import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/ui/widget/image/cover_image_view.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/time_utils.dart' as legado_time;
+import '../../bookshelf_read_progress.dart';
 import 'base_books_adapter.dart';
 
 /// 样式1列表书籍适配器
@@ -249,6 +250,22 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                         book.lastCheckCount,
                       ]),
                       color: Theme.of(context).colorScheme.error,
+                    ),
+                  // 阅读进度条（对应上游 BookshelfReadProgress：列表档位+百分比）
+                  if (AppConfig.instance.bookshelfReadProgressMode != 0 &&
+                      BookshelfReadProgress.progressFraction(
+                            book.durChapterIndex,
+                            book.totalChapterNum,
+                          ) !=
+                          null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: BookshelfReadProgress(
+                        durChapterIndex: book.durChapterIndex,
+                        totalChapterNum: book.totalChapterNum,
+                        showPercent:
+                            AppConfig.instance.bookshelfReadProgressMode == 2,
+                      ),
                     ),
                 ],
               ),

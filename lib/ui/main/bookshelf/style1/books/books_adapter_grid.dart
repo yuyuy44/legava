@@ -6,6 +6,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/ui/widget/image/cover_image_view.dart';
+import '../../bookshelf_read_progress.dart';
 import 'base_books_adapter.dart';
 
 /// 样式1网格书籍适配器
@@ -134,6 +135,22 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
                         ),
                         textAlign: TextAlign.center,
                       ),
+                    ),
+                  ),
+                // 阅读进度条（对应上游 BookshelfReadProgress：封面底部）
+                if (AppConfig.instance.bookshelfReadProgressMode != 0 &&
+                    BookshelfReadProgress.progressFraction(
+                          book.durChapterIndex,
+                          book.totalChapterNum,
+                        ) !=
+                        null)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: BookshelfReadProgress(
+                      durChapterIndex: book.durChapterIndex,
+                      totalChapterNum: book.totalChapterNum,
                     ),
                   ),
                 // 文件缺失标识（本地书籍文件被删除或移动时显示）
