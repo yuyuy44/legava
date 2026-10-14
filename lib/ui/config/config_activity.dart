@@ -19,6 +19,7 @@ import 'theme_config_fragment.dart';
 import 'backup_config_fragment.dart';
 import 'cover_config_fragment.dart';
 import 'welcome_config_fragment.dart';
+import 'settings_search_page.dart';
 
 /// 配置页面
 class ConfigActivity extends ConsumerStatefulWidget {
@@ -59,7 +60,21 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_getTitle(widget.configTag)),
-        actions: _getAppBarActions(widget.configTag),
+        actions: [
+          // 设置搜索（对应上游 2026/08/20：按标题、摘要和分类搜索）
+          IconButton(
+            icon: const Icon(Icons.search),
+            tooltip: 'search'.getString(context),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const SettingsSearchPage(),
+                ),
+              );
+            },
+          ),
+          ..._getAppBarActions(widget.configTag),
+        ],
       ),
       body: _buildConfigContent(widget.configTag),
     );

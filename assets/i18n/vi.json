@@ -2290,6 +2290,8 @@
   "set_timer": "Hẹn giờ",
   "set_timer_label": "Đặt thời gian",
   "set_to_topped": "已置顶",
+  "settings_search_empty": "Không có cài đặt phù hợp",
+  "settings_search_hint": "Tìm cài đặt theo tiêu đề, tóm tắt hoặc danh mục",
   "setting": "Cài đặt",
   "setting_manga_auto_page_speed": "Đặt tốc độ lật trang tự động",
   "share": "Chia sẻ",

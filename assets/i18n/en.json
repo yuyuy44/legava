@@ -2290,6 +2290,8 @@
   "set_timer": "Timer",
   "set_timer_label": "Set timer",
   "set_to_topped": "已置顶",
+  "settings_search_empty": "No matching settings",
+  "settings_search_hint": "Search settings by title, summary or category",
   "setting": "Settings",
   "setting_manga_auto_page_speed": "设置自动翻页速度",
   "share": "Share",

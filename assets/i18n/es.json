@@ -2290,6 +2290,8 @@
   "set_timer": "Cronómetro",
   "set_timer_label": "Establecer temporizador",
   "set_to_topped": "已置顶",
+  "settings_search_empty": "Sin ajustes coincidentes",
+  "settings_search_hint": "Busca ajustes por título, resumen o categoría",
   "setting": "Ajustes",
   "setting_manga_auto_page_speed": "设置自动翻页速度",
   "share": "Compartir",

@@ -2294,6 +2294,8 @@
   "set_timer": "定时",
   "set_timer_label": "设定时间",
   "set_to_topped": "已置顶",
+  "settings_search_empty": "没有匹配的设置项",
+  "settings_search_hint": "输入标题、摘要或分类搜索设置项",
   "setting": "设置",
   "setting_manga_auto_page_speed": "设置自动翻页速度",
   "share": "分享",
