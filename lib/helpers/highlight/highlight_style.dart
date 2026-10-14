@@ -126,6 +126,15 @@ class HighlightShadow {
   /// 默认颜色为半透明黑（ARGB）
   static const int defaultColor = 0x80000000;
 
+  /// 取值范围与默认值（对应上游 Shadow.normalized 的 coerceIn）
+  static const double minRadius = 0;
+  static const double maxRadius = 10;
+  static const double minOffset = -10;
+  static const double maxOffset = 10;
+  static const double defaultRadius = 3;
+  static const double defaultDx = 2;
+  static const double defaultDy = 2;
+
   final double radius;
   final double dx;
   final double dy;

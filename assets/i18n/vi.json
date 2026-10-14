@@ -2898,5 +2898,9 @@
   "delete_page_bookmarks": "This page contains %1$d bookmarks. Delete them all?",
   "highlight_underline_adjust": "Width / distance",
   "highlight_underline_width": "Width",
-  "highlight_underline_distance": "Distance"
+  "highlight_underline_distance": "Distance",
+  "highlight_shadow": "Shadow / glow",
+  "highlight_shadow_radius": "Radius",
+  "highlight_shadow_offset_x": "X offset",
+  "highlight_shadow_offset_y": "Y offset"
 }

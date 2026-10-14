@@ -61,6 +61,10 @@ HighlightStyle buildHighlightStyleFromForm({
   required bool box,
   required bool emphasis,
   required double pillPaddingScale,
+  required bool shadow,
+  required double shadowRadius,
+  required double shadowDx,
+  required double shadowDy,
   HighlightStyle base = const HighlightStyle(),
 }) =>
     HighlightStyle(
@@ -79,7 +83,13 @@ HighlightStyle buildHighlightStyleFromForm({
       strike: strike ? const HighlightDeco() : null,
       box: box ? const HighlightDeco() : null,
       emphasis: emphasis ? const HighlightDeco() : null,
-      shadow: base.shadow,
+      shadow: shadow
+          ? HighlightShadow(
+              radius: shadowRadius,
+              dx: shadowDx,
+              dy: shadowDy,
+            )
+          : null,
       fontPath: base.fontPath,
       pillPaddingScale: pillPaddingScale,
       fontSize: base.fontSize,
@@ -111,6 +121,10 @@ class _HighlightRuleEditDialogState
   late bool _box;
   late bool _emphasis;
   late double _pillPaddingScale;
+  late bool _shadow;
+  late double _shadowRadius;
+  late double _shadowDx;
+  late double _shadowDy;
 
   String? _error;
 
@@ -148,6 +162,10 @@ class _HighlightRuleEditDialogState
     _box = s.box != null;
     _emphasis = s.emphasis != null;
     _pillPaddingScale = s.resolvedPillPaddingScale;
+    _shadow = s.shadow != null;
+    _shadowRadius = s.shadow?.radius ?? HighlightShadow.defaultRadius;
+    _shadowDx = s.shadow?.dx ?? HighlightShadow.defaultDx;
+    _shadowDy = s.shadow?.dy ?? HighlightShadow.defaultDy;
   }
 
   @override
@@ -204,6 +222,10 @@ class _HighlightRuleEditDialogState
         box: _box,
         emphasis: _emphasis,
         pillPaddingScale: _pillPaddingScale,
+        shadow: _shadow,
+        shadowRadius: _shadowRadius,
+        shadowDx: _shadowDx,
+        shadowDy: _shadowDy,
         base: base,
       ),
     );
@@ -318,6 +340,16 @@ class _HighlightRuleEditDialogState
             _buildFillShapePicker(),
             // 胶囊边距只在胶囊形状下有意义，其余形状不显示以免误导
             if (_fillShape == HighlightFillShape.pill) _buildPillPadding(),
+            // 阴影 / 发光（对应原项目 HighlightStyleDialog 的阴影通道）
+            CheckboxListTile(
+              title: Text(AppI18n.t('highlight_shadow')),
+              value: _shadow,
+              onChanged: (v) => setState(() => _shadow = v ?? false),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+            ),
+            if (_shadow) _buildShadowTune(),
+
             // 填充预览：直接看效果，不用保存后进书里看
             _buildFillPreview(),
 
@@ -525,6 +557,61 @@ class _HighlightRuleEditDialogState
   /// 胶囊弧度边距（对应原项目 pillPaddingScale）
   ///
   /// 上游用百分比整数表示，这里换算成 0.25–2.0 的倍率；[HighlightStyle]
+  /// 阴影的半径与偏移（对应原项目 ShadowEditDialog）
+  ///
+  /// 上游是单独的下级对话框，这里内联为三个滑杆。取值范围与
+  /// [HighlightShadow.normalized] 的钳制一致（半径 0–10，横纵向 ±10）。
+  Widget _buildShadowTune() {
+    Widget slider(
+      String label,
+      double value,
+      double min,
+      double max,
+      ValueChanged<double> onChanged,
+    ) =>
+        Row(
+          children: [
+            SizedBox(width: 48, child: Text(label)),
+            Expanded(
+              child: Slider(
+                value: value,
+                min: min,
+                max: max,
+                divisions: (max - min).round(),
+                onChanged: onChanged,
+              ),
+            ),
+          ],
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        slider(
+          AppI18n.t('highlight_shadow_radius'),
+          _shadowRadius,
+          HighlightShadow.minRadius,
+          HighlightShadow.maxRadius,
+          (v) => setState(() => _shadowRadius = v),
+        ),
+        slider(
+          AppI18n.t('highlight_shadow_offset_x'),
+          _shadowDx,
+          HighlightShadow.minOffset,
+          HighlightShadow.maxOffset,
+          (v) => setState(() => _shadowDx = v),
+        ),
+        slider(
+          AppI18n.t('highlight_shadow_offset_y'),
+          _shadowDy,
+          HighlightShadow.minOffset,
+          HighlightShadow.maxOffset,
+          (v) => setState(() => _shadowDy = v),
+        ),
+      ],
+    );
+  }
+
   /// 下划线的粗细与距离（对应原项目 UnderlineEditDialog）
   ///
   /// 只在选中线型时出现 —— 没有下划线时这两个值无意义。

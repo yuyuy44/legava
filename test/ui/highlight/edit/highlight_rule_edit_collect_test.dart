@@ -24,6 +24,10 @@ void main() {
     HighlightUnderlineKind? underlineKind,
     double underlineWidth = HighlightUnderline.defaultWidth,
     double underlineDistance = HighlightUnderline.defaultDistance,
+    bool shadow = false,
+    double shadowRadius = HighlightShadow.defaultRadius,
+    double shadowDx = HighlightShadow.defaultDx,
+    double shadowDy = HighlightShadow.defaultDy,
     HighlightStyle base = const HighlightStyle(),
   }) {
     final rule = HighlightRule(id: 0, uuid: uuid, name: 'n', pattern: 'p');
@@ -37,6 +41,10 @@ void main() {
         underlineKind: underlineKind,
         underlineWidth: underlineWidth,
         underlineDistance: underlineDistance,
+        shadow: shadow,
+        shadowRadius: shadowRadius,
+        shadowDx: shadowDx,
+        shadowDy: shadowDy,
         strike: false,
         box: box,
         emphasis: emphasis,
@@ -104,16 +112,43 @@ void main() {
     expect(style.underline, isNull);
   });
 
-  test('未暴露的样式位保持原样', () {
-    const base = HighlightStyle(
-      shadow: HighlightShadow(color: 0xFF123456),
-      fontSize: 20,
-      letterSpacing: 1.5,
+  test('阴影的半径与偏移能保存并还原', () {
+    // 阴影此前在 buildHighlightStyleFromForm 里是 `shadow: base.shadow`（透传），
+    // 用户改不了。这里锁住「UI 的值真的写进样式」。
+    final style = roundTrip(
+      shadow: true,
+      shadowRadius: 6,
+      shadowDx: -3,
+      shadowDy: 4,
     );
+    expect(style.shadow, isNotNull);
+    expect(style.shadow!.radius, 6, reason: '半径必须写入，不能退回默认 3');
+    expect(style.shadow!.dx, -3, reason: '横向偏移必须写入');
+    expect(style.shadow!.dy, 4, reason: '纵向偏移必须写入');
+    // 颜色保持上游默认（半透明黑）
+    expect(style.shadow!.color, HighlightShadow.defaultColor);
+  });
+
+  test('未启用阴影时不写入', () {
+    expect(roundTrip().shadow, isNull);
+  });
+
+  test('未暴露的样式位保持原样', () {
+    // 阴影**已**由 UI 接管（不再是透传 base 的样式位），所以这里不列它。
+    // 仍未被 UI 暴露的是字号与字距，它们必须原样保留。
+    const base = HighlightStyle(fontSize: 20, letterSpacing: 1.5);
     final style = roundTrip(base: base);
-    expect(style.shadow, base.shadow);
     expect(style.fontSize, base.fontSize);
     expect(style.letterSpacing, base.letterSpacing);
+  });
+
+  test('阴影启用时不再透传 base 的阴影', () {
+    // 之前 buildHighlightStyleFromForm 写的是 `shadow: base.shadow`，用户改不动。
+    // 现在由 shadow 开关决定：关掉就是 null（不管 base 有没有）。
+    const base = HighlightStyle(shadow: HighlightShadow(color: 0xFF123456));
+    expect(roundTrip(base: base).shadow, isNull,
+        reason: '开关关闭时不该沿用 base 的阴影');
+    expect(roundTrip(base: base, shadow: true).shadow, isNotNull);
   });
 
   test('胶囊边距文案的 %% 会被转义成单个百分号', () {

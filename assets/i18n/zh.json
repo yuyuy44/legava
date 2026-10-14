@@ -2902,5 +2902,9 @@
   "delete_page_bookmarks": "当前页有 %1$d 个书签，是否全部删除？",
   "highlight_underline_adjust": "距离/粗细",
   "highlight_underline_width": "粗细",
-  "highlight_underline_distance": "距离"
+  "highlight_underline_distance": "距离",
+  "highlight_shadow": "阴影 / 发光",
+  "highlight_shadow_radius": "半径",
+  "highlight_shadow_offset_x": "横向",
+  "highlight_shadow_offset_y": "纵向"
 }
