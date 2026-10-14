@@ -194,6 +194,7 @@
   "read_aloud_start_page": "頁首開始朗讀",
   "read_aloud_start_sentence": "句首開始朗讀",
   "read_aloud_timer_chapter": "正在朗讀（還剩 %d 章）",
+  "refresh_all_data": "重新整理全部資料",
   "sleep_timer_by_chapter": "按章節",
   "sleep_timer_by_time": "按分鐘",
   "sleep_timer_chapter_hint": "自訂章節數",

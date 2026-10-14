@@ -2665,6 +2665,12 @@ Widget? _buildReadMenuImpl({
     onRefreshCurrent: state._refreshCurrentChapter,
     onRefreshAfter: state._refreshAfterChapters,
     onRefreshAll: state._refreshAllChapters,
+    // 刷新全部数据（重取前后预加载章节的正文与图片资源）-
+    // 对应原项目 showRefreshMenu 的 menu_refresh_resources
+    onRefreshResources: () {
+      apply(() => state._showMenu = false);
+      unawaited(state._readNotifier.refreshResources());
+    },
     onAddBookmark: state.addBookmark,
     onEditContent: state._showContentEditDialog,
     onPageAnim: state._showPageAnimConfig,

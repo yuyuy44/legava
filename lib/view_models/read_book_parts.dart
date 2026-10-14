@@ -1784,6 +1784,65 @@ mixin _ReadBookRefreshMixin
     await loadContentAwait(state.durChapterIndex);
   }
 
+  /// 重取当前章及前后预加载章节的正文与图片资源
+  /// （对应原项目 ReadBookViewModel.refreshResources，菜单「刷新全部数据」）
+  ///
+  /// 与 [refreshContentAll] 的区别：那个只清缓存、之后翻到哪章联网到哪章；
+  /// 本方法**立即**重新拉取范围内的章节，并且删掉这些章节正文里引用的
+  /// 图片缓存——源站换了图、或想重置图片清晰度时，只有删掉图片缓存重下
+  /// 才有意义（对应原项目 ResourceRefresh.refreshBookResources 的 staging
+  /// + ImageProvider.replaceResources 流程，Flutter 端落为逐章重下）。
+  ///
+  /// [includePreloaded] 是否包含前后预加载章节（对应原项目同名参数）。
+  Future<void> refreshResources({bool includePreloaded = true}) async {
+    final book = state.book;
+    if (book == null || book.isLocal) return;
+    final chapterList = state.chapterList;
+    final current = state.durChapterIndex;
+    if (chapterList.isEmpty) return;
+
+    // 范围与处理顺序（由近及远）见 [computeResourceRefreshIndexes]
+    final indexes = computeResourceRefreshIndexes(
+      current: current,
+      chapterCount: chapterList.length,
+      preDownloadNum: AppConfig.instance.preDownloadNum,
+      includePreloaded: includePreloaded,
+    );
+
+    for (var i = indexes.first; i <= indexes.last; i++) {
+      _downloadedChapters.remove(i);
+      _downloadFailChapters.remove(i);
+    }
+
+    for (final i in indexes) {
+      final chapter = chapterList[i];
+      if (chapter.isVolume) continue;
+      try {
+        // 先把旧正文里的图片地址拿出来：删掉正文缓存后就取不到了
+        final oldContent = await BookHelp.getContent(book, chapter);
+        if (oldContent != null && oldContent.isNotEmpty) {
+          await for (final src in BookHelp.flowImages(chapter, oldContent)) {
+            try {
+              await BookHelp.deleteImageCache(book, src);
+            } catch (_) {
+              // 单张图片删除失败不阻塞其余章节
+            }
+          }
+        }
+        await BookHelp.delContent(book, chapter);
+        // 立即重新下载该章（对应原项目 prepared 阶段重新拉正文与图片）
+        await _cacheBookNotifier.download(book.bookUrl, chapter);
+        _downloadedChapters.add(i);
+      } catch (e) {
+        AppLog().putDebug('刷新全部数据失败: ${chapter.title}\n$e');
+        _downloadFailChapters[i] = (_downloadFailChapters[i] ?? 0) + 1;
+      }
+    }
+
+    // 重新加载当前章节显示（对应原项目 onPublished 里的 loadContent）
+    await loadContentAwait(current);
+  }
+
   /// 倒序内容（对应原项目 ReadBookViewModel.reverseContent）
   Future<void> reverseContent(Book book) async {
     clearTextChapter();
@@ -1823,6 +1882,34 @@ mixin _ReadBookRefreshMixin
     clearTextChapter();
     await loadContentAwait(state.durChapterIndex);
   }
+}
+
+/// 计算「刷新全部数据」要重取的章节索引（由近及远排序）
+///
+/// 对应原项目 ReadBookViewModel.refreshResources Line 470-480：
+/// ```kotlin
+/// val before = if (includePreloaded) maxOf(1, minOf(5, AppConfig.preDownloadNum)) else 0
+/// val after = if (includePreloaded) maxOf(1, AppConfig.preDownloadNum) else 0
+/// val indexes = maxOf(0, currentIndex - before)..minOf(ReadBook.chapterSize - 1, currentIndex + after)
+/// // chapters.sortedBy { kotlin.math.abs(it.index - currentIndex) }
+/// ```
+///
+/// 前 -> 5 封顶（向后只需要刚好够翻页预览的少量章节），后 -> preDownloadNum。
+List<int> computeResourceRefreshIndexes({
+  required int current,
+  required int chapterCount,
+  required int preDownloadNum,
+  bool includePreloaded = true,
+}) {
+  if (chapterCount <= 0) return const [];
+  final before = includePreloaded ? math.max(1, math.min(5, preDownloadNum)) : 0;
+  final after = includePreloaded ? math.max(1, preDownloadNum) : 0;
+  final from = math.max(0, current - before);
+  final to = math.min(chapterCount - 1, current + after);
+  if (from > to) return const [];
+  final indexes = List<int>.generate(to - from + 1, (i) => from + i)
+    ..sort((a, b) => (a - current).abs() - (b - current).abs());
+  return indexes;
 }
 
 /// 阅读进度组（syncProgress / setProgress / saveCurrentBookProgress / restoreLastBookProgress / clearLastBookProgress / upBookSource / replaceRuleChanged）

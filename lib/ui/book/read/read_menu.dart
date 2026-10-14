@@ -85,6 +85,10 @@ class ReadMenu extends StatefulWidget {
   /// 刷新全部 - menu_refresh_all
   final VoidCallback? onRefreshAll;
 
+  /// 刷新全部数据（重取前后预加载章节的正文与图片资源）
+  /// - 对应原项目 menu_refresh_resources / showRefreshMenu 的 "resources" 项
+  final VoidCallback? onRefreshResources;
+
   /// 添加书签 - menu_add_bookmark
   final VoidCallback? onAddBookmark;
 
@@ -222,6 +226,7 @@ class ReadMenu extends StatefulWidget {
     this.onRefreshCurrent,
     this.onRefreshAfter,
     this.onRefreshAll,
+    this.onRefreshResources,
     this.onAddBookmark,
     this.onEditContent,
     this.onPageAnim,
@@ -590,8 +595,8 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
     );
   }
 
-  /// 显示刷新子菜单（对应原项目 book_read_refresh.xml）
-  /// 长按刷新按钮触发，包含：刷新当前、刷新后面、刷新全部
+  /// 显示刷新子菜单（对应原项目 showRefreshMenu Line 739-756）
+  /// 长按刷新按钮触发，包含：刷新当前、刷新后面、刷新全部、刷新全部数据
   void _showRefreshSubMenu(BuildContext context) {
     unawaited(
       showMenu<String>(
@@ -614,6 +619,12 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
           PopupMenuItem(
             value: 'refresh_all',
             child: Text('refresh_all'.getString(context)),
+          ),
+          // 刷新全部数据：重取前后预加载章节的正文与图片资源
+          // （对应原项目 showRefreshMenu 的 menu_refresh_resources）
+          PopupMenuItem(
+            value: 'refresh_resources',
+            child: Text('refresh_all_data'.getString(context)),
           ),
         ],
       ).then((value) {
@@ -1543,6 +1554,9 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         break;
       case 'refresh_all':
         widget.onRefreshAll?.call();
+        break;
+      case 'refresh_resources':
+        widget.onRefreshResources?.call();
         break;
       case 'add_bookmark':
         widget.onAddBookmark?.call();
