@@ -24,6 +24,12 @@ class HighlightBand {
 class HighlightGeometry {
   const HighlightGeometry._();
 
+  /// 字形盒中心相对基线的偏移比（对应原项目 GLYPH_BOX_CENTER_RATIO）
+  ///
+  /// 用于「只有高度、没有排版度量」的场景（如填充预览）反推基线位置：
+  /// `baseline = height / 2 + glyphBoxCenterRatio * textSize`。
+  static const double glyphBoxCenterRatio = 0.37;
+
   /// 胶囊端头半径（对应原项目 pillRadiusX）
   ///
   /// 求「内椭圆仍能包住字形墨迹」的最大端头半径：字形越靠上/靠下（越接近

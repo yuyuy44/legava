@@ -11,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule
+import 'package:legava/helpers/highlight/highlight_fill_painter.dart'; // HighlightFillPainter
+import 'package:legava/helpers/highlight/highlight_geometry.dart'; // HighlightGeometry
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle, HighlightColors
 import 'package:legava/ui/highlight/highlight_rule_view_model.dart'; // highlightRuleListProvider
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
@@ -299,6 +301,8 @@ class _HighlightRuleEditDialogState
             _buildFillShapePicker(),
             // 胶囊边距只在胶囊形状下有意义，其余形状不显示以免误导
             if (_fillShape == HighlightFillShape.pill) _buildPillPadding(),
+            // 填充预览：直接看效果，不用保存后进书里看
+            _buildFillPreview(),
 
             Row(
               children: [
@@ -504,6 +508,43 @@ class _HighlightRuleEditDialogState
   /// 胶囊弧度边距（对应原项目 pillPaddingScale）
   ///
   /// 上游用百分比整数表示，这里换算成 0.25–2.0 的倍率；[HighlightStyle]
+  /// 填充预览（对应原项目 HighlightFillPreviewDrawable）
+  ///
+  /// 用**真实绘制代码**（[HighlightFillPainter]）画出来：预览若另写一套形状 /
+  /// 渐变 / 胶囊描边，迟早会和正文渲染漂移 —— 本项目已经在「排版预留 vs 绘制
+  /// 位置」「波浪振幅 vs 预留」上踩过两次这种「两处各算一套」的坑，预览不该
+  /// 成为第三处。
+  ///
+  /// 没有填充色时不显示（对应上游 `style.fill == 0` 时背景为 null）。
+  Widget _buildFillPreview() {
+    if (_fill == 0) return const SizedBox.shrink();
+    final style = HighlightStyle(
+      fill: _fill,
+      fillShape: _fillShape,
+      pillPaddingScale: _pillPaddingScale,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: SizedBox(
+        height: 40,
+        child: CustomPaint(
+          painter: _FillPreviewPainter(style),
+          child: Center(
+            child: Text(
+              AppI18n.t('example'),
+              style: TextStyle(
+                fontSize: 16,
+                color: _textColor != 0 ? Color(_textColor) : null,
+                fontWeight: _bold ? FontWeight.bold : null,
+                fontStyle: _italic ? FontStyle.italic : null,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// 内部已有同样的钳制，滑杆范围与之保持一致。
   Widget _buildPillPadding() {
     final percent = (_pillPaddingScale * 100).round();
@@ -538,4 +579,54 @@ class _HighlightRuleEditDialogState
         HighlightUnderlineKind.double =>
           AppI18n.t('highlight_underline_double'),
       };
+}
+
+/// 填充预览的绘制（对应原项目 HighlightFillPreviewDrawable）
+///
+/// 与正文渲染共用 [HighlightFillPainter]，所以预览里看到的形状、渐变、胶囊
+/// 描边就是书里实际的效果，不会漂移。
+class _FillPreviewPainter extends CustomPainter {
+  const _FillPreviewPainter(this.style);
+
+  final HighlightStyle style;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (style.fill == 0) return;
+    const textSize = 16.0;
+    final height = size.height;
+    // 对应原项目：baseline = height / 2 + GLYPH_BOX_CENTER_RATIO * textSize
+    final baseline =
+        height / 2 + HighlightGeometry.glyphBoxCenterRatio * textSize;
+    final shape = style.resolvedFillShape;
+    final band = HighlightGeometry.fillBand(
+      baseline,
+      textSize,
+      height,
+      shape,
+      1.0, // 预览尺寸本身就是逻辑像素，不需要 dp→px
+    );
+    HighlightFillPainter.drawFillRun(
+      canvas,
+      Paint()..style = PaintingStyle.fill,
+      left: 0,
+      right: size.width,
+      top: band.top,
+      bottom: band.bottom,
+      fill: style.fill,
+      shape: shape,
+      pillPaddingScale: style.resolvedPillPaddingScale,
+      density: 1.0,
+      inkTop: baseline - textSize * 0.5,
+      inkBottom: baseline + textSize * 0.5,
+      // 预览没有逐字数据：把整段当成一个居中的「字」，端头半径不收缩
+      charLefts: <double>[size.width * 0.5],
+      charRights: <double>[size.width * 0.5],
+      nonTextColumns: const [],
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _FillPreviewPainter oldDelegate) =>
+      oldDelegate.style != style;
 }
