@@ -100,6 +100,27 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToReplaceRule(row)).toList();
   }
 
+  /// 查找可手动选择的替换规则（对应原项目 findManualCandidates）
+  ///
+  /// 排除「既不作用标题也不作用正文」的规则——它们对本书排版没有任何影响，
+  /// 列出来只会让人误选。上游还有 scopeSource 维度（纯书源替换），
+  /// legava 的 replace_rules 表没有该列，用等价条件：
+  /// ```sql
+  /// SELECT * FROM replace_rules
+  /// WHERE scopeTitle = 1 OR scopeContent = 1
+  /// ORDER BY sortOrder ASC
+  /// ```
+  Future<List<rr.ReplaceRule>> findManualCandidates() async {
+    final rows =
+        await (select(replaceRules)
+              ..where(
+                (t) => t.scopeTitle.equals(1) | t.scopeContent.equals(1),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
+            .get();
+    return rows.map((row) => _mapToReplaceRule(row)).toList();
+  }
+
   /// 根据内容作用域查找启用的替换规则（对应原项目 findEnabledByContentScope）
   Future<List<rr.ReplaceRule>> findEnabledByContentScope(
     String name,

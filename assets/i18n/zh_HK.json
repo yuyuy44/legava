@@ -189,6 +189,8 @@
   "lan_backup_send": "发送备份",
   "lan_backup_receive_confirm": "接收来自“%2$s”的 %1$s 备份并恢复吗？恢复前会先备份当前设备。已保存的 Cookie、登录信息、源/书籍变量、服务器设置、缓存、字体和本地书原文件不会传输；所选书源和规则的定义文本及自定义请求头会传输。",
   "lan_backup_receive": "接收备份",
+  "manual_replace_rule": "手動選擇替換規則",
+  "manual_replace_rule_summary": "開啟後本書只應用選中的替換規則；空選表示一本都不應用",
   "mouse_wheel_scroll_speed": "滾輪滾動速度",
   "mouse_wheel_scroll_speed_summary": "滾動閱讀模式下，滾輪每次滾動的距離",
   "read_aloud_follow_manual_page": "手動翻頁時跟隨朗讀",

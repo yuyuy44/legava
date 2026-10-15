@@ -937,6 +937,11 @@ class ReadConfig {
   @JsonKey(name: 'daily_chapters', defaultValue: 3)
   int dailyChapters;
 
+  /// 本书手动选择的替换规则 ID 列表
+  /// （对应原项目 BookConfig.manualReplaceRuleIds；空列表 = 未手动选择）
+  @JsonKey(name: 'manual_replace_rule_ids', defaultValue: <int>[])
+  List<int> manualReplaceRuleIds;
+
   ReadConfig({
     this.reverseToc = false,
     this.pageAnim,
@@ -950,7 +955,8 @@ class ReadConfig {
     this.startDate,
     this.startChapter,
     this.dailyChapters = 3,
-  });
+    List<int>? manualReplaceRuleIds,
+  }) : manualReplaceRuleIds = manualReplaceRuleIds ?? <int>[];
 
   factory ReadConfig.fromJson(Map<String, dynamic> json) =>
       _$ReadConfigFromJson(JsonUtils.camelToSnakeKeys(json));
@@ -969,6 +975,7 @@ class ReadConfig {
     String? startDate,
     int? startChapter,
     int? dailyChapters,
+    List<int>? manualReplaceRuleIds,
   }) {
     return ReadConfig(
       reverseToc: reverseToc ?? this.reverseToc,
@@ -983,6 +990,7 @@ class ReadConfig {
       startDate: startDate ?? this.startDate,
       startChapter: startChapter ?? this.startChapter,
       dailyChapters: dailyChapters ?? this.dailyChapters,
+      manualReplaceRuleIds: manualReplaceRuleIds ?? this.manualReplaceRuleIds,
     );
   }
 }

@@ -2696,6 +2696,7 @@ Widget? _buildReadMenuImpl({
     onReSegment: state._toggleReSegment,
     onUpdateToc: state._updateToc,
     onEffectiveReplaces: state._showEffectiveReplacesDialog,
+    onManualReplaceRules: state._showManualReplaceRulesDialog,
     onOpenInBrowser: state._openChapterUrl,
     onChineseConvert: state._chineseConvert,
     onCopyUrl: state._copyChapterUrl,

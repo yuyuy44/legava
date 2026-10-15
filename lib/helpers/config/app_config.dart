@@ -691,6 +691,14 @@ class AppConfig {
   set replaceEnableDefault(bool value) =>
       prefs.setBool('replaceEnableDefault', value);
 
+  /// 按书籍手动选择替换规则（对应原项目 AppConfig.manualReplaceRule）
+  ///
+  /// 开启后，书籍只应用 `ReadConfig.manualReplaceRuleIds` 里选中的替换规则
+  /// （空列表 = 一本都不应用），忽略全局的自动匹配结果。
+  bool get manualReplaceRule => prefs.getBool('manualReplaceRule') ?? false;
+  set manualReplaceRule(bool value) =>
+      prefs.setBool('manualReplaceRule', value);
+
   // ==================== 更新相关 ====================
 
   /// 更新目标版本类型

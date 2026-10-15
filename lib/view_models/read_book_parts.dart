@@ -633,17 +633,56 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
   /// 朗读跨章后续接（实现在 _ReadBookChapterNavMixin，那里才有 readAloud）
   void _continueReadAloudAfterChapterChange();
 
+  /// 本书手动选择的替换规则（对应原项目 ReadBook.manualReplaceRules）
+  ///
+  /// 仅在「按书籍手动选择替换规则」开关打开时返回非 null：
+  /// - title / content 分别为选中规则里作用于标题 / 正文的那些；
+  /// - enabled = title 或 content 非空——**空选即「一本都不应用」**，
+  ///   这是上游的设计：不想被任何替换规则污染的书写法就是全不选。
+  ///
+  /// 返回 null 表示走全局自动匹配（原有行为）。
+  Future<
+    ({
+      List<replace_rule.ReplaceRule> title,
+      List<replace_rule.ReplaceRule> content,
+      bool enabled,
+    })?
+  >
+  manualReplaceRules(Book book) async {
+    if (!AppConfig.instance.manualReplaceRule) return null;
+    final ids = book.config.manualReplaceRuleIds;
+    if (ids.isEmpty) {
+      // 空选：显式禁用替换（上游 enabled=false）
+      return (
+        title: const <replace_rule.ReplaceRule>[],
+        content: const <replace_rule.ReplaceRule>[],
+        enabled: false,
+      );
+    }
+    final rules = await appDb.replaceRuleDao.findByIds(ids);
+    return (
+      title: rules.where((r) => r.scopeTitle).toList(),
+      content: rules.where((r) => r.scopeContent).toList(),
+      enabled: true,
+    );
+  }
+
   Future<TextChapter> _buildTextChapter(
     Book book,
     BookChapter chapter,
     String rawContent,
-  ) async {
-    final processor = await ContentProcessor.getAsync(book);
+  ) async {    final processor = await ContentProcessor.getAsync(book);
+    // 按书籍手动选择了替换规则时，把本书限定在选中的规则上
+    // （对应原项目 processChapterContent 的 manualReplaceRules）
+    final manual = await manualReplaceRules(book);
     final bookContent = await processor.getContent(
       book,
       chapter,
       rawContent,
       includeTitle: false,
+      replaceEnabledOverride: manual?.enabled,
+      titleReplaceRulesOverride: manual?.title,
+      contentReplaceRulesOverride: manual?.content,
     );
     final textChapter = await ChapterProvider.getTextChapter(
       book: book,
@@ -2047,6 +2086,19 @@ mixin _ReadBookProgressMixin
     state.prevTextChapter?.clearSearchResult();
     state.nextTextChapter?.clearSearchResult();
     await loadContentAwait(state.durChapterIndex);
+  }
+
+  /// 保存本书手动选择的替换规则 ID 列表（对应原项目 ManualReplaceRulesDialog 的
+  /// `book.config.manualReplaceRuleIds = ids; ReadBook.saveRead(); replaceRuleChanged()`）
+  ///
+  /// [ids] 选中的替换规则 ID；空列表表示「一本都不应用」（上游语义）。
+  Future<void> saveManualReplaceRuleIds(List<int> ids) async {
+    final book = state.book;
+    if (book == null) return;
+    book.config.manualReplaceRuleIds = ids;
+    await appDb.bookDao.updateBook(book: book);
+    state = state.copyWith(book: book);
+    await replaceRuleChanged();
   }
 
   /// 准备重新导入本书书源（对应上游 ReadBookViewModel.prepareSourceReimport）

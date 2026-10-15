@@ -110,6 +110,9 @@ class ReadMenu extends StatefulWidget {
   /// 生效替换 - menu_effective_replaces
   final VoidCallback? onEffectiveReplaces;
 
+  /// 按书籍手动选择替换规则 - menu_manual_replace_rule
+  final VoidCallback? onManualReplaceRules;
+
   /// 浏览器打开 - 对应原项目 ReadMenu 章节名点击
   final VoidCallback? onOpenInBrowser;
 
@@ -234,6 +237,7 @@ class ReadMenu extends StatefulWidget {
     this.onReSegment,
     this.onUpdateToc,
     this.onEffectiveReplaces,
+    this.onManualReplaceRules,
     this.onOpenInBrowser,
     this.onChineseConvert,
     this.onCopyUrl,
@@ -1504,6 +1508,11 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         value: 'effective_replaces',
         child: Text('effective_replaces'.getString(context)),
       ),
+      // 按书籍手动选择替换规则（对应原项目 menu_manual_replace_rule）
+      PopupMenuItem(
+        value: 'manual_replace_rule',
+        child: Text('manual_replace_rule'.getString(context)),
+      ),
       // 高亮规则（对应原项目 menu_highlight_rule Line 847）
       PopupMenuItem(
         value: 'highlight_rule',
@@ -1578,6 +1587,9 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         break;
       case 'effective_replaces':
         widget.onEffectiveReplaces?.call();
+        break;
+      case 'manual_replace_rule':
+        widget.onManualReplaceRules?.call();
         break;
       case 'open_in_browser':
         widget.onOpenInBrowser?.call();

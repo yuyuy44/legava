@@ -52,6 +52,7 @@ import 'package:legava/ui/book/read/config/read_aloud_dialog.dart';
 import 'package:legava/ui/book/read/config/read_style_dialog.dart';
 import 'package:legava/ui/book/read/content_edit_dialog.dart';
 import 'package:legava/ui/book/read/effective_replaces_dialog.dart';
+import 'package:legava/ui/book/read/manual_replace_rules_dialog.dart';
 import 'package:legava/ui/book/read/page/auto_pager.dart';
 import 'package:legava/view_models/read/page/entities/page_direction.dart';
 import 'package:legava/view_models/read/page/entities/text_pos.dart';
@@ -1085,6 +1086,17 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       showDialog(
         context: context,
         builder: (_) => const EffectiveReplacesDialog(),
+      ),
+    );
+  }
+
+  // ========== 按书籍手动选择替换规则（对应原项目 ManualReplaceRulesDialog） ==========
+
+  void _showManualReplaceRulesDialog() {
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (_) => const ManualReplaceRulesDialog(),
       ),
     );
   }

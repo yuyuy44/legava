@@ -25,6 +25,7 @@ import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/helpers/book/book_help.dart';
 import 'package:legava/data/entities/book_progress.dart'; // BookProgress
 import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/data/entities/replace_rule.dart' as replace_rule;
 import 'package:legava/data/entities/read_record.dart'; // ReadRecord - 阅读记录
 import 'package:legava/helpers/app_webdav.dart'; // AppWebDav - 进度同步
 import 'package:legava/helpers/book/content_processor.dart';

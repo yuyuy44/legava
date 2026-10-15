@@ -98,6 +98,11 @@ ReadConfig _$ReadConfigFromJson(Map<String, dynamic> json) => ReadConfig(
   startDate: json['start_date'] as String?,
   startChapter: (json['start_chapter'] as num?)?.toInt(),
   dailyChapters: (json['daily_chapters'] as num?)?.toInt() ?? 3,
+  manualReplaceRuleIds:
+      (json['manual_replace_rule_ids'] as List<dynamic>?)
+          ?.map((e) => (e as num).toInt())
+          .toList() ??
+      <int>[],
 );
 
 Map<String, dynamic> _$ReadConfigToJson(ReadConfig instance) =>
@@ -114,4 +119,5 @@ Map<String, dynamic> _$ReadConfigToJson(ReadConfig instance) =>
       'start_date': instance.startDate,
       'start_chapter': instance.startChapter,
       'daily_chapters': instance.dailyChapters,
+      'manual_replace_rule_ids': instance.manualReplaceRuleIds,
     };

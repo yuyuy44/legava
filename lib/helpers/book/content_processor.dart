@@ -266,6 +266,12 @@ class ContentProcessor {
   /// [useReplace] 是否使用替换规则
   /// [chineseConvert] 是否进行简繁转换
   /// [reSegment] 是否重新分段（通过 ContentHelp.reSegment 实现）
+  /// [replaceEnabledOverride] 覆盖「是否启用替换」的判定（null=用书籍自带设置）
+  /// [titleReplaceRulesOverride] 覆盖标题替换规则集合（null=用全局匹配结果）
+  /// [contentReplaceRulesOverride] 覆盖正文替换规则集合（null=用全局匹配结果）
+  ///
+  /// 后三个参数对应原项目 `getContent` 的三个 override，供
+  /// 「按书籍手动选择替换规则」把本书限定在选中的规则上。
   ///
   /// 返回处理后的BookContent对象
   Future<BookContent> getContent(
@@ -276,6 +282,9 @@ class ContentProcessor {
     bool useReplace = true,
     bool chineseConvert = true,
     bool reSegment = true,
+    bool? replaceEnabledOverride,
+    List<replace_rule.ReplaceRule>? titleReplaceRulesOverride,
+    List<replace_rule.ReplaceRule>? contentReplaceRulesOverride,
   }) async {
     // 等待初始化完成（对应原项目 init 块在构造函数中同步执行）
     // 确保替换规则和去重标题缓存已加载
@@ -372,14 +381,24 @@ class ContentProcessor {
       }
 
       // ==================== 4. 替换净化 ====================
-      if (useReplace && book.getUseReplaceRule()) {
+      final replaceEnabled =
+          replaceEnabledOverride ?? (useReplace && book.getUseReplaceRule());
+      // 手动指定正文规则集时，空集合表示「一本都不应用」，
+      // 与上游 contentReplaceEnabled 的语义一致
+      // （contentReplaceRulesOverride == null || contentRules.isNotEmpty()）。
+      final overrideContentRules = contentReplaceRulesOverride;
+      final contentRules = overrideContentRules ?? _contentReplaceRules;
+      final contentReplaceEnabled =
+          replaceEnabled &&
+          (overrideContentRules == null || contentRules.isNotEmpty);
+      if (contentReplaceEnabled) {
         effectiveReplaceRules = [];
 
         // 先trim每一行
         mContent = mContent.split('\n').map((line) => line.trim()).join('\n');
 
         // 应用每个替换规则
-        for (final item in _contentReplaceRules) {
+        for (final item in contentRules) {
           if (item.pattern.isEmpty) {
             continue;
           }
@@ -429,9 +448,12 @@ class ContentProcessor {
     // ==================== 5. 重新添加标题 ====================
     if (includeTitle) {
       // 直接调用 chapter.getDisplayTitle()（对齐原项目 BookChapter.getDisplayTitle）
+      // 手动选择替换规则时用覆盖集合与覆盖开关（对应原项目
+      // getDisplayTitle(manualRules?.title ?: ..., manualRules?.enabled ?: ...)）
       final displayTitle = chapter.getDisplayTitle(
-        replaceRules: _titleReplaceRules,
-        useReplace: useReplace && book.getUseReplaceRule(),
+        replaceRules: titleReplaceRulesOverride ?? _titleReplaceRules,
+        useReplace:
+            useReplace && (replaceEnabledOverride ?? book.getUseReplaceRule()),
       );
       mContent = '$displayTitle\n$mContent';
     }
