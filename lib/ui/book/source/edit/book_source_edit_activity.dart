@@ -53,7 +53,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
 
   /// 每个 Tab 对应的 Adapter GlobalKey，用于访问 CodeForgeController
   final List<GlobalKey<BookSourceEditAdapterState>> _adapterKeys =
-      List.generate(6, (_) => GlobalKey<BookSourceEditAdapterState>());
+      List.generate(7, (_) => GlobalKey<BookSourceEditAdapterState>());
 
   /// Tab 标签列表（对应原项目 initView 中的 tabLayout）
   static final List<String> _tabLabels = [
