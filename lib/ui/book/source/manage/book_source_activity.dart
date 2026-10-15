@@ -12,6 +12,7 @@ import 'package:legava/ui/widget/dialog/text_dialog.dart'; // TextDialog
 import 'package:legava/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
 import 'package:legava/ui/widget/recycler/drag_select_touch_helper.dart'; // DragSelectReorderableListView
 import 'package:legava/helpers/config/local_config.dart'; // LocalConfig
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'book_source_view_model.dart';
 import 'book_source_sort.dart';
 import '../edit/book_source_edit_activity.dart'; // 书源编辑页面
@@ -384,6 +385,18 @@ class _BookSourceManageScreenState
                 checked: state.showSourceHost,
                 label: 'group_by_domain'.getString(context),
               ),
+              // 显示检验状态（对应上游 menu_show_source_check_status，默认关闭）
+              AccentCheckedPopupMenuItem(
+                value: 'show_check_status',
+                checked: AppConfig.instance.showSourceCheckStatus,
+                label: 'show_source_check_status'.getString(context),
+              ),
+              // 禁止网页跳转（对应上游 menu_block_source_navigation，默认关闭）
+              AccentCheckedPopupMenuItem(
+                value: 'block_source_navigation',
+                checked: AppConfig.instance.blockSourceNavigation,
+                label: 'block_source_navigation'.getString(context),
+              ),
               PopupMenuItem(
                 value: 'help',
                 child: Text('help'.getString(context)),
@@ -510,6 +523,9 @@ class _BookSourceManageScreenState
             // 传入 item 在 SliverReorderableList 中的索引，
             // 供 dragHandle 区域的 ReorderableDelayedDragStartListener 使用
             index: index,
+            // 书架使用数量与检验状态（对应上游 bookshelfCounts / showSourceCheckStatus）
+            bookshelfCount: state.bookshelfCounts[source.bookSourceUrl] ?? 0,
+            checkStatus: state.checkStatuses[source.bookSourceUrl],
             onEnabledChanged: (value) {
               unawaited(notifier.enableSources(value, [source]));
             },
@@ -724,6 +740,18 @@ class _BookSourceManageScreenState
         notifier.setShowSourceHost(
           !ref.read(bookSourceManageProvider).showSourceHost,
         );
+        break;
+      case 'show_check_status':
+        // 切换显示检验状态（对应上游 menu_show_source_check_status）
+        AppConfig.instance.showSourceCheckStatus =
+            !AppConfig.instance.showSourceCheckStatus;
+        unawaited(notifier.loadCheckStatuses());
+        break;
+      case 'block_source_navigation':
+        // 切换禁止网页跳转（对应上游 menu_block_source_navigation）
+        AppConfig.instance.blockSourceNavigation =
+            !AppConfig.instance.blockSourceNavigation;
+        setState(() {});
         break;
       case 'help':
         // 帮助（对应原项目 menu_help → showHelp("SourceMBookHelp")）

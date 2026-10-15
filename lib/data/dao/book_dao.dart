@@ -125,6 +125,25 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     return _mapRowToBook(rows.first);
   }
 
+  /// 按来源书源统计书架使用数量（对应上游 BookSourceAdapter bookshelfCounts）
+  ///
+  /// 返回 bookSourceUrl(origin) -> 书籍数量；排除本地书籍与临时阅读。
+  Future<Map<String, int>> getBookCountByOrigin() async {
+    final rows = await customSelect(
+      'SELECT origin, COUNT(*) as count FROM books '
+      "WHERE origin IS NOT NULL AND origin != '' AND (type & ${BookType.notShelf}) = 0 "
+      'GROUP BY origin',
+      readsFrom: {books},
+    ).get();
+    final result = <String, int>{};
+    for (final row in rows) {
+      final origin = row.data['origin'] as String?;
+      if (origin == null || origin.isEmpty) continue;
+      result[origin] = row.data['count'] as int? ?? 0;
+    }
+    return result;
+  }
+
   /// 根据 URL 获取书籍（对应原项目 getBook）
   Future<b.Book?> getBook(String bookUrl) async {
     final row =

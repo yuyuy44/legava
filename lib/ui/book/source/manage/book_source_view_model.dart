@@ -5,6 +5,9 @@ import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/data/entities/book_source_part.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
+import 'package:legava/constants/event_bus.dart'; // EventBus, observeEvent
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava/services/check_source_service.dart'; // CheckSourceService
 import 'package:legava/utils/network_utils.dart'; // NetworkUtils.getSubDomainOrNull
 import 'package:legava/utils/string_extensions.dart'; // cnCompare（中文拼音排序）
 import 'package:legava/utils/java_hash_set.dart'; // javaHashSetOrder（对齐 toHashSet 顺序）
@@ -30,6 +33,12 @@ class BookSourceManageState {
   final bool isMultiSelectMode; // 是否处于多选模式
   final List<String> groups; // 动态分组列表（对应原项目 groups）
 
+  /// 书架使用数量（url -> 数量，对应上游 bookshelfCounts）
+  final Map<String, int> bookshelfCounts;
+
+  /// 检验状态（url -> 'passed' | 'failed'，对应上游 showSourceCheckStatus）
+  final Map<String, String> checkStatuses;
+
   /// 是否可拖拽（对应原项目 itemTouchCallback.isCanDrag）
   /// 仅在手动排序且非按域名分组时可用
   bool get isDragEnabled =>
@@ -46,6 +55,8 @@ class BookSourceManageState {
     this.showSourceHost = false,
     this.isMultiSelectMode = false,
     this.groups = const [],
+    this.bookshelfCounts = const {},
+    this.checkStatuses = const {},
   });
 
   BookSourceManageState copyWith({
@@ -59,6 +70,8 @@ class BookSourceManageState {
     bool? showSourceHost,
     bool? isMultiSelectMode,
     List<String>? groups,
+    Map<String, int>? bookshelfCounts,
+    Map<String, String>? checkStatuses,
   }) {
     return BookSourceManageState(
       sources: sources ?? this.sources,
@@ -71,6 +84,8 @@ class BookSourceManageState {
       showSourceHost: showSourceHost ?? this.showSourceHost,
       isMultiSelectMode: isMultiSelectMode ?? this.isMultiSelectMode,
       groups: groups ?? this.groups,
+      bookshelfCounts: bookshelfCounts ?? this.bookshelfCounts,
+      checkStatuses: checkStatuses ?? this.checkStatuses,
     );
   }
 }
@@ -111,14 +126,63 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     unawaited(Future.microtask(() {
       _subscribeToSources();
       _subscribeToGroups();
+      unawaited(_loadBookshelfCounts());
+      unawaited(_loadCheckStatuses());
     }));
 
     ref.onDispose(() {
       unawaited(_sourceSubscription?.cancel());
       unawaited(_groupsSubscription?.cancel());
+      _cancelBookshelfCountListener?.call();
     });
     return const BookSourceManageState();
 
+  }
+
+  /// 书架变化监听取消函数
+  void Function()? _cancelBookshelfCountListener;
+
+  /// 加载书架使用数量（对应上游 BookSourceActivity 书架变化刷新）
+  Future<void> _loadBookshelfCounts() async {
+    try {
+      final counts = await _appDb.bookDao.getBookCountByOrigin();
+      if (!ref.mounted) return;
+      state = state.copyWith(bookshelfCounts: counts);
+    } catch (e) {
+      AppLog().put('BookSourceManage: 加载书架使用数量失败', error: e);
+    }
+    // 监听书架刷新事件实时更新（对应上游删除书籍或切换书源后实时更新）
+    _cancelBookshelfCountListener?.call();
+    _cancelBookshelfCountListener = observeEvent(EventBus.bookshelfRefresh, (
+      _,
+    ) {
+      unawaited(_loadBookshelfCounts());
+    });
+  }
+
+  /// 加载检验状态（对应上游 showSourceCheckStatus 开关）
+  Future<void> _loadCheckStatuses() async {
+    if (!AppConfig.instance.showSourceCheckStatus) return;
+    final statuses = <String, String>{};
+    for (final source in state.sources) {
+      final status = await CheckSourceService.getCheckStatus(
+        source.bookSourceUrl,
+      );
+      if (status != null) statuses[source.bookSourceUrl] = status;
+    }
+    if (!ref.mounted) return;
+    // 合并内存中的最新校验结果（刚校验完尚未持久化读取的条目）
+    statuses.addAll(CheckSourceService.lastCheckStatus);
+    state = state.copyWith(checkStatuses: statuses);
+  }
+
+  /// 重新加载检验状态（开关切换后由 UI 调用）
+  Future<void> loadCheckStatuses() async {
+    if (!AppConfig.instance.showSourceCheckStatus) {
+      if (ref.mounted) state = state.copyWith(checkStatuses: const {});
+      return;
+    }
+    await _loadCheckStatuses();
   }
 
 
@@ -156,6 +220,8 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
         // 此时 state.copyWith 会触发 UI 重建导致拖拽动画中断卡死
         if (_sourcesEqualByOrder(sortedData, state.sources)) return;
         state = state.copyWith(sources: sortedData, isLoading: false);
+        // 检验状态随列表就绪后加载（对应上游 showSourceCheckStatus）
+        unawaited(_loadCheckStatuses());
       },
       onError: (e) {
         if (!ref.mounted) return;

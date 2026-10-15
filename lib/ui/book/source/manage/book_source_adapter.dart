@@ -39,6 +39,12 @@ class BookSourceItem extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onMoreActions;
 
+  /// 书架使用数量（对应上游 bookshelfCounts，0 不显示）
+  final int bookshelfCount;
+
+  /// 检验状态（'passed' | 'failed' | null，对应上游 showSourceCheckStatus）
+  final String? checkStatus;
+
   const BookSourceItem({
     super.key,
     required this.source,
@@ -54,6 +60,8 @@ class BookSourceItem extends StatelessWidget {
     this.onLongPress,
     this.onEdit,
     this.onMoreActions,
+    this.bookshelfCount = 0,
+    this.checkStatus,
   });
 
   @override
@@ -66,6 +74,31 @@ class BookSourceItem extends StatelessWidget {
     final showProgressBar =
         !hasFinalMessage && debugMessage.isEmpty && isChecking;
     final theme = Theme.of(context);
+
+    // 次级行：优先调试消息，其次检验状态（对应上游 iv_debug_text）
+    final Widget? statusLine = showDebugMessage
+        ? Text(
+            debugMessage,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.error,
+            ),
+          )
+        : checkStatus != null
+        ? Text(
+            checkStatus == 'passed'
+                ? AppI18n.t('source_check_passed')
+                : AppI18n.t('source_check_failed'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: checkStatus == 'passed'
+                  ? Colors.green
+                  : theme.colorScheme.error,
+            ),
+          )
+        : null;
 
     // Material 提供整个 item 的背景色（含 dragHandle/CheckBox 区域）
     return Material(
@@ -150,15 +183,19 @@ class BookSourceItem extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodyLarge,
                                 ),
-                                // 调试消息显示（对应原项目 iv_debug_text）
-                                if (showDebugMessage)
+                                // 调试消息 / 检验状态（对应原项目 iv_debug_text
+                                // 与上游 showSourceCheckStatus；Dart 集合 if 不支持
+                                // else if 链，故先计算再条件插入）
+                                ?statusLine,
+                                // 书架使用数量（对应上游书架使用数量实时显示）
+                                if (bookshelfCount > 0)
                                   Text(
-                                    debugMessage,
+                                    AppI18n.tFormat('source_use_count_arg', [
+                                      bookshelfCount,
+                                    ]),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: theme.colorScheme.error,
-                                    ),
+                                    style: theme.textTheme.bodySmall,
                                   ),
                               ],
                             ),

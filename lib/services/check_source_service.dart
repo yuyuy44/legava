@@ -4,6 +4,8 @@
 library;
 
 import 'dart:async';
+
+import 'package:drift/drift.dart' show Value; // Value
 import '../../data/entities/book_source_part.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book.dart';
@@ -17,6 +19,7 @@ import '../../constants/book_source_type.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../data/app_database.dart'; // appDb
+import '../../data/app_database_schema.dart' show CachesCompanion; // CachesCompanion
 import '../../helpers/config/app_config.dart'; // AppConfig
 import '../../constants/app_log.dart'; // AppLog
 import '../../utils/app_i18n.dart';
@@ -384,6 +387,63 @@ class CheckSourceService {
 
       // 保存书源（对应原项目 appDb.bookSourceDao.update）
       await appDb.bookSourceDao.updateBookSource(source);
+
+      // 持久化检验状态（对应上游 BookSourceCheckState/checkDetail，
+      // legava 无对应实体字段，改用 cache 表按书源 URL 存取）
+      await saveCheckStatus(
+        source.bookSourceUrl,
+        passed: task.status == CheckStatus.passed,
+        detail: task.error,
+      );
+    }
+  }
+
+  // ==================== 检验状态持久化（对应上游 showSourceCheckStatus）====================
+
+  /// 最近一次检验状态（url -> 'passed' | 'failed'）
+  static final Map<String, String> lastCheckStatus = {};
+
+  static String _checkStatusCacheKey(String bookSourceUrl) =>
+      'sourceCheckStatus_$bookSourceUrl';
+
+  /// 读取单个书源的持久化检验状态（供书源管理页展示）
+  ///
+  /// 返回 'passed' / 'failed' / null（从未检验）；同时更新内存映射。
+  static Future<String?> getCheckStatus(String bookSourceUrl) async {
+    try {
+      final cached = await appDb.cacheDao.get(
+        _checkStatusCacheKey(bookSourceUrl),
+      );
+      final value = cached?.value.value;
+      if (value == null || value.isEmpty) return null;
+      final state = value.split('|').first;
+      lastCheckStatus[bookSourceUrl] = state;
+      return state;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 保存单个书源的检验状态
+  static Future<void> saveCheckStatus(
+    String bookSourceUrl, {
+    required bool passed,
+    String? detail,
+  }) async {
+    final state = passed ? 'passed' : 'failed';
+    lastCheckStatus[bookSourceUrl] = state;
+    try {
+      await appDb.cacheDao.insert(
+        cache: CachesCompanion.insert(
+          key: _checkStatusCacheKey(bookSourceUrl),
+          value: Value(
+            detail == null || detail.isEmpty ? state : '$state|$detail',
+          ),
+          deadline: 0,
+        ),
+      );
+    } catch (_) {
+      // 状态持久化失败不影响校验流程
     }
   }
 

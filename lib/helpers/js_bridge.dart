@@ -10,6 +10,7 @@ import 'dart:typed_data';
 
 import 'dart:convert'; // utf8, base64Decode
 import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
+import '../helpers/config/app_config.dart'; // AppConfig.blockSourceNavigation
 import 'crypto/symmetric_crypto.dart'; // SymmetricCrypto
 import 'js_intl.dart'; // JsIntl（完整 ICU 数据）
 import 'crypto/asymmetric_crypto.dart'; // AsymmetricCrypto（RSA）
@@ -503,6 +504,9 @@ class JsBridge {
 
     // startBrowser - 启动浏览器
     _register('startBrowser', (args) {
+      // 禁止网页跳转开启时抑制书源脚本的网页跳转
+      // （对应上游 SourceNavigationBridge，保留发现/订阅/手动登录/详情正文）
+      if (AppConfig.instance.blockSourceNavigation) return null;
       final url = _getNullableString(args, 0) ?? '';
       final title = _getNullableString(args, 1) ?? '';
       jsExt.startBrowser(url, title: title);
@@ -511,6 +515,7 @@ class JsBridge {
 
     // startBrowserAwait - 启动浏览器并等待结果
     _registerAsync('startBrowserAwait', (args) async {
+      if (AppConfig.instance.blockSourceNavigation) return null;
       final url = _getNullableString(args, 0) ?? '';
       final title = _getNullableString(args, 1) ?? '';
       return await jsExt.startBrowserAwait(url, title: title);
@@ -524,6 +529,8 @@ class JsBridge {
 
     // openUrl - 打开URL
     _register('openUrl', (args) {
+      // 禁止网页跳转开启时抑制书源脚本的网页跳转（对应上游 blockSourceNavigation）
+      if (AppConfig.instance.blockSourceNavigation) return null;
       final url = _getNullableString(args, 0) ?? '';
       final mimeType = _getNullableString(args, 1);
       jsExt.openUrl(url, mimeType: mimeType);

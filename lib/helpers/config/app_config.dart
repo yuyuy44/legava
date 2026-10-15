@@ -1491,6 +1491,23 @@ class AppConfig {
     unawaited(prefs.setBool('showBookshelfStats', value));
   }
 
+  /// 书源管理是否显示检验状态（对应上游 showSourceCheckStatus，默认关闭）
+  bool get showSourceCheckStatus =>
+      prefs.getBool('showSourceCheckStatus') ?? false;
+  set showSourceCheckStatus(bool value) {
+    unawaited(prefs.setBool('showSourceCheckStatus', value));
+  }
+
+  /// 是否禁止书源网页跳转（对应上游 blockSourceNavigation，默认关闭）
+  ///
+  /// 开启后书源脚本的 startBrowser/openUrl 等网页跳转被抑制，
+  /// 保留发现、订阅、手动登录和正常详情正文访问。
+  bool get blockSourceNavigation =>
+      prefs.getBool('blockSourceNavigation') ?? false;
+  set blockSourceNavigation(bool value) {
+    unawaited(prefs.setBool('blockSourceNavigation', value));
+  }
+
   /// 我的页面移入「更多」的入口 key 集合（对应上游 PreferKey.myMoreItems）
   ///
   /// 默认 {check_update, check_beta_update}：检查更新类入口默认在更多页。
