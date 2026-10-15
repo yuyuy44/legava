@@ -152,6 +152,10 @@ class BookSource with JsExtensions, BaseSource {
   @JsonKey(name: 'rule_review')
   ReviewRule? ruleReview;
 
+  // JS 单文件书源源码（非空即 JS 书源，读取走 JS 函数而非规则）
+  @JsonKey(name: 'main_js')
+  String? mainJs;
+
   BookSource({
     this.bookSourceUrl = '',
     this.bookSourceName = '',
@@ -183,6 +187,7 @@ class BookSource with JsExtensions, BaseSource {
     this.ruleToc,
     this.ruleContent,
     this.ruleReview,
+    this.mainJs,
   });
 
   /// 从 JSON 反序列化，兼容 camelCase（原项目格式）和 snake_case（数据库格式）
@@ -331,6 +336,7 @@ class BookSource with JsExtensions, BaseSource {
     TocRule? ruleToc,
     ContentRule? ruleContent,
     ReviewRule? ruleReview,
+    String? mainJs,
   }) {
     return BookSource(
       bookSourceUrl: bookSourceUrl ?? this.bookSourceUrl,
@@ -363,6 +369,7 @@ class BookSource with JsExtensions, BaseSource {
       ruleToc: ruleToc ?? this.ruleToc,
       ruleContent: ruleContent ?? this.ruleContent,
       ruleReview: ruleReview ?? this.ruleReview,
+      mainJs: mainJs ?? this.mainJs,
     );
   }
 
@@ -598,8 +605,12 @@ class BookSource with JsExtensions, BaseSource {
         getExploreRule() == source.getExploreRule() &&
         getBookInfoRule() == source.getBookInfoRule() &&
         getTocRule() == source.getTocRule() &&
-        getContentRule() == source.getContentRule();
+        getContentRule() == source.getContentRule() &&
+        _equalStrings(mainJs, source.mainJs);
   }
+
+  /// 是否为 JS 单文件书源（对应上游 mainJs 非空判定）
+  bool get isJsSource => (mainJs ?? '').isNotEmpty;
 
   /// 辅助方法：比较两个字符串，将空字符串和 null 视为相等
   bool _equalStrings(String? a, String? b) {

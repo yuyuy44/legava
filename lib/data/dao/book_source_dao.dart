@@ -1436,6 +1436,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       ruleToc: _parseTocRule(row.ruleToc as String?),
       ruleContent: _parseContentRule(row.ruleContent as String?),
       ruleReview: _parseReviewRule(row.ruleReview as String?),
+      mainJs: row.mainJs as String?,
     );
   }
 
@@ -1474,6 +1475,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       ruleToc: Value(_serializeTocRule(bookSource.ruleToc)),
       ruleContent: Value(_serializeContentRule(bookSource.ruleContent)),
       ruleReview: Value(_serializeReviewRule(bookSource.ruleReview)),
+      mainJs: Value(bookSource.mainJs),
     );
   }
 }

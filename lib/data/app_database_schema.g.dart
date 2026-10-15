@@ -2436,6 +2436,15 @@ class $BookSourcesTable extends BookSources
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _mainJsMeta = const VerificationMeta('mainJs');
+  @override
+  late final GeneratedColumn<String> mainJs = GeneratedColumn<String>(
+    'main_js',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     bookSourceUrl,
@@ -2468,6 +2477,7 @@ class $BookSourcesTable extends BookSources
     ruleToc,
     ruleContent,
     ruleReview,
+    mainJs,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2730,6 +2740,12 @@ class $BookSourcesTable extends BookSources
         ruleReview.isAcceptableOrUnknown(data['rule_review']!, _ruleReviewMeta),
       );
     }
+    if (data.containsKey('main_js')) {
+      context.handle(
+        _mainJsMeta,
+        mainJs.isAcceptableOrUnknown(data['main_js']!, _mainJsMeta),
+      );
+    }
     return context;
   }
 
@@ -2859,6 +2875,10 @@ class $BookSourcesTable extends BookSources
         DriftSqlType.string,
         data['${effectivePrefix}rule_review'],
       ),
+      mainJs: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}main_js'],
+      ),
     );
   }
 
@@ -2899,6 +2919,7 @@ class BookSource extends DataClass implements Insertable<BookSource> {
   final String? ruleToc;
   final String? ruleContent;
   final String? ruleReview;
+  final String? mainJs;
   const BookSource({
     required this.bookSourceUrl,
     required this.bookSourceName,
@@ -2930,6 +2951,7 @@ class BookSource extends DataClass implements Insertable<BookSource> {
     this.ruleToc,
     this.ruleContent,
     this.ruleReview,
+    this.mainJs,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3005,6 +3027,9 @@ class BookSource extends DataClass implements Insertable<BookSource> {
     }
     if (!nullToAbsent || ruleReview != null) {
       map['rule_review'] = Variable<String>(ruleReview);
+    }
+    if (!nullToAbsent || mainJs != null) {
+      map['main_js'] = Variable<String>(mainJs);
     }
     return map;
   }
@@ -3083,6 +3108,9 @@ class BookSource extends DataClass implements Insertable<BookSource> {
       ruleReview: ruleReview == null && nullToAbsent
           ? const Value.absent()
           : Value(ruleReview),
+      mainJs: mainJs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mainJs),
     );
   }
 
@@ -3124,6 +3152,7 @@ class BookSource extends DataClass implements Insertable<BookSource> {
       ruleToc: serializer.fromJson<String?>(json['ruleToc']),
       ruleContent: serializer.fromJson<String?>(json['ruleContent']),
       ruleReview: serializer.fromJson<String?>(json['ruleReview']),
+      mainJs: serializer.fromJson<String?>(json['mainJs']),
     );
   }
   @override
@@ -3160,6 +3189,7 @@ class BookSource extends DataClass implements Insertable<BookSource> {
       'ruleToc': serializer.toJson<String?>(ruleToc),
       'ruleContent': serializer.toJson<String?>(ruleContent),
       'ruleReview': serializer.toJson<String?>(ruleReview),
+      'mainJs': serializer.toJson<String?>(mainJs),
     };
   }
 
@@ -3194,6 +3224,7 @@ class BookSource extends DataClass implements Insertable<BookSource> {
     Value<String?> ruleToc = const Value.absent(),
     Value<String?> ruleContent = const Value.absent(),
     Value<String?> ruleReview = const Value.absent(),
+    Value<String?> mainJs = const Value.absent(),
   }) => BookSource(
     bookSourceUrl: bookSourceUrl ?? this.bookSourceUrl,
     bookSourceName: bookSourceName ?? this.bookSourceName,
@@ -3241,6 +3272,7 @@ class BookSource extends DataClass implements Insertable<BookSource> {
     ruleToc: ruleToc.present ? ruleToc.value : this.ruleToc,
     ruleContent: ruleContent.present ? ruleContent.value : this.ruleContent,
     ruleReview: ruleReview.present ? ruleReview.value : this.ruleReview,
+    mainJs: mainJs.present ? mainJs.value : this.mainJs,
   );
   BookSource copyWithCompanion(BookSourcesCompanion data) {
     return BookSource(
@@ -3318,6 +3350,7 @@ class BookSource extends DataClass implements Insertable<BookSource> {
       ruleReview: data.ruleReview.present
           ? data.ruleReview.value
           : this.ruleReview,
+      mainJs: data.mainJs.present ? data.mainJs.value : this.mainJs,
     );
   }
 
@@ -3353,7 +3386,8 @@ class BookSource extends DataClass implements Insertable<BookSource> {
           ..write('ruleBookInfo: $ruleBookInfo, ')
           ..write('ruleToc: $ruleToc, ')
           ..write('ruleContent: $ruleContent, ')
-          ..write('ruleReview: $ruleReview')
+          ..write('ruleReview: $ruleReview, ')
+          ..write('mainJs: $mainJs')
           ..write(')'))
         .toString();
   }
@@ -3390,6 +3424,7 @@ class BookSource extends DataClass implements Insertable<BookSource> {
     ruleToc,
     ruleContent,
     ruleReview,
+    mainJs,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -3424,7 +3459,8 @@ class BookSource extends DataClass implements Insertable<BookSource> {
           other.ruleBookInfo == this.ruleBookInfo &&
           other.ruleToc == this.ruleToc &&
           other.ruleContent == this.ruleContent &&
-          other.ruleReview == this.ruleReview);
+          other.ruleReview == this.ruleReview &&
+          other.mainJs == this.mainJs);
 }
 
 class BookSourcesCompanion extends UpdateCompanion<BookSource> {
@@ -3458,6 +3494,7 @@ class BookSourcesCompanion extends UpdateCompanion<BookSource> {
   final Value<String?> ruleToc;
   final Value<String?> ruleContent;
   final Value<String?> ruleReview;
+  final Value<String?> mainJs;
   final Value<int> rowid;
   const BookSourcesCompanion({
     this.bookSourceUrl = const Value.absent(),
@@ -3490,6 +3527,7 @@ class BookSourcesCompanion extends UpdateCompanion<BookSource> {
     this.ruleToc = const Value.absent(),
     this.ruleContent = const Value.absent(),
     this.ruleReview = const Value.absent(),
+    this.mainJs = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   BookSourcesCompanion.insert({
@@ -3523,6 +3561,7 @@ class BookSourcesCompanion extends UpdateCompanion<BookSource> {
     this.ruleToc = const Value.absent(),
     this.ruleContent = const Value.absent(),
     this.ruleReview = const Value.absent(),
+    this.mainJs = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : bookSourceUrl = Value(bookSourceUrl),
        bookSourceName = Value(bookSourceName),
@@ -3561,6 +3600,7 @@ class BookSourcesCompanion extends UpdateCompanion<BookSource> {
     Expression<String>? ruleToc,
     Expression<String>? ruleContent,
     Expression<String>? ruleReview,
+    Expression<String>? mainJs,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3594,6 +3634,7 @@ class BookSourcesCompanion extends UpdateCompanion<BookSource> {
       if (ruleToc != null) 'rule_toc': ruleToc,
       if (ruleContent != null) 'rule_content': ruleContent,
       if (ruleReview != null) 'rule_review': ruleReview,
+      if (mainJs != null) 'main_js': mainJs,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3629,6 +3670,7 @@ class BookSourcesCompanion extends UpdateCompanion<BookSource> {
     Value<String?>? ruleToc,
     Value<String?>? ruleContent,
     Value<String?>? ruleReview,
+    Value<String?>? mainJs,
     Value<int>? rowid,
   }) {
     return BookSourcesCompanion(
@@ -3662,6 +3704,7 @@ class BookSourcesCompanion extends UpdateCompanion<BookSource> {
       ruleToc: ruleToc ?? this.ruleToc,
       ruleContent: ruleContent ?? this.ruleContent,
       ruleReview: ruleReview ?? this.ruleReview,
+      mainJs: mainJs ?? this.mainJs,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3759,6 +3802,9 @@ class BookSourcesCompanion extends UpdateCompanion<BookSource> {
     if (ruleReview.present) {
       map['rule_review'] = Variable<String>(ruleReview.value);
     }
+    if (mainJs.present) {
+      map['main_js'] = Variable<String>(mainJs.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3798,6 +3844,7 @@ class BookSourcesCompanion extends UpdateCompanion<BookSource> {
           ..write('ruleToc: $ruleToc, ')
           ..write('ruleContent: $ruleContent, ')
           ..write('ruleReview: $ruleReview, ')
+          ..write('mainJs: $mainJs, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -15856,76 +15903,74 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   ];
 }
 
-typedef $$BooksTableCreateCompanionBuilder =
-    BooksCompanion Function({
-      required String bookUrl,
-      Value<String> tocUrl,
-      Value<String> origin,
-      Value<String> originName,
-      Value<String> name,
-      Value<String> author,
-      Value<String?> kind,
-      Value<String?> customTag,
-      Value<String?> coverUrl,
-      Value<String?> customCoverUrl,
-      Value<String?> intro,
-      Value<String?> customIntro,
-      Value<String?> charset,
-      Value<int> type,
-      Value<int> group,
-      Value<String?> latestChapterTitle,
-      Value<int> latestChapterTime,
-      Value<int> lastCheckTime,
-      Value<int> lastCheckCount,
-      Value<int> totalChapterNum,
-      Value<String?> durChapterTitle,
-      Value<int> durChapterIndex,
-      Value<int> durChapterPos,
-      Value<int> durChapterTime,
-      Value<String?> wordCount,
-      Value<int> canUpdate,
-      Value<int> order,
-      Value<int> originOrder,
-      Value<String?> variable,
-      Value<String?> readConfig,
-      Value<int> syncTime,
-      Value<int> rowid,
-    });
-typedef $$BooksTableUpdateCompanionBuilder =
-    BooksCompanion Function({
-      Value<String> bookUrl,
-      Value<String> tocUrl,
-      Value<String> origin,
-      Value<String> originName,
-      Value<String> name,
-      Value<String> author,
-      Value<String?> kind,
-      Value<String?> customTag,
-      Value<String?> coverUrl,
-      Value<String?> customCoverUrl,
-      Value<String?> intro,
-      Value<String?> customIntro,
-      Value<String?> charset,
-      Value<int> type,
-      Value<int> group,
-      Value<String?> latestChapterTitle,
-      Value<int> latestChapterTime,
-      Value<int> lastCheckTime,
-      Value<int> lastCheckCount,
-      Value<int> totalChapterNum,
-      Value<String?> durChapterTitle,
-      Value<int> durChapterIndex,
-      Value<int> durChapterPos,
-      Value<int> durChapterTime,
-      Value<String?> wordCount,
-      Value<int> canUpdate,
-      Value<int> order,
-      Value<int> originOrder,
-      Value<String?> variable,
-      Value<String?> readConfig,
-      Value<int> syncTime,
-      Value<int> rowid,
-    });
+typedef $$BooksTableCreateCompanionBuilder = BooksCompanion Function({
+  required String bookUrl,
+  Value<String> tocUrl,
+  Value<String> origin,
+  Value<String> originName,
+  Value<String> name,
+  Value<String> author,
+  Value<String?> kind,
+  Value<String?> customTag,
+  Value<String?> coverUrl,
+  Value<String?> customCoverUrl,
+  Value<String?> intro,
+  Value<String?> customIntro,
+  Value<String?> charset,
+  Value<int> type,
+  Value<int> group,
+  Value<String?> latestChapterTitle,
+  Value<int> latestChapterTime,
+  Value<int> lastCheckTime,
+  Value<int> lastCheckCount,
+  Value<int> totalChapterNum,
+  Value<String?> durChapterTitle,
+  Value<int> durChapterIndex,
+  Value<int> durChapterPos,
+  Value<int> durChapterTime,
+  Value<String?> wordCount,
+  Value<int> canUpdate,
+  Value<int> order,
+  Value<int> originOrder,
+  Value<String?> variable,
+  Value<String?> readConfig,
+  Value<int> syncTime,
+  Value<int> rowid,
+});
+typedef $$BooksTableUpdateCompanionBuilder = BooksCompanion Function({
+  Value<String> bookUrl,
+  Value<String> tocUrl,
+  Value<String> origin,
+  Value<String> originName,
+  Value<String> name,
+  Value<String> author,
+  Value<String?> kind,
+  Value<String?> customTag,
+  Value<String?> coverUrl,
+  Value<String?> customCoverUrl,
+  Value<String?> intro,
+  Value<String?> customIntro,
+  Value<String?> charset,
+  Value<int> type,
+  Value<int> group,
+  Value<String?> latestChapterTitle,
+  Value<int> latestChapterTime,
+  Value<int> lastCheckTime,
+  Value<int> lastCheckCount,
+  Value<int> totalChapterNum,
+  Value<String?> durChapterTitle,
+  Value<int> durChapterIndex,
+  Value<int> durChapterPos,
+  Value<int> durChapterTime,
+  Value<String?> wordCount,
+  Value<int> canUpdate,
+  Value<int> order,
+  Value<int> originOrder,
+  Value<String?> variable,
+  Value<String?> readConfig,
+  Value<int> syncTime,
+  Value<int> rowid,
+});
 
 class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
   $$BooksTableFilterComposer({
@@ -16580,26 +16625,24 @@ typedef $$BooksTableProcessedTableManager =
       Book,
       PrefetchHooks Function()
     >;
-typedef $$BookGroupsTableCreateCompanionBuilder =
-    BookGroupsCompanion Function({
-      Value<int> groupId,
-      required String groupName,
-      Value<String?> cover,
-      required int order,
-      Value<int> enableRefresh,
-      Value<int> show,
-      Value<int> bookSort,
-    });
-typedef $$BookGroupsTableUpdateCompanionBuilder =
-    BookGroupsCompanion Function({
-      Value<int> groupId,
-      Value<String> groupName,
-      Value<String?> cover,
-      Value<int> order,
-      Value<int> enableRefresh,
-      Value<int> show,
-      Value<int> bookSort,
-    });
+typedef $$BookGroupsTableCreateCompanionBuilder = BookGroupsCompanion Function({
+  Value<int> groupId,
+  required String groupName,
+  Value<String?> cover,
+  required int order,
+  Value<int> enableRefresh,
+  Value<int> show,
+  Value<int> bookSort,
+});
+typedef $$BookGroupsTableUpdateCompanionBuilder = BookGroupsCompanion Function({
+  Value<int> groupId,
+  Value<String> groupName,
+  Value<String?> cover,
+  Value<int> order,
+  Value<int> enableRefresh,
+  Value<int> show,
+  Value<int> bookSort,
+});
 
 class $$BookGroupsTableFilterComposer
     extends Composer<_$AppDatabase, $BookGroupsTable> {
@@ -16852,6 +16895,7 @@ typedef $$BookSourcesTableCreateCompanionBuilder =
       Value<String?> ruleToc,
       Value<String?> ruleContent,
       Value<String?> ruleReview,
+      Value<String?> mainJs,
       Value<int> rowid,
     });
 typedef $$BookSourcesTableUpdateCompanionBuilder =
@@ -16886,6 +16930,7 @@ typedef $$BookSourcesTableUpdateCompanionBuilder =
       Value<String?> ruleToc,
       Value<String?> ruleContent,
       Value<String?> ruleReview,
+      Value<String?> mainJs,
       Value<int> rowid,
     });
 
@@ -17045,6 +17090,11 @@ class $$BookSourcesTableFilterComposer
 
   ColumnFilters<String> get ruleReview => $composableBuilder(
     column: $table.ruleReview,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mainJs => $composableBuilder(
+    column: $table.mainJs,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -17207,6 +17257,11 @@ class $$BookSourcesTableOrderingComposer
     column: $table.ruleReview,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get mainJs => $composableBuilder(
+    column: $table.mainJs,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BookSourcesTableAnnotationComposer
@@ -17351,6 +17406,9 @@ class $$BookSourcesTableAnnotationComposer
     column: $table.ruleReview,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get mainJs =>
+      $composableBuilder(column: $table.mainJs, builder: (column) => column);
 }
 
 class $$BookSourcesTableTableManager
@@ -17414,6 +17472,7 @@ class $$BookSourcesTableTableManager
                 Value<String?> ruleToc = const Value.absent(),
                 Value<String?> ruleContent = const Value.absent(),
                 Value<String?> ruleReview = const Value.absent(),
+                Value<String?> mainJs = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BookSourcesCompanion(
                 bookSourceUrl: bookSourceUrl,
@@ -17446,6 +17505,7 @@ class $$BookSourcesTableTableManager
                 ruleToc: ruleToc,
                 ruleContent: ruleContent,
                 ruleReview: ruleReview,
+                mainJs: mainJs,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -17480,6 +17540,7 @@ class $$BookSourcesTableTableManager
                 Value<String?> ruleToc = const Value.absent(),
                 Value<String?> ruleContent = const Value.absent(),
                 Value<String?> ruleReview = const Value.absent(),
+                Value<String?> mainJs = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BookSourcesCompanion.insert(
                 bookSourceUrl: bookSourceUrl,
@@ -17512,6 +17573,7 @@ class $$BookSourcesTableTableManager
                 ruleToc: ruleToc,
                 ruleContent: ruleContent,
                 ruleReview: ruleReview,
+                mainJs: mainJs,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -17548,46 +17610,44 @@ typedef $$BookSourcesTableProcessedTableManager =
       BookSource,
       PrefetchHooks Function()
     >;
-typedef $$ChaptersTableCreateCompanionBuilder =
-    ChaptersCompanion Function({
-      required String url,
-      required String title,
-      required int isVolume,
-      required String baseUrl,
-      required String bookUrl,
-      required int index,
-      required int isVip,
-      required int isPay,
-      Value<String?> resourceUrl,
-      Value<String?> tag,
-      Value<String?> wordCount,
-      Value<int?> start,
-      Value<int?> end,
-      Value<String?> startFragmentId,
-      Value<String?> endFragmentId,
-      Value<String?> variable,
-      Value<int> rowid,
-    });
-typedef $$ChaptersTableUpdateCompanionBuilder =
-    ChaptersCompanion Function({
-      Value<String> url,
-      Value<String> title,
-      Value<int> isVolume,
-      Value<String> baseUrl,
-      Value<String> bookUrl,
-      Value<int> index,
-      Value<int> isVip,
-      Value<int> isPay,
-      Value<String?> resourceUrl,
-      Value<String?> tag,
-      Value<String?> wordCount,
-      Value<int?> start,
-      Value<int?> end,
-      Value<String?> startFragmentId,
-      Value<String?> endFragmentId,
-      Value<String?> variable,
-      Value<int> rowid,
-    });
+typedef $$ChaptersTableCreateCompanionBuilder = ChaptersCompanion Function({
+  required String url,
+  required String title,
+  required int isVolume,
+  required String baseUrl,
+  required String bookUrl,
+  required int index,
+  required int isVip,
+  required int isPay,
+  Value<String?> resourceUrl,
+  Value<String?> tag,
+  Value<String?> wordCount,
+  Value<int?> start,
+  Value<int?> end,
+  Value<String?> startFragmentId,
+  Value<String?> endFragmentId,
+  Value<String?> variable,
+  Value<int> rowid,
+});
+typedef $$ChaptersTableUpdateCompanionBuilder = ChaptersCompanion Function({
+  Value<String> url,
+  Value<String> title,
+  Value<int> isVolume,
+  Value<String> baseUrl,
+  Value<String> bookUrl,
+  Value<int> index,
+  Value<int> isVip,
+  Value<int> isPay,
+  Value<String?> resourceUrl,
+  Value<String?> tag,
+  Value<String?> wordCount,
+  Value<int?> start,
+  Value<int?> end,
+  Value<String?> startFragmentId,
+  Value<String?> endFragmentId,
+  Value<String?> variable,
+  Value<int> rowid,
+});
 
 class $$ChaptersTableFilterComposer
     extends Composer<_$AppDatabase, $ChaptersTable> {
@@ -18974,18 +19034,16 @@ typedef $$SearchKeywordsTableProcessedTableManager =
       SearchKeyword,
       PrefetchHooks Function()
     >;
-typedef $$CookiesTableCreateCompanionBuilder =
-    CookiesCompanion Function({
-      required String url,
-      required String cookie,
-      Value<int> rowid,
-    });
-typedef $$CookiesTableUpdateCompanionBuilder =
-    CookiesCompanion Function({
-      Value<String> url,
-      Value<String> cookie,
-      Value<int> rowid,
-    });
+typedef $$CookiesTableCreateCompanionBuilder = CookiesCompanion Function({
+  required String url,
+  required String cookie,
+  Value<int> rowid,
+});
+typedef $$CookiesTableUpdateCompanionBuilder = CookiesCompanion Function({
+  Value<String> url,
+  Value<String> cookie,
+  Value<int> rowid,
+});
 
 class $$CookiesTableFilterComposer
     extends Composer<_$AppDatabase, $CookiesTable> {
@@ -19069,22 +19127,16 @@ class $$CookiesTableTableManager
               $$CookiesTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
               $$CookiesTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback:
-              ({
-                Value<String> url = const Value.absent(),
-                Value<String> cookie = const Value.absent(),
-                Value<int> rowid = const Value.absent(),
-              }) => CookiesCompanion(url: url, cookie: cookie, rowid: rowid),
-          createCompanionCallback:
-              ({
-                required String url,
-                required String cookie,
-                Value<int> rowid = const Value.absent(),
-              }) => CookiesCompanion.insert(
-                url: url,
-                cookie: cookie,
-                rowid: rowid,
-              ),
+          updateCompanionCallback: ({
+            Value<String> url = const Value.absent(),
+            Value<String> cookie = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => CookiesCompanion(url: url, cookie: cookie, rowid: rowid),
+          createCompanionCallback: ({
+            required String url,
+            required String cookie,
+            Value<int> rowid = const Value.absent(),
+          }) => CookiesCompanion.insert(url: url, cookie: cookie, rowid: rowid),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
@@ -19116,84 +19168,82 @@ typedef $$CookiesTableProcessedTableManager =
       Cooky,
       PrefetchHooks Function()
     >;
-typedef $$RssSourcesTableCreateCompanionBuilder =
-    RssSourcesCompanion Function({
-      required String sourceUrl,
-      required String sourceName,
-      required String sourceIcon,
-      Value<String?> sourceGroup,
-      Value<String?> sourceComment,
-      required int enabled,
-      Value<String?> variableComment,
-      Value<String?> jsLib,
-      Value<int?> enabledCookieJar,
-      Value<String?> concurrentRate,
-      Value<String?> header,
-      Value<String?> loginUrl,
-      Value<String?> loginUi,
-      Value<String?> loginCheckJs,
-      Value<String?> coverDecodeJs,
-      Value<String?> sortUrl,
-      required int singleUrl,
-      Value<int> articleStyle,
-      Value<String?> ruleArticles,
-      Value<String?> ruleNextPage,
-      Value<String?> ruleTitle,
-      Value<String?> rulePubDate,
-      Value<String?> ruleDescription,
-      Value<String?> ruleImage,
-      Value<String?> ruleLink,
-      Value<String?> ruleContent,
-      Value<String?> contentWhitelist,
-      Value<String?> contentBlacklist,
-      Value<String?> shouldOverrideUrlLoading,
-      Value<String?> style,
-      Value<int> enableJs,
-      Value<int> loadWithBaseUrl,
-      Value<String?> injectJs,
-      Value<int> lastUpdateTime,
-      Value<int> customOrder,
-      Value<int> rowid,
-    });
-typedef $$RssSourcesTableUpdateCompanionBuilder =
-    RssSourcesCompanion Function({
-      Value<String> sourceUrl,
-      Value<String> sourceName,
-      Value<String> sourceIcon,
-      Value<String?> sourceGroup,
-      Value<String?> sourceComment,
-      Value<int> enabled,
-      Value<String?> variableComment,
-      Value<String?> jsLib,
-      Value<int?> enabledCookieJar,
-      Value<String?> concurrentRate,
-      Value<String?> header,
-      Value<String?> loginUrl,
-      Value<String?> loginUi,
-      Value<String?> loginCheckJs,
-      Value<String?> coverDecodeJs,
-      Value<String?> sortUrl,
-      Value<int> singleUrl,
-      Value<int> articleStyle,
-      Value<String?> ruleArticles,
-      Value<String?> ruleNextPage,
-      Value<String?> ruleTitle,
-      Value<String?> rulePubDate,
-      Value<String?> ruleDescription,
-      Value<String?> ruleImage,
-      Value<String?> ruleLink,
-      Value<String?> ruleContent,
-      Value<String?> contentWhitelist,
-      Value<String?> contentBlacklist,
-      Value<String?> shouldOverrideUrlLoading,
-      Value<String?> style,
-      Value<int> enableJs,
-      Value<int> loadWithBaseUrl,
-      Value<String?> injectJs,
-      Value<int> lastUpdateTime,
-      Value<int> customOrder,
-      Value<int> rowid,
-    });
+typedef $$RssSourcesTableCreateCompanionBuilder = RssSourcesCompanion Function({
+  required String sourceUrl,
+  required String sourceName,
+  required String sourceIcon,
+  Value<String?> sourceGroup,
+  Value<String?> sourceComment,
+  required int enabled,
+  Value<String?> variableComment,
+  Value<String?> jsLib,
+  Value<int?> enabledCookieJar,
+  Value<String?> concurrentRate,
+  Value<String?> header,
+  Value<String?> loginUrl,
+  Value<String?> loginUi,
+  Value<String?> loginCheckJs,
+  Value<String?> coverDecodeJs,
+  Value<String?> sortUrl,
+  required int singleUrl,
+  Value<int> articleStyle,
+  Value<String?> ruleArticles,
+  Value<String?> ruleNextPage,
+  Value<String?> ruleTitle,
+  Value<String?> rulePubDate,
+  Value<String?> ruleDescription,
+  Value<String?> ruleImage,
+  Value<String?> ruleLink,
+  Value<String?> ruleContent,
+  Value<String?> contentWhitelist,
+  Value<String?> contentBlacklist,
+  Value<String?> shouldOverrideUrlLoading,
+  Value<String?> style,
+  Value<int> enableJs,
+  Value<int> loadWithBaseUrl,
+  Value<String?> injectJs,
+  Value<int> lastUpdateTime,
+  Value<int> customOrder,
+  Value<int> rowid,
+});
+typedef $$RssSourcesTableUpdateCompanionBuilder = RssSourcesCompanion Function({
+  Value<String> sourceUrl,
+  Value<String> sourceName,
+  Value<String> sourceIcon,
+  Value<String?> sourceGroup,
+  Value<String?> sourceComment,
+  Value<int> enabled,
+  Value<String?> variableComment,
+  Value<String?> jsLib,
+  Value<int?> enabledCookieJar,
+  Value<String?> concurrentRate,
+  Value<String?> header,
+  Value<String?> loginUrl,
+  Value<String?> loginUi,
+  Value<String?> loginCheckJs,
+  Value<String?> coverDecodeJs,
+  Value<String?> sortUrl,
+  Value<int> singleUrl,
+  Value<int> articleStyle,
+  Value<String?> ruleArticles,
+  Value<String?> ruleNextPage,
+  Value<String?> ruleTitle,
+  Value<String?> rulePubDate,
+  Value<String?> ruleDescription,
+  Value<String?> ruleImage,
+  Value<String?> ruleLink,
+  Value<String?> ruleContent,
+  Value<String?> contentWhitelist,
+  Value<String?> contentBlacklist,
+  Value<String?> shouldOverrideUrlLoading,
+  Value<String?> style,
+  Value<int> enableJs,
+  Value<int> loadWithBaseUrl,
+  Value<String?> injectJs,
+  Value<int> lastUpdateTime,
+  Value<int> customOrder,
+  Value<int> rowid,
+});
 
 class $$RssSourcesTableFilterComposer
     extends Composer<_$AppDatabase, $RssSourcesTable> {
@@ -19934,28 +19984,26 @@ typedef $$RssSourcesTableProcessedTableManager =
       RssSource,
       PrefetchHooks Function()
     >;
-typedef $$BookmarksTableCreateCompanionBuilder =
-    BookmarksCompanion Function({
-      Value<int> time,
-      required String bookName,
-      required String bookAuthor,
-      required int chapterIndex,
-      required int chapterPos,
-      required String chapterName,
-      required String bookText,
-      required String content,
-    });
-typedef $$BookmarksTableUpdateCompanionBuilder =
-    BookmarksCompanion Function({
-      Value<int> time,
-      Value<String> bookName,
-      Value<String> bookAuthor,
-      Value<int> chapterIndex,
-      Value<int> chapterPos,
-      Value<String> chapterName,
-      Value<String> bookText,
-      Value<String> content,
-    });
+typedef $$BookmarksTableCreateCompanionBuilder = BookmarksCompanion Function({
+  Value<int> time,
+  required String bookName,
+  required String bookAuthor,
+  required int chapterIndex,
+  required int chapterPos,
+  required String chapterName,
+  required String bookText,
+  required String content,
+});
+typedef $$BookmarksTableUpdateCompanionBuilder = BookmarksCompanion Function({
+  Value<int> time,
+  Value<String> bookName,
+  Value<String> bookAuthor,
+  Value<int> chapterIndex,
+  Value<int> chapterPos,
+  Value<String> chapterName,
+  Value<String> bookText,
+  Value<String> content,
+});
 
 class $$BookmarksTableFilterComposer
     extends Composer<_$AppDatabase, $BookmarksTable> {
@@ -20732,36 +20780,34 @@ typedef $$RssReadRecordsTableProcessedTableManager =
       RssReadRecord,
       PrefetchHooks Function()
     >;
-typedef $$RssStarsTableCreateCompanionBuilder =
-    RssStarsCompanion Function({
-      required String origin,
-      required String sort,
-      required String title,
-      required int starTime,
-      required String link,
-      Value<String?> pubDate,
-      Value<String?> description,
-      Value<String?> content,
-      Value<String?> image,
-      Value<String> group,
-      Value<String?> variable,
-      Value<int> rowid,
-    });
-typedef $$RssStarsTableUpdateCompanionBuilder =
-    RssStarsCompanion Function({
-      Value<String> origin,
-      Value<String> sort,
-      Value<String> title,
-      Value<int> starTime,
-      Value<String> link,
-      Value<String?> pubDate,
-      Value<String?> description,
-      Value<String?> content,
-      Value<String?> image,
-      Value<String> group,
-      Value<String?> variable,
-      Value<int> rowid,
-    });
+typedef $$RssStarsTableCreateCompanionBuilder = RssStarsCompanion Function({
+  required String origin,
+  required String sort,
+  required String title,
+  required int starTime,
+  required String link,
+  Value<String?> pubDate,
+  Value<String?> description,
+  Value<String?> content,
+  Value<String?> image,
+  Value<String> group,
+  Value<String?> variable,
+  Value<int> rowid,
+});
+typedef $$RssStarsTableUpdateCompanionBuilder = RssStarsCompanion Function({
+  Value<String> origin,
+  Value<String> sort,
+  Value<String> title,
+  Value<int> starTime,
+  Value<String> link,
+  Value<String?> pubDate,
+  Value<String?> description,
+  Value<String?> content,
+  Value<String?> image,
+  Value<String> group,
+  Value<String?> variable,
+  Value<int> rowid,
+});
 
 class $$RssStarsTableFilterComposer
     extends Composer<_$AppDatabase, $RssStarsTable> {
@@ -21465,36 +21511,34 @@ typedef $$ReadRecordsTableProcessedTableManager =
       ReadRecord,
       PrefetchHooks Function()
     >;
-typedef $$HttpTTSTableCreateCompanionBuilder =
-    HttpTTSCompanion Function({
-      Value<int> id,
-      required String name,
-      required String url,
-      Value<String?> contentType,
-      Value<String?> concurrentRate,
-      Value<String?> loginUrl,
-      Value<String?> loginUi,
-      Value<String?> header,
-      Value<String?> jsLib,
-      Value<int?> enabledCookieJar,
-      Value<String?> loginCheckJs,
-      Value<int> lastUpdateTime,
-    });
-typedef $$HttpTTSTableUpdateCompanionBuilder =
-    HttpTTSCompanion Function({
-      Value<int> id,
-      Value<String> name,
-      Value<String> url,
-      Value<String?> contentType,
-      Value<String?> concurrentRate,
-      Value<String?> loginUrl,
-      Value<String?> loginUi,
-      Value<String?> header,
-      Value<String?> jsLib,
-      Value<int?> enabledCookieJar,
-      Value<String?> loginCheckJs,
-      Value<int> lastUpdateTime,
-    });
+typedef $$HttpTTSTableCreateCompanionBuilder = HttpTTSCompanion Function({
+  Value<int> id,
+  required String name,
+  required String url,
+  Value<String?> contentType,
+  Value<String?> concurrentRate,
+  Value<String?> loginUrl,
+  Value<String?> loginUi,
+  Value<String?> header,
+  Value<String?> jsLib,
+  Value<int?> enabledCookieJar,
+  Value<String?> loginCheckJs,
+  Value<int> lastUpdateTime,
+});
+typedef $$HttpTTSTableUpdateCompanionBuilder = HttpTTSCompanion Function({
+  Value<int> id,
+  Value<String> name,
+  Value<String> url,
+  Value<String?> contentType,
+  Value<String?> concurrentRate,
+  Value<String?> loginUrl,
+  Value<String?> loginUi,
+  Value<String?> header,
+  Value<String?> jsLib,
+  Value<int?> enabledCookieJar,
+  Value<String?> loginCheckJs,
+  Value<int> lastUpdateTime,
+});
 
 class $$HttpTTSTableFilterComposer
     extends Composer<_$AppDatabase, $HttpTTSTable> {
@@ -21808,20 +21852,18 @@ typedef $$HttpTTSTableProcessedTableManager =
       HttpTTSData,
       PrefetchHooks Function()
     >;
-typedef $$CachesTableCreateCompanionBuilder =
-    CachesCompanion Function({
-      required String key,
-      Value<String?> value,
-      required int deadline,
-      Value<int> rowid,
-    });
-typedef $$CachesTableUpdateCompanionBuilder =
-    CachesCompanion Function({
-      Value<String> key,
-      Value<String?> value,
-      Value<int> deadline,
-      Value<int> rowid,
-    });
+typedef $$CachesTableCreateCompanionBuilder = CachesCompanion Function({
+  required String key,
+  Value<String?> value,
+  required int deadline,
+  Value<int> rowid,
+});
+typedef $$CachesTableUpdateCompanionBuilder = CachesCompanion Function({
+  Value<String> key,
+  Value<String?> value,
+  Value<int> deadline,
+  Value<int> rowid,
+});
 
 class $$CachesTableFilterComposer
     extends Composer<_$AppDatabase, $CachesTable> {
@@ -21973,26 +22015,24 @@ typedef $$CachesTableProcessedTableManager =
       Cache,
       PrefetchHooks Function()
     >;
-typedef $$RuleSubsTableCreateCompanionBuilder =
-    RuleSubsCompanion Function({
-      Value<int> id,
-      required String name,
-      required String url,
-      required int type,
-      required int customOrder,
-      required int autoUpdate,
-      required int update,
-    });
-typedef $$RuleSubsTableUpdateCompanionBuilder =
-    RuleSubsCompanion Function({
-      Value<int> id,
-      Value<String> name,
-      Value<String> url,
-      Value<int> type,
-      Value<int> customOrder,
-      Value<int> autoUpdate,
-      Value<int> update,
-    });
+typedef $$RuleSubsTableCreateCompanionBuilder = RuleSubsCompanion Function({
+  Value<int> id,
+  required String name,
+  required String url,
+  required int type,
+  required int customOrder,
+  required int autoUpdate,
+  required int update,
+});
+typedef $$RuleSubsTableUpdateCompanionBuilder = RuleSubsCompanion Function({
+  Value<int> id,
+  Value<String> name,
+  Value<String> url,
+  Value<int> type,
+  Value<int> customOrder,
+  Value<int> autoUpdate,
+  Value<int> update,
+});
 
 class $$RuleSubsTableFilterComposer
     extends Composer<_$AppDatabase, $RuleSubsTable> {
@@ -22212,24 +22252,22 @@ typedef $$RuleSubsTableProcessedTableManager =
       RuleSub,
       PrefetchHooks Function()
     >;
-typedef $$DictRulesTableCreateCompanionBuilder =
-    DictRulesCompanion Function({
-      required String name,
-      required String urlRule,
-      required String showRule,
-      Value<int> enabled,
-      Value<int> sortNumber,
-      Value<int> rowid,
-    });
-typedef $$DictRulesTableUpdateCompanionBuilder =
-    DictRulesCompanion Function({
-      Value<String> name,
-      Value<String> urlRule,
-      Value<String> showRule,
-      Value<int> enabled,
-      Value<int> sortNumber,
-      Value<int> rowid,
-    });
+typedef $$DictRulesTableCreateCompanionBuilder = DictRulesCompanion Function({
+  required String name,
+  required String urlRule,
+  required String showRule,
+  Value<int> enabled,
+  Value<int> sortNumber,
+  Value<int> rowid,
+});
+typedef $$DictRulesTableUpdateCompanionBuilder = DictRulesCompanion Function({
+  Value<String> name,
+  Value<String> urlRule,
+  Value<String> showRule,
+  Value<int> enabled,
+  Value<int> sortNumber,
+  Value<int> rowid,
+});
 
 class $$DictRulesTableFilterComposer
     extends Composer<_$AppDatabase, $DictRulesTable> {
@@ -22613,22 +22651,20 @@ typedef $$KeyboardAssistsTableProcessedTableManager =
       KeyboardAssist,
       PrefetchHooks Function()
     >;
-typedef $$ServersTableCreateCompanionBuilder =
-    ServersCompanion Function({
-      Value<int> id,
-      required String name,
-      required String type,
-      Value<String?> config,
-      required int sortNumber,
-    });
-typedef $$ServersTableUpdateCompanionBuilder =
-    ServersCompanion Function({
-      Value<int> id,
-      Value<String> name,
-      Value<String> type,
-      Value<String?> config,
-      Value<int> sortNumber,
-    });
+typedef $$ServersTableCreateCompanionBuilder = ServersCompanion Function({
+  Value<int> id,
+  required String name,
+  required String type,
+  Value<String?> config,
+  required int sortNumber,
+});
+typedef $$ServersTableUpdateCompanionBuilder = ServersCompanion Function({
+  Value<int> id,
+  Value<String> name,
+  Value<String> type,
+  Value<String?> config,
+  Value<int> sortNumber,
+});
 
 class $$ServersTableFilterComposer
     extends Composer<_$AppDatabase, $ServersTable> {
@@ -23179,38 +23215,36 @@ typedef $$HighlightRulesTableProcessedTableManager =
       HighlightRuleRow,
       PrefetchHooks Function()
     >;
-typedef $$HighlightsTableCreateCompanionBuilder =
-    HighlightsCompanion Function({
-      Value<int> time,
-      Value<String> bookUrl,
-      Value<String> chapterUrl,
-      Value<String> bookName,
-      Value<String> bookAuthor,
-      Value<int> chapterIndex,
-      Value<int> chapterPos,
-      Value<int> chapterPosEnd,
-      Value<int> layoutTitleLength,
-      Value<String> chapterName,
-      Value<String> bookText,
-      Value<String> style,
-      Value<String> note,
-    });
-typedef $$HighlightsTableUpdateCompanionBuilder =
-    HighlightsCompanion Function({
-      Value<int> time,
-      Value<String> bookUrl,
-      Value<String> chapterUrl,
-      Value<String> bookName,
-      Value<String> bookAuthor,
-      Value<int> chapterIndex,
-      Value<int> chapterPos,
-      Value<int> chapterPosEnd,
-      Value<int> layoutTitleLength,
-      Value<String> chapterName,
-      Value<String> bookText,
-      Value<String> style,
-      Value<String> note,
-    });
+typedef $$HighlightsTableCreateCompanionBuilder = HighlightsCompanion Function({
+  Value<int> time,
+  Value<String> bookUrl,
+  Value<String> chapterUrl,
+  Value<String> bookName,
+  Value<String> bookAuthor,
+  Value<int> chapterIndex,
+  Value<int> chapterPos,
+  Value<int> chapterPosEnd,
+  Value<int> layoutTitleLength,
+  Value<String> chapterName,
+  Value<String> bookText,
+  Value<String> style,
+  Value<String> note,
+});
+typedef $$HighlightsTableUpdateCompanionBuilder = HighlightsCompanion Function({
+  Value<int> time,
+  Value<String> bookUrl,
+  Value<String> chapterUrl,
+  Value<String> bookName,
+  Value<String> bookAuthor,
+  Value<int> chapterIndex,
+  Value<int> chapterPos,
+  Value<int> chapterPosEnd,
+  Value<int> layoutTitleLength,
+  Value<String> chapterName,
+  Value<String> bookText,
+  Value<String> style,
+  Value<String> note,
+});
 
 class $$HighlightsTableFilterComposer
     extends Composer<_$AppDatabase, $HighlightsTable> {

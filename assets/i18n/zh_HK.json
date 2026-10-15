@@ -1308,6 +1308,8 @@
   "is_pay": "是否付费",
   "is_split_volume": "是否分卷",
   "is_vip": "是否VIP",
+  "js_source_edit": "編輯 JS 書源",
+  "js_source_new": "新增 JS 書源",
   "jf_convert": "簡繁轉換",
   "jf_convert_f": "簡轉繁",
   "jf_convert_j": "繁轉簡",

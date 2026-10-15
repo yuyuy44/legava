@@ -1308,6 +1308,8 @@
   "is_pay": "Is paid",
   "is_split_volume": "Split volume",
   "is_vip": "Is VIP",
+  "js_source_edit": "Editar fonte JS",
+  "js_source_new": "Nova fonte JS",
   "jf_convert": "Conversão simplificada",
   "jf_convert_f": "Simplificado ao tradicional",
   "jf_convert_j": "Tradicional ao simplificado",

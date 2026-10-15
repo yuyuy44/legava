@@ -16,6 +16,7 @@ import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'book_source_view_model.dart';
 import 'book_source_sort.dart';
 import '../edit/book_source_edit_activity.dart'; // 书源编辑页面
+import '../edit/js_source_edit_page.dart'; // JS 单文件书源编辑页
 import 'package:legava/ui/association/import_book_source_dialog.dart'; // 导入书源对话框
 import 'package:legava/data/app_database.dart'; // appDb
 import 'group_manage_dialog.dart'; // 分组管理对话框
@@ -367,6 +368,11 @@ class _BookSourceManageScreenState
                 value: 'add_source',
                 child: Text('add_book_source'.getString(context)),
               ),
+              // 新建 JS 书源（对应上游 menu_add_js_source）
+              PopupMenuItem(
+                value: 'add_js_source',
+                child: Text('js_source_new'.getString(context)),
+              ),
               PopupMenuItem(
                 value: 'importLocal',
                 child: Text('import_local'.getString(context)),
@@ -406,6 +412,26 @@ class _BookSourceManageScreenState
         ],
       );
     }
+  }
+
+  /// 打开书源编辑器：JS 单文件书源走 JS 编辑页，其余走普通编辑页
+  ///
+  /// 对应上游点击书源按 mainJs 分流到 JsSourceEditActivity / BookSourceEditActivity。
+  Future<void> _openSourceEditor(
+    BuildContext context,
+    String bookSourceUrl,
+  ) async {
+    final full = await appDb.bookSourceDao.getBookSource(bookSourceUrl);
+    if (!context.mounted) return;
+    final isJs = full?.isJsSource ?? false;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => isJs
+            ? JsSourceEditPage(sourceUrl: bookSourceUrl)
+            : BookSourceEditActivity(bookSourceUrl: bookSourceUrl),
+      ),
+    );
   }
 
   /// 构建主体内容
@@ -543,14 +569,8 @@ class _BookSourceManageScreenState
                 notifier.toggleSourceSelection(source);
               } else {
                 // 正常模式下，跳转到书源编辑页面
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => BookSourceEditActivity(
-                      bookSourceUrl: source.bookSourceUrl,
-                    ),
-                  ),
-                );
+                // JS 单文件书源进入 JS 编辑页（对应上游点击分流）
+                unawaited(_openSourceEditor(context, source.bookSourceUrl));
               }
             },
             onLongPress: () {
@@ -563,14 +583,7 @@ class _BookSourceManageScreenState
               }
             },
             onEdit: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => BookSourceEditActivity(
-                    bookSourceUrl: source.bookSourceUrl,
-                  ),
-                ),
-              );
+              unawaited(_openSourceEditor(context, source.bookSourceUrl));
             },
             onMoreActions: () {
               _showSourceActions(context, source, notifier, state);
@@ -721,6 +734,13 @@ class _BookSourceManageScreenState
           MaterialPageRoute(
             builder: (context) => const BookSourceEditActivity(),
           ),
+        );
+        break;
+      case 'add_js_source':
+        // 新建 JS 单文件书源（对应上游 menu_add_js_source）
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const JsSourceEditPage()),
         );
         break;
       case 'import':

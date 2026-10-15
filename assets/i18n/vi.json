@@ -1308,6 +1308,8 @@
   "is_pay": "Is paid",
   "is_split_volume": "Split volume",
   "is_vip": "Is VIP",
+  "js_source_edit": "Sửa nguồn JS",
+  "js_source_new": "Tạo nguồn JS mới",
   "jf_convert": "Chuyển đổi Giản thể",
   "jf_convert_f": "Giản thể sang Phồn thể",
   "jf_convert_j": "Phồn thể sang Giản thể",

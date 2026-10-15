@@ -125,6 +125,7 @@ class BookSources extends Table {
   TextColumn? get ruleToc => text().nullable()(); // 目录规则
   TextColumn? get ruleContent => text().nullable()(); // 内容规则
   TextColumn? get ruleReview => text().nullable()(); // 评论规则
+  TextColumn? get mainJs => text().nullable()(); // JS 单文件书源源码（非空即 JS 书源）
 
   @override
   Set<Column> get primaryKey => {bookSourceUrl};

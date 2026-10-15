@@ -1,0 +1,183 @@
+/// JS 单文件书源编辑页 - 对应原项目 JsSourceEditActivity.kt + CodeEditActivity
+///
+/// 融合上游两个页面的流程（Flutter 单页实现）：
+/// - 打开时加载已有 mainJs（编辑）或内置模板（新建）
+/// - 保存（直接退出）/ 保存并调试 / 保存并登录 三个出口
+/// - 保存失败（校验不通过）时停留在编辑器并提示原因
+library;
+
+import 'dart:async';
+
+import 'package:code_forge/code_forge.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:legava/data/app_database.dart';
+import 'package:legava/models/js_source/js_source_upsert.dart';
+import 'package:legava/ui/book/source/debug/book_source_debug_activity.dart';
+import 'package:legava/ui/login/source_login_activity.dart';
+import 'package:legava/ui/widget/code/code_view.dart';
+import 'package:legava/utils/app_i18n.dart';
+
+/// JS 单文件书源编辑页
+class JsSourceEditPage extends ConsumerStatefulWidget {
+  /// 打开中的书源 URL（null 表示新建）
+  final String? sourceUrl;
+
+  const JsSourceEditPage({super.key, this.sourceUrl});
+
+  @override
+  ConsumerState<JsSourceEditPage> createState() => _JsSourceEditPageState();
+}
+
+class _JsSourceEditPageState extends ConsumerState<JsSourceEditPage> {
+  final GlobalKey<CodeViewState> _codeViewKey = GlobalKey<CodeViewState>();
+  final CodeForgeController _controller = CodeForgeController();
+
+  /// 初始文本（模板或已有 mainJs）
+  String _initialText = '';
+
+  /// 是否已加载完成
+  bool _loaded = false;
+
+  /// 是否正在保存
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadInitialText());
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadInitialText() async {
+    final url = widget.sourceUrl;
+    if (url != null && url.isNotEmpty) {
+      final source = await appDb.bookSourceDao.getBookSource(url);
+      _initialText = source?.mainJs ?? '';
+    }
+    if (_initialText.isEmpty) {
+      _initialText = await rootBundle.loadString('assets/js_source_template.js');
+    }
+    if (!mounted) return;
+    setState(() => _loaded = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(AppI18n.t('js_source_edit')),
+        actions: [
+          // 保存并退出
+          IconButton(
+            icon: const Icon(Icons.check),
+            tooltip: AppI18n.t('save'),
+            onPressed: _saving ? null : () => unawaited(_save(finishAfter: true)),
+          ),
+          PopupMenuButton<String>(
+            tooltip: AppI18n.t('more_options'),
+            onSelected: (value) {
+              switch (value) {
+                case 'debug':
+                  unawaited(_save(finishAfter: false, thenDebug: true));
+                case 'login':
+                  unawaited(_save(finishAfter: false, thenLogin: true));
+              }
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: 'debug',
+                child: Text(AppI18n.t('debug_source')),
+              ),
+              PopupMenuItem(
+                value: 'login',
+                child: Text(AppI18n.t('login')),
+              ),
+            ],
+          ),
+        ],
+      ),
+      body: !_loaded
+          ? const Center(child: CircularProgressIndicator())
+          : CodeView(
+              key: _codeViewKey,
+              text: _initialText,
+              controller: _controller,
+              enableSyntaxHighlight: true,
+              enableAutoIndent: true,
+            ),
+    );
+  }
+
+  /// 保存（对应原项目 saveSource）
+  ///
+  /// [finishAfter] 保存成功后退出；[thenDebug]/[thenLogin] 保存成功后
+  /// 分别打开书源调试/登录页（对应上游保存后直接进入调试/登录）。
+  Future<void> _save({
+    bool finishAfter = true,
+    bool thenDebug = false,
+    bool thenLogin = false,
+  }) async {
+    if (_saving) return;
+    final text = _codeViewKey.currentState?.getText() ?? _initialText;
+    setState(() => _saving = true);
+    try {
+      final source = await JsSourceUpsert.save(
+        text,
+        openedSourceUrl: widget.sourceUrl,
+      );
+      if (!mounted) return;
+      _showSnack(AppI18n.t('success'));
+      if (thenLogin) {
+        final hasLogin = (source.loginUrl ?? '').trim().isNotEmpty ||
+            (source.loginUi ?? '').trim().isNotEmpty;
+        if (!hasLogin) {
+          _showSnack(AppI18n.t('source_no_login'));
+          return;
+        }
+        if (!mounted) return;
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => SourceLoginActivity(
+              sourceKey: source.bookSourceUrl,
+              sourceType: 'bookSource',
+            ),
+          ),
+        );
+        return;
+      }
+      if (thenDebug) {
+        if (!mounted) return;
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) =>
+                BookSourceDebugScreen(bookSourceUrl: source.bookSourceUrl),
+          ),
+        );
+        return;
+      }
+      if (finishAfter && mounted) {
+        Navigator.of(context).pop(source.bookSourceUrl);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      // 保存失败停留在编辑器（对应上游 toast + openEditor）
+      _showSnack(e.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  void _showSnack(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+}

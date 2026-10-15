@@ -16,6 +16,7 @@ ContentRule _$ContentRuleFromJson(Map<String, dynamic> json) => ContentRule(
   imageStyle: json['imageStyle'] as String?,
   imageDecode: json['imageDecode'] as String?,
   payAction: json['payAction'] as String?,
+  maxBatchSize: (json['maxBatchSize'] as num?)?.toInt() ?? 0,
 );
 
 Map<String, dynamic> _$ContentRuleToJson(ContentRule instance) =>
@@ -29,4 +30,5 @@ Map<String, dynamic> _$ContentRuleToJson(ContentRule instance) =>
       'imageStyle': instance.imageStyle,
       'imageDecode': instance.imageDecode,
       'payAction': instance.payAction,
+      'maxBatchSize': instance.maxBatchSize,
     };

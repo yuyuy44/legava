@@ -49,6 +49,7 @@ BookSource _$BookSourceFromJson(Map<String, dynamic> json) => BookSource(
   ruleReview: json['rule_review'] == null
       ? null
       : ReviewRule.fromJson(json['rule_review'] as Map<String, dynamic>),
+  mainJs: json['main_js'] as String?,
 )..source = json['source'];
 
 Map<String, dynamic> _$BookSourceToJson(BookSource instance) =>
@@ -84,4 +85,5 @@ Map<String, dynamic> _$BookSourceToJson(BookSource instance) =>
       'rule_toc': instance.ruleToc,
       'rule_content': instance.ruleContent,
       'rule_review': instance.ruleReview,
+      'main_js': instance.mainJs,
     };

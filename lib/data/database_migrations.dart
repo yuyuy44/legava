@@ -178,6 +178,10 @@ class DatabaseMigrations {
         await _migration_78_79(db);
         break;
 
+      case 79:
+        await _migration_79_80(db);
+        break;
+
       default:
         // 版本低于 10（v1~v9 的旧库）或高于当前支持范围：
         // 没有可执行的迁移路径，直接放行会导致「表结构与实体字段不一致」，
@@ -190,6 +194,13 @@ class DatabaseMigrations {
         );
         break;
     }
+  }
+
+  /// Migration 79 → 80: 书源表新增 main_js 列（JS 单文件书源，对应上游 2026/07）
+  static Future<void> _migration_79_80(AppDatabase db) async {
+    await db.customStatement(
+      'ALTER TABLE book_sources ADD COLUMN main_js TEXT',
+    );
   }
 
   /// Migration 75 → 76: 添加与 Room 对齐的数据库索引

@@ -43,7 +43,11 @@ class ContentRule {
   /// 购买操作（js或者包含{{js}}的url）
   @JsonKey(name: 'payAction')
   String? payAction;
-  
+
+  /// 批量正文每批章节数（对应上游 2026 maxBatchSize，0 表示不启用批量）
+  @JsonKey(name: 'maxBatchSize', defaultValue: 0)
+  int maxBatchSize;
+
   ContentRule({
     this.content,
     this.title,
@@ -54,6 +58,7 @@ class ContentRule {
     this.imageStyle,
     this.imageDecode,
     this.payAction,
+    this.maxBatchSize = 0,
   });
   
   factory ContentRule.fromJson(Map<String, dynamic> json) =>
@@ -71,6 +76,7 @@ class ContentRule {
     String? imageStyle,
     String? imageDecode,
     String? payAction,
+    int? maxBatchSize,
   }) {
     return ContentRule(
       content: content ?? this.content,
@@ -82,6 +88,7 @@ class ContentRule {
       imageStyle: imageStyle ?? this.imageStyle,
       imageDecode: imageDecode ?? this.imageDecode,
       payAction: payAction ?? this.payAction,
+      maxBatchSize: maxBatchSize ?? this.maxBatchSize,
     );
   }
   
@@ -103,7 +110,8 @@ class ContentRule {
         other.replaceRegex == replaceRegex &&
         other.imageStyle == imageStyle &&
         other.imageDecode == imageDecode &&
-        other.payAction == payAction;
+        other.payAction == payAction &&
+        other.maxBatchSize == maxBatchSize;
   }
 
   @override
@@ -117,5 +125,6 @@ class ContentRule {
         imageStyle,
         imageDecode,
         payAction,
+        maxBatchSize,
       );
 }
