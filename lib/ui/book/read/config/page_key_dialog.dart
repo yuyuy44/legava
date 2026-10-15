@@ -16,6 +16,7 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
   late bool _volumeKeyPageOnPlay;
   late bool _keyPageOnLongPress;
   late bool _mouseWheelPage;
+  late int _mouseWheelScrollSpeed;
 
   // 自定义按键码（对应原项目 etPrev / etNext）
   late TextEditingController _prevKeysController;
@@ -33,6 +34,7 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
     _volumeKeyPageOnPlay = config.volumeKeyPageOnPlay;
     _keyPageOnLongPress = config.keyPageOnLongPress;
     _mouseWheelPage = config.mouseWheelPage;
+    _mouseWheelScrollSpeed = config.mouseWheelScrollSpeed;
 
     // 初始化按键码输入框（对应原项目 Line 30-31）
     _prevKeysController = TextEditingController(
@@ -180,6 +182,43 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
                           setState(() => _mouseWheelPage = value);
                           AppConfig.instance.mouseWheelPage = value;
                         },
+                      ),
+                      // 滚轮速度（对应原项目 AppConfig.mouseWheelScrollSpeed）
+                      // 仅滚动阅读模式生效：滚动距离 = 滚轮增量 × 速度/2
+                      ListTile(
+                        title: Text(
+                          'mouse_wheel_scroll_speed'.getString(context),
+                        ),
+                        subtitle: Text(
+                          'mouse_wheel_scroll_speed_summary'.getString(context),
+                        ),
+                        trailing: SizedBox(
+                          width: 160,
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Slider(
+                                  value: _mouseWheelScrollSpeed.toDouble(),
+                                  min: 10,
+                                  max: 400,
+                                  divisions: 39,
+                                  onChanged: (value) {
+                                    setState(
+                                      () => _mouseWheelScrollSpeed = value
+                                          .toInt(),
+                                    );
+                                    AppConfig.instance.mouseWheelScrollSpeed =
+                                        _mouseWheelScrollSpeed;
+                                  },
+                                ),
+                              ),
+                              SizedBox(
+                                width: 36,
+                                child: Text('$_mouseWheelScrollSpeed'),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                       // （已移除）「返回键退出」开关：该设置项在原项目并不存在，
                       // 且 Flutter 端从未有代码读取它，属能改但永不生效的空开关。

@@ -841,21 +841,31 @@ bool _handleKeyEventImpl({
   return false;
 }
 
-/// 鼠标滚轮翻页（对应原项目 onGenericMotionEvent）
+/// 鼠标滚轮翻页（对应原项目 onGenericMotionEvent + mouseWheelPage Line 1422-1433）
 void _onPointerSignalImpl({
   required _ReadBookActivityState state,
   required PointerSignalEvent event,
 }) {
   if (event is! PointerScrollEvent) return;
   if (state.menuLayoutIsVisible || !AppConfig.instance.mouseWheelPage) return;
+  final dy = event.scrollDelta.dy;
+  if (dy == 0) return;
 
-  if (event.scrollDelta.dy > 0) {
+  // 滚动阅读模式下按滚轮增量滚动，滚动距离受「滚轮速度」调节
+  // （对应原项目: scrollDistance = distance * (mouseWheelScrollSpeed / 2f)）
+  if (state.readViewState?.isScroll ?? false) {
+    final distance = dy * (AppConfig.instance.mouseWheelScrollSpeed / 2);
+    state.readViewState?.curPage?.scroll(distance.round());
+    return;
+  }
+
+  if (dy > 0) {
     _keyPageDebounceImpl(
       state: state,
       direction: PageDirection.next,
       mouseWheel: true,
     );
-  } else if (event.scrollDelta.dy < 0) {
+  } else {
     _keyPageDebounceImpl(
       state: state,
       direction: PageDirection.prev,

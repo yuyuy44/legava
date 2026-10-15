@@ -158,6 +158,11 @@ class PreferKey {
   static const String volumeKeyPage = 'volumeKeyPage';
   static const String volumeKeyPageOnPlay = 'volumeKeyPageOnPlay';
   static const String mouseWheelPage = 'mouseWheelPage';
+
+  /// 鼠标滚轮滚动速度（对应原项目 PreferKey.mouseWheelScrollSpeed）
+  ///
+  /// 仅在滚动阅读模式下生效：每次滚动的像素距离 = 滚轮增量 × 速度/2。
+  static const String mouseWheelScrollSpeed = 'mouseWheelScrollSpeed';
   static const String keyPageOnLongPress = 'keyPageOnLongPress';
 
   // ==================== 自动阅读 ====================

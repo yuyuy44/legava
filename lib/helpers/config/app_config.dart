@@ -347,6 +347,16 @@ class AppConfig {
   set mouseWheelPage(bool value) =>
       prefs.setBool(PreferKey.mouseWheelPage, value);
 
+  /// 鼠标滚轮滚动速度（对应原项目 AppConfig.mouseWheelScrollSpeed Line 818-819）
+  ///
+  /// 范围 10..400，默认 100。滚动阅读模式下：
+  /// 滚动像素 = 滚轮增量 × 速度 / 2（与原项目公式一致）；
+  /// 翻页模式下不使用本项（固定翻一页）。
+  int get mouseWheelScrollSpeed =>
+      (prefs.getInt(PreferKey.mouseWheelScrollSpeed) ?? 100).clamp(10, 400);
+  set mouseWheelScrollSpeed(int value) =>
+      prefs.setInt(PreferKey.mouseWheelScrollSpeed, value.clamp(10, 400));
+
   /// 自定义上一页按键（对应原项目 PreferKey.prevKeys）
   /// 逗号分隔的 LogicalKeyboardKey.keyId 字符串
   String? get prevKeys => prefs.getString(PreferKey.prevKeys);

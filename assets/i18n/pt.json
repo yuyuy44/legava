@@ -189,6 +189,8 @@
   "lan_backup_send": "Send backup",
   "lan_backup_receive_confirm": "Receive %1$s from %2$s and restore it? The current device will be backed up first. Saved cookies, login data, source/book variables, server settings, caches, fonts, and local book files are not transferred; selected source/rule definitions and custom headers are transferred.",
   "lan_backup_receive": "Receive backup",
+  "mouse_wheel_scroll_speed": "Wheel scroll speed",
+  "mouse_wheel_scroll_speed_summary": "Distance scrolled per wheel notch in scroll reading mode",
   "read_aloud_follow_manual_page": "Follow manual page turns",
   "read_aloud_follow_manual_page_summary": "Restart speaking from the newly displayed page after a manual page turn; when disabled, speaking continues from its original position",
   "read_aloud_from_here": "Read from here",
