@@ -5,6 +5,7 @@ import 'package:legava/view_models/read/page/entities/column/base_column.dart';
 import 'package:legava/view_models/read/page/entities/column/text_column.dart';
 import 'package:legava/view_models/read/page/entities/text_page.dart';
 import 'package:legava/utils/canvasrecorder/canvas_recorder.dart'; // CanvasRecorder
+import 'package:legava/utils/font_loader_service.dart'; // FontLoaderService
 import 'package:legava/view_models/read/page/provider/chapter_provider.dart'; // ChapterProvider
 import 'package:legava/view_models/read/page/entities/font_metrics.dart'; // FontMetrics
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
@@ -450,6 +451,12 @@ double get _density {
         color: hl.textColor != 0 ? Color(hl.textColor) : null,
         fontWeight: hl.bold ? FontWeight.bold : null,
         fontStyle: hl.italic ? FontStyle.italic : null,
+        // 高亮自定义字体（对应上游 resolvedFontPath → getHighlightTypeface）。
+        // 字体由 ChapterProvider._loadHighlightFonts 在排版前异步加载，这里
+        // 同步取已加载的 family；尚未加载完时为 null，加载完成触发重排后生效。
+        fontFamily: hl.fontPath.isEmpty
+            ? null
+            : FontLoaderService().getFontFamily(hl.fontPath),
         fontSize: hl.resolvedFontSize,
         letterSpacing: hl.resolvedLetterSpacing,
         decoration: _decorationOf(hl),

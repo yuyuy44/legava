@@ -448,6 +448,31 @@ class ChapterProvider {
     postEvent(EventBus.upConfig, [6]);
   }
 
+  /// 加载高亮自定义字体（对应原项目 ChapterProvider.getHighlightTypeface）
+  ///
+  /// 上游用 `LruCache(8)` 同步取 typeface；legava 的字体只能异步加载
+  /// （`ui.loadFontFromList`），所以改成"先触发加载，加载完再重排"——
+  /// 与 [_loadFonts] 同一套路，否则会出现"选完高亮字体没变化"。
+  ///
+  /// 字体未变化时不重建、不发事件，避免每次排版都触发无意义重排。
+  static Future<void> _loadHighlightFonts(Iterable<String> fontPaths) async {
+    var changed = false;
+    for (final path in fontPaths.toSet()) {
+      if (path.isEmpty) continue;
+      final before = FontLoaderService().getFontFamily(path);
+      final family = await FontLoaderService().loadFont(path);
+      if (family != null && before != family) changed = true;
+    }
+    if (!changed) return;
+
+    // 与 _loadFonts 一致：新字体必须重建 painters/measures 并重排才生效
+    _createTextPainters();
+    _calculateTextHeight();
+    upLayout();
+    styleVersion++;
+    postEvent(EventBus.upConfig, [6]);
+  }
+
   /// 标题字重（对应原项目 getPaints 的 titleFont 分支）
   ///
   /// [titleBold] 取值来自 [ReadBookConfig.titleBold]：
@@ -819,6 +844,13 @@ class ChapterProvider {
     );
     underlineReserve =
         ruleReserve > manualReserve ? ruleReserve : manualReserve;
+
+    // 高亮自定义字体：异步加载，加载完成后会重建 painters 并重排（见
+    // _loadHighlightFonts）。绘制时再从 FontLoaderService 同步取 family。
+    unawaited(_loadHighlightFonts([
+      ...matchRules.map((r) => r.style.fontPath),
+      ...manual.$2.map((h) => h.styleObj().fontPath),
+    ]));
 
     var absStartX = paddingLeft + columnOffset;
     var durY = 0.0;

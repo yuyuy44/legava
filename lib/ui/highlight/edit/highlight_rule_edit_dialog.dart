@@ -7,6 +7,9 @@
 /// 却看不到高亮"。因此新建规则默认给一个预设背景色。
 library;
 
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -14,6 +17,7 @@ import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule
 import 'package:legava/helpers/highlight/highlight_fill_painter.dart'; // HighlightFillPainter
 import 'package:legava/helpers/highlight/highlight_geometry.dart'; // HighlightGeometry
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle, HighlightColors
+import 'package:legava/ui/font/font_select_dialog.dart'; // FontSelectDialog
 import 'package:legava/ui/highlight/highlight_rule_view_model.dart'; // highlightRuleListProvider
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 
@@ -65,6 +69,7 @@ HighlightStyle buildHighlightStyleFromForm({
   required double shadowRadius,
   required double shadowDx,
   required double shadowDy,
+  required String fontPath,
   HighlightStyle base = const HighlightStyle(),
 }) =>
     HighlightStyle(
@@ -90,7 +95,7 @@ HighlightStyle buildHighlightStyleFromForm({
               dy: shadowDy,
             )
           : null,
-      fontPath: base.fontPath,
+      fontPath: fontPath,
       pillPaddingScale: pillPaddingScale,
       fontSize: base.fontSize,
       letterSpacing: base.letterSpacing,
@@ -125,6 +130,7 @@ class _HighlightRuleEditDialogState
   late double _shadowRadius;
   late double _shadowDx;
   late double _shadowDy;
+  late String _fontPath;
 
   String? _error;
 
@@ -166,6 +172,7 @@ class _HighlightRuleEditDialogState
     _shadowRadius = s.shadow?.radius ?? HighlightShadow.defaultRadius;
     _shadowDx = s.shadow?.dx ?? HighlightShadow.defaultDx;
     _shadowDy = s.shadow?.dy ?? HighlightShadow.defaultDy;
+    _fontPath = s.fontPath;
   }
 
   @override
@@ -226,6 +233,7 @@ class _HighlightRuleEditDialogState
         shadowRadius: _shadowRadius,
         shadowDx: _shadowDx,
         shadowDy: _shadowDy,
+        fontPath: _fontPath,
         base: base,
       ),
     );
@@ -349,6 +357,21 @@ class _HighlightRuleEditDialogState
               contentPadding: EdgeInsets.zero,
             ),
             if (_shadow) _buildShadowTune(),
+
+            // 高亮字体（对应原项目 HighlightStyleDialog 的 FontSelectDialog）
+            ListTile(
+              title: Text(AppI18n.t('text_font')),
+              subtitle: _fontPath.isEmpty
+                  ? Text(AppI18n.t('no'))
+                  : Text(
+                      _fontPath.split(Platform.pathSeparator).last,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+              trailing: const Icon(Icons.chevron_right),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              onTap: _showFontSelect,
+            ),
 
             // 填充预览：直接看效果，不用保存后进书里看
             _buildFillPreview(),
@@ -557,6 +580,26 @@ class _HighlightRuleEditDialogState
   /// 胶囊弧度边距（对应原项目 pillPaddingScale）
   ///
   /// 上游用百分比整数表示，这里换算成 0.25–2.0 的倍率；[HighlightStyle]
+  /// 应用选中的字体（供 [_FontSelectCallback] 调用）
+  ///
+  /// 单独开一个公开方法，避免在类外访问 protected 的 [setState]。
+  void applySelectedFont(String path) {
+    setState(() => _fontPath = path);
+  }
+
+  /// 显示字体选择（对应原项目 HighlightStyleDialog 的 FontSelectDialog）
+  void _showFontSelect() {
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        constraints: const BoxConstraints(),
+        builder: (_) => FontSelectDialog(callback: _FontSelectCallback(this)),
+      ),
+    );
+  }
+
   /// 阴影的半径与偏移（对应原项目 ShadowEditDialog）
   ///
   /// 上游是单独的下级对话框，这里内联为三个滑杆。取值范围与
@@ -729,6 +772,20 @@ class _HighlightRuleEditDialogState
         HighlightUnderlineKind.double =>
           AppI18n.t('highlight_underline_double'),
       };
+}
+
+/// 高亮字体选择回调（对应原项目 HighlightStyleDialog 实现
+/// FontSelectDialog.CallBack）
+class _FontSelectCallback implements FontSelectDialogCallback {
+  final _HighlightRuleEditDialogState _dialog;
+
+  _FontSelectCallback(this._dialog);
+
+  @override
+  String get curFontPath => _dialog._fontPath;
+
+  @override
+  void selectFont(String path) => _dialog.applySelectedFont(path);
 }
 
 /// 填充预览的绘制（对应原项目 HighlightFillPreviewDrawable）

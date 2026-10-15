@@ -28,6 +28,7 @@ void main() {
     double shadowRadius = HighlightShadow.defaultRadius,
     double shadowDx = HighlightShadow.defaultDx,
     double shadowDy = HighlightShadow.defaultDy,
+    String fontPath = '',
     HighlightStyle base = const HighlightStyle(),
   }) {
     final rule = HighlightRule(id: 0, uuid: uuid, name: 'n', pattern: 'p');
@@ -45,6 +46,7 @@ void main() {
         shadowRadius: shadowRadius,
         shadowDx: shadowDx,
         shadowDy: shadowDy,
+        fontPath: fontPath,
         strike: false,
         box: box,
         emphasis: emphasis,
@@ -127,6 +129,15 @@ void main() {
     expect(style.shadow!.dy, 4, reason: '纵向偏移必须写入');
     // 颜色保持上游默认（半透明黑）
     expect(style.shadow!.color, HighlightShadow.defaultColor);
+  });
+
+  test('高亮字体能保存并还原', () {
+    // 字体此前在 buildHighlightStyleFromForm 里是 `fontPath: base.fontPath`
+    // （透传），选了也不生效。这里锁住「UI 选的字体真的写进样式」。
+    final style = roundTrip(fontPath: '/fonts/Test.ttf');
+    expect(style.fontPath, '/fonts/Test.ttf');
+    // 未选时为空串（与上游 `resolvedFontPath.isEmpty` 判定一致）
+    expect(roundTrip().fontPath, isEmpty);
   });
 
   test('未启用阴影时不写入', () {
