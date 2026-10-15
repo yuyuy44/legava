@@ -83,6 +83,7 @@ import 'package:legava/utils/network_utils.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'read_aloud_follow_bar.dart';
 import '../toc/toc_activity.dart';
 import '../toc/toc_activity_result.dart';
 
@@ -427,6 +428,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
                 buildReadContent(context),
               if (_showMenu && !_isShowingSearchResult)
                 Positioned.fill(child: buildReadMenu(context)!),
+              // 朗读位置脱离后的快捷操作条（对应原项目 readAloudFloatBarContainer）
+              ?_buildReadAloudFollowBar(context),
               if (_isShowingSearchResult)
                 Positioned(
                   left: 0,
@@ -1253,6 +1256,90 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
       _repaintAloudHighlight(page);
     }
+  }
+
+  // ========== 朗读位置脱离后的快捷操作（对应原项目 ReadBookActivity.backToSpeakingPosition Line 1668-1698 + ReadAloudControls） ==========
+
+  /// 回到朗读位置：恢复页面跟随朗读，并把显示页精确跳到当前朗读位置。
+  ///
+  /// 对应原项目 `backToSpeakingPosition()`：
+  /// - 同章：恢复跟随后直接把 durChapterPos 设为朗读字符偏移；
+  /// - 跨章：openChapter 打开朗读所在章并定位（加载完成回调里再恢复跟随）；
+  /// - 全程不打断朗读。
+  Future<void> _backToSpeakingPosition() async {
+    final aloudNotifier = ref.read(readAloudProvider.notifier);
+    final aloud = ref.read(readAloudProvider);
+    if (!aloud.isRun) return;
+
+    final speakingChapterIndex = aloud.speechChapterIndex;
+    final chapterStart = aloud.speechChapterStart;
+    // 没有可用的朗读游标（第一个进度事件还没到）：至少恢复跟随
+    if (speakingChapterIndex < 0 || chapterStart < 0) {
+      aloudNotifier.restoreReadAloudFollow();
+      return;
+    }
+
+    if (speakingChapterIndex != _readState.durChapterIndex) {
+      // 跨章：打开朗读所在章节并定位；加载完成后再恢复跟随
+      await _readNotifier.openChapter(
+        speakingChapterIndex,
+        chapterPos: chapterStart,
+        success: () {
+          final current = ref.read(readAloudProvider);
+          if (current.isRun && current.speechChapterIndex == speakingChapterIndex) {
+            ref.read(readAloudProvider.notifier).restoreReadAloudFollow();
+          }
+        },
+      );
+      return;
+    }
+
+    // 同章：直接定位并恢复跟随（对应原项目 upTextChapterAloudSpan）
+    aloudNotifier.restoreReadAloudFollow();
+    _readNotifier.updateDurChapterPos(chapterStart);
+    unawaited(_readNotifier.saveProgress());
+    final curTextChapter = _readState.curTextChapter;
+    if (curTextChapter != null) {
+      final pageIndex = _readState.durPageIndex;
+      final aloudSpanStart = chapterStart - curTextChapter.getReadLength(pageIndex);
+      final page = curTextChapter.getPage(pageIndex);
+      if (page != null) {
+        page.upPageAloudSpan(aloudSpanStart);
+        _repaintAloudHighlight(page);
+      }
+    }
+  }
+
+  /// 从本页重读：从当前显示页重新开始朗读
+  /// （对应原项目 llReadFromHere -> ReadBook.readAloud()）
+  void _readAloudFromHere() {
+    ref.read(readAloudProvider.notifier).restoreReadAloudFollow();
+    unawaited(_readNotifier.readAloud());
+  }
+
+  /// 构建朗读位置脱离后的快捷操作条
+  ///
+  /// 仅在三态同时满足时显示（对应原项目 ReadAloudBarVisibility.shouldShow）：
+  /// 朗读运行中、已脱离跟随、菜单/搜索不可见。
+  Widget? _buildReadAloudFollowBar(BuildContext context) {
+    final aloud = ref.watch(readAloudProvider);
+    final visible = ReadAloudFollowBar.shouldShow(
+      isRun: aloud.isRun,
+      following: aloud.followReadAloudPosition,
+      menuVisible: _showMenu,
+    );
+    if (!visible) return null;
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: MediaQuery.paddingOf(context).bottom + 24,
+      child: Center(
+        child: ReadAloudFollowBar(
+          onBackToSpeakingPosition: () => unawaited(_backToSpeakingPosition()),
+          onReadFromHere: _readAloudFromHere,
+        ),
+      ),
+    );
   }
 
   @override
