@@ -14,11 +14,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule
+import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legava/helpers/highlight/highlight_fill_painter.dart'; // HighlightFillPainter
 import 'package:legava/helpers/highlight/highlight_geometry.dart'; // HighlightGeometry
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle, HighlightColors
 import 'package:legava/ui/font/font_select_dialog.dart'; // FontSelectDialog
 import 'package:legava/ui/highlight/highlight_rule_view_model.dart'; // highlightRuleListProvider
+import 'package:legava/ui/widget/number/number_picker_dialog.dart'; // NumberPickerDialog
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 
 /// 显示编辑对话框，返回是否保存成功
@@ -70,6 +72,8 @@ HighlightStyle buildHighlightStyleFromForm({
   required double shadowDx,
   required double shadowDy,
   required String fontPath,
+  double? fontSize,
+  double? letterSpacing,
   HighlightStyle base = const HighlightStyle(),
 }) =>
     HighlightStyle(
@@ -97,8 +101,8 @@ HighlightStyle buildHighlightStyleFromForm({
           : null,
       fontPath: fontPath,
       pillPaddingScale: pillPaddingScale,
-      fontSize: base.fontSize,
-      letterSpacing: base.letterSpacing,
+      fontSize: fontSize,
+      letterSpacing: letterSpacing,
     );
 
 class _HighlightRuleEditDialogState
@@ -131,6 +135,8 @@ class _HighlightRuleEditDialogState
   late double _shadowDx;
   late double _shadowDy;
   late String _fontPath;
+  late double? _fontSize;
+  late double? _letterSpacing;
 
   String? _error;
 
@@ -173,6 +179,9 @@ class _HighlightRuleEditDialogState
     _shadowDx = s.shadow?.dx ?? HighlightShadow.defaultDx;
     _shadowDy = s.shadow?.dy ?? HighlightShadow.defaultDy;
     _fontPath = s.fontPath;
+    // null 表示跟随全局阅读设置（与上游 `copy(fontSize = null)` 的"默认"一致）
+    _fontSize = s.fontSize;
+    _letterSpacing = s.letterSpacing;
   }
 
   @override
@@ -234,6 +243,8 @@ class _HighlightRuleEditDialogState
         shadowDx: _shadowDx,
         shadowDy: _shadowDy,
         fontPath: _fontPath,
+        fontSize: _fontSize,
+        letterSpacing: _letterSpacing,
         base: base,
       ),
     );
@@ -371,6 +382,21 @@ class _HighlightRuleEditDialogState
               dense: true,
               contentPadding: EdgeInsets.zero,
               onTap: _showFontSelect,
+            ),
+
+            // 字号（对应原项目 tvHighlightFontSize）
+            _buildMetricTile(
+              label: AppI18n.t('text_size'),
+              value: _fontSize,
+              format: (v) => v.round().toString(),
+              onTap: _showFontSizePicker,
+            ),
+            // 字距（对应原项目 tvHighlightLetterSpacing）
+            _buildMetricTile(
+              label: AppI18n.t('text_letter_spacing'),
+              value: _letterSpacing,
+              format: (v) => '${(v * 100).round()}%',
+              onTap: _showLetterSpacingPicker,
             ),
 
             // 填充预览：直接看效果，不用保存后进书里看
@@ -580,6 +606,59 @@ class _HighlightRuleEditDialogState
   /// 胶囊弧度边距（对应原项目 pillPaddingScale）
   ///
   /// 上游用百分比整数表示，这里换算成 0.25–2.0 的倍率；[HighlightStyle]
+  /// 字号 / 字距这类"可以为默认值"的数值项
+  ///
+  /// [value] 为 null 表示跟随全局阅读设置，显示"默认"——对应上游
+  /// `copy(fontSize = null)` 的"默认"按钮语义。
+  Widget _buildMetricTile({
+    required String label,
+    required double? value,
+    required String Function(double) format,
+    required VoidCallback onTap,
+  }) {
+    return ListTile(
+      title: Text(label),
+      subtitle: Text(
+        value == null ? AppI18n.t('btn_default_s') : format(value),
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      onTap: onTap,
+    );
+  }
+
+  /// 字号选择（对应原项目 tvHighlightFontSize Line 66-72）
+  ///
+  /// 上游范围 5–100；未设置（null）时跟随全局字号。
+  void _showFontSizePicker() {
+    final global = ReadBookConfig.durConfig.textSize.toDouble();
+    NumberPickerDialog(context)
+        .setMinValue(5)
+        .setMaxValue(100)
+        .setValue((_fontSize ?? global).round())
+        .setCustomButton(AppI18n.t('btn_default_s'), () {
+          setState(() => _fontSize = null);
+        })
+        .show((v) => setState(() => _fontSize = v.toDouble()));
+  }
+
+  /// 字距选择（对应原项目 tvHighlightLetterSpacing Line 73-80）
+  ///
+  /// 上游用 0–150 再 `it - 50` 映射成 -50%~100%；legava 的 NumberPickerDialog
+  /// 不支持 setDisplayedValues，这里直接用 -50~100 的百分比值，等价且更直观。
+  void _showLetterSpacingPicker() {
+    final global = ReadBookConfig.durConfig.letterSpacing;
+    NumberPickerDialog(context)
+        .setMinValue(-50)
+        .setMaxValue(100)
+        .setValue(((_letterSpacing ?? global) * 100).round())
+        .setCustomButton(AppI18n.t('btn_default_s'), () {
+          setState(() => _letterSpacing = null);
+        })
+        .show((v) => setState(() => _letterSpacing = v / 100.0));
+  }
+
   /// 应用选中的字体（供 [_FontSelectCallback] 调用）
   ///
   /// 单独开一个公开方法，避免在类外访问 protected 的 [setState]。

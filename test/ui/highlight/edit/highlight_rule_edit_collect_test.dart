@@ -29,6 +29,8 @@ void main() {
     double shadowDx = HighlightShadow.defaultDx,
     double shadowDy = HighlightShadow.defaultDy,
     String fontPath = '',
+    double? fontSize,
+    double? letterSpacing,
     HighlightStyle base = const HighlightStyle(),
   }) {
     final rule = HighlightRule(id: 0, uuid: uuid, name: 'n', pattern: 'p');
@@ -47,6 +49,8 @@ void main() {
         shadowDx: shadowDx,
         shadowDy: shadowDy,
         fontPath: fontPath,
+        fontSize: fontSize,
+        letterSpacing: letterSpacing,
         strike: false,
         box: box,
         emphasis: emphasis,
@@ -140,17 +144,35 @@ void main() {
     expect(roundTrip().fontPath, isEmpty);
   });
 
+  test('字号与字距能保存并还原', () {
+    // 两者此前是 `base.fontSize` / `base.letterSpacing`（透传），选了不生效。
+    final style = roundTrip(fontSize: 24, letterSpacing: 0.15);
+    expect(style.fontSize, 24, reason: '字号必须写入');
+    expect(style.letterSpacing, 0.15, reason: '字距必须写入');
+
+    // 负数（字距可为负，范围是 -50%~100%）也要能存
+    expect(roundTrip(letterSpacing: -0.2).letterSpacing, -0.2);
+  });
+
+  test('字号字距为 null 时表示跟随全局（不写入固定值）', () {
+    // 上游用 `copy(fontSize = null)` 表示"默认"，legava 同为 null
+    final style = roundTrip();
+    expect(style.fontSize, isNull);
+    expect(style.letterSpacing, isNull);
+  });
+
   test('未启用阴影时不写入', () {
     expect(roundTrip().shadow, isNull);
   });
 
-  test('未暴露的样式位保持原样', () {
-    // 阴影**已**由 UI 接管（不再是透传 base 的样式位），所以这里不列它。
-    // 仍未被 UI 暴露的是字号与字距，它们必须原样保留。
+  test('字号与字距由 UI 接管，不再透传 base', () {
+    // 与阴影同一规律：透传 base 的样式位用户改不动。现在字号/字距也由选择器
+    // 决定，未设置时为 null（表示跟随全局阅读设置）。
     const base = HighlightStyle(fontSize: 20, letterSpacing: 1.5);
-    final style = roundTrip(base: base);
-    expect(style.fontSize, base.fontSize);
-    expect(style.letterSpacing, base.letterSpacing);
+    expect(roundTrip(base: base).fontSize, isNull,
+        reason: '未设置时不该沿用 base 的字号');
+    expect(roundTrip(base: base).letterSpacing, isNull);
+    expect(roundTrip(base: base, fontSize: 24).fontSize, 24);
   });
 
   test('阴影启用时不再透传 base 的阴影', () {
