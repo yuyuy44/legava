@@ -18,10 +18,13 @@ import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legava/helpers/highlight/highlight_fill_painter.dart'; // HighlightFillPainter
 import 'package:legava/helpers/highlight/highlight_geometry.dart'; // HighlightGeometry
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle, HighlightColors
+import 'package:legava/helpers/highlight/highlight_underline_painter.dart'; // HighlightUnderlinePainter
+import 'package:legava/view_models/read/page/provider/chapter_provider.dart'; // ChapterProvider
 import 'package:legava/ui/font/font_select_dialog.dart'; // FontSelectDialog
 import 'package:legava/ui/highlight/highlight_rule_view_model.dart'; // highlightRuleListProvider
 import 'package:legava/ui/widget/number/number_picker_dialog.dart'; // NumberPickerDialog
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
+import 'package:legava/utils/font_loader_service.dart'; // FontLoaderService
 
 /// 显示编辑对话框，返回是否保存成功
 Future<bool> showHighlightRuleEditDialog(
@@ -53,7 +56,10 @@ class _HighlightRuleEditDialog extends ConsumerStatefulWidget {
 /// 测试用的是自己的代码，不是真实代码。
 /// 现在对话框与测试共用同一份，接线漏了就会红。
 ///
-/// [base] 承载本对话框未暴露的样式位（阴影、字体、字号字距），保持原样。
+/// 参数覆盖上游 HighlightStyleDialog 暴露的全部样式位：填充（含形状与胶囊
+/// 边距）、下划线（线型/粗细/距离）、删除线、方框、着重号、阴影、字体、
+/// 字号、字距、文字色、粗体、斜体。此前用不透传的 `base` 承载"未暴露的位"，
+/// 现在没有未暴露的位了，故不再需要该参数。
 HighlightStyle buildHighlightStyleFromForm({
   required int fill,
   required HighlightFillShape? fillShape,
@@ -74,7 +80,6 @@ HighlightStyle buildHighlightStyleFromForm({
   required String fontPath,
   double? fontSize,
   double? letterSpacing,
-  HighlightStyle base = const HighlightStyle(),
 }) =>
     HighlightStyle(
       fill: fill,
@@ -223,7 +228,6 @@ class _HighlightRuleEditDialogState
       applyToBody: _applyToBody,
     );
 
-    final base = widget.rule?.styleObj() ?? const HighlightStyle();
     rule.applyStyle(
       buildHighlightStyleFromForm(
         fill: _fill,
@@ -245,7 +249,6 @@ class _HighlightRuleEditDialogState
         fontPath: _fontPath,
         fontSize: _fontSize,
         letterSpacing: _letterSpacing,
-        base: base,
       ),
     );
     return rule;
@@ -790,28 +793,58 @@ class _HighlightRuleEditDialogState
   /// 没有填充色时不显示（对应上游 `style.fill == 0` 时背景为 null）。
   Widget _buildFillPreview() {
     if (_fill == 0) return const SizedBox.shrink();
+    // 预览必须带**完整**样式：此前只传了 fill/fillShape/pillPaddingScale，
+    // 于是除了背景填充与文字色/粗体/斜体，其余样式（下划线、删除线、方框、
+    // 着重号、阴影、字体、字号、字距）在预览里全都看不出效果。
     final style = HighlightStyle(
       fill: _fill,
       fillShape: _fillShape,
       pillPaddingScale: _pillPaddingScale,
+      textColor: _textColor,
+      bold: _bold,
+      italic: _italic,
+      underline: _underlineKind == null
+          ? null
+          : HighlightUnderline(
+              kind: _underlineKind!,
+              width: _underlineWidth,
+              distance: _underlineDistance,
+            ),
+      strike: _strike ? const HighlightDeco() : null,
+      box: _box ? const HighlightDeco() : null,
+      emphasis: _emphasis ? const HighlightDeco() : null,
+      shadow: _shadow
+          ? HighlightShadow(
+              radius: _shadowRadius,
+              dx: _shadowDx,
+              dy: _shadowDy,
+            )
+          : null,
+      fontPath: _fontPath,
+      fontSize: _fontSize,
+      letterSpacing: _letterSpacing,
     );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: SizedBox(
         height: 40,
-        child: CustomPaint(
-          painter: _FillPreviewPainter(style),
-          child: Center(
-            child: Text(
-              AppI18n.t('example'),
-              style: TextStyle(
-                fontSize: 16,
-                color: _textColor != 0 ? Color(_textColor) : null,
-                fontWeight: _bold ? FontWeight.bold : null,
-                fontStyle: _italic ? FontStyle.italic : null,
+        child: Stack(
+          children: [
+            // 必须单独给 CustomPaint 全尺寸：它一旦带 child，尺寸就以 child
+            // （那行"示例"文字）为准，fillBand 按文字高度算出来只有一小条，
+            // 填充画不满整行 —— 看起来就是"预览无效"。
+            Positioned.fill(
+              child: CustomPaint(painter: _FillPreviewPainter(style)),
+            ),
+            Center(
+              child: Text(
+                AppI18n.t('example'),
+                // 与 painter 共用同一个样式函数：painter 按这同一份样式测量
+                // 文字宽度来画填充与下划线，两边不一致会导致线画偏。
+                style: previewTextStyleOf(style),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -867,6 +900,37 @@ class _FontSelectCallback implements FontSelectDialogCallback {
   void selectFont(String path) => _dialog.applySelectedFont(path);
 }
 
+/// 预览文字的样式
+///
+/// painter 与显示的 Text **共用这一个函数**：painter 要按文字实际宽度来画
+/// 填充和下划线，两边样式若不一致，测量出的宽度就对不上，线会画偏。
+///
+/// 字距换算与正文 [_mergeStyle] 一致（比例 × 字号 = 逻辑像素），否则预览里
+/// 的字距和书里一样看不出来。
+TextStyle previewTextStyleOf(HighlightStyle style) => TextStyle(
+      fontSize: style.resolvedFontSize ?? 16,
+      color: style.textColor != 0 ? Color(style.textColor) : null,
+      fontWeight: style.bold ? FontWeight.bold : null,
+      fontStyle: style.italic ? FontStyle.italic : null,
+      letterSpacing: style.resolvedLetterSpacing == null
+          ? null
+          : style.resolvedLetterSpacing! * (style.resolvedFontSize ?? 16),
+      fontFamily: style.fontPath.isEmpty
+          ? null
+          : FontLoaderService().getFontFamily(style.fontPath),
+      // 删除线：与正文渲染一致，走 Flutter 的 lineThrough
+      decoration: style.strike != null ? TextDecoration.lineThrough : null,
+      shadows: style.shadow == null
+          ? null
+          : [
+              Shadow(
+                color: Color(style.shadow!.color),
+                blurRadius: style.shadow!.radius,
+                offset: Offset(style.shadow!.dx, style.shadow!.dy),
+              ),
+            ],
+    );
+
 /// 填充预览的绘制（对应原项目 HighlightFillPreviewDrawable）
 ///
 /// 与正文渲染共用 [HighlightFillPainter]，所以预览里看到的形状、渐变、胶囊
@@ -878,38 +942,78 @@ class _FillPreviewPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (style.fill == 0) return;
-    const textSize = 16.0;
+    // 量出"示例"文字的实际横向范围：填充与下划线都只覆盖文字本身，不贯穿
+    // 整行 —— 与书里"只标注命中范围"的表现一致。
+    final textStyle = previewTextStyleOf(style);
+    final tp = TextPainter(
+      text: TextSpan(text: AppI18n.t('example'), style: textStyle),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final left = (size.width - tp.width) / 2;
+    final right = left + tp.width;
+
+    final textSize = textStyle.fontSize ?? 16;
     final height = size.height;
     // 对应原项目：baseline = height / 2 + GLYPH_BOX_CENTER_RATIO * textSize
     final baseline =
         height / 2 + HighlightGeometry.glyphBoxCenterRatio * textSize;
-    final shape = style.resolvedFillShape;
-    final band = HighlightGeometry.fillBand(
-      baseline,
-      textSize,
-      height,
-      shape,
-      1.0, // 预览尺寸本身就是逻辑像素，不需要 dp→px
-    );
-    HighlightFillPainter.drawFillRun(
-      canvas,
-      Paint()..style = PaintingStyle.fill,
-      left: 0,
-      right: size.width,
-      top: band.top,
-      bottom: band.bottom,
-      fill: style.fill,
-      shape: shape,
-      pillPaddingScale: style.resolvedPillPaddingScale,
-      density: 1.0,
-      inkTop: baseline - textSize * 0.5,
-      inkBottom: baseline + textSize * 0.5,
-      // 预览没有逐字数据：把整段当成一个居中的「字」，端头半径不收缩
-      charLefts: <double>[size.width * 0.5],
-      charRights: <double>[size.width * 0.5],
-      nonTextColumns: const [],
-    );
+
+    if (style.fill != 0) {
+      final shape = style.resolvedFillShape;
+      final band = HighlightGeometry.fillBand(
+        baseline,
+        textSize,
+        height,
+        shape,
+        1.0, // 预览尺寸本身就是逻辑像素，不需要 dp→px
+      );
+      HighlightFillPainter.drawFillRun(
+        canvas,
+        Paint()..style = PaintingStyle.fill,
+        left: left,
+        right: right,
+        top: band.top,
+        bottom: band.bottom,
+        fill: style.fill,
+        shape: shape,
+        pillPaddingScale: style.resolvedPillPaddingScale,
+        density: 1.0,
+        inkTop: baseline - textSize * 0.5,
+        inkBottom: baseline + textSize * 0.5,
+        // 预览没有逐字数据：整段当成一个「字」，端头半径不收缩
+        charLefts: <double>[left],
+        charRights: <double>[right],
+        nonTextColumns: const [],
+      );
+    }
+
+    // 下划线：与正文渲染**共用** HighlightUnderlinePainter —— 线型、波浪采样、
+    // 双线居中都是同一份代码，预览里的波浪线就是书里的波浪线。
+    final underline = style.underline;
+    if (underline != null && underline.width > 0) {
+      final geometry = ChapterProvider.underlineGeometryOf(underline);
+      // TextPainter 拿不到字体度量，descent 用字号比例近似（典型字体约 0.25）
+      final descent = textSize * 0.25;
+      final y = baseline + descent + underline.distance + geometry.$1;
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = underline.width
+        ..color = Color(
+          underline.color != 0
+              ? underline.color
+              : (style.textColor != 0 ? style.textColor : 0xFF000000),
+        );
+      HighlightUnderlinePainter.drawKind(
+        canvas,
+        paint,
+        left: left,
+        right: right,
+        y: y,
+        underline: underline,
+        density: 1.0,
+        amplitude: ChapterProvider.underlineAmplitudeOf(underline),
+      );
+    }
   }
 
   @override

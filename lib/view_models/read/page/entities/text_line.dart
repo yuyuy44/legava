@@ -20,6 +20,7 @@ import 'package:legava/helpers/highlight/highlight_line_range.dart'; // LineHigh
 import 'package:legava/helpers/highlight/highlight_segments.dart'; // buildSegments
 
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle
+import 'package:legava/helpers/highlight/highlight_underline_painter.dart'; // HighlightUnderlinePainter
 
 /// 文本行实体 - 对应原 Android 项目的 TextLine.kt
 class TextLine {
@@ -458,7 +459,14 @@ double get _density {
             ? null
             : FontLoaderService().getFontFamily(hl.fontPath),
         fontSize: hl.resolvedFontSize,
-        letterSpacing: hl.resolvedLetterSpacing,
+        letterSpacing: hl.resolvedLetterSpacing == null
+            ? null
+            // 上游 letterSpacing 是 em 倍数（相对字号的比例，0.15 = 字号的
+            // 15%），而 Flutter 的 TextStyle.letterSpacing 是**逻辑像素**。
+            // 必须按字号换算：直接传 0.15 只会被当成 0.15 像素，肉眼完全看
+            // 不出 —— 等于高亮字距这个功能形同虚设。
+            : hl.resolvedLetterSpacing! *
+                (hl.resolvedFontSize ?? base.fontSize ?? 14),
         decoration: _decorationOf(hl),
         decorationColor: _decorationColorOf(hl),
         shadows: hl.shadow == null
@@ -570,76 +578,18 @@ double get _density {
         final right = originX + box.right;
         if (right <= left) continue;
 
-        switch (underline.kind) {
-          case HighlightUnderlineKind.solid:
-            canvas.drawLine(Offset(left, y), Offset(right, y), paint);
-            break;
-
-          case HighlightUnderlineKind.double:
-            // 对应原项目：separation = width + 1f.dpToPx()，两条线画在
-            // y ± separation/2 —— **以 y 为中心**，不是从 y 往下排两条。
-            final separation = paint.strokeWidth + _density;
-            canvas.drawLine(
-              Offset(left, y - separation / 2),
-              Offset(right, y - separation / 2),
-              paint,
-            );
-            canvas.drawLine(
-              Offset(left, y + separation / 2),
-              Offset(right, y + separation / 2),
-              paint,
-            );
-            break;
-
-          case HighlightUnderlineKind.dashed:
-            // 对应原项目：dashLength = 6dp，step = dashLength + 4dp
-            final dash = 6.0 * _density;
-            final dashedStep = dash + 4.0 * _density;
-            var x = left;
-            while (x < right) {
-              final stop = x + dash > right ? right : x + dash;
-              canvas.drawLine(Offset(x, y), Offset(stop, y), paint);
-              x += dashedStep;
-            }
-            break;
-
-          case HighlightUnderlineKind.dotted:
-            // 对应原项目：画**圆点**（fillPaint），半径 = width/2，步进 3.5dp，
-            // 圆心从 x0 + radius 开始。不是画短线段。
-            final radius = paint.strokeWidth / 2;
-            final dotPaint = Paint()
-              ..color = paint.color
-              ..style = PaintingStyle.fill;
-            var center = left + radius;
-            while (center <= right) {
-              canvas.drawCircle(Offset(center, y), radius, dotPaint);
-              center += 3.5 * _density;
-            }
-            break;
-
-          case HighlightUnderlineKind.wavy:
-            // 采样步长取波长的 1/8：原来是 1/3（一个周期只 3 个点），画出来是
-            // 折线，再被粗描边一糊就成了「实线 + 波浪」的观感；而且命中很短时
-            // 只有 2 个点，直接退化成一条直线。
-            //
-            // 振幅与排版端共用同一个函数，见 ChapterProvider.underlineAmplitudeOf。
-            final wavelength = 6 * _density;
-            final points = HighlightGeometry.wavePoints(
-              left,
-              right,
-              y,
-              ChapterProvider.underlineAmplitudeOf(underline),
-              wavelength,
-              wavelength / 8,
-            );
-            if (points.length < 4) break;
-            final path = Path()..moveTo(points[0], points[1]);
-            for (var i = 2; i + 1 < points.length; i += 2) {
-              path.lineTo(points[i], points[i + 1]);
-            }
-            canvas.drawPath(path, paint);
-            break;
-        }
+        // 线型绘制已提取到 HighlightUnderlinePainter：正文渲染与样式预览共用
+        // 同一份，避免两处的波浪采样 / 双线居中 / 虚线步进各自漂移。
+        HighlightUnderlinePainter.drawKind(
+          canvas,
+          paint,
+          left: left,
+          right: right,
+          y: y,
+          underline: underline,
+          density: _density,
+          amplitude: ChapterProvider.underlineAmplitudeOf(underline),
+        );
       }
     }
   }

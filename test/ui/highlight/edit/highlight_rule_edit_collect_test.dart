@@ -31,7 +31,6 @@ void main() {
     String fontPath = '',
     double? fontSize,
     double? letterSpacing,
-    HighlightStyle base = const HighlightStyle(),
   }) {
     final rule = HighlightRule(id: 0, uuid: uuid, name: 'n', pattern: 'p');
     rule.applyStyle(
@@ -55,7 +54,6 @@ void main() {
         box: box,
         emphasis: emphasis,
         pillPaddingScale: pillPaddingScale,
-        base: base,
       ),
     );
     // 重新解析，确保值真的落到了样式 JSON 里
@@ -163,25 +161,6 @@ void main() {
 
   test('未启用阴影时不写入', () {
     expect(roundTrip().shadow, isNull);
-  });
-
-  test('字号与字距由 UI 接管，不再透传 base', () {
-    // 与阴影同一规律：透传 base 的样式位用户改不动。现在字号/字距也由选择器
-    // 决定，未设置时为 null（表示跟随全局阅读设置）。
-    const base = HighlightStyle(fontSize: 20, letterSpacing: 1.5);
-    expect(roundTrip(base: base).fontSize, isNull,
-        reason: '未设置时不该沿用 base 的字号');
-    expect(roundTrip(base: base).letterSpacing, isNull);
-    expect(roundTrip(base: base, fontSize: 24).fontSize, 24);
-  });
-
-  test('阴影启用时不再透传 base 的阴影', () {
-    // 之前 buildHighlightStyleFromForm 写的是 `shadow: base.shadow`，用户改不动。
-    // 现在由 shadow 开关决定：关掉就是 null（不管 base 有没有）。
-    const base = HighlightStyle(shadow: HighlightShadow(color: 0xFF123456));
-    expect(roundTrip(base: base).shadow, isNull,
-        reason: '开关关闭时不该沿用 base 的阴影');
-    expect(roundTrip(base: base, shadow: true).shadow, isNotNull);
   });
 
   test('胶囊边距文案的 %% 会被转义成单个百分号', () {
