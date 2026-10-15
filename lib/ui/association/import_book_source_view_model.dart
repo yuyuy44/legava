@@ -55,11 +55,15 @@ class ImportBookSourceState {
   final bool isLoading;
   final int successCount;
 
+  /// 预览搜索关键字（对应上游导入预览按名称/地址/分组/注释筛选）
+  final String searchKey;
+
   const ImportBookSourceState({
     this.sources = const [],
     this.error,
     this.isLoading = false,
     this.successCount = 0,
+    this.searchKey = '',
   });
 
   ImportBookSourceState copyWith({
@@ -67,12 +71,14 @@ class ImportBookSourceState {
     String? error,
     bool? isLoading,
     int? successCount,
+    String? searchKey,
   }) {
     return ImportBookSourceState(
       sources: sources ?? this.sources,
       error: error,
       isLoading: isLoading ?? this.isLoading,
       successCount: successCount ?? this.successCount,
+      searchKey: searchKey ?? this.searchKey,
     );
   }
 
@@ -97,6 +103,19 @@ class ImportBookSourceState {
   int get selectCount {
     return sources.where((item) => item.isSelected).length;
   }
+
+  /// 当前显示的书源项（按搜索关键字过滤，选择状态保留）
+  List<BookSourceAdapter> get visibleSources {
+    final key = searchKey.trim().toLowerCase();
+    if (key.isEmpty) return sources;
+    return sources.where((item) {
+      final source = item.source;
+      return source.bookSourceName.toLowerCase().contains(key) ||
+          source.bookSourceUrl.toLowerCase().contains(key) ||
+          (source.bookSourceGroup ?? '').toLowerCase().contains(key) ||
+          (source.bookSourceComment ?? '').toLowerCase().contains(key);
+    }).toList();
+  }
 }
 
 /// 导入书源 Notifier
@@ -110,6 +129,31 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
 
   String? groupName;
   bool isAddGroup = false;
+
+  /// 设置预览搜索关键字（对应上游导入预览筛选）
+  void setSearchKey(String key) {
+    state = state.copyWith(searchKey: key);
+  }
+
+  /// 恢复上次自定义分组（对应上游"记住上次分组"，默认关闭）
+  ///
+  /// 开启时恢复上次分组名；关闭时清空（对应上游关闭后清空上次自定义分组）。
+  void restoreLastGroup() {
+    if (AppConfig.instance.importRememberGroup) {
+      final last = AppConfig.instance.importLastGroup;
+      groupName = last.isEmpty ? null : last;
+    } else {
+      groupName = null;
+    }
+    isAddGroup = false;
+  }
+
+  /// 保存当前自定义分组（开启"记住上次分组"时）
+  void saveLastGroup() {
+    if (!AppConfig.instance.importRememberGroup) return;
+    final name = groupName?.trim() ?? '';
+    AppConfig.instance.importLastGroup = name;
+  }
 
   /// 导入书源（从 JSON 字符串/URL/URI）
   ///
@@ -125,6 +169,8 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
   }) async {
     _reimportBookUrl = reimportBookUrl;
     _reimportSourceUrl = reimportSourceUrl;
+    // 恢复/清空上次自定义分组（对应上游"记住上次分组"）
+    restoreLastGroup();
     state = state.copyWith(isLoading: true);
 
     try {

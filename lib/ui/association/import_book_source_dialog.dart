@@ -53,6 +53,15 @@ class _ImportBookSourceDialogState
     extends ConsumerState<ImportBookSourceDialog> {
   late final ImportBookSourceViewModel notifier;
 
+  /// 预览搜索控制器（对应上游导入预览筛选）
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -95,6 +104,9 @@ class _ImportBookSourceDialogState
               // Toolbar
               _buildToolbar(state),
 
+              // 预览搜索框（对应上游导入预览按名称/地址/分组/注释筛选）
+              _buildSearchBar(state),
+
               // 分隔线
               const Divider(height: 1),
 
@@ -106,6 +118,10 @@ class _ImportBookSourceDialogState
                     ? _buildErrorView(state.error!)
                     : state.sources.isEmpty
                     ? Center(child: Text('format_error'.getString(context)))
+                    : state.visibleSources.isEmpty
+                    ? Center(
+                        child: Text('settings_search_empty'.getString(context)),
+                      )
                     : _buildSourceList(state),
               ),
 
@@ -117,6 +133,28 @@ class _ImportBookSourceDialogState
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// 构建预览搜索框（对应上游导入预览筛选）
+  Widget _buildSearchBar(ImportBookSourceState state) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: TextField(
+        controller: _searchController,
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: 'search'.getString(context),
+          prefixIcon: const Icon(Icons.search, size: 20),
+          suffixText: state.searchKey.trim().isEmpty
+              ? null
+              : '(${state.visibleSources.length}/${state.sources.length})',
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ),
+        onChanged: (value) => notifier.setSearchKey(value),
       ),
     );
   }
@@ -199,6 +237,19 @@ class _ImportBookSourceDialogState
                   ],
                 ),
               ),
+              // 记住上次分组（对应上游默认关闭的"记住上次分组"）
+              PopupMenuItem<String>(
+                value: 'remember_group',
+                child: Row(
+                  children: [
+                    AppConfig.instance.importRememberGroup
+                        ? const Icon(Icons.check, size: 20)
+                        : const SizedBox(width: 20),
+                    const SizedBox(width: 8),
+                    Text('remember_last_group'.getString(context)),
+                  ],
+                ),
+              ),
             ],
           ),
         ],
@@ -228,6 +279,16 @@ class _ImportBookSourceDialogState
       case 'keep_enable':
         AppConfig.instance.importKeepEnable =
             !AppConfig.instance.importKeepEnable;
+        break;
+      case 'remember_group':
+        // 记住上次分组（对应上游默认关闭；关闭时清空上次自定义分组）
+        AppConfig.instance.importRememberGroup =
+            !AppConfig.instance.importRememberGroup;
+        if (!AppConfig.instance.importRememberGroup) {
+          AppConfig.instance.importLastGroup = '';
+          notifier.restoreLastGroup();
+        }
+        setState(() {});
         break;
     }
   }
@@ -316,6 +377,8 @@ class _ImportBookSourceDialogState
       setState(() {
         notifier.groupName = group.isEmpty ? null : group;
         notifier.isAddGroup = isAddGroup;
+        // 记住上次分组（对应上游开启时随设置保存）
+        notifier.saveLastGroup();
       });
     }
   }
@@ -334,13 +397,14 @@ class _ImportBookSourceDialogState
     );
   }
 
-  /// 构建书源列表
+  /// 构建书源列表（按搜索关键字过滤，选择状态保留）
   Widget _buildSourceList(ImportBookSourceState state) {
+    final visible = state.visibleSources;
     return ListView.builder(
-      itemCount: state.sources.length,
+      itemCount: visible.length,
       itemBuilder: (context, index) {
-        final item = state.sources[index];
-        return _buildSourceItem(item, index);
+        final item = visible[index];
+        return _buildSourceItem(item, state.sources.indexOf(item));
       },
     );
   }

@@ -1508,6 +1508,19 @@ class AppConfig {
     unawaited(prefs.setBool('blockSourceNavigation', value));
   }
 
+  /// 导入书源/订阅源时记住上次自定义分组（对应上游默认关闭的"记住上次分组"）
+  bool get importRememberGroup =>
+      prefs.getBool('importRememberGroup') ?? false;
+  set importRememberGroup(bool value) {
+    unawaited(prefs.setBool('importRememberGroup', value));
+  }
+
+  /// 上次导入使用的自定义分组名
+  String get importLastGroup => prefs.getString('importLastGroup') ?? '';
+  set importLastGroup(String value) {
+    unawaited(prefs.setString('importLastGroup', value));
+  }
+
   /// 我的页面移入「更多」的入口 key 集合（对应上游 PreferKey.myMoreItems）
   ///
   /// 默认 {check_update, check_beta_update}：检查更新类入口默认在更多页。
