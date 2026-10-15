@@ -1,17 +1,27 @@
 /// 应用日志对话框 - 对应原项目 AppLogDialog
 ///
 /// 功能：
-/// - 显示应用运行日志列表
-/// - 支持清空日志
+/// - 显示应用运行日志列表，随日志写入实时刷新
+/// - 支持导出/分享（文本直接分享，超过 64KB 写缓存文件后分享文件）
+/// - 支持清空日志（清空前需确认，防误触）
 /// - 点击日志项查看详细信息（包括异常堆栈）
 library;
 
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+
 import '../../constants/app_log.dart';
+import '../../constants/event_bus.dart';
 import '../../utils/log_utils.dart';
 
-import 'dart:async';
+/// 超过该长度改写文件分享（对应原项目 MAX_SHARE_TEXT = 64_000）
+const int _maxShareText = 64000;
+
 /// 应用日志对话框
 class AppLogDialog extends StatefulWidget {
   const AppLogDialog({super.key});
@@ -21,22 +31,43 @@ class AppLogDialog extends StatefulWidget {
 }
 
 class _AppLogDialogState extends State<AppLogDialog> {
+  final AppLog _appLog = AppLog();
+  final List<void Function()> _disposeListeners = [];
+  List<LogEntry> _logs = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _logs = _appLog.logs;
+    // 日志写入后实时刷新（对应原项目 observeEvent EventBus.APP_LOG_UPDATED）
+    _disposeListeners.add(
+      observeEvent(EventBus.appLogUpdated, (_) {
+        if (mounted) setState(() => _logs = _appLog.logs);
+      }),
+    );
+  }
+
+  @override
+  void dispose() {
+    for (final cancel in _disposeListeners) {
+      cancel();
+    }
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final appLog = AppLog();
-    final logs = appLog.logs;
-
     return AlertDialog(
       title: Text('app_log'.getString(context)),
       content: SizedBox(
         width: double.maxFinite,
         height: 400,
-        child: logs.isEmpty
+        child: _logs.isEmpty
             ? Center(child: Text('no_app_log'.getString(context)))
             : ListView.builder(
-                itemCount: logs.length,
+                itemCount: _logs.length,
                 itemBuilder: (context, index) {
-                  final log = logs[index];
+                  final log = _logs[index];
                   return ListTile(
                     title: Text(log.message),
                     subtitle: Text(_formatTime(log.timestamp)),
@@ -53,11 +84,14 @@ class _AppLogDialogState extends State<AppLogDialog> {
               ),
       ),
       actions: [
+        // 导出/分享（对应原项目 menu_export -> exportLogs）
         TextButton(
-          onPressed: () {
-            appLog.clear();
-            setState(() {});
-          },
+          onPressed: _exportLogs,
+          child: Text('export'.getString(context)),
+        ),
+        // 清空（清空前需确认，对应原项目 alert(clear, clear_log_confirm)）
+        TextButton(
+          onPressed: _confirmClear,
           child: Text('clear_all'.getString(context)),
         ),
         TextButton(
@@ -74,6 +108,69 @@ class _AppLogDialogState extends State<AppLogDialog> {
   /// 包含完整日期时间信息。
   String _formatTime(DateTime timestamp) {
     return LogUtils.formatLogTime(timestamp);
+  }
+
+  /// 导出/分享日志（对应原项目 AppLogDialog.exportLogs Line 90-107）
+  ///
+  /// - 空日志：toast 提示；
+  /// - ≤ 64KB：直接分享文本；
+  /// - 超过：写 cacheDir/applog.txt 后分享文件（Intent 传大文本会被系统截断）。
+  Future<void> _exportLogs() async {
+    final text = AppLog.exportText(_logs);
+    if (text.trim().isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('no_app_log'.getString(context))),
+      );
+      return;
+    }
+
+    // 提前取好字符串：await 之后不再使用 context
+    // （规避 use_build_context_synchronously）
+    final subject = 'log'.getString(context);
+    try {
+      if (text.length <= _maxShareText) {
+        await SharePlus.instance.share(
+          ShareParams(text: text, subject: subject),
+        );
+        return;
+      }
+      final cacheDir = await getTemporaryDirectory();
+      final file = File('${cacheDir.path}/applog.txt');
+      await file.writeAsString(text);
+      await SharePlus.instance.share(
+        ShareParams(files: [XFile(file.path)], subject: subject),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('can_not_share'.getString(context))),
+      );
+    }
+  }
+
+  /// 清空日志前确认（对应原项目 alert(R.string.clear, R.string.clear_log_confirm)）
+  Future<void> _confirmClear() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('clear'.getString(ctx)),
+        content: Text('clear_log_confirm'.getString(ctx)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('cancel'.getString(ctx)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('confirm'.getString(ctx)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    _appLog.clear();
+    setState(() => _logs = _appLog.logs);
   }
 
   /// 显示异常详情

@@ -154,6 +154,7 @@
   "background_image_blurring_radius": "Blurring radius",
   "background_image_hint": "Disabled when 0, enable range from 1 to 25\nThe greater the radius, the stronger the effect of blurring",
   "backup": "Respaldar",
+  "clear_log_confirm": "Clear all logs?",
   "cookie_backup_password_required": "La copia contiene cookies, configura primero una contraseña",
   "follow_text_font": "Follow text font",
   "highlight_strike": "Strikethrough",

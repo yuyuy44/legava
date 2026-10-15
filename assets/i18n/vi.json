@@ -154,6 +154,7 @@
   "background_image_blurring_radius": "Bán kính làm mờ",
   "background_image_hint": "Tắt khi là 0, phạm vi bật từ 1 đến 25\nBán kính càng lớn, hiệu ứng làm mờ càng mạnh",
   "backup": "Sao lưu",
+  "clear_log_confirm": "Clear all logs?",
   "cookie_backup_password_required": "Bản sao lưu chứa cookie, hãy đặt mật khẩu trước",
   "follow_text_font": "Follow text font",
   "highlight_strike": "Strikethrough",

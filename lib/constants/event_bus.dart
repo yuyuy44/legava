@@ -114,6 +114,11 @@ class EventBus {
   /// 更新阅读操作栏
   static const String updateReadActionBar = 'updateReadActionBar';
 
+  /// 应用日志变更（对应原项目 EventBus.APP_LOG_UPDATED）
+  ///
+  /// AppLog.put/putNotSave/clear 后发送，日志弹窗据此实时刷新。
+  static const String appLogUpdated = 'appLogUpdated';
+
   /// 更新搜索栏
   static const String upSeekBar = 'upSeekBar';
 
