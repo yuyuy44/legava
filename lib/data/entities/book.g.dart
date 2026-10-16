@@ -102,7 +102,7 @@ ReadConfig _$ReadConfigFromJson(Map<String, dynamic> json) => ReadConfig(
       (json['manual_replace_rule_ids'] as List<dynamic>?)
           ?.map((e) => (e as num).toInt())
           .toList() ??
-      <int>[],
+      [],
 );
 
 Map<String, dynamic> _$ReadConfigToJson(ReadConfig instance) =>

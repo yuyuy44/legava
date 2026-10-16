@@ -487,6 +487,45 @@ class Caches extends Table {
   Set<Column> get primaryKey => {key};
 }
 
+// ==================== 17.5 Auto Task Rules Table ====================
+
+/// 定时任务规则表 - 对应原项目 AutoTaskRule.kt（2026/09 持久化定时任务）
+///
+/// script 为动作脚本：`({type:"refreshToc",bookUrl:"..."})` 形式的内联 JSON，
+/// 或 `@js:`/`<js>` 包裹的 JavaScript。
+///
+/// 数据类命名为 AutoTaskRuleRow：避开同名实体 AutoTaskRule
+/// （entities/auto_task_rule.dart）。
+@DataClassName('AutoTaskRuleRow')
+@TableIndex(name: 'index_auto_task_rules_enable_order', columns: {#enable, #customOrder})
+class AutoTaskRules extends Table {
+  TextColumn get id => text()(); // 任务 ID（主键，UUID）
+  TextColumn get name => text().withDefault(const Constant(''))(); // 名称
+  BoolColumn get enable => boolean().withDefault(const Constant(true))(); // 是否启用
+  TextColumn? get cron =>
+      text().nullable().withDefault(const Constant('*/30 * * * *'))(); // 五段 Cron
+  TextColumn? get loginUrl => text().nullable()(); // 登录 URL
+  TextColumn? get loginUi => text().nullable()(); // 登录 UI
+  TextColumn? get loginCheckJs => text().nullable()(); // 登录检查 JS
+  TextColumn? get comment => text().nullable()(); // 注释
+  TextColumn get script => text().withDefault(const Constant(''))(); // 动作脚本
+  TextColumn? get header => text().nullable()(); // 请求头
+  TextColumn? get jsLib => text().nullable()(); // JS 库
+  TextColumn? get concurrentRate => text().nullable()(); // 并发率
+  BoolColumn get enabledCookieJar =>
+      boolean().withDefault(const Constant(true))(); // 是否启用 Cookie Jar
+  IntColumn get customOrder =>
+      integer().withDefault(const Constant(0))(); // 自定义排序
+  IntColumn get lastRunAt =>
+      integer().withDefault(const Constant(0))(); // 上次运行时间
+  TextColumn? get lastResult => text().nullable()(); // 上次运行结果
+  TextColumn? get lastError => text().nullable()(); // 上次错误
+  TextColumn? get lastLog => text().nullable()(); // 上次日志
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 // ==================== 18. Rule Subs Table ====================
 
 /// 规则订阅表
@@ -647,13 +686,14 @@ class Highlights extends Table {
     Servers,
     HighlightRules,
     Highlights,
+    AutoTaskRules,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 79;
+  int get schemaVersion => 81;
 
   @override
   MigrationStrategy get migration {

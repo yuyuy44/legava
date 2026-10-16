@@ -38,6 +38,7 @@ import 'dao/http_tts_dao.dart';
 import 'dao/cache_dao.dart';
 import 'dao/rule_sub_dao.dart';
 import 'dao/dict_rule_dao.dart';
+import 'dao/auto_task_dao.dart';
 import 'dao/keyboard_assists_dao.dart';
 import 'dao/server_dao.dart';
 
@@ -225,6 +226,8 @@ class AppDb {
 
   /// 服务器配置 DAO（对应原项目 serverDao）
   ServerDao get serverDao => ServerDao(driftDb);
+
+  AutoTaskDao get autoTaskDao => AutoTaskDao(driftDb);
 
   /// 压缩数据库（对应原项目 ConfigViewModel.kt Line 43-49）
   ///

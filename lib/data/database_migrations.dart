@@ -182,6 +182,10 @@ class DatabaseMigrations {
         await _migration_79_80(db);
         break;
 
+      case 80:
+        await _migration_80_81(db);
+        break;
+
       default:
         // 版本低于 10（v1~v9 的旧库）或高于当前支持范围：
         // 没有可执行的迁移路径，直接放行会导致「表结构与实体字段不一致」，
@@ -200,6 +204,36 @@ class DatabaseMigrations {
   static Future<void> _migration_79_80(AppDatabase db) async {
     await db.customStatement(
       'ALTER TABLE book_sources ADD COLUMN main_js TEXT',
+    );
+  }
+
+  /// Migration 80 → 81: 新增定时任务规则表（对应上游 2026/09 持久化定时任务）
+  static Future<void> _migration_80_81(AppDatabase db) async {
+    await db.customStatement('''
+      CREATE TABLE IF NOT EXISTS auto_task_rules (
+        id TEXT NOT NULL PRIMARY KEY,
+        name TEXT NOT NULL DEFAULT '',
+        enable INTEGER NOT NULL DEFAULT 1,
+        cron TEXT DEFAULT '*/30 * * * *',
+        login_url TEXT,
+        login_ui TEXT,
+        login_check_js TEXT,
+        comment TEXT,
+        script TEXT NOT NULL DEFAULT '',
+        header TEXT,
+        js_lib TEXT,
+        concurrent_rate TEXT,
+        enabled_cookie_jar INTEGER NOT NULL DEFAULT 1,
+        custom_order INTEGER NOT NULL DEFAULT 0,
+        last_run_at INTEGER NOT NULL DEFAULT 0,
+        last_result TEXT,
+        last_error TEXT,
+        last_log TEXT
+      )
+    ''');
+    await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS index_auto_task_rules_enable_order '
+      'ON auto_task_rules (enable, custom_order)',
     );
   }
 

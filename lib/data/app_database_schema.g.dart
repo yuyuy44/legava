@@ -15744,6 +15744,1014 @@ class HighlightsCompanion extends UpdateCompanion<BookHighlightRow> {
   }
 }
 
+class $AutoTaskRulesTable extends AutoTaskRules
+    with TableInfo<$AutoTaskRulesTable, AutoTaskRuleRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AutoTaskRulesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _enableMeta = const VerificationMeta('enable');
+  @override
+  late final GeneratedColumn<bool> enable = GeneratedColumn<bool>(
+    'enable',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("enable" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _cronMeta = const VerificationMeta('cron');
+  @override
+  late final GeneratedColumn<String> cron = GeneratedColumn<String>(
+    'cron',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('*/30 * * * *'),
+  );
+  static const VerificationMeta _loginUrlMeta = const VerificationMeta(
+    'loginUrl',
+  );
+  @override
+  late final GeneratedColumn<String> loginUrl = GeneratedColumn<String>(
+    'login_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _loginUiMeta = const VerificationMeta(
+    'loginUi',
+  );
+  @override
+  late final GeneratedColumn<String> loginUi = GeneratedColumn<String>(
+    'login_ui',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _loginCheckJsMeta = const VerificationMeta(
+    'loginCheckJs',
+  );
+  @override
+  late final GeneratedColumn<String> loginCheckJs = GeneratedColumn<String>(
+    'login_check_js',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _commentMeta = const VerificationMeta(
+    'comment',
+  );
+  @override
+  late final GeneratedColumn<String> comment = GeneratedColumn<String>(
+    'comment',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _scriptMeta = const VerificationMeta('script');
+  @override
+  late final GeneratedColumn<String> script = GeneratedColumn<String>(
+    'script',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _headerMeta = const VerificationMeta('header');
+  @override
+  late final GeneratedColumn<String> header = GeneratedColumn<String>(
+    'header',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _jsLibMeta = const VerificationMeta('jsLib');
+  @override
+  late final GeneratedColumn<String> jsLib = GeneratedColumn<String>(
+    'js_lib',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _concurrentRateMeta = const VerificationMeta(
+    'concurrentRate',
+  );
+  @override
+  late final GeneratedColumn<String> concurrentRate = GeneratedColumn<String>(
+    'concurrent_rate',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _enabledCookieJarMeta = const VerificationMeta(
+    'enabledCookieJar',
+  );
+  @override
+  late final GeneratedColumn<bool> enabledCookieJar = GeneratedColumn<bool>(
+    'enabled_cookie_jar',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("enabled_cookie_jar" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _customOrderMeta = const VerificationMeta(
+    'customOrder',
+  );
+  @override
+  late final GeneratedColumn<int> customOrder = GeneratedColumn<int>(
+    'custom_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lastRunAtMeta = const VerificationMeta(
+    'lastRunAt',
+  );
+  @override
+  late final GeneratedColumn<int> lastRunAt = GeneratedColumn<int>(
+    'last_run_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lastResultMeta = const VerificationMeta(
+    'lastResult',
+  );
+  @override
+  late final GeneratedColumn<String> lastResult = GeneratedColumn<String>(
+    'last_result',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastErrorMeta = const VerificationMeta(
+    'lastError',
+  );
+  @override
+  late final GeneratedColumn<String> lastError = GeneratedColumn<String>(
+    'last_error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastLogMeta = const VerificationMeta(
+    'lastLog',
+  );
+  @override
+  late final GeneratedColumn<String> lastLog = GeneratedColumn<String>(
+    'last_log',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    enable,
+    cron,
+    loginUrl,
+    loginUi,
+    loginCheckJs,
+    comment,
+    script,
+    header,
+    jsLib,
+    concurrentRate,
+    enabledCookieJar,
+    customOrder,
+    lastRunAt,
+    lastResult,
+    lastError,
+    lastLog,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'auto_task_rules';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AutoTaskRuleRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
+    if (data.containsKey('enable')) {
+      context.handle(
+        _enableMeta,
+        enable.isAcceptableOrUnknown(data['enable']!, _enableMeta),
+      );
+    }
+    if (data.containsKey('cron')) {
+      context.handle(
+        _cronMeta,
+        cron.isAcceptableOrUnknown(data['cron']!, _cronMeta),
+      );
+    }
+    if (data.containsKey('login_url')) {
+      context.handle(
+        _loginUrlMeta,
+        loginUrl.isAcceptableOrUnknown(data['login_url']!, _loginUrlMeta),
+      );
+    }
+    if (data.containsKey('login_ui')) {
+      context.handle(
+        _loginUiMeta,
+        loginUi.isAcceptableOrUnknown(data['login_ui']!, _loginUiMeta),
+      );
+    }
+    if (data.containsKey('login_check_js')) {
+      context.handle(
+        _loginCheckJsMeta,
+        loginCheckJs.isAcceptableOrUnknown(
+          data['login_check_js']!,
+          _loginCheckJsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('comment')) {
+      context.handle(
+        _commentMeta,
+        comment.isAcceptableOrUnknown(data['comment']!, _commentMeta),
+      );
+    }
+    if (data.containsKey('script')) {
+      context.handle(
+        _scriptMeta,
+        script.isAcceptableOrUnknown(data['script']!, _scriptMeta),
+      );
+    }
+    if (data.containsKey('header')) {
+      context.handle(
+        _headerMeta,
+        header.isAcceptableOrUnknown(data['header']!, _headerMeta),
+      );
+    }
+    if (data.containsKey('js_lib')) {
+      context.handle(
+        _jsLibMeta,
+        jsLib.isAcceptableOrUnknown(data['js_lib']!, _jsLibMeta),
+      );
+    }
+    if (data.containsKey('concurrent_rate')) {
+      context.handle(
+        _concurrentRateMeta,
+        concurrentRate.isAcceptableOrUnknown(
+          data['concurrent_rate']!,
+          _concurrentRateMeta,
+        ),
+      );
+    }
+    if (data.containsKey('enabled_cookie_jar')) {
+      context.handle(
+        _enabledCookieJarMeta,
+        enabledCookieJar.isAcceptableOrUnknown(
+          data['enabled_cookie_jar']!,
+          _enabledCookieJarMeta,
+        ),
+      );
+    }
+    if (data.containsKey('custom_order')) {
+      context.handle(
+        _customOrderMeta,
+        customOrder.isAcceptableOrUnknown(
+          data['custom_order']!,
+          _customOrderMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_run_at')) {
+      context.handle(
+        _lastRunAtMeta,
+        lastRunAt.isAcceptableOrUnknown(data['last_run_at']!, _lastRunAtMeta),
+      );
+    }
+    if (data.containsKey('last_result')) {
+      context.handle(
+        _lastResultMeta,
+        lastResult.isAcceptableOrUnknown(data['last_result']!, _lastResultMeta),
+      );
+    }
+    if (data.containsKey('last_error')) {
+      context.handle(
+        _lastErrorMeta,
+        lastError.isAcceptableOrUnknown(data['last_error']!, _lastErrorMeta),
+      );
+    }
+    if (data.containsKey('last_log')) {
+      context.handle(
+        _lastLogMeta,
+        lastLog.isAcceptableOrUnknown(data['last_log']!, _lastLogMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AutoTaskRuleRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AutoTaskRuleRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      enable: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}enable'],
+      )!,
+      cron: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cron'],
+      ),
+      loginUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}login_url'],
+      ),
+      loginUi: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}login_ui'],
+      ),
+      loginCheckJs: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}login_check_js'],
+      ),
+      comment: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}comment'],
+      ),
+      script: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}script'],
+      )!,
+      header: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}header'],
+      ),
+      jsLib: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}js_lib'],
+      ),
+      concurrentRate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}concurrent_rate'],
+      ),
+      enabledCookieJar: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}enabled_cookie_jar'],
+      )!,
+      customOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}custom_order'],
+      )!,
+      lastRunAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_run_at'],
+      )!,
+      lastResult: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_result'],
+      ),
+      lastError: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_error'],
+      ),
+      lastLog: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_log'],
+      ),
+    );
+  }
+
+  @override
+  $AutoTaskRulesTable createAlias(String alias) {
+    return $AutoTaskRulesTable(attachedDatabase, alias);
+  }
+}
+
+class AutoTaskRuleRow extends DataClass implements Insertable<AutoTaskRuleRow> {
+  final String id;
+  final String name;
+  final bool enable;
+  final String? cron;
+  final String? loginUrl;
+  final String? loginUi;
+  final String? loginCheckJs;
+  final String? comment;
+  final String script;
+  final String? header;
+  final String? jsLib;
+  final String? concurrentRate;
+  final bool enabledCookieJar;
+  final int customOrder;
+  final int lastRunAt;
+  final String? lastResult;
+  final String? lastError;
+  final String? lastLog;
+  const AutoTaskRuleRow({
+    required this.id,
+    required this.name,
+    required this.enable,
+    this.cron,
+    this.loginUrl,
+    this.loginUi,
+    this.loginCheckJs,
+    this.comment,
+    required this.script,
+    this.header,
+    this.jsLib,
+    this.concurrentRate,
+    required this.enabledCookieJar,
+    required this.customOrder,
+    required this.lastRunAt,
+    this.lastResult,
+    this.lastError,
+    this.lastLog,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['enable'] = Variable<bool>(enable);
+    if (!nullToAbsent || cron != null) {
+      map['cron'] = Variable<String>(cron);
+    }
+    if (!nullToAbsent || loginUrl != null) {
+      map['login_url'] = Variable<String>(loginUrl);
+    }
+    if (!nullToAbsent || loginUi != null) {
+      map['login_ui'] = Variable<String>(loginUi);
+    }
+    if (!nullToAbsent || loginCheckJs != null) {
+      map['login_check_js'] = Variable<String>(loginCheckJs);
+    }
+    if (!nullToAbsent || comment != null) {
+      map['comment'] = Variable<String>(comment);
+    }
+    map['script'] = Variable<String>(script);
+    if (!nullToAbsent || header != null) {
+      map['header'] = Variable<String>(header);
+    }
+    if (!nullToAbsent || jsLib != null) {
+      map['js_lib'] = Variable<String>(jsLib);
+    }
+    if (!nullToAbsent || concurrentRate != null) {
+      map['concurrent_rate'] = Variable<String>(concurrentRate);
+    }
+    map['enabled_cookie_jar'] = Variable<bool>(enabledCookieJar);
+    map['custom_order'] = Variable<int>(customOrder);
+    map['last_run_at'] = Variable<int>(lastRunAt);
+    if (!nullToAbsent || lastResult != null) {
+      map['last_result'] = Variable<String>(lastResult);
+    }
+    if (!nullToAbsent || lastError != null) {
+      map['last_error'] = Variable<String>(lastError);
+    }
+    if (!nullToAbsent || lastLog != null) {
+      map['last_log'] = Variable<String>(lastLog);
+    }
+    return map;
+  }
+
+  AutoTaskRulesCompanion toCompanion(bool nullToAbsent) {
+    return AutoTaskRulesCompanion(
+      id: Value(id),
+      name: Value(name),
+      enable: Value(enable),
+      cron: cron == null && nullToAbsent ? const Value.absent() : Value(cron),
+      loginUrl: loginUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(loginUrl),
+      loginUi: loginUi == null && nullToAbsent
+          ? const Value.absent()
+          : Value(loginUi),
+      loginCheckJs: loginCheckJs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(loginCheckJs),
+      comment: comment == null && nullToAbsent
+          ? const Value.absent()
+          : Value(comment),
+      script: Value(script),
+      header: header == null && nullToAbsent
+          ? const Value.absent()
+          : Value(header),
+      jsLib: jsLib == null && nullToAbsent
+          ? const Value.absent()
+          : Value(jsLib),
+      concurrentRate: concurrentRate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(concurrentRate),
+      enabledCookieJar: Value(enabledCookieJar),
+      customOrder: Value(customOrder),
+      lastRunAt: Value(lastRunAt),
+      lastResult: lastResult == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastResult),
+      lastError: lastError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastError),
+      lastLog: lastLog == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastLog),
+    );
+  }
+
+  factory AutoTaskRuleRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AutoTaskRuleRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      enable: serializer.fromJson<bool>(json['enable']),
+      cron: serializer.fromJson<String?>(json['cron']),
+      loginUrl: serializer.fromJson<String?>(json['loginUrl']),
+      loginUi: serializer.fromJson<String?>(json['loginUi']),
+      loginCheckJs: serializer.fromJson<String?>(json['loginCheckJs']),
+      comment: serializer.fromJson<String?>(json['comment']),
+      script: serializer.fromJson<String>(json['script']),
+      header: serializer.fromJson<String?>(json['header']),
+      jsLib: serializer.fromJson<String?>(json['jsLib']),
+      concurrentRate: serializer.fromJson<String?>(json['concurrentRate']),
+      enabledCookieJar: serializer.fromJson<bool>(json['enabledCookieJar']),
+      customOrder: serializer.fromJson<int>(json['customOrder']),
+      lastRunAt: serializer.fromJson<int>(json['lastRunAt']),
+      lastResult: serializer.fromJson<String?>(json['lastResult']),
+      lastError: serializer.fromJson<String?>(json['lastError']),
+      lastLog: serializer.fromJson<String?>(json['lastLog']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'enable': serializer.toJson<bool>(enable),
+      'cron': serializer.toJson<String?>(cron),
+      'loginUrl': serializer.toJson<String?>(loginUrl),
+      'loginUi': serializer.toJson<String?>(loginUi),
+      'loginCheckJs': serializer.toJson<String?>(loginCheckJs),
+      'comment': serializer.toJson<String?>(comment),
+      'script': serializer.toJson<String>(script),
+      'header': serializer.toJson<String?>(header),
+      'jsLib': serializer.toJson<String?>(jsLib),
+      'concurrentRate': serializer.toJson<String?>(concurrentRate),
+      'enabledCookieJar': serializer.toJson<bool>(enabledCookieJar),
+      'customOrder': serializer.toJson<int>(customOrder),
+      'lastRunAt': serializer.toJson<int>(lastRunAt),
+      'lastResult': serializer.toJson<String?>(lastResult),
+      'lastError': serializer.toJson<String?>(lastError),
+      'lastLog': serializer.toJson<String?>(lastLog),
+    };
+  }
+
+  AutoTaskRuleRow copyWith({
+    String? id,
+    String? name,
+    bool? enable,
+    Value<String?> cron = const Value.absent(),
+    Value<String?> loginUrl = const Value.absent(),
+    Value<String?> loginUi = const Value.absent(),
+    Value<String?> loginCheckJs = const Value.absent(),
+    Value<String?> comment = const Value.absent(),
+    String? script,
+    Value<String?> header = const Value.absent(),
+    Value<String?> jsLib = const Value.absent(),
+    Value<String?> concurrentRate = const Value.absent(),
+    bool? enabledCookieJar,
+    int? customOrder,
+    int? lastRunAt,
+    Value<String?> lastResult = const Value.absent(),
+    Value<String?> lastError = const Value.absent(),
+    Value<String?> lastLog = const Value.absent(),
+  }) => AutoTaskRuleRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    enable: enable ?? this.enable,
+    cron: cron.present ? cron.value : this.cron,
+    loginUrl: loginUrl.present ? loginUrl.value : this.loginUrl,
+    loginUi: loginUi.present ? loginUi.value : this.loginUi,
+    loginCheckJs: loginCheckJs.present ? loginCheckJs.value : this.loginCheckJs,
+    comment: comment.present ? comment.value : this.comment,
+    script: script ?? this.script,
+    header: header.present ? header.value : this.header,
+    jsLib: jsLib.present ? jsLib.value : this.jsLib,
+    concurrentRate: concurrentRate.present
+        ? concurrentRate.value
+        : this.concurrentRate,
+    enabledCookieJar: enabledCookieJar ?? this.enabledCookieJar,
+    customOrder: customOrder ?? this.customOrder,
+    lastRunAt: lastRunAt ?? this.lastRunAt,
+    lastResult: lastResult.present ? lastResult.value : this.lastResult,
+    lastError: lastError.present ? lastError.value : this.lastError,
+    lastLog: lastLog.present ? lastLog.value : this.lastLog,
+  );
+  AutoTaskRuleRow copyWithCompanion(AutoTaskRulesCompanion data) {
+    return AutoTaskRuleRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      enable: data.enable.present ? data.enable.value : this.enable,
+      cron: data.cron.present ? data.cron.value : this.cron,
+      loginUrl: data.loginUrl.present ? data.loginUrl.value : this.loginUrl,
+      loginUi: data.loginUi.present ? data.loginUi.value : this.loginUi,
+      loginCheckJs: data.loginCheckJs.present
+          ? data.loginCheckJs.value
+          : this.loginCheckJs,
+      comment: data.comment.present ? data.comment.value : this.comment,
+      script: data.script.present ? data.script.value : this.script,
+      header: data.header.present ? data.header.value : this.header,
+      jsLib: data.jsLib.present ? data.jsLib.value : this.jsLib,
+      concurrentRate: data.concurrentRate.present
+          ? data.concurrentRate.value
+          : this.concurrentRate,
+      enabledCookieJar: data.enabledCookieJar.present
+          ? data.enabledCookieJar.value
+          : this.enabledCookieJar,
+      customOrder: data.customOrder.present
+          ? data.customOrder.value
+          : this.customOrder,
+      lastRunAt: data.lastRunAt.present ? data.lastRunAt.value : this.lastRunAt,
+      lastResult: data.lastResult.present
+          ? data.lastResult.value
+          : this.lastResult,
+      lastError: data.lastError.present ? data.lastError.value : this.lastError,
+      lastLog: data.lastLog.present ? data.lastLog.value : this.lastLog,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AutoTaskRuleRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('enable: $enable, ')
+          ..write('cron: $cron, ')
+          ..write('loginUrl: $loginUrl, ')
+          ..write('loginUi: $loginUi, ')
+          ..write('loginCheckJs: $loginCheckJs, ')
+          ..write('comment: $comment, ')
+          ..write('script: $script, ')
+          ..write('header: $header, ')
+          ..write('jsLib: $jsLib, ')
+          ..write('concurrentRate: $concurrentRate, ')
+          ..write('enabledCookieJar: $enabledCookieJar, ')
+          ..write('customOrder: $customOrder, ')
+          ..write('lastRunAt: $lastRunAt, ')
+          ..write('lastResult: $lastResult, ')
+          ..write('lastError: $lastError, ')
+          ..write('lastLog: $lastLog')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    enable,
+    cron,
+    loginUrl,
+    loginUi,
+    loginCheckJs,
+    comment,
+    script,
+    header,
+    jsLib,
+    concurrentRate,
+    enabledCookieJar,
+    customOrder,
+    lastRunAt,
+    lastResult,
+    lastError,
+    lastLog,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AutoTaskRuleRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.enable == this.enable &&
+          other.cron == this.cron &&
+          other.loginUrl == this.loginUrl &&
+          other.loginUi == this.loginUi &&
+          other.loginCheckJs == this.loginCheckJs &&
+          other.comment == this.comment &&
+          other.script == this.script &&
+          other.header == this.header &&
+          other.jsLib == this.jsLib &&
+          other.concurrentRate == this.concurrentRate &&
+          other.enabledCookieJar == this.enabledCookieJar &&
+          other.customOrder == this.customOrder &&
+          other.lastRunAt == this.lastRunAt &&
+          other.lastResult == this.lastResult &&
+          other.lastError == this.lastError &&
+          other.lastLog == this.lastLog);
+}
+
+class AutoTaskRulesCompanion extends UpdateCompanion<AutoTaskRuleRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<bool> enable;
+  final Value<String?> cron;
+  final Value<String?> loginUrl;
+  final Value<String?> loginUi;
+  final Value<String?> loginCheckJs;
+  final Value<String?> comment;
+  final Value<String> script;
+  final Value<String?> header;
+  final Value<String?> jsLib;
+  final Value<String?> concurrentRate;
+  final Value<bool> enabledCookieJar;
+  final Value<int> customOrder;
+  final Value<int> lastRunAt;
+  final Value<String?> lastResult;
+  final Value<String?> lastError;
+  final Value<String?> lastLog;
+  final Value<int> rowid;
+  const AutoTaskRulesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.enable = const Value.absent(),
+    this.cron = const Value.absent(),
+    this.loginUrl = const Value.absent(),
+    this.loginUi = const Value.absent(),
+    this.loginCheckJs = const Value.absent(),
+    this.comment = const Value.absent(),
+    this.script = const Value.absent(),
+    this.header = const Value.absent(),
+    this.jsLib = const Value.absent(),
+    this.concurrentRate = const Value.absent(),
+    this.enabledCookieJar = const Value.absent(),
+    this.customOrder = const Value.absent(),
+    this.lastRunAt = const Value.absent(),
+    this.lastResult = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.lastLog = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AutoTaskRulesCompanion.insert({
+    required String id,
+    this.name = const Value.absent(),
+    this.enable = const Value.absent(),
+    this.cron = const Value.absent(),
+    this.loginUrl = const Value.absent(),
+    this.loginUi = const Value.absent(),
+    this.loginCheckJs = const Value.absent(),
+    this.comment = const Value.absent(),
+    this.script = const Value.absent(),
+    this.header = const Value.absent(),
+    this.jsLib = const Value.absent(),
+    this.concurrentRate = const Value.absent(),
+    this.enabledCookieJar = const Value.absent(),
+    this.customOrder = const Value.absent(),
+    this.lastRunAt = const Value.absent(),
+    this.lastResult = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.lastLog = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id);
+  static Insertable<AutoTaskRuleRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<bool>? enable,
+    Expression<String>? cron,
+    Expression<String>? loginUrl,
+    Expression<String>? loginUi,
+    Expression<String>? loginCheckJs,
+    Expression<String>? comment,
+    Expression<String>? script,
+    Expression<String>? header,
+    Expression<String>? jsLib,
+    Expression<String>? concurrentRate,
+    Expression<bool>? enabledCookieJar,
+    Expression<int>? customOrder,
+    Expression<int>? lastRunAt,
+    Expression<String>? lastResult,
+    Expression<String>? lastError,
+    Expression<String>? lastLog,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (enable != null) 'enable': enable,
+      if (cron != null) 'cron': cron,
+      if (loginUrl != null) 'login_url': loginUrl,
+      if (loginUi != null) 'login_ui': loginUi,
+      if (loginCheckJs != null) 'login_check_js': loginCheckJs,
+      if (comment != null) 'comment': comment,
+      if (script != null) 'script': script,
+      if (header != null) 'header': header,
+      if (jsLib != null) 'js_lib': jsLib,
+      if (concurrentRate != null) 'concurrent_rate': concurrentRate,
+      if (enabledCookieJar != null) 'enabled_cookie_jar': enabledCookieJar,
+      if (customOrder != null) 'custom_order': customOrder,
+      if (lastRunAt != null) 'last_run_at': lastRunAt,
+      if (lastResult != null) 'last_result': lastResult,
+      if (lastError != null) 'last_error': lastError,
+      if (lastLog != null) 'last_log': lastLog,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AutoTaskRulesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<bool>? enable,
+    Value<String?>? cron,
+    Value<String?>? loginUrl,
+    Value<String?>? loginUi,
+    Value<String?>? loginCheckJs,
+    Value<String?>? comment,
+    Value<String>? script,
+    Value<String?>? header,
+    Value<String?>? jsLib,
+    Value<String?>? concurrentRate,
+    Value<bool>? enabledCookieJar,
+    Value<int>? customOrder,
+    Value<int>? lastRunAt,
+    Value<String?>? lastResult,
+    Value<String?>? lastError,
+    Value<String?>? lastLog,
+    Value<int>? rowid,
+  }) {
+    return AutoTaskRulesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      enable: enable ?? this.enable,
+      cron: cron ?? this.cron,
+      loginUrl: loginUrl ?? this.loginUrl,
+      loginUi: loginUi ?? this.loginUi,
+      loginCheckJs: loginCheckJs ?? this.loginCheckJs,
+      comment: comment ?? this.comment,
+      script: script ?? this.script,
+      header: header ?? this.header,
+      jsLib: jsLib ?? this.jsLib,
+      concurrentRate: concurrentRate ?? this.concurrentRate,
+      enabledCookieJar: enabledCookieJar ?? this.enabledCookieJar,
+      customOrder: customOrder ?? this.customOrder,
+      lastRunAt: lastRunAt ?? this.lastRunAt,
+      lastResult: lastResult ?? this.lastResult,
+      lastError: lastError ?? this.lastError,
+      lastLog: lastLog ?? this.lastLog,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (enable.present) {
+      map['enable'] = Variable<bool>(enable.value);
+    }
+    if (cron.present) {
+      map['cron'] = Variable<String>(cron.value);
+    }
+    if (loginUrl.present) {
+      map['login_url'] = Variable<String>(loginUrl.value);
+    }
+    if (loginUi.present) {
+      map['login_ui'] = Variable<String>(loginUi.value);
+    }
+    if (loginCheckJs.present) {
+      map['login_check_js'] = Variable<String>(loginCheckJs.value);
+    }
+    if (comment.present) {
+      map['comment'] = Variable<String>(comment.value);
+    }
+    if (script.present) {
+      map['script'] = Variable<String>(script.value);
+    }
+    if (header.present) {
+      map['header'] = Variable<String>(header.value);
+    }
+    if (jsLib.present) {
+      map['js_lib'] = Variable<String>(jsLib.value);
+    }
+    if (concurrentRate.present) {
+      map['concurrent_rate'] = Variable<String>(concurrentRate.value);
+    }
+    if (enabledCookieJar.present) {
+      map['enabled_cookie_jar'] = Variable<bool>(enabledCookieJar.value);
+    }
+    if (customOrder.present) {
+      map['custom_order'] = Variable<int>(customOrder.value);
+    }
+    if (lastRunAt.present) {
+      map['last_run_at'] = Variable<int>(lastRunAt.value);
+    }
+    if (lastResult.present) {
+      map['last_result'] = Variable<String>(lastResult.value);
+    }
+    if (lastError.present) {
+      map['last_error'] = Variable<String>(lastError.value);
+    }
+    if (lastLog.present) {
+      map['last_log'] = Variable<String>(lastLog.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AutoTaskRulesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('enable: $enable, ')
+          ..write('cron: $cron, ')
+          ..write('loginUrl: $loginUrl, ')
+          ..write('loginUi: $loginUi, ')
+          ..write('loginCheckJs: $loginCheckJs, ')
+          ..write('comment: $comment, ')
+          ..write('script: $script, ')
+          ..write('header: $header, ')
+          ..write('jsLib: $jsLib, ')
+          ..write('concurrentRate: $concurrentRate, ')
+          ..write('enabledCookieJar: $enabledCookieJar, ')
+          ..write('customOrder: $customOrder, ')
+          ..write('lastRunAt: $lastRunAt, ')
+          ..write('lastResult: $lastResult, ')
+          ..write('lastError: $lastError, ')
+          ..write('lastLog: $lastLog, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -15772,6 +16780,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ServersTable servers = $ServersTable(this);
   late final $HighlightRulesTable highlightRules = $HighlightRulesTable(this);
   late final $HighlightsTable highlights = $HighlightsTable(this);
+  late final $AutoTaskRulesTable autoTaskRules = $AutoTaskRulesTable(this);
   late final Index indexBooksNameAuthor = Index(
     'index_books_name_author',
     'CREATE UNIQUE INDEX index_books_name_author ON books (name, author)',
@@ -15852,6 +16861,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'index_highlights_bookUrl',
     'CREATE INDEX index_highlights_bookUrl ON highlights (book_url)',
   );
+  late final Index indexAutoTaskRulesEnableOrder = Index(
+    'index_auto_task_rules_enable_order',
+    'CREATE INDEX index_auto_task_rules_enable_order ON auto_task_rules (enable, custom_order)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -15880,6 +16893,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     servers,
     highlightRules,
     highlights,
+    autoTaskRules,
     indexBooksNameAuthor,
     indexBooksDurChapterTime,
     indexBooksOrigin,
@@ -15900,6 +16914,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     indexCachesKey,
     indexHighlightRulesUuid,
     indexHighlightsBookUrl,
+    indexAutoTaskRulesEnableOrder,
   ];
 }
 
@@ -23582,6 +24597,472 @@ typedef $$HighlightsTableProcessedTableManager =
       BookHighlightRow,
       PrefetchHooks Function()
     >;
+typedef $$AutoTaskRulesTableCreateCompanionBuilder =
+    AutoTaskRulesCompanion Function({
+      required String id,
+      Value<String> name,
+      Value<bool> enable,
+      Value<String?> cron,
+      Value<String?> loginUrl,
+      Value<String?> loginUi,
+      Value<String?> loginCheckJs,
+      Value<String?> comment,
+      Value<String> script,
+      Value<String?> header,
+      Value<String?> jsLib,
+      Value<String?> concurrentRate,
+      Value<bool> enabledCookieJar,
+      Value<int> customOrder,
+      Value<int> lastRunAt,
+      Value<String?> lastResult,
+      Value<String?> lastError,
+      Value<String?> lastLog,
+      Value<int> rowid,
+    });
+typedef $$AutoTaskRulesTableUpdateCompanionBuilder =
+    AutoTaskRulesCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<bool> enable,
+      Value<String?> cron,
+      Value<String?> loginUrl,
+      Value<String?> loginUi,
+      Value<String?> loginCheckJs,
+      Value<String?> comment,
+      Value<String> script,
+      Value<String?> header,
+      Value<String?> jsLib,
+      Value<String?> concurrentRate,
+      Value<bool> enabledCookieJar,
+      Value<int> customOrder,
+      Value<int> lastRunAt,
+      Value<String?> lastResult,
+      Value<String?> lastError,
+      Value<String?> lastLog,
+      Value<int> rowid,
+    });
+
+class $$AutoTaskRulesTableFilterComposer
+    extends Composer<_$AppDatabase, $AutoTaskRulesTable> {
+  $$AutoTaskRulesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get enable => $composableBuilder(
+    column: $table.enable,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cron => $composableBuilder(
+    column: $table.cron,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get loginUrl => $composableBuilder(
+    column: $table.loginUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get loginUi => $composableBuilder(
+    column: $table.loginUi,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get loginCheckJs => $composableBuilder(
+    column: $table.loginCheckJs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get comment => $composableBuilder(
+    column: $table.comment,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get script => $composableBuilder(
+    column: $table.script,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get header => $composableBuilder(
+    column: $table.header,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get jsLib => $composableBuilder(
+    column: $table.jsLib,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get concurrentRate => $composableBuilder(
+    column: $table.concurrentRate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get enabledCookieJar => $composableBuilder(
+    column: $table.enabledCookieJar,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get customOrder => $composableBuilder(
+    column: $table.customOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastRunAt => $composableBuilder(
+    column: $table.lastRunAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastResult => $composableBuilder(
+    column: $table.lastResult,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastLog => $composableBuilder(
+    column: $table.lastLog,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AutoTaskRulesTableOrderingComposer
+    extends Composer<_$AppDatabase, $AutoTaskRulesTable> {
+  $$AutoTaskRulesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get enable => $composableBuilder(
+    column: $table.enable,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cron => $composableBuilder(
+    column: $table.cron,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get loginUrl => $composableBuilder(
+    column: $table.loginUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get loginUi => $composableBuilder(
+    column: $table.loginUi,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get loginCheckJs => $composableBuilder(
+    column: $table.loginCheckJs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get comment => $composableBuilder(
+    column: $table.comment,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get script => $composableBuilder(
+    column: $table.script,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get header => $composableBuilder(
+    column: $table.header,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get jsLib => $composableBuilder(
+    column: $table.jsLib,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get concurrentRate => $composableBuilder(
+    column: $table.concurrentRate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get enabledCookieJar => $composableBuilder(
+    column: $table.enabledCookieJar,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get customOrder => $composableBuilder(
+    column: $table.customOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastRunAt => $composableBuilder(
+    column: $table.lastRunAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastResult => $composableBuilder(
+    column: $table.lastResult,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastLog => $composableBuilder(
+    column: $table.lastLog,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AutoTaskRulesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AutoTaskRulesTable> {
+  $$AutoTaskRulesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<bool> get enable =>
+      $composableBuilder(column: $table.enable, builder: (column) => column);
+
+  GeneratedColumn<String> get cron =>
+      $composableBuilder(column: $table.cron, builder: (column) => column);
+
+  GeneratedColumn<String> get loginUrl =>
+      $composableBuilder(column: $table.loginUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get loginUi =>
+      $composableBuilder(column: $table.loginUi, builder: (column) => column);
+
+  GeneratedColumn<String> get loginCheckJs => $composableBuilder(
+    column: $table.loginCheckJs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get comment =>
+      $composableBuilder(column: $table.comment, builder: (column) => column);
+
+  GeneratedColumn<String> get script =>
+      $composableBuilder(column: $table.script, builder: (column) => column);
+
+  GeneratedColumn<String> get header =>
+      $composableBuilder(column: $table.header, builder: (column) => column);
+
+  GeneratedColumn<String> get jsLib =>
+      $composableBuilder(column: $table.jsLib, builder: (column) => column);
+
+  GeneratedColumn<String> get concurrentRate => $composableBuilder(
+    column: $table.concurrentRate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get enabledCookieJar => $composableBuilder(
+    column: $table.enabledCookieJar,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get customOrder => $composableBuilder(
+    column: $table.customOrder,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastRunAt =>
+      $composableBuilder(column: $table.lastRunAt, builder: (column) => column);
+
+  GeneratedColumn<String> get lastResult => $composableBuilder(
+    column: $table.lastResult,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastError =>
+      $composableBuilder(column: $table.lastError, builder: (column) => column);
+
+  GeneratedColumn<String> get lastLog =>
+      $composableBuilder(column: $table.lastLog, builder: (column) => column);
+}
+
+class $$AutoTaskRulesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AutoTaskRulesTable,
+          AutoTaskRuleRow,
+          $$AutoTaskRulesTableFilterComposer,
+          $$AutoTaskRulesTableOrderingComposer,
+          $$AutoTaskRulesTableAnnotationComposer,
+          $$AutoTaskRulesTableCreateCompanionBuilder,
+          $$AutoTaskRulesTableUpdateCompanionBuilder,
+          (
+            AutoTaskRuleRow,
+            BaseReferences<_$AppDatabase, $AutoTaskRulesTable, AutoTaskRuleRow>,
+          ),
+          AutoTaskRuleRow,
+          PrefetchHooks Function()
+        > {
+  $$AutoTaskRulesTableTableManager(_$AppDatabase db, $AutoTaskRulesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AutoTaskRulesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AutoTaskRulesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AutoTaskRulesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<bool> enable = const Value.absent(),
+                Value<String?> cron = const Value.absent(),
+                Value<String?> loginUrl = const Value.absent(),
+                Value<String?> loginUi = const Value.absent(),
+                Value<String?> loginCheckJs = const Value.absent(),
+                Value<String?> comment = const Value.absent(),
+                Value<String> script = const Value.absent(),
+                Value<String?> header = const Value.absent(),
+                Value<String?> jsLib = const Value.absent(),
+                Value<String?> concurrentRate = const Value.absent(),
+                Value<bool> enabledCookieJar = const Value.absent(),
+                Value<int> customOrder = const Value.absent(),
+                Value<int> lastRunAt = const Value.absent(),
+                Value<String?> lastResult = const Value.absent(),
+                Value<String?> lastError = const Value.absent(),
+                Value<String?> lastLog = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AutoTaskRulesCompanion(
+                id: id,
+                name: name,
+                enable: enable,
+                cron: cron,
+                loginUrl: loginUrl,
+                loginUi: loginUi,
+                loginCheckJs: loginCheckJs,
+                comment: comment,
+                script: script,
+                header: header,
+                jsLib: jsLib,
+                concurrentRate: concurrentRate,
+                enabledCookieJar: enabledCookieJar,
+                customOrder: customOrder,
+                lastRunAt: lastRunAt,
+                lastResult: lastResult,
+                lastError: lastError,
+                lastLog: lastLog,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<String> name = const Value.absent(),
+                Value<bool> enable = const Value.absent(),
+                Value<String?> cron = const Value.absent(),
+                Value<String?> loginUrl = const Value.absent(),
+                Value<String?> loginUi = const Value.absent(),
+                Value<String?> loginCheckJs = const Value.absent(),
+                Value<String?> comment = const Value.absent(),
+                Value<String> script = const Value.absent(),
+                Value<String?> header = const Value.absent(),
+                Value<String?> jsLib = const Value.absent(),
+                Value<String?> concurrentRate = const Value.absent(),
+                Value<bool> enabledCookieJar = const Value.absent(),
+                Value<int> customOrder = const Value.absent(),
+                Value<int> lastRunAt = const Value.absent(),
+                Value<String?> lastResult = const Value.absent(),
+                Value<String?> lastError = const Value.absent(),
+                Value<String?> lastLog = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AutoTaskRulesCompanion.insert(
+                id: id,
+                name: name,
+                enable: enable,
+                cron: cron,
+                loginUrl: loginUrl,
+                loginUi: loginUi,
+                loginCheckJs: loginCheckJs,
+                comment: comment,
+                script: script,
+                header: header,
+                jsLib: jsLib,
+                concurrentRate: concurrentRate,
+                enabledCookieJar: enabledCookieJar,
+                customOrder: customOrder,
+                lastRunAt: lastRunAt,
+                lastResult: lastResult,
+                lastError: lastError,
+                lastLog: lastLog,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AutoTaskRulesTable, AutoTaskRuleRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $AutoTaskRulesTable,
+                    AutoTaskRuleRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AutoTaskRulesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AutoTaskRulesTable,
+      AutoTaskRuleRow,
+      $$AutoTaskRulesTableFilterComposer,
+      $$AutoTaskRulesTableOrderingComposer,
+      $$AutoTaskRulesTableAnnotationComposer,
+      $$AutoTaskRulesTableCreateCompanionBuilder,
+      $$AutoTaskRulesTableUpdateCompanionBuilder,
+      (
+        AutoTaskRuleRow,
+        BaseReferences<_$AppDatabase, $AutoTaskRulesTable, AutoTaskRuleRow>,
+      ),
+      AutoTaskRuleRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -23632,4 +25113,6 @@ class $AppDatabaseManager {
       $$HighlightRulesTableTableManager(_db, _db.highlightRules);
   $$HighlightsTableTableManager get highlights =>
       $$HighlightsTableTableManager(_db, _db.highlights);
+  $$AutoTaskRulesTableTableManager get autoTaskRules =>
+      $$AutoTaskRulesTableTableManager(_db, _db.autoTaskRules);
 }
