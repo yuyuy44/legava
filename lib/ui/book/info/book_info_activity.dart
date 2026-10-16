@@ -12,6 +12,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/book_type.dart';
 import 'package:legava/data/app_database.dart';
+import 'package:legava/models/auto_task/auto_task.dart'; // AutoTask
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/helpers/app_webdav.dart';
@@ -326,6 +327,11 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                           PopupMenuItem(
                             value: 'clear_cache',
                             child: Text('clear_cache'.getString(context)),
+                          ),
+                          // 生成目录更新任务（对应上游 menu_auto_task_refresh）
+                          PopupMenuItem(
+                            value: 'auto_task_refresh',
+                            child: Text('auto_task_refresh'.getString(context)),
                           ),
                           // 日志（对应原项目 menu_log）
                           PopupMenuItem(
@@ -950,6 +956,10 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
           SnackBar(content: Text('cache_cleared'.getString(context))),
         );
         break;
+      case 'auto_task_refresh':
+        // 生成单书目录更新任务（对应上游 menu_auto_task_refresh）
+        await _generateAutoTask(book);
+        break;
       case 'delete_alert':
         // 对应原项目 menu_delete_alert Line 268
         LocalConfig.bookInfoDeleteAlert = !LocalConfig.bookInfoDeleteAlert;
@@ -960,6 +970,27 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         _showAppLogImpl(context);
         break;
     }
+  }
+
+  /// 生成单书目录更新任务（对应上游 menu_auto_task_refresh）
+  ///
+  /// 已存在同名更新任务则刷新 Cron；否则新建默认 Cron 任务。
+  Future<void> _generateAutoTask(Book book) async {
+    final existing = await appDb.autoTaskDao.all;
+    final found = AutoTask.findBookUpdateTask(existing, book);
+    final task = found ??
+        AutoTask.buildBookUpdateTask(book, book.name.isEmpty ? book.bookUrl : book.name);
+    await AutoTask.upsert(task);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          found != null
+              ? AppI18n.t('auto_task_generated_exists')
+              : AppI18n.t('auto_task_generated'),
+        ),
+      ),
+    );
   }
 
   /// 上传书籍到WebDav（对应原项目 BookInfoActivity.upLoadBook）

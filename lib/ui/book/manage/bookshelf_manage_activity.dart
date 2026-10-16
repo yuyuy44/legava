@@ -11,6 +11,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/app_database.dart';
+import 'package:legava/models/auto_task/auto_task.dart'; // AutoTask
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_group.dart';
 import 'package:legava/data/entities/book_source.dart';
@@ -371,6 +372,10 @@ class _BookshelfManageActivityState
                 value: 'check_interval',
                 child: Text('select_interval'.getString(context)),
               ),
+              PopupMenuItem(
+                value: 'auto_task_refresh',
+                child: Text('auto_task_refresh'.getString(context)),
+              ),
             ],
             onActionSelected: _onSelectBarMenu,
           ),
@@ -452,6 +457,25 @@ class _BookshelfManageActivityState
     }
   }
 
+  /// 批量生成目录更新任务（对应上游 buildBookUpdateTasks）
+  Future<void> _generateAutoTasks(List<Book> selection) async {
+    final existing = await appDb.autoTaskDao.all;
+    final tasks = AutoTask.buildBookUpdateTasks(
+      selection,
+      existing,
+      AutoTask.defaultCron,
+    );
+    await appDb.autoTaskDao.insertAll(tasks);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppI18n.tFormat('auto_task_generated_count_arg', [tasks.length]),
+        ),
+      ),
+    );
+  }
+
   Future<void> _exportUsedBookSources() async {
     final path = await _vm.saveAllUseBookSourceToFile();
     if (!mounted) return;
@@ -510,6 +534,10 @@ class _BookshelfManageActivityState
         break;
       case 'check_interval':
         _vm.checkSelectedInterval(_displayBooks);
+        break;
+      case 'auto_task_refresh':
+        // 批量生成目录更新任务（对应上游菜单批量生成）
+        unawaited(_generateAutoTasks(selection));
         break;
     }
   }

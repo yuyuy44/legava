@@ -11,6 +11,7 @@ import 'package:legava/ui/book/source/manage/book_source_activity.dart'; // Book
 import 'package:legava/ui/book/toc/rule/txt_toc_rule_activity.dart'; // TxtTocRuleActivity
 import 'package:legava/ui/replace/replace_rule_activity.dart'; // ReplaceRuleActivity
 import 'package:legava/ui/dict/rule/dict_rule_activity.dart'; // DictRuleActivity
+import 'package:legava/ui/auto_task/auto_task_manage_page.dart'; // AutoTaskManagePage
 import 'package:legava/ui/book/bookmark/all_bookmark_activity.dart'; // AllBookmarkActivity
 import 'package:legava/ui/config/config_activity.dart'; // ConfigActivity
 import 'package:legava/ui/config/config_tag.dart'; // ConfigTag
@@ -245,6 +246,18 @@ class _MyPageState extends ConsumerState<MyPage> {
         onTap: () {
           Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const DictRuleActivity()),
+          );
+        },
+      ),
+      // 定时任务管理（对应上游 AutoTaskActivity 入口）
+      _MyPageItem(
+        key: 'autoTaskManage',
+        icon: Icons.timer_outlined,
+        titleKey: 'auto_task_manage',
+        subtitleKey: 'auto_task_manage_desc',
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const AutoTaskManagePage()),
           );
         },
       ),

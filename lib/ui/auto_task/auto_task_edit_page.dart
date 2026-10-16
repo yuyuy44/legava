@@ -1,0 +1,318 @@
+/// 定时任务编辑页 - 对应原项目 ui/autoTask/AutoTaskEditActivity.kt
+///
+/// 功能（对齐上游）：
+/// - 名称 / Cron（校验）/ 注释 / 动作脚本
+/// - 登录字段（loginUrl/loginUi/loginCheckJs，默认折叠）
+/// - 脚本全屏编辑
+/// - 未保存退出提示（对应上游退出确认）
+library;
+
+import 'dart:async';
+
+import 'package:code_forge/code_forge.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:legava/data/entities/auto_task_rule.dart';
+import 'package:legava/models/auto_task/auto_task.dart';
+import 'package:legava/models/auto_task/cron_schedule.dart';
+import 'package:legava/ui/widget/code/code_view.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'auto_task_view_model.dart';
+
+/// 定时任务编辑页
+class AutoTaskEditPage extends ConsumerStatefulWidget {
+  /// 编辑的任务；null 表示新建
+  final AutoTaskRule? task;
+
+  const AutoTaskEditPage({super.key, this.task});
+
+  @override
+  ConsumerState<AutoTaskEditPage> createState() => _AutoTaskEditPageState();
+}
+
+class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _cronController = TextEditingController();
+  final _commentController = TextEditingController();
+  final _loginUrlController = TextEditingController();
+  final _loginUiController = TextEditingController();
+  final _loginCheckJsController = TextEditingController();
+
+  /// 脚本编辑器
+  final _scriptKey = GlobalKey<CodeViewState>();
+  final CodeForgeController _scriptController = CodeForgeController();
+
+  /// 全屏编辑回填的脚本（优先于编辑器内部文本）
+  String? _scriptOverride;
+
+  /// 回填时使用的新 GlobalKey（强制重建 CodeView 以加载新文本）
+  GlobalKey<CodeViewState>? _scriptOverrideKey;
+  String _initialScript = '';
+  bool _saving = false;
+
+  bool get _isNew => widget.task == null;
+
+  @override
+  void initState() {
+    super.initState();
+    final task = widget.task;
+    _nameController.text = task?.name ?? '';
+    _cronController.text = task?.cron ?? AutoTask.defaultCron;
+    _commentController.text = task?.comment ?? '';
+    _loginUrlController.text = task?.loginUrl ?? '';
+    _loginUiController.text = task?.loginUi ?? '';
+    _loginCheckJsController.text = task?.loginCheckJs ?? '';
+    _initialScript = task?.script ?? '';
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _cronController.dispose();
+    _commentController.dispose();
+    _loginUrlController.dispose();
+    _loginUiController.dispose();
+    _loginCheckJsController.dispose();
+    _scriptController.dispose();
+    super.dispose();
+  }
+
+  String get _currentScript =>
+      _scriptOverride ?? _scriptKey.currentState?.getText() ?? _initialScript;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_hasUnsavedChanges(),
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        unawaited(_confirmExit());
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            _isNew
+                ? AppI18n.t('auto_task_add')
+                : AppI18n.t('auto_task_edit'),
+          ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.fullscreen),
+              tooltip: AppI18n.t('auto_task_fullscreen_edit'),
+              onPressed: _openFullscreenScriptEditor,
+            ),
+          ],
+        ),
+        body: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(12),
+            children: [
+              TextFormField(
+                controller: _nameController,
+                decoration: InputDecoration(
+                  labelText: AppI18n.t('name'),
+                  hintText: AppI18n.t('auto_task_name_hint'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _cronController,
+                decoration: InputDecoration(
+                  labelText: AppI18n.t('auto_task_cron'),
+                  hintText: AppI18n.t('auto_task_cron_hint'),
+                  helperText: AppI18n.t('auto_task_cron_helper'),
+                  errorText: _cronError(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _commentController,
+                decoration: InputDecoration(
+                  labelText: AppI18n.t('comment'),
+                ),
+                maxLines: 2,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                AppI18n.t('auto_task_script'),
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 4),
+              SizedBox(
+              height: 220,
+              child: CodeView(
+                key: _scriptOverrideKey ?? _scriptKey,
+                text: _scriptOverride ?? _initialScript,
+                controller: _scriptController,
+                enableSyntaxHighlight: true,
+                enableAutoIndent: true,
+              ),
+              ),
+              const SizedBox(height: 8),
+              ExpansionTile(
+                title: Text(AppI18n.t('login')),
+                initiallyExpanded: _isNew ? false : _hasLoginFields(),
+                children: [
+                  TextFormField(
+                    controller: _loginUrlController,
+                    decoration: InputDecoration(
+                      labelText: AppI18n.t('login_url'),
+                    ),
+                  ),
+                  TextFormField(
+                    controller: _loginUiController,
+                    decoration: InputDecoration(
+                      labelText: AppI18n.t('login_ui'),
+                    ),
+                    maxLines: 3,
+                  ),
+                  TextFormField(
+                    controller: _loginCheckJsController,
+                    decoration: InputDecoration(
+                      labelText: AppI18n.t('login_check_js'),
+                    ),
+                    maxLines: 3,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        floatingActionButton: FloatingActionButton(
+          onPressed: _saving ? null : () => unawaited(_save()),
+          child: _saving
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.check),
+        ),
+      ),
+    );
+  }
+
+  bool _hasLoginFields() {
+    final task = widget.task;
+    if (task == null) return false;
+    return (task.loginUrl ?? '').isNotEmpty ||
+        (task.loginUi ?? '').isNotEmpty ||
+        (task.loginCheckJs ?? '').isNotEmpty;
+  }
+
+  String? _cronError() {
+    final cron = _cronController.text.trim();
+    if (cron.isEmpty) return AppI18n.t('auto_task_cron_empty');
+    if (CronSchedule.parse(cron) == null) {
+      return AppI18n.t('auto_task_cron_invalid');
+    }
+    return null;
+  }
+
+  bool _hasUnsavedChanges() {
+    final task = widget.task;
+    return _nameController.text != (task?.name ?? '') ||
+        _cronController.text.trim() != (task?.cron ?? AutoTask.defaultCron) ||
+        _commentController.text != (task?.comment ?? '') ||
+        _currentScript.trim() != _initialScript.trim() ||
+        _loginUrlController.text != (task?.loginUrl ?? '') ||
+        _loginUiController.text != (task?.loginUi ?? '') ||
+        _loginCheckJsController.text != (task?.loginCheckJs ?? '');
+  }
+
+  Future<void> _confirmExit() async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(AppI18n.t('auto_task_unsaved_title')),
+        content: Text(AppI18n.t('auto_task_unsaved_message')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(AppI18n.t('cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(AppI18n.t('ok')),
+          ),
+        ],
+      ),
+    );
+    if (result == true && mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    final cron = _cronController.text.trim();
+    if (cron.isEmpty || CronSchedule.parse(cron) == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.t('auto_task_cron_invalid'))),
+      );
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final base = widget.task;
+      final rule = AutoTaskRule(
+        id: base?.id,
+        name: _nameController.text.trim(),
+        enable: base?.enable ?? true,
+        cron: cron,
+        loginUrl: _emptyToNull(_loginUrlController.text),
+        loginUi: _emptyToNull(_loginUiController.text),
+        loginCheckJs: _emptyToNull(_loginCheckJsController.text),
+        comment: _emptyToNull(_commentController.text),
+        script: _currentScript.trim(),
+      );
+      await ref.read(autoTaskManageProvider.notifier).save(rule);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  String? _emptyToNull(String text) {
+    final trimmed = text.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  /// 全屏脚本编辑（对应上游全屏编辑器）
+  Future<void> _openFullscreenScriptEditor() async {
+    final controller = TextEditingController(text: _currentScript);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => Scaffold(
+        appBar: AppBar(
+          title: Text(AppI18n.t('auto_task_script')),
+          actions: [
+            TextButton(
+              onPressed: () =>
+                  Navigator.pop(dialogContext, controller.text),
+              child: Text(AppI18n.t('ok')),
+            ),
+          ],
+        ),
+        body: Padding(
+          padding: const EdgeInsets.all(8),
+          child: CodeView(
+            text: controller.text,
+            enableSyntaxHighlight: true,
+            enableAutoIndent: true,
+          ),
+        ),
+      ),
+    );
+    controller.dispose();
+    if (result == null || !mounted) return;
+    // 全屏编辑结果回填（新 GlobalKey 强制重建 CodeView 加载新文本）
+    _scriptOverride = result;
+    _scriptOverrideKey = GlobalKey<CodeViewState>();
+    setState(() {});
+  }
+}

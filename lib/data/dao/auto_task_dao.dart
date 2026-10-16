@@ -83,6 +83,15 @@ class AutoTaskDao extends DatabaseAccessor<AppDatabase>
     return result?.data['min_order'] as int? ?? 0;
   }
 
+  /// 最大 customOrder（新任务追加到末尾，对应原项目 maxOrder）
+  Future<int> maxOrder() async {
+    final result = await customSelect(
+      'SELECT MAX(custom_order) as max_order FROM auto_task_rules',
+      readsFrom: {autoTaskRules},
+    ).getSingleOrNull();
+    return result?.data['max_order'] as int? ?? 0;
+  }
+
   // ==================== 写入方法 ====================
 
   /// 插入或更新任务（对应原项目 insert/update 合并语义）
@@ -115,6 +124,37 @@ class AutoTaskDao extends DatabaseAccessor<AppDatabase>
         b.deleteWhere(autoTaskRules, (t) => t.id.equals(rule.id));
       }
     });
+  }
+
+  /// 按 ID 批量删除（对应原项目 deleteByIds）
+  Future<void> deleteByIds(List<String> ids) async {
+    if (ids.isEmpty) return;
+    await (delete(autoTaskRules)..where((t) => t.id.isIn(ids))).go();
+  }
+
+  /// 批量更新启用状态（对应原项目 updateEnabled）
+  Future<int> updateEnabled(List<String> ids, bool enabled) async {
+    if (ids.isEmpty) return 0;
+    return await (update(autoTaskRules)..where((t) => t.id.isIn(ids)))
+        .write(AutoTaskRulesCompanion(enable: Value(enabled)));
+  }
+
+  /// 批量更新 Cron（对应原项目 updateCron）
+  Future<int> updateCron(List<String> ids, String cron) async {
+    if (ids.isEmpty) return 0;
+    return await (update(autoTaskRules)..where((t) => t.id.isIn(ids)))
+        .write(AutoTaskRulesCompanion(cron: Value(cron)));
+  }
+
+  /// 清除运行日志（对应原项目 clearRunLog）
+  Future<void> clearRunLog(String id) async {
+    await (update(autoTaskRules)..where((t) => t.id.equals(id))).write(
+      const AutoTaskRulesCompanion(
+        lastResult: Value(null),
+        lastError: Value(null),
+        lastLog: Value(null),
+      ),
+    );
   }
 
   /// 更新排序（拖拽排序，对应原项目 upOrder）
