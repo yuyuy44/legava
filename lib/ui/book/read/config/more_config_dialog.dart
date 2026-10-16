@@ -358,6 +358,11 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                                 onChanged: (key) {
                                   ReadBookConfig().punctuationCompress =
                                       PunctuationCompressMode.fromKey(key);
+                                  // 必须触发重排：这两项只改设置不会重新排版，
+                                  // 当前页就看不到任何变化（上游对这些 key
+                                  // 统一发 UP_CONFIG，见 MoreConfigDialog）。
+                                  ChapterProvider.upStyle();
+                                  postEvent(EventBus.upConfig, [2, 10]);
                                   setState(() {});
                                 },
                               ),
@@ -370,6 +375,8 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                               accentColor: accentColor,
                               onChanged: (value) {
                                 ReadBookConfig().hangingPunctuation = value;
+                                ChapterProvider.upStyle();
+                                postEvent(EventBus.upConfig, [2, 10]);
                                 setState(() {});
                               },
                             ),
