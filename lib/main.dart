@@ -40,6 +40,8 @@ import 'services/audio_service_handler.dart'; // 音频服务处理器（物理�
 import 'services/http_read_aloud_service.dart'; // HTTP朗读服务
 import 'services/tts_read_aloud_service.dart'; // 系统TTS朗读服务
 import 'services/web_service.dart'; // WebService, WebServiceConfig
+import 'services/auto_task_scheduler.dart'; // AutoTaskScheduler
+import 'services/auto_task_runner.dart'; // AutoTaskRunner
 import 'view_models/read_aloud.dart'; // 朗读服务
 import 'view_models/audio_play.dart'; // 音频播放
 import 'view_models/read_book.dart'; // 阅读器核心
@@ -510,6 +512,16 @@ void _initAsyncTasks() {
           AppLog().put('Web服务自动恢复失败: $e');
         }
       }
+
+      // 17. 启动定时任务调度（对应原项目 AutoTaskService 开机恢复）
+      // lastRunAt 已持久化，重启后按 Cron 策略自动补齐到期任务
+      AutoTaskScheduler.instance
+        ..onRunBatch = (rules) async {
+          for (final rule in rules) {
+            await AutoTaskRunner.runTask(rule);
+          }
+        }
+        ..start();
 
       AppLog().put('异步初始化任务完成');
     } catch (e) {
