@@ -28,6 +28,8 @@ import 'package:legava/models/analyze_rule/analyze_rule_tool.dart'; // AnalyzeRu
 import 'package:legava/models/analyze_rule/analyze_url.dart'; // AnalyzeUrl
 import 'package:legava/models/analyze_rule/rule_data.dart'; // RuleData
 import 'package:legava/models/debug.dart'; // Debug
+import 'package:legava/models/js_source/js_source_engine.dart'; // JsSourceEngine
+import 'package:legava/models/js_source/js_source_result.dart'; // JsSourceResult
 import 'package:legava/models/web_book/book_chapter_list.dart'; // BookChapterListParser
 import 'package:legava/models/web_book/book_content.dart'; // BookContentParser
 import 'package:legava/models/web_book/book_info.dart'; // BookInfoParser
@@ -227,6 +229,11 @@ class WebBook {
     bool Function(String name, String author)? filter,
     bool Function(int size)? shouldBreak,
   }) async {
+    // JS 单文件书源：走引擎 search 函数（对应上游 JsSource 接入）
+    if (bookSource.isJsSource) {
+      return _searchBookByJs(bookSource, key, page);
+    }
+
     // 检查搜索URL（对应原项目 Line 55-58）
     final searchUrl = bookSource.searchUrl;
     if (searchUrl == null || searchUrl.isEmpty) {
@@ -297,6 +304,68 @@ class WebBook {
     );
   }
 
+  // ==================== JS 单文件书源读取（对应上游 JsSource 接入）====================
+
+  /// JS 书源搜索（对应上游 JsSource.search）
+  static Future<List<SearchBook>> _searchBookByJs(
+    BookSource bookSource,
+    String key,
+    int page,
+  ) async {
+    final json = await JsSourceEngine(bookSource).search(key, page);
+    return JsSourceResult.parseBooks(json);
+  }
+
+  /// JS 书源发现（对应上游 JsSource.explore）
+  static Future<List<SearchBook>> _exploreBookByJs(
+    BookSource bookSource,
+    String url,
+    int page,
+  ) async {
+    final json = await JsSourceEngine(bookSource).explore(url, page);
+    return JsSourceResult.parseBooks(json);
+  }
+
+  /// JS 书源书籍详情（对应上游 JsSource.getBookInfo）
+  static Future<Book> _getBookInfoByJs(
+    BookSource bookSource,
+    Book book,
+  ) async {
+    final json = await JsSourceEngine(
+      bookSource,
+      book: book,
+    ).getBookInfo(book);
+    return JsSourceResult.parseBookInfo(json, book);
+  }
+
+  /// JS 书源目录（对应上游 JsSource.getChapters）
+  static Future<List<BookChapter>> _getChapterListByJs(
+    BookSource bookSource,
+    Book book,
+  ) async {
+    final json = await JsSourceEngine(
+      bookSource,
+      book: book,
+    ).getChapters(book);
+    return JsSourceResult.parseChapters(json, book);
+  }
+
+  /// JS 书源正文（对应上游 JsSource.getContent）
+  static Future<String> _getContentByJs(
+    BookSource bookSource,
+    Book book,
+    BookChapter bookChapter,
+  ) async {
+    // 一级目录（卷标题）无正文（对应上游 isVolume 处理）
+    if (bookChapter.isVolume) return bookChapter.tag ?? '';
+    final json = await JsSourceEngine(
+      bookSource,
+      book: book,
+      chapter: bookChapter,
+    ).getContent(bookChapter);
+    return JsSourceResult.parseContent(json);
+  }
+
   /// 检查重定向（对应原项目 checkRedirect）
   static void _checkRedirect(BookSource bookSource, StrResponse response) {
     if (response.dioResponse != null &&
@@ -313,6 +382,11 @@ class WebBook {
     String url, {
     int page = 1,
   }) async {
+    // JS 单文件书源：走引擎 explore 函数（对应上游 JsSource 接入）
+    if (bookSource.isJsSource) {
+      return _exploreBookByJs(bookSource, url, page);
+    }
+
     // 创建 RuleData（对应原项目 Line 110）
     final ruleData = RuleData('', null);
 
@@ -384,6 +458,11 @@ class WebBook {
     Book book, {
     bool canReName = true,
   }) async {
+    // JS 单文件书源：走引擎 getBookInfo 函数（对应上游 JsSource 接入）
+    if (bookSource.isJsSource) {
+      return _getBookInfoByJs(bookSource, book);
+    }
+
     // 移除所有书籍类型，添加书源类型（对应原项目 Line 154-156）
     book.removeAllBookType();
     book.addType([bookSource.getBookType()]);
@@ -450,6 +529,11 @@ class WebBook {
     Book book, {
     bool runPreJs = false,
   }) async {
+    // JS 单文件书源：走引擎 getChapters 函数（对应上游 JsSource 接入）
+    if (bookSource.isJsSource) {
+      return _getChapterListByJs(bookSource, book);
+    }
+
     // 移除所有书籍类型，添加书源类型（对应原项目 Line 198-200）
     book.removeAllBookType();
     book.addType([bookSource.getBookType()]);
@@ -520,6 +604,11 @@ class WebBook {
     String? nextChapterUrl,
     bool needSave = true,
   }) async {
+    // JS 单文件书源：走引擎 getContent 函数（对应上游 JsSource 接入）
+    if (bookSource.isJsSource) {
+      return _getContentByJs(bookSource, book, bookChapter);
+    }
+
     // 检查正文规则
     final contentRule = bookSource.getContentRuleMap();
     if (contentRule['content'] == null || contentRule['content']!.isEmpty) {
