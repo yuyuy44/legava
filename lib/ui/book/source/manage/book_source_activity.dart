@@ -19,6 +19,7 @@ import '../edit/book_source_edit_activity.dart'; // 书源编辑页面
 import '../edit/js_source_edit_page.dart'; // JS 单文件书源编辑页
 import 'package:legava/ui/association/import_book_source_dialog.dart'; // 导入书源对话框
 import 'package:legava/data/app_database.dart'; // appDb
+import 'package:legava/models/js_source/js_source_upsert.dart'; // JsSourceUpsert
 import 'group_manage_dialog.dart'; // 分组管理对话框
 import 'package:legava/models/check_source.dart'; // CheckSource
 import 'package:legava/services/check_source_service.dart'; // checkSourceService
@@ -781,17 +782,26 @@ class _BookSourceManageScreenState
   }
 
   /// 本地文件导入（对应原项目 importDoc Line 111-115）
+  ///
+  /// `.js` 文件为单文件 JS 书源（对应上游 js 文件进入导入流程），
+  /// 读取后直接走 JsSourceUpsert 保存；其余走声明式导入对话框。
   Future<void> _importFromLocalFile(BuildContext context) async {
     try {
       // 使用 file_selector 选择文件（对应原项目 HandleFileContract）
       final typeGroup = XTypeGroup(
         label: 'book_source_file'.getString(context),
-        extensions: ['txt', 'json'],
+        extensions: ['txt', 'json', 'js'],
       );
       final file = await openFile(acceptedTypeGroups: [typeGroup]);
       if (file == null) return;
 
       if (!context.mounted) return;
+
+      // JS 单文件书源：直接保存（对应上游 js 导入流程）
+      if (file.path.toLowerCase().endsWith('.js')) {
+        await _importJsSourceFile(file.path);
+        return;
+      }
 
       // 显示导入对话框（对应原项目 showDialogFragment(ImportBookSourceDialog(uri.toString()))）
       unawaited(
@@ -805,6 +815,30 @@ class _BookSourceManageScreenState
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppI18n.tFormat('select_file_failed_arg', [e]))),
+      );
+    }
+  }
+
+  /// 导入本地 JS 单文件书源文件（对应上游 js 文件导入）
+  Future<void> _importJsSourceFile(String path) async {
+    try {
+      final text = await File(path).readAsString();
+      final source = await JsSourceUpsert.save(text);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.t('import_success'))),
+      );
+      // 导入后进入 JS 编辑页（对应上游导入后直接编辑）
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => JsSourceEditPage(sourceUrl: source.bookSourceUrl),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
       );
     }
   }

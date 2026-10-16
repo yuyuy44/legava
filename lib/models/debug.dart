@@ -13,6 +13,8 @@ import '../data/entities/book_source.dart'; // BookSource
 import '../data/entities/book.dart'; // Book
 import '../data/entities/book_chapter.dart'; // BookChapter
 import '../view_models/web_book.dart'; // WebBook
+import 'js_source/js_source_engine.dart'; // JsSourceEngine
+import 'js_source/js_source_result.dart'; // JsSourceResult
 import '../utils/string_extensions.dart'; // isAbsUrl
 import '../helpers/html_formatter.dart'; // HtmlFormatter
 import '../data/entities/rss_source.dart'; // RssSource
@@ -347,6 +349,20 @@ class Debug {
     debugSource = bookSource.bookSourceUrl;
     startTime = DateTime.now().millisecondsSinceEpoch;
 
+    // JS 单文件书源：走引擎函数调试并展示原始返回值（对应上游 JsSourceDebug）
+    if (bookSource is BookSource && bookSource.isJsSource) {
+      try {
+        await _jsDebugBook(bookSource, key);
+      } on StateError catch (e) {
+        if (e.message == AppI18n.t('debug_task_cancelled')) {
+          logSimple('︽调试已取消');
+        } else {
+          rethrow;
+        }
+      }
+      return;
+    }
+
     try {
       // 判断 key 类型
       if (_isAbsUrl(key)) {
@@ -392,6 +408,121 @@ class Debug {
       } else {
         rethrow;
       }
+    }
+  }
+
+  // ==================== JS 单文件书源调试（对应上游 JsSourceDebugModel）====================
+
+  /// JS 书源调试入口：按 key 类型调用对应函数并展示原始返回值
+  static Future<void> _jsDebugBook(BookSource bookSource, String key) async {
+    if (_isAbsUrl(key)) {
+      // 绝对 URL：详情页调试
+      logSimple('⇒开始访问详情页:$key');
+      final book = _createBook(bookSource.bookSourceUrl, bookUrl: key);
+      await _jsInfoDebug(bookSource, book);
+    } else if (key.contains('::')) {
+      // 发现页调试
+      final url = key.split('::').last;
+      logSimple('⇒开始访问发现页:$url');
+      final json = await JsSourceEngine(bookSource).explore(url, 1);
+      _logJsResult('explore', json);
+      _ensureActive();
+      final books = JsSourceResult.parseBooks(json);
+      if (books.isEmpty) {
+        logSimple('≡没有发现书籍');
+        return;
+      }
+      logSimple('≡找到 ${books.length} 本书');
+      await _jsInfoDebug(bookSource, books.first.toBook());
+    } else if (key.startsWith('++')) {
+      // 目录页调试
+      final url = key.substring(2);
+      logSimple('⇒开始访问目录页:$url');
+      final book = _createBook(bookSource.bookSourceUrl, tocUrl: url);
+      await _jsTocDebug(bookSource, book);
+    } else if (key.startsWith('--')) {
+      // 正文页调试
+      final url = key.substring(2);
+      logSimple('⇒开始访问正文页:$url');
+      final chapter = _createChapter(AppI18n.t('debug'), url);
+      await _jsContentDebug(
+        bookSource,
+        _createBook(bookSource.bookSourceUrl),
+        chapter,
+      );
+    } else {
+      // 搜索调试
+      logSimple('⇒开始搜索关键字:$key');
+      final json = await JsSourceEngine(bookSource).search(key, 1);
+      _logJsResult('search', json);
+      _ensureActive();
+      final books = JsSourceResult.parseBooks(json);
+      if (books.isEmpty) {
+        logSimple('≡没有搜索结果');
+        return;
+      }
+      logSimple('≡找到 ${books.length} 本书');
+      await _jsInfoDebug(bookSource, books.first.toBook());
+    }
+  }
+
+  /// 打印 JS 函数原始返回值（对应上游展示函数原始返回值）
+  static void _logJsResult(String function, String? json) {
+    final text = json ?? 'null';
+    logSimple('≡$function 函数原始返回值');
+    logSimple(text.length > 2000 ? '${text.substring(0, 2000)}…' : text);
+  }
+
+  /// JS 书源详情调试：getBookInfo 原始返回值 + 解析结果
+  static Future<void> _jsInfoDebug(BookSource bookSource, Book book) async {
+    logSimple('︾开始解析详情页');
+    try {
+      final json = await JsSourceEngine(bookSource, book: book).getBookInfo(book);
+      _logJsResult('getBookInfo', json);
+      _ensureActive();
+      await _infoDebug(bookSource, book);
+    } on StateError {
+      rethrow;
+    } catch (e) {
+      logSimple('❌ 错误: $e');
+    }
+  }
+
+  /// JS 书源目录调试：getChapters 原始返回值 + 解析结果
+  static Future<void> _jsTocDebug(BookSource bookSource, Book book) async {
+    logSimple('︾开始解析目录页');
+    try {
+      final json = await JsSourceEngine(bookSource, book: book).getChapters(book);
+      _logJsResult('getChapters', json);
+      _ensureActive();
+      await _tocDebug(bookSource, book);
+    } on StateError {
+      rethrow;
+    } catch (e) {
+      logSimple('❌ 错误: $e');
+    }
+  }
+
+  /// JS 书源正文调试：getContent 原始返回值 + 解析结果
+  static Future<void> _jsContentDebug(
+    BookSource bookSource,
+    Book book,
+    BookChapter chapter,
+  ) async {
+    logSimple('︾开始解析正文页');
+    try {
+      final json = await JsSourceEngine(
+        bookSource,
+        book: book,
+        chapter: chapter,
+      ).getContent(chapter);
+      _logJsResult('getContent', json);
+      _ensureActive();
+      await _contentDebug(bookSource, book, chapter, null);
+    } on StateError {
+      rethrow;
+    } catch (e) {
+      logSimple('❌ 错误: $e');
     }
   }
 

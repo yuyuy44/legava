@@ -239,6 +239,24 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
     return text.trimLeft().startsWith('{');
   }
 
+  /// 判断文本是否为 JS 单文件书源内容（对应上游导入内容分流）
+  ///
+  /// 特征：非 JSON 开头 + 同时含函数声明与顶层 config/source 对象。
+  /// 命中后导入流程走 JS 编辑页（[JsSourceEditPage]）。
+  static bool isJsSourceContent(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return false;
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) return false;
+    final hasFunction =
+        RegExp(r'\bfunction\s+\w+\s*\(').hasMatch(trimmed) ||
+        RegExp(r'\b(?:var|let|const)\s+\w+\s*=\s*function').hasMatch(trimmed) ||
+        trimmed.contains('=>');
+    final hasConfig = RegExp(
+      r'\b(?:var|let|const)\s+(?:config|source)\s*=',
+    ).hasMatch(trimmed);
+    return hasFunction && hasConfig;
+  }
+
   /// 尝试从 JSON 对象中提取 sourceUrls 列表
   ///
   /// 对应原项目: ImportBookSourceViewModel.importSource() L134-143

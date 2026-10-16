@@ -19,6 +19,7 @@ import 'package:legava/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/book_source.dart';
 import '../../helpers/config/app_config.dart';
+import '../book/source/edit/js_source_edit_page.dart'; // JsSourceEditPage
 import 'import_book_source_view_model.dart';
 
 /// 导入书源对话框
@@ -66,6 +67,21 @@ class _ImportBookSourceDialogState
   void initState() {
     super.initState();
     notifier = ref.read(importBookSourceViewModelProvider.notifier);
+
+    // JS 单文件书源内容：关闭本对话框并进入 JS 编辑页
+    // （对应上游导入内容识别为 JS 源码时走 JS 导入流程）
+    if (ImportBookSourceViewModel.isJsSourceContent(widget.source)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final navigator = Navigator.of(context);
+        navigator.pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => JsSourceEditPage(initialText: widget.source),
+          ),
+        );
+      });
+      return;
+    }
 
     // 自动触发导入
     WidgetsBinding.instance.addPostFrameCallback((_) {

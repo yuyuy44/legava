@@ -25,7 +25,10 @@ class JsSourceEditPage extends ConsumerStatefulWidget {
   /// 打开中的书源 URL（null 表示新建）
   final String? sourceUrl;
 
-  const JsSourceEditPage({super.key, this.sourceUrl});
+  /// 外部导入的初始源码（剪贴板/文件导入场景，优先于模板）
+  final String? initialText;
+
+  const JsSourceEditPage({super.key, this.sourceUrl, this.initialText});
 
   @override
   ConsumerState<JsSourceEditPage> createState() => _JsSourceEditPageState();
@@ -61,6 +64,10 @@ class _JsSourceEditPageState extends ConsumerState<JsSourceEditPage> {
     if (url != null && url.isNotEmpty) {
       final source = await appDb.bookSourceDao.getBookSource(url);
       _initialText = source?.mainJs ?? '';
+    }
+    // 外部导入的源码优先（剪贴板/文件导入场景）
+    if (_initialText.isEmpty && (widget.initialText ?? '').isNotEmpty) {
+      _initialText = widget.initialText!;
     }
     if (_initialText.isEmpty) {
       _initialText = await rootBundle.loadString('assets/js_source_template.js');

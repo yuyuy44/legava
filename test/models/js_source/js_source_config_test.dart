@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/models/js_source/js_source_config.dart';
 import 'package:legava/models/js_source/js_source_upsert.dart';
+import 'package:legava/ui/association/import_book_source_view_model.dart';
 import '../../helpers/test_setup.dart';
 
 /// JS 单文件书源配置提取单测（对应上游 JsSourceConfig / JsSourceUpsert 行为）
@@ -425,6 +426,58 @@ function explore(url, page) { return []; }
         JsSourceUpsert.hasTargetConflict(opened, target, 'https://old.com'),
         false,
       );
+    });
+  });
+
+  group('ImportBookSourceViewModel.isJsSourceContent', () {
+    test('JS 书源内容识别为 true', () {
+      const js = '''
+var config = { bookSourceUrl: "https://a.com", bookSourceName: "x" };
+function search(key, page) { return []; }
+''';
+      expect(ImportBookSourceViewModel.isJsSourceContent(js), true);
+    });
+
+    test('JSON 书源内容识别为 false', () {
+      const json = '{"bookSourceUrl":"https://a.com","bookSourceName":"x"}';
+      expect(ImportBookSourceViewModel.isJsSourceContent(json), false);
+    });
+
+    test('JSON 数组内容识别为 false', () {
+      const json = '[{"bookSourceUrl":"https://a.com"}]';
+      expect(ImportBookSourceViewModel.isJsSourceContent(json), false);
+    });
+
+    test('空内容识别为 false', () {
+      expect(ImportBookSourceViewModel.isJsSourceContent(''), false);
+      expect(ImportBookSourceViewModel.isJsSourceContent('   '), false);
+    });
+
+    test('普通网址识别为 false', () {
+      expect(
+        ImportBookSourceViewModel.isJsSourceContent(
+          'https://example.com/source.json',
+        ),
+        false,
+      );
+    });
+
+    test('只有函数没有 config 识别为 false', () {
+      const js = 'function hello() { return 1; }';
+      expect(ImportBookSourceViewModel.isJsSourceContent(js), false);
+    });
+
+    test('只有 config 没有函数识别为 false', () {
+      const js = 'var config = { a: 1 };';
+      expect(ImportBookSourceViewModel.isJsSourceContent(js), false);
+    });
+
+    test('旧版 source 属性也识别为 true', () {
+      const js = '''
+var source = { bookSourceUrl: "https://a.com" };
+function search(key, page) { return []; }
+''';
+      expect(ImportBookSourceViewModel.isJsSourceContent(js), true);
     });
   });
 }
