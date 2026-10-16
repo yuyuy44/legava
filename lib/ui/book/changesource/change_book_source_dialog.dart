@@ -39,6 +39,8 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
   bool _loadInfo = false; // 是否加载详情
   bool _loadToc = false; // 是否加载目录
   bool _loadWordCount = true; // 是否加载字数
+  bool _sortRespondTime = false; // 按响应时间排序
+  bool _pinCurrentSource = false; // 当前书源固定首项
 
   /// 换源操作是否已取消（对应原项目 coroutine.cancel()）
   bool _changeSourceCancelled = false;
@@ -64,6 +66,8 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
     _loadInfo = AppConfig().changeSourceLoadInfo;
     _loadToc = AppConfig().changeSourceLoadToc;
     _loadWordCount = AppConfig().changeSourceLoadWordCount;
+    _sortRespondTime = AppConfig().changeSourceSortRespondTime;
+    _pinCurrentSource = AppConfig().changeSourcePinCurrentSource;
 
     // 自动开始搜索
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -396,6 +400,23 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                         checked: _loadToc,
                         label: 'load_toc'.getString(context),
                       ),
+                      // 按响应时间排序（对应上游 changeSourceSortRespondTime）
+                      AccentCheckedPopupMenuItem<String>(
+                        value: 'sort_respond_time',
+                        checked: _sortRespondTime,
+                        label: 'sort_respond_time'.getString(context),
+                      ),
+                      // 当前书源固定首项（对应上游 pinCurrentSource）
+                      AccentCheckedPopupMenuItem<String>(
+                        value: 'pin_current_source',
+                        checked: _pinCurrentSource,
+                        label: 'pin_current_source'.getString(context),
+                      ),
+                      // 字数过滤设置（对应上游字数过滤模式与上下限）
+                      PopupMenuItem<String>(
+                        value: 'word_count_filter',
+                        child: Text('word_count_filter'.getString(context)),
+                      ),
                       const PopupMenuDivider(),
                       // 分组筛选（对应原项目 menu_group）
                       PopupMenuItem<String>(
@@ -619,6 +640,24 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
         });
         AppConfig().changeSourceLoadToc = _loadToc;
         break;
+      case 'sort_respond_time':
+        setState(() {
+          _sortRespondTime = !_sortRespondTime;
+        });
+        AppConfig().changeSourceSortRespondTime = _sortRespondTime;
+        // 重放排序（对应原项目切换后 currentResults() 重新下发）
+        unawaited(_startSearch());
+        break;
+      case 'pin_current_source':
+        setState(() {
+          _pinCurrentSource = !_pinCurrentSource;
+        });
+        AppConfig().changeSourcePinCurrentSource = _pinCurrentSource;
+        unawaited(_startSearch());
+        break;
+      case 'word_count_filter':
+        unawaited(_showWordCountFilterDialog());
+        break;
       case 'group':
         _showGroupMenu();
         break;
@@ -631,9 +670,119 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
     }
   }
 
+  /// 字数过滤设置（对应上游字数过滤模式 + 上下限）
+  ///
+  /// 三种模式：关闭 / 绝对区间 / 相对当前书百分比区间。
+  Future<void> _showWordCountFilterDialog() async {
+    final config = AppConfig.instance;
+    var mode = config.changeSourceWordCountFilterMode;
+    final lowerController = TextEditingController(
+      text: config.changeSourceWordCountFilterMin.toString(),
+    );
+    final upperController = TextEditingController(
+      text: config.changeSourceWordCountFilterMax.toString(),
+    );
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text('word_count_filter'.getString(ctx)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RadioGroup<int>(
+                groupValue: mode,
+                onChanged: (value) {
+                  if (value == null) return;
+                  setDialogState(() => mode = value);
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    RadioListTile<int>(
+                      value: 0,
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('filter_off'.getString(ctx)),
+                    ),
+                    RadioListTile<int>(
+                      value: 1,
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('filter_absolute'.getString(ctx)),
+                    ),
+                    RadioListTile<int>(
+                      value: 2,
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('filter_relative'.getString(ctx)),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: lowerController,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        labelText: 'word_count_min'.getString(ctx),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: upperController,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        labelText: 'word_count_max'.getString(ctx),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text('cancel'.getString(ctx)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text('confirm'.getString(ctx)),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (result != true || !mounted) {
+      lowerController.dispose();
+      upperController.dispose();
+      return;
+    }
+    config.changeSourceWordCountFilterMode = mode;
+    config.changeSourceWordCountFilterMin =
+        int.tryParse(lowerController.text.trim()) ?? 0;
+    config.changeSourceWordCountFilterMax =
+        int.tryParse(upperController.text.trim()) ?? 0;
+    // 过滤要生效必须加载字数（对应上游 filterMode 依赖 changeSourceLoadWordCount）
+    if (mode != 0 && !config.changeSourceLoadWordCount) {
+      config.changeSourceLoadWordCount = true;
+      setState(() => _loadWordCount = true);
+    }
+    unawaited(_startSearch());
+  }
+
   /// 显示分组筛选菜单（对应原项目 upGroupMenu）
-  void _showGroupMenu() {
-    final state = ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl));
+  void _showGroupMenu() {    final state = ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl));
     final notifier = ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier);
 
     unawaited(showModalBottomSheet(

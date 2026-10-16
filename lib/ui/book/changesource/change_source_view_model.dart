@@ -11,6 +11,7 @@ import 'package:legava/helpers/book/content_processor.dart';
 import 'package:legava/helpers/concurrent_rate_limiter.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/source_config.dart';
+import 'package:legava/ui/book/changesource/change_source_result_options.dart';
 import 'package:legava/helpers/source/source_help.dart';
 import 'package:legava/view_models/web_book.dart';
 import 'package:legava/constants/app_log.dart';
@@ -510,19 +511,60 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
   // ==================== 排序逻辑（对应原项目 comparatorBase / defaultComparator / wordCountComparator）====================
 
   /// 排序搜索结果（对应原项目 searchDataFlow.map 中的排序逻辑）
+  ///
+  /// 与上游 currentResults() 一致：
+  /// - 开启「按响应时间排序」→ 响应时间快的在前；
+  /// - 否则按字数区间过滤模式选 measuredFirst / 字数比较器；
+  /// - 最后统一经 [applyChangeSourceResultOptions] 做字数区间过滤与
+  ///   当前书源固定首项（pinned）。
   List<SearchBook> _sortSearchResults(List<SearchBook> books) {
     try {
-      final sorted = List<SearchBook>.from(books);
-      if (AppConfig.instance.changeSourceLoadWordCount) {
-        sorted.sort(_wordCountComparator);
-      } else {
-        sorted.sort(_defaultComparator);
-      }
-      return sorted;
+      final config = AppConfig.instance;
+      final filterMode = config.changeSourceLoadWordCount
+          ? ChangeSourceFilterMode.fromValue(
+              config.changeSourceWordCountFilterMode,
+            )
+          : ChangeSourceFilterMode.off;
+      final comparator = config.changeSourceSortRespondTime
+          ? responseTimeComparator(_defaultComparator)
+          : filterMode != ChangeSourceFilterMode.off
+          ? measuredFirstComparator(_wordCountComparator)
+          : config.changeSourceLoadWordCount
+          ? _wordCountComparator
+          : _defaultComparator;
+
+      return applyChangeSourceResultOptions(
+        books: books,
+        filterMode: filterMode,
+        minimum: config.changeSourceWordCountFilterMin,
+        maximum: config.changeSourceWordCountFilterMax,
+        referenceWordCount: _referenceWordCount(books),
+        comparator: comparator,
+        pinnedBookUrl: _pinnedBookUrl(),
+      );
     } catch (e) {
       AppLog().put('换源排序出错\n${e.toString()}', error: e);
       return books;
     }
+  }
+
+  /// 相对过滤的参考字数：当前正在阅读的字数（对应原项目 getReferenceWordCount）
+  ///
+  /// 取不到（未加载字数）时返回 null，此时相对过滤退化为不过滤。
+  int? _referenceWordCount(List<SearchBook> books) {
+    final pinnedUrl = _pinnedBookUrl();
+    if (pinnedUrl == null) return null;
+    final pinned = books.where((b) => b.bookUrl == pinnedUrl).firstOrNull;
+    if (pinned == null || pinned.chapterWordCount <= 0) return null;
+    return pinned.chapterWordCount;
+  }
+
+  /// 当前书源固定首项的 bookUrl（未开启时返回 null）
+  String? _pinnedBookUrl() {
+    if (!AppConfig.instance.changeSourcePinCurrentSource) return null;
+    final book = state.book;
+    if (book == null) return null;
+    return book.bookUrl;
   }
 
   /// 基础比较器（对应原项目 comparatorBase）

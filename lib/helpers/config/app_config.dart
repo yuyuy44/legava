@@ -1229,6 +1229,41 @@ class AppConfig {
   set changeSourceLoadWordCount(bool value) =>
       prefs.setBool('changeSourceLoadWordCount', value);
 
+  /// 换源结果按响应时间排序（对应原项目 AppConfig.changeSourceSortRespondTime）
+  ///
+  /// 开启后已测响应时间的书源按快慢排在前（与字数过滤互斥，见
+  /// [ChangeSourceResultOptions]）。
+  bool get changeSourceSortRespondTime =>
+      prefs.getBool('changeSourceSortRespondTime') ?? false;
+  set changeSourceSortRespondTime(bool value) =>
+      prefs.setBool('changeSourceSortRespondTime', value);
+
+  /// 换源结果字数过滤模式（对应原项目 AppConfig.changeSourceWordCountFilterMode）
+  ///
+  /// 0=关闭，1=绝对字数区间，2=相对当前书百分比区间。
+  int get changeSourceWordCountFilterMode =>
+      prefs.getInt('changeSourceWordCountFilterMode') ?? 0;
+  set changeSourceWordCountFilterMode(int value) =>
+      prefs.setInt('changeSourceWordCountFilterMode', value);
+
+  /// 换源结果字数过滤下限（对应原项目 AppConfig.changeSourceWordCountFilterMin）
+  int get changeSourceWordCountFilterMin =>
+      prefs.getInt('changeSourceWordCountFilterMin') ?? 0;
+  set changeSourceWordCountFilterMin(int value) =>
+      prefs.setInt('changeSourceWordCountFilterMin', value);
+
+  /// 换源结果字数过滤上限（对应原项目 AppConfig.changeSourceWordCountFilterMax）
+  int get changeSourceWordCountFilterMax =>
+      prefs.getInt('changeSourceWordCountFilterMax') ?? 0;
+  set changeSourceWordCountFilterMax(int value) =>
+      prefs.setInt('changeSourceWordCountFilterMax', value);
+
+  /// 换源时把当前书源固定为首项（对应原项目 AppConfig.pinCurrentSource）
+  bool get changeSourcePinCurrentSource =>
+      prefs.getBool('changeSourcePinCurrentSource') ?? false;
+  set changeSourcePinCurrentSource(bool value) =>
+      prefs.setBool('changeSourcePinCurrentSource', value);
+
   /// 导出类型（对应原项目 AppConfig.exportType）
   int get exportType => prefs.getInt('exportType') ?? 0;
   set exportType(int value) => prefs.setInt('exportType', value);
