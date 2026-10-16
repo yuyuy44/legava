@@ -413,7 +413,17 @@ double get _density {
   /// 影响——该开关默认关闭，若沿用 [checkFastDraw] 会导致高亮永远不生效。
   ///
   /// 只放宽这一条，其余安全条件保留：有图片/段评列、行超出、msg 页仍逐列。
+  /// 本行是否有被挤压的标点（对应原项目 TextLine.compressedPunctuation）
+  ///
+  /// 挤压过的列窄于字宽，整行一次性绘制会按原字宽排字、绘制偏移不生效，
+  /// 因此必须退回逐列绘制。
+  bool compressedPunctuation = false;
+
   bool shouldUseWholeLineDraw() {
+    // 高亮优先：高亮靠 TextSpan 树实现，逐列绘制完全不看 highlightRanges，
+    // 画不出任何效果。所以即使本行有挤压，也优先保证高亮可见 ——
+    // 挤压让出的宽度在断行时已经生效（一行多排下一个字），这里只是字形内移
+    // 让位于高亮。
     if (highlightRanges.isNotEmpty &&
         onlyTextColumn &&
         !isImage &&
@@ -421,6 +431,9 @@ double get _density {
         !textPage.isMsgPage) {
       return true;
     }
+    // 挤压行退回逐列，否则整行按原字宽排字，绘制偏移不生效
+    // （对应上游 textLine.compressedPunctuation 的处理）
+    if (compressedPunctuation) return false;
     return checkFastDraw();
   }
 

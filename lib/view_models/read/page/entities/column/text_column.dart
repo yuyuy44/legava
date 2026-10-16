@@ -8,10 +8,22 @@ import 'package:legava/view_models/read/page/entities/column/base_column.dart';
 /// 文本列实体 - 对应原 Android 项目的 TextColumn.kt
 class TextColumn extends BaseColumn {
   final String charData;
+
+  /// 挤压过的标点在列内的绘制偏移（对应原项目 TextColumn.drawOffset）
+  ///
+  /// 列被裁窄后，字形按裁剪方向内移 —— 裁掉的始终是字框内的空白，字形本身
+  /// 不会被压到相邻的字上。非挤压的字为 0。
+  final double drawOffset;
+
   bool _selected = false;
   bool _isSearchResult = false;
 
-  TextColumn({super.start = 0.0, super.end = 0.0, required this.charData});
+  TextColumn({
+    super.start = 0.0,
+    super.end = 0.0,
+    required this.charData,
+    this.drawOffset = 0.0,
+  });
 
   /// 是否选中（对应原项目 Line 25-31）
   bool get selected => _selected;
