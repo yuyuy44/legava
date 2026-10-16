@@ -1448,6 +1448,13 @@ class ChapterProvider {
 
       final desiredWidth = widths.fold(0.0, (sum, w) => sum + w);
 
+      // 挤压过的列窄于字宽，须记下每个字的绘制偏移并退回逐列绘制
+      // （对应上游 Line 1230-1234）
+      final drawOffsets = compressor?.lineDrawOffsets(words, lineStart);
+      if (drawOffsets != null) {
+        textLine.compressedPunctuation = true;
+      }
+
       // 根据行类型添加字符到行（对应原项目 Line 548-596）
       if (lineIndex == 0 && layout.length > 1 && !isTitle) {
         // 第一行 非标题（对应原项目 Line 549-556）
@@ -1460,6 +1467,7 @@ class ChapterProvider {
           desiredWidth: desiredWidth,
           widths: widths,
           srcList: srcList,
+          drawOffsets: drawOffsets,
         );
       } else if (lineIndex == layout.length - 1) {
         // 最后一行（对应原项目 Line 558-574）
@@ -1483,6 +1491,7 @@ class ChapterProvider {
           hasIndent: !isTitle && lineIndex == 0,
           widths: widths,
           srcList: srcList,
+          drawOffsets: drawOffsets,
         );
       } else {
         // 中间行（对应原项目 Line 576-595）
@@ -1775,6 +1784,8 @@ class ChapterProvider {
     required bool hasIndent,
     required List<double> widths,
     List<String>? srcList,
+    /// 标点挤压后每个字的绘制偏移，与 words 同下标（对应原项目 drawOffsets）
+    List<double>? drawOffsets,
   }) {
     final indentLength = ReadBookConfig().paragraphIndent.length;
     var x = startX;
@@ -1819,6 +1830,8 @@ class ChapterProvider {
     required double desiredWidth,
     required List<double> widths,
     List<String>? srcList,
+    /// 标点挤压后每个字的绘制偏移，与 words 同下标（对应原项目 drawOffsets）
+    List<double>? drawOffsets,
   }) {
     var x = 0.0;
 
@@ -1884,6 +1897,8 @@ class ChapterProvider {
     required double startX,
     required List<double> widths,
     List<String>? srcList,
+    /// 标点挤压后每个字的绘制偏移，与 words 同下标（对应原项目 drawOffsets）
+    List<double>? drawOffsets,
   }) {
     if (!ReadBookConfig().textFullJustify) {
       // 如果未启用全文本两端对齐，则使用自然排列
@@ -1932,6 +1947,7 @@ class ChapterProvider {
           xEnd: x1,
           isLineEnd: index + 1 == words.length,
           srcList: srcList,
+          drawOffset: drawOffsets?[index] ?? 0.0,
         );
 
         x = x1;
@@ -1966,6 +1982,7 @@ class ChapterProvider {
           xEnd: x1,
           isLineEnd: index + 1 == words.length,
           srcList: srcList,
+          drawOffset: drawOffsets?[index] ?? 0.0,
         );
 
         x = x1;
@@ -1988,6 +2005,8 @@ class ChapterProvider {
     required double xEnd,
     required bool isLineEnd,
     List<String>? srcList,
+    /// 标点挤压后字形在列内的绘制偏移（对应原项目 drawOffsets[index]）
+    double drawOffset = 0.0,
   }) {
     BaseColumn column;
 
@@ -2018,6 +2037,7 @@ class ChapterProvider {
         start: absStartX.toDouble() + xStart,
         end: absStartX.toDouble() + xEnd,
         charData: char,
+        drawOffset: drawOffset,
       );
     }
 
