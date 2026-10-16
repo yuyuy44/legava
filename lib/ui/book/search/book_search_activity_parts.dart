@@ -2,6 +2,53 @@ part of 'book_search_activity.dart';
 
 // 本文件为母文件的内联组件/弹窗拆分（part of），与母文件同属同一 library。
 
+/// 搜索结果过滤词编辑对话框（对应原项目 showSearchResultFilterDialog）
+///
+/// 过滤词存在 [PreferKey.searchResultFilter]；保存后立即对当前列表重放过滤。
+Future<void> _showSearchResultFilterDialogImpl({
+  required _SearchScreenState state,
+}) async {
+  final controller = TextEditingController(
+    text: AppConfig.instance.searchResultFilter,
+  );
+  final result = await showDialog<bool>(
+    context: state.context,
+    builder: (ctx) => AlertDialog(
+      title: Text('search_result_filter'.getString(ctx)),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        maxLines: 6,
+        minLines: 3,
+        keyboardType: TextInputType.multiline,
+        decoration: InputDecoration(
+          hintText: 'search_result_filter_hint'.getString(ctx),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: Text('cancel'.getString(ctx)),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text('confirm'.getString(ctx)),
+        ),
+      ],
+    ),
+  );
+  if (result != true || !state.mounted) {
+    controller.dispose();
+    return;
+  }
+  final filter = controller.text.trim();
+  controller.dispose();
+  AppConfig.instance.searchResultFilter = filter;
+  // 对当前列表重放过滤（对应原项目 adapter.setItems(filterSearchResults(...))）
+  state._searchResults = filterSearchResults(state._allSearchResults, filter);
+  state._requestRebuild();
+}
+
 /// 搜索结束空结果提示对话框（对应原项目 searchFinishLiveData.observe Line 437-457）
 void _showEmptyResultDialogImpl({
   required BuildContext context,

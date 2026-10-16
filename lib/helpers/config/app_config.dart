@@ -893,6 +893,14 @@ class AppConfig {
   set showSearchReadRecord(bool value) =>
       prefs.setBool(PreferKey.showSearchReadRecord, value);
 
+  /// 搜索结果过滤词（对应原项目 PreferKey.searchResultFilter）
+  ///
+  /// 一行一个词；命中书名/作者/分类（忽略大小写）的搜索结果会被剔除。
+  String get searchResultFilter =>
+      prefs.getString(PreferKey.searchResultFilter) ?? '';
+  set searchResultFilter(String value) =>
+      prefs.setString(PreferKey.searchResultFilter, value);
+
   /// 线程池大小（对应原项目 AppConfig.threadCount）
   int get threadCount => prefs.getInt(PreferKey.threadCount) ?? 16;
   set threadCount(int value) => prefs.setInt(PreferKey.threadCount, value);

@@ -174,6 +174,11 @@ class PreferKey {
 
   /// 搜索结果标识读过的书籍（对应原项目 PreferKey.showSearchReadRecord）
   static const String showSearchReadRecord = 'showSearchReadRecord';
+
+  /// 搜索结果过滤词（对应原项目 PreferKey.searchResultFilter）
+  ///
+  /// 一行一个词，命中书名/作者/分类即剔除该条结果。
+  static const String searchResultFilter = 'searchResultFilter';
   static const String showDiscovery = 'showDiscovery';
   static const String showRss = 'showRss';
   static const String enableReview = 'enableReview';

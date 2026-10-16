@@ -14,7 +14,8 @@ import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/view_models/search_model.dart'; // SearchModelNotifier, searchModelProvider
 import 'package:legava/ui/about/app_log_dialog.dart'; // AppLogDialog
 import 'package:legava/ui/book/info/book_info_activity.dart'; // BookInfoActivity
-import 'package:legava/ui/book/source/manage/book_source_activity.dart'; // BookSourceManageScreen
+import 'package:legava/ui/book/source/manage/book_source_activity.dart';
+import 'search_result_filter.dart'; // filterSearchResults // BookSourceManageScreen
 import 'package:legava/ui/widget/anima/explosion_field/explosion_field.dart'; // ExplosionField
 import 'package:legava/ui/widget/popup_action.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -50,6 +51,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   StreamSubscription? _groupsSubscription;
 
   List<SearchBook> _searchResults = [];
+
+  /// 未过滤的全部搜索结果（含被屏蔽词剔除的）
+  ///
+  /// 过滤只改 [_searchResults]；改过滤词后要对**全量**重放，否则被剔除的
+  /// 条目永远回不来（对应原项目 filterSearchResults(viewModel.searchBookLiveData...)）。
+  List<SearchBook> _allSearchResults = [];
   List<Book> _bookshelfResults = []; // 书架搜索结果（对应原项目 bookAdapter）
   List<String> _searchHistory = [];
   List<String> _groups = []; // 启用的分组列表（对应原项目 SearchActivity.groups）
@@ -341,7 +348,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
         if (!mounted) return;
         final previousLength = _searchResults.length;
         setState(() {
-          _searchResults = results;
+          // 先记全量，再按过滤词过滤后展示（对应原项目
+          // searchBookLiveData.observe { adapter.setItems(filterSearchResults(it, filter)) }）
+          _allSearchResults = results;
+          _searchResults = filterSearchResults(
+            results,
+            AppConfig.instance.searchResultFilter,
+          );
         });
         // 对应原项目 registerAdapterDataObserver：新数据插入到位置0时自动滚动到顶部
         if (results.length > previousLength && previousLength == 0) {
@@ -563,6 +576,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                 setState(() {
                   _showHistory = true;
                   _searchResults.clear();
+                  _allSearchResults.clear();
                   _bookshelfResults.clear(); // 清空书架搜索结果
                   _isSearching = false;
                   _isManualStopSearch = false;
@@ -593,6 +607,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                 value: 'show_read_record',
                 checked: AppConfig.instance.showSearchReadRecord,
                 label: 'show_search_read_record'.getString(context),
+              ),
+              // 搜索结果过滤词（对应原项目 menu_search_result_filter）
+              PopupMenuItem(
+                value: 'search_result_filter',
+                child: Text('search_result_filter'.getString(context)),
               ),
               // 书源管理（对应原项目 menu_source_manage, R.string.book_source_manage="书源管理"）
               PopupMenuItem(
@@ -688,6 +707,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
         AppConfig.instance.showSearchReadRecord =
             !AppConfig.instance.showSearchReadRecord;
         setState(() {});
+        break;
+      case 'search_result_filter':
+        // 编辑屏蔽词并立即对当前列表重放（对应原项目 menu_search_result_filter）
+        unawaited(_showSearchResultFilterDialogImpl(state: this));
         break;
       case 'source_manage':
         Navigator.push(
