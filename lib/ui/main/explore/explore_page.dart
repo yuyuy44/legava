@@ -15,6 +15,7 @@ import 'package:legava/ui/book/explore/explore_activity.dart';
 import 'package:legava/ui/book/search/book_search_activity.dart';
 import 'package:legava/ui/book/search/search_scope.dart';
 import 'package:legava/ui/book/source/edit/book_source_edit_activity.dart';
+import 'package:legava/ui/book/source/manage/book_source_activity.dart';
 import 'package:legava/ui/login/source_login_activity.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
@@ -167,22 +168,40 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
           ),
         ),
         actions: [
+          // 书源管理入口（对应原项目 main_explore.xml 的 menu_source_manage）
+          IconButton(
+            icon: const Icon(Icons.source_outlined),
+            tooltip: 'book_source_manage'.getString(context),
+            color: Theme.of(context).appBarTheme.foregroundColor,
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const BookSourceManageScreen(),
+                ),
+              );
+            },
+          ),
           // 分组菜单按钮（对应原项目 menu_group: ic_groups, 带子菜单）
           PopupMenuButton<String>(
             icon: const Icon(Icons.group),
             tooltip: 'group'.getString(context),
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
             onSelected: (group) {
-              _searchController.text = 'group:$group';
-              viewModel.search('group:$group');
+              _searchController.text = group.isEmpty
+                  ? ''
+                  : 'group:$group';
+              viewModel.search(group.isEmpty ? null : 'group:$group');
               setState(() {});
             },
             itemBuilder: (context) {
-              return state.groups
-                  .map(
-                    (group) => PopupMenuItem(value: group, child: Text(group)),
-                  )
-                  .toList();
+              // 首项「全部书源」（对应原项目 menu_group_all）：清空分组筛选
+              return [
+                PopupMenuItem(value: '', child: Text('all_source'.getString(context))),
+                ...state.groups.map(
+                  (group) => PopupMenuItem(value: group, child: Text(group)),
+                ),
+              ];
             },
           ),
         ],
