@@ -202,6 +202,7 @@
   "read_aloud_start_sentence": "句首开始朗读",
   "read_aloud_timer_chapter": "正在朗读（还剩 %d 章）",
   "refresh_all_data": "刷新全部数据",
+  "show_search_read_record": "标识读过的书籍",
   "sleep_timer_by_chapter": "按章节",
   "sleep_timer_by_time": "按分钟",
   "sleep_timer_chapter_hint": "自定义章节数",

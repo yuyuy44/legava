@@ -171,6 +171,9 @@ class PreferKey {
 
   // ==================== 搜索相关 ====================
   static const String precisionSearch = 'precisionSearch';
+
+  /// 搜索结果标识读过的书籍（对应原项目 PreferKey.showSearchReadRecord）
+  static const String showSearchReadRecord = 'showSearchReadRecord';
   static const String showDiscovery = 'showDiscovery';
   static const String showRss = 'showRss';
   static const String enableReview = 'enableReview';

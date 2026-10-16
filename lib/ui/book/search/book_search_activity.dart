@@ -57,6 +57,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   bool _showHistory = true;
   late SearchScope _searchScope; // 搜索范围（对应原项目 SearchScope）
   Set<String> _bookshelfKeys = {}; // 已在书架的书籍标识（对应原项目 SearchViewModel.bookshelf）
+
+  /// 有阅读记录的书名集合（对应原项目 SearchViewModel.readRecordIndex）
+  ///
+  /// 上游 ReadRecordIndex 按「书名 + 作者集合」索引；legava 的 ReadRecord 实体
+  /// 没有作者字段，只能按书名判断（阅读记录增强属另一项计划）。
+  Set<String> _readRecordNames = {};
+
   bool _isManualStopSearch =
       false; // 是否手动停止搜索（对应原项目 SearchActivity.isManualStopSearch）
   bool _hasMore = true; // 是否有更多结果（对应原项目 SearchViewModel.hasMore）
@@ -72,6 +79,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       _searchScope.update(widget.searchScope!, postValue: false);
     }
     _subscribeBookshelfKeys();
+    unawaited(_loadReadRecordIndex());
     upHistory(null);
 
     // 订阅启用的分组列表（对应原项目 SearchActivity.initData Line 308-312）
@@ -180,9 +188,37 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
         );
   }
 
+  /// 加载阅读记录书名索引（对应原项目 SearchViewModel.init 里
+  /// readRecordDao.flowAll().mapLatest { ReadRecordIndex.of(it) }）
+  ///
+  /// legava 的 ReadRecordDao 只有一次性查询，这里在打开搜索页与每次开始
+  /// 新搜索前各刷一次，保证刚读过的书也能标出来。
+  Future<void> _loadReadRecordIndex() async {
+    try {
+      final records = await appDb.readRecordDao.all;
+      if (!mounted) return;
+      setState(() {
+        _readRecordNames = records
+            .map((r) => r.bookName)
+            .where((name) => name.isNotEmpty)
+            .toSet();
+      });
+    } catch (e) {
+      debugPrint('搜索界面加载阅读记录失败: $e');
+    }
+  }
+
+  /// 是否读过（对应原项目 SearchViewModel.hasReadRecord）
+  ///
+  /// 「标识读过的书籍」开关关闭时一律返回 false（对应上游
+  /// `if (!AppConfig.showSearchReadRecord) return false`）。
+  bool _hasReadRecord(SearchBook book) {
+    if (!AppConfig.instance.showSearchReadRecord) return false;
+    return _readRecordNames.contains(book.name);
+  }
+
   /// 统一更新搜索历史和书架搜索结果（对应原项目 upHistory Line 374-390）
-  void upHistory(String? key) {
-    // 取消之前的订阅
+  void upHistory(String? key) {    // 取消之前的订阅
     unawaited(_historySubscription?.cancel());
     unawaited(_bookshelfSubscription?.cancel());
     _historySubscription = null;
@@ -245,6 +281,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       //   viewModel.search(searchKey)
       // 在搜索开始前保存，避免搜索过程中页面关闭导致历史丢失）
       unawaited(_saveSearchHistory(searchKey));
+      // 刷新阅读记录索引：刚在阅读器里读过的书，这次搜索也要能标出来
+      // （legava 的 ReadRecordDao 没有流，只能每次开搜前重拉一次）
+      unawaited(_loadReadRecordIndex());
 
       setState(() {
         _isSearching = true;
@@ -549,6 +588,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                 checked: AppConfig().precisionSearch,
                 label: 'precision_search'.getString(context),
               ),
+              // 标识读过的书籍开关（对应原项目 menu_show_read_record）
+              AccentCheckedPopupMenuItem<String>(
+                value: 'show_read_record',
+                checked: AppConfig.instance.showSearchReadRecord,
+                label: 'show_search_read_record'.getString(context),
+              ),
               // 书源管理（对应原项目 menu_source_manage, R.string.book_source_manage="书源管理"）
               PopupMenuItem(
                 value: 'source_manage',
@@ -572,8 +617,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       ),
       body: Column(
         children: [
-          // 进度条
-          if (_isSearching) const LinearProgressIndicator(),
+          // 进度条 + 已搜索/总书源数（对应原项目 refreshProgressBar + tvSearchProgress
+          // "$searched/$total"；模型层的 searchedSourceCount/totalSourceCount 此前
+          // 一直没有 UI 出口）
+          if (_isSearching) const _SearchProgressRow(),
 
           // 内容区域
           Expanded(
@@ -633,6 +680,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
         if (query.isNotEmpty) {
           unawaited(_performSearch(query));
         }
+        setState(() {});
+        break;
+      case 'show_read_record':
+        // 标识读过的书籍开关（对应原项目 menu_show_read_record ->
+        // AppConfig.showSearchReadRecord 取反）
+        AppConfig.instance.showSearchReadRecord =
+            !AppConfig.instance.showSearchReadRecord;
         setState(() {});
         break;
       case 'source_manage':
@@ -885,6 +939,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     final sourceCount = book.origins.length;
     // 检查是否已在书架（对应原项目 SearchViewModel.isInBookShelf）
     final isInBookshelf = _isInBookshelf(book);
+    // 不在书架但有阅读记录时显示橙点（对应原项目 SearchAdapter.upIndicator：
+    // ivReadRecord.isVisible = !isInBookshelf && hasReadRecord）
+    final hasReadRecord = !isInBookshelf && _hasReadRecord(book);
     // 获取分类标签列表（对应原项目 BaseBook.getKindList()，字数+类型合并为标签）
     final kindList = book.getKindList();
 
@@ -965,6 +1022,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                               height: 8,
                               decoration: BoxDecoration(
                                 color: Color(ThemeConfig.getAccentColor()),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          // 读过标记（对应原项目 ivReadRecord 橙点，仅在未入架时显示）
+                          if (hasReadRecord) ...[
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                // 对应原项目 @color/md_orange_A400
+                                color: Colors.orange.shade600,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                             ),

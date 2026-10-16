@@ -884,6 +884,15 @@ class AppConfig {
   set precisionSearch(bool value) =>
       prefs.setBool(PreferKey.precisionSearch, value);
 
+  /// 搜索结果标识读过的书籍（对应原项目 AppConfig.showSearchReadRecord，
+  /// 默认 true）
+  ///
+  /// 开启后，不在书架但有阅读记录的书籍在搜索结果里显示橙点。
+  bool get showSearchReadRecord =>
+      prefs.getBool(PreferKey.showSearchReadRecord) ?? true;
+  set showSearchReadRecord(bool value) =>
+      prefs.setBool(PreferKey.showSearchReadRecord, value);
+
   /// 线程池大小（对应原项目 AppConfig.threadCount）
   int get threadCount => prefs.getInt(PreferKey.threadCount) ?? 16;
   set threadCount(int value) => prefs.setInt(PreferKey.threadCount, value);

@@ -202,6 +202,7 @@
   "read_aloud_start_sentence": "Start of sentence",
   "read_aloud_timer_chapter": "Speaking (%d chapters left)",
   "refresh_all_data": "Refresh all data",
+  "show_search_read_record": "Mark read books",
   "sleep_timer_by_chapter": "Chapters",
   "sleep_timer_by_time": "Minutes",
   "sleep_timer_chapter_hint": "Custom chapters",
