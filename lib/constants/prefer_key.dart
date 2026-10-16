@@ -97,6 +97,10 @@ class PreferKey {
   static const String useZhLayout = 'useZhLayout';
   static const String textFullJustify = 'textFullJustify';
   static const String textBottomJustify = 'textBottomJustify';
+  /// 段首标点悬挂（对应原项目 PreferKey.hangingPunctuation）
+  static const String hangingPunctuation = 'hangingPunctuation';
+  /// 标点挤压模式（对应原项目 PreferKey.punctuationCompress）
+  static const String punctuationCompress = 'punctuationCompress';
   /// 上次使用的正文标注样式（JSON），对应原项目 PreferKey.highlightLastStyle
   static const String highlightLastStyle = 'highlightLastStyle';
 

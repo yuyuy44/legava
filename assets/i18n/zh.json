@@ -149,7 +149,8 @@
   "auto_task_last_run": "上次运行",
   "auto_task_never_run": "从未运行",
   "auto_task_empty": "暂无定时任务",
-  "auto_task_empty_hint": "点击右下角 + 新建，或从书籍详情/书架管理批量生成",  "auto_task_notify_title": "定时任务通知",
+  "auto_task_empty_hint": "点击右下角 + 新建，或从书籍详情/书架管理批量生成",
+  "auto_task_notify_title": "定时任务通知",
   "auto_backup_interval_s": "多少天备份一次（至少 1 天）",
   "auto_backup_interval_t": "自动备份间隔",
   "auto_backup_s": "每天首次打开应用时按间隔自动备份",
@@ -2974,5 +2975,13 @@
   "highlight_shadow": "阴影 / 发光",
   "highlight_shadow_radius": "半径",
   "highlight_shadow_offset_x": "横向",
-  "highlight_shadow_offset_y": "纵向"
+  "highlight_shadow_offset_y": "纵向",
+  "hanging_punctuation": "段首标点悬挂",
+  "punctuation_compress": "标点挤压",
+  "punctuation_compress_summary": "裁掉全角标点字框内多余的空白，开启中文排版效果最佳",
+  "punctuation_compress_none": "关闭（全角）",
+  "punctuation_compress_line_end": "行尾挤压",
+  "punctuation_compress_adjacent": "相邻标点挤压",
+  "punctuation_compress_adjacent_line_end": "相邻与行尾挤压",
+  "punctuation_compress_all": "全部半角"
 }

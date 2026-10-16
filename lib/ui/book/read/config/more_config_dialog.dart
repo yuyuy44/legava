@@ -15,6 +15,7 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/read/pull_bookmark.dart'; // 下拉书签默认距离
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/helpers/read/punctuation_compress_rule.dart'; // PunctuationCompressMode
 import 'package:legava/view_models/read/page/provider/chapter_provider.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
@@ -316,6 +317,59 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                               accentColor: accentColor,
                               onChanged: (value) {
                                 AppConfig.instance.textBottomJustify = value;
+                                setState(() {});
+                              },
+                            ),
+                            // 标点挤压（对应原项目 PreferKey.punctuationCompress）
+                            _buildTapTile(
+                              title: 'punctuation_compress'.getString(context),
+                              subtitle: _punctuationCompressLabel(),
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onTap: () => _showListPreferenceDialog(
+                                title: 'punctuation_compress'.getString(context),
+                                options: const [
+                                  _Option(
+                                    key: 'none',
+                                    label: 'punctuation_compress_none',
+                                  ),
+                                  _Option(
+                                    key: 'lineEnd',
+                                    label: 'punctuation_compress_line_end',
+                                  ),
+                                  _Option(
+                                    key: 'adjacent',
+                                    label: 'punctuation_compress_adjacent',
+                                  ),
+                                  _Option(
+                                    key: 'adjacentLineEnd',
+                                    label:
+                                        'punctuation_compress_adjacent_line_end',
+                                  ),
+                                  _Option(
+                                    key: 'all',
+                                    label: 'punctuation_compress_all',
+                                  ),
+                                ],
+                                currentValue:
+                                    ReadBookConfig().punctuationCompress.key,
+                                textColor: textColor,
+                                accentColor: accentColor,
+                                onChanged: (key) {
+                                  ReadBookConfig().punctuationCompress =
+                                      PunctuationCompressMode.fromKey(key);
+                                  setState(() {});
+                                },
+                              ),
+                            ),
+                            // 段首标点悬挂（对应原项目 PreferKey.hangingPunctuation）
+                            _buildSwitchTile(
+                              title: 'hanging_punctuation'.getString(context),
+                              value: ReadBookConfig().hangingPunctuation,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                ReadBookConfig().hangingPunctuation = value;
                                 setState(() {});
                               },
                             ),
@@ -790,6 +844,19 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
   }
 
   /// 显示下拉选择对话框
+  /// 当前标点挤压模式的显示名
+  String _punctuationCompressLabel() {
+    final key = switch (ReadBookConfig().punctuationCompress) {
+      PunctuationCompressMode.none => 'punctuation_compress_none',
+      PunctuationCompressMode.lineEnd => 'punctuation_compress_line_end',
+      PunctuationCompressMode.adjacent => 'punctuation_compress_adjacent',
+      PunctuationCompressMode.adjacentLineEnd =>
+        'punctuation_compress_adjacent_line_end',
+      PunctuationCompressMode.all => 'punctuation_compress_all',
+    };
+    return key.getString(context);
+  }
+
   void _showListPreferenceDialog({
     required String title,
     required List<_Option> options,

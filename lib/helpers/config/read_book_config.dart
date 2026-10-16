@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/constants/app_log.dart';
 import '../../constants/prefer_key.dart';
+import '../read/punctuation_compress_rule.dart'; // PunctuationCompressMode
 import '../../utils/bitmap_utils.dart';
 import '../../utils/zip_utils.dart';
 import 'app_config.dart';
@@ -241,6 +242,24 @@ class ReadBookConfig {
   /// 同 [readBodyToLh]，原为永不刷新的实例字段缓存，已改为 prefs 读写。
   bool get useZhLayout => _prefs.getBool(PreferKey.useZhLayout) ?? false;
   set useZhLayout(bool value) => _prefs.setBool(PreferKey.useZhLayout, value);
+
+  /// 段首标点悬挂（对应原项目 ReadBookConfig.hangingPunctuation Line 433）
+  ///
+  /// 段首的前置标点（如 “ （）悬挂到缩进内，正文首字与其他段落对齐。
+  bool get hangingPunctuation =>
+      _prefs.getBool(PreferKey.hangingPunctuation) ?? false;
+  set hangingPunctuation(bool value) =>
+      _prefs.setBool(PreferKey.hangingPunctuation, value);
+
+  /// 标点挤压模式（对应原项目 ReadBookConfig.punctuationCompress Line 438）
+  ///
+  /// 存的是模式的 key（见 [PunctuationCompressMode]，默认 none 不挤压）。
+  PunctuationCompressMode get punctuationCompress =>
+      PunctuationCompressMode.fromKey(
+        _prefs.getString(PreferKey.punctuationCompress),
+      );
+  set punctuationCompress(PunctuationCompressMode value) =>
+      _prefs.setString(PreferKey.punctuationCompress, value.key);
 
   // ==================== 字体相关 ====================
 
