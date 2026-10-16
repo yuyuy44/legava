@@ -854,7 +854,8 @@ class _ReadViewState extends ConsumerState<ReadView>
     if (page == null) return null;
     final found = page.textPosAt(x, y);
     if (found == null) {
-      debugPrint('高亮命中: 定位失败 ($x,$y)');
+      // 点击落在边距/行间空隙等无文本列处是正常输入（翻页点击区），
+      // 与 _highlightRuleIdAt 一致：静默返回，不当失败打日志。
       return null;
     }
     final pos = found.pos;
