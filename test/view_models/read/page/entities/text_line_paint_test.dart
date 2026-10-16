@@ -352,6 +352,40 @@ void main() {
     );
   });
 
+  test('预留按线型细分：实线不该按波浪线的高度撑高', () {
+    // 上游 highlightUnderlineRenderBottom 是逐个样式算再取 max。此前 legava 用
+    // 全局上限 underlineReserve，于是「一行里只命中实线」也会按波浪线的预留
+    // 来撑高，白白多出一截行距。
+    ChapterProvider.lineSpacingExtra = 1.2;
+
+    final solid = ChapterProvider.reserveForStyle(
+      const HighlightStyle(underline: HighlightUnderline()),
+    );
+    final wavy = ChapterProvider.reserveForStyle(
+      const HighlightStyle(
+        underline: HighlightUnderline(kind: HighlightUnderlineKind.wavy),
+      ),
+    );
+    final thick = ChapterProvider.reserveForStyle(
+      const HighlightStyle(underline: HighlightUnderline(width: 6)),
+    );
+
+    expect(solid, greaterThan(0));
+    expect(wavy, greaterThan(solid),
+        reason: '波浪线有振幅，预留应大于实线');
+    // 实线的主体放进 descent 区域、不占行距，预留只多出 gap —— 与线宽无关。
+    // 这是 underlineGeometryOf 的 solid 分支刻意如此。
+    expect(thick, solid, reason: '实线预留不含线宽（刻意设计）');
+
+    final doubled = ChapterProvider.reserveForStyle(
+      const HighlightStyle(
+        underline: HighlightUnderline(kind: HighlightUnderlineKind.double),
+      ),
+    );
+    expect(doubled, greaterThan(solid),
+        reason: '双线是两条线，预留应大于实线');
+  });
+
   test('波浪线振幅不小于线宽（否则会被描边糊成实线）', () {
     // 振幅 0.8dp 而默认线宽 1dp 时，波峰与波谷的中心距小于线宽，描边互相
     // 重叠，画出来像「一条粗实线带波浪边」。

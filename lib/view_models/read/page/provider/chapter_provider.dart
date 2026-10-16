@@ -314,10 +314,7 @@ class ChapterProvider {
   static double underlineReserveOfStyles(Iterable<HighlightStyle> styles) {
     var need = 0.0;
     for (final style in styles) {
-      final u = style.underline;
-      if (u == null) continue;
-      // distance 是样式自带的额外下移，同样要占预留
-      final value = u.distance * density + underlineGeometryOf(u).$2;
+      final value = reserveForStyle(style);
       if (value > need) need = value;
     }
     return need < 0 ? 0.0 : need;
@@ -377,8 +374,13 @@ class ChapterProvider {
   /// - 少了字号 → 高亮字号变大但行距不变，文字与相邻行重叠
   static double reserveForStyle(HighlightStyle style) {
     var need = 0.0;
-    if (style.underline != null && underlineReserve > need) {
-      need = underlineReserve;
+    final u = style.underline;
+    if (u != null) {
+      // 按**该样式自己的**线型 / 线宽 / 距离算，而不是用全局上限
+      // underlineReserve —— 一行里只命中实线时，不该按波浪线的预留来撑高。
+      // 对应上游 highlightUnderlineRenderBottom 逐个样式算再取 max。
+      final value = u.distance * density + underlineGeometryOf(u).$2;
+      if (value > need) need = value;
     }
     final globalSize = ReadBookConfig.durConfig.textSize.toDouble();
     final size = style.resolvedFontSize;
