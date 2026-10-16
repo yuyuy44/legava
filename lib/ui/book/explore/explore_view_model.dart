@@ -3,7 +3,10 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/app_database.dart';
+import 'package:legava/data/entities/book.dart' as b;
 import 'package:legava/data/entities/search_book.dart';
+import 'package:legava/helpers/book/search_book_shelf_help.dart'
+    as shelf_help; // addLoadedBooksToShelf, ShelfStore
 import 'package:legava/view_models/web_book.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -275,5 +278,50 @@ class ExploreViewModel extends _$ExploreViewModel {
     final key = author.isNotEmpty ? '$name-$author' : name;
 
     return state.bookshelf.contains(key) || state.bookshelf.contains(bookUrl);
+  }
+
+  /// 已加载的书籍列表（对应原项目 getLoadedBooks）
+  List<SearchBook> getLoadedBooks() => List<SearchBook>.of(state.books);
+
+  /// 把已加载的发现结果批量加入书架
+  /// （对应原项目 ExploreShowViewModel.addLoadedBooksToShelf）
+  ///
+  /// 纯逻辑在 `SearchBookShelfHelp.addLoadedBooksToShelf`（带 [ShelfStore]
+  /// 抽象，可单测），这里只提供 AppDb 实现的 Store。
+  Future<shelf_help.AddToShelfResult> addLoadedBooksToShelf(
+    List<SearchBook> books,
+  ) {
+    // 成员方法与顶层函数同名，成员会遮蔽顶层；用前缀显式走顶层函数
+    // （对应原项目 SearchBookShelfHelp.addLoadedBooksToShelf）
+    return shelf_help.addLoadedBooksToShelf(books, _AppShelfStore(_bookDao));
+  }
+}
+
+/// AppDb 版 [shelf_help.ShelfStore]（对应原项目 SearchBookShelfHelp.AppStore）
+class _AppShelfStore implements shelf_help.ShelfStore {
+  const _AppShelfStore(this._dao);
+
+  final BookDao _dao;
+
+  @override
+  Future<int> get minOrder => _dao.minOrder;
+
+  @override
+  Future<b.Book?> getBookByNameAuthor(String name, String author) =>
+      _dao.getBookByNameAuthor(name, author);
+
+  @override
+  Future<b.Book?> getBookByUrl(String bookUrl) => _dao.getBook(bookUrl);
+
+  @override
+  Future<void> update(b.Book book) => _dao.updateBook(book: book);
+
+  @override
+  Future<bool> insertIgnore(b.Book book) async {
+    // legava 的 BookDao 没有 insertIgnore。调用方（纯逻辑）已按
+    // (书名,作者) 与 bookUrl 查过重，走到这里说明库里没有；
+    // 用 insertBook（insertOrReplace）等价落库。
+    await _dao.insertBook(book: book);
+    return true;
   }
 }

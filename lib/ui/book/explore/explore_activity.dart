@@ -78,6 +78,61 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
     }
   }
 
+  /// 把已加载的发现结果批量加入书架（对应原项目 alertAddLoadedBooksToShelf）
+  ///
+  /// 空列表时 toast 提示；否则先弹确认框（带上数量），确认后执行批量入库。
+  Future<void> _addLoadedBooksToShelf() async {
+    final notifier = ref.read(
+      exploreViewModelProvider(widget.sourceUrl, widget.exploreUrl).notifier,
+    );
+    final loaded = notifier.getLoadedBooks();
+    if (loaded.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('no_loaded_books_to_add'.getString(context)),
+        ),
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('add_loaded_books_to_bookshelf'.getString(ctx)),
+        content: Text(
+          'add_loaded_books_to_bookshelf_message'
+              .getString(ctx)
+              .replaceAll('%d', loaded.length.toString()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('cancel'.getString(ctx)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('confirm'.getString(ctx)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final result = await notifier.addLoadedBooksToShelf(loaded);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'add_loaded_books_result'
+              .getString(context)
+              .replaceAll('%1\$d', result.added.toString())
+              .replaceAll('%2\$d', result.skipped.toString()),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(
@@ -88,7 +143,17 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.exploreName)),
+      appBar: AppBar(
+        title: Text(widget.exploreName),
+        actions: [
+          // 已加载结果批量加入书架（对应上游 menu_add_loaded_books）
+          IconButton(
+            icon: const Icon(Icons.playlist_add),
+            tooltip: 'add_loaded_books_to_bookshelf'.getString(context),
+            onPressed: _addLoadedBooksToShelf,
+          ),
+        ],
+      ),
       body: state.error != null && state.books.isEmpty
           ? Center(
               child: Column(
