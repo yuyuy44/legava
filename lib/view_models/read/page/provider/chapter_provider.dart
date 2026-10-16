@@ -1508,6 +1508,7 @@ class ChapterProvider {
             hasIndent: false,
             widths: widths,
             srcList: srcList,
+            drawOffsets: drawOffsets,
           );
         } else {
           // 中间行两端对齐
@@ -1521,6 +1522,7 @@ class ChapterProvider {
             startX: 0.0,
             widths: widths,
             srcList: srcList,
+            drawOffsets: drawOffsets,
           );
         }
       }
@@ -1808,6 +1810,7 @@ class ChapterProvider {
         xEnd: x1,
         isLineEnd: index + 1 == words.length,
         srcList: srcList,
+        drawOffset: drawOffsets?[index] ?? 0.0,
       );
 
       x = x1;
@@ -1846,6 +1849,7 @@ class ChapterProvider {
         hasIndent: true,
         widths: widths,
         srcList: srcList,
+        drawOffsets: drawOffsets,
       );
       return;
     }
@@ -1874,6 +1878,9 @@ class ChapterProvider {
     if (words.length > bodyIndent.length) {
       final text1 = words.sublist(bodyIndent.length);
       final textWidths1 = widths.sublist(bodyIndent.length);
+      // words/widths 都跳过了缩进字符，drawOffsets 必须同步跳过，
+      // 否则 Middle 里的 drawOffsets[index] 与 text1[index] 错位。
+      final textDrawOffsets1 = drawOffsets?.sublist(bodyIndent.length);
       _addCharsToLineMiddle(
         book: book,
         absStartX: absStartX,
@@ -1883,6 +1890,7 @@ class ChapterProvider {
         startX: x,
         widths: textWidths1,
         srcList: srcList,
+        drawOffsets: textDrawOffsets1,
       );
     }
   }
@@ -1911,6 +1919,7 @@ class ChapterProvider {
         hasIndent: false,
         widths: widths,
         srcList: srcList,
+        drawOffsets: drawOffsets,
       );
       return;
     }
