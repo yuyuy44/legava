@@ -33,6 +33,21 @@ class LineHighlightRange {
   bool get isEmpty => end <= start;
 
   int get length => end - start;
+
+  /// 该行在 [column] 处命中的**规则** id；未命中或命中的是手动标注时返回 null
+  ///
+  /// 手动标注的 ruleId 为 null（只有规则命中才会带 id），因此天然不会把
+  /// 「点手动标注」误判成「点规则」。供阅读页点中正文高亮时决定弹
+  /// 「规则操作」还是「标注编辑」。
+  static int? ruleIdAtColumn(List<LineHighlightRange> ranges, int column) {
+    for (final range in ranges) {
+      if (column >= range.start && column < range.end) {
+        final ruleId = range.ruleId;
+        if (ruleId != null && ruleId >= 0) return ruleId;
+      }
+    }
+    return null;
+  }
 }
 
 /// 求命中区间与某一行的重叠部分

@@ -158,6 +158,7 @@
   "cookie_backup_password_required": "備份含 Cookie，請先設定備份密碼",
   "copy": "複製",
   "follow_text_font": "跟隨正文字體",
+  "highlight_rule_disabled": "已停用該高亮規則",
   "highlight_strike": "删除线",
   "highlight_italic": "斜体",
   "highlight_bold": "加粗",

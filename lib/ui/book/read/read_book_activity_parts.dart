@@ -1727,6 +1727,75 @@ void _toastBookmark(_ReadBookActivityState state, String msg) {
   );
 }
 
+/// 点中正文里的**规则**高亮（对应原项目 onHighlightRuleClick）
+///
+/// 三个入口对齐上游 ReadBookActivity：
+/// - 编辑规则：直接打开该规则的编辑对话框（规则页同款）
+/// - 停用规则：把 isEnabled 置 false 后刷新规则并重新排版
+/// - 规则管理：跳到高亮规则管理页
+Future<void> _showHighlightRuleActionImpl({
+  required _ReadBookActivityState state,
+  required int ruleId,
+}) async {
+  final rulesAsync = state.ref.read(highlightRuleListProvider);
+  // riverpod 该版本没有 AsyncValue.valueOrNull，用 as 取值（沿用 highlight_rule_page 的读法）
+  final rules = rulesAsync.asData?.value;
+  final rule = rules?.where((r) => r.id == ruleId).firstOrNull;
+  if (rule == null) return;
+
+  final action = await showModalBottomSheet<String>(
+    context: state.context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit),
+              title: Text(AppI18n.tFormat('highlight_rule_edit_title', [])),
+              onTap: () => Navigator.pop(ctx, 'edit'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.visibility_off),
+              title: Text(AppI18n.t('highlight_rule_disable')),
+              onTap: () => Navigator.pop(ctx, 'disable'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.list_alt),
+              title: Text(AppI18n.t('highlight_rule')),
+              onTap: () => Navigator.pop(ctx, 'manage'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (action == null || !state.mounted) return;
+
+  switch (action) {
+    case 'edit':
+      await showHighlightRuleEditDialog(state.context, rule: rule);
+      break;
+    case 'disable':
+      await state.ref
+          .read(highlightRuleListProvider.notifier)
+          .setEnabled(rule, false);
+      if (!state.mounted) return;
+      ScaffoldMessenger.of(state.context).showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.t('highlight_rule_disabled')),
+          duration: const Duration(seconds: 1),
+        ),
+      );
+      break;
+    case 'manage':
+      // 跳到高亮规则管理页（对应原项目 startActivity<HighlightRuleActivity>()）
+      unawaited(state.context.push('/highlightRule'));
+      break;
+  }
+}
+
 /// 点中正文里的手动标注（对应原项目 CallBack.onHighlightClick）
 ///
 /// 改完要**重新排版**：高亮区间是在排版阶段算进每一行的（line.highlightRanges），

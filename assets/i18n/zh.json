@@ -158,6 +158,7 @@
   "cookie_backup_password_required": "备份含 Cookie，请先设置备份密码",
   "copy": "复制",
   "follow_text_font": "跟随正文字体",
+  "highlight_rule_disabled": "已停用该高亮规则",
   "highlight_strike": "删除线",
   "highlight_italic": "斜体",
   "highlight_bold": "加粗",

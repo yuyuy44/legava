@@ -5,6 +5,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/book.dart'; // Book
 import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
+import 'package:legava/helpers/highlight/highlight_line_range.dart'; // LineHighlightRange
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle
 import 'package:legava/helpers/read/pull_bookmark.dart'; // 下拉书签手势判定
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
@@ -61,6 +62,11 @@ abstract class ReadViewCallBack {
 
   /// 点中了正文里的手动标注（对应原项目 CallBack.onHighlightClick）
   void onManualHighlightTap(BookHighlight highlight);
+
+  /// 点中了正文里的**规则**高亮（对应原项目 CallBack.onHighlightRuleClick）
+  ///
+  /// [ruleId] 命中的高亮规则 id。弹出「编辑/停用/规则管理」操作。
+  void onHighlightRuleTap(int ruleId);
 
   /// 下拉切换书签（对应原项目 CallBack.toggleBookmark）
   ///
@@ -856,6 +862,25 @@ class _ReadViewState extends ConsumerState<ReadView>
     return line.manualHighlightAt(pos.columnIndex);
   }
 
+  /// 点中的**规则**高亮所属的规则 id（没有命中返回 null）
+  ///
+  /// 对应原项目 ContentTextView 命中后回调
+  /// `onHighlightRuleClick(ruleId, x, y)`：点正文里自动高亮的文字，
+  /// 直接弹出「编辑/停用/规则管理」。手动标注的 ruleId 是固定负值
+  /// （见 ChapterProvider），这里只认 >= 0 的。
+  int? _highlightRuleIdAt(double x, double y) {
+    final page = curPage;
+    if (page == null) return null;
+    final found = page.textPosAt(x, y);
+    if (found == null) return null;
+    final pos = found.pos;
+    final line = found.page.getLine(pos.lineIndex);
+    return LineHighlightRange.ruleIdAtColumn(
+      line.highlightRanges,
+      pos.columnIndex,
+    );
+  }
+
   /// 单击处理（对应原项目 Line 391-430）
   void _onSingleTapUp() {
     if (isAbortAnim) return;
@@ -1529,6 +1554,13 @@ class _ReadViewState extends ConsumerState<ReadView>
                     final tapped = _manualHighlightAt(startX, startY);
                     if (tapped != null) {
                       widget.callBack.onManualHighlightTap(tapped);
+                      return;
+                    }
+                    // 点中规则高亮时弹规则操作（编辑/停用/管理），
+                    // 对应原项目 onHighlightRuleClick
+                    final ruleId = _highlightRuleIdAt(startX, startY);
+                    if (ruleId != null) {
+                      widget.callBack.onHighlightRuleTap(ruleId);
                       return;
                     }
                     // 对应原项目：startY 为 ReadView 级全屏坐标，onClick 内部会减去 headerHeight

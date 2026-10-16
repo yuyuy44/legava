@@ -230,7 +230,6 @@ void main() {
         isFalse,
       );
     });
-
     test('有文字色则需要逐列绘制', () {
       expect(
         anyNeedsPerColumnDraw([
@@ -242,6 +241,54 @@ void main() {
 
     test('空列表为 false', () {
       expect(anyNeedsPerColumnDraw([]), isFalse);
+    });
+  });
+
+  group('LineHighlightRange.ruleIdAtColumn（点中规则高亮的命中测试）', () {
+    const ruleRange = LineHighlightRange(
+      start: 3,
+      end: 7,
+      style: s1,
+      ruleId: 42,
+    );
+
+    test('区间内返回规则 id', () {
+      expect(LineHighlightRange.ruleIdAtColumn([ruleRange], 3), 42);
+      expect(LineHighlightRange.ruleIdAtColumn([ruleRange], 6), 42);
+    });
+
+    test('区间外返回 null', () {
+      expect(LineHighlightRange.ruleIdAtColumn([ruleRange], 2), isNull);
+      expect(LineHighlightRange.ruleIdAtColumn([ruleRange], 7), isNull,
+          reason: '终点不含');
+    });
+
+    test('手动标注（ruleId 为 null）不当作规则', () {
+      const manual = LineHighlightRange(start: 0, end: 5, style: s1);
+      expect(
+        LineHighlightRange.ruleIdAtColumn([manual], 2),
+        isNull,
+        reason: '手动标注应走标注编辑，而不是规则操作',
+      );
+    });
+
+    test('负 ruleId（手动标注的固定值）不当作规则', () {
+      const manual = LineHighlightRange(start: 0, end: 5, style: s1, ruleId: -1);
+      expect(LineHighlightRange.ruleIdAtColumn([manual], 2), isNull);
+    });
+
+    test('多个区间重叠时取第一个带规则 id 的', () {
+      expect(
+        LineHighlightRange.ruleIdAtColumn(const [
+          LineHighlightRange(start: 0, end: 10, style: s1),
+          LineHighlightRange(start: 2, end: 4, style: s2, ruleId: 7),
+        ], 3),
+        7,
+      );
+    });
+
+    test('空列表返回 null', () {
+      expect(LineHighlightRange.ruleIdAtColumn(const [], 0), isNull);
     });
   });
 }

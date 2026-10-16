@@ -23,6 +23,9 @@ import 'package:legava/data/entities/bookmark.dart'; // Bookmark
 import 'package:legava/view_models/read/page/entities/text_page.dart'; // TextPage
 import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
 import 'package:legava/ui/highlight/highlight_edit_sheet.dart'; // showHighlightEditSheet
+import 'package:legava/ui/highlight/highlight_rule_view_model.dart'; // highlightRuleListProvider
+import 'package:legava/ui/highlight/edit/highlight_rule_edit_dialog.dart'; // showHighlightRuleEditDialog
+import 'package:go_router/go_router.dart'; // context.push
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/data/entities/book_progress.dart';
 import 'package:legava/data/entities/book_source.dart';
@@ -1046,6 +1049,17 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   @override
   Future<void> onManualHighlightTap(BookHighlight highlight) =>
       _onManualHighlightTapImpl(state: this, highlight: highlight);
+
+  /// 点中正文里的规则高亮（对应原项目 ReadBookActivity.onHighlightRuleClick）
+  ///
+  /// 弹出「编辑规则 / 停用规则 / 规则管理」三个入口——之前只有规则管理页
+  /// 一条路，想微调某条规则得先记住它叫什么。
+  @override
+  void onHighlightRuleTap(int ruleId) {
+    unawaited(
+      _showHighlightRuleActionImpl(state: this, ruleId: ruleId),
+    );
+  }
 
   void _dismissTextActionMenu() {
     _textActionMenu?.dismiss();

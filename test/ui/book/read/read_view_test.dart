@@ -130,7 +130,6 @@ class _ReadinessWidget extends ConsumerWidget {
 /// 实现 ReadViewCallBack 全部抽象成员的无操作桩。
 class _FakeCallBack implements ReadViewCallBack {
   const _FakeCallBack();
-
   @override
   void showActionMenu() {}
 
@@ -154,6 +153,9 @@ class _FakeCallBack implements ReadViewCallBack {
 
   @override
   void onManualHighlightTap(BookHighlight highlight) {}
+
+  @override
+  void onHighlightRuleTap(int ruleId) {}
 
   @override
   void toggleBookmark() {}
