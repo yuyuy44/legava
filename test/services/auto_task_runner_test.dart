@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/auto_task_rule.dart';
 import 'package:legava/data/entities/book_chapter.dart';
-import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/services/auto_task_runner.dart';
 
 /// 定时任务执行器测试（对应上游 AutoTaskRunner/AutoTaskProtocol 行为）
@@ -18,7 +17,10 @@ void main() {
     });
 
     test('普通脚本原样返回', () {
-      expect(AutoTaskRunner.normalizeScript('({"type":"notify"})'), '({"type":"notify"})');
+      expect(
+        AutoTaskRunner.normalizeScript('({"type":"notify"})'),
+        '({"type":"notify"})',
+      );
       expect(AutoTaskRunner.normalizeScript('  1+1  '), '1+1');
     });
   });

@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/auto_task_rule.dart';
 import 'package:legava/data/entities/book.dart';
-import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/models/auto_task/auto_task.dart';
 
 /// 定时任务辅助类测试（对应上游 AutoTask.kt 纯函数行为）
@@ -15,7 +14,10 @@ void main() {
     test('剥离 @js: 与 <js>', () {
       expect(AutoTask.normalizeScript('@js:1+1'), '1+1');
       expect(AutoTask.normalizeScript('<js>1+1</js>'), '1+1');
-      expect(AutoTask.normalizeScript('({"type":"refreshToc"})'), '({"type":"refreshToc"})');
+      expect(
+        AutoTask.normalizeScript('({"type":"refreshToc"})'),
+        '({"type":"refreshToc"})',
+      );
     });
   });
 
@@ -81,13 +83,11 @@ void main() {
   group('AutoTask.buildBookUpdateTasks', () {
     test('生成任务并保留既有启用态与 ID', () {
       final b = book('https://a.com/book/1');
-      final existing = AutoTask.buildBookUpdateTask(b, '更新')
-          .copyWith(enable: false, customOrder: 5);
-      final tasks = AutoTask.buildBookUpdateTasks(
-        [b],
-        [existing],
-        '0 4 * * *',
-      );
+      final existing = AutoTask.buildBookUpdateTask(
+        b,
+        '更新',
+      ).copyWith(enable: false, customOrder: 5);
+      final tasks = AutoTask.buildBookUpdateTasks([b], [existing], '0 4 * * *');
       expect(tasks.length, 1);
       expect(tasks.first.id, existing.id);
       expect(tasks.first.enable, false);
@@ -97,7 +97,11 @@ void main() {
 
     test('新书生成默认启用任务', () {
       final b = book('https://a.com/book/new');
-      final tasks = AutoTask.buildBookUpdateTasks([b], [], AutoTask.defaultCron);
+      final tasks = AutoTask.buildBookUpdateTasks(
+        [b],
+        [],
+        AutoTask.defaultCron,
+      );
       expect(tasks.length, 1);
       expect(tasks.first.enable, true);
       expect(tasks.first.cron, AutoTask.defaultCron);
