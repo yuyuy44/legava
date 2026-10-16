@@ -226,6 +226,11 @@ class PreferKey {
 
   /// 自动备份间隔天数（对应原项目 PreferKey.autoBackupIntervalDays）
   static const String autoBackupIntervalDays = 'autoBackupIntervalDays';
+
+  /// 高亮唤起方式（对应原项目 PreferKey.highlightActionTrigger）
+  ///
+  /// click / longPress / doubleTap / off，默认 click。
+  static const String highlightActionTrigger = 'highlightActionTrigger';
   static const String restoreIgnore = 'restoreIgnore';
   static const String exportToWebDav = 'webDavCacheBackup';
   static const String onlyLatestBackup = 'onlyLatestBackup';

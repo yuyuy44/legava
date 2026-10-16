@@ -577,6 +577,15 @@ class AppConfig {
   bool get autoBackup => prefs.getBool(PreferKey.autoBackup) ?? false;
   set autoBackup(bool value) => prefs.setBool(PreferKey.autoBackup, value);
 
+  /// 高亮（标注/规则高亮）唤起方式（对应原项目 AppConfig.highlightActionTrigger）
+  ///
+  /// 取值见 [HighlightActionTrigger]：默认 click（单击）；longPress 走长按
+  /// （不再占用单击）；doubleTap 需双击；off 关闭。
+  String get highlightActionTrigger =>
+      prefs.getString(PreferKey.highlightActionTrigger) ?? 'click';
+  set highlightActionTrigger(String value) =>
+      prefs.setString(PreferKey.highlightActionTrigger, value);
+
   /// 自动备份同时上传 WebDAV（对应原项目 AppConfig.autoBackupWebDav，默认 true）
   bool get autoBackupWebDav =>
       prefs.getBool(PreferKey.autoBackupWebDav) ?? true;

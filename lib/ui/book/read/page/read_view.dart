@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/book.dart'; // Book
 import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
 import 'package:legava/helpers/highlight/highlight_line_range.dart'; // LineHighlightRange
+import 'package:legava/helpers/highlight/highlight_action_trigger.dart'; // HighlightActionTrigger
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle
 import 'package:legava/helpers/read/pull_bookmark.dart'; // 下拉书签手势判定
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
@@ -881,6 +882,102 @@ class _ReadViewState extends ConsumerState<ReadView>
     );
   }
 
+  // ==================== 高亮唤起方式（对应原项目 ContentTextView.click/longPress） ====================
+
+  /// 上一次单击用于高亮双识别的信息（对应原项目 highlightTapTarget/highlightTapPage）
+  ///
+  /// 以「页面对象 + 类型 + 起点 + 终点」描述上次点中的高亮；双击判定要求
+  /// 两次点中的是同一条，且间隔在系统双击超时内、位移在 slop 内。
+  Object? _lastHighlightTapKey;
+  DateTime? _lastHighlightTapTime;
+  double _lastHighlightTapX = 0;
+  double _lastHighlightTapY = 0;
+
+  /// 处理高亮点按（含唤起方式判定与双击识别）
+  ///
+  /// 返回 true 表示本次手势已被高亮消费（调用方不应再走翻页/单击菜单）。
+  ///
+  /// - 唤起方式 off：不消费；
+  /// - click：单击即消费；
+  /// - longPress：单击不消费（交给长按），非单击入口直接消费；
+  /// - doubleTap：需「同一条高亮 + 双击」才消费，首次点击只记录并消费
+  ///   （避免首击把书翻过去，对应原项目 return true 的注释）。
+  bool _handleHighlightTap(double x, double y) {
+    final trigger = HighlightActionTrigger.fromValue(
+      AppConfig.instance.highlightActionTrigger,
+    );
+    if (trigger == HighlightActionTrigger.off) return false;
+
+    final manual = _manualHighlightAt(x, y);
+    final ruleId = manual == null ? _highlightRuleIdAt(x, y) : null;
+
+    // 单击方式：直接消费
+    if (trigger == HighlightActionTrigger.click) {
+      if (manual != null) {
+        widget.callBack.onManualHighlightTap(manual);
+        return true;
+      }
+      if (ruleId != null) {
+        widget.callBack.onHighlightRuleTap(ruleId);
+        return true;
+      }
+      return false;
+    }
+
+    // 长按方式：本方法只在长按分支被调用（单击不消费）
+    if (trigger == HighlightActionTrigger.longPress) {
+      if (manual != null) {
+        widget.callBack.onManualHighlightTap(manual);
+        return true;
+      }
+      if (ruleId != null) {
+        widget.callBack.onHighlightRuleTap(ruleId);
+        return true;
+      }
+      return false;
+    }
+
+    // 双击方式：命中高亮才进入双击判定；未命中不消费（单击照常翻页）
+    if (manual == null && ruleId == null) return false;
+    final key = Object.hash(manual?.time ?? -ruleId!, x.toInt(), y.toInt());
+    final now = DateTime.now();
+    final dt = _lastHighlightTapTime == null
+        ? Duration.zero
+        : now.difference(_lastHighlightTapTime!);
+    final inSlop = _withinSlop(x, y, _lastHighlightTapX, _lastHighlightTapY);
+    final isDoubleTap =
+        _lastHighlightTapKey == key &&
+        dt.inMilliseconds <= _doubleTapTimeout.inMilliseconds &&
+        inSlop;
+    _lastHighlightTapKey = key;
+    _lastHighlightTapTime = now;
+    _lastHighlightTapX = x;
+    _lastHighlightTapY = y;
+    if (!isDoubleTap) {
+      // 首击消费掉，防止 300ms 内的第二次点击被判成翻页手势
+      return true;
+    }
+    if (manual != null) {
+      widget.callBack.onManualHighlightTap(manual);
+    } else if (ruleId != null) {
+      widget.callBack.onHighlightRuleTap(ruleId);
+    }
+    return true;
+  }
+
+  /// 双击判定超时（对应原项目 ViewConfiguration.getDoubleTapTimeout()）
+  static const Duration _doubleTapTimeout = Duration(milliseconds: 300);
+
+  /// 双击位移阈值（对应原项目 highlightDoubleTapSlop，约 8dp 量级）
+  static const double _doubleTapSlop = 24;
+
+  /// 位移是否在双击阈值内
+  static bool _withinSlop(double x1, double y1, double x2, double y2) {
+    final dx = x1 - x2;
+    final dy = y1 - y2;
+    return dx * dx + dy * dy <= _doubleTapSlop * _doubleTapSlop;
+  }
+
   /// 单击处理（对应原项目 Line 391-430）
   void _onSingleTapUp() {
     if (isAbortAnim) return;
@@ -967,6 +1064,9 @@ class _ReadViewState extends ConsumerState<ReadView>
   /// 长按处理（对应原项目 Line 317-386）
   void _onLongPress() {
     try {
+      // 唤起方式为「长按」时，长按高亮直接弹操作（对应原项目 longPress 里
+      // trigger == longPress 时优先 notifyHighlightClick）
+      if (_handleHighlightTap(startX, startY)) return;
       // 对应原项目：startY 为 ReadView 级全屏坐标，longPress 内部会减去 headerHeight
       curPage?.longPress(startX, startY, (textPos) {
         setState(() {
@@ -1550,19 +1650,7 @@ class _ReadViewState extends ConsumerState<ReadView>
                   }
 
                   if (!isMove && !longPressed && !pressOnTextSelected) {
-                    // 点中手动标注时优先打开编辑，不再走翻页/点击
-                    final tapped = _manualHighlightAt(startX, startY);
-                    if (tapped != null) {
-                      widget.callBack.onManualHighlightTap(tapped);
-                      return;
-                    }
-                    // 点中规则高亮时弹规则操作（编辑/停用/管理），
-                    // 对应原项目 onHighlightRuleClick
-                    final ruleId = _highlightRuleIdAt(startX, startY);
-                    if (ruleId != null) {
-                      widget.callBack.onHighlightRuleTap(ruleId);
-                      return;
-                    }
+                    if (_handleHighlightTap(startX, startY)) return;
                     // 对应原项目：startY 为 ReadView 级全屏坐标，onClick 内部会减去 headerHeight
                     if (!(curPage?.onClick(startX, startY) ?? false)) {
                       _onSingleTapUp();

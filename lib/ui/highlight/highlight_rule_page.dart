@@ -12,6 +12,8 @@ import 'package:flutter/services.dart'; // Clipboard
 import 'package:file_selector/file_selector.dart'; // getSaveLocation, XTypeGroup
 
 import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/highlight/highlight_action_trigger.dart';
 import 'package:legava/ui/highlight/edit/highlight_rule_edit_dialog.dart'; // showHighlightRuleEditDialog
 import 'package:legava/ui/highlight/import_highlight_rule_dialog.dart'; // ImportHighlightRuleDialog
 import 'package:legava/ui/highlight/highlight_group_manage_dialog.dart'; // HighlightGroupManageDialog
@@ -97,14 +99,19 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
           IconButton(
             icon: const Icon(Icons.file_download),
             tooltip: AppI18n.t('export'),
-            onPressed: () => unawaited(
-              _exportRules(asyncRules.value ?? const []),
-            ),
+            onPressed: () =>
+                unawaited(_exportRules(asyncRules.value ?? const [])),
           ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: () =>
                 ref.read(highlightRuleListProvider.notifier).reload(),
+          ),
+          // 高亮唤起方式（对应上游 AppConfig.highlightActionTrigger）
+          IconButton(
+            icon: const Icon(Icons.touch_app),
+            tooltip: AppI18n.t('highlight_action_trigger'),
+            onPressed: _showActionTriggerDialog,
           ),
           _buildGroupMenu(asyncRules.value ?? const []),
         ],
@@ -131,6 +138,70 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
     );
   }
 
+  /// 高亮唤起方式选择（对应上游 highlightActionTrigger 四取值）
+  Future<void> _showActionTriggerDialog() async {
+    final config = AppConfig.instance;
+    var trigger = HighlightActionTrigger.fromValue(
+      config.highlightActionTrigger,
+    );
+    final selected = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(AppI18n.t('highlight_action_trigger')),
+          content: RadioGroup<HighlightActionTrigger>(
+            groupValue: trigger,
+            onChanged: (value) {
+              if (value == null) return;
+              setDialogState(() => trigger = value);
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                RadioListTile<HighlightActionTrigger>(
+                  value: HighlightActionTrigger.click,
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(AppI18n.t('highlight_trigger_click')),
+                ),
+                RadioListTile<HighlightActionTrigger>(
+                  value: HighlightActionTrigger.longPress,
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(AppI18n.t('highlight_trigger_long_press')),
+                ),
+                RadioListTile<HighlightActionTrigger>(
+                  value: HighlightActionTrigger.doubleTap,
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(AppI18n.t('highlight_trigger_double_tap')),
+                ),
+                RadioListTile<HighlightActionTrigger>(
+                  value: HighlightActionTrigger.off,
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(AppI18n.t('highlight_trigger_off')),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(AppI18n.t('cancel')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(AppI18n.t('confirm')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (selected != true || !mounted) return;
+    config.highlightActionTrigger = trigger.value;
+  }
+
   /// 分组筛选菜单
   ///
   /// 分组直接从已加载的规则里派生，不再单独查库：列表变化时分组必然同步，
@@ -139,8 +210,7 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
     final groups = <String>{
       for (final r in rules)
         if ((r.group ?? '').trim().isNotEmpty) (r.group ?? '').trim(),
-    }.toList()
-      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    }.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
 
     // 图标颜色必须显式取 AppBar 的 foregroundColor：PopupMenuButton 不会
     // 自动继承 AppBar 的 actionsIconTheme，退回全局 iconTheme（深色）后
@@ -183,11 +253,7 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
       ? rules
       : rules.where((r) => (r.group ?? '').trim() == _groupFilter).toList();
 
-  Widget _buildTile(
-    BuildContext context,
-    WidgetRef ref,
-    HighlightRule rule,
-  ) {
+  Widget _buildTile(BuildContext context, WidgetRef ref, HighlightRule rule) {
     // 色块直接显示规则的填充色：样式为空时是个透明方块（只剩边框），
     // 用户一眼能看出"这条规则没有颜色，所以不会显示高亮"。
     final fill = rule.styleObj().fill;
