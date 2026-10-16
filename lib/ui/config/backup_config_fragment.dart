@@ -47,6 +47,15 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
   bool _onlyLatestBackup = true;
   bool _autoCheckNewBackup = true;
 
+  /// 自动备份（对应上游 AppConfig.autoBackup，默认关）
+  bool _autoBackup = false;
+
+  /// 自动备份间隔天数（对应上游 AppConfig.autoBackupIntervalDays）
+  int _autoBackupIntervalDays = 1;
+
+  /// 自动备份同时上传 WebDAV（对应上游 AppConfig.autoBackupWebDav）
+  bool _autoBackupWebDav = true;
+
   @override
   void initState() {
     super.initState();
@@ -83,6 +92,19 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       // 备份设置
       _onlyLatestBackup = AppConfig.instance.onlyLatestBackup;
       _autoCheckNewBackup = AppConfig.instance.autoCheckNewBackup;
+
+      // 自动备份（对应上游 BackupConfigFragment 的 autoBackup 项）
+      _autoBackup = AppConfig.instance.autoBackup;
+      _autoBackupIntervalDays = AppConfig.instance.autoBackupIntervalDays;
+      _autoBackupWebDav = AppConfig.instance.autoBackupWebDav;
+    });
+  }
+
+  /// 调整自动备份间隔天数（1..30）
+  void _changeAutoBackupInterval(int days) {
+    setState(() {
+      _autoBackupIntervalDays = days.clamp(1, 30);
+      AppConfig.instance.autoBackupIntervalDays = _autoBackupIntervalDays;
     });
   }
 
@@ -532,6 +554,62 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                   setState(() {
                     _autoCheckNewBackup = value;
                     AppConfig.instance.autoCheckNewBackup = value;
+                  });
+                },
+              ),
+
+              const Divider(),
+
+              // 自动备份（对应上游 AppConfig.autoBackup）
+              SwitchListTile(
+                title: Text('auto_backup_t'.getString(context)),
+                subtitle: Text('auto_backup_s'.getString(context)),
+                value: _autoBackup,
+                onChanged: (value) {
+                  setState(() {
+                    _autoBackup = value;
+                    AppConfig.instance.autoBackup = value;
+                  });
+                },
+              ),
+
+              // 自动备份间隔天数（对应上游 AppConfig.autoBackupIntervalDays）
+              ListTile(
+                title: Text('auto_backup_interval_t'.getString(context)),
+                subtitle: Text('auto_backup_interval_s'.getString(context)),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.remove),
+                      onPressed: _autoBackupIntervalDays > 1
+                          ? () => _changeAutoBackupInterval(
+                              _autoBackupIntervalDays - 1,
+                            )
+                          : null,
+                    ),
+                    Text('$_autoBackupIntervalDays'),
+                    IconButton(
+                      icon: const Icon(Icons.add),
+                      onPressed: _autoBackupIntervalDays < 30
+                          ? () => _changeAutoBackupInterval(
+                              _autoBackupIntervalDays + 1,
+                            )
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+
+              // 自动备份同时上传 WebDAV（对应上游 AppConfig.autoBackupWebDav）
+              SwitchListTile(
+                title: Text('auto_backup_webdav_t'.getString(context)),
+                subtitle: Text('auto_backup_webdav_s'.getString(context)),
+                value: _autoBackupWebDav,
+                onChanged: (value) {
+                  setState(() {
+                    _autoBackupWebDav = value;
+                    AppConfig.instance.autoBackupWebDav = value;
                   });
                 },
               ),

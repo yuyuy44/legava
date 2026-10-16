@@ -141,13 +141,16 @@ class Backup {
 
   /// 检查是否应该备份（对应原项目的 shouldBackup）
   ///
-  /// 返回 true 如果距离上次备份超过1天
+  /// 返回 true 如果距离上次备份超过配置的间隔天数
+  /// （对应原项目 `now - LocalConfig.lastBackup >= DAYS.toMillis(autoBackupIntervalDays)`）
   static bool shouldBackup() {
+    if (!AppConfig.instance.autoBackup) return false;
     final lastBackup = LocalConfig.lastBackup;
     final now = DateTime.now().millisecondsSinceEpoch;
-    const oneDayInMillis = 24 * 60 * 60 * 1000; // 1天的毫秒数
+    final intervalInMillis =
+        AppConfig.instance.autoBackupIntervalDays * 24 * 60 * 60 * 1000;
 
-    return lastBackup + oneDayInMillis < now;
+    return lastBackup + intervalInMillis < now;
   }
 
   /// 执行备份（加锁）（对应原项目的 backupLocked）

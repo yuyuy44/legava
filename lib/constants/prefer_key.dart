@@ -220,6 +220,12 @@ class PreferKey {
   // ==================== 备份恢复 ====================
   static const String backupPath = 'backupUri';
   static const String autoBackup = 'autoBackup';
+
+  /// 自动备份同时上传 WebDAV（对应原项目 PreferKey.autoBackupWebDav）
+  static const String autoBackupWebDav = 'autoBackupWebDav';
+
+  /// 自动备份间隔天数（对应原项目 PreferKey.autoBackupIntervalDays）
+  static const String autoBackupIntervalDays = 'autoBackupIntervalDays';
   static const String restoreIgnore = 'restoreIgnore';
   static const String exportToWebDav = 'webDavCacheBackup';
   static const String onlyLatestBackup = 'onlyLatestBackup';

@@ -577,6 +577,21 @@ class AppConfig {
   bool get autoBackup => prefs.getBool(PreferKey.autoBackup) ?? false;
   set autoBackup(bool value) => prefs.setBool(PreferKey.autoBackup, value);
 
+  /// 自动备份同时上传 WebDAV（对应原项目 AppConfig.autoBackupWebDav，默认 true）
+  bool get autoBackupWebDav =>
+      prefs.getBool(PreferKey.autoBackupWebDav) ?? true;
+  set autoBackupWebDav(bool value) =>
+      prefs.setBool(PreferKey.autoBackupWebDav, value);
+
+  /// 自动备份间隔天数（对应原项目 AppConfig.autoBackupIntervalDays，默认 1，
+  /// 至少 1 天）
+  int get autoBackupIntervalDays {
+    final days = prefs.getInt(PreferKey.autoBackupIntervalDays) ?? 1;
+    return days < 1 ? 1 : days;
+  }
+  set autoBackupIntervalDays(int value) =>
+      prefs.setInt(PreferKey.autoBackupIntervalDays, value < 1 ? 1 : value);
+
   // ==================== 工具方法 ====================
 
   /// 获取默认User-Agent
