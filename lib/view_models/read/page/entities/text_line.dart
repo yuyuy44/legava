@@ -13,6 +13,7 @@ import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig
 import 'package:legava/helpers/paint_pool.dart'; // PaintPool
 import 'package:legava/view_models/read_book.dart'; // ReadBookNotifier (对应原项目 ReadBook)
+import 'package:legava/helpers/highlight/highlight_deco_painter.dart'; // HighlightDecoPainter
 import 'package:legava/helpers/highlight/highlight_fill_painter.dart'; // HighlightFillPainter
 import 'package:legava/helpers/highlight/highlight_geometry.dart'; // HighlightGeometry
 import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
@@ -782,57 +783,56 @@ double get _density {
 
       final box = style.box;
       if (box != null) {
-        final stroke = 1.5 * _density;
-        final paint = Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = stroke
-          ..color = Color(box.color != 0 ? box.color : fallbackColor);
-        final inset = stroke / 2;
-        // 与填充带同理：以字形盒为基准算，再平移回行内坐标
+        // 与填充带同理：以字形盒为基准算，再平移回行内坐标。
+        // 描边的内缩在 HighlightDecoPainter 里做，这里传未内缩的边界。
         final top = HighlightGeometry.glyphTop(
               baseline - glyphBox.top,
               ascent,
               glyphBox.height,
             ) +
-            inset +
             glyphBox.top;
         final bottom = HighlightGeometry.glyphBottom(
               baseline - glyphBox.top,
               descent,
               glyphBox.height,
-            ) -
-            inset +
+            ) +
             glyphBox.top;
         for (final b in boxes) {
-          final left = originX + b.left + inset;
-          final right = originX + b.right - inset;
-          if (right <= left || bottom <= top) continue;
-          canvas.drawRect(Rect.fromLTRB(left, top, right, bottom), paint);
+          HighlightDecoPainter.drawBox(
+            canvas,
+            left: originX + b.left,
+            right: originX + b.right,
+            top: top,
+            bottom: bottom,
+            color: box.color != 0 ? box.color : fallbackColor,
+            density: _density,
+          );
         }
       }
 
       final emphasis = style.emphasis;
       if (emphasis != null) {
         final radius = 1.6 * _density;
-        final paint = Paint()
-          ..style = PaintingStyle.fill
-          ..color = Color(emphasis.color != 0 ? emphasis.color : fallbackColor);
         // 对应原项目：圆点画在**行底部**，y = height - radius - 0.5dp
         final cy = height - radius - 0.5 * _density;
         // 上游是**逐字**一个点；legava 的区间可能覆盖多个字，因此按字符逐个
         // 取横向范围，否则整段只在正中画一个点。
+        final centers = <double>[];
         for (var i = range.start; i < range.end; i++) {
           final charBoxes = painter.getBoxesForSelection(
             TextSelection(baseOffset: i, extentOffset: i + 1),
           );
           for (final b in charBoxes) {
-            canvas.drawCircle(
-              Offset(originX + (b.left + b.right) / 2, cy),
-              radius,
-              paint,
-            );
+            centers.add(originX + (b.left + b.right) / 2);
           }
         }
+        HighlightDecoPainter.drawEmphasis(
+          canvas,
+          centers: centers,
+          cy: cy,
+          radius: radius,
+          color: emphasis.color != 0 ? emphasis.color : fallbackColor,
+        );
       }
     }
   }

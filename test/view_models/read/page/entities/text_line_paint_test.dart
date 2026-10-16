@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/highlight/highlight_geometry.dart';
 import 'package:legava/helpers/highlight/highlight_line_range.dart';
+import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/highlight/highlight_style.dart';
 import 'package:legava/view_models/read/page/entities/font_metrics.dart';
 import 'package:legava/view_models/read/page/entities/column/image_column.dart';
@@ -322,6 +323,33 @@ void main() {
       ),
     ]);
     expect(mixed, greaterThanOrEqualTo(wavy));
+  });
+
+  test('高亮字号大于全局字号时要撑高行（否则与相邻行重叠）', () {
+    // 对应上游 changesTextMetrics → Insets 的 textAscent/textDescent：字号变了
+    // 行高就得跟着变。此前预留只看下划线，设了 fontSize 后字变大而行距不变，
+    // 文字会压到上下行。
+    // 行距系数：测试环境没走 ChapterProvider.upStyle，lineSpacingExtra 是 0，
+    // 预留算式（多出的字号 × 行距系数）会恒为 0，这里显式给出。
+    ChapterProvider.lineSpacingExtra = 1.2;
+    final global = ReadBookConfig.durConfig.textSize.toDouble();
+
+    expect(
+      ChapterProvider.reserveForStyle(HighlightStyle(fontSize: global + 10)),
+      greaterThan(0),
+      reason: '字号变大必须撑高行',
+    );
+    expect(
+      ChapterProvider.reserveForStyle(const HighlightStyle()),
+      0,
+      reason: '未设字号不需要额外预留',
+    );
+    // 字号比全局小：不需要预留（行不会因此变矮）
+    expect(
+      ChapterProvider.reserveForStyle(HighlightStyle(fontSize: global - 10)),
+      0,
+      reason: '字号变小不需要预留',
+    );
   });
 
   test('波浪线振幅不小于线宽（否则会被描边糊成实线）', () {

@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule
 import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
+import 'package:legava/helpers/highlight/highlight_deco_painter.dart'; // HighlightDecoPainter
 import 'package:legava/helpers/highlight/highlight_fill_painter.dart'; // HighlightFillPainter
 import 'package:legava/helpers/highlight/highlight_geometry.dart'; // HighlightGeometry
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle, HighlightColors
@@ -1012,6 +1013,45 @@ class _FillPreviewPainter extends CustomPainter {
         underline: underline,
         density: 1.0,
         amplitude: ChapterProvider.underlineAmplitudeOf(underline),
+      );
+    }
+
+    // 方框（对应原项目 drawRun 的 box 部分）：1.5dp 描边矩形，围住字形盒。
+    // 与正文共用 HighlightDecoPainter，线宽与内缩量一致。
+    final box = style.box;
+    if (box != null) {
+      // 预览拿不到字体度量，字形盒用字号比例近似（ascent 为负）
+      HighlightDecoPainter.drawBox(
+        canvas,
+        left: left,
+        right: right,
+        top: baseline - textSize * 0.8,
+        bottom: baseline + textSize * 0.2,
+        color: box.color != 0 ? box.color : 0xFF9E9E9E,
+        density: 1.0,
+      );
+    }
+
+    // 着重号（对应原项目 drawEmphasis）：逐字一个圆点，画在行底部
+    final emphasis = style.emphasis;
+    if (emphasis != null) {
+      const radius = 1.6;
+      final cy = height - radius - 0.5;
+      final centers = <double>[];
+      final text = AppI18n.t('example');
+      for (var i = 0; i < text.length; i++) {
+        for (final b in tp.getBoxesForSelection(
+          TextSelection(baseOffset: i, extentOffset: i + 1),
+        )) {
+          centers.add(left + (b.left + b.right) / 2);
+        }
+      }
+      HighlightDecoPainter.drawEmphasis(
+        canvas,
+        centers: centers,
+        cy: cy,
+        radius: radius,
+        color: emphasis.color != 0 ? emphasis.color : 0xFF9E9E9E,
       );
     }
   }

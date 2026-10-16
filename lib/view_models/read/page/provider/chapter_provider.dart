@@ -339,21 +339,55 @@ class ChapterProvider {
     bool isTitle,
     List<HighlightMatchRule> matchRules,
   ) {
-    if (underlineReserve <= 0 || matchRules.isEmpty || lineText.isEmpty) {
-      return 0;
-    }
-    // 只有带下划线的规则命中才会撑高行；其余规则命中与行高无关，不必参与匹配
-    // （按行匹配是每行一次，缩小规则集能省下不少正则开销）。
-    final underlineRules =
-        matchRules.where((r) => r.style.underline != null).toList();
-    if (underlineRules.isEmpty) return 0;
+    if (matchRules.isEmpty || lineText.isEmpty) return 0;
+
+    // 参与匹配的规则必须**可能改变行高**，否则每行都跑一遍正则纯属浪费：
+    // - underline：线画在行盒下方，要往下占空间
+    // - resolvedFontSize 大于全局字号：字本身变高（对应上游 changesTextMetrics
+    //   触发的 Insets.textAscent / textDescent）。少了这条，高亮设了大字号但
+    //   行距不变，文字会与上下行重叠。
+    final globalSize = ReadBookConfig.durConfig.textSize.toDouble();
+    final relevant = matchRules.where((r) {
+      if (r.style.underline != null) return true;
+      final size = r.style.resolvedFontSize;
+      return size != null && size > globalSize;
+    }).toList();
+    if (relevant.isEmpty) return 0;
+
     final result = HighlightRuleMatcher.matchDetailed(
       lineText,
-      underlineRules,
+      relevant,
       // 标题行：整行都算标题段，让规则的 applyToTitle 生效
       titleLength: isTitle ? lineText.length : 0,
     );
-    return result.matches.isNotEmpty ? underlineReserve : 0;
+    if (result.matches.isEmpty) return 0;
+
+    var need = 0.0;
+    for (final m in result.matches) {
+      final r = reserveForStyle(m.style);
+      if (r > need) need = r;
+    }
+    return need;
+  }
+
+  /// 某条样式命中时需要额外预留的行高（下划线占用 + 字号变大）
+  ///
+  /// 抽成可测的静态函数是因为这两者都会让行变高，缺一条就会出问题：
+  /// - 少了下划线 → 末行的线被 page clipRect 裁掉（此前修过）
+  /// - 少了字号 → 高亮字号变大但行距不变，文字与相邻行重叠
+  static double reserveForStyle(HighlightStyle style) {
+    var need = 0.0;
+    if (style.underline != null && underlineReserve > need) {
+      need = underlineReserve;
+    }
+    final globalSize = ReadBookConfig.durConfig.textSize.toDouble();
+    final size = style.resolvedFontSize;
+    if (size != null && size > globalSize) {
+      // 多出来的字号按行距系数折算成额外行高
+      final extra = (size - globalSize) * lineSpacingExtra;
+      if (extra > need) need = extra;
+    }
+    return need;
   }
 
   // 视图尺寸更新防抖 Timer（对应原项目 upViewSizeRunnable）
