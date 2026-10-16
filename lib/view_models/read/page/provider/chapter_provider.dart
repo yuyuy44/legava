@@ -1436,6 +1436,16 @@ class ChapterProvider {
       // 分割文本为单词列表并测量宽度
       final words = _splitWords(lineText);
       final widths = _measureWidthsWith(lineText, effectiveMeasure);
+
+      // 行尾标点挤压（对应上游 Line 1223-1229）：只压**非末行** ——
+      // 末行的行尾就是段尾，压了只会让右边界无故缩进。
+      // 必须在 desiredWidth 之前：挤压会就地改写字宽，行宽要按挤压后的算。
+      if (compressor != null &&
+          ReadBookConfig().punctuationCompress.compressLineEnd &&
+          lineIndex + 1 < layout.length) {
+        compressor.compressLineEnd(words, widths, lineStart);
+      }
+
       final desiredWidth = widths.fold(0.0, (sum, w) => sum + w);
 
       // 根据行类型添加字符到行（对应原项目 Line 548-596）
