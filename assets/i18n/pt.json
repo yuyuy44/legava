@@ -156,6 +156,7 @@
   "backup": "Fazer Backup",
   "clear_log_confirm": "Clear all logs?",
   "cookie_backup_password_required": "O backup contém cookies, defina uma senha primeiro",
+  "copy": "Copy",
   "follow_text_font": "Follow text font",
   "highlight_strike": "Strikethrough",
   "highlight_italic": "Italic",

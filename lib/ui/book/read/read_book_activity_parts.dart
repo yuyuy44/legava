@@ -1741,6 +1741,9 @@ Future<void> _onManualHighlightTapImpl({
   await showHighlightEditSheet(
     state.context,
     highlight: highlight,
+    // 创建规则时把当前书名作为默认作用域（对应原项目
+    // HighlightRuleEditDialog.create(scope = ReadBook.book?.name)）
+    bookName: state._readState.book?.name,
     onSave: (h) async {
       await appDb.highlightDao.updateHighlight(h);
       changed = true;

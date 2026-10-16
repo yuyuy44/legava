@@ -156,6 +156,7 @@
   "backup": "備份",
   "clear_log_confirm": "確定要清除所有日誌嗎？",
   "cookie_backup_password_required": "備份含 Cookie，請先設定備份密碼",
+  "copy": "複製",
   "follow_text_font": "跟隨正文字體",
   "highlight_strike": "删除线",
   "highlight_italic": "斜体",

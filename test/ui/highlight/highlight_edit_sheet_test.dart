@@ -48,10 +48,32 @@ void main() {
     expect(find.text(AppI18n.t('delete')), findsOneWidget);
   });
 
+  testWidgets('列出复制/备注/样式/创建规则/分享/删除六个入口', (tester) async {
+    await open(tester, hl());
+
+    for (final entry in [
+      'copy',
+      'highlight_note',
+      'highlight_style',
+      'highlight_create_rule',
+      'share',
+      'delete',
+    ]) {
+      expect(
+        find.text(AppI18n.t(entry)),
+        findsOneWidget,
+        reason: '标注编辑面板应提供 $entry',
+      );
+    }
+  });
+
   testWidgets('直接点删除就触发 onDelete，不再弹别的', (tester) async {
     final h = hl();
     final rec = await open(tester, h);
 
+    // 面板可滚：删除项可能位于折叠处，先滚到可见再点
+    await tester.ensureVisible(find.text(AppI18n.t('delete')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(AppI18n.t('delete')));
     await tester.pumpAndSettle();
 

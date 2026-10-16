@@ -156,6 +156,7 @@
   "backup": "Backup",
   "clear_log_confirm": "Clear all logs?",
   "cookie_backup_password_required": "バックアップに Cookie が含まれます。先にパスワードを設定してください",
+  "copy": "Copy",
   "follow_text_font": "Follow text font",
   "highlight_strike": "Strikethrough",
   "highlight_italic": "Italic",

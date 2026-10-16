@@ -1,47 +1,80 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'package:legava/data/entities/book_highlight.dart';
+import 'package:legava/data/entities/highlight_rule.dart';
 import 'package:legava/ui/book/read/highlight_preset_sheet.dart';
 import 'package:legava/ui/book/toc/highlight_note_dialog.dart';
+import 'package:legava/ui/highlight/edit/highlight_rule_edit_dialog.dart';
 import 'package:legava/utils/app_i18n.dart';
 
-/// 标注的编辑入口（备注 / 样式 / 删除）
+/// 标注的编辑入口（复制 / 备注 / 样式 / 创建规则 / 分享 / 删除）
 ///
 /// 阅读页（点击正文里的标注）与目录页（长按列表项）共用同一套：
 /// 两处如果各写一份，行为迟早分叉——比如一处能改备注另一处不能。
 ///
 /// 持久化交给调用方（[onSave] / [onDelete]），这里只负责交互与改动实体。
+///
+/// [bookName] 当前书名，「创建规则」时作为规则的默认作用范围
+/// （对应原项目 HighlightRuleEditDialog.create(scope = ReadBook.book?.name)）。
 Future<void> showHighlightEditSheet(
   BuildContext context, {
   required BookHighlight highlight,
   required Future<void> Function(BookHighlight highlight) onSave,
   required Future<void> Function(BookHighlight highlight) onDelete,
+  String? bookName,
 }) async {
   final action = await showModalBottomSheet<_EditAction>(
     context: context,
     showDragHandle: true,
     builder: (context) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.edit_note),
-            title: Text(AppI18n.t('highlight_note')),
-            onTap: () => Navigator.of(context).pop(_EditAction.note),
-          ),
-          ListTile(
-            leading: const Icon(Icons.palette),
-            title: Text(AppI18n.t('highlight_style')),
-            onTap: () => Navigator.of(context).pop(_EditAction.style),
-          ),
-          // 删除放在一级：上游 HighlightNoteDialog 底部就有删除按钮，
-          // 埋进二级面板会让人以为"不能删"
-          ListTile(
-            leading: const Icon(Icons.delete_outline),
-            title: Text(AppI18n.t('delete')),
-            onTap: () => Navigator.of(context).pop(_EditAction.delete),
-          ),
-        ],
+      // 六个入口在矮屏/测试视口里会超出，顺带让它可滚（对应原项目
+      // popupActionMenu 超出时也不截断）
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 复制标注文字（对应原项目 ACTION_HIGHLIGHT_COPY -> sendToClip）
+            ListTile(
+              leading: const Icon(Icons.copy),
+              title: Text(AppI18n.t('copy')),
+              onTap: () => Navigator.of(context).pop(_EditAction.copy),
+            ),
+            ListTile(
+              leading: const Icon(Icons.edit_note),
+              title: Text(AppI18n.t('highlight_note')),
+              onTap: () => Navigator.of(context).pop(_EditAction.note),
+            ),
+            ListTile(
+              leading: const Icon(Icons.palette),
+              title: Text(AppI18n.t('highlight_style')),
+              onTap: () => Navigator.of(context).pop(_EditAction.style),
+            ),
+            // 用这条标注创建一个高亮规则：之后同书再出现同样的文字就自动高亮
+            // （对应原项目 ACTION_HIGHLIGHT_CREATE_RULE）
+            ListTile(
+              leading: const Icon(Icons.auto_awesome),
+              title: Text(AppI18n.t('highlight_create_rule')),
+              onTap: () => Navigator.of(context).pop(_EditAction.createRule),
+            ),
+            // 分享标注（内容 + 备注 + 出处），对应计划里「分享/导出入口」
+            ListTile(
+              leading: const Icon(Icons.share_outlined),
+              title: Text(AppI18n.t('share')),
+              onTap: () => Navigator.of(context).pop(_EditAction.share),
+            ),
+            // 删除放在一级：上游 HighlightNoteDialog 底部就有删除按钮，
+            // 埋进二级面板会让人以为"不能删"
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: Text(AppI18n.t('delete')),
+              onTap: () => Navigator.of(context).pop(_EditAction.delete),
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -62,6 +95,30 @@ Future<void> showHighlightEditSheet(
     return;
   }
 
+  if (action == _EditAction.copy) {
+    await Clipboard.setData(ClipboardData(text: highlight.bookText));
+    return;
+  }
+
+  if (action == _EditAction.share) {
+    await _shareHighlight(highlight);
+    return;
+  }
+
+  if (action == _EditAction.createRule) {
+    // 以标注新建规则：模式=标注文字，作用域=当前书名，样式=标注当前样式
+    await showHighlightRuleEditDialog(
+      context,
+      rule: HighlightRule(
+        name: highlight.chapterName,
+        pattern: highlight.bookText,
+        scope: (bookName != null && bookName.isNotEmpty) ? bookName : null,
+        style: jsonEncode(highlight.styleObj().toJson()),
+      ),
+    );
+    return;
+  }
+
   final result = await showHighlightPresetSheet(
     context,
     current: highlight.styleObj(),
@@ -77,4 +134,23 @@ Future<void> showHighlightEditSheet(
   await onSave(highlight);
 }
 
-enum _EditAction { note, style, delete }
+/// 分享标注内容（对齐原项目 contentShare）：正文 + 备注 + 「书名 · 章节」出处
+Future<void> _shareHighlight(BookHighlight highlight) async {
+  final buffer = StringBuffer(highlight.bookText);
+  if (highlight.note.trim().isNotEmpty) {
+    buffer.writeln();
+    buffer.writeln('—— ${AppI18n.t('highlight_note')} ——');
+    buffer.write(highlight.note.trim());
+  }
+  final source = [
+    if (highlight.bookName.trim().isNotEmpty) highlight.bookName.trim(),
+    if (highlight.chapterName.trim().isNotEmpty) highlight.chapterName.trim(),
+  ].join(' · ');
+  if (source.isNotEmpty) {
+    buffer.writeln();
+    buffer.write('—— $source ——');
+  }
+  await SharePlus.instance.share(ShareParams(text: buffer.toString()));
+}
+
+enum _EditAction { copy, note, style, createRule, share, delete }
