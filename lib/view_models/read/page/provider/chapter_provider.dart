@@ -19,6 +19,8 @@ import 'package:legava/helpers/highlight/highlight_rule_matcher.dart'; // Highli
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightUnderlineKind
 import 'package:legava/models/image_provider.dart'; // ImageProviderManager
 import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/helpers/read/punctuation_compress_rule.dart'; // PunctuationCompressMode / Rule
+import 'package:legava/helpers/read/punctuation_compressor.dart'; // PunctuationCompressor
 import 'package:legava/utils/font_loader_service.dart'; // FontLoaderService
 import 'package:legava/utils/system_utils.dart'; // SystemUtils
 
@@ -390,6 +392,34 @@ class ChapterProvider {
       if (extra > need) need = extra;
     }
     return need;
+  }
+
+  /// 构造标点挤压器；模式为 none 时返回 null（省掉测量开销）
+  ///
+  /// **测量的平台限制（重要）**：上游用 Android 的 `Paint.getTextBounds` 取逐字
+  /// 墨迹矩形，据此决定裁哪一侧、能裁多少。Flutter 没有对应 API —— TextPainter
+  /// 只给排版盒，不给墨迹。所以这里只能按标点类别**估计**字形在字框内的位置：
+  /// 前置标点（`“（`等）字形偏右、后置标点（`”。`等）偏左，字形约占半个字宽。
+  ///
+  /// 因此挤压量是**近似值**，不同字体/字号的标点位置有差异，效果会与上游略有
+  /// 出入。测量实现可整体替换，见 [InkSpaceMeasurer]。
+  static PunctuationCompressor? _makePunctuationCompressor(
+    TextMeasure? measure,
+  ) {
+    final mode = ReadBookConfig().punctuationCompress;
+    if (!mode.enabled) return null;
+    final em = measure?.chineseCharWidth ?? contentPaintTextHeight;
+    return PunctuationCompressor(
+      (char) {
+        final width = measure?.measureText(char) ?? em;
+        final isOpen = PunctuationCompressRule.charClass(char) ==
+            PunctuationCompressRule.classOpen;
+        return isOpen
+            ? (width: width, left: width / 2, right: width)
+            : (width: width, left: 0.0, right: width / 2);
+      },
+      em: em,
+    );
   }
 
   // 视图尺寸更新防抖 Timer（对应原项目 upViewSizeRunnable）
@@ -1302,11 +1332,23 @@ class ChapterProvider {
 
     final useZhLayout = ReadBookConfig().useZhLayout;
     final cnCharWidth = effectiveMeasure?.chineseCharWidth ?? 0.0;
+    final words = _splitWords(text);
+    final widths = _measureWidthsWith(text, effectiveMeasure);
+
+    // 标点挤压必须在断行**之前**改写字宽：让出的宽度要能被断行用上（一行因此
+    // 多排下一个字），否则挤压只影响列排布、起不到"多排字"的效果。
+    final compressor = _makePunctuationCompressor(effectiveMeasure);
+    compressor?.beginParagraph(
+      text,
+      widths,
+      ReadBookConfig().punctuationCompress,
+    );
+
     final layout = useZhLayout
         ? ZhLayout.layout(
             text,
-            _splitWords(text),
-            _measureWidthsWith(text, effectiveMeasure),
+            words,
+            widths,
             visibleWidth.toDouble(),
             ReadBookConfig().paragraphIndent.length,
             cnCharWidth,
