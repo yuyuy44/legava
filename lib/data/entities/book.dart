@@ -169,6 +169,11 @@ class Book with RuleDataInterface, BaseBook {
   String? tocHtml;
 
   /// 下载URL列表（对应原项目 downloadUrls，Web文件类书源使用）
+  ///
+  /// 必须显式声明 snake 键：Book.fromJson 入口会做 camelToSnakeKeys，
+  /// 不声明时 toJson 输出 camelCase、fromJson 查找 snakeCase，往返即丢
+  /// （JS 书源 getBookInfo 返回的下载链接曾因此被丢弃）。
+  @JsonKey(name: 'download_urls')
   List<String>? downloadUrls;
 
   /// 变量映射表（对应原项目 variableMap）
@@ -206,6 +211,7 @@ class Book with RuleDataInterface, BaseBook {
     this.variable,
     this.readConfig,
     this.syncTime = 0,
+    this.downloadUrls,
   });
 
   factory Book.fromJson(Map<String, dynamic> json) => _$BookFromJson(JsonUtils.camelToSnakeKeys(json));

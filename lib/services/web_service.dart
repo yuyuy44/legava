@@ -31,6 +31,8 @@ import '../helpers/config/app_config.dart'; // AppConfig
 import '../helpers/book/book_help.dart'; // BookHelp
 import '../helpers/source/source_help.dart'; // SourceHelp
 import '../models/debug.dart';
+import '../models/js_source/js_source_config.dart' show PayloadIssue;
+import '../models/js_source/js_source_upsert.dart'; // JsSourceUpsert
 import '../view_models/local_book.dart'; // LocalBookUtils
 import '../view_models/web_book.dart'; // WebBook
 import '../view_models/search_model.dart'; // SearchModel
@@ -446,6 +448,9 @@ class WebService {
     switch (uri) {
       case '/saveBookSource':
         return await _handleSaveBookSource(request);
+      case '/saveJsSource':
+        // JS 单文件书源保存（对应上游 BookSourceController.saveJsSource）
+        return await _handleSaveJsSource(request);
       case '/saveBookSources':
         return await _handleSaveBookSources(request);
       case '/deleteBookSources':
@@ -1484,6 +1489,54 @@ class WebService {
 
       // 对应原项目 returnData.setData("")
       return _jsonResponse({'isSuccess': true, 'data': ''});
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// JS 单文件书源保存（对应上游 BookSourceController.saveJsSource）
+  ///
+  /// 请求体为**纯 JS 源码文本**（非 JSON）：
+  /// - Content-Type 必须为 text/plain
+  /// - 令牌保护开启时需携带 `x-legado-token` 头（常量时间比较）
+  /// - 载荷校验（空/超 1MB）后走 JsSourceUpsert.save（引擎执行 + 校验 + 保留用户状态）
+  Future<shelf.Response> _handleSaveJsSource(shelf.Request request) async {
+    // 令牌校验（对应上游 validateJsSourceRequest）
+    if (AppConfig.instance.jsSourceApiTokenRequired) {
+      final configured = AppConfig.instance.jsSourceApiToken;
+      final provided = request.headers['x-legado-token'];
+      if (configured == null ||
+          !AppConfig.matchesJsSourceApiToken(configured, provided)) {
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': 'Web 书源访问令牌未配置或不正确',
+        });
+      }
+    }
+    // Content-Type 必须为 text/plain（对应上游校验）
+    final contentType =
+        request.headers['content-type']?.split(';').first.trim();
+    if (contentType?.toLowerCase() != 'text/plain') {
+      return _jsonResponse({
+        'isSuccess': false,
+        'errorMsg': 'JS源请求 Content-Type 必须为 text/plain',
+      });
+    }
+    try {
+      final script = await request.readAsString();
+      // 载荷校验（对应上游 JsSourceUpsert.validatePayload）
+      final issue = JsSourceUpsert.validatePayload(script);
+      if (issue == PayloadIssue.empty) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': '数据不能为空'});
+      }
+      if (issue == PayloadIssue.tooLarge) {
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': 'JS源脚本不能超过 1 MiB',
+        });
+      }
+      final source = await JsSourceUpsert.save(script);
+      return _jsonResponse({'isSuccess': true, 'data': source.toJson()});
     } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
     }

@@ -44,7 +44,7 @@ Book _$BookFromJson(Map<String, dynamic> json) =>
       )
       ..infoHtml = json['infoHtml'] as String?
       ..tocHtml = json['tocHtml'] as String?
-      ..downloadUrls = (json['downloadUrls'] as List<dynamic>?)
+      ..downloadUrls = (json['download_urls'] as List<dynamic>?)
           ?.map((e) => e as String)
           .toList();
 
@@ -82,7 +82,7 @@ Map<String, dynamic> _$BookToJson(Book instance) => <String, dynamic>{
   'sync_time': instance.syncTime,
   'infoHtml': instance.infoHtml,
   'tocHtml': instance.tocHtml,
-  'downloadUrls': instance.downloadUrls,
+  'download_urls': instance.downloadUrls,
 };
 
 ReadConfig _$ReadConfigFromJson(Map<String, dynamic> json) => ReadConfig(
