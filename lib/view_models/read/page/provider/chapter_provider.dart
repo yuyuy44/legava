@@ -23,6 +23,7 @@ import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/helpers/read/hanging_punctuation.dart'; // HangingPunctuation
 import 'package:legava/helpers/read/punctuation_compress_rule.dart'; // PunctuationCompressMode / Rule
 import 'package:legava/helpers/read/punctuation_compressor.dart'; // PunctuationCompressor
+import 'package:legava/view_models/read/page/provider/width_layout.dart'; // WidthLayout
 import 'package:legava/utils/font_loader_service.dart'; // FontLoaderService
 import 'package:legava/utils/system_utils.dart'; // SystemUtils
 
@@ -1366,6 +1367,12 @@ class ChapterProvider {
           )
         : 0.0;
 
+    // 非中文排版路径默认用 TextPainter 引擎断行，但它不接受自定义字宽数组
+    // （上游 StaticLayout 接受 textWidths）。需要自定义字宽时（标点挤压或
+    // 段首悬挂）改用逐字累加断行，这样这两个功能就不必依赖
+    // 「使用自定义中文分行」开关——读中文但不换断行引擎也能调。
+    final needsCustomWidths = compressor != null || hangingWidth > 0.0;
+
     final layout = useZhLayout
         ? ZhLayout.layout(
             text,
@@ -1376,13 +1383,19 @@ class ChapterProvider {
             cnCharWidth,
             hangingWidth,
           )
-        : _layoutWithTextPainter(
-            text,
-            visibleWidth.toDouble(),
-            isTitle ? titlePaint! : contentPaint!,
-            hangingWidth: hangingWidth,
-            widths: widths,
-          );
+        : needsCustomWidths
+            ? WidthLayout.layout(
+                words,
+                widths,
+                visibleWidth.toDouble(),
+                hangingWidth: hangingWidth,
+              )
+            : _layoutWithTextPainter(
+                text,
+                visibleWidth.toDouble(),
+                isTitle ? titlePaint! : contentPaint!,
+                widths: widths,
+              );
 
     var durY = y;
 
@@ -2179,39 +2192,15 @@ class ChapterProvider {
     String text,
     double lineWidth,
     TextPainter painter, {
-    /// 段首标点悬挂宽度：悬挂标点排在缩进内、不占行宽，
-    /// 首行因此可多排这么多，其余行仍是版心宽度
-    double hangingWidth = 0.0,
     /// 逐字宽度（标点挤压后就地改写过）
     ///
     /// 列排布按它排字，行宽也必须按它累加，否则两端对齐的间隙
     /// （visibleWidth - desiredWidth）按未挤压宽度算，行尾会对不齐。
     List<double>? widths,
   }) {
-    // 上游靠 StaticLayout 的 layoutWidth + rightIndents 一次排版实现
-    // （首行用满、其余行缩回版心）；Flutter 的 TextPainter 没有逐行缩进，
-    // 只能把首行与其余行分开排：首行用放宽后的宽度，其余行用版心宽度。
-    if (hangingWidth > 0.0) {
-      final firstLines = _lineBreaksOf(
-        text,
-        lineWidth + hangingWidth,
-        painter,
-        0,
-        widths,
-      );
-      if (firstLines.isEmpty) return firstLines;
-      // 单行段落：首行即全文，无需重排其余行
-      final restStart = firstLines.length > 1 ? firstLines[1].lineStart : text.length;
-      if (restStart >= text.length) return firstLines;
-      final restLines = _lineBreaksOf(
-        text.substring(restStart),
-        lineWidth,
-        painter,
-        restStart,
-        widths?.sublist(restStart),
-      );
-      return <BreakResult>[firstLines.first, ...restLines];
-    }
+    // 注：段首标点悬挂不再走这里——TextPainter 不接受自定义字宽，悬挂与挤压
+    // 已统一改由 WidthLayout 逐字累加断行（见 needsCustomWidths），
+    // 因此这条路径只在不需要自定义字宽时使用。
     return _lineBreaksOf(text, lineWidth, painter, 0, widths);
   }
 
