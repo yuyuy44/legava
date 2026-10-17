@@ -125,12 +125,6 @@ Future<void> showHighlightEditSheet(
   }
 
   if (action == _EditAction.close) return;
-  if (action == _EditAction.export) {
-    await _exportHighlight(context, highlight);
-    return;
-  }
-
-  if (action == _EditAction.close) return;
 
   if (action == _EditAction.createRule) {
     // 以标注新建规则：模式=标注文字，作用域=当前书名，样式=标注当前样式
