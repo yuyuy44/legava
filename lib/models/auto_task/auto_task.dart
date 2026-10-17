@@ -178,6 +178,46 @@ class AutoTask {
     AutoTaskScheduler.instance.notifyDataChanged();
   }
 
+  /// 导入任务（对应上游 importRules）
+  ///
+  /// 与本地同 ID 的任务：保留其排序与运行态；新任务按 maxOrder 递增追加。
+  static Future<List<AutoTaskRule>> importRules(
+    List<AutoTaskRule> rules,
+  ) async {
+    if (rules.isEmpty) return const [];
+    final localTasks = await appDb.autoTaskDao.all;
+    final imported = prepareImportedAutoTasks(localTasks, rules);
+    await appDb.autoTaskDao.insertAll(imported);
+    AutoTaskScheduler.instance.notifyDataChanged();
+    return imported;
+  }
+
+  /// 导入前合并（对应上游 prepareImportedAutoTasks）
+  static List<AutoTaskRule> prepareImportedAutoTasks(
+    List<AutoTaskRule> localTasks,
+    List<AutoTaskRule> importedTasks,
+  ) {
+    final localById = {for (final t in localTasks) t.id: t};
+    final importedById = <String, AutoTaskRule>{};
+    var nextOrder = (localTasks.isEmpty
+        ? -1
+        : localTasks.map((t) => t.customOrder).reduce((a, b) => a > b ? a : b)) +
+        1;
+    for (final imported in importedTasks) {
+      final local = localById[imported.id];
+      final state = local ?? imported;
+      final order = local?.customOrder ?? importedById[imported.id]?.customOrder;
+      importedById[imported.id] = imported.copyWith(
+        customOrder: order ?? nextOrder++,
+        lastRunAt: state.lastRunAt,
+        lastResult: state.lastResult,
+        lastError: state.lastError,
+        lastLog: state.lastLog,
+      );
+    }
+    return importedById.values.toList();
+  }
+
   /// 批量启用/禁用（对应上游 updateEnabled）
   static Future<int> updateEnabled(List<String> ids, bool enabled) async {
     if (ids.isEmpty) return 0;

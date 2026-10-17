@@ -54,6 +54,8 @@ class Backup {
     'httpTTS.json',
     'keyboardAssists.json',
     'dictRule.json',
+    // 定时任务（对应上游 Restore.kt 的 autoTask.json）
+    'autoTask.json',
     'servers.json',
     'cookies.json',
     'runtimeSourceCache.json',
@@ -315,6 +317,13 @@ class Backup {
 
     await _writeListToJson(await appDb.dictRuleDao.all, 'dictRule.json', bp);
     onProgress?.call(0.70);
+
+    // 定时任务（对应上游 Backup.kt 的 autoTask.json 导出）
+    await _writeListToJson(
+      await appDb.autoTaskDao.all,
+      'autoTask.json',
+      bp,
+    );
 
     // Step 5: 导出服务器配置（加密）
     await _writeEncryptedJson(

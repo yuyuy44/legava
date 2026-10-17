@@ -27,6 +27,8 @@ import '../../data/entities/rule_sub.dart';
 import '../../data/entities/txt_toc_rule.dart';
 import '../../data/entities/http_tts.dart';
 import '../../data/entities/dict_rule.dart';
+import '../../data/entities/auto_task_rule.dart';
+import '../../services/auto_task_scheduler.dart';
 import '../../data/entities/keyboard_assist.dart';
 import '../../data/entities/read_record.dart';
 import '../../data/entities/server.dart';
@@ -163,6 +165,9 @@ class Restore {
     // Step 15: 恢复词典规则
     await _restoreDictRules(path);
     onProgress?.call(0.8);
+
+    // Step 15.1: 恢复定时任务（对应上游 Restore.kt autoTask.json）
+    await _restoreAutoTasks(path);
 
     // Step 16: 恢复键盘辅助
     await _restoreKeyboardAssists(path);
@@ -573,6 +578,21 @@ class Restore {
 
     // 批量插入（单事务，避免逐条 await 的 N 次事务开销）
     await appDb.dictRuleDao.insertDictRule(dictRuleList: rules);
+  }
+
+  /// 恢复定时任务（对应原项目的 autoTask.json 恢复逻辑）
+  static Future<void> _restoreAutoTasks(String dir) async {
+    final tasks = await _fileToList(
+      dir,
+      'autoTask.json',
+      AutoTaskRule.fromJson,
+    );
+    if (tasks == null || tasks.isEmpty) return;
+
+    // 批量 upsert（同 ID 覆盖，保留导入语义）
+    await appDb.autoTaskDao.insertAll(tasks);
+    // 恢复后刷新调度（对应上游 upsert 后的 AutoTaskScheduler.refresh）
+    AutoTaskScheduler.instance.notifyDataChanged();
   }
 
   /// 恢复键盘辅助（对应原项目的 keyboardAssists.json 恢复逻辑）

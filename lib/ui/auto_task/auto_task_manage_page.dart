@@ -9,17 +9,24 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:legava/data/entities/auto_task_rule.dart';
+import 'package:legava/helpers/direct_link_upload.dart';
+import 'package:legava/helpers/source_share_passphrase.dart';
 import 'package:legava/models/auto_task/auto_task.dart';
 import 'package:legava/models/auto_task/cron_schedule.dart';
 import 'package:legava/services/auto_task_runner.dart';
+import 'package:legava/ui/widget/dialog/import_url_dialog.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'auto_task_edit_page.dart';
 import 'auto_task_view_model.dart';
+import 'import_auto_task_dialog.dart';
 
 /// 定时任务管理页
 class AutoTaskManagePage extends ConsumerStatefulWidget {
@@ -121,6 +128,28 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
           icon: const Icon(Icons.refresh),
           tooltip: AppI18n.t('refresh'),
           onPressed: () => unawaited(notifier.load()),
+        ),
+        PopupMenuButton<String>(
+          tooltip: AppI18n.t('more_options'),
+          onSelected: (value) => unawaited(_handleMenu(value, state, notifier)),
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              value: 'import_local',
+              child: Text(AppI18n.t('import_local')),
+            ),
+            PopupMenuItem(
+              value: 'import_online',
+              child: Text(AppI18n.t('import_on_line')),
+            ),
+            PopupMenuItem(
+              value: 'export_all',
+              child: Text(AppI18n.t('export')),
+            ),
+            PopupMenuItem(
+              value: 'share_passphrase',
+              child: Text(AppI18n.t('share_passphrase')),
+            ),
+          ],
         ),
       ],
     );
@@ -298,8 +327,162 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
               if (ok) await notifier.deleteSelection();
             },
           ),
+          _actionButton(
+            icon: Icons.file_download,
+            label: AppI18n.t('export'),
+            onPressed: () async {
+              final selected = state.tasks
+                  .where((t) => state.selectedIds.contains(t.id))
+                  .toList();
+              await _exportTasks(selected);
+            },
+          ),
         ],
       ),
+    );
+  }
+
+  // ==================== 导入 / 导出 / 分享口令 ====================
+
+  Future<void> _handleMenu(
+    String value,
+    AutoTaskManageState state,
+    AutoTaskManageViewModel notifier,
+  ) async {
+    switch (value) {
+      case 'import_local':
+        await _importFromLocal();
+      case 'import_online':
+        await _importFromOnline();
+      case 'export_all':
+        await _exportTasks(state.tasks);
+      case 'share_passphrase':
+        await _sharePassphrase(state.tasks);
+    }
+  }
+
+  /// 本地文件导入（对应上游 menu_import_local）
+  Future<void> _importFromLocal() async {
+    try {
+      final file = await openFile(acceptedTypeGroups: const [
+        XTypeGroup(label: 'JSON', extensions: ['json']),
+      ]);
+      if (file == null) return;
+      final text = await File(file.path).readAsString();
+      if (!mounted) return;
+      await _showImportDialog(text);
+    } catch (e) {
+      if (!mounted) return;
+      _showSnack(e.toString());
+    }
+  }
+
+  /// 在线 URL 导入（对应上游 menu_import_on_line）
+  Future<void> _importFromOnline() async {
+    final url = await showDialog<String>(
+      context: context,
+      builder: (_) => ImportUrlDialog(
+        title: AppI18n.t('import_on_line'),
+        hintText: AppI18n.t('auto_task_url_hint'),
+        cacheKey: 'autoTaskImportUrl',
+      ),
+    );
+    if (url == null || url.trim().isEmpty || !mounted) return;
+    await _showImportDialog(url.trim());
+  }
+
+  Future<void> _showImportDialog(String source) async {
+    final imported = await showDialog<bool>(
+      context: context,
+      builder: (_) => ImportAutoTaskDialog(source: source),
+    );
+    if (imported == true && mounted) {
+      await ref.read(autoTaskManageProvider.notifier).load();
+    }
+  }
+
+  /// 导出任务为 JSON 文件（对应上游 exportJson + 文件保存）
+  Future<void> _exportTasks(List<AutoTaskRule> tasks) async {
+    if (tasks.isEmpty) {
+      _showSnack(AppI18n.t('auto_task_empty'));
+      return;
+    }
+    try {
+      final location = await getSaveLocation(
+        suggestedName: 'autoTask.json',
+        acceptedTypeGroups: const [
+          XTypeGroup(label: 'JSON', extensions: ['json']),
+        ],
+      );
+      if (location == null) return;
+      final file = File(location.path);
+      await file.writeAsString(AutoTask.exportJson(tasks));
+      // 路径进剪贴板，方便用户找到文件（与其他导出页一致）
+      await Clipboard.setData(ClipboardData(text: location.path));
+      if (!mounted) return;
+      _showSnack(
+        AppI18n.tFormat('export_success_path_copied_arg', [location.path]),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      _showSnack(AppI18n.tFormat('export_failed_arg', [e]));
+    }
+  }
+
+  /// 分享口令（对应上游 sourceSharePassphraseButton）
+  ///
+  /// 上传直链 → 生成口令 → 复制剪贴板。URL 含不安全字符时不可编码，
+  /// 按上游行为隐藏入口（此处给出提示）。
+  Future<void> _sharePassphrase(List<AutoTaskRule> tasks) async {
+    if (tasks.isEmpty) {
+      _showSnack(AppI18n.t('auto_task_empty'));
+      return;
+    }
+    final expiryDays = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(AppI18n.t('share_passphrase')),
+        children: [
+          for (final days in const [1, 7, 30, 365, 0])
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, days),
+              child: Text(
+                days == 0
+                    ? AppI18n.t('share_passphrase_forever')
+                    : AppI18n.tFormat('share_passphrase_days_arg', [days]),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (expiryDays == null || !mounted) return;
+    try {
+      final url = await DirectLinkUpload.upLoad(
+        'autoTask.json',
+        AutoTask.exportJson(tasks),
+        'application/json',
+      );
+      if (!SourceSharePassphrase.canEncode(url)) {
+        _showSnack(AppI18n.t('share_passphrase_unsafe'));
+        return;
+      }
+      final passphrase = SourceSharePassphrase.encode(
+        url,
+        SharePassphraseType.autoTask,
+        expiryDays,
+      );
+      await Clipboard.setData(ClipboardData(text: passphrase));
+      if (!mounted) return;
+      _showSnack(AppI18n.t('share_passphrase_copied'));
+    } catch (e) {
+      if (!mounted) return;
+      _showSnack(e.toString());
+    }
+  }
+
+  void _showSnack(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
     );
   }
 
