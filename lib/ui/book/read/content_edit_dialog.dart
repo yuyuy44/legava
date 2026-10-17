@@ -43,7 +43,111 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
     _contentController.dispose();
     _titleController.dispose();
     _scrollController.dispose(); // 释放 ScrollController
+    _searchController.dispose();
     super.dispose();
+  }
+
+  // ==================== 内容搜索（对应上游内容编辑搜索：正则/大小写/循环定位/匹配计数） ====================
+
+  /// 搜索栏可见性
+  bool _searchVisible = false;
+
+  /// 搜索词
+  final TextEditingController _searchController = TextEditingController();
+
+  /// 是否区分大小写
+  bool _searchCaseSensitive = false;
+
+  /// 是否使用正则
+  bool _searchRegex = false;
+
+  /// 当前高亮的匹配序号（1 基，0 表示无匹配）
+  int _searchCurrent = 0;
+
+  /// 匹配总数
+  int _searchTotal = 0;
+
+  /// 计算内容中所有匹配（对应上游匹配计数）
+  ///
+  /// 正则写错时返回空列表而不是崩溃（对应上游对 FormatException 的兜底）。
+  List<RegExpMatch> _findMatches(String content) {
+    final query = _searchController.text;
+    if (query.isEmpty) {
+      _searchCurrent = 0;
+      _searchTotal = 0;
+      return const [];
+    }
+    try {
+      final pattern = _searchRegex
+          ? RegExp(query, caseSensitive: _searchCaseSensitive)
+          : RegExp(RegExp.escape(query), caseSensitive: _searchCaseSensitive);
+      final matches = pattern.allMatches(content).toList();
+      _searchTotal = matches.length;
+      if (_searchCurrent < 1 || _searchCurrent > matches.length) {
+        _searchCurrent = matches.isEmpty ? 0 : 1;
+      }
+      return matches;
+    } on FormatException {
+      _searchTotal = 0;
+      _searchCurrent = 0;
+      return const [];
+    }
+  }
+
+  /// 定位到指定匹配（循环定位，对应上游循环查找）
+  void _goToMatch(int target) {
+    final content = _contentController.text;
+    final matches = _findMatches(content);
+    if (matches.isEmpty) return;
+    // 循环：越过末尾回到开头，越过开头回到末尾
+    final count = matches.length;
+    var index = (target - 1) % count;
+    if (index < 0) index += count;
+    _searchCurrent = index + 1;
+    final match = matches[index];
+    _contentController.selection = TextSelection(
+      baseOffset: match.start,
+      extentOffset: match.end,
+    );
+    // 滚动到匹配位置（按字符偏移估算行号）
+    final textBefore = content.substring(0, match.start);
+    final lineIndex = '\n'.allMatches(textBefore).length;
+    const lineHeight = 24.0; // 与 TextField 默认行高接近的估算值
+    final targetOffset = lineIndex * lineHeight - 100;
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        targetOffset.clamp(0.0, _scrollController.position.maxScrollExtent),
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
+    }
+    setState(() {});
+  }
+
+  /// 下一个匹配
+  void _nextMatch() => _goToMatch(_searchCurrent + 1);
+
+  /// 上一个匹配
+  void _prevMatch() => _goToMatch(_searchCurrent - 1);
+
+  /// 搜索词变化时重算匹配
+  void _onSearchChanged() {
+    setState(() {
+      _searchCurrent = 0;
+      _searchTotal = 0;
+    });
+  }
+
+  /// 切换搜索栏
+  void _toggleSearch() {
+    setState(() {
+      _searchVisible = !_searchVisible;
+      if (!_searchVisible) {
+        _searchController.clear();
+        _searchCurrent = 0;
+        _searchTotal = 0;
+      }
+    });
   }
 
   /// 加载章节内容（对应原项目 ContentEditViewModel.initContent Line 139-166）
@@ -374,9 +478,96 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                       ),
                     ],
                   ),
+                  // 搜索按钮（对应上游内容编辑的搜索入口）
+                  IconButton(
+                    icon: Icon(
+                      Icons.search,
+                      color: Theme.of(context).colorScheme.onPrimary,
+                    ),
+                    tooltip: 'search'.getString(context),
+                    onPressed: _toggleSearch,
+                  ),
                 ],
               ),
             ),
+
+            // 搜索栏（对应上游内容编辑搜索：正则/大小写/循环定位/匹配计数）
+            if (_searchVisible)
+              Material(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _searchController,
+                          autofocus: true,
+                          onChanged: (_) => _onSearchChanged(),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: 'search'.getString(context),
+                            border: const OutlineInputBorder(),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                          ),
+                        ),
+                      ),
+                      // 匹配计数（对应上游 "n/N" 展示）
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Text(
+                          _searchTotal > 0
+                              ? '$_searchCurrent/$_searchTotal'
+                              : '0/0',
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
+                      ),
+                      // 区分大小写（对应上游搜索选项）
+                      IconButton(
+                        icon: const Icon(Icons.text_fields, size: 20),
+                        isSelected: _searchCaseSensitive,
+                        tooltip: 'case_sensitive'.getString(context),
+                        onPressed: () => setState(
+                          () => _searchCaseSensitive = !_searchCaseSensitive,
+                        ),
+                      ),
+                      // 正则（对应上游搜索选项）
+                      IconButton(
+                        icon: const Icon(Icons.code, size: 20),
+                        isSelected: _searchRegex,
+                        tooltip: 'regex'.getString(context),
+                        onPressed: () => setState(
+                          () => _searchRegex = !_searchRegex,
+                        ),
+                      ),
+                      // 上一个
+                      IconButton(
+                        icon: const Icon(Icons.keyboard_arrow_up),
+                        tooltip: 'previous'.getString(context),
+                        onPressed: _searchTotal > 0 ? _prevMatch : null,
+                      ),
+                      // 下一个
+                      IconButton(
+                        icon: const Icon(Icons.keyboard_arrow_down),
+                        tooltip: 'next'.getString(context),
+                        onPressed: _searchTotal > 0 ? _nextMatch : null,
+                      ),
+                      // 关闭搜索栏
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        tooltip: 'close'.getString(context),
+                        onPressed: _toggleSearch,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
 
             // 加载指示器
             if (_isLoading)
