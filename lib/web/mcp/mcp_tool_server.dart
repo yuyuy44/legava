@@ -19,6 +19,8 @@ import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/data/entities/book_source_part.dart';
 import 'package:legava/data/entities/cookie.dart'; // Cookie
 import 'package:legava/exceptions/no_stack_trace_exception.dart';
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig.recordHttpLog
+import 'package:legava/helpers/http/http_log_store.dart'; // HttpLogStore
 import 'package:legava/models/debug.dart'; // Debug
 import 'package:legava/models/js_source/js_source_config.dart';
 import 'package:legava/models/js_source/js_source_upsert.dart';
@@ -67,8 +69,20 @@ class McpToolServer {
       case 'tools/call':
         final name = params?['name'] as String?;
         final arguments = (params?['arguments'] as Map?)?.cast<String, Object?>();
+        // 进度令牌（对应上游 request.meta?.progressToken）：
+        // legava 为单次 HTTP 响应（无 SSE 流），进度在结果末尾汇总呈现。
+        final progressToken = (params?['_meta'] as Map?)?['progressToken'];
+        final progress = progressToken == null
+            ? null
+            : McpProgress(progressToken);
         try {
-          final text = await callTool(name ?? '', arguments ?? const {});
+          var text = await callTool(
+            name ?? '',
+            arguments ?? const {},
+            progress: progress,
+          );
+          final summary = progress?.summary;
+          if (summary != null) text = '$text\n\n$summary';
           return _result(id, {
             'content': [
               {'type': 'text', 'text': text},
@@ -96,7 +110,8 @@ class McpToolServer {
       case 'notifications/cancelled':
         return null;
       default:
-        if (isNotification) return null;
+        // 通用通知（notifications/*）：无响应体（对应上游 202 Accepted）
+        if (isNotification || method.startsWith('notifications/')) return null;
         return _error(id, -32601, 'Method not found: $method');
     }
   }
@@ -232,6 +247,41 @@ class McpToolServer {
         },
       },
     },
+    {
+      'name': 'get_http_logs',
+      'description': '读取最近 HTTP 日志摘要列表（含录制开关状态）',
+      'inputSchema': {
+        'type': 'object',
+        'properties': {
+          'limit': {
+            'type': 'integer',
+            'description': '返回条数，默认 50，范围 1..50',
+          },
+        },
+      },
+    },
+    {
+      'name': 'get_http_log',
+      'description': '按 ID 读取单条 HTTP 日志详情（请求/响应完整内容）',
+      'inputSchema': {
+        'type': 'object',
+        'properties': {
+          'id': {'type': 'integer'},
+        },
+        'required': ['id'],
+      },
+    },
+    {
+      'name': 'set_http_log_recording',
+      'description': '开关 HTTP 日志录制（持久化到应用配置）',
+      'inputSchema': {
+        'type': 'object',
+        'properties': {
+          'enabled': {'type': 'boolean'},
+        },
+        'required': ['enabled'],
+      },
+    },
   ];
 
   // ==================== 工具实现 ====================
@@ -239,8 +289,9 @@ class McpToolServer {
   /// 调用工具，返回文本结果（对应上游 addTool 的各个 handler）
   static Future<String> callTool(
     String name,
-    Map<String, Object?> args,
-  ) async {
+    Map<String, Object?> args, {
+    McpProgress? progress,
+  }) async {
     switch (name) {
       case 'save_source':
         return _saveSource(args);
@@ -251,9 +302,9 @@ class McpToolServer {
       case 'delete_sources':
         return _deleteSources(args);
       case 'debug_source':
-        return _debugSource(args);
+        return _debugSource(args, progress);
       case 'check_source':
-        return _checkSource(args);
+        return _checkSource(args, progress);
       case 'eval_js':
         return _evalJs(args);
       case 'get_cookies':
@@ -262,9 +313,61 @@ class McpToolServer {
         return _setCookie(args);
       case 'clear_cookies':
         return _clearCookies(args);
+      case 'get_http_logs':
+        return _getHttpLogs(args);
+      case 'get_http_log':
+        return _getHttpLog(args);
+      case 'set_http_log_recording':
+        return _setHttpLogRecording(args);
       default:
         throw NoStackTraceException('Unknown tool: $name');
     }
+  }
+
+  // ==================== HTTP 日志工具（对应上游 HttpLogController）====================
+
+  /// get_http_logs（对应上游 getLogs）
+  static String _getHttpLogs(Map<String, Object?> args) {
+    final limit = (args['limit'] as num?)?.toInt() ?? HttpLogStore.maxRecords;
+    final records = HttpLogStore.latest(limit);
+    return jsonEncode({
+      'recording': AppConfig.instance.recordHttpLog,
+      'logs': records.map((r) => r.toSummaryJson()).toList(),
+    });
+  }
+
+  /// get_http_log（对应上游 getLog）
+  static String _getHttpLog(Map<String, Object?> args) {
+    final id = (args['id'] as num?)?.toInt();
+    if (id == null) throw const NoStackTraceException('参数 id 不能为空');
+    final record = HttpLogStore.get(id);
+    if (record == null) {
+      throw NoStackTraceException('未找到 HTTP 记录 #$id');
+    }
+    return jsonEncode({
+      'id': record.id,
+      'time': record.time,
+      'method': record.method,
+      'url': record.url,
+      'statusCode': record.statusCode,
+      'duration': record.duration,
+      'requestHeaders': record.requestHeaders,
+      'requestBody': record.requestBody,
+      'responseHeaders': record.responseHeaders,
+      'responseBody': record.responseBody,
+      'error': record.error,
+      'detail': record.detail,
+    });
+  }
+
+  /// set_http_log_recording（对应上游 setRecording）
+  static String _setHttpLogRecording(Map<String, Object?> args) {
+    final enabled = args['enabled'] as bool?;
+    if (enabled == null) {
+      throw const NoStackTraceException('参数 enabled 不能为空');
+    }
+    AppConfig.instance.recordHttpLog = enabled;
+    return jsonEncode({'recording': enabled});
   }
 
   // ==================== 格式辅助（对应上游 McpFormat）====================
@@ -331,7 +434,10 @@ class McpToolServer {
   ///
   /// 运行应用内书源调试（关键词/绝对 URL/::URL/++URL/--URL），
   /// 收集逐步日志后返回；超时默认 120s（10..600）。
-  static Future<String> _debugSource(Map<String, Object?> args) async {
+  static Future<String> _debugSource(
+    Map<String, Object?> args,
+    McpProgress? progress,
+  ) async {
     final url = (args['url'] as String?)?.trim() ?? '';
     if (url.isEmpty) throw const NoStackTraceException('参数 url 不能为空');
     final key = (args['key'] as String?)?.trim() ?? '';
@@ -350,7 +456,7 @@ class McpToolServer {
     final lines = <String>[];
     final completer = Completer<void>();
     // 临时回调收集日志（对应上游 McpDebugCollector）
-    Debug.callback = _LogCollector(lines, completer);
+    Debug.callback = _LogCollector(lines, completer, progress);
     try {
       await Debug.startDebugBook(source, key);
       // 等待完成（state 1000）或超时
@@ -371,7 +477,10 @@ class McpToolServer {
   /// check_source（对应上游 check_source 工具）
   ///
   /// 按应用当前校验配置批量校验（单批最多 50 个），结果独立持久化。
-  static Future<String> _checkSource(Map<String, Object?> args) async {
+  static Future<String> _checkSource(
+    Map<String, Object?> args,
+    McpProgress? progress,
+  ) async {
     final urls = (args['urls'] as List?)
             ?.cast<String>()
             .where((u) => u.trim().isNotEmpty)
@@ -394,6 +503,10 @@ class McpToolServer {
     // 临时回调（对应上游进度/完成回调）
     CheckSourceService.onComplete = () {
       if (!completer.isCompleted) completer.complete();
+    };
+    // 进度上报（对应上游 sendCheckProgress）
+    CheckSourceService.onProgress = (message, current, total) {
+      progress?.report(current, total, message);
     };
     try {
       service.start(parts);
@@ -420,6 +533,7 @@ class McpToolServer {
       return truncate(buffer.toString());
     } finally {
       CheckSourceService.onComplete = null;
+      CheckSourceService.onProgress = null;
     }
   }
 
@@ -660,19 +774,58 @@ class McpToolServer {
 /// 调试日志收集器（对应上游 McpDebugCollector）
 ///
 /// 安装为 [Callback] 收集逐步日志；state==1000（完成）时
-/// 触发 [Completer] 通知调用方结束等待。
+/// 触发 [Completer] 通知调用方结束等待。每行同时上报进度
+/// （对应上游 sendProgressLine）。
 class _LogCollector implements Callback {
   final List<String> lines;
   final Completer<void> completer;
+  final McpProgress? progress;
 
-  _LogCollector(this.lines, this.completer);
+  _LogCollector(this.lines, this.completer, this.progress);
 
   @override
   void printLog(int state, String msg) {
     lines.add(msg);
+    progress?.report(lines.length, null, msg);
     // state 1000 = 调试完成（对应上游 Debug 完成态）
     if (state == 1000 && !completer.isCompleted) {
       completer.complete();
     }
+  }
+}
+
+/// MCP 进度收集器（对应上游 progressToken 通知）
+///
+/// legava 的 MCP 走单次 HTTP 响应（无 SSE 流），无法实时推送
+/// `notifications/progress`；这里先收集进度事件，结束时把汇总
+/// 附在工具结果末尾（[summary]），为协议语义的等价降级。
+class McpProgress {
+  /// 客户端进度令牌（对应上游 progressToken）
+  final Object? token;
+
+  final List<String> _events = [];
+
+  McpProgress(this.token);
+
+  /// 上报一次进度（对应上游 sendProgress）
+  void report(num progress, num? total, String? message) {
+    final buffer = StringBuffer()
+      ..write('[progress ')
+      ..write(progress);
+    if (total != null) buffer.write('/$total');
+    buffer.write(']');
+    final text = message?.trim();
+    if (text != null && text.isNotEmpty) buffer.write(' $text');
+    _events.add(buffer.toString());
+  }
+
+  /// 进度汇总（无事件返回 null）
+  String? get summary {
+    if (_events.isEmpty) return null;
+    // 仅保留头尾，避免结果过长（对应上游只推最新行的策略）
+    final head = _events.take(3).join('\n');
+    if (_events.length <= 6) return head;
+    final tail = _events.skip(_events.length - 3).join('\n');
+    return '$head\n…（省略 ${_events.length - 6} 条）\n$tail';
   }
 }

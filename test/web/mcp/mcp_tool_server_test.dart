@@ -46,13 +46,13 @@ void main() {
       expect(response, isNull);
     });
 
-    test('tools/list 含 10 个工具', () async {
+    test('tools/list 含 13 个工具', () async {
       final response = await McpToolServer.handleRequest(
         id: 4,
         method: 'tools/list',
       );
       final tools = (response!['result'] as Map)['tools'] as List;
-      expect(tools.length, 10);
+      expect(tools.length, 13);
       final names = tools.map((t) => (t as Map)['name']).toSet();
       expect(
         names,
@@ -67,6 +67,9 @@ void main() {
           'get_cookies',
           'set_cookie',
           'clear_cookies',
+          'get_http_logs',
+          'get_http_log',
+          'set_http_log_recording',
         ]),
       );
     });

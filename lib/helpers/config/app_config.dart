@@ -1615,6 +1615,15 @@ class AppConfig {
     unawaited(prefs.setString('importLastGroup', value));
   }
 
+  /// 是否记录 HTTP 日志（对应上游 PreferKey.recordHttpLog，默认关闭）
+  ///
+  /// 开启后所有书源/网络请求进入内存环形缓冲（50 条），
+  /// 供 MCP `get_http_logs`/`get_http_log` 只读查询。
+  bool get recordHttpLog => prefs.getBool('recordHttpLog') ?? false;
+  set recordHttpLog(bool value) {
+    unawaited(prefs.setBool('recordHttpLog', value));
+  }
+
   /// 我的页面移入「更多」的入口 key 集合（对应上游 PreferKey.myMoreItems）
   ///
   /// 默认 {check_update, check_beta_update}：检查更新类入口默认在更多页。

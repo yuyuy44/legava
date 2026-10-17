@@ -20,6 +20,7 @@ import '../concurrent_rate_limiter.dart'; // ConcurrentRateLimiter
 import 'cookie_jar_wrapper.dart'; // Cookie 管理封装
 import 'decompress_interceptor.dart'; // HTTP 响应解压拦截器
 import 'http_cookie_interceptor.dart';
+import 'http_log_interceptor.dart'; // HTTP 日志拦截器
 import 'str_response.dart';
 
 /// HTTP 请求辅助类（单例）
@@ -107,6 +108,8 @@ class HttpHelper {
     _dio.interceptors.add(createHttpCookieInterceptor());
     // HTTP 响应解压拦截器（对应原项目 DecompressInterceptor）
     _dio.interceptors.add(decompressInterceptor);
+    // HTTP 日志拦截器（对应原项目 HttpLogInterceptor，受 recordHttpLog 控制）
+    _dio.interceptors.add(const HttpLogInterceptor());
 
     // HTTP 日志：TalkerDioLogger 已移除。
     // 原因：Talker 的 useConsoleLogs=true 会导致 TalkerDioLogger 在每次 HTTP 请求时
