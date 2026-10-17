@@ -1416,6 +1416,11 @@ class ChapterProvider {
       durY = y + titleTopSpacing;
     }
 
+    // 外层已测量的逐字数据（widths 已被标点挤压就地改写）。
+    // 逐行处理优先切片复用它，避免重新测量丢掉挤压结果。
+    final paraWords = words;
+    final paraWidths = widths;
+
     // 逐行处理（对应原项目 Line 519-609）
     for (var lineIndex = 0; lineIndex < layout.length; lineIndex++) {
       final textLine = TextLine(isTitle: isTitle);
@@ -1458,9 +1463,20 @@ class ChapterProvider {
           : text.length;
       final lineText = text.substring(lineStart, lineEnd);
 
-      // 分割文本为单词列表并测量宽度
-      final words = _splitWords(lineText);
-      final widths = _measureWidthsWith(lineText, effectiveMeasure);
+      // 行内逐字数据优先复用外层的（外层 widths 已被标点挤压改写）：
+      // 重新测量会丢掉挤压结果，列宽仍是原始字宽，标点空档因此不会收窄
+      // —— 挤压就只剩字形内移，等于没生效。
+      //
+      // 外层按码点切分，只有不含代理对（emoji 等）时下标才与 text 一致，
+      // 所以长度不等时回退为重新测量，保证不越界、不错位。
+      final canSlice =
+          paraWords.length == text.length && paraWidths.length == text.length;
+      final words = canSlice
+          ? paraWords.sublist(lineStart, lineEnd)
+          : _splitWords(lineText);
+      final widths = canSlice
+          ? paraWidths.sublist(lineStart, lineEnd)
+          : _measureWidthsWith(lineText, effectiveMeasure);
 
       // 行尾标点挤压（对应上游 Line 1223-1229）：只压**非末行** ——
       // 末行的行尾就是段尾，压了只会让右边界无故缩进。
