@@ -33,6 +33,8 @@ import '../helpers/source/source_help.dart'; // SourceHelp
 import '../models/debug.dart';
 import '../models/js_source/js_source_config.dart' show PayloadIssue;
 import '../models/js_source/js_source_upsert.dart'; // JsSourceUpsert
+import '../web/mcp/mcp_access.dart'; // McpAccess, localInetAddresses
+import '../web/mcp/mcp_tool_server.dart'; // McpToolServer
 import '../view_models/local_book.dart'; // LocalBookUtils
 import '../view_models/web_book.dart'; // WebBook
 import '../view_models/search_model.dart'; // SearchModel
@@ -451,6 +453,9 @@ class WebService {
       case '/saveJsSource':
         // JS 单文件书源保存（对应上游 BookSourceController.saveJsSource）
         return await _handleSaveJsSource(request);
+      case '/mcp':
+        // MCP 书源开发服务（对应上游 web/mcp/McpToolServer）
+        return await _handleMcp(request);
       case '/saveBookSources':
         return await _handleSaveBookSources(request);
       case '/deleteBookSources':
@@ -1540,6 +1545,85 @@ class WebService {
     } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
     }
+  }
+
+  /// MCP 请求处理（对应上游 HttpServer /mcp 路由）
+  ///
+  /// 防护（对应上游 McpAccess）：
+  /// - 令牌：`X-Legado-Token` 头（开启保护时必填，常量时间比较）
+  /// - Host/Origin：仅本机回环与局域网网卡地址放行
+  Future<shelf.Response> _handleMcp(shelf.Request request) async {
+    // 访问控制：Host/Origin（纯函数，McpAccess 侧）
+    final addresses = await localInetAddresses();
+    final accessError = McpAccess.validateHostOrigin(
+      hostHeader: request.headers['host'],
+      originHeader: request.headers['origin'],
+      addresses: addresses,
+    );
+    if (accessError != null) {
+      return shelf.Response.forbidden(
+        jsonEncode({
+          'jsonrpc': '2.0',
+          'id': null,
+          'error': {'code': -32000, 'message': accessError},
+        }),
+        headers: {'content-type': 'application/json'},
+      );
+    }
+    // 令牌校验（开启保护时）
+    if (AppConfig.instance.jsSourceApiTokenRequired) {
+      final configured = AppConfig.instance.jsSourceApiToken;
+      final provided = request.headers[McpAccess.tokenHeader];
+      if (configured == null ||
+          !AppConfig.matchesJsSourceApiToken(configured, provided)) {
+        return shelf.Response.forbidden(
+          jsonEncode({
+            'jsonrpc': '2.0',
+            'id': null,
+            'error': {'code': -32001, 'message': 'MCP 访问令牌未配置或不正确'},
+          }),
+          headers: {'content-type': 'application/json'},
+        );
+      }
+    }
+
+    try {
+      final body = await request.readAsString();
+      final payload = jsonDecode(body);
+      if (payload is! Map<String, dynamic>) {
+        return _mcpJsonResponse({
+          'jsonrpc': '2.0',
+          'id': null,
+          'error': {'code': -32600, 'message': 'Invalid Request'},
+        });
+      }
+      final id = payload['id'];
+      final method = payload['method'] as String? ?? '';
+      final params = (payload['params'] as Map?)?.cast<String, Object?>();
+      final response = await McpToolServer.handleRequest(
+        id: id,
+        method: method,
+        params: params,
+      );
+      // 通知（无 id）无响应体：返回 202
+      if (response == null) {
+        return shelf.Response(202, body: '');
+      }
+      return _mcpJsonResponse(response);
+    } catch (e) {
+      return _mcpJsonResponse({
+        'jsonrpc': '2.0',
+        'id': null,
+        'error': {'code': -32603, 'message': e.toString()},
+      });
+    }
+  }
+
+  shelf.Response _mcpJsonResponse(Map<String, Object?> payload) {
+    return shelf.Response.ok(
+      jsonEncode(payload),
+      headers: {'content-type': 'application/json'},
+    );
   }
 
   /// 批量保存书源（对应原项目 BookSourceController.saveSources）
