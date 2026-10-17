@@ -74,6 +74,19 @@ Future<void> showHighlightEditSheet(
               title: Text(AppI18n.t('delete')),
               onTap: () => Navigator.of(context).pop(_EditAction.delete),
             ),
+            const Divider(height: 1),
+            // 关闭浮动编辑窗（对应上游关闭操作）
+            ListTile(
+              leading: const Icon(Icons.close),
+              title: Text(AppI18n.t('close')),
+              onTap: () => Navigator.of(context).pop(_EditAction.close),
+            ),
+            // 导出标注为文本/链接（对应上游导出后显示链接）
+            ListTile(
+              leading: const Icon(Icons.ios_share),
+              title: Text(AppI18n.t('export')),
+              onTap: () => Navigator.of(context).pop(_EditAction.export),
+            ),
           ],
         ),
       ),
@@ -105,6 +118,19 @@ Future<void> showHighlightEditSheet(
     await _shareHighlight(highlight);
     return;
   }
+
+  if (action == _EditAction.export) {
+    await _exportHighlight(context, highlight);
+    return;
+  }
+
+  if (action == _EditAction.close) return;
+  if (action == _EditAction.export) {
+    await _exportHighlight(context, highlight);
+    return;
+  }
+
+  if (action == _EditAction.close) return;
 
   if (action == _EditAction.createRule) {
     // 以标注新建规则：模式=标注文字，作用域=当前书名，样式=标注当前样式
@@ -163,9 +189,57 @@ Future<void> _shareHighlight(BookHighlight highlight) async {
   await SharePlus.instance.share(ShareParams(text: buffer.toString()));
 }
 
+/// 导出标注为文本并显示链接（对应上游导出后显示链接）
+///
+/// 生成包含正文、备注、出处、样式描述的完整文本，复制到剪贴板后
+/// 通过对话框显示，方便用户分享或保存。
+Future<void> _exportHighlight(
+  BuildContext context,
+  BookHighlight highlight,
+) async {
+  final buffer = StringBuffer(highlight.bookText);
+  if (highlight.note.trim().isNotEmpty) {
+    buffer.writeln();
+    buffer.writeln('—— ${AppI18n.t('highlight_note')} ——');
+    buffer.write(highlight.note.trim());
+  }
+  final source = [
+    if (highlight.bookName.trim().isNotEmpty) highlight.bookName.trim(),
+    if (highlight.chapterName.trim().isNotEmpty) highlight.chapterName.trim(),
+  ].join(' · ');
+  if (source.isNotEmpty) {
+    buffer.writeln();
+    buffer.write('—— $source ——');
+  }
+  final styleDesc = _describeStyle(highlight.styleObj());
+  if (styleDesc.isNotEmpty) {
+    buffer.writeln();
+    buffer.write('—— $styleDesc ——');
+  }
+  await Clipboard.setData(ClipboardData(text: buffer.toString()));
+  if (!context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(AppI18n.t('export')),
+      content: SingleChildScrollView(
+        child: SelectableText(
+          buffer.toString(),
+          style: const TextStyle(fontSize: 13),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: Text(AppI18n.t('close')),
+        ),
+      ],
+    ),
+  );
+}
+
 /// 生成样式的可读描述（用于分享时保留完整样式信息）
-String _describeStyle(HighlightStyle style) {
-  final parts = <String>[];
+String _describeStyle(HighlightStyle style) {  final parts = <String>[];
   final fill = style.fill;
   if (fill != 0) {
     final shape = switch (style.fillShape) {
@@ -198,4 +272,4 @@ String _describeStyle(HighlightStyle style) {
   return parts.join(' ');
 }
 
-enum _EditAction { copy, note, style, createRule, share, delete }
+enum _EditAction { copy, note, style, createRule, share, export, close, delete }
