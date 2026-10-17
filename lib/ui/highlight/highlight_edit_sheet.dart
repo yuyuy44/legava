@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'package:legava/data/entities/book_highlight.dart';
 import 'package:legava/data/entities/highlight_rule.dart';
+import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightFillShape, HighlightUnderlineKind
 import 'package:legava/ui/book/read/highlight_preset_sheet.dart';
 import 'package:legava/ui/book/toc/highlight_note_dialog.dart';
 import 'package:legava/ui/highlight/edit/highlight_rule_edit_dialog.dart';
@@ -135,6 +136,10 @@ Future<void> showHighlightEditSheet(
 }
 
 /// 分享标注内容（对齐原项目 contentShare）：正文 + 备注 + 「书名 · 章节」出处
+///
+/// 计划项 C4「分享选中源（保留完整样式）」：分享文本里附上当前样式的
+/// 可读描述（填充形状/颜色、下划线线型/粗细、删除线、加粗/斜体），
+/// 让收到的人知道这条标注长什么样，而不只是文字内容。
 Future<void> _shareHighlight(BookHighlight highlight) async {
   final buffer = StringBuffer(highlight.bookText);
   if (highlight.note.trim().isNotEmpty) {
@@ -150,7 +155,47 @@ Future<void> _shareHighlight(BookHighlight highlight) async {
     buffer.writeln();
     buffer.write('—— $source ——');
   }
+  final styleDesc = _describeStyle(highlight.styleObj());
+  if (styleDesc.isNotEmpty) {
+    buffer.writeln();
+    buffer.write('—— $styleDesc ——');
+  }
   await SharePlus.instance.share(ShareParams(text: buffer.toString()));
+}
+
+/// 生成样式的可读描述（用于分享时保留完整样式信息）
+String _describeStyle(HighlightStyle style) {
+  final parts = <String>[];
+  final fill = style.fill;
+  if (fill != 0) {
+    final shape = switch (style.fillShape) {
+      null => 'rect',
+      HighlightFillShape.rectangle => 'rect',
+      HighlightFillShape.rounded => 'rounded',
+      HighlightFillShape.marker => 'marker',
+      HighlightFillShape.half => 'half',
+      HighlightFillShape.baseline => 'baseline',
+      HighlightFillShape.pill => 'pill',
+    };
+    parts.add(
+      'fill:$shape/#${(fill & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}',
+    );
+  }
+  final underline = style.underline;
+  if (underline != null) {
+    final kind = switch (underline.kind) {
+      HighlightUnderlineKind.solid => 'solid',
+      HighlightUnderlineKind.double => 'double',
+      HighlightUnderlineKind.dotted => 'dotted',
+      HighlightUnderlineKind.dashed => 'dashed',
+      HighlightUnderlineKind.wavy => 'wavy',
+    };
+    parts.add('underline:$kind/${underline.width.toStringAsFixed(1)}');
+  }
+  if (style.strike != null) parts.add('strike');
+  if (style.bold) parts.add('bold');
+  if (style.italic) parts.add('italic');
+  return parts.join(' ');
 }
 
 enum _EditAction { copy, note, style, createRule, share, delete }
