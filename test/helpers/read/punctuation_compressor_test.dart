@@ -25,8 +25,9 @@ void main() {
   PunctuationCompressor makeCompressor() =>
       PunctuationCompressor(fakeMeasure, em: em);
 
-  // 两种标点可裁掉的量：space = 半宽 = 10，min(半宽, space) = 10
-  const trim = 10.0;
+  // 两种标点可裁掉的量：空白是半宽 10，但受安全上限约束
+  // （真实墨迹宽度无法取得，见 trimWidth 的注释）
+  final trim = em * PunctuationCompressRule.maxTrimRatio;
 
   group('相邻标点挤压', () {
     test('后置接后置：前一个挤，后一个（行末）不挤', () {

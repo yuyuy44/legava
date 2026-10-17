@@ -103,8 +103,21 @@ class PunctuationCompressRule {
       _ => 2 * (leftSpace < rightSpace ? leftSpace : rightSpace),
     };
     final half = width / 2;
-    return half < space ? half : (space > 0 ? space : 0);
+    final want = half < space ? half : (space > 0 ? space : 0.0);
+    // 安全上限：Flutter 没有 Android Paint.getTextBounds 的对应 API，墨迹边界
+    // 只能估计（BoxWidthStyle.tight 实测仍返回 advance）。估计偏乐观时会把列
+    // 压得比真实墨迹还窄，标点就伸出去压到相邻的字上（实测【兵】重叠、
+    // 】（+）紧贴）。因此限制最多压 [maxTrimRatio]，宁可挤压效果弱一些，
+    // 也不能让字重叠。
+    final maxTrim = width * maxTrimRatio;
+    return want < maxTrim ? want : maxTrim;
   }
+
+  /// 单个标点最多压掉的比例（相对排布宽度）
+  ///
+  /// 取 0.3 是保守值：真实墨迹宽度无法取得（见 trimWidth 注释），留出余量
+  /// 保证墨迹仍在列内。若能取得真实墨迹边界，可按实际空白放开到 0.5。
+  static const double maxTrimRatio = 0.3;
 
   /// 裁剪后字形的绘制偏移
   ///
