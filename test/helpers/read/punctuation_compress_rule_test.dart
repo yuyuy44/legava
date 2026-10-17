@@ -130,27 +130,29 @@ void main() {
       );
     });
 
-    test('只裁一侧时取该侧空白与安全上限的较小者', () {
-      // 偏右裁：space = 8，上限 6 → 6
-      expect(
-        PunctuationCompressRule.trimWidth(20, 20, 0, 8),
-        PunctuationCompressRule.maxTrimRatio * 20,
-      );
+    test('只裁一侧时受该侧空白限制（空白小于上限）', () {
+      // 偏右裁：space = 8 < 上限 10 → 8
+      expect(PunctuationCompressRule.trimWidth(20, 20, 0, 8), 8);
       // 偏左裁：同理
-      expect(
-        PunctuationCompressRule.trimWidth(20, 20, 8, 0),
-        PunctuationCompressRule.maxTrimRatio * 20,
-      );
-      // 空白很小时以空白为准：min(2, 6) = 2
+      expect(PunctuationCompressRule.trimWidth(20, 20, 8, 0), 8);
+      // 空白很小：min(2, 10) = 2
       expect(PunctuationCompressRule.trimWidth(20, 20, 0, 2), 2);
     });
 
-    test('安全上限保证墨迹不会溢出到相邻的字', () {
-      // 挤压后列宽至少保留 1-maxTrimRatio，给未知的真实墨迹留余量
-      for (final w in [16.0, 20.0, 24.0]) {
-        final trimmed = PunctuationCompressRule.trimWidth(w, 20, 10, 10);
-        expect(w - trimmed, greaterThanOrEqualTo(w * 0.7 - 0.001));
-      }
+    test('空白充足时压到半角（上限）', () {
+      // 空白 15，想压 min(半宽 10, 15) = 10，未超上限 → 10
+      expect(
+        PunctuationCompressRule.trimWidth(20, 20, 0, 15),
+        PunctuationCompressRule.maxTrimRatio * 20,
+      );
+    });
+
+    test('压完列宽不小于墨迹宽度（墨迹不会被压到相邻的字）', () {
+      // 墨迹 [6,14] 宽 8；两侧空白各 6，共可裁 12，但半宽上限 10 → 裁 10。
+      // 列宽 20-10 = 10 ≥ 墨迹宽 8，墨迹仍完整落在列内。
+      const inkWidth = 8.0;
+      final trimmed = PunctuationCompressRule.trimWidth(20, 20, 6, 6);
+      expect(20 - trimmed, greaterThanOrEqualTo(inkWidth));
     });
 
     test('空白为 0 时裁不掉', () {

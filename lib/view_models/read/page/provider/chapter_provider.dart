@@ -21,6 +21,7 @@ import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightUnde
 import 'package:legava/models/image_provider.dart'; // ImageProviderManager
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/helpers/read/hanging_punctuation.dart'; // HangingPunctuation
+import 'package:legava/helpers/read/ink_bounds.dart'; // InkBoundsMeasurer
 import 'package:legava/helpers/read/punctuation_compress_rule.dart'; // PunctuationCompressMode / Rule
 import 'package:legava/helpers/read/punctuation_compressor.dart'; // PunctuationCompressor
 import 'package:legava/view_models/read/page/provider/width_layout.dart'; // WidthLayout
@@ -204,6 +205,11 @@ class ChapterProvider {
 
   // TextMeasure - 用于标题字符宽度测量
   static TextMeasure? titleTextMeasure;
+
+  /// 标点墨迹边界测量器（离屏渲染 + 像素扫描）
+  ///
+  /// 字体变化后由 [_measureInkBounds] 重建并预热，排版时同步读缓存。
+  static InkBoundsMeasurer? _inkBounds;
 
   // Paint
   static TextPainter? titlePaint;
@@ -415,11 +421,16 @@ class ChapterProvider {
     return PunctuationCompressor(
       (char) {
         final width = measure?.measureText(char) ?? em;
-        final isOpen = PunctuationCompressRule.charClass(char) ==
-            PunctuationCompressRule.classOpen;
-        return isOpen
-            ? (width: width, left: width / 2, right: width)
-            : (width: width, left: 0.0, right: width / 2);
+        // 优先用实测墨迹（离屏渲染 + 像素扫描，见 InkBoundsMeasurer）。
+        // 只有拿到真实边界，裁掉的才确确实实是墨迹外的空白——挤压力度可以
+        // 放到半宽，同时保证字形不会被压到相邻的字上。
+        final ink = _inkBounds?.cached(char);
+        if (ink != null) {
+          return (width: width, left: ink.left, right: ink.right);
+        }
+        // 尚未测量完成（首次排版或字体刚切换）：回退到"墨迹占七成、居中"
+        // 的保守假设。两侧空白各 15%，怎么裁都不会压到字，宁可挤得弱。
+        return (width: width, left: width * 0.15, right: width * 0.85);
       },
       em: em,
     );
@@ -475,7 +486,30 @@ class ChapterProvider {
     // 计算文本高度
     _calculateTextHeight();
 
+    // 标点挤压依赖真实墨迹边界：异步预热缓存，完成后会再触发一次重排
+    unawaited(_measureInkBounds());
+
     upLayout();
+  }
+
+  /// 异步测量标点的墨迹边界并在就绪后重排
+  ///
+  /// 排版是同步的、拿不到异步测量结果，所以走"预热 + 重排"：首次排版时缓存
+  /// 为空，挤压回退到保守假设；测量完成后重排一次，让挤压用上真实边界。
+  static Future<void> _measureInkBounds() async {
+    final style = contentPaint?.text?.style;
+    if (style == null) return;
+    final measurer = InkBoundsMeasurer(style);
+    _inkBounds = measurer;
+    var measured = false;
+    for (var i = 0; i < PunctuationCompressRule.size; i++) {
+      final bounds = await measurer.measure(PunctuationCompressRule.charAt(i));
+      if (bounds != null) measured = true;
+    }
+    if (!measured) return;
+    // 挤压量变了，重排一次（与字体加载完成后的处理一致）
+    styleVersion++;
+    postEvent(EventBus.upConfig, [2, 10]);
   }
 
   /// 加载正文字体与标题字体（对应原项目 upStyle 里对两个 typeface 的获取）

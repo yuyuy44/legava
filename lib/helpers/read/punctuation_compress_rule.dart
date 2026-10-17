@@ -115,9 +115,11 @@ class PunctuationCompressRule {
 
   /// 单个标点最多压掉的比例（相对排布宽度）
   ///
-  /// 取 0.3 是保守值：真实墨迹宽度无法取得（见 trimWidth 注释），留出余量
-  /// 保证墨迹仍在列内。若能取得真实墨迹边界，可按实际空白放开到 0.5。
-  static const double maxTrimRatio = 0.3;
+  /// 0.5 即"压到半角"。能否压到这么多取决于 [trimWidth] 里的空白量：
+  /// 用实测墨迹（InkBoundsMeasurer）时空白是真实值，裁掉的确实在墨迹之外，
+  /// 所以能安全压到半宽；未测量完成时会回退到"墨迹占七成"的保守假设，
+  /// 两侧空白只有 15%，实际压不到这个上限。
+  static const double maxTrimRatio = 0.5;
 
   /// 裁剪后字形的绘制偏移
   ///
