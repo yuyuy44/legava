@@ -6,6 +6,8 @@ import 'package:legava/web/mcp/mcp_tool_server.dart';
 
 /// MCP 工具服务器测试（对应上游 McpToolServer/McpAccess 行为）
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('McpToolServer JSON-RPC 协议', () {
     test('initialize 返回协议版本与能力', () async {
       final response = await McpToolServer.handleRequest(
@@ -44,13 +46,13 @@ void main() {
       expect(response, isNull);
     });
 
-    test('tools/list 含 8 个工具', () async {
+    test('tools/list 含 10 个工具', () async {
       final response = await McpToolServer.handleRequest(
         id: 4,
         method: 'tools/list',
       );
       final tools = (response!['result'] as Map)['tools'] as List;
-      expect(tools.length, 8);
+      expect(tools.length, 10);
       final names = tools.map((t) => (t as Map)['name']).toSet();
       expect(
         names,
@@ -59,12 +61,68 @@ void main() {
           'list_sources',
           'get_source',
           'delete_sources',
+          'debug_source',
+          'check_source',
           'eval_js',
           'get_cookies',
           'set_cookie',
           'clear_cookies',
         ]),
       );
+    });
+
+    test('detectFormat：JSON 与 JS 自动识别', () {
+      expect(McpToolServer.detectFormat('{"a":1}'), 'json');
+      expect(McpToolServer.detectFormat('  {"a":1}'), 'json');
+      expect(McpToolServer.detectFormat('var config = {};'), 'js');
+      expect(McpToolServer.detectFormat('// 注释\nvar config = {};'), 'js');
+    });
+
+    test('truncate 超长截断', () {
+      expect(McpToolServer.truncate('abc', 2), 'ab');
+      expect(McpToolServer.truncate('abc', 10), 'abc');
+    });
+
+    test('parseCookie 解析键值对', () {
+      final map = McpToolServer.parseCookie('a=1; b=2 ;c=3=4; bad; =x');
+      expect(map, {'a': '1', 'b': '2', 'c': '3=4'});
+      expect(McpToolServer.parseCookie(''), isEmpty);
+      expect(McpToolServer.parseCookie(';;;'), isEmpty);
+    });
+
+    test('resources/list 含帮助文档资源', () async {
+      final response = await McpToolServer.handleRequest(
+        id: 9,
+        method: 'resources/list',
+      );
+      final resources = (response!['result'] as Map)['resources'] as List;
+      expect(resources.length, McpToolServer.helpDocNames.length);
+      expect(
+        (resources.first as Map)['uri'],
+        'legado://help/${McpToolServer.helpDocNames.first}',
+      );
+    });
+
+    test('resources/read 读取真实帮助文档', () async {
+      final response = await McpToolServer.handleRequest(
+        id: 10,
+        method: 'resources/read',
+        params: {'uri': 'legado://help/appHelp'},
+      );
+      final result = response!['result'] as Map;
+      final contents = result['contents'] as List;
+      expect(contents, hasLength(1));
+      final text = (contents.first as Map)['text'] as String;
+      expect(text, isNotEmpty);
+    });
+
+    test('resources/read 未知资源返回 JSON-RPC 错误', () async {
+      final response = await McpToolServer.handleRequest(
+        id: 11,
+        method: 'resources/read',
+        params: {'uri': 'legado://help/nope'},
+      );
+      expect((response!['error'] as Map)['code'], -32002);
     });
 
     test('tools/call 未知工具返回 isError', () async {
@@ -145,7 +203,7 @@ void main() {
       );
     });
 
-    test('save_source format=js 空脚本报错', () async {
+    test('save_source 空 source 报错', () async {
       await expectLater(
         McpToolServer.callTool('save_source', {
           'format': 'js',
@@ -155,7 +213,67 @@ void main() {
           isA<Exception>().having(
             (e) => e.toString(),
             'message',
-            contains('数据不能为空'),
+            contains('参数 source 不能为空'),
+          ),
+        ),
+      );
+    });
+
+    test('save_source format 非法报错', () async {
+      await expectLater(
+        McpToolServer.callTool('save_source', {
+          'format': 'xml',
+          'source': '{"a":1}',
+        }),
+        throwsA(
+          isA<Exception>().having(
+            (e) => e.toString(),
+            'message',
+            contains('format 必须为 js 或 json'),
+          ),
+        ),
+      );
+    });
+
+    test('debug_source 缺 key 报错', () async {
+      await expectLater(
+        McpToolServer.callTool('debug_source', {'url': 'https://a.com'}),
+        throwsA(
+          isA<Exception>().having(
+            (e) => e.toString(),
+            'message',
+            contains('参数 key 不能为空'),
+          ),
+        ),
+      );
+    });
+
+    test('check_source 空 urls 报错', () async {
+      await expectLater(
+        McpToolServer.callTool('check_source', {
+          'urls': <String>[],
+        }),
+        throwsA(
+          isA<Exception>().having(
+            (e) => e.toString(),
+            'message',
+            contains('参数 urls 不能为空'),
+          ),
+        ),
+      );
+    });
+
+    test('set_cookie 非法键值报错', () async {
+      await expectLater(
+        McpToolServer.callTool('set_cookie', {
+          'url': 'https://a.com',
+          'cookie': 'novalue',
+        }),
+        throwsA(
+          isA<Exception>().having(
+            (e) => e.toString(),
+            'message',
+            contains('name=value'),
           ),
         ),
       );

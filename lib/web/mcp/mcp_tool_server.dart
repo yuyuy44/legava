@@ -10,15 +10,21 @@
 /// get_cookies / set_cookie / clear_cookies
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/data/entities/book_source_part.dart';
 import 'package:legava/data/entities/cookie.dart'; // Cookie
 import 'package:legava/exceptions/no_stack_trace_exception.dart';
+import 'package:legava/models/debug.dart'; // Debug
 import 'package:legava/models/js_source/js_source_config.dart';
 import 'package:legava/models/js_source/js_source_upsert.dart';
+import 'package:legava/services/check_source_service.dart'; // CheckSourceService
 import 'package:legava/utils/js_engine/js_engine_manager.dart';
+import 'package:legava/utils/network_utils.dart'; // NetworkUtils
 
 /// MCP 协议版本（对应上游 server 声明的协议版本）
 const String mcpProtocolVersion = '2024-11-05';
@@ -78,7 +84,7 @@ class McpToolServer {
           });
         }
       case 'resources/list':
-        return _result(id, {'resources': await resourceList()});
+        return _result(id, {'resources': resourceList()});
       case 'resources/read':
         final uri = params?['uri'] as String? ?? '';
         try {
@@ -121,6 +127,39 @@ class McpToolServer {
           'group': {'type': 'string'},
           'limit': {'type': 'number'},
         },
+      },
+    },
+    {
+      'name': 'debug_source',
+      'description': '运行应用内书源调试并返回逐步日志。'
+          'key 可为关键词、绝对 URL、::URL、++URL 或 --URL。',
+      'inputSchema': {
+        'type': 'object',
+        'properties': {
+          'url': {'type': 'string'},
+          'key': {'type': 'string'},
+          'timeoutSec': {
+            'type': 'integer',
+            'description': '超时秒数，默认 120，范围 10..600',
+          },
+        },
+        'required': ['url', 'key'],
+      },
+    },
+    {
+      'name': 'check_source',
+      'description': '按应用当前校验配置批量校验书源（单批最多 50 个），'
+          '结果独立持久化，不修改分组或备注。',
+      'inputSchema': {
+        'type': 'object',
+        'properties': {
+          'urls': {
+            'type': 'array',
+            'items': {'type': 'string'},
+            'description': 'bookSourceUrl 列表，单批最多 50 个',
+          },
+        },
+        'required': ['urls'],
       },
     },
     {
@@ -211,6 +250,10 @@ class McpToolServer {
         return _getSource(args);
       case 'delete_sources':
         return _deleteSources(args);
+      case 'debug_source':
+        return _debugSource(args);
+      case 'check_source':
+        return _checkSource(args);
       case 'eval_js':
         return _evalJs(args);
       case 'get_cookies':
@@ -224,10 +267,28 @@ class McpToolServer {
     }
   }
 
+  // ==================== 格式辅助（对应上游 McpFormat）====================
+
+  /// 工具结果最大字符数（对应上游 McpFormat 截断上限）
+  static const int maxToolResultChars = 30000;
+
+  /// 自动识别格式（对应上游 McpFormat.detectFormat：JSON 以 { 开头）
+  static String detectFormat(String source) =>
+      source.trimLeft().startsWith('{') ? 'json' : 'js';
+
+  /// 截断（对应上游 McpFormat.truncate）
+  static String truncate(String text, [int max = maxToolResultChars]) =>
+      text.length <= max ? text : text.substring(0, max);
+
   /// save_source（对应上游 save_source 工具）
   static Future<String> _saveSource(Map<String, Object?> args) async {
-    final format = (args['format'] as String?)?.trim().toLowerCase() ?? 'json';
     final text = (args['source'] as String?) ?? '';
+    if (text.trim().isEmpty) throw const NoStackTraceException('参数 source 不能为空');
+    final format =
+        (args['format'] as String?)?.trim().toLowerCase() ?? detectFormat(text);
+    if (format != 'js' && format != 'json') {
+      throw const NoStackTraceException('参数 format 必须为 js 或 json');
+    }
     if (format == 'js') {
       // JS 单文件书源：载荷校验 + 保存链路
       final issue = JsSourceUpsert.validatePayload(text);
@@ -236,7 +297,7 @@ class McpToolServer {
         throw const NoStackTraceException('JS源脚本不能超过 1 MiB');
       }
       final source = await JsSourceUpsert.save(text);
-      return jsonEncode(source.toJson());
+      return '已保存：${source.bookSourceName}\nbookSourceUrl: ${source.bookSourceUrl}';
     }
     // 声明式 JSON
     if (text.length > JsSourceConfig.maxSourceBytes) {
@@ -263,7 +324,103 @@ class McpToolServer {
       await appDb.bookSourceDao.deleteByUrl(key: old.bookSourceUrl);
     }
     await appDb.bookSourceDao.insertBookSource(bookSource: source);
-    return jsonEncode(source.toJson());
+    return '已保存：${source.bookSourceName}\nbookSourceUrl: ${source.bookSourceUrl}';
+  }
+
+  /// debug_source（对应上游 debug_source 工具）
+  ///
+  /// 运行应用内书源调试（关键词/绝对 URL/::URL/++URL/--URL），
+  /// 收集逐步日志后返回；超时默认 120s（10..600）。
+  static Future<String> _debugSource(Map<String, Object?> args) async {
+    final url = (args['url'] as String?)?.trim() ?? '';
+    if (url.isEmpty) throw const NoStackTraceException('参数 url 不能为空');
+    final key = (args['key'] as String?)?.trim() ?? '';
+    if (key.isEmpty) throw const NoStackTraceException('参数 key 不能为空');
+    final timeoutSec = ((args['timeoutSec'] as num?)?.toInt() ?? 120)
+        .clamp(10, 600);
+    final source = await appDb.bookSourceDao.getBookSource(url);
+    if (source == null) {
+      throw const NoStackTraceException('未找到书源，请检查书源地址');
+    }
+    // 通道占用保护（对应上游 debugMutex + Debug 状态检查）
+    if (Debug.callback != null || Debug.isChecking) {
+      throw const NoStackTraceException('调试通道占用中，请稍后重试');
+    }
+
+    final lines = <String>[];
+    final completer = Completer<void>();
+    // 临时回调收集日志（对应上游 McpDebugCollector）
+    Debug.callback = _LogCollector(lines, completer);
+    try {
+      await Debug.startDebugBook(source, key);
+      // 等待完成（state 1000）或超时
+      await completer.future.timeout(
+        Duration(seconds: timeoutSec),
+        onTimeout: () {},
+      );
+      final body = lines.isEmpty ? '（调试无输出）' : lines.join('\n');
+      final timedOut = !completer.isCompleted;
+      return truncate(
+        timedOut ? '$body\n\n[调试超时 ${timeoutSec}s，以上为已收到的部分日志]' : body,
+      );
+    } finally {
+      Debug.callback = null;
+    }
+  }
+
+  /// check_source（对应上游 check_source 工具）
+  ///
+  /// 按应用当前校验配置批量校验（单批最多 50 个），结果独立持久化。
+  static Future<String> _checkSource(Map<String, Object?> args) async {
+    final urls = (args['urls'] as List?)
+            ?.cast<String>()
+            .where((u) => u.trim().isNotEmpty)
+            .toSet()
+            .toList() ??
+        const [];
+    if (urls.isEmpty) throw const NoStackTraceException('参数 urls 不能为空');
+    if (urls.length > 50) throw const NoStackTraceException('单批最多校验 50 个书源');
+    final parts = <BookSourcePart>[];
+    for (final url in urls) {
+      final part = await appDb.bookSourceDao.getBookSourcePart(url);
+      if (part == null) throw NoStackTraceException('未找到书源：$url');
+      parts.add(part);
+    }
+    final service = CheckSourceService();
+    if (service.isRunning) {
+      throw const NoStackTraceException('调试通道占用中，请稍后重试');
+    }
+    final completer = Completer<void>();
+    // 临时回调（对应上游进度/完成回调）
+    CheckSourceService.onComplete = () {
+      if (!completer.isCompleted) completer.complete();
+    };
+    try {
+      service.start(parts);
+      await completer.future;
+      // 汇总（对应上游 renderCheckSummary）
+      final buffer = StringBuffer();
+      var passed = 0;
+      var failed = 0;
+      for (final task in service.tasks) {
+        final status = switch (task.status) {
+          CheckStatus.passed => '通过',
+          CheckStatus.failed => '失败',
+          CheckStatus.skipped => '跳过',
+          _ => '未完成',
+        };
+        if (task.status == CheckStatus.passed) passed++;
+        if (task.status == CheckStatus.failed) failed++;
+        buffer.writeln(
+          '${task.source.bookSourceName}（${task.source.bookSourceUrl}）: $status'
+          '${task.error != null && task.error!.isNotEmpty ? ' - ${task.error}' : ''}',
+        );
+      }
+      buffer.write('合计：通过 $passed / 失败 $failed / 共 ${parts.length}');
+      return truncate(buffer.toString());
+    } finally {
+      CheckSourceService.onComplete = null;
+    }
   }
 
   /// list_sources（对应上游 list_sources 工具）
@@ -346,27 +503,48 @@ class McpToolServer {
   }
 
   /// get_cookies（对应上游 get_cookies 工具：非破坏性读取）
+  ///
+  /// 合并持久层 URL 精确条目与二级域条目（对应上游
+  /// `CookieManager.getCookieNoSession(url)` + 会话层合并语义；
+  /// legava 无独立会话层，域条目优先、URL 精确条目覆盖同名键）。
   static Future<String> _getCookies(Map<String, Object?> args) async {
     final url = (args['url'] as String?)?.trim() ?? '';
     if (url.isEmpty) throw const NoStackTraceException('url 不能为空');
-    // 合并 URL 精确条目与主域条目（对应上游 CookieStore.getCookie 合并语义）
-    final cookie = await appDb.cookieDao.get(url);
-    if (cookie == null) return jsonEncode({'url': url, 'cookie': null});
-    return jsonEncode({
-      'url': cookie.url,
-      'cookie': cookie.cookie,
-    });
+    final domain = NetworkUtils.getSubDomainOrNull(url);
+    final merged = <String, String>{};
+    // 1. 二级域条目优先（兜底）
+    if (domain != null && domain != url) {
+      final domainCookie = await appDb.cookieDao.get(domain);
+      if (domainCookie != null) merged.addAll(parseCookie(domainCookie.cookie));
+    }
+    // 2. URL 精确条目覆盖同名键
+    final exact = await appDb.cookieDao.get(url);
+    if (exact != null) merged.addAll(parseCookie(exact.cookie));
+    if (merged.isEmpty) return '（该域名没有 Cookie）';
+    return merged.entries.map((e) => '${e.key}=${e.value}').join('; ');
   }
 
   /// set_cookie（对应上游 set_cookie 工具：合并写入）
+  ///
+  /// 解析为键值对后与既有条目合并（不删除其他持久键）。
   static Future<String> _setCookie(Map<String, Object?> args) async {
     final url = (args['url'] as String?)?.trim() ?? '';
-    final cookie = (args['cookie'] as String?) ?? '';
+    final cookie = (args['cookie'] as String?)?.trim() ?? '';
     if (url.isEmpty) throw const NoStackTraceException('url 不能为空');
+    if (cookie.isEmpty) throw const NoStackTraceException('参数 cookie 不能为空');
+    final newMap = parseCookie(cookie);
+    if (newMap.isEmpty || newMap.keys.any((k) => k.trim().isEmpty)) {
+      throw const NoStackTraceException('参数 cookie 必须包含有效的 name=value');
+    }
+    final existing = await appDb.cookieDao.get(url);
+    final merged = <String, String>{};
+    if (existing != null) merged.addAll(parseCookie(existing.cookie));
+    merged.addAll(newMap);
+    final serialized = merged.entries.map((e) => '${e.key}=${e.value}').join('; ');
     await appDb.cookieDao.insertCookie(
-      cookie: Cookie(url: url, cookie: cookie),
+      cookie: Cookie(url: url, cookie: serialized),
     );
-    return jsonEncode({'url': url, 'cookie': cookie});
+    return 'Cookie 已写入持久层';
   }
 
   /// clear_cookies（对应上游 clear_cookies 工具）
@@ -378,19 +556,60 @@ class McpToolServer {
       for (final c in all) {
         await appDb.cookieDao.deleteByUrl(c.url);
       }
-      return jsonEncode({'cleared': 'all'});
+      return 'Cookie 已全部清除';
     }
     await appDb.cookieDao.deleteByUrl(url);
-    return jsonEncode({'cleared': url});
+    // 同时清掉二级域条目（对应上游 removeCookie 的域清理）
+    final domain = NetworkUtils.getSubDomainOrNull(url);
+    if (domain != null && domain != url) {
+      await appDb.cookieDao.deleteByUrl(domain);
+    }
+    return 'Cookie 已清除';
+  }
+
+  /// 解析 Cookie 字符串为键值对（对应上游 CookieStore.cookieToMap）
+  static Map<String, String> parseCookie(String cookie) {
+    final result = <String, String>{};
+    for (final pair in cookie.split(';')) {
+      final trimmed = pair.trim();
+      if (trimmed.isEmpty) continue;
+      final index = trimmed.indexOf('=');
+      if (index <= 0) continue;
+      final key = trimmed.substring(0, index).trim();
+      final value = trimmed.substring(index + 1).trim();
+      if (key.isNotEmpty) result[key] = value;
+    }
+    return result;
   }
 
   // ==================== 资源（帮助文档）====================
 
-  /// 资源列表（对应上游 registerResources：assets/web/help/md）
-  static Future<List<Map<String, Object?>>> resourceList() async {
-    // 帮助文档清单（legava 资产目录 assets/web/help/md）
-    const names = <String>[];
-    return names
+  /// 帮助文档资产目录（对应上游 assets/web/help/md）
+  static const String _helpAssetDir = 'assets/web/help/md';
+
+  /// 帮助文档清单（对应上游 registerResources：assets/web/help/md 枚举）
+  static const List<String> helpDocNames = [
+    'appHelp',
+    'debugHelp',
+    'dictRuleHelp',
+    'ExtensionContentType',
+    'httpTTSHelp',
+    'jsHelp',
+    'readMenuHelp',
+    'regexHelp',
+    'replaceRuleHelp',
+    'ruleHelp',
+    'SourceMBookHelp',
+    'SourceMRssHelp',
+    'txtTocRuleHelp',
+    'webDavBookHelp',
+    'webDavHelp',
+    'xpathHelp',
+  ];
+
+  /// 资源列表（对应上游 registerResources）
+  static List<Map<String, Object?>> resourceList() {
+    return helpDocNames
         .map((name) => {
               'uri': 'legado://help/$name',
               'name': name,
@@ -402,7 +621,25 @@ class McpToolServer {
 
   /// 读取资源（对应上游 ReadResourceResult）
   static Future<Map<String, Object?>> readResource(String uri) async {
-    throw NoStackTraceException('Resource not found: $uri');
+    const prefix = 'legado://help/';
+    if (!uri.startsWith(prefix)) {
+      throw NoStackTraceException('Resource not found: $uri');
+    }
+    final name = uri.substring(prefix.length);
+    if (!helpDocNames.contains(name)) {
+      throw NoStackTraceException('Resource not found: $uri');
+    }
+    final text =
+        await rootBundle.loadString('$_helpAssetDir/$name.md');
+    return {
+      'contents': [
+        {
+          'uri': uri,
+          'mimeType': 'text/markdown',
+          'text': truncate(text, 200000),
+        },
+      ],
+    };
   }
 
   // ==================== JSON-RPC 辅助 ====================
@@ -418,4 +655,24 @@ class McpToolServer {
     'id': id,
     'error': {'code': code, 'message': message},
   };
+}
+
+/// 调试日志收集器（对应上游 McpDebugCollector）
+///
+/// 安装为 [Callback] 收集逐步日志；state==1000（完成）时
+/// 触发 [Completer] 通知调用方结束等待。
+class _LogCollector implements Callback {
+  final List<String> lines;
+  final Completer<void> completer;
+
+  _LogCollector(this.lines, this.completer);
+
+  @override
+  void printLog(int state, String msg) {
+    lines.add(msg);
+    // state 1000 = 调试完成（对应上游 Debug 完成态）
+    if (state == 1000 && !completer.isCompleted) {
+      completer.complete();
+    }
+  }
 }
