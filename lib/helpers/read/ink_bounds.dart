@@ -2,6 +2,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 
+import '../../constants/app_log.dart';
+
 /// 字符的墨迹边界（相对绘制起点的左右偏移，逻辑像素）
 typedef InkBounds = ({double left, double right});
 
@@ -76,8 +78,10 @@ class InkBoundsMeasurer {
       );
       _cache[char] = bounds;
       return bounds;
-    } catch (_) {
-      // 渲染失败不该影响排版，交给调用方回退
+    } catch (e, st) {
+      // 渲染失败不该中断排版（调用方会回退），但必须留下线索，
+      // 否则只会表现为"挤压没变化"，无从排查。
+      AppLog().put('墨迹测量失败：$e\n$st');
       return null;
     } finally {
       image?.dispose();

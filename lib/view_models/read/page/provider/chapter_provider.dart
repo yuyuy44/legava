@@ -428,9 +428,13 @@ class ChapterProvider {
         if (ink != null) {
           return (width: width, left: ink.left, right: ink.right);
         }
-        // 尚未测量完成（首次排版或字体刚切换）：回退到"墨迹占七成、居中"
-        // 的保守假设。两侧空白各 15%，怎么裁都不会压到字，宁可挤得弱。
-        return (width: width, left: width * 0.15, right: width * 0.85);
+        // 尚未测量完成（首次排版、字体刚切换，或测量失败）：
+        // 认定"墨迹占满整个字框"，于是两侧空白为 0 → 不挤压。
+        //
+        // 这里**不能**退回成估计值：不知道墨迹有多宽就去裁，裁掉的可能是字形
+        // 本身，标点就会贴到相邻的字上（用户反馈的【兵 重叠、】（+） 紧贴）。
+        // 宁可暂时不挤压，也不能压坏排版。
+        return (width: width, left: 0.0, right: width);
       },
       em: em,
     );
