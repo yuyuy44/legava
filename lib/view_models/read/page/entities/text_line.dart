@@ -419,6 +419,12 @@ double get _density {
   /// 因此必须退回逐列绘制。
   bool compressedPunctuation = false;
 
+  /// 本行是否有悬挂到缩进内的段首标点（对应原项目 TextLine.hangingPunctuation）
+  ///
+  /// 悬挂标点的列位于缩进区内，整行一次性绘制会从 startX 起排字、
+  /// 把它画回正文起点，因此与挤压一样必须退回逐列绘制。
+  bool hangingPunctuation = false;
+
   bool shouldUseWholeLineDraw() {
     // 高亮优先：高亮靠 TextSpan 树实现，逐列绘制完全不看 highlightRanges，
     // 画不出任何效果。所以即使本行有挤压，也优先保证高亮可见 ——
@@ -434,6 +440,8 @@ double get _density {
     // 挤压行退回逐列，否则整行按原字宽排字，绘制偏移不生效
     // （对应上游 textLine.compressedPunctuation 的处理）
     if (compressedPunctuation) return false;
+    // 悬挂行同理：悬挂标点画在缩进区内，整行绘制会把它画回正文起点
+    if (hangingPunctuation) return false;
     return checkFastDraw();
   }
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart'; // WidgetsBinding
@@ -19,6 +20,7 @@ import 'package:legava/helpers/highlight/highlight_rule_matcher.dart'; // Highli
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightUnderlineKind
 import 'package:legava/models/image_provider.dart'; // ImageProviderManager
 import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/helpers/read/hanging_punctuation.dart'; // HangingPunctuation
 import 'package:legava/helpers/read/punctuation_compress_rule.dart'; // PunctuationCompressMode / Rule
 import 'package:legava/helpers/read/punctuation_compressor.dart'; // PunctuationCompressor
 import 'package:legava/utils/font_loader_service.dart'; // FontLoaderService
@@ -1344,14 +1346,33 @@ class ChapterProvider {
       ReadBookConfig().punctuationCompress,
     );
 
+    // 段首标点悬挂宽度（对应上游 hangingPunctuationWidth）
+    //
+    // 悬挂标点排在缩进内、不占行宽，因此首行可以**多排**一个悬挂宽度；
+    // 列排布阶段再把它画进缩进里（见 _addCharsToLineFirst/Natural）。
+    // 另一条断行路径 _layoutWithTextPainter 用 Flutter 原生 TextPainter，
+    // 没有逐行缩进（上游靠 StaticLayout 的 rightIndents 实现），
+    // 与标点挤压一样只在中文排版（useZhLayout）下生效。
+    final bodyIndent = ReadBookConfig().paragraphIndent;
+    final hangingWidth = (!isTitle &&
+            ReadBookConfig().hangingPunctuation &&
+            HangingPunctuation.shouldHang(text, bodyIndent))
+        ? HangingPunctuation.hangingWidth(
+            widths: widths,
+            indentLength: bodyIndent.length,
+            indentCharWidth: indentCharWidth,
+          )
+        : 0.0;
+
     final layout = useZhLayout
         ? ZhLayout.layout(
             text,
             words,
             widths,
             visibleWidth.toDouble(),
-            ReadBookConfig().paragraphIndent.length,
+            bodyIndent.length,
             cnCharWidth,
+            hangingWidth,
           )
         : _layoutWithTextPainter(
             text,
@@ -1468,6 +1489,7 @@ class ChapterProvider {
           widths: widths,
           srcList: srcList,
           drawOffsets: drawOffsets,
+          hangingWidth: hangingWidth,
         );
       } else if (lineIndex == layout.length - 1) {
         // 最后一行（对应原项目 Line 558-574）
@@ -1492,6 +1514,8 @@ class ChapterProvider {
           widths: widths,
           srcList: srcList,
           drawOffsets: drawOffsets,
+          // 只有段落首行悬挂（单行段落也走这条分支）
+          hangingWidth: lineIndex == 0 ? hangingWidth : 0.0,
         );
       } else {
         // 中间行（对应原项目 Line 576-595）
@@ -1788,6 +1812,8 @@ class ChapterProvider {
     List<String>? srcList,
     /// 标点挤压后每个字的绘制偏移，与 words 同下标（对应原项目 drawOffsets）
     List<double>? drawOffsets,
+    /// 段首标点悬挂宽度：大于 0 时缩进后的首个标点挂进缩进内
+    double hangingWidth = 0.0,
   }) {
     final indentLength = ReadBookConfig().paragraphIndent.length;
     var x = startX;
@@ -1796,18 +1822,51 @@ class ChapterProvider {
     // 会导致双页模式右页文本绘制在左页边缘，右侧页空白
     textLine.startX = absStartX.toDouble() + startX;
 
+    // 段首标点悬挂：缩进后的首个标点画进缩进区，正文首字因此与其他段落对齐
+    final hanging =
+        hasIndent && hangingWidth > 0.0 && words.length > indentLength;
+    var hangingStart = double.infinity;
+    if (hanging) {
+      var indentEnd = startX;
+      for (var i = 0; i < indentLength && i < widths.length; i++) {
+        indentEnd += widths[i];
+      }
+      // 自然排列按逐字测量的宽度排布，悬挂宽度取本行的列宽
+      hangingStart = indentEnd - widths[indentLength];
+    }
+
     for (var index = 0; index < words.length; index++) {
       final char = words[index];
       final cw = widths[index];
       final x1 = x + cw;
 
+      if (hanging && index == indentLength) {
+        // 悬挂列占 [hangingStart, x)，且不推进 x ——
+        // 正文首字仍从缩进结束处起排，于是与其他段落对齐
+        textLine.hangingPunctuation = true;
+        _addCharToLine(
+          book: book,
+          absStartX: absStartX,
+          textLine: textLine,
+          char: char,
+          xStart: hangingStart,
+          xEnd: x,
+          isLineEnd: index + 1 == words.length,
+          srcList: srcList,
+          drawOffset: drawOffsets?[index] ?? 0.0,
+        );
+        continue;
+      }
+
+      // 缩进列被悬挂标点覆盖的部分同步收缩，避免点击区域重叠
+      final isIndent = hasIndent && index < indentLength;
       _addCharToLine(
         book: book,
         absStartX: absStartX,
         textLine: textLine,
         char: char,
-        xStart: x,
-        xEnd: x1,
+        xStart: isIndent ? math.min(x, hangingStart) : x,
+        xEnd: isIndent ? math.min(x1, hangingStart) : x1,
         isLineEnd: index + 1 == words.length,
         srcList: srcList,
         drawOffset: drawOffsets?[index] ?? 0.0,
@@ -1816,7 +1875,8 @@ class ChapterProvider {
       x = x1;
 
       if (hasIndent && index == indentLength - 1) {
-        textLine.indentWidth = x;
+        // 悬挂标点是正文的一部分，下划线要盖住它
+        textLine.indentWidth = hanging ? hangingStart : x;
       }
     }
 
@@ -1835,6 +1895,8 @@ class ChapterProvider {
     List<String>? srcList,
     /// 标点挤压后每个字的绘制偏移，与 words 同下标（对应原项目 drawOffsets）
     List<double>? drawOffsets,
+    /// 段首标点悬挂宽度：大于 0 时缩进后的首个标点挂进缩进内
+    double hangingWidth = 0.0,
   }) {
     var x = 0.0;
 
@@ -1850,43 +1912,80 @@ class ChapterProvider {
         widths: widths,
         srcList: srcList,
         drawOffsets: drawOffsets,
+        hangingWidth: hangingWidth,
       );
       return;
     }
 
     final bodyIndent = ReadBookConfig().paragraphIndent;
+    final indentLength = bodyIndent.length;
+
+    // 段首标点悬挂（对应上游 LineColumnLayout.justifiedFirst）
+    //
+    // 悬挂标点画在缩进结束位置往前推一个悬挂宽度处，正文首字仍从缩进
+    // 结束处起排，于是与其他段落的首字对齐。
+    final hanging = hangingWidth > 0.0 && words.length > indentLength;
+    var hangingStart = double.infinity;
+    if (hanging) {
+      var indentEnd = 0.0;
+      for (var i = 0; i < indentLength; i++) {
+        indentEnd += indentCharWidth;
+      }
+      hangingStart = indentEnd - hangingWidth;
+    }
 
     // 添加缩进字符（对应原项目 Line 658-669）
-    for (var i = 0; i < bodyIndent.length; i++) {
+    for (var i = 0; i < indentLength; i++) {
       final x1 = x + indentCharWidth;
       textLine.addColumn(
         TextColumn(
           charData: indentChar,
-          start: absStartX.toDouble() + x,
-          end: absStartX.toDouble() + x1,
+          // 缩进列被悬挂标点覆盖的部分同步收缩，避免点击区域重叠
+          start: absStartX.toDouble() + math.min(x, hangingStart),
+          end: absStartX.toDouble() + math.min(x1, hangingStart),
         ),
       );
       x = x1;
-      textLine.indentWidth = x;
     }
+    // 悬挂标点是正文的一部分，下划线要盖住它
+    textLine.indentWidth = hanging ? hangingStart : x;
     // 对应原项目 TextChapterLayout.addCharsToLineFirst Line 593
     // fastDrawTextLine 使用 indentSize 跳过缩进字符，避免缩进字符被重复绘制
     // 未设置时默认 0，会导致整段文本（含缩进）绘制在 startX 位置，与缩进列重叠
-    textLine.indentSize = bodyIndent.length;
+    textLine.indentSize = indentLength;
+
+    var wordStart = indentLength;
+    if (hanging) {
+      // 段首标点悬挂到缩进内，正文首字与其他段落对齐
+      textLine.hangingPunctuation = true;
+      _addCharToLine(
+        book: book,
+        absStartX: absStartX,
+        textLine: textLine,
+        char: words[wordStart],
+        xStart: hangingStart,
+        xEnd: x,
+        isLineEnd: wordStart + 1 == words.length,
+        srcList: srcList,
+        drawOffset: drawOffsets?[wordStart] ?? 0.0,
+      );
+      wordStart++;
+    }
 
     // 处理剩余文本（对应原项目 Line 670-677）
-    if (words.length > bodyIndent.length) {
-      final text1 = words.sublist(bodyIndent.length);
-      final textWidths1 = widths.sublist(bodyIndent.length);
-      // words/widths 都跳过了缩进字符，drawOffsets 必须同步跳过，
+    if (words.length > wordStart) {
+      final text1 = words.sublist(wordStart);
+      final textWidths1 = widths.sublist(wordStart);
+      // words/widths 都跳过了缩进与悬挂标点，drawOffsets 必须同步跳过，
       // 否则 Middle 里的 drawOffsets[index] 与 text1[index] 错位。
-      final textDrawOffsets1 = drawOffsets?.sublist(bodyIndent.length);
+      final textDrawOffsets1 = drawOffsets?.sublist(wordStart);
       _addCharsToLineMiddle(
         book: book,
         absStartX: absStartX,
         textLine: textLine,
         words: text1,
-        desiredWidth: desiredWidth,
+        // 悬挂标点不再占用行内宽度
+        desiredWidth: desiredWidth - hangingWidth,
         startX: x,
         widths: textWidths1,
         srcList: srcList,

@@ -2,6 +2,8 @@ library;
 
 import 'package:flutter/painting.dart';
 
+import 'package:legava/helpers/read/hanging_punctuation.dart';
+
 enum BreakMode {
   normal,
   breakOneChar,
@@ -114,6 +116,9 @@ class ZhLayout {
     double lineWidth,
     int indentSize,
     double cnCharWidth,
+    /// 段首标点悬挂宽度：悬挂标点排在缩进内、不占行宽，
+    /// 因此首行可以**多排**这么多（对应上游 HangingLineWidth.lineCapacity）
+    [double hangingWidth = 0.0]
   ) {
     const defaultCapacity = 10;
     var lineStarts = List<int>.filled(defaultCapacity, 0);
@@ -146,7 +151,14 @@ class ZhLayout {
       var offset = 0.0;
       var breakCharCnt = 0;
 
-      if (lineW > lineWidth) {
+      // 首行因悬挂标点不占行宽而放宽，其余行仍是版心宽度
+      final capacity = HangingPunctuation.lineCapacity(
+        width: lineWidth,
+        firstLineExtra: hangingWidth,
+        line: line,
+      );
+
+      if (lineW > capacity) {
         breakMod = (index >= 1 && isPrePanc(words[index - 1]))
             ? (index >= 2 && isPrePanc(words[index - 2])
                 ? BreakMode.cps2
