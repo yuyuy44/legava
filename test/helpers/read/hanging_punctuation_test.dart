@@ -10,14 +10,14 @@ void main() {
   group('可悬挂字符', () {
     test('开口引号类可悬挂', () {
       for (final c in ['“', '‘', '「', '『', '﹁', '﹃', '"', "'"]) {
-        expect(HangingPunctuation.isHangingChar(c), isTrue, reason: '$c');
+        expect(HangingPunctuation.isHangingChar(c), isTrue, reason: c);
       }
     });
 
     test('普通汉字、闭引号与书名号不悬挂', () {
       // 《（《 虽为前置标点，但上游 hangingChars 未纳入
       for (final c in ['你', '”', '》', '）', '']) {
-        expect(HangingPunctuation.isHangingChar(c), isFalse, reason: '$c');
+        expect(HangingPunctuation.isHangingChar(c), isFalse, reason: c);
       }
     });
   });

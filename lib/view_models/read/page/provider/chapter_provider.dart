@@ -1352,7 +1352,9 @@ class ChapterProvider {
     // 列排布阶段再把它画进缩进里（见 _addCharsToLineFirst/Natural）。
     // 另一条断行路径 _layoutWithTextPainter 用 Flutter 原生 TextPainter，
     // 没有逐行缩进（上游靠 StaticLayout 的 rightIndents 实现），
-    // 与标点挤压一样只在中文排版（useZhLayout）下生效。
+    // 改为"首行用放宽宽度、其余行用版心宽度"两次排版来等价。
+    // 注意：标点挤压仍只在中文排版下生效——TextPainter 按字体原生字宽断行，
+    // 不接受自定义字宽数组（上游 StaticLayout 接受 textWidths），这是平台差异。
     final bodyIndent = ReadBookConfig().paragraphIndent;
     final hangingWidth = (!isTitle &&
             ReadBookConfig().hangingPunctuation &&
@@ -1378,6 +1380,8 @@ class ChapterProvider {
             text,
             visibleWidth.toDouble(),
             isTitle ? titlePaint! : contentPaint!,
+            hangingWidth: hangingWidth,
+            widths: widths,
           );
 
     var durY = y;
@@ -2158,7 +2162,52 @@ class ChapterProvider {
   static List<BreakResult> _layoutWithTextPainter(
     String text,
     double lineWidth,
+    TextPainter painter, {
+    /// 段首标点悬挂宽度：悬挂标点排在缩进内、不占行宽，
+    /// 首行因此可多排这么多，其余行仍是版心宽度
+    double hangingWidth = 0.0,
+    /// 逐字宽度（标点挤压后就地改写过）
+    ///
+    /// 列排布按它排字，行宽也必须按它累加，否则两端对齐的间隙
+    /// （visibleWidth - desiredWidth）按未挤压宽度算，行尾会对不齐。
+    List<double>? widths,
+  }) {
+    // 上游靠 StaticLayout 的 layoutWidth + rightIndents 一次排版实现
+    // （首行用满、其余行缩回版心）；Flutter 的 TextPainter 没有逐行缩进，
+    // 只能把首行与其余行分开排：首行用放宽后的宽度，其余行用版心宽度。
+    if (hangingWidth > 0.0) {
+      final firstLines = _lineBreaksOf(
+        text,
+        lineWidth + hangingWidth,
+        painter,
+        0,
+        widths,
+      );
+      if (firstLines.isEmpty) return firstLines;
+      // 单行段落：首行即全文，无需重排其余行
+      final restStart = firstLines.length > 1 ? firstLines[1].lineStart : text.length;
+      if (restStart >= text.length) return firstLines;
+      final restLines = _lineBreaksOf(
+        text.substring(restStart),
+        lineWidth,
+        painter,
+        restStart,
+        widths?.sublist(restStart),
+      );
+      return <BreakResult>[firstLines.first, ...restLines];
+    }
+    return _lineBreaksOf(text, lineWidth, painter, 0, widths);
+  }
+
+  /// 用 TextPainter 按 [maxWidth] 断行
+  ///
+  /// [offsetBase] 用于把行下标映射回原文（切分剩余文本后重排时非 0）。
+  static List<BreakResult> _lineBreaksOf(
+    String text,
+    double maxWidth,
     TextPainter painter,
+    int offsetBase,
+    List<double>? widths,
   ) {
     final results = <BreakResult>[];
 
@@ -2167,7 +2216,7 @@ class ChapterProvider {
       text: TextSpan(text: text, style: textStyle),
       textDirection: TextDirection.ltr,
     );
-    textPainter.layout(maxWidth: lineWidth);
+    textPainter.layout(maxWidth: maxWidth);
 
     final lineCount = textPainter.computeLineMetrics().length;
     if (lineCount == 0) return results;
@@ -2182,13 +2231,24 @@ class ChapterProvider {
       final lineEnd = boundary.end;
 
       final lineText = text.substring(lineStart, lineEnd);
-      final lineW = lineText.isNotEmpty
-          ? (textMeasure?.measureText(lineText) ?? 0.0)
-          : 0.0;
+      double lineW;
+      if (widths != null && lineEnd <= widths.length) {
+        // 按（挤压后的）逐字宽度累加，与列排布所用的宽度保持一致；
+        // 否则两端对齐的间隙按未挤压宽度算，行尾会对不齐。
+        lineW = 0.0;
+        for (var i = lineStart; i < lineEnd; i++) {
+          lineW += widths[i];
+        }
+      } else {
+        lineW = lineText.isNotEmpty
+            ? (textMeasure?.measureText(lineText) ?? 0.0)
+            : 0.0;
+      }
 
       results.add(
         BreakResult(
-          lineStart: lineStart,
+          // 切分剩余文本后重排时，行下标要映射回原文
+          lineStart: offsetBase + lineStart,
           lineWidth: lineW,
           breakCharCount: 0,
           offset: 0.0,
