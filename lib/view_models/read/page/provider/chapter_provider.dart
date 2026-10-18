@@ -514,6 +514,9 @@ class ChapterProvider {
   static Future<void>? _inkMeasuring;
 
   static Future<void> ensureInkBounds() async {
+    // 没启用标点挤压时墨迹边界没有用途：不测、也不等。否则未开挤压的读者
+    // 也要为几十次离屏光栅化买单，代价就是进入阅读界面时的卡顿。
+    if (!ReadBookConfig().punctuationCompress.enabled) return;
     final current = _inkBounds;
     if (current != null && current.isComplete) return;
     // 并发调用共享同一次测量：否则每次排版都会新建测量器重测一遍，
@@ -532,6 +535,8 @@ class ChapterProvider {
   }
 
   static Future<void> _measureInkBounds() async {
+    // 与 ensureInkBounds 一致：未启用挤压就不做这个开销
+    if (!ReadBookConfig().punctuationCompress.enabled) return;
     final style = contentPaint?.text?.style;
     if (style == null) return;
     // 字体与字号都没变且已测完：直接复用，不必重测
