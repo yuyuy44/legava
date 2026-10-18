@@ -95,14 +95,29 @@ class WidthLayout {
     return lineStart;
   }
 
+  /// 后置标点：不能出现在行首（对应上游 ZhLayout.postPanc）
+  static const Set<String> _postPanc = {
+    '，', '。', '：', '？', '！', '、', '”', '’', '）', '」', '》', '】',
+    '}', '>', ']', '%', '…', '·', '～', '!', '?', ':', ';', ',', '.',
+  };
+
+  /// 前置标点：不能出现在行尾（对应上游 ZhLayout.prePanc）
+  static const Set<String> _prePanc = {
+    '“', '‘', '（', '「', '『', '《', '【', '{', '<', '[', '￥',
+  };
+
   /// 在 [j] 处断行是否安全（即 words[j] 可以作为下一行的开头）
   static bool _canBreakBefore(List<String> words, int j) {
     if (j <= 0 || j >= words.length) return false;
     final prev = words[j - 1];
+    final curr = words[j];
+    // 中文避头尾：后置标点不能作行首，前置标点不能作行尾。
+    // 缺了这条，挤压让行内宽度变化后就会出现"标点跑到行首"。
+    if (_postPanc.contains(curr) || _prePanc.contains(prev)) return false;
     // 空格、连字符之后可断
     if (prev == ' ' || prev == '-') return true;
     // CJK 与全角标点：任意位置可断
-    if (_isCjkOrFullwidth(prev) || _isCjkOrFullwidth(words[j])) return true;
+    if (_isCjkOrFullwidth(prev) || _isCjkOrFullwidth(curr)) return true;
     // 其余（拉丁字母/数字之间）视为单词内部，不断
     return false;
   }

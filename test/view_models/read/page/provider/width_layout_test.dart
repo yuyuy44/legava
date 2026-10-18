@@ -95,4 +95,41 @@ void main() {
       expect(noHang[1].lineStart, plain[1].lineStart);
     });
   });
+
+  group('中文避头尾', () {
+    test('后置标点不会被排到行首', () {
+      // 行宽 20、每字 10 → 每行 2 字。不做避头尾时，"你好，世界" 会断成
+      // 你好 / ，世 / 界，逗号落在行首。
+      final words = chars('你好，世界');
+      final widths = List<double>.filled(words.length, 10.0);
+      final r = WidthLayout.layout(words, widths, 20.0);
+
+      for (final line in r) {
+        final first = words[line.lineStart];
+        expect(
+          first,
+          isNot(anyOf('，', '。', '、', '：', '？', '！')),
+          reason: '行首不能是后置标点，实际为「$first」',
+        );
+      }
+    });
+
+    test('前置标点不会被留在行尾', () {
+      // "你好“世界" → 不做避头尾时可能断成 你好 / “世 / 界，左引号在行尾
+      final words = chars('你好“世界');
+      final widths = List<double>.filled(words.length, 10.0);
+      final r = WidthLayout.layout(words, widths, 20.0);
+
+      for (var i = 0; i < r.length; i++) {
+        final end = i + 1 < r.length ? r[i + 1].lineStart : words.length;
+        if (end <= r[i].lineStart) continue;
+        final last = words[end - 1];
+        expect(
+          last,
+          isNot(anyOf('“', '‘', '（', '《', '「')),
+          reason: '行尾不能是前置标点，实际为「$last」',
+        );
+      }
+    });
+  });
 }
