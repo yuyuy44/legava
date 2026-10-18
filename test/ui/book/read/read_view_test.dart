@@ -49,6 +49,12 @@ void main() {
 
       // 未初始化：ReadView 应渲染加载指示且不应抛错
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      // 释放排版期间的墨迹测量超时定时器（ChapterProvider 600ms 上限）。
+      // 测试环境没有真实光栅化，测量不会完成，只剩该超时兜底；不推进时间
+      // 就会留下 pending Timer，被框架判为「树已销毁仍有定时器」。
+      // 生产环境超时到点即走 TimeoutException 分支释放，无泄漏。
+      await tester.pump(const Duration(milliseconds: 700));
     },
     timeout: const Timeout(Duration(seconds: 30)),
   );
