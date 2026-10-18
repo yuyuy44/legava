@@ -239,6 +239,7 @@ class HttpReadAloudService extends BaseReadAloudController {
     }
 
     final audioSources = <UriAudioSource>[];
+    final intervalMs = AppConfig.instance.readAloudParagraphInterval;
 
     for (int i = nowSpeak; i < contentList.length; i++) {
       var text = contentList[i];
@@ -272,6 +273,18 @@ class HttpReadAloudService extends BaseReadAloudController {
       if (await file.exists()) {
         audioSources.add(AudioSource.uri(Uri.file(file.path)));
       }
+
+      // 段落间隔静音（A#33）：段落之间插入静音间隔
+      if (intervalMs > 0 && i < contentList.length - 1) {
+        final silentName = '_interval_${intervalMs}ms';
+        if (!await _hasSpeakFile(silentName)) {
+          await _createSilentAudio(silentName);
+        }
+        final silentFile = await _getSpeakFile(silentName);
+        if (await silentFile.exists()) {
+          audioSources.add(AudioSource.uri(Uri.file(silentFile.path)));
+        }
+      }
     }
 
     // 预下载下一章音频
@@ -298,6 +311,7 @@ class HttpReadAloudService extends BaseReadAloudController {
     }
 
     final audioSources = <UriAudioSource>[];
+    final intervalMs = AppConfig.instance.readAloudParagraphInterval;
 
     for (int i = nowSpeak; i < contentList.length; i++) {
       var text = contentList[i];
@@ -337,6 +351,18 @@ class HttpReadAloudService extends BaseReadAloudController {
               audioSources.add(AudioSource.uri(Uri.file(file.path)));
             }
           }
+        }
+      }
+
+      // 段落间隔静音（A#33）：段落之间插入静音间隔
+      if (intervalMs > 0 && i < contentList.length - 1) {
+        final silentName = '_interval_${intervalMs}ms';
+        if (!await _hasSpeakFile(silentName)) {
+          await _createSilentAudio(silentName);
+        }
+        final silentFile = await _getSpeakFile(silentName);
+        if (await silentFile.exists()) {
+          audioSources.add(AudioSource.uri(Uri.file(silentFile.path)));
         }
       }
     }

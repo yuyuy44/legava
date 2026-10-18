@@ -2002,6 +2002,8 @@
   "read_aloud_service": "読み上げサービス",
   "read_aloud_service_notification": "読み上げサービス通知",
   "read_aloud_speed": "Speech rate",
+  "read_aloud_paragraph_interval": "段落間の無音",
+  "read_aloud_paragraph_interval_value": "%d ms",
   "read_aloud_stopped": "read_aloud_stopped",
   "read_aloud_t": "Speaking",
   "read_aloud_timer": "Speaking(%d min left)",

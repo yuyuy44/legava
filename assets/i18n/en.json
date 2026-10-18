@@ -2002,6 +2002,8 @@
   "read_aloud_service": "Read aloud service",
   "read_aloud_service_notification": "Read aloud service notification",
   "read_aloud_speed": "Speech rate",
+  "read_aloud_paragraph_interval": "Paragraph interval silence",
+  "read_aloud_paragraph_interval_value": "%d ms",
   "read_aloud_stopped": "read_aloud_stopped",
   "read_aloud_t": "Speaking",
   "read_aloud_timer": "Speaking(%d min left)",

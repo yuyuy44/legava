@@ -351,6 +351,13 @@ class PreferKey {
   /// 读 aloud 浮动控件显示暂停按钮（对应原项目 PreferKey.readAloudControlsPause）
   static const String readAloudControlsPause = 'readAloudControlsPause';
 
+  // ==================== 读 aloud 段落间隔 ====================
+
+  /// 段落间隔静音毫秒数（对应原项目 PreferKey.readAloudParagraphInterval）
+  ///
+  /// 0 表示不开启段落间隔静音。
+  static const String readAloudParagraphInterval = 'readAloudParagraphInterval';
+
   static const String disableReturnKey = 'disableReturnKey';
   static const String updateToVariant = 'updateToVariant';
   static const String localPassword = 'localPassword';

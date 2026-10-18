@@ -2002,6 +2002,8 @@
   "read_aloud_service": "Serviço de leitura em voz alta",
   "read_aloud_service_notification": "Notificação do serviço de leitura em voz alta",
   "read_aloud_speed": "Velocidade da voz",
+  "read_aloud_paragraph_interval": "Silêncio entre parágrafos",
+  "read_aloud_paragraph_interval_value": "%d ms",
   "read_aloud_stopped": "read_aloud_stopped",
   "read_aloud_t": "Falando",
   "read_aloud_timer": "Falando(%d min restantes)",

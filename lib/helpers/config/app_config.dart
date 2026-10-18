@@ -298,6 +298,14 @@ class AppConfig {
   set readAloudControlsPause(bool value) =>
       prefs.setBool(PreferKey.readAloudControlsPause, value);
 
+  /// 段落间隔静音毫秒数（对应原项目 PreferKey.readAloudParagraphInterval）
+  ///
+  /// 0 表示不开启段落间隔静音。
+  int get readAloudParagraphInterval =>
+      (prefs.getInt(PreferKey.readAloudParagraphInterval) ?? 0).clamp(0, 5000);
+  set readAloudParagraphInterval(int value) =>
+      prefs.setInt(PreferKey.readAloudParagraphInterval, value.clamp(0, 5000));
+
   // ==================== 亮度调节 ====================
 
   /// 是否启用自动亮度（对应原项目 ReadMenu.kt Line 320-321）

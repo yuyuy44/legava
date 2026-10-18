@@ -291,6 +291,70 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                 subtitle: Text('open_sys_tts_settings_summary'.getString(context)),
                 onTap: _openSystemTtsSettings,
               ),
+              // 段落间隔静音（A#33）
+              ListTile(
+                title: Text('read_aloud_paragraph_interval'.getString(context)),
+                subtitle: Text(
+                  AppI18n.tFormat(
+                    'read_aloud_paragraph_interval_value',
+                    [
+                      AppConfig.instance.readAloudParagraphInterval,
+                    ],
+                  ),
+                ),
+                onTap: () async {
+                  final selected = await showDialog<int>(
+                    context: context,
+                    builder: (dialogContext) => AlertDialog(
+                      title: Text(
+                        'read_aloud_paragraph_interval'.getString(dialogContext),
+                      ),
+                      content: SizedBox(
+                        width: double.maxFinite,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Slider(
+                              value:
+                                  AppConfig.instance
+                                      .readAloudParagraphInterval
+                                      .toDouble(),
+                              min: 0,
+                              max: 5000,
+                              divisions: 100,
+                              label:
+                                  '${AppConfig.instance.readAloudParagraphInterval} ms',
+                              onChanged: (v) {
+                                setState(() {
+                                  AppConfig.instance
+                                      .readAloudParagraphInterval = v.round();
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          child: Text('cancel'.getString(dialogContext)),
+                        ),
+                        ElevatedButton(
+                          onPressed: () {
+                            Navigator.pop(dialogContext);
+                          },
+                          child: Text('confirm'.getString(dialogContext)),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (selected != null && mounted) {
+                    setState(() {
+                      AppConfig.instance.readAloudParagraphInterval = selected;
+                    });
+                  }
+                },
+              ),
               const Divider(),
               // ==================== 读 aloud 浮动控件设置（A#24） ====================
               Text(

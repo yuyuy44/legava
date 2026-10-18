@@ -2007,6 +2007,8 @@
   "read_aloud_service": "朗读服务",
   "read_aloud_service_notification": "朗读服务通知",
   "read_aloud_speed": "朗读语速",
+  "read_aloud_paragraph_interval": "段落间隔静音",
+  "read_aloud_paragraph_interval_value": "%d 毫秒",
   "read_aloud_stopped": "read_aloud_stopped",
   "read_aloud_t": "正在朗读",
   "read_aloud_timer": "正在朗读（还剩 %d 分钟）",
