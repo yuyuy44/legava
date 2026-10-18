@@ -3030,5 +3030,12 @@
   "no_docs_found": "Nenhum documento encontrado",
   "select_doc": "Selecione um documento na lista",
   "doc_outline": "Sumário do documento",
-  "no_sections": "Este documento não tem seções"
+  "no_sections": "Este documento não tem seções",
+  "read_record_show_seconds": "Mostrar segundos",
+  "read_record_card_layout": "Layout em cartões",
+  "read_record_today": "Hoje",
+  "read_record_days": "Dias",
+  "read_record_today_label": "Hoje",
+  "read_record_yesterday_label": "Ontem",
+  "read_record_chapter_index": "Capítulo %d"
 }

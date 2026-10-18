@@ -11,6 +11,7 @@ import 'dart:ui' show Brightness, Locale, PlatformDispatcher;
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../constants/app_log.dart';
 import '../../constants/prefer_key.dart';
 import '../../data/app_database.dart';
@@ -665,6 +666,7 @@ class AppConfig {
     final days = prefs.getInt(PreferKey.autoBackupIntervalDays) ?? 1;
     return days < 1 ? 1 : days;
   }
+
   set autoBackupIntervalDays(int value) =>
       prefs.setInt(PreferKey.autoBackupIntervalDays, value < 1 ? 1 : value);
 
@@ -917,10 +919,8 @@ class AppConfig {
   /// "page" 页首起读。默认句首与上游一致。
   bool get readAloudStartAtSentence =>
       (prefs.getString(PreferKey.readAloudStart) ?? 'sentence') != 'page';
-  set readAloudStartAtSentence(bool value) => prefs.setString(
-    PreferKey.readAloudStart,
-    value ? 'sentence' : 'page',
-  );
+  set readAloudStartAtSentence(bool value) =>
+      prefs.setString(PreferKey.readAloudStart, value ? 'sentence' : 'page');
 
   /// 手动翻页时跟随朗读（对应原项目 AppConfig.readAloudFollowManualPage Line 735-736）
   ///
@@ -1011,6 +1011,20 @@ class AppConfig {
       prefs.getBool(PreferKey.enableReadRecord) ?? true;
   set enableReadRecord(bool value) =>
       prefs.setBool(PreferKey.enableReadRecord, value);
+
+  /// 阅读记录页是否显示秒数（D1）
+  ///
+  /// 关闭后超过 1 小时的时长省略秒，避免列表里出现「2小时15分43秒」这类长文本
+  bool get readRecordShowSeconds =>
+      prefs.getBool(PreferKey.readRecordShowSeconds) ?? false;
+  set readRecordShowSeconds(bool value) =>
+      prefs.setBool(PreferKey.readRecordShowSeconds, value);
+
+  /// 阅读记录页是否使用卡片布局（D1）
+  bool get readRecordCardLayout =>
+      prefs.getBool(PreferKey.readRecordCardLayout) ?? true;
+  set readRecordCardLayout(bool value) =>
+      prefs.setBool(PreferKey.readRecordCardLayout, value);
 
   /// 启用段评（对应原项目 AppConfig.enableReview Line 181）
   ///
@@ -1652,8 +1666,7 @@ class AppConfig {
   }
 
   /// 书架是否显示统计信息（对应上游 showBookshelfStats，默认关闭）
-  bool get showBookshelfStats =>
-      prefs.getBool('showBookshelfStats') ?? false;
+  bool get showBookshelfStats => prefs.getBool('showBookshelfStats') ?? false;
   set showBookshelfStats(bool value) {
     unawaited(prefs.setBool('showBookshelfStats', value));
   }
@@ -1676,8 +1689,7 @@ class AppConfig {
   }
 
   /// 导入书源/订阅源时记住上次自定义分组（对应上游默认关闭的"记住上次分组"）
-  bool get importRememberGroup =>
-      prefs.getBool('importRememberGroup') ?? false;
+  bool get importRememberGroup => prefs.getBool('importRememberGroup') ?? false;
   set importRememberGroup(bool value) {
     unawaited(prefs.setBool('importRememberGroup', value));
   }
@@ -1704,10 +1716,7 @@ class AppConfig {
   Set<String> get myMoreItems {
     final raw = prefs.getString(PreferKey.myMoreItems);
     if (raw == null) return const {'check_update', 'check_beta_update'};
-    return raw
-        .split(',')
-        .where((key) => key.isNotEmpty)
-        .toSet();
+    return raw.split(',').where((key) => key.isNotEmpty).toSet();
   }
 
   set myMoreItems(Set<String> value) {
@@ -1731,10 +1740,7 @@ class AppConfig {
   /// 设置目录已折叠的分卷章节索引集合（持久化，键按 bookUrl 隔离）
   Future<void> saveTocFoldedVolumes(String bookUrl, Set<int> volumes) async {
     final sorted = volumes.toList()..sort();
-    await prefs.setString(
-      'tocFoldedVolumes_$bookUrl',
-      sorted.join(','),
-    );
+    await prefs.setString('tocFoldedVolumes_$bookUrl', sorted.join(','));
   }
 
   /// 语言变更通知器（用于 MaterialApp 的 locale 属性动态切换）
@@ -1971,9 +1977,9 @@ class AppConfig {
   }
 
   set browserSearchHistory(List<String> value) => prefs.setString(
-        'browserSearchHistory',
-        jsonEncode(value.take(kMaxBrowserSearchHistory).toList()),
-      );
+    'browserSearchHistory',
+    jsonEncode(value.take(kMaxBrowserSearchHistory).toList()),
+  );
 
   /// 搜索历史保留条数上限
   static const int kMaxBrowserSearchHistory = 30;

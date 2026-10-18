@@ -7,12 +7,14 @@ library;
 
 import 'dart:io';
 import 'dart:isolate';
+
 import 'package:archive/archive_io.dart';
 import 'package:flutter/material.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/view_models/local_book.dart';
 import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
 import 'package:path/path.dart' as path;
+
 import '../../data/entities/book.dart';
 import '../../data/entities/bookmark.dart';
 import '../../data/entities/book_highlight.dart';
@@ -284,10 +286,7 @@ class Restore {
     if (context != null) {
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(message),
-          duration: const Duration(seconds: 2),
-        ),
+        SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
       );
     }
   }
@@ -630,6 +629,7 @@ class Restore {
         final existingTime = await appDb.readRecordDao.getReadTime(
           bookName: record.bookName,
           deviceId: record.deviceId,
+          author: record.author,
         );
 
         if (existingTime == null || existingTime < record.readTime) {
@@ -720,9 +720,7 @@ class Restore {
 
     final password = LocalConfig.password;
     if (password == null || password.isEmpty) {
-      throw Exception(
-        AppI18n.t('source_variables_backup_password_required'),
-      );
+      throw Exception(AppI18n.t('source_variables_backup_password_required'));
     }
 
     try {

@@ -437,16 +437,37 @@ class TxtTocRules extends Table {
 /// 阅读记录表
 // 按书名统计阅读时长：SELECT SUM(read_time) FROM read_records WHERE book_name = ?
 // 主键是 (device_id, book_name)，单独按 book_name 查询无法走主键索引。
+//
+// D1 阅读记录增强：
+// - 主键加入 author，同名不同作者的书分别累计（对齐上游 ReadRecord.kt）
+// - 快照字段（章节/封面）让书架删书后记录依然可读、可跳转
 @TableIndex(name: 'index_read_records_book_name', columns: {#bookName})
+@TableIndex(
+  name: 'index_read_records_snapshot',
+  columns: {#bookName, #author, #lastRead},
+)
 class ReadRecords extends Table {
   TextColumn get deviceId => text()(); // 设备 ID
   TextColumn get bookName => text()(); // 书名
+  TextColumn get author => text().withDefault(const Constant(''))(); // 作者（联合主键）
   IntColumn get readTime => integer().withDefault(const Constant(0))(); // 阅读时间
   IntColumn get lastRead =>
       integer().withDefault(const Constant(0))(); // 最后阅读时间
 
+  /// 最后阅读章节标题（书架删书后仍可展示）
+  TextColumn get lastChapterTitle => text().nullable()();
+
+  /// 最后阅读章节序号，-1 表示未知
+  IntColumn get lastChapterIndex => integer().withDefault(const Constant(-1))();
+
+  /// 最后阅读位置（章节内滚动偏移）
+  IntColumn get lastChapterPos => integer().withDefault(const Constant(0))();
+
+  /// 封面快照 URL
+  TextColumn get coverUrl => text().nullable()();
+
   @override
-  Set<Column> get primaryKey => {deviceId, bookName};
+  Set<Column> get primaryKey => {deviceId, bookName, author};
 }
 
 // ==================== 16. HTTP TTS Table ====================
@@ -497,13 +518,18 @@ class Caches extends Table {
 /// 数据类命名为 AutoTaskRuleRow：避开同名实体 AutoTaskRule
 /// （entities/auto_task_rule.dart）。
 @DataClassName('AutoTaskRuleRow')
-@TableIndex(name: 'index_auto_task_rules_enable_order', columns: {#enable, #customOrder})
+@TableIndex(
+  name: 'index_auto_task_rules_enable_order',
+  columns: {#enable, #customOrder},
+)
 class AutoTaskRules extends Table {
   TextColumn get id => text()(); // 任务 ID（主键，UUID）
   TextColumn get name => text().withDefault(const Constant(''))(); // 名称
-  BoolColumn get enable => boolean().withDefault(const Constant(true))(); // 是否启用
-  TextColumn? get cron =>
-      text().nullable().withDefault(const Constant('*/30 * * * *'))(); // 五段 Cron
+  BoolColumn get enable =>
+      boolean().withDefault(const Constant(true))(); // 是否启用
+  TextColumn? get cron => text().nullable().withDefault(
+    const Constant('*/30 * * * *'),
+  )(); // 五段 Cron
   TextColumn? get loginUrl => text().nullable()(); // 登录 URL
   TextColumn? get loginUi => text().nullable()(); // 登录 UI
   TextColumn? get loginCheckJs => text().nullable()(); // 登录检查 JS
@@ -608,9 +634,11 @@ class HighlightRules extends Table {
   TextColumn get uuid => text()(); // 唯一标识（导入合并用）
   TextColumn get name => text().withDefault(const Constant(''))(); // 规则名
   TextColumn get pattern => text().withDefault(const Constant(''))(); // 关键词/正则
-  BoolColumn get isRegex => boolean().withDefault(const Constant(false))(); // 是否正则
+  BoolColumn get isRegex =>
+      boolean().withDefault(const Constant(false))(); // 是否正则
   TextColumn? get scope => text().nullable()(); // 作用范围（书名/书源）
-  BoolColumn get isEnabled => boolean().withDefault(const Constant(true))(); // 是否启用
+  BoolColumn get isEnabled =>
+      boolean().withDefault(const Constant(true))(); // 是否启用
   TextColumn get style => text().withDefault(const Constant(''))(); // 样式 JSON
 
   /// 排序；默认取 Int.MIN_VALUE，未显式排序的规则排在最后
@@ -647,9 +675,12 @@ class Highlights extends Table {
   TextColumn get chapterUrl => text().withDefault(const Constant(''))(); // 章节
   TextColumn get bookName => text().withDefault(const Constant(''))(); // 书名
   TextColumn get bookAuthor => text().withDefault(const Constant(''))(); // 作者
-  IntColumn get chapterIndex => integer().withDefault(const Constant(0))(); // 章节序号
-  IntColumn get chapterPos => integer().withDefault(const Constant(0))(); // 起始布局位置
-  IntColumn get chapterPosEnd => integer().withDefault(const Constant(0))(); // 结束布局位置
+  IntColumn get chapterIndex =>
+      integer().withDefault(const Constant(0))(); // 章节序号
+  IntColumn get chapterPos =>
+      integer().withDefault(const Constant(0))(); // 起始布局位置
+  IntColumn get chapterPosEnd =>
+      integer().withDefault(const Constant(0))(); // 结束布局位置
   IntColumn get layoutTitleLength =>
       integer().withDefault(const Constant(-1))(); // 创建时的标题长度
   TextColumn get chapterName => text().withDefault(const Constant(''))(); // 章节名
@@ -693,7 +724,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 81;
+  int get schemaVersion => 82;
 
   @override
   MigrationStrategy get migration {

@@ -3030,5 +3030,12 @@
   "no_docs_found": "No matching docs found",
   "select_doc": "Select a document from the list",
   "doc_outline": "Document Outline",
-  "no_sections": "This document has no sections"
+  "no_sections": "This document has no sections",
+  "read_record_show_seconds": "Show seconds",
+  "read_record_card_layout": "Card layout",
+  "read_record_today": "Today",
+  "read_record_days": "Days",
+  "read_record_today_label": "Today",
+  "read_record_yesterday_label": "Yesterday",
+  "read_record_chapter_index": "Chapter %d"
 }

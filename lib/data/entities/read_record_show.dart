@@ -17,35 +17,69 @@ class ReadRecordShow {
   @JsonKey(name: 'lastRead', defaultValue: 0)
   int lastRead;
 
+  // 作者（同名不同作者分别成行）
+  @JsonKey(name: 'author', defaultValue: '')
+  String author;
+
+  // 最后阅读章节标题
+  @JsonKey(name: 'lastChapterTitle')
+  String? lastChapterTitle;
+
+  // 最后阅读章节序号（-1 表示未知）
+  @JsonKey(name: 'lastChapterIndex', defaultValue: -1)
+  int lastChapterIndex;
+
+  // 封面快照 URL
+  @JsonKey(name: 'coverUrl')
+  String? coverUrl;
+
   ReadRecordShow({
     this.bookName = '',
     this.readTime = 0,
     this.lastRead = 0,
+    this.author = '',
+    this.lastChapterTitle,
+    this.lastChapterIndex = -1,
+    this.coverUrl,
   });
+
+  /// 是否有可用的阅读进度快照
+  bool get hasSnapshot =>
+      lastChapterIndex >= 0 || (lastChapterTitle?.isNotEmpty ?? false);
 
   factory ReadRecordShow.fromJson(Map<String, dynamic> json) =>
       _$ReadRecordShowFromJson(json);
-  
+
   Map<String, dynamic> toJson() => _$ReadRecordShowToJson(this);
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is ReadRecordShow && other.bookName == bookName;
+    return other is ReadRecordShow &&
+        other.bookName == bookName &&
+        other.author == author;
   }
 
   @override
-  int get hashCode => bookName.hashCode;
+  int get hashCode => Object.hash(bookName, author);
 
   ReadRecordShow copyWith({
     String? bookName,
     int? readTime,
     int? lastRead,
+    String? author,
+    String? lastChapterTitle,
+    int? lastChapterIndex,
+    String? coverUrl,
   }) {
     return ReadRecordShow(
       bookName: bookName ?? this.bookName,
       readTime: readTime ?? this.readTime,
       lastRead: lastRead ?? this.lastRead,
+      author: author ?? this.author,
+      lastChapterTitle: lastChapterTitle ?? this.lastChapterTitle,
+      lastChapterIndex: lastChapterIndex ?? this.lastChapterIndex,
+      coverUrl: coverUrl ?? this.coverUrl,
     );
   }
 }

@@ -6,6 +6,7 @@
 library;
 
 import 'package:drift/drift.dart'; // Variable
+
 import '../constants/app_log.dart'; // AppLog
 import 'app_database_schema.dart'; // AppDatabase
 
@@ -186,6 +187,10 @@ class DatabaseMigrations {
         await _migration_80_81(db);
         break;
 
+      case 81:
+        await _migration_81_82(db);
+        break;
+
       default:
         // 版本低于 10（v1~v9 的旧库）或高于当前支持范围：
         // 没有可执行的迁移路径，直接放行会导致「表结构与实体字段不一致」，
@@ -204,6 +209,42 @@ class DatabaseMigrations {
   static Future<void> _migration_79_80(AppDatabase db) async {
     await db.customStatement(
       'ALTER TABLE book_sources ADD COLUMN main_js TEXT',
+    );
+  }
+
+  /// Migration 81 → 82: 阅读记录增加作者维度与阅读快照（D1 阅读记录增强）
+  ///
+  /// 主键从 (device_id, book_name) 扩展为 (device_id, book_name, author)，
+  /// 因此不能直接 ALTER TABLE，只能重建表并搬运旧数据（旧数据 author 为空串）。
+  static Future<void> _migration_81_82(AppDatabase db) async {
+    await db.customStatement('''
+      CREATE TABLE IF NOT EXISTS read_records_new (
+        device_id TEXT NOT NULL,
+        book_name TEXT NOT NULL,
+        author TEXT NOT NULL DEFAULT '',
+        read_time INTEGER NOT NULL DEFAULT 0,
+        last_read INTEGER NOT NULL DEFAULT 0,
+        last_chapter_title TEXT,
+        last_chapter_index INTEGER NOT NULL DEFAULT -1,
+        last_chapter_pos INTEGER NOT NULL DEFAULT 0,
+        cover_url TEXT,
+        PRIMARY KEY (device_id, book_name, author)
+      )
+    ''');
+    await db.customStatement('''
+      INSERT OR IGNORE INTO read_records_new
+        (device_id, book_name, author, read_time, last_read)
+      SELECT device_id, book_name, '', read_time, last_read FROM read_records
+    ''');
+    await db.customStatement('DROP TABLE read_records');
+    await db.customStatement(
+      'ALTER TABLE read_records_new RENAME TO read_records',
+    );
+    await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS index_read_records_book_name ON read_records (book_name)',
+    );
+    await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS index_read_records_snapshot ON read_records (book_name, author, last_read)',
     );
   }
 

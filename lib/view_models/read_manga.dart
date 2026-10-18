@@ -5,6 +5,7 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+
 import 'package:path_provider/path_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -558,7 +559,12 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
         await appDb.readRecordDao.getReadTime(bookName: book.name) ?? 0;
     _currentReadRecord = ReadRecord(
       bookName: book.name,
+      author: book.author,
       readTime: readTime,
+      lastChapterTitle: book.durChapterTitle,
+      lastChapterIndex: book.durChapterIndex,
+      lastChapterPos: book.durChapterPos,
+      coverUrl: _snapshotCover(book),
       lastRead: DateTime.now().millisecondsSinceEpoch,
     );
 
@@ -957,11 +963,21 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
     _currentReadRecord = _currentReadRecord!.copyWith(
       readTime: _currentReadRecord!.readTime + duration,
       lastRead: now.millisecondsSinceEpoch,
+      lastChapterTitle: book.durChapterTitle,
+      lastChapterIndex: book.durChapterIndex,
+      lastChapterPos: book.durChapterPos,
+      coverUrl: _snapshotCover(book),
     );
     _readStartTime = now;
 
     // 异步保存到数据库（对应原项目 Line 138: appDb.readRecordDao.insert）
     unawaited(_saveReadRecord());
+  }
+
+  /// 取书籍封面作为阅读记录快照（取不到时保留旧值）
+  static String? _snapshotCover(Book book) {
+    final url = book.getDisplayCover();
+    return (url != null && url.isNotEmpty) ? url : null;
   }
 
   /// 保存阅读记录到数据库

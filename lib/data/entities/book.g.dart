@@ -41,12 +41,12 @@ Book _$BookFromJson(Map<String, dynamic> json) =>
             ? null
             : ReadConfig.fromJson(json['read_config'] as Map<String, dynamic>),
         syncTime: (json['sync_time'] as num?)?.toInt() ?? 0,
+        downloadUrls: (json['download_urls'] as List<dynamic>?)
+            ?.map((e) => e as String)
+            .toList(),
       )
       ..infoHtml = json['infoHtml'] as String?
-      ..tocHtml = json['tocHtml'] as String?
-      ..downloadUrls = (json['download_urls'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList();
+      ..tocHtml = json['tocHtml'] as String?;
 
 Map<String, dynamic> _$BookToJson(Book instance) => <String, dynamic>{
   'book_url': instance.bookUrl,

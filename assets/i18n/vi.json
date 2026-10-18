@@ -3030,5 +3030,12 @@
   "no_docs_found": "Không tìm thấy tài liệu phù hợp",
   "select_doc": "Hãy chọn một tài liệu trong danh sách",
   "doc_outline": "Mục lục tài liệu",
-  "no_sections": "Tài liệu này không có mục nào"
+  "no_sections": "Tài liệu này không có mục nào",
+  "read_record_show_seconds": "Hiện giây",
+  "read_record_card_layout": "Bố cục thẻ",
+  "read_record_today": "Hôm nay",
+  "read_record_days": "Số ngày",
+  "read_record_today_label": "Hôm nay",
+  "read_record_yesterday_label": "Hôm qua",
+  "read_record_chapter_index": "Chương %d"
 }

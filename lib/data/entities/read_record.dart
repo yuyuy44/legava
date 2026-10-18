@@ -3,6 +3,11 @@ import 'package:json_annotation/json_annotation.dart';
 part 'read_record.g.dart';
 
 /// 阅读记录实体类 - 对应原 Android 项目的 ReadRecord.kt
+///
+/// D1 阅读记录增强：
+/// - 主键加入 [author]，同名不同作者分别累计
+/// - [lastChapterTitle]/[lastChapterIndex]/[lastChapterPos]/[coverUrl] 为阅读快照，
+///   书架删书后记录依然可读、可跳转
 @JsonSerializable()
 class ReadRecord {
   // 设备ID（联合主键）
@@ -13,6 +18,10 @@ class ReadRecord {
   @JsonKey(name: 'bookName', defaultValue: '')
   String bookName;
 
+  // 作者（联合主键）
+  @JsonKey(name: 'author', defaultValue: '')
+  String author;
+
   // 阅读时间（秒）
   @JsonKey(name: 'readTime', defaultValue: 0)
   int readTime;
@@ -21,12 +30,37 @@ class ReadRecord {
   @JsonKey(name: 'lastRead')
   int lastRead;
 
+  // 最后阅读章节标题
+  @JsonKey(name: 'lastChapterTitle')
+  String? lastChapterTitle;
+
+  // 最后阅读章节序号（-1 表示未知）
+  @JsonKey(name: 'lastChapterIndex', defaultValue: -1)
+  int lastChapterIndex;
+
+  // 最后阅读位置（章节内偏移）
+  @JsonKey(name: 'lastChapterPos', defaultValue: 0)
+  int lastChapterPos;
+
+  // 封面快照 URL
+  @JsonKey(name: 'coverUrl')
+  String? coverUrl;
+
   ReadRecord({
     this.deviceId = '',
     this.bookName = '',
+    this.author = '',
     this.readTime = 0,
     int? lastRead,
+    this.lastChapterTitle,
+    this.lastChapterIndex = -1,
+    this.lastChapterPos = 0,
+    this.coverUrl,
   }) : lastRead = lastRead ?? DateTime.now().millisecondsSinceEpoch;
+
+  /// 是否有可用的阅读进度快照
+  bool get hasSnapshot =>
+      lastChapterIndex >= 0 || (lastChapterTitle?.isNotEmpty ?? false);
 
   factory ReadRecord.fromJson(Map<String, dynamic> json) =>
       _$ReadRecordFromJson(json);
@@ -38,23 +72,34 @@ class ReadRecord {
     if (identical(this, other)) return true;
     return other is ReadRecord &&
         other.deviceId == deviceId &&
-        other.bookName == bookName;
+        other.bookName == bookName &&
+        other.author == author;
   }
 
   @override
-  int get hashCode => Object.hash(deviceId, bookName);
+  int get hashCode => Object.hash(deviceId, bookName, author);
 
   ReadRecord copyWith({
     String? deviceId,
     String? bookName,
+    String? author,
     int? readTime,
     int? lastRead,
+    String? lastChapterTitle,
+    int? lastChapterIndex,
+    int? lastChapterPos,
+    String? coverUrl,
   }) {
     return ReadRecord(
       deviceId: deviceId ?? this.deviceId,
       bookName: bookName ?? this.bookName,
+      author: author ?? this.author,
       readTime: readTime ?? this.readTime,
       lastRead: lastRead ?? this.lastRead,
+      lastChapterTitle: lastChapterTitle ?? this.lastChapterTitle,
+      lastChapterIndex: lastChapterIndex ?? this.lastChapterIndex,
+      lastChapterPos: lastChapterPos ?? this.lastChapterPos,
+      coverUrl: coverUrl ?? this.coverUrl,
     );
   }
 }

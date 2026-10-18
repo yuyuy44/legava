@@ -706,8 +706,15 @@ class ReadBookNotifier extends _$ReadBookNotifier
     // 初始化阅读记录（对应原项目 Line 290-292）
     if (_readStartTime == null) {
       _readStartTime = DateTime.now();
+      // D1：记录作者维度与阅读快照（章节/封面），
+      // 这样即使之后把书从书架删掉，阅读记录依然可读、可跳转。
       _currentReadRecord = ReadRecord(
         bookName: book.name,
+        author: book.author,
+        lastChapterTitle: book.durChapterTitle,
+        lastChapterIndex: book.durChapterIndex,
+        lastChapterPos: book.durChapterPos,
+        coverUrl: _snapshotCover(book),
         lastRead: DateTime.now().millisecondsSinceEpoch,
       );
     }
@@ -718,11 +725,21 @@ class ReadBookNotifier extends _$ReadBookNotifier
     _currentReadRecord = _currentReadRecord!.copyWith(
       readTime: _currentReadRecord!.readTime + duration,
       lastRead: now.millisecondsSinceEpoch,
+      lastChapterTitle: book.durChapterTitle,
+      lastChapterIndex: book.durChapterIndex,
+      lastChapterPos: book.durChapterPos,
+      coverUrl: _snapshotCover(book),
     );
     _readStartTime = now;
 
     // 异步保存到数据库（对应原项目 Line 293: appDb.readRecordDao.insert）
     unawaited(_saveReadRecord());
+  }
+
+  /// 取书籍封面作为阅读记录快照（取不到时保留旧值）
+  static String? _snapshotCover(Book book) {
+    final url = book.getDisplayCover();
+    return (url != null && url.isNotEmpty) ? url : null;
   }
 
   /// 保存阅读记录到数据库

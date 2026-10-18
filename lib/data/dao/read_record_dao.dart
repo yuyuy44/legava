@@ -1,9 +1,14 @@
 /// ReadRecordDao - 使用 Drift ORM 实现
 ///
-/// 对应原项目的 ReadRecordDao.kt
+/// 对应原项目：ReadRecordDao.kt
+///
+/// D1 阅读记录增强：
+/// - 主键加入 author，同名不同作者分别累计
+/// - 展示查询带上章节/封面快照字段，书架删书后记录依然可用
 library;
 
 import 'package:drift/drift.dart';
+
 import '../app_database_schema.dart';
 import '../entities/read_record.dart' as rr;
 import '../entities/read_record_show.dart' as rrs;
@@ -16,7 +21,7 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
     with _$ReadRecordDaoMixin {
   ReadRecordDao(super.db);
 
-  // ==================== 查询方法 ====================
+  // ==================== 查询相关 ====================
 
   /// 获取所有阅读记录（对应原项目 val all）
   ///
@@ -30,26 +35,30 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToReadRecord(row)).toList();
   }
 
-  /// 获取所有阅读记录展示数据
+  /// 获取所有阅读记录展示对象
   ///对应原项目 ReadRecordDao.kt - val allShow:List< ReadRecordShow >
-  Future<List<rrs.ReadRecordShow>> get allShow async {
-    final result = await customSelect(
-      '''
-      SELECT book_name, SUM(read_time) as read_time, MAX(last_read) as last_read
-      FROM read_records
-      GROUP BY book_name
-      ORDER BY book_name COLLATE NOCASE
-      ''',
-      readsFrom: {readRecords},
-    ).get();
+  Future<List<rrs.ReadRecordShow>> get allShow async => _queryShow(null);
 
-    return result.map((row) {
-      return rrs.ReadRecordShow(
-        bookName: row.data['book_name'] as String,
-        readTime: row.data['read_time'] as int? ?? 0,
-        lastRead: row.data['last_read'] as int? ?? 0,
-      );
-    }).toList();
+  /// 获取今日阅读时间（对应原项目 ReadRecordDao.todayTime）
+  Future<int> get todayTime async {
+    final start = _startOfToday();
+    final result = await customSelect(
+      'SELECT COALESCE(SUM(read_time), 0) AS totalTime '
+      'FROM read_records WHERE last_read >= ?',
+      variables: [Variable.withInt(start)],
+      readsFrom: {readRecords},
+    ).getSingle();
+    return result.data['totalTime'] as int? ?? 0;
+  }
+
+  /// 获取有阅读记录的自然日天数（用于「已坚持 N 天」统计）
+  Future<int> get activeDays async {
+    final result = await customSelect(
+      'SELECT COUNT(DISTINCT date(last_read / 1000, \'unixepoch\', \'localtime\')) AS days '
+      'FROM read_records',
+      readsFrom: {readRecords},
+    ).getSingle();
+    return result.data['days'] as int? ?? 0;
   }
 
   /// 获取总阅读时间
@@ -64,53 +73,87 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 搜索阅读记录（对应原项目 search）
-  Future<List<rrs.ReadRecordShow>> search(String searchKey) async {
+  Future<List<rrs.ReadRecordShow>> search(String searchKey) async =>
+      _queryShow(searchKey);
+
+  /// 统一处理 allShow / search 的聚合查询
+  ///
+  /// 按 (书名, 作者) 分组：同一本书在不同设备/作者上的阅读时长需要合并，
+  /// 快照字段取该组中 last_read 最大的一行（最后阅读的那条）。
+  Future<List<rrs.ReadRecordShow>> _queryShow(String? searchKey) async {
     // 对应原项目 ReadRecordDao.kt Line 25-33
     // select bookName, sum(readTime) as readTime, max(lastRead) as lastRead
     // from readRecord
     // where bookName like '%' || :searchKey || '%'
     // group by bookName
     // order by bookName collate localized
+    final where = searchKey == null
+        ? ''
+        : 'WHERE book_name LIKE ? AND (author LIKE ? OR author = \'\')';
+    final variables = searchKey == null
+        ? <Variable<Object>>[]
+        : <Variable<Object>>[
+            Variable.withString('%$searchKey%'),
+            Variable.withString('%$searchKey%'),
+          ];
     final result = await customSelect(
       '''
-      SELECT book_name, SUM(read_time) as read_time, MAX(last_read) as last_read
+      SELECT book_name,
+             author,
+             SUM(read_time) AS read_time,
+             MAX(last_read) AS last_read,
+             MAX(last_chapter_index) AS last_chapter_index,
+             MAX(last_chapter_title) AS last_chapter_title,
+             MAX(cover_url) AS cover_url
       FROM read_records
-      WHERE book_name LIKE ?
-      GROUP BY book_name
-      ORDER BY book_name COLLATE NOCASE
+      $where
+      GROUP BY book_name, author
+      ORDER BY last_read DESC
       ''',
-      variables: [Variable.withString('%$searchKey%')],
+      variables: variables,
       readsFrom: {readRecords},
     ).get();
 
-    return result.map((row) {
-      return rrs.ReadRecordShow(
-        bookName: row.data['book_name'] as String,
-        readTime: row.data['read_time'] as int? ?? 0,
-        lastRead: row.data['last_read'] as int? ?? 0,
-      );
-    }).toList();
+    return result
+        .map(
+          (row) => rrs.ReadRecordShow(
+            bookName: row.read<String>('book_name'),
+            author: row.read<String?>('author') ?? '',
+            readTime: row.read<int?>('read_time') ?? 0,
+            lastRead: row.read<int?>('last_read') ?? 0,
+            lastChapterTitle: row.read<String?>('last_chapter_title'),
+            lastChapterIndex: row.read<int?>('last_chapter_index') ?? -1,
+            coverUrl: row.read<String?>('cover_url'),
+          ),
+        )
+        .toList();
   }
 
   /// 获取阅读时间（对应原项目 getReadTime）
   ///
-  /// 支持两种调用方式：
-  /// - 单参数：getReadTime(bookName: '书名') → 获取总阅读时间（SUM）
-  /// - 双参数：getReadTime(deviceId: '设备ID', bookName: '书名') → 获取单条记录阅读时间
-  Future<int?> getReadTime({required String bookName, String? deviceId}) async {
+  /// 支持两种查询模式：
+  /// - 单书模式：getReadTime(bookName: '书名') → SUM累加
+  /// - 双键模式：getReadTime(deviceId: '设备ID', bookName: '书名') → 精确匹配
+  Future<int?> getReadTime({
+    required String bookName,
+    String? deviceId,
+    String? author,
+  }) async {
     if (deviceId != null) {
-      // 双参数模式：获取单条记录的阅读时间
+      // 双键模式：获取精确匹配的阅读时间
       // 对应原项目 ReadRecordDao.kt Line 38-39
       // select readTime from readRecord where deviceId = :androidId and bookName = :bookName
-      final row =
-          await (select(readRecords)..where(
-                (t) =>
-                    t.deviceId.equals(deviceId) & t.bookName.equals(bookName),
-              ))
-              .getSingleOrNull();
+      var query = select(readRecords)
+        ..where(
+          (t) =>
+              t.deviceId.equals(deviceId) &
+              t.bookName.equals(bookName) &
+              t.author.equals(author ?? ''),
+        );
+      final row = await query.getSingleOrNull();
       return row?.readTime;
     } else {
-      // 单参数模式：获取总阅读时间
+      // 单书模式：获取累计阅读时间
       // 对应原项目 ReadRecordDao.kt Line 35-36
       // select sum(readTime) from readRecord where bookName = :bookName
       final result = await customSelect(
@@ -131,19 +174,36 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
     }
   }
 
-  // ==================== 插入/更新/删除方法 ====================
+  /// 读取单条记录（对应原项目 ReadRecordDao.getRecord）
+  Future<rr.ReadRecord?> getRecord({
+    required String deviceId,
+    required String bookName,
+    String author = '',
+  }) async {
+    final row =
+        await (select(readRecords)..where(
+              (t) =>
+                  t.deviceId.equals(deviceId) &
+                  t.bookName.equals(bookName) &
+                  t.author.equals(author),
+            ))
+            .getSingleOrNull();
+    return row == null ? null : _mapToReadRecord(row);
+  }
+
+  // ==================== 插入/更新/删除操作 ====================
 
   /// 插入阅读记录（对应原项目 insert）
   ///
-  /// 支持单个插入和批量插入：
-  /// - 单个插入：insertReadRecord(record: record1)
-  /// - 批量插入：insertReadRecord(recordList: [record1, record2])
-  /// - 同时传入：insertReadRecord(record: r1, recordList: [r2, r3]) - 都执行
+  /// 支持值类型三种重载：
+  /// - 单条记录：insertReadRecord(record: record1)
+  /// - 列表记录：insertReadRecord(recordList: [record1, record2])
+  /// - 同时插入：insertReadRecord(record: r1, recordList: [r2, r3]) - 串行执行
   Future<void> insertReadRecord({
     rr.ReadRecord? record,
     List<rr.ReadRecord>? recordList,
   }) async {
-    // 使用 transaction 确保原子性（对应原项目 @Insert + vararg）
+    // 使用 transaction 确保原子性，对应原项目 @Insert + vararg
     await transaction(() async {
       if (record != null) {
         await into(readRecords).insert(
@@ -165,25 +225,33 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
 
   /// 更新阅读记录（对应原项目 update）
   ///
-  /// 支持单个更新和批量更新：
-  /// - 单个更新：updateReadRecord(record: record1)
-  /// - 批量更新：updateReadRecord(recordList: [record1, record2])
-  /// - 同时传入：updateReadRecord(record: r1, recordList: [r2, r3]) - 都执行
+  /// 支持值类型三种重载：
+  /// - 单条记录：updateReadRecord(record: record1)
+  /// - 列表记录：updateReadRecord(recordList: [record1, record2])
+  /// - 同时更新：updateReadRecord(record: r1, recordList: [r2, r3]) - 串行执行
   Future<void> updateReadRecord({
     rr.ReadRecord? record,
     List<rr.ReadRecord>? recordList,
   }) async {
-    // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
+    // 使用 transaction 确保原子性，对应原项目 @Update + vararg
     await transaction(() async {
       if (record != null) {
-        await (update(readRecords)
-              ..where((t) =>
+        await (update(readRecords)..where(
+              (t) =>
                   t.deviceId.equals(record.deviceId) &
-                  t.bookName.equals(record.bookName)))
-            .write(ReadRecordsCompanion(
-          readTime: Value(record.readTime),
-          lastRead: Value(record.lastRead),
-        ));
+                  t.bookName.equals(record.bookName) &
+                  t.author.equals(record.author),
+            ))
+            .write(
+              ReadRecordsCompanion(
+                readTime: Value(record.readTime),
+                lastRead: Value(record.lastRead),
+                lastChapterTitle: Value(record.lastChapterTitle),
+                lastChapterIndex: Value(record.lastChapterIndex),
+                lastChapterPos: Value(record.lastChapterPos),
+                coverUrl: Value(record.coverUrl),
+              ),
+            );
       }
 
       if (recordList != null && recordList.isNotEmpty) {
@@ -194,8 +262,15 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
               ReadRecordsCompanion(
                 readTime: Value(item.readTime),
                 lastRead: Value(item.lastRead),
+                lastChapterTitle: Value(item.lastChapterTitle),
+                lastChapterIndex: Value(item.lastChapterIndex),
+                lastChapterPos: Value(item.lastChapterPos),
+                coverUrl: Value(item.coverUrl),
               ),
-              where: (tbl) => tbl.deviceId.equals(item.deviceId) & tbl.bookName.equals(item.bookName),
+              where: (tbl) =>
+                  tbl.deviceId.equals(item.deviceId) &
+                  tbl.bookName.equals(item.bookName) &
+                  tbl.author.equals(item.author),
             );
           }
         });
@@ -205,15 +280,15 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
 
   /// 删除阅读记录（对应原项目 delete）
   ///
-  /// 支持单个删除和批量删除：
-  /// - 单个删除：deleteReadRecord(record: record1)
+  /// 支持值类型三种重载：
+  /// - 单条删除：deleteReadRecord(record: record1)
   /// - 批量删除：deleteReadRecord(recordList: [record1, record2])
-  /// - 同时传入：deleteReadRecord(record: r1, recordList: [r2, r3]) - 都执行
+  /// - 同时删除：deleteReadRecord(record: r1, recordList: [r2, r3]) - 串行执行
   Future<void> deleteReadRecord({
     rr.ReadRecord? record,
     List<rr.ReadRecord>? recordList,
   }) async {
-    // 使用 transaction 确保原子性（对应原项目 @Delete + vararg）
+    // 使用 transaction 确保原子性，对应原项目 @Delete + vararg
     await transaction(() async {
       if (record != null) {
         await delete(readRecords).delete(_readRecordToCompanion(record));
@@ -236,28 +311,44 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
     await delete(readRecords).go();
   }
 
-  /// 根据书名删除阅读记录（对应原项目 deleteByName）
+  /// 根据书名批量删除阅读记录（对应原项目 deleteByName）
   Future<void> deleteByName(String bookName) async {
     // 对应原项目 ReadRecordDao.kt Line 53-54
     // delete from readRecord where bookName = :bookName
     await (delete(readRecords)..where((t) => t.bookName.equals(bookName))).go();
   }
 
-  // ==================== 辅助方法 ====================
+  /// 按 (书名, 作者) 精确删除（D1：同名不同作者的记录需分别管理）
+  Future<void> deleteByKey({
+    required String bookName,
+    required String author,
+  }) async {
+    await (delete(readRecords)
+          ..where((t) => t.bookName.equals(bookName) & t.author.equals(author)))
+        .go();
+  }
 
-  /// 将 Drift 行数据映射到 ReadRecord 实体
+  // ==================== 辅助函数 ====================
+
+  /// 今天零点的毫秒时间戳
+  static int _startOfToday() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
+  }
+
+  /// 将 Drift 数据类映射到 ReadRecord 实体
   rr.ReadRecord _mapToReadRecord(dynamic row) {
-    // 安全提取字段值，避免使用 as 强制转换
-    final deviceId = row.deviceId;
-    final bookName = row.bookName;
-    final readTime = row.readTime;
-    final lastRead = row.lastRead;
-
+    // 安全获取字段值而不是使用 as 强制转换
     return rr.ReadRecord(
-      deviceId: deviceId is String ? deviceId : '',
-      bookName: bookName is String ? bookName : '',
-      readTime: readTime is int ? readTime : 0,
-      lastRead: lastRead is int ? lastRead : 0,
+      deviceId: row.deviceId is String ? row.deviceId : '',
+      bookName: row.bookName is String ? row.bookName : '',
+      author: row.author is String ? row.author : '',
+      readTime: row.readTime is int ? row.readTime : 0,
+      lastRead: row.lastRead is int ? row.lastRead : 0,
+      lastChapterTitle: row.lastChapterTitle as String?,
+      lastChapterIndex: row.lastChapterIndex is int ? row.lastChapterIndex : -1,
+      lastChapterPos: row.lastChapterPos is int ? row.lastChapterPos : 0,
+      coverUrl: row.coverUrl as String?,
     );
   }
 
@@ -266,8 +357,13 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
     return ReadRecordsCompanion(
       deviceId: Value(record.deviceId),
       bookName: Value(record.bookName),
+      author: Value(record.author),
       readTime: Value(record.readTime),
       lastRead: Value(record.lastRead),
+      lastChapterTitle: Value(record.lastChapterTitle),
+      lastChapterIndex: Value(record.lastChapterIndex),
+      lastChapterPos: Value(record.lastChapterPos),
+      coverUrl: Value(record.coverUrl),
     );
   }
 }

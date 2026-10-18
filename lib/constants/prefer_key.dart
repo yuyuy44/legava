@@ -315,6 +315,10 @@ class PreferKey {
   static const String uploadRule = 'uploadRule';
   static const String tocCountWords = 'tocCountWords';
   static const String enableReadRecord = 'enableReadRecord';
+  /// 阅读记录页是否显示秒数（超过 1 小时的时长省略秒）
+  static const String readRecordShowSeconds = 'readRecordShowSeconds';
+  /// 阅读记录页布局：0=列表, 1=卡片
+  static const String readRecordCardLayout = 'readRecordCardLayout';
   static const String ignoreAudioFocus = 'ignoreAudioFocus';
   static const String parallelExportBook = 'parallelExportBook';
   static const String sourceEditMaxLine = 'sourceEditMaxLine';

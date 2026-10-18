@@ -6,14 +6,22 @@
 /// - 支持搜索（AppBar 内嵌 SearchView，实时过滤）
 /// - 支持启用/禁用阅读记录功能
 /// - 支持单条删除记录（对应原项目滑动删除）
+///
+/// D1 阅读记录增强：
+/// - 顶部统计：总时长 / 今日时长 / 已坚持天数
+/// - 列表按天分组，条目展示封面、作者与最后阅读章节
+/// - 卡片 / 列表布局切换、显示秒数开关
 library;
 
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:go_router/go_router.dart';
+import 'package:legava/ui/widget/image/cover_image_view.dart';
 import 'package:legava/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
 import 'package:legava/utils/app_i18n.dart';
+
 import '../../data/app_database.dart';
 import '../../data/entities/read_record_show.dart';
 import '../../helpers/config/app_config.dart';
@@ -38,10 +46,22 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
 
+  /// 统计快照（总时长 / 今日时长 / 已坚持天数）
+  int _totalTime = 0;
+  int _todayTime = 0;
+  int _activeDays = 0;
+
+  /// D1：是否显示秒数（时长超过 1 小时时省略秒）
+  late bool _showSeconds = AppConfig.instance.readRecordShowSeconds;
+
+  /// D1：是否使用卡片布局
+  late bool _cardLayout = AppConfig.instance.readRecordCardLayout;
+
   @override
   void initState() {
     super.initState();
     unawaited(_loadRecords());
+    unawaited(_loadStats());
   }
 
   @override
@@ -77,6 +97,25 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
           SnackBar(content: Text(AppI18n.tFormat('load_failed_arg', [e]))),
         );
       }
+    }
+  }
+
+  /// 加载顶部统计数据（D1）
+  Future<void> _loadStats() async {
+    try {
+      final results = await Future.wait([
+        appDb.readRecordDao.allTime,
+        appDb.readRecordDao.todayTime,
+        appDb.readRecordDao.activeDays,
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _totalTime = results[0];
+        _todayTime = results[1];
+        _activeDays = results[2];
+      });
+    } catch (e) {
+      AppI18n.tFormat('load_failed_arg', [e]);
     }
   }
 
@@ -193,16 +232,27 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
               ),
             ],
           ),
-          // 启用阅读记录（对应原项目 menu_enable_record: checkable, showAsAction="never"）
+          // 更多：启用阅读记录 / 显示秒数 / 布局切换（对应原项目 menu_enable_record）
           PopupMenuButton<int>(
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
             tooltip: 'more_options'.getString(context),
             onSelected: (value) {
-              if (value == 0) {
-                setState(() {
-                  AppConfig.instance.enableReadRecord =
-                      !AppConfig.instance.enableReadRecord;
-                });
+              switch (value) {
+                case 0:
+                  setState(() {
+                    AppConfig.instance.enableReadRecord =
+                        !AppConfig.instance.enableReadRecord;
+                  });
+                case 1:
+                  setState(() {
+                    _showSeconds = !_showSeconds;
+                    AppConfig.instance.readRecordShowSeconds = _showSeconds;
+                  });
+                case 2:
+                  setState(() {
+                    _cardLayout = !_cardLayout;
+                    AppConfig.instance.readRecordCardLayout = _cardLayout;
+                  });
               }
             },
             itemBuilder: (context) => [
@@ -211,55 +261,47 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                 checked: AppConfig.instance.enableReadRecord,
                 label: 'enable_record'.getString(context),
               ),
+              AccentCheckedPopupMenuItem<int>(
+                value: 1,
+                checked: _showSeconds,
+                label: 'read_record_show_seconds'.getString(context),
+              ),
+              AccentCheckedPopupMenuItem<int>(
+                value: 2,
+                checked: _cardLayout,
+                label: 'read_record_card_layout'.getString(context),
+              ),
             ],
           ),
         ],
       ),
       body: Column(
         children: [
-          // 总阅读时间
+          // 统计卡片（D1：总时长 / 今日时长 / 已坚持天数）
           Padding(
             padding: const EdgeInsets.all(16),
             child: Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: FutureBuilder<int>(
-                  future: appDb.readRecordDao.allTime,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const CircularProgressIndicator();
-                    }
-                    final totalTime = snapshot.data ?? 0;
-                    return Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            children: [
-                              Text(
-                                'all_read_time'.getString(context),
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                _formatDuration(totalTime),
-                                style: const TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: _clearAllRecords,
-                          child: Text('clear'.getString(context)),
-                        ),
-                      ],
-                    );
-                  },
+                child: Row(
+                  children: [
+                    _buildStatCell(
+                      'all_read_time'.getString(context),
+                      _formatDuration(_totalTime),
+                    ),
+                    _buildStatCell(
+                      'read_record_today'.getString(context),
+                      _formatDuration(_todayTime),
+                    ),
+                    _buildStatCell(
+                      'read_record_days'.getString(context),
+                      '$_activeDays',
+                    ),
+                    TextButton(
+                      onPressed: _clearAllRecords,
+                      child: Text('clear'.getString(context)),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -271,44 +313,222 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                 ? const Center(child: CircularProgressIndicator())
                 : _records.isEmpty
                 ? Center(child: Text('no_read_records'.getString(context)))
-                : ListView.builder(
-                    itemCount: _records.length,
-                    itemBuilder: (context, index) {
-                      final record = _records[index];
-                      return Dismissible(
-                        key: Key(record.bookName),
-                        direction: DismissDirection.endToStart,
-                        background: Container(
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.only(right: 20),
-                          color: Colors.red,
-                          child: const Icon(Icons.delete, color: Colors.white),
-                        ),
-                        confirmDismiss: (direction) =>
-                            _confirmDeleteRecord(record),
-                        onDismissed: (direction) => _deleteRecord(record),
-                        child: ListTile(
-                          title: Text(record.bookName),
-                          subtitle: Text(
-                            '${'reading_time_tag'.getString(context)} '
-                            '${_formatDuration(record.readTime)}\n'
-                            '${'last_read'.getString(context)}: '
-                            '${_formatTime(record.lastRead)}',
-                          ),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.close, size: 18),
-                            tooltip: 'delete_record'.getString(context),
-                            onPressed: () => _deleteRecordWithConfirm(record),
-                          ),
-                          onTap: () => _openBook(record),
-                        ),
-                      );
-                    },
-                  ),
+                : _buildRecordList(),
           ),
         ],
       ),
     );
+  }
+
+  /// 统计卡片中的单个数据格
+  Widget _buildStatCell(String label, String value) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(label, style: const TextStyle(fontSize: 14, color: Colors.grey)),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 记录列表：按天分组，卡片/列表两种布局（D1）
+  Widget _buildRecordList() {
+    final rows = _buildGroupedRows();
+    return ListView.builder(
+      itemCount: rows.length,
+      itemBuilder: (context, index) {
+        final row = rows[index];
+        if (row.record == null) {
+          return _buildDayHeader(row.dayLabel!);
+        }
+        return _cardLayout
+            ? _buildRecordCard(row.record!)
+            : _buildRecordTile(row.record!);
+      },
+    );
+  }
+
+  /// 按「最后阅读日期」分组，组头插在每天第一条之前
+  List<_RecordRow> _buildGroupedRows() {
+    final rows = <_RecordRow>[];
+    String? currentDay;
+    for (final record in _records) {
+      final day = _dayLabel(record.lastRead);
+      if (day != currentDay) {
+        rows.add(_RecordRow.header(day));
+        currentDay = day;
+      }
+      rows.add(_RecordRow.item(record));
+    }
+    return rows;
+  }
+
+  /// 分组标题
+  Widget _buildDayHeader(String label) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 13,
+          color: Theme.of(context).colorScheme.primary,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  /// 列表布局条目（D1）
+  Widget _buildRecordTile(ReadRecordShow record) {
+    return Dismissible(
+      key: Key('${record.bookName}#${record.author}'),
+      direction: DismissDirection.endToStart,
+      background: _buildDeleteBackground(),
+      confirmDismiss: (direction) => _confirmDeleteRecord(record),
+      onDismissed: (direction) => _deleteRecord(record),
+      child: ListTile(
+        leading: _buildCover(record, 40),
+        title: Text(record.bookName),
+        subtitle: Text(_buildSubtitle(record)),
+        trailing: IconButton(
+          icon: const Icon(Icons.close, size: 18),
+          tooltip: 'delete_record'.getString(context),
+          onPressed: () => _deleteRecordWithConfirm(record),
+        ),
+        onTap: () => _openBook(record),
+      ),
+    );
+  }
+
+  /// 卡片布局条目（D1）
+  Widget _buildRecordCard(ReadRecordShow record) {
+    return Dismissible(
+      key: Key('card_${record.bookName}#${record.author}'),
+      direction: DismissDirection.endToStart,
+      background: _buildDeleteBackground(),
+      confirmDismiss: (direction) => _confirmDeleteRecord(record),
+      onDismissed: (direction) => _deleteRecord(record),
+      child: Card(
+        margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _openBook(record),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildCover(record, 48),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        record.bookName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _buildSubtitle(record),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close, size: 16),
+                  tooltip: 'delete_record'.getString(context),
+                  onPressed: () => _deleteRecordWithConfirm(record),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 滑动删除背景
+  Widget _buildDeleteBackground() {
+    return Container(
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.only(right: 20),
+      color: Colors.red,
+      child: const Icon(Icons.delete, color: Colors.white),
+    );
+  }
+
+  /// 封面快照；无快照时退化为首字母占位
+  Widget _buildCover(ReadRecordShow record, double size) {
+    final url = record.coverUrl;
+    if (url == null || url.isEmpty) {
+      return SizedBox(
+        width: size,
+        height: size * 1.4,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Center(
+            child: Text(
+              record.bookName.isEmpty ? '?' : record.bookName[0],
+              style: const TextStyle(fontSize: 16),
+            ),
+          ),
+        ),
+      );
+    }
+    return CoverImageView(
+      imageUrl: url,
+      name: record.bookName,
+      author: record.author,
+      width: size,
+      height: size * 1.4,
+      radius: 4,
+    );
+  }
+
+  /// 条目副标题：作者 + 最后章节 + 时长 + 最后阅读时间
+  String _buildSubtitle(ReadRecordShow record) {
+    final lines = <String>[];
+    if (record.author.isNotEmpty) {
+      lines.add(record.author);
+    }
+    if (record.hasSnapshot) {
+      final chapter = record.lastChapterTitle;
+      lines.add(
+        chapter == null || chapter.isEmpty
+            ? AppI18n.tFormat('read_record_chapter_index', [
+                record.lastChapterIndex + 1,
+              ])
+            : chapter,
+      );
+    }
+    lines.add(
+      '${'reading_time_tag'.getString(context)} '
+      '${_formatDuration(record.readTime)}',
+    );
+    lines.add(
+      '${'last_read'.getString(context)}: ${_formatTime(record.lastRead)}',
+    );
+    return lines.join('\n');
   }
 
   /// 打开书籍（对齐原项目 Line 185-196）
@@ -316,7 +536,9 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     try {
       // 根据书名从数据库查找 Book
       final books = await appDb.bookDao.findByName([record.bookName]);
-      final book = books.firstOrNull;
+      // D1：同名不同作者分开匹配，避免跳到另一本书
+      final matched = books.where((b) => b.author == record.author);
+      final book = matched.isNotEmpty ? matched.first : books.firstOrNull;
 
       if (book == null) {
         // 找不到书籍，跳转到搜索页面
@@ -365,11 +587,17 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
   /// 删除单条记录
   Future<void> _deleteRecord(ReadRecordShow record) async {
     try {
-      await appDb.readRecordDao.deleteByName(record.bookName);
+      await appDb.readRecordDao.deleteByKey(
+        bookName: record.bookName,
+        author: record.author,
+      );
       if (mounted) {
         setState(() {
-          _records.removeWhere((r) => r.bookName == record.bookName);
+          _records.removeWhere(
+            (r) => r.bookName == record.bookName && r.author == record.author,
+          );
         });
+        unawaited(_loadStats());
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -396,7 +624,8 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
   }
 
   /// 格式化时长（对应原项目 formatDuring）
-  /// 原项目始终显示秒，不因天数而省略
+  ///
+  /// [showSeconds] 为 false 且时长超过 1 小时时省略秒，避免长文本挤占列表。
   String _formatDuration(int seconds) {
     if (seconds <= 0) return AppI18n.t('duration_zero');
 
@@ -417,7 +646,9 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
       parts.add(AppI18n.tFormat('duration_minutes_format', [minutes]));
     }
     if (secs > 0) {
-      // 对应原项目 formatDuring: 始终显示秒（移除 days==0 条件）
+      // D1：显示秒数关闭且时长已达小时级时省略秒；
+      // 否则沿用原项目行为，始终显示秒。
+      if (!_showSeconds && (days > 0 || hours > 0)) return parts.join();
       parts.add(AppI18n.tFormat('duration_seconds_format', [secs]));
     }
 
@@ -428,6 +659,18 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
   String _formatTime(int timestamp) {
     final date = DateTime.fromMillisecondsSinceEpoch(timestamp);
     return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+  }
+
+  /// 分组标题：今天 / 昨天 / yyyy-MM-dd
+  String _dayLabel(int timestamp) {
+    final date = DateTime.fromMillisecondsSinceEpoch(timestamp);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(date.year, date.month, date.day);
+    final diff = today.difference(day).inDays;
+    if (diff == 0) return AppI18n.t('read_record_today_label');
+    if (diff == 1) return AppI18n.t('read_record_yesterday_label');
+    return _formatTime(timestamp);
   }
 
   /// 清除全部阅读记录（对应原项目 ReadRecordActivity 清除按钮）
@@ -458,6 +701,9 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
         if (mounted) {
           setState(() {
             _records.clear();
+            _totalTime = 0;
+            _todayTime = 0;
+            _activeDays = 0;
           });
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(AppI18n.t('read_records_cleared'))),
@@ -472,4 +718,14 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
       }
     }
   }
+}
+
+/// 列表行：dayLabel 非空表示分组标题，record 非空表示记录条目
+class _RecordRow {
+  const _RecordRow.header(this.dayLabel) : record = null;
+
+  const _RecordRow.item(this.record) : dayLabel = null;
+
+  final String? dayLabel;
+  final ReadRecordShow? record;
 }

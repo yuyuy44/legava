@@ -3030,5 +3030,12 @@
   "no_docs_found": "該当するドキュメントがありません",
   "select_doc": "左の一覧からドキュメントを選択してください",
   "doc_outline": "ドキュメント目次",
-  "no_sections": "このドキュメントにセクションはありません"
+  "no_sections": "このドキュメントにセクションはありません",
+  "read_record_show_seconds": "秒を表示",
+  "read_record_card_layout": "カード表示",
+  "read_record_today": "今日の読書",
+  "read_record_days": "継続日数",
+  "read_record_today_label": "今日",
+  "read_record_yesterday_label": "昨日",
+  "read_record_chapter_index": "第 %d 章"
 }
