@@ -34,6 +34,8 @@ class LabelsBar extends StatelessWidget {
   Widget build(BuildContext context) {
     if (labels.isEmpty) return const SizedBox.shrink();
     return Wrap(
+      // D13: 标签自动换行后逐行居中
+      alignment: WrapAlignment.center,
       spacing: spacing,
       runSpacing: spacing,
       children: labels.map((label) => _buildLabel(label)).toList(),
