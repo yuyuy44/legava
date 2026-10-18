@@ -275,10 +275,11 @@ class HttpReadAloudService extends BaseReadAloudController {
       }
 
       // 段落间隔静音（A#33）：段落之间插入静音间隔
-      if (intervalMs > 0 && i < contentList.length - 1) {
-        final silentName = '_interval_${intervalMs}ms';
+      final pauseDuration = normalizeHttpTtsPauseDuration(intervalMs);
+      if (shouldInsertHttpTtsPause(i, contentList.length - 1, pauseDuration)) {
+        final silentName = '_interval_${pauseDuration}ms';
         if (!await _hasSpeakFile(silentName)) {
-          await _createSilentAudio(silentName);
+          await _createSilentAudio(silentName, pauseDuration);
         }
         final silentFile = await _getSpeakFile(silentName);
         if (await silentFile.exists()) {
@@ -355,10 +356,11 @@ class HttpReadAloudService extends BaseReadAloudController {
       }
 
       // 段落间隔静音（A#33）：段落之间插入静音间隔
-      if (intervalMs > 0 && i < contentList.length - 1) {
-        final silentName = '_interval_${intervalMs}ms';
+      final pauseDuration = normalizeHttpTtsPauseDuration(intervalMs);
+      if (shouldInsertHttpTtsPause(i, contentList.length - 1, pauseDuration)) {
+        final silentName = '_interval_${pauseDuration}ms';
         if (!await _hasSpeakFile(silentName)) {
-          await _createSilentAudio(silentName);
+          await _createSilentAudio(silentName, pauseDuration);
         }
         final silentFile = await _getSpeakFile(silentName);
         if (await silentFile.exists()) {
@@ -684,15 +686,83 @@ class HttpReadAloudService extends BaseReadAloudController {
   }
 
   /// 创建静音音频（对应原项目 HttpReadAloudService.createSilentSound Line 405-408）
-  Future<void> _createSilentAudio(String fileName) async {
+  ///
+  /// [durationMs] 为 0 时写固定短静音 MP3（对应上游 R.raw.silent_sound，
+  /// 空朗读文本的替代音频）；大于 0 时按时长生成 WAV（段落间隔静音，
+  /// 对应上游 generateSilentWavBytes）——时长设置只有生成真实时长的
+  /// 音频才会生效。
+  Future<void> _createSilentAudio(String fileName, [int durationMs = 0]) async {
     final audioFile = await _getSpeakFile(fileName);
-    // 对应原项目 R.raw.silent_sound
-    // 使用标准的静音 MP3 数据
-    const silentMp3Base64 =
-        'SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2LjEwMAAAAAAAAAAAAAAA//tQxAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABMYXZjNTguMTM0LjEwMAAAAAAAAAAAAAAA//sQxAADwAABpAAAAAAAAASW5mbwAAAA8AAAAEAAABIADAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDV1dXV1dXV1dXV1dXV1dXV1dXV1dXV6urq6urq6urq6urq6urq6urq6urq6v//////////////////////////////////8AAAAATGF2YzU4LjEzNA==';
-    final silentMp3Bytes = base64Decode(silentMp3Base64);
-    await audioFile.writeAsBytes(silentMp3Bytes, flush: true);
+    final bytes = durationMs > 0
+        ? generateSilentWavBytes(durationMs)
+        : base64Decode(_silentMp3Base64);
+    await audioFile.writeAsBytes(bytes, flush: true);
   }
+
+  /// 固定短静音 MP3（对应原项目 R.raw.silent_sound，空朗读文本替代用）
+  static const String _silentMp3Base64 =
+        'SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2LjEwMAAAAAAAAAAAAAAA//tQxAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABMYXZjNTguMTM0LjEwMAAAAAAAAAAAAAAA//sQxAADwAABpAAAAAAAAASW5mbwAAAA8AAAAEAAABIADAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDV1dXV1dXV1dXV1dXV1dXV1dXV1dXV6urq6urq6urq6urq6urq6urq6urq6v//////////////////////////////////8AAAAATGF2YzU4LjEzNA==';
+
+  /// 间隔静音时长上限（对应上游 MAX_HTTP_TTS_PAUSE_MS）
+  static const int maxHttpTtsPauseMs = 10000;
+
+  /// 生成指定时长的静音 WAV（对应上游 generateSilentWavBytes Line 103-128）
+  ///
+  /// 24kHz / 单声道 / 16bit PCM，44 字节 WAV 头 + 零样本数据区。
+  static Uint8List generateSilentWavBytes(int durationMs) {
+    const sampleRate = 24000;
+    const channelCount = 1;
+    const bitsPerSample = 16;
+    const bytesPerSample = bitsPerSample ~/ 2;
+    final normalizedDuration = normalizeHttpTtsPauseDuration(durationMs);
+    final dataSize =
+        sampleRate * channelCount * bytesPerSample * normalizedDuration ~/ 1000;
+    final bytes = Uint8List(44 + dataSize);
+    final data = ByteData.view(bytes.buffer);
+    var offset = 0;
+    void putAscii(String text) {
+      for (var i = 0; i < text.length; i++) {
+        data.setUint8(offset++, text.codeUnitAt(i));
+      }
+    }
+
+    void putUint32(int value) {
+      data.setUint32(offset, value, Endian.little);
+      offset += 4;
+    }
+
+    void putUint16(int value) {
+      data.setUint16(offset, value, Endian.little);
+      offset += 2;
+    }
+
+    putAscii('RIFF');
+    putUint32(36 + dataSize);
+    putAscii('WAVE');
+    putAscii('fmt ');
+    putUint32(16); // fmt chunk size
+    putUint16(1); // PCM
+    putUint16(channelCount);
+    putUint32(sampleRate);
+    putUint32(sampleRate * channelCount * bytesPerSample); // byte rate
+    putUint16(channelCount * bytesPerSample); // block align
+    putUint16(bitsPerSample);
+    putAscii('data');
+    putUint32(dataSize);
+    // 数据区全零（静音），Uint8List 默认零初始化
+    return bytes;
+  }
+
+  /// 归一化间隔时长（对应上游 normalizeHttpTtsPauseDuration，0..10000ms）
+  static int normalizeHttpTtsPauseDuration(int durationMs) =>
+      durationMs.clamp(0, maxHttpTtsPauseMs);
+
+  /// 是否应在当前位置插入间隔静音（对应上游 shouldInsertHttpTtsPause）
+  static bool shouldInsertHttpTtsPause(
+    int index,
+    int lastIndex,
+    int durationMs,
+  ) => index < lastIndex && normalizeHttpTtsPauseDuration(durationMs) > 0;
 
   /// 删除当前播放的音频文件（对应原项目 HttpReadAloudService.deleteCurrentSpeakFile Line 577-584）
   Future<void> _deleteCurrentSpeakFile() async {

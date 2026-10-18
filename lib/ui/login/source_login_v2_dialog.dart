@@ -50,16 +50,21 @@ class _SourceLoginV2DialogState extends ConsumerState<SourceLoginV2Dialog> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (mounted) {
-        final state = ref.read(
-          sourceLoginViewModelProvider(widget.sourceKey, widget.sourceType),
-        );
-        _source = state.source;
-        if (_source != null && _v2Rows == null && !_v2Rendering) {
-          await _renderV2();
-        }
-      }
+    // 初始化 ViewModel 数据（对应上游 SourceLoginActivity 的 initData(intent)）。
+    // v1 对话框同样在此调用；缺失时 state.source 恒为 null，对话框整片空白
+    // （HTTP TTS 的 4 个登录入口都走本对话框）。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        ref
+            .read(
+              sourceLoginViewModelProvider(
+                widget.sourceKey,
+                widget.sourceType,
+              ).notifier,
+            )
+            .initData(),
+      );
     });
   }
 
@@ -83,7 +88,41 @@ class _SourceLoginV2DialogState extends ConsumerState<SourceLoginV2Dialog> {
     final source = state.source;
     _source = source;
 
-    if (source == null) return const SizedBox.shrink();
+    // 初始化错误：展示错误而不是空白对话框（对应上游 error 回调）
+    if (source == null && state.error != null) {
+      return Dialog.fullscreen(
+        child: Scaffold(
+          appBar: AppBar(title: Text('login_source'.getString(context))),
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                state.error!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // 加载中（initData 进行时）
+    if (source == null) {
+      if (state.isLoading) {
+        return const Dialog.fullscreen(
+          child: Scaffold(body: Center(child: CircularProgressIndicator())),
+        );
+      }
+      return const SizedBox.shrink();
+    }
+
+    // 源就绪但尚未渲染：触发首次渲染（对应上游 initData success 回调）
+    if (_v2Rows == null && !_v2Rendering) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_renderV2());
+      });
+    }
 
     return Dialog.fullscreen(
       child: Scaffold(

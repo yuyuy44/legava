@@ -830,15 +830,45 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   // 书架头部（统计/继续阅读，开关默认关闭，对应上游 2026/07/25）
                   const BookshelfHeader(),
                   Expanded(
-                    child: isList
-                        ? _buildListView(items, bookshelfState.bookSort)
-                        : _buildGridView(items, layout, bookshelfState.bookSort),
+                    child: _wrapGroupSwipe(
+                      isList
+                          ? _buildListView(items, bookshelfState.bookSort)
+                          : _buildGridView(items, layout, bookshelfState.bookSort),
+                    ),
                   ),
                 ],
               ),
             ),
     );
   }
+
+  /// 子分组内左右滑动切换相邻分组（对应 D12「文件夹模式左右滑动切换分组」）
+  ///
+  /// 根级显示全部（分组 + 书），没有"相邻分组"的概念，故原样返回。
+  /// 左滑看下一个分组、右滑看上一个，复用 [_onGroupClick] 走同一套加载逻辑。
+  Widget _wrapGroupSwipe(Widget child) {
+    if (_currentGroupId == BookGroup.idRoot) return child;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragEnd: (details) {
+        // 速度太小视为误触（也可能是斜向滚动），不切换
+        final velocity = details.primaryVelocity ?? 0.0;
+        if (velocity.abs() < _swipeVelocityThreshold) return;
+        final groups = _bookGroups;
+        if (groups.isEmpty) return;
+        final index = groups.indexWhere((g) => g.groupId == _currentGroupId);
+        if (index < 0) return;
+        // 左滑（速度为负，手指向左）→ 下一个分组
+        final next = velocity < 0 ? index + 1 : index - 1;
+        if (next < 0 || next >= groups.length) return;
+        _onGroupClick(groups[next]);
+      },
+      child: child,
+    );
+  }
+
+  /// 视为滑动切换的最小水平速度（dp/s）
+  static const double _swipeVelocityThreshold = 200.0;
 
   /// 更新当前书籍列表从 Provider 状态
   void _updateBooksFromState(BookshelfState bookshelfState) {

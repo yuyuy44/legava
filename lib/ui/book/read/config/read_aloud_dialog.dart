@@ -126,16 +126,21 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   }
 
   /// 打开 HTTP TTS 登录对话框（A#33 登录过期自动重开登录页）
+  ///
+  /// 两个要点：
+  /// 1. `sourceKey` 传 TTS 的数字 ID 字符串——登录 VM 对 httpTTS 类型执行
+  ///    `int.tryParse(key)`，带前缀（'httpTTS:5'）会解析失败进入错误态；
+  /// 2. `_closeDialog()` 会移除承载本对话框的 OverlayEntry，其 context 随即
+  ///    失效。先捕获 Navigator 再用 `navigator.context` 弹窗，避免
+  ///    "looking up a deactivated widget's ancestor"。
   void _showLoginDialog(int ttsId) {
+    final navigator = Navigator.of(context);
     _closeDialog();
     unawaited(
-      showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        constraints: const BoxConstraints(),
+      showDialog<void>(
+        context: navigator.context,
         builder: (_) => SourceLoginV2Dialog(
-          sourceKey: 'httpTTS:$ttsId',
+          sourceKey: ttsId.toString(),
           sourceType: 'httpTTS',
         ),
       ),
