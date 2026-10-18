@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:async/async.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/constants/book_type.dart';
 import 'package:legava/constants/event_bus.dart';
@@ -119,6 +121,67 @@ class BookshelfManageViewModel extends _$BookshelfManageViewModel {
     } catch (e) {
       AppLog().put('BookshelfManage: 批量更新书籍失败', error: e);
     }
+  }
+
+  /// 批量保存网络封面到本地（对应 D12「批量保存网络封面」）
+  ///
+  /// 只处理网络封面：本地封面本来就在磁盘上，无需再存。封面多来自书源，
+  /// 下载要带书源的 Referer（见 CoverImageView 的加载方式），否则会被防盗链拒绝。
+  ///
+  /// 返回成功保存的张数与保存目录，供界面提示结果。
+  Future<({int count, String dir})> saveBookCovers(List<Book> books) async {
+    final dir = await _coverSaveDir();
+    var count = 0;
+    for (final book in books) {
+      final url = book.getDisplayCover();
+      if (url == null || url.isEmpty) continue;
+      if (!url.startsWith('http://') && !url.startsWith('https://')) continue;
+      try {
+        final bytes = await _downloadCover(url, book.origin);
+        if (bytes == null) continue;
+        await File('$dir/${_coverFileName(book)}').writeAsBytes(bytes);
+        count++;
+      } catch (e) {
+        AppLog().put('BookshelfManage: 保存封面失败 ${book.name}', error: e);
+      }
+    }
+    return (count: count, dir: dir);
+  }
+
+  /// 下载封面字节，带书源 Referer
+  Future<Uint8List?> _downloadCover(String url, String? origin) async {
+    final client = HttpClient();
+    try {
+      final request = await client.getUrl(Uri.parse(url));
+      if (origin != null && origin.isNotEmpty) {
+        request.headers.set('Referer', origin);
+      }
+      final response = await request.close();
+      if (response.statusCode != 200) return null;
+      final builder = BytesBuilder(copy: false);
+      await response.forEach(builder.add);
+      return builder.takeBytes();
+    } finally {
+      client.close();
+    }
+  }
+
+  /// 封面保存目录（应用文档目录下的 covers/）
+  Future<String> _coverSaveDir() async {
+    final base = await getApplicationDocumentsDirectory();
+    final dir = Directory('${base.path}/covers');
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir.path;
+  }
+
+  /// 封面文件名：书名_作者.jpg，去掉路径非法字符
+  String _coverFileName(Book book) {
+    String safe(String s) => s.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    final name = safe(book.name);
+    final author = book.author.isEmpty ? '' : '_${safe(book.author)}';
+    return '$name$author.jpg';
   }
 
   /// 删除书籍（对应原项目 BookshelfManageViewModel.deleteBook）

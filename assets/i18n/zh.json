@@ -3041,5 +3041,7 @@
   "read_record_days": "已坚持",
   "read_record_today_label": "今天",
   "read_record_yesterday_label": "昨天",
-  "read_record_chapter_index": "第 %d 章"
+  "read_record_chapter_index": "第 %d 章",
+  "save_cover": "保存封面",
+  "save_cover_result": "已保存 {0} 张封面到 {1}"
 }

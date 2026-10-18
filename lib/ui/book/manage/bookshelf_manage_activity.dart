@@ -369,6 +369,10 @@ class _BookshelfManageActivityState
                 child: Text('clear_cache'.getString(context)),
               ),
               PopupMenuItem(
+                value: 'save_cover',
+                child: Text('save_cover'.getString(context)),
+              ),
+              PopupMenuItem(
                 value: 'check_interval',
                 child: Text('select_interval'.getString(context)),
               ),
@@ -539,7 +543,28 @@ class _BookshelfManageActivityState
         // 批量生成目录更新任务（对应上游菜单批量生成）
         unawaited(_generateAutoTasks(selection));
         break;
+      case 'save_cover':
+        unawaited(_saveSelectedCovers(selection));
+        break;
     }
+  }
+
+  /// 批量保存选中书籍的网络封面（对应 D12「批量保存网络封面」）
+  Future<void> _saveSelectedCovers(List<Book> selection) async {
+    // 下载期间给个等待提示，书多时耗时明显
+    unawaited(
+      showWaitDialog(context, message: AppI18n.t('save_cover')),
+    );
+    final result = await _vm.saveBookCovers(selection);
+    if (!mounted) return;
+    hideWaitDialog(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppI18n.tFormat('save_cover_result', [result.count, result.dir]),
+        ),
+      ),
+    );
   }
 
   Future<void> _selectGroup(int requestCode, int groupId) async {

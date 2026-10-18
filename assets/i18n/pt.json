@@ -3037,5 +3037,7 @@
   "read_record_days": "Dias",
   "read_record_today_label": "Hoje",
   "read_record_yesterday_label": "Ontem",
-  "read_record_chapter_index": "Capítulo %d"
+  "read_record_chapter_index": "Capítulo %d",
+  "save_cover": "Save covers",
+  "save_cover_result": "Saved {0} covers to {1}"
 }

@@ -3037,5 +3037,7 @@
   "read_record_days": "Số ngày",
   "read_record_today_label": "Hôm nay",
   "read_record_yesterday_label": "Hôm qua",
-  "read_record_chapter_index": "Chương %d"
+  "read_record_chapter_index": "Chương %d",
+  "save_cover": "Save covers",
+  "save_cover_result": "Saved {0} covers to {1}"
 }
