@@ -544,19 +544,13 @@ class ChapterProvider {
     final measurer = InkBoundsMeasurer(style);
     _inkBounds = measurer;
     _inkBoundsStyle = style;
-    // 分批并行测量：串行测 38 个约 118ms；一次性并发几十个离屏光栅化在首次
-    // 反而更慢（要初始化光栅化上下文，还可能长时间不返回）。分批兼顾两者。
-    const batchSize = 8;
-    var measured = false;
-    for (var i = 0; i < PunctuationCompressRule.size; i += batchSize) {
-      final end = math.min(i + batchSize, PunctuationCompressRule.size);
-      final batch = <Future<InkBounds?>>[
-        for (var j = i; j < end; j++)
-          measurer.measure(PunctuationCompressRule.charAt(j)),
-      ];
-      final results = await Future.wait(batch);
-      if (results.any((b) => b != null)) measured = true;
-    }
+    // 全并行测量：串行测 38 个约 118ms，并行后明显更快（实测卡顿改善）。
+    // 极端情况（个别光栅化迟迟不返回）由调用方的等待上限兜底。
+    final results = await Future.wait([
+      for (var i = 0; i < PunctuationCompressRule.size; i++)
+        measurer.measure(PunctuationCompressRule.charAt(i)),
+    ]);
+    final measured = results.any((b) => b != null);
     measurer.isComplete = true;
     // 通知重排（正常情况下排版入口已 await，不会出现中间态）
     if (measured) {
