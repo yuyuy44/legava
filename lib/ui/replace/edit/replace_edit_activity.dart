@@ -12,6 +12,7 @@ import 'package:legava/ui/widget/keyboard/keyboard_tool_pop.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'replace_edit_view_model.dart';
+import 'replace_preview_dialog.dart'; // ReplacePreviewDialog
 
 /// 编辑替换规则页面
 class ReplaceEditActivity extends ConsumerStatefulWidget {
@@ -147,6 +148,12 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
         appBar: AppBar(
           title: Text('replace_rule_edit'.getString(context)),
           actions: [
+            // 预览（手动替换）：样例文本试跑规则（对应上游 ReplacePreview）
+            IconButton(
+              icon: const Icon(Icons.play_circle_outline),
+              tooltip: 'replace_preview'.getString(context),
+              onPressed: () => unawaited(_showPreviewDialog()),
+            ),
             // 保存按钮（对应原项目 menu_save, showAsAction="always"）
             IconButton(
               icon: const Icon(Icons.save),
@@ -382,6 +389,32 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
     if (success && mounted) {
       Navigator.of(context).pop(true);
     }
+  }
+
+  /// 预览对话框（手动替换，对应上游 ReplacePreview）
+  ///
+  /// 用当前编辑中的规则试跑样例文本，展示替换前/后；
+  /// 规则未启用时给出提示（与自动替换开关联动：预览不影响已保存状态）。
+  Future<void> _showPreviewDialog() async {
+    final rule = ReplaceRule(
+      pattern: _patternController.text,
+      replacement: _replacementController.text,
+      isRegex: _isRegex,
+      scopeTitle: _scopeTitle,
+      scopeContent: _scopeContent,
+      isEnabled: ref.read(replaceEditViewModelProvider(widget.id)).rule?.isEnabled ?? true,
+      timeoutMillisecond: int.tryParse(_timeoutController.text) ?? 3000,
+    );
+    if (rule.pattern.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('please_input_replace_rule'.getString(context))),
+      );
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (_) => ReplacePreviewDialog(rule: rule),
+    );
   }
 
   /// 菜单选择处理（对应原项目 ReplaceEditActivity.onCompatOptionsItemSelected Line 70-83）

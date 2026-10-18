@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:legava/data/entities/replace_rule.dart';
+import 'package:legava/models/replace/replace_preview.dart'; // 生效范围
 import 'package:legava/ui/widget/recycler/drag_select_touch_helper.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
@@ -137,10 +138,27 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
                   },
                 ),
                 Expanded(
-                  child: Text(
-                    _getDisplayNameGroup(rule),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  // 名称 + 生效范围副标题（起效规则查看：标题/正文/未勾选 + 匹配模式）
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _getDisplayNameGroup(rule),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        _buildScopeSummary(rule),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: rule.isEnabled
+                              ? Theme.of(context).colorScheme.onSurfaceVariant
+                              : Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -192,6 +210,22 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
       return '${rule.name} [${rule.group}]';
     }
     return rule.name;
+  }
+
+  /// 生效范围摘要（起效规则查看）
+  ///
+  /// 形如「生效范围: 标题 / 正文 · 正则」，禁用时前缀标记，便于列表内一眼分辨。
+  String _buildScopeSummary(ReplaceRule rule) {
+    final scope = ReplacePreview.scopeLabels(rule)
+        .map((key) => key.getString(context))
+        .join(' / ');
+    final mode = rule.isRegex
+        ? 'replace_mode_regex'.getString(context)
+        : 'replace_mode_plain'.getString(context);
+    final prefix = rule.isEnabled
+        ? 'replace_scope'.getString(context)
+        : 'replace_preview_disabled_hint'.getString(context);
+    return '$prefix: $scope · $mode';
   }
 
   /// 菜单选择处理
