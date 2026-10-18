@@ -23,6 +23,12 @@ class InkBoundsMeasurer {
 
   final Map<String, InkBounds> _cache = {};
 
+  /// 本字体的标点是否已全部测量完成
+  ///
+  /// 排版据此判断能否直接使用缓存：未完成时应先等测量结束再排版，
+  /// 否则会先用回退值排一遍、测完再重排，肉眼可见地闪一下。
+  bool isComplete = false;
+
   /// 已缓存的边界，未测量时返回 null
   InkBounds? cached(String char) => _cache[char];
 

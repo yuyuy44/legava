@@ -211,6 +211,9 @@ class ChapterProvider {
   /// 字体变化后由 [_measureInkBounds] 重建并预热，排版时同步读缓存。
   static InkBoundsMeasurer? _inkBounds;
 
+  /// 建立 [_inkBounds] 时用的样式，用于判断字体/字号变化后是否需要重测
+  static TextStyle? _inkBoundsStyle;
+
   // Paint
   static TextPainter? titlePaint;
   static TextPainter? contentPaint;
@@ -500,20 +503,41 @@ class ChapterProvider {
   ///
   /// 排版是同步的、拿不到异步测量结果，所以走"预热 + 重排"：首次排版时缓存
   /// 为空，挤压回退到保守假设；测量完成后重排一次，让挤压用上真实边界。
+  /// 确保标点墨迹已测量完成
+  ///
+  /// 排版入口会先 await 这里再排版。否则首次排版用的是回退值、测完再重排，
+  /// 中间那一帧的间距与最终不一致，肉眼就是"先紧贴一下再恢复"的闪烁。
+  /// 已完成后立即返回，不影响后续排版性能。
+  static Future<void> ensureInkBounds() async {
+    final current = _inkBounds;
+    if (current != null && current.isComplete) return;
+    await _measureInkBounds();
+  }
+
   static Future<void> _measureInkBounds() async {
     final style = contentPaint?.text?.style;
     if (style == null) return;
+    // 字体与字号都没变且已测完：直接复用，不必重测
+    final current = _inkBounds;
+    if (current != null &&
+        current.isComplete &&
+        _inkBoundsStyle == style) {
+      return;
+    }
     final measurer = InkBoundsMeasurer(style);
     _inkBounds = measurer;
+    _inkBoundsStyle = style;
     var measured = false;
     for (var i = 0; i < PunctuationCompressRule.size; i++) {
       final bounds = await measurer.measure(PunctuationCompressRule.charAt(i));
       if (bounds != null) measured = true;
     }
-    if (!measured) return;
-    // 挤压量变了，重排一次（与字体加载完成后的处理一致）
-    styleVersion++;
-    postEvent(EventBus.upConfig, [2, 10]);
+    measurer.isComplete = true;
+    // 通知重排（正常情况下排版入口已 await，不会出现中间态）
+    if (measured) {
+      styleVersion++;
+      postEvent(EventBus.upConfig, [2, 10]);
+    }
   }
 
   /// 加载正文字体与标题字体（对应原项目 upStyle 里对两个 typeface 的获取）
@@ -934,6 +958,10 @@ class ChapterProvider {
     final contents = bookContent.textList;
     final textPages = <TextPage>[];
     final stringBuilder = StringBuffer();
+
+    // 标点墨迹边界也要在排版之前就绪：否则会先用回退值排一遍、测完再重排，
+    // 中间那一帧的间距和最终不一致，看起来就是"先紧贴一下再恢复"的闪烁。
+    await ensureInkBounds();
 
     // 高亮规则必须在排版**之前**加载：下划线要占用行高，排版时就得知道
     // 需要预留多少，事后才知道就来不及了（会把线画到行盒外被裁掉）。

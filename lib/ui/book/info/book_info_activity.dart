@@ -40,6 +40,8 @@ import 'package:open_file/open_file.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
 import '../changesource/change_book_source_dialog.dart';
 import '../group/group_select_dialog.dart';
@@ -190,7 +192,6 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     final summaryColor = colorScheme.onSurfaceVariant;
     // 对应原项目: primaryText/secondaryText 用于书名/简介
     final primaryTextColor = colorScheme.onSurface;
-    final secondaryTextColor = colorScheme.onSurfaceVariant;
     // 对应原项目: tvShelf 文字色 = getPrimaryTextColor(isColorLight(bottomBackground))
     final shelfTextColor = ColorUtils.getPrimaryTextColor(
       ColorUtils.isColorLight(bottomBackground),
@@ -481,27 +482,14 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                           // 原项目: marginTop 8dp, paddingLeft 8dp, paddingBottom 8dp, 14sp, secondaryText, textIsSelectable
                           // 无"简介"标题，直接显示简介内容
                           // 上游 2026/07/22：长文本简介支持折叠和展开，默认展开
+                          // 上游 2026/08/01：简介支持 Web/Markdown 渲染
                           Padding(
                             padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                SelectableText(
-                                  book.getDisplayIntro() ?? '',
-                                  focusNode: _introFocusNode,
-                                  maxLines: _introExpanded ? null : 3,
-                                  // 对应原项目 binding.tvIntro.hasSelection()
-                                  // 用于 dispatchTouchEvent 中判断是否有选中文本
-                                  onSelectionChanged: (selection, cause) {
-                                    _introHasSelection =
-                                        !selection.isCollapsed;
-                                  },
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: secondaryTextColor,
-                                    height: 1.6,
-                                  ),
-                                ),
+                                // 简介内容：检测 Markdown/HTML 并相应渲染
+                                _buildIntroContent(book, context),
                                 if (_introCollapsible)
                                   Align(
                                     alignment: Alignment.centerRight,
@@ -868,6 +856,84 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     final index = book.durChapterIndex + 1;
     final progress = '($index/$total)';
     return title.isEmpty ? progress : '$title $progress';
+  }
+
+  /// 构建简介内容（对应上游 2026/08/01：简介 Web/Markdown 渲染）
+  ///
+  /// 检测简介内容是否包含 Markdown 语法，如果是则使用 Markdown 渲染，
+  /// 否则使用可选择文本显示。
+  Widget _buildIntroContent(Book book, BuildContext context) {
+    final intro = book.getDisplayIntro() ?? '';
+    if (intro.isEmpty) return const SizedBox.shrink();
+
+    // 检测是否包含 Markdown 语法
+    final hasMarkdown = RegExp(
+      r'^(#{1,6}\s|```|> |\- |\* |\d+\. |\[.*\]\(.*|!\[.*\]\(.*|__|\*\*|\*)',
+      multiLine: true,
+    ).hasMatch(intro);
+
+    if (hasMarkdown) {
+      return MarkdownBody(
+        data: intro,
+        styleSheet: MarkdownStyleSheet(
+          p: TextStyle(
+            fontSize: 14,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            height: 1.6,
+          ),
+          h1: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
+          h2: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
+          h3: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
+          code: TextStyle(
+            fontSize: 13,
+            fontFamily: 'monospace',
+            backgroundColor: Theme.of(context)
+                .colorScheme
+                .surfaceContainerHighest,
+          ),
+          blockquote: TextStyle(
+            fontSize: 14,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontStyle: FontStyle.italic,
+          ),
+        ),
+        onTapLink: (text, href, title) {
+          if (href != null) {
+            unawaited(launchUrl(Uri.parse(href)));
+          }
+        },
+        selectable: true,
+      );
+    }
+
+    // 非 Markdown 内容，使用可选择文本
+    return SelectableText(
+      intro,
+      focusNode: _introFocusNode,
+      maxLines: _introExpanded ? null : 3,
+      // 对应原项目 binding.tvIntro.hasSelection()
+      // 用于 dispatchTouchEvent 中判断是否有选中文本
+      onSelectionChanged: (selection, cause) {
+        _introHasSelection = !selection.isCollapsed;
+      },
+      style: TextStyle(
+        fontSize: 14,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+        height: 1.6,
+      ),
+    );
   }
 
   /// 处理菜单操作（对应原项目 onCompatOptionsItemSelected）
