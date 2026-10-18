@@ -22,6 +22,7 @@ import 'package:legava/helpers/config/local_config.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/helpers/default_data.dart';
+import 'package:legava/helpers/source_share_passphrase.dart'; // 源分享口令编解码
 import 'package:legava/helpers/storage/backup.dart';
 import 'package:legava/services/http_read_aloud_service.dart';
 import 'package:legava/services/base_read_aloud_service.dart'
@@ -240,6 +241,47 @@ class _MainActivityState extends ConsumerState<MainActivity>
       // 提取 URL（匹配以 .json 结尾的 http/https URL）
       final url = _extractImportUrl(text);
 
+      // A#33/B#6: 尝试解析源分享口令（复制口令到阅读导入...）
+      if (url == null) {
+        final passphraseResult = SourceSharePassphrase.decode(text);
+        if (passphraseResult is PassphraseSuccess) {
+          _lastCheckedClipboard = text;
+          if (!mounted) return;
+          final confirmed = await _confirmClipboardImportImpl(
+            context,
+            '${passphraseResult.url} (口令: ${passphraseResult.type.code})',
+          );
+          if (confirmed != true) {
+            return;
+          }
+          if (!mounted) return;
+          _showReadingLoadingDialogImpl(context);
+          try {
+            final importType = _passphraseTypeToImportType(passphraseResult.type);
+            if (importType == null) {
+              Navigator.of(context).pop();
+              _showClipboardImportMessage(AppI18n.t('url_not_valid_import_address'));
+              return;
+            }
+            await _showImportDialogByType(importType, passphraseResult.url);
+          } finally {
+            if (mounted) Navigator.of(context).pop();
+          }
+          return;
+        } else if (passphraseResult is PassphraseExpired) {
+          _lastCheckedClipboard = text;
+          if (!mounted) return;
+          _showClipboardImportMessage(AppI18n.tFormat(
+            'share_passphrase_expired',
+            [passphraseResult.expiresAt],
+          ));
+          return;
+        } else if (passphraseResult is PassphraseInvalid) {
+          _lastCheckedClipboard = text;
+          // 无效口令，继续尝试 URL 提取（url 为 null 时会直接返回）
+        }
+      }
+
       // 立即记录已检测到的剪贴板内容，避免定时器重复触发相同内容
       _lastCheckedClipboard = text;
 
@@ -325,6 +367,26 @@ class _MainActivityState extends ConsumerState<MainActivity>
     );
     final match = regex.firstMatch(text);
     return match?.group(0);
+  }
+
+  /// 将分享口令类型转换为导入类型字符串（B#6 分享口令体系）
+  String? _passphraseTypeToImportType(SharePassphraseType type) {
+    switch (type) {
+      case SharePassphraseType.bookSource:
+        return 'bookSource';
+      case SharePassphraseType.rssSource:
+        return 'rssSource';
+      case SharePassphraseType.replaceRule:
+        return 'replaceRule';
+      case SharePassphraseType.tocRule:
+        return 'txtRule';
+      case SharePassphraseType.ttsRule:
+        return 'httpTTS';
+      case SharePassphraseType.dictRule:
+        return 'dictRule';
+      case SharePassphraseType.autoTask:
+        return null; // 定时任务口令走专门的导入流程
+    }
   }
 
   /// 显示剪贴板导入的消息框（对应"不符合条件弹出消息框"）

@@ -13,6 +13,7 @@ import 'package:legava/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuIt
 import 'package:legava/ui/widget/recycler/drag_select_touch_helper.dart'; // DragSelectReorderableListView
 import 'package:legava/helpers/config/local_config.dart'; // LocalConfig
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava/helpers/source_share_passphrase.dart'; // 源分享口令编解码
 import 'book_source_view_model.dart';
 import 'book_source_sort.dart';
 import '../edit/book_source_edit_activity.dart'; // 书源编辑页面
@@ -195,6 +196,10 @@ class _BookSourceManageScreenState
               PopupMenuItem(
                 value: 'shareSelection',
                 child: Text('share_selected'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'exportPassphraseSelection',
+                child: Text('export_passphrase'.getString(context)),
               ),
               PopupMenuItem(
                 value: 'checkInterval',
@@ -1032,6 +1037,63 @@ class _BookSourceManageScreenState
     }
   }
 
+  /// 导出选中书源为分享口令并复制到剪贴板（B#6 分享口令体系）
+  ///
+  /// 对每个选中的书源，使用 [SourceSharePassphrase.encode] 将其 URL 编码为口令，
+  /// 多个口令以换行符分隔后复制到剪贴板。
+  Future<void> _exportPassphraseSelection(
+    BuildContext context,
+    BookSourceManageNotifier notifier,
+    BookSourceManageState state,
+  ) async {
+    final selectedSources = state.selectedSources;
+    if (selectedSources.isEmpty) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('please_select_book_source'.getString(context))),
+      );
+      return;
+    }
+
+    final passphrases = <String>[];
+    var hasUnsafe = false;
+
+    for (final source in selectedSources) {
+      final url = source.bookSourceUrl;
+      if (url.isEmpty) continue;
+      try {
+        final passphrase = SourceSharePassphrase.encode(
+          url,
+          SharePassphraseType.bookSource,
+          0, // 永久有效
+        );
+        passphrases.add(passphrase);
+      } catch (_) {
+        hasUnsafe = true;
+      }
+    }
+
+    if (passphrases.isEmpty) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('直链包含无法编码的字符，无法生成口令'),
+        ),
+      );
+      return;
+    }
+
+    await Clipboard.setData(ClipboardData(text: passphrases.join('\n')));
+
+    if (!context.mounted) return;
+    final message = hasUnsafe
+        ? '部分书源直链含无法编码字符，已跳过；其余口令已复制到剪贴板'
+        : '书源口令已复制到剪贴板';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
   /// 显示校验书源对话框（对应原项目 checkSource Line 499-528）
   Future<void> _showCheckSourceDialog(
     BuildContext context,
@@ -1283,6 +1345,10 @@ class _BookSourceManageScreenState
       case 'shareSelection':
         // 分享选中（对应原项目 menu_share_source Line 484-491）
         await _shareSelection(context, notifier, state);
+        break;
+      case 'exportPassphraseSelection':
+        // 导出选中书源为分享口令（B#6 分享口令体系）
+        await _exportPassphraseSelection(context, notifier, state);
         break;
       case 'checkInterval':
         // 区间选择（对应原项目 menu_check_selected_interval Line 493）
