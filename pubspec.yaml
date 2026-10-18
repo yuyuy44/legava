@@ -121,6 +121,7 @@ dependencies:
   device_info_plus: ^13.3.0 # 设备信息（厂商、型号、系统版本等）
   url_launcher: ^6.3.3 # URL启动（打开浏览器/App Store）
   flutter_markdown_plus: ^1.0.12 # Markdown渲染（更新日志，替代 flutter_markdown）
+  markdown: ^7.3.1 # Markdown AST（帮助文档关键词高亮需要 md.Element/md.Text）
 
   # ==================== 简繁转换 ====================
   flutter_open_chinese_convert: ^1.0.0 # OpenCC 简繁转换（原生平台插件）

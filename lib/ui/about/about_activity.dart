@@ -25,6 +25,7 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:legava/ui/help/help_page.dart';
 import 'package:legava/utils/app_i18n.dart';
 import '../../helpers/config/app_config.dart';
 import '../../helpers/config/theme_config.dart';
@@ -141,6 +142,18 @@ class _AboutActivityState extends State<AboutActivity> {
             context,
             title: 'check_update'.getString(context),
             onTap: () => _checkUpdate(context),
+          ),
+          const Divider(height: 1),
+          // 帮助文档中心（D8）
+          _buildListAdapter(
+            context,
+            title: 'help_docs'.getString(context),
+            subtitle: 'search_docs_hint'.getString(context),
+            onTap: () {
+              Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const HelpPage()));
+            },
           ),
 
           // "其他"分组（对应原项目 PreferenceCategory "other"）

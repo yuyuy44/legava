@@ -3023,5 +3023,12 @@
   "punctuation_compress_line_end": "行尾挤压",
   "punctuation_compress_adjacent": "相邻标点挤压",
   "punctuation_compress_adjacent_line_end": "相邻与行尾挤压",
-  "punctuation_compress_all": "全部半角"
+  "punctuation_compress_all": "全部半角",
+  "help_docs": "幫助文檔",
+  "search_docs": "搜尋文檔",
+  "search_docs_hint": "輸入關鍵字搜尋幫助文檔",
+  "no_docs_found": "未找到相符的文檔",
+  "select_doc": "請從左側選擇一篇文檔",
+  "doc_outline": "文檔大綱",
+  "no_sections": "此文檔沒有小節標題"
 }

@@ -3023,5 +3023,12 @@
   "punctuation_compress_line_end": "Line end",
   "punctuation_compress_adjacent": "Adjacent punctuation",
   "punctuation_compress_adjacent_line_end": "Adjacent and line end",
-  "punctuation_compress_all": "All (half width)"
+  "punctuation_compress_all": "All (half width)",
+  "help_docs": "ヘルプドキュメント",
+  "search_docs": "ドキュメントを検索",
+  "search_docs_hint": "キーワードを入力してヘルプを検索",
+  "no_docs_found": "該当するドキュメントがありません",
+  "select_doc": "左の一覧からドキュメントを選択してください",
+  "doc_outline": "ドキュメント目次",
+  "no_sections": "このドキュメントにセクションはありません"
 }

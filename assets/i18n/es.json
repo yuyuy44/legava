@@ -3023,5 +3023,12 @@
   "punctuation_compress_line_end": "Line end",
   "punctuation_compress_adjacent": "Adjacent punctuation",
   "punctuation_compress_adjacent_line_end": "Adjacent and line end",
-  "punctuation_compress_all": "All (half width)"
+  "punctuation_compress_all": "All (half width)",
+  "help_docs": "Documentación de ayuda",
+  "search_docs": "Buscar en la ayuda",
+  "search_docs_hint": "Introduce una palabra clave para buscar en la ayuda",
+  "no_docs_found": "No se encontraron documentos",
+  "select_doc": "Selecciona un documento de la lista",
+  "doc_outline": "Índice del documento",
+  "no_sections": "Este documento no tiene secciones"
 }

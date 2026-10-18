@@ -36,6 +36,7 @@ import '../ui/browser/web_view_activity.dart'; // WebView 验证页面
 import 'book/read/chapter_web_view_page.dart'; // 章节 WebView 页面
 import 'config/config_activity.dart'; // 配置/设置页面
 import 'about/about_activity.dart'; // 关于页面
+import 'help/help_page.dart'; // 帮助文档页面
 import 'replace/replace_rule_activity.dart'; // 替换规则页面
 import 'highlight/highlight_rule_page.dart'; // 高亮规则管理页
 import 'file/file_manage_activity.dart'; // 文件管理页面
@@ -176,6 +177,13 @@ final GoRouter appRouter = GoRouter(
       path: '/about',
       name: 'about',
       builder: (context, state) => const AboutActivity(),
+    ),
+
+    // 帮助文档页面（对应原项目帮助文档系统）
+    GoRoute(
+      path: '/help',
+      name: 'help',
+      builder: (context, state) => const HelpPage(),
     ),
 
     // 替换规则页面

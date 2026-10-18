@@ -3023,5 +3023,12 @@
   "punctuation_compress_line_end": "Line end",
   "punctuation_compress_adjacent": "Adjacent punctuation",
   "punctuation_compress_adjacent_line_end": "Adjacent and line end",
-  "punctuation_compress_all": "All (half width)"
+  "punctuation_compress_all": "All (half width)",
+  "help_docs": "Tài liệu trợ giúp",
+  "search_docs": "Tìm tài liệu",
+  "search_docs_hint": "Nhập từ khóa để tìm trong trợ giúp",
+  "no_docs_found": "Không tìm thấy tài liệu phù hợp",
+  "select_doc": "Hãy chọn một tài liệu trong danh sách",
+  "doc_outline": "Mục lục tài liệu",
+  "no_sections": "Tài liệu này không có mục nào"
 }
