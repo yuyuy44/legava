@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/http_tts.dart'; // HttpTTS
 import 'package:legava/ui/about/app_log_dialog.dart'; // AppLogDialog
-import 'package:legava/ui/login/source_login_dialog.dart'; // SourceLoginDialog
+import 'package:legava/ui/login/source_login_v2_dialog.dart'; // SourceLoginV2Dialog
 import 'package:legava/ui/book/read/config/http_tts_edit_view_model.dart'; // HttpTtsEditViewModel
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 
@@ -155,7 +155,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
       // 对应原项目: startActivity<SourceLoginActivity> { putExtra("type", "httpTts"); putExtra("key", httpTts.id.toString()) }
       unawaited(showDialog(
         context: context,
-        builder: (context) => SourceLoginDialog(
+        builder: (context) => SourceLoginV2Dialog(
           sourceKey: httpTts.id.toString(),
           sourceType: 'httpTTS',
         ),

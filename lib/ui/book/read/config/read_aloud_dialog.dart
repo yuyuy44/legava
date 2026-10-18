@@ -11,7 +11,7 @@ import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'read_aloud_config_dialog.dart';
 import 'sleep_timer_dialog.dart';
-import 'package:legava/ui/login/source_login_dialog.dart';
+import 'package:legava/ui/login/source_login_v2_dialog.dart';
 
 /// 朗读对话框回调（对应原项目 ReadAloudDialog.CallBack）
 class ReadAloudDialogCallBack {
@@ -134,7 +134,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
         constraints: const BoxConstraints(),
-        builder: (_) => SourceLoginDialog(
+        builder: (_) => SourceLoginV2Dialog(
           sourceKey: 'httpTTS:$ttsId',
           sourceType: 'httpTTS',
         ),

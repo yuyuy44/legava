@@ -13,7 +13,7 @@ import 'package:legava/helpers/default_data.dart'; // DefaultData
 import 'package:legava/view_models/read_aloud.dart'; // ReadAloudNotifier, readAloudProvider
 import 'package:legava/view_models/read_book.dart'; // readBookProvider
 import 'package:legava/ui/association/import_http_tts_dialog.dart'; // ImportHttpTtsDialog
-import 'package:legava/ui/login/source_login_dialog.dart'; // SourceLoginDialog
+import 'package:legava/ui/login/source_login_v2_dialog.dart'; // SourceLoginV2Dialog
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'http_tts_edit_dialog.dart'; // HttpTtsEditDialog
 
@@ -386,7 +386,7 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
         unawaited(showDialog(
           context: context,
           builder: (context) =>
-              SourceLoginDialog(sourceKey: id, sourceType: 'httpTTS'),
+              SourceLoginV2Dialog(sourceKey: id, sourceType: 'httpTTS'),
         ));
       }
     }

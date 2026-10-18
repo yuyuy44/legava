@@ -13,7 +13,7 @@ import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/ui/about/app_log_dialog.dart';
-import 'package:legava/ui/login/source_login_dialog.dart';
+import 'package:legava/ui/login/source_login_v2_dialog.dart';
 import 'package:legava/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legava/ui/book/toc/toc_activity.dart';
 import 'package:legava/ui/book/audio/audio_play_view_model.dart';
@@ -713,7 +713,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
           unawaited(
             showDialog(
               context: context,
-              builder: (context) => SourceLoginDialog(
+              builder: (context) => SourceLoginV2Dialog(
                 sourceKey: bookSource.bookSourceUrl,
                 sourceType: 'bookSource',
               ),
