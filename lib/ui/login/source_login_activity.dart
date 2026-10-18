@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'source_login_view_model.dart';
 import 'source_login_dialog.dart';
+import 'source_login_v2_dialog.dart';
 import 'web_view_login_widget.dart';
 
 import 'dart:async';
@@ -57,17 +58,29 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
       return;
     }
 
-    // 根据 loginUi 是否为空决定显示哪种 UI
+    // 根据 loginUi 决定显示哪种 UI
     // 对应原项目: if (source.loginUi.isNullOrEmpty())
     final hasLoginUi = source.loginUi?.isNotEmpty ?? false;
 
     if (hasLoginUi) {
-      // 有自定义登录 UI，显示对话框
-      unawaited(showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => const SourceLoginDialog(),
-      ));
+      // 登录 UI v2：{"version":2,...} 格式，使用 V2 对话框
+      if (source.isLoginUiV2()) {
+        unawaited(showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => SourceLoginV2Dialog(
+            sourceKey: widget.sourceKey,
+            sourceType: widget.sourceType,
+          ),
+        ));
+      } else {
+        // 有自定义登录 UI，显示对话框
+        unawaited(showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => const SourceLoginDialog(),
+        ));
+      }
     } else {
       // 没有自定义登录 UI，显示 WebView
       // 注意：这里不 push 新页面，而是直接替换当前页面内容

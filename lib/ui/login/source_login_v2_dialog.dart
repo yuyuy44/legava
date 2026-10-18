@@ -1,0 +1,536 @@
+/// 登录 UI v2 对话框 - 对应原项目 SourceLoginDialog + SourceLoginV2Delegate
+///
+/// 当 loginUi 为 {"version":2,...} 格式时，使用此对话框渲染登录表单。
+library;
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
+
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/data/entities/rule/row_ui.dart';
+import 'package:legava/helpers/login/login_ui_v2.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'source_login_view_model.dart';
+
+/// 登录 UI v2 对话框
+class SourceLoginV2Dialog extends ConsumerStatefulWidget {
+  final String sourceKey;
+  final String sourceType;
+
+  const SourceLoginV2Dialog({
+    super.key,
+    required this.sourceKey,
+    required this.sourceType,
+  });
+
+  @override
+  ConsumerState<SourceLoginV2Dialog> createState() =>
+      _SourceLoginV2DialogState();
+}
+
+class _SourceLoginV2DialogState
+    extends ConsumerState<SourceLoginV2Dialog> {
+  List<RowUi>? _v2Rows;
+  final Map<String, TextEditingController> _v2FieldControllers = {};
+  final Map<String, String> _v2ToggleValues = {};
+  final Map<String, String> _v2SelectValues = {};
+  final Map<String, String> _v2ButtonLabels = {};
+  final Map<String, int> _v2CountdownLeft = {};
+  final Map<String, Timer> _v2CountdownTimers = {};
+  String _v2StateJson = '{}';
+  bool _v2Rendering = false;
+  bool _v2Loading = false;
+  dynamic _source;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        final state = ref.read(
+          sourceLoginViewModelProvider(widget.sourceKey, widget.sourceType),
+        );
+        _source = state.source;
+        if (_source != null && _v2Rows == null && !_v2Rendering) {
+          _renderV2();
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _v2FieldControllers.values) {
+      controller.dispose();
+    }
+    _v2CountdownTimers.values.forEach((t) => t.cancel());
+    _v2CountdownTimers.clear();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(
+      sourceLoginViewModelProvider(widget.sourceKey, widget.sourceType),
+    );
+    final source = state.source;
+    _source = source;
+
+    if (source == null) return const SizedBox.shrink();
+
+    return Dialog.fullscreen(
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            '${'login_source'.getString(context)} ${source.getTag()}',
+          ),
+          actions: [
+            PopupMenuButton<String>(
+              onSelected: _onMenuSelected,
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: 'show_header',
+                  child: Text('login_header'.getString(context)),
+                ),
+                PopupMenuItem(
+                  value: 'del_header',
+                  child: Text('del_login_header'.getString(context)),
+                ),
+                PopupMenuItem(
+                  value: 'log',
+                  child: Text('log'.getString(context)),
+                ),
+              ],
+            ),
+          ],
+        ),
+        body: _v2Loading
+            ? const Center(child: CircularProgressIndicator())
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: _buildV2FormItems(),
+                ),
+              ),
+      ),
+    );
+  }
+
+  List<Widget> _buildV2FormItems() {
+    if (_v2Rows == null || _v2Rows!.isEmpty) {
+      return [Text('no_login_config'.getString(context))];
+    }
+    final widgets = <Widget>[];
+    for (final row in _v2Rows!) {
+      switch (row.type) {
+        case RowUiType.text:
+        case RowUiType.password:
+          widgets.add(_buildV2Field(row));
+          break;
+        case RowUiType.label:
+          widgets.add(_buildV2Label(row));
+          break;
+        case RowUiType.toggle:
+          widgets.add(_buildV2Toggle(row));
+          break;
+        case RowUiType.select:
+          widgets.add(_buildV2Select(row));
+          break;
+        case RowUiType.button:
+          widgets.add(_buildV2Button(row));
+          break;
+      }
+    }
+    return widgets;
+  }
+
+  Widget _buildV2Field(RowUi row) {
+    final key = row.key ?? '';
+    final controller = _v2FieldControllers.putIfAbsent(key, () {
+      final initial = LoginUiV2.resolveFieldValue(row.value, null, null);
+      return TextEditingController(text: initial ?? '');
+    });
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8.0),
+      child: TextField(
+        controller: controller,
+        obscureText: row.type == RowUiType.password,
+        decoration: InputDecoration(
+          labelText: row.displayName,
+          hintText: row.hint,
+          border: const UnderlineInputBorder(),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildV2Label(RowUi row) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8.0),
+      child: Text(row.displayName),
+    );
+  }
+
+  Widget _buildV2Toggle(RowUi row) {
+    final key = row.key ?? '';
+    final value = _v2ToggleValues.putIfAbsent(key, () {
+      final initial = LoginUiV2.resolveFieldValue(row.value, null, null);
+      return (initial ?? '') == 'true' ? 'true' : 'false';
+    });
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8.0),
+      child: SwitchListTile(
+        title: Text(row.name),
+        value: value == 'true',
+        onChanged: (v) {
+          setState(() => _v2ToggleValues[key] = v ? 'true' : 'false');
+          if (row.action != null && row.action!.isNotEmpty) {
+            _dispatchV2Action(row.action!, null);
+          }
+        },
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+      ),
+    );
+  }
+
+  Widget _buildV2Select(RowUi row) {
+    final key = row.key ?? '';
+    final options = row.selectOptions;
+    if (options.isEmpty) return const SizedBox.shrink();
+    final current = _v2SelectValues[key];
+    final value = (current != null && options.contains(current))
+        ? current!
+        : options.first;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8.0),
+      child: DropdownButtonFormField<String>(
+        initialValue: value,
+        decoration: InputDecoration(
+          labelText: row.name,
+          border: const UnderlineInputBorder(),
+        ),
+        items: options
+            .map((o) => DropdownMenuItem<String>(value: o, child: Text(o)))
+            .toList(),
+        onChanged: (v) {
+          if (v != null) setState(() => _v2SelectValues[key] = v);
+        },
+      ),
+    );
+  }
+
+  Widget _buildV2Button(RowUi row) {
+    final action = row.action ?? '';
+    final label = _v2ButtonLabels[action] ?? row.name;
+    final countdown = _v2CountdownLeft[action] ?? 0;
+    final enabled = countdown <= 0;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8.0),
+      child: ElevatedButton(
+        onPressed:
+            enabled ? () => _dispatchV2Action(action, row.countdown) : null,
+        style: ElevatedButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        ),
+        child: Text(countdown > 0 ? '$label ($countdown)' : label),
+      ),
+    );
+  }
+
+  Future<void> _renderV2({
+    String? candidateState,
+    Map<String, String>? errors,
+  }) async {
+    if (_v2Rendering) return;
+    setState(() {
+      _v2Rendering = true;
+      _v2Loading = true;
+    });
+    try {
+      final stateJson = candidateState ?? _v2StateJson;
+      if (_source == null) {
+        setState(() {
+          _v2Rendering = false;
+          _v2Loading = false;
+        });
+        return;
+      }
+      final result = _source.evalLoginUiV2(
+        stateJson,
+        book: null,
+        chapter: null,
+      );
+      if (result == null) {
+        setState(() {
+          _v2Rendering = false;
+          _v2Loading = false;
+        });
+        _showV2RenderError();
+        return;
+      }
+      final parsed = _parseV2RenderResult(result);
+      if (parsed == null || parsed.$1 == null) {
+        setState(() {
+          _v2Rendering = false;
+          _v2Loading = false;
+        });
+        _showV2Toast('login_ui_v2_render_error');
+        return;
+      }
+      final rows = parsed.$1!;
+      final stored = parsed.$2;
+      setState(() {
+        _v2Rows = rows;
+        _v2StateJson = stateJson;
+        _v2Rendering = false;
+        _v2Loading = false;
+      });
+      if (errors != null && errors.isNotEmpty) {
+        _showV2Errors(errors);
+      } else {
+        _buildV2Views(rows, stored);
+      }
+    } catch (e) {
+      AppLog().put('登录UI v2 渲染异常: $e');
+      setState(() {
+        _v2Rendering = false;
+        _v2Loading = false;
+      });
+    }
+  }
+
+  void _showV2RenderError() {
+    setState(() {
+      _v2Rows = null;
+      _v2FieldControllers.clear();
+      _v2ToggleValues.clear();
+    });
+  }
+
+  void _buildV2Views(List<RowUi> rows, Map<String, String> stored) {
+    for (final row in rows) {
+      if ((row.type == RowUiType.text || row.type == RowUiType.password) &&
+          row.key != null) {
+        _v2FieldControllers.putIfAbsent(row.key!, () {
+          final initial = LoginUiV2.resolveFieldValue(
+            row.value,
+            null,
+            stored[row.key],
+          );
+          return TextEditingController(text: initial ?? '');
+        });
+      }
+      if (row.type == RowUiType.toggle && row.key != null) {
+        _v2ToggleValues.putIfAbsent(row.key!, () {
+          final initial = LoginUiV2.resolveFieldValue(
+            row.value,
+            null,
+            stored[row.key],
+          );
+          return (initial ?? '') == 'true' ? 'true' : 'false';
+        });
+      }
+      if (row.type == RowUiType.button && row.action != null) {
+        _v2ButtonLabels[row.action!] = row.name;
+      }
+    }
+  }
+
+  Map<String, String> _collectV2Form() {
+    final form = <String, String>{};
+    _v2FieldControllers.forEach((key, controller) {
+      form[key] = controller.text;
+    });
+    _v2ToggleValues.forEach((key, value) {
+      form[key] = value;
+    });
+    _v2SelectValues.forEach((key, value) {
+      form[key] = value;
+    });
+    return form;
+  }
+
+  void _setV2ActionEnabled(String action, bool enabled, {int countdown = 0}) {
+    if (!enabled) {
+      _v2CountdownLeft[action] = countdown;
+    } else {
+      _v2CountdownLeft.remove(action);
+    }
+    setState(() {});
+  }
+
+  Future<void> _dispatchV2Action(String action, int? countdownSeconds) async {
+    if (_v2Rendering) return;
+    if ((_v2CountdownLeft[action] ?? 0) > 0) return;
+    _setV2ActionEnabled(action, false);
+    try {
+      if (_source == null) {
+        _setV2ActionEnabled(action, true);
+        return;
+      }
+      final formJson = jsonEncode(_collectV2Form());
+      final result = _source.evalLoginActionV2(
+        action,
+        _v2StateJson,
+        formJson,
+        book: null,
+        chapter: null,
+      );
+      if (result == null) {
+        _setV2ActionEnabled(action, true);
+        return;
+      }
+      final parsed = parseLoginUiV2ActionResult(result);
+      if (parsed.malformed) {
+        _setV2ActionEnabled(action, true);
+        _showV2Toast('login_ui_v2_invalid_action');
+        return;
+      }
+      if (parsed.loginJson != null && parsed.loginJson!.isNotEmpty) {
+        final saved = _invokePutLoginInfo(_source, parsed.loginJson!);
+        if (!saved) {
+          _setV2ActionEnabled(action, true);
+          _showV2Toast('login_ui_v2_save_error');
+          return;
+        }
+      }
+      final errors = parsed.error ?? <String, String>{};
+      if (parsed.close) {
+        Navigator.pop(context);
+        return;
+      }
+      final nextState = parsed.stateJson;
+      if (nextState == null) {
+        _setV2ActionEnabled(action, true);
+      }
+      if (errors.isEmpty && countdownSeconds != null && countdownSeconds > 0) {
+        _v2CountdownTimers[action]?.cancel();
+        _v2CountdownLeft[action] = countdownSeconds;
+        setState(() {});
+        _v2CountdownTimers[action] = Timer.periodic(
+          const Duration(seconds: 1),
+          (timer) {
+            final left = ((_v2CountdownLeft[action] ?? 0) - 1);
+            if (left <= 0) {
+              timer.cancel();
+              _v2CountdownTimers.remove(action);
+              _v2CountdownLeft.remove(action);
+              if (mounted) setState(() {});
+            } else {
+              _v2CountdownLeft[action] = left;
+              if (mounted) setState(() {});
+            }
+          },
+        );
+      }
+      if (nextState == null) {
+        _showV2Errors(errors);
+      } else {
+        _v2StateJson = nextState;
+        _renderV2(candidateState: nextState, errors: errors);
+      }
+    } catch (e) {
+      _setV2ActionEnabled(action, true);
+      AppLog().put('登录UI v2 动作 $action 异常: $e');
+      _showV2Toast('login_ui_v2_action_error', args: [e.toString()]);
+    }
+  }
+
+  (List<RowUi>?, Map<String, String>)? _parseV2RenderResult(String jsonStr) {
+    try {
+      final decoded = jsonDecode(jsonStr);
+      if (decoded is! List || decoded.length < 2) return null;
+      final rowsJson = decoded[0];
+      final storedJson = decoded[1];
+      final rows = <RowUi>[];
+      if (rowsJson is List) {
+        for (final item in rowsJson) {
+          if (item is Map<String, dynamic>) {
+            try {
+              rows.add(RowUi.fromJson(item));
+            } catch (_) {}
+          }
+        }
+      }
+      final stored = <String, String>{};
+      if (storedJson is Map) {
+        storedJson.forEach((k, v) => stored[k.toString()] = v.toString());
+      }
+      return (rows, stored);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _showV2Toast(String key, {List<Object?>? args}) {
+    final message = args != null
+        ? AppI18n.tFormat(key, args)
+        : AppI18n.t(key);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    }
+  }
+
+  void _showV2Errors(Map<String, String> errors) {
+    errors.forEach((key, message) => _showV2Toast(message));
+  }
+
+  void _onMenuSelected(String value) {
+    switch (value) {
+      case 'show_header':
+        _showLoginHeader();
+        break;
+      case 'del_header':
+        _deleteLoginHeader();
+        break;
+      case 'log':
+        break;
+    }
+  }
+
+  void _showLoginHeader() {
+    final loginHeader = _source?.getLoginHeader();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('login_header'.getString(context)),
+        content: SelectableText(loginHeader ?? AppI18n.t('none_value')),
+        actions: [
+          TextButton(
+            onPressed: () {
+              if (loginHeader != null) {
+                Clipboard.setData(ClipboardData(text: loginHeader));
+              }
+              Navigator.pop(context);
+            },
+            child: Text('copy_text'.getString(context)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _deleteLoginHeader() {
+    _source?.removeLoginHeader();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(AppI18n.t('login_header_deleted'))),
+    );
+  }
+
+  /// 通过 dynamic 类型调用 putLoginInfo，避免静态类型检查问题
+  bool _invokePutLoginInfo(Object? src, String info) {
+    return (src as dynamic).putLoginInfo(info) as bool? ?? false;
+  }
+}

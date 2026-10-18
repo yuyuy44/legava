@@ -18,13 +18,17 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
 import '../../constants/app_log.dart';
-import '../../helpers/js_extensions.dart';
+import '../../constants/app_const.dart'; // AppConst
+import '../../data/entities/book.dart'; // Book
+import '../../data/entities/book_chapter.dart'; // BookChapter
+import '../../exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
 import '../../helpers/cache_manager.dart'; // cacheGet, cachePut, cacheDelete
 import '../../helpers/http/cookie_store.dart'; // cookieStore
+import '../../helpers/js_extensions.dart';
 import '../../helpers/crypto/symmetric_crypto.dart'; // SymmetricCrypto
-import '../../constants/app_const.dart'; // AppConst
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 import '../../models/analyze_rule/analyze_rule_tool.dart'; // AnalyzeRule
+import '../../utils/json_utils.dart'; // JsonUtils.snakeToCamelKeys
 import 'rule/row_ui.dart';
 
 /// 基础源 Mixin
@@ -90,6 +94,84 @@ mixin BaseSource on JsExtensions {
       AppLog().putDebug('BaseSource.parseLoginUi 解析失败', error: e);
       return null;
     }
+  }
+
+  /// 是否为登录 UI v2 格式（{"version":2,...}）
+  ///
+  /// 对应原项目: `fun isLoginUiV2(): Boolean`
+  bool isLoginUiV2() {
+    final text = loginUi?.trim() ?? '';
+    if (!text.startsWith('{')) return false;
+    try {
+      final obj = jsonDecode(text);
+      if (obj is! Map<String, dynamic>) return false;
+      return obj['version'] == 2;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 是否有登录表单（loginUi 非空且非 "[]"）
+  ///
+  /// 对应原项目: `fun hasLoginForm(): Boolean`
+  bool hasLoginForm() {
+    final form = (loginUi ?? '').trim();
+    return form.isNotEmpty && form.replaceAll(RegExp(r'\s'), '') != '[]';
+  }
+
+  /// 执行登录 UI v2 渲染脚本
+  ///
+  /// 对应原项目: `fun evalLoginUiV2(stateJson, book, chapter)`
+  String? evalLoginUiV2(String stateJson, {Book? book, BookChapter? chapter}) {
+    final loginJs = getLoginJs();
+    if (loginJs == null || loginJs.isEmpty) {
+      throw NoStackTraceException('登录UI v2 缺少 loginUi/loginAction 脚本');
+    }
+    final buffer = StringBuffer();
+    buffer.writeln('var __loginState = ${jsonEncode(stateJson)};');
+    if (book != null) {
+      buffer.writeln(
+          'var book = ${jsonEncode(JsonUtils.snakeToCamelKeys(book.toJson()))};');
+    }
+    if (chapter != null) {
+      buffer.writeln(
+          'var chapter = ${jsonEncode(JsonUtils.snakeToCamelKeys(chapter.toJson()))};');
+    }
+    buffer.writeln('$loginJs');
+    buffer.writeln('loginUi(JSON.parse(String(__loginState)))');
+    return evalJS(buffer.toString());
+  }
+
+  /// 执行登录 UI v2 动作脚本
+  ///
+  /// 对应原项目: `fun evalLoginActionV2(action, stateJson, formJson, book, chapter)`
+  String? evalLoginActionV2(
+    String action,
+    String stateJson,
+    String formJson, {
+    Book? book,
+    BookChapter? chapter,
+  }) {
+    final loginJs = getLoginJs();
+    if (loginJs == null || loginJs.isEmpty) {
+      throw NoStackTraceException('登录UI v2 缺少 loginUi/loginAction 脚本');
+    }
+    final buffer = StringBuffer();
+    buffer.writeln('var __loginAction = ${jsonEncode(action)};');
+    buffer.writeln('var __loginState = ${jsonEncode(stateJson)};');
+    buffer.writeln('var __loginForm = ${jsonEncode(formJson)};');
+    if (book != null) {
+      buffer.writeln(
+          'var book = ${jsonEncode(JsonUtils.snakeToCamelKeys(book.toJson()))};');
+    }
+    if (chapter != null) {
+      buffer.writeln(
+          'var chapter = ${jsonEncode(JsonUtils.snakeToCamelKeys(chapter.toJson()))};');
+    }
+    buffer.writeln('$loginJs');
+    buffer.writeln(
+        'loginAction(String(__loginAction), JSON.parse(String(__loginState)), JSON.parse(String(__loginForm)))');
+    return evalJS(buffer.toString());
   }
 
   /// 获取登录 JS 代码
