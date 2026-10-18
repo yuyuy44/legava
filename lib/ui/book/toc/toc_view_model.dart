@@ -288,12 +288,15 @@ class TocNotifier extends _$TocNotifier {
       }
 
       // 3. 持久化到数据库（对应原项目 Line 64）
+      // 更新书籍的 durChapterIndex 以反映反转后的位置
+      final oldIndex = book.durChapterIndex;
+      book.durChapterIndex = newToc.length - 1 - oldIndex;
       await _chapterDao.insertChapter(chaptersList: newToc);
 
       // 4. 更新书籍信息
       await _bookDao.updateBook(book: book);
 
-      // 5. 更新状态
+      // 5. 更新状态（反转后章节索引已更新，保持当前阅读位置不变）
       state = state.copyWith(
         chapterList: newToc,
         currentChapterIndex: book.durChapterIndex,
