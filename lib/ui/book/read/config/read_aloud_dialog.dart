@@ -199,6 +199,13 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
 
     final isDragEnabled = AppConfig.instance.readAloudControlsDrag;
 
+    // A#24: 读 aloud 浮动控件尺寸设置
+    final controlsSize = AppConfig.instance.readAloudControlsSize.toDouble();
+    final controlsWidth = AppConfig.instance.readAloudControlsWidth.toDouble();
+    final barHeight = (controlsSize / 6).roundToDouble().clamp(8.0, double.infinity);
+    final barRadius = barHeight / 2;
+    final mediaIconSize = (controlsSize * 0.625).clamp(24.0, 45.0); // 30@48 ~ 45@72
+
     return Material(
       type: MaterialType.transparency,
       child: Stack(
@@ -256,6 +263,10 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                 speechRateEnabled,
                 speechRateValueText,
                 isDragEnabled,
+                barHeight: barHeight,
+                barRadius: barRadius,
+                mediaIconSize: mediaIconSize,
+                controlsWidth: controlsWidth,
               ),
             ),
           ),
@@ -272,13 +283,17 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
     bool isPlaying,
     bool speechRateEnabled,
     String speechRateValueText,
-    bool isDragEnabled,
-  ) {
+    bool isDragEnabled, {
+    required double barHeight,
+    required double barRadius,
+    required double mediaIconSize,
+    required double controlsWidth,
+  }) {
     final bgColor = _getBackgroundColorWithOpacity();
     return Material(
       elevation: 8,
       color: bgColor,
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(barRadius),
       child: SafeArea(
         top: false,
         child: Padding(
@@ -288,7 +303,11 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               // ========== Row 1: 章节导航 + 媒体控制（单行） ==========
-              _buildChapterAndMediaRow(textColor, isPlaying),
+              _buildChapterAndMediaRow(
+                textColor,
+                isPlaying,
+                mediaIconSize: mediaIconSize,
+              ),
               // ========== Row 2: 定时器行 ==========
               _buildTimerRow(textColor, iconColor),
               // ========== Row 3: 语速区域（标签行 + 滑块行） ==========
@@ -299,7 +318,11 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                 speechRateValueText,
               ),
               // ========== Row 4: 底部按钮 60dp + weight-2 spacer ==========
-              _buildBottomButtons(iconColor, textColor),
+              _buildBottomButtons(
+                iconColor,
+                textColor,
+                buttonWidth: controlsWidth / 6,
+              ),
             ],
           ),
         ),
@@ -309,7 +332,8 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
 
   /// Row 1: 章节导航 + 媒体控制（单行）
   /// 对应原项目 LinearLayout(horizontal, gravity=center)
-  Widget _buildChapterAndMediaRow(Color textColor, bool isPlaying) {
+  Widget _buildChapterAndMediaRow(Color textColor, bool isPlaying,
+      {required double mediaIconSize}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -338,6 +362,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
           icon: Icons.skip_previous,
           tooltip: 'prev_sentence'.getString(context),
           textColor: textColor,
+          iconSize: mediaIconSize,
           onPressed: () => ref.read(readAloudProvider.notifier).prevParagraph(),
         ),
         // 播放/暂停（对应 iv_play_pause 30x30）
@@ -347,6 +372,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
               ? 'pause'.getString(context)
               : 'audio_play'.getString(context),
           textColor: textColor,
+          iconSize: mediaIconSize,
           onPressed: () {
             final cb = widget.callBack?.onClickReadAloud;
             if (cb != null) {
@@ -364,6 +390,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
           icon: Icons.stop,
           tooltip: 'stop'.getString(context),
           textColor: textColor,
+          iconSize: mediaIconSize,
           onPressed: () async {
             final navigator = Navigator.of(context);
             await ref.read(readAloudProvider.notifier).stop();
@@ -375,6 +402,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
           icon: Icons.skip_next,
           tooltip: 'next_sentence'.getString(context),
           textColor: textColor,
+          iconSize: mediaIconSize,
           onPressed: () => ref.read(readAloudProvider.notifier).nextParagraph(),
         ),
         // spacer weight=1
@@ -399,22 +427,24 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
     );
   }
 
-  /// 媒体图标按钮（30x30 + 8dp 横向间距，对应原项目 ImageView 30dp + marginLeft/Right 8dp）
+  /// 媒体图标按钮（对应原项目 ImageView 30dp + marginLeft/Right 8dp）
   Widget _buildMediaIconButton({
     required IconData icon,
     required String tooltip,
     required Color textColor,
+    required double iconSize,
     required VoidCallback onPressed,
   }) {
     return Tooltip(
       message: tooltip,
       child: IconButton(
         icon: Icon(icon, color: textColor),
-        // 对应原项目 ImageView 30x30dp（iconSize=30 匹配 30dp ImageView）
-        iconSize: 30,
-        // 对应原项目 marginLeft/Right=8dp
+        iconSize: iconSize,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+        constraints: BoxConstraints(
+          minWidth: iconSize,
+          minHeight: iconSize,
+        ),
         onPressed: onPressed,
       ),
     );
@@ -610,14 +640,15 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   /// Row 4: 底部按钮行
   /// 对应原项目 LinearLayout(horizontal, marginTop=8dp)
   /// - 目录(60dp) | spacer(weight=2) | 主菜单(60dp) | spacer(weight=2) | 后台(60dp) | spacer(weight=2) | 设置(60dp)
-  Widget _buildBottomButtons(Color iconColor, Color textColor) {
+  Widget _buildBottomButtons(Color iconColor, Color textColor,
+      {required double buttonWidth}) {
     return Padding(
       // 对应原项目 marginTop=8dp
       padding: const EdgeInsets.only(top: 8),
       child: Row(
         children: [
           SizedBox(
-            width: 60,
+            width: buttonWidth,
             child: _BottomButton(
               icon: Icons.toc,
               label: 'chapter_list'.getString(context),
@@ -630,7 +661,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
           ),
           const Spacer(flex: 2),
           SizedBox(
-            width: 60,
+            width: buttonWidth,
             child: _BottomButton(
               icon: Icons.menu,
               label: 'main_menu'.getString(context),
@@ -643,7 +674,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
           ),
           const Spacer(flex: 2),
           SizedBox(
-            width: 60,
+            width: buttonWidth,
             child: _BottomButton(
               icon: Icons.visibility_off,
               label: 'to_backstage'.getString(context),
@@ -656,7 +687,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
           ),
           const Spacer(flex: 2),
           SizedBox(
-            width: 60,
+            width: buttonWidth,
             child: _BottomButton(
               icon: Icons.settings,
               label: 'setting'.getString(context),
