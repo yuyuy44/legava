@@ -493,8 +493,10 @@ class ChapterProvider {
     // 计算文本高度
     _calculateTextHeight();
 
-    // 标点挤压依赖真实墨迹边界：异步预热缓存，完成后会再触发一次重排
-    unawaited(_measureInkBounds());
+    // 标点挤压依赖真实墨迹边界：异步预热缓存，完成后会再触发一次重排。
+    // 必须走 ensureInkBounds 以和排版侧共享同一次测量——否则两边各起一轮、
+    // 互相覆盖测量器，既慢又可能反复触发重排。
+    unawaited(ensureInkBounds());
 
     upLayout();
   }
