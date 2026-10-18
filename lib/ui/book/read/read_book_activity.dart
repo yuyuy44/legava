@@ -87,6 +87,7 @@ import 'package:legava/utils/network_utils.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'read_aloud_controls.dart'; // ReadAloudControls
 import 'read_aloud_follow_bar.dart';
 import '../toc/toc_activity.dart';
 import '../toc/toc_activity_result.dart';
@@ -434,6 +435,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
                 Positioned.fill(child: buildReadMenu(context)!),
               // 朗读位置脱离后的快捷操作条（对应原项目 readAloudFloatBarContainer）
               ?_buildReadAloudFollowBar(context),
+              // 跟随朗读时的播放控件（暂停圆钮），与上面那条互补
+              ?_buildReadAloudControls(context),
               if (_isShowingSearchResult)
                 Positioned(
                   left: 0,
@@ -1362,6 +1365,39 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
           onBackToSpeakingPosition: () => unawaited(_backToSpeakingPosition()),
           onReadFromHere: _readAloudFromHere,
         ),
+      ),
+    );
+  }
+
+  /// 构建朗读播放控件（跟随朗读时的暂停圆钮）
+  ///
+  /// 与 [_buildReadAloudFollowBar] 互补：跟随朗读时显示本控件（上游
+  /// ReadAloudBarVisibility 的暂停小按钮），脱离跟随时才显示那条快捷条。
+  Widget? _buildReadAloudControls(BuildContext context) {
+    final aloud = ref.watch(readAloudProvider);
+    // 仅在朗读运行中、仍跟随显示页、菜单不可见时出现
+    if (!aloud.isRun) return null;
+    if (!aloud.followReadAloudPosition) return null;
+    if (_showMenu) return null;
+    // 自动隐藏开启时不常驻（对应上游 readAloudControlsAutoHide）
+    if (AppConfig.instance.readAloudControlsAutoHide) return null;
+
+    final notifier = ref.read(readAloudProvider.notifier);
+    // 没存过位置时贴右下角，保证首次也能看见
+    final hasPos = ReadAloudControls.hasSavedPosition;
+
+    return Positioned(
+      left: hasPos ? AppConfig.instance.readAloudControlsX : null,
+      top: hasPos ? AppConfig.instance.readAloudControlsY : null,
+      right: hasPos ? null : 16,
+      bottom: hasPos ? null : MediaQuery.paddingOf(context).bottom + 24,
+      child: ReadAloudControls(
+        isPlaying: aloud.isSpeaking,
+        onTogglePlay: () {
+          unawaited(aloud.isSpeaking ? notifier.pause() : notifier.resume());
+        },
+        // 上游长按停止朗读
+        onLongPress: () => unawaited(notifier.stop()),
       ),
     );
   }
