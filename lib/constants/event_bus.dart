@@ -177,6 +177,11 @@ class EventBus {
 
   /// 导航到搜索页
   static const String navigateToSearch = 'navigateToSearch';
+
+  /// 朗读登录过期（HTTP TTS 登录失效，需重新登录）
+  ///
+  /// 载荷为 int：HTTP TTS 的 id（对应 'httpTTS:$id' 的 sourceKey）。
+  static const String readAloudLoginExpired = 'readAloudLoginExpired';
 }
 
 // ==================== 事件总线实现 ====================

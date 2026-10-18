@@ -549,7 +549,22 @@ class HttpReadAloudService extends BaseReadAloudController {
         return Uint8List.fromList(audioBytes);
       } catch (e) {
         _downloadErrorNo++;
-        AppLog().put('TTS下载错误\n${e.toString()}');
+        final errorMsg = e.toString();
+        AppLog().put('TTS下载错误\n$errorMsg');
+
+        // A#33: 检测登录过期（401/403 或包含登录相关关键字），自动重开登录页
+        final lower = errorMsg.toLowerCase();
+        final isLoginExpired =
+            lower.contains('401') ||
+            lower.contains('403') ||
+            lower.contains('login') ||
+            lower.contains('expired') ||
+            lower.contains('unauthorized') ||
+            lower.contains('认证失败') ||
+            lower.contains('登录过期');
+        if (isLoginExpired && _httpTTS != null) {
+          postEvent(EventBus.readAloudLoginExpired, _httpTTS!.id);
+        }
 
         if (_downloadErrorNo > 5) {
           AppLog().put('TTS服务器连续5次错误，已暂停阅读。');

@@ -11,6 +11,7 @@ import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'read_aloud_config_dialog.dart';
 import 'sleep_timer_dialog.dart';
+import 'package:legava/ui/login/source_login_dialog.dart';
 
 /// 朗读对话框回调（对应原项目 ReadAloudDialog.CallBack）
 class ReadAloudDialogCallBack {
@@ -115,7 +116,30 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
           });
         }
       }),
+      // A#33: 登录过期自动重开登录页
+      observeEvent(EventBus.readAloudLoginExpired, (ttsId) {
+        if (mounted && ttsId is int) {
+          _showLoginDialog(ttsId);
+        }
+      }),
     ];
+  }
+
+  /// 打开 HTTP TTS 登录对话框（A#33 登录过期自动重开登录页）
+  void _showLoginDialog(int ttsId) {
+    _closeDialog();
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        constraints: const BoxConstraints(),
+        builder: (_) => SourceLoginDialog(
+          sourceKey: 'httpTTS:$ttsId',
+          sourceType: 'httpTTS',
+        ),
+      ),
+    );
   }
 
   @override
