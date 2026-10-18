@@ -1373,6 +1373,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   ///
   /// 与 [_buildReadAloudFollowBar] 互补：跟随朗读时显示本控件（上游
   /// ReadAloudBarVisibility 的暂停小按钮），脱离跟随时才显示那条快捷条。
+  /// 朗读播放控件当前位置（-1 表示尚未初始化）
+  double _aloudControlsX = -1;
+  double _aloudControlsY = -1;
+
   Widget? _buildReadAloudControls(BuildContext context) {
     final aloud = ref.watch(readAloudProvider);
     // 仅在朗读运行中、仍跟随显示页、菜单不可见时出现
@@ -1383,14 +1387,28 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (AppConfig.instance.readAloudControlsAutoHide) return null;
 
     final notifier = ref.read(readAloudProvider.notifier);
-    // 没存过位置时贴右下角，保证首次也能看见
-    final hasPos = ReadAloudControls.hasSavedPosition;
+    final size = AppConfig.instance.readAloudControlsSize.toDouble();
+    final screen = MediaQuery.sizeOf(context);
+
+    // 首次显示时确定位置：优先用保存过的，否则贴右下角
+    if (_aloudControlsX < 0 || _aloudControlsY < 0) {
+      if (ReadAloudControls.hasSavedPosition) {
+        _aloudControlsX = AppConfig.instance.readAloudControlsX;
+        _aloudControlsY = AppConfig.instance.readAloudControlsY;
+      } else {
+        _aloudControlsX = screen.width - size - ReadAloudControls.margin;
+        _aloudControlsY = screen.height -
+            size -
+            MediaQuery.paddingOf(context).bottom -
+            ReadAloudControls.margin;
+      }
+    }
+
+    final draggable = AppConfig.instance.readAloudControlsDrag;
 
     return Positioned(
-      left: hasPos ? AppConfig.instance.readAloudControlsX : null,
-      top: hasPos ? AppConfig.instance.readAloudControlsY : null,
-      right: hasPos ? null : 16,
-      bottom: hasPos ? null : MediaQuery.paddingOf(context).bottom + 24,
+      left: _aloudControlsX,
+      top: _aloudControlsY,
       child: ReadAloudControls(
         isPlaying: aloud.isSpeaking,
         onTogglePlay: () {
@@ -1398,6 +1416,31 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         },
         // 上游长按停止朗读
         onLongPress: () => unawaited(notifier.stop()),
+        onDragDelta: draggable
+            ? (delta) {
+                setState(() {
+                  _aloudControlsX = (_aloudControlsX + delta.dx).clamp(
+                    0.0,
+                    screen.width - size,
+                  );
+                  _aloudControlsY = (_aloudControlsY + delta.dy).clamp(
+                    0.0,
+                    screen.height - size,
+                  );
+                });
+              }
+            : null,
+        onDragEnd: draggable
+            ? () {
+                // 松手贴到最近的左右边缘，并持久化位置
+                final snapped = _aloudControlsX + size / 2 < screen.width / 2
+                    ? ReadAloudControls.margin
+                    : screen.width - size - ReadAloudControls.margin;
+                setState(() => _aloudControlsX = snapped);
+                AppConfig.instance.readAloudControlsX = _aloudControlsX;
+                AppConfig.instance.readAloudControlsY = _aloudControlsY;
+              }
+            : null,
       ),
     );
   }
