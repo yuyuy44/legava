@@ -532,6 +532,10 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
   }
 
   /// 打开书籍（对齐原项目 Line 185-196）
+  ///
+  /// D1 快照：记录里的最后阅读章节/位置是该书最近一次阅读的位置，
+  /// 点击记录应回到那里；书架里的书若进度落后（例如从备份恢复过），
+  /// 以记录快照为准写回书籍，再进入阅读器。
   Future<void> _openBook(ReadRecordShow record) async {
     try {
       // 根据书名从数据库查找 Book
@@ -546,6 +550,18 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
           context.go('/search?keyword=${Uri.encodeComponent(record.bookName)}');
         }
       } else {
+        // 应用记录快照（章节序号/位置），使阅读器回到记录里的位置
+        if (record.hasSnapshot &&
+            (book.durChapterIndex != record.lastChapterIndex ||
+                book.durChapterPos != record.lastChapterPos)) {
+          book.durChapterIndex = record.lastChapterIndex;
+          book.durChapterPos = record.lastChapterPos;
+          if (record.lastChapterTitle != null &&
+              record.lastChapterTitle!.isNotEmpty) {
+            book.durChapterTitle = record.lastChapterTitle;
+          }
+          await appDb.bookDao.updateBook(book: book);
+        }
         // 找到书籍，跳转到阅读器
         if (mounted) {
           context.go('/reader/${Uri.encodeComponent(book.bookUrl)}');

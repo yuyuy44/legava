@@ -29,6 +29,10 @@ class ReadRecordShow {
   @JsonKey(name: 'lastChapterIndex', defaultValue: -1)
   int lastChapterIndex;
 
+  /// 最后阅读位置（章节内偏移），用于点击记录回到原位置
+  @JsonKey(name: 'lastChapterPos', defaultValue: 0)
+  int lastChapterPos;
+
   // 封面快照 URL
   @JsonKey(name: 'coverUrl')
   String? coverUrl;
@@ -40,6 +44,7 @@ class ReadRecordShow {
     this.author = '',
     this.lastChapterTitle,
     this.lastChapterIndex = -1,
+    this.lastChapterPos = 0,
     this.coverUrl,
   });
 
@@ -70,6 +75,7 @@ class ReadRecordShow {
     String? author,
     String? lastChapterTitle,
     int? lastChapterIndex,
+    int? lastChapterPos,
     String? coverUrl,
   }) {
     return ReadRecordShow(
@@ -79,6 +85,7 @@ class ReadRecordShow {
       author: author ?? this.author,
       lastChapterTitle: lastChapterTitle ?? this.lastChapterTitle,
       lastChapterIndex: lastChapterIndex ?? this.lastChapterIndex,
+      lastChapterPos: lastChapterPos ?? this.lastChapterPos,
       coverUrl: coverUrl ?? this.coverUrl,
     );
   }

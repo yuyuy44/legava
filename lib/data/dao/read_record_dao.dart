@@ -134,6 +134,7 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
             lastRead: row.read<int?>('last_read') ?? 0,
             lastChapterTitle: row.read<String?>('last_chapter_title'),
             lastChapterIndex: row.read<int?>('last_chapter_index') ?? -1,
+            lastChapterPos: row.read<int?>('last_chapter_pos') ?? 0,
             coverUrl: row.read<String?>('cover_url'),
           ),
         )

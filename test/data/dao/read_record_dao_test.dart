@@ -720,6 +720,7 @@ void main() {
             readTime: 200,
             lastRead: 900,
             lastChapterTitle: '第10章',
+            lastChapterPos: 345,
           ),
         ],
       );
@@ -727,6 +728,8 @@ void main() {
       final shows = await readRecordDao.allShow;
       expect(shows.single.lastChapterTitle, '第10章');
       expect(shows.single.readTime, 300);
+      // 快照位置同步带出（点击记录回到原位置）
+      expect(shows.single.lastChapterPos, 345);
     });
 
     test('不同作者分为两组', () async {
