@@ -78,18 +78,22 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
 
   /// 统一处理 allShow / search 的聚合查询
   ///
-  /// 按 (书名, 作者) 分组：同一本书在不同设备/作者上的阅读时长需要合并，
-  /// 快照字段取该组中 last_read 最大的一行（最后阅读的那条）。
+  /// 按 (书名, 有效作者) 分组：有效作者 = `author` 非空取 `author`，
+  /// 为空取 `resolved_author`（对应上游 case when author = '' then
+  /// coalesce(resolvedAuthor, '') else author end）——旧版空作者行据此
+  /// 归并到首次真实阅读的作者分组，不会拆成两行。
+  /// 快照字段取组内 `last_read` 最大那一行（对应上游 join rowid 子查询），
+  /// 不能用 MAX()——字典序/数值最大与「最近阅读」无关。
   Future<List<rrs.ReadRecordShow>> _queryShow(String? searchKey) async {
-    // 对应原项目 ReadRecordDao.kt Line 25-33
-    // select bookName, sum(readTime) as readTime, max(lastRead) as lastRead
-    // from readRecord
-    // where bookName like '%' || :searchKey || '%'
-    // group by bookName
-    // order by bookName collate localized
+    // 有效作者表达式（对应上游 allShow/search 的分组键）
+    // history 行与候选行（别名 r）各一份，避免 JOIN 后列名歧义
+    const historyAuthorExpr =
+        "case when history.author = '' then coalesce(history.resolved_author, '') else history.author end";
+    const rowAuthorExpr =
+        "case when r.author = '' then coalesce(r.resolved_author, '') else r.author end";
     final where = searchKey == null
         ? ''
-        : 'WHERE book_name LIKE ? AND (author LIKE ? OR author = \'\')';
+        : 'WHERE history.book_name LIKE ? OR ($historyAuthorExpr) LIKE ?';
     final variables = searchKey == null
         ? <Variable<Object>>[]
         : <Variable<Object>>[
@@ -98,16 +102,23 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
           ];
     final result = await customSelect(
       '''
-      SELECT book_name,
-             author,
-             SUM(read_time) AS read_time,
-             MAX(last_read) AS last_read,
-             MAX(last_chapter_index) AS last_chapter_index,
-             MAX(last_chapter_title) AS last_chapter_title,
-             MAX(cover_url) AS cover_url
-      FROM read_records
+      SELECT history.book_name AS book_name,
+             ($historyAuthorExpr) AS author,
+             SUM(history.read_time) AS read_time,
+             MAX(history.last_read) AS last_read,
+             snapshot.last_chapter_title AS last_chapter_title,
+             snapshot.last_chapter_index AS last_chapter_index,
+             snapshot.last_chapter_pos AS last_chapter_pos,
+             snapshot.cover_url AS cover_url
+      FROM read_records history
+      JOIN read_records snapshot ON snapshot.rowid = (
+        SELECT r.rowid FROM read_records r
+        WHERE r.book_name = history.book_name
+          AND ($rowAuthorExpr) = ($historyAuthorExpr)
+        ORDER BY r.last_read DESC, r.device_id, r.author LIMIT 1
+      )
       $where
-      GROUP BY book_name, author
+      GROUP BY history.book_name, ($historyAuthorExpr)
       ORDER BY last_read DESC
       ''',
       variables: variables,
@@ -127,6 +138,43 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
           ),
         )
         .toList();
+  }
+
+  /// 增量保存阅读记录（对应上游 ReadRecord.saveWithCover 的 delta 语义）
+  ///
+  /// 阅读时长以「库中当前值 + 本次间隔」落库，而不是用内存总值覆盖——
+  /// 否则每次会话都会把累计时长清掉。快照取较新的一侧
+  /// （库里 lastRead 更大时保留库里快照，对应上游 snapshot 选取）。
+  Future<void> saveReadRecordDelta(rr.ReadRecord record, int elapsedMs) async {
+    final delta = elapsedMs < 0 ? 0 : elapsedMs;
+    await transaction(() async {
+      final current = await getRecord(
+        deviceId: record.deviceId,
+        bookName: record.bookName,
+        author: record.author,
+      );
+      // 快照取较新者（对应上游 current.takeIf { it.lastRead > lastRead } ?: this）
+      final base = (current != null && current.lastRead > record.lastRead)
+          ? current
+          : record;
+      final readTime = (current?.readTime ?? 0) + delta;
+      await insertReadRecord(
+        record: base.copyWith(readTime: readTime),
+      );
+    });
+  }
+
+  /// 回填空作者行的有效作者（对应上游 ReadRecordDao.resolveUnknownAuthor）
+  ///
+  /// 首次以真实作者阅读时调用：把该书旧的空作者行标记为该作者，
+  /// 聚合查询随即将两条记录归并到同一组。
+  Future<void> resolveUnknownAuthor(String bookName, String author) async {
+    if (author.trim().isEmpty) return;
+    await customStatement(
+      'UPDATE read_records SET resolved_author = ? '
+      "WHERE book_name = ? AND author = '' AND resolved_author IS NULL",
+      [author, bookName],
+    );
   }
 
   /// 获取阅读时间（对应原项目 getReadTime）
@@ -349,6 +397,7 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
       lastChapterIndex: row.lastChapterIndex is int ? row.lastChapterIndex : -1,
       lastChapterPos: row.lastChapterPos is int ? row.lastChapterPos : 0,
       coverUrl: row.coverUrl as String?,
+      resolvedAuthor: row.resolvedAuthor as String?,
     );
   }
 
@@ -364,6 +413,7 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
       lastChapterIndex: Value(record.lastChapterIndex),
       lastChapterPos: Value(record.lastChapterPos),
       coverUrl: Value(record.coverUrl),
+      resolvedAuthor: Value(record.resolvedAuthor),
     );
   }
 }

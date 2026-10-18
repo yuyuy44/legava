@@ -16,6 +16,7 @@ ReadRecord _$ReadRecordFromJson(Map<String, dynamic> json) => ReadRecord(
   lastChapterIndex: (json['lastChapterIndex'] as num?)?.toInt() ?? -1,
   lastChapterPos: (json['lastChapterPos'] as num?)?.toInt() ?? 0,
   coverUrl: json['coverUrl'] as String?,
+  resolvedAuthor: json['resolvedAuthor'] as String?,
 );
 
 Map<String, dynamic> _$ReadRecordToJson(ReadRecord instance) =>
@@ -29,4 +30,5 @@ Map<String, dynamic> _$ReadRecordToJson(ReadRecord instance) =>
       'lastChapterIndex': instance.lastChapterIndex,
       'lastChapterPos': instance.lastChapterPos,
       'coverUrl': instance.coverUrl,
+      'resolvedAuthor': instance.resolvedAuthor,
     };

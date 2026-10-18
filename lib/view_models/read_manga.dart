@@ -554,19 +554,21 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
     );
 
     // 初始化阅读记录（对应原项目 Line 73-74）
+    // 注意：readTime 不在此播种——落库走 saveReadRecordDelta 的
+    // 「库中当前值 + 本次间隔」语义（对应上游 saveWithCover），
+    // 提前读 SUM 会在 resolvedAuthor 归并后重复计数。
     _readStartTime = DateTime.now();
-    final readTime =
-        await appDb.readRecordDao.getReadTime(bookName: book.name) ?? 0;
     _currentReadRecord = ReadRecord(
       bookName: book.name,
       author: book.author,
-      readTime: readTime,
       lastChapterTitle: book.durChapterTitle,
       lastChapterIndex: book.durChapterIndex,
       lastChapterPos: book.durChapterPos,
       coverUrl: _snapshotCover(book),
       lastRead: DateTime.now().millisecondsSinceEpoch,
     );
+    // 首次以真实作者阅读：回填旧空作者行的有效作者（对应上游 resolveUnknownAuthor）
+    unawaited(appDb.readRecordDao.resolveUnknownAuthor(book.name, book.author));
 
     // 清除下载状态（对应原项目 Line 85-89）
     _loadingChapters.clear();
@@ -950,28 +952,43 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
     final book = state.book;
     if (book == null) return;
 
-    // 初始化阅读记录（对应原项目 Line 73-74）
-    _readStartTime ??= DateTime.now();
+    final now = DateTime.now();
 
-    if (_currentReadRecord == null) {
+    // 书/作者变化（或首次）时重置记录（对应上游身份不等判断）
+    final record = _currentReadRecord;
+    if (record == null ||
+        record.bookName != book.name ||
+        record.author != book.author ||
+        _readStartTime == null) {
+      _readStartTime = now;
+      _currentReadRecord = ReadRecord(
+        bookName: book.name,
+        author: book.author,
+        lastChapterTitle: book.durChapterTitle,
+        lastChapterIndex: book.durChapterIndex,
+        lastChapterPos: book.durChapterPos,
+        coverUrl: _snapshotCover(book),
+        lastRead: now.millisecondsSinceEpoch,
+      );
+      unawaited(
+        appDb.readRecordDao.resolveUnknownAuthor(book.name, book.author),
+      );
       return;
     }
 
-    // 计算阅读时长并更新（对应原项目 Line 135-137）
-    final now = DateTime.now();
+    // 计算本次间隔并更新快照（对应原项目 Line 135-137）
     final duration = now.difference(_readStartTime!).inMilliseconds;
-    _currentReadRecord = _currentReadRecord!.copyWith(
-      readTime: _currentReadRecord!.readTime + duration,
+    _readStartTime = now;
+    _currentReadRecord = record.copyWith(
       lastRead: now.millisecondsSinceEpoch,
       lastChapterTitle: book.durChapterTitle,
       lastChapterIndex: book.durChapterIndex,
       lastChapterPos: book.durChapterPos,
       coverUrl: _snapshotCover(book),
     );
-    _readStartTime = now;
 
-    // 异步保存到数据库（对应原项目 Line 138: appDb.readRecordDao.insert）
-    unawaited(_saveReadRecord());
+    // 异步保存到数据库（增量语义，对应原项目 Line 138）
+    unawaited(_saveReadRecord(duration));
   }
 
   /// 取书籍封面作为阅读记录快照（取不到时保留旧值）
@@ -980,13 +997,13 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
     return (url != null && url.isNotEmpty) ? url : null;
   }
 
-  /// 保存阅读记录到数据库
-  Future<void> _saveReadRecord() async {
+  /// 保存阅读记录到数据库（增量语义，对应原项目 saveWithCover）
+  Future<void> _saveReadRecord(int elapsedMs) async {
     final record = _currentReadRecord;
     if (record == null) return;
 
     try {
-      await appDb.readRecordDao.insertReadRecord(record: record);
+      await appDb.readRecordDao.saveReadRecordDelta(record, elapsedMs);
     } catch (e) {
       AppLog().put('保存漫画阅读记录出错', error: e);
     }

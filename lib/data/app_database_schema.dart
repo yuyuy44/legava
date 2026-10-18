@@ -466,6 +466,12 @@ class ReadRecords extends Table {
   /// 封面快照 URL
   TextColumn get coverUrl => text().nullable()();
 
+  /// 旧版空作者行被首次真实阅读补齐的作者（对应上游 resolvedAuthor）
+  ///
+  /// 旧数据作者为 ''；用户以真实作者重读时回填该列，聚合查询据此
+  /// 把空作者行归并到真实作者分组，避免同一本书拆成两行、时长被平分。
+  TextColumn? get resolvedAuthor => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {deviceId, bookName, author};
 }
@@ -724,7 +730,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 82;
+  int get schemaVersion => 83;
 
   @override
   MigrationStrategy get migration {

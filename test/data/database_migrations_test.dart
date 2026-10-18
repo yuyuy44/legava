@@ -61,14 +61,28 @@ void main() {
     });
 
     test('当前 schemaVersion 与迁移链末端一致', () async {
-      expect(db.schemaVersion, 82, reason: 'schemaVersion 与迁移链末端应保持同步');
+      expect(db.schemaVersion, 83, reason: 'schemaVersion 与迁移链末端应保持同步');
 
-      // 末端 81 → 82 必须已覆盖，否则升级到最新版的库会出现结构不一致
+      // 末端 82 → 83 必须已覆盖，否则升级到最新版的库会出现结构不一致
+      AppLog().clear();
+      try {
+        await DatabaseMigrations.migrate(db, 82, 83);
+      } catch (_) {
+        // 同上：抛异常说明已进入 82→83 的具体迁移分支
+      }
+
+      expect(
+        AppLog().logs.any((entry) => entry.message.contains('未覆盖的版本')),
+        isFalse,
+        reason: '82→83 缺少迁移分支',
+      );
+
+      // 81 → 82（阅读记录作者维度）同样必须覆盖
       AppLog().clear();
       try {
         await DatabaseMigrations.migrate(db, 81, 82);
       } catch (_) {
-        // 同上：抛异常说明已进入 81→82 的具体迁移分支
+        // 抛异常说明已进入 81→82 的具体迁移分支
       }
 
       expect(

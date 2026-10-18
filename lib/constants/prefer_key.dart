@@ -367,7 +367,8 @@ class PreferKey {
 
   static const String disableReturnKey = 'disableReturnKey';
   static const String updateToVariant = 'updateToVariant';
-  static const String localPassword = 'localPassword';
+  // 本地密码已统一走 LocalConfig.password（备份加密同一存储），
+  // 不再保留 AppConfig/localPassword 双存储（C10 修复）。
 
   /// 剪贴板监听导入（Flutter 新增功能，原项目无此功能）
   /// 实时检查剪贴板内容是否为书源/订阅源等链接（xxx.json），自动弹出导入窗口

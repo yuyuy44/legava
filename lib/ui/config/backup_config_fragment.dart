@@ -11,7 +11,6 @@ import 'package:legava/helpers/storage/backup_config.dart';
 import 'package:legava/helpers/app_webdav.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/local_config.dart';
-import 'package:legava/constants/prefer_key.dart';
 import 'package:legava/helpers/storage/import_old_data.dart';
 import 'package:legava/ui/config/lan_backup_dialog.dart'; // LanBackupFlow
 import 'package:legava/utils/app_i18n.dart';
@@ -105,9 +104,9 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       _autoBackupIntervalDays = AppConfig.instance.autoBackupIntervalDays;
       _autoBackupWebDav = AppConfig.instance.autoBackupWebDav;
       _backupScope = AppConfig.instance.backupScope;
-
-      // 本地密码（对应原项目 AppConfig.localPassword）
-      _localPassword = AppConfig.instance.localPassword;
+      // 本地密码读 LocalConfig.password（备份加密 BackupAES 同一存储；
+      // 曾误读 AppConfig.localPassword，导致副标题与实际密码不符）
+      _localPassword = LocalConfig.password ?? '';
     });
   }
 
@@ -158,21 +157,32 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       }
 
       // 2. 尝试 WebDav 备份（对应原项目 Backup.backup 中的 AppWebDav.backUpWebDav）
-      try {
-        await AppWebDav().backup();
+      //
+      // 备份范围（对应上游 AppConfig.backupScope）：'local' 仅本地，
+      // 不上传 WebDAV；'local_webdav' 本地 + WebDAV。
+      if (AppConfig.instance.backupScope == 'local') {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppI18n.t('webdav_backup_success'))),
+            SnackBar(content: Text(AppI18n.t('local_backup_only_scope'))),
           );
         }
-      } catch (e) {
-        // WebDav 备份失败不影响本地备份（对应原项目 try-catch 包裹）
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(AppI18n.tFormat('webdav_backup_failed_arg', [e])),
-            ),
-          );
+      } else {
+        try {
+          await AppWebDav().backup();
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(AppI18n.t('webdav_backup_success'))),
+            );
+          }
+        } catch (e) {
+          // WebDav 备份失败不影响本地备份（对应原项目 try-catch 包裹）
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(AppI18n.tFormat('webdav_backup_failed_arg', [e])),
+              ),
+            );
+          }
         }
       }
     } catch (e) {
@@ -641,7 +651,8 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                   });
                 },
               ),
-              // 本地密码（对应原项目 AppConfig.localPassword，用于备份加密）
+              // 本地密码（对应原项目 OtherConfigFragment.alertLocalPassword，
+              // 存储为 LocalConfig.password——备份加密 BackupAES 读同一存储）
               ListTile(
                 title: Text('set_local_password'.getString(context)),
                 subtitle: Text(
@@ -669,22 +680,19 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                   });
                 },
               ),
-              // 本地密码（对应原项目 OtherConfigFragment.alertLocalPassword）
-              ListTile(
-                title: Text('set_local_password'.getString(context)),
-                subtitle: Text(
-                  _localPassword.isEmpty
-                      ? 'set_local_password_summary'.getString(context)
-                      : 'local_password_set'.getString(context),
-                ),
-                trailing: const Icon(Icons.lock),
-                onTap: () => _showLocalPasswordDialog(),
-              ),
             ],
           );
   }
 
   /// 显示本地密码设置对话框（对应原项目 OtherConfigFragment.alertLocalPassword）
-  Future<void> _showLocalPasswordDialog() =>
-      _showLocalPasswordDialogImpl(context: context);
+  ///
+  /// 关闭后重新读取 [LocalConfig.password] 刷新副标题
+  /// （此前只写 prefs 不刷新，"已设置"状态不更新）。
+  Future<void> _showLocalPasswordDialog() async {
+    await _showLocalPasswordDialogImpl(context: context);
+    if (!mounted) return;
+    setState(() {
+      _localPassword = LocalConfig.password ?? '';
+    });
+  }
 }

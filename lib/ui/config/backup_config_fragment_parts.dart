@@ -199,11 +199,10 @@ Future<void> _showLocalPasswordDialogImpl({
           TextButton(
             onPressed: () {
               final password = controller.text.trim();
-              if (password.isNotEmpty) {
-                AppConfig.instance.localPassword = password;
-              } else {
-                unawaited(AppConfig.instance.prefs.remove(PreferKey.localPassword));
-              }
+              // 写 LocalConfig.password——备份加密（BackupAES）读的就是这个存储。
+              // 曾误写 AppConfig.localPassword（prefs），导致在此设置的密码
+              // 对备份加解密毫无影响，且系统里存在两套互不同步的本地密码。
+              LocalConfig.password = password.isEmpty ? null : password;
               Navigator.pop(context);
             },
             child: Text('confirm'.getString(context)),

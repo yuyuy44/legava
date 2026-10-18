@@ -1041,6 +1041,9 @@ class _BookSourceManageScreenState
   ///
   /// 对每个选中的书源，使用 [SourceSharePassphrase.encode] 将其 URL 编码为口令，
   /// 多个口令以换行符分隔后复制到剪贴板。
+  ///
+  /// 有效期由用户选择（对应上游 sourceSharePassphraseButton 的有效期选择），
+  /// 0 表示永久有效；文案走 i18n（曾硬编码中文）。
   Future<void> _exportPassphraseSelection(
     BuildContext context,
     BookSourceManageNotifier notifier,
@@ -1055,6 +1058,26 @@ class _BookSourceManageScreenState
       return;
     }
 
+    // 有效期选择（对应上游有效期选择对话框）
+    final expiryDays = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text('share_passphrase'.getString(dialogContext)),
+        children: [
+          for (final days in const [1, 7, 30, 365, 0])
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, days),
+              child: Text(
+                days == 0
+                    ? 'share_passphrase_forever'.getString(dialogContext)
+                    : AppI18n.tFormat('share_passphrase_days_arg', [days]),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (expiryDays == null || !context.mounted) return;
+
     final passphrases = <String>[];
     var hasUnsafe = false;
 
@@ -1065,7 +1088,7 @@ class _BookSourceManageScreenState
         final passphrase = SourceSharePassphrase.encode(
           url,
           SharePassphraseType.bookSource,
-          0, // 永久有效
+          expiryDays,
         );
         passphrases.add(passphrase);
       } catch (_) {
@@ -1076,9 +1099,7 @@ class _BookSourceManageScreenState
     if (passphrases.isEmpty) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('直链包含无法编码的字符，无法生成口令'),
-        ),
+        SnackBar(content: Text('share_passphrase_unsafe'.getString(context))),
       );
       return;
     }
@@ -1087,8 +1108,8 @@ class _BookSourceManageScreenState
 
     if (!context.mounted) return;
     final message = hasUnsafe
-        ? '部分书源直链含无法编码字符，已跳过；其余口令已复制到剪贴板'
-        : '书源口令已复制到剪贴板';
+        ? AppI18n.t('share_passphrase_partial_copied')
+        : AppI18n.t('share_passphrase_copied');
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
     );

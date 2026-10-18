@@ -693,7 +693,13 @@ class ReadBookNotifier extends _$ReadBookNotifier
     }
   }
 
-  /// 更新阅读时间（对应原项目 ReadBook.upReadTime Line 285-295）
+  /// 更新阅读时间（对应原项目 ReadBook.upReadTime Line 851-872）
+  ///
+  /// 与上游 saveWithCover 语义一致：
+  /// - 书/作者变化时重置记录（对应上游 readRecord.bookName/author 不等判断），
+  ///   避免全局单例 Notifier 换书后把时长累到上一本书上；
+  /// - 时长以「库中当前值 + 本次间隔」落库（[saveReadRecordDelta]），
+  ///   不用内存总值覆盖，历史累计不会丢。
   void upReadTime() {
     // 检查是否启用阅读记录（对应原项目 Line 287-289）
     if (!AppConfig.instance.enableReadRecord) {
@@ -703,9 +709,15 @@ class ReadBookNotifier extends _$ReadBookNotifier
     final book = state.book;
     if (book == null) return;
 
-    // 初始化阅读记录（对应原项目 Line 290-292）
-    if (_readStartTime == null) {
-      _readStartTime = DateTime.now();
+    final now = DateTime.now();
+
+    // 书/作者变化（或首次）时重置记录（对应上游 resetReadRecord 判断）
+    final record = _currentReadRecord;
+    if (record == null ||
+        record.bookName != book.name ||
+        record.author != book.author ||
+        _readStartTime == null) {
+      _readStartTime = now;
       // D1：记录作者维度与阅读快照（章节/封面），
       // 这样即使之后把书从书架删掉，阅读记录依然可读、可跳转。
       _currentReadRecord = ReadRecord(
@@ -715,25 +727,35 @@ class ReadBookNotifier extends _$ReadBookNotifier
         lastChapterIndex: book.durChapterIndex,
         lastChapterPos: book.durChapterPos,
         coverUrl: _snapshotCover(book),
-        lastRead: DateTime.now().millisecondsSinceEpoch,
+        lastRead: now.millisecondsSinceEpoch,
       );
+      // 首次以真实作者阅读：回填旧空作者行的有效作者（对应上游 resolveUnknownAuthor）
+      unawaited(_resolveLegacyAuthor(book.name, book.author));
+      return;
     }
 
-    // 计算阅读时长并更新（对应原项目 Line 290-293）
-    final now = DateTime.now();
+    // 计算本次间隔并更新快照（对应原项目 Line 862-866）
     final duration = now.difference(_readStartTime!).inMilliseconds;
-    _currentReadRecord = _currentReadRecord!.copyWith(
-      readTime: _currentReadRecord!.readTime + duration,
+    _readStartTime = now;
+    _currentReadRecord = record.copyWith(
       lastRead: now.millisecondsSinceEpoch,
       lastChapterTitle: book.durChapterTitle,
       lastChapterIndex: book.durChapterIndex,
       lastChapterPos: book.durChapterPos,
       coverUrl: _snapshotCover(book),
     );
-    _readStartTime = now;
 
-    // 异步保存到数据库（对应原项目 Line 293: appDb.readRecordDao.insert）
-    unawaited(_saveReadRecord());
+    // 异步保存到数据库（增量语义，对应原项目 saveWithCover）
+    unawaited(_saveReadRecord(duration));
+  }
+
+  /// 回填旧版空作者行的有效作者（对应上游 saveWithCover 内的 resolveUnknownAuthor）
+  Future<void> _resolveLegacyAuthor(String bookName, String author) async {
+    try {
+      await _readRecordDao.resolveUnknownAuthor(bookName, author);
+    } catch (e) {
+      AppLog().put('回填阅读记录作者出错', error: e);
+    }
   }
 
   /// 取书籍封面作为阅读记录快照（取不到时保留旧值）
@@ -742,13 +764,13 @@ class ReadBookNotifier extends _$ReadBookNotifier
     return (url != null && url.isNotEmpty) ? url : null;
   }
 
-  /// 保存阅读记录到数据库
-  Future<void> _saveReadRecord() async {
+  /// 保存阅读记录到数据库（增量语义，对应原项目 saveWithCover）
+  Future<void> _saveReadRecord(int elapsedMs) async {
     final record = _currentReadRecord;
     if (record == null) return;
 
     try {
-      await _readRecordDao.insertReadRecord(record: record);
+      await _readRecordDao.saveReadRecordDelta(record, elapsedMs);
     } catch (e) {
       AppLog().put('保存书籍阅读进度信息出错', error: e);
     }

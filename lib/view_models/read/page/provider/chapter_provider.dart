@@ -508,10 +508,25 @@ class ChapterProvider {
   /// 排版入口会先 await 这里再排版。否则首次排版用的是回退值、测完再重排，
   /// 中间那一帧的间距与最终不一致，肉眼就是"先紧贴一下再恢复"的闪烁。
   /// 已完成后立即返回，不影响后续排版性能。
+  /// 进行中的测量（并发调用共享，避免每次排版都重新启动一轮）
+  static Future<void>? _inkMeasuring;
+
   static Future<void> ensureInkBounds() async {
     final current = _inkBounds;
     if (current != null && current.isComplete) return;
-    await _measureInkBounds();
+    // 并发调用共享同一次测量：否则每次排版都会新建测量器重测一遍，
+    // 越排越慢
+    final future = _inkMeasuring ??=
+        _measureInkBounds().whenComplete(() => _inkMeasuring = null);
+    try {
+      // 首次测量要做多次离屏光栅化，可能明显偏慢甚至迟迟不返回；
+      // 排版若一直 await 它，就会表现为"首次进入后持续卡顿、直到退出重进"
+      // （重进时缓存已 complete）。所以这里只等一个有上限的时间：
+      // 超时后先按回退值排版，测量在后台继续，完成后触发一次重排修正。
+      await future.timeout(const Duration(milliseconds: 600));
+    } on TimeoutException {
+      // 测量仍在后台进行，这里放弃等待，避免阻塞排版
+    }
   }
 
   static Future<void> _measureInkBounds() async {
@@ -527,13 +542,19 @@ class ChapterProvider {
     final measurer = InkBoundsMeasurer(style);
     _inkBounds = measurer;
     _inkBoundsStyle = style;
-    // 并行测量：串行测 38 个标点约 118ms，而排版要等它完成（否则会闪），
-    // 这段延迟直接表现为"首次进入卡一下"。并行后等待时间大幅缩短。
-    final results = await Future.wait([
-      for (var i = 0; i < PunctuationCompressRule.size; i++)
-        measurer.measure(PunctuationCompressRule.charAt(i)),
-    ]);
-    final measured = results.any((b) => b != null);
+    // 分批并行测量：串行测 38 个约 118ms；一次性并发几十个离屏光栅化在首次
+    // 反而更慢（要初始化光栅化上下文，还可能长时间不返回）。分批兼顾两者。
+    const batchSize = 8;
+    var measured = false;
+    for (var i = 0; i < PunctuationCompressRule.size; i += batchSize) {
+      final end = math.min(i + batchSize, PunctuationCompressRule.size);
+      final batch = <Future<InkBounds?>>[
+        for (var j = i; j < end; j++)
+          measurer.measure(PunctuationCompressRule.charAt(j)),
+      ];
+      final results = await Future.wait(batch);
+      if (results.any((b) => b != null)) measured = true;
+    }
     measurer.isComplete = true;
     // 通知重排（正常情况下排版入口已 await，不会出现中间态）
     if (measured) {

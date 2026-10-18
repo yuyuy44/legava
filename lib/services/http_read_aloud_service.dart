@@ -67,6 +67,12 @@ class HttpReadAloudService extends BaseReadAloudController {
   /// 下载错误计数（对应原项目 downloadErrorNo）
   int _downloadErrorNo = 0;
 
+  /// 上次发送登录过期事件的时间（A#33 去重冷却）
+  int _lastLoginExpiredNotifyAt = 0;
+
+  /// 登录过期提示冷却时长（60s，避免连环弹登录页）
+  static const int _loginExpiredCooldownMs = 60 * 1000;
+
   /// 播放错误计数（对应原项目 playErrorNo）
   int _playErrorNo = 0;
 
@@ -555,6 +561,10 @@ class HttpReadAloudService extends BaseReadAloudController {
         AppLog().put('TTS下载错误\n$errorMsg');
 
         // A#33: 检测登录过期（401/403 或包含登录相关关键字），自动重开登录页
+        //
+        // 去重冷却：连续下载失败会多次命中同一判定，若不冷却会连环弹出
+        // 多个登录页。同一引擎实例只提示一次，60s 内不重复
+        // （对应上游同一会话仅提示一次的行为）。
         final lower = errorMsg.toLowerCase();
         final isLoginExpired =
             lower.contains('401') ||
@@ -565,7 +575,11 @@ class HttpReadAloudService extends BaseReadAloudController {
             lower.contains('认证失败') ||
             lower.contains('登录过期');
         if (isLoginExpired && _httpTTS != null) {
-          postEvent(EventBus.readAloudLoginExpired, _httpTTS!.id);
+          final now = DateTime.now().millisecondsSinceEpoch;
+          if (now - _lastLoginExpiredNotifyAt > _loginExpiredCooldownMs) {
+            _lastLoginExpiredNotifyAt = now;
+            postEvent(EventBus.readAloudLoginExpired, _httpTTS!.id);
+          }
         }
 
         if (_downloadErrorNo > 5) {

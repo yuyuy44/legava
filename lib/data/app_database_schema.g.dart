@@ -11627,6 +11627,17 @@ class $ReadRecordsTable extends ReadRecords
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _resolvedAuthorMeta = const VerificationMeta(
+    'resolvedAuthor',
+  );
+  @override
+  late final GeneratedColumn<String> resolvedAuthor = GeneratedColumn<String>(
+    'resolved_author',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     deviceId,
@@ -11638,6 +11649,7 @@ class $ReadRecordsTable extends ReadRecords
     lastChapterIndex,
     lastChapterPos,
     coverUrl,
+    resolvedAuthor,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -11718,6 +11730,15 @@ class $ReadRecordsTable extends ReadRecords
         coverUrl.isAcceptableOrUnknown(data['cover_url']!, _coverUrlMeta),
       );
     }
+    if (data.containsKey('resolved_author')) {
+      context.handle(
+        _resolvedAuthorMeta,
+        resolvedAuthor.isAcceptableOrUnknown(
+          data['resolved_author']!,
+          _resolvedAuthorMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -11763,6 +11784,10 @@ class $ReadRecordsTable extends ReadRecords
         DriftSqlType.string,
         data['${effectivePrefix}cover_url'],
       ),
+      resolvedAuthor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}resolved_author'],
+      ),
     );
   }
 
@@ -11790,6 +11815,12 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
 
   /// 封面快照 URL
   final String? coverUrl;
+
+  /// 旧版空作者行被首次真实阅读补齐的作者（对应上游 resolvedAuthor）
+  ///
+  /// 旧数据作者为 ''；用户以真实作者重读时回填该列，聚合查询据此
+  /// 把空作者行归并到真实作者分组，避免同一本书拆成两行、时长被平分。
+  final String? resolvedAuthor;
   const ReadRecord({
     required this.deviceId,
     required this.bookName,
@@ -11800,6 +11831,7 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
     required this.lastChapterIndex,
     required this.lastChapterPos,
     this.coverUrl,
+    this.resolvedAuthor,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -11816,6 +11848,9 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
     map['last_chapter_pos'] = Variable<int>(lastChapterPos);
     if (!nullToAbsent || coverUrl != null) {
       map['cover_url'] = Variable<String>(coverUrl);
+    }
+    if (!nullToAbsent || resolvedAuthor != null) {
+      map['resolved_author'] = Variable<String>(resolvedAuthor);
     }
     return map;
   }
@@ -11835,6 +11870,9 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
       coverUrl: coverUrl == null && nullToAbsent
           ? const Value.absent()
           : Value(coverUrl),
+      resolvedAuthor: resolvedAuthor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(resolvedAuthor),
     );
   }
 
@@ -11853,6 +11891,7 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
       lastChapterIndex: serializer.fromJson<int>(json['lastChapterIndex']),
       lastChapterPos: serializer.fromJson<int>(json['lastChapterPos']),
       coverUrl: serializer.fromJson<String?>(json['coverUrl']),
+      resolvedAuthor: serializer.fromJson<String?>(json['resolvedAuthor']),
     );
   }
   @override
@@ -11868,6 +11907,7 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
       'lastChapterIndex': serializer.toJson<int>(lastChapterIndex),
       'lastChapterPos': serializer.toJson<int>(lastChapterPos),
       'coverUrl': serializer.toJson<String?>(coverUrl),
+      'resolvedAuthor': serializer.toJson<String?>(resolvedAuthor),
     };
   }
 
@@ -11881,6 +11921,7 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
     int? lastChapterIndex,
     int? lastChapterPos,
     Value<String?> coverUrl = const Value.absent(),
+    Value<String?> resolvedAuthor = const Value.absent(),
   }) => ReadRecord(
     deviceId: deviceId ?? this.deviceId,
     bookName: bookName ?? this.bookName,
@@ -11893,6 +11934,9 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
     lastChapterIndex: lastChapterIndex ?? this.lastChapterIndex,
     lastChapterPos: lastChapterPos ?? this.lastChapterPos,
     coverUrl: coverUrl.present ? coverUrl.value : this.coverUrl,
+    resolvedAuthor: resolvedAuthor.present
+        ? resolvedAuthor.value
+        : this.resolvedAuthor,
   );
   ReadRecord copyWithCompanion(ReadRecordsCompanion data) {
     return ReadRecord(
@@ -11911,6 +11955,9 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
           ? data.lastChapterPos.value
           : this.lastChapterPos,
       coverUrl: data.coverUrl.present ? data.coverUrl.value : this.coverUrl,
+      resolvedAuthor: data.resolvedAuthor.present
+          ? data.resolvedAuthor.value
+          : this.resolvedAuthor,
     );
   }
 
@@ -11925,7 +11972,8 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
           ..write('lastChapterTitle: $lastChapterTitle, ')
           ..write('lastChapterIndex: $lastChapterIndex, ')
           ..write('lastChapterPos: $lastChapterPos, ')
-          ..write('coverUrl: $coverUrl')
+          ..write('coverUrl: $coverUrl, ')
+          ..write('resolvedAuthor: $resolvedAuthor')
           ..write(')'))
         .toString();
   }
@@ -11941,6 +11989,7 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
     lastChapterIndex,
     lastChapterPos,
     coverUrl,
+    resolvedAuthor,
   );
   @override
   bool operator ==(Object other) =>
@@ -11954,7 +12003,8 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
           other.lastChapterTitle == this.lastChapterTitle &&
           other.lastChapterIndex == this.lastChapterIndex &&
           other.lastChapterPos == this.lastChapterPos &&
-          other.coverUrl == this.coverUrl);
+          other.coverUrl == this.coverUrl &&
+          other.resolvedAuthor == this.resolvedAuthor);
 }
 
 class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
@@ -11967,6 +12017,7 @@ class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
   final Value<int> lastChapterIndex;
   final Value<int> lastChapterPos;
   final Value<String?> coverUrl;
+  final Value<String?> resolvedAuthor;
   final Value<int> rowid;
   const ReadRecordsCompanion({
     this.deviceId = const Value.absent(),
@@ -11978,6 +12029,7 @@ class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
     this.lastChapterIndex = const Value.absent(),
     this.lastChapterPos = const Value.absent(),
     this.coverUrl = const Value.absent(),
+    this.resolvedAuthor = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ReadRecordsCompanion.insert({
@@ -11990,6 +12042,7 @@ class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
     this.lastChapterIndex = const Value.absent(),
     this.lastChapterPos = const Value.absent(),
     this.coverUrl = const Value.absent(),
+    this.resolvedAuthor = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : deviceId = Value(deviceId),
        bookName = Value(bookName);
@@ -12003,6 +12056,7 @@ class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
     Expression<int>? lastChapterIndex,
     Expression<int>? lastChapterPos,
     Expression<String>? coverUrl,
+    Expression<String>? resolvedAuthor,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -12015,6 +12069,7 @@ class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
       if (lastChapterIndex != null) 'last_chapter_index': lastChapterIndex,
       if (lastChapterPos != null) 'last_chapter_pos': lastChapterPos,
       if (coverUrl != null) 'cover_url': coverUrl,
+      if (resolvedAuthor != null) 'resolved_author': resolvedAuthor,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -12029,6 +12084,7 @@ class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
     Value<int>? lastChapterIndex,
     Value<int>? lastChapterPos,
     Value<String?>? coverUrl,
+    Value<String?>? resolvedAuthor,
     Value<int>? rowid,
   }) {
     return ReadRecordsCompanion(
@@ -12041,6 +12097,7 @@ class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
       lastChapterIndex: lastChapterIndex ?? this.lastChapterIndex,
       lastChapterPos: lastChapterPos ?? this.lastChapterPos,
       coverUrl: coverUrl ?? this.coverUrl,
+      resolvedAuthor: resolvedAuthor ?? this.resolvedAuthor,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -12075,6 +12132,9 @@ class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
     if (coverUrl.present) {
       map['cover_url'] = Variable<String>(coverUrl.value);
     }
+    if (resolvedAuthor.present) {
+      map['resolved_author'] = Variable<String>(resolvedAuthor.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -12093,6 +12153,7 @@ class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
           ..write('lastChapterIndex: $lastChapterIndex, ')
           ..write('lastChapterPos: $lastChapterPos, ')
           ..write('coverUrl: $coverUrl, ')
+          ..write('resolvedAuthor: $resolvedAuthor, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -22616,6 +22677,7 @@ typedef $$ReadRecordsTableCreateCompanionBuilder =
       Value<int> lastChapterIndex,
       Value<int> lastChapterPos,
       Value<String?> coverUrl,
+      Value<String?> resolvedAuthor,
       Value<int> rowid,
     });
 typedef $$ReadRecordsTableUpdateCompanionBuilder =
@@ -22629,6 +22691,7 @@ typedef $$ReadRecordsTableUpdateCompanionBuilder =
       Value<int> lastChapterIndex,
       Value<int> lastChapterPos,
       Value<String?> coverUrl,
+      Value<String?> resolvedAuthor,
       Value<int> rowid,
     });
 
@@ -22683,6 +22746,11 @@ class $$ReadRecordsTableFilterComposer
 
   ColumnFilters<String> get coverUrl => $composableBuilder(
     column: $table.coverUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get resolvedAuthor => $composableBuilder(
+    column: $table.resolvedAuthor,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -22740,6 +22808,11 @@ class $$ReadRecordsTableOrderingComposer
     column: $table.coverUrl,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get resolvedAuthor => $composableBuilder(
+    column: $table.resolvedAuthor,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ReadRecordsTableAnnotationComposer
@@ -22783,6 +22856,11 @@ class $$ReadRecordsTableAnnotationComposer
 
   GeneratedColumn<String> get coverUrl =>
       $composableBuilder(column: $table.coverUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get resolvedAuthor => $composableBuilder(
+    column: $table.resolvedAuthor,
+    builder: (column) => column,
+  );
 }
 
 class $$ReadRecordsTableTableManager
@@ -22825,6 +22903,7 @@ class $$ReadRecordsTableTableManager
                 Value<int> lastChapterIndex = const Value.absent(),
                 Value<int> lastChapterPos = const Value.absent(),
                 Value<String?> coverUrl = const Value.absent(),
+                Value<String?> resolvedAuthor = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ReadRecordsCompanion(
                 deviceId: deviceId,
@@ -22836,6 +22915,7 @@ class $$ReadRecordsTableTableManager
                 lastChapterIndex: lastChapterIndex,
                 lastChapterPos: lastChapterPos,
                 coverUrl: coverUrl,
+                resolvedAuthor: resolvedAuthor,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -22849,6 +22929,7 @@ class $$ReadRecordsTableTableManager
                 Value<int> lastChapterIndex = const Value.absent(),
                 Value<int> lastChapterPos = const Value.absent(),
                 Value<String?> coverUrl = const Value.absent(),
+                Value<String?> resolvedAuthor = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ReadRecordsCompanion.insert(
                 deviceId: deviceId,
@@ -22860,6 +22941,7 @@ class $$ReadRecordsTableTableManager
                 lastChapterIndex: lastChapterIndex,
                 lastChapterPos: lastChapterPos,
                 coverUrl: coverUrl,
+                resolvedAuthor: resolvedAuthor,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

@@ -446,10 +446,15 @@ class Backup {
     // **关键**: WebDAV 上传文件名**始终使用 zipFileName**（带日期），
     // 不受 onlyLatestBackup 影响。onlyLatestBackup 只影响本地保存的文件名。
     // 这样可保证 hasBackUp 检测逻辑正确（按日期查找），同时本地保留单文件。
-    try {
-      await AppWebDav().backUpWebDav(zipFileName);
-    } catch (e) {
-      AppLog().put('上传备份至webdav失败\n$e', error: e);
+    //
+    // 备份范围（对应上游 AppConfig.backupScope）：'local' 仅本地，跳过上传；
+    // 局域网传输同样不上传（对应原项目 lanTransfer 分支）。
+    if (AppConfig.instance.backupScope != 'local' && !lanTransfer) {
+      try {
+        await AppWebDav().backUpWebDav(zipFileName);
+      } catch (e) {
+        AppLog().put('上传备份至webdav失败\n$e', error: e);
+      }
     }
 
     // Step 14: 清理临时文件

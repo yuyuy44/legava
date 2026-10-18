@@ -191,6 +191,10 @@ class DatabaseMigrations {
         await _migration_81_82(db);
         break;
 
+      case 82:
+        await _migration_82_83(db);
+        break;
+
       default:
         // 版本低于 10（v1~v9 的旧库）或高于当前支持范围：
         // 没有可执行的迁移路径，直接放行会导致「表结构与实体字段不一致」，
@@ -245,6 +249,16 @@ class DatabaseMigrations {
     );
     await db.customStatement(
       'CREATE INDEX IF NOT EXISTS index_read_records_snapshot ON read_records (book_name, author, last_read)',
+    );
+  }
+
+  /// Migration 82 → 83: 阅读记录新增 resolved_author 列（D1 修复）
+  ///
+  /// 旧数据 author 为空串；用户以真实作者重读时回填该列，聚合查询据此
+  /// 把空作者行归并到真实作者分组（对应上游 resolvedAuthor）。
+  static Future<void> _migration_82_83(AppDatabase db) async {
+    await db.customStatement(
+      'ALTER TABLE read_records ADD COLUMN resolved_author TEXT',
     );
   }
 

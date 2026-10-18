@@ -512,4 +512,292 @@ void main() {
       expect(all.length, 3);
     });
   });
+
+  // =========================================================================
+  // saveReadRecordDelta（对应上游 saveWithCover 增量语义）
+  // =========================================================================
+  group('saveReadRecordDelta', () {
+    test('在库中当前值上累加间隔，不清空历史', () async {
+      await readRecordDao.insertReadRecord(
+        record: ReadRecord(
+          deviceId: 'dev1',
+          bookName: 'BookA',
+          readTime: 500,
+          lastRead: 1000,
+        ),
+      );
+      await readRecordDao.saveReadRecordDelta(
+        ReadRecord(deviceId: 'dev1', bookName: 'BookA', lastRead: 2000),
+        3000,
+      );
+      final record = await readRecordDao.getRecord(
+        deviceId: 'dev1',
+        bookName: 'BookA',
+      );
+      // 500（历史）+ 3000（本次间隔），而非内存总值覆盖
+      expect(record!.readTime, 3500);
+      expect(record.lastRead, 2000);
+    });
+
+    test('无既有记录时按间隔新建', () async {
+      await readRecordDao.saveReadRecordDelta(
+        ReadRecord(deviceId: 'dev1', bookName: 'New', lastRead: 100),
+        1500,
+      );
+      final record = await readRecordDao.getRecord(
+        deviceId: 'dev1',
+        bookName: 'New',
+      );
+      expect(record!.readTime, 1500);
+    });
+
+    test('负间隔按 0 处理', () async {
+      await readRecordDao.saveReadRecordDelta(
+        ReadRecord(deviceId: 'dev1', bookName: 'BookA', lastRead: 100),
+        -500,
+      );
+      final record = await readRecordDao.getRecord(
+        deviceId: 'dev1',
+        bookName: 'BookA',
+      );
+      expect(record!.readTime, 0);
+    });
+
+    test('库里快照更新时保留库里快照', () async {
+      await readRecordDao.insertReadRecord(
+        record: ReadRecord(
+          deviceId: 'dev1',
+          bookName: 'BookA',
+          readTime: 100,
+          lastRead: 9000,
+          lastChapterTitle: '库里的新章节',
+          coverUrl: 'https://a.com/new.jpg',
+        ),
+      );
+      await readRecordDao.saveReadRecordDelta(
+        ReadRecord(
+          deviceId: 'dev1',
+          bookName: 'BookA',
+          lastRead: 1000,
+          lastChapterTitle: '内存里的旧章节',
+          coverUrl: 'https://a.com/old.jpg',
+        ),
+        500,
+      );
+      final record = await readRecordDao.getRecord(
+        deviceId: 'dev1',
+        bookName: 'BookA',
+      );
+      expect(record!.lastChapterTitle, '库里的新章节');
+      expect(record.coverUrl, 'https://a.com/new.jpg');
+      expect(record.readTime, 600);
+    });
+  });
+
+  // =========================================================================
+  // resolveUnknownAuthor（对应上游 resolveUnknownAuthor）
+  // =========================================================================
+  group('resolveUnknownAuthor', () {
+    test('回填空作者行的 resolvedAuthor', () async {
+      await readRecordDao.insertReadRecord(
+        record: ReadRecord(
+          deviceId: 'dev1',
+          bookName: 'BookA',
+          author: '',
+          readTime: 100,
+          lastRead: 1000,
+        ),
+      );
+      await readRecordDao.resolveUnknownAuthor('BookA', '作者甲');
+
+      final all = await readRecordDao.all;
+      expect(all.single.resolvedAuthor, '作者甲');
+    });
+
+    test('已有 resolvedAuthor 的行不被重复覆盖', () async {
+      await readRecordDao.insertReadRecord(
+        record: ReadRecord(
+          deviceId: 'dev1',
+          bookName: 'BookA',
+          author: '',
+          readTime: 100,
+          lastRead: 1000,
+          resolvedAuthor: '作者甲',
+        ),
+      );
+      await readRecordDao.resolveUnknownAuthor('BookA', '作者乙');
+
+      final all = await readRecordDao.all;
+      expect(all.single.resolvedAuthor, '作者甲');
+    });
+
+    test('作者为空串时不回填', () async {
+      await readRecordDao.insertReadRecord(
+        record: ReadRecord(
+          deviceId: 'dev1',
+          bookName: 'BookA',
+          readTime: 100,
+          lastRead: 1000,
+        ),
+      );
+      await readRecordDao.resolveUnknownAuthor('BookA', '   ');
+
+      final all = await readRecordDao.all;
+      expect(all.single.resolvedAuthor, isNull);
+    });
+
+    test('作者非空的行不受影响', () async {
+      await readRecordDao.insertReadRecord(
+        record: ReadRecord(
+          deviceId: 'dev1',
+          bookName: 'BookA',
+          author: '作者甲',
+          readTime: 100,
+          lastRead: 1000,
+        ),
+      );
+      await readRecordDao.resolveUnknownAuthor('BookA', '作者甲');
+
+      final all = await readRecordDao.all;
+      expect(all.single.resolvedAuthor, isNull);
+    });
+  });
+
+  // =========================================================================
+  // 聚合查询：作者归并 / 快照选取 / 搜索（对应上游 allShow/search）
+  // =========================================================================
+  group('allShow 作者归并与快照选取', () {
+    test('空作者行回填后与真实作者行归并为一组、时长相加', () async {
+      // 旧数据：空作者行
+      await readRecordDao.insertReadRecord(
+        record: ReadRecord(
+          deviceId: 'dev1',
+          bookName: 'BookA',
+          author: '',
+          readTime: 100,
+          lastRead: 1000,
+          lastChapterTitle: '旧章节',
+        ),
+      );
+      // 首次以真实作者阅读：回填 + 增量保存
+      await readRecordDao.resolveUnknownAuthor('BookA', '作者甲');
+      await readRecordDao.saveReadRecordDelta(
+        ReadRecord(
+          deviceId: 'dev1',
+          bookName: 'BookA',
+          author: '作者甲',
+          lastRead: 5000,
+          lastChapterTitle: '新章节',
+        ),
+        200,
+      );
+
+      final shows = await readRecordDao.allShow;
+      expect(shows.length, 1);
+      expect(shows.single.readTime, 300); // 100 + 200，不拆分
+      expect(shows.single.author, '作者甲');
+      // 快照取 last_read 最大的行（新章节，lastRead 5000）
+      expect(shows.single.lastChapterTitle, '新章节');
+      expect(shows.single.lastRead, 5000);
+    });
+
+    test('快照取 last_read 最大行而非字典序最大', () async {
+      await readRecordDao.insertReadRecord(
+        recordList: <ReadRecord>[
+          // lastRead 较小但标题字典序更大（'第9章' > '第10章'）
+          ReadRecord(
+            deviceId: 'dev1',
+            bookName: 'BookA',
+            author: '作者甲',
+            readTime: 100,
+            lastRead: 100,
+            lastChapterTitle: '第9章',
+          ),
+          ReadRecord(
+            deviceId: 'dev2',
+            bookName: 'BookA',
+            author: '作者甲',
+            readTime: 200,
+            lastRead: 900,
+            lastChapterTitle: '第10章',
+          ),
+        ],
+      );
+
+      final shows = await readRecordDao.allShow;
+      expect(shows.single.lastChapterTitle, '第10章');
+      expect(shows.single.readTime, 300);
+    });
+
+    test('不同作者分为两组', () async {
+      await readRecordDao.insertReadRecord(
+        recordList: <ReadRecord>[
+          ReadRecord(
+            deviceId: 'dev1',
+            bookName: 'BookA',
+            author: '作者甲',
+            readTime: 100,
+            lastRead: 100,
+          ),
+          ReadRecord(
+            deviceId: 'dev1',
+            bookName: 'BookA',
+            author: '作者乙',
+            readTime: 200,
+            lastRead: 200,
+          ),
+        ],
+      );
+
+      final shows = await readRecordDao.allShow;
+      expect(shows.length, 2);
+    });
+  });
+
+  group('search 搜索条件', () {
+    test('按书名可搜到作者非空的记录', () async {
+      await readRecordDao.insertReadRecord(
+        record: ReadRecord(
+          deviceId: 'dev1',
+          bookName: 'BookA',
+          author: '作者甲',
+          readTime: 100,
+          lastRead: 100,
+        ),
+      );
+
+      final shows = await readRecordDao.search('BookA');
+      expect(shows.length, 1);
+    });
+
+    test('按作者可搜到记录', () async {
+      await readRecordDao.insertReadRecord(
+        record: ReadRecord(
+          deviceId: 'dev1',
+          bookName: 'BookA',
+          author: '作者甲',
+          readTime: 100,
+          lastRead: 100,
+        ),
+      );
+
+      final shows = await readRecordDao.search('作者');
+      expect(shows.length, 1);
+    });
+
+    test('无匹配返回空', () async {
+      await readRecordDao.insertReadRecord(
+        record: ReadRecord(
+          deviceId: 'dev1',
+          bookName: 'BookA',
+          author: '作者甲',
+          readTime: 100,
+          lastRead: 100,
+        ),
+      );
+
+      final shows = await readRecordDao.search('不存在');
+      expect(shows, isEmpty);
+    });
+  });
 }

@@ -46,6 +46,13 @@ class ReadRecord {
   @JsonKey(name: 'coverUrl')
   String? coverUrl;
 
+  /// 旧版空作者行被首次真实阅读补齐的作者（对应上游 resolvedAuthor）
+  ///
+  /// 仅 author 为空的旧行会被回填；聚合查询据此把空作者行归并到
+  /// 真实作者分组，避免同一本书拆成两行、时长被平分。
+  @JsonKey(name: 'resolvedAuthor')
+  String? resolvedAuthor;
+
   ReadRecord({
     this.deviceId = '',
     this.bookName = '',
@@ -56,6 +63,7 @@ class ReadRecord {
     this.lastChapterIndex = -1,
     this.lastChapterPos = 0,
     this.coverUrl,
+    this.resolvedAuthor,
   }) : lastRead = lastRead ?? DateTime.now().millisecondsSinceEpoch;
 
   /// 是否有可用的阅读进度快照
@@ -89,6 +97,7 @@ class ReadRecord {
     int? lastChapterIndex,
     int? lastChapterPos,
     String? coverUrl,
+    String? resolvedAuthor,
   }) {
     return ReadRecord(
       deviceId: deviceId ?? this.deviceId,
@@ -100,6 +109,7 @@ class ReadRecord {
       lastChapterIndex: lastChapterIndex ?? this.lastChapterIndex,
       lastChapterPos: lastChapterPos ?? this.lastChapterPos,
       coverUrl: coverUrl ?? this.coverUrl,
+      resolvedAuthor: resolvedAuthor ?? this.resolvedAuthor,
     );
   }
 }

@@ -262,7 +262,18 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
               onPanUpdate: isDragEnabled
                   ? (details) {
                       setState(() {
-                        _position += details.delta;
+                        // 钳制在屏幕内：越界后浮动条会部分/完全脱离屏幕，
+                        // 用户点不到就无法拖回（A#32 修复）
+                        final size = MediaQuery.of(context).size;
+                        final barSize = Size(
+                          controlsWidth,
+                          barHeight + 32, // 含内边距的近似高度
+                        );
+                        final next = _position + details.delta;
+                        _position = Offset(
+                          next.dx.clamp(0.0, (size.width - barSize.width).clamp(0.0, size.width)),
+                          next.dy.clamp(0.0, (size.height - barSize.height).clamp(0.0, size.height)),
+                        );
                       });
                     }
                   : null,
@@ -276,10 +287,12 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                       if (wasDragging) {
                         final size = MediaQuery.of(context).size;
                         if (size.width > 0 && size.height > 0) {
-                          AppConfig.instance.readAloudControlsX =
-                              _position.dx / size.width;
-                          AppConfig.instance.readAloudControlsY =
-                              _position.dy / size.height;
+                          // 保存前再次钳制比例到 [0,1]，防止异常值把控件
+                          // 永久放到屏幕外
+                          final ratioX = (_position.dx / size.width).clamp(0.0, 1.0);
+                          final ratioY = (_position.dy / size.height).clamp(0.0, 1.0);
+                          AppConfig.instance.readAloudControlsX = ratioX;
+                          AppConfig.instance.readAloudControlsY = ratioY;
                         }
                       }
                     }
@@ -336,6 +349,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                 textColor,
                 isPlaying,
                 mediaIconSize: mediaIconSize,
+                barHeight: barHeight,
               ),
               // ========== Row 2: 定时器行 ==========
               _buildTimerRow(textColor, iconColor),
@@ -361,11 +375,19 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
 
   /// Row 1: 章节导航 + 媒体控制（单行）
   /// 对应原项目 LinearLayout(horizontal, gravity=center)
-  Widget _buildChapterAndMediaRow(Color textColor, bool isPlaying,
-      {required double mediaIconSize}) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
+  Widget _buildChapterAndMediaRow(
+    Color textColor,
+    bool isPlaying, {
+    required double mediaIconSize,
+    required double barHeight,
+  }) {
+    // barHeight 参与实际高度（A#24 修复：此前仅用于圆角，
+    // 「尺寸」设置不改变浮动条高度）
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: barHeight),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
         // 上一章（对应 tv_pre，14sp，padding 10/10，margin 10/10）
         TextButton(
           onPressed: () async {
@@ -452,7 +474,8 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
             style: const TextStyle(fontSize: 14),
           ),
         ),
-      ],
+        ],
+      ),
     );
   }
 
