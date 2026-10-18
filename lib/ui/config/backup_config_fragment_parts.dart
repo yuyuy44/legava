@@ -175,3 +175,43 @@ Future<void> _showBackupIgnoreDialogImpl({required BuildContext context}) async 
     ),
   );
 }
+
+/// 显示本地密码设置对话框（对应原项目 OtherConfigFragment.alertLocalPassword）
+Future<void> _showLocalPasswordDialogImpl({
+  required BuildContext context,
+}) async {
+  final controller = TextEditingController();
+  try {
+    await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('set_local_password'.getString(context)),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(hintText: 'password'),
+          obscureText: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('cancel'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () {
+              final password = controller.text.trim();
+              if (password.isNotEmpty) {
+                AppConfig.instance.localPassword = password;
+              } else {
+                unawaited(AppConfig.instance.prefs.remove(PreferKey.localPassword));
+              }
+              Navigator.pop(context);
+            },
+            child: Text('confirm'.getString(context)),
+          ),
+        ],
+      ),
+    );
+  } finally {
+    controller.dispose();
+  }
+}

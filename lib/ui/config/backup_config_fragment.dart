@@ -11,6 +11,7 @@ import 'package:legava/helpers/storage/backup_config.dart';
 import 'package:legava/helpers/app_webdav.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/local_config.dart';
+import 'package:legava/constants/prefer_key.dart';
 import 'package:legava/helpers/storage/import_old_data.dart';
 import 'package:legava/ui/config/lan_backup_dialog.dart'; // LanBackupFlow
 import 'package:legava/utils/app_i18n.dart';
@@ -59,6 +60,9 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
   /// 备份范围：'local' 仅本地，'local_webdav' 本地+WebDav
   String _backupScope = 'local_webdav';
 
+  /// 本地密码（对应原项目 AppConfig.localPassword，用于备份加密）
+  String _localPassword = '';
+
   @override
   void initState() {
     super.initState();
@@ -101,6 +105,9 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       _autoBackupIntervalDays = AppConfig.instance.autoBackupIntervalDays;
       _autoBackupWebDav = AppConfig.instance.autoBackupWebDav;
       _backupScope = AppConfig.instance.backupScope;
+
+      // 本地密码（对应原项目 AppConfig.localPassword）
+      _localPassword = AppConfig.instance.localPassword;
     });
   }
 
@@ -634,6 +641,17 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                   });
                 },
               ),
+              // 本地密码（对应原项目 AppConfig.localPassword，用于备份加密）
+              ListTile(
+                title: Text('set_local_password'.getString(context)),
+                subtitle: Text(
+                  _localPassword.isEmpty
+                      ? 'set_local_password_summary'.getString(context)
+                      : 'local_password_set'.getString(context),
+                ),
+                trailing: const Icon(Icons.lock),
+                onTap: () => _showLocalPasswordDialog(),
+              ),
               // 备份范围：仅本地 / 本地+WebDav（对应上游 AppConfig.backupScope）
               ListTile(
                 title: Text('backup_scope'.getString(context)),
@@ -651,7 +669,22 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                   });
                 },
               ),
+              // 本地密码（对应原项目 OtherConfigFragment.alertLocalPassword）
+              ListTile(
+                title: Text('set_local_password'.getString(context)),
+                subtitle: Text(
+                  _localPassword.isEmpty
+                      ? 'set_local_password_summary'.getString(context)
+                      : 'local_password_set'.getString(context),
+                ),
+                trailing: const Icon(Icons.lock),
+                onTap: () => _showLocalPasswordDialog(),
+              ),
             ],
           );
   }
+
+  /// 显示本地密码设置对话框（对应原项目 OtherConfigFragment.alertLocalPassword）
+  Future<void> _showLocalPasswordDialog() =>
+      _showLocalPasswordDialogImpl(context: context);
 }

@@ -8,46 +8,6 @@ part of 'other_config_fragment.dart';
 // state.context / state.mounted 以规避 use_build_context_synchronously；
 // 对话框自身的 StatefulBuilder 局部状态内置。
 
-/// 显示本地密码设置对话框
-Future<void> _showLocalPasswordDialogImpl({
-  required BuildContext context,
-}) async {
-  final controller = TextEditingController();
-  try {
-    await showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('set_local_password'.getString(context)),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(hintText: 'password'),
-          obscureText: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('cancel'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () {
-              final password = controller.text.trim();
-              if (password.isNotEmpty) {
-                AppConfig.instance.localPassword = password;
-              } else {
-                unawaited(AppConfig.instance.prefs.remove(PreferKey.localPassword));
-              }
-              Navigator.pop(context);
-            },
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
-      ),
-    );
-  } finally {
-    controller.dispose();
-  }
-}
-
 /// 显示 UserAgent 编辑对话框
 Future<void> _showUserAgentDialogImpl({
   required BuildContext context,

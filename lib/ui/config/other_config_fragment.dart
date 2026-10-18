@@ -132,14 +132,6 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           ),
         ),
 
-        // 设置本地密码（对应原项目 XML Line 62-65）
-        ListTile(
-          title: Text('set_local_password'.getString(context)),
-          subtitle: Text('set_local_password_summary'.getString(context)),
-          trailing: const Icon(Icons.lock),
-          onTap: () => _showLocalPasswordDialog(),
-        ),
-
         // UserAgent（对应原项目 XML Line 67-69）
         ListTile(
           title: Text('user_agent'.getString(context)),
@@ -735,10 +727,6 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
       ),
     ));
   }
-
-  /// 显示本地密码设置对话框（对应原项目 OtherConfigFragment.alertLocalPassword Line 321-334）
-  Future<void> _showLocalPasswordDialog() =>
-      _showLocalPasswordDialogImpl(context: context);
 
   /// 显示 UserAgent 编辑对话框（对应原项目 OtherConfigFragment.showUserAgentDialog Line 254-271）
   Future<void> _showUserAgentDialog() =>
