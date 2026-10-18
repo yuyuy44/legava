@@ -38,6 +38,26 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
   /// 对应原项目 AppConfig.readAloudStartAtSentence
   late bool _readAloudStartAtSentence;
 
+  // ==================== 读 aloud 浮动控件设置（A#24） ====================
+
+  /// 浮动控件是否可拖动
+  late bool _controlsDrag;
+
+  /// 浮动控件背景透明度（0~100）
+  late int _controlsOpacity;
+
+  /// 浮动控件是否自动隐藏
+  late bool _controlsAutoHide;
+
+  /// 浮动控件大小（48~72）
+  late int _controlsSize;
+
+  /// 浮动控件宽度（85~432）
+  late int _controlsWidth;
+
+  /// 浮动控件显示暂停按钮
+  late bool _controlsPause;
+
   @override
   void initState() {
     super.initState();
@@ -51,6 +71,14 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
     _streamReadAloudAudio = AppConfig.instance.streamReadAloudAudio;
     _readAloudFollowManualPage = AppConfig.instance.readAloudFollowManualPage;
     _readAloudStartAtSentence = AppConfig.instance.readAloudStartAtSentence;
+
+    // 读 aloud 浮动控件设置（A#24）
+    _controlsDrag = AppConfig.instance.readAloudControlsDrag;
+    _controlsOpacity = AppConfig.instance.readAloudControlsOpacity;
+    _controlsAutoHide = AppConfig.instance.readAloudControlsAutoHide;
+    _controlsSize = AppConfig.instance.readAloudControlsSize;
+    _controlsWidth = AppConfig.instance.readAloudControlsWidth;
+    _controlsPause = AppConfig.instance.readAloudControlsPause;
   }
 
   /// 获取 TTS 引擎摘要（对应原项目 speakEngineSummary）
@@ -262,6 +290,217 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                 title: Text('sys_tts_settings'.getString(context)),
                 subtitle: Text('open_sys_tts_settings_summary'.getString(context)),
                 onTap: _openSystemTtsSettings,
+              ),
+              const Divider(),
+              // ==================== 读 aloud 浮动控件设置（A#24） ====================
+              Text(
+                'read_aloud_controls_title'.getString(context),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              SwitchListTile(
+                title: Text('read_aloud_controls_drag'.getString(context)),
+                subtitle: Text('read_aloud_controls_drag_summary'.getString(context)),
+                value: _controlsDrag,
+                onChanged: (value) {
+                  setState(() => _controlsDrag = value);
+                  AppConfig.instance.readAloudControlsDrag = value;
+                },
+              ),
+              SwitchListTile(
+                title: Text('read_aloud_controls_auto_hide'.getString(context)),
+                subtitle: Text(
+                  'read_aloud_controls_auto_hide_summary'.getString(context),
+                ),
+                value: _controlsAutoHide,
+                onChanged: (value) {
+                  setState(() => _controlsAutoHide = value);
+                  AppConfig.instance.readAloudControlsAutoHide = value;
+                },
+              ),
+              SwitchListTile(
+                title: Text('read_aloud_controls_pause'.getString(context)),
+                subtitle: Text(
+                  'read_aloud_controls_pause_summary'.getString(context),
+                ),
+                value: _controlsPause,
+                onChanged: (value) {
+                  setState(() => _controlsPause = value);
+                  AppConfig.instance.readAloudControlsPause = value;
+                },
+              ),
+              // 背景透明度滑块
+              ListTile(
+                title: Text('read_aloud_controls_opacity'.getString(context)),
+                subtitle: Text(
+                  AppI18n.tFormat(
+                    'read_aloud_controls_opacity_value',
+                    [_controlsOpacity],
+                  ),
+                ),
+                onTap: () async {
+                  final selected = await showDialog<int>(
+                    context: context,
+                    builder: (dialogContext) => AlertDialog(
+                      title: Text(
+                        'read_aloud_controls_opacity'.getString(dialogContext),
+                      ),
+                      content: SizedBox(
+                        width: double.maxFinite,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Slider(
+                              value: _controlsOpacity.toDouble(),
+                              min: 0,
+                              max: 100,
+                              divisions: 100,
+                              label: '${_controlsOpacity.round()}%',
+                              onChanged: (v) {
+                                setState(() => _controlsOpacity = v.round());
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          child: Text('cancel'.getString(dialogContext)),
+                        ),
+                        ElevatedButton(
+                          onPressed: () {
+                            setState(() {
+                              AppConfig.instance.readAloudControlsOpacity =
+                                  _controlsOpacity;
+                            });
+                            Navigator.pop(dialogContext);
+                          },
+                          child: Text('confirm'.getString(dialogContext)),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (selected != null && mounted) {
+                    setState(() => _controlsOpacity = selected);
+                    AppConfig.instance.readAloudControlsOpacity = selected;
+                  }
+                },
+              ),
+              // 浮动控件大小滑块
+              ListTile(
+                title: Text('read_aloud_controls_size'.getString(context)),
+                subtitle: Text(
+                  AppI18n.tFormat(
+                    'read_aloud_controls_size_value',
+                    [_controlsSize],
+                  ),
+                ),
+                onTap: () async {
+                  final selected = await showDialog<int>(
+                    context: context,
+                    builder: (dialogContext) => AlertDialog(
+                      title: Text(
+                        'read_aloud_controls_size'.getString(dialogContext),
+                      ),
+                      content: SizedBox(
+                        width: double.maxFinite,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Slider(
+                              value: _controlsSize.toDouble(),
+                              min: 48,
+                              max: 72,
+                              divisions: 24,
+                              label: '${_controlsSize.round()}',
+                              onChanged: (v) {
+                                setState(() => _controlsSize = v.round());
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          child: Text('cancel'.getString(dialogContext)),
+                        ),
+                        ElevatedButton(
+                          onPressed: () {
+                            setState(() {
+                              AppConfig.instance.readAloudControlsSize =
+                                  _controlsSize;
+                            });
+                            Navigator.pop(dialogContext);
+                          },
+                          child: Text('confirm'.getString(dialogContext)),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (selected != null && mounted) {
+                    setState(() => _controlsSize = selected);
+                    AppConfig.instance.readAloudControlsSize = selected;
+                  }
+                },
+              ),
+              // 浮动控件宽度滑块
+              ListTile(
+                title: Text('read_aloud_controls_width'.getString(context)),
+                subtitle: Text(
+                  AppI18n.tFormat(
+                    'read_aloud_controls_width_value',
+                    [_controlsWidth],
+                  ),
+                ),
+                onTap: () async {
+                  final selected = await showDialog<int>(
+                    context: context,
+                    builder: (dialogContext) => AlertDialog(
+                      title: Text(
+                        'read_aloud_controls_width'.getString(dialogContext),
+                      ),
+                      content: SizedBox(
+                        width: double.maxFinite,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Slider(
+                              value: _controlsWidth.toDouble(),
+                              min: 85,
+                              max: 432,
+                              divisions: 347,
+                              label: '${_controlsWidth.round()}',
+                              onChanged: (v) {
+                                setState(() => _controlsWidth = v.round());
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          child: Text('cancel'.getString(dialogContext)),
+                        ),
+                        ElevatedButton(
+                          onPressed: () {
+                            setState(() {
+                              AppConfig.instance.readAloudControlsWidth =
+                                  _controlsWidth;
+                            });
+                            Navigator.pop(dialogContext);
+                          },
+                          child: Text('confirm'.getString(dialogContext)),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (selected != null && mounted) {
+                    setState(() => _controlsWidth = selected);
+                    AppConfig.instance.readAloudControlsWidth = selected;
+                  }
+                },
               ),
             ],
           ),

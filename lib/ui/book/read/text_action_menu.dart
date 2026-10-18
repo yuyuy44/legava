@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:legava/constants/prefer_key.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/text_select_menu_config.dart';
 import 'package:legava/utils/string_extensions.dart'; // isAbsUrl
 
 /// 文本操作菜单 - 对应原 Android 项目的 TextActionMenu.kt
@@ -198,6 +199,32 @@ abstract class TextActionMenuCallback {
   void onMenuActionFinally();
 }
 
+/// TextAction 到配置 key 的映射（对应原项目 TextSelectMenuItem.key）
+const _actionToKey = <TextAction, String>{
+  TextAction.replace: TextSelectMenuConfig.KEY_REPLACE,
+  TextAction.copy: TextSelectMenuConfig.KEY_COPY,
+  TextAction.bookmark: TextSelectMenuConfig.KEY_BOOKMARK,
+  TextAction.highlight: TextSelectMenuConfig.KEY_HIGHLIGHT,
+  TextAction.aloud: TextSelectMenuConfig.KEY_ALOUD,
+  TextAction.dict: TextSelectMenuConfig.KEY_DICT,
+  TextAction.searchContent: TextSelectMenuConfig.KEY_SEARCH,
+  TextAction.browser: TextSelectMenuConfig.KEY_BROWSER,
+  TextAction.share: TextSelectMenuConfig.KEY_SHARE,
+};
+
+/// 配置 key 到 TextAction 的反向映射（供测试使用）
+const keyToAction = <String, TextAction>{
+  TextSelectMenuConfig.KEY_REPLACE: TextAction.replace,
+  TextSelectMenuConfig.KEY_COPY: TextAction.copy,
+  TextSelectMenuConfig.KEY_BOOKMARK: TextAction.bookmark,
+  TextSelectMenuConfig.KEY_HIGHLIGHT: TextAction.highlight,
+  TextSelectMenuConfig.KEY_ALOUD: TextAction.aloud,
+  TextSelectMenuConfig.KEY_DICT: TextAction.dict,
+  TextSelectMenuConfig.KEY_SEARCH: TextAction.searchContent,
+  TextSelectMenuConfig.KEY_BROWSER: TextAction.browser,
+  TextSelectMenuConfig.KEY_SHARE: TextAction.share,
+};
+
 /// 菜单项数据
 class _MenuItemData {
   final TextAction action;
@@ -267,59 +294,6 @@ const allMenuItems = [
   _MenuItemData(action: TextAction.share, labelKey: 'share', icon: Icons.share),
 ];
 
-@visibleForTesting
-/// 可见菜单项（前5项） - 对应原项目 visibleMenuItems
-const visibleMenuItems = [
-  _MenuItemData(
-    action: TextAction.replace,
-    labelKey: 'replace',
-    icon: Icons.find_replace,
-  ),
-  _MenuItemData(
-    action: TextAction.copy,
-    labelKey: 'copy_label',
-    icon: Icons.copy,
-  ),
-  _MenuItemData(
-    action: TextAction.bookmark,
-    labelKey: 'bookmark',
-    icon: Icons.bookmark_add,
-  ),
-  // 对应原项目 content_select_action.xml 的 menu_highlight（在 bookmark 之后）
-  _MenuItemData(
-    action: TextAction.highlight,
-    labelKey: 'highlight',
-    icon: Icons.border_color,
-  ),
-  _MenuItemData(
-    action: TextAction.aloud,
-    labelKey: 'read_aloud',
-    icon: Icons.volume_up,
-  ),
-];
-
-@visibleForTesting
-/// 更多菜单项（第6项起） - 对应原项目 moreMenuItems
-const moreMenuItems = [
-  // 字典原在可见区第 5 位，加入高亮后顺延到这里
-  _MenuItemData(
-    action: TextAction.dict,
-    labelKey: 'dict',
-    icon: Icons.menu_book,
-  ),
-  _MenuItemData(
-    action: TextAction.searchContent,
-    labelKey: 'search_content',
-    icon: Icons.search,
-  ),
-  _MenuItemData(
-    action: TextAction.browser,
-    labelKey: 'browser',
-    icon: Icons.language,
-  ),
-  _MenuItemData(action: TextAction.share, labelKey: 'share', icon: Icons.share),
-];
-
 /// 文本操作菜单 Widget - 对应原项目 popup_action_menu.xml 布局
 class _TextActionMenuWidget extends StatefulWidget {
   final String selectedText;
@@ -350,11 +324,41 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
   /// 0: 朗读选择内容, 1: 从选择的地方开始一直朗读
   int _contentSelectSpeakMod = 0;
 
+  /// 浮动条菜单项（由配置决定）
+  late List<_MenuItemData> _barItems;
+
+  /// 「更多」分组菜单项（由配置决定）
+  late List<_MenuItemData> _moreItems;
+
   @override
   void initState() {
     super.initState();
     _contentSelectSpeakMod =
         AppConfig.instance.prefs.getInt(PreferKey.contentSelectSpeakMod) ?? 0;
+    _partitionMenuItems();
+  }
+
+  /// 根据配置分区菜单项（对应原项目 buildPartition）
+  void _partitionMenuItems() {
+    final configJson = AppConfig.instance.textSelectMenuConfig;
+    final config = configJson.isEmpty
+        ? TextSelectMenuConfig.migrateFrom(widget.expandTextMenu)
+        : TextSelectMenuConfig.fromJson(configJson);
+
+    final builtInItems = <String, _MenuItemData>{
+      for (final item in allMenuItems)
+        if (_actionToKey.containsKey(item.action))
+          _actionToKey[item.action]!: item,
+    };
+
+    final partition = config.partitionItems<_MenuItemData>(
+      builtInItems: builtInItems,
+      processTextItems: const [],
+      allItems: allMenuItems,
+    );
+
+    _barItems = partition.bar;
+    _moreItems = partition.more;
   }
 
   /// 计算弹出菜单位置 - 对应原项目 show() 中的定位逻辑
@@ -497,7 +501,7 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
   Widget _buildExpandedMenu(BuildContext context) {
     return Wrap(
       runSpacing: 0,
-      children: allMenuItems.map((item) {
+      children: _barItems.map((item) {
         return _buildMenuItem(
           context: context,
           item: item,
@@ -508,7 +512,7 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
   }
 
   /// 构建折叠模式菜单 - 对应原项目 expandTextMenu == false
-  /// 显示前5项 + 更多按钮，点击更多显示剩余项
+  /// 显示浮动条项 + 更多按钮，点击更多显示剩余项
   Widget _buildCollapsedMenu(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -518,7 +522,7 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ...visibleMenuItems.map((item) {
+            ..._barItems.map((item) {
               return _buildMenuItem(
                 context: context,
                 item: item,
@@ -526,16 +530,16 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
               );
             }),
             // 更多按钮 - 对应原项目 ivMenuMore
-            _buildMoreButton(context),
+            if (_moreItems.isNotEmpty) _buildMoreButton(context),
           ],
         ),
 
         // 更多菜单 - 对应原项目 recyclerViewMore
-        if (_showMore)
+        if (_showMore && _moreItems.isNotEmpty)
           Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: moreMenuItems.map((item) {
+            children: _moreItems.map((item) {
               return _buildMenuItem(
                 context: context,
                 item: item,

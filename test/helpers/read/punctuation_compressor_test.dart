@@ -16,7 +16,8 @@ void main() {
   /// - 后置标点（`”。`）字形靠左 → 墨迹 [0, em/2]，右侧空白 em/2
   InkSpaces fakeMeasure(String char) {
     final isOpen =
-        PunctuationCompressRule.charClass(char) == PunctuationCompressRule.classOpen;
+        PunctuationCompressRule.charClass(char) ==
+        PunctuationCompressRule.classOpen;
     return isOpen
         ? (width: em, left: em / 2, right: em)
         : (width: em, left: 0.0, right: em / 2);
@@ -27,7 +28,7 @@ void main() {
 
   // 两种标点可裁掉的量：空白是半宽 10，但受安全上限约束
   // （真实墨迹宽度无法取得，见 trimWidth 的注释）
-  final trim = em * PunctuationCompressRule.maxTrimRatio;
+  const trim = em * PunctuationCompressRule.maxTrimRatio;
 
   group('相邻标点挤压', () {
     test('后置接后置：前一个挤，后一个（行末）不挤', () {
@@ -52,7 +53,11 @@ void main() {
     test('普通字不参与挤压', () {
       final compressor = makeCompressor();
       final widths = <double>[em, em, em];
-      compressor.beginParagraph('我。你', widths, PunctuationCompressMode.adjacent);
+      compressor.beginParagraph(
+        '我。你',
+        widths,
+        PunctuationCompressMode.adjacent,
+      );
 
       expect(widths[0], em, reason: '非标点不动');
       expect(widths[2], em);
@@ -86,8 +91,7 @@ void main() {
 
       // 断行后：该行最后一个字是后置标点
       final lineWidths = <double>[em, em];
-      final changed =
-          compressor.compressLineEnd(['。', '，'], lineWidths, 0);
+      final changed = compressor.compressLineEnd(['。', '，'], lineWidths, 0);
       expect(changed, isTrue);
       expect(lineWidths[1], em - trim, reason: '行尾的，被挤压');
       expect(lineWidths[0], em, reason: '行尾之外的不动');

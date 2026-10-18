@@ -23,6 +23,7 @@ import 'package:legava/utils/color_utils.dart';
 import 'click_action_config_dialog.dart';
 import 'draggable_sheet.dart';
 import 'page_key_dialog.dart';
+import 'text_select_menu_config_dialog.dart';
 
 import 'dart:async';
 
@@ -568,6 +569,24 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                               onChanged: (value) {
                                 AppConfig.instance.expandTextMenu = value;
                                 setState(() {});
+                              },
+                            ),
+                            // 27. 文本选择菜单配置（浮动条分组/顺序）
+                            _buildTapTile(
+                              title: 'text_select_menu_config'.getString(context),
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onTap: () {
+                                unawaited(
+                                  showModalBottomSheet(
+                                    context: context,
+                                    isScrollControlled: true,
+                                    backgroundColor: Colors.transparent,
+                                    constraints: const BoxConstraints(),
+                                    builder: (context) =>
+                                        const TextSelectMenuConfigDialog(),
+                                  ),
+                                );
                               },
                             ),
                             // 27. showReadTitleAddition

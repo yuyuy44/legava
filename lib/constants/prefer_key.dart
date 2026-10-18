@@ -318,6 +318,39 @@ class PreferKey {
   static const String audioPlayWakeLock = 'audioPlayWakeLock';
   static const String readAloudWakeLock = 'readAloudWakeLock';
   static const String expandTextMenu = 'expandTextMenu';
+
+  /// 文本选择菜单配置（对应原项目 PreferKey.textSelectMenuConfig）
+  ///
+  /// JSON 格式：{"bar":["replace","copy",...],"more":["dict","search",...]}
+  /// 控制浮动条和「更多」分组中菜单项的顺序。
+  static const String textSelectMenuConfig = 'textSelectMenuConfig';
+
+  // ==================== 读 aloud 浮动控件 ====================
+
+  /// 读 aloud 浮动控件 X 位置（屏幕比例 0~1，对应原项目 PreferKey.readAloudControlsX）
+  static const String readAloudControlsX = 'readAloudControlsX';
+
+  /// 读 aloud 浮动控件 Y 位置（屏幕比例 0~1，-1 表示底部，对应原项目 PreferKey.readAloudControlsY）
+  static const String readAloudControlsY = 'readAloudControlsY';
+
+  /// 读 aloud 浮动控件是否可拖动（对应原项目 PreferKey.readAloudControlsDrag）
+  static const String readAloudControlsDrag = 'readAloudControlsDrag';
+
+  /// 读 aloud 浮动控件背景透明度（0~100，对应原项目 PreferKey.readAloudControlsOpacity）
+  static const String readAloudControlsOpacity = 'readAloudControlsOpacity';
+
+  /// 读 aloud 浮动控件是否自动隐藏（对应原项目 PreferKey.readAloudControlsAutoHide）
+  static const String readAloudControlsAutoHide = 'readAloudControlsAutoHide';
+
+  /// 读 aloud 浮动控件大小（48~72，对应原项目 PreferKey.readAloudControlsSize）
+  static const String readAloudControlsSize = 'readAloudControlsSize';
+
+  /// 读 aloud 浮动控件宽度（85~432，对应原项目 PreferKey.readAloudControlsWidth）
+  static const String readAloudControlsWidth = 'readAloudControlsWidth';
+
+  /// 读 aloud 浮动控件显示暂停按钮（对应原项目 PreferKey.readAloudControlsPause）
+  static const String readAloudControlsPause = 'readAloudControlsPause';
+
   static const String disableReturnKey = 'disableReturnKey';
   static const String updateToVariant = 'updateToVariant';
   static const String localPassword = 'localPassword';

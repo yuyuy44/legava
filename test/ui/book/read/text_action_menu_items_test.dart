@@ -1,12 +1,27 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:legava/helpers/text_select_menu_config.dart';
 import 'package:legava/ui/book/read/text_action_menu.dart';
 
 void main() {
-  /// 折叠模式（默认）实际会出现的动作 = 可见项 + 更多项
-  List<TextAction> collapsedActions() => [
-        ...visibleMenuItems.map((e) => e.action),
-        ...moreMenuItems.map((e) => e.action),
-      ];
+  /// 折叠模式（默认）实际会出现的动作 = bar 项 + more 项
+  List<TextAction> collapsedActions() {
+    return [
+      ...TextSelectMenuConfig.DEFAULT_BAR
+          .map((k) => keyToAction[k])
+          .whereType<TextAction>(),
+      ...TextSelectMenuConfig.DEFAULT_MORE
+          .map((k) => keyToAction[k])
+          .whereType<TextAction>(),
+    ];
+  }
+
+  /// 浮动条（bar）动作
+  List<TextAction> barActions() {
+    return TextSelectMenuConfig.DEFAULT_BAR
+        .map((k) => keyToAction[k])
+        .whereType<TextAction>()
+        .toList();
+  }
 
   test('折叠模式覆盖全部动作（不能有入口只存在于展开模式）', () {
     // 曾经的问题：高亮只加进了 allMenuItems，而折叠模式用的是
@@ -26,14 +41,14 @@ void main() {
 
   test('高亮在一级菜单（不必展开更多）', () {
     expect(
-      visibleMenuItems.any((e) => e.action == TextAction.highlight),
+      barActions().any((e) => e == TextAction.highlight),
       isTrue,
       reason: '划线是常用操作，必须在一级菜单',
     );
   });
 
-  test('可见项不超过 5 个（一级菜单容量）', () {
-    expect(visibleMenuItems.length, lessThanOrEqualTo(5));
+  test('浮动条不超过 5 个（一级菜单容量）', () {
+    expect(barActions().length, lessThanOrEqualTo(5));
   });
 
   test('折叠模式里动作不重复', () {

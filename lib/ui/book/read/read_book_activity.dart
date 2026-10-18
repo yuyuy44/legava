@@ -875,11 +875,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void _showReadAloudDialog() {
     // 对应原项目: showDialogFragment<ReadAloudDialog>()
     setState(() => _showMenu = false);
-    unawaited(
-      showDialog<void>(
-        context: context,
-        builder: (_) => ReadAloudDialog(callBack: _readAloudCallBack),
-      ),
+    ReadAloudDialog.show(
+      context,
+      callBack: _readAloudCallBack,
     );
   }
 

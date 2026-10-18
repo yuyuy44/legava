@@ -239,6 +239,65 @@ class AppConfig {
   set expandTextMenu(bool value) =>
       prefs.setBool(PreferKey.expandTextMenu, value);
 
+  /// 文本选择菜单配置 JSON（对应原项目 PreferKey.textSelectMenuConfig）
+  ///
+  /// 控制浮动条和「更多」分组的菜单项顺序。
+  /// 为空时从 expandTextMenu 迁移：展开→全部在浮动条，否则用默认配置。
+  String get textSelectMenuConfig =>
+      prefs.getString(PreferKey.textSelectMenuConfig) ?? '';
+  set textSelectMenuConfig(String value) =>
+      prefs.setString(PreferKey.textSelectMenuConfig, value);
+
+  // ==================== 读 aloud 浮动控件 ====================
+
+  /// 读 aloud 浮动控件 X 位置（屏幕比例 0~1，对应原项目 PreferKey.readAloudControlsX）
+  double get readAloudControlsX =>
+      (prefs.getDouble(PreferKey.readAloudControlsX) ?? 0.5).clamp(0.0, 1.0);
+  set readAloudControlsX(double value) =>
+      prefs.setDouble(PreferKey.readAloudControlsX, value.clamp(0.0, 1.0));
+
+  /// 读 aloud 浮动控件 Y 位置（屏幕比例 0~1，-1 表示底部，对应原项目 PreferKey.readAloudControlsY）
+  double get readAloudControlsY =>
+      prefs.getDouble(PreferKey.readAloudControlsY) ?? -1.0;
+  set readAloudControlsY(double value) =>
+      prefs.setDouble(PreferKey.readAloudControlsY, value);
+
+  /// 读 aloud 浮动控件是否可拖动（对应原项目 PreferKey.readAloudControlsDrag）
+  bool get readAloudControlsDrag =>
+      prefs.getBool(PreferKey.readAloudControlsDrag) ?? false;
+  set readAloudControlsDrag(bool value) =>
+      prefs.setBool(PreferKey.readAloudControlsDrag, value);
+
+  /// 读 aloud 浮动控件背景透明度（0~100，对应原项目 PreferKey.readAloudControlsOpacity）
+  int get readAloudControlsOpacity =>
+      (prefs.getInt(PreferKey.readAloudControlsOpacity) ?? 90).clamp(0, 100);
+  set readAloudControlsOpacity(int value) =>
+      prefs.setInt(PreferKey.readAloudControlsOpacity, value.clamp(0, 100));
+
+  /// 读 aloud 浮动控件是否自动隐藏（对应原项目 PreferKey.readAloudControlsAutoHide）
+  bool get readAloudControlsAutoHide =>
+      prefs.getBool(PreferKey.readAloudControlsAutoHide) ?? false;
+  set readAloudControlsAutoHide(bool value) =>
+      prefs.setBool(PreferKey.readAloudControlsAutoHide, value);
+
+  /// 读 aloud 浮动控件大小（48~72，对应原项目 PreferKey.readAloudControlsSize）
+  int get readAloudControlsSize =>
+      (prefs.getInt(PreferKey.readAloudControlsSize) ?? 48).clamp(48, 72);
+  set readAloudControlsSize(int value) =>
+      prefs.setInt(PreferKey.readAloudControlsSize, value.clamp(48, 72));
+
+  /// 读 aloud 浮动控件宽度（85~432，对应原项目 PreferKey.readAloudControlsWidth）
+  int get readAloudControlsWidth =>
+      (prefs.getInt(PreferKey.readAloudControlsWidth) ?? 288).clamp(85, 432);
+  set readAloudControlsWidth(int value) =>
+      prefs.setInt(PreferKey.readAloudControlsWidth, value.clamp(85, 432));
+
+  /// 读 aloud 浮动控件显示暂停按钮（对应原项目 PreferKey.readAloudControlsPause）
+  bool get readAloudControlsPause =>
+      prefs.getBool(PreferKey.readAloudControlsPause) ?? true;
+  set readAloudControlsPause(bool value) =>
+      prefs.setBool(PreferKey.readAloudControlsPause, value);
+
   // ==================== 亮度调节 ====================
 
   /// 是否启用自动亮度（对应原项目 ReadMenu.kt Line 320-321）

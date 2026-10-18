@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/view_models/read_aloud.dart';
@@ -34,10 +35,29 @@ class ReadAloudDialogCallBack {
 /// 3. Row3: 朗读语速 + 值 + spacer + 跟随系统Switch
 ///    Row3b: 语速减icon | seekbar(max=45) | 语速加icon
 /// 4. Row4: 目录(60dp) | spacer(2) | 主菜单(60dp) | spacer(2) | 后台(60dp) | spacer(2) | 设置(60dp)
+///
+/// A#32/A#24: 支持可拖动悬浮窗、位置持久化、背景透明度、拖动开关等设置。
 class ReadAloudDialog extends ConsumerStatefulWidget {
   final ReadAloudDialogCallBack? callBack;
+  final VoidCallback? onDismiss;
 
-  const ReadAloudDialog({super.key, this.callBack});
+  const ReadAloudDialog({super.key, this.callBack, this.onDismiss});
+
+  /// 以可拖动悬浮窗形式显示（对应原项目 showReadAloudDialog）
+  static void show(
+    BuildContext context, {
+    required ReadAloudDialogCallBack callBack,
+  }) {
+    final overlayState = Overlay.of(context);
+    OverlayEntry? entry;
+    entry = OverlayEntry(
+      builder: (context) => ReadAloudDialog(
+        callBack: callBack,
+        onDismiss: () => entry?.remove(),
+      ),
+    );
+    overlayState.insert(entry);
+  }
 
   @override
   ConsumerState<ReadAloudDialog> createState() => _ReadAloudDialogState();
@@ -46,12 +66,21 @@ class ReadAloudDialog extends ConsumerStatefulWidget {
 class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   late int _ttsSpeechRate;
   late int _ttsTimer;
+  late bool _ttsFlowSys;
 
   /// 按章节定时的剩余章节数（对应原项目 BaseReadAloudService.chapterToStop）
   ///
   /// 与 [_ttsTimer] 互斥：>0 时定时行展示「还剩 N 章」且分钟滑块归零。
   int _chapterToStop = 0;
-  late bool _ttsFlowSys;
+
+  /// 拖动状态（A#32）
+  bool _dragging = false;
+  Offset _position = Offset.zero;
+
+  /// 浮动窗在屏幕上的位置（用于初始定位，单位：逻辑像素）
+  /// 初始化时从 AppConfig 读取保存的位置（A#32 位置持久化）
+  late Offset _savedPosition;
+
   late final List<void Function()> _disposeListeners;
 
   @override
@@ -60,6 +89,13 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
     _ttsSpeechRate = AppConfig.instance.ttsSpeechRate;
     _ttsTimer = AppConfig.instance.ttsTimer;
     _ttsFlowSys = AppConfig.instance.ttsFlowSys;
+
+    // A#32: 从 AppConfig 读取保存的拖动位置
+    final x = AppConfig.instance.readAloudControlsX;
+    final y = AppConfig.instance.readAloudControlsY;
+    _savedPosition = Offset(x, y);
+    _position = _savedPosition;
+
     _disposeListeners = [
       observeEvent(EventBus.aloudState, (_) {
         if (mounted) setState(() {});
@@ -83,6 +119,33 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 首次构建时，根据保存的比例位置计算实际像素位置（A#32）
+    if (_position == _savedPosition) {
+      _applySavedPosition();
+    }
+  }
+
+  /// 根据保存的比例位置计算实际像素偏移（A#32）
+  void _applySavedPosition() {
+    final x = _savedPosition.dx;
+    final y = _savedPosition.dy;
+    if (y >= 0) {
+      // 已保存具体位置：按比例定位
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final size = MediaQuery.of(context).size;
+        setState(() {
+          _position = Offset(x * size.width, y * size.height);
+        });
+      });
+    } else {
+      // y < 0 表示底部默认位置，不做特殊处理（由 build 中的 alignment 决定）
+    }
+  }
+
+  @override
   void dispose() {
     for (final cancel in _disposeListeners) {
       cancel();
@@ -91,7 +154,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   }
 
   void _closeDialog() {
-    if (mounted) Navigator.pop(context);
+    widget.onDismiss?.call();
   }
 
   void _runCallback(VoidCallback? action) {
@@ -110,6 +173,13 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
     }
   }
 
+  /// 应用透明度到背景色（A#24 背景透明度）
+  Color _getBackgroundColorWithOpacity() {
+    final bgColor = _getBottomBackgroundColor();
+    final opacity = AppConfig.instance.readAloudControlsOpacity / 100.0;
+    return ColorUtils.withAlpha(bgColor, opacity);
+  }
+
   @override
   Widget build(BuildContext context) {
     // 仅订阅 isSpeaking 字段，避免 paragraphIndex 等高频字段变化导致整对话框重建
@@ -119,7 +189,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
     // Kotlin Float.toString() 在整数值时输出 "1.0" "2.0"，与 toStringAsFixed(1) 等价
     final speechRateValueText = ((_ttsSpeechRate + 5) / 10).toStringAsFixed(1);
 
-    final bgColor = _getBottomBackgroundColor();
+    final bgColor = _getBackgroundColorWithOpacity();
     final isLight = !ColorUtils.isDarkColor(bgColor);
     // 对应原项目 getPrimaryTextColor(isLight): 浅色背景用 #DE000000 (87%黑)，深色背景用 #FFFFFFFF (纯白)
     // 注意: 不使用 Colors.white70，原项目 md_dark_primary_text 为纯白
@@ -127,40 +197,110 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
     // 对应原项目 Kotlin: 所有图标 setColorFilter(textColor) 使用全不透明 textColor，无 alpha 衰减
     final iconColor = textColor;
 
-    return GestureDetector(
-      // 点击弹窗外部区域关闭弹窗（对应原项目 BaseDialogFragment 的外部点击关闭）
-      onTap: () => Navigator.of(context).pop(),
-      behavior: HitTestBehavior.opaque,
-      child: Align(
-        alignment: Alignment.bottomCenter,
-        child: Material(
-          color: bgColor,
-          // 对应原项目 onStart: setBackgroundDrawableResource(R.color.background) + decorView.setPadding(0,0,0,0)
-          // 原项目无圆角，移除 BorderRadius
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              // 对应原项目 paddingLeft/Right=16dp, paddingTop/Bottom=6dp
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // ========== Row 1: 上一章 | spacer | 上一句 | 播放 | 停止 | 下一句 | spacer | 下一章 ==========
-                  _buildChapterAndMediaRow(textColor, isPlaying),
-                  // ========== Row 2: 定时icon(保存) | seekbar(max=180) | "X 分钟"text(选择器) ==========
-                  _buildTimerRow(textColor, iconColor),
-                  // ========== Row 3: 语速区域（标签行 + 滑块行） ==========
-                  _buildSpeechRateSection(
-                    textColor,
-                    iconColor,
-                    speechRateEnabled,
-                    speechRateValueText,
-                  ),
-                  // ========== Row 4: 底部按钮 60dp + weight-2 spacer ==========
-                  _buildBottomButtons(iconColor, textColor),
-                ],
+    final isDragEnabled = AppConfig.instance.readAloudControlsDrag;
+
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        children: [
+          // 点击弹窗外部区域关闭弹窗（对应原项目 BaseDialogFragment 的外部点击关闭）
+          Positioned.fill(
+            child: GestureDetector(
+              onTap: _closeDialog,
+              behavior: HitTestBehavior.translucent,
+              child: const SizedBox.expand(),
+            ),
+          ),
+          // 浮动控件悬浮窗（A#32 可拖动、位置持久化）
+          Positioned(
+            left: _position.dx,
+            top: _position.dy,
+            child: GestureDetector(
+              onPanStart: isDragEnabled
+                  ? (details) {
+                      setState(() {
+                        _dragging = true;
+                      });
+                    }
+                  : null,
+              onPanUpdate: isDragEnabled
+                  ? (details) {
+                      setState(() {
+                        _position += details.delta;
+                      });
+                    }
+                  : null,
+              onPanEnd: isDragEnabled
+                  ? (details) {
+                      final wasDragging = _dragging;
+                      setState(() {
+                        _dragging = false;
+                      });
+                      // A#32: 仅在真正拖动过后保存位置（按屏幕比例）
+                      if (wasDragging) {
+                        final size = MediaQuery.of(context).size;
+                        if (size.width > 0 && size.height > 0) {
+                          AppConfig.instance.readAloudControlsX =
+                              _position.dx / size.width;
+                          AppConfig.instance.readAloudControlsY =
+                              _position.dy / size.height;
+                        }
+                      }
+                    }
+                  : null,
+              child: _buildFloatingBar(
+                context,
+                textColor,
+                iconColor,
+                isPlaying,
+                speechRateEnabled,
+                speechRateValueText,
+                isDragEnabled,
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 构建浮动控件条（原 Dialog 内容，现作为可拖动的卡片）
+  Widget _buildFloatingBar(
+    BuildContext context,
+    Color textColor,
+    Color iconColor,
+    bool isPlaying,
+    bool speechRateEnabled,
+    String speechRateValueText,
+    bool isDragEnabled,
+  ) {
+    final bgColor = _getBackgroundColorWithOpacity();
+    return Material(
+      elevation: 8,
+      color: bgColor,
+      borderRadius: BorderRadius.circular(24),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          // 对应原项目 paddingLeft/Right=16dp, paddingTop/Bottom=6dp
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // ========== Row 1: 章节导航 + 媒体控制（单行） ==========
+              _buildChapterAndMediaRow(textColor, isPlaying),
+              // ========== Row 2: 定时器行 ==========
+              _buildTimerRow(textColor, iconColor),
+              // ========== Row 3: 语速区域（标签行 + 滑块行） ==========
+              _buildSpeechRateSection(
+                textColor,
+                iconColor,
+                speechRateEnabled,
+                speechRateValueText,
+              ),
+              // ========== Row 4: 底部按钮 60dp + weight-2 spacer ==========
+              _buildBottomButtons(iconColor, textColor),
+            ],
           ),
         ),
       ),
@@ -596,23 +736,25 @@ class _BottomButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onPressed,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        // 对应原项目 paddingBottom=7dp
-        padding: const EdgeInsets.only(bottom: 7),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 对应原项目 ImageView maxHeight=20dp
-            Icon(icon, size: 20, color: iconColor),
-            // 对应原项目 marginTop=3dp
-            const SizedBox(height: 3),
-            Text(label, style: TextStyle(fontSize: 12, color: textColor)),
-          ],
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          icon: Icon(icon, color: iconColor),
+          iconSize: 24,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          onPressed: onPressed,
         ),
-      ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: TextStyle(color: textColor, fontSize: 12),
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
     );
   }
 }
