@@ -527,11 +527,13 @@ class ChapterProvider {
     final measurer = InkBoundsMeasurer(style);
     _inkBounds = measurer;
     _inkBoundsStyle = style;
-    var measured = false;
-    for (var i = 0; i < PunctuationCompressRule.size; i++) {
-      final bounds = await measurer.measure(PunctuationCompressRule.charAt(i));
-      if (bounds != null) measured = true;
-    }
+    // 并行测量：串行测 38 个标点约 118ms，而排版要等它完成（否则会闪），
+    // 这段延迟直接表现为"首次进入卡一下"。并行后等待时间大幅缩短。
+    final results = await Future.wait([
+      for (var i = 0; i < PunctuationCompressRule.size; i++)
+        measurer.measure(PunctuationCompressRule.charAt(i)),
+    ]);
+    final measured = results.any((b) => b != null);
     measurer.isComplete = true;
     // 通知重排（正常情况下排版入口已 await，不会出现中间态）
     if (measured) {
