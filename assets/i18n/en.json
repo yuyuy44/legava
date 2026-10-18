@@ -344,6 +344,7 @@
   "book_info_not_exist": "Book info not exist",
   "book_info_save_failed_arg": "Save book info failed: %s",
   "book_info_save_failed_duplicate_arg": "Save failed: duplicate book with same name and author: %s",
+  "book_intro_web_hint": "Web-rendered intro, tap to view",
   "book_intro": "Book description",
   "book_library": "Library",
   "book_list_rule": "Book list rule",

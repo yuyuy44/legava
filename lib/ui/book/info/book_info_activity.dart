@@ -27,6 +27,9 @@ import 'package:legava/ui/book/search/book_search_activity.dart';
 import 'package:legava/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legava/ui/book/toc/toc_activity.dart';
 import 'package:legava/ui/book/toc/toc_activity_result.dart';
+import 'package:legava/models/web_book/book_intro.dart'; // BookIntro
+import 'package:legava/ui/book/info/book_intro_web_page.dart'; // BookIntroWebPage
+import 'package:legava/ui/widget/html_view.dart'; // HtmlView
 import 'package:legava/ui/login/source_login_activity.dart';
 import 'package:legava/ui/widget/dialog/photo_dialog.dart';
 import 'package:legava/ui/widget/dialog/variable_dialog.dart';
@@ -860,21 +863,143 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
 
   /// 构建简介内容（对应上游 2026/08/01：简介 Web/Markdown 渲染）
   ///
-  /// 检测简介内容是否包含 Markdown 语法，如果是则使用 Markdown 渲染，
-  /// 否则使用可选择文本显示。
+  /// 三种前缀由书源决定渲染方式（对应上游 BookInfoActivity.showBookIntro）：
+  /// - `<md>` → Markdown 渲染
+  /// - `<usehtml>` → HTML 富文本渲染（自建 DOM→Widget）
+  /// - `<useweb>` → WebView 渲染（这里用入口卡片打开全屏页，避免内联 WebView
+  ///   在可滚动详情页里的高度/手势冲突）
+  /// 无前缀时按 Markdown 语法猜测，否则纯文本。
   Widget _buildIntroContent(Book book, BuildContext context) {
-    final intro = book.getDisplayIntro() ?? '';
-    if (intro.isEmpty) return const SizedBox.shrink();
+    final rawIntro = book.getDisplayIntro() ?? '';
+    if (rawIntro.isEmpty) return const SizedBox.shrink();
 
-    // 检测是否包含 Markdown 语法
+    final intro = BookIntro.parse(rawIntro);
+    switch (intro.kind) {
+      case BookIntroKind.markdown:
+        return _clampCollapsed(
+          _buildMarkdownIntro(intro.content, context),
+        );
+      case BookIntroKind.html:
+        return _clampCollapsed(
+          HtmlView(
+            data: intro.content,
+            baseUrl: book.bookUrl,
+            textColor: Theme.of(context).colorScheme.onSurfaceVariant,
+            style: TextStyle(
+              fontSize: 14,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              height: 1.6,
+            ),
+            onTapLink: (href) => unawaited(launchUrl(Uri.parse(href))),
+          ),
+        );
+      case BookIntroKind.web:
+        return _buildWebIntroCard(book, intro.content, context);
+      case BookIntroKind.plain:
+        break;
+    }
+
+    // 无前缀：内容含 Markdown 语法时按 Markdown 渲染
     final hasMarkdown = RegExp(
       r'^(#{1,6}\s|```|> |\- |\* |\d+\. |\[.*\]\(.*|!\[.*\]\(.*|__|\*\*|\*)',
       multiLine: true,
-    ).hasMatch(intro);
+    ).hasMatch(rawIntro);
 
     if (hasMarkdown) {
-      return MarkdownBody(
-        data: intro,
+      return _clampCollapsed(_buildMarkdownIntro(rawIntro, context));
+    }
+
+    // 非 Markdown 内容，使用可选择文本
+    return SelectableText(
+      rawIntro,
+      focusNode: _introFocusNode,
+      maxLines: _introExpanded ? null : 3,
+      // 对应原项目 binding.tvIntro.hasSelection()
+      // 用于 dispatchTouchEvent 中判断是否有选中文本
+      onSelectionChanged: (selection, cause) {
+        _introHasSelection = !selection.isCollapsed;
+      },
+      style: TextStyle(
+        fontSize: 14,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+        height: 1.6,
+      ),
+    );
+  }
+
+  /// 折叠裁剪：未展开时限制最大高度，避免 Markdown/HTML 内容吃掉整屏
+  Widget _clampCollapsed(Widget child) {
+    if (_introExpanded) return child;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 120),
+      child: ClipRect(
+        child: OverflowBox(
+          alignment: Alignment.topCenter,
+          maxHeight: double.infinity,
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  /// `<useweb>` 简介：入口卡片 + 打开全屏 WebView
+  ///
+  /// 内联 WebView 在可滚动页面里无法自适应高度且会抢滚动手势，
+  /// 这里按上游"用网页渲染"的意图提供等价入口。
+  Widget _buildWebIntroCard(
+    Book book,
+    String html,
+    BuildContext context,
+  ) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () => unawaited(
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => BookIntroWebPage(
+                html: html,
+                title: book.name,
+                baseUrl: book.bookUrl,
+              ),
+            ),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          child: Row(
+            children: [
+              Icon(Icons.public, size: 20, color: theme.colorScheme.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  AppI18n.t('book_intro_web_hint'),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.chevron_right,
+                size: 20,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Markdown 渲染（简介统一版式）
+  Widget _buildMarkdownIntro(String data, BuildContext context) {
+    return MarkdownBody(
+        data: data,
         styleSheet: MarkdownStyleSheet(
           p: TextStyle(
             fontSize: 14,
@@ -916,24 +1041,6 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         },
         selectable: true,
       );
-    }
-
-    // 非 Markdown 内容，使用可选择文本
-    return SelectableText(
-      intro,
-      focusNode: _introFocusNode,
-      maxLines: _introExpanded ? null : 3,
-      // 对应原项目 binding.tvIntro.hasSelection()
-      // 用于 dispatchTouchEvent 中判断是否有选中文本
-      onSelectionChanged: (selection, cause) {
-        _introHasSelection = !selection.isCollapsed;
-      },
-      style: TextStyle(
-        fontSize: 14,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-        height: 1.6,
-      ),
-    );
   }
 
   /// 处理菜单操作（对应原项目 onCompatOptionsItemSelected）

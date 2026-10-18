@@ -344,6 +344,7 @@
   "book_info_not_exist": "書籍情報が存在しません",
   "book_info_save_failed_arg": "書籍情報の保存に失敗しました: %s",
   "book_info_save_failed_duplicate_arg": "保存に失敗しました：同名同著者の書籍が存在します: %s",
+  "book_intro_web_hint": "Web 表示の紹介です。タップして表示",
   "book_intro": "Book description",
   "book_library": "Library",
   "book_list_rule": "Book list rule",

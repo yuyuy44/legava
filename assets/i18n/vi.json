@@ -344,6 +344,7 @@
   "book_info_not_exist": "Thông tin sách không tồn tại",
   "book_info_save_failed_arg": "Lưu thông tin sách thất bại: %s",
   "book_info_save_failed_duplicate_arg": "Lưu thất bại: đã có sách cùng tên tác giả: %s",
+  "book_intro_web_hint": "Gioi thieu hien thi web, cham de xem",
   "book_intro": "Mô tả sách",
   "book_library": "Thư viện sách",
   "book_list_rule": "Book list rule",

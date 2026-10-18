@@ -12,6 +12,7 @@ import '../../utils/string_utils.dart';
 import '../../utils/app_i18n.dart'; // AppI18n
 import '../analyze_rule/analyze_rule_tool.dart';
 import '../debug.dart'; // Debug
+import 'book_intro.dart'; // BookIntro
 
 /// 书籍信息解析器
 class BookInfoParser {
@@ -145,11 +146,20 @@ class BookInfoParser {
     Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '┌获取简介');
     try {
       final intro = await analyzeRule.getStringAsync(infoRule.intro ?? '');
-      final formattedIntro = HtmlFormatter.format(intro);
-      if (formattedIntro.isNotEmpty) {
-        book.intro = formattedIntro;
+      // <usehtml>/<useweb>/<md> 前缀简介必须原样保留：
+      // 走 HtmlFormatter.format 会把标签与结构一并洗掉，详情页就只剩纯文本。
+      // 对应上游 BookInfo.kt 的前缀判断。
+      if (BookIntro.hasPrefix(intro)) {
+        final kept = intro.trimLeft();
+        if (kept.isNotEmpty) book.intro = kept;
+        Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└$kept');
+      } else {
+        final formattedIntro = HtmlFormatter.format(intro);
+        if (formattedIntro.isNotEmpty) {
+          book.intro = formattedIntro;
+        }
+        Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└$formattedIntro');
       }
-      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└$formattedIntro');
     } catch (e) {
       Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└$e');
     }

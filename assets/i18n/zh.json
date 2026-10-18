@@ -344,6 +344,7 @@
   "book_info_not_exist": "书籍信息不存在",
   "book_info_save_failed_arg": "保存书籍信息失败: %s",
   "book_info_save_failed_duplicate_arg": "保存失败：存在相同书名作者书籍: %s",
+  "book_intro_web_hint": "网页渲染简介，点击查看",
   "book_intro": "内容简介",
   "book_library": "书城",
   "book_list_rule": "书籍列表规则",

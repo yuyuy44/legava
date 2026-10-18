@@ -344,6 +344,7 @@
   "book_info_not_exist": "Informação do livro não existe",
   "book_info_save_failed_arg": "Falha ao salvar informação do livro: %s",
   "book_info_save_failed_duplicate_arg": "Falha ao salvar: livro duplicado com mesmo nome e autor: %s",
+  "book_intro_web_hint": "Introducao renderizada na web, toque para ver",
   "book_intro": "Descrição do livro",
   "book_library": "Biblioteca",
   "book_list_rule": "Book list rule",
