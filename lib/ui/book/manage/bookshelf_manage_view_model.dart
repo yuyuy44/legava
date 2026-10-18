@@ -11,6 +11,7 @@ import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/helpers/book/book_help.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/app_webdav.dart'; // WebDAV 文件删除
 import 'package:legava/view_models/local_book.dart';
 import 'package:legava/view_models/web_book.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -133,6 +134,13 @@ class BookshelfManageViewModel extends _$BookshelfManageViewModel {
         await BookHelp.clearCacheByBook(book);
         // 删除本地原文件（对应原项目 LocalBook.deleteBook）
         await LocalBookUtils.deleteBook(book, deleteFile: deleteOriginal);
+        // C9：删除本地书可选同删 WebDAV 同名文件
+        if (deleteOriginal && book.origin.startsWith(BookType.webDavTag)) {
+          final webDavUrl = book.origin.substring(
+            BookType.webDavTag.length,
+          );
+          await AppWebDav().deleteFile(webDavUrl);
+        }
       }
       // 通知书架刷新
       postEvent(EventBus.upBookShelf, book.bookUrl);
