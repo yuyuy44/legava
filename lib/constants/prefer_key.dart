@@ -231,6 +231,9 @@ class PreferKey {
   /// 自动备份间隔天数（对应原项目 PreferKey.autoBackupIntervalDays）
   static const String autoBackupIntervalDays = 'autoBackupIntervalDays';
 
+  /// 备份范围：'local' 仅本地，'local_webdav' 本地+WebDav（对应原项目 PreferKey.backupScope）
+  static const String backupScope = 'backupScope';
+
   /// 高亮唤起方式（对应原项目 PreferKey.highlightActionTrigger）
   ///
   /// click / longPress / doubleTap / off，默认 click。

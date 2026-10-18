@@ -668,6 +668,12 @@ class AppConfig {
   set autoBackupIntervalDays(int value) =>
       prefs.setInt(PreferKey.autoBackupIntervalDays, value < 1 ? 1 : value);
 
+  /// 备份范围：'local' 仅本地，'local_webdav' 本地+WebDav（对应原项目 AppConfig.backupScope）
+  String get backupScope =>
+      prefs.getString(PreferKey.backupScope) ?? 'local_webdav';
+  set backupScope(String value) =>
+      prefs.setString(PreferKey.backupScope, value);
+
   // ==================== 工具方法 ====================
 
   /// 获取默认User-Agent

@@ -15,6 +15,7 @@ import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/entities/rule/row_ui.dart';
 import 'package:legava/helpers/login/login_ui_v2.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import 'source_login_view_model.dart';
 
 /// 登录 UI v2 对话框
@@ -33,8 +34,7 @@ class SourceLoginV2Dialog extends ConsumerStatefulWidget {
       _SourceLoginV2DialogState();
 }
 
-class _SourceLoginV2DialogState
-    extends ConsumerState<SourceLoginV2Dialog> {
+class _SourceLoginV2DialogState extends ConsumerState<SourceLoginV2Dialog> {
   List<RowUi>? _v2Rows;
   final Map<String, TextEditingController> _v2FieldControllers = {};
   final Map<String, String> _v2ToggleValues = {};
@@ -50,14 +50,14 @@ class _SourceLoginV2DialogState
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (mounted) {
         final state = ref.read(
           sourceLoginViewModelProvider(widget.sourceKey, widget.sourceType),
         );
         _source = state.source;
         if (_source != null && _v2Rows == null && !_v2Rendering) {
-          _renderV2();
+          await _renderV2();
         }
       }
     });
@@ -68,7 +68,9 @@ class _SourceLoginV2DialogState
     for (final controller in _v2FieldControllers.values) {
       controller.dispose();
     }
-    _v2CountdownTimers.values.forEach((t) => t.cancel());
+    for (var t in _v2CountdownTimers.values) {
+      t.cancel();
+    }
     _v2CountdownTimers.clear();
     super.dispose();
   }
@@ -188,10 +190,10 @@ class _SourceLoginV2DialogState
       child: SwitchListTile(
         title: Text(row.name),
         value: value == 'true',
-        onChanged: (v) {
+        onChanged: (v) async {
           setState(() => _v2ToggleValues[key] = v ? 'true' : 'false');
           if (row.action != null && row.action!.isNotEmpty) {
-            _dispatchV2Action(row.action!, null);
+            await _dispatchV2Action(row.action!, null);
           }
         },
         dense: true,
@@ -206,7 +208,7 @@ class _SourceLoginV2DialogState
     if (options.isEmpty) return const SizedBox.shrink();
     final current = _v2SelectValues[key];
     final value = (current != null && options.contains(current))
-        ? current!
+        ? current
         : options.first;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8.0),
@@ -234,8 +236,9 @@ class _SourceLoginV2DialogState
     return Padding(
       padding: const EdgeInsets.only(bottom: 8.0),
       child: ElevatedButton(
-        onPressed:
-            enabled ? () => _dispatchV2Action(action, row.countdown) : null,
+        onPressed: enabled
+            ? () => _dispatchV2Action(action, row.countdown)
+            : null,
         style: ElevatedButton.styleFrom(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
@@ -437,7 +440,7 @@ class _SourceLoginV2DialogState
         _showV2Errors(errors);
       } else {
         _v2StateJson = nextState;
-        _renderV2(candidateState: nextState, errors: errors);
+        await _renderV2(candidateState: nextState, errors: errors);
       }
     } catch (e) {
       _setV2ActionEnabled(action, true);
@@ -473,13 +476,10 @@ class _SourceLoginV2DialogState
   }
 
   void _showV2Toast(String key, {List<Object?>? args}) {
-    final message = args != null
-        ? AppI18n.tFormat(key, args)
-        : AppI18n.t(key);
+    final message = args != null ? AppI18n.tFormat(key, args) : AppI18n.t(key);
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -487,10 +487,10 @@ class _SourceLoginV2DialogState
     errors.forEach((key, message) => _showV2Toast(message));
   }
 
-  void _onMenuSelected(String value) {
+  Future<void> _onMenuSelected(String value) async {
     switch (value) {
       case 'show_header':
-        _showLoginHeader();
+        await _showLoginHeader();
         break;
       case 'del_header':
         _deleteLoginHeader();
@@ -500,20 +500,22 @@ class _SourceLoginV2DialogState
     }
   }
 
-  void _showLoginHeader() {
+  Future<void> _showLoginHeader() async {
     final loginHeader = _source?.getLoginHeader();
-    showDialog(
+    await showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('login_header'.getString(context)),
         content: SelectableText(loginHeader ?? AppI18n.t('none_value')),
         actions: [
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               if (loginHeader != null) {
-                Clipboard.setData(ClipboardData(text: loginHeader));
+                await Clipboard.setData(ClipboardData(text: loginHeader));
               }
-              Navigator.pop(context);
+              if (context.mounted) {
+                Navigator.pop(context);
+              }
             },
             child: Text('copy_text'.getString(context)),
           ),
@@ -524,9 +526,9 @@ class _SourceLoginV2DialogState
 
   void _deleteLoginHeader() {
     _source?.removeLoginHeader();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(AppI18n.t('login_header_deleted'))),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(AppI18n.t('login_header_deleted'))));
   }
 
   /// 通过 dynamic 类型调用 putLoginInfo，避免静态类型检查问题

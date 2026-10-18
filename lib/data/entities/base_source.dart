@@ -16,7 +16,9 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
+
 import '../../constants/app_log.dart';
 import '../../constants/app_const.dart'; // AppConst
 import '../../data/entities/book.dart'; // Book
@@ -125,19 +127,21 @@ mixin BaseSource on JsExtensions {
   String? evalLoginUiV2(String stateJson, {Book? book, BookChapter? chapter}) {
     final loginJs = getLoginJs();
     if (loginJs == null || loginJs.isEmpty) {
-      throw NoStackTraceException('登录UI v2 缺少 loginUi/loginAction 脚本');
+      throw const NoStackTraceException('登录UI v2 缺少 loginUi/loginAction 脚本');
     }
     final buffer = StringBuffer();
     buffer.writeln('var __loginState = ${jsonEncode(stateJson)};');
     if (book != null) {
       buffer.writeln(
-          'var book = ${jsonEncode(JsonUtils.snakeToCamelKeys(book.toJson()))};');
+        'var book = ${jsonEncode(JsonUtils.snakeToCamelKeys(book.toJson()))};',
+      );
     }
     if (chapter != null) {
       buffer.writeln(
-          'var chapter = ${jsonEncode(JsonUtils.snakeToCamelKeys(chapter.toJson()))};');
+        'var chapter = ${jsonEncode(JsonUtils.snakeToCamelKeys(chapter.toJson()))};',
+      );
     }
-    buffer.writeln('$loginJs');
+    buffer.writeln(loginJs);
     buffer.writeln('loginUi(JSON.parse(String(__loginState)))');
     return evalJS(buffer.toString());
   }
@@ -154,7 +158,7 @@ mixin BaseSource on JsExtensions {
   }) {
     final loginJs = getLoginJs();
     if (loginJs == null || loginJs.isEmpty) {
-      throw NoStackTraceException('登录UI v2 缺少 loginUi/loginAction 脚本');
+      throw const NoStackTraceException('登录UI v2 缺少 loginUi/loginAction 脚本');
     }
     final buffer = StringBuffer();
     buffer.writeln('var __loginAction = ${jsonEncode(action)};');
@@ -162,15 +166,18 @@ mixin BaseSource on JsExtensions {
     buffer.writeln('var __loginForm = ${jsonEncode(formJson)};');
     if (book != null) {
       buffer.writeln(
-          'var book = ${jsonEncode(JsonUtils.snakeToCamelKeys(book.toJson()))};');
+        'var book = ${jsonEncode(JsonUtils.snakeToCamelKeys(book.toJson()))};',
+      );
     }
     if (chapter != null) {
       buffer.writeln(
-          'var chapter = ${jsonEncode(JsonUtils.snakeToCamelKeys(chapter.toJson()))};');
+        'var chapter = ${jsonEncode(JsonUtils.snakeToCamelKeys(chapter.toJson()))};',
+      );
     }
-    buffer.writeln('$loginJs');
+    buffer.writeln(loginJs);
     buffer.writeln(
-        'loginAction(String(__loginAction), JSON.parse(String(__loginState)), JSON.parse(String(__loginForm)))');
+      'loginAction(String(__loginAction), JSON.parse(String(__loginState)), JSON.parse(String(__loginForm)))',
+    );
     return evalJS(buffer.toString());
   }
 
@@ -474,7 +481,10 @@ if(typeof login=='function'){
   ///     }
   ///     ...
   /// }
-  dynamic evalJS(String jsStr, {void Function(JavascriptRuntime engine)? bindingsConfig}) {
+  dynamic evalJS(
+    String jsStr, {
+    void Function(JavascriptRuntime engine)? bindingsConfig,
+  }) {
     try {
       // 对应原项目: 使用 RhinoScriptEngine.eval(jsStr, scope)
       // Flutter 实现: 使用 JsEngineManager 创建临时引擎并执行
@@ -489,20 +499,17 @@ if(typeof login=='function'){
       //
       // 此处只返回 result.stringResult（已转换为 Dart String），
       // 不持有引擎引用，因此在 finally 中释放是安全的。
-      return JsEngineManager.withEngine(
-        (engine) {
-          if (bindingsConfig != null) {
-            bindingsConfig(engine);
-          }
+      return JsEngineManager.withEngine((engine) {
+        if (bindingsConfig != null) {
+          bindingsConfig(engine);
+        }
 
-          final result = engine.evaluate(jsStr);
-          if (result.isError) {
-            throw Exception('JS 执行错误: ${result.stringResult}');
-          }
-          return result.stringResult;
-        },
-        source: this,
-      );
+        final result = engine.evaluate(jsStr);
+        if (result.isError) {
+          throw Exception('JS 执行错误: ${result.stringResult}');
+        }
+        return result.stringResult;
+      }, source: this);
     } catch (e) {
       // evalJS 执行失败，rethrow（原项目无日志，直接抛出）
       rethrow;

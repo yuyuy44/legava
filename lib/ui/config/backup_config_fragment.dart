@@ -56,6 +56,9 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
   /// 自动备份同时上传 WebDAV（对应上游 AppConfig.autoBackupWebDav）
   bool _autoBackupWebDav = true;
 
+  /// 备份范围：'local' 仅本地，'local_webdav' 本地+WebDav
+  String _backupScope = 'local_webdav';
+
   @override
   void initState() {
     super.initState();
@@ -97,6 +100,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       _autoBackup = AppConfig.instance.autoBackup;
       _autoBackupIntervalDays = AppConfig.instance.autoBackupIntervalDays;
       _autoBackupWebDav = AppConfig.instance.autoBackupWebDav;
+      _backupScope = AppConfig.instance.backupScope;
     });
   }
 
@@ -486,7 +490,24 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                       ? 'select_backup_path'.getString(context)
                       : _backupPath,
                 ),
-                trailing: const Icon(Icons.folder_open),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.folder_open),
+                    IconButton(
+                      icon: const Icon(Icons.restore),
+                      tooltip: 'restore_default_path'.getString(context),
+                      onPressed: _backupPath.isNotEmpty
+                          ? () {
+                              setState(() {
+                                _backupPath = '';
+                                AppConfig.instance.backupPath = null;
+                              });
+                            }
+                          : null,
+                    ),
+                  ],
+                ),
                 onTap: _selectBackupPath,
               ),
 
@@ -610,6 +631,23 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                   setState(() {
                     _autoBackupWebDav = value;
                     AppConfig.instance.autoBackupWebDav = value;
+                  });
+                },
+              ),
+              // 备份范围：仅本地 / 本地+WebDav（对应上游 AppConfig.backupScope）
+              ListTile(
+                title: Text('backup_scope'.getString(context)),
+                subtitle: Text(
+                  _backupScope == 'local_webdav'
+                      ? 'backup_scope_local_webdav'.getString(context)
+                      : 'backup_scope_local'.getString(context),
+                ),
+                trailing: const Icon(Icons.trip_origin),
+                onTap: () {
+                  setState(() {
+                    _backupScope =
+                        _backupScope == 'local_webdav' ? 'local' : 'local_webdav';
+                    AppConfig.instance.backupScope = _backupScope;
                   });
                 },
               ),

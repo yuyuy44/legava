@@ -1,8 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:code_forge/code_forge.dart' show RustLib; // RustLib（code_forge 的 FFI 初始化）
 import 'package:legava/bootstrap/app_container.dart'; // appContainer / initAppContainer
 import 'package:legava/constants/app_const.dart';
 import 'package:legava/helpers/book/book_help.dart';
@@ -21,6 +21,7 @@ import 'package:legava/legava_app.dart';
 import 'package:video_player_media_kit/video_player_media_kit.dart';
 import 'package:talker_riverpod_logger/talker_riverpod_logger.dart'; // Talker Riverpod 日志
 import 'package:flutter_localization/flutter_localization.dart'; // flutter_localization
+
 import 'helpers/app_webdav.dart'; // AppWebDav
 import 'helpers/webview_env.dart'; // WebViewEnv
 import 'view_models/local_book.dart'; // 本地书籍服务
@@ -53,16 +54,12 @@ import 'utils/chinese_utils.dart'; // 中文工具类（简繁转换）
 import 'utils/log_utils.dart'; // LogUtils
 import 'utils/network_utils.dart'; // NetworkUtils（WiFi 状态监听）
 import 'utils/system_utils.dart'; // SystemUtils（Android SDK 版本检测等）
+
 // RuleBigDataHelp - 规则大数据帮助
 
 void main() async {
   // 确保Flutter绑定初始化
   WidgetsFlutterBinding.ensureInitialized();
-
-  // 初始化 code_forge 的 Rust 后端（flutter_rust_bridge）
-  // 必须在创建 CodeForgeController / 渲染 CodeForge widget 之前完成
-  // 对应 code_forge README 要求：await RustLib.init();
-  await RustLib.init();
 
   // 初始化 Android SDK 版本号（对应原项目 Build.VERSION.SDK_INT）
   // 用于 Android 8.x 特殊处理等平台判断
@@ -81,7 +78,9 @@ void main() async {
   } catch (e) {
     // Windows 平台可能需要额外的 native 库配置
     AppLog().put('VideoPlayerMediaKit 初始化失败', error: e);
-    AppLog().put('提示：请确保已安装 Microsoft Visual C++ Redistributable（https://aka.ms/vs/17/release/vc_redist.x64.exe），视频播放功能在 Windows 平台可能不可用，但不影响其他功能');
+    AppLog().put(
+      '提示：请确保已安装 Microsoft Visual C++ Redistributable（https://aka.ms/vs/17/release/vc_redist.x64.exe），视频播放功能在 Windows 平台可能不可用，但不影响其他功能',
+    );
   }
 
   // 注意：AppLocalizationsConfig.init() 已移至 _LegavaAppState.initState() 中调用
@@ -416,138 +415,144 @@ Future<void> _initAudioService() async {
 
 /// 异步初始化任务（对应原项目 App.kt 的 onCreate 中的 Coroutine.async）
 void _initAsyncTasks() {
-  unawaited(Future.microtask(() async {
-    try {
-      AppLog().put('开始异步初始化任务');
+  unawaited(
+    Future.microtask(() async {
+      try {
+        AppLog().put('开始异步初始化任务');
 
-      // 异步初始化任务（对应原项目 App.kt Line 81-120）
-      // 注意：以下任务为非阻塞后台任务，不影响应用启动
+        // 异步初始化任务（对应原项目 App.kt Line 81-120）
+        // 注意：以下任务为非阻塞后台任务，不影响应用启动
 
-      // 0. 音频服务与 WebView 环境：原先在 runApp 之前同步 await，会直接
-      //    拖慢启动。二者都不是首屏渲染所必需——音频服务只在朗读时用到，
-      //    WebView 环境只在打开 WebView 时用到（且 getInstance() 幂等，
-      //    延后到首次打开时再创建同样安全）。
-      //    音频服务排在最前，因为用户进入书籍后可能较快触发朗读。
-      await _initAudioService();
-      await WebViewEnv.getInstance();
+        // 0. 音频服务与 WebView 环境：原先在 runApp 之前同步 await，会直接
+        //    拖慢启动。二者都不是首屏渲染所必需——音频服务只在朗读时用到，
+        //    WebView 环境只在打开 WebView 时用到（且 getInstance() 幂等，
+        //    延后到首次打开时再创建同样安全）。
+        //    音频服务排在最前，因为用户进入书籍后可能较快触发朗读。
+        await _initAudioService();
+        await WebViewEnv.getInstance();
 
-      // 1. LogUtils.init() - 日志系统初始化（文件日志）
-      // 对应原项目 App.kt Line 82-84: LogUtils.init(appCtx)
-      await LogUtils.init();
-      await LogUtils.logDeviceInfo();
-      // 2. Cronet.preDownload() - 预下载 Cronet so（Android 特定，Flutter 使用 Dio）
-      // 3. createNotificationChannels() - 创建通知渠道 ✅ 已实现
-      await _createNotificationChannels();
+        // 1. LogUtils.init() - 日志系统初始化（文件日志）
+        // 对应原项目 App.kt Line 82-84: LogUtils.init(appCtx)
+        await LogUtils.init();
+        await LogUtils.logDeviceInfo();
+        // 2. Cronet.preDownload() - 预下载 Cronet so（Android 特定，Flutter 使用 Dio）
+        // 3. createNotificationChannels() - 创建通知渠道 ✅ 已实现
+        await _createNotificationChannels();
 
-      // 4. DefaultData.upVersion() - 版本升级数据处理 ✅ 已实现
-      await DefaultData.upVersion();
+        // 4. DefaultData.upVersion() - 版本升级数据处理 ✅ 已实现
+        await DefaultData.upVersion();
 
-      // 5. RuleBigDataHelp.initDirs() - 初始化规则大数据目录 ✅ 已实现
-      await RuleBigDataHelp.initDirs();
+        // 5. RuleBigDataHelp.initDirs() - 初始化规则大数据目录 ✅ 已实现
+        await RuleBigDataHelp.initDirs();
 
-      // 6. RuleBigDataHelp.clearInvalid() - 清除无效规则数据 ✅ 已实现
-      await RuleBigDataHelp.clearInvalid();
+        // 6. RuleBigDataHelp.clearInvalid() - 清除无效规则数据 ✅ 已实现
+        await RuleBigDataHelp.clearInvalid();
 
-      // 7. BookCover.toString() - 初始化封面（可选优化，非核心）
-      // 对应原项目 App.kt Line 100: BookCover.toString()
-      // BookCover.init() 已在启动时调用（Line 46），此处无需重复调用
+        // 7. BookCover.toString() - 初始化封面（可选优化，非核心）
+        // 对应原项目 App.kt Line 100: BookCover.toString()
+        // BookCover.init() 已在启动时调用（Line 46），此处无需重复调用
 
-      // 8. appDb.cacheDao.clearDeadline() - 清除过期缓存（对应原项目 App.kt Line 102）
-      await appDb.cacheDao.clearDeadline(DateTime.now().millisecondsSinceEpoch);
+        // 8. appDb.cacheDao.clearDeadline() - 清除过期缓存（对应原项目 App.kt Line 102）
+        await appDb.cacheDao.clearDeadline(
+          DateTime.now().millisecondsSinceEpoch,
+        );
 
-      // 8.1 清除过期搜索书籍（对应原项目 App.kt Line 103-106）
-      // if (getPrefBoolean(PreferKey.autoClearExpired, true)) {
-      //     val clearTime = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
-      //     appDb.searchBookDao.clearExpired(clearTime)
-      // }
-      if (AppConfig.instance.autoClearExpired) {
-        final clearTime =
-            DateTime.now().millisecondsSinceEpoch - 24 * 60 * 60 * 1000;
-        await appDb.searchBookDao.clearExpired(clearTime);
-      }
-
-      // 9. BookHelp.clearInvalidCache() - 清除无效书籍缓存（对应原项目 App.kt Line 108）
-      await BookHelp.clearInvalidCache();
-
-      // 10. Backup.clearCache() - 清除备份缓存（对应原项目 App.kt Line 109）
-      await Backup.clearCache();
-
-      // 11. ReadBookConfig.clearBgAndCache() - 清除阅读配置缓存（对应原项目 App.kt Line 110）
-      await ReadBookConfig.clearBgAndCache();
-
-      // 12. ThemeConfig.clearBg() - 清除主题背景（对应原项目 App.kt Line 111）
-      await ThemeConfig.clearBg();
-
-      // 13. ChineseUtils.preLoad() - 预加载简繁转换引擎（对应原项目 App.kt Line 113-120）
-      final converterType = AppConfig.instance.chineseConverterType;
-      if (converterType == 1) {
-        ChineseUtils.fixT2sDict();
-        await ChineseUtils.preLoad(true, [TransType.traditionalToSimple]);
-      } else if (converterType == 2) {
-        await ChineseUtils.preLoad(true, [TransType.simpleToTraditional]);
-      }
-
-      // 14. SourceHelp.adjustSortNumber() - 调整书源排序序号（对应原项目 App.kt Line 122）
-      await SourceHelp.adjustSortNumber();
-
-      // 15. AppWebDav.downloadAllBookProgress() - 同步阅读记录（如果启用）（对应原项目 App.kt Line 124-126）
-      if (AppConfig.instance.syncBookProgress) {
-        await AppWebDav.downloadAllBookProgress();
-      }
-
-      // 16. 恢复 Web 服务（如果之前开启过）
-      // 对应原项目：Android Service 可通过 START_STICKY 恢复
-      // Flutter 没有等价机制，需手动恢复
-      if (AppConfig.instance.webServiceEnable) {
-        try {
-          final config = WebServiceConfig(
-            httpPort: AppConfig.instance.webPort,
-            enabled: true,
-          );
-          await webService.start(config);
-          AppLog().put('Web服务自动恢复成功');
-        } catch (e) {
-          // 启动失败时，将配置标记为关闭（对应原项目 WebService.onDestroy 后 isRun=false）
-          AppConfig.instance.webServiceEnable = false;
-          AppLog().put('Web服务自动恢复失败: $e');
+        // 8.1 清除过期搜索书籍（对应原项目 App.kt Line 103-106）
+        // if (getPrefBoolean(PreferKey.autoClearExpired, true)) {
+        //     val clearTime = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
+        //     appDb.searchBookDao.clearExpired(clearTime)
+        // }
+        if (AppConfig.instance.autoClearExpired) {
+          final clearTime =
+              DateTime.now().millisecondsSinceEpoch - 24 * 60 * 60 * 1000;
+          await appDb.searchBookDao.clearExpired(clearTime);
         }
-      }
 
-      // 17. 启动定时任务调度（对应原项目 AutoTaskService 开机恢复）
-      // lastRunAt 已持久化，重启后按 Cron 策略自动补齐到期任务
-      AutoTaskScheduler.instance
-        ..onRunBatch = (rules) async {
-          for (final rule in rules) {
-            await AutoTaskRunner.runTask(rule);
+        // 9. BookHelp.clearInvalidCache() - 清除无效书籍缓存（对应原项目 App.kt Line 108）
+        await BookHelp.clearInvalidCache();
+
+        // 10. Backup.clearCache() - 清除备份缓存（对应原项目 App.kt Line 109）
+        await Backup.clearCache();
+
+        // 11. ReadBookConfig.clearBgAndCache() - 清除阅读配置缓存（对应原项目 App.kt Line 110）
+        await ReadBookConfig.clearBgAndCache();
+
+        // 12. ThemeConfig.clearBg() - 清除主题背景（对应原项目 App.kt Line 111）
+        await ThemeConfig.clearBg();
+
+        // 13. ChineseUtils.preLoad() - 预加载简繁转换引擎（对应原项目 App.kt Line 113-120）
+        final converterType = AppConfig.instance.chineseConverterType;
+        if (converterType == 1) {
+          ChineseUtils.fixT2sDict();
+          await ChineseUtils.preLoad(true, [TransType.traditionalToSimple]);
+        } else if (converterType == 2) {
+          await ChineseUtils.preLoad(true, [TransType.simpleToTraditional]);
+        }
+
+        // 14. SourceHelp.adjustSortNumber() - 调整书源排序序号（对应原项目 App.kt Line 122）
+        await SourceHelp.adjustSortNumber();
+
+        // 15. AppWebDav.downloadAllBookProgress() - 同步阅读记录（如果启用）（对应原项目 App.kt Line 124-126）
+        if (AppConfig.instance.syncBookProgress) {
+          await AppWebDav.downloadAllBookProgress();
+        }
+
+        // 16. 恢复 Web 服务（如果之前开启过）
+        // 对应原项目：Android Service 可通过 START_STICKY 恢复
+        // Flutter 没有等价机制，需手动恢复
+        if (AppConfig.instance.webServiceEnable) {
+          try {
+            final config = WebServiceConfig(
+              httpPort: AppConfig.instance.webPort,
+              enabled: true,
+            );
+            await webService.start(config);
+            AppLog().put('Web服务自动恢复成功');
+          } catch (e) {
+            // 启动失败时，将配置标记为关闭（对应原项目 WebService.onDestroy 后 isRun=false）
+            AppConfig.instance.webServiceEnable = false;
+            AppLog().put('Web服务自动恢复失败: $e');
           }
         }
-        ..start();
 
-      AppLog().put('异步初始化任务完成');
-    } catch (e) {
-      AppLog().put('异步初始化任务失败: $e');
-    }
-  }));
+        // 17. 启动定时任务调度（对应原项目 AutoTaskService 开机恢复）
+        // lastRunAt 已持久化，重启后按 Cron 策略自动补齐到期任务
+        AutoTaskScheduler.instance
+          ..onRunBatch = (rules) async {
+            for (final rule in rules) {
+              await AutoTaskRunner.runTask(rule);
+            }
+          }
+          ..start();
+
+        AppLog().put('异步初始化任务完成');
+      } catch (e) {
+        AppLog().put('异步初始化任务失败: $e');
+      }
+    }),
+  );
 }
 
 /// 启动时清理临时目录
 void _cleanupTempDirsOnStartup() {
   // 使用 Future.microtask 确保不阻塞应用启动
-  unawaited(Future.microtask(() async {
-    try {
-      // 取 LocalBookNotifier 实例（走全局容器，不能手工 new：Riverpod Notifier
-      // 的 state 需要绑定 element，手工实例读写 state 会抛 StateError）
-      final localBook = appContainer.read(localBookProvider.notifier);
+  unawaited(
+    Future.microtask(() async {
+      try {
+        // 取 LocalBookNotifier 实例（走全局容器，不能手工 new：Riverpod Notifier
+        // 的 state 需要绑定 element，手工实例读写 state 会抛 StateError）
+        final localBook = appContainer.read(localBookProvider.notifier);
 
-      // 执行清理（只清理过期和空目录）
-      final stats = await localBook.getTempDirStats();
-      if (stats['totalCount'] > 0) {
-        await localBook.cleanupTempDirs();
+        // 执行清理（只清理过期和空目录）
+        final stats = await localBook.getTempDirStats();
+        if (stats['totalCount'] > 0) {
+          await localBook.cleanupTempDirs();
+        }
+      } catch (e) {
+        AppLog().put('启动时清理临时目录失败', error: e);
       }
-    } catch (e) {
-      AppLog().put('启动时清理临时目录失败', error: e);
-    }
-  }));
+    }),
+  );
 }
 
 /// 创建通知渠道（对应原项目 App.kt createNotificationChannels）
@@ -574,7 +579,8 @@ Future<void> _createNotificationChannels() async {
     final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
     final androidImplementation = flutterLocalNotificationsPlugin
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
+          AndroidFlutterLocalNotificationsPlugin
+        >();
 
     if (androidImplementation == null) {
       // 非 Android 平台（iOS/Windows），无需创建通知渠道
