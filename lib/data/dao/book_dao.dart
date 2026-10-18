@@ -670,6 +670,22 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     return rows.map((row) => _mapToBook(row)).toList();
   }
 
+  /// 取分组内最近阅读的前 [limit] 本书（供分组封面用）
+  ///
+  /// 分组未设自定义封面时展示分组内前几本书的封面，只需要前几本，
+  /// 因此加 limit，避免为了取 4 本而把整个分组的书都查出来。
+  Future<List<b.Book>> getBooksByGroupLimit(int group, int limit) async {
+    final rows =
+        await (select(books)
+              ..where(
+                (t) => t.group.bitwiseAnd(Constant(group)).isBiggerThanValue(0),
+              )
+              ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)])
+              ..limit(limit))
+            .get();
+    return rows.map((row) => _mapToBook(row)).toList();
+  }
+
   /// 根据名称查找书籍（对应原项目 findByName）
   Future<List<b.Book>> findByName(List<String> names) async {
     // 对应原项目 BookDao.kt Line 83-84

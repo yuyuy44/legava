@@ -1085,32 +1085,8 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
             SizedBox(
               width: 50,
               height: 70,
-              child: group.cover != null && group.cover!.isNotEmpty
-                  ? Image.file(
-                      File(group.cover!),
-                      cacheWidth: 100,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => ColoredBox(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.surfaceContainerHighest,
-                        child: Icon(
-                          Icons.folder,
-                          size: 36,
-                          color: Theme.of(context).colorScheme.outline,
-                        ),
-                      ),
-                    )
-                  : ColoredBox(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.surfaceContainerHighest,
-                      child: Icon(
-                        Icons.folder,
-                        size: 36,
-                        color: Theme.of(context).colorScheme.outline,
-                      ),
-                    ),
+              // 与网格项同一套封面逻辑：自定义封面 → 组内前四本 2×2 → 占位
+              child: _buildGroupCover(group, placeholderIconSize: 36),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -1135,6 +1111,72 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     );
   }
 
+  /// 分组封面取组内前几本书（对应 D12「文件夹分组默认显示前四本书封面」）
+  static const int _groupCoverCount = 4;
+
+  /// 各分组内最近阅读的书的封面（groupId -> 封面地址）
+  ///
+  /// 只在分组未设自定义封面时使用，避免为取 4 本把整个分组的书都查出来。
+  final Map<int, List<String>> _groupCoverUrls = {};
+
+  /// 加载各分组的封面书
+  Future<void> _loadGroupCovers(List<BookGroup> groups) async {
+    final result = <int, List<String>>{};
+    for (final group in groups) {
+      final books = await appDb.bookDao.getBooksByGroupLimit(
+        group.groupId,
+        _groupCoverCount,
+      );
+      result[group.groupId] = books
+          .map((b) => b.getDisplayCover())
+          .whereType<String>() // getDisplayCover() 可空，先滤掉 null
+          .where((url) => url.isNotEmpty)
+          .toList();
+    }
+    if (!mounted) return;
+    setState(() => _groupCoverUrls
+      ..clear()
+      ..addAll(result));
+  }
+
+  /// 分组封面：自定义封面优先；否则用组内前几本书的封面拼 2×2；
+  /// 组内无书则退回文件夹占位
+  Widget _buildGroupCover(BookGroup group, {double placeholderIconSize = 48}) {
+    final placeholder = ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: Center(
+        child: Icon(
+          Icons.folder,
+          size: placeholderIconSize,
+          color: Theme.of(context).colorScheme.outline,
+        ),
+      ),
+    );
+
+    final custom = group.cover;
+    if (custom != null && custom.isNotEmpty) {
+      return Image(
+        image: ResizeImage(FileImage(File(custom)), width: 360),
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => placeholder,
+      );
+    }
+
+    final urls = _groupCoverUrls[group.groupId] ?? const <String>[];
+    if (urls.isEmpty) return placeholder;
+
+    // 不足四本时按实际数量排，仍占满格子
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        for (final url in urls.take(_groupCoverCount))
+          CoverImageView(imageUrl: url, name: '', author: ''),
+      ],
+    );
+  }
+
   /// 构建分组网格项
   Widget _buildGroupGridItem(BookGroup group) {
     return GestureDetector(
@@ -1143,40 +1185,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: group.cover != null && group.cover!.isNotEmpty
-                ? Image(
-                    image: ResizeImage(
-                      FileImage(File(group.cover!)),
-                      width: 360,
-                    ),
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => ColoredBox(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.surfaceContainerHighest,
-                      child: Center(
-                        child: Icon(
-                          Icons.folder,
-                          size: 48,
-                          color: Theme.of(context).colorScheme.outline,
-                        ),
-                      ),
-                    ),
-                  )
-                : ColoredBox(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
-                    child: Center(
-                      child: Icon(
-                        Icons.folder,
-                        size: 48,
-                        color: Theme.of(context).colorScheme.outline,
-                      ),
-                    ),
-                  ),
-          ),
+          Expanded(child: _buildGroupCover(group, placeholderIconSize: 48)),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
             child: Text(
@@ -1505,6 +1514,8 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
       setState(() {
         _bookGroups = List.from(groups);
       });
+      // 分组变化后刷新各分组的封面书（组内书籍增删也要跟着变）
+      unawaited(_loadGroupCovers(groups));
     }
   }
 
