@@ -101,7 +101,9 @@ class TextColumn extends BaseColumn {
 
     final painter = TextPainter(text: span, textDirection: TextDirection.ltr);
     painter.layout();
-    painter.paint(canvas, Offset(start, y));
+    // 挤压过的标点按裁剪方向内移：列起点不变，字形平移 drawOffset
+    // （之前只传了 start，drawOffset 从未生效，字形内移等于白做）
+    painter.paint(canvas, Offset(start + drawOffset, y));
 
     // 如果选中，绘制背景矩形（对应原项目 Line 67-69）
     // 使用 PaintPool.selectedPaint 复用 Paint 对象，避免每个选中字符每次 draw 创建新 Paint

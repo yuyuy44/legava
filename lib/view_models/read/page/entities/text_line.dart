@@ -254,9 +254,16 @@ class TextLine {
     if (shouldUseWholeLineDraw()) {
       fastDrawTextLine(view, canvas);
     } else {
-      // 遍历所有列，调用列的 draw 方法（对应原项目 Line 159-161）
-      for (final column in columns) {
-        column.draw(view, canvas);
+      // 挤压行：连续未挤压的字合并成段、一次绘制（见 drawSegmented）。
+      // 逐列绘制时每个字都要新建一次 TextPainter，layout 是主要开销，
+      // 翻页动画每帧重绘会明显卡顿。
+      if (compressedPunctuation) {
+        drawSegmented(view, canvas);
+      } else {
+        // 遍历所有列，调用列的 draw 方法（对应原项目 Line 159-161）
+        for (final column in columns) {
+          column.draw(view, canvas);
+        }
       }
     }
 
@@ -285,6 +292,109 @@ class TextLine {
   ///
   /// 当满足条件（无选中、无搜索结果、无图片）时，使用 TextPainter 一次性绘制整行文本，
   /// 而非逐列绘制，提升渲染性能。
+  /// 挤压行的分段绘制
+  ///
+  /// 连续未挤压的字合并成一段、用一次 TextPainter 绘制，被挤压的标点
+  /// （drawOffset != 0）仍单独绘制以应用字形内移。这样一行通常只需 4 次左右
+  /// 绘制调用，而不是逐列的 30 次——翻页动画每帧重绘时差别明显。
+  ///
+  /// 合并前校验段的自然排版宽度与列宽之和是否一致：中英混排可能因 kerning
+  /// 对不上，此时该段退回逐列绘制，宁可慢也不画错。
+  void drawSegmented(dynamic view, Canvas canvas) {
+    var i = 0;
+    while (i < columns.length) {
+      final column = columns[i];
+      // 非文本列（图片等）或已挤压的字：单独绘制
+      if (column is! TextColumn ||
+          column.drawOffset != 0.0 ||
+          column.selected ||
+          column.isSearchResult) {
+        column.draw(view, canvas);
+        i++;
+        continue;
+      }
+
+      // 收集连续可合并的文本列
+      var j = i;
+      final buffer = StringBuffer();
+      while (j < columns.length) {
+        final c = columns[j];
+        if (c is! TextColumn ||
+            c.drawOffset != 0.0 ||
+            c.selected ||
+            c.isSearchResult) {
+          break;
+        }
+        buffer.write(c.charData);
+        j++;
+      }
+
+      final text = buffer.toString();
+      final startX = columns[i].start;
+      final expected = columns[j - 1].end - startX;
+      final actual = _measureSpanWidth(text);
+
+      if (text.isEmpty || (actual - expected).abs() > 0.5) {
+        // 宽度对不上（或空段）：退回逐列，保证不错位
+        for (var k = i; k < j; k++) {
+          columns[k].draw(view, canvas);
+        }
+      } else {
+        _drawSpanText(text, startX, canvas);
+      }
+      i = j;
+    }
+  }
+
+  /// 测量一段文字按当前样式的自然排版宽度
+  double _measureSpanWidth(String text) {
+    final painter = TextPainter(
+      text: _spanFor(text),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    return painter.width;
+  }
+
+  /// 用一次绘制画出一段连续文字
+  void _drawSpanText(String text, double startX, Canvas canvas) {
+    final painter = TextPainter(
+      text: _spanFor(text),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    painter.paint(canvas, Offset(startX, _columnTextTop()));
+  }
+
+  /// 与 TextColumn.draw 完全一致的文本样式，保证宽度与位置对得上
+  TextSpan _spanFor(String text) {
+    final textPainter = isTitle
+        ? ChapterProvider.titlePaint
+        : ChapterProvider.contentPaint;
+    final int textColor;
+    if (isReadAloud || searchResultColumnCount > 0) {
+      textColor = ThemeConfig.getAccentColor();
+    } else {
+      textColor = ReadBookConfig().textColor;
+    }
+    final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
+    return TextSpan(
+      text: text,
+      style: TextStyle(
+        fontSize: textPainter?.text?.style?.fontSize ?? 16.0,
+        fontWeight: textPainter?.text?.style?.fontWeight,
+        color: Color(textColor),
+        letterSpacing: letterSpacing,
+      ),
+    );
+  }
+
+  /// 文本在行内的顶部偏移（与 TextColumn.draw 的 y 计算一致）
+  double _columnTextTop() {
+    final fontMetrics = isTitle
+        ? ChapterProvider.titlePaintFontMetrics
+        : ChapterProvider.contentPaintFontMetrics;
+    return (lineBase - lineTop) + (fontMetrics?.ascent ?? 0);
+  }
+
   void fastDrawTextLine(dynamic view, Canvas canvas) {
     // 获取文字颜色（对应原项目 Line 186-190）
     final int textColor;
