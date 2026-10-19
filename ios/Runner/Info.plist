@@ -147,6 +147,13 @@
 	     未声明时所有 http 请求会被系统直接拦掉，表现为：书源探索与订阅源
 	     无内容、在线导入下载不到书源（进而解析报错）。Android 无此限制，
 	     所以该问题只在 iOS 真机出现。 -->
+	<!-- 关闭 Flutter 引擎自带的 deep linking（默认开启）。
+	     开启时引擎会把启动用的外部 URL（legado:// / yuedu://）直接喂给
+	     Dart 的路由系统，GoRouter 匹配不到 /auto、/importonline 就渲染
+	     「页面未找到」；而真正处理导入的是 appLinks 那条链路。
+	     关掉后外部 URL 只由 appLinks 交给 OnLineImportActivity。 -->
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

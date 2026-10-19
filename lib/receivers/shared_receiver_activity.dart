@@ -124,18 +124,54 @@ class SharedReceiverActivity {
   /// 导航到在线导入页面
   ///
   /// 对应原项目: `startActivity<OnLineImportActivity>` { data = uri }
+  /// 冷启动时 Navigator context 尚未就绪，先存着，稍后重试
+  static String? _pendingImportUrl;
+  static Timer? _pendingImportTimer;
+
   static void _navigateToOnLineImport(String url) {
     final context = navigatorKey.currentContext;
-    if (context == null) {
-      AppLog().put('Navigator context 不可用，无法导航到在线导入页面');
+    if (context != null) {
+      _pendingImportUrl = null;
+      _pendingImportTimer?.cancel();
+      _pendingImportTimer = null;
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) => OnLineImportActivity(url: url),
+        ),
+      );
       return;
     }
 
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => OnLineImportActivity(url: url),
-      ),
-    );
+    // 通过 URL scheme 冷启动时，Flutter 侧还没挂载好 Navigator，
+    // 直接放弃会把这次导入丢掉——故暂存并轮询等待
+    _pendingImportUrl = url;
+    _pendingImportTimer?.cancel();
+    var attempts = 0;
+    _pendingImportTimer = Timer.periodic(const Duration(milliseconds: 200), (
+      timer,
+    ) {
+      attempts++;
+      final ctx = navigatorKey.currentContext;
+      if (ctx != null) {
+        timer.cancel();
+        _pendingImportTimer = null;
+        final pending = _pendingImportUrl;
+        _pendingImportUrl = null;
+        if (pending != null) {
+          Navigator.of(ctx).push(
+            MaterialPageRoute(
+              builder: (context) => OnLineImportActivity(url: pending),
+            ),
+          );
+        }
+      } else if (attempts >= 50) {
+        // 约 10 秒仍未就绪则放弃
+        timer.cancel();
+        _pendingImportTimer = null;
+        _pendingImportUrl = null;
+        AppLog().put('等待 Navigator context 超时，导入链接已丢弃');
+      }
+    });
   }
 
   /// 导航到搜索页
