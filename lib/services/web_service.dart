@@ -1086,19 +1086,14 @@ class WebService {
         });
       }
 
-      // 4. 调用 BookController.addLocalBook
-      // 注意：当前实现将字节数组转换为字符串传递（临时方案）
+      // 4. 直接按字节导入（epub/zip 等二进制书籍必须原样写盘）
       try {
-        final result = await BookController.addLocalBook(
-          {
-            'fileName': [fileName],
-          },
-          {'fileData': String.fromCharCodes(fileBytes)}, // 临时转换
+        final result = await BookController.addLocalBookFromBytes(
+          fileName,
+          fileBytes,
         );
-
         return _jsonResponse(result.toJson());
       } catch (e) {
-        // LocalBookUtils 未实现时的错误处理
         return _jsonResponse({
           'isSuccess': false,
           'errorMsg': AppI18n.tFormat('web_book_import_not_implemented_arg', [

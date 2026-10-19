@@ -31,6 +31,7 @@ import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/ui/book/import/remote/remote_book_activity.dart';
 import 'package:legava/ui/book/search/book_search_activity.dart';
 import 'package:legava/ui/book/import/local/import_local_activity.dart';
+import 'package:legava/ui/book/import/wifi_upload_dialog.dart'; // showWifiUploadDialog
 import 'package:legava/ui/book/manage/bookshelf_manage_activity.dart';
 import 'package:legava/ui/book/cache/cache_activity.dart';
 import 'package:legava/ui/about/app_log_dialog.dart';
@@ -260,6 +261,10 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 case 'add_url':
                   showAddBookByUrlAlert();
                   break;
+                case 'wifi_upload':
+                  // WiFi 传书：展示电脑端上传地址（Web 服务未开启时引导开启）
+                  unawaited(showWifiUploadDialog(context));
+                  break;
                 case 'manage':
                   Navigator.of(context).push(
                     MaterialPageRoute(
@@ -373,6 +378,17 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                     const Icon(Icons.add_link, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('add_url'.getString(context)),
+                  ],
+                ),
+              ),
+              // WiFi 传书：用电脑浏览器上传书籍（对应 Web 服务 uploadBook 页）
+              PopupMenuItem(
+                value: 'wifi_upload',
+                child: Row(
+                  children: [
+                    const Icon(Icons.wifi, color: _menuIconColor),
+                    const SizedBox(width: 8),
+                    Text('wifi_upload'.getString(context)),
                   ],
                 ),
               ),

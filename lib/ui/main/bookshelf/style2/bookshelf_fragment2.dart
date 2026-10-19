@@ -39,6 +39,7 @@ import 'package:legava/ui/book/group/group_manage_dialog.dart';
 import 'package:legava/ui/book/group/group_edit_dialog.dart';
 import 'package:legava/ui/book/read/open_read_book.dart';
 import 'package:legava/ui/book/search/book_search_activity.dart';
+import 'package:legava/ui/book/import/wifi_upload_dialog.dart'; // showWifiUploadDialog
 import 'package:legava/ui/widget/image/cover_image_view.dart';
 import 'package:legava/utils/time_utils.dart' as legado_time;
 
@@ -671,6 +672,10 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 case 'import':
                   importBookshelfAlert(groupId);
                   break;
+                case 'wifi_upload':
+                  // WiFi 传书：展示电脑端上传地址（Web 服务未开启时引导开启）
+                  unawaited(showWifiUploadDialog(context));
+                  break;
                 case 'log':
                   unawaited(
                     showDialog(
@@ -721,6 +726,17 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                     const Icon(Icons.add_link, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('add_url'.getString(context)),
+                  ],
+                ),
+              ),
+              // WiFi 传书：用电脑浏览器上传书籍（对应 Web 服务 uploadBook 页）
+              PopupMenuItem(
+                value: 'wifi_upload',
+                child: Row(
+                  children: [
+                    const Icon(Icons.wifi, color: _menuIconColor),
+                    const SizedBox(width: 8),
+                    Text('wifi_upload'.getString(context)),
                   ],
                 ),
               ),

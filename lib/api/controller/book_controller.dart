@@ -422,27 +422,52 @@ class BookController {
     Map<String, List<String>> parameters,
     Map<String, String> files,
   ) async {
+    final fileName = parameters['fileName']?.firstOrNull;
+    final fileData = files['fileData'];
+    if (fileData == null) {
+      final returnData = ReturnData();
+      return returnData.setErrorMsg(AppI18n.t('file_data_empty'));
+    }
+    // 旧调用方按字符串传递：无损还原为字节（charCode 即原字节值）
+    return addLocalBookFromBytes(fileName, fileData.codeUnits);
+  }
+
+  /// WiFi 传书单个文件上限（200MB）
+  ///
+  /// 上传走内存缓冲：无上限时一个超大文件即可耗尽内存。
+  static const int maxUploadBytes = 200 * 1024 * 1024;
+
+  /// 上传体积是否超限（纯函数，便于单测；避免为测试分配 200MB）
+  static bool isUploadTooLarge(int byteLength) =>
+      byteLength > maxUploadBytes;
+
+  /// 从原始字节导入本地书籍（WiFi 传书 / Web 上传）
+  ///
+  /// 直接透传字节流，避免 `String.fromCharCodes` 往返造成的内存翻倍
+  /// 与二进制内容被误解码的风险（epub/zip 等非文本文件必须按字节写盘）。
+  static Future<ReturnData> addLocalBookFromBytes(
+    String? fileName,
+    List<int>? fileBytes,
+  ) async {
     final returnData = ReturnData();
 
-    final fileName = parameters['fileName']?.firstOrNull;
     if (fileName == null || fileName.isEmpty) {
       return returnData.setErrorMsg(AppI18n.t('file_name_empty'));
     }
-
-    final fileData = files['fileData'];
-    if (fileData == null || fileData.isEmpty) {
+    if (fileBytes == null || fileBytes.isEmpty) {
       return returnData.setErrorMsg(AppI18n.t('file_data_empty'));
+    }
+    if (isUploadTooLarge(fileBytes.length)) {
+      return returnData.setErrorMsg(AppI18n.t('web_upload_too_large'));
     }
 
     try {
       // 本地书籍导入（对应原项目 Line 293-294）
-      // 将字符串转换为字节流
-      final fileBytes = fileData.codeUnits;
-      final fileStream = Stream<List<int>>.fromIterable([fileBytes]);
-
-      final uri = await LocalBookUtils.saveBookFile(fileStream, fileName);
+      final uri = await LocalBookUtils.saveBookFile(
+        Stream<List<int>>.fromIterable([fileBytes]),
+        fileName,
+      );
       await LocalBookUtils.importFile(uri);
-
       return returnData.setData(true);
     } catch (e) {
       // Flutter 中没有 SecurityException，统一处理
