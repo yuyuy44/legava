@@ -143,5 +143,14 @@
 			</dict>
 		</dict>
 	</dict>
+	<!-- 书源与订阅源多为 http 明文站点。iOS 的 ATS 默认只放行 HTTPS，
+	     未声明时所有 http 请求会被系统直接拦掉，表现为：书源探索与订阅源
+	     无内容、在线导入下载不到书源（进而解析报错）。Android 无此限制，
+	     所以该问题只在 iOS 真机出现。 -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
 </dict>
 </plist>
