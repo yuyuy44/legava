@@ -1165,6 +1165,9 @@ class JsBridge {
                     _engine.evaluate(
                       '_bridgeResolve_$name(${_jsString(resultStr)});',
                     );
+                    // Promise 回调是微任务；evaluate 不会自动执行它们。
+                    // 不冲刷的话，JS 侧 await java.ajax(...) 永远挂起。
+                    _engine.executePendingJob();
                   } catch (e) {
                     // evaluate 失败时尝试直接设置结果
                     try {
@@ -1179,6 +1182,7 @@ class JsBridge {
                     _engine.evaluate(
                       '_bridgeReject_$name(${_jsString('ERROR: $e')});',
                     );
+                    _engine.executePendingJob();
                   } catch (err) {
                     try {
                       _engine.evaluate('_bridgeResult_$name = "ERROR: $e";');

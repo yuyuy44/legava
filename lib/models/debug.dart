@@ -515,7 +515,7 @@ class Debug {
         bookSource,
         book: book,
         chapter: chapter,
-      ).getContent(chapter);
+      ).getContent(chapter, book: book);
       _logJsResult('getContent', json);
       _ensureActive();
       await _contentDebug(bookSource, book, chapter, null);

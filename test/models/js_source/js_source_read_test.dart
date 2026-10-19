@@ -188,7 +188,7 @@ function getContent(chapter) {
         buildSource(),
         book: book,
         chapter: chapter,
-      ).getReviewSummary(book, chapter);
+      ).getReviewSummary(chapter, book: book);
       expect(result, isNull);
     });
   });

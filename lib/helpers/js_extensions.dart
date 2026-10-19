@@ -87,8 +87,10 @@ mixin JsExtensions {
       final urlStr = _extractUrl(url);
       if (urlStr.isEmpty) return null;
 
-      // 使用 AnalyzeUrl 进行网络请求
-      final analyzeUrl = AnalyzeUrl(mUrl: urlStr);
+      // 使用 AnalyzeUrl 进行网络请求。
+      // 必须带上当前书源：上游 ajax() 用 source 注入请求头、Cookie、
+      // 并发率与重定向配置，JS 单文件源依赖这些信息访问需要登录的接口。
+      final analyzeUrl = AnalyzeUrl(mUrl: urlStr, source: source);
       final response = await analyzeUrl.getStrResponseAwait();
       return response.body;
     } catch (e) {
@@ -139,7 +141,11 @@ mixin JsExtensions {
       }
 
       // 使用 AnalyzeUrl 进行网络请求
-      final analyzeUrl = AnalyzeUrl(mUrl: urlStr, headerMapF: headerMap);
+      final analyzeUrl = AnalyzeUrl(
+        mUrl: urlStr,
+        source: source,
+        headerMapF: headerMap,
+      );
       final response = await analyzeUrl.getStrResponseAwait();
 
       return {

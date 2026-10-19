@@ -354,15 +354,20 @@ class WebBook {
   static Future<String> _getContentByJs(
     BookSource bookSource,
     Book book,
-    BookChapter bookChapter,
-  ) async {
+    BookChapter bookChapter, {
+    String? nextChapterUrl,
+  }) async {
     // 一级目录（卷标题）无正文（对应上游 isVolume 处理）
     if (bookChapter.isVolume) return bookChapter.tag ?? '';
     final json = await JsSourceEngine(
       bookSource,
       book: book,
       chapter: bookChapter,
-    ).getContent(bookChapter);
+    ).getContent(
+      bookChapter,
+      book: book,
+      nextChapterUrl: nextChapterUrl,
+    );
     return JsSourceResult.parseContent(json);
   }
 
@@ -606,7 +611,12 @@ class WebBook {
   }) async {
     // JS 单文件书源：走引擎 getContent 函数（对应上游 JsSource 接入）
     if (bookSource.isJsSource) {
-      return _getContentByJs(bookSource, book, bookChapter);
+      return _getContentByJs(
+        bookSource,
+        book,
+        bookChapter,
+        nextChapterUrl: nextChapterUrl,
+      );
     }
 
     // 检查正文规则

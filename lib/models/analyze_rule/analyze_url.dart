@@ -253,6 +253,17 @@ class AnalyzeUrl {
             headerMap[key.toString()] = value.toString();
           });
         }
+      } else if (source is BookSource) {
+        // JS 单文件源 / 规则求值都通过 AnalyzeUrl 发请求；上游
+        // AnalyzeUrl 会调用 source.getHeaderMap(hasLoginHeader)，
+        // 这里补齐，否则书源 header 与登录头不会带进 java.ajax。
+        try {
+          headerMap.addAll(
+            source.getHeaderMap(hasLoginHeader: hasLoginHeader),
+          );
+        } catch (_) {
+          // header 规则执行失败不应阻断请求
+        }
       }
     }
 
