@@ -2814,6 +2814,7 @@
   "update_title_failed_arg": "更新標題失敗: %s",
   "update_to_variant_summary": "检查更新时查找其他签名版本",
   "update_to_variant_title": "检查更新查找版本",
+  "update_toc_submitted": "已提交 %d 本書的目錄更新請求",
   "update_toc": "更新目錄",
   "update_toc_failed_arg": "更新目錄失敗: %s",
   "updating_toc": "則在更新目錄...",

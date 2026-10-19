@@ -29,6 +29,7 @@ import 'package:legava/ui/widget/dialog/wait_dialog.dart';
 import 'package:legava/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
 import 'package:legava/ui/widget/recycler/drag_select_touch_helper.dart'; // DragSelectReorderableListView
 import 'package:legava/ui/widget/select_action_bar.dart';
+import 'package:legava/ui/main/main_view_model.dart'; // mainViewModelProvider
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/string_extensions.dart';
 
@@ -345,6 +346,10 @@ class _BookshelfManageActivityState
             ),
             actions: [
               PopupMenuItem(
+                value: 'update_toc',
+                child: Text('update_toc'.getString(context)),
+              ),
+              PopupMenuItem(
                 value: 'delete',
                 child: Text('delete'.getString(context)),
               ),
@@ -461,6 +466,23 @@ class _BookshelfManageActivityState
     }
   }
 
+  /// 仅更新已选书籍的目录（对应上游 update_toc_submitted）
+  ///
+  /// 与书架下拉刷新（整组更新）区分：这里只把选中书籍加入更新队列，
+  /// 不触碰其它书，适合几十上百本的书架里挑几本更新。
+  Future<void> _updateSelectedToc(List<Book> selection) async {
+    final mainVm = ref.read(mainViewModelProvider.notifier);
+    await mainVm.upToc(selection);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppI18n.tFormat('update_toc_submitted', [selection.length]),
+        ),
+      ),
+    );
+  }
+
   /// 批量生成目录更新任务（对应上游 buildBookUpdateTasks）
   Future<void> _generateAutoTasks(List<Book> selection) async {
     final existing = await appDb.autoTaskDao.all;
@@ -513,6 +535,10 @@ class _BookshelfManageActivityState
     if (selection.isEmpty) return;
 
     switch (action) {
+      case 'update_toc':
+        // 仅更新已选书籍的目录（对应上游 update_toc_submitted）
+        unawaited(_updateSelectedToc(selection));
+        break;
       case 'delete':
         unawaited(_confirmDeleteBooks(selection));
         break;

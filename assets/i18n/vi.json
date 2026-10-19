@@ -2814,6 +2814,7 @@
   "update_title_failed_arg": "Cập nhật tiêu đề thất bại: %s",
   "update_to_variant_summary": "Kiểm tra cập nhật khi tìm các phiên bản có chữ ký khác",
   "update_to_variant_title": "Kiểm tra cập nhật tìm phiên bản",
+  "update_toc_submitted": "Da yeu cau cap nhat muc luc cho %d sach",
   "update_toc": "Cập nhật chương",
   "update_toc_failed_arg": "Update TOC failed: %s",
   "updating_toc": "Updating TOC...",
