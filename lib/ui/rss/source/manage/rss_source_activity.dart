@@ -1001,9 +1001,9 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
 
   /// 导入默认源（对应原项目 RssSourceViewModel.importDefault）
   ///
-  /// 默认源不再取自本地 assets，而是通过网络两级获取：
-  /// 索引地址 -> 默认源链接 -> 订阅源数据，见
-  /// [DefaultData.defaultRssSourceIndexUrl]（当前置空，故暂无源可导）。
+  /// 默认源优先走网络两级获取（索引地址 -> 默认源链接 -> 订阅源数据，见
+  /// [DefaultData.defaultRssSourceIndexUrl]）；索引未配置或网络失败时回退到
+  /// 随包内置的 assets/defaultData/rssSources.json，与上游行为一致。
   Future<void> _importDefaultSources() async {
     try {
       final result = await DefaultData.fetchDefaultRssSources();

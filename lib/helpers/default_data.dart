@@ -68,10 +68,7 @@ class DefaultData {
         'DefaultData.httpTTS 加载 assets/defaultData/httpTTS.json 失败',
         error: e,
       );
-      AppLog().putDebug(
-        'DefaultData.httpTTS 堆栈信息',
-        error: stackTrace,
-      );
+      AppLog().putDebug('DefaultData.httpTTS 堆栈信息', error: stackTrace);
       return [];
     }
   }
@@ -99,10 +96,7 @@ class DefaultData {
         'DefaultData.readConfigs 加载 assets/defaultData/readConfig.json 失败',
         error: e,
       );
-      AppLog().putDebug(
-        'DefaultData.readConfigs 堆栈信息',
-        error: stackTrace,
-      );
+      AppLog().putDebug('DefaultData.readConfigs 堆栈信息', error: stackTrace);
       return [];
     }
   }
@@ -128,10 +122,7 @@ class DefaultData {
         'DefaultData.txtTocRules 加载 assets/defaultData/txtTocRule.json 失败',
         error: e,
       );
-      AppLog().putDebug(
-        'DefaultData.txtTocRules 堆栈信息',
-        error: stackTrace,
-      );
+      AppLog().putDebug('DefaultData.txtTocRules 堆栈信息', error: stackTrace);
       return [];
     }
   }
@@ -159,54 +150,105 @@ class DefaultData {
         'DefaultData.themeConfigs 加载 assets/defaultData/themeConfig.json 失败',
         error: e,
       );
-      AppLog().putDebug(
-        'DefaultData.themeConfigs 堆栈信息',
-        error: stackTrace,
-      );
+      AppLog().putDebug('DefaultData.themeConfigs 堆栈信息', error: stackTrace);
       return [];
     }
   }
 
-  /// 默认订阅源的索引地址
+  /// 默认订阅源的索引地址（可选的网络增强）
   ///
-  /// 获取分两级（与原项目直接读本地 assets 不同）：
+  /// 配置后优先走网络两级获取（与原项目直接读本地 assets 不同）：
   ///   1. 请求本地址，得到「默认源链接」列表
   ///   2. 再逐个请求这些链接，得到真正的订阅源数据
   ///
-  /// **暂时置空**：为空时不导入任何默认订阅源。后续填入真实地址即可生效。
-  // TODO(默认源): 填入默认订阅源的索引地址（第一级），其响应为「默认源链接」
-  // 列表的 JSON 数组；各链接再返回订阅源数组。地址就绪前导入功能为空操作。
+  /// **当前置空**：为空或网络失败时回退到随包内置的
+  /// `assets/defaultData/rssSources.json`（与原项目 DefaultData.rssSources 一致），
+  /// 因此新用户 RSS 页不会为空。后续填入真实地址即可启用网络索引。
+  // TODO：默认订阅源索引地址
   static const String defaultRssSourceIndexUrl = '';
 
-  /// 获取默认订阅源列表（走网络，见 [defaultRssSourceIndexUrl]）
+  /// 获取默认订阅源列表
+  ///
+  /// 策略（与原项目对齐，并以网络索引作为增强）：
+  ///   1. 网络索引已配置（[defaultRssSourceIndexUrl] 非空）时优先走网络
+  ///      两级获取（索引 -> 默认源链接 -> 订阅源数据）；
+  ///   2. 索引未配置、请求失败或结果为空时，回退到随包内置的
+  ///      `assets/defaultData/rssSources.json`（原项目即读取该文件）。
   ///
   /// 供启动时自动导入使用；需要向用户反馈失败原因时请改用
   /// [fetchDefaultRssSources]，它会在结果中携带 [DefaultRssFetchResult.errorKey]。
   static Future<List<RssSource>> get rssSources async =>
       (await fetchDefaultRssSources()).sources;
 
-  /// 通过网络获取默认订阅源
+  /// 读取随包内置的默认订阅源（对应原项目 DefaultData.rssSources）
   ///
-  /// 流程：索引地址 -> 默认源链接列表 -> 逐个读取得到订阅源。
+  /// 加载失败只记录日志并返回空列表，由调用方决定是否降级报错。
+  static Future<List<RssSource>> _loadBundledRssSources() async {
+    try {
+      final jsonString = await rootBundle.loadString(
+        'assets/defaultData/rssSources.json',
+      );
+      final List<dynamic> jsonList = jsonDecode(jsonString);
+      return jsonList
+          .whereType<Map>()
+          .map((e) => RssSource.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (e, stackTrace) {
+      AppLog().put(
+        'DefaultData 加载内置 assets/defaultData/rssSources.json 失败',
+        error: e,
+      );
+      AppLog().putDebug('DefaultData 内置 rssSources 堆栈信息', error: stackTrace);
+      return [];
+    }
+  }
+
+  /// 网络获取失败/为空时的统一降级：优先用内置默认源，否则返回错误 key
+  static DefaultRssFetchResult _fallbackToBundled(
+    List<RssSource> bundled, {
+    required String errorKey,
+    required String logMessage,
+  }) {
+    AppLog().put(logMessage);
+    if (bundled.isNotEmpty) {
+      _rssSourcesCache = bundled;
+      return DefaultRssFetchResult(sources: bundled);
+    }
+    return DefaultRssFetchResult(sources: const [], errorKey: errorKey);
+  }
+
+  /// 获取默认订阅源
+  ///
+  /// 流程：
+  ///   1. 网络两级：索引地址 -> 默认源链接列表 -> 逐个读取订阅源数据；
+  ///   2. 网络任一步失败/为空时回退到内置 `assets/defaultData/rssSources.json`
+  ///      （与上游 DefaultData.rssSources 一致），避免新用户 RSS 页为空。
   ///
   /// 索引地址返回 JSON 数组，元素可以是链接字符串，也可以是含 `url` 字段的对象。
   /// 单个源链接返回订阅源对象的 JSON 数组（沿用原先 rssSources.json 的结构）。
   ///
   /// 返回 [DefaultRssFetchResult]：
-  /// - 第一级（索引）未配置 / 请求失败 / 内容为空，都会给出对应的 errorKey，
-  ///   便于界面提示确切原因，而不是笼统的「暂无默认源」；
+  /// - 网络不可用但内置源可用时返回内置源，不置错误；
+  /// - 网络与内置都不可用时给出 errorKey，便于界面提示确切原因；
   /// - 第二级（单个源链接）失败只记录日志并跳过，不影响其余源。
   static Future<DefaultRssFetchResult> fetchDefaultRssSources() async {
     if (_rssSourcesCache != null) {
       return DefaultRssFetchResult(sources: _rssSourcesCache!);
     }
 
-    // 索引地址尚未配置：不导入任何默认源
+    // 内置默认源：网络索引未配置/失败时的兜底（与原项目行为一致）
+    final bundled = await _loadBundledRssSources();
+
+    // 索引地址尚未配置：使用内置默认源，不再返回空结果
     if (defaultRssSourceIndexUrl.isEmpty) {
-      AppLog().put('默认订阅源索引地址未配置，跳过导入');
-      _rssSourcesCache = <RssSource>[];
-      return DefaultRssFetchResult(
-        sources: _rssSourcesCache!,
+      if (bundled.isNotEmpty) {
+        AppLog().put('默认订阅源索引地址未配置，使用内置默认源（${bundled.length} 个）');
+        _rssSourcesCache = bundled;
+        return DefaultRssFetchResult(sources: bundled);
+      }
+      AppLog().put('默认订阅源索引地址未配置，且内置默认源为空，跳过导入');
+      return const DefaultRssFetchResult(
+        sources: [],
         errorKey: 'tip_default_source_not_configured',
       );
     }
@@ -217,12 +259,11 @@ class DefaultData {
       final indexResponse = await HttpHelper().get(defaultRssSourceIndexUrl);
       final indexBody = indexResponse.body;
       if (indexBody == null || indexBody.isEmpty) {
-        // 第一级拿到空内容：明确告知，避免被误认为「暂无默认源」
-        AppLog().put('默认订阅源索引地址返回内容为空: $defaultRssSourceIndexUrl');
-        _rssSourcesCache = <RssSource>[];
-        return DefaultRssFetchResult(
-          sources: _rssSourcesCache!,
+        // 第一级拿到空内容：回退内置源
+        return _fallbackToBundled(
+          bundled,
           errorKey: 'tip_default_source_index_empty',
+          logMessage: '默认订阅源索引地址返回内容为空: $defaultRssSourceIndexUrl',
         );
       }
 
@@ -236,6 +277,14 @@ class DefaultData {
             urls.add(item['url'] as String);
           }
         }
+      }
+
+      if (urls.isEmpty) {
+        return _fallbackToBundled(
+          bundled,
+          errorKey: 'tip_default_source_index_empty',
+          logMessage: '默认订阅源索引地址未解析出任何源链接: $defaultRssSourceIndexUrl',
+        );
       }
 
       // 2. 逐个读取默认源链接 -> 订阅源
@@ -256,18 +305,25 @@ class DefaultData {
           AppLog().put('读取默认订阅源链接失败: $url', error: e);
         }
       }
+
+      if (result.isEmpty) {
+        return _fallbackToBundled(
+          bundled,
+          errorKey: 'tip_default_source_index_failed',
+          logMessage: '默认订阅源网络结果为空，回退内置默认源',
+        );
+      }
     } catch (e, stackTrace) {
-      AppLog().put(
-        'DefaultData.fetchDefaultRssSources 获取默认订阅源失败',
-        error: e,
+      AppLog().put('DefaultData.fetchDefaultRssSources 获取默认订阅源失败', error: e);
+      AppLog().putDebug(
+        'DefaultData.fetchDefaultRssSources 堆栈信息',
+        error: stackTrace,
       );
-      AppLog().putDebug('DefaultData.fetchDefaultRssSources 堆栈信息',
-          error: stackTrace);
-      // 第一级请求失败（网络异常、DNS、证书、解析失败等）
-      _rssSourcesCache = <RssSource>[];
-      return DefaultRssFetchResult(
-        sources: _rssSourcesCache!,
+      // 第一级请求失败（网络异常、DNS、证书、解析失败等）：回退内置源
+      return _fallbackToBundled(
+        bundled,
         errorKey: 'tip_default_source_index_failed',
+        logMessage: '默认订阅源网络获取失败，回退内置默认源',
       );
     }
 
@@ -297,10 +353,7 @@ class DefaultData {
         'DefaultData.coverRule 加载 assets/defaultData/coverRule.json 失败（关键数据）',
         error: e,
       );
-      AppLog().putDebug(
-        'DefaultData.coverRule 堆栈信息',
-        error: stackTrace,
-      );
+      AppLog().putDebug('DefaultData.coverRule 堆栈信息', error: stackTrace);
       rethrow;
     }
   }
@@ -326,10 +379,7 @@ class DefaultData {
         'DefaultData.dictRules 加载 assets/defaultData/dictRules.json 失败（关键数据）',
         error: e,
       );
-      AppLog().putDebug(
-        'DefaultData.dictRules 堆栈信息',
-        error: stackTrace,
-      );
+      AppLog().putDebug('DefaultData.dictRules 堆栈信息', error: stackTrace);
       rethrow;
     }
   }
@@ -357,10 +407,7 @@ class DefaultData {
         'DefaultData.keyboardAssists 加载 assets/defaultData/keyboardAssists.json 失败（关键数据）',
         error: e,
       );
-      AppLog().putDebug(
-        'DefaultData.keyboardAssists 堆栈信息',
-        error: stackTrace,
-      );
+      AppLog().putDebug('DefaultData.keyboardAssists 堆栈信息', error: stackTrace);
       rethrow;
     }
   }
