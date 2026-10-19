@@ -11,6 +11,7 @@ import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'read_aloud_config_dialog.dart';
 import 'sleep_timer_dialog.dart';
+import 'speak_engine_dialog.dart'; // SpeakEngineDialog / speakEngineSummary
 import 'package:legava/ui/login/source_login_v2_dialog.dart';
 
 /// 朗读对话框回调（对应原项目 ReadAloudDialog.CallBack）
@@ -344,6 +345,8 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // ========== Row 0: 引擎行（A#29：面板内查看并快捷切换引擎）==========
+              _buildEngineRow(textColor, iconColor),
               // ========== Row 1: 章节导航 + 媒体控制（单行） ==========
               _buildChapterAndMediaRow(
                 textColor,
@@ -368,6 +371,48 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  /// Row 0: 引擎行（对应上游朗读面板顶部引擎行）
+  ///
+  /// 显示当前 TTS 引擎摘要，点击直接打开引擎选择对话框；
+  /// 此前切换引擎只能先进「设置」再进配置页，朗读中改引擎要多步操作。
+  Widget _buildEngineRow(Color textColor, Color iconColor) {
+    final summary = speakEngineSummary();
+    return InkWell(
+      onTap: () {
+        unawaited(
+          showModalBottomSheet(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: Colors.transparent,
+            builder: (_) => const SpeakEngineDialog(),
+          ).then((_) {
+            // 返回后刷新摘要（引擎可能已切换）
+            if (mounted) setState(() {});
+          }),
+        );
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.record_voice_over, size: 16, color: iconColor),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                summary,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, color: textColor),
+              ),
+            ),
+            Icon(Icons.unfold_more, size: 14, color: iconColor),
+          ],
         ),
       ),
     );

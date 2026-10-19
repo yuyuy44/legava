@@ -82,19 +82,9 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
   }
 
   /// 获取 TTS 引擎摘要（对应原项目 speakEngineSummary）
-  String get _speakEngineSummary {
-    final ttsEngine = AppConfig.instance.ttsEngine;
-    if (ttsEngine == null || ttsEngine.isEmpty || ttsEngine == 'system') {
-      return AppI18n.t('sys_tts_label');
-    }
-    // 如果是纯数字，则为 HTTP TTS 的 ID
-    final id = int.tryParse(ttsEngine);
-    if (id != null) {
-      // 异步获取名称，先返回 ID
-      return 'HTTP TTS #$id';
-    }
-    return ttsEngine;
-  }
+  ///
+  /// 复用 [speakEngineSummary]，与朗读面板引擎行保持同一口径。
+  String get _speakEngineSummary => speakEngineSummary();
 
   /// 打开朗读引擎选择对话框（对应原项目 PreferKey.ttsEngine -> SpeakEngineDialog）
   void _openSpeakEngineDialog() {

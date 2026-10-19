@@ -17,6 +17,20 @@ import 'package:legava/ui/login/source_login_v2_dialog.dart'; // SourceLoginV2Di
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'http_tts_edit_dialog.dart'; // HttpTtsEditDialog
 
+/// 朗读引擎摘要文案（对应原项目 speakEngineSummary）
+///
+/// 供朗读配置页与朗读面板共用，避免两处口径不一致。
+String speakEngineSummary() {
+  final ttsEngine = AppConfig.instance.ttsEngine;
+  if (ttsEngine == null || ttsEngine.isEmpty || ttsEngine == 'system') {
+    return AppI18n.t('sys_tts_label');
+  }
+  // 纯数字为 HTTP TTS 的 ID（名称需异步查询，摘要先显示 ID）
+  final id = int.tryParse(ttsEngine);
+  if (id != null) return 'HTTP TTS #$id';
+  return ttsEngine;
+}
+
 /// 朗读引擎对话框 - 对应原 Android 项目的 SpeakEngineDialog.kt
 class SpeakEngineDialog extends ConsumerStatefulWidget {
   const SpeakEngineDialog({super.key});
