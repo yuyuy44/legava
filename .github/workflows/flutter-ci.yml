@@ -33,9 +33,13 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.47.4'
+          flutter-version: '3.47.7'
           channel: stable
           cache: true
+
+      # code_forge 依赖 super_native_extensions，其 Rust 构建需要 Rust 工具链
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Install dependencies
         run: flutter pub get
