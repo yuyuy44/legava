@@ -76,7 +76,7 @@ int findReadAloudSentenceStart(String text, int visibleOffset) {
   final limit = visibleOffset.clamp(0, text.length);
   var i = limit - 1;
   while (i >= 0) {
-    if (_kSentenceEndMarks.contains(text[i])) {
+    if (_isSentenceEndAt(text, i)) {
       var j = i + 1;
       while (j < text.length && _kSentenceEndTails.contains(text[j])) {
         j++;
@@ -86,6 +86,64 @@ int findReadAloudSentenceStart(String text, int visibleOffset) {
     i--;
   }
   return 0;
+}
+
+/// 判断 [i] 处是否为句末标点（对齐 BreakIterator 的常见判定）
+///
+/// 除中文句末标点外，还需识别 ASCII/全角句点，但要排除：
+/// - 小数与版本号：`3.14`、`1.2.3`（两侧均为数字）
+/// - 句点后紧跟字母：`U.S.`、`3.14pm`
+/// - 常见英文缩写：`Mr.`、`Dr.`、`etc.`（ICU 的缩写词典口径）
+bool _isSentenceEndAt(String text, int i) {
+  final ch = text[i];
+  if (_kSentenceEndMarks.contains(ch)) return true;
+  if (ch != '.' && ch != '．') return false;
+  final prev = i > 0 ? text[i - 1] : '';
+  final next = i + 1 < text.length ? text[i + 1] : '';
+  if (_isDigit(prev) && _isDigit(next)) return false;
+  if (next.isNotEmpty && _isLetter(next)) return false;
+  if (_isCommonAbbreviation(text, i)) return false;
+  return true;
+}
+
+/// 句点前的单词是否为常见缩写（ICU 处理 `Mr.` 之类的方式）
+bool _isCommonAbbreviation(String text, int dotIndex) {
+  var start = dotIndex - 1;
+  while (start >= 0 && _isLetter(text[start])) {
+    start--;
+  }
+  if (start == dotIndex - 1) return false;
+  final word = text.substring(start + 1, dotIndex).toLowerCase();
+  return _kAbbreviations.contains(word);
+}
+
+/// 常见英文缩写（小写）
+const Set<String> _kAbbreviations = {
+  'mr',
+  'mrs',
+  'ms',
+  'dr',
+  'prof',
+  'sr',
+  'jr',
+  'st',
+  'vs',
+  'etc',
+  'inc',
+  'ltd',
+  'co',
+  'no',
+  'fig',
+  'al',
+};
+
+bool _isDigit(String ch) =>
+    ch.isNotEmpty && ch.codeUnitAt(0) >= 0x30 && ch.codeUnitAt(0) <= 0x39;
+
+bool _isLetter(String ch) {
+  if (ch.isEmpty) return false;
+  final code = ch.codeUnitAt(0);
+  return (code >= 0x41 && code <= 0x5A) || (code >= 0x61 && code <= 0x7A);
 }
 
 /// 章节定时的一次 decrement 结果（对应原项目 ChapterStopResult）

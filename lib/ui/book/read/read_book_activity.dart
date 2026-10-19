@@ -1358,6 +1358,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       isRun: aloud.isRun,
       following: aloud.followReadAloudPosition,
       menuVisible: _showMenu,
+      // A#25：设置项「显示回位操作条」独立开关
+      positionEnabled: AppConfig.instance.readAloudControlsPosition,
     );
     if (!visible) return null;
     return Positioned(
@@ -1383,6 +1385,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   Widget? _buildReadAloudControls(BuildContext context) {
     final aloud = ref.watch(readAloudProvider);
+    // A#25：两个独立开关——「实时显示播放控件」总闸、「显示暂停按钮」分闸
+    if (!AppConfig.instance.readAloudControlsRealtime) return null;
+    if (!AppConfig.instance.readAloudControlsPause) return null;
     // 仅在朗读运行中、仍跟随显示页、菜单不可见时出现
     if (!aloud.isRun) return null;
     if (!aloud.followReadAloudPosition) return null;

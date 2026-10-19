@@ -25,11 +25,14 @@ class ReadAloudFollowBar extends StatelessWidget {
   /// 对应原项目 ReadAloudBarVisibility.shouldShow 的 positionEnabled 分支：
   /// 朗读运行中、**未**跟随显示页、菜单不可见时才需要「回位/从本页读」。
   /// （following 时上游显示的是暂停小按钮，属「朗读播放控件设置」另一项。）
+  ///
+  /// [positionEnabled] 对应设置项「显示回位操作条」，关闭后不再浮出本条。
   static bool shouldShow({
     required bool isRun,
     required bool following,
     required bool menuVisible,
-  }) => isRun && !following && !menuVisible;
+    bool positionEnabled = true,
+  }) => positionEnabled && isRun && !following && !menuVisible;
 
   @override
   Widget build(BuildContext context) {

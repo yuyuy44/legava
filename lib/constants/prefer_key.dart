@@ -358,6 +358,12 @@ class PreferKey {
   /// 读 aloud 浮动控件显示暂停按钮（对应原项目 PreferKey.readAloudControlsPause）
   static const String readAloudControlsPause = 'readAloudControlsPause';
 
+  /// 朗读时实时显示播放控件（A#25）
+  static const String readAloudControlsRealtime = 'readAloudControlsRealtime';
+
+  /// 脱跟随后的回位操作条（A#25）
+  static const String readAloudControlsPosition = 'readAloudControlsPosition';
+
   // ==================== 读 aloud 段落间隔 ====================
 
   /// 段落间隔静音毫秒数（对应原项目 PreferKey.readAloudParagraphInterval）

@@ -44,6 +44,28 @@ void main() {
       const text = 'He said 3.14 loudly';
       expect(findReadAloudSentenceStart(text, 10), 0);
     });
+
+    test('英文句点后接空格视为句边界（A#30 保真）', () {
+      const text = 'First sentence. Second sentence';
+      // offset 落在第二句中间 → 应回退到「. 」之后（16）
+      expect(findReadAloudSentenceStart(text, 25), 16);
+    });
+
+    test('英文缩写内部句点不算句边界', () {
+      const text = 'Mr. Smith went home';
+      // 「Mr.」的句点后紧跟字母 → 不是边界，整段只有一句
+      expect(findReadAloudSentenceStart(text, 12), 0);
+    });
+
+    test('版本号中的多个句点不算句边界', () {
+      const text = 'version 1.2.3 released';
+      expect(findReadAloudSentenceStart(text, 14), 0);
+    });
+
+    test('全角句点视为句边界', () {
+      const text = '第一句．第二句';
+      expect(findReadAloudSentenceStart(text, 6), 4);
+    });
   });
 
   group('shouldRewindReadAloudToSentenceStart', () {

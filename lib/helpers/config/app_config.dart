@@ -299,6 +299,21 @@ class AppConfig {
   set readAloudControlsPause(bool value) =>
       prefs.setBool(PreferKey.readAloudControlsPause, value);
 
+  /// 朗读时实时显示播放控件（对应上游 PreferKey.readAloudControlsRealtime）
+  ///
+  /// 关闭后跟随朗读时不浮出播放控件，只保留朗读本身（少打扰）。
+  bool get readAloudControlsRealtime =>
+      prefs.getBool(PreferKey.readAloudControlsRealtime) ?? true;
+  set readAloudControlsRealtime(bool value) =>
+      prefs.setBool(PreferKey.readAloudControlsRealtime, value);
+
+  /// 脱离跟随后显示「回到朗读位置 / 从本页朗读」操作条
+  /// （对应上游 PreferKey.readAloudControlsPosition）
+  bool get readAloudControlsPosition =>
+      prefs.getBool(PreferKey.readAloudControlsPosition) ?? true;
+  set readAloudControlsPosition(bool value) =>
+      prefs.setBool(PreferKey.readAloudControlsPosition, value);
+
   /// 段落间隔静音毫秒数（对应原项目 PreferKey.readAloudParagraphInterval）
   ///
   /// 0 表示不开启段落间隔静音。

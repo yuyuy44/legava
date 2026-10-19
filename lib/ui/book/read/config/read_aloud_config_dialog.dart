@@ -58,6 +58,10 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
   /// 浮动控件显示暂停按钮
   late bool _controlsPause;
 
+  /// A#25：实时显示播放控件 / 回位操作条
+  late bool _controlsRealtime;
+  late bool _controlsPosition;
+
   @override
   void initState() {
     super.initState();
@@ -79,6 +83,8 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
     _controlsSize = AppConfig.instance.readAloudControlsSize;
     _controlsWidth = AppConfig.instance.readAloudControlsWidth;
     _controlsPause = AppConfig.instance.readAloudControlsPause;
+    _controlsRealtime = AppConfig.instance.readAloudControlsRealtime;
+    _controlsPosition = AppConfig.instance.readAloudControlsPosition;
   }
 
   /// 获取 TTS 引擎摘要（对应原项目 speakEngineSummary）
@@ -371,6 +377,18 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                   AppConfig.instance.readAloudControlsAutoHide = value;
                 },
               ),
+              // A#25：实时显示播放控件（总闸）
+              SwitchListTile(
+                title: Text('read_aloud_controls_realtime'.getString(context)),
+                subtitle: Text(
+                  'read_aloud_controls_realtime_summary'.getString(context),
+                ),
+                value: _controlsRealtime,
+                onChanged: (value) {
+                  setState(() => _controlsRealtime = value);
+                  AppConfig.instance.readAloudControlsRealtime = value;
+                },
+              ),
               SwitchListTile(
                 title: Text('read_aloud_controls_pause'.getString(context)),
                 subtitle: Text(
@@ -380,6 +398,18 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                 onChanged: (value) {
                   setState(() => _controlsPause = value);
                   AppConfig.instance.readAloudControlsPause = value;
+                },
+              ),
+              // A#25：脱跟随后的回位操作条
+              SwitchListTile(
+                title: Text('read_aloud_controls_position'.getString(context)),
+                subtitle: Text(
+                  'read_aloud_controls_position_summary'.getString(context),
+                ),
+                value: _controlsPosition,
+                onChanged: (value) {
+                  setState(() => _controlsPosition = value);
+                  AppConfig.instance.readAloudControlsPosition = value;
                 },
               ),
               // 背景透明度滑块

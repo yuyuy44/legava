@@ -93,5 +93,29 @@ void main() {
         isFalse,
       );
     });
+
+    test('设置项关闭回位条后不显示（A#25）', () {
+      expect(
+        ReadAloudFollowBar.shouldShow(
+          isRun: true,
+          following: false,
+          menuVisible: false,
+          positionEnabled: false,
+        ),
+        isFalse,
+      );
+    });
+
+    test('设置项开启回位条时按原条件显示（A#25）', () {
+      expect(
+        ReadAloudFollowBar.shouldShow(
+          isRun: true,
+          following: false,
+          menuVisible: false,
+          positionEnabled: true,
+        ),
+        isTrue,
+      );
+    });
   });
 }
