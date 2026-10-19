@@ -18,6 +18,9 @@
 ## 🎯 项目特性
 
 - ✅ 完整的阅读器核心（文本/漫画）
+- ✅ 中文排版优化（标点挤压、段首标点悬挂、标点避头尾）
+- ✅ 书架增强（分组封面、滑动切组、批量保存网络封面）
+- ✅ 朗读播放控件（可拖动横条、贴边吸附、位置记忆）
 - ✅ 多格式支持（TXT/EPUB/PDF/UMD）
 - ✅ TTS朗读和音频播放
 - ✅ 书源管理和规则解析
@@ -41,13 +44,14 @@
 
 ## 🛠️ 技术栈
 
-- **框架**: Flutter 3.47 / Dart 3.12（`environment.sdk: ^3.12.2`）
+- **框架**: Flutter 3.47.7 / Dart 3.13（`environment.sdk: ^3.13.5`）
 - **状态管理**: Riverpod（`flutter_riverpod` + `riverpod_annotation`）
 - **数据库**: **Drift**（类型安全 SQLite ORM，非 sqflite）+ `sqlite3_flutter_libs`
 - **网络**: Dio + HTTP（含 SOCKS5 代理）
 - **路由**: go_router
 - **电子书解析**: `epub_plus`(EPUB) / `pdfrx`(PDF) / 自研 UMD、MOBI
 - **JS 引擎**: `quickjs_engine`（书源规则，全平台统一）
+- **代码编辑器**: `code_forge`（依赖 Rust 构建工具链，见下方环境要求）
 - **UI**: Material Design 3
 
 > 数据层含代码生成（Drift / Riverpod / json_serializable）。
@@ -59,6 +63,12 @@
 > ```
 
 ## 📦 快速开始
+
+### 环境要求
+
+- Flutter 3.47.7 (stable)
+- **Rust 工具链**（`rustup` 安装）：`code_forge` 依赖的 `super_native_extensions` 构建时需要，缺失时构建报 `RustBuilder` 错误
+- Windows 另需 MSVC 构建工具；Android 构建需 JDK 17
 
 ```bash
 # 克隆项目
