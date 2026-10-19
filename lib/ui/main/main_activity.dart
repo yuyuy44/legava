@@ -846,6 +846,10 @@ class _MainActivityState extends ConsumerState<MainActivity>
         await _handleBackPress();
       },
       child: Scaffold(
+        // 键盘弹出时不压缩整体布局：底部导航固定贴底，不再被输入法顶起，
+        // 也不会在键盘上方留出空白条（对应上游 MainActivity insets 修复）。
+        // 各子页面自带 Scaffold，输入框的避让由各自页面处理。
+        resizeToAvoidBottomInset: false,
         // 对应原项目 ViewPager + FragmentStatePagerAdapter(BEHAVIOR_RESUME_ONLY_CURRENT_FRAGMENT)
         // + offscreenPageLimit = 3（4 个 Tab 全部保活）
         // 使用 PageView 实现懒加载（首次仅构建当前页），配合 _KeepAliveWrapper 保活已访问页面

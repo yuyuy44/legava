@@ -45,10 +45,24 @@ void main() {
     final current = HighlightStyles.presets.first;
     await open(tester, current: current);
 
-    // 7 个预设 + 1 个删除
-    expect(find.byType(ListTile), findsNWidgets(HighlightStyles.presets.length + 1));
+    // 7 个预设 + 1 个"清除样式（保留笔记）" + 1 个删除
+    expect(
+      find.byType(ListTile),
+      findsNWidgets(HighlightStyles.presets.length + 2),
+    );
     // 当前项有勾选图标
     expect(find.byIcon(Icons.check), findsOneWidget);
+  });
+
+  testWidgets('点清除样式返回 cleared 且不删除', (tester) async {
+    await open(tester, current: HighlightStyles.presets.first);
+
+    await tester.tap(find.text(AppI18n.t('highlight_clear_style_keep_note')));
+    await tester.pumpAndSettle();
+
+    expect(result.value, isNotNull);
+    expect(result.value!.cleared, isTrue);
+    expect(result.value!.deleted, isFalse);
   });
 
   testWidgets('选中某个预设会返回该样式', (tester) async {

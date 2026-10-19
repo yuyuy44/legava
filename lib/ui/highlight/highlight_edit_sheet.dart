@@ -149,6 +149,12 @@ Future<void> showHighlightEditSheet(
     await onDelete(highlight);
     return;
   }
+  if (result.cleared) {
+    // 清除样式但保留这条标注（笔记不丢）
+    highlight.applyStyle(HighlightStyle());
+    await onSave(highlight);
+    return;
+  }
   final style = result.style;
   if (style == null) return;
   highlight.applyStyle(style);

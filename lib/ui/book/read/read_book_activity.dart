@@ -311,7 +311,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     // 用 Future 延迟到 widget tree 卸载完成后执行: Riverpod 禁止在 dispose 等
     // 生命周期中修改 provider 状态(releaseAndCancel 内 state=... 会触发通知),
     // 官方推荐用 Future(() {...}) 延迟修改。
-    unawaited(Future(() => _readNotifier.releaseAndCancel()));
+    unawaited(
+      Future(
+        () => _readNotifier.releaseAndCancel(forBookUrl: widget.bookUrl),
+      ),
+    );
     // 对应原项目 onDestroy Line 1619: popupAction.dismiss()
     _popupAction?.dismiss();
     _popupAction = null;

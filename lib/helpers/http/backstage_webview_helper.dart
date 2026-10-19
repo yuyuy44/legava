@@ -99,12 +99,26 @@ class BackstageWebViewHelper {
     }
 
     // 等待结果（对应原项目 withTimeout(60000L)）
-    return await completer.future.timeout(
-      const Duration(seconds: 60),
-      onTimeout: () {
-        throw TimeoutException('WebView 请求超时（60秒）');
-      },
-    );
+    try {
+      return await completer.future.timeout(
+        const Duration(seconds: 60),
+        onTimeout: () {
+          throw TimeoutException('WebView 请求超时（60秒）');
+        },
+      );
+    } finally {
+      // 无论成功、失败还是超时都要摘掉 Overlay：
+      // 此前超时分支只抛异常不移除，隐藏的 WebView 会一直挂在 Overlay 上，
+      // 反复超时会持续累积（内存与 WebView 实例泄漏）。
+      if (!isCompleted) isCompleted = true;
+      try {
+        // 此处 overlayEntry 一定已赋值（创建后紧接插入），移除失败也不必抛出
+        overlayEntry.remove();
+      } catch (_) {
+        // Overlay 可能已被框架移除，忽略
+      }
+      overlayEntry = null;
+    }
   }
 
   /// 执行 WebView 请求（Flutter 优化版本，仅 URL）

@@ -87,15 +87,20 @@ class BookSourceItem extends StatelessWidget {
           )
         : checkStatus != null
         ? Text(
-            checkStatus == 'passed'
-                ? AppI18n.t('source_check_passed')
-                : AppI18n.t('source_check_failed'),
+            switch (checkStatus) {
+              'passed' => AppI18n.t('source_check_passed'),
+              'uncheckable' => AppI18n.t('source_check_uncheckable'),
+              _ => AppI18n.t('source_check_failed'),
+            },
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(
-              color: checkStatus == 'passed'
-                  ? Colors.green
-                  : theme.colorScheme.error,
+              color: switch (checkStatus) {
+                'passed' => Colors.green,
+                // 不可校验不是错误：用次级文字色，避免误导
+                'uncheckable' => theme.colorScheme.onSurfaceVariant,
+                _ => theme.colorScheme.error,
+              },
             ),
           )
         : null;

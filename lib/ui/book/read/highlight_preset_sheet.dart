@@ -12,10 +12,17 @@ import 'package:legava/utils/app_i18n.dart';
 ///
 /// 返回被选中的样式；选择「删除」返回 null 并置 [deleted] 为 true。
 class HighlightPresetResult {
-  const HighlightPresetResult({this.style, this.deleted = false});
+  const HighlightPresetResult({
+    this.style,
+    this.deleted = false,
+    this.cleared = false,
+  });
 
   final HighlightStyle? style;
   final bool deleted;
+
+  /// 清除样式但保留标注记录（笔记不丢）
+  final bool cleared;
 }
 
 Future<HighlightPresetResult?> showHighlightPresetSheet(
@@ -98,6 +105,15 @@ class _HighlightPresetSheet extends StatelessWidget {
             ),
           ),
           const Divider(height: 1),
+          // 清除样式但保留这条标注（笔记不丢）：
+          // 同一选区重复划线时，用户可能只想取消着色而不想删掉备注。
+          ListTile(
+            leading: const Icon(Icons.format_color_reset),
+            title: Text(AppI18n.t('highlight_clear_style_keep_note')),
+            onTap: () => Navigator.of(context).pop(
+              const HighlightPresetResult(cleared: true),
+            ),
+          ),
           ListTile(
             leading: const Icon(Icons.delete_outline),
             title: Text(AppI18n.t('delete')),

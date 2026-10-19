@@ -1662,6 +1662,11 @@ Future<void> _addHighlightImpl({
 
   if (result?.deleted == true) {
     await appDb.highlightDao.deleteHighlight(highlight);
+  } else if (result?.cleared == true) {
+    // 清除着色但保留该标注（笔记/定位不丢）：写空样式并保留记录。
+    // 此前没有这个分支，用户只能"删除整条"，笔记一并丢失。
+    highlight.applyStyle(HighlightStyle());
+    await appDb.highlightDao.updateHighlight(highlight);
   } else {
     final picked = result?.style;
     if (picked != null && picked != style) {

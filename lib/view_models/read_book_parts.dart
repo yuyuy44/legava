@@ -1313,7 +1313,7 @@ mixin _ReadBookBookDataMixin
   @override
   BookChapterDao get _chapterDao;
 
-  void releaseAndCancel();
+  void releaseAndCancel({String? forBookUrl});
 
   /// 重置书籍数据（对应原项目 ReadBook.resetData Line 98-126）
   ///
@@ -2142,7 +2142,15 @@ mixin _ReadBookLifecycleMixin
   /// 退出阅读页面后保留 state, 重开同一本书时 initBookForRead 的 isSameBook 判定为 true,
   /// 走 upData 路径保留已加载的 TextChapter, 避免重复加载。
   /// state 的完全清空由 [closeBook] 负责。
-  void releaseAndCancel() {
+  void releaseAndCancel({String? forBookUrl}) {
+    // 快速切书保护：旧阅读页 dispose 时新书可能已经开始加载。
+    // 此时 state.book 已换成新书，旧页面的取消动作会打断新书的章节加载/换源
+    // （表现为新书一直"加载中"）。只在仍是同一本书时才取消。
+    final currentUrl = state.book?.bookUrl;
+    if (forBookUrl != null && currentUrl != null && currentUrl != forBookUrl) {
+      return;
+    }
+
     // 取消换源操作（对应原项目 coroutineContext.cancelChildren() 取消 changeSourceCoroutine）
     // 不取消会导致退出后 _autoChangeSource/changeTo 继续运行, 设置 msg="加载中..."，
     // 重新打开同一书籍时 msg 残留，页面一直显示"正在加载中..."。

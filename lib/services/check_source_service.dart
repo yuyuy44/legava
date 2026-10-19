@@ -40,6 +40,21 @@ enum CheckStatus {
 
   /// 跳过
   skipped,
+
+  /// 不可校验（非 HTTP 书源：本地文件 / JS 单文件 / 定时任务书源）
+  ///
+  /// 与 failed 区分：这类源根本没有可请求的搜索入口，
+  /// 计入失败会让校验结果失真（对应上游 BookSourceCheckState 的不可校验态）。
+  uncheckable,
+}
+
+/// 书源是否具备可校验的网络入口（对应上游"非 http 不可校验"）
+///
+/// 只有 http/https 书源才能走搜索校验；`file://`、`js:`、`auto_task:` 等
+/// 一律不可校验。
+bool isCheckableSource(String bookSourceUrl) {
+  final url = bookSourceUrl.trim().toLowerCase();
+  return url.startsWith('http://') || url.startsWith('https://');
 }
 
 /// 校验项枚举
@@ -310,6 +325,23 @@ class CheckSourceService {
         return;
       }
 
+      // 非 HTTP 书源（本地文件/JS 单文件/定时任务书源）没有可请求的搜索入口，
+      // 不能按"失败"处理：标记为不可校验并说明原因（对应上游 check 状态扩展）。
+      if (!isCheckableSource(source.bookSourceUrl)) {
+        task.status = CheckStatus.uncheckable;
+        task.error = AppI18n.t('source_not_checkable');
+        task.duration = DateTime.now()
+            .difference(task.startTime!)
+            .inMilliseconds;
+        await saveCheckStatus(
+          source.bookSourceUrl,
+          state: CheckStatus.uncheckable.name,
+          detail: task.error,
+        );
+        _updateProgressAfterTask();
+        return;
+      }
+
       // 执行校验（含超时控制）
       await _checkSource(source, task);
 
@@ -425,19 +457,27 @@ class CheckSourceService {
   }
 
   /// 保存单个书源的检验状态
+  ///
+  /// 两种调用方式：
+  /// - `saveCheckStatus(url, state: 'uncheckable', detail: ...)`（可表达不可校验）
+  /// - `saveCheckStatus(url, passed: true/false)`（兼容原有调用）
   static Future<void> saveCheckStatus(
     String bookSourceUrl, {
-    required bool passed,
+    bool? passed,
+    String? state,
     String? detail,
   }) async {
-    final state = passed ? 'passed' : 'failed';
-    lastCheckStatus[bookSourceUrl] = state;
+    final resolvedState =
+        state ?? (passed == true ? CheckStatus.passed.name : CheckStatus.failed.name);
+    lastCheckStatus[bookSourceUrl] = resolvedState;
     try {
       await appDb.cacheDao.insert(
         cache: CachesCompanion.insert(
           key: _checkStatusCacheKey(bookSourceUrl),
           value: Value(
-            detail == null || detail.isEmpty ? state : '$state|$detail',
+            detail == null || detail.isEmpty
+                ? resolvedState
+                : '$resolvedState|$detail',
           ),
           deadline: 0,
         ),
@@ -626,6 +666,7 @@ class CheckSourceService {
     int waiting = 0;
     int checking = 0;
     int skipped = 0;
+    int uncheckable = 0;
 
     for (final task in _tasks) {
       switch (task.status) {
@@ -644,6 +685,9 @@ class CheckSourceService {
         case CheckStatus.skipped:
           skipped++;
           break;
+        case CheckStatus.uncheckable:
+          uncheckable++;
+          break;
       }
     }
 
@@ -653,6 +697,7 @@ class CheckSourceService {
       'waiting': waiting,
       'checking': checking,
       'skipped': skipped,
+      'uncheckable': uncheckable,
     };
   }
 

@@ -24,6 +24,7 @@ import 'dart:async';
 
 import 'package:code_forge/code_forge.dart';
 import 'package:flutter/material.dart';
+import 'package:re_highlight/re_highlight.dart' show Mode; // Mode（纯文本降级）
 import 'package:re_highlight/styles/atom-one-light.dart';
 import 'package:re_highlight/styles/vs2015.dart';
 
@@ -358,15 +359,29 @@ class CodeViewState extends State<CodeView> {
     _lineDecorationIds.clear();
   }
 
+  /// 语法高亮体量上限（字符数）
+  ///
+  /// 超过后禁用高亮：超大文本（常见于几十万字符的 jsLib）一次性高亮会
+  /// 阻塞主线程导致打开即黑屏/卡死（对应上游 EditSafety 的保护）。
+  static const int maxHighlightChars = 100000;
+
+  /// 纯文本语言定义（无任何规则，等于关闭语法高亮）
+  static final Mode _plainLanguage = Mode();
+
   @override
   Widget build(BuildContext context) {
     // 根据应用亮暗主题动态切换编辑器主题（对齐原项目 CodeView 背景来自 @color/background 的行为）
     // - 浅色主题：atomOneLightTheme（背景 #fafafa）
     // - 暗色主题：vs2015Theme（背景 #1e1e1e）
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    // 超大文本降级为纯文本模式：可正常打开、编辑、保存，只是没有着色
+    final tooLargeToHighlight =
+        _controller.text.length > maxHighlightChars;
     return CodeForge(
       controller: _controller,
-      language: langLegado, // Legado 规则 + Dart(JS/JSON) 语法
+      language: tooLargeToHighlight
+          ? _plainLanguage
+          : langLegado, // Legado 规则 + Dart(JS/JSON) 语法
       editorTheme: isDark ? vs2015Theme : atomOneLightTheme,
       readOnly: widget.disableEdit,
       scrollbarDecoration: widget.scrollbarDecoration,
