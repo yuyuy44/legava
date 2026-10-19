@@ -16,6 +16,9 @@ class BookSourceType {
   // 3 文件（只提供下载服务的网站）
   static const int file = 3;
 
+  // 4 视频（对应上游 BookSourceType.video）
+  static const int video = 4;
+
   /// 获取类型描述
   static String getTypeName(int type) {
     switch (type) {
@@ -27,6 +30,8 @@ class BookSourceType {
         return AppI18n.t('image_type');
       case file:
         return AppI18n.t('file_type');
+      case video:
+        return AppI18n.t('video_type');
       default:
         return AppI18n.t('unknown_value');
     }
@@ -34,6 +39,6 @@ class BookSourceType {
 
   /// 检查类型是否有效
   static bool isValidType(int type) {
-    return type >= defaultType && type <= file;
+    return type >= defaultType && type <= video;
   }
 }

@@ -441,6 +441,17 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                               accentColor: accentColor,
                               onTap: () => _showPageTouchSlopDialog(),
                             ),
+                            // 16.1 pageTouchClick（边缘点击阈值）
+                            _buildTapTile(
+                              title: 'page_touch_click_title'.getString(context),
+                              subtitle: AppI18n.tFormat(
+                                'page_touch_click_summary',
+                                [AppConfig.instance.pageTouchClick],
+                              ),
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onTap: () => _showPageTouchClickDialog(),
+                            ),
                             // 17. autoChangeSource
                             _buildSwitchTile(
                               title: 'auto_change_source'.getString(context),
@@ -858,6 +869,55 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
             TextButton(
               onPressed: () {
                 AppConfig.instance.pageTouchSlop = selectedValue;
+                Navigator.pop(ctx);
+                setState(() {});
+              },
+              child: Text('confirm'.getString(context)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 显示正文边缘点击阈值对话框（对应上游 upPageTouchClick / PreferKey.n）
+  ///
+  /// 0 表示不收缩；范围 0-399 px。
+  void _showPageTouchClickDialog() {
+    int selectedValue = AppConfig.instance.pageTouchClick;
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('page_touch_click_title'.getString(context)),
+          content: StatefulBuilder(
+            builder: (ctx, setDialogState) {
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('$selectedValue'),
+                  const SizedBox(height: 8),
+                  Slider(
+                    value: selectedValue.toDouble(),
+                    max: 399,
+                    divisions: 399,
+                    label: '$selectedValue',
+                    onChanged: (value) {
+                      setDialogState(() => selectedValue = value.toInt());
+                    },
+                  ),
+                ],
+              );
+            },
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('cancel'.getString(context)),
+            ),
+            TextButton(
+              onPressed: () {
+                AppConfig.instance.pageTouchClick = selectedValue;
                 Navigator.pop(ctx);
                 setState(() {});
               },

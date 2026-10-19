@@ -7,6 +7,7 @@ void main() {
 
   group('BookType', () {
     test('type constants have correct values', () {
+      expect(BookType.video, 4);
       expect(BookType.text, 8);
       expect(BookType.updateError, 16);
       expect(BookType.audio, 32);
@@ -18,8 +19,11 @@ void main() {
     });
 
     test('allBookType is combination of source types', () {
-      expect(BookType.allBookType, BookType.text | BookType.image | BookType.audio | BookType.webFile);
-      expect(BookType.allBookType, 8 | 64 | 32 | 128);
+      expect(
+        BookType.allBookType,
+        BookType.video | BookType.text | BookType.image | BookType.audio | BookType.webFile,
+      );
+      expect(BookType.allBookType, 4 | 8 | 64 | 32 | 128);
     });
 
     test('allBookTypeLocal includes local', () {
@@ -44,6 +48,7 @@ void main() {
     });
 
     test('getTypeName returns correct names', () {
+      expect(BookType.getTypeName(BookType.video), '视频');
       expect(BookType.getTypeName(BookType.text), '文本');
       expect(BookType.getTypeName(BookType.audio), '音频');
       expect(BookType.getTypeName(BookType.image), '图片');

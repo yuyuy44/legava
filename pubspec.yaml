@@ -76,6 +76,8 @@ dependencies:
   path_provider: ^2.1.6 # 路径提供者
   share_plus: ^13.3.1 # 文件分享
   archive: ^4.5.2 # 压缩/解压
+  brotli:
+    path: third_party/brotli # 纯 Dart Brotli 解码器（vendored，见 third_party/brotli/README.md）
   async: ^2.13.1 # 异步工具（CancelableOperation）
   semaphore: ^1.0.1 # 并发控制（LocalSemaphore）
   permission_handler: ^13.0.2 # 权限管理

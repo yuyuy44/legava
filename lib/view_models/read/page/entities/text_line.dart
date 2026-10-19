@@ -284,7 +284,7 @@ class TextLine {
     if (ReadBookConfig.instance.underline &&
         !isImage &&
         ReadBookNotifier.instance?.book?.isImage != true) {
-      drawUnderline(canvas);
+      drawUnderline(canvas, dashed: ReadBookConfig.instance.underlineDashed);
     }
   }
 
@@ -994,14 +994,36 @@ double get _density {
   }
 
   /// 绘制下划线（对应原项目 TextLine.drawUnderline Line 218-227）
-  void drawUnderline(Canvas canvas) {
+  ///
+  /// [dashed] 为 true 时画虚线（对应上游 01/13 线型增强）。
+  void drawUnderline(Canvas canvas, {required bool dashed}) {
     // 使用 PaintPool.underlinePaint 复用 Paint 对象
     final lineY = height - 1.0;
-    canvas.drawLine(
-      Offset(lineStart + indentWidth, lineY),
-      Offset(lineEnd, lineY),
-      PaintPool.underlinePaint,
-    );
+    final left = lineStart + indentWidth;
+    final right = lineEnd;
+
+    if (!dashed) {
+      canvas.drawLine(
+        Offset(left, lineY),
+        Offset(right, lineY),
+        PaintPool.underlinePaint,
+      );
+      return;
+    }
+
+    // 虚线步进对齐高亮下划线：dash 6dp，间隔 4dp
+    final dash = 6.0 * _density;
+    final step = dash + 4.0 * _density;
+    var x = left;
+    while (x < right) {
+      final stop = x + dash > right ? right : x + dash;
+      canvas.drawLine(
+        Offset(x, lineY),
+        Offset(stop, lineY),
+        PaintPool.underlinePaint,
+      );
+      x += step;
+    }
   }
 
   /// 使此行失效（对应原项目 Line 239-242）

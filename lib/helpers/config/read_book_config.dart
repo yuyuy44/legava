@@ -529,6 +529,12 @@ class ReadBookConfig {
     config.underline = value;
   }
 
+  /// 下划线是否使用虚线（对应上游 01/13 线型增强）
+  bool get underlineDashed => config.underlineDashed;
+  set underlineDashed(bool value) {
+    config.underlineDashed = value;
+  }
+
   /// 标题模式（对应原项目 ReadBookConfig.titleMode Line 299-303）
   ///
   /// 代理到 config.titleMode
@@ -1206,6 +1212,9 @@ class Config {
   /// 是否下划线（对应原项目 ReadBookConfig.underline Line 330-334）
   bool underline;
 
+  /// 下划线线型：true 为虚线（对应上游 01/13 线型增强）
+  bool underlineDashed;
+
   /// 底部内边距
   int paddingBottom;
 
@@ -1312,6 +1321,7 @@ class Config {
     this.titleBottomSpacing = 0,
     this.paragraphIndent = '\u3000\u3000',
     this.underline = false,
+    this.underlineDashed = false,
     this.paddingBottom = 6,
     this.paddingLeft = 16,
     this.paddingRight = 16,
@@ -1374,6 +1384,7 @@ class Config {
       titleBottomSpacing: json['titleBottomSpacing'] as int? ?? 0,
       paragraphIndent: json['paragraphIndent'] as String? ?? '\u3000\u3000',
       underline: json['underline'] as bool? ?? false,
+      underlineDashed: json['underlineDashed'] as bool? ?? false,
       paddingBottom: json['paddingBottom'] as int? ?? 6,
       paddingLeft: json['paddingLeft'] as int? ?? 16,
       paddingRight: json['paddingRight'] as int? ?? 16,
@@ -1436,6 +1447,7 @@ class Config {
       'titleBottomSpacing': titleBottomSpacing,
       'paragraphIndent': paragraphIndent,
       'underline': underline,
+      'underlineDashed': underlineDashed,
       'paddingBottom': paddingBottom,
       'paddingLeft': paddingLeft,
       'paddingRight': paddingRight,
@@ -1496,6 +1508,7 @@ class Config {
     int? titleBottomSpacing,
     String? paragraphIndent,
     bool? underline,
+    bool? underlineDashed,
     int? paddingBottom,
     int? paddingLeft,
     int? paddingRight,
@@ -1553,6 +1566,7 @@ class Config {
       titleBottomSpacing: titleBottomSpacing ?? this.titleBottomSpacing,
       paragraphIndent: paragraphIndent ?? this.paragraphIndent,
       underline: underline ?? this.underline,
+      underlineDashed: underlineDashed ?? this.underlineDashed,
       paddingBottom: paddingBottom ?? this.paddingBottom,
       paddingLeft: paddingLeft ?? this.paddingLeft,
       paddingRight: paddingRight ?? this.paddingRight,

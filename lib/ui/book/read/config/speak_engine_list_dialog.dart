@@ -391,6 +391,27 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
     }
   }
 
+  /// 导出单个 TTS 源（对应上游 01/13：支持导出单个 tts 源）
+  Future<void> _exportSingle(HttpTTS httpTTS) async {
+    try {
+      final jsonStr = const JsonEncoder.withIndent(
+        '  ',
+      ).convert(httpTTS.toJson());
+      await Clipboard.setData(ClipboardData(text: jsonStr));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('copied_to_clipboard'))),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+        );
+      }
+    }
+  }
+
   /// 确认选择（对应原项目 tvOk: AppConfig.ttsEngine = ttsEngine）
   void _onConfirm() {
     AppConfig.instance.ttsEngine = _selectedTtsId ?? 'system';
@@ -579,6 +600,19 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
                 IconButton(
                   icon: Icon(Icons.edit, color: textColor, size: 18),
                   onPressed: () => _showHttpTtsEditDialog(httpTTS: httpTTS),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                ),
+                const SizedBox(width: 4),
+                // 导出此源（对应上游 01/13：支持导出单个 tts 源）
+                IconButton(
+                  icon: Icon(
+                    Icons.file_upload_outlined,
+                    color: textColor,
+                    size: 18,
+                  ),
+                  tooltip: 'export'.getString(context),
+                  onPressed: () => _exportSingle(httpTTS),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                 ),

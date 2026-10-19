@@ -41,6 +41,16 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
   /// - 用户长按 item 进入多选模式（显示 Checkbox）
   bool _isSelectionMode = false;
 
+  /// TXT 目录规则搜索关键字（对应上游 07/13：按名称/示例搜索）
+  final TextEditingController _searchController = TextEditingController();
+  String _searchKeyword = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final notifier = ref.watch(txtTocRuleViewModelProvider.notifier);
@@ -104,6 +114,8 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
         children: [
           // 选择操作栏（对齐原项目 SelectActionBar 始终可见）
           _buildSelectActionBar(state, notifier),
+          // 搜索栏（对应上游 07/13：按名称/示例搜索规则）
+          if (state.rules.isNotEmpty) _buildSearchField(),
           // 规则列表
           Expanded(child: _buildBody(context, state, notifier)),
         ],
@@ -209,6 +221,38 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
     );
   }
 
+  /// 构建搜索框（对应上游 07/13：按名称/示例搜索）
+  Widget _buildSearchField() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      child: TextField(
+        controller: _searchController,
+        decoration: InputDecoration(
+          isDense: true,
+          prefixIcon: const Icon(Icons.search, size: 20),
+          hintText: 'search'.getString(context),
+          border: const OutlineInputBorder(),
+          suffixIcon: _searchKeyword.isEmpty
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.clear, size: 20),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() {
+                      _searchKeyword = '';
+                    });
+                  },
+                ),
+        ),
+        onChanged: (value) {
+          setState(() {
+            _searchKeyword = value.trim();
+          });
+        },
+      ),
+    );
+  }
+
   /// 构建主体内容
   Widget _buildBody(
     BuildContext context,
@@ -243,6 +287,75 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
             ],
           ),
         ),
+      );
+    }
+
+    // 搜索分支：过滤名称/示例，搜索时禁用拖拽排序，避免索引错位
+    final keyword = _searchKeyword.toLowerCase();
+    if (keyword.isNotEmpty) {
+      final filtered = state.rules
+          .where(
+            (rule) =>
+                rule.name.toLowerCase().contains(keyword) ||
+                (rule.example ?? '').toLowerCase().contains(keyword),
+          )
+          .toList();
+      if (filtered.isEmpty) {
+        return Center(
+          child: Text(
+            'no_valid_txt_toc_rule'.getString(context),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.outline,
+            ),
+          ),
+        );
+      }
+      return ListView.builder(
+        itemCount: filtered.length,
+        itemBuilder: (context, index) {
+          final rule = filtered[index];
+          return TxtTocRuleAdapter(
+            key: ValueKey(rule.id),
+            rule: rule,
+            isSelected: state.selectedRules.contains(rule),
+            isDragEnabled: false,
+            isSelectionMode: _isSelectionMode,
+            index: -1,
+            onEnabledChanged: (value) {
+              if (value) {
+                unawaited(notifier.enableSelection([rule]));
+              } else {
+                unawaited(notifier.disableSelection([rule]));
+              }
+            },
+            onSelectionChanged: (selected) {
+              if (selected && !_isSelectionMode) {
+                setState(() {
+                  _isSelectionMode = true;
+                });
+              }
+              notifier.selectRule(rule, selected);
+            },
+            onTap: () {
+              if (_isSelectionMode) {
+                notifier.toggleRuleSelection(rule);
+              } else {
+                _showEditDialog(rule, notifier);
+              }
+            },
+            onLongPress: () {
+              if (!_isSelectionMode) {
+                setState(() {
+                  _isSelectionMode = true;
+                });
+              }
+              notifier.toggleRuleSelection(rule);
+            },
+            onMoreActions: () {
+              _showRuleActions(rule, notifier);
+            },
+          );
+        },
       );
     }
 

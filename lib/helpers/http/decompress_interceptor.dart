@@ -2,20 +2,21 @@
 ///
 /// 对应原项目: io.legado.app.help.http.DecompressInterceptor
 ///
-/// 透明地处理 HTTP 响应的 gzip/deflate 解压缩。
+/// 透明地处理 HTTP 响应的 gzip/deflate/br 解压缩。
 /// 当请求中没有 Accept-Encoding 头时，自动添加并透明解压响应。
 library;
 
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:brotli/brotli.dart';
 import 'package:dio/dio.dart';
 
 /// HTTP 响应解压拦截器
 ///
 /// 对应原项目 OkHttp 的 DecompressInterceptor 单例对象。
 /// Dio 使用 InterceptorsWrapper 实现，逻辑等效：
-/// 1. 自动添加 Accept-Encoding: gzip, deflate
+/// 1. 自动添加 Accept-Encoding: gzip, deflate, br
 /// 2. 根据响应的 Content-Encoding 头自动解压
 /// 3. 移除 Content-Encoding 和 Content-Length 头
 class DecompressInterceptor extends Interceptor {
@@ -26,7 +27,7 @@ class DecompressInterceptor extends Interceptor {
     final hasRange = options.headers.containsKey('Range');
 
     if (!hasAcceptEncoding && !hasRange) {
-      options.headers['Accept-Encoding'] = 'gzip, deflate';
+      options.headers['Accept-Encoding'] = 'gzip, deflate, br';
       // 标记为透明解压，以便在响应时自动处理
       options.extra['transparentDecompress'] = true;
     }
@@ -74,6 +75,16 @@ class DecompressInterceptor extends Interceptor {
             // Inflater(true) 对应 nowrap=true，即 ZLib 解压不带 zlib 头
             final inputStream = ZLibCodec(raw: true).decode(rawData);
             decompressedBytes = Uint8List.fromList(inputStream);
+          }
+          break;
+
+        case 'br':
+          // 对应原项目: BrotliInputStream(body.byteStream())
+          final rawData = _getResponseBytes(response);
+          if (rawData != null) {
+            decompressedBytes = Uint8List.fromList(
+              const BrotliDecoder().convert(rawData),
+            );
           }
           break;
 

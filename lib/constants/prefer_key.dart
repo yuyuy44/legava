@@ -113,6 +113,9 @@ class PreferKey {
   static const String readBarStyleFollowPage = 'readBarStyleFollowPage';
   static const String disableClickScroll = 'disableClickScroll';
   static const String pageTouchSlop = 'pageTouchSlop';
+
+  /// 正文边缘点击阈值（0-399，对齐上游 PreferKey.n）
+  static const String pageTouchClick = 'n';
   static const String noAnimScrollPage = 'noAnimScrollPage';
   static const String progressBarBehavior = 'progressBarBehavior';
   static const String optimizeRender = 'optimizeRender';

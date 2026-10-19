@@ -16,6 +16,7 @@ import 'package:legava/helpers/js_bridge.dart'; // JsBridge
 import 'package:legava/data/entities/rule/row_ui.dart';
 import 'package:legava/utils/string_extensions.dart'; // isAbsUrl
 import 'package:legava/data/entities/rule/flex_child_style.dart';
+import 'package:legava/services/http_read_aloud_service.dart';
 import 'package:legava/ui/about/app_log_dialog.dart';
 import 'source_login_view_model.dart';
 
@@ -479,10 +480,16 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       if (mounted) setState(() {});
       return null;
     });
+    // TTS 登录脚本可主动清空朗读缓存（对应上游 clearTtsCache）
+    bridge.register('javaClearTtsCache', (args) {
+      unawaited(HttpReadAloudService().clearAllCache());
+      return null;
+    });
     engine.evaluate('''
       var java = java || {};
       java.upLoginData = function(d) { return javaUpLoginData(d); };
       java.reLoginView = function(d) { return javaReLoginView(d); };
+      java.clearTtsCache = function() { return javaClearTtsCache(); };
     ''');
   }
 

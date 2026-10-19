@@ -161,6 +161,13 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "2.1.2"
+  brotli:
+    dependency: "direct main"
+    description:
+      path: "third_party/brotli"
+      relative: true
+    source: path
+    version: "0.6.0"
   build:
     dependency: transitive
     description:

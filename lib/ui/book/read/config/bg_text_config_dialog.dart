@@ -464,22 +464,45 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
 
   /// 构建下划线开关（对应原项目 swUnderline）
   Widget _buildUnderlineSwitch(Color textColor) {
-    return SwitchListTile(
-      title: Text(
-        'text_underline'.getString(context),
-        style: TextStyle(color: textColor, fontSize: 14),
-      ),
-      subtitle: Text(
-        'text_underline_summary'.getString(context),
-        style: TextStyle(color: textColor.withValues(alpha: 0.6), fontSize: 12),
-      ),
-      value: _config.underline,
-      onChanged: (value) {
-        _config.underline = value;
-        _notifyConfigChanged([6, 9, 11]);
-      },
-      dense: true,
-      contentPadding: EdgeInsets.zero,
+    return Column(
+      children: [
+        SwitchListTile(
+          title: Text(
+            'text_underline'.getString(context),
+            style: TextStyle(color: textColor, fontSize: 14),
+          ),
+          subtitle: Text(
+            'text_underline_summary'.getString(context),
+            style: TextStyle(
+              color: textColor.withValues(alpha: 0.6),
+              fontSize: 12,
+            ),
+          ),
+          value: _config.underline,
+          onChanged: (value) {
+            _config.underline = value;
+            _notifyConfigChanged([6, 9, 11]);
+          },
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+        ),
+        // 线型：实线 / 虚线（对应上游 01/13 线型增强）
+        SwitchListTile(
+          title: Text(
+            'text_underline_dashed'.getString(context),
+            style: TextStyle(color: textColor, fontSize: 14),
+          ),
+          value: _config.underlineDashed,
+          onChanged: _config.underline
+              ? (value) {
+                  _config.underlineDashed = value;
+                  _notifyConfigChanged([6, 9, 11]);
+                }
+              : null,
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+        ),
+      ],
     );
   }
 
@@ -919,6 +942,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
     _config.darkStatusIconEInk = preset.darkStatusIconEInk;
     _config.bgAlpha = preset.bgAlpha;
     _config.underline = preset.underline;
+    _config.underlineDashed = preset.underlineDashed;
     _config.name = name;
     _notifyConfigChanged([0, 1, 2, 5]);
   }

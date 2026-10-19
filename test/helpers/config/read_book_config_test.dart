@@ -103,4 +103,37 @@ void main() {
       expect(ReadBookConfig().resolvedTitleFont, '/f/b.ttf');
     });
   });
+
+  group('正文下划线线型字段（对应上游 01/13 线型增强）', () {
+    test('默认：关闭且为实线', () {
+      final c = Config();
+      expect(c.underline, false);
+      expect(c.underlineDashed, false);
+    });
+
+    test('JSON 往返保留 underline/underlineDashed', () {
+      final c = Config(underline: true, underlineDashed: true);
+      final restored = Config.fromJson(c.toJson());
+      expect(restored.underline, true);
+      expect(restored.underlineDashed, true);
+    });
+
+    test('老配置（无 underlineDashed 字段）回落实线', () {
+      final c = Config.fromJson(const {'name': 'old', 'underline': true});
+      expect(c.underline, true);
+      expect(c.underlineDashed, false);
+    });
+
+    test('copyWith 可单独覆盖 underlineDashed', () {
+      final c = Config(underline: true).copyWith(underlineDashed: true);
+      expect(c.underline, true);
+      expect(c.underlineDashed, true);
+    });
+
+    test('访问器代理到当前配置', () {
+      ReadBookConfig.durConfig = Config(underline: true, underlineDashed: true);
+      expect(ReadBookConfig().underline, true);
+      expect(ReadBookConfig().underlineDashed, true);
+    });
+  });
 }

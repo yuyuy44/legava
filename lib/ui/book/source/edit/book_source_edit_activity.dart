@@ -358,6 +358,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
       'audio'.getString(context),
       'image_type'.getString(context),
       'file_type'.getString(context),
+      'video_type'.getString(context),
     ];
     return Row(
       mainAxisSize: MainAxisSize.min,

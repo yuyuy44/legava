@@ -110,7 +110,7 @@ class RssNotifier extends _$RssNotifier {
     );
 
     // 发送HTTP请求（对应原项目 Line 49）
-    final res = await analyzeUrl.getStrResponseAwait();
+    final res = await _getResponseWithLoginCheck(analyzeUrl, rssSource);
 
     // 检测重定向（对应原项目 Line 50）
     checkRedirect(rssSource, res);
@@ -148,7 +148,7 @@ class RssNotifier extends _$RssNotifier {
     );
 
     // 发送HTTP请求（对应原项目 Line 79）
-    final res = await analyzeUrl.getStrResponseAwait();
+    final res = await _getResponseWithLoginCheck(analyzeUrl, rssSource);
 
     // 检测重定向（对应原项目 Line 80）
     checkRedirect(rssSource, res);
@@ -171,6 +171,43 @@ class RssNotifier extends _$RssNotifier {
 
     // 提取内容
     return await analyzeRule.getStringAsync(ruleContent);
+  }
+
+  /// 请求 RSS 页面并执行订阅源登录检查规则（对应上游 Rss.kt 57-81）
+  ///
+  /// - 请求成功：若配置了 loginCheckJs，则把响应对象注入 `result` 执行一次；
+  ///   脚本返回新的 StrResponse 时使用新响应，否则保留原响应。
+  /// - 请求失败：同样注入一个 code=500 的错误响应执行一次，允许脚本重新
+  ///   登录并返回可用响应；脚本仍返回 500 / 抛错时重新抛出原异常。
+  static Future<StrResponse> _getResponseWithLoginCheck(
+    AnalyzeUrl analyzeUrl,
+    RssSource rssSource,
+  ) async {
+    final checkJs = rssSource.loginCheckJs;
+    final hasCheck = checkJs != null && checkJs.trim().isNotEmpty;
+
+    try {
+      final res = await analyzeUrl.getStrResponseAwait();
+      if (!hasCheck) return res;
+      final checked = await analyzeUrl.evalJSAsync(checkJs, result: res);
+      return checked is StrResponse ? checked : res;
+    } catch (e) {
+      if (!hasCheck) rethrow;
+
+      // 对应上游 analyzeUrl.getErrStrResponse(throwable)：
+      // 本端暂无该工厂，构造一个等价的错误响应供登录脚本判断。
+      final errResponse = StrResponse(
+        body: e.toString(),
+        url: analyzeUrl.url,
+        code: 500,
+        message: e.toString(),
+      );
+      final checked = await analyzeUrl.evalJSAsync(checkJs, result: errResponse);
+      if (checked is StrResponse && checked.code != 500) {
+        return checked;
+      }
+      rethrow;
+    }
   }
 
   /// 检测重定向（对应原项目 Rss.checkRedirect Line 94-102）
@@ -219,7 +256,7 @@ class RssNotifier extends _$RssNotifier {
       );
 
       // 发送HTTP请求（对应原项目 Line 49）
-      final res = await analyzeUrl.getStrResponseAwait();
+      final res = await _getResponseWithLoginCheck(analyzeUrl, rssSource);
 
       // 检测重定向（对应原项目 Line 50）
       _checkRedirect(rssSource, res);

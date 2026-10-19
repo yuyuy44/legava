@@ -352,6 +352,7 @@ $script
         BookSourceType.image => BookType.image,
         BookSourceType.audio => BookType.audio,
         BookSourceType.file => BookType.webFile,
+        BookSourceType.video => BookType.video,
         _ => BookType.text,
       };
       if (origin == BookType.localTag ||

@@ -466,6 +466,13 @@ class AppConfig {
   int get pageTouchSlop => prefs.getInt(PreferKey.pageTouchSlop) ?? 0;
   set pageTouchSlop(int value) => prefs.setInt(PreferKey.pageTouchSlop, value);
 
+  /// 正文边缘点击阈值（0-399，对应上游 AppConfig.n）
+  ///
+  /// 左右九宫格向内收缩该像素，防止曲面屏误触。
+  int get pageTouchClick => prefs.getInt(PreferKey.pageTouchClick) ?? 0;
+  set pageTouchClick(int value) =>
+      prefs.setInt(PreferKey.pageTouchClick, value);
+
   /// 滚动翻页无动画（对应原项目 PreferKey.noAnimScrollPage）
   bool get noAnimScrollPage =>
       prefs.getBool(PreferKey.noAnimScrollPage) ?? false;
@@ -1014,7 +1021,9 @@ class AppConfig {
       prefs.setString(PreferKey.searchResultFilter, value);
 
   /// 线程池大小（对应原项目 AppConfig.threadCount）
-  int get threadCount => prefs.getInt(PreferKey.threadCount) ?? 16;
+  ///
+  /// 默认 32，对齐上游 07/04 调整；老用户已存储的值不受影响。
+  int get threadCount => prefs.getInt(PreferKey.threadCount) ?? 32;
   set threadCount(int value) => prefs.setInt(PreferKey.threadCount, value);
 
   // ==================== 阅读记录相关 ====================
@@ -1058,8 +1067,8 @@ class AppConfig {
 
   /// 预下载章节数量（对应原项目 AppConfig.preDownloadNum）
   ///
-  /// 默认值为 10，表示预下载当前章节前后各 10 章
-  int get preDownloadNum => prefs.getInt(PreferKey.preDownloadNum) ?? 10;
+  /// 默认值为 2，对齐上游 07/04 调整；老用户已存储的值不受影响。
+  int get preDownloadNum => prefs.getInt(PreferKey.preDownloadNum) ?? 2;
   set preDownloadNum(int value) =>
       prefs.setInt(PreferKey.preDownloadNum, value);
 

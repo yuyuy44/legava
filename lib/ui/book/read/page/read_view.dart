@@ -471,36 +471,34 @@ class _ReadViewState extends ConsumerState<ReadView>
   }
 
   /// 设置九宫格区域（对应原项目 Line 130-140）
+  ///
+  /// [n] 为左右边缘点击阈值，对齐上游 upPageTouchClick()。
   void _setRect9x(double width, double height) {
-    tlRect = Rect.fromLTWH(0, 0, width * 0.33, height * 0.33);
+    final n = AppConfig.instance.pageTouchClick.toDouble();
+    tlRect = Rect.fromLTRB(n, 0, width * 0.33, height * 0.33);
     tcRect = Rect.fromLTWH(width * 0.33, 0, width * 0.33, height * 0.33);
-    trRect = Rect.fromLTWH(width * 0.36, 0, width * 0.64, height * 0.33);
-    mlRect = Rect.fromLTWH(0, height * 0.33, width * 0.33, height * 0.33);
+    trRect = Rect.fromLTRB(width * 0.36, 0, width - n, height * 0.33);
+    mlRect = Rect.fromLTRB(n, height * 0.33, width * 0.33, height * 0.66);
     mcRect = Rect.fromLTWH(
       width * 0.33,
       height * 0.33,
       width * 0.33,
       height * 0.33,
     );
-    mrRect = Rect.fromLTWH(
+    mrRect = Rect.fromLTRB(
       width * 0.66,
       height * 0.33,
-      width * 0.34,
-      height * 0.33,
+      width - n,
+      height * 0.66,
     );
-    blRect = Rect.fromLTWH(0, height * 0.66, width * 0.33, height * 0.34);
+    blRect = Rect.fromLTRB(n, height * 0.66, width * 0.33, height);
     bcRect = Rect.fromLTWH(
       width * 0.33,
       height * 0.66,
       width * 0.33,
       height * 0.34,
     );
-    brRect = Rect.fromLTWH(
-      width * 0.66,
-      height * 0.66,
-      width * 0.34,
-      height * 0.34,
-    );
+    brRect = Rect.fromLTRB(width * 0.66, height * 0.66, width - n, height);
   }
 
   // ========== ReadViewStateInterface 实现 ==========

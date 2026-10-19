@@ -1,0 +1,4 @@
+# Vendored package: ignore analyzer/pub artifacts.
+.dart_tool/
+.packages
+pubspec.lock

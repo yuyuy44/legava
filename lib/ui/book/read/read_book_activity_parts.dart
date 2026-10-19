@@ -411,62 +411,19 @@ Uint8List _decodeBase64ImageBytes(String dataUrl) {
 }
 
 // ===================== 图片查看器中的图片构建 =====================
-// 从 _ReadBookActivityState._buildPreviewImage 抽出的图片构建函数
-// （统一处理加载态/失败态；context 用于弹出主题与本地化文案）。
+// 全屏图片查看器使用的图片来源解析。
 
-Widget _buildPreviewImage(
-  BuildContext context,
-  String src,
-  int cacheWidth,
-  int cacheHeight,
-) {
-  ImageProvider provider;
+/// 根据图片地址构建 [ImageProvider]
+///
+/// 支持网络、base64 data URL 与本地文件三种来源，供全屏查看器使用。
+ImageProvider _imageProviderFor(String src) {
   if (src.startsWith('http')) {
-    provider = NetworkImage(src);
+    return NetworkImage(src);
   } else if (src.startsWith('data:')) {
-    provider = MemoryImage(_decodeBase64ImageBytes(src));
+    return MemoryImage(_decodeBase64ImageBytes(src));
   } else {
-    provider = FileImage(File(src));
+    return FileImage(File(src));
   }
-
-  return Image(
-    // ResizeImage 限制解码尺寸，避免全分辨率解码浪费内存
-    image: ResizeImage(provider, width: cacheWidth, height: cacheHeight),
-    fit: BoxFit.contain,
-    // 解码完成前显示进度，避免大图加载时长时间空白
-    frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-      if (wasSynchronouslyLoaded || frame != null) return child;
-      return const SizedBox(
-        height: 120,
-        child: Center(child: CircularProgressIndicator()),
-      );
-    },
-    errorBuilder: (context, error, stackTrace) {
-      final theme = Theme.of(context);
-      return SizedBox(
-        height: 120,
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.broken_image_outlined,
-                size: 40,
-                color: theme.colorScheme.outline,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'manga_image_load_failed'.getString(context),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.outline,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
 }
 
 // ===================== 编码选择对话框 =====================
@@ -553,27 +510,35 @@ Widget _buildPhotoDialog({
   final mq = MediaQuery.of(dialogContext);
   final dpr = mq.devicePixelRatio;
   final cacheWidth = (mq.size.width * dpr).round();
-  final cacheHeight = (mq.size.height * 0.7 * dpr).round();
-  return Dialog(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
+  final cacheHeight = (mq.size.height * dpr).round();
+
+  return Scaffold(
+    backgroundColor: Colors.black,
+    body: Stack(
       children: [
-        // 图片显示
-        ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: mq.size.height * 0.7),
-          // 三种来源共用加载态与失败态：
-          // 此前均无 errorBuilder，坏链图片会永远停在空白，
-          // 用户无法区分「还在加载」和「加载失败」。
-          child: _buildPreviewImage(
-            dialogContext,
-            src,
-            cacheWidth,
-            cacheHeight,
+        Positioned.fill(
+          // PhotoView 内置手势：双指缩放、拖拽、双击缩放，单击关闭
+          // （对应上游 07/27 图片查看手势增强）
+          child: PhotoView(
+            imageUrl: src,
+            image: ResizeImage(
+              _imageProviderFor(src),
+              width: cacheWidth,
+              height: cacheHeight,
+            ),
+            minScale: 1.0,
+            maxScale: 5.0,
+            onTap: () => Navigator.pop(dialogContext),
           ),
         ),
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: Text('close'.getString(dialogContext)),
+        Positioned(
+          top: mq.padding.top + 8,
+          right: 8,
+          child: IconButton(
+            tooltip: 'close'.getString(dialogContext),
+            icon: const Icon(Icons.close, color: Colors.white),
+            onPressed: () => Navigator.pop(dialogContext),
+          ),
         ),
       ],
     ),
@@ -695,10 +660,19 @@ void _showPhotoDialogImpl({
   required _ReadBookActivityState state,
   required String src,
 }) {
+  // 使用全屏路由（而非 showDialog）：图片查看器需要占满整屏，
+  // 单击图片/空白关闭，支持双指缩放与双击缩放。
   unawaited(
-    showDialog(
+    showGeneralDialog(
       context: state.context,
-      builder: (ctx) => _buildPhotoDialog(dialogContext: ctx, src: src),
+      barrierDismissible: true,
+      barrierLabel: 'photo_viewer',
+      barrierColor: Colors.black,
+      transitionDuration: const Duration(milliseconds: 150),
+      pageBuilder: (ctx, _, _) =>
+          _buildPhotoDialog(dialogContext: ctx, src: src),
+      transitionBuilder: (ctx, animation, _, child) =>
+          FadeTransition(opacity: animation, child: child),
     ),
   );
 }
@@ -1665,7 +1639,7 @@ Future<void> _addHighlightImpl({
   } else if (result?.cleared == true) {
     // 清除着色但保留该标注（笔记/定位不丢）：写空样式并保留记录。
     // 此前没有这个分支，用户只能"删除整条"，笔记一并丢失。
-    highlight.applyStyle(HighlightStyle());
+    highlight.applyStyle(const HighlightStyle());
     await appDb.highlightDao.updateHighlight(highlight);
   } else {
     final picked = result?.style;

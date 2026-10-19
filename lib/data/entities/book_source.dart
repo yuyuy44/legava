@@ -541,6 +541,8 @@ class BookSource with JsExtensions, BaseSource {
         return BookType.image; // 64
       case BookSourceType.audio:
         return BookType.audio; // 32
+      case BookSourceType.video:
+        return BookType.video; // 4
       default:
         return BookType.text; // 8
     }

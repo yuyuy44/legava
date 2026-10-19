@@ -837,6 +837,29 @@ class HttpReadAloudService extends BaseReadAloudController {
     }
   }
 
+  /// 清理全部 TTS 缓存（对应上游 SourceLoginJsExtensions.clearTtsCache）
+  ///
+  /// 与 [cleanCache] 的“只清理过期文件”不同，这里删除 httpTTS 目录下所有文件，
+  /// 用于 TTS 源登录脚本主动要求清空缓存。
+  Future<void> clearAllCache() async {
+    if (_cacheDir == null) {
+      await _initCacheDir();
+    }
+    final cachePath = _cacheDir;
+    if (cachePath == null) return;
+
+    final cacheDir = Directory(cachePath);
+    if (!await cacheDir.exists()) return;
+
+    await for (final entity in cacheDir.list()) {
+      try {
+        await entity.delete(recursive: true);
+      } catch (_) {
+        // 单个文件删除失败不影响其余缓存清理
+      }
+    }
+  }
+
   // ==================== 播放器错误处理 ====================
 
   /// 处理播放错误（对应原项目 HttpReadAloudService.onPlayerError Line 557-575）

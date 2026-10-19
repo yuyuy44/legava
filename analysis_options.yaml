@@ -20,6 +20,9 @@ analyzer:
     # 且非手写代码，纳入分析会淹没真正需要关注的问题。
     - "**.g.dart"
     - "**.freezed.dart"
+    # 第三方 vendored 源码：纯 Dart Brotli 解码器（见 third_party/brotli/README.md）。
+    # 非本项目代码，仅在其自身 pubspec 下分析。
+    - third_party/**
 include: package:flutter_lints/flutter.yaml
 
 linter:

@@ -8,6 +8,9 @@ library;
 import 'package:legava/utils/app_i18n.dart';
 
 class BookType {
+  /// 4 视频（对应上游 BookType.video）
+  static const int video = 4;
+
   /// 8 文本
   static const int text = 8;
 
@@ -33,10 +36,11 @@ class BookType {
   static const int notShelf = 1024;
 
   /// 所有可以从书源转换的书籍类型
-  static const int allBookType = text | image | audio | webFile;
+  static const int allBookType = video | text | image | audio | webFile;
 
   /// 所有本地书籍类型
-  static const int allBookTypeLocal = text | image | audio | webFile | local;
+  static const int allBookTypeLocal =
+      video | text | image | audio | webFile | local;
 
   /// 本地书籍书源标志
   static const String localTag = 'loc_book';
@@ -62,6 +66,8 @@ class BookType {
   /// 获取类型名称
   static String getTypeName(int type) {
     switch (type) {
+      case video:
+        return AppI18n.t('video_type');
       case text:
         return AppI18n.t('text_type');
       case updateError:

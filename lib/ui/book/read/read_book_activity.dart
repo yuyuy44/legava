@@ -79,6 +79,7 @@ import 'package:legava/ui/dict/dict_dialog.dart';
 import 'package:legava/ui/login/source_login_activity.dart';
 import 'package:legava/ui/replace/edit/replace_edit_activity.dart';
 import 'package:legava/ui/replace/replace_rule_activity.dart';
+import 'package:legava/ui/widget/image/photo_view.dart'; // PhotoView（图片查看器）
 import 'package:legava/ui/widget/popup_action.dart';
 import 'package:legava/utils/a_cache.dart';
 import 'package:legava/utils/app_i18n.dart';

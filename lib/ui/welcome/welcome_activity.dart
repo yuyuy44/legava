@@ -74,11 +74,13 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
     });
   }
 
-  /// 加载背景图片配置（对应原项目 upBackgroundImage）
+  /// 加载背景图片与文字/图标开关（对应原项目 upBackgroundImage）
+  ///
+  /// 上游 08/04 修复：文字/图标开关必须在非自定义背景下也读取，
+  /// 否则用户关闭「显示文字」后仍会看到文字。
   Future<void> _loadBackgroundConfig() async {
     final prefs = AppConfig.instance.prefs;
     final customWelcome = prefs.getBool(PreferKey.customWelcome) ?? false;
-    if (!customWelcome) return;
 
     try {
       final isNight = AppConfig.instance.isNightTheme;
@@ -96,17 +98,18 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
         showIcon = prefs.getBool('welcomeShowIcon') ?? true;
       }
 
-      if (imagePath != null && imagePath.isNotEmpty && mounted) {
+      var imageExists = false;
+      if (customWelcome && imagePath != null && imagePath.isNotEmpty) {
         // 本方法已是 async，在此校验可把同步 IO 移出 build()
-        final exists = await File(imagePath).exists();
-        if (!mounted) return;
-        setState(() {
-          _backgroundImagePath = imagePath;
-          _backgroundImageExists = exists;
-          _showText = showText;
-          _showIcon = showIcon;
-        });
+        imageExists = await File(imagePath).exists();
       }
+      if (!mounted) return;
+      setState(() {
+        _backgroundImagePath = customWelcome ? imagePath : null;
+        _backgroundImageExists = imageExists;
+        _showText = showText;
+        _showIcon = showIcon;
+      });
     } catch (e) {
       // 忽略错误，使用默认背景
     }
