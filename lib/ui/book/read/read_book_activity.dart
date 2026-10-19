@@ -1396,7 +1396,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (AppConfig.instance.readAloudControlsAutoHide) return null;
 
     final notifier = ref.read(readAloudProvider.notifier);
-    final size = AppConfig.instance.readAloudControlsSize.toDouble();
+    // 控件是横条：X 方向用宽度、Y 方向用高度
+    final width = AppConfig.instance.readAloudControlsWidth.toDouble();
+    final height = AppConfig.instance.readAloudControlsSize.toDouble();
     final screen = MediaQuery.sizeOf(context);
 
     // 首次显示时确定位置：优先用保存过的，否则贴右下角
@@ -1405,9 +1407,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         _aloudControlsX = AppConfig.instance.readAloudControlsX;
         _aloudControlsY = AppConfig.instance.readAloudControlsY;
       } else {
-        _aloudControlsX = screen.width - size - ReadAloudControls.margin;
+        _aloudControlsX = screen.width - width - ReadAloudControls.margin;
         _aloudControlsY = screen.height -
-            size -
+            height -
             MediaQuery.paddingOf(context).bottom -
             ReadAloudControls.margin;
       }
@@ -1430,11 +1432,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
                 setState(() {
                   _aloudControlsX = (_aloudControlsX + delta.dx).clamp(
                     0.0,
-                    screen.width - size,
+                    screen.width - width,
                   );
                   _aloudControlsY = (_aloudControlsY + delta.dy).clamp(
                     0.0,
-                    screen.height - size,
+                    screen.height - height,
                   );
                 });
               }
@@ -1442,9 +1444,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         onDragEnd: draggable
             ? () {
                 // 松手贴到最近的左右边缘，并持久化位置
-                final snapped = _aloudControlsX + size / 2 < screen.width / 2
+                final snapped = _aloudControlsX + width / 2 < screen.width / 2
                     ? ReadAloudControls.margin
-                    : screen.width - size - ReadAloudControls.margin;
+                    : screen.width - width - ReadAloudControls.margin;
                 setState(() => _aloudControlsX = snapped);
                 AppConfig.instance.readAloudControlsX = _aloudControlsX;
                 AppConfig.instance.readAloudControlsY = _aloudControlsY;

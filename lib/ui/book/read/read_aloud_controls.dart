@@ -42,14 +42,18 @@ class ReadAloudControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = AppConfig.instance.readAloudControlsSize.toDouble();
+    // 上游是横条形态（view_read_aloud_float_bar.xml）：宽度与高度分别可配，
+    // 跟随朗读时条内只显示暂停按钮
+    final width = AppConfig.instance.readAloudControlsWidth.toDouble();
+    final height = AppConfig.instance.readAloudControlsSize.toDouble();
     // 配置是 0~100 的百分比
     final opacity = AppConfig.instance.readAloudControlsOpacity / 100.0;
     final showPause = AppConfig.instance.readAloudControlsPause;
     final theme = Theme.of(context);
+    final radius = BorderRadius.circular(height / 2);
 
     return GestureDetector(
-      // 仅允许拖动时接管平移手势，否则点击直接交给圆钮
+      // 仅允许拖动时接管平移手势，否则点击直接交给控件
       onPanUpdate: onDragDelta == null
           ? null
           : (details) => onDragDelta!(details.delta),
@@ -59,12 +63,12 @@ class ReadAloudControls extends StatelessWidget {
         child: Material(
           color: theme.colorScheme.surfaceContainerHighest,
           elevation: 4,
-          shape: const CircleBorder(),
+          borderRadius: radius,
           child: SizedBox(
-            width: size,
-            height: size,
+            width: width,
+            height: height,
             child: InkWell(
-              customBorder: const CircleBorder(),
+              customBorder: RoundedRectangleBorder(borderRadius: radius),
               onTap: onTogglePlay,
               onLongPress: onLongPress,
               child: Icon(
@@ -72,7 +76,7 @@ class ReadAloudControls extends StatelessWidget {
                 showPause
                     ? (isPlaying ? Icons.pause : Icons.play_arrow)
                     : Icons.play_arrow,
-                size: size * 0.5,
+                size: height * 0.5,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
