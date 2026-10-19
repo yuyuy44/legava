@@ -26,10 +26,14 @@ import '../../data/entities/book_chapter.dart'; // BookChapter
 import '../../exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
 import '../../helpers/cache_manager.dart'; // cacheGet, cachePut, cacheDelete
 import '../../helpers/http/cookie_store.dart'; // cookieStore
+import '../../helpers/js_bridge.dart'; // JsBridge
 import '../../helpers/js_extensions.dart';
+import '../../helpers/js_packages.dart'; // JsPackages
+import '../../helpers/js_source_runtime.dart';
 import '../../helpers/crypto/symmetric_crypto.dart'; // SymmetricCrypto
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 import '../../models/analyze_rule/analyze_rule_tool.dart'; // AnalyzeRule
+import '../../models/analyze_rule/java_bindings.dart'; // kJavaObjectScript
 import '../../utils/json_utils.dart'; // JsonUtils.snakeToCamelKeys
 import 'rule/row_ui.dart';
 
@@ -485,34 +489,52 @@ if(typeof login=='function'){
     String jsStr, {
     void Function(JavascriptRuntime engine)? bindingsConfig,
   }) {
+    // 原项目 Rhino 在同一个 scope 里注入：
+    // java / source / baseUrl / cookie / cache，并先求值 jsLib。
+    // 这里手工持有管理器，确保 finally 中关闭运行时；不能直接用
+    // withEngine()，因为本方法还要拿到引擎注册 sourceApi 等额外桥接。
+    final manager = JsEngineManager.createSync();
     try {
-      // 对应原项目: 使用 RhinoScriptEngine.eval(jsStr, scope)
-      // Flutter 实现: 使用 JsEngineManager 创建临时引擎并执行
+      final engine = manager.createEngine('evalJS', source: this);
 
-      // 对应原项目 Line 247: bindings.apply(bindingsConfig)
-      // 使用 withEngine：执行完自动释放 QuickJS 运行时。
-      //
-      // 原项目 Rhino 使用 Context.enter().use { }（用完即关）；此前本端
-      // 每次 evalJS 都新建引擎却从不释放，而 getJavascriptRuntime()
-      // 每次都创建新的 QuickJS 运行时（Android 上另分配 1MB 栈），
-      // 书源规则调用频繁时内存持续增长。
-      //
-      // 此处只返回 result.stringResult（已转换为 Dart String），
-      // 不持有引擎引用，因此在 finally 中释放是安全的。
-      return JsEngineManager.withEngine((engine) {
-        if (bindingsConfig != null) {
-          bindingsConfig(engine);
-        }
+      // createEngine 已注册通用 JsExtensions；再注册书源作用域方法。
+      final bridge = JsBridge(engine, jsExt: SourceJsExtensions(this));
+      JsPackages.registerTo(bridge);
+      registerSourceApiBindings(bridge, this);
+      registerJavaRuntimeBindings(bridge, this);
 
-        final result = engine.evaluate(jsStr);
-        if (result.isError) {
-          throw Exception('JS 执行错误: ${result.stringResult}');
-        }
-        return result.stringResult;
-      }, source: this);
+      // Packages.java.* 兼容层与 java 对象要先于 jsLib / 用户脚本注入。
+      engine.evaluate(JsPackages.jsSource);
+      engine.evaluate(kJavaObjectScript);
+      injectSourceRuntimeGlobals(engine, this);
+
+      // 同步路径无法下载远程 jsLib；内联 jsLib / 内联 JSON 会在此求值。
+      String? jsLib;
+      try {
+        jsLib = (this as dynamic).jsLib as String?;
+      } catch (_) {
+        // 部分 BaseSource 实现没有 jsLib 字段
+      }
+      evaluateInlineJsLib(engine, jsLib);
+
+      // jsLib 可能声明同名全局变量，重新注入以保证以书源实体为准。
+      engine.evaluate(kJavaObjectScript);
+      injectSourceRuntimeGlobals(engine, this);
+
+      if (bindingsConfig != null) {
+        bindingsConfig(engine);
+      }
+
+      final result = engine.evaluate(jsStr);
+      if (result.isError) {
+        throw Exception('JS 执行错误: ${result.stringResult}');
+      }
+      return result.stringResult;
     } catch (e) {
       // evalJS 执行失败，rethrow（原项目无日志，直接抛出）
       rethrow;
+    } finally {
+      unawaited(manager.dispose());
     }
   }
 

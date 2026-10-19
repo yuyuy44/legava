@@ -16,8 +16,10 @@ import 'dart:convert'; // utf8, jsonEncode, Base64Decoder
 import 'dart:io'; // File
 import 'dart:math' show max; // max（对应原项目 kotlin.math.max）
 import 'dart:typed_data'; // Uint8List
+
 import 'package:dio/dio.dart'; // FormData, MultipartFile, DioMediaType, ResponseType
 import 'package:flutter/widgets.dart'; // BuildContext
+
 import '../../utils/json_extensions.dart';
 import '../../utils/log_utils.dart';
 import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容层）
@@ -258,9 +260,7 @@ class AnalyzeUrl {
         // AnalyzeUrl 会调用 source.getHeaderMap(hasLoginHeader)，
         // 这里补齐，否则书源 header 与登录头不会带进 java.ajax。
         try {
-          headerMap.addAll(
-            source.getHeaderMap(hasLoginHeader: hasLoginHeader),
-          );
+          headerMap.addAll(source.getHeaderMap(hasLoginHeader: hasLoginHeader));
         } catch (_) {
           // header 规则执行失败不应阻断请求
         }
@@ -453,10 +453,12 @@ class AnalyzeUrl {
           final methodValue = JsonExtensions.getString(options, 'method');
           if (methodValue.isNotEmpty) {
             final upperMethod = methodValue.toUpperCase();
-            if (upperMethod == 'POST' ||
+            if (upperMethod == 'GET' ||
+                upperMethod == 'POST' ||
                 upperMethod == 'PUT' ||
                 upperMethod == 'DELETE' ||
-                upperMethod == 'PATCH') {
+                upperMethod == 'PATCH' ||
+                upperMethod == 'HEAD') {
               method = upperMethod;
             }
           }
@@ -843,8 +845,23 @@ class AnalyzeUrl {
       });
 
       bridge.register('cacheGet', (args) {
-        // 同步版本：返回空字符串（初始化阶段无法执行异步数据库查询）
-        // 对应原项目 CacheManager.get()，但 Dart 限制无法同步获取
+        // 同步版本：先读内存；onlyDisk 时跳过内存。数据库只能异步读取，
+        // 未命中返回空字符串，并触发异步回填（下一次调用可命中）。
+        if (args is List && args.isNotEmpty) {
+          final key = args[0].toString();
+          final onlyDisk = args.length >= 2 && args[1] == true;
+          if (!onlyDisk) {
+            final memoryValue = cacheGetFromMemory(key);
+            if (memoryValue != null) return memoryValue.toString();
+          }
+          unawaited(
+            cacheGet(key, onlyDisk: onlyDisk)
+                .then((value) {
+                  if (value != null) cachePutMemory(key, value);
+                })
+                .catchError((_) {}),
+          );
+        }
         return '';
       });
 
@@ -866,8 +883,8 @@ class AnalyzeUrl {
           },
           
           // 获取缓存
-          get: function(key) {
-            return cacheGet(key);
+          get: function(key, onlyDisk) {
+            return cacheGet(key, onlyDisk === true);
           }
         };
       ''');
@@ -1159,7 +1176,7 @@ class AnalyzeUrl {
 
       StrResponse strResponse;
 
-      if (useWebView && useWebViewParam) {
+      if (useWebView && useWebViewParam && method != 'HEAD') {
         // 使用 WebView（对应原项目 Line 423-441）
         // Flutter 特有：需要 BuildContext
         // 对齐 js_extensions.dart 的 webViewAsync：通过 navigatorKey.currentContext 获取
@@ -1168,9 +1185,7 @@ class AnalyzeUrl {
         final BuildContext? effectiveContext =
             context ?? appNavigatorKey.currentContext;
         if (effectiveContext == null) {
-          throw Exception(
-            AppI18n.t('webview_needs_context'),
-          );
+          throw Exception(AppI18n.t('webview_needs_context'));
         }
 
         // 调用 BackstageWebViewHelper
@@ -1208,7 +1223,15 @@ class AnalyzeUrl {
         // 计算最终的 callTimeout（对应原项目 getClient() 逻辑）
         final effectiveCallTimeout = _getEffectiveCallTimeout();
 
-        if (method == 'POST') {
+        if (method == 'HEAD') {
+          strResponse = await client.head(
+            url,
+            headers: headerMap.isEmpty ? null : headerMap,
+            timeout: readTimeout,
+            callTimeout: effectiveCallTimeout,
+            proxy: proxy,
+          );
+        } else if (method == 'POST') {
           strResponse = await client.post(
             urlNoQuery,
             headers: headerMap.isEmpty ? null : headerMap,
@@ -1269,6 +1292,7 @@ class AnalyzeUrl {
             url: strResponse.url,
             code: strResponse.code,
             message: strResponse.message,
+            callTime: strResponse.callTime,
           );
         }
 

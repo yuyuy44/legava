@@ -1,10 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
+
 import 'dart:async';
 import 'dart:io';
+
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/models/js_source/js_source_engine.dart';
+
 import '../../helpers/test_setup.dart';
 
 /// JS 单文件书源运行环境测试
@@ -65,27 +68,25 @@ function asyncSearch(keyword, page) {
 ''';
 
   BookSource buildSource({String? jsLib}) => BookSource(
-        bookSourceUrl: 'https://js.example.com',
-        bookSourceName: 'JS运行环境测试源',
-        mainJs: runtimeJs,
-        jsLib: jsLib,
-      );
+    bookSourceUrl: 'https://js.example.com',
+    bookSourceName: 'JS运行环境测试源',
+    mainJs: runtimeJs,
+    jsLib: jsLib,
+  );
 
   Book buildBook() =>
       Book(bookUrl: 'https://js.example.com/book/1', name: '测试书籍');
 
   BookChapter buildChapter() => BookChapter(
-        bookUrl: 'https://js.example.com/book/1',
-        index: 0,
-        title: '第一章',
-        url: 'https://js.example.com/book/1/c1',
-      );
+    bookUrl: 'https://js.example.com/book/1',
+    index: 0,
+    title: '第一章',
+    url: 'https://js.example.com/book/1/c1',
+  );
 
   test('注入 java/source/sourceApi/baseUrl/cookie/cache', () async {
-    final result = await JsSourceEngine(buildSource()).callFunction(
-      'runtimeInfo',
-      {'keyword': 'k', 'page': 1},
-    );
+    final result = await JsSourceEngine(buildSource())
+        .callFunction('runtimeInfo', {'keyword': 'k', 'page': 1});
     expect(result.exists, true);
     final value = result.value ?? '';
     expect(value, contains('"sourceKey":"https://js.example.com"'));
@@ -100,7 +101,10 @@ function asyncSearch(keyword, page) {
 
   test('jsLib 定义在同一个引擎作用域内', () async {
     final result = await JsSourceEngine(
-      buildSource(jsLib: 'var LIB_CONST = "ok"; function libValue2() { return LIB_CONST; }'),
+      buildSource(
+        jsLib:
+            'var LIB_CONST = "ok"; function libValue2() { return LIB_CONST; }',
+      ),
     ).callFunction('runtimeInfo');
     // runtimeInfo 里只调用 libValue，这里只验证 jsLib 求值本身没破坏 mainJs。
     expect(result.exists, true);
@@ -110,15 +114,16 @@ function asyncSearch(keyword, page) {
   test('getContent 参数顺序为 chapter/book/nextChapterUrl', () async {
     final book = buildBook();
     final chapter = buildChapter();
-    final result = await JsSourceEngine(
-      buildSource(),
-      book: book,
-      chapter: chapter,
-    ).getContent(
-      chapter,
-      book: book,
-      nextChapterUrl: 'https://js.example.com/book/1/c2',
-    );
+    final result =
+        await JsSourceEngine(
+          buildSource(),
+          book: book,
+          chapter: chapter,
+        ).getContent(
+          chapter,
+          book: book,
+          nextChapterUrl: 'https://js.example.com/book/1/c2',
+        );
     expect(result, contains('第一章|测试书籍|https://js.example.com/book/1/c2'));
   });
 
@@ -153,10 +158,8 @@ function asyncSearch(keyword, page) {
   });
 
   test('异步 Promise 返回值可回传', () async {
-    final result = await JsSourceEngine(buildSource()).callFunction(
-      'asyncSearch',
-      {'keyword': '异步', 'page': 1},
-    );
+    final result = await JsSourceEngine(buildSource())
+        .callFunction('asyncSearch', {'keyword': '异步', 'page': 1});
     expect(result.value, contains('异步书籍'));
   });
 
@@ -181,11 +184,43 @@ function asyncSearch(keyword, page) {
           }
         ''',
       );
-      final result = await JsSourceEngine(source).callFunction(
-        'fetchContent',
-        {'url': 'http://127.0.0.1:${server.port}/'},
-      );
+      final result = await JsSourceEngine(source).callFunction('fetchContent', {
+        'url': 'http://127.0.0.1:${server.port}/',
+      });
       expect(result.value, contains('"content":"AJAX_OK"'));
+    } finally {
+      await server.close(force: true);
+    }
+  });
+
+  test('java.connect 返回对象可用 callTime() 测速', () async {
+    HttpOverrides.global = null;
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) {
+      request.response.write('CONNECT_OK');
+      unawaited(request.response.close());
+    });
+
+    try {
+      final source = BookSource(
+        bookSourceUrl: 'https://js.example.com',
+        bookSourceName: 'JS连接耗时测试源',
+        mainJs: '''
+          async function connectInfo(url) {
+            var r = await java.connect(url);
+            return {
+              code: r.statusCode,
+              callTime: r.callTime(),
+              callTimeIsNumber: typeof r.callTime()
+            };
+          }
+        ''',
+      );
+      final result = await JsSourceEngine(source).callFunction('connectInfo', {
+        'url': 'http://127.0.0.1:${server.port}/',
+      });
+      expect(result.value, contains('"code":200'));
+      expect(result.value, contains('"callTimeIsNumber":"number"'));
     } finally {
       await server.close(force: true);
     }

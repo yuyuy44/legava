@@ -9,7 +9,10 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'dart:convert'; // utf8, base64Decode
+
 import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
+
+import '../constants/event_bus.dart'; // EventBus / postEvent
 import '../helpers/config/app_config.dart'; // AppConfig.blockSourceNavigation
 import 'crypto/symmetric_crypto.dart'; // SymmetricCrypto
 import 'js_intl.dart'; // JsIntl（完整 ICU 数据）
@@ -54,6 +57,7 @@ class JsBridge {
     _registerArchiveMethods();
     _registerTtfMethods();
     _registerOtherMethods();
+    _registerSourceExtensionMethods();
 
     // ==================== console对象 ====================
 
@@ -90,6 +94,7 @@ class JsBridge {
     _registerArchiveMethods();
     _registerTtfMethods();
     _registerOtherMethods();
+    _registerSourceExtensionMethods();
     // createSymmetricCrypto / createAsymmetricCrypto / createSign
     //（返回句柄供 JS 包装成对象）
     registerSymmetricCryptoFactory(jsExt);
@@ -845,6 +850,85 @@ class JsBridge {
     });
   }
 
+  /// 注册书源扩展方法（getTag / refresh* / reLoginView / open）
+  ///
+  /// 这些方法对应上游 JsExtensions.kt 的通用能力，不依赖具体规则上下文，
+  /// 因此放在公共桥接层，规则作用域、JS 单文件源、BaseSource.evalJS 都能用。
+  void _registerSourceExtensionMethods() {
+    _register('javaGetKey', (args) {
+      try {
+        return jsExt.source?.getKey?.call() ?? '';
+      } catch (_) {
+        return '';
+      }
+    });
+
+    _register('javaGetTag', (args) {
+      try {
+        return jsExt.source?.getTag?.call() ?? '';
+      } catch (_) {
+        return '';
+      }
+    });
+
+    void postRefresh(String event) {
+      try {
+        postEvent(event, jsExt.source?.getKey?.call() ?? '');
+      } catch (_) {
+        // 事件总线不可用时静默忽略，不能中断书源脚本
+      }
+    }
+
+    _register('javaRefreshBookInfo', (args) {
+      postRefresh(EventBus.refreshBookInfo);
+      return true;
+    });
+    _register('javaRefreshBookToc', (args) {
+      postRefresh(EventBus.refreshBookToc);
+      return true;
+    });
+    _register('javaRefreshContent', (args) {
+      postRefresh(EventBus.refreshContent);
+      return true;
+    });
+
+    _register('javaReLoginView', (args) {
+      dynamic deltaUp = false;
+      if (args is List && args.isNotEmpty) {
+        deltaUp = args[0];
+      } else if (args is Map) {
+        deltaUp = args['deltaUp'] ?? args[0];
+      }
+      try {
+        postEvent(EventBus.reLoginView, {
+          'sourceKey': jsExt.source?.getKey?.call() ?? '',
+          'deltaUp': deltaUp == true,
+        });
+      } catch (_) {
+        // 忽略事件投递失败
+      }
+      return true;
+    });
+
+    _register('javaOpen', (args) {
+      final url = _getString(args);
+      if (url.isEmpty) return false;
+      try {
+        if (url.toLowerCase().contains('login')) {
+          postEvent(EventBus.reLoginView, {
+            'sourceKey': jsExt.source?.getKey?.call() ?? '',
+            'deltaUp': false,
+          });
+        } else {
+          postEvent(EventBus.openUrl, url);
+        }
+      } catch (_) {
+        // 忽略事件投递失败
+      }
+      return true;
+    });
+  }
+
   /// 注册单个同步方法（公开版本）
   void register(String name, dynamic Function(dynamic) callback) {
     _register(name, callback);
@@ -1160,7 +1244,12 @@ class JsBridge {
           unawaited(
             callback(args)
                 .then((result) {
-                  final resultStr = result?.toString() ?? '';
+                  // Map/List 结果用 JSON 编码，JS 侧包装层再 parse 成对象。
+                  // 直接 toString() 会得到 Dart 的 `{k: v}` 表示，JS 无法取值
+                  //（java.connect 因此拿不到 statusCode/callTime）。
+                  final resultStr = result is Map || result is List
+                      ? jsonEncode(result)
+                      : (result?.toString() ?? '');
                   try {
                     _engine.evaluate(
                       '_bridgeResolve_$name(${_jsString(resultStr)});',

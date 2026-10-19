@@ -563,7 +563,7 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
     // 通过桥接方法调用 Dart 端的 CacheManager 实现
     bindingsScript.writeln('''
       var cache = {
-        get: function(key) {
+        get: function(key, onlyDisk) {
           var args = Array.prototype.slice.call(arguments);
           return cacheGet(args);
         },
@@ -757,6 +757,11 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
       // 导致 `result.body` 取到 undefined，规则失效。
       bindingsScript.writeln(
         'var result = ${jsonEncode(result.toJsonBindings())};',
+      );
+      // 上游 StrResponse 暴露 callTime() 方法（不是字段），规则里常见
+      // `result.callTime() > 1000` 的测速分支；这里补一个同名函数。
+      bindingsScript.writeln(
+        'result.callTime = function() { return ${result.callTime}; };',
       );
     } else {
       bindingsScript.writeln('var result = ${_toJsonString(result)};');
@@ -995,8 +1000,9 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
       return _source?.getTag?.call() ?? '';
     });
     _jsBridge!.register('javaShowPhoto', (args) {
-      final src =
-          args is List && args.isNotEmpty ? args[0]?.toString() ?? '' : '';
+      final src = args is List && args.isNotEmpty
+          ? args[0]?.toString() ?? ''
+          : '';
       if (src.isEmpty) return null;
       unawaited(
         AppNavigator.instance?.showPhoto(src, _source?.getKey?.call()) ??
@@ -1009,8 +1015,9 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
       return null;
     });
     _jsBridge!.register('javaSetRedirectUrl', (args) {
-      final url =
-          args is List && args.isNotEmpty ? args[0]?.toString() ?? '' : '';
+      final url = args is List && args.isNotEmpty
+          ? args[0]?.toString() ?? ''
+          : '';
       if (url.isEmpty) return null;
       return setRedirectUrl(url);
     });
@@ -1049,14 +1056,17 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
     _jsBridge!.register('cacheGet', (args) {
       if (args is List && args.isNotEmpty) {
         final key = args[0].toString();
-        // 同步从内存缓存获取（对应原项目 CacheManager.get 的快速路径）
-        final memoryValue = cacheGetFromMemory(key);
-        if (memoryValue != null) {
-          return memoryValue.toString();
+        final onlyDisk = args.length >= 2 && args[1] == true;
+        if (!onlyDisk) {
+          // 同步从内存缓存获取（对应原项目 CacheManager.get 的快速路径）
+          final memoryValue = cacheGetFromMemory(key);
+          if (memoryValue != null) {
+            return memoryValue.toString();
+          }
         }
-        // 内存未命中时返回空字符串（异步数据库读取无法在同步方法中完成）
-        // 触发异步读取到内存，下次调用可命中
-        _triggerAsyncCacheGet(key);
+        // 内存未命中（或 onlyDisk）时返回空字符串（异步数据库读取无法在
+        // 同步方法中完成）；触发异步读取到内存，下次调用可命中。
+        _triggerAsyncCacheGet(key, onlyDisk: onlyDisk);
       }
       return '';
     });
@@ -1167,9 +1177,9 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
   }
 
   /// 触发异步缓存读取（fire-and-forget，结果写入内存供下次同步读取）
-  void _triggerAsyncCacheGet(String key) {
+  void _triggerAsyncCacheGet(String key, {bool onlyDisk = false}) {
     unawaited(
-      cacheGet(key)
+      cacheGet(key, onlyDisk: onlyDisk)
           .then((value) {
             if (value != null && value.isNotEmpty) {
               cachePutMemory(key, value);

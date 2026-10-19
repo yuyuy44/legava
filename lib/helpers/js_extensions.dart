@@ -153,6 +153,7 @@ mixin JsExtensions {
         'body': response.body,
         'headers': response.headers,
         'url': response.url,
+        'callTime': response.callTime,
       };
     } catch (e) {
       return {
@@ -160,6 +161,7 @@ mixin JsExtensions {
         'body': 'Error: $e',
         'headers': {},
         'url': urlStr,
+        'callTime': 0,
       };
     }
   }
@@ -1856,6 +1858,7 @@ mixin JsExtensions {
         'body': response.body,
         'headers': response.headers,
         'url': response.url,
+        'callTime': response.callTime,
       };
     } catch (e) {
       return {
@@ -1863,6 +1866,7 @@ mixin JsExtensions {
         'body': 'Error: $e',
         'headers': {},
         'url': urlStr,
+        'callTime': 0,
       };
     }
   }
@@ -1900,6 +1904,7 @@ mixin JsExtensions {
         'body': 'Error: $e',
         'headers': {},
         'url': urlStr,
+        'callTime': 0,
       };
     }
   }
@@ -1922,6 +1927,7 @@ mixin JsExtensions {
         'body': response.body,
         'headers': response.headers,
         'url': response.url,
+        'callTime': response.callTime,
       };
     } catch (e) {
       return {
@@ -1929,6 +1935,7 @@ mixin JsExtensions {
         'body': 'Error: $e',
         'headers': {},
         'url': urlStr,
+        'callTime': 0,
       };
     }
   }

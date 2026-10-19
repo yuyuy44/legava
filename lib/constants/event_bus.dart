@@ -108,6 +108,21 @@ class EventBus {
   /// 书源变更
   static const String sourceChanged = 'sourceChanged';
 
+  /// 刷新书籍详情（对应上游 EventBus.REFRESH_BOOK_INFO）
+  static const String refreshBookInfo = 'refreshBookInfo';
+
+  /// 刷新书籍目录（对应上游 EventBus.REFRESH_BOOK_TOC）
+  static const String refreshBookToc = 'refreshBookToc';
+
+  /// 刷新正文（对应上游 EventBus.REFRESH_CONTENT）
+  static const String refreshContent = 'refreshContent';
+
+  /// 重新打开书源登录界面（对应上游 java.reLoginView）
+  static const String reLoginView = 'reLoginView';
+
+  /// 打开 URL（对应上游 java.open）
+  static const String openUrl = 'openUrl';
+
   /// 搜索结果
   static const String searchResult = 'searchResult';
 
@@ -223,5 +238,3 @@ void Function() observeEvent(String tag, void Function(dynamic) onData) {
     unawaited(subscription.cancel());
   };
 }
-
-

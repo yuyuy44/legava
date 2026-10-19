@@ -77,6 +77,31 @@ void main() {
         expect(response.code, 0);
         expect(response.message, '');
       });
+
+      test('callTime defaults to 0 and is included in bindings', () {
+        final response = StrResponse(
+          body: 'ok',
+          url: 'https://example.com',
+          code: 200,
+          message: 'OK',
+        );
+
+        expect(response.callTime, 0);
+        expect(response.toJsonBindings()['callTime'], 0);
+      });
+
+      test('callTime records elapsed milliseconds', () {
+        final response = StrResponse(
+          body: 'ok',
+          url: 'https://example.com',
+          code: 200,
+          message: 'OK',
+          callTime: 123,
+        );
+
+        expect(response.callTime, 123);
+        expect(response.toJsonBindings()['callTime'], 123);
+      });
     });
 
     group('StrResponse.error factory', () {
@@ -281,11 +306,7 @@ void main() {
       });
 
       test('message returns the correct value', () {
-        final response = StrResponse(
-          url: '',
-          code: 403,
-          message: 'Forbidden',
-        );
+        final response = StrResponse(url: '', code: 403, message: 'Forbidden');
 
         expect(response.message, 'Forbidden');
       });

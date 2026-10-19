@@ -12,9 +12,11 @@ library;
 import 'dart:async';
 import 'dart:convert'; // base64 编码
 import 'dart:io'; // HttpClient
+
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart'; // IOHttpClientAdapter
 import 'package:socks5_proxy/socks_client.dart'; // SOCKS5 代理客户端
+
 import '../../helpers/config/app_config.dart'; // AppConfig（读取是否信任任意证书）
 import '../concurrent_rate_limiter.dart'; // ConcurrentRateLimiter
 import 'cookie_jar_wrapper.dart'; // Cookie 管理封装
@@ -292,6 +294,7 @@ class HttpHelper {
     ConcurrentRateLimiter? rateLimiter,
     void Function(int received, int total)? onReceiveProgress,
   }) async {
+    final stopwatch = Stopwatch()..start();
     try {
       // 注册进度监听（对应原项目 ProgressManager.LISTENER）
       if (onReceiveProgress != null) {
@@ -313,7 +316,10 @@ class HttpHelper {
         onReceiveProgress: onReceiveProgress,
       );
 
-      return StrResponse.fromDioResponse(response);
+      return StrResponse.fromDioResponse(
+        response,
+        callTime: stopwatch.elapsedMilliseconds,
+      );
     } catch (e) {
       return _createErrorResponse(url, e.toString());
     } finally {
@@ -350,6 +356,7 @@ class HttpHelper {
     bool followRedirects = true,
     String? proxy, // 代理地址
   }) async {
+    final stopwatch = Stopwatch()..start();
     try {
       // 获取 Dio 实例（带代理或不带）
       final dio = proxy != null ? getProxyDio(proxy) : _dio;
@@ -376,7 +383,10 @@ class HttpHelper {
           ),
         );
 
-        return StrResponse.fromDioResponse(response);
+        return StrResponse.fromDioResponse(
+          response,
+          callTime: stopwatch.elapsedMilliseconds,
+        );
       } finally {
         ctt?.timer.cancel();
       }
@@ -390,10 +400,58 @@ class HttpHelper {
       // 数据全编码在分类 URL 里）在目标站 5xx 时直接失败，
       // 而原项目仍能解析出条目。
       if (e is DioException && e.response != null) {
-        return StrResponse.fromDioResponse(e.response!);
+        return StrResponse.fromDioResponse(
+          e.response!,
+          callTime: stopwatch.elapsedMilliseconds,
+        );
       }
       // 不输出完整堆栈到控制台，避免换源等并行场景下大量错误输出导致 IDE 卡顿
       // 错误信息已通过 _createErrorResponse 返回给调用方处理
+      return _createErrorResponse(url, e.toString());
+    }
+  }
+
+  /// 发送 HEAD 请求（只取响应头，不读取响应体）
+  Future<StrResponse> head(
+    String url, {
+    Map<String, String>? headers,
+    Map<String, dynamic>? queryParameters,
+    int? timeout,
+    int? callTimeout,
+    bool followRedirects = true,
+    String? proxy,
+  }) async {
+    final stopwatch = Stopwatch()..start();
+    try {
+      final dio = proxy != null ? getProxyDio(proxy) : _dio;
+      final ctt = _createCallTimeoutToken(callTimeout);
+      try {
+        final response = await dio.head(
+          url,
+          queryParameters: queryParameters,
+          cancelToken: ctt?.token,
+          options: Options(
+            headers: headers,
+            followRedirects: followRedirects,
+            receiveTimeout: timeout != null
+                ? Duration(milliseconds: timeout)
+                : null,
+          ),
+        );
+        return StrResponse.fromDioResponse(
+          response,
+          callTime: stopwatch.elapsedMilliseconds,
+        );
+      } finally {
+        ctt?.timer.cancel();
+      }
+    } catch (e) {
+      if (e is DioException && e.response != null) {
+        return StrResponse.fromDioResponse(
+          e.response!,
+          callTime: stopwatch.elapsedMilliseconds,
+        );
+      }
       return _createErrorResponse(url, e.toString());
     }
   }
@@ -409,6 +467,7 @@ class HttpHelper {
     bool followRedirects = true,
     String? proxy, // 代理地址
   }) async {
+    final stopwatch = Stopwatch()..start();
     try {
       // 获取 Dio 实例（带代理或不带）
       final dio = proxy != null ? getProxyDio(proxy) : _dio;
@@ -432,7 +491,10 @@ class HttpHelper {
           ),
         );
 
-        return StrResponse.fromDioResponse(response);
+        return StrResponse.fromDioResponse(
+          response,
+          callTime: stopwatch.elapsedMilliseconds,
+        );
       } finally {
         ctt?.timer.cancel();
       }
@@ -451,6 +513,7 @@ class HttpHelper {
     bool followRedirects = true,
     String? proxy,
   }) async {
+    final stopwatch = Stopwatch()..start();
     try {
       // 获取 Dio 实例（带代理或不带）
       final dio = proxy != null ? getProxyDio(proxy) : _dio;
@@ -471,7 +534,10 @@ class HttpHelper {
           ),
         );
 
-        return StrResponse.fromDioResponse(response);
+        return StrResponse.fromDioResponse(
+          response,
+          callTime: stopwatch.elapsedMilliseconds,
+        );
       } finally {
         ctt?.timer.cancel();
       }
@@ -488,6 +554,7 @@ class HttpHelper {
     int? timeout,
     int? callTimeout, // 对应原项目 OkHttp callTimeout（整个请求超时）
   }) async {
+    final stopwatch = Stopwatch()..start();
     try {
       final ctt = _createCallTimeoutToken(callTimeout);
 
@@ -506,7 +573,10 @@ class HttpHelper {
           ),
         );
 
-        return StrResponse.fromDioResponse(response);
+        return StrResponse.fromDioResponse(
+          response,
+          callTime: stopwatch.elapsedMilliseconds,
+        );
       } finally {
         ctt?.timer.cancel();
       }
@@ -523,6 +593,7 @@ class HttpHelper {
     int? timeout,
     int? callTimeout, // 对应原项目 OkHttp callTimeout（整个请求超时）
   }) async {
+    final stopwatch = Stopwatch()..start();
     try {
       final ctt = _createCallTimeoutToken(callTimeout);
 
@@ -541,7 +612,10 @@ class HttpHelper {
           ),
         );
 
-        return StrResponse.fromDioResponse(response);
+        return StrResponse.fromDioResponse(
+          response,
+          callTime: stopwatch.elapsedMilliseconds,
+        );
       } finally {
         ctt?.timer.cancel();
       }

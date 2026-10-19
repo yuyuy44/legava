@@ -14,6 +14,21 @@ library;
 /// 左侧为书源调用的方法名（对齐原项目 JsExtensions），
 /// 右侧为 JsBridge 注册的底层函数。
 const String kJavaObjectScript = '''
+  // 上游 connect/head 返回 StrResponse 对象，调用方常用 result.callTime()
+  // 测速；桥接层传入的是普通对象 + 数值字段，这里补同名方法。
+  function _legadoWrapHttpResponse(r) {
+    if (typeof r === 'string') {
+      try { r = JSON.parse(r); } catch (e) { return r; }
+    }
+    if (r && typeof r === 'object' && r.callTime !== undefined &&
+        typeof r.callTime !== 'function') {
+      var t = Number(r.callTime);
+      if (isNaN(t)) t = 0;
+      r.callTime = function() { return t; };
+    }
+    return r;
+  }
+
   var java = {
     // ===== 变量存取 =====
     put: function(key, value) { return javaPut(key, value); },
@@ -63,16 +78,43 @@ const String kJavaObjectScript = '''
       };
     },
     getSource: function() { return typeof source === 'undefined' ? null : source; },
+    getKey: function() { return javaGetKey(); },
+    getTag: function() { return javaGetTag(); },
+
+    // ===== 刷新 / 登录界面 =====
+    refreshBookInfo: function() { return javaRefreshBookInfo(); },
+    refreshBookToc: function() { return javaRefreshBookToc(); },
+    refreshContent: function() { return javaRefreshContent(); },
+    reLoginView: function(deltaUp) { return javaReLoginView(deltaUp); },
+    open: function(url) { return javaOpen(url); },
 
     // ===== 网络 =====
     ajax: function(url) { return ajax(url); },
     ajaxAsync: function(url) { return ajaxAsync(url); },
     ajaxAll: function(list) { return ajaxAll(list); },
     ajaxAllAsync: function(list) { return ajaxAllAsync(list); },
-    connect: function(url) { return connect(url); },
-    connectAsync: function(url) { return connectAsync(url); },
+    connect: function(url) {
+      var p = connect(url);
+      if (p && typeof p.then === 'function') {
+        return p.then(function(r) { return _legadoWrapHttpResponse(r); });
+      }
+      return _legadoWrapHttpResponse(p);
+    },
+    connectAsync: function(url) {
+      var p = connectAsync(url);
+      if (p && typeof p.then === 'function') {
+        return p.then(function(r) { return _legadoWrapHttpResponse(r); });
+      }
+      return _legadoWrapHttpResponse(p);
+    },
     post: function(url, body, headers) { return post(url, body, headers); },
-    head: function(url, headers) { return head(url, headers); },
+    head: function(url, headers) {
+      var p = head(url, headers);
+      if (p && typeof p.then === 'function') {
+        return p.then(function(r) { return _legadoWrapHttpResponse(r); });
+      }
+      return _legadoWrapHttpResponse(p);
+    },
     downloadFile: function(content, url) { return downloadFile(content, url); },
     webView: function(html, url, js) { return webView(html, url, js); },
     webViewAsync: function(html, url, js) { return webViewAsync(html, url, js); },

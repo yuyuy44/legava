@@ -16,9 +16,11 @@ import 'package:legava/data/app_database_schema.dart'
 import 'package:legava/utils/a_cache.dart';
 import 'package:legava/utils/log_utils.dart'; // LogUtils
 import 'package:legava/utils/string_extensions.dart'; // memorySize()
+
 import '../data/entities/cache.dart';
 
 import 'dart:async';
+
 // ==================== LruCache 实现（对应原项目 androidx.collection.LruCache）====================
 
 /// LRU 缓存 - 对应原项目的 `androidx.collection.LruCache<K, V>`
@@ -50,7 +52,7 @@ class LruCache<K, V> {
   int _currentSize = 0;
 
   LruCache(this.maxSize, {int Function(K key, V value)? sizeOf})
-      : sizeOf = sizeOf ?? _defaultSizeOf;
+    : sizeOf = sizeOf ?? _defaultSizeOf;
 
   /// 默认 sizeOf 实现，每个条目计为 1（对齐原项目默认行为）
   static int _defaultSizeOf(dynamic key, dynamic value) => 1;
@@ -122,8 +124,9 @@ class LruCache<K, V> {
 // ==================== 模块级变量（对应原项目的 private val）====================
 
 /// QueryTTF 缓存（固定大小4）- 对应原项目的 `queryTTFMap = LruCache<String, QueryTTF>(4)`
-final LruCache<String, dynamic> _queryTTFMap =
-    LruCache<String, dynamic>(_queryTTFMaxSize);
+final LruCache<String, dynamic> _queryTTFMap = LruCache<String, dynamic>(
+  _queryTTFMaxSize,
+);
 const _queryTTFMaxSize = 4;
 
 /// 内存 LRU 缓存（50MB）- 对应原项目的
@@ -132,10 +135,12 @@ const _queryTTFMaxSize = 4;
 /// sizeOf 重写为 `value.toString().memorySize()`：
 /// - String 对象头（40字节）+ UTF-16 字符数据（2字节/字符）
 /// - 与原项目 `String.memorySize()` 公式 `40 + 2 * length` 一致
-final LruCache<String, dynamic> _memoryLruCache =
-    LruCache<String, dynamic>(_memoryLruMaxSize, sizeOf: (k, v) {
-  return v.toString().memorySize();
-});
+final LruCache<String, dynamic> _memoryLruCache = LruCache<String, dynamic>(
+  _memoryLruMaxSize,
+  sizeOf: (k, v) {
+    return v.toString().memorySize();
+  },
+);
 const _memoryLruMaxSize = 50 * 1024 * 1024; // 50MB
 
 /// 文件缓存实例 - 对应原项目的 ACache.get()
@@ -414,18 +419,28 @@ void cachePutSync(String key, dynamic value, {int saveTime = 0}) {
 
   // 第二步：异步写入磁盘（不等待完成）
   // 使用 unawaited future，避免阻塞当前执行流
-  unawaited(cachePut(key, value, saveTime: saveTime)
-      .then((_) {
-        // 成功时静默完成
-      })
-      .catchError((error) {
-        // 失败时记录日志，但不影响主流程
-        LogUtils.w('cachePutSync 异步写入失败', tag: 'CacheManager', error: error);
-      }));
+  unawaited(
+    cachePut(key, value, saveTime: saveTime)
+        .then((_) {
+          // 成功时静默完成
+        })
+        .catchError((error) {
+          // 失败时记录日志，但不影响主流程
+          LogUtils.w('cachePutSync 异步写入失败', tag: 'CacheManager', error: error);
+        }),
+  );
 }
 
 /// 获取字符串缓存 - 对应原项目 CacheManager.get() Line 82-88
-Future<String?> cacheGet(String key) async {
+///
+/// [onlyDisk] 为 true 时跳过内存 LRU，直接读磁盘/数据库缓存，
+/// 对应上游 `cache.get(key, true)` 的强制落盘读取语义。
+Future<String?> cacheGet(String key, {bool onlyDisk = false}) async {
+  if (!onlyDisk) {
+    final memoryValue = cacheGetFromMemory(key);
+    if (memoryValue != null) return memoryValue.toString();
+  }
+
   // 使用 Drift DAO（对应原项目 appDb.cacheDao.get(key)）
   final cache = await appDb.cacheDao.get(key);
 

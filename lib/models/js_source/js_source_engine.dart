@@ -290,11 +290,20 @@ class JsSourceEngine {
     bridge.register('cacheGet', (args) {
       if (args is List && args.isNotEmpty) {
         final key = args[0].toString();
-        final memoryValue = cacheGetFromMemory(key);
-        if (memoryValue != null) return memoryValue.toString();
-        unawaited(cacheGet(key).then((value) {
-          if (value != null) cachePutMemory(key, value);
-        }));
+        final onlyDisk = args.length >= 2 && args[1] == true;
+        if (!onlyDisk) {
+          final memoryValue = cacheGetFromMemory(key);
+          if (memoryValue != null) return memoryValue.toString();
+        }
+        // onlyDisk 时跳过内存，直接从数据库读取；同步桥接无法等待，
+        // 读回后写入内存，下一次调用可命中。
+        unawaited(
+          cacheGet(key, onlyDisk: onlyDisk)
+              .then((value) {
+                if (value != null) cachePutMemory(key, value);
+              })
+              .catchError((_) {}),
+        );
       }
       return '';
     });
@@ -392,7 +401,7 @@ class JsSourceEngine {
         setCookie: function(url, value) { return cookieSetCookie(url, value); }
       };
       var cache = {
-        get: function(key) { return cacheGet(key); },
+        get: function(key, onlyDisk) { return cacheGet(key, onlyDisk === true); },
         put: function(key, value, saveTime) { return cachePut(key, value, saveTime); },
         getFile: function(key) { return cacheGetFile(key); },
         putFile: function(key, value, saveTime) { return cachePutFile(key, value, saveTime); },
