@@ -8,6 +8,7 @@ import 'package:legava/data/app_database.dart';
 import 'package:legava/helpers/app_webdav.dart';
 import 'package:legava/helpers/book/book_help.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
+import 'package:legava/utils/file_utils.dart'; // FileUtils
 import 'package:path_provider/path_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -43,11 +44,13 @@ class ConfigViewModel extends _$ConfigViewModel {
       // 1. 清除 BookHelp 缓存（对应原项目 Line 26）
       await BookHelp.clearCache();
 
-      // 2. 删除应用缓存目录（对应原项目 Line 27）
-      final cacheDir = await getTemporaryDirectory();
-      if (await cacheDir.exists()) {
-        await cacheDir.delete(recursive: true);
-      }
+      // 2. 清理应用缓存目录（对应原项目 Line 27）
+      //
+      // 只清本应用创建的缓存子目录，**不能**删整个系统临时目录：
+      // getTemporaryDirectory() 返回的就是 Windows 的 %TEMP%，里面还有
+      // media_kit、flutter_cache_manager 等依赖的运行时文件，整体删除会让
+      // 它们之后写入全部失败（errno 5 拒绝访问，且重启无效）。
+      await FileUtils.clearCache();
     } catch (e) {
       AppLog().put('清除缓存失败', error: e);
       rethrow;

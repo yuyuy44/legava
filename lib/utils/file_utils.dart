@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:charset/charset.dart'; // gbk
+import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/utils/app_charset.dart';
 import 'package:legava/utils/convert_extensions.dart'; // ConvertUtils.formatFileSize
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -928,18 +929,44 @@ class FileUtils {
     }
   }
 
+  /// 本应用在系统临时目录下创建的缓存目录
+  ///
+  /// 注意：**绝不能**删除整个系统临时目录——`getTemporaryDirectory()` 返回的
+  /// 就是 Windows 的 `%TEMP%`，那里还放着 media_kit、flutter_cache_manager
+  /// 等依赖的运行时文件。整体删除会让它们之后都无法写入（表现为启动即报
+  /// `errno 5 拒绝访问`，且重启、重装应用都无效，因为坏的是那个目录本身）。
+  static const List<String> _ownedCacheDirs = [
+    'libCachedImageData',
+    'video_cache',
+    'shareJs',
+    'readConfig',
+    'acache',
+  ];
+
   /// 清理缓存目录 - Flutter 特有方法
+  ///
+  /// 只清理本应用创建的缓存子目录，不碰临时目录里的其他内容。
   static Future<bool> clearCache() async {
+    var ok = true;
     try {
-      final cacheDir = await getTemporaryDirectory();
-      if (await cacheDir.exists()) {
-        await cacheDir.delete(recursive: true);
-        await cacheDir.create();
+      final tempDir = await getTemporaryDirectory();
+      if (!await tempDir.exists()) return true;
+      for (final name in _ownedCacheDirs) {
+        final dir = Directory('${tempDir.path}/$name');
+        try {
+          if (await dir.exists()) {
+            await dir.delete(recursive: true);
+          }
+        } catch (e) {
+          // 单个目录被占用不该影响其余缓存，记下继续
+          ok = false;
+          AppLog().put('clearCache 删除 $name 失败', error: e);
+        }
       }
-      return true;
     } catch (e) {
       return false;
     }
+    return ok;
   }
 
   /// 获取安全的文件路径（处理特殊字符）- Flutter 特有方法
