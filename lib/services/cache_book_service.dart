@@ -116,6 +116,11 @@ class CacheBookService {
   /// 并发控制信号量（对应原项目 CacheBookService 的线程池）
   int _activeDownloads = 0;
 
+  /// 正在跑批量正文的任务（对应上游 CacheBook.download 的批量分支）
+  ///
+  /// 批量阶段内不并行下发单章任务，避免同一章被两种方式重复下载。
+  final Set<String> _batchPhase = <String>{};
+
   /// 最大并发数（对应原项目 AppConfig.threadCount，对齐 check_source_service.dart）
   int get _maxConcurrent => AppConfig.instance.threadCount;
 
@@ -203,6 +208,77 @@ class CacheBookService {
     }
 
     task.status = CacheTaskStatus.caching;
+
+    // 批量正文优先（对应上游 CacheBook.download 的 supportContentBatch 分支）：
+    // 书源支持时先用 contentBatch 一次性取多章，未回存的章节再退回单章下载。
+    unawaited(_runBatchPhase(task));
+  }
+
+  /// 批量正文阶段（对应上游 runBatch）
+  ///
+  /// 反复取 `contentBatchSize()` 章交给 `WebBook.getContentBatchAwait`：
+  /// 书源在规则里调用 `java.cacheContent` 回存，返回的是**未回存**的章节，
+  /// 这些章节退回单章下载流程。
+  Future<void> _runBatchPhase(CacheTaskItem task) async {
+    _batchPhase.add(task.book.bookUrl);
+    try {
+      final source = await appDb.bookSourceDao.getBookSource(task.book.origin);
+      if (source == null || !source.supportContentBatch()) return;
+
+      final size = source.contentBatchSize();
+      while (task.status == CacheTaskStatus.caching) {
+        final pending = <BookChapter>[];
+        for (final chapter in task.chapters.skip(task.currentIndex)) {
+          if (pending.length >= size) break;
+          // 卷章节与已有内容的不进批（对齐上游过滤条件）
+          if (chapter.isVolume) continue;
+          if (await _hasContent(task.book, chapter)) continue;
+          pending.add(chapter);
+        }
+        // 至少需要 2 章才值得走批量（上游同）
+        if (pending.length < 2) return;
+
+        final List<BookChapter> missing;
+        try {
+          missing =
+              await WebBook.getContentBatchAwait(source, task.book, pending);
+        } catch (e) {
+          // 与上游一致：脚本可能已保存了部分章节，失败就退回单章
+          AppLog().put('批量下载失败，未完成章节退回单章下载', error: e);
+          return;
+        }
+
+        final savedIndexes = <int>{
+          for (final chapter in pending)
+            if (!missing.any((m) => m.index == chapter.index)) chapter.index,
+        };
+        if (savedIndexes.isEmpty) return; // 一章都没回存 → 交给单章流程
+
+        for (final chapter in pending) {
+          if (!savedIndexes.contains(chapter.index)) continue;
+          postEvent(
+            EventBus.saveContent,
+            {'book': task.book, 'chapter': chapter},
+          );
+          task.successCount++;
+        }
+        _advancePastSaved(task, savedIndexes);
+      }
+    } finally {
+      _batchPhase.remove(task.book.bookUrl);
+    }
+  }
+
+  /// 把 currentIndex 推进到「已批量保存的章节」之后
+  void _advancePastSaved(CacheTaskItem task, Set<int> savedIndexes) {
+    while (task.currentIndex < task.chapters.length) {
+      final chapter = task.chapters[task.currentIndex];
+      if (savedIndexes.contains(chapter.index) || chapter.isVolume) {
+        task.currentIndex++;
+        continue;
+      }
+      break;
+    }
   }
 
   /// 暂停缓存
@@ -260,6 +336,9 @@ class CacheBookService {
         task.endTime = DateTime.now();
         continue;
       }
+
+      // 批量正文阶段内不下发单章任务（避免同一章重复下载）
+      if (_batchPhase.contains(task.book.bookUrl)) continue;
 
       // 并发控制：如果活跃下载数已达上限，跳过本次
       if (_activeDownloads >= _maxConcurrent) continue;
