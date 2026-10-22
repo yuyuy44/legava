@@ -28,6 +28,7 @@ import '../../helpers/http/cookie_store.dart';
 import '../../helpers/js_bridge.dart';
 import '../../helpers/js_extensions.dart';
 import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容层）
+import '../batch_content_context.dart'; // BatchContentContext（批量正文）
 import '../../helpers/js_source_runtime.dart'; // evaluateInlineJsLib（jsLib JSON 形式）
 import '../shared_js_scope.dart'; // SharedJsScope（远程 jsLib 缓存）
 import '../../utils/json_extensions.dart';
@@ -139,8 +140,19 @@ class AnalyzeRule {
 
   JsBridge? _jsBridge;
 
+  /// 批量正文上下文（对应上游 `AnalyzeRule.setBatchContext`）；非空时
+  /// 规则里的 `java.cacheContent(chapter, content)` 才能回存正文。
+  BatchContentContext? _batchContext;
+
   /// 最近一次传给 JS 的 result，供 javaGetString 桥接按当前结果求值规则
   dynamic _lastJsResult;
+
+  /// 设置批量正文上下文（对应上游 `AnalyzeRule.setBatchContext`）
+  AnalyzeRule setBatchContext(BatchContentContext? context) {
+    _batchContext = context;
+    _jsBridge?.batchContext = context;
+    return this;
+  }
 
   /// 构造函数
   ///

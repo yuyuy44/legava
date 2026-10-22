@@ -8,6 +8,8 @@ import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/entities/book_source.dart'; // BookSource (包含ContentRule)
 import '../../exceptions/content_empty_exception.dart'; // ContentEmptyException
+import '../../exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
+import '../batch_content_context.dart'; // BatchContentContext
 import '../analyze_rule/analyze_rule_tool.dart'; // AnalyzeRule
 import '../analyze_rule/analyze_rule.dart'; // AnalyzeUrl (通过export)
 import '../../helpers/html_formatter.dart';
@@ -816,5 +818,79 @@ class BookContentParser {
   /// 分段内容
   static List<String> splitParagraphs(String content) {
     return content.split('\n\n').where((p) => p.trim().isNotEmpty).toList();
+  }
+
+  /// 批量正文（对应上游 BookContent.analyzeContentBatch）
+  ///
+  /// 执行书源的 `contentBatch` 规则：规则内部拿到本批章节数组，每处理完
+  /// 一章调用 `java.cacheContent(chapter, content)` 回存。
+  ///
+  /// 返回**书源没有回存的章节**，由调用方按普通单章流程重试
+  /// （与上游一致，返回值是 missing 而不是成功列表）。
+  static Future<List<BookChapter>> analyzeContentBatch({
+    required BookSource bookSource,
+    required Book book,
+    required List<BookChapter> chapters,
+  }) async {
+    final contentBatch = bookSource.getContentRule().contentBatch;
+    if (contentBatch == null || contentBatch.trim().isEmpty) {
+      throw const NoStackTraceException('书源未配置批量正文规则');
+    }
+    if (chapters.isEmpty) return const <BookChapter>[];
+
+    final context = BatchContentContext(
+      chapters: chapters,
+      onSave: (chapter, content) async {
+        await BookHelp.saveContent(bookSource, book, chapter, content);
+        return true;
+      },
+    );
+
+    final analyzeRule = AnalyzeRule(source: bookSource);
+    analyzeRule.setChapter(chapters.first);
+    analyzeRule.setBatchContext(context);
+    analyzeRule.setBaseUrl(
+      book.tocUrl.isNotEmpty ? book.tocUrl : bookSource.bookSourceUrl,
+    );
+
+    Debug.log(
+      sourceUrl: bookSource.bookSourceUrl,
+      msg: '≡开始批量下载,本批${chapters.length}章',
+    );
+
+    try {
+      final script = contentBatch.trim();
+      final isJs = script.startsWith('<js>') || script.startsWith('@js:');
+      final js = isJs
+          ? script.replaceFirst(RegExp(r'^(<js>|@js:)', caseSensitive: false), '')
+          : script;
+      if (isJs || _looksLikeJs(script)) {
+        await analyzeRule.evalJSAsync(js, result: chapters);
+      } else {
+        // 上游只允许 JS：非 JS 直接报错，避免误当成普通规则解析
+        throw const NoStackTraceException('批量正文规则只能包含 JavaScript');
+      }
+    } finally {
+      context.close();
+    }
+
+    final missing = context.missingChapters();
+    Debug.log(
+      sourceUrl: bookSource.bookSourceUrl,
+      msg: '≡批量下载完成,成功${context.savedCount()}章,未回存${missing.length}章',
+    );
+    return missing;
+  }
+
+  /// 判断一段文本是否是 JS（`<js>` 之外的裸脚本：含 java./JSON./function/=> 等）
+  static bool _looksLikeJs(String script) {
+    final text = script.trim();
+    if (text.isEmpty) return false;
+    return text.contains('java.') ||
+        text.startsWith('var ') ||
+        text.startsWith('let ') ||
+        text.startsWith('const ') ||
+        text.contains('function') ||
+        text.contains('=>');
   }
 }

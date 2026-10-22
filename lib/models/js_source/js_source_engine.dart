@@ -690,6 +690,36 @@ class JsSourceEngine {
     return result.exists ? result.value : null;
   }
 
+  /// 批量正文并回存（对应上游 JsSourceBook.getContentBatchAwait）
+  ///
+  /// 返回**书源没有通过 java.cacheContent 回存的章节**，
+  /// 由调用方按普通单章流程重试（与上游一致）。
+  Future<List<BookChapter>> getContentBatchMissing(
+    List<BookChapter> chapters, {
+    Book? book,
+  }) async {
+    final targetBook = book ?? this.book;
+    if (targetBook == null) return List<BookChapter>.of(chapters);
+
+    final context = BatchContentContext(
+      chapters: chapters,
+      onSave: (chapter, content) async {
+        await BookHelp.saveContent(source, targetBook, chapter, content);
+        return true;
+      },
+    );
+    try {
+      await callFunction(
+        'getContentBatch',
+        {'chapters': chapters, 'book': targetBook},
+        context,
+      );
+    } finally {
+      context.close();
+    }
+    return context.missingChapters();
+  }
+
   /// 段评统计（对应上游 getReviewSummary(chapter, book) 函数）
   Future<String?> getReviewSummary(
     BookChapter chapter, {

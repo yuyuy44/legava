@@ -288,6 +288,25 @@ class BookSource with JsExtensions, BaseSource {
     return ruleContent ?? ContentRule();
   }
 
+  /// 是否支持批量正文（对应上游 BookSource.supportContentBatch）
+  ///
+  /// - 批量上限必须 > 1；
+  /// - JS 源看 `config.maxBatchSize` 与 `getContentBatch` 函数；
+  ///   普通书源还要有 `contentBatch` 规则。
+  bool supportContentBatch() {
+    final rule = getContentRule();
+    if (rule.maxBatchSize <= 1) return false;
+    if (isJsSource) return true;
+    final contentBatch = rule.contentBatch;
+    return contentBatch != null && contentBatch.trim().isNotEmpty;
+  }
+
+  /// 批量大小（对应上游 BookSource.contentBatchSize，上限同上游 100）
+  int contentBatchSize() {
+    if (!supportContentBatch()) return 1;
+    return getContentRule().maxBatchSize.clamp(1, 100);
+  }
+
   /// 获取显示名称和分组
   String getDisPlayNameGroup() {
     if (bookSourceGroup == null || bookSourceGroup!.isEmpty) {

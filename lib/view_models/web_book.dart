@@ -618,6 +618,29 @@ class WebBook {
     return result;
   }
 
+  /// 批量正文（对应上游 WebBook.getContentBatchAwait）
+  ///
+  /// 书源在 `contentBatch` 规则 / JS 源的 `getContentBatch` 函数里拿到本批
+  /// 章节数组，每处理完一章调用 `java.cacheContent` 回存。
+  ///
+  /// 返回**书源没有回存的章节**，由调用方按普通单章流程重试
+  /// （与上游一致：返回值是 missing 而不是成功列表）。
+  static Future<List<BookChapter>> getContentBatchAwait(
+    BookSource bookSource,
+    Book book,
+    List<BookChapter> chapters,
+  ) async {
+    if (bookSource.isJsSource) {
+      return JsSourceEngine(bookSource, book: book)
+          .getContentBatchMissing(chapters);
+    }
+    return BookContentParser.analyzeContentBatch(
+      bookSource: bookSource,
+      book: book,
+      chapters: chapters,
+    );
+  }
+
   /// 获取章节内容（对应原项目 getContentAwait）
   static Future<String> getContentAwait(
     BookSource bookSource,

@@ -1179,6 +1179,8 @@ $bindingsScript
         : _JsExtensionsWrapper();
     _jsBridge = JsBridge(_jsRuntime, jsExt: jsExt);
     _jsBridge!.registerAllSync(); // 同步注册！
+    // 批量正文上下文（对应上游 analyzeRule.setBatchContext）
+    _jsBridge!.batchContext = _batchContext;
 
     // 注册 java.put 和 java.get 桥接方法
     _jsBridge!.register('javaPut', (args) {
