@@ -143,6 +143,38 @@ class RssSource with JsExtensions, BaseSource {
   @JsonKey(name: 'style')
   String? style;
 
+  // 启动页样式（对齐上游 RssSource.startStyle）
+  @JsonKey(name: 'start_style')
+  String? startStyle;
+
+  // 启动页 HTML（对齐上游 RssSource.startHtml）
+  @JsonKey(name: 'start_html')
+  String? startHtml;
+
+  // 启动页 JS（对齐上游 RssSource.startJs）
+  @JsonKey(name: 'start_js')
+  String? startJs;
+
+  // 预加载 JS（对齐上游 RssSource.preloadJs）
+  @JsonKey(name: 'preload_js')
+  String? preloadJs;
+
+  // 订阅源搜索地址（对齐上游 RssSource.searchUrl）
+  @JsonKey(name: 'search_url')
+  String? searchUrl;
+
+  // 正文下一页规则（对齐上游 RssSource.nextContentUrl）
+  @JsonKey(name: 'next_content_url')
+  String? nextContentUrl;
+
+  // 类型：0网页 1图片 2视频（对齐上游 RssArticle.type / RssSource.type）
+  @JsonKey(name: 'type', defaultValue: 0)
+  int type;
+
+  // 是否优先使用缓存（对齐上游 RssSource.cacheFirst）
+  @JsonKey(name: 'cache_first', defaultValue: false)
+  bool cacheFirst;
+
   // 启用js
   @JsonKey(name: 'enable_js', defaultValue: true)
   bool enableJs;
@@ -194,6 +226,14 @@ class RssSource with JsExtensions, BaseSource {
     this.contentBlacklist,
     this.shouldOverrideUrlLoading,
     this.style,
+    this.startStyle,
+    this.startHtml,
+    this.startJs,
+    this.preloadJs,
+    this.searchUrl,
+    this.nextContentUrl,
+    this.type = 0,
+    this.cacheFirst = false,
     this.enableJs = true,
     this.loadWithBaseUrl = true,
     this.injectJs,
@@ -367,6 +407,14 @@ class RssSource with JsExtensions, BaseSource {
     String? contentBlacklist,
     String? shouldOverrideUrlLoading,
     String? style,
+    String? startStyle,
+    String? startHtml,
+    String? startJs,
+    String? preloadJs,
+    String? searchUrl,
+    String? nextContentUrl,
+    int? type,
+    bool? cacheFirst,
     bool? enableJs,
     bool? loadWithBaseUrl,
     String? injectJs,
@@ -405,6 +453,14 @@ class RssSource with JsExtensions, BaseSource {
       shouldOverrideUrlLoading:
           shouldOverrideUrlLoading ?? this.shouldOverrideUrlLoading,
       style: style ?? this.style,
+      startStyle: startStyle ?? this.startStyle,
+      startHtml: startHtml ?? this.startHtml,
+      startJs: startJs ?? this.startJs,
+      preloadJs: preloadJs ?? this.preloadJs,
+      searchUrl: searchUrl ?? this.searchUrl,
+      nextContentUrl: nextContentUrl ?? this.nextContentUrl,
+      type: type ?? this.type,
+      cacheFirst: cacheFirst ?? this.cacheFirst,
       enableJs: enableJs ?? this.enableJs,
       loadWithBaseUrl: loadWithBaseUrl ?? this.loadWithBaseUrl,
       injectJs: injectJs ?? this.injectJs,

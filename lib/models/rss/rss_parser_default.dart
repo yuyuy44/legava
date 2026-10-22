@@ -23,8 +23,23 @@ class RssParserDefault {
   }) {
     final articleList = <RssArticle>[];
 
+    // 无规则的源会走到默认解析：若地址指向的是普通网页（HTML），
+    // 严格 XML 解析必然失败（`<link>`/`<meta>` 这类空元素没有闭合标签，
+    // 报 `Expected </link>, but found </head>`）。
+    // 这里先做一次格式判断：不是 RSS/Atom 就返回空列表并给出可读提示，
+    // 而不是抛异常让整个订阅源「打不开」。
+    // 真实的 feed 若格式损坏，仍按上游语义向上抛，方便定位。
+    if (!_looksLikeFeed(xml)) {
+      Debug.log(
+        sourceUrl: sourceUrl,
+        msg: '⇒内容不是 RSS/Atom（该源未配置列表规则，且地址返回的是网页）',
+        state: -1,
+      );
+      return (articleList, null);
+    }
+
     try {
-      final document = xmllib.XmlDocument.parse(xml);
+      final document = xmllib.XmlDocument.parse(_sanitizeXml(xml));
 
       // 查找所有item元素（RSS 2.0）或entry元素（Atom）
       final items = document.findAllElements('item').isEmpty
@@ -133,10 +148,9 @@ class RssParserDefault {
         currentArticle.sort = sortName;
         currentArticle.origin = sourceUrl;
 
-        // 只有标题不为空才添加
-        if (currentArticle.title.isNotEmpty) {
-          articleList.add(currentArticle);
-        }
+        // 对齐上游 RssParserDefault.kt:89-97：END_TAG item 时**无条件**入库，
+        // 无标题的条目上游也保留（只影响显示，不影响条数与后续取值）。
+        articleList.add(currentArticle);
 
         // 输出第一篇文章的调试日志（对应原项目 Line 100-115）
         if (index == 0) {
@@ -149,11 +163,51 @@ class RssParserDefault {
         }
       }
     } catch (e) {
-      Debug.log(sourceUrl: sourceUrl, msg: '默认解析失败: $e');
-      return (<RssArticle>[], null);
+      // 对齐上游 RssParserDefault：解析失败**向上抛**（XmlPullParserException），
+      // 由调用方转成「获取文章失败」并在调试面板显示红字。
+      // 静默返回空列表会让用户只看到「订阅源一直是空的」而无从排查。
+      Debug.log(sourceUrl: sourceUrl, msg: '默认解析失败: $e', state: -1);
+      rethrow;
     }
 
     return (articleList, null);
+  }
+
+  /// 内容是否像 RSS/Atom feed
+  ///
+  /// 只看开头一段，避免对整页做正则扫描；`<rss`/`<feed`/`<rdf:RDF` 三者
+  /// 覆盖 RSS 2.0 / Atom / RSS 1.0，`<?xml` 开头的也交给严格解析去判定。
+  static bool _looksLikeFeed(String xml) {
+    final head = xml.trimLeft();
+    if (head.isEmpty) return false;
+    final probe = head.length > 2048 ? head.substring(0, 2048) : head;
+    final lower = probe.toLowerCase();
+    if (lower.startsWith('<?xml')) return true;
+    return lower.contains('<rss') ||
+        lower.contains('<feed') ||
+        lower.contains('<rdf:rdf');
+  }
+
+  /// 轻量清洗，提升真实 feed 的解析成功率
+  ///
+  /// - 去掉 BOM / 前导空白的常见残留；
+  /// - 去掉 `<!DOCTYPE>`（部分源带外部 DTD，严格解析会尝试解析实体）；
+  /// - 把裸 `&`（未转义）修成 `&amp;`，这是 feed 里最常见的语法错误。
+  static String _sanitizeXml(String xml) {
+    var text = xml;
+    if (text.startsWith('\uFEFF')) {
+      text = text.substring(1);
+    }
+    text = text.replaceFirst(
+      RegExp(r'<!DOCTYPE[^>]*>', caseSensitive: false),
+      '',
+    );
+    // 只处理不属于实体的 &（两边不是字母实体或 #数字）
+    text = text.replaceAllMapped(
+      RegExp(r'&(?!(?:[a-zA-Z][a-zA-Z0-9]{1,10}|#[0-9]{1,6}|#x[0-9a-fA-F]{1,6});)'),
+      (_) => '&amp;',
+    );
+    return text;
   }
 
   /// 从HTML内容中提取第一张图片URL（对应原项目 getImageUrl）

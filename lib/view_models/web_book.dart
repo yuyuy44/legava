@@ -274,22 +274,35 @@ class WebBook {
     _checkRedirect(bookSource, res);
 
     // 调用 BookListParser.analyzeBookList 解析结果（对应原项目 Line 77-87）
-    final searchRule = bookSource.ruleSearch;
-    if (searchRule == null) {
-      throw Exception(AppI18n.t('search_rule_empty'));
-    }
+    //
+    // 对齐上游 BookList.kt:84-117：`getSearchRule()` 在无规则时返回空规则，
+    // 各字段一律容错（`?: ""`）。此前用 `!` 强解包，只配 searchUrl +
+    // bookUrlPattern 的"搜索直达详情页"书源会直接抛 Null check 崩溃；
+    // 而空 bookList 本应走"列表为空 → 按详情页解析"的 fallback。
+    final searchRule = bookSource.getSearchRule();
 
     // 使用 BookListRule 接口访问 lastChapter
     final ruleAsInterface = searchRule as BookListRule;
 
+    // 响应为空时把状态码/原因写进调试面板：
+    // 此前只抛「获取网页内容失败: <url>」，403/反爬/编码错误都长得一样。
+    if ((res.body ?? '').isEmpty) {
+      Debug.log(
+        sourceUrl: bookSource.bookSourceUrl,
+        msg:
+            '≡响应为空 code=${res.code} message=${res.message} url=${res.url}',
+        state: -1,
+      );
+    }
+
     return await BookListParser.parseBookList(
       source: bookSource,
       html: res.body ?? '',
-      ruleList: searchRule.bookList!,
-      ruleName: searchRule.name!,
-      ruleAuthor: searchRule.author!,
-      ruleCoverUrl: searchRule.coverUrl!,
-      ruleBookUrl: searchRule.bookUrl!,
+      ruleList: searchRule.bookList ?? '',
+      ruleName: searchRule.name ?? '',
+      ruleAuthor: searchRule.author ?? '',
+      ruleCoverUrl: searchRule.coverUrl ?? '',
+      ruleBookUrl: searchRule.bookUrl ?? '',
       ruleIntro: searchRule.intro ?? '',
       ruleKind: searchRule.kind ?? '',
       ruleWordCount: searchRule.wordCount ?? '',
@@ -591,11 +604,15 @@ class WebBook {
     _checkRedirect(bookSource, res);
 
     // 调用 BookChapterListParser.parseChapterList 解析结果（对应原项目 Line 226-266）
+    //
+    // 对齐上游 WebBook.kt:355-362：baseUrl 用 **book.tocUrl**（章节相对链接的
+    // 基准），redirectUrl 才用响应最终地址。此前两者都是 res.url，
+    // 目录页发生重定向时章节链接会拼到错误域名/路径。
     final result = await BookChapterListParser.parseChapterList(
       source: bookSource,
       book: book,
       html: res.body ?? '',
-      baseUrl: res.url,
+      baseUrl: book.tocUrl,
       redirectUrl: res.url,
     );
     return result;
@@ -619,15 +636,24 @@ class WebBook {
       );
     }
 
+    // 一级目录不解析（对齐上游 WebBook.kt:427-430：先判卷，再判正文规则；
+    // 卷章节的"正文"必须是空串，不能把 tag/更新时间当正文返回）
+    if (bookChapter.isVolume && bookChapter.url.startsWith(bookChapter.title)) {
+      Debug.log(
+        sourceUrl: bookSource.bookSourceUrl,
+        msg: '⇒一级目录正文不解析规则',
+      );
+      return '';
+    }
+
     // 检查正文规则
     final contentRule = bookSource.getContentRuleMap();
     if (contentRule['content'] == null || contentRule['content']!.isEmpty) {
+      Debug.log(
+        sourceUrl: bookSource.bookSourceUrl,
+        msg: '⇒正文规则为空,使用章节链接:${bookChapter.url}',
+      );
       return bookChapter.url;
-    }
-
-    // 一级目录不解析
-    if (bookChapter.isVolume && bookChapter.url.startsWith(bookChapter.title)) {
-      return bookChapter.tag ?? '';
     }
 
     // 如果章节URL == 书籍URL 且已有 tocHtml，直接解析

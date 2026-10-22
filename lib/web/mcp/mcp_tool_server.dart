@@ -470,7 +470,9 @@ class McpToolServer {
         timedOut ? '$body\n\n[调试超时 ${timeoutSec}s，以上为已收到的部分日志]' : body,
       );
     } finally {
-      Debug.callback = null;
+      // 对齐上游 McpDebugCollector 的 finally { Debug.cancelDebug(this) }：
+      // 超时/结束后仅清 callback 会让后台任务继续跑、debugSource 残留。
+      Debug.cancelDebug(destroy: true);
     }
   }
 
@@ -783,12 +785,18 @@ class _LogCollector implements Callback {
 
   _LogCollector(this.lines, this.completer, this.progress);
 
+  /// 源码类状态：原文（HTML）不适合塞进 MCP 结果
+  static const List<int> _sourceStates = [10, 20, 30, 40];
+
   @override
   void printLog(int state, String msg) {
+    // 对齐上游 McpDebugCollector：源码状态不打印
+    if (_sourceStates.contains(state)) return;
     lines.add(msg);
     progress?.report(lines.length, null, msg);
-    // state 1000 = 调试完成（对应上游 Debug 完成态）
-    if (state == 1000 && !completer.isCompleted) {
+    // 对齐上游：state == -1（失败）或 1000（完成）都结束等待，
+    // 否则失败场景要干等到超时。
+    if ((state == -1 || state == 1000) && !completer.isCompleted) {
       completer.complete();
     }
   }

@@ -8,8 +8,6 @@ library;
 import '../../data/entities/rss_source.dart';
 import '../../utils/a_cache.dart';
 import '../../utils/md5_utils.dart';
-import '../../utils/network_utils.dart';
-import '../../constants/app_pattern.dart'; // AppPattern
 
 /// 订阅源扩展类
 class RssSourceExtensions {
@@ -88,82 +86,112 @@ class RssSourceExtensions {
   ///
   /// [source] 订阅源对象
   /// [jsExecutor] JS 执行器（对应原项目 runScriptWithContext { evalJS(jsStr).toString() }）
+  /// 分隔符（对应上游 `Regex("(?:&&|\\r?\\n)+")`）
+  ///
+  /// 必须吞掉 `\r`：CRLF 的源按 `(&&|\n)+` 切会留下 `\r` 尾巴。
+  static final RegExp _sortSeparator = RegExp(r'(?:&&|\r?\n)+');
+
+  /// JS 前缀（对应上游 jsPrefix / jsTagPrefix）
+  static const String _jsPrefix = '@js:';
+  static const String _jsTagPrefix = '<js>';
+  static const String _jsTagSuffix = '</js>';
+
+  /// 判断是否为分类脚本
+  static bool _isRssSortScript(String? sortUrl) {
+    if (sortUrl == null) return false;
+    return sortUrl.startsWith(_jsPrefix) || sortUrl.startsWith(_jsTagPrefix);
+  }
+
+  /// 提取分类脚本（对应上游 extractRssSortScript）
+  ///
+  /// 关键：`<js>` 形式要按 `</js>` 收尾。早期按 `lastIndexOf('<')`
+  /// 截断，脚本里出现 `<` 比较符（如 `i<10`）时会被切掉一大段。
+  static String? extractRssSortScript(String sortUrl) {
+    if (sortUrl.startsWith(_jsPrefix)) {
+      final script = sortUrl.substring(_jsPrefix.length);
+      return script.trim().isEmpty ? null : script;
+    }
+    if (sortUrl.startsWith(_jsTagPrefix)) {
+      final closeIndex = sortUrl.lastIndexOf(_jsTagSuffix);
+      if (closeIndex < _jsTagPrefix.length) return null;
+      final script = sortUrl.substring(_jsTagPrefix.length, closeIndex);
+      return script.trim().isEmpty ? null : script;
+    }
+    return null;
+  }
+
+  /// 解析分类列表（对应上游 parseRssSortUrls）
+  ///
+  /// 上游不再对分类 URL 做 `getAbsoluteURL` / `{{` 特判，
+  /// 只 trim 后原样返回，空则给默认项 `("", sourceUrl)`。
+  static List<MapEntry<String, String>> parseRssSortUrls(
+    String? value,
+    String sourceUrl,
+  ) {
+    final entries = <MapEntry<String, String>>[];
+    for (final item in (value ?? '').split(_sortSeparator)) {
+      final url = _substringAfter(item, '::', '').trim();
+      if (url.isEmpty) continue;
+      entries.add(MapEntry(_substringBefore(item, '::').trim(), url));
+    }
+    // 默认项在「解析」里，不在 try 里：上游异常时也保证至少有一项
+    if (entries.isEmpty) {
+      entries.add(MapEntry('', sourceUrl));
+    }
+    return entries;
+  }
+
   static Future<List<MapEntry<String, String>>> sortUrls(
     RssSource source, {
-    Future<String> Function(String js)? jsExecutor,
+    Future<String?> Function(String js)? jsExecutor,
   }) async {
-    final result = <MapEntry<String, String>>[];
-
+    final configuredSortUrl = source.sortUrl;
     final cacheKey = _getSortUrlsKey(source);
 
-    // 对应原项目: kotlin.runCatching { ... }
-    // 异常被吞掉，返回已构建的 result（可能为空列表）
-    try {
-      var str = source.sortUrl;
-
-      // 如果是 JS，执行 JS 获取规则
-      if (str != null &&
-          (str.startsWith('<js>') || str.startsWith('@js:'))) {
-        // 从文件缓存读取（对应原项目: aCache.getAsString(sortUrlsKey)）
-        final cache = await _getCache();
-        final cachedStr = await cache.getAsString(cacheKey);
-
-        // 对应原项目: if (str.isNullOrBlank())
-        if (cachedStr == null || cachedStr.trim().isEmpty) {
-          if (jsExecutor != null) {
-            // 对应原项目: 提取 JS 字符串
-            final jsStr = str.startsWith('@')
-                ? str.substring(4)
-                : str.substring(4, str.lastIndexOf('<'));
-
-            // 对应原项目: str = runScriptWithContext { evalJS(jsStr).toString() }
-            // 异常会向上传播到外层 runCatching
-            str = await jsExecutor(jsStr);
-
-            // 对应原项目: aCache.put(sortUrlsKey, str)
-            // 无条件写入缓存
-            await cache.put(cacheKey, str);
-          }
-        } else {
-          str = cachedStr;
-        }
+    // 分类脚本的缓存结果（对应上游 aCache.getAsString，仅脚本形式读缓存）
+    String? cachedResult;
+    if (_isRssSortScript(configuredSortUrl)) {
+      try {
+        cachedResult = await (await _getCache()).getAsString(cacheKey);
+      } catch (_) {
+        cachedResult = null;
       }
+    }
 
-      // 对应原项目: str?.split("(&&|\n)+".toRegex())?.forEach { sort -> ... }
-      if (str != null) {
-        final parts = str.split(AppPattern.exploreKindSplitRegex);
-        for (final sort in parts) {
-          // 对应原项目: val name = sort.substringBefore("::")
-          final name = _substringBefore(sort, '::');
-          // 对应原项目: val url = sort.substringAfter("::", "")
-          final url = _substringAfter(sort, '::', '');
-
-          // 对应原项目: if (url.isNotEmpty())
-          if (url.isNotEmpty) {
-            if (url.startsWith('{{')) {
-              // 对应原项目: add(Pair(name, url))
-              result.add(MapEntry(name, url));
-            } else {
-              // 对应原项目: add(Pair(name, NetworkUtils.getAbsoluteURL(sourceUrl, url)))
-              result.add(MapEntry(name, NetworkUtils.getAbsoluteURL(
-                source.sourceUrl,
-                url,
-              )));
+    // 求值解析出的脚本（对应上游 resolveRssSortUrls）
+    String? resolved;
+    try {
+      if (_isRssSortScript(configuredSortUrl)) {
+        final script = extractRssSortScript(configuredSortUrl!);
+        if (script != null) {
+          final cached = cachedResult;
+          if (cached != null && cached.trim().isNotEmpty) {
+            resolved = cached;
+          } else if (jsExecutor != null) {
+            final evaluated = await jsExecutor(script);
+            if (evaluated != null && evaluated.trim().isNotEmpty) {
+              resolved = evaluated;
             }
           }
         }
+      } else {
+        resolved = configuredSortUrl;
       }
-
-      // 对应原项目: if (isEmpty()) { add(Pair("", sourceUrl)) }
-      if (result.isEmpty) {
-        result.add(MapEntry('', source.sourceUrl));
-      }
-    } catch (e) {
-      // 对应原项目: kotlin.runCatching 吞掉异常
-      // 返回已构建的 result（可能为空列表，也可能包含部分项）
+    } catch (_) {
+      resolved = null;
     }
 
-    return result;
+    // 脚本结果非空才写缓存（对应上游 `takeIf { isNotBlank() }`）
+    if ((cachedResult == null || cachedResult.trim().isEmpty) &&
+        resolved != null &&
+        resolved.trim().isNotEmpty &&
+        _isRssSortScript(configuredSortUrl)) {
+      try {
+        await (await _getCache()).put(cacheKey, resolved);
+      } catch (_) {}
+    }
+
+    return parseRssSortUrls(resolved, source.sourceUrl);
   }
 
   /// 清除排序缓存

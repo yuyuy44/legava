@@ -5,6 +5,7 @@ library;
 
 import 'dart:async'; // unawaited
 
+import '../../constants/app_pattern.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/entities/book_source.dart';
@@ -315,10 +316,23 @@ class BookChapterListParser {
         analyzeRule.setChapter(bookChapter);
         bookChapter.title = await analyzeRule.getStringFromRulesAsync(nameRule);
         bookChapter.url = await analyzeRule.getStringFromRulesAsync(urlRule);
-        bookChapter.tag = await analyzeRule.getStringFromRulesAsync(upTimeRule);
 
+        // 章节信息（更新时间/字数混合），对齐上游 BookChapterList.kt:244-261
+        final info = await analyzeRule.getStringFromRulesAsync(upTimeRule);
         final isVolume = await analyzeRule.getStringFromRulesAsync(isVolumeRule);
         bookChapter.isVolume = _isTrue(isVolume);
+        if (bookChapter.isVolume) {
+          bookChapter.tag = info;
+        } else {
+          // 从章节信息里识别「12.3万字」这类字数，剩余部分作为 tag
+          final wordCountMatch = AppPattern.wordCountRegex.firstMatch(info);
+          if (wordCountMatch != null) {
+            bookChapter.wordCount = wordCountMatch.group(1)?.trim();
+            bookChapter.tag = info.replaceFirst(wordCountMatch.group(0)!, '');
+          } else {
+            bookChapter.tag = info;
+          }
+        }
 
         if (bookChapter.url.isEmpty) {
           if (bookChapter.isVolume) {
@@ -432,10 +446,22 @@ class BookChapterListParser {
     }
   }
 
-  /// 判断字符串是否为true
+  /// 判断字符串是否为 true
+  ///
+  /// 对齐上游 `StringExtensions.isTrue()`：
+  /// 非空且不匹配 `^(?i)(false|no|not|0|0.0)$` 即为 true。
+  /// 分卷/VIP 规则常返回「是」「VIP」「正文」这类值，只认 "true"/"1"
+  /// 会让分卷与 VIP 标记全部丢失。
+  static final RegExp _falsePattern = RegExp(
+    r'^(false|no|not|0|0\.0)$',
+    caseSensitive: false,
+  );
+
   static bool _isTrue(String? value) {
-    if (value == null || value.isEmpty) return false;
-    return value.toLowerCase() == 'true' || value == '1';
+    if (value == null) return false;
+    final text = value.trim();
+    if (text.isEmpty || text.toLowerCase() == 'null') return false;
+    return !_falsePattern.hasMatch(text);
   }
 
   /// 转义 JavaScript 字符串

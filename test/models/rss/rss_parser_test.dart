@@ -190,7 +190,9 @@ void main() {
       expect(articles[0].image, equals('https://example.com/desc.jpg'));
     });
 
-    test('标题为空的文章被跳过', () {
+    // 对齐上游 RssParserDefault.kt:89-97：item 结束时**无条件**入库，
+    // 无标题的条目上游也保留（只是显示为空标题）。
+    test('标题为空的文章仍保留（对齐上游）', () {
       const rssXml = '''
 <?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
@@ -213,8 +215,9 @@ void main() {
         sourceUrl: 'https://example.com/rss',
       );
 
-      expect(articles.length, equals(1));
-      expect(articles[0].title, equals('有效文章'));
+      expect(articles.length, equals(2));
+      expect(articles[0].title, isEmpty);
+      expect(articles[1].title, equals('有效文章'));
     });
   });
 
@@ -284,15 +287,28 @@ void main() {
   });
 
   group('RssParserDefault - 错误处理', () {
-    test('无效XML返回空列表', () {
-      final (articles, nextUrl) = RssParserDefault.parseXML(
+    // 对齐上游 RssParserDefault：解析失败向上抛（XmlPullParserException），
+    // 由调用方转成「获取文章失败」，而不是静默返回空列表。
+    test('损坏的 feed 仍抛出异常（便于定位格式问题）', () {
+      // 注意：完全不像 feed 的内容（如普通网页）会直接返回空列表，
+      // 只有「看起来是 feed 但语法损坏」才向上抛。
+      expect(
+        () => RssParserDefault.parseXML(
+          sortName: '',
+          xml: '<rss version="2.0"><channel><item><title>x</title></item>',
+          sourceUrl: 'https://example.com/rss',
+        ),
+        throwsA(anything),
+      );
+    });
+
+    test('完全不是 XML 的内容返回空列表（如网页）', () {
+      final (articles, _) = RssParserDefault.parseXML(
         sortName: '',
         xml: 'this is not valid xml',
         sourceUrl: 'https://example.com/rss',
       );
-
       expect(articles, isEmpty);
-      expect(nextUrl, isNull);
     });
 
     test('空channel返回空列表', () {
@@ -977,6 +993,65 @@ void main() {
       expect(source.bookSourceUrl, 'https://example.com');
       expect(source.ruleSearch, isNotNull);
       expect(source.ruleSearch!.bookList, 'div.item');
+    });
+  });
+
+  group('RssParserDefault - 非 feed 内容（源仓库这类无规则源）', () {
+    // 复现：http://yckceo.vip 无列表规则，地址返回普通网页，
+    // 严格 XML 解析报 `Expected </link>, but found </head>`，
+    // 整个订阅源「打不开」。
+    const htmlPage = r'''
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="/style.css">
+    <title>源仓库</title>
+</head>
+<body>
+    <h1>源仓库</h1>
+</body>
+</html>
+''';
+
+    test('HTML 页面返回空列表而不是抛异常', () {
+      final (articles, nextUrl) = RssParserDefault.parseXML(
+        sortName: '',
+        xml: htmlPage,
+        sourceUrl: 'http://yckceo.vip',
+      );
+      expect(articles, isEmpty);
+      expect(nextUrl, isNull);
+    });
+
+    test('空内容同样返回空列表', () {
+      final (articles, _) = RssParserDefault.parseXML(
+        sortName: '',
+        xml: '   ',
+        sourceUrl: 'http://yckceo.vip',
+      );
+      expect(articles, isEmpty);
+    });
+
+    test('裸 & 的 feed 仍能解析（清洗后重试）', () {
+      const feed = '''
+<rss version="2.0">
+  <channel>
+    <item>
+      <title>A & B</title>
+      <link>https://example.com/1</link>
+    </item>
+  </channel>
+</rss>
+''';
+      final (articles, _) = RssParserDefault.parseXML(
+        sortName: '分类',
+        xml: feed,
+        sourceUrl: 'https://example.com',
+      );
+      expect(articles, hasLength(1));
+      expect(articles.first.title, contains('A'));
     });
   });
 }

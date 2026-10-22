@@ -14,8 +14,9 @@ library;
 /// 左侧为书源调用的方法名（对齐原项目 JsExtensions），
 /// 右侧为 JsBridge 注册的底层函数。
 const String kJavaObjectScript = '''
-  // 上游 connect/head 返回 StrResponse 对象，调用方常用 result.callTime()
-  // 测速；桥接层传入的是普通对象 + 数值字段，这里补同名方法。
+  // 上游 connect/head 返回 StrResponse / Connection.Response 对象，
+  // 调用方常用 result.callTime() 测速、result.code() 判断状态码；
+  // 桥接层传入的是普通对象 + 数值字段，这里补同名方法。
   function _legadoWrapHttpResponse(r) {
     if (typeof r === 'string') {
       try { r = JSON.parse(r); } catch (e) { return r; }
@@ -26,20 +27,54 @@ const String kJavaObjectScript = '''
       if (isNaN(t)) t = 0;
       r.callTime = function() { return t; };
     }
+    // 上游 Connection.Response.code() 是方法（对象里没有 code 字段），
+    // 规则常写 result.code() == 200；本端字段名是 statusCode。
+    if (r && typeof r === 'object' && r.code === undefined &&
+        r.statusCode !== undefined) {
+      var c = Number(r.statusCode);
+      if (isNaN(c)) c = 0;
+      r.code = function() { return c; };
+      // 上游 StrResponse.isSuccessful()：200..299
+      if (r.isSuccessful === undefined) {
+        r.isSuccessful = function() { return c >= 200 && c < 300; };
+      }
+    }
     return r;
   }
 
   var java = {
     // ===== 变量存取 =====
     put: function(key, value) { return javaPut(key, value); },
-    get: function(key) { return javaGet(key); },
+    get: function(key) {
+      // 对齐上游 JsExtensions 的两个重载：
+      //   get(key)                     → 读取变量
+      //   get(url, headers[, timeout]) → 发 GET（重定向拦截专用）
+      // Rhino 按参数个数分派，这里手动等价处理；否则 `java.get(url, h)`
+      // 会被当成读变量返回空串，源静默拿到空响应。
+      if (arguments.length >= 2) {
+        return get.apply(null, arguments);
+      }
+      return javaGet(key);
+    },
 
     // ===== 规则求值（result 为当前内容） =====
-    getString: function(rule) { return javaGetString(rule); },
-    getStringList: function(rule) { return javaGetStringList(rule); },
-    getElement: function(rule) { return javaGetElement(rule); },
-    getElements: function(rule) { return javaGetElements(rule); },
+    // 上游这几个方法都有重载/额外参数，必须原样透传：
+    //   getString(rule, mContent, isUrl) / getString(rule, unescape)
+    //   getStringList(rule, mContent, isUrl)
+    // 只传 rule 会让 `java.getString('...', false)`（不反转义）
+    // 变成默认 unescape=true，HTML 实体被意外解码。
+    getString: function() { return javaGetString.apply(null, arguments); },
+    getStringList: function() { return javaGetStringList.apply(null, arguments); },
+    getElement: function() { return javaGetElement.apply(null, arguments); },
+    getElements: function() { return javaGetElements.apply(null, arguments); },
     setContent: function(content, baseUrl) { return javaSetContent(content, baseUrl); },
+
+    // 批量正文回存（对应上游 java.cacheContent）
+    // 仅在 contentBatch 规则 / JS 源 getContentBatch 函数里可用，
+    // 其它场景调用会抛「java.cacheContent 只能在批量正文规则中调用」。
+    cacheContent: function(chapter, content) {
+      return javaCacheContent(chapter, content == undefined ? '' : content);
+    },
 
     // createSymmetricCrypto：原项目返回 Java 对象，JS 继续调用其方法。
     // 本端用句柄中转，再在 JS 侧包装成同名对象，调用方式保持一致：
@@ -89,45 +124,52 @@ const String kJavaObjectScript = '''
     open: function(url) { return javaOpen(url); },
 
     // ===== 网络 =====
-    ajax: function(url) { return ajax(url); },
-    ajaxAsync: function(url) { return ajaxAsync(url); },
-    ajaxAll: function(list) { return ajaxAll(list); },
-    ajaxAllAsync: function(list) { return ajaxAllAsync(list); },
-    connect: function(url) {
-      var p = connect(url);
+    //
+    // 这些方法在上游签名里还有 timeout / headers / cacheFirst / html 等参数，
+    // 逐个硬编码会漏参（如 java.webViewGetSource 一个参数都不转发时恒返回空）。
+    // 统一用 `apply(null, arguments)` 原样透传，由 Dart 桥接按需取用。
+    ajax: function() { return ajax.apply(null, arguments); },
+    ajaxAsync: function() { return ajaxAsync.apply(null, arguments); },
+    ajaxAll: function() { return ajaxAll.apply(null, arguments); },
+    ajaxAllAsync: function() { return ajaxAllAsync.apply(null, arguments); },
+    // 对应上游 ajaxTestAll(urlList, timeout[, skipRateLimit])：
+    // 返回响应对象数组（可 .body / .code()）
+    ajaxTestAll: function() { return ajaxTestAll.apply(null, arguments); },
+    connect: function() {
+      var p = connect.apply(null, arguments);
       if (p && typeof p.then === 'function') {
         return p.then(function(r) { return _legadoWrapHttpResponse(r); });
       }
       return _legadoWrapHttpResponse(p);
     },
-    connectAsync: function(url) {
-      var p = connectAsync(url);
+    connectAsync: function() {
+      var p = connectAsync.apply(null, arguments);
       if (p && typeof p.then === 'function') {
         return p.then(function(r) { return _legadoWrapHttpResponse(r); });
       }
       return _legadoWrapHttpResponse(p);
     },
-    post: function(url, body, headers) { return post(url, body, headers); },
-    head: function(url, headers) {
-      var p = head(url, headers);
+    post: function() { return post.apply(null, arguments); },
+    head: function() {
+      var p = head.apply(null, arguments);
       if (p && typeof p.then === 'function') {
         return p.then(function(r) { return _legadoWrapHttpResponse(r); });
       }
       return _legadoWrapHttpResponse(p);
     },
-    downloadFile: function(content, url) { return downloadFile(content, url); },
-    webView: function(html, url, js) { return webView(html, url, js); },
-    webViewAsync: function(html, url, js) { return webViewAsync(html, url, js); },
-    webViewGetSource: function() { return webViewGetSource(); },
-    webViewGetOverrideUrl: function() { return webViewGetOverrideUrl(); },
-    startBrowser: function(url, title) { return startBrowser(url, title); },
-    startBrowserAwait: function(url, title) { return startBrowserAwait(url, title); },
+    downloadFile: function() { return downloadFile.apply(null, arguments); },
+    webView: function() { return webView.apply(null, arguments); },
+    webViewAsync: function() { return webViewAsync.apply(null, arguments); },
+    webViewGetSource: function() { return webViewGetSource.apply(null, arguments); },
+    webViewGetOverrideUrl: function() { return webViewGetOverrideUrl.apply(null, arguments); },
+    startBrowser: function() { return startBrowser.apply(null, arguments); },
+    startBrowserAwait: function() { return startBrowserAwait.apply(null, arguments); },
     openUrl: function(url) { return openUrl(url); },
 
     // ===== 编码 / 摘要 =====
-    base64Encode: function(str) { return base64Encode(str); },
-    base64Decode: function(str) { return base64Decode(str); },
-    base64DecodeToByteArray: function(str) { return base64DecodeToByteArray(str); },
+    base64Encode: function() { return base64Encode.apply(null, arguments); },
+    base64Decode: function() { return base64Decode.apply(null, arguments); },
+    base64DecodeToByteArray: function() { return base64DecodeToByteArray.apply(null, arguments); },
     hexEncodeToString: function(str) { return hexEncodeToString(str); },
     hexDecodeToString: function(str) { return hexDecodeToString(str); },
     hexDecodeToByteArray: function(str) { return hexDecodeToByteArray(str); },
@@ -141,7 +183,7 @@ const String kJavaObjectScript = '''
     escape: function(str) { return escape(str); },
     htmlEncode: function(str) { return htmlEncode(str); },
     htmlDecode: function(str) { return htmlDecode(str); },
-    htmlFormat: function(str) { return htmlFormat(str); },
+    htmlFormat: function() { return htmlFormat.apply(null, arguments); },
     unicodeEscape: function(str) { return unicodeEscape(str); },
     unicodeUnescape: function(str) { return unicodeUnescape(str); },
     utf8ToGbk: function(str) { return utf8ToGbk(str); },
@@ -167,8 +209,8 @@ const String kJavaObjectScript = '''
     digestBase64Str: function(data, algorithm) { return digestBase64Str(data, algorithm); },
     HMacHex: function(data, algorithm, key) { return HMacHex(data, algorithm, key); },
     HMacBase64: function(data, algorithm, key) { return HMacBase64(data, algorithm, key); },
-    strToBytes: function(str) { return strToBytes(str); },
-    bytesToStr: function(bytes) { return bytesToStr(bytes); },
+    strToBytes: function() { return strToBytes.apply(null, arguments); },
+    bytesToStr: function() { return bytesToStr.apply(null, arguments); },
 
     // ===== 中文繁简 =====
     t2s: function(str) { return t2s(str); },
@@ -181,7 +223,7 @@ const String kJavaObjectScript = '''
     formatDate: function(ts, fmt) { return formatDate(ts, fmt); },
 
     // ===== cookie =====
-    getCookie: function(tag) { return cookieGetCookie(tag); },
+    getCookie: function() { return cookieGetCookie.apply(null, arguments); },
     setCookie: function(url, cookie) { return cookieSetCookie(url, cookie); },
 
     // ===== 文件 / 压缩包 =====
@@ -195,18 +237,18 @@ const String kJavaObjectScript = '''
     unrarFile: function(path) { return unrarFile(path); },
     unArchiveFile: function(path) { return unArchiveFile(path); },
     getTxtInFolder: function(path) { return getTxtInFolder(path); },
-    getZipStringContent: function(url, path) { return getZipStringContent(url, path); },
-    getZipByteArrayContent: function(url, path) { return getZipByteArrayContent(url, path); },
-    get7zStringContent: function(url, path) { return get7zStringContent(url, path); },
-    get7zByteArrayContent: function(url, path) { return get7zByteArrayContent(url, path); },
-    getRarStringContent: function(url, path) { return getRarStringContent(url, path); },
-    getRarByteArrayContent: function(url, path) { return getRarByteArrayContent(url, path); },
+    getZipStringContent: function() { return getZipStringContent.apply(null, arguments); },
+    getZipByteArrayContent: function() { return getZipByteArrayContent.apply(null, arguments); },
+    get7zStringContent: function() { return get7zStringContent.apply(null, arguments); },
+    get7zByteArrayContent: function() { return get7zByteArrayContent.apply(null, arguments); },
+    getRarStringContent: function() { return getRarStringContent.apply(null, arguments); },
+    getRarByteArrayContent: function() { return getRarByteArrayContent.apply(null, arguments); },
 
     // ===== 字体 =====
-    queryTTF: function(str) { return queryTTF(str); },
-    queryTTFAsync: function(str) { return queryTTFAsync(str); },
-    queryBase64TTF: function(str) { return queryBase64TTF(str); },
-    replaceFont: function(text, f1, f2) { return replaceFont(text, f1, f2); },
+    queryTTF: function() { return queryTTF.apply(null, arguments); },
+    queryTTFAsync: function() { return queryTTFAsync.apply(null, arguments); },
+    queryBase64TTF: function() { return queryBase64TTF.apply(null, arguments); },
+    replaceFont: function() { return replaceFont.apply(null, arguments); },
 
     // ===== 其它 =====
     log: function(msg) { return log(msg); },

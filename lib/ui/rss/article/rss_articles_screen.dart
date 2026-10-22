@@ -24,12 +24,16 @@ class RssArticlesScreen extends ConsumerStatefulWidget {
   final bool isGridLayout;
   final RssSource? rssSource;
 
+  /// 搜索关键词（非空时按订阅源 searchUrl 搜索，对应上游 `key` 参数）
+  final String keyword;
+
   const RssArticlesScreen({
     super.key,
     required this.sortName,
     required this.sortUrl,
     this.isGridLayout = false,
     this.rssSource,
+    this.keyword = '',
   });
 
   @override
@@ -64,7 +68,7 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref
           .read(rssArticlesViewModelProvider(widget.sortUrl).notifier)
-          .init(sortName: widget.sortName);
+          .init(sortName: widget.sortName, keyword: widget.keyword);
       unawaited(_loadArticles());
     });
 

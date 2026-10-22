@@ -27,7 +27,10 @@ import '../../exceptions/no_stack_trace_exception.dart';
 import '../../helpers/cache_manager.dart';
 import '../../helpers/http/cookie_store.dart';
 import '../../helpers/http/http_helper.dart';
+import '../../helpers/book/book_help.dart'; // BookHelp.saveContent
 import '../../helpers/js_bridge.dart';
+import '../../models/batch_content_context.dart'; // BatchContentContext
+import '../../models/shared_js_scope.dart'; // SharedJsScope（CryptoJS 装载）
 import '../../helpers/js_extensions.dart';
 import '../../helpers/js_packages.dart';
 import '../../models/analyze_rule/java_bindings.dart';
@@ -76,9 +79,13 @@ class JsSourceEngine {
   ///
   /// [args] 参数名与 JS 值的映射（对应上游 listOf("name" to value)）。
   /// 函数不存在时返回 [JsCallResult.missing]。
+  ///
+  /// [batchContext] 批量正文上下文：非空时 `java.cacheContent` 可用
+  /// （上游由 JsSourceBook.getContentBatchAwait 提供）。
   Future<JsCallResult> callFunction(
     String name, [
     Map<String, Object?> args = const {},
+    BatchContentContext? batchContext,
   ]) async {
     final mainJs = source.mainJs;
     if (mainJs == null || mainJs.isEmpty) {
@@ -95,11 +102,16 @@ class JsSourceEngine {
       JsPackages.registerTo(bridge);
       _registerSourceBindings(bridge);
       _registerRuntimeBindings(bridge);
+      // 批量正文上下文：仅 getContentBatch 传入时 java.cacheContent 才可用
+      bridge.batchContext = batchContext;
 
       // Packages.java.* 兼容层与 java 对象要先于 jsLib / mainJs 注入。
       engine.evaluate(JsPackages.jsSource);
       engine.evaluate(kJavaObjectScript);
       _injectRuntimeGlobals(engine);
+
+      // 对齐上游：JS 书源作用域里也装 CryptoJS（SharedJsScope.getCryptoScope）
+      await SharedJsScope.installCryptoJs(engine);
 
       // jsLib 必须在同一个引擎里求值：不同引擎不共享全局变量。
       await _evaluateJsLib(engine);
@@ -601,8 +613,10 @@ class JsSourceEngine {
 
   /// 搜索（对应上游 search 函数）
   Future<String?> search(String key, int page) async {
+    // 对齐上游 JsSourceBook.kt:34 的参数名 "key"：
+    // 注入的是全局变量，JS 里闭包内直接引用 `key` 的写法依赖这个名称。
     final result = await callFunction('search', {
-      'keyword': key,
+      'key': key,
       'page': page,
     });
     return result.exists ? result.value : null;
@@ -648,10 +662,31 @@ class JsSourceEngine {
     List<BookChapter> chapters, {
     Book? book,
   }) async {
-    final result = await callFunction('getContentBatch', {
-      'chapters': chapters,
-      'book': book ?? this.book,
-    });
+    final targetBook = book ?? this.book;
+
+    // 对应上游 JsSourceBook.getContentBatchAwait：提供批量上下文后，
+    // 书源在 getContentBatch 里每处理完一章调用 java.cacheContent 回存；
+    // 上游忽略返回值，本端保留返回值供调试使用。
+    BatchContentContext? batchContext;
+    if (targetBook != null) {
+      batchContext = BatchContentContext(
+        chapters: chapters,
+        onSave: (chapter, content) async {
+          await BookHelp.saveContent(source, targetBook, chapter, content);
+          return true;
+        },
+      );
+    }
+
+    final result = await callFunction(
+      'getContentBatch',
+      {
+        'chapters': chapters,
+        'book': targetBook,
+      },
+      batchContext,
+    );
+    batchContext?.close();
     return result.exists ? result.value : null;
   }
 
@@ -678,8 +713,9 @@ class JsSourceEngine {
     final result = await callFunction('getReviewDetail', {
       'chapter': chapter,
       'book': book,
-      'paragraphIndex': paragraphIndex,
-      'paragraphData': paragraphData,
+      // 对齐上游 JsSourceReview.kt:92-93 的参数名
+      'paraIndex': paragraphIndex,
+      'paraData': paragraphData,
       'page': page,
     });
     return result.exists ? result.value : null;
@@ -698,8 +734,9 @@ class JsSourceEngine {
     final result = await callFunction('getReviewReplies', {
       'chapter': chapter,
       'book': book,
-      'paragraphIndex': paragraphIndex,
-      'paragraphData': paragraphData,
+      // 对齐上游 JsSourceReview.kt:92-93 的参数名
+      'paraIndex': paragraphIndex,
+      'paraData': paragraphData,
       'reviewId': reviewId,
       'page': page,
     });

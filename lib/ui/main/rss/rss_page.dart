@@ -13,10 +13,12 @@ import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/ui/rss/source/manage/rss_source_activity.dart';
 import 'package:legava/ui/rss/source/edit/rss_source_edit_activity.dart';
 import 'package:legava/ui/rss/read/read_rss_activity.dart';
+import 'package:legava/ui/rss/read/rss_single_url_page.dart';
 import 'package:legava/ui/rss/article/rss_sort_activity.dart';
 import 'package:legava/ui/rss/favorites/rss_favorites_activity.dart';
 import 'package:legava/ui/rss/subscription/rule_sub_activity.dart';
 import 'package:legava/ui/browser/browser_home_page.dart';
+import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 
@@ -553,10 +555,11 @@ class _RssPageState extends ConsumerState<RssPage> {
 
       if (url != null && url.isNotEmpty) {
         if (url.startsWith('http')) {
+          // 对应上游 ReadRssActivity 的 singleUrl 模式：
+          // 无分类、无列表规则，直接把地址当网页显示。
           Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) =>
-                  ReadRssActivity(title: source.sourceName, origin: url),
+              builder: (_) => RssSingleUrlPage(source: source, url: url),
             ),
           );
         } else {
@@ -564,11 +567,55 @@ class _RssPageState extends ConsumerState<RssPage> {
         }
       }
     } else {
+      // 对应上游 RssFragment.launchRssWithHtml：
+      // startHtml 非空时先求值（支持 @js: / <js>），拿到 HTML 就打开「启动页」，
+      // 否则进分类页。
+      final startHtml = await _resolveStartHtml(source);
+      if (!mounted) return;
+      if (startHtml != null && startHtml.trim().isNotEmpty) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => ReadRssActivity(
+              origin: source.sourceUrl,
+              title: source.sourceName,
+              startHtml: startHtml,
+            ),
+          ),
+        );
+        return;
+      }
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => RssSortActivity(url: source.sourceUrl),
         ),
       );
+    }
+  }
+
+  /// 求值 `RssSource.startHtml`（对应上游 `RssViewModel.launchRssWithHtml`）
+  ///
+  /// - `@js:` / `<js>` 形式交给源作用域执行 JS；
+  /// - 其它情况原样作为 HTML；
+  /// - 求值失败/为空时返回 null，调用方回退到分类页。
+  Future<String?> _resolveStartHtml(RssSource source) async {
+    final raw = source.startHtml;
+    if (raw == null || raw.trim().isEmpty) return null;
+    try {
+      final trimmed = raw.trim();
+      if (trimmed.startsWith('@js:')) {
+        final result = await source.evalJSAsync(trimmed.substring(4));
+        return result?.toString();
+      }
+      if (trimmed.startsWith('<js>')) {
+        final end = trimmed.lastIndexOf('<');
+        if (end <= 4) return null;
+        final result = await source.evalJSAsync(trimmed.substring(4, end));
+        return result?.toString();
+      }
+      return raw;
+    } catch (e) {
+      AppLog().put('解析订阅源 startHtml 失败', error: e);
+      return null;
     }
   }
 

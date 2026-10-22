@@ -126,8 +126,11 @@ class BookListParser {
         msg: '└列表大小:${collections.length}',
       );
 
-      // 如果列表为空且没有bookUrlPattern，尝试按详情页解析
-      if (collections.isEmpty && source.bookUrlPattern == null) {
+      // 如果列表为空且没有 bookUrlPattern，尝试按详情页解析
+      //
+      // 对齐上游 BookList.kt:100 `bookUrlPattern.isNullOrEmpty()`：
+      // 编辑页通常把空值存成 ""，只判 null 会让空模式的源多解析出一本假书。
+      if (collections.isEmpty && (source.bookUrlPattern ?? '').isEmpty) {
         final book = await _parseAsDetailPage(
           source,
           analyzeRule,
@@ -376,7 +379,8 @@ class BookListParser {
       Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取简介', print: log);
       try {
         final intro = await analyzeRule.getStringFromRulesAsync(introRules);
-        searchBook.intro = HtmlFormatter.format(intro);
+        // 对齐上游 BookList.kt:260 使用 formatIntro（简介不补段首缩进）
+      searchBook.intro = HtmlFormatter.formatIntro(intro);
         Debug.log(sourceUrl: source.bookSourceUrl, msg: '└${searchBook.intro}', print: log);
       } catch (e) {
         Debug.log(sourceUrl: source.bookSourceUrl, msg: '└$e', print: log);

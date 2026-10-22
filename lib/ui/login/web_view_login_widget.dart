@@ -6,13 +6,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:webview_all/webview_all.dart';
+import 'package:legava/helpers/webview/webview_utils.dart' as wv;
+import 'package:legava/helpers/webview/webview_history.dart';
 import 'package:url_launcher/url_launcher.dart'; // url_launcher
 // AppStrings
 import 'package:legava/helpers/http/cookie_store.dart'; // cookieStore
 import 'package:legava/utils/network_utils.dart'; // NetworkUtils
 import 'package:legava/utils/app_toast.dart';
-import 'package:legava/helpers/webview_env.dart';
 import 'source_login_view_model.dart';
 
 /// WebView 登录组件
@@ -36,7 +37,86 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
   double _progress = 0;
   bool _isLoading = true;
 
-  InAppWebViewController? _webViewController;
+  WebViewController? _webViewController;
+  bool _webViewReady = false;
+
+  /// 浏览历史（webview_all 不提供历史列表，页面侧自建）
+  final _history = WebViewHistoryTracker();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_initWebView());
+  }
+
+  /// 创建控制器并加载登录页
+  Future<void> _initWebView() async {
+    final state = ref.read(
+      sourceLoginViewModelProvider(widget.sourceKey, widget.sourceType),
+    );
+    final source = state.source;
+    if (source == null) return;
+    final controller = await wv.createWebViewController(
+      userAgent: state.headerMap['User-Agent'],
+    );
+    if (!mounted) return;
+    _webViewController = controller;
+    await controller.setNavigationDelegate(
+      NavigationDelegate(
+        onPageStarted: (url) async {
+          setState(() {
+            _isLoading = true;
+            _progress = 0;
+          });
+          // 对应原项目 Line 84-85：进入页面即保存 Cookie
+          await _saveCookies(url, source);
+        },
+        onPageFinished: (url) async {
+          _history.onPageFinished(url);
+          final navigator = Navigator.of(context);
+          setState(() => _isLoading = false);
+          await _saveCookies(url, source);
+          if (_checking && mounted) navigator.pop();
+        },
+        onProgress: (progress) {
+          setState(() => _progress = progress / 100.0);
+          if (progress >= 100) unawaited(_updateNavState());
+        },
+        onNavigationRequest: _handleNavigationRequest,
+        // 对应原项目 handler?.proceed()
+        onSslAuthError: (request) => request.proceed(),
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _webViewReady = true);
+    await wv.loadUrl(
+      controller,
+      NetworkUtils.getAbsoluteURL(source.getKey(), source.loginUrl ?? ''),
+      headers: state.headerMap,
+    );
+  }
+
+  /// 导航拦截：只允许 http/https，其它 scheme 提示后交系统
+  Future<NavigationDecision> _handleNavigationRequest(
+    NavigationRequest request,
+  ) async {
+    final uri = Uri.tryParse(request.url);
+    if (uri == null) return NavigationDecision.navigate;
+    final scheme = uri.scheme;
+    if (scheme == 'http' || scheme == 'https') {
+      return NavigationDecision.navigate;
+    }
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    AppToast.showActionMessenger(
+      scaffoldMessenger,
+      message: AppI18n.t('jump_to_other_app'),
+      actionLabel: 'confirm'.getString(context),
+      duration: const Duration(seconds: 5),
+      bottomMargin: 56,
+      onAction: () => unawaited(_openExternalUrl(uri.toString())),
+    );
+    return NavigationDecision.prevent;
+  }
 
   @override
   void dispose() {
@@ -110,54 +190,18 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
     }
   }
 
-  /// 显示浏览历史，点击可跳转到对应条目
+/// 历史记录（自建历史列表，替代旧插件的 getCopyBackForwardList）
   Future<void> _showHistory(BuildContext context) async {
-    final controller = _webViewController;
-    if (controller == null) return;
-    final history = await controller.getCopyBackForwardList();
-    final items = history?.list ?? [];
-    if (!context.mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('history'.getString(dialogContext)),
-        content: items.isEmpty
-            ? const SizedBox.shrink()
-            : SizedBox(
-                width: double.maxFinite,
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: items.length,
-                  itemBuilder: (itemContext, index) {
-                    final item = items[index];
-                    final title = (item.title?.isNotEmpty ?? false)
-                        ? item.title!
-                        : (item.url?.toString() ?? '');
-                    return ListTile(
-                      title: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      onTap: () {
-                        Navigator.pop(dialogContext);
-                        unawaited(controller.goTo(historyItem: item));
-                      },
-                    );
-                  },
-                ),
-              ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text('close'.getString(dialogContext)),
-          ),
-        ],
-      ),
+    await showWebViewHistoryDialog(
+      context,
+      _history,
+      onJump: (url) async {
+        final controller = _webViewController;
+        if (controller == null) return;
+        await wv.loadUrl(controller, url);
+      },
     );
-  }
-
-  /// 返回上一页（仅回退 WebView 历史，不退出页面）
+  }  /// 返回上一页（仅回退 WebView 历史，不退出页面）
   ///
   /// 与「关闭」区分：关闭是完全退出页面，不回退历史。
   Future<void> _goBack() async {
@@ -201,101 +245,8 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
       body: Stack(
         children: [
           // WebView
-          InAppWebView(
-            webViewEnvironment: WebViewEnv.instance,
-            initialUrlRequest: URLRequest(
-              url: WebUri(
-                NetworkUtils.getAbsoluteURL(
-                  source.getKey(),
-                  source.loginUrl ?? '',
-                ),
-              ),
-              headers: state.headerMap,
-            ),
-            initialSettings: InAppWebViewSettings(
-              mixedContentMode: MixedContentMode.MIXED_CONTENT_ALWAYS_ALLOW,
-              userAgent: state.headerMap['User-Agent'],
-            ),
-            onWebViewCreated: (controller) {
-              _webViewController = controller;
-            },
-            onLoadStart: (controller, url) async {
-              setState(() {
-                _isLoading = true;
-                _progress = 0;
-              });
-
-              // 获取 Cookie 并保存到 CookieStore（对应原项目 Line 84-85）
-              // 原项目: val cookie = cookieManager.getCookie(url); CookieStore.setCookie(source.getKey(), cookie)
-              if (url != null) {
-                await _saveCookies(url.toString(), source);
-              }
-            },
-            onLoadStop: (controller, url) async {
-              // 提前捕获 Navigator，避免异步安全问题
-              final navigator = Navigator.of(context);
-
-              setState(() {
-                _isLoading = false;
-              });
-
-              // 获取 Cookie 并保存到 CookieStore（对应原项目 Line 90-91）
-              // 原项目: val cookie = cookieManager.getCookie(url); CookieStore.setCookie(source.getKey(), cookie)
-              if (url != null) {
-                await _saveCookies(url.toString(), source);
-              }
-
-              // 如果正在检查登录状态，关闭页面
-              if (_checking && mounted) {
-                navigator.pop();
-              }
-            },
-            onProgressChanged: (controller, progress) {
-              setState(() {
-                _progress = progress / 100.0;
-              });
-              // 加载完成后刷新「后退/前进」可用性
-              if (progress >= 100) unawaited(_updateNavState());
-            },
-            shouldOverrideUrlLoading: (controller, navigationAction) async {
-              final uri = navigationAction.request.url;
-
-              if (uri != null) {
-                final scheme = uri.scheme;
-
-                // 只允许 http 和 https
-                if (scheme != 'http' && scheme != 'https') {
-                  // 显示 Snackbar 提示跳转到其他应用（对应原项目 Line 117-119）
-                  // 原项目: binding.root.longSnackbar(R.string.jump_to_another_app, R.string.confirm) { context?.openUrl(url) }
-                  final scaffoldMessenger = ScaffoldMessenger.of(context);
-
-                  AppToast.showActionMessenger(
-                    scaffoldMessenger,
-                    message: AppI18n.t('jump_to_other_app'),
-                    actionLabel: 'confirm'.getString(context),
-                    duration: const Duration(seconds: 5),
-                    bottomMargin: 56,
-                    onAction: () {
-                      // 打开外部 URL（对应原项目 context?.openUrl(url)）
-                      // Flutter 中使用 url_launcher 包
-                      unawaited(_openExternalUrl(uri.toString()));
-                    },
-                  );
-
-                  return NavigationActionPolicy.CANCEL;
-                }
-              }
-
-              return NavigationActionPolicy.ALLOW;
-            },
-            onReceivedServerTrustAuthRequest: (controller, challenge) async {
-              // 接受所有 SSL 证书（对应原项目 handler?.proceed()）
-              return ServerTrustAuthResponse(
-                action: ServerTrustAuthResponseAction.PROCEED,
-              );
-            },
-          ),
-
+          if (_webViewReady && _webViewController != null)
+            WebViewWidget(controller: _webViewController!),
           // 进度条
           if (_isLoading || _progress < 1.0)
             LinearProgressIndicator(
@@ -342,11 +293,10 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
           source.getKey(),
           loginUrl,
         );
-        await _webViewController!.loadUrl(
-          urlRequest: URLRequest(
-            url: WebUri(absoluteUrl),
-            headers: state.headerMap,
-          ),
+        await wv.loadUrl(
+          _webViewController!,
+          absoluteUrl,
+          headers: state.headerMap,
         );
       }
     }
@@ -358,10 +308,10 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
   /// [source] 书源对象
   Future<void> _saveCookies(String url, dynamic source) async {
     try {
-      // 使用 flutter_inappwebview 的 CookieManager 获取 Cookie
+      // 使用 webview_all 的 WebViewCookieManager 获取 Cookie
       // 对应原项目: val cookie = cookieManager.getCookie(url)
-      final cookieManager = CookieManager.instance();
-      final cookies = await cookieManager.getCookies(url: WebUri(url));
+      final cookieManager = WebViewCookieManager();
+      final cookies = await cookieManager.getCookies(domain: Uri.parse(url));
 
       if (cookies.isEmpty) return;
 

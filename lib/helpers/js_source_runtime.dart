@@ -190,6 +190,22 @@ void registerJavaRuntimeBindings(JsBridge bridge, dynamic source) {
   bridge.register('javaGetElement', (args) => null);
   bridge.register('javaSetContent', (args) => true);
 
+  // java.cacheContent（对应上游 JsExtensions.cacheContent）
+  //
+  // 只在批量正文上下文里有效：书源在 contentBatch 规则（或 JS 源的
+  // getContentBatch 函数）里每处理完一章调用它回存正文。
+  // 没有上下文时按上游语义报错（上游抛 NoStackTraceException）。
+  bridge.register('javaCacheContent', (args) async {
+    final context = bridge.batchContext;
+    if (context == null) {
+      throw Exception('java.cacheContent 只能在批量正文规则中调用');
+    }
+    if (args is! List || args.isEmpty) return false;
+    final identifier = args[0];
+    final content = args.length > 1 ? args[1]?.toString() ?? '' : '';
+    return await context.saveContent(identifier, content);
+  });
+
   // cookie 对象（对应上游 bindings["cookie"] = CookieStore）
   bridge.register('cookieGetCookie', (args) {
     if (args is List && args.isNotEmpty) {
@@ -329,10 +345,16 @@ void injectSourceRuntimeGlobals(JavascriptRuntime engine, dynamic source) {
 
 /// 同步求值内联 jsLib。
 ///
-/// `evalJS` 是同步 API，无法下载远程 jsLib；远程地址会被跳过，
-/// 由调用方（如 JS 单文件源引擎）用异步路径加载。内联 JS / JSON 中的
-/// 内联代码会直接求值。
-void evaluateInlineJsLib(JavascriptRuntime engine, String? jsLib) {
+/// jsLib 支持 `{"name": "代码或 http URL"}` 形式（对应原项目
+/// SharedJsScope.evaluateJsLib）：内联代码直接求值；远程地址在同步路径
+/// 下无法下载，[resolveUrl] 用于读取**已缓存**的源码（如
+/// SharedJsScope.getCachedJsSync），取不到就跳过——由异步入口
+/// （evalJSAsync / prefetchRemoteJsLib）负责补下载。
+void evaluateInlineJsLib(
+  JavascriptRuntime engine,
+  String? jsLib, {
+  String? Function(String url)? resolveUrl,
+}) {
   if (jsLib == null || jsLib.trim().isEmpty) return;
   final trimmed = jsLib.trimLeft();
   if (trimmed.startsWith('{')) {
@@ -342,7 +364,13 @@ void evaluateInlineJsLib(JavascriptRuntime engine, String? jsLib) {
         for (final value in decoded.values) {
           if (value is! String || value.trim().isEmpty) continue;
           final uri = Uri.tryParse(value);
-          if (uri != null && uri.hasScheme) continue;
+          if (uri != null && uri.hasScheme) {
+            final cached = resolveUrl?.call(value);
+            if (cached != null && cached.trim().isNotEmpty) {
+              engine.evaluate(cached);
+            }
+            continue;
+          }
           engine.evaluate(value);
         }
         return;

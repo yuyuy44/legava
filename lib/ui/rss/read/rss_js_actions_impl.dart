@@ -1,11 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/models/analyze_rule/rss_js_actions.dart';
+import 'package:legava/utils/app_navigator.dart'; // AppNavigator（showPhoto）
+import 'package:legava/utils/app_toast.dart'; // AppToast
 
 import '../../app_router.dart'; // navigatorKey
 import '../../association/add_to_bookshelf_dialog.dart'; // AddToBookshelfDialog
+import '../../book/explore/explore_activity.dart'; // ExploreActivity
 import '../../book/search/book_search_activity.dart'; // SearchScreen
+import '../../login/source_login_activity.dart'; // SourceLoginActivity
+import '../../rss/article/rss_sort_activity.dart'; // RssSortActivity
+import '../../rss/read/read_rss_activity.dart'; // ReadRssActivity
 
 /// [RssJsActions] 的 UI 实现
 ///
@@ -35,5 +42,140 @@ class RssJsActionsImpl implements RssJsActions {
         builder: (_) => AddToBookshelfDialog(bookUrl: bookUrl),
       ),
     );
+  }
+
+  @override
+  void showPhoto(String src) {
+    if (src.isEmpty) return;
+    unawaited(
+      AppNavigator.instance?.showPhoto(src, null) ?? Future<void>.value(),
+    );
+  }
+
+  @override
+  void openJava(
+    String name, {
+    String? url,
+    String? title,
+    String? origin,
+    String? currentSourceKey,
+    String? currentSourceType,
+  }) {
+    final context = navigatorKey.currentContext;
+    if (context == null) return;
+    unawaited(
+      _dispatch(
+        context,
+        name,
+        url: url,
+        title: title,
+        origin: origin,
+        currentSourceKey: currentSourceKey,
+        currentSourceType: currentSourceType,
+      ),
+    );
+  }
+
+  Future<void> _dispatch(
+    BuildContext context,
+    String name, {
+    String? url,
+    String? title,
+    String? origin,
+    String? currentSourceKey,
+    String? currentSourceType,
+  }) async {
+    // 目标源：origin 优先，否则当前源（对应上游 resolveLoginSource / getByKey）
+    Future<(String, String)?> resolveTarget({
+      bool bookFirst = false,
+    }) async {
+      final key = (origin == null || origin.isEmpty)
+          ? (currentSourceKey ?? '')
+          : origin;
+      if (key.isEmpty) return null;
+      if (!bookFirst) {
+        if (await appDb.rssSourceDao.getByKey(key) != null) {
+          return (key, 'rssSource');
+        }
+      }
+      if (await appDb.bookSourceDao.getBookSource(key) != null) {
+        return (key, 'bookSource');
+      }
+      if (bookFirst) {
+        if (await appDb.rssSourceDao.getByKey(key) != null) {
+          return (key, 'rssSource');
+        }
+      }
+      // 源不在库里（如临时源）时仍按当前源类型放行
+      if (origin == null || origin.isEmpty) {
+        return (key, currentSourceType ?? 'rssSource');
+      }
+      return null;
+    }
+
+    switch (name) {
+      case 'login':
+        final target = await resolveTarget();
+        if (!context.mounted) return;
+        if (target == null) {
+          AppToast.show(context, '未找到指定源');
+          return;
+        }
+        final (key, type) = target;
+        final loginUrl = type == 'rssSource'
+            ? (await appDb.rssSourceDao.getByKey(key))?.loginUrl
+            : (await appDb.bookSourceDao.getBookSource(key))?.loginUrl;
+        if (!context.mounted) return;
+        if (loginUrl == null || loginUrl.isEmpty) {
+          AppToast.show(context, '源未配置登录');
+          return;
+        }
+        Navigator.of(context).push<dynamic>(
+          MaterialPageRoute<dynamic>(
+            builder: (_) =>
+                SourceLoginActivity(sourceKey: key, sourceType: type),
+          ),
+        );
+
+      case 'sort':
+        // 上游 RssSortActivity.start(activity, sortUrl, sourceUrl)：
+        // sortUrl 决定选中哪个分类。本端 RssSortActivity 只接收源地址，
+        // 故用目标源地址打开（默认第一个分类）。
+        final target = await resolveTarget();
+        if (target == null || !context.mounted) return;
+        Navigator.of(context).push<dynamic>(
+          MaterialPageRoute<dynamic>(
+            builder: (_) => RssSortActivity(url: target.$1),
+          ),
+        );
+
+      case 'rss':
+        final target = await resolveTarget();
+        if (target == null || !context.mounted) return;
+        Navigator.of(context).push<dynamic>(
+          MaterialPageRoute<dynamic>(
+            builder: (_) =>
+                ReadRssActivity(origin: target.$1, link: url, title: title),
+          ),
+        );
+
+      case 'search':
+        searchBook(url ?? '');
+
+      case 'explore':
+        if (url == null || url.isEmpty) return;
+        // 上游 explore 只对书源有效
+        final target = await resolveTarget(bookFirst: true);
+        if (target == null || !context.mounted) return;
+        Navigator.of(context).push<dynamic>(
+          MaterialPageRoute<dynamic>(
+            builder: (_) => ExploreActivity(
+              sourceUrl: target.$1,
+              exploreUrl: url,
+              exploreName: title ?? '',
+            ),
+          ),
+        );
+    }
   }
 }

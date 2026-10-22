@@ -12,7 +12,10 @@ part 'content_rule.g.dart';
 class ContentRule {
   /// 内容规则
   String? content;
-  
+
+  /// 副文规则（拼接在正文后面，或音频歌词、视频弹幕）
+  String? subContent;
+
   /// 标题规则（有些网站只能在正文中获取标题）
   String? title;
   
@@ -44,12 +47,19 @@ class ContentRule {
   @JsonKey(name: 'payAction')
   String? payAction;
 
+  /// 监听到事件后执行的回调 JS
+  String? callBackJs;
+
+  /// 批量正文规则（支持 JS，对应上游 contentBatch）
+  String? contentBatch;
+
   /// 批量正文每批章节数（对应上游 2026 maxBatchSize，0 表示不启用批量）
   @JsonKey(name: 'maxBatchSize', defaultValue: 0)
   int maxBatchSize;
 
   ContentRule({
     this.content,
+    this.subContent,
     this.title,
     this.nextContentUrl,
     this.webJs,
@@ -58,6 +68,8 @@ class ContentRule {
     this.imageStyle,
     this.imageDecode,
     this.payAction,
+    this.callBackJs,
+    this.contentBatch,
     this.maxBatchSize = 0,
   });
   
@@ -68,6 +80,7 @@ class ContentRule {
   
   ContentRule copyWith({
     String? content,
+    String? subContent,
     String? title,
     String? nextContentUrl,
     String? webJs,
@@ -76,10 +89,13 @@ class ContentRule {
     String? imageStyle,
     String? imageDecode,
     String? payAction,
+    String? callBackJs,
+    String? contentBatch,
     int? maxBatchSize,
   }) {
     return ContentRule(
       content: content ?? this.content,
+      subContent: subContent ?? this.subContent,
       title: title ?? this.title,
       nextContentUrl: nextContentUrl ?? this.nextContentUrl,
       webJs: webJs ?? this.webJs,
@@ -88,6 +104,8 @@ class ContentRule {
       imageStyle: imageStyle ?? this.imageStyle,
       imageDecode: imageDecode ?? this.imageDecode,
       payAction: payAction ?? this.payAction,
+      callBackJs: callBackJs ?? this.callBackJs,
+      contentBatch: contentBatch ?? this.contentBatch,
       maxBatchSize: maxBatchSize ?? this.maxBatchSize,
     );
   }

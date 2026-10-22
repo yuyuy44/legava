@@ -151,7 +151,7 @@ Future<void> showHighlightEditSheet(
   }
   if (result.cleared) {
     // 清除样式但保留这条标注（笔记不丢）
-    highlight.applyStyle(HighlightStyle());
+    highlight.applyStyle(const HighlightStyle());
     await onSave(highlight);
     return;
   }
@@ -239,7 +239,8 @@ Future<void> _exportHighlight(
 }
 
 /// 生成样式的可读描述（用于分享时保留完整样式信息）
-String _describeStyle(HighlightStyle style) {  final parts = <String>[];
+String _describeStyle(HighlightStyle style) {
+  final parts = <String>[];
   final fill = style.fill;
   if (fill != 0) {
     final shape = switch (style.fillShape) {

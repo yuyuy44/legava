@@ -33,6 +33,9 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
 
     // 初始化
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // 首帧回调可能晚于页面退出（快速返回 / 被上层 pop）：
+      // 此时 ref 已失效，继续 read 会抛 UnmountedRefException。
+      if (!mounted) return;
       unawaited(
         ref
             .read(

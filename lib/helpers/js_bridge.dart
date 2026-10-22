@@ -19,6 +19,7 @@ import 'js_intl.dart'; // JsIntl（完整 ICU 数据）
 import 'crypto/asymmetric_crypto.dart'; // AsymmetricCrypto（RSA）
 import 'crypto/sign.dart'; // Sign
 import '../models/analyze_rule/query_ttf.dart';
+import '../models/batch_content_context.dart';
 import '../utils/url_encoder.dart';
 import './js_extensions.dart';
 
@@ -43,6 +44,12 @@ class JsBridge {
 
   /// 下一个对象引用 ID
   int _nextObjectId = 0;
+
+  /// 当前批量正文上下文（对应上游 `JsExtensions.getBatchContext()`）
+  ///
+  /// 非空时 `java.cacheContent(chapter, content)` 才可用；
+  /// 为空时按上游语义抛「只能在批量正文规则中调用」。
+  BatchContentContext? batchContext;
 
   JsBridge(this._engine, {JsExtensions? jsExt})
     : jsExt = jsExt ?? _JsExtensionsWrapper();
@@ -121,6 +128,16 @@ class JsBridge {
       return await jsExt.ajaxAllAsync(urlList);
     });
 
+    // ajaxTestAll - 并发访问并返回响应数组（上游 ajaxTestAll(urlList, timeout)）
+    // 源校验/测速脚本常用 `java.ajaxTestAll(urls, 5000)[0].code()`
+    _registerAsync('ajaxTestAll', (args) async {
+      // 第二个参数是 timeout，不能进 url 列表：_getStringList 会把整个
+      // 入参数组当成列表（连 timeout 一起当 URL 请求）。
+      final urlList = _getStringList(_getArgAt(args, 0));
+      final timeout = _getIntAt(args, 1);
+      return await jsExt.ajaxTestAllAsync(urlList, timeout);
+    });
+
     // connect - 访问网络，返回StrResponse
     // 同步版本无法执行真正的同步IO，仅注册异步版本
     // 平台限制：QuickJS 同步方法无法执行真正的同步IO，同步版本返回null
@@ -162,23 +179,27 @@ class JsBridge {
   void _registerWebViewMethods() {
     // webView - 使用webView访问网络
     _registerAsync(
+      // 上游：webView(html, url, js) / webView(html, url, js, cacheFirst)
       'webView',
-      (args) => jsExt.webView(
-        _getNullableString(args, 0),
-        _getNullableString(args, 1),
-        _getNullableString(args, 2),
-      ),
-    );
+        (args) => jsExt.webView(
+          _getNullableString(args, 0),
+          _getNullableString(args, 1),
+          _getNullableString(args, 2),
+          cacheFirst: _getBoolAt(args, 3),
+        ),
+      );
     _registerAsync(
       'webViewAsync',
-      (args) => jsExt.webViewAsync(
-        _getNullableString(args, 0),
-        _getNullableString(args, 1),
-        _getNullableString(args, 2),
-      ),
-    );
+        (args) => jsExt.webViewAsync(
+          _getNullableString(args, 0),
+          _getNullableString(args, 1),
+          _getNullableString(args, 2),
+          cacheFirst: _getBoolAt(args, 3),
+        ),
+      );
 
     // webViewGetSource - 带 sourceRegex 的 WebView 获取源码
+    // 上游签名：webViewGetSource(html, url, js, sourceRegex, cacheFirst, delayTime)
     _registerAsync(
       'webViewGetSource',
       (args) => jsExt.webViewGetSource(
@@ -186,8 +207,10 @@ class JsBridge {
         _getNullableString(args, 1),
         _getNullableString(args, 2),
         _getNullableString(args, 3) ?? '',
-      ),
-    );
+        cacheFirst: _getBoolAt(args, 4),
+        delayTime: _getIntAt(args, 5),
+        ),
+        );
 
     // webViewGetOverrideUrl - 获取 overrideUrl
     _registerAsync(
@@ -1188,6 +1211,25 @@ class JsBridge {
         _engine.onMessage(name, (dynamic args) {
           try {
             final result = callback(args);
+
+            // 容器结果必须按 JSON 字面量写回。
+            //
+            // 上游 Rhino 直接返回 Java 对象，JS 里拿到的是真正的
+            // List/Map（`.map/.length/[0]` 都能用）。此前一律 toString，
+            // List 会变成 "[<a>, <a>]" 这样的字符串，于是
+            // `result.select('a')` 返回的 Elements 在 JS 里没有 length、
+            // `.map` 也不存在 —— 依赖元素集合的规则全部失败。
+            if (result is List || result is Map) {
+              try {
+                _engine.evaluate(
+                  '_bridgeResult_$name = ${jsonEncode(result)};',
+                );
+                return;
+              } catch (_) {
+                // 不可 JSON 化的容器退回字符串
+              }
+            }
+
             final resultStr = result?.toString() ?? '';
 
             // 将结果存储到 JS 全局变量中
@@ -1411,6 +1453,15 @@ class JsBridge {
   }
 
   /// 获取指定索引的 int 值
+  /// 取第 index 个布尔参数（兼容字符串 "true"/"1"）
+  bool _getBoolAt(dynamic args, int index) {
+    final value = _getArgAt(args, index);
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    final text = value?.toString().trim().toLowerCase() ?? '';
+    return text == 'true' || text == '1';
+  }
+
   int _getIntAt(dynamic args, int index) {
     final value = _getArgAt(args, index);
     if (value == null) return 0;

@@ -104,9 +104,12 @@ class BookshelfViewModel extends _$BookshelfViewModel {
   void startListening() {
     unawaited(_bookStreamSubscription?.cancel());
     final groupId = state.groupId;
-    final stream = groupId == -1
-        ? _books.watchAll()
-        : _books.watchByGroup(groupId);
+    // 一律走 watchByGroup：内部是 `flowByGroup`，会过滤掉 `notShelf`
+    //（未加入书架、仅临时阅读的书籍）。
+    // 之前 groupId == -1（全部）直接 `watchAll()` → `flowAll()` 没有这层过滤，
+    // 于是「发现页点开阅读但没加入书架」的书会出现在书架里，
+    // 直到下次启动 `deleteNotShelfBook()` 清掉临时书籍才消失。
+    final stream = _books.watchByGroup(groupId);
     _bookStreamSubscription = stream.listen((books) async {
       // 获取排序方式（优先使用分组自定义排序，否则使用全局排序）
       final bookSort = await AppConfig.instance.getBookSortByGroupId(groupId);

@@ -274,6 +274,14 @@ class RssSourceEditViewModel extends _$RssSourceEditViewModel {
       'injectJs': 'inject_js',
       'lastUpdateTime': 'last_update_time',
       'customOrder': 'custom_order',
+      // v83 → v84 新增字段
+      'startStyle': 'start_style',
+      'startHtml': 'start_html',
+      'startJs': 'start_js',
+      'preloadJs': 'preload_js',
+      'searchUrl': 'search_url',
+      'nextContentUrl': 'next_content_url',
+      'cacheFirst': 'cache_first',
     };
 
     final converted = <String, dynamic>{};

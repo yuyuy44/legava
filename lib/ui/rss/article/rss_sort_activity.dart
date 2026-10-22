@@ -76,7 +76,10 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
     if (rssSource == null) return;
 
     // 解析分类列表（对应原项目 Line 103-106）
-    final sortUrls = await RssSourceExtensions.sortUrls(rssSource);
+    final sortUrls = await RssSourceExtensions.sortUrls(
+      rssSource,
+      jsExecutor: (js) async => (await rssSource.evalJSAsync(js))?.toString(),
+    );
 
     if (!mounted) return;
 
@@ -163,6 +166,13 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
               if (state.rssSource?.loginUrl != null &&
                   state.rssSource!.loginUrl!.isNotEmpty)
                 PopupMenuItem(value: 'login', child: Text('login'.getString(context))),
+              // 订阅源搜索（仅配置了 searchUrl 的源显示）
+              if (state.rssSource?.searchUrl != null &&
+                  state.rssSource!.searchUrl!.trim().isNotEmpty)
+                PopupMenuItem(
+                  value: 'search',
+                  child: Text('search'.getString(context)),
+                ),
               PopupMenuItem(value: 'refresh_sort', child: Text('refresh_sort'.getString(context))),
               PopupMenuItem(value: 'set_variable', child: Text('set_source_variable'.getString(context))),
               PopupMenuItem(value: 'edit_source', child: Text('edit_source'.getString(context))),
@@ -191,11 +201,73 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
   }
 
   /// 菜单选择（对应原项目 Line 68-98）
+  /// 弹出输入框收集搜索关键词（对应上游 RSS 搜索入口）
+  Future<String?> _askKeyword() async {
+    final controller = TextEditingController();
+    try {
+      return await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('search'.getString(dialogContext)),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: 'search'.getString(dialogContext),
+            ),
+            onSubmitted: (v) => Navigator.of(dialogContext).pop(v),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text('cancel'.getString(dialogContext)),
+            ),
+            TextButton(
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(controller.text),
+              child: Text('ok'.getString(dialogContext)),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      controller.dispose();
+    }
+  }
+
   Future<void> _onMenuSelected(String value) async {
     final notifier = ref.read(rssSortViewModelProvider(widget.url).notifier);
     final state = ref.read(rssSortViewModelProvider(widget.url));
 
     switch (value) {
+      case 'search':
+        // 订阅源搜索（对应上游 Rss 的 searchUrl + key）
+        final rssSource = state.rssSource;
+        final searchUrl = rssSource?.searchUrl;
+        if (rssSource == null ||
+            searchUrl == null ||
+            searchUrl.trim().isEmpty) {
+          return;
+        }
+        final keyword = await _askKeyword();
+        if (keyword == null || keyword.trim().isEmpty) return;
+        if (!mounted) return;
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) => Scaffold(
+              appBar: AppBar(title: Text('${'search'.getString(context)}: $keyword')),
+              body: RssArticlesScreen(
+                sortName: 'search'.getString(context),
+                sortUrl: searchUrl,
+                rssSource: rssSource,
+                keyword: keyword.trim(),
+                isGridLayout: rssSource.articleStyle == 2,
+              ),
+            ),
+          ),
+        );
+        break;
+
       case 'login':
         // 登录（对应原项目 Line 70-73）
         if (!mounted) return;

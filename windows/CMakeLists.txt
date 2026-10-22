@@ -75,8 +75,38 @@ include(flutter/generated_plugins.cmake)
 set(BUILD_BUNDLE_DIR "$<TARGET_FILE_DIR:${BINARY_NAME}>")
 # Make the "install" step default, as it's required to run.
 set(CMAKE_VS_INCLUDE_INSTALL_TO_DEFAULT_BUILD 1)
+# 是否允许把产物安装到构建树之外。Flutter 的 Windows 构建只需要产物落在
+# build 目录内，最终由 windows/installer.iss 打包，不需要 cmake --install。
+set(LEGAVA_ALLOW_EXTERNAL_INSTALL_PREFIX OFF CACHE BOOL
+  "允许 CMAKE_INSTALL_PREFIX 指向 CMake 构建树之外（不推荐）")
+
 if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
   set(CMAKE_INSTALL_PREFIX "${BUILD_BUNDLE_DIR}" CACHE PATH "..." FORCE)
+elseif(NOT LEGAVA_ALLOW_EXTERNAL_INSTALL_PREFIX AND NOT CMAKE_INSTALL_PREFIX MATCHES "\\$<")
+  # 防御：缓存里若残留了外部前缀（例如曾手工执行
+  #   cmake .. -DCMAKE_INSTALL_PREFIX="C:/Program Files/legava"
+  # 或 cmake --install --prefix "C:/Program Files/legava"），后续构建会把产物
+  # 写到构建树之外导致构建失败或产物分散。前缀不在构建树内时重置为默认 bundle 目录。
+  if(IS_ABSOLUTE "${CMAKE_INSTALL_PREFIX}")
+    set(_legava_prefix_src "${CMAKE_INSTALL_PREFIX}")
+  else()
+    set(_legava_prefix_src "${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_PREFIX}")
+  endif()
+  get_filename_component(_legava_prefix_abs "${_legava_prefix_src}" ABSOLUTE)
+  get_filename_component(_legava_build_abs "${CMAKE_BINARY_DIR}" ABSOLUTE)
+  string(REPLACE "\\" "/" _legava_prefix_abs "${_legava_prefix_abs}")
+  string(REPLACE "\\" "/" _legava_build_abs "${_legava_build_abs}")
+  string(TOLOWER "${_legava_prefix_abs}" _legava_prefix_abs)
+  string(TOLOWER "${_legava_build_abs}" _legava_build_abs)
+  # 要求前缀严格位于构建树之下（允许 ${CMAKE_BINARY_DIR}/xxx，不允许等于构建树根）
+  string(FIND "${_legava_prefix_abs}" "${_legava_build_abs}/" _legava_prefix_index)
+  if(NOT _legava_prefix_index EQUAL 0)
+    message(WARNING
+      "CMAKE_INSTALL_PREFIX (${CMAKE_INSTALL_PREFIX}) 不在构建树 (${CMAKE_BINARY_DIR}) 内，"
+      "已重置为 Flutter 默认的 bundle 目录。若确实需要外部前缀，"
+      "请设置 -DLEGAVA_ALLOW_EXTERNAL_INSTALL_PREFIX=ON。")
+    set(CMAKE_INSTALL_PREFIX "${BUILD_BUNDLE_DIR}" CACHE PATH "..." FORCE)
+  endif()
 endif()
 
 set(INSTALL_BUNDLE_DATA_DIR "${CMAKE_INSTALL_PREFIX}/data")

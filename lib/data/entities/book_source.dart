@@ -380,6 +380,7 @@ class BookSource with JsExtensions, BaseSource {
     final rule = getContentRule();
     return {
       'content': rule.content,
+      'subContent': rule.subContent,
       'title': rule.title,
       'nextContentUrl': rule.nextContentUrl,
       'webJs': rule.webJs,
@@ -388,6 +389,8 @@ class BookSource with JsExtensions, BaseSource {
       'imageStyle': rule.imageStyle,
       'imageDecode': rule.imageDecode,
       'payAction': rule.payAction,
+      'callBackJs': rule.callBackJs,
+      'contentBatch': rule.contentBatch,
     };
   }
 

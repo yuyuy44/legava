@@ -272,10 +272,20 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
 
       // 调用 Debug.startDebugBook（对应原项目 Line 78）
       await Debug.startDebugBook(bookSource, keyword);
+
+      // 兜底：调试流程已返回就说明没有任务在跑，进度条必须收起。
+      // 正常路径由 state -1/1000 收起；万一某个分支漏了结束态，
+      // 这里保证不会出现「日志已打完但一直转圈」。
+      if (state.isLoading) {
+        state = state.copyWith(isLoading: false);
+      }
     } catch (e) {
       // 对应原项目 onError
       error?.call();
-      state = state.copyWith(error: AppI18n.tFormat('debug_failed_arg', [e]));
+      state = state.copyWith(
+        error: AppI18n.tFormat('debug_failed_arg', [e]),
+        isLoading: false,
+      );
     }
   }
 

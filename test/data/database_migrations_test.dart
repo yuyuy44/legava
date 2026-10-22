@@ -6,6 +6,13 @@ import 'package:legava/data/database_migrations.dart';
 
 AppDatabase createTestDb() => AppDatabase(NativeDatabase.memory());
 
+// 打开数据库会触发 beforeOpen（写入默认键盘助手等），需要 asset bundle
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  mainTests();
+}
+
 /// 已知被跨版本迁移覆盖、从未作为 schemaVersion 发布的版本号。
 ///
 /// 依据：原版 DatabaseMigrations.kt 中是 `Migration(15, 17)`（见该文件
@@ -13,7 +20,7 @@ AppDatabase createTestDb() => AppDatabase(NativeDatabase.memory());
 /// 用户的数据库不可能处于 16，因此不存在 16 的迁移分支属于预期行为。
 const Set<int> kSkippedVersions = {16};
 
-void main() {
+void mainTests() {
   group('DatabaseMigrations 迁移链完整性', () {
     late AppDatabase db;
 
@@ -61,20 +68,34 @@ void main() {
     });
 
     test('当前 schemaVersion 与迁移链末端一致', () async {
-      expect(db.schemaVersion, 83, reason: 'schemaVersion 与迁移链末端应保持同步');
+      expect(db.schemaVersion, 85, reason: 'schemaVersion 与迁移链末端应保持同步');
 
-      // 末端 82 → 83 必须已覆盖，否则升级到最新版的库会出现结构不一致
+      // 末端 84 → 85（修正 rssSources 列名）必须已覆盖
       AppLog().clear();
       try {
-        await DatabaseMigrations.migrate(db, 82, 83);
+        await DatabaseMigrations.migrate(db, 84, 85);
       } catch (_) {
-        // 同上：抛异常说明已进入 82→83 的具体迁移分支
+        // 抛异常说明已进入 84→85 的具体迁移分支
       }
 
       expect(
         AppLog().logs.any((entry) => entry.message.contains('未覆盖的版本')),
         isFalse,
-        reason: '82→83 缺少迁移分支',
+        reason: '84→85 缺少迁移分支',
+      );
+
+      // 83 → 84 必须已覆盖，否则升级到最新版的库会出现结构不一致
+      AppLog().clear();
+      try {
+        await DatabaseMigrations.migrate(db, 83, 84);
+      } catch (_) {
+        // 同上：抛异常说明已进入 83→84 的具体迁移分支
+      }
+
+      expect(
+        AppLog().logs.any((entry) => entry.message.contains('未覆盖的版本')),
+        isFalse,
+        reason: '83→84 缺少迁移分支',
       );
 
       // 81 → 82（阅读记录作者维度）同样必须覆盖
@@ -117,6 +138,63 @@ void main() {
         isFalse,
         reason: '79→80 缺少迁移分支',
       );
+    });
+
+    test('83 → 84 补齐 RSS 订阅源/文章字段', () async {
+      // 构造 v83 的 rssSources / rssArticles 表（不含新字段），
+      // 跑迁移后应补齐，且可正常写入/读取新字段。
+      await db.customStatement('DROP TABLE IF EXISTS rssSources');
+      await db.customStatement('DROP TABLE IF EXISTS rssArticles');
+      await db.customStatement('''
+        CREATE TABLE rssSources (
+          sourceUrl TEXT NOT NULL,
+          sourceName TEXT NOT NULL,
+          sourceIcon TEXT NOT NULL,
+          PRIMARY KEY (sourceUrl)
+        )
+      ''');
+      await db.customStatement('''
+        CREATE TABLE rssArticles (
+          origin TEXT NOT NULL,
+          sort TEXT NOT NULL,
+          title TEXT NOT NULL,
+          `order` INTEGER NOT NULL,
+          link TEXT NOT NULL,
+          `group` TEXT NOT NULL DEFAULT '默认分组',
+          read INTEGER NOT NULL,
+          PRIMARY KEY (origin, link)
+        )
+      ''');
+
+      await DatabaseMigrations.migrate(db, 83, 84);
+
+      Future<Set<String>> columns(String table) async {
+        final rows = await db.customSelect('PRAGMA table_info($table)').get();
+        return rows.map((row) => row.read<String>('name')).toSet();
+      }
+
+      final sourceColumns = await columns('rssSources');
+      for (final column in const [
+        'startStyle',
+        'startHtml',
+        'startJs',
+        'preloadJs',
+        'searchUrl',
+        'nextContentUrl',
+        'type',
+        'cacheFirst',
+      ]) {
+        expect(
+          sourceColumns,
+          contains(column),
+          reason: 'rssSources 缺少 $column',
+        );
+      }
+
+      expect(await columns('rssArticles'), contains('type'));
+
+      // 迁移幂等：再跑一次不应抛错
+      await DatabaseMigrations.migrate(db, 83, 84);
     });
   });
 }

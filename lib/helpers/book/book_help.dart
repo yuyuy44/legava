@@ -27,7 +27,6 @@ import '../../constants/app_pattern.dart'; // AppPattern
 import '../../helpers/config/app_config.dart'; // AppConfig
 import 'content_processor.dart'; // ContentProcessor
 import '../../view_models/local_book.dart'; // LocalBookUtils
-import 'book_extensions.dart'; // Book扩展方法（isLocalTxt等）
 
 /// 书籍帮助类
 class BookHelp {

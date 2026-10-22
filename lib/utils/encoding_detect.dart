@@ -1,3 +1,4 @@
+import 'dart:convert'; // latin1
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -22,6 +23,54 @@ class EncodingDetect {
 
   /// UTF-32 LE BOM
   static const List<int> utf32LeBom = [0xFF, 0xFE, 0x00, 0x00];
+
+  /// `<meta ...>` 标签
+  static final RegExp _metaTagRegex = RegExp(
+    r'<meta\b[^>]*>',
+    caseSensitive: false,
+  );
+
+  /// 标签内的 charset=xxx（同时覆盖 `<meta charset="gbk">` 与
+  /// `<meta http-equiv="Content-Type" content="text/html; charset=gb2312">`）
+  static final RegExp _charsetInTagRegex = RegExp(
+    r'''charset\s*=\s*["']?\s*([A-Za-z0-9_\-:.]+)''',
+    caseSensitive: false,
+  );
+
+  /// XML 声明：`<?xml version="1.0" encoding="gbk"?>`
+  static final RegExp _xmlEncodingRegex = RegExp(
+    r'''<\?xml\b[^>]*encoding\s*=\s*["']([A-Za-z0-9_\-:.]+)''',
+    caseSensitive: false,
+  );
+
+  /// 从 HTML 头部**同步**探测编码（只看 BOM / `<meta>` / `<?xml?>`）
+  ///
+  /// [StrResponse] 的正文解码是同步的，等不了 [getHtmlEncode] 里的异步统计
+  /// 检测；而 GBK 站点几乎都会在 `<meta>` 里写明 charset（典型：
+  /// `<meta http-equiv="Content-Type" content="text/html; charset=gb2312">`）。
+  ///
+  /// 识别不出返回 null，由调用方回退 UTF-8。
+  static String? getHtmlEncodeSync(Uint8List bytes) {
+    if (bytes.isEmpty) return null;
+    if (_hasBom(bytes, utf8Bom)) return 'UTF-8';
+    if (_hasBom(bytes, utf16LeBom)) return 'UTF-16LE';
+    if (_hasBom(bytes, utf16BeBom)) return 'UTF-16BE';
+
+    // `<meta>` 必然在 `<head>` 里，扫开头 8KB 足够
+    const scanLimit = 8192;
+    final scanLength = bytes.length < scanLimit ? bytes.length : scanLimit;
+    // latin1 是逐字节映射：即使不是合法 UTF-8 也不会抛异常/丢字节
+    final head = latin1.decode(Uint8List.sublistView(bytes, 0, scanLength));
+
+    final xml = _xmlEncodingRegex.firstMatch(head);
+    if (xml != null) return xml.group(1);
+
+    for (final meta in _metaTagRegex.allMatches(head)) {
+      final match = _charsetInTagRegex.firstMatch(meta.group(0)!);
+      if (match != null) return match.group(1);
+    }
+    return null;
+  }
 
   /// 检测字节数组的编码
   ///

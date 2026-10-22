@@ -13,6 +13,8 @@ import 'package:legava/models/debug.dart'; // 添加 Debug
 import 'package:legava/helpers/http/str_response.dart'; // 添加 StrResponse
 import 'package:legava/models/analyze_rule/rule_data.dart'; // RuleData
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig.threadCount
+import 'package:semaphore/semaphore.dart'; // LocalSemaphore（正文多页并发）
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'rss.g.dart';
@@ -95,15 +97,23 @@ class RssNotifier extends _$RssNotifier {
     String sortName,
     String sortUrl,
     RssSource rssSource,
-    int page,
-  ) async {
+    int page, {
+    String? key,
+  }) async {
     // 创建 RuleData 实例（对应原项目 Line 40）
     final ruleData = RuleData('', null);
 
-    // 构建请求URL（对应原项目 Line 41-48）
+    // 构建请求URL（对应原项目 Rss.kt:47-56）
+    //
+    // baseUrl 必须传订阅源的 sourceUrl：sortUrl 可能是相对地址，
+    // 订阅源规则里也常用 {{baseUrl}}。此前没传，baseUrl 为空串，
+    // 请求地址拼错 → 404/空内容，表现为列表恒为空。
     final analyzeUrl = AnalyzeUrl(
       mUrl: sortUrl,
       page: page,
+      // 对应上游 Rss.kt:47-56 的 `key = key`：订阅源搜索时把关键词注入 {{key}}
+      key: key,
+      baseUrl: rssSource.sourceUrl,
       source: rssSource,
       ruleData: ruleData,
       hasLoginHeader: false,
@@ -111,6 +121,13 @@ class RssNotifier extends _$RssNotifier {
 
     // 发送HTTP请求（对应原项目 Line 49）
     final res = await _getResponseWithLoginCheck(analyzeUrl, rssSource);
+
+    // 对齐上游 Rss.kt:83：输出**实际请求地址**（带分页/搜索参数），
+    // 排查分页规则时需要看到真实 URL。
+    Debug.log(
+      sourceUrl: rssSource.sourceUrl,
+      msg: '≡获取成功:${analyzeUrl.ruleUrl}',
+    );
 
     // 检测重定向（对应原项目 Line 50）
     checkRedirect(rssSource, res);
@@ -131,46 +148,191 @@ class RssNotifier extends _$RssNotifier {
   /// [rssArticle] RSS文章
   /// [ruleContent] 内容规则
   /// [rssSource] 订阅源
+  /// [concurrency] 并发度（首页给出多个下一页链接时使用，上游默认 AppConfig.threadCount）
   ///
   /// 返回: 文章内容
   static Future<String> getContentAwait(
     RssArticle rssArticle,
     String ruleContent,
-    RssSource rssSource,
-  ) async {
-    // 构建请求URL（对应原项目 Line 71-78）
+    RssSource rssSource, {
+    int? concurrency,
+  }) async {
+    final effectiveConcurrency = concurrency ?? _defaultConcurrency();
+    // 首页（对应上游 `getResponse(rssArticle.link, true)`）
+    final firstResponse = await _getContentResponse(
+      rssArticle.link,
+      rssArticle,
+      rssSource,
+      printLog: true,
+    );
+
+    final contentList = <String>[];
+    var contentData = await _analyzeContentPage(
+      rssArticle,
+      rssSource,
+      ruleContent,
+      rssArticle.link,
+      firstResponse,
+      printLog: true,
+    );
+    contentList.add(contentData.$1);
+
+    if (contentData.$2.length == 1) {
+      // 只有一个下一页链接：逐页抓取，直到没有下一页或 URL 重复（死循环防护）
+      final visitedUrls = <String>{firstResponse.url};
+      var nextUrl = contentData.$2.first;
+      while (nextUrl.isNotEmpty && visitedUrls.add(nextUrl)) {
+        final response = await _getContentResponse(
+          nextUrl,
+          rssArticle,
+          rssSource,
+          printLog: false,
+        );
+        contentData = await _analyzeContentPage(
+          rssArticle,
+          rssSource,
+          ruleContent,
+          nextUrl,
+          response,
+          printLog: false,
+        );
+        contentList.add(contentData.$1);
+        nextUrl = contentData.$2.isEmpty ? '' : contentData.$2.first;
+        Debug.log(
+          sourceUrl: rssSource.sourceUrl,
+          msg: '第${contentList.length}页完成',
+        );
+      }
+      Debug.log(
+        sourceUrl: rssSource.sourceUrl,
+        msg: '◇正文总页数:${contentList.length}',
+      );
+    } else if (contentData.$2.length > 1) {
+      // 首页给出多个下一页链接：并发抓取（对应上游 mapAsync(concurrency)）
+      Debug.log(
+        sourceUrl: rssSource.sourceUrl,
+        msg: '◇并发解析正文,总页数:${contentData.$2.length}',
+      );
+      final limit = LocalSemaphore(
+        effectiveConcurrency < 1 ? 1 : effectiveConcurrency,
+      );
+      final results = await Future.wait(
+        contentData.$2.map((url) async {
+          await limit.acquire();
+          try {
+            final response = await _getContentResponse(
+              url,
+              rssArticle,
+              rssSource,
+              printLog: false,
+            );
+            final data = await _analyzeContentPage(
+              rssArticle,
+              rssSource,
+              ruleContent,
+              url,
+              response,
+              getNextPageUrl: false,
+              printLog: false,
+            );
+            return data.$1;
+          } finally {
+            limit.release();
+          }
+        }),
+      );
+      contentList.addAll(results.cast<String>());
+    }
+
+    return contentList.join('\n');
+  }
+
+  /// 默认并发度（对应上游 `AppConfig.threadCount`）
+  ///
+  /// AppConfig 未初始化时（后台 isolate / 单元测试）退回 1，
+  /// 避免读配置直接抛异常把正文解析打断。
+  static int _defaultConcurrency() {
+    try {
+      final count = AppConfig.instance.threadCount;
+      return count < 1 ? 1 : count;
+    } catch (_) {
+      return 1;
+    }
+  }
+
+  /// 抓取一页正文（对应上游 Rss.getContentResponse）
+  static Future<StrResponse> _getContentResponse(
+    String url,
+    RssArticle rssArticle,
+    RssSource rssSource, {
+    bool printLog = true,
+  }) async {
     final analyzeUrl = AnalyzeUrl(
-      mUrl: rssArticle.link,
+      mUrl: url,
       baseUrl: rssArticle.origin,
       source: rssSource,
       ruleData: rssArticle,
       hasLoginHeader: false,
     );
-
-    // 发送HTTP请求（对应原项目 Line 79）
     final res = await _getResponseWithLoginCheck(analyzeUrl, rssSource);
-
-    // 检测重定向（对应原项目 Line 80）
     checkRedirect(rssSource, res);
-
-    // 记录调试信息（对应原项目 Line 81-82）
     Debug.log(
       sourceUrl: rssSource.sourceUrl,
-      msg: '≡获取成功:${rssSource.sourceUrl}',
+      msg: '≡获取成功:${res.url}',
+      print: printLog,
     );
-    Debug.log(sourceUrl: rssSource.sourceUrl, msg: res.body ?? '', state: 20);
+    // 对应上游：只有首页把源码写进调试面板（state 20）
+    if (printLog) {
+      Debug.log(sourceUrl: rssSource.sourceUrl, msg: res.body ?? '', state: 20);
+    }
+    return res;
+  }
 
-    // 创建AnalyzeRule实例（对应原项目 Line 83-88）
+  /// 解析一页正文并求值下一页链接（对应上游 Rss.analyzeContentPage）
+  ///
+  /// 返回 (正文内容, 下一页链接列表)
+  static Future<(String, List<String>)> _analyzeContentPage(
+    RssArticle rssArticle,
+    RssSource rssSource,
+    String ruleContent,
+    String baseUrl,
+    StrResponse response, {
+    bool getNextPageUrl = true,
+    bool printLog = true,
+  }) async {
     final analyzeRule = AnalyzeRule(ruleData: rssArticle, source: rssSource);
     analyzeRule
-        .setContent(res.body)
-        .setBaseUrl(
-          NetworkUtils.getAbsoluteURL(rssArticle.origin, rssArticle.link),
-        )
-        .setRedirectUrl(res.url);
+        .setContent(response.body)
+        .setBaseUrl(NetworkUtils.getAbsoluteURL(rssArticle.origin, baseUrl))
+        .setRedirectUrl(response.url);
 
-    // 提取内容
-    return await analyzeRule.getStringAsync(ruleContent);
+    final content = await analyzeRule.getStringAsync(ruleContent);
+
+    final nextUrlList = <String>[];
+    if (getNextPageUrl &&
+        rssSource.type == 0 &&
+        rssArticle.type == 0 &&
+        (rssSource.nextContentUrl ?? '').isNotEmpty) {
+      Debug.log(
+        sourceUrl: rssSource.sourceUrl,
+        msg: '┌获取正文下一页链接',
+        print: printLog,
+      );
+      final nextUrls = await analyzeRule.getStringListAsync(
+        rssSource.nextContentUrl,
+        isUrl: true,
+      );
+      if (nextUrls != null) {
+        nextUrlList.addAll(nextUrls);
+      }
+      Debug.log(
+        sourceUrl: rssSource.sourceUrl,
+        msg: '└${nextUrlList.join('，')}',
+        print: printLog,
+      );
+    }
+
+    return (content, nextUrlList);
   }
 
   /// 请求 RSS 页面并执行订阅源登录检查规则（对应上游 Rss.kt 57-81）
@@ -211,9 +373,13 @@ class RssNotifier extends _$RssNotifier {
   }
 
   /// 检测重定向（对应原项目 Rss.checkRedirect Line 94-102）
+  ///
+  /// 判据是**发生过 3xx 跳转**（上游 `raw.priorResponse?.isRedirect`），
+  /// 而不是「最终地址 ≠ 请求地址」——后者对 URL 规范化差异（结尾斜杠、
+  /// 默认端口）也会误报。Dio 的 `redirects` 就是跳转链。
   static void checkRedirect(RssSource rssSource, StrResponse response) {
-    if (response.dioResponse != null &&
-        response.dioResponse!.realUri.toString() != response.url) {
+    final redirects = response.dioResponse?.redirects;
+    if (redirects != null && redirects.isNotEmpty) {
       Debug.log(sourceUrl: rssSource.sourceUrl, msg: '≡检测到重定向');
       Debug.log(sourceUrl: rssSource.sourceUrl, msg: '┌重定向后地址');
       Debug.log(sourceUrl: rssSource.sourceUrl, msg: '└${response.url}');
@@ -250,6 +416,8 @@ class RssNotifier extends _$RssNotifier {
       final analyzeUrl = AnalyzeUrl(
         mUrl: sortUrl,
         page: page,
+        // 与静态版一致：相对地址的 sortUrl / {{baseUrl}} 规则需要 baseUrl
+        baseUrl: rssSource.sourceUrl,
         source: rssSource,
         ruleData: ruleData,
         hasLoginHeader: false,
@@ -257,6 +425,11 @@ class RssNotifier extends _$RssNotifier {
 
       // 发送HTTP请求（对应原项目 Line 49）
       final res = await _getResponseWithLoginCheck(analyzeUrl, rssSource);
+
+      Debug.log(
+        sourceUrl: rssSource.sourceUrl,
+        msg: '≡获取成功:${analyzeUrl.ruleUrl}',
+      );
 
       // 检测重定向（对应原项目 Line 50）
       _checkRedirect(rssSource, res);
@@ -287,10 +460,9 @@ class RssNotifier extends _$RssNotifier {
 
   /// 检测重定向（对应原项目 Rss.checkRedirect）
   void _checkRedirect(RssSource rssSource, StrResponse response) {
-    // Dart的HTTP客户端会自动处理重定向
-    // 这里可以记录日志用于调试
-    if (response.dioResponse != null &&
-        response.dioResponse!.realUri.toString() != response.url) {
+    // 判据同静态版：发生过 3xx 跳转
+    final redirects = response.dioResponse?.redirects;
+    if (redirects != null && redirects.isNotEmpty) {
       Debug.log(sourceUrl: rssSource.sourceUrl, msg: '≡检测到重定向');
       Debug.log(sourceUrl: rssSource.sourceUrl, msg: '┌重定向后地址');
       Debug.log(sourceUrl: rssSource.sourceUrl, msg: '└${response.url}');
@@ -335,16 +507,16 @@ class RssNotifier extends _$RssNotifier {
       );
 
       // 发送HTTP请求（对应原项目 Line 79）
-      final res = await analyzeUrl.getStrResponseAwait();
+      //
+      // 与静态版一致地走登录检查：列表进正文时源若已掉登录态，
+      // 不执行 loginCheckJs 就会拿到登录页 HTML，正文解析为空。
+      final res = await _getResponseWithLoginCheck(analyzeUrl, rssSource);
 
       // 检测重定向（对应原项目 Line 80）
       _checkRedirect(rssSource, res);
 
       // 记录调试信息（对应原项目 Line 81-82）
-      Debug.log(
-        sourceUrl: rssSource.sourceUrl,
-        msg: '≡获取成功:${rssSource.sourceUrl}',
-      );
+      Debug.log(sourceUrl: rssSource.sourceUrl, msg: '≡获取成功:${res.url}');
       Debug.log(sourceUrl: rssSource.sourceUrl, msg: res.body ?? '', state: 20);
 
       // 创建AnalyzeRule实例（对应原项目 Line 83-88）

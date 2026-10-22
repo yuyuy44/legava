@@ -299,6 +299,16 @@ class RssSources extends Table {
   TextColumn? get contentBlacklist => text().nullable()(); // 内容黑名单
   TextColumn? get shouldOverrideUrlLoading => text().nullable()(); // URL 加载覆盖
   TextColumn? get style => text().nullable()(); // 样式
+  // 以下字段对应上游 RssSource（v83 → v84 迁移补齐）
+  TextColumn? get startStyle => text().nullable()(); // 启动页样式
+  TextColumn? get startHtml => text().nullable()(); // 启动页 HTML
+  TextColumn? get startJs => text().nullable()(); // 启动页 JS
+  TextColumn? get preloadJs => text().nullable()(); // 预加载 JS
+  TextColumn? get searchUrl => text().nullable()(); // 订阅源搜索地址
+  TextColumn? get nextContentUrl => text().nullable()(); // 正文下一页规则
+  IntColumn get type => integer().withDefault(const Constant(0))(); // 类型：0网页 1图片 2视频
+  IntColumn get cacheFirst =>
+      integer().withDefault(const Constant(0))(); // 是否优先使用缓存
   IntColumn get enableJs =>
       integer().withDefault(const Constant(1))(); // 是否启用 JS
   IntColumn get loadWithBaseUrl =>
@@ -359,6 +369,8 @@ class RssArticles extends Table {
   TextColumn? get description => text().nullable()(); // 描述
   TextColumn? get content => text().nullable()(); // 内容
   TextColumn? get image => text().nullable()(); // 图片
+  // 对应上游 RssArticle.type（0网页 1图片 2视频），v83 → v84 补齐
+  IntColumn get type => integer().withDefault(const Constant(0))();
   TextColumn get group => text().withDefault(const Constant('默认分组'))(); // 分组
   IntColumn get read => integer()(); // 是否已读
   TextColumn? get variable => text().nullable()(); // 变量
@@ -730,7 +742,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 83;
+  int get schemaVersion => 85;
 
   @override
   MigrationStrategy get migration {

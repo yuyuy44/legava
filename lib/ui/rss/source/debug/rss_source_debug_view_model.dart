@@ -103,7 +103,10 @@ class RssSourceDebugViewModel extends _$RssSourceDebugViewModel {
 
       if (rssSource != null) {
         // 一并读出所有分类，供调试页选择要调试哪一个
-        final sorts = await RssSourceExtensions.sortUrls(rssSource);
+        final sorts = await RssSourceExtensions.sortUrls(
+          rssSource,
+          jsExecutor: (js) async => (await rssSource.evalJSAsync(js))?.toString(),
+        );
         state = state.copyWith(
           rssSource: rssSource,
           sortNames: sorts.map((e) => e.key).toList(),
@@ -121,7 +124,10 @@ class RssSourceDebugViewModel extends _$RssSourceDebugViewModel {
   }
 
   /// 开始调试（对应原项目 Line 30-35）
-  Future<void> startDebug() async {
+  ///
+  /// [key] 对应上游 `Debug.startDebug(rssSource, key)`：
+  /// `分类::url` / 绝对地址 / 关键词，三者分别走分类、正文、搜索调试。
+  Future<void> startDebug({String? key}) async {
     final source = state.rssSource;
     if (source == null) return;
 
@@ -131,8 +137,20 @@ class RssSourceDebugViewModel extends _$RssSourceDebugViewModel {
     // 设置 Debug 回调
     Debug.callback = _DebugCallbackImpl(this);
 
-    // 开始调试 订阅源（可指定分类）
-    await Debug.startDebugRss(source, sortIndex: state.selectedSortIndex);
+    try {
+      // 开始调试 订阅源（可指定分类 / key）
+      await Debug.startDebugRss(
+        source,
+        sortIndex: state.selectedSortIndex,
+        key: key,
+      );
+    } finally {
+      // 兜底：调试流程返回即无任务在跑，进度条必须收起，
+      // 不能只依赖 state -1/1000（漏一个分支就会一直转圈）。
+      if (state.isLoading) {
+        state = state.copyWith(isLoading: false);
+      }
+    }
   }
 
   /// 选择要调试的分类并立即重新调试
@@ -143,15 +161,19 @@ class RssSourceDebugViewModel extends _$RssSourceDebugViewModel {
 
   /// 添加日志项
   void addLog(int stateCode, String msg) {
-    final newLogs = [...state.logs, DebugLogItem(state: stateCode, msg: msg)];
-    state = state.copyWith(logs: newLogs);
-
-    // 更新源码（对应原项目 Line 38-42）
+    // 源码类状态（10=列表源码 / 20=内容源码）：对齐上游
+    // RssSourceDebugModel.printLog —— 只存源码，不当成日志项，
+    // 否则几十 KB 的 HTML 会插满日志列表、面板无法阅读。
     if (stateCode == 10) {
       state = state.copyWith(listSrc: msg);
+      return;
     } else if (stateCode == 20) {
       state = state.copyWith(contentSrc: msg);
+      return;
     }
+
+    final newLogs = [...state.logs, DebugLogItem(state: stateCode, msg: msg)];
+    state = state.copyWith(logs: newLogs);
 
     // 如果状态是 -1 或 1000，隐藏加载动画
     if (stateCode == -1 || stateCode == 1000) {

@@ -8,11 +8,14 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/services.dart'; // rootBundle
 import 'package:path_provider/path_provider.dart';
 import '../utils/json_extensions.dart';
 import '../utils/log_utils.dart';
 import '../helpers/http/http_helper.dart';
+import '../helpers/js_source_runtime.dart'; // evaluateInlineJsLib（jsLib JSON 形式）
 import '../utils/js_engine/js_engine_manager.dart';
+import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
 import '../utils/md5_utils.dart';
 import '../utils/string_extensions.dart'; // isAbsUrl
 
@@ -53,6 +56,117 @@ class SharedJsScope {
     }
   }
 
+  /// 规则求值用的共享运行时（key: md5(jsLib)）
+  ///
+  /// 对应上游 `source.getShareScope()`：同一个源的多个 AnalyzeRule
+  /// 共享同一份 jsLib 全局状态，跨解析阶段（发现/详情/目录/正文）不丢失。
+  static final Map<String, JavascriptRuntime> _ruleRuntimeMap = {};
+
+  /// [_ruleRuntimeMap] 的 LRU 访问顺序
+  static final List<String> _ruleRuntimeOrder = [];
+
+  /// 规则运行时缓存上限（上游 SharedJsScope 是 16）
+  static const int maxRuleRuntimeSize = 8;
+
+  /// 每个共享运行时的锁（异步求值串行化）
+  static final Map<String, Future<void>> _ruleLocks = {};
+
+  /// 规则共享作用域的 key
+  static String ruleScopeKey(String jsLib) => MD5Utils.md5Encode(jsLib);
+
+  /// 该共享作用域当前是否有异步求值在跑
+  static bool isRuleScopeBusy(String key) {
+    final lock = _ruleLocks[key];
+    return lock != null;
+  }
+
+  /// 取共享运行时；已创建过才返回，否则 null（同步路径不能触发下载）
+  static JavascriptRuntime? ruleRuntime(String key) {
+    final runtime = _ruleRuntimeMap[key];
+    if (runtime == null) return null;
+    _touchRuleRuntime(key);
+    return runtime;
+  }
+
+  /// 创建共享运行时：引擎 + CryptoJS（按需）+ jsLib
+  ///
+  /// 与 [_usePrivateRuntime] 的区别是结果会被缓存复用；
+  /// 只在 jsLib 非空时调用（无 jsLib 的源不需要共享）。
+  static JavascriptRuntime? createRuleRuntime(String jsLib) {
+    final key = ruleScopeKey(jsLib);
+    final existing = ruleRuntime(key);
+    if (existing != null) return existing;
+
+    final runtime = JsEngineManager.createRuntime();
+
+    final cryptoJs = _cryptoJsSource;
+    if (needsCryptoJs(jsLib) && cryptoJs != null) {
+      try {
+        runtime.evaluate(cryptoJs);
+        runtime.evaluate(cryptoJsRandomPatch);
+      } catch (_) {
+        // CryptoJS 求值失败不阻断
+      }
+    }
+    try {
+      evaluateInlineJsLib(
+        runtime,
+        jsLib,
+        resolveUrl: SharedJsScope.getCachedJsSync,
+      );
+    } catch (_) {
+      // jsLib 求值失败不应阻断规则执行
+    }
+
+    _ruleRuntimeMap[key] = runtime;
+    _touchRuleRuntime(key);
+    while (_ruleRuntimeMap.length > maxRuleRuntimeSize) {
+      final oldest = _ruleRuntimeOrder.removeAt(0);
+      _ruleRuntimeMap.remove(oldest)?.dispose();
+      final removedLock = _ruleLocks.remove(oldest);
+      if (removedLock != null) unawaited(removedLock);
+    }
+    return runtime;
+  }
+
+  static void _touchRuleRuntime(String key) {
+    _ruleRuntimeOrder.remove(key);
+    _ruleRuntimeOrder.add(key);
+  }
+
+  /// 在共享作用域上串行执行异步求值
+  ///
+  /// 共享引擎的 bindings（result 等）是按实例注入的，并发求值会互相覆盖，
+  /// 因此同一作用域内的异步求值必须排队。
+  static Future<T> withRuleLock<T>(
+    String key,
+    Future<T> Function() body,
+  ) async {
+    final previous = _ruleLocks[key] ?? Future<void>.value();
+    final completer = Completer<void>();
+    _ruleLocks[key] = completer.future;
+    await previous;
+    try {
+      return await body();
+    } finally {
+      if (_ruleLocks[key] == completer.future) {
+        final removed = _ruleLocks.remove(key);
+        if (removed != null) unawaited(removed);
+      }
+      if (!completer.isCompleted) completer.complete();
+    }
+  }
+
+  /// 清空规则共享运行时（切换书源 / 测试用）
+  static void clearRuleRuntimes() {
+    for (final runtime in _ruleRuntimeMap.values) {
+      runtime.dispose();
+    }
+    _ruleRuntimeMap.clear();
+    _ruleRuntimeOrder.clear();
+    _ruleLocks.clear();
+  }
+
   /// 获取作用域（同步版本）
   ///
   /// 仅返回已缓存的作用域，如果未缓存则返回 null
@@ -75,6 +189,135 @@ class SharedJsScope {
     return scope;
   }
 
+  /// 同步读取已缓存的远程 jsLib 源码（内存 → 磁盘），未缓存返回 null
+  ///
+  /// 供同步求值路径使用：`AnalyzeRule._evalJS` 无法 await 下载，
+  /// 只能复用 [prefetchRemoteJsLib] 事先落好的缓存。
+  static String? getCachedJsSync(String url) {
+    final fileName = MD5Utils.md5Encode(url);
+    final memoryJs = _getJsCache(fileName);
+    if (memoryJs != null) return memoryJs;
+    try {
+      final folder = _cacheFolder;
+      if (folder == null) return null;
+      final file = File('${folder.path}/$fileName');
+      if (!file.existsSync()) return null;
+      final js = file.readAsStringSync();
+      if (js.isEmpty) return null;
+      _putJsCache(fileName, js);
+      return js;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 预下载 jsLib 中声明的远程 JS（对应原项目 SharedJsScope.evaluateJsLib）
+  ///
+  /// jsLib 有两种形式：纯 JS 代码，或 `{"name": "代码或 http URL"}`。
+  /// JSON 形式里的内联代码由调用方直接求值，远程地址则必须先下载缓存
+  /// ——上游是 `runBlocking { okHttpClient.newCallStrResponse {...}.body }`，
+  /// 本端同步求值路径没有等价的阻塞能力，故把下载放到异步入口。
+  static Future<void> prefetchRemoteJsLib(String? jsLib) async {
+    if (jsLib == null || !jsLib.trimLeft().startsWith('{')) return;
+    final decoded = JsonExtensions.decode(jsLib);
+    if (decoded is! Map) return;
+
+    for (final value in decoded.values) {
+      if (value is! String || value.trim().isEmpty) continue;
+      if (!_isAbsUrl(value)) continue;
+
+      final fileName = MD5Utils.md5Encode(value);
+      if (_getJsCache(fileName) != null) continue;
+
+      final fileJs = await _loadJsFromFile(fileName);
+      if (fileJs != null && fileJs.isNotEmpty) {
+        _putJsCache(fileName, fileJs);
+        continue;
+      }
+
+      try {
+        final response = await HttpHelper().get(value);
+        final js = response.body;
+        if (js != null && js.isNotEmpty) {
+          await _saveJsToFile(fileName, js);
+          _putJsCache(fileName, js);
+        } else {
+          LogUtils.e('下载 jsLib 失败: $value', tag: 'SharedJsScope');
+        }
+      } catch (e) {
+        LogUtils.e('下载 jsLib 失败: $value', tag: 'SharedJsScope', error: e);
+      }
+    }
+  }
+
+  /// CryptoJS 源码（惰性加载，进程内缓存）
+  ///
+  /// 对应上游 `assets/scripts/cryptojs.min.js`：CryptoJS 被装进**所有**
+  /// 共享作用域与 JS 书源作用域，书源 jsLib / 规则里直接写
+  /// `CryptoJS.MD5(...)`、`CryptoJS.AES.decrypt(...)`。
+  static String? _cryptoJsSource;
+
+  /// CryptoJS 资源路径
+  static const String cryptoJsAsset = 'assets/js/crypto-js.min.js';
+
+  /// 已加载过的 CryptoJS 源码（同步路径可用，未加载时为 null）
+  static String? get cryptoJsSourceSync => _cryptoJsSource;
+
+  /// 读取 CryptoJS 源码（首次走 rootBundle，之后走内存）
+  static Future<String?> loadCryptoJs() async {
+    final cached = _cryptoJsSource;
+    if (cached != null) return cached;
+    try {
+      final js = await rootBundle.loadString(cryptoJsAsset);
+      if (js.isEmpty) return null;
+      _cryptoJsSource = js;
+      return js;
+    } catch (e) {
+      LogUtils.e('加载CryptoJS失败', tag: 'SharedJsScope', error: e);
+      return null;
+    }
+  }
+
+  /// 判断脚本是否用到 CryptoJS（避免无谓地求值 60KB 库）
+  static bool needsCryptoJs(String? script) {
+    return script != null && script.isNotEmpty && script.contains('CryptoJS');
+  }
+
+  /// CryptoJS 随机数补丁
+  ///
+  /// 对应上游 `SECURE_RANDOM_PATCH`：QuickJS 里没有 `window.crypto`，
+  /// CryptoJS 原生 WordArray.random 会直接抛
+  /// "Native crypto module could not be used to get secure random number."
+  /// （生成 IV / salt 时会崩）。上游改用 Java SecureRandom，本端退化为
+  /// Math.random——安全性不及上游，但保证 AES/DES 等调用不中断。
+  static const String cryptoJsRandomPatch = '''
+    if (typeof CryptoJS !== 'undefined' && CryptoJS.lib && CryptoJS.lib.WordArray) {
+      CryptoJS.lib.WordArray.random = function(nBytes) {
+        var words = [];
+        for (var i = 0; i < nBytes; i += 4) {
+          words.push((Math.random() * 4294967296) | 0);
+        }
+        return CryptoJS.lib.WordArray.create(words, nBytes);
+      };
+    }
+  ''';
+
+  /// 把 CryptoJS 求值进引擎（对应上游 SharedJsScope.installCryptoJs）
+  ///
+  /// [engine] 支持 `evaluate(String)` 的引擎（JsEngine / JsEngineManager）
+  static Future<bool> installCryptoJs(dynamic engine) async {
+    final js = await loadCryptoJs();
+    if (js == null) return false;
+    try {
+      engine.evaluate(js);
+      engine.evaluate(cryptoJsRandomPatch);
+      return true;
+    } catch (e) {
+      LogUtils.e('注入CryptoJS失败', tag: 'SharedJsScope', error: e);
+      return false;
+    }
+  }
+
   /// 获取作用域
   ///
   /// [jsLib] JS 库代码或 JSON 配置
@@ -92,6 +335,9 @@ class SharedJsScope {
     if (scope == null) {
       // 创建新的作用域
       scope = await JsEngineManager.create();
+
+      // 对齐上游：先装 CryptoJS，再执行 jsLib（jsLib 可能直接用 CryptoJS）
+      await installCryptoJs(scope.createEngine('SharedJsScope-CryptoJS'));
 
       // 判断是 JSON 配置还是直接 JS 代码
       if (_isJsonObject(jsLib)) {

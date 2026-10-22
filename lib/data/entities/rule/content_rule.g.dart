@@ -8,6 +8,7 @@ part of 'content_rule.dart';
 
 ContentRule _$ContentRuleFromJson(Map<String, dynamic> json) => ContentRule(
   content: json['content'] as String?,
+  subContent: json['subContent'] as String?,
   title: json['title'] as String?,
   nextContentUrl: json['nextContentUrl'] as String?,
   webJs: json['webJs'] as String?,
@@ -16,12 +17,15 @@ ContentRule _$ContentRuleFromJson(Map<String, dynamic> json) => ContentRule(
   imageStyle: json['imageStyle'] as String?,
   imageDecode: json['imageDecode'] as String?,
   payAction: json['payAction'] as String?,
+  callBackJs: json['callBackJs'] as String?,
+  contentBatch: json['contentBatch'] as String?,
   maxBatchSize: (json['maxBatchSize'] as num?)?.toInt() ?? 0,
 );
 
 Map<String, dynamic> _$ContentRuleToJson(ContentRule instance) =>
     <String, dynamic>{
       'content': instance.content,
+      'subContent': instance.subContent,
       'title': instance.title,
       'nextContentUrl': instance.nextContentUrl,
       'webJs': instance.webJs,
@@ -30,5 +34,7 @@ Map<String, dynamic> _$ContentRuleToJson(ContentRule instance) =>
       'imageStyle': instance.imageStyle,
       'imageDecode': instance.imageDecode,
       'payAction': instance.payAction,
+      'callBackJs': instance.callBackJs,
+      'contentBatch': instance.contentBatch,
       'maxBatchSize': instance.maxBatchSize,
     };

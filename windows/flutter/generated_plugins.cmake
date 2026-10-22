@@ -7,7 +7,6 @@ list(APPEND FLUTTER_PLUGIN_LIST
   battery_plus
   connectivity_plus
   file_selector_windows
-  flutter_inappwebview_windows
   flutter_localization
   flutter_tts
   irondash_engine_context
@@ -19,6 +18,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   share_plus
   super_native_extensions
   url_launcher_windows
+  webview_all_windows
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST

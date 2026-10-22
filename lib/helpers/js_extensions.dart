@@ -102,12 +102,17 @@ mixin JsExtensions {
   ///
   /// [urlList] URL列表
   ///
-  /// 返回: 响应数组
-  Future<List<String?>> ajaxAllAsync(List<String> urlList) async {
-    // 实现并发请求（对应原项目 L113-124）
-    // 使用 Future.wait 实现真正的并发（而非串行）
-    final futures = urlList.map((url) => ajaxAsync(url)).toList();
-    return await Future.wait(futures);
+  /// 返回: 响应对象数组（对应上游 `Array<StrResponse>`）
+  ///
+  /// 上游返回的是 StrResponse，书源普遍写
+  /// `java.ajaxAll(urls)[0].body` / `.code()`；此前只返回 body 字符串，
+  /// 这类写法全部取到 undefined。
+  Future<List<Map<String, dynamic>>> ajaxAllAsync(
+    List<String> urlList,
+  ) async {
+    final futures = urlList.map((url) => connectAsync(url)).toList();
+    final results = await Future.wait(futures);
+    return results.whereType<Map<String, dynamic>>().toList();
   }
 
   /// 并发访问网络（同步版本）
@@ -191,7 +196,12 @@ mixin JsExtensions {
   ///
   /// 对应原项目: JsExtensions.webView() L170-183
   /// 使用 BackstageWebViewHelper 实现，需要 BuildContext（通过 appNavigatorKey 获取）
-  Future<String?> webViewAsync(String? html, String? url, String? js) async {
+  Future<String?> webViewAsync(
+    String? html,
+    String? url,
+    String? js, {
+    bool cacheFirst = false,
+  }) async {
     try {
       final context = appNavigatorKey.currentContext;
       if (context == null) {
@@ -208,6 +218,7 @@ mixin JsExtensions {
         javaScript: js,
         headerMap: headerMap,
         tag: tag,
+        cacheFirst: cacheFirst,
       );
       return response.body;
     } catch (e) {
@@ -215,13 +226,41 @@ mixin JsExtensions {
     }
   }
 
+  /// 并发访问多个地址并返回响应对象数组
+  ///
+  /// 对应上游 `JsExtensions.ajaxTestAll(urlList, timeout)`：
+  /// 用 `callTimeout = timeout` 逐条请求（并发度按 AppConfig.threadCount），
+  /// 源校验/测速脚本常用 `java.ajaxTestAll(urls, 5000)[0].code()`。
+  Future<List<Map<String, dynamic>>> ajaxTestAllAsync(
+    List<String> urlList,
+    int timeout,
+  ) async {
+    final results = await Future.wait(
+      urlList.map((url) async {
+        final analyzeUrl = AnalyzeUrl(
+          mUrl: url,
+          source: source,
+          callTimeout: timeout > 0 ? timeout : null,
+        );
+        final response = await analyzeUrl.getStrResponseAwait();
+        return response.toJsonBindings();
+      }),
+    );
+    return results;
+  }
+
   /// 使用WebView访问网络
   ///
   /// 对应原项目: JsExtensions.webView() L170-183
   /// 原项目使用 runBlocking 实现同步调用，Flutter 中无法直接阻塞，
   /// 因此改为异步方法，由 JS Bridge 的异步机制处理同步调用兼容。
-  Future<String?> webView(String? html, String? url, String? js) async {
-    return webViewAsync(html, url, js);
+  Future<String?> webView(
+    String? html,
+    String? url,
+    String? js, {
+    bool cacheFirst = false,
+  }) async {
+    return webViewAsync(html, url, js, cacheFirst: cacheFirst);
   }
 
   // ==================== 编码工具 ====================
@@ -1979,8 +2018,10 @@ mixin JsExtensions {
     String? html,
     String? url,
     String? js,
-    String sourceRegex,
-  ) async {
+    String sourceRegex, {
+    int delayTime = 0,
+    bool cacheFirst = false,
+  }) async {
     try {
       final context = appNavigatorKey.currentContext;
       if (context == null) return null;
@@ -1996,6 +2037,8 @@ mixin JsExtensions {
         sourceRegex: sourceRegex,
         headerMap: headerMap,
         tag: tag,
+        delayTime: delayTime,
+        cacheFirst: cacheFirst,
       );
       return response.body;
     } catch (e) {
@@ -2084,7 +2127,7 @@ mixin JsExtensions {
   }
 
   /// 获取WebView的UserAgent（对应原项目 JsExtensions.kt L555-579）
-  /// 使用 flutter_inappwebview 获取默认 UserAgent
+  /// 由 webview_all 的控制器读取默认 UserAgent
   String? getWebViewUA() {
     // 返回与 HttpHelper 一致的默认 UserAgent
     // 对应原项目 WebSettings.getDefaultUserAgent(appCtx)

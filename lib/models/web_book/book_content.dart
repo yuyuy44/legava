@@ -3,6 +3,7 @@
 /// 负责从书源规则解析章节内容
 library;
 
+import '../../constants/app_pattern.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/entities/book_source.dart'; // BookSource (包含ContentRule)
@@ -61,11 +62,11 @@ class BookContentParser {
     String? nextChapterUrl,
     bool needSave = true,
   }) async {
+    // 对齐上游 BookContent.kt:51-53：空正文直接抛原始异常（不包装）
+    if (html.isEmpty) {
+      throw Exception(AppI18n.tFormat('error_get_web_content', [baseUrl]));
+    }
     try {
-      if (html.isEmpty) {
-        throw Exception('HTML内容为空');
-      }
-
       Debug.log(sourceUrl: source.bookSourceUrl, msg: '≡获取成功:$baseUrl');
       Debug.log(sourceUrl: source.bookSourceUrl, msg: html, state: 40);
 
@@ -87,26 +88,6 @@ class BookContentParser {
       analyzeRule.setRedirectUrl(redirectUrl);
       analyzeRule.setChapter(chapter);
       analyzeRule.setNextChapterUrl(mNextChapterUrl);
-
-      // 解析标题（如果规则存在）
-      final titleRule = contentRule['title'];
-      if (titleRule != null && titleRule.isNotEmpty) {
-        try {
-          final title = await analyzeRule.getStringAsync(titleRule);
-          if (title.isNotEmpty) {
-            chapter.title = title;
-            chapter.titleMD5 = null;
-            // 更新数据库中的章节标题（对应原项目 Line 76）
-            try {
-              await appDb.bookChapterDao.updateChapter(chapter);
-            } catch (e) {
-              Debug.log(sourceUrl: source.bookSourceUrl, msg: '更新章节标题失败: $e');
-            }
-          }
-        } catch (e) {
-          Debug.log(sourceUrl: source.bookSourceUrl, msg: '获取标题出错: $e');
-        }
-      }
 
       // 解析正文内容
       var contentData = await _analyzeContent(
@@ -144,7 +125,11 @@ class BookContentParser {
               source: source,
               ruleData: book,
             );
-            final res = await analyzeUrl.getStrResponseAwait();
+            // 对齐上游 BookContent.kt:92 `getStrResponseAwait(jsStr = webJs)`：
+            // 需要 JS 渲染的分页源，第 2 页起否则拿到空壳 HTML。
+            final res = await analyzeUrl.getStrResponseAwait(
+              jsStr: contentRule['webJs'],
+            );
 
             if (res.body != null && res.body!.isNotEmpty) {
               contentData = await _analyzeContent(
@@ -200,6 +185,44 @@ class BookContentParser {
         }
       }
 
+      // 副内容（对应上游 BookContent.kt:131-168 subContent）
+      //
+      // 三种用途：
+      // - 在线文本：直接拼在正文后面；
+      // - 音频书：作为歌词写入章节变量；
+      // - 视频书：作为弹幕写入章节变量。
+      final subContentRule = contentRule['subContent'];
+      if (subContentRule != null && subContentRule.trim().isNotEmpty) {
+        try {
+          var rawContent = await analyzeRule.getStringAsync(subContentRule);
+          if (book.isOnLineTxt) {
+            contentList.add(rawContent);
+          } else {
+            var subContent = rawContent.trim();
+            // 内容是 URL 时再请求一次（歌词/弹幕常单独放一个文件）
+            if (subContent.toLowerCase().startsWith('http')) {
+              final subRes = await AnalyzeUrl(
+                mUrl: subContent,
+                source: source,
+                ruleData: book,
+              ).getStrResponseAwait();
+              subContent = subRes.body ?? '';
+            }
+            if (book.isAudio) {
+              chapter.putVariable('lyric', subContent);
+              Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取副文歌词');
+              Debug.log(sourceUrl: source.bookSourceUrl, msg: '└\n$subContent');
+            } else if (book.isVideo) {
+              chapter.putVariable('danmaku', subContent);
+              Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取副文弹幕');
+              Debug.log(sourceUrl: source.bookSourceUrl, msg: '└\n$subContent');
+            }
+          }
+        } catch (e) {
+          Debug.log(sourceUrl: source.bookSourceUrl, msg: '获取副文出错, $e');
+        }
+      }
+
       // 合并所有内容页
       var contentStr = contentList.join('\n');
 
@@ -223,12 +246,42 @@ class BookContentParser {
           Debug.log(sourceUrl: source.bookSourceUrl, msg: '正则替换出错: $e');
         }
 
-        // 3. 再次按行分割，每行前添加两个全角空格（对应原项目 "　　$it"）
-        final indentedLines = contentStr
-            .split('\n')
-            .map((line) => '\u3000\u3000$line')
-            .toList();
-        contentStr = indentedLines.join('\n');
+        // 3. 只有在线文本才补两个全角空格缩进（对应上游 `if (book.isOnLineTxt)`）：
+        //    无条件缩进会让本地书籍/音频等再叠一层排版缩进。
+        if (book.isOnLineTxt) {
+          final indentedLines = contentStr
+              .split('\n')
+              .map((line) => '\u3000\u3000$line')
+              .toList();
+          contentStr = indentedLines.join('\n');
+        }
+      }
+
+      // 章节名称（对齐上游：先正文再标题，标题规则可能依赖正文内容）
+      final titleRule = contentRule['title'];
+      if (titleRule != null && titleRule.trim().isNotEmpty) {
+        String? title;
+        try {
+          title = await analyzeRule.getStringAsync(titleRule);
+        } catch (e) {
+          Debug.log(sourceUrl: source.bookSourceUrl, msg: '获取标题出错, $e');
+        }
+        if (title != null && title.trim().isNotEmpty) {
+          // 标题末尾可能带段评图/视频封面（对应上游 AppPattern.imgRegex）
+          final imgMatch = AppPattern.imgRegex.firstMatch(title);
+          if (imgMatch != null) {
+            final text = imgMatch.group(1) ?? '';
+            title = text.isNotEmpty ? text : chapter.title;
+            chapter.putVariable('imgUrl', imgMatch.group(2));
+          }
+          chapter.title = title;
+          chapter.titleMD5 = null;
+          try {
+            await appDb.bookChapterDao.updateChapter(chapter);
+          } catch (e) {
+            Debug.log(sourceUrl: source.bookSourceUrl, msg: '更新章节标题失败: $e');
+          }
+        }
       }
 
       Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取章节名称');
@@ -248,6 +301,10 @@ class BookContentParser {
 
       return contentStr;
     } catch (e) {
+      // 对齐上游：`ContentEmptyException` 必须原样抛出。
+      // 上层（校验书源/换源/阅读器）靠它区分「正文为空」与其他失败，
+      // 包成通用 Exception 会让这条契约永久失效。
+      if (e is ContentEmptyException) rethrow;
       throw Exception(AppI18n.tFormat('parse_chapter_content_failed', [e]));
     }
   }
@@ -320,12 +377,28 @@ class BookContentParser {
     // unescape=false 避免在规则解析阶段错误解码HTML实体，后续由 _unescapeHtml 统一处理
     var content = await analyzeRule.getStringAsync(contentRule['content'] ?? '', unescape: false);
 
-    // 格式化HTML（保持图片）- 对应原项目 HtmlFormatter.formatKeepImg
-    content = HtmlFormatter.formatKeepImg(content, redirectUrl: redirectUrl);
+    // 音频/视频书获取的是链接，不需要 HTML 净化（对应上游 `if (!book.isAudio && !book.isVideo)`）
+    if (!book.isAudio && !book.isVideo) {
+      // `<usehtml>…</usehtml>` 内的富文本要原样保留：
+      // 先换成占位符，净化完再换回来（对应上游 adaptSpecialStyle 分支）。
+      final useHtmlMap = <String, String>{};
+      content = content.replaceAllMapped(AppPattern.useHtmlRegex, (match) {
+        final placeholder = '{usehtml_${useHtmlMap.length}}';
+        useHtmlMap[placeholder] = match.group(0)!;
+        return placeholder;
+      });
 
-    // 解码HTML实体
-    if (content.contains('&')) {
-      content = _unescapeHtml(content);
+      // 格式化HTML（保持图片）- 对应原项目 HtmlFormatter.formatKeepImg
+      content = HtmlFormatter.formatKeepImg(content, redirectUrl: redirectUrl);
+
+      // 解码HTML实体
+      if (content.contains('&')) {
+        content = _unescapeHtml(content);
+      }
+
+      for (final entry in useHtmlMap.entries) {
+        content = content.replaceAll(entry.key, entry.value);
+      }
     }
 
     // 获取下一页链接
@@ -687,7 +760,10 @@ class BookContentParser {
         currentChapter.index + 1,
       );
 
-      if (nextChapter != null && nextChapter.url.isNotEmpty) {
+      // 对齐上游：`getChapter(index+1)?.url ?: getChapter(0)?.url`。
+      // 下一章存在但 url 为空时上游返回空串（不跨章回退），
+      // 否则 nextContentUrl 可能提前命中"下一章"把分页截断。
+      if (nextChapter != null) {
         return nextChapter.url;
       }
 

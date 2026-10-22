@@ -9,6 +9,9 @@ import 'dart:typed_data'; // Uint8List
 import 'package:dio/dio.dart';
 import 'package:http/http.dart' as http;
 
+import '../../utils/app_charset.dart'; // AppCharset（Charset.forName 对齐）
+import '../../utils/encoding_detect.dart'; // EncodingDetect（HTML meta 探测）
+
 /// HTTP 响应
 class StrResponse {
   /// Dio 原始响应（如果使用 Dio）
@@ -64,18 +67,62 @@ class StrResponse {
     'callTime': callTime,
   };
 
+  /// content-type 里的 charset 参数
+  static final RegExp _charsetRegex = RegExp(
+    r'''charset\s*=\s*["']?([^;"'\s]+)''',
+    caseSensitive: false,
+  );
+
+  /// 解码正文（对齐上游 `OkHttpUtils.ResponseBody.text()`）
+  ///
+  /// 顺序：响应头 charset → HTML `<meta>` 声明（EncodingDetect）→ UTF-8。
+  ///
+  /// 只看响应头是不够的：大量 GBK 站点的 `Content-Type` 不带 charset，
+  /// 只在页面里写 `<meta http-equiv="Content-Type" content="text/html;
+  /// charset=gb2312">`。这类站点此前整页乱码（书名/正文全成 `��Ʒ`），
+  /// 规则再正确也解析不出内容。
+  static String _decodeBody(Uint8List bytes, String? contentType) {
+    // 上游先 removeUTF8BOM，避免正文首个字符是 \uFEFF
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xEF &&
+        bytes[1] == 0xBB &&
+        bytes[2] == 0xBF) {
+      bytes = Uint8List.sublistView(bytes, 3);
+    }
+
+    var charsetName = contentType == null
+        ? null
+        : _charsetRegex.firstMatch(contentType)?.group(1);
+    if (charsetName == null || charsetName.isEmpty) {
+      charsetName = EncodingDetect.getHtmlEncodeSync(bytes);
+    }
+    if (charsetName == null || charsetName.isEmpty) {
+      return utf8.decode(bytes, allowMalformed: true);
+    }
+    final encoding = AppCharset.getByName(charsetName, utf8);
+    if (encoding == null) {
+      return utf8.decode(bytes, allowMalformed: true);
+    }
+    try {
+      return encoding.decode(bytes);
+    } catch (_) {
+      return utf8.decode(bytes, allowMalformed: true);
+    }
+  }
+
   /// 从 Dio Response 创建
   factory StrResponse.fromDioResponse(Response response, {int callTime = 0}) {
     final data = response.data;
+    final contentType = response.headers.value('content-type');
     String? body;
     if (data is String) {
       body = data;
     } else if (data is Uint8List) {
       // 解压拦截器（DecompressInterceptor）解压后 response.data 为 Uint8List
       // 需要正确解码为字符串，否则 Uint8List.toString() 会返回 "[60, 104, ...]"
-      body = utf8.decode(data, allowMalformed: true);
+      body = _decodeBody(data, contentType);
     } else if (data is List<int>) {
-      body = utf8.decode(Uint8List.fromList(data), allowMalformed: true);
+      body = _decodeBody(Uint8List.fromList(data), contentType);
     } else if (data != null) {
       body = data.toString();
     }

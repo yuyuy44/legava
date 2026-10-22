@@ -48,6 +48,47 @@ class _RssSourceDebugActivityState
     });
   }
 
+  /// 弹出输入框，按 key 调试（分类 URL / 文章地址 / 关键词）
+  ///
+  /// 对应上游 `Debug.startDebug(rssSource, key)` 的三种形态，
+  /// 用于排查「不是首个分类」「单篇文章」「搜索结果」的问题。
+  Future<void> _debugByKey() async {
+    final controller = TextEditingController();
+    final key = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('debug_by_key'.getString(dialogContext)),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: '分类名::url / https://... / 关键词',
+          ),
+          onSubmitted: (v) => Navigator.of(dialogContext).pop(v),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text('cancel'.getString(dialogContext)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+            child: Text('ok'.getString(dialogContext)),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    final trimmed = key?.trim() ?? '';
+    if (trimmed.isEmpty) return;
+    if (!mounted) return;
+    await ref
+        .read(
+          rssSourceDebugViewModelProvider(widget.sourceUrl ?? '').notifier,
+        )
+        .startDebug(key: trimmed);
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(
@@ -112,6 +153,12 @@ class _RssSourceDebugActivityState
             // 不显式指定时不会继承 AppBar 前景色，会退回默认黑
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
             itemBuilder: (context) => [
+              // 按 key 调试（对应上游 Debug.startDebug(rssSource, key)）：
+              // 分类 URL / 文章地址 / 关键词三选一
+              PopupMenuItem(
+                value: 'debug_key',
+                child: Text('debug_by_key'.getString(context)),
+              ),
               // 列表源码（对应原项目 R.id.menu_list_src）
               if (state.listSrc != null && state.listSrc!.isNotEmpty)
                 PopupMenuItem(
@@ -129,6 +176,8 @@ class _RssSourceDebugActivityState
             ],
             onSelected: (value) {
               switch (value) {
+                case 'debug_key':
+                  unawaited(_debugByKey());
                 case 'list_src':
                   unawaited(
                     showDialog(

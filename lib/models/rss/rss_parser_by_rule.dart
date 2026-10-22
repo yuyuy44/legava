@@ -41,13 +41,17 @@ class RssParserByRule {
       throw Exception('获取网页内容失败: $sourceUrl');
     }
 
-    Debug.log(sourceUrl: sourceUrl, msg: '≡获取成功:$sourceUrl');
+    // 列表源码（state 10）；「≡获取成功:<实际请求地址>」由 Rss.getArticlesAwait 输出，
+    // 上游 RssParserByRule 不重复打这一行。
     Debug.log(sourceUrl: sourceUrl, msg: body, state: 10);
 
     var ruleArticles = rssSource.ruleArticles;
 
     // 如果列表规则为空，使用默认解析器（对应原项目 Line 35-38）
-    if (ruleArticles == null || ruleArticles.isEmpty) {
+    //
+    // 上游用 `isNullOrBlank`：纯空格/换行也走默认 XML 解析器，
+    // 仅判 empty 会让这类源去跑规则解析 → 列表为空。
+    if (ruleArticles == null || ruleArticles.trim().isEmpty) {
       Debug.log(sourceUrl: sourceUrl, msg: '⇒列表规则为空, 使用默认规则解析');
       return RssParserDefault.parseXML(
         sortName: sortName,
@@ -77,11 +81,11 @@ class RssParserByRule {
     final collections = await analyzeRule.getElementsAsync(ruleArticles);
     Debug.log(sourceUrl: sourceUrl, msg: '└列表大小:${collections.length}');
 
-    if (collections.isEmpty) {
-      return (<RssArticle>[], nextUrl);
-    }
-
     // 获取下一页链接（对应原项目 Line 56-65）
+    //
+    // 上游在 getElements 之后**无条件**求值 nextPage，再走遍历；
+    // 本端原来在列表为空时提前 return（nextUrl 仍是 null），
+    // 于是「本页为空但有下一页」的源翻页直接中断。
     if (rssSource.ruleNextPage != null && rssSource.ruleNextPage!.isNotEmpty) {
       Debug.log(sourceUrl: sourceUrl, msg: '┌获取下一页链接');
       if (rssSource.ruleNextPage!.toUpperCase() == 'PAGE') {
@@ -93,6 +97,10 @@ class RssParserByRule {
         }
       }
       Debug.log(sourceUrl: sourceUrl, msg: '└$nextUrl');
+    }
+
+    if (collections.isEmpty) {
+      return (<RssArticle>[], nextUrl);
     }
 
     // 分割规则（使用AnalyzeRule的方法，对应原项目 Line 67-72）
@@ -120,6 +128,7 @@ class RssParserByRule {
         ruleDescription: ruleDescription,
         ruleImage: ruleImage,
         ruleLink: ruleLink,
+        rssSourceType: rssSource.type,
         log: index == 0,
         sourceUrlForLog: sourceUrl,
       );
@@ -147,6 +156,7 @@ class RssParserByRule {
     required dynamic item,
     required AnalyzeRule analyzeRule,
     required String? variable,
+    required int rssSourceType,
     required List<SourceRule> ruleTitle,
     required List<SourceRule> rulePubDate,
     required List<SourceRule> ruleDescription,
@@ -193,28 +203,41 @@ class RssParserByRule {
       Debug.log(sourceUrl: sourceUrlForLog, msg: '└${rssArticle.description}');
     }
 
-    // 获取图片URL（对应原项目 Line 111: isUrl = true）
-    rssArticle.image = await analyzeRule.getStringFromRulesAsync(
-      ruleImage,
+    // 获取图片URL（对齐上游 RssParserByRule.kt:121-131）
+    //
+    // 上游：`getString(ruleImage)`（**不带** isUrl）后按**源首页**转绝对地址，
+    // 空值不赋值，并且整段包在 try/catch 里（规则写错只丢图片）。
+    // 本端原来用 isUrl=true（基准变成列表页）、无 try/catch（一条规则写错
+    // 会让整个订阅源列表变空）。
+    Debug.log(sourceUrl: sourceUrlForLog, msg: '┌获取图片url', print: log);
+    try {
+      final image = await analyzeRule.getStringFromRulesAsync(ruleImage);
+      if (image.isNotEmpty) {
+        rssArticle.image = NetworkUtils.getAbsoluteURL(sourceUrl, image);
+      }
+      Debug.log(sourceUrl: sourceUrlForLog, msg: '└${rssArticle.image ?? ''}', print: log);
+    } catch (e) {
+      Debug.log(sourceUrl: sourceUrlForLog, msg: '└$e', print: log);
+    }
+
+    // 获取文章链接（对齐上游 RssParserByRule.kt:132-134）
+    //
+    // 上游：`getString(ruleLink, isUrl = true)`，基准是 redirectUrl（空则 baseUrl
+    // = 列表页地址），**不是**源首页。本端原来按源首页手工拼接，分类页在子路径
+    // （如 /feed/cat/1）时文章链接会拼错。
+    Debug.log(sourceUrl: sourceUrlForLog, msg: '┌获取文章链接', print: log);
+    rssArticle.link = await analyzeRule.getStringFromRulesAsync(
+      ruleLink,
       isUrl: true,
     );
-    if (log) {
-      Debug.log(sourceUrl: sourceUrlForLog, msg: '┌图片');
-      Debug.log(sourceUrl: sourceUrlForLog, msg: '└${rssArticle.image}');
-    }
+    Debug.log(sourceUrl: sourceUrlForLog, msg: '└${rssArticle.link}', print: log);
 
-    // 获取文章链接（对应原项目 Line 113-114:
-    //   rssArticle.link = NetworkUtils.getAbsoluteURL(sourceUrl, analyzeRule.getString(ruleLink))
-    // ）
-    final link = await analyzeRule.getStringFromRulesAsync(ruleLink);
-    rssArticle.link = NetworkUtils.getAbsoluteURL(sourceUrl, link);
-    if (log) {
-      Debug.log(sourceUrl: sourceUrlForLog, msg: '┌链接');
-      Debug.log(sourceUrl: sourceUrlForLog, msg: '└${rssArticle.link}');
-    }
+    // 对应上游 RssParserByRule.kt:135 `rssArticle.type = type`
+    // （图片源/视频源 1/2，正文多页逻辑只对网页源生效）
+    rssArticle.type = rssSourceType;
 
-    // 如果标题为空，返回null（对应原项目 Line 116-118）
-    if (rssArticle.title.isEmpty) {
+    // 如果标题为空，返回null（对应原项目 Line 136-138: title.isBlank()）
+    if (rssArticle.title.trim().isEmpty) {
       return null;
     }
 

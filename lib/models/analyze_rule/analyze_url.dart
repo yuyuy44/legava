@@ -23,6 +23,7 @@ import 'package:flutter/widgets.dart'; // BuildContext
 import '../../utils/json_extensions.dart';
 import '../../utils/log_utils.dart';
 import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容层）
+import '../../helpers/js_source_runtime.dart'; // evaluateInlineJsLib（jsLib JSON 形式）
 import '../../utils/js_engine/js_engine_manager.dart';
 import '../../helpers/js_bridge.dart';
 import '../../helpers/js_extensions.dart';
@@ -41,8 +42,8 @@ import '../shared_js_scope.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/entities/base_source.dart'; // BaseSource
-import '../../data/entities/book_source.dart'; // BookSource
 import 'analyze_rule_tool.dart'; // AnalyzeRule
+import 'java_bindings.dart'; // kJavaObjectScript（java 对象统一绑定）
 import 'rule_analyzer.dart'; // RuleAnalyzer（对应原项目 RuleAnalyzer.innerRule）
 import '../../utils/app_navigator_key.dart'; // appNavigatorKey（用于 WebView 模式获取 BuildContext）
 import '../../utils/app_i18n.dart'; // AppI18n
@@ -82,9 +83,17 @@ class AnalyzeUrl {
   /// 页数模式判断：{{1,2,3}} 格式
   static final RegExp _pageNumbersRegex = RegExp(r'^\d+(?:,\d+)*$');
 
-  /// 页码占位符：<1,2,3> 或 {{1,2,3}}
+  /// 页码占位符（对齐上游 `pagePattern = Pattern.compile("<(.*?)>")`）
+  ///
+  /// 上游 `<...>` 里是**任意内容**（按 `,` 拆分后取第 page 项），
+  /// 常见写法 `<,index_{{page}}.html>`：第 1 页取空串（即目录首页），
+  /// 第 2 页起取 `index_2.html`。
+  /// 此前只支持 `<1,2,3>` 这种纯数字列表，导致上述写法原样保留，
+  /// 请求地址里带着 `<` `>`（被百分号编码成 %3C / %3E）→ 404。
+  ///
+  /// `{{1,2,3}}` 是本端的兼容扩展（上游没有），一并保留。
   static final RegExp _pagePattern = RegExp(
-    r'<(\d+(?:,\d+)*)>|\{\{(\d+(?:,\d+)*)\}\}',
+    r'<(.*?)>|\{\{(\d+(?:,\d+)*)\}\}',
   );
 
   /// XML Content-Type 检测（application/xml 或 text/xml）
@@ -122,7 +131,10 @@ class AnalyzeUrl {
   final dynamic chapter;
 
   /// 读取超时时间（毫秒）
-  final int? readTimeout;
+  ///
+  /// 非 final：URL 选项里的 `timeout` 会覆盖它（对应原项目
+  /// `option.getTimeout()?.let { readTimeoutMs = it }`）。
+  int? readTimeout;
 
   /// 调用超时时间（毫秒）
   final int? callTimeout;
@@ -132,6 +144,13 @@ class AnalyzeUrl {
 
   /// 是否包含登录 Header
   final bool hasLoginHeader;
+
+  /// 额外参数（对应上游 `AnalyzeUrl.extraParams`）
+  ///
+  /// 既参与 URL 模板里的 `{{name}}` 替换，也注入 JS bindings
+  /// （`page` 按上游 `toIntOrNull()` 转数字）。
+  /// 段评用它注入 paraIndex / paraData / page。
+  final Map<String, String>? extraParams;
 
   // ==================== 内部状态 ====================
 
@@ -174,6 +193,16 @@ class AnalyzeUrl {
   /// WebView 中执行的 JS
   String? webJs;
 
+  /// 得到访问结果后执行的 JS，执行结果作为 body
+  ///
+  /// 对应原项目 `UrlOption.bodyJs`：用于对响应正文做二次处理（解密/裁剪等）。
+  String? bodyJs;
+
+  /// 是否跟随重定向（对应原项目 `UrlOption.followRedirects`）
+  ///
+  /// null 表示未指定，沿用 HttpHelper 的默认值（跟随）。
+  bool? followRedirects;
+
   /// 服务器 ID
   int? serverID;
 
@@ -211,23 +240,69 @@ class AnalyzeUrl {
     this.callTimeout,
     this.headerMapF,
     this.hasLoginHeader = true,
+    this.extraParams,
   }) {
     // 初始化并发限流器（对应原项目 Line 105）
+    //
+    // 订阅源（RssSource）同样有 concurrentRate 字段，上游对任何
+    // BaseSource 都生效；此前只认 BookSource，订阅源的限流形同虚设。
     concurrentRateLimiter = ConcurrentRateLimiter(
-      source is BookSource ? source : null,
+      source is BaseSource ? source : null,
     );
 
     // 注意：_init() 中的异步操作将在首次调用时执行
     // 这里先执行同步部分
     _initSync();
 
-    // 初始化 domain（对应原项目 Line 134: domain = NetworkUtils.getSubDomain(...))
-    domain = NetworkUtils.getSubDomain(
-      source is BookSource ? (source as BookSource).bookSourceUrl : url,
-    );
-
     // 执行 URL 初始化（含 JS 求值、关键字替换、URL 选项解析）
     _initUrl();
+
+    // 初始化 domain（对应上游 AnalyzeUrl.kt:148-151）
+    _updateDomain();
+  }
+
+  /// 初始化 domain（对应上游 AnalyzeUrl.kt:148-151）
+  ///
+  /// sourceKey 不是 URL（如 "AutoTask"）时用它，否则用**请求 url** 的二级域。
+  ///
+  /// 必须放在 URL 初始化之后：此前在 url 还是空串时就算 domain，
+  /// Map 形式的源（JS 单文件源 / js_extensions.ajax）domain 恒为 ''，
+  /// Cookie 全部落到空域；书源跨域请求也按书源域而非请求域存 Cookie。
+  void _updateDomain() {
+    final sourceKey = source is BaseSource
+        ? (source as BaseSource).getKey()
+        : null;
+    domain = (sourceKey != null && NetworkUtils.getBaseUrl(sourceKey) == null)
+        ? sourceKey
+        : NetworkUtils.getSubDomain(url);
+  }
+
+  /// URL 异步求值是否已完成
+  bool _urlAsyncEvaluated = false;
+
+  /// URL 里是否含 JS（构造期只能同步求值，`java.ajax` 拿不到结果）
+  ///
+  /// 上游 Rhino 用 `runBlocking` 让 `java.ajax` 在 URL 求值时同步返回；
+  /// QuickJS 没有阻塞能力，同步路径下 `java.ajax` 只会得到 Promise。
+  /// 因此含 JS 的 URL 在**发请求前**用异步链路重新求值一遍。
+  bool get _urlHasJs =>
+      mUrl.contains('@js:') || mUrl.contains('<js>') ||
+      mUrl.contains('{{') || ruleUrl.contains('@js:');
+
+  /// 发请求前用异步链路重新求值 URL（解锁 `@js:` / `{{}}` 里的 `java.ajax`）
+  Future<void> _ensureUrlAsyncEvaluated() async {
+    if (_urlAsyncEvaluated) return;
+    _urlAsyncEvaluated = true;
+    if (!_urlHasJs) return;
+    try {
+      ruleUrl = mUrl;
+      await _analyzeJsAsync();
+      await _replaceKeyPageJsAsync();
+      _analyzeUrl();
+      _updateDomain();
+    } catch (e) {
+      LogUtils.e('URL 异步求值失败: $mUrl', tag: 'AnalyzeUrl', error: e);
+    }
   }
 
   /// 初始化（同步部分）
@@ -247,7 +322,11 @@ class AnalyzeUrl {
     if (headerMapF != null) {
       headerMap.addAll(headerMapF!);
     } else if (source != null) {
-      // 对应原项目 Line 125: source?.getHeaderMap(hasLoginHeader)
+      // 对应原项目 AnalyzeUrl.kt:139-147:
+      // source?.getHeaderMap(hasLoginHeader && isLoginHeaderSite(mUrl))
+      //
+      // 订阅源（RssSource）与书源一样都是 BaseSource，此前只判断 BookSource，
+      // 订阅源里写的 UA/Referer/Cookie 全被丢掉，站点直接回 403/空页。
       if (source is Map<String, dynamic>) {
         final headers = source['header'] ?? source['headers'];
         if (headers is Map) {
@@ -255,12 +334,13 @@ class AnalyzeUrl {
             headerMap[key.toString()] = value.toString();
           });
         }
-      } else if (source is BookSource) {
-        // JS 单文件源 / 规则求值都通过 AnalyzeUrl 发请求；上游
-        // AnalyzeUrl 会调用 source.getHeaderMap(hasLoginHeader)，
-        // 这里补齐，否则书源 header 与登录头不会带进 java.ajax。
+      } else if (source is BaseSource) {
         try {
-          headerMap.addAll(source.getHeaderMap(hasLoginHeader: hasLoginHeader));
+          headerMap.addAll(
+            source.getHeaderMap(
+              hasLoginHeader: hasLoginHeader && _isLoginHeaderSite(mUrl),
+            ),
+          );
         } catch (_) {
           // header 规则执行失败不应阻断请求
         }
@@ -276,6 +356,30 @@ class AnalyzeUrl {
     // 处理 URL（异步）
     // 注意：_initSync() 中的同步部分已在构造函数中执行
     // _initUrl() 是异步初始化方法，保留供未来扩展使用
+  }
+
+  /// 登录头（token/Authorization 等）只发给源的同站请求
+  ///
+  /// 对应原项目 AnalyzeUrl.kt:162-170 `isLoginHeaderSite`：
+  /// 封面等资源常托管在第三方 CDN，跨域携带认证头会被对方风控拦截；
+  /// 与 Cookie 的域处理保持同一粒度（按二级域名对齐）。
+  /// 相对链接按 baseUrl 判定；无法判定域名时保持原有行为（仍附加登录头）。
+  ///
+  /// 注意：此处以初始 URL 判定，@js 重写后的跨域跳转不在此保护范围内，
+  /// 需要跨域携带认证头的场景可由 urlOption headers 显式指定。
+  bool _isLoginHeaderSite(String url) {
+    final src = source;
+    if (src is! BaseSource) return true;
+    final sourceDomain = NetworkUtils.getSubDomainOrNull(src.getKey());
+    if (sourceDomain == null) return true;
+    var target = url;
+    if (!target.toLowerCase().startsWith('http')) {
+      target = baseUrl;
+    }
+    if (target.isEmpty) return true;
+    final targetDomain = NetworkUtils.getSubDomainOrNull(target);
+    if (targetDomain == null) return true;
+    return targetDomain.toLowerCase() == sourceDomain.toLowerCase();
   }
 
   /// 处理 URL（同步初始化）
@@ -353,57 +457,190 @@ class AnalyzeUrl {
           // 优先尝试简单变量替换（不依赖 JS 引擎）
           // 对应原项目 evalJS(it)，当 JS 引擎不可用时作为降级方案
           final simpleResult = _trySimpleVarReplace(trimmedContent);
-          if (simpleResult != null) {
-            return simpleResult;
-          }
+          if (simpleResult != null) return _emptyToSentinel(simpleResult);
 
           // 将所有内容都作为 JS 代码执行（对应原项目的 evalJS(it)）
           // 这样 {{key}}、{{page}}、{{js:code}} 都能正确处理
           final jsResult = _evalJsSync(trimmedContent);
 
           if (jsResult is String) {
-            return jsResult;
+            return _emptyToSentinel(jsResult);
           } else if (jsResult is num && jsResult % 1 == 0) {
             // 对应原项目: jsEval is Double && jsEval % 1.0 == 0.0 -> String.format("%.0f", jsEval)
             return jsResult.toInt().toString();
           } else {
-            return jsResult.toString();
+            // 对应上游 `evalJS(it) ?: ""`：无返回值的副作用调用
+            //（如 {{cookie.removeCookie(source.key)}}）应替换成空串，
+            // 而不是字符串 'null'（会让 URL 前缀变成 "null/..."）。
+            return _emptyToSentinel(jsResult?.toString() ?? '');
           }
         },
       );
 
       // 对应原项目: if (url.isNotEmpty()) ruleUrl = url
       if (url.isNotEmpty) {
-        ruleUrl = url;
+        ruleUrl = _stripEmptySentinels(url);
       }
     }
 
     // 2. Page: <1,2,3> 或 {{1,2,3}} （特殊格式，不在 JS 中处理）
-    // 对应原项目 pagePattern = Pattern.compile("<(.*?)>")
-    // Flutter 兼容: 同时匹配 <1,2,3> 和 {{1,2,3}} 格式
-    if (page != null) {
-      // 同时匹配 <1,2,3> 和 {{1,2,3}} 格式
-      final pagePattern = _pagePattern;
+    _replacePageNumbers();
+  }
 
-      ruleUrl = ruleUrl.replaceAllMapped(pagePattern, (match) {
-        // group(1) 是 <...> 格式，group(2) 是 {{...}} 格式
-        final pagesStr = match.group(1) ?? match.group(2)!;
-        final pages = pagesStr.split(',');
+  /// 「空替换」占位符
+  ///
+  /// `RuleAnalyzer.innerRule`（与上游同源）在回调返回空串时**保留原文**，
+  /// 于是 `{{cookie.removeCookie(source.key)}}` 这类副作用调用会原样留在
+  /// URL 里。用一个哨兵值占位、事后统一删除，就能真正把它替换成空串。
+  static const String _emptySentinel = '\u0000__LEGADO_EMPTY__\u0000';
 
-        // 对应原项目: if (page < pages.size) pages[page - 1] else pages.last()
-        if (page! <= pages.length) {
-          return pages[page! - 1].trim();
-        } else {
-          return pages.last.trim();
-        }
-      });
+  static String _emptyToSentinel(String value) =>
+      value.isEmpty ? _emptySentinel : value;
+
+  static String _stripEmptySentinels(String value) =>
+      value.replaceAll(_emptySentinel, '');
+
+  /// 替换页数区间（对应上游 `pagePattern = Pattern.compile("<(.*?)>")`）
+  void _replacePageNumbers() {
+    final currentPage = page;
+    if (currentPage == null) return;
+
+    // 逐次 replaceFirst：上游也是 matcher.find() 循环替换，
+    // 且替换结果里不会再出现 <...>（如把 <,index_2.html> 换成 index_2.html）。
+    var url = ruleUrl;
+    for (final match in _pagePattern.allMatches(url).toList()) {
+      final tagPattern = match.group(1);
+      final pagesStr = tagPattern ?? match.group(2) ?? '';
+      final pages = pagesStr.split(',');
+
+      // 对应原项目: if (page < pages.size) pages[page - 1] else pages.last()
+      //
+      // 注意上游是 **严格小于**（`{{1,2,3}}` 是本端扩展，用 <=）：
+      // `<,index_2.html>` → pages=['','index_2.html']
+      //   page=1 → 1 < 2 → pages[0] = ''（首页）
+      //   page=2 → 2 < 2 不成立 → pages.last() = 'index_2.html'
+      final replacement = tagPattern != null
+          ? (currentPage < pages.length
+                ? pages[currentPage - 1].trim()
+                : pages.last.trim())
+          : (currentPage <= pages.length
+                ? pages[currentPage - 1].trim()
+                : pages.last.trim());
+
+      url = url.replaceFirst(match.group(0)!, replacement);
     }
+    ruleUrl = url;
+  }
+
+  /// 执行 `@js:` / `<js>`（异步版本，支持 `java.ajax`）
+  ///
+  /// 与同步版逻辑一致，只是每段 JS 用异步求值：
+  /// 前置片段与 `@result` 的拼接规则保持不变。
+  Future<void> _analyzeJsAsync() async {
+    var start = 0;
+    final jsPattern = _jsEmbedPattern;
+    var result = ruleUrl;
+
+    for (final match in jsPattern.allMatches(ruleUrl)) {
+      if (match.start > start) {
+        final prefix = ruleUrl.substring(start, match.start).trim();
+        if (prefix.isNotEmpty) {
+          result = prefix.replaceAll('@result', result);
+        }
+      }
+
+      final jsCode = match.group(1) ?? match.group(2) ?? '';
+      final evaluated = await _evalJsAsync(jsCode, result);
+      result = evaluated?.toString() ?? '';
+      start = match.end;
+    }
+
+    if (ruleUrl.length > start) {
+      final suffix = ruleUrl.substring(start).trim();
+      if (suffix.isNotEmpty) {
+        result = suffix.replaceAll('@result', result);
+      }
+    }
+
+    ruleUrl = result;
+  }
+
+  /// 替换 `{{...}}`（异步版本，支持 `java.ajax`）
+  ///
+  /// `RuleAnalyzer.innerRule` 的回调是同步的，这里先用占位符把内嵌内容
+  /// 抽出来，再逐个异步求值替换回去。
+  Future<void> _replaceKeyPageJsAsync() async {
+    if (ruleUrl.contains('{{') && ruleUrl.contains('}}')) {
+      final analyze = RuleAnalyzer(ruleUrl);
+      final placeholders = <String, String>{};
+      var index = 0;
+
+      final url = analyze.innerRule(
+        '{{',
+        startStep: 2,
+        endStep: 2,
+        fr: (content) {
+          final trimmedContent = content.trim();
+          // 跳过页数模式 {{1,2,3}}，由 _replacePageNumbers 处理
+          if (_pageNumbersRegex.hasMatch(trimmedContent)) {
+            return null;
+          }
+          final token = '__LEGADO_URL_VAR_${index++}__';
+          placeholders[token] = content;
+          return token;
+        },
+      );
+
+      if (url.isNotEmpty) {
+        ruleUrl = url;
+      }
+
+      for (final entry in placeholders.entries) {
+        final value = await _evalTemplateValueAsync(entry.value);
+        ruleUrl = ruleUrl.replaceAll(entry.key, value);
+      }
+    }
+
+    _replacePageNumbers();
+  }
+
+  /// 求值一个 `{{...}}` 内嵌表达式（异步）
+  Future<String> _evalTemplateValueAsync(String content) async {
+    final trimmed = content.trim();
+    // 优先走简单变量替换（不依赖 JS 引擎），与同步版一致
+    final simpleResult = _trySimpleVarReplace(trimmed);
+    if (simpleResult != null) return simpleResult;
+
+    final jsResult = await _evalJsAsync(trimmed);
+    if (jsResult is String) return jsResult;
+    if (jsResult is num && jsResult % 1 == 0) {
+      return jsResult.toInt().toString();
+    }
+    return jsResult?.toString() ?? '';
+  }
+
+  /// 异步执行一段 JS（URL 求值用）
+  ///
+  /// 复用 [AnalyzeRule.evalJSAsync]：它已有完整的 bindings（java/cookie/
+  /// cache/source/baseUrl/page/key…）并能真正 await `java.ajax`。
+  Future<dynamic> _evalJsAsync(String jsStr, [dynamic result]) async {
+    final analyzeRule = AnalyzeRule(ruleData: ruleData, source: source);
+    if (baseUrl.isNotEmpty) analyzeRule.setBaseUrl(baseUrl);
+    return analyzeRule.evalJSAsync(
+      jsStr,
+      result: result,
+      extraBindings: _jsExtraBindings(),
+    );
   }
 
   /// 简单变量替换（不依赖 JS 引擎）
   /// 对应原项目 evalJS(it)，当内容为已知变量名时直接返回值
   /// 返回 null 表示不是简单变量，需要走 JS 引擎
   String? _trySimpleVarReplace(String content) {
+    // extraParams 优先（对应上游 `extraParams?.get(key)?.let { return it }`）
+    final extra = extraParams?[content];
+    if (extra != null) return extra;
+
     switch (content) {
       case 'key':
         return key ?? '';
@@ -508,6 +745,46 @@ class AnalyzeUrl {
             webJs = options['webJs'] as String?;
           }
 
+          // 解析 bodyJs（得到响应后执行的 JS，结果作为 body）
+          if (options.containsKey('bodyJs')) {
+            bodyJs = options['bodyJs'] as String?;
+          }
+
+          // 解析 timeout（毫秒）：覆盖 readTimeout，对应原项目 readTimeoutMs
+          //
+          // 上游接受 String/Float/Double/Number（如 "1500.0"），
+          // 且 `<=0` 视为清空。此前只 int.tryParse，浮点写法直接失效。
+          final timeoutValue = options['timeout'];
+          if (timeoutValue != null) {
+            final value = timeoutValue is num
+                ? timeoutValue.toDouble()
+                : double.tryParse(timeoutValue.toString().trim());
+            if (value != null) {
+              readTimeout = value < 1 ? null : value.toInt();
+            }
+          }
+
+          // 解析 followRedirects（对应原项目 UrlOption.followRedirects）
+          //
+          // 上游语义：`"0"/0` → false；`"1"/1/true` → true；
+          // 其它非法值 → null（保持默认）。此前 `"0"` 被当成 true，
+          // 需要「不跟随」的源会跟着跳走。
+          if (options.containsKey('followRedirects')) {
+            final redirectValue = options['followRedirects'];
+            if (redirectValue is bool) {
+              followRedirects = redirectValue;
+            } else if (redirectValue != null) {
+              final text = redirectValue.toString().trim().toLowerCase();
+              if (text == '0' || text == 'false') {
+                followRedirects = false;
+              } else if (text == '1' || text == 'true') {
+                followRedirects = true;
+              } else {
+                followRedirects = null;
+              }
+            }
+          }
+
           // 解析 js（解析完 URL 后执行的 JS）
           if (options.containsKey('js')) {
             final jsStr = options['js'] as String?;
@@ -538,8 +815,9 @@ class AnalyzeUrl {
 
     urlNoQuery = url;
 
-    // 根据 method 处理（对应原项目 AnalyzeUrl.kt Line 256-271）
-    if (method == 'GET') {
+    // 根据 method 处理（对应原项目 AnalyzeUrl.kt Line 302-316：只有 POST
+    // 不做 query 拆分，HEAD 等其它方法都走「拆 query」分支）
+    if (method != 'POST') {
       final pos = url.indexOf('?');
       if (pos != -1) {
         _analyzeQuery(url.substring(pos + 1));
@@ -728,45 +1006,23 @@ class AnalyzeUrl {
       // 3. 设置变量绑定（对应原项目的 buildScriptBindings）
 
       // bindings["java"] = this
-      // java 对象提供 put() 和 get() 方法，用于在 JS 中读写变量
-      // 同时提供 ajax()、webView() 等网络请求方法
-      // 通过 JsBridge 调用 Dart 的 _putVariable 和 _getVariable 方法
-      engine.evaluate('''
-        var java = {
-          // 设置变量（调用 Dart 方法）
-          put: function(key, value) {
-            return javaPut(key, value);
-          },
-
-          // 获取变量（调用 Dart 方法）
-          get: function(key) {
-            return javaGet(key);
-          },
-
-          // 网络请求方法（通过桥接调用，返回 Promise）
-          ajax: function(url) { return ajax(url); },
-          ajaxAsync: function(url) { return ajaxAsync(url); },
-          webView: function(html, url, js) { return webView(html, url, js); },
-          webViewAsync: function(html, url, js) { return webViewAsync(html, url, js); },
-
-          // 编码工具方法
-          base64Encode: function(str) { return base64Encode(str); },
-          base64Decode: function(str) { return base64Decode(str); },
-          md5: function(str) { return md5(str); },
-          sha256: function(str) { return sha256(str); },
-          sha1: function(str) { return sha1(str); },
-          encodeURI: function(str, enc) { return javaEncodeURI(str, enc); },
-          decodeURI: function(str) { return decodeURI(str); },
-          escape: function(str) { return escape(str); },
-          htmlEncode: function(str) { return htmlEncode(str); },
-          htmlDecode: function(str) { return htmlDecode(str); },
-          log: function(msg) { return log(msg); },
-          uuid: function() { return uuid(); },
-          timestamp: function() { return timestamp(); },
-          getCookie: function(tag) { return cookieGet(tag); },
-          setCookie: function(url, cookie) { return cookieSet(url, cookie); }
-        };
-      ''');
+      //
+      // 原项目 java 就是 AnalyzeUrl 实例，JsExtensions 的所有方法都能调用。
+      // 这里统一用 kJavaObjectScript（规则求值/发现页同一份），
+      // 早前手写的那份只映射了 ajax/webView/编码类，书源在 {{...}}、
+      // @js: 里调用 java.t2s / java.timeFormat / java.hexDecodeToString
+      // 等都会得到 undefined。
+      //
+      // java.put/get 仍是 AnalyzeUrl 自己的变量读写（对应 AnalyzeUrl.kt:426-449）。
+      bridge.register('javaGetKey', (args) {
+        final src = source;
+        return src is BaseSource ? src.getKey() : '';
+      });
+      bridge.register('javaGetTag', (args) {
+        final src = source;
+        return src is BaseSource ? src.getTag() : '';
+      });
+      engine.evaluate(kJavaObjectScript);
 
       // bindings["baseUrl"] = baseUrl
       if (baseUrl.isNotEmpty) {
@@ -793,16 +1049,46 @@ class AnalyzeUrl {
         return false;
       });
 
+      // kJavaObjectScript 里 java.getCookie/setCookie 调用的是
+      // cookieGetCookie / cookieSetCookie（规则求值作用域里的命名），
+      // 本引擎没有那套桥接，这里补同义别名。
+      bridge.register('cookieGetCookie', (args) {
+        if (args is List && args.isNotEmpty) {
+          return cookieStore.getCookie(args[0].toString()) ?? '';
+        }
+        return '';
+      });
+      bridge.register('cookieSetCookie', (args) {
+        if (args is List && args.length >= 2) {
+          cookieStore.setCookie(args[0].toString(), args[1].toString());
+          return true;
+        }
+        return false;
+      });
+
+      // cookie.removeCookie：源里常见的「搜索前清登录态」写法
+      bridge.register('cookieRemoveCookie', (args) {
+        if (args is List && args.isNotEmpty) {
+          cookieStore.removeCookie(args[0].toString());
+        }
+        return null;
+      });
+
       engine.evaluate('''
         var cookie = {
           // 获取指定域名的 Cookie
           getCookie: function(domain) {
             return cookieGet(domain);
           },
-          
+
           // 保存 Cookie
           setCookie: function(url, cookie) {
             return cookieSet(url, cookie);
+          },
+
+          // 删除 Cookie（对应上游 CookieStore.removeCookie）
+          removeCookie: function(url) {
+            return cookieRemoveCookie(url);
           }
         };
       ''');
@@ -956,8 +1242,24 @@ class AnalyzeUrl {
       // 否则 {{qmTag(...)}} 之类的 URL 模板会报 "qmTag is not defined"。
       final lib = jsLib;
       if (lib != null && lib.isNotEmpty) {
+        // CryptoJS：URL 模板（{{...}} / @js:）里也可能直接用，
+        // 同步路径只能复用进程内已加载过的源码。
+        final cryptoJs = SharedJsScope.cryptoJsSourceSync;
+        if (SharedJsScope.needsCryptoJs(lib) && cryptoJs != null) {
+          try {
+            engine.evaluate(cryptoJs);
+            engine.evaluate(SharedJsScope.cryptoJsRandomPatch);
+          } catch (_) {
+            // CryptoJS 求值失败不阻断脚本
+          }
+        }
         try {
-          engine.evaluate(lib);
+          // jsLib 支持 {"name": "代码或 http URL"}；远程地址读已缓存源码
+          evaluateInlineJsLib(
+            engine,
+            lib,
+            resolveUrl: SharedJsScope.getCachedJsSync,
+          );
         } catch (e) {
           // jsLib 求值失败不阻断脚本
         }
@@ -1030,6 +1332,10 @@ class AnalyzeUrl {
   /// 注意：当前实现中，JS 的 java.get() 通过 JsBridge 调用此方法
 
   String _getVariable(String key) {
+    // extraParams 优先（对应上游 `extraParams?.get(key)?.let { return it }`）
+    final extra = extraParams?[key];
+    if (extra != null) return extra;
+
     // 对应原项目逻辑：
     // when (key) {
     //   "bookName" -> (ruleData as? Book)?.let { return it.name }
@@ -1163,10 +1469,22 @@ class AnalyzeUrl {
     String? sourceRegex,
     bool useWebViewParam = true,
   }) async {
+    // URL 含 JS 时先用异步链路求值（解锁 @js:/{{}} 里的 java.ajax）
+    await _ensureUrlAsyncEvaluated();
+
     // 如果 type 不为空，返回十六进制字符串
+    //
+    // 对应原项目 `if (type != null) return StrResponse(url, HexUtil.encodeHexStr(...))`：
+    // 十六进制串是**正文**（依赖 type 取二进制的源直接拿 body），
+    // 此前放进 errorBody 且 body 为空，这类源只能拿到空正文。
     if (type != null) {
       final bytes = await getByteArrayAwait();
-      return StrResponse.error(url: url, error: _bytesToHex(bytes));
+      return StrResponse(
+        url: url,
+        body: _bytesToHex(bytes),
+        code: 200,
+        message: 'OK',
+      );
     }
 
     // 并发控制（对应原项目 Line 419: concurrentRateLimiter.withLimit）
@@ -1188,31 +1506,53 @@ class AnalyzeUrl {
           throw Exception(AppI18n.t('webview_needs_context'));
         }
 
-        // 调用 BackstageWebViewHelper
-        strResponse = await BackstageWebViewHelper.execute(
-          context: effectiveContext,
-          url:
-              method == 'POST' ||
-                  method == 'PUT' ||
-                  method == 'DELETE' ||
-                  method == 'PATCH'
-              ? null
-              : urlNoQuery,
-          html:
-              method == 'POST' ||
-                  method == 'PUT' ||
-                  method == 'DELETE' ||
-                  method == 'PATCH'
-              ? (encodedForm ?? body)
-              : null,
-          javaScript: webJs ?? jsStr,
-          sourceRegex: sourceRegex,
-          headerMap: headerMap.isEmpty ? null : headerMap,
-          delayTime: webViewDelayTime,
-          tag: source is BookSource
-              ? (source as BookSource).bookSourceUrl
-              : null,
-        );
+        // 对齐上游 AnalyzeUrl.kt:482-517：
+        // - POST：先用真实请求拿到响应（含登录/签名结果），再把**响应**交给 WebView；
+        // - 其它方法：WebView 直接打开**含 query 的完整 url**。
+        //
+        // 此前 POST 把请求体（表单串）当 html 塞给 WebView，且 GET 丢了 query，
+        // 这两类源都拿不到正确页面。
+        if (method == 'POST') {
+          final client = HttpHelper();
+          final res = await _executeHttpRequest(
+            client,
+            _getEffectiveCallTimeout(),
+          );
+          // followRedirects=false 且是 3xx：直接返回原始响应，不进 WebView
+          if (followRedirects == false && res.code >= 300 && res.code <= 399) {
+            _saveCookie();
+            return res;
+          }
+          if (!effectiveContext.mounted) {
+            throw Exception(AppI18n.t('webview_needs_context'));
+          }
+          strResponse = await BackstageWebViewHelper.execute(
+            context: effectiveContext,
+            url: res.url,
+            html: res.body,
+            javaScript: webJs ?? jsStr,
+            sourceRegex: sourceRegex,
+            headerMap: headerMap.isEmpty ? null : headerMap,
+            delayTime: webViewDelayTime,
+            // 对应上游 `tag = source?.getKey()`：任何 BaseSource 都要带 tag，
+            // 否则 BackstageWebView 直接跳过 Cookie 回写（`tag == null` 短路），
+            // 订阅源走 webView 时拿不到登录态。
+            tag: source is BaseSource ? (source as BaseSource).getKey() : null,
+          );
+        } else {
+          strResponse = await BackstageWebViewHelper.execute(
+            context: effectiveContext,
+            url: url,
+            javaScript: webJs ?? jsStr,
+            sourceRegex: sourceRegex,
+            headerMap: headerMap.isEmpty ? null : headerMap,
+            delayTime: webViewDelayTime,
+            // 对应上游 `tag = source?.getKey()`：任何 BaseSource 都要带 tag，
+            // 否则 BackstageWebView 直接跳过 Cookie 回写（`tag == null` 短路），
+            // 订阅源走 webView 时拿不到登录态。
+            tag: source is BaseSource ? (source as BaseSource).getKey() : null,
+          );
+        }
 
         // 请求完成后保存 CookieJar 中的 Cookie（对应原项目 AnalyzeUrl.kt Line 635-646: saveCookie()）
         _saveCookie();
@@ -1223,85 +1563,140 @@ class AnalyzeUrl {
         // 计算最终的 callTimeout（对应原项目 getClient() 逻辑）
         final effectiveCallTimeout = _getEffectiveCallTimeout();
 
-        if (method == 'HEAD') {
-          strResponse = await client.head(
-            url,
-            headers: headerMap.isEmpty ? null : headerMap,
-            timeout: readTimeout,
-            callTimeout: effectiveCallTimeout,
-            proxy: proxy,
-          );
-        } else if (method == 'POST') {
-          strResponse = await client.post(
-            urlNoQuery,
-            headers: headerMap.isEmpty ? null : headerMap,
-            data: encodedForm ?? body,
-            timeout: readTimeout,
-            callTimeout: effectiveCallTimeout,
-            proxy: proxy, // HttpHelper 自动处理代理
-          );
-        } else if (method == 'PUT') {
-          strResponse = await client.put(
-            urlNoQuery,
-            headers: headerMap.isEmpty ? null : headerMap,
-            data: encodedForm ?? body,
-            timeout: readTimeout,
-            callTimeout: effectiveCallTimeout,
-          );
-        } else if (method == 'DELETE') {
-          strResponse = await client.delete(
-            urlNoQuery,
-            headers: headerMap.isEmpty ? null : headerMap,
-            data: encodedForm ?? body,
-            timeout: readTimeout,
-            callTimeout: effectiveCallTimeout,
-          );
-        } else {
-          // GET 及其他方法
-          //
-          // 必须传**完整 URL**（url == "$urlNoQuery?$encodedQuery"），
-          // 不能拆成 urlNoQuery + queryParameters：
-          // 原项目是 `httpBuilder.encodedQuery(encodedQuery)`（OkHttp 原样写入
-          // 查询串，不做键值切分）。此前这里用 _parseQuery 把查询串解析成
-          // Map 再交给 Dio 重新序列化，于是查询串里的 `&` 被当作参数分隔符、
-          // `=` 被当作键值分隔符 —— 对「URL 本身承载数据」的源（如小宝库，
-          // 分类 URL 是一整串 ★/【】/《》/◎ 分隔且内含 & 与 ? 的长串），
-          // 原结构会被彻底打散，请求到的地址与源里写的完全不同，
-          // 服务端返回空内容，表现为该分类加载失败。
-          strResponse = await client.get(
-            url,
-            headers: headerMap.isEmpty ? null : headerMap,
-            timeout: readTimeout,
-            callTimeout: effectiveCallTimeout,
-            proxy: proxy, // HttpHelper 自动处理代理
-          );
-        }
+        // 对应原项目 newCallStrResponse(retry)：网络层失败时整调用重试
+        strResponse = await _executeHttpRequest(client, effectiveCallTimeout);
 
-        // 检查是否是 XML 且缺少声明
+        // 请求完成后保存 CookieJar 中的 Cookie（对应原项目 line 635-646: saveCookie()）
+        _saveCookie();
+
+        // 检查是否是 XML 且缺少声明（对应原项目 AnalyzeUrl.kt:544-547）
         final contentType = strResponse.headers['content-type'];
         final isXml =
             contentType != null && _xmlContentTypeRegex.hasMatch(contentType);
 
         if (isXml && strResponse.body?.trim().startsWith('<?xml') == false) {
-          // 请求完成后保存 CookieJar 中的 Cookie
-          _saveCookie();
-          return StrResponse(
-            dioResponse: strResponse.dioResponse,
-            httpResponse: strResponse.httpResponse,
+          return _copyStrResponse(
+            strResponse,
             body: '<?xml version="1.0"?>${strResponse.body ?? ''}',
-            url: strResponse.url,
-            code: strResponse.code,
-            message: strResponse.message,
-            callTime: strResponse.callTime,
           );
         }
 
-        // 请求完成后保存 CookieJar 中的 Cookie（对应原项目 AnalyzeUrl.kt Line 635-646: saveCookie()）
-        _saveCookie();
+        // bodyJs：得到访问结果后执行的 JS，结果作为 body
+        // 对应原项目 AnalyzeUrl.kt:548-551
+        final bodyJsRule = bodyJs;
+        if (bodyJsRule != null && bodyJsRule.isNotEmpty) {
+          final newBody = evalJS(bodyJsRule, result: strResponse.body);
+          return _copyStrResponse(
+            strResponse,
+            body: newBody?.toString() ?? '',
+          );
+        }
+
         return strResponse;
       }
     });
   }
+
+  /// 发起一次 HTTP 请求（含 urlOption 的 retry 重试）
+  ///
+  /// 对齐上游 `OkHttpUtils.newCallResponse`：**非 2xx 且非 3xx** 即重试
+  /// （含传输失败 code==0 与 4xx/5xx），重试次数用尽才返回最后一次响应。
+  Future<StrResponse> _executeHttpRequest(
+    HttpHelper client,
+    int? effectiveCallTimeout,
+  ) async {
+    final maxRetry = retry > 0 ? retry : 0;
+    var attempt = 0;
+    while (true) {
+      final res = await _requestOnce(client, effectiveCallTimeout);
+      final successful =
+          (res.code >= 200 && res.code < 400) || res.code == 0 && maxRetry == 0;
+      if (successful || attempt >= maxRetry) {
+        return res;
+      }
+      attempt++;
+      LogUtils.d('请求失败，第 $attempt/$maxRetry 次重试: $url', tag: 'AnalyzeUrl');
+    }
+  }
+
+  /// 按 method 发起单次 HTTP 请求
+  Future<StrResponse> _requestOnce(
+    HttpHelper client,
+    int? effectiveCallTimeout,
+  ) async {
+    final hasHeaders = headerMap.isNotEmpty;
+    final redirect = followRedirects ?? true;
+
+    if (method == 'HEAD') {
+      return client.head(
+        url,
+        headers: hasHeaders ? headerMap : null,
+        timeout: readTimeout,
+        callTimeout: effectiveCallTimeout,
+        followRedirects: redirect,
+        proxy: proxy,
+      );
+    } else if (method == 'POST') {
+      return client.post(
+        urlNoQuery,
+        headers: hasHeaders ? headerMap : null,
+        data: encodedForm ?? body,
+        timeout: readTimeout,
+        callTimeout: effectiveCallTimeout,
+        followRedirects: redirect,
+        proxy: proxy, // HttpHelper 自动处理代理
+      );
+    } else if (method == 'PUT') {
+      return client.put(
+        urlNoQuery,
+        headers: hasHeaders ? headerMap : null,
+        data: encodedForm ?? body,
+        timeout: readTimeout,
+        callTimeout: effectiveCallTimeout,
+      );
+    } else if (method == 'DELETE') {
+      return client.delete(
+        urlNoQuery,
+        headers: hasHeaders ? headerMap : null,
+        data: encodedForm ?? body,
+        timeout: readTimeout,
+        callTimeout: effectiveCallTimeout,
+      );
+    }
+    // GET 及其他方法
+    //
+    // 必须传**完整 URL**（url == "$urlNoQuery?$encodedQuery"），
+    // 不能拆成 urlNoQuery + queryParameters：
+    // 原项目是 `httpBuilder.encodedQuery(encodedQuery)`（OkHttp 原样写入
+    // 查询串，不做键值切分）。此前这里用 _parseQuery 把查询串解析成
+    // Map 再交给 Dio 重新序列化，于是查询串里的 `&` 被当作参数分隔符、
+    // `=` 被当作键值分隔符 —— 对「URL 本身承载数据」的源（如小宝库，
+    // 分类 URL 是一整串 ★/【】/《》/◎ 分隔且内含 & 与 ? 的长串），
+    // 原结构会被彻底打散，请求到的地址与源里写的完全不同，
+    // 服务端返回空内容，表现为该分类加载失败。
+    return client.get(
+      url,
+      headers: hasHeaders ? headerMap : null,
+      timeout: readTimeout,
+      callTimeout: effectiveCallTimeout,
+      followRedirects: redirect,
+      proxy: proxy, // HttpHelper 自动处理代理
+    );
+  }
+
+  /// 复制一个响应并替换正文（保留原始响应头/状态码/耗时）
+  static StrResponse _copyStrResponse(StrResponse source, {String? body}) {
+    return StrResponse(
+      dioResponse: source.dioResponse,
+      httpResponse: source.httpResponse,
+      body: body,
+      url: source.url,
+      code: source.code,
+      message: source.message,
+      callTime: source.callTime,
+    );
+  }
+
 
   /// 发起 GET 请求（同步）
   /// Dart/Flutter 是单线程事件循环模型，不支持真正的同步阻塞。
@@ -1340,6 +1735,9 @@ class AnalyzeUrl {
   /// }
   /// ```
   Future<Response> getResponseAwait() async {
+    // URL 含 JS 时先用异步链路求值（解锁 @js:/{{}} 里的 java.ajax）
+    await _ensureUrlAsyncEvaluated();
+
     // 并发控制（对应原项目 Line 490: concurrentRateLimiter.withLimit）
     return await concurrentRateLimiter.withLimit(() async {
       // 设置 Cookie（对应原项目 Line 491: setCookie()）
@@ -1364,39 +1762,39 @@ class AnalyzeUrl {
       }
 
       try {
-        // 添加请求头（对应原项目 addHeaders(headerMap)）
+        // 对齐上游 AnalyzeUrl.kt:594-619：
+        // - POST 家族带 body；HEAD 用 head；其余用 get（完整 url 含 query）
+        // - followRedirects 走 urlOption
+        // - retry：整调用重试
+        final isBodyMethod =
+            method == 'POST' ||
+            method == 'PUT' ||
+            method == 'DELETE' ||
+            method == 'PATCH';
         final options = Options(
+          method: method,
           headers: headerMap.isEmpty ? null : headerMap,
+          followRedirects: followRedirects ?? true,
           receiveTimeout: readTimeout != null
               ? Duration(milliseconds: readTimeout!)
               : null,
         );
 
         Response response;
-
-        // 根据 method 选择请求方式（对应原项目 when (method) { ... }）
-        if (method == 'POST' ||
-            method == 'PUT' ||
-            method == 'DELETE' ||
-            method == 'PATCH') {
-          // POST/PUT/DELETE/PATCH 请求
-          // 对应原项目: url(urlNoQuery); postForm/postJson/post(requestBody)
-          final requestData = encodedForm ?? body;
-          response = await dio.request(
-            urlNoQuery,
-            data: requestData,
-            cancelToken: cancelToken,
-            options: options.copyWith(method: method),
-          );
-        } else {
-          // GET 及其他方法
-          // 对应原项目: get(urlNoQuery, encodedQuery)
-          // 必须传完整 url，理由同 getStrResponseAwait：查询串不能被解析成 Map
-          response = await dio.get(
-            url,
-            cancelToken: cancelToken,
-            options: options,
-          );
+        var attemptsLeft = retry < 0 ? 0 : retry;
+        while (true) {
+          try {
+            response = await dio.request(
+              isBodyMethod ? urlNoQuery : url,
+              data: isBodyMethod ? (encodedForm ?? body) : null,
+              cancelToken: cancelToken,
+              options: options,
+            );
+            break;
+          } on DioException {
+            if (attemptsLeft <= 0) rethrow;
+            attemptsLeft--;
+          }
         }
 
         // 请求完成后保存 CookieJar 中的 Cookie（对应原项目 saveCookie()）
@@ -1553,6 +1951,9 @@ class AnalyzeUrl {
 
   /// 获取字节数组（对应原项目 Line 555: getByteArrayAwait）
   Future<List<int>> getByteArrayAwait() async {
+    // URL 含 JS 时先用异步链路求值（解锁 @js:/{{}} 里的 java.ajax）
+    await _ensureUrlAsyncEvaluated();
+
     // 检查是否是 data URI
     final dataUriBytes = _getByteArrayIfDataUri();
     if (dataUriBytes != null) {
@@ -1583,13 +1984,22 @@ class AnalyzeUrl {
       }
 
       try {
-        final response = await dio.get<List<int>>(
-          // 同 getStrResponseAwait：传完整 url，不切分查询串
-          url,
+        // 对齐上游 `getByteArrayAwait()` → `getResponseAwait()`：
+        // 二进制分支同样要尊重 method（此前恒 GET，`type` + POST 的源取不到数据）
+        final isBodyMethod =
+            method == 'POST' ||
+            method == 'PUT' ||
+            method == 'DELETE' ||
+            method == 'PATCH';
+        final response = await dio.request<List<int>>(
+          isBodyMethod ? urlNoQuery : url,
+          data: isBodyMethod ? (encodedForm ?? body) : null,
           cancelToken: cancelToken,
           options: Options(
+            method: method,
             headers: headerMap.isEmpty ? null : headerMap,
             responseType: ResponseType.bytes,
+            followRedirects: followRedirects ?? true,
             receiveTimeout: readTimeout != null
                 ? Duration(milliseconds: readTimeout!)
                 : null,
@@ -1608,8 +2018,12 @@ class AnalyzeUrl {
   }
 
   /// 检查是否是 data URI 并返回字节数组（对应原项目 Line 539: getByteArrayIfDataUri）
+  ///
+  /// 对齐上游：先判 `urlNoQuery.startsWith("data:")`，正则带 ^ 锚定。
+  /// 否则普通 URL 里出现 `data:…;base64,` 子串会被误判成 data URI。
   List<int>? _getByteArrayIfDataUri() {
-    final match = dataUriRegex.firstMatch(url);
+    if (!urlNoQuery.startsWith('data:')) return null;
+    final match = dataUriRegex.firstMatch(urlNoQuery);
     if (match == null) return null;
 
     try {
@@ -1647,14 +2061,13 @@ class AnalyzeUrl {
     return NetworkUtils.getAbsoluteURL(base, relative);
   }
 
-  /// 获取基础 URL
+  /// 获取基础 URL（协议 + 域名 + **端口**）
+  ///
+  /// 对齐上游 AnalyzeUrl.kt:254-256 的 `NetworkUtils.getBaseUrl`：
+  /// 用 Uri 拼 scheme://host 会丢端口，后续相对链接全部拼到默认端口；
+  /// data:/自定义 scheme 还会把 baseUrl 污染成 data://。
   String? _getBaseUrl(String url) {
-    try {
-      final uri = Uri.parse(url);
-      return '${uri.scheme}://${uri.host}';
-    } catch (e) {
-      return null;
-    }
+    return NetworkUtils.getBaseUrl(url);
   }
 
   /// put 变量
@@ -1663,11 +2076,16 @@ class AnalyzeUrl {
       LogUtils.w('变量 $key 在特定情况下会被覆盖，建议使用其他键名', tag: 'AnalyzeUrl');
     }
 
-    // 保存到 chapter
-    chapter?.putVariable(key, value);
-
-    // 保存到 ruleData
-    ruleData?.putVariable(key, value);
+    // 对齐上游 AnalyzeUrl.kt:430-431：只写**第一个**非空对象
+    // （chapter ?: ruleData ?: source）。两个都写会把章节变量
+    // 同时污染到 book.variableMap 并随书籍持久化。
+    if (chapter != null) {
+      chapter!.putVariable(key, value);
+    } else if (ruleData != null) {
+      ruleData!.putVariable(key, value);
+    } else if (source is BaseSource) {
+      (source as BaseSource).put(key, value);
+    }
 
     return value;
   }
@@ -1703,51 +2121,41 @@ class AnalyzeUrl {
       if (value != null && value.isNotEmpty) return value;
     }
 
+    // 从书源/订阅源的持久化变量获取（对应上游 `source?.get(key)`）
+    if (source is BaseSource) {
+      final sourceValue = (source as BaseSource).get(key);
+      if (sourceValue.isNotEmpty) return sourceValue;
+    }
+
     return '';
   }
 
   /// 执行 JS（对应原项目 AnalyzeUrl.evalJS）
   ///
   /// [jsStr] JS 代码字符串
-  /// [result] 要注入到 JS 上下文中的 result 变量
+  /// [result] 要注入到 JS 上下文中的 result 变量（通常是 StrResponse）
+  ///
+  /// 对齐原项目 AnalyzeUrl.kt:395-424：bindings 由 AnalyzeUrl 逐项构建
+  /// （java/baseUrl/cookie/cache/page/key/speakText/speakSpeed/book/source/result），
+  /// 脚本在该作用域内求值，`result` 就是传进来的响应对象。
+  ///
+  /// 注意：**不能**把整张 bindings 当 result 传——那样 JS 里的 `result`
+  /// 会是一段 JSON 字符串，loginCheckJs 里的 result.body/result.code
+  /// 全是 undefined，脚本静默失效（书源会继续拿 401/403 页面跑规则）。
   ///
   /// 返回: JS 执行结果
   dynamic evalJS(String jsStr, {dynamic result}) {
     try {
-      // 创建 AnalyzeRule 实例来执行 JS
-      final analyzeRule = AnalyzeRule(ruleData: ruleData, source: source);
-
-      // 构建 bindings（对应原项目 buildScriptBindings）
-      final bindings = <String, dynamic>{
-        'java': this,
-        'baseUrl': baseUrl,
-        'cookie': CookieStore(),
-        'cache': CacheManager(), // 使用CacheManager类
-        'page': page,
-        'key': key,
-        'speakText': speakText,
-        'speakSpeed': speakSpeed,
-        'book': ruleData is Book ? ruleData : null,
-        'source': source,
-        'result': result,
-      };
-
-      // 获取共享的 JS Scope（如果有）
-      // 对应原项目: val sharedScope = source?.getShareScope()
-      JsEngineManager? sharedScope;
-      if (source is Map<String, dynamic>) {
-        final jsLib = source['jsLib']?.toString();
-        if (jsLib != null && jsLib.isNotEmpty) {
-          // 同步获取已缓存的作用域
-          sharedScope = SharedJsScope.getScopeSync(jsLib);
-          if (sharedScope != null) {
-            LogUtils.d('已加载共享作用域', tag: 'AnalyzeUrl');
-          }
-        }
-      }
-
+      final analyzeRule = _createAnalyzeRuleForJs();
       // 执行 JS
-      return analyzeRule.evalJS(jsStr, result: bindings);
+      return _toLoginCheckResult(
+        analyzeRule.evalJS(
+          jsStr,
+          result: result,
+          extraBindings: _jsExtraBindings(),
+          normalizeResponseResult: true,
+        ),
+      );
     } catch (e) {
       return null;
     }
@@ -1760,46 +2168,100 @@ class AnalyzeUrl {
   /// 否则同步版本 evalJS 检测到异步调用会静默返回 null。
   ///
   /// [jsStr] JS 代码字符串
-  /// [result] 要注入到 JS 上下文中的 result 变量
+  /// [result] 要注入到 JS 上下文中的 result 变量（通常是 StrResponse）
   ///
   /// 返回: JS 执行结果的 Future
   Future<dynamic> evalJSAsync(String jsStr, {dynamic result}) async {
     try {
-      // 创建 AnalyzeRule 实例来执行 JS
-      final analyzeRule = AnalyzeRule(ruleData: ruleData, source: source);
-
-      // 构建 bindings（对应原项目 buildScriptBindings）
-      final bindings = <String, dynamic>{
-        'java': this,
-        'baseUrl': baseUrl,
-        'cookie': CookieStore(),
-        'cache': CacheManager(),
-        'page': page,
-        'key': key,
-        'speakText': speakText,
-        'speakSpeed': speakSpeed,
-        'book': ruleData is Book ? ruleData : null,
-        'source': source,
-        'result': result,
-      };
-
-      // 获取共享的 JS Scope（如果有）
-      // 对应原项目: val sharedScope = source?.getShareScope()
-      // 注意：AnalyzeRule.evalJSAsync 内部会自行处理 sharedScope，
-      // 此处保留获取逻辑以保持与同步版本 evalJS 的一致性
-      if (source is Map<String, dynamic>) {
-        final jsLib = source['jsLib']?.toString();
-        if (jsLib != null && jsLib.isNotEmpty) {
-          SharedJsScope.getScopeSync(jsLib);
-        }
-      }
-
+      // jsLib 的远程地址由 AnalyzeRule.evalJSAsync 内部先下载缓存
+      final analyzeRule = _createAnalyzeRuleForJs();
       // 异步执行 JS
-      return await analyzeRule.evalJSAsync(jsStr, result: bindings);
+      return _toLoginCheckResult(
+        await analyzeRule.evalJSAsync(
+          jsStr,
+          result: result,
+          extraBindings: _jsExtraBindings(),
+          normalizeResponseResult: true,
+        ),
+      );
     } catch (e) {
       LogUtils.e('AnalyzeUrl.evalJSAsync 执行错误', tag: 'AnalyzeUrl', error: e);
       return null;
     }
+  }
+
+  /// 创建用于求值脚本的 AnalyzeRule（绑定当前 ruleData/source/chapter）
+  AnalyzeRule _createAnalyzeRuleForJs() {
+    final analyzeRule = AnalyzeRule(ruleData: ruleData, source: source);
+    if (baseUrl.isNotEmpty) {
+      analyzeRule.setBaseUrl(baseUrl);
+    }
+    if (chapter is BookChapter) {
+      analyzeRule.setChapter(chapter as BookChapter);
+    }
+    return analyzeRule;
+  }
+
+  /// AnalyzeUrl 专用 bindings（对应原项目 buildScriptBindings 中本实例的部分）
+  ///
+  /// java/cookie/cache/source/book/result 由 _buildBindingsScript 统一注入，
+  /// 这里只补它拿不到的量。
+  Map<String, dynamic> _jsExtraBindings() {
+    final bindings = <String, dynamic>{
+      'baseUrl': baseUrl,
+      'page': page,
+      'key': key,
+      'speakText': speakText,
+      'speakSpeed': speakSpeed,
+    };
+    // 对应上游 buildScriptBindings：
+    // `extraParams.forEach { bindings[name] = if (name == "page") toIntOrNull() ?: value else value }`
+    final extra = extraParams;
+    if (extra != null) {
+      for (final entry in extra.entries) {
+        final value = entry.value;
+        bindings[entry.key] = entry.key == 'page'
+            ? int.tryParse(value.trim()) ?? value
+            : value;
+      }
+    }
+    return bindings;
+  }
+
+  /// 把 JS 返回值还原成 StrResponse
+  ///
+  /// 对齐原项目 `analyzeUrl.evalJS(checkJs, it) as StrResponse`：
+  /// Rhino 里脚本 `return result` 拿回的就是同一个 StrResponse 对象，
+  /// 而 QuickJS 只能拿到字符串/Map，调用方（web_book/rss）的
+  /// `checked is StrResponse` 便永远不成立——登录后返回的新响应会被丢弃。
+  dynamic _toLoginCheckResult(dynamic jsResult) {
+    if (jsResult == null || jsResult is StrResponse) return jsResult;
+
+    dynamic decoded = jsResult;
+    if (decoded is String) {
+      final text = decoded.trim();
+      // 普通字符串结果（如 URL 重写）直接返回
+      if (!text.startsWith('{')) return jsResult;
+      decoded = JsonExtensions.parseJson(text);
+    }
+    if (decoded is! Map) return jsResult;
+
+    // 必须是「响应对象」：同时带 body 与数字 code。
+    // 只看其中一个会把 java.ajax 返回的普通 JSON 正文
+    // （如 {"code":0,"data":...}）误判成响应，反而丢正文。
+    if (!decoded.containsKey('body') || !decoded.containsKey('code')) {
+      return jsResult;
+    }
+    final code = int.tryParse(decoded['code']?.toString() ?? '');
+    if (code == null) return jsResult;
+
+    return StrResponse(
+      body: decoded['body']?.toString(),
+      url: decoded['url']?.toString() ?? url,
+      code: code,
+      message: decoded['message']?.toString() ?? '',
+      callTime: int.tryParse(decoded['callTime']?.toString() ?? '') ?? 0,
+    );
   }
 
   @override

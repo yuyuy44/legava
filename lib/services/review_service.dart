@@ -34,6 +34,12 @@ class ReviewService {
     if (source == null || rule == null || !rule.enabled) return null;
     final summaryUrl = rule.configuredSummaryUrl();
     if (summaryUrl == null) return null;
+    // 对齐上游：三个统计规则缺一即视为未配置（不再白跑一次请求）
+    if ((rule.summaryListRule ?? '').trim().isEmpty ||
+        (rule.summaryParagraphIndexRule ?? '').trim().isEmpty ||
+        (rule.summaryCountRule ?? '').trim().isEmpty) {
+      return null;
+    }
 
     final cacheKey = '${book.bookUrl}|${chapter.index}|${source.bookSourceUrl}|'
         '${rule.hashCode}';
@@ -101,6 +107,13 @@ class ReviewService {
     final analyzeUrl = AnalyzeUrl(
       mUrl: detailUrl,
       page: page,
+      // 对应上游 ReviewController.getDetail 的 extraParams：
+      // 段评 URL 模板里可以直接写 {{paraIndex}} / {{paraData}} / {{page}}。
+      extraParams: {
+        'paraIndex': paragraphIndex.toString(),
+        'paraData': paragraphData,
+        'page': page.toString(),
+      },
       baseUrl: chapter.url,
       source: source,
       ruleData: book,
@@ -143,6 +156,14 @@ class ReviewService {
     final analyzeUrl = AnalyzeUrl(
       mUrl: replyUrl,
       page: page,
+      // 同 getDetail：回复地址模板支持
+      // {{paraIndex}} / {{paraData}} / {{reviewId}} / {{page}}
+      extraParams: {
+        'paraIndex': paragraphIndex.toString(),
+        'paraData': paragraphData,
+        'reviewId': reviewId,
+        'page': page.toString(),
+      },
       baseUrl: chapter.url,
       source: source,
       ruleData: book,

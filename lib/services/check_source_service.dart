@@ -206,6 +206,8 @@ class CheckSourceService {
     while (_runningCount > 0) {
       await Future.delayed(const Duration(milliseconds: 100));
     }
+    // 停止服务时同样要收尾校验态（对齐上游 finishChecking）
+    Debug.finishChecking();
   }
 
   /// 更新进度（对应原项目 upNotification）
@@ -266,6 +268,10 @@ class CheckSourceService {
       }
       _isRunning = false;
       unawaited(WakelockPlus.disable());
+
+      // 对齐上游 finishCheckSession：必须收尾，否则 Debug.isChecking
+      // 永久为 true（MCP 调试被拒、书源列表进度条失真、Debug.log 校验分支常开）
+      Debug.finishChecking();
 
       // 调用完成回调（对应原项目 postEvent(EventBus.CHECK_SOURCE_DONE, 0)）
       onComplete?.call();
@@ -414,7 +420,10 @@ class CheckSourceService {
       task.error = e.toString();
     } finally {
       // 更新响应时间（对应原项目 respondTime）
-      source.respondTime = Debug.getRespondTime(source.bookSourceUrl);
+      source.respondTime = Debug.getRespondTime(
+        source.bookSourceUrl,
+        succeeded: task.status == CheckStatus.passed,
+      );
       task.duration = DateTime.now().difference(task.startTime!).inMilliseconds;
 
       // 保存书源（对应原项目 appDb.bookSourceDao.update）

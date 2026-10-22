@@ -87,11 +87,19 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   late TextEditingController _enableJsController;
   late TextEditingController _loadWithBaseUrlController;
   late TextEditingController _ruleContentController;
+  late TextEditingController _nextContentUrlController;
   late TextEditingController _styleController;
   late TextEditingController _injectJsController;
   late TextEditingController _contentWhitelistController;
   late TextEditingController _contentBlacklistController;
   late TextEditingController _shouldOverrideUrlLoadingController;
+  // 搜索 / 启动页 / 预加载（对应上游 RssSource 的 searchUrl / startHtml /
+  // startJs / startStyle / preloadJs）
+  late TextEditingController _searchUrlController;
+  late TextEditingController _startHtmlController;
+  late TextEditingController _startJsController;
+  late TextEditingController _startStyleController;
+  late TextEditingController _preloadJsController;
 
   bool _enableJs = true;
   bool _loadWithBaseUrl = true;
@@ -153,10 +161,16 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     _enableJsController = TextEditingController();
     _loadWithBaseUrlController = TextEditingController();
     _ruleContentController = TextEditingController();
+    _nextContentUrlController = TextEditingController();
     _styleController = TextEditingController();
     _injectJsController = TextEditingController();
     _contentWhitelistController = TextEditingController();
     _contentBlacklistController = TextEditingController();
+    _searchUrlController = TextEditingController();
+    _startHtmlController = TextEditingController();
+    _startJsController = TextEditingController();
+    _startStyleController = TextEditingController();
+    _preloadJsController = TextEditingController();
     _shouldOverrideUrlLoadingController = TextEditingController();
   }
 
@@ -193,10 +207,16 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     _enableJsController.dispose();
     _loadWithBaseUrlController.dispose();
     _ruleContentController.dispose();
+    _nextContentUrlController.dispose();
     _styleController.dispose();
     _injectJsController.dispose();
     _contentWhitelistController.dispose();
     _contentBlacklistController.dispose();
+    _searchUrlController.dispose();
+    _startHtmlController.dispose();
+    _startJsController.dispose();
+    _startStyleController.dispose();
+    _preloadJsController.dispose();
     _shouldOverrideUrlLoadingController.dispose();
     super.dispose();
   }
@@ -232,10 +252,16 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
 
     // WebView 字段
     _ruleContentController.text = source.ruleContent ?? '';
+    _nextContentUrlController.text = source.nextContentUrl ?? '';
     _styleController.text = source.style ?? '';
     _injectJsController.text = source.injectJs ?? '';
     _contentWhitelistController.text = source.contentWhitelist ?? '';
     _contentBlacklistController.text = source.contentBlacklist ?? '';
+    _searchUrlController.text = source.searchUrl ?? '';
+    _startHtmlController.text = source.startHtml ?? '';
+    _startJsController.text = source.startJs ?? '';
+    _startStyleController.text = source.startStyle ?? '';
+    _preloadJsController.text = source.preloadJs ?? '';
     _shouldOverrideUrlLoadingController.text =
         source.shouldOverrideUrlLoading ?? '';
 
@@ -344,6 +370,24 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
             : _ruleContentController.text,
         ruleArticles,
       ),
+      // nextContentUrl: 正文下一页规则（多页正文，对齐上游 RssSource.nextContentUrl）
+      nextContentUrl: _nextContentUrlController.text.isEmpty
+          ? null
+          : _nextContentUrlController.text,
+      // 搜索 / 启动页 / 预加载
+      searchUrl: _searchUrlController.text.isEmpty
+          ? null
+          : _searchUrlController.text,
+      startHtml: _startHtmlController.text.isEmpty
+          ? null
+          : _startHtmlController.text,
+      startJs: _startJsController.text.isEmpty ? null : _startJsController.text,
+      startStyle: _startStyleController.text.isEmpty
+          ? null
+          : _startStyleController.text,
+      preloadJs: _preloadJsController.text.isEmpty
+          ? null
+          : _preloadJsController.text,
       contentWhitelist: _contentWhitelistController.text.isEmpty
           ? null
           : _contentWhitelistController.text,
@@ -758,6 +802,19 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 3,
         ),
         const SizedBox(height: 16),
+        // 搜索地址（对应上游 RssSource.searchUrl）：配置后分类页菜单出现
+        // 「搜索」，用 {{key}} / {{page}} 传参
+        _buildFormField(
+          fieldKey: 'searchUrl',
+          controller: _searchUrlController,
+          decoration: InputDecoration(
+            labelText: 'r_search_url'.getString(context),
+            hintText: 'hint_input_search_url'.getString(context),
+            prefixIcon: const Icon(Icons.search),
+          ),
+          maxLines: 3,
+        ),
+        const SizedBox(height: 16),
         _buildFormField(
           fieldKey: 'loginUrl',
           controller: _loginUrlController,
@@ -972,6 +1029,65 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
             prefixIcon: const Icon(Icons.article),
           ),
           maxLines: 3,
+        ),
+        const SizedBox(height: 16),
+        _buildFormField(
+          fieldKey: 'nextContentUrl',
+          controller: _nextContentUrlController,
+          decoration: InputDecoration(
+            labelText: 'r_next_content_url'.getString(context),
+            hintText: 'hint_input_next_content_url'.getString(context),
+            prefixIcon: const Icon(Icons.next_plan),
+          ),
+          maxLines: 3,
+        ),
+        const SizedBox(height: 16),
+        // 启动页（对应上游 RssSource.startHtml / startJs / startStyle）：
+        // startHtml 支持 @js: / <js> 脚本，求值结果非空时进入订阅源直接显示该页
+        _buildFormField(
+          fieldKey: 'startHtml',
+          controller: _startHtmlController,
+          decoration: InputDecoration(
+            labelText: 'r_start_html'.getString(context),
+            hintText: 'hint_input_start_html'.getString(context),
+            prefixIcon: const Icon(Icons.play_circle_outline),
+          ),
+          maxLines: 5,
+        ),
+        const SizedBox(height: 16),
+        _buildFormField(
+          fieldKey: 'startJs',
+          controller: _startJsController,
+          decoration: InputDecoration(
+            labelText: 'r_start_js'.getString(context),
+            hintText: 'hint_input_start_js'.getString(context),
+            prefixIcon: const Icon(Icons.code),
+          ),
+          maxLines: 5,
+        ),
+        const SizedBox(height: 16),
+        _buildFormField(
+          fieldKey: 'startStyle',
+          controller: _startStyleController,
+          decoration: InputDecoration(
+            labelText: 'r_start_style'.getString(context),
+            hintText: 'hint_input_start_style'.getString(context),
+            prefixIcon: const Icon(Icons.style),
+          ),
+          maxLines: 3,
+        ),
+        const SizedBox(height: 16),
+        // 预加载 JS（对应上游 RssSource.preloadJs）：随文档一起注入，
+        // 页面脚本执行前即可用（配合 WebView 的 java 桥）
+        _buildFormField(
+          fieldKey: 'preloadJs',
+          controller: _preloadJsController,
+          decoration: InputDecoration(
+            labelText: 'r_preload_js'.getString(context),
+            hintText: 'hint_input_preload_js'.getString(context),
+            prefixIcon: const Icon(Icons.bolt),
+          ),
+          maxLines: 5,
         ),
         const SizedBox(height: 16),
         _buildFormField(
@@ -1375,6 +1491,18 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         return _ruleLinkController;
       case 'ruleContent':
         return _ruleContentController;
+      case 'nextContentUrl':
+        return _nextContentUrlController;
+      case 'searchUrl':
+        return _searchUrlController;
+      case 'startHtml':
+        return _startHtmlController;
+      case 'startJs':
+        return _startJsController;
+      case 'startStyle':
+        return _startStyleController;
+      case 'preloadJs':
+        return _preloadJsController;
       case 'style':
         return _styleController;
       case 'injectJs':

@@ -195,6 +195,14 @@ class DatabaseMigrations {
         await _migration_82_83(db);
         break;
 
+      case 83:
+        await _migration_83_84(db);
+        break;
+
+      case 84:
+        await _migration_84_85(db);
+        break;
+
       default:
         // 版本低于 10（v1~v9 的旧库）或高于当前支持范围：
         // 没有可执行的迁移路径，直接放行会导致「表结构与实体字段不一致」，
@@ -1027,5 +1035,155 @@ class DatabaseMigrations {
     }
 
     AppLog().put('数据库迁移 64 → 65 完成');
+  }
+
+  /// Migration 83 → 84：补齐订阅源/文章缺失字段（对应上游 RssSource / RssArticle）
+  ///
+  /// - rssSources：startStyle / startHtml / startJs / preloadJs / searchUrl /
+  ///   nextContentUrl / type / cacheFirst
+  /// - rssArticles：type
+  ///
+  /// 幂等：只对不存在的列执行 `ADD COLUMN`。
+  static Future<void> _migration_83_84(AppDatabase db) async {
+    AppLog().put('执行数据库迁移 83 → 84: 补齐 RSS 订阅源/文章字段');
+
+    Future<void> addIfMissing(String table, String column, String ddl) async {
+      final columns = await db
+          .customSelect('PRAGMA table_info($table)')
+          .get();
+      final exists = columns.any((col) => col.read<String>('name') == column);
+      if (!exists) {
+        await db.customStatement(ddl);
+      }
+    }
+
+    await addIfMissing(
+      'rssSources',
+      'startStyle',
+      'ALTER TABLE rssSources ADD COLUMN startStyle TEXT',
+    );
+    await addIfMissing(
+      'rssSources',
+      'startHtml',
+      'ALTER TABLE rssSources ADD COLUMN startHtml TEXT',
+    );
+    await addIfMissing(
+      'rssSources',
+      'startJs',
+      'ALTER TABLE rssSources ADD COLUMN startJs TEXT',
+    );
+    await addIfMissing(
+      'rssSources',
+      'preloadJs',
+      'ALTER TABLE rssSources ADD COLUMN preloadJs TEXT',
+    );
+    await addIfMissing(
+      'rssSources',
+      'searchUrl',
+      'ALTER TABLE rssSources ADD COLUMN searchUrl TEXT',
+    );
+    await addIfMissing(
+      'rssSources',
+      'nextContentUrl',
+      'ALTER TABLE rssSources ADD COLUMN nextContentUrl TEXT',
+    );
+    await addIfMissing(
+      'rssSources',
+      'type',
+      'ALTER TABLE rssSources ADD COLUMN type INTEGER NOT NULL DEFAULT 0',
+    );
+    await addIfMissing(
+      'rssSources',
+      'cacheFirst',
+      'ALTER TABLE rssSources ADD COLUMN cacheFirst INTEGER NOT NULL DEFAULT 0',
+    );
+    await addIfMissing(
+      'rssArticles',
+      'type',
+      'ALTER TABLE rssArticles ADD COLUMN type INTEGER NOT NULL DEFAULT 0',
+    );
+
+    AppLog().put('数据库迁移 83 → 84 完成');
+  }
+
+  /// Migration 84 → 85: 修正 rssSources 的列名（camelCase → snake_case）
+  ///
+  /// 历史迁移用的是 Dart 字段名（`ADD COLUMN cacheFirst ...`），而 Drift
+  /// 生成的行映射按 **snake_case** 取值（`data['cache_first']`）：
+  ///
+  /// - 列名对不上时 `data['cache_first']` 为 null，而 `cacheFirst` 是
+  ///   `INTEGER NOT NULL`，`!` 直接抛
+  ///   `Null check operator used on a null value`（`$RssSourcesTable.map`）；
+  /// - 老数据还留在 camelCase 列里，直接补新列会把用户数据“变没”（例如
+  ///   `startHtml` 配置读不出来），所以补列后要把旧列的值搬过来。
+  static Future<void> _migration_84_85(AppDatabase db) async {
+    AppLog().put('执行数据库迁移 84 → 85: 修正 rssSources 列名');
+
+    final rows = await db.customSelect('PRAGMA table_info(rssSources)').get();
+    final existing = rows.map((r) => r.read<String>('name')).toSet();
+
+    Future<void> ensure(
+      String column,
+      String ddl, {
+      String? legacy,
+    }) async {
+      if (!existing.contains(column)) {
+        await db.customStatement(
+          'ALTER TABLE rssSources ADD COLUMN $column $ddl',
+        );
+      }
+      if (legacy != null && existing.contains(legacy)) {
+        // 旧列有值时覆盖新列（新列此时要么刚建、要么一直是 NULL）
+        await db.customStatement(
+          'UPDATE rssSources SET $column = $legacy '
+          'WHERE $legacy IS NOT NULL',
+        );
+      }
+    }
+
+    // 非空整数列：缺失或为 NULL 都会让行映射崩在 `!` 上
+    await ensure('cache_first', 'INTEGER NOT NULL DEFAULT 0',
+        legacy: 'cacheFirst');
+    await ensure('enable_js', 'INTEGER NOT NULL DEFAULT 1', legacy: 'enableJs');
+    await ensure('load_with_base_url', 'INTEGER NOT NULL DEFAULT 1',
+        legacy: 'loadWithBaseUrl');
+    await ensure('type', 'INTEGER NOT NULL DEFAULT 0');
+    await ensure('single_url', 'INTEGER NOT NULL DEFAULT 0',
+        legacy: 'singleUrl');
+    await ensure('article_style', 'INTEGER NOT NULL DEFAULT 0',
+        legacy: 'articleStyle');
+    await ensure('last_update_time', 'INTEGER NOT NULL DEFAULT 0',
+        legacy: 'lastUpdateTime');
+    await ensure('custom_order', 'INTEGER NOT NULL DEFAULT 0',
+        legacy: 'customOrder');
+    await ensure('enabled', 'INTEGER NOT NULL DEFAULT 0');
+
+    // 可空文本列：同样可能只存在于 camelCase 列中
+    await ensure('start_style', 'TEXT', legacy: 'startStyle');
+    await ensure('start_html', 'TEXT', legacy: 'startHtml');
+    await ensure('start_js', 'TEXT', legacy: 'startJs');
+    await ensure('preload_js', 'TEXT', legacy: 'preloadJs');
+    await ensure('search_url', 'TEXT', legacy: 'searchUrl');
+    await ensure('next_content_url', 'TEXT', legacy: 'nextContentUrl');
+
+    // 兜底：历史脏数据里这些列可能是 NULL（NOT NULL 约束是新加的）
+    for (final entry in const {
+      'cache_first': '0',
+      'enable_js': '1',
+      'load_with_base_url': '1',
+      'type': '0',
+      'single_url': '0',
+      'article_style': '0',
+      'last_update_time': '0',
+      'custom_order': '0',
+      'enabled': '0',
+    }.entries) {
+      await db.customStatement(
+        'UPDATE rssSources SET ${entry.key} = ${entry.value} '
+        'WHERE ${entry.key} IS NULL',
+      );
+    }
+
+    AppLog().put('数据库迁移 84 → 85 完成');
   }
 }

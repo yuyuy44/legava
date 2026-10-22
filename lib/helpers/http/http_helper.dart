@@ -65,6 +65,18 @@ class HttpHelper {
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
+  /// 当前生效的 User-Agent
+  ///
+  /// 对应原项目 `AppConfig.userAgent`：用户在设置里改过后所有请求都跟着变。
+  /// AppConfig 未初始化时退回 [defaultUserAgent]。
+  static String get currentUserAgent {
+    try {
+      return AppConfig.instance.userAgent;
+    } catch (_) {
+      return defaultUserAgent;
+    }
+  }
+
   /// HTTPS 证书校验回调
   ///
   /// 原实现在 4 处 HttpClient 上无条件写死 `=> true`，等同于全局关闭 TLS 校验，
@@ -93,7 +105,9 @@ class HttpHelper {
         followRedirects: true,
         maxRedirects: 5,
         headers: {
-          'User-Agent': defaultUserAgent,
+          // User-Agent 不在此写死：由请求拦截器按 AppConfig.userAgent 补全，
+          // 否则用户在设置里配置的 UA 永远被这里的默认值覆盖
+          // （对应原项目 HttpHelper.kt:73-77 只是「缺失时」才添加）。
           'Keep-Alive': '300',
           'Connection': 'Keep-Alive',
           'Cache-Control': 'no-cache',
@@ -123,10 +137,10 @@ class HttpHelper {
       InterceptorsWrapper(
         onRequest: (options, handler) {
           // 自动添加 User-Agent（对应原项目 HttpHelper.kt 行 73-77）
-          // 如果 UA 头缺失，添加默认 UA
+          // UA 头缺失时补 AppConfig.userAgent（用户可在设置里改）
           // 如果 UA 头值为字符串 "null"，移除该头
           if (!options.headers.containsKey('User-Agent')) {
-            options.headers['User-Agent'] = defaultUserAgent;
+            options.headers['User-Agent'] = currentUserAgent;
           } else if (options.headers['User-Agent'] == 'null') {
             options.headers.remove('User-Agent');
           }
@@ -258,7 +272,7 @@ class HttpHelper {
       InterceptorsWrapper(
         onRequest: (options, handler) {
           if (!options.headers.containsKey('User-Agent')) {
-            options.headers['User-Agent'] = defaultUserAgent;
+            options.headers['User-Agent'] = currentUserAgent;
           }
           return handler.next(options);
         },
@@ -457,6 +471,15 @@ class HttpHelper {
   }
 
   /// 发送 POST 请求
+  ///
+  /// **重定向**：`dart:io` 的 HttpClient 只对 GET/HEAD 自动跟随跳转，
+  /// POST 收到 301/302/303 会原样返回（Dio 还会因 validateStatus 抛异常，
+  /// 变成 code=0 的空响应）。上游 OkHttp 是跟随的：
+  /// - 301/302/303 → 改成 GET 并丢弃 body（RFC 7231 / 浏览器行为）；
+  /// - 307/308 → 保持方法与 body 重发。
+  ///
+  /// 例：`m.jpxs123.top` 的搜索接口 POST 后会 302 到结果页，
+  /// 不跟随就只能拿到空 body（表现为「获取网页内容失败」）。
   Future<StrResponse> post(
     String url, {
     Map<String, String>? headers,
@@ -475,32 +498,92 @@ class HttpHelper {
       final ctt = _createCallTimeoutToken(callTimeout);
 
       try {
-        final response = await dio.post(
-          url,
-          data: data,
-          queryParameters: queryParameters,
-          cancelToken: ctt?.token,
-          options: Options(
-            headers: headers,
-            followRedirects: followRedirects,
-            // 对齐原项目 OkHttp 行为：不根据 Content-Type 自动解析响应体
-            responseType: ResponseType.bytes,
-            receiveTimeout: timeout != null
-                ? Duration(milliseconds: timeout)
-                : null,
-          ),
-        );
+        var currentUrl = url;
+        var currentData = data;
+        var currentMethod = 'POST';
+        // 最多跟随 5 跳，避免重定向环
+        for (var hop = 0; hop <= 5; hop++) {
+          final response = await dio.request<dynamic>(
+            currentUrl,
+            data: currentData,
+            // 跳转地址自带查询串，后续 hop 不再重复带原始参数
+            queryParameters: hop == 0 ? queryParameters : null,
+            cancelToken: ctt?.token,
+            options: Options(
+              method: currentMethod,
+              headers: headers,
+              followRedirects: false,
+              // 3xx 交给下面手动处理，不要抛异常
+              validateStatus: (status) => status != null && status < 400,
+              // 对齐原项目 OkHttp 行为：不根据 Content-Type 自动解析响应体
+              responseType: ResponseType.bytes,
+              receiveTimeout: timeout != null
+                  ? Duration(milliseconds: timeout)
+                  : null,
+            ),
+          );
 
-        return StrResponse.fromDioResponse(
-          response,
-          callTime: stopwatch.elapsedMilliseconds,
-        );
+          final status = response.statusCode ?? 0;
+          final location = _locationOf(response.headers.map);
+          if (followRedirects && location != null && _isRedirectStatus(status)) {
+            final nextUrl = _resolveLocation(currentUrl, location);
+            if (status == 307 || status == 308) {
+              // 保持方法与 body
+              currentUrl = nextUrl;
+            } else {
+              // 301/302/303 → GET，丢弃 body
+              currentMethod = 'GET';
+              currentData = null;
+              currentUrl = nextUrl;
+            }
+            continue;
+          }
+
+          return StrResponse.fromDioResponse(
+            response,
+            callTime: stopwatch.elapsedMilliseconds,
+          );
+        }
+        return _createErrorResponse(url, '重定向次数过多');
       } finally {
         ctt?.timer.cancel();
       }
     } catch (e) {
+      // 非 2xx 也把响应体交出去（与 get 保持一致）
+      if (e is DioException && e.response != null) {
+        return StrResponse.fromDioResponse(
+          e.response!,
+          callTime: stopwatch.elapsedMilliseconds,
+        );
+      }
       return _createErrorResponse(url, e.toString());
     }
+  }
+
+  /// 是否为可跟随的重定向状态码
+  bool _isRedirectStatus(int status) =>
+      status == 301 ||
+      status == 302 ||
+      status == 303 ||
+      status == 307 ||
+      status == 308;
+
+  /// 取响应头里的 Location（大小写不敏感）
+  String? _locationOf(Map<String, List<String>> headers) {
+    for (final entry in headers.entries) {
+      if (entry.key.toLowerCase() == 'location') {
+        final value = entry.value.isNotEmpty ? entry.value.first : '';
+        if (value.trim().isNotEmpty) return value.trim();
+      }
+    }
+    return null;
+  }
+
+  /// 把 Location 解析成绝对地址（支持相对路径）
+  String _resolveLocation(String baseUrl, String location) {
+    final uri = Uri.tryParse(location);
+    if (uri != null && uri.hasScheme) return location;
+    return Uri.parse(baseUrl).resolve(location).toString();
   }
 
   /// 发送 POST multipart/form-data 请求（文件上传）
@@ -751,7 +834,7 @@ class HttpHelper {
       InterceptorsWrapper(
         onRequest: (options, handler) {
           if (!options.headers.containsKey('User-Agent')) {
-            options.headers['User-Agent'] = defaultUserAgent;
+            options.headers['User-Agent'] = currentUserAgent;
           }
           return handler.next(options);
         },

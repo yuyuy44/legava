@@ -111,9 +111,13 @@ class ExploreViewModel extends _$ExploreViewModel {
     _sourceUrl = sourceUrl;
     _exploreUrl = exploreUrl;
     // 初始化逻辑原本在构造函数里；Notifier 在 build() 期间不允许读写 state，
-    // 因此延迟到下一个 microtask 执行（时序上仍在首帧之前）
+    // 因此延迟到下一个 microtask 执行（时序上仍在首帧之前）。
+    //
+    // 注意：这里是 autoDispose provider，用户快速返回时 microtask 可能
+    // 在 dispose 之后才跑，_initBookshelfStream 内部必须先判 ref.mounted。
     unawaited(
       Future.microtask(() {
+        if (!ref.mounted) return;
         _initBookshelfStream();
       }),
     );
@@ -137,8 +141,18 @@ class ExploreViewModel extends _$ExploreViewModel {
   /// }
   /// ```
   void _initBookshelfStream() {
+    // _bookDao 走 ref.read，provider 已销毁时会抛 UnmountedRefException
+    if (!ref.mounted) return;
     unawaited(_bookshelfSubscription?.cancel());
-    _bookshelfSubscription = _bookDao.flowAll().listen(
+    final Stream<List<b.Book>> stream;
+    try {
+      stream = _bookDao.flowAll();
+    } catch (e) {
+      // 数据库尚未初始化（启动早期 / 后台 isolate）时不要让发现页崩掉
+      AppLog().put('发现页初始化书架监听失败\n$e', error: e);
+      return;
+    }
+    _bookshelfSubscription = stream.listen(
       (books) {
         if (!ref.mounted) return;
         // 构建书架标识集合（书名-作者、书名、bookUrl），对应原项目 Line 37-45
@@ -170,6 +184,8 @@ class ExploreViewModel extends _$ExploreViewModel {
 
   /// 初始化 - 设置书源和发现 URL（对应原项目 initData Line 58-67）
   Future<void> init(String exploreName) async {
+    // 页面在首帧回调执行前就退出时，provider 已销毁，直接放弃
+    if (!ref.mounted) return;
     final sourceUrl = _sourceUrl;
     final exploreUrl = _exploreUrl;
     // 获取书源
@@ -180,6 +196,8 @@ class ExploreViewModel extends _$ExploreViewModel {
     // 故 sourceUrl 变化时必须重新获取。
     if (_bookSource == null || _bookSource!.bookSourceUrl != sourceUrl) {
       _bookSource = await _bookSourceDao.getBookSource(sourceUrl);
+      // 查询期间页面可能已退出（autoDispose）→ 不能再写 state
+      if (!ref.mounted) return;
       if (_bookSource == null) {
         state = state.copyWith(error: AppI18n.t('source_not_exists'));
         return;
@@ -203,6 +221,7 @@ class ExploreViewModel extends _$ExploreViewModel {
 
   /// 执行发现搜索（对应原项目 explore Line 69-84）
   Future<void> explore() async {
+    if (!ref.mounted) return;
     final sourceUrl = state.sourceUrl;
     final exploreUrl = state.exploreUrl;
     final bookSource = _bookSource;
@@ -228,6 +247,10 @@ class ExploreViewModel extends _$ExploreViewModel {
       }
       final searchBooks = await exploreFuture;
 
+      // 请求期间页面可能已退出（用户返回 / 切换分类导致旧实例 dispose）：
+      // 此时 state 与 ref 都不可再访问，直接丢弃本次结果。
+      if (!ref.mounted) return;
+
       // 使用 LinkedHashSet 去重（对应原项目 books.addAll(searchBooks)）
       _books.addAll(searchBooks);
 
@@ -252,6 +275,7 @@ class ExploreViewModel extends _$ExploreViewModel {
       if (kDebugMode) {
         debugPrint('发现页加载失败 书源:${_bookSource?.bookSourceName}\n$stackTrace');
       }
+      if (!ref.mounted) return;
       state = state.copyWith(
         isLoading: false,
         error: e.toString(),
@@ -262,6 +286,7 @@ class ExploreViewModel extends _$ExploreViewModel {
 
   /// 加载更多（对应原项目 explore 再次调用）
   Future<void> loadMore() async {
+    if (!ref.mounted) return;
     if (state.isLoading) return;
     if (state.loadMoreStatus == LoadMoreStatus.noMore) return;
 
@@ -270,7 +295,11 @@ class ExploreViewModel extends _$ExploreViewModel {
   }
 
   /// 检查书籍是否在书架中（对应原项目 isInBookShelf）
+  ///
+  /// 读 `state` 同样要求 provider 存活：列表项在页面退出动画期间仍可能
+  /// 被 build 一次，此时直接返回 false 而不是抛 UnmountedRefException。
   bool isInBookshelf(SearchBook book) {
+    if (!ref.mounted) return false;
     final name = book.name;
     final author = book.author;
     final bookUrl = book.bookUrl;
@@ -281,7 +310,8 @@ class ExploreViewModel extends _$ExploreViewModel {
   }
 
   /// 已加载的书籍列表（对应原项目 getLoadedBooks）
-  List<SearchBook> getLoadedBooks() => List<SearchBook>.of(state.books);
+  List<SearchBook> getLoadedBooks() =>
+      ref.mounted ? List<SearchBook>.of(state.books) : const <SearchBook>[];
 
   /// 把已加载的发现结果批量加入书架
   /// （对应原项目 ExploreShowViewModel.addLoadedBooksToShelf）
@@ -291,6 +321,13 @@ class ExploreViewModel extends _$ExploreViewModel {
   Future<shelf_help.AddToShelfResult> addLoadedBooksToShelf(
     List<SearchBook> books,
   ) {
+    // _bookDao 走 ref.read：provider 已销毁时不能访问，
+    // 直接返回「全部跳过」而不是抛 UnmountedRefException。
+    if (!ref.mounted) {
+      return Future.value(
+        shelf_help.AddToShelfResult(total: books.length, added: 0),
+      );
+    }
     // 成员方法与顶层函数同名，成员会遮蔽顶层；用前缀显式走顶层函数
     // （对应原项目 SearchBookShelfHelp.addLoadedBooksToShelf）
     return shelf_help.addLoadedBooksToShelf(books, _AppShelfStore(_bookDao));

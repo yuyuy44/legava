@@ -53,6 +53,10 @@ class RssArticle with RuleDataInterface, BaseRssArticle {
   @JsonKey(name: 'image')
   String? image;
 
+  // 类型：0网页 1图片 2视频（对齐上游 RssArticle.type）
+  @JsonKey(name: 'type', defaultValue: 0)
+  int type;
+
   // 分组
   @JsonKey(name: 'group', defaultValue: '默认分组')
   String group;
@@ -76,6 +80,7 @@ class RssArticle with RuleDataInterface, BaseRssArticle {
     this.description,
     this.content,
     this.image,
+    this.type = 0,
     this.group = '默认分组',
     this.read = false,
     this.variable,

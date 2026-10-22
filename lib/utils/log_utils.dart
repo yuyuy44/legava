@@ -4,9 +4,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:device_info_plus/device_info_plus.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../constants/app_const.dart';
 import '../helpers/config/app_config.dart';
+import '../helpers/webview/webview_utils.dart'; // webViewDefaultUserAgent
 
 /// 日志工具类 - 对应原 Android 项目的 LogUtils.kt
 ///
@@ -154,7 +154,7 @@ class LogUtils {
         buffer.writeln('SDK_INT=${androidInfo.version.sdkInt}');
         buffer.writeln('RELEASE=${androidInfo.version.release}');
         try {
-          final userAgent = await InAppWebViewController.getDefaultUserAgent();
+          final userAgent = await webViewDefaultUserAgent();
           buffer.writeln('WebViewUserAgent=$userAgent');
         } catch (e) {
           buffer.writeln('WebViewUserAgent=$e');
@@ -167,7 +167,7 @@ class LogUtils {
         buffer.writeln('SDK_INT=${iosInfo.systemVersion}');
         buffer.writeln('RELEASE=${iosInfo.systemName}');
         try {
-          final userAgent = await InAppWebViewController.getDefaultUserAgent();
+          final userAgent = await webViewDefaultUserAgent();
           buffer.writeln('WebViewUserAgent=$userAgent');
         } catch (e) {
           buffer.writeln('WebViewUserAgent=$e');

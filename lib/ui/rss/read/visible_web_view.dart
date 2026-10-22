@@ -6,9 +6,8 @@ library;
 import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:webview_all/webview_all.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/constants/app_log.dart';
@@ -16,10 +15,9 @@ import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/helpers/http/cookie_store.dart';
 import 'package:legava/helpers/http/http_helper.dart';
 import 'package:legava/helpers/config/app_config.dart';
-import 'package:legava/utils/java_regex.dart'; // JavaRegex（Java 内联标志兼容层）
+import 'package:legava/helpers/webview/webview_utils.dart' as wv;
 import 'package:legava/utils/network_utils.dart';
 import 'package:legava/ui/association/on_line_import_activity.dart';
-import 'package:legava/helpers/webview_env.dart';
 import 'package:legava/helpers/download_path_helper.dart';
 
 /// 可见的 WebView 组件
@@ -28,7 +26,10 @@ class VisibleWebView extends StatefulWidget {
   final Map<String, String>? headers;
   final Function(String)? onPageStarted;
   final Function(String)? onPageFinished;
-  final Function(InAppWebViewController)? onWebViewCreated;
+
+  /// 加载进度 0-100（对应原项目 `onProgressChanged` → progressBar）
+  final Function(int)? onProgress;
+  final Function(WebViewController)? onWebViewCreated;
   final RssSource? rssSource;
 
   const VisibleWebView({
@@ -37,6 +38,7 @@ class VisibleWebView extends StatefulWidget {
     this.headers,
     this.onPageStarted,
     this.onPageFinished,
+    this.onProgress,
     this.onWebViewCreated,
     this.rssSource,
   });
@@ -48,29 +50,233 @@ class VisibleWebView extends StatefulWidget {
 class _VisibleWebViewState extends State<VisibleWebView> {
   /// WebView 控制器
   ///
-  /// 地址变化时用它导航，而不是销毁重建组件：
-  /// Windows 端重建 InAppWebView 会走 dispose/create，实测卡死
-  ///（[WindowsInAppWebViewWidget] calling "dispose"）。
-  InAppWebViewController? _controller;
+  /// 地址变化时用它导航，而不是销毁重建组件（重建会丢失页面状态）。
+  WebViewController? _controller;
+  bool _ready = false;
+
+  /// 长按图片回调的 JS 通道名
+  static const String _imageChannel = 'RssImageLongPress';
+
+  /// 夜间暗化脚本（对应原 `forceDark: ForceDark.ON`）
+  static final String _nightModeScript =
+      "var s=document.getElementById('__legado_dark__');"
+      "if(!s){s=document.createElement('style');s.id='__legado_dark__';"
+      "s.textContent=${jsonEncode(wv.darkModeCss)};"
+      "document.documentElement.appendChild(s);}";
 
   @override
   void initState() {
     super.initState();
     // 修复1: Cookie 注入 - 在加载 URL 前注入 Cookie（对应原项目 CookieManager.applyToWebView）
-    unawaited(_applyCookiesToWebView(widget.initialUrl));
+    unawaited(_initController());
   }
 
   @override
   void didUpdateWidget(covariant VisibleWebView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // 地址变化时导航到新地址。
-    //
-    // initialUrlRequest 只在组件**创建**时生效；组件被复用时不会自动跳转，
-    // 若不处理就会一直停在上一篇（乃至上一个源）的网页。
-    // 这里复用同一个 WebView 调 loadUrl，避免销毁重建带来的 Windows 卡死。
+    // 地址变化时导航到新地址：控制器复用，不重建 WebView。
     if (widget.initialUrl != oldWidget.initialUrl) {
       unawaited(_loadUrl(widget.initialUrl));
     }
+  }
+
+  /// 创建控制器、装配页面脚本与导航回调，然后加载首地址
+  Future<void> _initController() async {
+    final source = widget.rssSource;
+    final WebViewController controller;
+    try {
+      controller = await wv.createWebViewController(
+        // 对应原项目：enableJs == true 时才启用，默认不启用
+        javaScriptEnabled: source?.enableJs ?? false,
+      );
+    } catch (e) {
+      // 对应原项目：Android 的 WebView 始终可用，没有这个分支；
+      // 这里只记日志，不在界面上编造提示文案。
+      AppLog().put('VisibleWebView: 创建 WebView 失败', error: e);
+      return;
+    }
+    if (!mounted) return;
+    _controller = controller;
+
+    try {
+      await wv.withWebViewTimeout(
+        controller.setNavigationDelegate(
+          NavigationDelegate(
+            onPageStarted: (url) => widget.onPageStarted?.call(url),
+            onPageFinished: (url) {
+              // 夜间暗化：webview_all 无 forceDark，用 CSS 滤镜近似
+              if (AppConfig.instance.isNightTheme) {
+                unawaited(controller.runJavaScript(_nightModeScript));
+              }
+              widget.onPageFinished?.call(url);
+            },
+            // 加载进度（对应原项目 onProgressChanged → progressBar）
+            onProgress: (progress) => widget.onProgress?.call(progress),
+            onNavigationRequest: _handleNavigationRequest,
+            // 对应原项目：ReadRssActivity / WebViewActivity 都没有重写
+            // onReceivedError（由 WebView 自己显示错误页），这里同样只记日志。
+            onWebResourceError: (error) {
+              if (error.isForMainFrame ?? false) {
+                AppLog().put('VisibleWebView: 加载失败 ${error.description}');
+              }
+            },
+            // SSL 错误按原实现放行（onReceivedSslError → handler.proceed()）
+            onSslAuthError: (request) => request.proceed(),
+          ),
+        ),
+        'setNavigationDelegate',
+      );
+    } catch (e) {
+      AppLog().put('VisibleWebView: 装配导航回调失败', error: e);
+      return;
+    }
+
+    // 页面脚本执行前注入：thisActivity + 长按图片通道 + 黑白名单拦截
+    try {
+      await wv.withWebViewTimeout(
+        controller.addUserScript(
+          WebViewUserScript(source: _buildStartupScript()),
+        ),
+        'addUserScript',
+      );
+    } catch (e) {
+      AppLog().put('VisibleWebView: 注入启动脚本失败: $e');
+    }
+
+    if (source?.enableJs ?? false) {
+      try {
+        await wv.withWebViewTimeout(
+          controller.addJavaScriptChannel(
+            _imageChannel,
+            onMessageReceived: (message) {
+              if (message.message.isNotEmpty) {
+                _showImageMenu(message.message);
+              }
+            },
+          ),
+          'addJavaScriptChannel',
+        );
+      } catch (e) {
+        AppLog().put('VisibleWebView: 注册图片长按通道失败: $e');
+      }
+    }
+
+    if (!mounted) return;
+    setState(() => _ready = true);
+    try {
+      await _loadUrl(widget.initialUrl);
+    } catch (e) {
+      AppLog().put('VisibleWebView: 加载地址失败', error: e);
+    }
+  }
+
+  /// 启动脚本：夜间主题标记 + 长按图片 + 黑白名单资源拦截
+  String _buildStartupScript() {
+    final isNight = AppConfig.instance.isNightTheme;
+    final source = widget.rssSource;
+    // 黑白名单转成 JS 字符串数组（与原实现一致：前缀匹配或整串正则匹配）
+    String toJsList(String? raw) {
+      if (raw == null || raw.trim().isEmpty) return '[]';
+      final items = raw
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .map((e) => "'${e.replaceAll(r'\', r'\\').replaceAll("'", r"\'")}'")
+          .join(',');
+      return '[$items]';
+    }
+
+    final black = toJsList(source?.contentBlacklist);
+    final white = toJsList(source?.contentWhitelist);
+
+    return '''
+(function() {
+  var g = (typeof globalThis !== 'undefined') ? globalThis : window;
+  g.thisActivity = { isNightTheme: function() { return $isNight; } };
+  if (g.__legadoRssInit) return;
+  g.__legadoRssInit = true;
+
+  // 黑白名单：拦截 img.src / fetch / XHR（替代 shouldInterceptRequest）
+  var black = $black;
+  var white = $white;
+  function hit(u) {
+    for (var i = 0; i < this.length; i++) {
+      var p = this[i];
+      if (u.indexOf(p) === 0) return true;
+      try { if (new RegExp(p).test(u)) return true; } catch (e) {}
+    }
+    return false;
+  }
+  function blocked(u) {
+    if (!u) return false;
+    if (black.length > 0) return hit.call(black, u);
+    if (white.length > 0) return !hit.call(white, u);
+    return false;
+  }
+  try {
+    var d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+    if (d && d.set) {
+      Object.defineProperty(HTMLImageElement.prototype, 'src', {
+        get: d.get,
+        set: function(v) { if (!blocked('' + v)) d.set.call(this, v); }
+      });
+    }
+  } catch (e) {}
+  try {
+    var of = g.fetch;
+    if (of) {
+      g.fetch = function(input) {
+        var u = (input && input.url) ? input.url : ('' + input);
+        if (blocked(u)) return Promise.reject(new Error('blocked'));
+        return of.apply(this, arguments);
+      };
+    }
+  } catch (e) {}
+  try {
+    var oo = XMLHttpRequest.prototype.open;
+    var os = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function(m, u) {
+      this.__legadoBlocked = blocked('' + u);
+      return oo.apply(this, arguments);
+    };
+    XMLHttpRequest.prototype.send = function() {
+      if (this.__legadoBlocked) return undefined;
+      return os.apply(this, arguments);
+    };
+  } catch (e) {}
+
+  // 长按图片：触摸 600ms / 桌面右键，通过通道回传 src
+  function post(src) {
+    try {
+      if (g.$_imageChannel && g.$_imageChannel.postMessage) {
+        g.$_imageChannel.postMessage(src);
+      }
+    } catch (e) {}
+  }
+  var timer = null, sx = 0, sy = 0, moved = false;
+  document.addEventListener('touchstart', function(e) {
+    var t = e.target;
+    if (!t || t.tagName !== 'IMG' || !t.src) return;
+    moved = false;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    timer = setTimeout(function() { if (!moved) post(t.src); }, 600);
+  }, true);
+  document.addEventListener('touchmove', function(e) {
+    if (!timer) return;
+    var dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+      moved = true; clearTimeout(timer); timer = null;
+    }
+  }, true);
+  ['touchend', 'touchcancel'].forEach(function(n) {
+    document.addEventListener(n, function() { clearTimeout(timer); timer = null; }, true);
+  });
+  document.addEventListener('contextmenu', function(e) {
+    var t = e.target;
+    if (t && t.tagName === 'IMG' && t.src) { e.preventDefault(); post(t.src); }
+  }, true);
+})();
+''';
   }
 
   /// 导航到指定地址（先注入 Cookie，与 initState 中的顺序保持一致）
@@ -78,9 +284,7 @@ class _VisibleWebViewState extends State<VisibleWebView> {
     final controller = _controller;
     if (controller == null) return;
     await _applyCookiesToWebView(url);
-    await controller.loadUrl(
-      urlRequest: URLRequest(url: WebUri(url), headers: widget.headers),
-    );
+    await wv.loadUrl(controller, url, headers: widget.headers);
   }
 
   /// 注入 Cookie 到 WebView（对应原项目 CookieManager.applyToWebView Line 143-151）
@@ -92,7 +296,8 @@ class _VisibleWebViewState extends State<VisibleWebView> {
       final cookieStr = cookieStore.getCookie(url);
       if (cookieStr == null || cookieStr.isEmpty) return;
 
-      final cookieManager = CookieManager.instance();
+      final cookieManager = WebViewCookieManager();
+      final host = Uri.parse(baseUrl).host;
       final cookies = cookieStr.split(';').where((s) => s.trim().isNotEmpty);
       for (final cookie in cookies) {
         final trimmed = cookie.trim();
@@ -101,9 +306,7 @@ class _VisibleWebViewState extends State<VisibleWebView> {
           final name = trimmed.substring(0, eqIndex).trim();
           final value = trimmed.substring(eqIndex + 1).trim();
           await cookieManager.setCookie(
-            url: WebUri(baseUrl),
-            name: name,
-            value: value,
+            WebViewCookie(name: name, value: value, domain: host, path: '/'),
           );
         }
       }
@@ -112,10 +315,18 @@ class _VisibleWebViewState extends State<VisibleWebView> {
     }
   }
 
-  /// shouldOverrideUrlLoading 完整逻辑（对应原项目 ReadRssActivity Line 478-519）
-  Future<NavigationActionPolicy> _handleShouldOverrideUrlLoading(
-    Uri uri,
+  /// 导航拦截（对应原项目 shouldOverrideUrlLoading ReadRssActivity Line 478-519）
+  Future<NavigationDecision> _handleNavigationRequest(
+    NavigationRequest request,
   ) async {
+    final uri = Uri.tryParse(request.url);
+    if (uri == null) return NavigationDecision.navigate;
+    final allowed = await _handleShouldOverrideUrlLoading(uri);
+    return allowed ? NavigationDecision.navigate : NavigationDecision.prevent;
+  }
+
+  /// 返回 true 表示放行，false 表示拦截
+  Future<bool> _handleShouldOverrideUrlLoading(Uri uri) async {
     final source = widget.rssSource;
 
     // 对应原项目 shouldOverrideUrlLoading JS 规则
@@ -131,7 +342,7 @@ class _VisibleWebViewState extends State<VisibleWebView> {
       case 'http':
       case 'https':
       case 'jsbridge':
-        return NavigationActionPolicy.ALLOW;
+        return true;
       case 'legado':
       case 'yuedu':
         // 对应原项目 Line 505-509: 跳转在线导入页面
@@ -142,7 +353,7 @@ class _VisibleWebViewState extends State<VisibleWebView> {
             ),
           );
         }
-        return NavigationActionPolicy.CANCEL;
+        return false;
       default:
         // 对应原项目 Line 512-517: 非 http/https 弹出确认对话框
         if (mounted) {
@@ -174,81 +385,8 @@ class _VisibleWebViewState extends State<VisibleWebView> {
             }
           }
         }
-        return NavigationActionPolicy.CANCEL;
+        return false;
     }
-  }
-
-  /// 黑白名单过滤（对应原项目 shouldInterceptRequest Line 413-447）
-  ///
-  /// 如果有黑名单,黑名单匹配返回空白,
-  /// 没有黑名单再判断白名单,在白名单中的才通过,
-  /// 都没有不做处理
-  Future<WebResourceResponse?> _shouldInterceptRequest(
-    String url,
-    RssSource? source,
-  ) async {
-    if (source == null) return null;
-
-    // 黑名单过滤
-    final blacklist = source.contentBlacklist;
-    if (blacklist != null && blacklist.trim().isNotEmpty) {
-      final patterns = blacklist.split(',').where((s) => s.trim().isNotEmpty);
-      for (final pattern in patterns) {
-        try {
-          // 原项目: url.startsWith(it) || url.matches(it.toRegex())
-          if (url.startsWith(pattern.trim()) ||
-              JavaRegex.matches(url, pattern.trim())) {
-            return WebResourceResponse(
-              contentType: 'text/plain',
-              data: Uint8List(0),
-            );
-          }
-        } catch (e) {
-          AppLog().put('黑名单规则正则语法错误 源名称:${source.sourceName} 正则:$pattern');
-        }
-      }
-    } else {
-      // 白名单过滤
-      final whitelist = source.contentWhitelist;
-      if (whitelist != null && whitelist.trim().isNotEmpty) {
-        final patterns = whitelist.split(',').where((s) => s.trim().isNotEmpty);
-        for (final pattern in patterns) {
-          try {
-            // 原项目: url.startsWith(it) || url.matches(it.toRegex())
-            if (url.startsWith(pattern.trim()) ||
-                JavaRegex.matches(url, pattern.trim())) {
-              return null;
-            }
-          } catch (e) {
-            AppLog().put('白名单规则正则语法错误 源名称:${source.sourceName} 正则:$pattern');
-          }
-        }
-        return WebResourceResponse(
-          contentType: 'text/plain',
-          data: Uint8List(0),
-        );
-      }
-    }
-
-    return null;
-  }
-
-  /// 注入 thisActivity JS 桥接对象（对应原项目 addJavascriptInterface(this, "thisActivity") Line 232）
-  ///
-  /// 原项目通过 @JavascriptInterface 暴露 isNightTheme() 方法，
-  /// Flutter InAppWebView 不支持同步 JS 接口，因此直接注入当前值。
-  void _injectThisActivityBridge(InAppWebViewController controller) {
-    final isNight = AppConfig.instance.isNightTheme;
-    unawaited(
-      controller.evaluateJavascript(
-        source:
-            '''
-      window.thisActivity = {
-        isNightTheme: function() { return $isNight; }
-      };
-    ''',
-      ),
-    );
   }
 
   /// 保存图片到下载目录（对应原项目 saveImage Line 265-272）
@@ -305,105 +443,51 @@ class _VisibleWebViewState extends State<VisibleWebView> {
     }
   }
 
-  /// 长按图片弹出保存选项（对应原项目 initWebView Line 233-254）
-  void _onLongPressHitTestResult(
-    InAppWebViewController controller,
-    InAppWebViewHitTestResult hitTestResult,
-  ) {
-    final imgSrc = hitTestResult.extra;
-    if (imgSrc == null || imgSrc.isEmpty) return;
-
-    if (hitTestResult.type == InAppWebViewHitTestResultType.IMAGE_TYPE ||
-        hitTestResult.type ==
-            InAppWebViewHitTestResultType.SRC_IMAGE_ANCHOR_TYPE) {
-      unawaited(
-        showModalBottomSheet(
-          context: context,
-          builder: (context) => SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.save),
-                  title: Text('save_image'.getString(context)),
-                  onTap: () {
-                    Navigator.pop(context);
-                    unawaited(_saveImage(imgSrc));
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.folder),
-                  title: Text('select_folder_to_save'.getString(context)),
-                  onTap: () {
-                    Navigator.pop(context);
-                    unawaited(_saveImage(imgSrc));
-                  },
-                ),
-              ],
-            ),
+  /// 长按图片弹出保存选项（由页面脚本通过 RssImageLongPress 通道回调）
+  ///
+  /// webview_all 没有 onLongPressHitTestResult，改为在注入脚本里做
+  /// 长按检测（触摸 600ms / 桌面右键），把图片地址回传到这里。
+  void _showImageMenu(String imgSrc) {
+    if (imgSrc.isEmpty) return;
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        builder: (context) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.save),
+                title: Text('save_image'.getString(context)),
+                onTap: () {
+                  Navigator.pop(context);
+                  unawaited(_saveImage(imgSrc));
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.folder),
+                title: Text('select_folder_to_save'.getString(context)),
+                onTap: () {
+                  Navigator.pop(context);
+                  unawaited(_saveImage(imgSrc));
+                },
+              ),
+            ],
           ),
         ),
-      );
-    }
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    // 修复5: 夜间模式暗化（对应原项目 setDarkeningAllowed(AppConfig.isNightTheme) Line 230）
-    final isNightTheme = AppConfig.instance.isNightTheme;
-
-    return InAppWebView(
-      webViewEnvironment: WebViewEnv.instance,
-      initialUrlRequest: URLRequest(
-        url: WebUri(widget.initialUrl),
-        headers: widget.headers,
-      ),
-      initialSettings: InAppWebViewSettings(
-        // 对应原项目：enableJs == true 时才启用，默认不启用
-        javaScriptEnabled: widget.rssSource?.enableJs ?? false,
-        useShouldOverrideUrlLoading: true,
-        // 修复5: 夜间模式暗化
-        forceDark: isNightTheme ? ForceDark.ON : ForceDark.OFF,
-      ),
-      onWebViewCreated: (controller) {
-        _controller = controller;
-        widget.onWebViewCreated?.call(controller);
-        // 对应原项目 addJavascriptInterface(this, "thisActivity") Line 232
-        _injectThisActivityBridge(controller);
-      },
-      // 修复3: shouldOverrideUrlLoading 完整逻辑
-      shouldOverrideUrlLoading: (controller, navigationAction) async {
-        final uri = navigationAction.request.url;
-        if (uri == null) return NavigationActionPolicy.ALLOW;
-        return _handleShouldOverrideUrlLoading(Uri.parse(uri.toString()));
-      },
-      // 图片长按保存（对应原项目 setOnLongClickListener Line 233-254）
-      onLongPressHitTestResult: (controller, hitTestResult) {
-        _onLongPressHitTestResult(controller, hitTestResult);
-      },
-      // 黑白名单过滤（对应原项目 shouldInterceptRequest Line 413-447）
-      shouldInterceptRequest: (controller, request) async {
-        final url = request.url.toString();
-        return _shouldInterceptRequest(url, widget.rssSource);
-      },
-      // 修复2: SSL 错误处理（对应原项目 onReceivedSslError handler.proceed() Line 522-528）
-      onReceivedServerTrustAuthRequest: (controller, challenge) async {
-        return ServerTrustAuthResponse(
-          action: ServerTrustAuthResponseAction.PROCEED,
-        );
-      },
-      onLoadStart: (controller, url) {
-        if (url != null) {
-          widget.onPageStarted?.call(url.toString());
-        }
-      },
-      onLoadStop: (controller, url) {
-        // 重新注入 thisActivity 桥接对象（页面导航后 JS 上下文会重置）
-        _injectThisActivityBridge(controller);
-        if (url != null) {
-          widget.onPageFinished?.call(url.toString());
-        }
-      },
-    );
+    final controller = _controller;
+    // 对应原项目：控制器就绪前只显示加载中，不做额外的错误占位
+    // （加载失败由 WebView 自己显示错误页）。
+    if (!_ready || controller == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    // 夜间暗化：webview_all 无 forceDark，用注入的 CSS 近似
+    return WebViewWidget(controller: controller);
   }
 }

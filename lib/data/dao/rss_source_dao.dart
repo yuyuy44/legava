@@ -645,6 +645,15 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
       variableComment: row.variableComment as String?,
       customOrder: row.customOrder as int,
       concurrentRate: row.concurrentRate as String?,
+      // v83 → v84 新增字段（对应上游 RssSource）
+      startStyle: row.startStyle as String?,
+      startHtml: row.startHtml as String?,
+      startJs: row.startJs as String?,
+      preloadJs: row.preloadJs as String?,
+      searchUrl: row.searchUrl as String?,
+      nextContentUrl: row.nextContentUrl as String?,
+      type: (row.type as int?) ?? 0,
+      cacheFirst: ((row.cacheFirst as int?) ?? 0) == 1, // int -> bool
     );
   }
 
@@ -675,6 +684,15 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
       variableComment: Value(rssSource.variableComment),
       customOrder: Value(rssSource.customOrder),
       concurrentRate: Value(rssSource.concurrentRate),
+      // v83 → v84 新增字段（对应上游 RssSource）
+      startStyle: Value(rssSource.startStyle),
+      startHtml: Value(rssSource.startHtml),
+      startJs: Value(rssSource.startJs),
+      preloadJs: Value(rssSource.preloadJs),
+      searchUrl: Value(rssSource.searchUrl),
+      nextContentUrl: Value(rssSource.nextContentUrl),
+      type: Value(rssSource.type),
+      cacheFirst: Value(rssSource.cacheFirst ? 1 : 0), // bool -> int
     );
   }
 }

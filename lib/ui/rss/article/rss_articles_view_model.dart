@@ -85,6 +85,10 @@ class RssArticlesViewModel extends _$RssArticlesViewModel {
   /// 注意不要声明 `sortUrl` 字段：family 参数本身会由生成基类提供同名
   /// getter，再声明一个就是「覆盖继承成员」，且两者会各自独立变化。
   String sortName = '';
+
+  /// 搜索关键词（非空时走订阅源 searchUrl，对应上游 `Rss.getArticlesAwait(key)`）
+  String keyword = '';
+
   int order = DateTime.now().millisecondsSinceEpoch;
 
   bool get isLoading => _pagination.isLoading;
@@ -94,11 +98,35 @@ class RssArticlesViewModel extends _$RssArticlesViewModel {
   RssArticlesState build(String sortUrl) => const RssArticlesState();
 
   /// 初始化
-  void init({required String sortName}) {
+  ///
+  /// [keyword] 非空时表示「订阅源搜索」：请求地址改用 `rssSource.searchUrl`，
+  /// 并把关键词通过 `key` 注入规则（对应上游 `Rss.getArticlesAwait(key = ...)`）。
+  void init({required String sortName, String keyword = ''}) {
     this.sortName = sortName;
+    this.keyword = keyword;
     // 必须清空状态：切换分类/订阅源时若不清，
     // 新页面会先渲染上一个分类的文章列表。
     state = const RssArticlesState();
+  }
+
+  /// 本次请求地址
+  ///
+  /// 搜索模式用订阅源 `searchUrl`，普通分类用 family 参数里的分类地址。
+  String _requestUrl(RssSource rssSource) => resolveRequestUrl(
+    sortUrl: sortUrl,
+    keyword: keyword,
+    searchUrl: rssSource.searchUrl,
+  );
+
+  /// [resolveRequestUrl] 的纯函数实现（便于单测）
+  static String resolveRequestUrl({
+    required String sortUrl,
+    required String keyword,
+    String? searchUrl,
+  }) {
+    if (keyword.isEmpty) return sortUrl;
+    final url = searchUrl;
+    return (url != null && url.isNotEmpty) ? url : sortUrl;
   }
 
   /// 加载文章
@@ -117,9 +145,10 @@ class RssArticlesViewModel extends _$RssArticlesViewModel {
 
       final (articles, nextUrl) = await RssNotifier.getArticlesAwait(
         sortName,
-        sortUrl,
+        _requestUrl(rssSource),
         rssSource,
         request.page,
+        key: keyword.isEmpty ? null : keyword,
       );
 
       if (!_pagination.isActive(request.requestId)) return false;
@@ -179,6 +208,7 @@ class RssArticlesViewModel extends _$RssArticlesViewModel {
         request.url,
         rssSource,
         request.page,
+        key: keyword.isEmpty ? null : keyword,
       );
 
       if (!_pagination.isActive(request.requestId)) return false;

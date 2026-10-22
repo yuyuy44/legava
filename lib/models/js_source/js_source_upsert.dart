@@ -10,6 +10,7 @@ library;
 
 import '../../data/app_database.dart';
 import '../../data/entities/book_source.dart';
+import '../shared_js_scope.dart';
 import 'js_source_config.dart';
 
 /// JS 单文件书源保存
@@ -86,6 +87,12 @@ class JsSourceUpsert {
     // 5. 旧书源处理：URL 变更先删旧行，再 upsert 新行
     if (old != null && old.bookSourceUrl != source.bookSourceUrl) {
       await appDb.bookSourceDao.deleteByUrl(key: old.bookSourceUrl);
+    }
+
+    // 对齐上游 JsSourceUpsert.kt:71-73：jsLib 改动后必须清掉共享作用域，
+    // 否则旧 jsLib 的编译结果/全局状态继续生效，调试时极难定位。
+    if (old != null && (old.jsLib ?? '') != (source.jsLib ?? '')) {
+      await SharedJsScope.remove(old.jsLib);
     }
     await appDb.bookSourceDao.insertBookSource(bookSource: source);
     return source;

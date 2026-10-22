@@ -6,7 +6,7 @@
 library;
 
 import 'dart:io';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart' as inappwebview;
+import 'package:webview_all/webview_all.dart'; // WebViewCookieManager
 import '../../utils/network_utils.dart';
 import '../../utils/string_extensions.dart';
 import '../cache_manager.dart';
@@ -329,11 +329,10 @@ class CookieManager {
     if (cookies.isEmpty) return;
 
     try {
-      // flutter_inappwebview 6.x 的 CookieManager 支持 Android/iOS/Windows/macOS/Linux
-      // 注意：若使用自定义 WebViewEnvironment，需在调用 instance() 时传入 webViewEnvironment 参数
-      final cookieManager = inappwebview.CookieManager.instance();
+      // webview_all 的 WebViewCookieManager（对应原 CookieManager.instance()）
+      final cookieManager = WebViewCookieManager();
       // 对应原项目 cookieManager.removeSessionCookies(null)
-      await cookieManager.deleteAllCookies();
+      await cookieManager.clearCookies();
 
       // 对应原项目 cookies.forEach { cookieManager.setCookie(baseUrl, it) }
       final uri = Uri.parse(baseUrl);
@@ -341,10 +340,12 @@ class CookieManager {
         final parts = c.split('=');
         if (parts.length >= 2) {
           await cookieManager.setCookie(
-            url: inappwebview.WebUri(baseUrl),
-            name: parts[0].trim(),
-            value: parts.sublist(1).join('='),
-            domain: '.${uri.host}',
+            WebViewCookie(
+              name: parts[0].trim(),
+              value: parts.sublist(1).join('='),
+              domain: '.${uri.host}',
+              path: '/',
+            ),
           );
         }
       }

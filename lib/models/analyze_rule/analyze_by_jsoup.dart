@@ -806,20 +806,24 @@ class AnalyzeByJSoup {
           }
         }
 
+      // 对齐上游 AnalyzeByJSoup.kt:255-264：
+      // html/all 都是「整个 Elements 拼成一条」，不是逐元素多条。
+      // 逐元素 add 会让 getString 多出分隔换行、getStringList 条数翻倍，
+      // 进而影响 $N 回引与列表下标。
       case 'html':
         for (final element in elements) {
           element.querySelectorAll('script').forEach((el) => el.remove());
           element.querySelectorAll('style').forEach((el) => el.remove());
-          final htmlStr = element.outerHtml;
-          if (htmlStr.isNotEmpty) {
-            textS.add(htmlStr);
-          }
+        }
+        final htmlStr = elements.map((e) => e.outerHtml).join('');
+        if (htmlStr.isNotEmpty) {
+          textS.add(htmlStr);
         }
 
       case 'all':
-        final htmlStr = elements.map((e) => e.outerHtml).join('\n');
-        if (htmlStr.isNotEmpty) {
-          textS.add(htmlStr);
+        final allStr = elements.map((e) => e.outerHtml).join('');
+        if (allStr.isNotEmpty) {
+          textS.add(allStr);
         }
 
       default:

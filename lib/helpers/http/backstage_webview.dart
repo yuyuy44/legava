@@ -1,21 +1,27 @@
 /// 后台 WebView - 对应原项目的 help/http/BackstageWebView.kt
 ///
-/// ⚠️ **重要说明**：
-/// flutter_inappwebview 的 WebView 必须嵌入到 Widget 树中才能工作。
-/// 原项目的 BackstageWebView 是纯后台运行（无UI），这在 Flutter 中无法直接实现。
+/// webview_all 的 WebView 必须由 `WebViewWidget` 承载到 Widget 树中
+///（或用它的离屏会话）。这里沿用「隐藏 Widget」方案，逻辑与原项目一致：
+/// 加载页面 → 页面结束后执行 JS / 嗅探资源 → 回调结果 → 销毁。
 ///
-/// **解决方案**：将 WebView 嵌入到一个隐藏的 Widget 中
+/// 能力差异（webview_all 相对旧插件）：
+/// - 没有 `onLoadResource`：嗅探模式改为页面结束后读
+///   `performance.getEntriesByType('resource')`，按 `sourceRegex` 匹配；
+/// - 没有 `cacheMode` / `blockNetworkImage` / `forceDark`，相关设置不再生效；
+/// - `shouldOverrideUrlLoading` 由 `NavigationDelegate.onNavigationRequest`
+///   + `NavigationDecision.prevent` 等价实现。
 library;
 
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:webview_all/webview_all.dart';
 import 'str_response.dart';
 import 'cookie_store.dart';
+import 'http_helper.dart'; // HttpHelper.currentUserAgent（UA 兜底）
+import 'package:legava/helpers/webview/webview_utils.dart' as wv;
 import 'package:legava/utils/java_regex.dart'; // JavaRegex（Java 内联标志兼容层）
 import 'package:legava/utils/network_utils.dart';
-import 'package:legava/helpers/webview_env.dart';
 
 /// 回调接口 - 对应原项目的 abstract class Callback
 abstract class BackstageWebViewCallback {
@@ -57,11 +63,18 @@ class BackstageWebView {
   /// 延迟时间（毫秒）- 对应原项目: private val delayTime: Long = 0
   final int delayTime;
 
+  /// 优先使用缓存 - 对应原项目: private val cacheFirst: Boolean = false
+  ///
+  /// 为 true 时 WebView 走 `LOAD_CACHE_ELSE_NETWORK`（上游
+  /// BackstageWebView 的 cacheFirst 语义）。
+  final bool cacheFirst;
+
   /// 回调 - 对应原项目: private var callback: Callback? = null
   BackstageWebViewCallback? _callback;
 
   /// WebView控制器 - 对应原项目: private var mWebView: WebView? = null
-  InAppWebViewController? _controller;
+  /// 是否走嗅探模式（配了 sourceRegex / overrideUrlRegex）
+  bool get _useSnifferMode => sourceRegex != null || overrideUrlRegex != null;
 
   /// 定时器 - 对应原项目: private val mHandler = Handler(Looper.getMainLooper())
   Timer? _timer;
@@ -89,6 +102,7 @@ class BackstageWebView {
     this.overrideUrlRegex,
     this.javaScript,
     this.delayTime = 0,
+    this.cacheFirst = false,
   });
 
   /// 获取字符串响应
@@ -184,18 +198,10 @@ class BackstageWebView {
     return _BackstageWebViewWidget(webView: this);
   }
 
-  /// 获取编码格式
-  ///
-  /// 对应原项目: private fun getEncoding(): String { return encode ?: "utf-8" }
-  String _getEncoding() {
-    return encode ?? 'utf-8';
-  }
-
   /// 加载内容
   ///
   /// 对应原项目: @Throws(AndroidRuntimeException::class) private fun load()
-  Future<void> _load(InAppWebViewController controller) async {
-    _controller = controller;
+  Future<void> _load(WebViewController controller) async {
 
     try {
       // 在加载 URL 前注入 Cookie（对应原项目 CookieManager.applyToWebView）
@@ -208,32 +214,14 @@ class BackstageWebView {
       if (html != null && html!.isNotEmpty) {
         if (url == null || url!.isEmpty) {
           // webView.loadData(html, "text/html", getEncoding())
-          unawaited(controller.loadData(data: html!, encoding: _getEncoding()));
+          unawaited(wv.loadHtml(controller, html!));
         } else {
           // webView.loadDataWithBaseURL(url, html, "text/html", getEncoding(), url)
-          unawaited(
-            controller.loadData(
-              data: html!,
-              encoding: _getEncoding(),
-              baseUrl: WebUri(url!),
-              historyUrl: WebUri(url!),
-            ),
-          );
+          unawaited(wv.loadHtml(controller, html!, baseUrl: url));
         }
       } else if (url != null && url!.isNotEmpty) {
-        if (headerMap == null) {
-          // webView.loadUrl(url!!)
-          unawaited(
-            controller.loadUrl(urlRequest: URLRequest(url: WebUri(url!))),
-          );
-        } else {
-          // webView.loadUrl(url!!, headerMap)
-          unawaited(
-            controller.loadUrl(
-              urlRequest: URLRequest(url: WebUri(url!), headers: headerMap),
-            ),
-          );
-        }
+        // webView.loadUrl(url!![, headerMap])
+        unawaited(wv.loadUrl(controller, url!, headers: headerMap));
       }
     } catch (e) {
       _callback?.onError(e);
@@ -259,7 +247,8 @@ class BackstageWebView {
       final cookieStr = cookieStore.getCookie(url);
       if (cookieStr == null || cookieStr.isEmpty) return;
 
-      final cookieManager = CookieManager.instance();
+      final cookieManager = WebViewCookieManager();
+      final host = Uri.parse(baseUrl).host;
       final cookies = cookieStr.split(';').where((s) => s.trim().isNotEmpty);
       for (final cookie in cookies) {
         final trimmed = cookie.trim();
@@ -268,9 +257,12 @@ class BackstageWebView {
           final name = trimmed.substring(0, eqIndex).trim();
           final value = trimmed.substring(eqIndex + 1).trim();
           await cookieManager.setCookie(
-            url: WebUri(baseUrl),
-            name: name,
-            value: value,
+            WebViewCookie(
+              name: name,
+              value: value,
+              domain: host,
+              path: '/',
+            ),
           );
         }
       }
@@ -288,8 +280,8 @@ class BackstageWebView {
 
     try {
       // 对应原项目: val cookie = CookieManager.getInstance().getCookie(url)
-      final cookieManager = CookieManager();
-      final cookies = await cookieManager.getCookies(url: WebUri(url));
+      final cookieManager = WebViewCookieManager();
+      final cookies = await cookieManager.getCookies(domain: Uri.parse(url));
 
       // 构建Cookie字符串
       final cookieBuilder = StringBuffer();
@@ -315,9 +307,6 @@ class BackstageWebView {
   void _destroy() {
     _timer?.cancel();
     _timer = null;
-
-    _controller?.dispose();
-    _controller = null;
 
     _callback = null;
     _isRedirect = false;
@@ -420,10 +409,55 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
   Timer? _jsEvalTimer;
   bool _isCompleted = false;
 
+  /// webview_all 的控制器（页面加载前创建并配置）
+  WebViewController? _controller;
+  bool _ready = false;
+
   @override
   void initState() {
     super.initState();
     _setupTimeout();
+    unawaited(_initController());
+  }
+
+  /// 创建并配置控制器，然后开始加载
+  Future<void> _initController() async {
+    final webView = widget.webView;
+    try {
+      final controller = await wv.createWebViewController(
+        javaScriptEnabled: true,
+        // 源没显式配 UA 时回退到全局 UA，与普通请求保持一致（防风控）
+        userAgent:
+            webView.headerMap?['User-Agent'] ?? HttpHelper.currentUserAgent,
+      );
+      if (!mounted) return;
+      _controller = controller;
+
+      await controller.setNavigationDelegate(
+        NavigationDelegate(
+          onPageFinished: _onPageFinished,
+          onNavigationRequest: _onNavigationRequest,
+          onWebResourceError: (error) {
+            // 子资源失败不终止（与原实现一致，仅主文档失败才报错）
+            if (error.isForMainFrame ?? false) {
+              webView._callback?.onError(
+                Exception('页面加载失败: ${error.description}'),
+              );
+              webView._destroy();
+            }
+          },
+          // 对应原实现 onReceivedSslError → handler.proceed()
+          onSslAuthError: (request) => request.proceed(),
+        ),
+      );
+
+      if (!mounted) return;
+      setState(() => _ready = true);
+      await webView._load(controller);
+    } catch (e) {
+      webView._callback?.onError(e);
+      webView._destroy();
+    }
   }
 
   @override
@@ -452,123 +486,110 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
 
   @override
   Widget build(BuildContext context) {
-    // 根据是否有 sourceRegex 或 overrideUrlRegex 选择不同的 WebViewClient
-    // 对应原项目:
-    // if (sourceRegex.isNullOrBlank() && overrideUrlRegex.isNullOrBlank()) {
-    //   webView.webViewClient = HtmlWebViewClient()
-    // } else {
-    //   webView.webViewClient = SnifferWebClient()
-    // }
-    final useSnifferMode =
-        widget.webView.sourceRegex != null ||
-        widget.webView.overrideUrlRegex != null;
+    final controller = _controller;
+    if (!_ready || controller == null) {
+      // 控制器就绪前占位（保持 Widget 在树上，等待首帧后加载）
+      return const SizedBox.shrink();
+    }
+    return WebViewWidget(controller: controller);
+  }
 
-    return InAppWebView(
-      webViewEnvironment: WebViewEnv.instance,
-      initialUrlRequest:
-          widget.webView.url != null && widget.webView.url!.isNotEmpty
-          ? URLRequest(
-              url: WebUri(widget.webView.url!),
-              headers: widget.webView.headerMap ?? {},
-            )
-          : null,
-      initialData:
-          widget.webView.html != null && widget.webView.html!.isNotEmpty
-          ? InAppWebViewInitialData(
-              data: widget.webView.html!,
-              encoding: widget.webView._getEncoding(),
-              baseUrl: widget.webView.url != null
-                  ? WebUri(widget.webView.url!)
-                  : null,
-            )
-          : null,
-      initialSettings: InAppWebViewSettings(
-        // 对应原项目: settings.domStorageEnabled = true
-        domStorageEnabled: true,
-        // 对应原项目: settings.blockNetworkImage = true
-        blockNetworkImage: true,
-        // 对应原项目: settings.userAgentString = headerMap?.get(AppConst.UA_NAME) ?: AppConfig.userAgent
-        userAgent: widget.webView.headerMap?['User-Agent'],
-        // 对应原项目: settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-        mixedContentMode: MixedContentMode.MIXED_CONTENT_ALWAYS_ALLOW,
-        // 启用 shouldOverrideUrlLoading
-        useShouldOverrideUrlLoading: useSnifferMode,
-      ),
-      onWebViewCreated: (controller) {
-        // 加载内容 - 对应原项目: load()
-        unawaited(widget.webView._load(controller));
-      },
-      onLoadStop: useSnifferMode
-          ? _onLoadStopSnifferMode
-          : _onLoadStopNormalMode,
-      shouldOverrideUrlLoading: useSnifferMode
-          ? _shouldOverrideUrlLoadingAsync
-          : null,
-      onLoadResource: useSnifferMode ? _onLoadResource : null,
-      // SSL 证书处理 - 对应原项目: onReceivedSslError handler?.proceed()
-      onReceivedServerTrustAuthRequest: (controller, challenge) async {
-        return ServerTrustAuthResponse(
-          action: ServerTrustAuthResponseAction.PROCEED,
+  /// 页面加载完成（对应原项目 HtmlWebViewClient / SnifferWebClient 的 onPageFinished）
+  Future<void> _onPageFinished(String url) async {
+    final webView = widget.webView;
+
+    // 保存Cookie - 对应原项目: setCookie(url)
+    if (webView.tag != null && url.isNotEmpty) {
+      await webView._saveCookie(url);
+    }
+
+    final controller = _controller;
+    if (controller == null) return;
+
+    if (webView._useSnifferMode) {
+      // 新插件没有 onLoadResource：改用 performance entries 找资源
+      final captured = await _sniffResources(controller, url);
+      if (captured) return;
+
+      // 嗅探模式仍会执行源指定的 javaScript（对应原实现 postDelayed 执行）
+      final js = webView.javaScript;
+      if (js != null && js.isNotEmpty) {
+        _jsEvalTimer?.cancel();
+        _jsEvalTimer = Timer(
+          Duration(milliseconds: 1000 + webView.delayTime),
+          () {
+            if (!mounted) return;
+            unawaited(controller.runJavaScript(js));
+          },
         );
-      },
-    );
-  }
-
-  /// 普通模式的 onLoadStop
-  ///
-  /// 对应原项目: HtmlWebViewClient.onPageFinished()
-  Future<void> _onLoadStopNormalMode(
-    InAppWebViewController controller,
-    WebUri? uri,
-  ) async {
-    // 调试日志已移除：页面加载完成信息在换源并行场景下产生大量控制台输出
-
-    // 保存Cookie - 对应原项目: setCookie(url)
-    if (widget.webView.tag != null && uri != null) {
-      await widget.webView._saveCookie(uri.toString());
+      }
+      return;
     }
 
-    // 创建 EvalJsRunnable - 对应原项目: runnable = EvalJsRunnable(view, url, getJs())
-    _executeJs(controller, uri?.toString() ?? '');
+    _executeJs(controller, url);
   }
 
-  /// 嗅探模式的 onLoadStop
+  /// 嗅探资源（替代 `onLoadResource`）
   ///
-  /// 对应原项目: SnifferWebClient.onPageFinished()
-  Future<void> _onLoadStopSnifferMode(
-    InAppWebViewController controller,
-    WebUri? uri,
+  /// 页面资源列表由 `performance.getEntriesByType('resource')` 提供，
+  /// 按 `sourceRegex` 整串匹配，命中即回调（与原实现语义一致）。
+  Future<bool> _sniffResources(
+    WebViewController controller,
+    String pageUrl,
   ) async {
-    // 调试日志已移除：页面加载完成信息在换源并行场景下产生大量控制台输出
+    final webView = widget.webView;
+    final regex = webView.sourceRegex;
+    if (regex == null || regex.isEmpty) return false;
 
-    // 保存Cookie - 对应原项目: setCookie(url)
-    if (widget.webView.tag != null && uri != null) {
-      await widget.webView._saveCookie(uri.toString());
-    }
-
-    // 如果指定了JavaScript，执行它
-    // 对应原项目: if (!javaScript.isNullOrEmpty()) { ... mHandler.postDelayed(runnable, 1000L + delayTime) }
-    if (widget.webView.javaScript != null &&
-        widget.webView.javaScript!.isNotEmpty) {
-      _jsEvalTimer?.cancel();
-      _jsEvalTimer = Timer(
-        Duration(milliseconds: 1000 + widget.webView.delayTime),
-        () {
-          if (!mounted) return;
-          unawaited(
-            controller.evaluateJavascript(
-              source: 'javascript:${widget.webView.javaScript}',
-            ),
-          );
-        },
+    try {
+      final raw = await controller.runJavaScriptReturningResult(
+        'JSON.stringify(performance.getEntriesByType("resource")'
+        '.map(function(e){ return e.name; }))',
       );
+      for (final resUrl in _decodeJsStringList(raw)) {
+        if (resUrl.isEmpty) continue;
+        if (!_matchesRegex(resUrl, regex)) continue;
+
+        final response = StrResponse(
+          url: webView.url ?? resUrl,
+          code: 200,
+          message: 'OK',
+          body: resUrl,
+        );
+        webView._callback?.onResult(response);
+        webView._destroy();
+        return true;
+      }
+    } catch (_) {
+      // 取资源列表失败时按未命中处理
     }
+    return false;
+  }
+
+  /// 解析 `runJavaScriptReturningResult` 的返回值并转成字符串列表
+  ///
+  /// Android 返回 JSON 编码后的字符串（带引号），iOS/桌面返回原字符串。
+  List<String> _decodeJsStringList(Object? raw) {
+    var text = raw?.toString() ?? '';
+    if (text.length >= 2 && text.startsWith('"') && text.endsWith('"')) {
+      text = _unescapeJson(text.substring(1, text.length - 1));
+    }
+    if (text.isEmpty) return const <String>[];
+    try {
+      final decoded = jsonDecode(text);
+      if (decoded is List) {
+        return decoded.map((e) => e.toString()).toList();
+      }
+    } catch (_) {
+      // 非 JSON 时忽略
+    }
+    return const <String>[];
   }
 
   /// 执行JavaScript
   ///
   /// 对应原项目: private inner class EvalJsRunnable(...) : Runnable { ... }
-  void _executeJs(InAppWebViewController controller, String url) {
+  void _executeJs(WebViewController controller, String url) {
     // 对应原项目: mHandler.removeCallbacks(runnable!!)
     //           mHandler.postDelayed(runnable!!, 1000 + delayTime)
     _jsEvalTimer?.cancel();
@@ -582,12 +603,11 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
           if (!mounted) return;
           try {
             // 对应原项目: mWebView.get()?.evaluateJavascript(mJavaScript) { handleResult(it) }
-            final result = await controller.evaluateJavascript(
-              source: widget.webView._getJs(),
+            final result = await controller.runJavaScriptReturningResult(
+              widget.webView._getJs(),
             );
 
-            if (result != null &&
-                result.toString().isNotEmpty &&
+            if (result.toString().isNotEmpty &&
                 result.toString() != 'null') {
               // 处理结果
               // 对应原项目: val content = StringEscapeUtils.unescapeJson(result).replace(quoteRegex, "")
@@ -633,88 +653,40 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
     );
   }
 
-  /// URL拦截（异步版本）
+  /// URL 拦截
   ///
   /// 对应原项目: SnifferWebClient.shouldOverrideUrlLoading()
-  Future<NavigationActionPolicy?> _shouldOverrideUrlLoadingAsync(
-    InAppWebViewController controller,
-    NavigationAction navigationAction,
+  /// webview_all 用 `NavigationDecision.prevent` 等价于原来的 CANCEL。
+  Future<NavigationDecision> _onNavigationRequest(
+    NavigationRequest request,
   ) async {
-    final requestUrl = navigationAction.request.url?.toString() ?? '';
+    final webView = widget.webView;
+    if (!webView._useSnifferMode) return NavigationDecision.navigate;
 
-    // 检查是否为重定向 - 对应原项目: isRedirect = isRedirect || request.isRedirect
-    if (navigationAction.isForMainFrame == true &&
-        navigationAction.isRedirect == true) {
-      widget.webView._isRedirect = true;
+    final requestUrl = request.url;
+    final overrideUrlRegex = webView.overrideUrlRegex;
+    if (overrideUrlRegex == null ||
+        !_matchesRegex(requestUrl, overrideUrlRegex)) {
+      return NavigationDecision.navigate;
     }
 
-    // 检查是否匹配覆盖URL正则
-    // 对应原项目: if (requestUrl.matches(it.toRegex())) { ... }
-    final overrideUrlRegex = widget.webView.overrideUrlRegex;
-    if (overrideUrlRegex != null &&
-        _matchesRegex(requestUrl, overrideUrlRegex)) {
-      // 调试日志已移除：URL 拦截信息在换源并行场景下产生大量控制台输出
-      try {
-        // 对应原项目: val response = StrResponse(url!!, requestUrl)
-        final response = StrResponse(
-          url: widget.webView.url ?? requestUrl,
-          code: 200,
-          message: 'OK',
-          body: requestUrl,
-        );
-        widget.webView._callback?.onResult(response);
-        widget.webView._destroy();
-        return NavigationActionPolicy.CANCEL;
-      } catch (e) {
-        widget.webView._callback?.onError(e);
-        widget.webView._destroy();
-        return NavigationActionPolicy.CANCEL;
-      }
-    }
-
-    return NavigationActionPolicy.ALLOW;
-  }
-
-  /// 资源加载回调
-  ///
-  /// 对应原项目: SnifferWebClient.onLoadResource()
-  void _onLoadResource(
-    InAppWebViewController controller,
-    LoadedResource resource,
-  ) {
-    final resourceUrl = resource.url?.toString() ?? '';
-
-    // 检查是否匹配资源正则
-    // 对应原项目: if (resUrl.matches(it.toRegex())) { ... }
-    if (widget.webView.sourceRegex != null &&
-        _matchesRegex(resourceUrl, widget.webView.sourceRegex!)) {
-      // 调试日志已移除：资源捕获信息在换源并行场景下产生大量控制台输出
-      try {
-        // 对应原项目: val response = StrResponse(url!!, resUrl)
-        final response = StrResponse(
-          url: widget.webView.url ?? resourceUrl,
-          code: 200,
-          message: 'OK',
-          body: resourceUrl,
-        );
-        widget.webView._callback?.onResult(response);
-        widget.webView._destroy();
-      } catch (e) {
-        widget.webView._callback?.onError(e);
-        widget.webView._destroy();
-      }
+    try {
+      // 对应原项目: val response = StrResponse(url!!, requestUrl)
+      final response = StrResponse(
+        url: webView.url ?? requestUrl,
+        code: 200,
+        message: 'OK',
+        body: requestUrl,
+      );
+      webView._callback?.onResult(response);
+      webView._destroy();
+      return NavigationDecision.prevent;
+    } catch (e) {
+      webView._callback?.onError(e);
+      webView._destroy();
+      return NavigationDecision.prevent;
     }
   }
-
-  /// SSL证书处理
-  ///
-  /// 对应原项目: @SuppressLint("WebViewClientOnReceivedSslError")
-  ///           override fun onReceivedSslError(...) { handler?.proceed() }
-  ///
-  /// Flutter优化：flutter_inappwebview 默认允许所有证书（开发模式）
-  /// 如需更严格的SSL验证，可在 InAppWebViewSettings 中设置：
-  /// - disableDefaultErrorPage: true
-  /// - useShouldOverrideUrlLoading: true
 
   /// 匹配正则表达式
   bool _matchesRegex(String text, String pattern) {

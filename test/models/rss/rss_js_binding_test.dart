@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/models/analyze_rule/analyze_rule_tool.dart';
+import 'package:legava/models/analyze_rule/rss_js_actions.dart';
 import 'package:legava/models/analyze_rule/rule_data.dart';
 
 import '../../helpers/test_setup.dart';
@@ -75,4 +76,51 @@ void main() {
     final result = await rule0().evalJSAsync(r'baseUrl.length');
     expect(int.tryParse(result.toString()), kBaseUrl.length);
   });
+
+  test('RSS 作用域注入 java.open（对应上游 RssJsExtensions.open）', () async {
+    // 订阅源 jsLib / 跳转拦截 JS 里常用 java.open("login"/"sort"/"rss"/...)
+    // 做页面内导航。此前 RSS 作用域没有这个方法，调用直接
+    // ReferenceError（被 catch 静默吞掉），表现为「点了没反应」。
+    final recorded = <String>[];
+    final previous = RssJsActions.instance;
+    RssJsActions.instance = _FakeRssJsActions(recorded);
+    try {
+      final result = await rule0().evalJSAsync(
+        'java.open("login", null, null, "https://example.com/rss")',
+      );
+      expect(result, isNotNull, reason: 'java.open 不应抛错');
+      expect(recorded, hasLength(1));
+      expect(recorded.single, 'login|https://example.com/rss');
+    } finally {
+      RssJsActions.instance = previous;
+    }
+  });
+}
+
+/// 记录 java.* 导航调用的假实现
+class _FakeRssJsActions implements RssJsActions {
+  final List<String> recorded;
+
+  _FakeRssJsActions(this.recorded);
+
+  @override
+  void searchBook(String key) => recorded.add('search|$key');
+
+  @override
+  void addBook(String bookUrl) => recorded.add('addBook|$bookUrl');
+
+  @override
+  void showPhoto(String src) => recorded.add('showPhoto|$src');
+
+  @override
+  void openJava(
+    String name, {
+    String? url,
+    String? title,
+    String? origin,
+    String? currentSourceKey,
+    String? currentSourceType,
+  }) {
+    recorded.add('$name|$origin');
+  }
 }

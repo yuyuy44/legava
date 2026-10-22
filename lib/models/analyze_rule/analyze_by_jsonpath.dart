@@ -254,10 +254,13 @@ class AnalyzeByJSonPath {
     if (rules.length == 1) {
       ruleAnalyzer.reSetPos(); // 将pos重置为0，复用解析器
 
-      // 替换所有{$.rule...}内嵌规则
+      // 替换所有 {$.rule...} 内嵌规则
+      //
+      // 对齐上游 AnalyzeByJSonPath.kt:44 的默认 startStep=1：
+      // consumeTo 停在 `{`，只跳过 `{` 本身，交给 fr 的是 `$.key`。
+      // 传 2 会得到 `.key`（非法 JSONPath）→ 子规则恒失败、整条规则恒空。
       final st = ruleAnalyzer.innerRule(
         '{\$.',
-        startStep: 2,
         fr: (innerRule) => getString(innerRule),
       );
 
@@ -321,10 +324,9 @@ class AnalyzeByJSonPath {
     if (rules.length == 1) {
       ruleAnalyzer.reSetPos(); // 将pos重置为0，复用解析器
 
-      // 替换内嵌规则
+      // 替换内嵌规则（startStep 用上游默认值 1，理由见 getStringList）
       final result = ruleAnalyzer.innerRule(
         '{\$.',
-        startStep: 2,
         fr: (innerRule) => getString(innerRule),
       );
 

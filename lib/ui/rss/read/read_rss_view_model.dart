@@ -94,10 +94,33 @@ class ReadRssViewModel extends _$ReadRssViewModel {
     return const ReadRssState();
   }
 
+  /// 当前渲染的是否为「启动页」（`RssSource.startHtml`）
+  ///
+  /// 启动页使用 `startStyle ?: style`（上游 `clHtml(html, startStyle ?: style)`），
+  /// 且不参与正文解析流程。
+  bool isStartHtml = false;
+
+  /// 把 `startJs` 注入到 HTML 的 `</body>` 前（对应上游 `loadStartHtml`）
+  static String injectStartJs(String html, String? startJs) {
+    if (startJs == null || startJs.trim().isEmpty) return html;
+    final script = '<script>$startJs</script>';
+    final bodyEnd = html.indexOf('</body>');
+    if (bodyEnd >= 0) {
+      return '${html.substring(0, bodyEnd)}$script${html.substring(bodyEnd)}';
+    }
+    final bodyEndUpper = html.indexOf('</BODY>');
+    if (bodyEndUpper >= 0) {
+      return '${html.substring(0, bodyEndUpper)}$script'
+          '${html.substring(bodyEndUpper)}';
+    }
+    return '$html$script';
+  }
+
   /// 初始化数据
   ///
   /// origin / link 已由 family 参数提供，此处只需可选的标题。
-  Future<void> initData({String? title}) async {
+  /// [startHtml] 非空时渲染启动页（对应上游 `ReadRssActivity` 的 startHtml extra）。
+  Future<void> initData({String? title, String? startHtml}) async {
     final origin = _origin;
     final link = _link;
     try {
@@ -106,6 +129,15 @@ class ReadRssViewModel extends _$ReadRssViewModel {
 
       // 获取请求头（对应原项目 Line 44: headerMap = rssSource?.getHeaderMap()）
       headerMap = rssSource?.getHeaderMap() ?? {};
+
+      // 启动页：直接渲染（对应上游 loadStartHtml），不请求正文
+      if (startHtml != null && startHtml.trim().isNotEmpty) {
+        isStartHtml = true;
+        state = state.copyWith(
+          content: injectStartJs(startHtml, rssSource?.startJs),
+        );
+        return;
+      }
 
       if (link != null) {
         // 获取收藏 / 文章。
@@ -395,29 +427,50 @@ class ReadRssViewModel extends _$ReadRssViewModel {
     return url.startsWith('http://') || url.startsWith('https://');
   }
 
-  /// 清理 HTML（添加样式）
-  String clHtml(String content) {
-    final style = rssSource?.style;
+  /// 默认样式（对应上游 clHtml 里的兜底 CSS）
+  static const String _defaultRssStyle =
+      'img{max-width:100% !important; width:auto; height:auto;}'
+      'video{object-fit:fill; max-width:100% !important; width:auto; height:auto;}'
+      'body{word-wrap:break-word; height:auto;max-width: 100%; width:auto;}';
 
-    if (style != null && style.isNotEmpty) {
-      return '''
-        <style>
-          $style
-        </style>
-        $content
-      ''';
-    } else if (RegExp(r'<style>').hasMatch(content)) {
-      return content;
-    } else {
-      return '''
-        <style>
-          img{max-width:100% !important; width:auto; height:auto;}
-          video{object-fit:fill; max-width:100% !important; width:auto; height:auto;}
-          body{word-wrap:break-word; height:auto;max-width: 100%; width:auto;}
-        </style>
-        $content
-      ''';
+  /// 清理 HTML（添加样式）——对齐上游 ReadRssViewModel.clHtml
+  ///
+  /// 关键差异：**源样式要插在正文自带 `</style>` 之后**。
+  /// CSS 后者覆盖前者，插在最前面会被正文样式覆盖，订阅源自定义排版失效。
+  /// 没有 `</style>` 时才插到 `</head>` 前（都没有则置于开头）。
+  String clHtml(String content) {
+    // 启动页优先用 startStyle（对应上游 clHtml(html, startStyle ?: style)）
+    final style = isStartHtml
+        ? (rssSource?.startStyle ?? rssSource?.style)
+        : rssSource?.style;
+    return buildContentHtml(content, style);
+  }
+
+  /// [clHtml] 的纯函数实现（便于单测，不依赖 Riverpod）
+  ///
+  /// [sourceStyle] 订阅源自定义样式；为空时用默认样式。
+  static String buildContentHtml(String content, String? sourceStyle) {
+    final hasStyle = sourceStyle != null && sourceStyle.trim().isNotEmpty;
+    final style = hasStyle ? sourceStyle : _defaultRssStyle;
+
+    final styleEndIndex = content.indexOf('</style>');
+    if (styleEndIndex >= 0) {
+      // 正文自带样式：源样式必须插在它之后才有更高优先级。
+      // 没有源样式时保持正文原样（上游同样只在 style 非空时插入）。
+      if (!hasStyle) return content;
+      final insertAt = styleEndIndex + '</style>'.length;
+      return '${content.substring(0, insertAt)}'
+          '<style>$style</style>'
+          '${content.substring(insertAt)}';
     }
+
+    final headEndIndex = content.indexOf('</head>');
+    if (headEndIndex >= 0) {
+      return '${content.substring(0, headEndIndex)}'
+          '<style>$style</style>'
+          '${content.substring(headEndIndex)}';
+    }
+    return '<style>$style</style>$content';
   }
 
   /// 朗读（对应原项目 Line 345-361）

@@ -1,0 +1,281 @@
+/// WebView 通用工具（webview_all 迁移后的公共逻辑）
+///
+/// webview_all 与 `webview_flutter` API 兼容：`WebViewController` +
+/// `WebViewWidget` + `NavigationDelegate` + `JavaScriptChannel`。
+/// 这里放各页面共用的少量封装，避免每个页面重复处理平台差异。
+library;
+
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:webview_all/webview_all.dart';
+
+/// WebView 平台不可用（原生插件未注册 / 未安装 WebView2 运行时）
+///
+/// 典型报错：
+/// `PlatformException(channel-error, Unable to establish connection on channel:
+/// "com.abandoft.pigeon.webview_all_windows.WindowsWebViewHostApi.createWebView")`
+class WebViewUnavailableError implements Exception {
+  WebViewUnavailableError(this.cause);
+
+  final Object cause;
+
+  @override
+  String toString() => 'WebView 不可用: $cause';
+}
+
+/// 单次原生调用的超时时间
+///
+/// 原生插件没注册时通道调用会**永远挂住**（既不返回也不抛错），页面就变成
+/// 「一直转圈/空白」。加超时把它变成可见的错误，并能从错误信息里看出
+/// 具体卡在哪一次调用上。
+const Duration kWebViewCallTimeout = Duration(seconds: 15);
+
+/// 带超时地执行一次 WebView 原生调用
+///
+/// [step] 只用于错误信息，说明这是哪一步（如 `setNavigationDelegate`）。
+Future<T> withWebViewTimeout<T>(
+  Future<T> future,
+  String step,
+) async {
+  try {
+    return await future.timeout(kWebViewCallTimeout);
+  } on TimeoutException {
+    throw WebViewUnavailableError(
+      TimeoutException('$step 超过 ${kWebViewCallTimeout.inSeconds} 秒没有响应'),
+    );
+  }
+}
+
+/// 获取 WebView 的默认 User-Agent（对应上游 `WebSettings.getDefaultUserAgent`）
+///
+/// 不再为此创建临时 WebView：`WebViewController()` 会立刻向原生发
+/// `createWebView`，在没有真实页面的启动阶段既浪费资源，又可能在
+/// 原生插件尚未就绪时抛 channel-error。直接返回 null，
+/// 调用方回退到 `AppConfig.userAgent` / `HttpHelper.defaultUserAgent`。
+Future<String?> webViewDefaultUserAgent() async => null;
+
+/// 创建配置好的 WebViewController
+///
+/// - [javaScriptEnabled] 对应原 `javaScriptEnabled` 设置；
+/// - [userAgent] 非空时覆盖 UA（对应原 `settings.userAgentString`）。
+/// 平台不可用（或原生调用挂住）时抛 [WebViewUnavailableError]，
+/// 页面可据此显示提示而不是永远转圈。
+Future<WebViewController> createWebViewController({
+  bool javaScriptEnabled = true,
+  String? userAgent,
+  bool zoomEnabled = false,
+}) async {
+  try {
+    final controller = WebViewController();
+    await withWebViewTimeout(
+      controller.setJavaScriptMode(
+        javaScriptEnabled
+            ? JavaScriptMode.unrestricted
+            : JavaScriptMode.disabled,
+      ),
+      'setJavaScriptMode',
+    );
+    if (userAgent != null && userAgent.isNotEmpty) {
+      await withWebViewTimeout(
+        controller.setUserAgent(userAgent),
+        'setUserAgent',
+      );
+    }
+    if (!zoomEnabled) {
+      await withWebViewTimeout(
+        controller.enableZoom(false),
+        'enableZoom',
+      );
+    }
+    return controller;
+  } catch (e) {
+    // 原生插件未注册（未全量重建）或缺少 WebView2 运行时
+    throw WebViewUnavailableError(e);
+  }
+}
+
+/// 加载 URL（带请求头 / 方法 / 请求体）
+///
+/// 对应原 `URLRequest(url: WebUri(url), headers: headerMap)` 与
+/// `loadUrl(urlRequest:)`；`webview_all` 统一为 `loadRequest`。
+Future<void> loadUrl(
+  WebViewController controller,
+  String url, {
+  Map<String, String>? headers,
+  LoadRequestMethod method = LoadRequestMethod.get,
+  Uint8List? body,
+}) {
+  return withWebViewTimeout(
+    controller.loadRequest(
+      Uri.parse(url),
+      method: method,
+      headers: headers ?? const <String, String>{},
+      body: body,
+    ),
+    'loadRequest($url)',
+  );
+}
+
+/// 加载 HTML（可带 baseUrl，用于相对资源解析）
+Future<void> loadHtml(
+  WebViewController controller,
+  String html, {
+  String? baseUrl,
+}) {
+  return withWebViewTimeout(
+    controller.loadHtmlString(
+      html,
+      baseUrl: (baseUrl == null || baseUrl.isEmpty) ? null : baseUrl,
+    ),
+    'loadHtmlString',
+  );
+}
+
+/// 判断是否应当交给系统/下载器处理（webview_all 没有 `onDownloadStart`）
+///
+/// 上游 `setDownloadListener` 能拿到带 `Content-Disposition` 的响应；
+/// 新插件没有该回调，只能在**导航发起时**按扩展名/协议拦截。
+/// 覆盖常见资源类型，避免点下载链接后 WebView 显示「无法访问此页面」。
+bool isLikelyDownloadUrl(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null) return false;
+  if (uri.scheme == 'blob' || uri.scheme == 'data') return true;
+  final path = uri.path.toLowerCase();
+  const extensions = <String>[
+    '.zip', '.rar', '.7z', '.tar', '.gz', '.apk', '.exe', '.msi', '.dmg',
+    '.pdf', '.epub', '.mobi', '.azw3', '.txt', '.doc', '.docx', '.xls',
+    '.xlsx', '.ppt', '.pptx', '.mp3', '.m4a', '.flac', '.wav', '.mp4',
+    '.mkv', '.avi', '.rmvb', '.torrent',
+  ];
+  return extensions.any(path.endsWith);
+}
+
+/// 夜间模式暗化 CSS（对应原 `forceDark: ForceDark.ON`）
+///
+/// webview_all 没有 forceDark 设置，用 CSS 滤镜近似：
+/// 反色 + 反相图片/视频，观感与系统暗化接近，且可被源的样式覆盖。
+const String darkModeCss = '''
+html { filter: invert(1) hue-rotate(180deg); background: #121212; }
+img, video, iframe, canvas, svg { filter: invert(1) hue-rotate(180deg); }
+''';
+
+/// 把 CSS 注入 HTML 的 `<head>`（没有 head 则前置）
+String injectCss(String html, String css) {
+  if (html.isEmpty || css.isEmpty) return html;
+  final style = '<style>$css</style>';
+  final headIndex = html.indexOf('<head>');
+  if (headIndex >= 0) {
+    final insertAt = headIndex + '<head>'.length;
+    return '${html.substring(0, insertAt)}$style${html.substring(insertAt)}';
+  }
+  final headUpper = html.indexOf('<HEAD>');
+  if (headUpper >= 0) {
+    final insertAt = headUpper + '<HEAD>'.length;
+    return '${html.substring(0, insertAt)}$style${html.substring(insertAt)}';
+  }
+  return '$style$html';
+}
+
+/// 只读 HTML 的简易 WebView（用于弹窗/详情页展示富文本）
+///
+/// 对应原 `InAppWebView(initialData: ..., initialSettings: ...)`：
+/// 控制器异步创建后 `loadHtmlString`，不支持缩放、可拦截导航。
+class SimpleHtmlWebView extends StatefulWidget {
+  const SimpleHtmlWebView({
+    super.key,
+    required this.html,
+    this.baseUrl,
+    this.javaScriptEnabled = true,
+    this.onNavigationRequest,
+    this.onPageFinished,
+  });
+
+  final String html;
+
+  /// 解析相对资源（图片等）的基地址
+  final String? baseUrl;
+  final bool javaScriptEnabled;
+  final Future<NavigationDecision> Function(NavigationRequest request)?
+      onNavigationRequest;
+
+  /// 页面加载完成回调（用于收起 loading）
+  final void Function()? onPageFinished;
+
+  @override
+  State<SimpleHtmlWebView> createState() => _SimpleHtmlWebViewState();
+}
+
+class _SimpleHtmlWebViewState extends State<SimpleHtmlWebView> {
+  WebViewController? _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_init());
+  }
+
+  Future<void> _init() async {
+    final controller = await createWebViewController(
+      javaScriptEnabled: widget.javaScriptEnabled,
+    );
+    await controller.setNavigationDelegate(
+      NavigationDelegate(
+        onNavigationRequest: widget.onNavigationRequest,
+        onPageFinished: (_) => widget.onPageFinished?.call(),
+        onWebResourceError: (error) {
+          if (error.isForMainFrame ?? false) widget.onPageFinished?.call();
+        },
+        // 对应原 onReceivedSslError → handler.proceed()
+        onSslAuthError: (request) => request.proceed(),
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _controller = controller);
+    await loadHtml(controller, widget.html, baseUrl: widget.baseUrl);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (controller == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return WebViewWidget(controller: controller);
+  }
+}
+
+/// 等待页面加载完成的简易封装（超时返回 false）
+///
+/// webview_all 没有 `onLoadStop` 的同步 Future，页面加载靠
+/// `NavigationDelegate.onPageFinished`，这里提供一次性等待。
+class PageLoadWaiter {
+  final Completer<bool> _completer = Completer<bool>();
+  Timer? _timer;
+
+  PageLoadWaiter({Duration timeout = const Duration(seconds: 30)}) {
+    _timer = Timer(timeout, () {
+      if (!_completer.isCompleted) _completer.complete(false);
+    });
+  }
+
+  Future<bool> get future => _completer.future;
+
+  /// 页面加载完成（由 onPageFinished 调用）
+  void complete() {
+    _timer?.cancel();
+    if (!_completer.isCompleted) _completer.complete(true);
+  }
+
+  /// 加载失败/取消
+  void fail() {
+    _timer?.cancel();
+    if (!_completer.isCompleted) _completer.complete(false);
+  }
+
+  void dispose() {
+    _timer?.cancel();
+    if (!_completer.isCompleted) _completer.complete(false);
+  }
+}

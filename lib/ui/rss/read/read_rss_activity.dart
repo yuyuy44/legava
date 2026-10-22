@@ -4,18 +4,15 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:webview_all/webview_all.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:legava/constants/app_log.dart';
-import 'package:legava/utils/url_encoder.dart'; // UrlEncoder（java.net.URLDecoder 语义）
 import 'package:legava/data/entities/rss_source.dart';
-import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/helpers/http/cookie_store.dart';
 import 'package:legava/helpers/http/http_helper.dart';
@@ -24,14 +21,15 @@ import 'package:legava/services/download_service.dart';
 import 'package:legava/ui/association/on_line_import_activity.dart';
 import 'package:legava/ui/login/source_login_activity.dart';
 import 'package:legava/ui/rss/favorites/rss_favorites_dialog.dart';
+import 'package:legava/helpers/webview/webview_utils.dart' as wv;
+import 'package:legava/helpers/webview/webview_history.dart';
 import 'package:legava/ui/rss/read/read_rss_view_model.dart';
+import 'package:legava/ui/rss/read/rss_webview_java_bridge.dart';
 import 'package:legava/ui/rss/read/visible_web_view.dart';
 import 'package:legava/utils/app_i18n.dart';
-import 'package:legava/utils/java_regex.dart'; // JavaRegex（Java 内联标志兼容层）
 import 'package:legava/utils/network_utils.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:legava/helpers/webview_env.dart';
 import 'package:legava/utils/app_toast.dart';
 import 'package:legava/helpers/download_path_helper.dart';
 
@@ -41,11 +39,18 @@ class ReadRssActivity extends ConsumerStatefulWidget {
   final String? link;
   final String? title;
 
+  /// 启动页 HTML（对应上游 `ReadRssActivity` 的 `startHtml` extra）
+  ///
+  /// 由 `RssSource.startHtml` 求值得到（可为 `@js:` / `<js>` 脚本），
+  /// 传入时直接渲染该页面，不再请求正文。
+  final String? startHtml;
+
   const ReadRssActivity({
     super.key,
     required this.origin,
     this.link,
     this.title,
+    this.startHtml,
   });
 
   @override
@@ -55,7 +60,16 @@ class ReadRssActivity extends ConsumerStatefulWidget {
 class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     implements RssFavoritesDialogCallback {
   /// WebView 控制器（用于返回键处理）
-  InAppWebViewController? _webViewController;
+  WebViewController? _webViewController;
+
+  /// 浏览历史（webview_all 不提供历史列表，页面侧自建）
+  final _history = WebViewHistoryTracker();
+
+  /// 正文控制器是否已开始初始化（build 中只触发一次）
+  bool _contentInitStarted = false;
+
+  /// 正文 WebView 的 `java` 桥（对应上游 addJavascriptInterface(.., "java")）
+  RssWebViewJavaBridge? _javaBridge;
 
   /// 页面标题（对应原项目 onPageFinished 中更新标题）
   String? _pageTitle;
@@ -83,7 +97,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       unawaited(
         ref
             .read(readRssViewModelProvider(widget.origin, widget.link).notifier)
-            .initData(title: widget.title),
+            .initData(title: widget.title, startHtml: widget.startHtml),
       );
     });
   }
@@ -287,7 +301,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                 String? shareUrl;
                 if (_webViewController != null) {
                   try {
-                    final currentUrl = await _webViewController!.getUrl();
+                    final currentUrl = await _webViewController!.currentUrl();
                     shareUrl = currentUrl?.toString();
                   } catch (_) {}
                 }
@@ -331,7 +345,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                     String? openUrl;
                     if (_webViewController != null) {
                       try {
-                        final currentUrl = await _webViewController!.getUrl();
+                        final currentUrl = await _webViewController!.currentUrl();
                         openUrl = currentUrl?.toString();
                       } catch (_) {}
                     }
@@ -410,11 +424,32 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                 rssSource: getSource(),
                 onWebViewCreated: (controller) {
                   _webViewController = controller;
+                  // 浏览器页同样注入 java 桥：上游正文页与浏览页是同一个
+                  // WebView，`addJavascriptInterface(.., "java")` 对两者都生效。
+                  // 这里没有解析后的正文，getString 系列会基于空内容求值。
+                  _javaBridge = RssWebViewJavaBridge(
+                    controller: controller,
+                    source: getSource(),
+                    article: notifier.rssArticle,
+                    content: '',
+                    baseUrl: url,
+                    onContentReplaced: (html, newBaseUrl) {
+                      final styled = _prepareContentHtml(
+                        html,
+                        notifier,
+                        getSource(),
+                      );
+                      unawaited(wv.loadHtml(controller, styled, baseUrl: newBaseUrl));
+                    },
+                  );
+                  unawaited(_javaBridge!.register());
                 },
                 onPageFinished: (pageUrl) {
                   unawaited(_updatePageTitle());
                   // 页面加载完成后刷新「后退/前进」可用性
                   unawaited(_updateNavState());
+                  // 页面 JS 上下文已重置，重新注入 java shim
+                  unawaited(_javaBridge?.injectShim() ?? Future<void>.value());
                 },
               )
             else
@@ -468,11 +503,11 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     // 尝试从 WebView 获取渲染后的 HTML（对应原项目 evaluateJavascript）
     if (_webViewController != null) {
       try {
-        final result = await _webViewController!.evaluateJavascript(
-          source: 'document.documentElement.outerHTML',
+        final result = await _webViewController!.runJavaScriptReturningResult(
+          'document.documentElement.outerHTML',
         );
 
-        if (result != null && result is String && result.isNotEmpty) {
+        if (result is String && result.isNotEmpty) {
           // evaluateJavascript 返回的字符串可能是 JSON 编码的（带引号和转义），
           // 需要解码获取实际 HTML
           String html = result;
@@ -654,50 +689,43 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     }
   }
 
-  /// 长按图片弹出保存选项（对应原项目 initWebView Line 233-254）
-  void _onLongPressHitTestResult(
-    InAppWebViewController controller,
-    InAppWebViewHitTestResult hitTestResult,
-  ) {
-    final imgSrc = hitTestResult.extra;
-    if (imgSrc == null || imgSrc.isEmpty) return;
 
-    // 对应原项目 HitTestResult.IMAGE_TYPE || SRC_IMAGE_ANCHOR_TYPE
-    if (hitTestResult.type == InAppWebViewHitTestResultType.IMAGE_TYPE ||
-        hitTestResult.type ==
-            InAppWebViewHitTestResultType.SRC_IMAGE_ANCHOR_TYPE) {
-      unawaited(
-        showModalBottomSheet(
-          context: context,
-          builder: (context) => SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.save),
-                  // R.string.action_save = "保存"
-                  title: Text('action_save'.getString(context)),
-                  onTap: () {
-                    Navigator.pop(context);
-                    unawaited(_saveImage(imgSrc));
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.folder),
-                  // R.string.select_folder = "选择文件夹"
-                  title: Text('select_folder'.getString(context)),
-                  onTap: () {
-                    Navigator.pop(context);
-                    // 选择文件夹保存（对应原项目 selectSaveFolder Line 274-284）
-                    unawaited(_selectFolderAndSave(imgSrc));
-                  },
-                ),
-              ],
-            ),
+  /// 长按图片弹出保存选项（由页面脚本通过 `RssImageLongPress` 通道回调）
+  ///
+  /// webview_all 没有 `onLongPressHitTestResult`，改为注入长按检测脚本，
+  /// 把图片地址回传到这里（触摸 600ms / 桌面右键）。
+  void _showImageMenu(String imgSrc) {
+    if (imgSrc.isEmpty) return;
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        builder: (context) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.save),
+                // R.string.action_save = "保存"
+                title: Text('action_save'.getString(context)),
+                onTap: () {
+                  Navigator.pop(context);
+                  unawaited(_saveImage(imgSrc));
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.folder),
+                // R.string.select_folder = "选择文件夹"
+                title: Text('select_folder'.getString(context)),
+                onTap: () {
+                  Navigator.pop(context);
+                  unawaited(_selectFolderAndSave(imgSrc));
+                },
+              ),
+            ],
           ),
         ),
-      );
-    }
+      ),
+    );
   }
 
   /// 选择文件夹并保存图片（对应原项目 selectSaveFolder Line 274-284）
@@ -712,118 +740,12 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     }
   }
 
-  /// 黑白名单过滤（对应原项目 shouldInterceptRequest Line 413-447）
-  ///
-  /// 如果有黑名单,黑名单匹配返回空白,
-  /// 没有黑名单再判断白名单,在白名单中的才通过,
-  /// 都没有不做处理
-  Future<WebResourceResponse?> _shouldInterceptRequest(
-    String url,
-    RssSource? source,
-  ) async {
-    if (source == null) return null;
-
-    // 黑名单过滤
-    final blacklist = source.contentBlacklist;
-    if (blacklist != null && blacklist.trim().isNotEmpty) {
-      final patterns = blacklist.split(',').where((s) => s.trim().isNotEmpty);
-      for (final pattern in patterns) {
-        try {
-          // 原项目: url.startsWith(it) || url.matches(it.toRegex())
-          if (url.startsWith(pattern.trim()) ||
-              JavaRegex.matches(url, pattern.trim())) {
-            // 返回空响应（对应原项目 createEmptyResource Line 470-476）
-            return WebResourceResponse(
-              contentType: 'text/plain',
-              data: Uint8List(0),
-            );
-          }
-        } catch (e) {
-          AppLog().put('黑名单规则正则语法错误 源名称:${source.sourceName} 正则:$pattern');
-        }
-      }
-    } else {
-      // 白名单过滤
-      final whitelist = source.contentWhitelist;
-      if (whitelist != null && whitelist.trim().isNotEmpty) {
-        final patterns = whitelist.split(',').where((s) => s.trim().isNotEmpty);
-        for (final pattern in patterns) {
-          try {
-            // 原项目: url.startsWith(it) || url.matches(it.toRegex())
-            if (url.startsWith(pattern.trim()) ||
-                JavaRegex.matches(url, pattern.trim())) {
-              // 在白名单中，允许通过
-              return null;
-            }
-          } catch (e) {
-            AppLog().put('白名单规则正则语法错误 源名称:${source.sourceName} 正则:$pattern');
-          }
-        }
-        // 不在白名单中，返回空响应
-        return WebResourceResponse(
-          contentType: 'text/plain',
-          data: Uint8List(0),
-        );
-      }
-    }
-
-    // 都没有设置，不做处理
-    return null;
-  }
-
-  /// 注入 Cookie 到 WebView（对应原项目 CookieManager.applyToWebView）
-  Future<void> _applyCookiesToWebView(String url) async {
-    try {
-      final baseUrl = NetworkUtils.getBaseUrl(url);
-      if (baseUrl == null) return;
-
-      final cookieStr = cookieStore.getCookie(url);
-      if (cookieStr == null || cookieStr.isEmpty) return;
-
-      final cookieManager = CookieManager.instance();
-      final cookies = cookieStr.split(';').where((s) => s.trim().isNotEmpty);
-      for (final cookie in cookies) {
-        final trimmed = cookie.trim();
-        final eqIndex = trimmed.indexOf('=');
-        if (eqIndex > 0) {
-          final name = trimmed.substring(0, eqIndex).trim();
-          final value = trimmed.substring(eqIndex + 1).trim();
-          await cookieManager.setCookie(
-            url: WebUri(baseUrl),
-            name: name,
-            value: value,
-          );
-        }
-      }
-    } catch (e) {
-      AppLog().put('ReadRssActivity: 注入 Cookie 失败: $e');
-    }
-  }
-
-  /// 注入 thisActivity JS 桥接对象（对应原项目 addJavascriptInterface(this, "thisActivity") Line 232）
-  ///
-  /// 原项目通过 @JavascriptInterface 暴露 isNightTheme() 方法，
-  /// Flutter InAppWebView 不支持同步 JS 接口，因此直接注入当前值。
-  void _injectThisActivityBridge(InAppWebViewController controller) {
-    final isNight = AppConfig.instance.isNightTheme;
-    unawaited(
-      controller.evaluateJavascript(
-        source:
-            '''
-      window.thisActivity = {
-        isNightTheme: function() { return $isNight; }
-      };
-    ''',
-      ),
-    );
-  }
-
   /// 更新页面标题（对应原项目 onPageFinished Line 449-462）
   Future<void> _updatePageTitle() async {
     if (_webViewController == null) return;
     try {
       final title = await _webViewController!.getTitle();
-      final url = await _webViewController!.getUrl();
+      final url = await _webViewController!.currentUrl();
       // 等待期间页面可能已被销毁（onPageFinished 与路由 pop 存在竞态），
       // 此时 setState 会抛 "setState() called after dispose()"
       if (!mounted) return;
@@ -846,7 +768,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   }
 
   /// shouldOverrideUrlLoading 完整逻辑（对应原项目 Line 478-519）
-  Future<NavigationActionPolicy> _handleShouldOverrideUrlLoading(
+  Future<bool> _handleShouldOverrideUrlLoading(
     RssSource? source,
     Uri uri,
   ) async {
@@ -857,21 +779,31 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     final rule = source?.shouldOverrideUrlLoading;
     if (rule != null && rule.isNotEmpty) {
       try {
+        // 对齐上游 ReadRssActivity.kt:873-894：
+        //   result.isTrue() → return true（宿主已处理，WebView 不再加载）
+        //   否则 → handleCommonSchemes(url)：http/https 继续加载
+        //
+        // 此前语义是反的：脚本返回 true 反而放行、返回 false/其它反而 CANCEL，
+        // 配置了跳转拦截 JS 的源行为全乱。
+        //
+        // 注：source 是 RssSource 时规则引擎会注入 `java`（RssJsExtensions）
+        // 与 `url`（当前地址），与上游 put("java"/"url") 等价。
         final analyzeRule = AnalyzeRule(source: source);
         final result = await analyzeRule.evalJSAsync(
           rule,
           result: uri.toString(),
         );
-        if (result == 'true') {
-          return NavigationActionPolicy.ALLOW;
-        } else if (result is String && result.startsWith('http')) {
+        if (result == true || result == 'true') {
+          return false;
+        }
+        if (result is String && result.startsWith('http')) {
           final parsedUri = Uri.tryParse(result);
           if (parsedUri != null) {
             await launchUrl(parsedUri, mode: LaunchMode.externalApplication);
           }
-          return NavigationActionPolicy.CANCEL;
+          return false;
         }
-        return NavigationActionPolicy.CANCEL;
+        // 其余情况交给下面的 scheme 处理（http/https → ALLOW）
       } catch (e) {
         AppLog().put('shouldOverrideUrlLoading error: $e');
       }
@@ -883,7 +815,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       case 'http':
       case 'https':
       case 'jsbridge':
-        return NavigationActionPolicy.ALLOW;
+        return true;
       case 'legado':
       case 'yuedu':
         // 对应原项目 Line 505-509: 跳转在线导入页面
@@ -894,7 +826,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             ),
           );
         }
-        return NavigationActionPolicy.CANCEL;
+        return false;
       default:
         // 对应原项目 Line 512-517:
         //   binding.root.longSnackbar(R.string.jump_to_another_app, R.string.confirm) {
@@ -919,7 +851,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             },
           );
         }
-        return NavigationActionPolicy.CANCEL;
+        return false;
     }
   }
 
@@ -1017,212 +949,270 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     }
   }
 
-  /// 显示浏览历史，点击可跳转到对应条目
-  Future<void> _showHistory(BuildContext context) async {
-    final controller = _webViewController;
-    if (controller == null) return;
-
-    List<dynamic> items;
-    try {
-      // 控制器可能已被释放，调用会抛 use-after-dispose
-      final history = await controller.getCopyBackForwardList();
-      items = history?.list ?? [];
-    } catch (_) {
-      return;
-    }
-    if (!context.mounted) return;
-
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('history'.getString(dialogContext)),
-        content: items.isEmpty
-            ? const SizedBox.shrink()
-            : SizedBox(
-                width: double.maxFinite,
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: items.length,
-                  itemBuilder: (itemContext, index) {
-                    final item = items[index];
-                    final title = (item.title?.isNotEmpty ?? false)
-                        ? item.title!
-                        : (item.url?.toString() ?? '');
-                    return ListTile(
-                      title: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      onTap: () {
-                        Navigator.pop(dialogContext);
-                        unawaited(controller.goTo(historyItem: item));
-                      },
-                    );
-                  },
-                ),
-              ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text('close'.getString(dialogContext)),
-          ),
-        ],
-      ),
-    );
-  }
-
   /// 在 HTML 中注入 base 标签（`<base href>`）
   ///
   /// data: URI 加载时不携带 baseUrl，若不注入，正文里的相对路径资源
-  ///（图片等）会解析失败。
-  static String _insertBaseTag(String html, String baseUrl) {
-    final baseTag = '<base href="$baseUrl">';
-    final headIndex = html.indexOf('<head>');
-    if (headIndex >= 0) {
-      return html.replaceFirst('<head>', '<head>$baseTag');
+
+  /// 注入 Cookie 到 WebView（对应原项目 CookieManager.applyToWebView）
+  Future<void> _applyCookiesToWebView(String url) async {
+    try {
+      final baseUrl = NetworkUtils.getBaseUrl(url);
+      if (baseUrl == null) return;
+      final cookieStr = cookieStore.getCookie(url);
+      if (cookieStr == null || cookieStr.isEmpty) return;
+      final manager = WebViewCookieManager();
+      final host = Uri.parse(baseUrl).host;
+      for (final cookie in cookieStr.split(';')) {
+        final trimmed = cookie.trim();
+        final eq = trimmed.indexOf('=');
+        if (eq <= 0) continue;
+        await manager.setCookie(
+          WebViewCookie(
+            name: trimmed.substring(0, eq).trim(),
+            value: trimmed.substring(eq + 1).trim(),
+            domain: host,
+            path: '/',
+          ),
+        );
+      }
+    } catch (e) {
+      AppLog().put('RSS 阅读页注入 Cookie 失败', error: e);
     }
-    // 无 `<head>` 时置于开头，浏览器解析时同样生效
-    return baseTag + html;
+  }
+
+  /// 历史记录（自建历史列表，替代旧插件的 getCopyBackForwardList）
+  Future<void> _showHistory(BuildContext context) async {
+    await showWebViewHistoryDialog(
+      context,
+      _history,
+      onJump: (url) async {
+        final controller = _webViewController;
+        if (controller == null) return;
+        await wv.loadUrl(controller, url);
+      },
+    );
+  }
+
+  /// 正文 HTML 预处理：加样式 + 内联 java 桥 / preloadJs
+  ///
+  /// 与上游一致：`preloadJs` 配置了就随文档一起注入（页面脚本执行前
+  /// `java` 已可用）；没配置也注入 shim，页面里的源脚本同样能调用。
+  String _prepareContentHtml(
+    String content,
+    ReadRssViewModel notifier,
+    RssSource? source,
+  ) {
+    final styled = notifier.clHtml(content);
+    if (source == null) return styled;
+    return RssWebViewJavaBridge.injectIntoHtml(
+      styled,
+      shim: RssWebViewJavaBridge.shimCode(
+        tag: source.sourceUrl,
+        sourceJson: RssWebViewJavaBridge.sourceJsonOf(source),
+      ),
+      preloadJs: source.preloadJs,
+    );
   }
 
   /// 构建 HTML 内容 WebView（对应原项目使用 WebView 加载 HTML 内容）
   Widget _buildContentWebView(String content, ReadRssViewModel notifier) {
     final source = notifier.rssSource;
-    final styledContent = notifier.clHtml(content);
+    final styledContent = _prepareContentHtml(content, notifier, source);
 
     // 判断是否使用 baseUrl 加载（对应原项目 loadWithBaseUrl）
-    final loadWithBaseUrl = source?.loadWithBaseUrl ?? true;
-    final baseUrl = source?.sourceUrl ?? '';
-
-    // Windows / iOS 上改用 data: URI 加载（即走 URL 请求路径）。
     //
-    // 原因：这两个平台上通过 initialData 加载本地 HTML 时整页空白，
-    // 而通过 initialUrlRequest 加载则正常——
-    // 实测「浏览器功能可访问网页、RSS 正文全空白」正是这一差异的表现：
-    // 浏览器页用 initialUrlRequest 正常，正文页用 initialData 全白。
-    // 故这两个平台与浏览器页走同一条加载路径。
-    //
-    // 数据层已确认会正确产出 content（文章为空 / 查询异常均已回退为按链接打开），
-    // 排除数据问题后，两者唯一剩下的差异就是加载方式。
-    //
-    // data: URI 不携带 baseUrl，故把 <base href> 注入 HTML，
-    // 否则正文里的相对路径资源（图片等）无法解析。
-    final useDataUri = Platform.isIOS || Platform.isWindows;
-    final html = useDataUri && loadWithBaseUrl && baseUrl.isNotEmpty
-        ? _insertBaseTag(styledContent, baseUrl)
-        : styledContent;
+    // 对齐上游 ReadRssActivity.kt:410-416：
+    //   baseUrl = 绝对(article.origin, article.link).substringBefore("@js")
+    // 即用**文章地址**作基准，而不是订阅源首页——子路径文章的相对路径
+    // 图片/资源以首页为基准会大面积 404。
+    final article = notifier.rssArticle;
+    var baseUrl = source?.sourceUrl ?? '';
+    if (article != null) {
+      final articleUrl = NetworkUtils.getAbsoluteURL(
+        article.origin,
+        article.link,
+      );
+      if (articleUrl.isNotEmpty) {
+        baseUrl = articleUrl.split('@js').first;
+      }
+    }
 
-    // 修复5: 夜间模式暗化（对应原项目 setDarkeningAllowed(AppConfig.isNightTheme) Line 230）
-    final isNightTheme = AppConfig.instance.isNightTheme;
-
-    return InAppWebView(
-      webViewEnvironment: WebViewEnv.instance,
-      initialData: useDataUri
-          ? null
-          : InAppWebViewInitialData(
-              data: styledContent,
-              baseUrl: loadWithBaseUrl && baseUrl.isNotEmpty
-                  ? WebUri(baseUrl)
-                  : null,
+    // 正文用 HTML 直接渲染（webview_all 的 loadHtmlString 自带 baseUrl，
+    // 不再需要 iOS/Windows 的 data: URI 兜底路径）。
+    if (_webViewController == null) {
+      if (!_contentInitStarted) {
+        _contentInitStarted = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          unawaited(
+            _initContentWebView(
+              html: styledContent,
+              baseUrl: baseUrl,
+              notifier: notifier,
+              source: source,
             ),
-      initialUrlRequest: useDataUri
-          ? URLRequest(
-              url: WebUri(
-                Uri.dataFromString(
-                  html,
-                  mimeType: 'text/html',
-                  encoding: utf8,
-                ).toString(),
-              ),
-            )
-          : null,
-      initialSettings: InAppWebViewSettings(
+          );
+        });
+      }
+      return const Center(child: CircularProgressIndicator());
+    }
+    return WebViewWidget(controller: _webViewController!);
+  }
+
+  /// 创建正文 WebView 控制器：Cookie / 导航回调 / java 桥 / 加载 HTML
+  Future<void> _initContentWebView({
+    required String html,
+    required String baseUrl,
+    required ReadRssViewModel notifier,
+    required RssSource? source,
+  }) async {
+    final WebViewController controller;
+    try {
+      controller = await wv.createWebViewController(
         // 对应原项目：enableJs == true 时才启用，默认不启用
         javaScriptEnabled: source?.enableJs ?? false,
-        useShouldOverrideUrlLoading: true,
-        useWideViewPort: false,
-        // 修复5: 夜间模式暗化
-        forceDark: isNightTheme ? ForceDark.ON : ForceDark.OFF,
-        // 下载监听（对应原项目 setDownloadListener Line 255-261）
-        useOnDownloadStart: true,
+      );
+    } catch (e) {
+      // 对应原项目：Android 的 WebView 始终可用，没有这个分支；只记日志。
+      AppLog().put('RSS 阅读页创建 WebView 失败', error: e);
+      return;
+    }
+    if (!mounted) return;
+    _webViewController = controller;
+
+    // 注入 Cookie（对应原项目 CookieManager.applyToWebView）
+    await _applyCookiesToWebView(baseUrl);
+
+    await controller.setNavigationDelegate(
+      NavigationDelegate(
+        onProgress: (progress) {
+          if (!mounted) return;
+          setState(() => _loadingProgress = progress);
+        },
+        onPageFinished: (url) async {
+          _history.onPageFinished(url);
+          // 对应原项目 onPageFinished：同步标题 / 重装 java 桥 / 注入 injectJs
+          await _updatePageTitle();
+          await _javaBridge?.injectShim();
+          final injectJs = source?.injectJs;
+          if (injectJs != null && injectJs.isNotEmpty) {
+            await controller.runJavaScript(injectJs);
+          }
+        },
+        onNavigationRequest: _handleNavigationRequest,
+        // 对应原项目 onReceivedSslError → handler.proceed()
+        onSslAuthError: (request) => request.proceed(),
       ),
-      onWebViewCreated: (controller) {
-        _webViewController = controller;
-        // 注入 Cookie（对应原项目 CookieManager.applyToWebView）
-        unawaited(_applyCookiesToWebView(baseUrl));
-        // 对应原项目 addJavascriptInterface(this, "thisActivity") Line 232
-        _injectThisActivityBridge(controller);
-      },
-      shouldOverrideUrlLoading: (controller, navigationAction) async {
-        final uri = navigationAction.request.url;
-        if (uri == null) return NavigationActionPolicy.ALLOW;
-        return _handleShouldOverrideUrlLoading(
-          source,
-          Uri.parse(uri.toString()),
-        );
-      },
-      // 图片长按保存（对应原项目 setOnLongClickListener Line 233-254）
-      onLongPressHitTestResult: (controller, hitTestResult) {
-        _onLongPressHitTestResult(controller, hitTestResult);
-      },
-      // 黑白名单过滤（对应原项目 shouldInterceptRequest Line 413-447）
-      shouldInterceptRequest: (controller, request) async {
-        final url = request.url.toString();
-        return _shouldInterceptRequest(url, source);
-      },
-      // 修复2: SSL 错误处理（对应原项目 onReceivedSslError handler.proceed() Line 522-528）
-      onReceivedServerTrustAuthRequest: (controller, challenge) async {
-        return ServerTrustAuthResponse(
-          action: ServerTrustAuthResponseAction.PROCEED,
-        );
-      },
-      // 页面加载进度（对应原项目 CustomWebChromeClient.onProgressChanged Line 370-374）
-      onProgressChanged: (controller, progress) {
-        setState(() {
-          _loadingProgress = progress;
-        });
-      },
-      onLoadStop: (controller, url) async {
-        // 修复6: 页面标题同步（对应原项目 onPageFinished Line 449-462）
-        await _updatePageTitle();
+    );
 
-        // 重新注入 thisActivity 桥接对象（页面导航后 JS 上下文会重置）
-        _injectThisActivityBridge(controller);
+    // 页面脚本执行前注入 thisActivity + 长按图片通道
+    try {
+      await controller.addJavaScriptChannel(
+        'RssImageLongPress',
+        onMessageReceived: (message) => _showImageMenu(message.message),
+      );
+      await controller.addUserScript(
+        WebViewUserScript(source: _startupScript()),
+      );
+    } catch (e) {
+      AppLog().put('RSS 阅读页注入启动脚本失败', error: e);
+    }
 
-        // 注入自定义 JS（对应原项目 injectJs Line 463-467）
-        final injectJs = source?.injectJs;
-        if (injectJs != null && injectJs.isNotEmpty) {
-          await controller.evaluateJavascript(source: injectJs);
-        }
-      },
-      // 下载监听（对应原项目 setDownloadListener Line 255-261）
-      onDownloadStartRequest: (controller, request) async {
-        final urlStr = request.url.toString();
-        // 对应原项目 URLUtil.guessFileName + URLDecoder.decode
-        var fileName =
-            request.suggestedFilename ??
-            Uri.tryParse(urlStr)?.pathSegments.lastOrNull ??
-            urlStr;
-        try {
-          // 对应原项目 ReadRssActivity.kt:257 URLDecoder.decode(fileName, "UTF-8")
-          // 是 java.net.URLDecoder，会把 '+' 解成空格；Uri.decodeComponent 不认 '+'
-          fileName = UrlEncoder.javaUrlDecode(fileName);
-        } catch (_) {
-          // 解码失败使用原始文件名
-        }
-        if (!mounted) return;
-        AppToast.showActionContext(
-          context,
-          message: fileName,
-          actionLabel: 'action_download'.getString(context),
-          bottomMargin: 56,
-          onAction: () {
-            unawaited(
-              DownloadService().startDownload(urlStr, fileName: fileName),
-            );
-          },
+    // 对应原项目 addJavascriptInterface(webJsExtensions, "java") Line 460
+    _javaBridge = RssWebViewJavaBridge(
+      controller: controller,
+      source: source,
+      article: notifier.rssArticle,
+      content: html,
+      baseUrl: baseUrl,
+      onContentReplaced: (newHtml, newBaseUrl) {
+        final styled = _prepareContentHtml(newHtml, notifier, source);
+        unawaited(
+          wv.loadHtml(
+            controller,
+            styled,
+            baseUrl: newBaseUrl ?? baseUrl,
+          ),
         );
+      },
+    );
+    await _javaBridge!.register();
+
+    if (!mounted) return;
+    setState(() {});
+    await wv.loadHtml(controller, html, baseUrl: baseUrl);
+  }
+
+  /// 页面启动脚本：thisActivity + 长按图片（替代 onLongPressHitTestResult）
+  String _startupScript() {
+    return '''
+(function() {
+  var g = (typeof globalThis !== 'undefined') ? globalThis : window;
+  g.thisActivity = { isNightTheme: function() { return ; } };
+  if (g.__legadoRssReadInit) return;
+  g.__legadoRssReadInit = true;
+  function post(src) {
+    try {
+      if (g.RssImageLongPress && g.RssImageLongPress.postMessage) {
+        g.RssImageLongPress.postMessage(src);
+      }
+    } catch (e) {}
+  }
+  var timer = null, sx = 0, sy = 0, moved = false;
+  document.addEventListener('touchstart', function(e) {
+    var t = e.target;
+    if (!t || t.tagName !== 'IMG' || !t.src) return;
+    moved = false;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    timer = setTimeout(function() { if (!moved) post(t.src); }, 600);
+  }, true);
+  document.addEventListener('touchmove', function(e) {
+    if (!timer) return;
+    var dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+      moved = true; clearTimeout(timer); timer = null;
+    }
+  }, true);
+  ['touchend', 'touchcancel'].forEach(function(n) {
+    document.addEventListener(n, function() { clearTimeout(timer); timer = null; }, true);
+  });
+  document.addEventListener('contextmenu', function(e) {
+    var t = e.target;
+    if (t && t.tagName === 'IMG' && t.src) { e.preventDefault(); post(t.src); }
+  }, true);
+})();
+''';
+  }
+
+  /// 导航拦截（对应原项目 shouldOverrideUrlLoading Line 478-519）
+  Future<NavigationDecision> _handleNavigationRequest(
+    NavigationRequest request,
+  ) async {
+    final uri = Uri.tryParse(request.url);
+    if (uri == null) return NavigationDecision.navigate;
+    // 下载链接：交给下载器（替代 onDownloadStartRequest）
+    if (wv.isLikelyDownloadUrl(request.url)) {
+      _showDownloadMenu(request.url);
+      return NavigationDecision.prevent;
+    }
+    final allowed = await _handleShouldOverrideUrlLoading(
+      getSource(),
+      uri,
+    );
+    return allowed ? NavigationDecision.navigate : NavigationDecision.prevent;
+  }
+
+  /// 下载提示（对应原项目 setDownloadListener）
+  void _showDownloadMenu(String url) {
+    final fileName =
+        Uri.tryParse(url)?.pathSegments.lastOrNull ?? url;
+    if (!mounted) return;
+    AppToast.showActionContext(
+      context,
+      message: fileName,
+      actionLabel: 'action_download'.getString(context),
+      bottomMargin: 56,
+      onAction: () {
+        unawaited(DownloadService().startDownload(url, fileName: fileName));
       },
     );
   }

@@ -44,7 +44,7 @@ final class RssNotifierProvider
   }
 }
 
-String _$rssNotifierHash() => r'7b011bf43db9afaaa406997d3a97f0245e8ec515';
+String _$rssNotifierHash() => r'37d03c837f135854895013fec54639ed515ac69d';
 
 /// RSS Notifier
 

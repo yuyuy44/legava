@@ -445,7 +445,16 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
   }
 
   /// 构建 bindings 脚本（对齐原项目 buildScriptBindings）
-  String _buildBindingsScript(dynamic result) {
+  ///
+  /// [extraBindings] 由调用方追加的变量（如 AnalyzeUrl.evalJS 里的
+  /// page/key/speakText）。原项目是把 AnalyzeUrl 自己的 bindings 交给
+  /// Rhino 作用域；Flutter 侧没有共享作用域，只能把缺的量逐条拼进脚本。
+  /// 其中 `result` 一律跳过：它由 [result] 参数专门注入，否则调用方
+  /// 传进来的整张 Map 会被当作 result 写成字符串（loginCheckJs 因此失效）。
+  String _buildBindingsScript(
+    dynamic result, {
+    Map<String, dynamic>? extraBindings,
+  }) {
     final bindingsScript = StringBuffer();
 
     // 补齐引擎缺失的内置对象。
@@ -484,78 +493,38 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
       java.showPhoto = function(src) { return javaShowPhoto(src); };
       java.setBaseUrl = function(url) { return javaSetBaseUrl(url); };
       java.setRedirectUrl = function(url) { return javaSetRedirectUrl(url); };
+      // 上游 open 有两个重载：JsExtensions.open(url) 与
+      // RssJsExtensions.open(name, url, title, origin)，按参数个数分派。
+      java.open = function(name, url, title, origin) {
+        if (arguments.length >= 2) {
+          return javaOpenRss(name, url, title, origin);
+        }
+        return javaOpen(name);
+      };
     ''');
     }
 
     bindingsScript.writeln('''
-      java.getString = function(rule) { return javaGetString(rule); };
-      java.getStringList = function(rule) { return javaGetStringList(rule); };
-      java.getElement = function(rule) { return javaGetElement(rule); };
-      java.getElements = function(rule) { return javaGetElements(rule); };
+      // 必须 apply 透传参数：getString(rule, mContent, isUrl) /
+      // getString(rule, unescape) 等重载只转发首参会丢参数。
+      java.getString = function() { return javaGetString.apply(null, arguments); };
+      java.getStringList = function() { return javaGetStringList.apply(null, arguments); };
+      java.getElement = function() { return javaGetElement.apply(null, arguments); };
+      java.getElements = function() { return javaGetElements.apply(null, arguments); };
       java.setContent = function(content, baseUrl) { return javaSetContent(content, baseUrl); };
     ''');
-    bindingsScript.writeln('''
-      var javaExtra = {
-        put: function(key, value) { return javaPut(key, value); },
-        get: function(key) { return javaGet(key); },
-        getString: function(rule) { return javaGetString(rule); },
-        ajax: function(url) { return ajax(url); },
-        ajaxAsync: function(url) { return ajaxAsync(url); },
-        webView: function(html, url, js) { return webView(html, url, js); },
-        webViewAsync: function(html, url, js) { return webViewAsync(html, url, js); },
-        base64Encode: function(str) { return base64Encode(str); },
-        base64Decode: function(str) { return base64Decode(str); },
-        md5: function(str) { return md5(str); },
-        sha256: function(str) { return sha256(str); },
-        sha1: function(str) { return sha1(str); },
-        encodeURI: function(str, enc) { return javaEncodeURI(str, enc); },
-        decodeURI: function(str) { return decodeURI(str); },
-        escape: function(str) { return escape(str); },
-        htmlEncode: function(str) { return htmlEncode(str); },
-        htmlDecode: function(str) { return htmlDecode(str); },
-        unicodeEscape: function(str) { return unicodeEscape(str); },
-        unicodeUnescape: function(str) { return unicodeUnescape(str); },
-        isJson: function(str) { return isJson(str); },
-        log: function(msg) { return log(msg); },
-        uuid: function() { return uuid(); },
-        timestamp: function() { return timestamp(); },
-        formatDate: function(ts, fmt) { return formatDate(ts, fmt); },
-        getCookie: function(tag) { return cookieGetCookie(tag); },
-        setCookie: function(url, cookie) { return cookieSetCookie(url, cookie); },
-        reGetBook: function() { return javaReGetBook(); },
-        refreshTocUrl: function() { return javaRefreshTocUrl(); },
+    // 注：曾有一份 `javaExtra` 对象但从未合并进 java（死代码），
+    // 方法清单统一由 kJavaObjectScript 维护，避免两套定义漂移。
 
-        // ===== 以下方法在 JsBridge 已注册，但原先未在此暴露 =====
-        // 书源规则与 jsLib 大量使用（如 java.t2s 繁转简、java.timeFormat、
-        // java.hexDecodeToString、java.startBrowser、java.toast 等），
-        // 缺失时 JS 里 typeof java.xxx 为 undefined，调用会得到空值。
-        t2s: function(str) { return t2s(str); },
-        s2t: function(str) { return s2t(str); },
-        timeFormat: function(ts) { return timeFormat(ts); },
-        timeFormatUTC: function(ts, fmt, sh) { return timeFormatUTC(ts, fmt, sh); },
-        hexDecodeToString: function(str) { return hexDecodeToString(str); },
-        hexEncodeToString: function(str) { return hexEncodeToString(str); },
-        startBrowser: function(url, title) { return startBrowser(url, title); },
-        startBrowserAwait: function(url, title) { return startBrowserAwait(url, title); },
-        toast: function(msg) { return toast(msg); },
-        longToast: function(msg) { return longToast(msg); },
-        openUrl: function(url) { return openUrl(url); },
-        ajaxAll: function(list) { return ajaxAll(list); },
-        ajaxAllAsync: function(list) { return ajaxAllAsync(list); },
-        androidId: function() { return androidId(); },
-        getWebViewUA: function() { return getWebViewUA(); },
-        importScript: function(url) { return importScript(url); },
-        randomUUID: function() { return randomUUID(); },
-        strToBytes: function(str) { return strToBytes(str); },
-        bytesToStr: function(bytes) { return bytesToStr(bytes); }
-      };
-    ''');
-
-    // bindings["cookie"] = CookieStore（提供 getCookie 和 setCookie 方法）
+    // bindings["cookie"] = CookieStore（getCookie / setCookie / removeCookie）
+    //
+    // `removeCookie` 是源里常见的「搜索前清登录态」写法：
+    // `{{cookie.removeCookie(source.key)}}`。
     bindingsScript.writeln('''
       var cookie = {
         getCookie: function(domain) { return cookieGetCookie(domain); },
-        setCookie: function(url, cookie) { return cookieSetCookie(url, cookie); }
+        setCookie: function(url, cookie) { return cookieSetCookie(url, cookie); },
+        removeCookie: function(url) { return cookieRemoveCookie(url); }
       };
     ''');
 
@@ -589,6 +558,29 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
     // bindings["baseUrl"] = baseUrl
     if (_baseUrl != null && _baseUrl!.isNotEmpty) {
       bindingsScript.writeln('var baseUrl = ${_toJsonString(_baseUrl)};');
+    }
+
+    // 局部变量注入（对应上游 buildScriptBindings 里的 localBindings）：
+    // 段评规则常用 paraIndex/paraData/page 作为 JS 变量，
+    // 其中 page 按上游转成数字（能转则转）。
+    final paraIndexLocal = _localBindings['paraIndex'];
+    if (paraIndexLocal != null) {
+      bindingsScript.writeln(
+        'var paraIndex = ${_toJsonString(paraIndexLocal)};',
+      );
+    }
+    final paraDataLocal = _localBindings['paraData'];
+    if (paraDataLocal != null) {
+      bindingsScript.writeln(
+        'var paraData = ${_toJsonString(paraDataLocal)};',
+      );
+    }
+    final pageLocal = _localBindings['page'];
+    if (pageLocal != null) {
+      final pageInt = int.tryParse(pageLocal.trim());
+      bindingsScript.writeln(
+        'var page = ${pageInt != null ? pageInt.toString() : _toJsonString(pageLocal)};',
+      );
     }
 
     // bindings["source"] = source
@@ -629,11 +621,15 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
       function _wrapElement(htmlStr) {
         var _h = htmlStr;
         var obj = {
-          text: function() { return _resultText([_h]); },
-          ownText: function() { return _resultOwnText([_h]); },
-          select: function(cssSelector) { return _wrapElements(_resultSelect([_h, cssSelector])); },
-          attr: function(name) { return _resultAttr([_h, name]); },
-          html: function() { return _resultHtml([_h]); },
+          // 注意：桥接函数按**平铺参数**取值（Dart 侧读 args[0]、args[1]）。
+          // 写成 `_resultText([_h])` 会把整个数组当成第一个参数，
+          // Dart 收到 [[html]] → toString() 变成 "[<div>…]"，
+          // 于是 text() 返回 "[一二]"、select() 恒为空集合。
+          text: function() { return _resultText(_h); },
+          ownText: function() { return _resultOwnText(_h); },
+          select: function(cssSelector) { return _wrapElements(_resultSelect(_h, cssSelector)); },
+          attr: function(name) { return _resultAttr(_h, name); },
+          html: function() { return _resultHtml(_h); },
           outerHtml: function() { return _h; },
           toString: function() { return _h; },
           valueOf: function() { return _h; }
@@ -767,6 +763,71 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
       bindingsScript.writeln('var result = ${_toJsonString(result)};');
     }
 
+    // 响应对象结果的 JS 侧规范化。
+    //
+    // QuickJS 把对象结果转成 `{body: xxx, code: 401}` 这种**非 JSON** 文本
+    // （键不带引号、嵌套对象也是这种格式），Dart 侧无法还原成响应对象，
+    // 于是 loginCheckJs 里 `return result` 永远拿不回新响应。
+    // 这里在 JS 内先 JSON.stringify，Dart 侧再解析成 StrResponse，
+    // 对齐原项目 Rhino「返回同一个 StrResponse 对象」的语义。
+    bindingsScript.writeln('''
+      function __legadoNormalizeScriptResult(r) {
+        if (r === null || typeof r !== 'object' || Array.isArray(r)) {
+          return r;
+        }
+        if (typeof r.body === 'undefined' || typeof r.code === 'undefined') {
+          return r;
+        }
+        var __callTime = (typeof r.callTime === 'function') ? r.callTime() : r.callTime;
+        try {
+          return JSON.stringify({
+            body: r.body,
+            url: r.url,
+            code: r.code,
+            message: r.message,
+            headers: r.headers,
+            callTime: __callTime
+          });
+        } catch (e) {
+          return r;
+        }
+      }
+    ''');
+
+    // 同步脚本结果的 JS 侧规范化。
+    //
+    // 上游 Rhino 的 evalJS 返回 `Any?`：脚本返回 Elements/Element 时，
+    // 调用方按对象用（getStringList 取多个、getString 取文本）。
+    // QuickJS 的 evaluate 只给字符串：
+    // - Elements（数组）会变成 `a,b,c`（逗号拼接，getStringList 只剩 1 项）
+    // - Element（对象）会变成 `[object Object]`
+    // 这里统一转成「单个 outerHtml 字符串」或「带标记的 JSON 数组」，
+    // Dart 侧按标记还原成 List，从而让 `@js: result.select('a')` 这类
+    // 规则能正确返回多值。
+    bindingsScript.writeln('''
+      var __legadoJsonResultMarker = '$_jsJsonResultMarker';
+      function __legadoNormalizeSyncResult(r) {
+        function __conv(x) {
+          if (x !== null && typeof x === 'object' &&
+              typeof x.outerHtml === 'function') {
+            return x.outerHtml();
+          }
+          return x;
+        }
+        if (r === null || r === undefined) return r;
+        if (Array.isArray(r)) {
+          var out = [];
+          for (var i = 0; i < r.length; i++) { out.push(__conv(r[i])); }
+          try {
+            return __legadoJsonResultMarker + JSON.stringify(out);
+          } catch (e) {
+            return __conv(r);
+          }
+        }
+        return __conv(r);
+      }
+    ''');
+
     // 对齐原项目 ReadRssActivity.shouldOverrideUrlLoading 的
     // `put("url", url.toString())`：RSS 跳转拦截规则的 JS 用 url 取当前地址。
     if (_source is RssSource && result is String) {
@@ -816,8 +877,90 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
       bindingsScript.writeln('var rssArticle = $articleJson;');
     }
 
+    // 调用方追加的 bindings（对应原项目 AnalyzeUrl.evalJS 里的
+    // page/key/speakText/speakSpeed/baseUrl 等）
+    if (extraBindings != null && extraBindings.isNotEmpty) {
+      for (final entry in extraBindings.entries) {
+        // result 由上面的专用分支注入（StrResponse/Element 等需要特殊包装），
+        // 这里跳过，避免被字符串化后覆盖掉。
+        if (entry.key == 'result') continue;
+        final value = entry.value;
+        if (value == null) continue;
+        bindingsScript.writeln(
+          'var ${entry.key} = ${_toJsLiteral(value)};',
+        );
+      }
+    }
+
     return bindingsScript.toString();
   }
+
+  /// 把 Dart 值转成 JS 字面量
+  ///
+  /// 容器按 JSON 序列化（Map/List 才能被 JS 直接当对象用），
+  /// 其余不可序列化的对象退回 [_toJsonString] 的字符串形式。
+  String _toJsLiteral(dynamic value) {
+    if (value is String) return jsonEncode(value);
+    if (value is num || value is bool) return value.toString();
+    final encoded = JsonExtensions.encodeCompact(value);
+    if (encoded.isNotEmpty) return encoded;
+    return _toJsonString(value);
+  }
+}
+
+/// 读取源的 jsLib
+///
+/// `_source` 是 dynamic：可能是 BookSource/RssSource 实体，也可能是
+/// JS 单文件源的 Map 形式。直接 `_source?.jsLib` 对 Map 会抛
+/// NoSuchMethodError，故统一在此做兼容。
+String? _sourceJsLibOf(dynamic source) {
+  if (source == null) return null;
+  if (source is Map) return source['jsLib']?.toString();
+  try {
+    return (source as dynamic).jsLib?.toString();
+  } catch (_) {
+    return null;
+  }
+}
+
+/// 异步脚本执行失败时回传的标记前缀
+///
+/// JS 侧 catch 到异常时用它把错误信息带回 Dart，由 Dart 记到调试面板，
+/// 调用方仍按原语义拿到 null（上游 Rhino 是直接抛异常）。
+const String _asyncJsErrorMarker = '__LEGADO_ASYNC_JS_ERROR__';
+
+/// 同步脚本返回数组时的标记前缀
+///
+/// JS 侧把 Elements / 数组 JSON 化后加上该前缀；Dart 侧据此还原成 List，
+/// 对齐上游 Rhino「evalJS 返回 Any」的语义（否则只剩逗号拼接的字符串）。
+const String _jsJsonResultMarker = '__LEGADO_JSON__';
+
+/// 解析同步 JS 的字符串结果
+///
+/// 带 [_jsJsonResultMarker] 前缀时还原成 Dart List（对齐上游 Rhino
+/// 「evalJS 返回 Any，可为 Elements/数组」）；其余原样返回。
+dynamic _decodeJsStringResult(String text) {
+  if (!text.startsWith(_jsJsonResultMarker)) return text;
+  final payload = text.substring(_jsJsonResultMarker.length);
+  try {
+    final decoded = jsonDecode(payload);
+    if (decoded is List) return decoded;
+  } catch (_) {
+    // 解码失败退回字符串
+  }
+  return payload;
+}
+
+/// 去掉脚本末尾的分号
+///
+/// 把脚本包成 `return (脚本)` 时要先处理结尾的 `;`：
+/// `return (foo();)` 是语法错误，`return (foo())` 才对。
+String _stripTrailingSemicolons(String script) {
+  var body = script.trimRight();
+  while (body.endsWith(';')) {
+    body = body.substring(0, body.length - 1).trimRight();
+  }
+  return body;
 }
 
 /// JS 引擎与求值（_evalJS / evalJSAsync / _ensureJsEngine / 异步缓存触发）
@@ -832,14 +975,30 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
   /// 对齐原项目 AnalyzeRule.evalJS 的 bindings：
   /// java, cookie, cache, source, book, result, baseUrl,
   /// chapter, title, src, nextChapterUrl, rssArticle
-  dynamic _evalJS(String script, dynamic result) {
+  dynamic _evalJS(
+    String script,
+    dynamic result, {
+    Map<String, dynamic>? extraBindings,
+    bool normalizeResponseResult = false,
+  }) {
     try {
       // 懒初始化：首次使用时创建引擎并注册JsExtensions
       _ensureJsEngine();
 
+      // 共享作用域正被别人的异步求值占用（bindings 处于中间态）：
+      // 同步求值无法等待锁，切回私有引擎以保证结果正确。
+      final scopeKey = _jsScopeKeyCache;
+      if (scopeKey != null && SharedJsScope.isRuleScopeBusy(scopeKey)) {
+        _usePrivateRuntime(scopeKey);
+      }
+      _ensureBridgeBound();
+
       // 注入所有 bindings 变量（对齐原项目 buildScriptBindings）
       _lastJsResult = result; // 供 java.getString 按当前结果求值
-      final bindingsScript = _buildBindingsScript(result);
+      final bindingsScript = _buildBindingsScript(
+        result,
+        extraBindings: extraBindings,
+      );
 
       // 检测脚本是否包含异步操作（ajax/webView等）
       final needsAsync = _containsAsyncCall(script);
@@ -864,7 +1023,9 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
       }
 
       // 同步脚本：直接执行
-      final wrappedScript = '$bindingsScript$script';
+      final wrappedScript = normalizeResponseResult
+          ? _wrapScriptForResponseResult(bindingsScript, script)
+          : _wrapScriptForSyncResult(bindingsScript, script);
       final jsResult = _jsRuntime!.evaluate(wrappedScript);
 
       // 获取返回值
@@ -880,20 +1041,99 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
       if (jsResult.rawResult == null) {
         return null;
       }
-      return jsResult.stringResult;
+      // 数组结果（Elements / JS 数组）：还原成 Dart List，
+      // 让 getStringList 等多值规则拿到逐项结果（对齐上游 Rhino）。
+      return _decodeJsStringResult(jsResult.stringResult);
     } catch (e) {
       return null;
     }
+  }
+
+  /// 包装脚本：求值后规范化结果（Element → outerHtml、数组 → 带标记 JSON）
+  String _wrapScriptForSyncResult(String bindingsScript, String script) {
+    return '''
+$bindingsScript
+(function() {
+  var __legadoSyncResult = (0, eval)(${jsonEncode(script)});
+  return __legadoNormalizeSyncResult(__legadoSyncResult);
+})()
+''';
+  }
+
+  /// 冲刷 QuickJS 微任务队列
+  ///
+  /// `evaluate()` 只执行同步代码；`async` 函数的续体、`Promise.then` 回调
+  /// 都是微任务，必须显式调用 `JS_ExecutePendingJob` 才会推进。
+  /// 每次执行可能又排入新的微任务（多级 await），故循环到队列空为止。
+  void _flushJsJobs() {
+    try {
+      for (var i = 0; i < 64; i++) {
+        if (_jsRuntime!.executePendingJob() <= 0) break;
+      }
+    } catch (_) {
+      // 引擎不支持冲刷时忽略
+    }
+  }
+
+  /// 包装脚本：求值后把响应对象规范化为 JSON 字符串
+  ///
+  /// 用 `(0, eval)`（间接 eval）求值，语义等价于引擎直接 eval 这段脚本：
+  /// 取脚本的完成值，且 var 声明仍落在全局作用域。区别只是多了最后一步
+  /// 规范化——否则 QuickJS 对对象结果只会给出非 JSON 的 toString 文本。
+  String _wrapScriptForResponseResult(
+    String bindingsScript,
+    String script,
+  ) {
+    return '''
+$bindingsScript
+(function() {
+  var __legadoScriptResult = (0, eval)(${jsonEncode(script)});
+  return __legadoNormalizeScriptResult(__legadoScriptResult);
+})()
+''';
   }
 
   /// 确保JS引擎已初始化并注册了所有桥接方法
   void _ensureJsEngine() {
     if (_jsRuntime != null) return;
 
+    final jsLib = _sourceJsLibOf(_source);
+    final scopeKey = _jsScopeKey();
+    final shared = (scopeKey != null &&
+            jsLib != null &&
+            !SharedJsScope.isRuleScopeBusy(scopeKey))
+        ? SharedJsScope.createRuleRuntime(jsLib)
+        : null;
+
+    if (shared != null) {
+      // 复用共享作用域：jsLib 已求值过，且同一源的多个 AnalyzeRule
+      // 共享同一份全局变量（对齐上游 SharedJsScope）。
+      _jsRuntime = shared;
+      _jsScopeKeyCache = scopeKey;
+    } else {
+      _usePrivateRuntime(scopeKey);
+    }
+
+    _ensureBridgeBound();
+  }
+
+  /// 共享作用域的 key（jsLib 为空时不共享）
+  ///
+  /// 上游 `source.getShareScope()` 以 `md5(jsLib)` 为缓存键；没有 jsLib 的源
+  /// 共享没有收益，反而增加并发耦合，故返回 null。
+  String? _jsScopeKey() {
+    final jsLib = _sourceJsLibOf(_source);
+    if (jsLib == null || jsLib.trim().isEmpty) return null;
+    return SharedJsScope.ruleScopeKey(jsLib);
+  }
+
+  /// 创建（或切回）私有引擎
+  void _usePrivateRuntime(String? scopeKey) {
     // 创建QuickJsRuntime2（同步引擎）
     // 走 JsEngineManager.createRuntime()，确保与别处一致地具备
     // XMLHttpRequest + fetch 能力。
     _jsRuntime = JsEngineManager.createRuntime();
+    _jsScopeKeyCache = null;
 
     // 预先求值书源的 jsLib（对应原项目 source.getShareScope()）。
     //
@@ -901,15 +1141,38 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
     // 因此可直接调用 jsLib 定义的函数与变量（如七猫源的 QM_TAGS、qmTag()）。
     // 此处若不求值，所有依赖 jsLib 的规则都会因「函数未定义」而失败——
     // 这类书源的发现页/搜索/目录会整块不可用。
-    final jsLib = _source?.jsLib;
-    if (jsLib != null && jsLib.trim().isNotEmpty) {
+    //
+    // jsLib 支持 `{"name": "代码或 http URL"}`（对应 SharedJsScope.evaluateJsLib），
+    // 之前直接 evaluate(jsLib) 会把这串 JSON 当 JS 执行 → 语法错误；
+    // 远程地址读已缓存源码（下载由 evalJSAsync 的 prefetch 完成）。
+    final jsLib = _sourceJsLibOf(_source);
+    if (jsLib == null || jsLib.trim().isEmpty) return;
+
+    // CryptoJS：上游装在共享作用域里（SharedJsScope.installCryptoJs），
+    // 本端引擎逐实例创建，故按「是否引用」惰性注入；
+    // 同步路径只能复用已加载过的源码（rootBundle 是异步的）。
+    final cryptoJs = SharedJsScope.cryptoJsSourceSync;
+    if (SharedJsScope.needsCryptoJs(jsLib) && cryptoJs != null) {
       try {
-        _jsRuntime!.evaluate(jsLib);
+        _jsRuntime!.evaluate(cryptoJs);
+        _jsRuntime!.evaluate(SharedJsScope.cryptoJsRandomPatch);
       } catch (e) {
-        // jsLib 本身求值失败不应阻断后续规则执行
+        // CryptoJS 求值失败不阻断后续规则执行
       }
     }
+    try {
+      evaluateInlineJsLib(
+        _jsRuntime!,
+        jsLib,
+        resolveUrl: SharedJsScope.getCachedJsSync,
+      );
+    } catch (e) {
+      // jsLib 本身求值失败不应阻断后续规则执行
+    }
+  }
 
+  /// 注册 JS 桥接（可重复调用：借用共享引擎时按当前实例重新注册）
+  void _registerJsBridge() {
     // 同步注册JsExtensions
     final jsExt = _source != null
         ? _createJsExtensionsWithSource(_source)
@@ -940,10 +1203,32 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
     // 书源规则里常见 `java.getString('$.update_time')` 这类写法
     //（如七猫源的书籍信息规则），缺少它时相关字段会取不到值。
     _jsBridge!.register('javaGetString', (args) {
-      if (args is List && args.isNotEmpty) {
-        return getString(args[0].toString(), mContent: _lastJsResult);
+      if (args is! List || args.isEmpty) return '';
+      final rule = args[0]?.toString() ?? '';
+      if (rule.isEmpty) return '';
+
+      // 对齐上游 AnalyzeRule 的两个 @JavascriptInterface 重载：
+      //   getString(rule, mContent, isUrl)
+      //   getString(rule, unescape)      ← 第二参是布尔
+      dynamic mContent = _lastJsResult;
+      var isUrl = false;
+      var unescape = true;
+      if (args.length >= 2) {
+        final second = args[1];
+        if (second is bool) {
+          unescape = second;
+        } else {
+          mContent = second ?? _lastJsResult;
+          final third = args.length >= 3 ? args[2] : null;
+          if (third is bool) isUrl = third;
+        }
       }
-      return '';
+      return getString(
+        rule,
+        mContent: mContent,
+        isUrl: isUrl,
+        unescape: unescape,
+      );
     });
 
     // java.getStringList / java.getElement / java.getElements / java.setContent
@@ -954,10 +1239,25 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
     // AnalyzeRule.getElement —— 只按当前 content 求值，没有 mContent 参数
     //（原项目 getElement 的签名也只有 ruleStr 一个参数）。
     _jsBridge!.register('javaGetStringList', (args) {
-      if (args is List && args.isNotEmpty) {
-        return getStringList(args[0].toString());
+      if (args is! List || args.isEmpty) return <String>[];
+      final rule = args[0]?.toString() ?? '';
+      if (rule.isEmpty) return <String>[];
+
+      // 对齐上游 getStringList(rule, mContent, isUrl)
+      dynamic mContent = _lastJsResult;
+      var isUrl = false;
+      if (args.length >= 2) {
+        final second = args[1];
+        if (second is bool) {
+          // 只传 isUrl 的写法
+          isUrl = second;
+        } else {
+          mContent = second ?? _lastJsResult;
+          final third = args.length >= 3 ? args[2] : null;
+          if (third is bool) isUrl = third;
+        }
       }
-      return <String>[];
+      return getStringList(rule, mContent: mContent, isUrl: isUrl);
     });
     _jsBridge!.register('javaGetElement', (args) {
       if (args is List && args.isNotEmpty) {
@@ -998,6 +1298,24 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
     });
     _jsBridge!.register('javaGetTag', (args) {
       return _source?.getTag?.call() ?? '';
+    });
+    // java.open(name, url, title, origin)（对应上游 RssJsExtensions.open）
+    //
+    // 注意名字不能叫 javaOpen：那已被 JsExtensions.open(url) 占用
+    // （js_bridge.dart），两者在上游是按参数个数重载的。
+    _jsBridge!.register('javaOpenRss', (args) {
+      if (args is! List || args.isEmpty) return null;
+      final name = args[0]?.toString() ?? '';
+      if (name.isEmpty) return null;
+      RssJsActions.instance?.openJava(
+        name,
+        url: args.length > 1 ? args[1]?.toString() : null,
+        title: args.length > 2 ? args[2]?.toString() : null,
+        origin: args.length > 3 ? args[3]?.toString() : null,
+        currentSourceKey: _source?.getKey?.call(),
+        currentSourceType: _source is RssSource ? 'rssSource' : 'bookSource',
+      );
+      return null;
     });
     _jsBridge!.register('javaShowPhoto', (args) {
       final src = args is List && args.isNotEmpty
@@ -1044,6 +1362,15 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
         final url = args[0].toString();
         final cookie = args[1].toString();
         cookieStore.setCookie(url, cookie);
+        return true;
+      }
+      return false;
+    });
+
+    // cookie.removeCookie（对应上游 CookieStore.removeCookie）
+    _jsBridge!.register('cookieRemoveCookie', (args) {
+      if (args is List && args.isNotEmpty) {
+        cookieStore.removeCookie(args[0].toString());
         return true;
       }
       return false;
@@ -1174,6 +1501,19 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
       }
       return '';
     });
+
+    _bridgeBoundRuntime = _jsRuntime;
+  }
+
+  /// 保证桥接回调绑定在**当前**引擎上
+  ///
+  /// 共享作用域被多个 AnalyzeRule 复用时，后借用者会重新注册一次 handlers
+  /// （同名覆盖），所以每次求值前都要确认当前引擎上的回调属于本实例，
+  /// 否则 `java.getString` 等会算到别人身上。
+  void _ensureBridgeBound() {
+    if (_jsBridge == null || _bridgeBoundRuntime != _jsRuntime) {
+      _registerJsBridge();
+    }
   }
 
   /// 触发异步缓存读取（fire-and-forget，结果写入内存供下次同步读取）
@@ -1245,6 +1585,7 @@ final RegExp _standaloneWebViewAsyncRegex = RegExp(
 const List<String> _awaitExtraJavaMethodNames = <String>[
   'ajaxAll',
   'ajaxAllAsync',
+  'ajaxTestAll',
   'cacheFile',
   'connect',
   'connectAsync',
@@ -1381,15 +1722,12 @@ extension _AnalyzeRuleTextUtilX on AnalyzeRule {
 
     // 检查缓存（对齐原项目 compileRegexCache，使用 getOrPutLimit 限制大小为 16）
     final regex = _compileRegexCache(sourceRule.replaceRegex);
-    if (regex == null) {
-      // 对齐原项目: regex 编译失败时, replaceFirst 返回 replacement, 非 first 返回原文本
-      // 但原项目 replaceFirst 分支中 regex==null 时走不到, 因为前面已 return text
-      // 这里保持与原项目一致: regex 为 null 时返回原文本
-      return text;
-    }
 
     if (sourceRule.replaceFirst) {
-      // 对齐原项目: ##match##replace### 获取第一个匹配到的结果并进行替换
+      // 对齐原项目 AnalyzeRule.kt:549-560：
+      // 正则编译失败（Java 专有语法等）时直接返回 replacement。
+      if (regex == null) return sourceRule.replacement;
+      // ##match##replace### 获取第一个匹配到的结果并进行替换
       // 原项目: matcher.find() ? matcher.group(0)!!.replaceFirst(regex, replacement) : ""
       // 即: 找到第一个匹配, 返回 replacement (展开 $1,$2 回引); 未找到返回空串
       try {
@@ -1405,7 +1743,12 @@ extension _AnalyzeRuleTextUtilX on AnalyzeRule {
         return sourceRule.replacement;
       }
     } else {
-      // 对齐原项目: ##match##replace 替换所有匹配
+      // 对齐原项目 AnalyzeRule.kt:561-566：
+      // 正则编译失败时退化为**字面替换**，而不是整段跳过（脏字符会残留）。
+      if (regex == null) {
+        return text.replaceAll(sourceRule.replaceRegex, sourceRule.replacement);
+      }
+      // ##match##replace 替换所有匹配
       // 原项目: result.replace(regex, replacement)
       // 注意: Java/Kotlin 的 replace 会展开 $1,$2 回引, Dart 的 replaceAll 不会
       // 需要使用 replaceAllMapped 手动展开回引

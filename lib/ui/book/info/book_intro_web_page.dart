@@ -5,7 +5,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:legava/helpers/webview/webview_utils.dart';
 
 import 'package:legava/utils/app_i18n.dart';
 
@@ -55,25 +55,18 @@ class _BookIntroWebPageState extends State<BookIntroWebPage> {
   @override
   Widget build(BuildContext context) {
     final baseUrl = widget.baseUrl;
-    final WebUri? baseUri = (baseUrl != null &&
+    final validBase = (baseUrl != null &&
             (baseUrl.startsWith('http://') || baseUrl.startsWith('https://')))
-        ? WebUri(baseUrl)
+        ? baseUrl
         : null;
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: Stack(
         children: [
-          InAppWebView(
-            initialData: InAppWebViewInitialData(
-              data: _document,
-              mimeType: 'text/html',
-              encoding: 'utf-8',
-              baseUrl: baseUri,
-            ),
-            onLoadStop: (_, _) {
-              if (mounted && _loading) setState(() => _loading = false);
-            },
-            onReceivedError: (_, _, _) {
+          SimpleHtmlWebView(
+            html: _document,
+            baseUrl: validBase,
+            onPageFinished: () {
               if (mounted && _loading) setState(() => _loading = false);
             },
           ),

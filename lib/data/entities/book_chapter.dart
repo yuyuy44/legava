@@ -132,7 +132,15 @@ class BookChapter with RuleDataInterface {
     if (chineseConvert) {
       // 从配置读取 chineseConverterType（对应原项目 AppConfig.chineseConverterType）
       // 0 = 不转换, 1 = 繁体转简体, 2 = 简体转繁体
-      final chineseConverterType = AppConfig.instance.chineseConverterType;
+      //
+      // AppConfig 未初始化时（后台 isolate / 单测）按「不转换」处理：
+      // 章节标题渲染不能因为读配置失败而中断整条目录解析。
+      int chineseConverterType;
+      try {
+        chineseConverterType = AppConfig.instance.chineseConverterType;
+      } catch (_) {
+        chineseConverterType = 0;
+      }
       switch (chineseConverterType) {
         case 1:
           displayTitle = ChineseUtils.t2s(displayTitle);

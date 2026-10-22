@@ -29,8 +29,8 @@ class Debug {
   static Callback? callback;
 
   /// 静态正则：调试符号清理（static final 避免重复编译）
-  /// 注意：与 AppPattern.debugMessageSymbolRegex 字符集不同（含 ︾︽，缺 ◇┌└）
-  static final RegExp _debugSymbolRegex = RegExp(r'[︾︽⇒≡]');
+  /// 对应上游 AppPattern.debugMessageSymbolRegex：`[⇒◇┌└≡]`
+  static final RegExp _debugSymbolRegex = RegExp(r'[⇒◇┌└≡]');
 
   /// 当前调试的书源 URL
   static String? debugSource;
@@ -182,9 +182,18 @@ class Debug {
     isChecking = false;
   }
 
-  /// 获取响应时间
-  static int getRespondTime(String sourceUrl) {
-    return debugTimeMap[sourceUrl] ?? 180000; // 默认 CheckSource.timeout
+  /// 获取响应时间（毫秒）
+  ///
+  /// 对应上游 `Debug.getRespondTime`：`now - startTime`；校验失败时再加
+  /// `CheckSource.timeout`（用于"按响应时间换源"时把失败源排到后面）。
+  ///
+  /// 此前直接返回 `debugTimeMap[url]`（epoch 毫秒），会把 `respondTime`
+  /// 写成约 1.7e12 并持久化进数据库，导致响应时间排序完全失效。
+  static int getRespondTime(String sourceUrl, {bool succeeded = true}) {
+    final start = debugTimeMap[sourceUrl];
+    if (start == null) return 180000; // CheckSource.timeout
+    final spendingTime = DateTime.now().millisecondsSinceEpoch - start;
+    return succeeded ? spendingTime : 180000 + spendingTime;
   }
 
   /// 更新最终消息
@@ -194,7 +203,12 @@ class Debug {
       final spendingTime =
           DateTime.now().millisecondsSinceEpoch - debugTimeMap[sourceUrl]!;
 
-      debugTimeMap[sourceUrl] = state == '校验成功'
+      // 对齐上游："校验成功"与"无法校验"都不算失败，不追加超时惩罚
+      final succeeded =
+          state == AppI18n.t('check_source_success') ||
+          state == AppI18n.t('source_not_checkable') ||
+          state.startsWith(AppI18n.t('source_not_checkable'));
+      debugTimeMap[sourceUrl] = succeeded
           ? spendingTime
           : 180000 + spendingTime; // CheckSource.timeout
 
@@ -211,15 +225,44 @@ class Debug {
   static Future<void> startDebugRss(
     RssSource rssSource, {
     int sortIndex = 0,
+    String? key,
   }) async {
     cancelDebug();
     _resetCancel();
     debugSource = rssSource.sourceUrl;
+    // 对齐上游 beginDebugSession：每次调试都重置时间戳基准，
+    // 否则第二次调试的 [mm:ss.SSS] 会从上一次累计。
+    startTime = DateTime.now().millisecondsSinceEpoch;
     logSimple('︾开始解析');
 
+    // 单 URL 源（singleUrl）：打开时是直接显示网页（上游 ReadRssActivity 的
+    // singleUrl 模式），没有分类/列表规则可调试。先说明这一点，
+    // 免得看到「列表为空」误以为是解析坏了。
+    if (rssSource.singleUrl) {
+      log(
+        sourceUrl: rssSource.sourceUrl,
+        msg: '⇒单 URL 源：打开时直接显示网页，这里仍按文章列表流程调试',
+        showTime: false,
+      );
+    }
+
     try {
+      // 对齐上游 Debug.startDebug(rssSource, key)：
+      //   "分类::url" → 调试指定分类；绝对地址 → 调试该文章正文；
+      //   其它 → 当关键词用 searchUrl 搜索后调试。
+      if (key != null && key.trim().isNotEmpty) {
+        await _rssDebugByKey(rssSource, key.trim());
+        return;
+      }
+
       // 获取全部分类URL（对应原项目 Line 114 取 first，这里可指定）
-      final sortList = await RssSourceExtensions.sortUrls(rssSource);
+      //
+      // 分类可能是 JS（`<js>...</js>` / `@js:`）：上游会执行脚本得到
+      // 「分类名::url&&…」，不传 jsExecutor 会让这类源拿不到分类。
+      final sortList = await RssSourceExtensions.sortUrls(
+        rssSource,
+        jsExecutor: (js) async => (await rssSource.evalJSAsync(js))?.toString(),
+      );
       _ensureActive();
 
       if (sortList.isEmpty) {
@@ -243,45 +286,7 @@ class Debug {
       );
       _ensureActive();
 
-      if (articles.isEmpty) {
-        log(sourceUrl: debugSource, msg: '⇒列表页解析成功，为空', showTime: false);
-        log(sourceUrl: debugSource, msg: '︽解析完成', showTime: false, state: 1000);
-      } else {
-        final ruleContent = rssSource.ruleContent;
-
-        // 检查是否有描述规则（对应原项目 Line 122）
-        final hasRuleArticles =
-            rssSource.ruleArticles != null &&
-            rssSource.ruleArticles!.isNotEmpty;
-        final hasNoRuleDescription =
-            rssSource.ruleDescription == null ||
-            rssSource.ruleDescription!.isEmpty;
-
-        if (hasRuleArticles && hasNoRuleDescription) {
-          log(sourceUrl: debugSource, msg: '︽列表页解析完成', showTime: false);
-          log(sourceUrl: debugSource, showTime: false);
-
-          if (ruleContent == null || ruleContent.isEmpty) {
-            log(
-              sourceUrl: debugSource,
-              msg: '⇒内容规则为空，默认获取整个网页',
-              showTime: false,
-              state: 1000,
-            );
-          } else {
-            // 调试第一篇文章的内容页（对应原项目 Line 128）
-            await _rssContentDebug(articles.first, ruleContent, rssSource);
-          }
-        } else {
-          log(sourceUrl: debugSource, msg: '⇒存在描述规则，不解析内容页', showTime: false);
-          log(
-            sourceUrl: debugSource,
-            msg: '︽解析完成',
-            showTime: false,
-            state: 1000,
-          );
-        }
-      }
+      await _rssAfterArticles(rssSource, articles);
     } on StateError catch (e) {
       // 调试任务被取消，静默处理
       if (e.message == AppI18n.t('debug_task_cancelled')) {
@@ -294,8 +299,121 @@ class Debug {
       } else {
         rethrow;
       }
-    } catch (e) {
-      log(sourceUrl: debugSource, msg: '❌ 错误: $e', state: -1);
+    } catch (e, st) {
+      // 对齐上游 `log(debugSource, it.stackTraceStr, state = -1)`：
+      // 只有 message 无法定位到具体规则，堆栈是排查规则错误的关键。
+      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
+    }
+  }
+
+  /// 按 key 调试订阅源（对应上游 `Debug.startDebug(rssSource, key)`）
+  ///
+  /// 三种形态：
+  /// - `分类名::url`：直接调试该分类（不再依赖 sortUrls 顺序）；
+  /// - 绝对地址：当作文章链接，直接调试正文规则；
+  /// - 其它：当关键词，用 `searchUrl` 搜索后调试。
+  static Future<void> _rssDebugByKey(RssSource rssSource, String key) async {
+    // 1. 分类名::url
+    if (key.contains('::')) {
+      final index = key.indexOf('::');
+      final sortName = key.substring(0, index);
+      final sortUrl = key.substring(index + 2);
+      logSimple('︾按地址调试分类[$sortName]: $sortUrl');
+      final (articles, _) = await RssNotifier.getArticlesAwait(
+        sortName,
+        sortUrl,
+        rssSource,
+        1,
+      );
+      _ensureActive();
+      await _rssAfterArticles(rssSource, articles);
+      return;
+    }
+
+    // 2. 绝对地址 → 正文
+    if (key.startsWith('http://') || key.startsWith('https://')) {
+      logSimple('︾按地址调试正文: $key');
+      final ruleContent = rssSource.ruleContent;
+      if (ruleContent == null || ruleContent.isEmpty) {
+        log(
+          sourceUrl: debugSource,
+          msg: '⇒内容规则为空，默认获取整个网页',
+          showTime: false,
+          state: 1000,
+        );
+        return;
+      }
+      final article = RssArticle(origin: rssSource.sourceUrl, link: key);
+      await _rssContentDebug(article, ruleContent, rssSource);
+      return;
+    }
+
+    // 3. 关键词搜索
+    final searchUrl = rssSource.searchUrl;
+    if (searchUrl == null || searchUrl.trim().isEmpty) {
+      log(
+        sourceUrl: debugSource,
+        msg: '⇒源未配置搜索地址（searchUrl），无法按关键词调试',
+        showTime: false,
+        state: 1000,
+      );
+      return;
+    }
+    logSimple('︾搜索调试: $key');
+    final (articles, _) = await RssNotifier.getArticlesAwait(
+      '搜索',
+      searchUrl,
+      rssSource,
+      1,
+      key: key,
+    );
+    _ensureActive();
+    await _rssAfterArticles(rssSource, articles);
+  }
+
+  /// 列表解析完之后的公共流程：空列表收尾，否则按需调试正文
+  static Future<void> _rssAfterArticles(
+    RssSource rssSource,
+    List<RssArticle> articles,
+  ) async {
+    if (articles.isEmpty) {
+      log(sourceUrl: debugSource, msg: '⇒列表页解析成功，为空', showTime: false);
+      log(sourceUrl: debugSource, msg: '︽解析完成', showTime: false, state: 1000);
+      return;
+    }
+
+    final ruleContent = rssSource.ruleContent;
+
+    // 检查是否有描述规则（对应原项目 Line 122）
+    final hasRuleArticles =
+        rssSource.ruleArticles != null && rssSource.ruleArticles!.isNotEmpty;
+    final hasNoRuleDescription =
+        rssSource.ruleDescription == null ||
+        rssSource.ruleDescription!.isEmpty;
+
+    if (hasRuleArticles && hasNoRuleDescription) {
+      log(sourceUrl: debugSource, msg: '︽列表页解析完成', showTime: false);
+      log(sourceUrl: debugSource, showTime: false);
+
+      if (ruleContent == null || ruleContent.isEmpty) {
+        log(
+          sourceUrl: debugSource,
+          msg: '⇒内容规则为空，默认获取整个网页',
+          showTime: false,
+          state: 1000,
+        );
+      } else {
+        // 调试第一篇文章的内容页（对应原项目 Line 128）
+        await _rssContentDebug(articles.first, ruleContent, rssSource);
+      }
+    } else {
+      log(sourceUrl: debugSource, msg: '⇒存在描述规则，不解析内容页', showTime: false);
+      log(
+        sourceUrl: debugSource,
+        msg: '︽解析完成',
+        showTime: false,
+        state: 1000,
+      );
     }
   }
 
@@ -334,8 +452,10 @@ class Debug {
       } else {
         rethrow;
       }
-    } catch (e) {
-      log(sourceUrl: debugSource, msg: '❌ 错误: $e', state: -1);
+    } catch (e, st) {
+      // 对齐上游 `log(debugSource, it.stackTraceStr, state = -1)`：
+      // 只有 message 无法定位到具体规则，堆栈是排查规则错误的关键。
+      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
     }
   }
 
@@ -355,10 +475,13 @@ class Debug {
         await _jsDebugBook(bookSource, key);
       } on StateError catch (e) {
         if (e.message == AppI18n.t('debug_task_cancelled')) {
-          logSimple('︽调试已取消');
+          log(sourceUrl: debugSource, msg: '︽调试已取消', state: 1000);
         } else {
           rethrow;
         }
+      } catch (e, st) {
+        // 兜底：任何未预期异常都必须收尾，否则调试面板一直转圈
+        log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
       }
       return;
     }
@@ -373,8 +496,8 @@ class Debug {
           _createBook(bookSource.bookSourceUrl, bookUrl: key),
         );
       } else if (key.contains('::')) {
-        // 发现页调试
-        final url = key.split('::').last;
+        // 发现页调试（对齐上游 substringAfter("::")：取第一个 :: 之后全部）
+        final url = key.substring(key.indexOf('::') + 2);
         logSimple('⇒开始访问发现页:$url');
         await _exploreDebug(bookSource, url);
       } else if (key.startsWith('++')) {
@@ -404,10 +527,13 @@ class Debug {
     } on StateError catch (e) {
       // 调试任务被取消，静默处理
       if (e.message == AppI18n.t('debug_task_cancelled')) {
-        logSimple('︽调试已取消');
+        log(sourceUrl: debugSource, msg: '︽调试已取消', state: 1000);
       } else {
         rethrow;
       }
+    } catch (e, st) {
+      // 兜底：任何未预期异常都必须收尾，否则调试面板一直转圈
+      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
     }
   }
 
@@ -429,7 +555,7 @@ class Debug {
       _ensureActive();
       final books = JsSourceResult.parseBooks(json);
       if (books.isEmpty) {
-        logSimple('≡没有发现书籍');
+        log(sourceUrl: debugSource, msg: '︽未获取到书籍', state: -1);
         return;
       }
       logSimple('≡找到 ${books.length} 本书');
@@ -458,7 +584,7 @@ class Debug {
       _ensureActive();
       final books = JsSourceResult.parseBooks(json);
       if (books.isEmpty) {
-        logSimple('≡没有搜索结果');
+        log(sourceUrl: debugSource, msg: '︽未获取到书籍', state: -1);
         return;
       }
       logSimple('≡找到 ${books.length} 本书');
@@ -483,8 +609,10 @@ class Debug {
       await _infoDebug(bookSource, book);
     } on StateError {
       rethrow;
-    } catch (e) {
-      logSimple('❌ 错误: $e');
+    } catch (e, st) {
+      // 对齐上游 `log(debugSource, it.stackTraceStr, state = -1)`：
+      // 只有 message 无法定位到具体规则，堆栈是排查规则错误的关键。
+      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
     }
   }
 
@@ -498,8 +626,10 @@ class Debug {
       await _tocDebug(bookSource, book);
     } on StateError {
       rethrow;
-    } catch (e) {
-      logSimple('❌ 错误: $e');
+    } catch (e, st) {
+      // 对齐上游 `log(debugSource, it.stackTraceStr, state = -1)`：
+      // 只有 message 无法定位到具体规则，堆栈是排查规则错误的关键。
+      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
     }
   }
 
@@ -521,8 +651,10 @@ class Debug {
       await _contentDebug(bookSource, book, chapter, null);
     } on StateError {
       rethrow;
-    } catch (e) {
-      logSimple('❌ 错误: $e');
+    } catch (e, st) {
+      // 对齐上游 `log(debugSource, it.stackTraceStr, state = -1)`：
+      // 只有 message 无法定位到具体规则，堆栈是排查规则错误的关键。
+      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
     }
   }
 
@@ -536,22 +668,26 @@ class Debug {
       _ensureActive();
 
       if (exploreBooks.isEmpty) {
-        logSimple('≡没有发现书籍');
+        // 对齐原项目 Debug.kt:516 `log(debugSource, "︽未获取到书籍", state = -1)`
+        //
+        // 结束态必须是 -1/1000：调试面板只在收到这两个状态时关闭加载动画，
+        // 用默认状态 1 收尾会让进度条一直转（"没有发现书籍"但一直加载）。
+        log(sourceUrl: debugSource, msg: '︽未获取到书籍', state: -1);
       } else {
         logSimple('︽发现页解析完成');
         logSimple('≡找到 ${exploreBooks.length} 本书');
 
         // 如果有书籍，继续调试第一本的详情、目录、正文
-        if (exploreBooks.isNotEmpty) {
-          final firstBook = exploreBooks.first.toBook();
-          await _infoDebug(bookSource, firstBook);
-        }
+        final firstBook = exploreBooks.first.toBook();
+        await _infoDebug(bookSource, firstBook);
       }
     } on StateError {
       // 调试任务被取消，向上抛出
       rethrow;
-    } catch (e) {
-      logSimple('❌ 错误: $e');
+    } catch (e, st) {
+      // 对齐上游 `log(debugSource, it.stackTraceStr, state = -1)`：
+      // 只有 message 无法定位到具体规则，堆栈是排查规则错误的关键。
+      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
     }
   }
 
@@ -565,22 +701,23 @@ class Debug {
       _ensureActive();
 
       if (searchBooks.isEmpty) {
-        logSimple('≡没有搜索结果');
+        // 对齐原项目 Debug.kt:538：空结果即错误态，否则进度条不会停
+        log(sourceUrl: debugSource, msg: '︽未获取到书籍', state: -1);
       } else {
         logSimple('︽搜索页解析完成');
         logSimple('≡找到 ${searchBooks.length} 本书');
 
         // 如果有书籍，继续调试第一本的详情、目录、正文
-        if (searchBooks.isNotEmpty) {
-          final firstBook = searchBooks.first.toBook();
-          await _infoDebug(bookSource, firstBook);
-        }
+        final firstBook = searchBooks.first.toBook();
+        await _infoDebug(bookSource, firstBook);
       }
     } on StateError {
       // 调试任务被取消，向上抛出
       rethrow;
-    } catch (e) {
-      logSimple('❌ 错误: $e');
+    } catch (e, st) {
+      // 对齐上游 `log(debugSource, it.stackTraceStr, state = -1)`：
+      // 只有 message 无法定位到具体规则，堆栈是排查规则错误的关键。
+      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
     }
   }
 
@@ -608,14 +745,15 @@ class Debug {
       if (!book.isWebFile) {
         await _tocDebug(bookSource, book);
       } else {
-        logSimple('≡文件类书源跳过解析目录');
-        log(sourceUrl: debugSource, msg: '︽解析完成', showTime: false, state: 1000);
+        log(sourceUrl: debugSource, msg: '≡文件类书源跳过解析目录', state: 1000);
       }
     } on StateError {
       // 调试任务被取消，向上抛出
       rethrow;
-    } catch (e) {
-      logSimple('❌ 错误: $e');
+    } catch (e, st) {
+      // 对齐上游 `log(debugSource, it.stackTraceStr, state = -1)`：
+      // 只有 message 无法定位到具体规则，堆栈是排查规则错误的关键。
+      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
     }
   }
 
@@ -629,7 +767,8 @@ class Debug {
       _ensureActive();
 
       if (chapters.isEmpty) {
-        logSimple('≡没有正文章节');
+        // 对齐原项目 Debug.kt:587：空目录是错误态（结束调试）
+        log(sourceUrl: debugSource, msg: '≡没有正文章节', state: -1);
       } else {
         logSimple('︽目录页解析完成');
         logSimple('≡找到 ${chapters.length} 章');
@@ -644,7 +783,7 @@ class Debug {
             .toList();
 
         if (toc.isEmpty) {
-          logSimple('≡没有正文章节');
+          log(sourceUrl: debugSource, msg: '≡没有正文章节', state: -1);
         } else {
           // 继续调试正文页
           final nextChapterUrl = toc.length > 1 ? toc[1].url : toc[0].url;
@@ -654,8 +793,10 @@ class Debug {
     } on StateError {
       // 调试任务被取消，向上抛出
       rethrow;
-    } catch (e) {
-      logSimple('❌ 错误: $e');
+    } catch (e, st) {
+      // 对齐上游 `log(debugSource, it.stackTraceStr, state = -1)`：
+      // 只有 message 无法定位到具体规则，堆栈是排查规则错误的关键。
+      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
     }
   }
 
@@ -687,11 +828,18 @@ class Debug {
           ? '${content.substring(0, 200)}...'
           : content;
       logSimple('≡内容预览: $preview');
+
+      // 对齐原项目 Debug.kt:620 `log(debugSource, "︽正文页解析完成", state = 1000)`：
+      // 1000 必须是整个调试的最后一条消息，调试面板据此关闭加载动画，
+      // WebSocket 调试端点也据此关闭连接。
+      log(sourceUrl: debugSource, msg: '︽调试完成', state: 1000);
     } on StateError {
       // 调试任务被取消，向上抛出
       rethrow;
-    } catch (e) {
-      logSimple('❌ 错误: $e');
+    } catch (e, st) {
+      // 对齐上游 `log(debugSource, it.stackTraceStr, state = -1)`：
+      // 只有 message 无法定位到具体规则，堆栈是排查规则错误的关键。
+      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
     }
   }
 
@@ -715,7 +863,9 @@ class Debug {
     return Book(
       name: AppI18n.t('debug_book'),
       author: AppI18n.t('unknown_value'),
-      bookUrl: bookUrl ?? origin,
+      // 上游 `++` 目录调试只设 origin + tocUrl（bookUrl 为空），
+      // 这里保持一致：不传 bookUrl 时不要用书源地址顶替。
+      bookUrl: bookUrl ?? '',
       tocUrl: tocUrl ?? '',
       origin: origin,
     );

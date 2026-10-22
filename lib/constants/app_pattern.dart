@@ -18,6 +18,26 @@ class AppPattern {
   // DataURL 图片类型
   static final RegExp dataUriRegex = RegExp(r'^data:.*?;base64,(.*)');
 
+  /// 标题末尾的段评图 / 视频封面（对应原项目 AppPattern.imgRegex）
+  ///
+  /// 形如 `第1章 https://xx/cover.jpg`：前段是标题，末段是图片地址。
+  static final RegExp imgRegex = RegExp(
+    r'(.*)((?:data|https?):[\s\S]+)$',
+    caseSensitive: false,
+  );
+
+  /// 正文中需要原样保留的富文本段（对应原项目 AppPattern.useHtmlRegex）
+  static final RegExp useHtmlRegex = RegExp(
+    r'<usehtml>.*?</usehtml>',
+    caseSensitive: false,
+    dotAll: true,
+  );
+
+  /// 目录里的章节字数（对应原项目 AppPattern.wordCountRegex）
+  static final RegExp wordCountRegex = RegExp(
+    r'(?:^|字数[：:、]?|\s+)([0-9万千百\.]{1,6}字)',
+  );
+
   // 书名中的作者信息匹配
   static final RegExp nameRegex = RegExp(r'\s+作\s*者.*|\s+\S+\s+著');
 

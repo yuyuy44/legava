@@ -32,7 +32,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:talker_flutter/talker_flutter.dart'; // Talker 日志系统
 import 'package:device_info_plus/device_info_plus.dart'; // 设备信息
-import 'package:flutter_inappwebview/flutter_inappwebview.dart'; // WebView User Agent
+import 'webview/webview_utils.dart'; // webViewDefaultUserAgent
 import '../constants/app_const.dart';
 import '../constants/app_log.dart';
 import '../view_models/read_aloud.dart'; // ReadAloudNotifier（崩溃时停止朗读）
@@ -367,10 +367,10 @@ class CrashHandler {
         map['MODEL'] = androidInfo.model; // 型号
         map['SDK_INT'] = androidInfo.version.sdkInt.toString(); // SDK 版本
         map['RELEASE'] = androidInfo.version.release; // Android 版本
-        // WebView User Agent（使用 flutter_inappwebview）
+        // WebView User Agent（使用 webview_all）
         try {
           map['WebViewUserAgent'] =
-              await InAppWebViewController.getDefaultUserAgent();
+              await webViewDefaultUserAgent() ?? 'N/A';
         } catch (e) {
           map['WebViewUserAgent'] = '获取失败: $e';
         }
@@ -382,10 +382,10 @@ class CrashHandler {
         map['MODEL'] = iosInfo.model; // 型号
         map['SDK_INT'] = iosInfo.systemVersion; // 系统版本
         map['RELEASE'] = iosInfo.systemName; // 系统名称
-        // WebView User Agent（使用 flutter_inappwebview）
+        // WebView User Agent（使用 webview_all）
         try {
           map['WebViewUserAgent'] =
-              await InAppWebViewController.getDefaultUserAgent();
+              await webViewDefaultUserAgent() ?? 'N/A';
         } catch (e) {
           map['WebViewUserAgent'] = '获取失败: $e';
         }

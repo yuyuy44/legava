@@ -25,6 +25,8 @@ import '../../data/entities/book.dart'; // Book
 import '../../data/entities/book_chapter.dart'; // BookChapter
 import '../../exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
 import '../../helpers/cache_manager.dart'; // cacheGet, cachePut, cacheDelete
+import '../../helpers/config/app_config.dart'; // AppConfig（默认 User-Agent）
+import '../../helpers/http/http_helper.dart'; // HttpHelper.defaultUserAgent（兜底 UA）
 import '../../helpers/http/cookie_store.dart'; // cookieStore
 import '../../helpers/js_bridge.dart'; // JsBridge
 import '../../helpers/js_extensions.dart';
@@ -270,9 +272,21 @@ if(typeof login=='function'){
     }
 
     // 添加默认 User-Agent
+    //
+    // 对应原项目 BaseSource.kt: `headers["User-Agent"] = AppConfig.userAgent`。
+    // 此前硬编码 'Mozilla/5.0'，一旦 header 规则真正生效（书源/订阅源请求
+    // 都会调用本方法），所有书源请求固定发这个残缺 UA，用户在设置里配置的
+    // UA 完全失效，不少站点会因此直接回风控页。
     if (!headers.containsKey('User-Agent') &&
         !headers.containsKey('user-agent')) {
-      headers['User-Agent'] = 'Mozilla/5.0';
+      String userAgent = HttpHelper.defaultUserAgent;
+      try {
+        userAgent = AppConfig.instance.userAgent;
+      } catch (_) {
+        // AppConfig 尚未 init（如早期导入校验）：退回 HttpHelper 的默认 UA，
+        // 不能退回 'Mozilla/5.0'，那正是本次要修掉的残缺 UA。
+      }
+      headers['User-Agent'] = userAgent;
     }
 
     // 添加登录头部

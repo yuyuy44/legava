@@ -280,8 +280,11 @@ void main() {
     });
 
     test('java 绑定脚本暴露 getElement', () {
-      expect(kJavaObjectScript, contains('getElement: function(rule)'));
-      expect(kJavaObjectScript, contains('getElements: function(rule)'));
+      // 签名统一改成 `function() { return xxx.apply(null, arguments); }`
+      // （上游 getString/getStringList 有重载，需要透传参数），
+      // 因此这里只断言方法存在。
+      expect(kJavaObjectScript, contains('getElement: function('));
+      expect(kJavaObjectScript, contains('getElements: function('));
     });
 
     // ==================== splitSourceRule 测试 ====================

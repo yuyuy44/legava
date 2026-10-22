@@ -6,11 +6,14 @@
 /// 当请求中没有 Accept-Encoding 头时，自动添加并透明解压响应。
 library;
 
+import 'dart:convert'; // utf8
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:brotli/brotli.dart';
 import 'package:dio/dio.dart';
+
+import '../../utils/log_utils.dart';
 
 /// HTTP 响应解压拦截器
 ///
@@ -55,37 +58,45 @@ class DecompressInterceptor extends Interceptor {
       return;
     }
 
-    try {
-      Uint8List? decompressedBytes;
+    // 可能形如 "gzip, br"，实际编码是最后一段
+    final encoding = contentEncoding.split(',').last.trim();
 
-      switch (contentEncoding) {
+    try {
+      final rawData = _getResponseBytes(response);
+      if (rawData == null) {
+        handler.next(response);
+        return;
+      }
+
+      Uint8List? decompressedBytes;
+      switch (encoding) {
         case 'gzip':
-          // 对应原项目: GZIPInputStream(body.byteStream()).source().buffer()
-          final rawData = _getResponseBytes(response);
-          if (rawData != null) {
-            final inputStream = GZipCodec().decode(rawData);
-            decompressedBytes = Uint8List.fromList(inputStream);
+          // dart:io 的 HttpClient.autoUncompress 默认开启，gzip/deflate
+          // 响应**已经被解压**，但它保留了 Content-Encoding 头
+          // （实测：code=200, content-encoding: gzip, 正文已是明文）。
+          // 此时再解压一次必然抛异常，所以要按魔数判断是否仍是压缩流。
+          if (_isGzip(rawData)) {
+            decompressedBytes = Uint8List.fromList(
+              GZipCodec().decode(rawData),
+            );
           }
           break;
 
         case 'deflate':
           // 对应原项目: InflaterInputStream(body.byteStream(), Inflater(true))
-          final rawData = _getResponseBytes(response);
-          if (rawData != null) {
-            // Inflater(true) 对应 nowrap=true，即 ZLib 解压不带 zlib 头
-            final inputStream = ZLibCodec(raw: true).decode(rawData);
-            decompressedBytes = Uint8List.fromList(inputStream);
-          }
+          //
+          // 先按带 zlib 头的流解，失败再按 nowrap=true（raw deflate）解；
+          // 两者都失败说明 dart:io 已解压过，按「无需处理」继续。
+          decompressedBytes = _tryInflate(rawData);
           break;
 
         case 'br':
           // 对应原项目: BrotliInputStream(body.byteStream())
-          final rawData = _getResponseBytes(response);
-          if (rawData != null) {
-            decompressedBytes = Uint8List.fromList(
-              const BrotliDecoder().convert(rawData),
-            );
-          }
+          //
+          // dart:io 不处理 br，这里是真正需要解码的路径。
+          decompressedBytes = Uint8List.fromList(
+            const BrotliDecoder().convert(rawData),
+          );
           break;
 
         default:
@@ -94,21 +105,60 @@ class DecompressInterceptor extends Interceptor {
           return;
       }
 
-      if (decompressedBytes != null) {
-        // 对应原项目: 移除 Content-Encoding 和 Content-Length 头
-        // Dio 的 Headers.remove 需要两个参数（name, value）
-        // 使用 map 操作直接移除
-        response.headers.map.remove('Content-Encoding');
-        response.headers.map.remove('Content-Length');
+      // 无论是否真的解码，Content-Encoding / Content-Length 都已失效
+      // （原项目解压后同样是 removeHeader 两个头）
+      response.headers.map.remove('Content-Encoding');
+      response.headers.map.remove('Content-Length');
 
+      if (decompressedBytes != null) {
         // 更新响应体
         response.data = decompressedBytes;
       }
 
       handler.next(response);
-    } catch (e) {
-      // 解压失败时返回原始响应
-      handler.next(response);
+    } catch (e, stackTrace) {
+      // 与上游一致：解压失败让请求失败。
+      //
+      // 此前是静默 `handler.next(response)`，把**压缩字节**交给
+      // StrResponse 做 UTF-8 解码，结果是乱码/空正文，表现为
+      // 「书源无内容」，而且调试面板里看不到任何错误。
+      // 上游 DecompressInterceptor 解压失败是直接抛出的。
+      LogUtils.e(
+        '响应解压失败($encoding): ${response.requestOptions.uri}',
+        tag: 'DecompressInterceptor',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      handler.reject(
+        DioException(
+          requestOptions: response.requestOptions,
+          response: response,
+          type: DioExceptionType.badResponse,
+          error: e,
+          message: '响应解压失败($encoding): $e',
+        ),
+        true,
+      );
+    }
+  }
+
+  /// 是否 gzip 流（魔数 1F 8B）
+  static bool _isGzip(Uint8List data) {
+    return data.length >= 2 && data[0] == 0x1f && data[1] == 0x8b;
+  }
+
+  /// 解 deflate：先 zlib 头，再 raw deflate；都不行返回 null
+  static Uint8List? _tryInflate(Uint8List data) {
+    try {
+      return Uint8List.fromList(ZLibCodec().decode(data));
+    } catch (_) {
+      // 继续尝试 raw deflate
+    }
+    try {
+      return Uint8List.fromList(ZLibCodec(raw: true).decode(data));
+    } catch (_) {
+      // 已被 dart:io 解压过
+      return null;
     }
   }
 
@@ -120,7 +170,9 @@ class DecompressInterceptor extends Interceptor {
     } else if (data is List<int>) {
       return Uint8List.fromList(data);
     } else if (data is String) {
-      return Uint8List.fromList(data.codeUnits);
+      // 注意不能再用 codeUnits：非 Latin-1 文本会被截断成错误字节，
+      // 必须按 UTF-8 取真实字节。
+      return Uint8List.fromList(utf8.encode(data));
     }
     return null;
   }

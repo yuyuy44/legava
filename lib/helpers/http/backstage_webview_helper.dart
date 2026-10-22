@@ -1,7 +1,7 @@
 /// BackstageWebView 辅助工具 - 解决 Flutter WebView 必须嵌入 Widget 树的限制
 ///
 /// ⚠️ **重要说明**：
-/// flutter_inappwebview 的 WebView 必须嵌入到 Widget 树中才能工作。
+/// webview_all 的 WebView 必须由 WebViewWidget 承载才能工作。
 /// 本工具类使用 Offstage + Overlay 方案，将 WebView 隐藏在 UI 树之外，
 /// 但仍然保持渲染和 JS 执行能力。
 library;
@@ -40,6 +40,7 @@ class BackstageWebViewHelper {
     String? overrideUrlRegex,
     Map<String, String>? headerMap,
     int delayTime = 0,
+    bool cacheFirst = false,
   }) async {
     final completer = Completer<StrResponse>();
     OverlayEntry? overlayEntry;
@@ -56,6 +57,7 @@ class BackstageWebViewHelper {
       overrideUrlRegex: overrideUrlRegex,
       headerMap: headerMap,
       delayTime: delayTime,
+      cacheFirst: cacheFirst,
     );
 
     // 创建隐藏的 Widget（使用 Offstage）

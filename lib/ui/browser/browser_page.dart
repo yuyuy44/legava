@@ -9,12 +9,13 @@ library;
 
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:webview_all/webview_all.dart';
+import 'package:legava/helpers/webview/webview_utils.dart' as wv;
+import 'package:legava/helpers/webview/webview_history.dart';
 // String.getString(context) 扩展由 flutter_localization 提供
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/helpers/config/app_config.dart';
-import 'package:legava/helpers/webview_env.dart';
 import 'package:legava/utils/app_toast.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/models/download.dart';
@@ -39,7 +40,10 @@ class BrowserPage extends StatefulWidget {
 }
 
 class _BrowserPageState extends State<BrowserPage> {
-  InAppWebViewController? _controller;
+  WebViewController? _controller;
+
+  final _history = WebViewHistoryTracker();
+  bool _webViewReady = false;
   String? _currentUrl;
   String? _currentTitle;
   bool _isLoading = true;
@@ -67,6 +71,126 @@ class _BrowserPageState extends State<BrowserPage> {
     super.initState();
     _currentUrl = _normalize(widget.url);
     _currentTitle = widget.title;
+    unawaited(_initWebView());
+  }
+
+  /// 创建控制器、装配导航回调，并加载首个地址
+  Future<void> _initWebView() async {
+    final controller = await wv.createWebViewController();
+    if (!mounted) return;
+    _controller = controller;
+
+    _history.titleProvider = () => controller.getTitle();
+
+    await controller.setNavigationDelegate(
+      NavigationDelegate(
+        onPageStarted: (url) {
+          _history.onPageStarted(url);
+          if (!mounted) return;
+          setState(() {
+            _isLoading = true;
+            _errorMessage = null;
+            if (url.isNotEmpty) _currentUrl = url;
+          });
+        },
+        onPageFinished: (url) async {
+          _history.onPageFinished(url);
+          // 页面加载完成后刷新按钮可用性
+          unawaited(_updateNavState());
+          if (mounted) {
+            setState(() {
+              _isLoading = false;
+              if (url.isNotEmpty) _currentUrl = url;
+            });
+          }
+          // getTitle 可能抛异常（平台不支持），单独异步取，避免卡在加载态
+          try {
+            final title = await controller.getTitle();
+            if (mounted && title != null && title.isNotEmpty) {
+              setState(() => _currentTitle = title);
+            }
+          } catch (_) {
+            // 忽略标题获取失败
+          }
+        },
+        onNavigationRequest: _handleNavigationRequest,
+        onWebResourceError: (error) {
+          if (error.isForMainFrame ?? false) {
+            AppLog().put('浏览器: 加载失败 ${error.description}');
+            if (!mounted) return;
+            setState(() {
+              _isLoading = false;
+              _errorMessage = error.description;
+            });
+          }
+        },
+        // 对应原 onReceivedSslError → handler.proceed()
+        onSslAuthError: (request) => request.proceed(),
+      ),
+    );
+
+    if (!mounted) return;
+    setState(() => _webViewReady = true);
+    await wv.loadUrl(controller, _normalize(widget.url));
+  }
+
+  /// 导航拦截：下载 → 下载器；legado/yuedu → 导入页；其它 scheme → 确认后交系统
+  Future<NavigationDecision> _handleNavigationRequest(
+    NavigationRequest request,
+  ) async {
+    if (wv.isLikelyDownloadUrl(request.url)) {
+      _showDownload(request.url);
+      return NavigationDecision.prevent;
+    }
+    final uri = Uri.tryParse(request.url);
+    if (uri == null) return NavigationDecision.navigate;
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme == 'http' || scheme == 'https') {
+      return NavigationDecision.navigate;
+    }
+    if (scheme == 'legado' || scheme == 'yuedu') {
+      if (mounted) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) => OnLineImportActivity(url: request.url),
+          ),
+        );
+      }
+      return NavigationDecision.prevent;
+    }
+    if (mounted) _showJumpConfirmSnackBar(request.url);
+    return NavigationDecision.prevent;
+  }
+
+  /// 下载网页中的资源（对应原项目 setDownloadListener）
+  void _showDownload(String downloadUrl) {
+    if (!mounted) return;
+    final fileName =
+        Uri.tryParse(downloadUrl)?.pathSegments.lastOrNull ?? downloadUrl;
+    AppToast.showActionContext(
+      context,
+      message: fileName,
+      actionLabel: 'action_download'.getString(context),
+      duration: const Duration(seconds: 10),
+      bottomMargin: 56,
+      onAction: () {
+        unawaited(
+          Download().start(
+            url: downloadUrl,
+            fileName: fileName,
+            onProgress: (progress) {
+              AppLog().put('浏览器: 下载进度 $progress%');
+            },
+            onComplete: (path) {
+              AppLog().put('浏览器: 下载完成 $path');
+            },
+            onError: (error) {
+              AppLog().put('浏览器: 下载失败 $error');
+            },
+          ),
+        );
+      },
+    );
   }
 
   /// 规范化 URL：缺少 scheme 时补 https
@@ -212,55 +336,18 @@ class _BrowserPageState extends State<BrowserPage> {
     );
   }
 
-  /// 显示浏览历史，点击可跳转到对应条目
+  /// 历史记录（自建历史列表，替代旧插件的 getCopyBackForwardList）
   Future<void> _showHistory(BuildContext context) async {
-    final controller = _controller;
-    if (controller == null) return;
-
-    final history = await controller.getCopyBackForwardList();
-    final items = history?.list ?? [];
-    if (!context.mounted) return;
-
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(AppI18n.t('history')),
-        content: items.isEmpty
-            ? const SizedBox.shrink()
-            : SizedBox(
-                width: double.maxFinite,
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: items.length,
-                  itemBuilder: (itemContext, index) {
-                    final item = items[index];
-                    final title = (item.title?.isNotEmpty ?? false)
-                        ? item.title!
-                        : (item.url?.toString() ?? '');
-                    return ListTile(
-                      title: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      onTap: () {
-                        Navigator.pop(dialogContext);
-                        unawaited(controller.goTo(historyItem: item));
-                      },
-                    );
-                  },
-                ),
-              ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(AppI18n.t('close')),
-          ),
-        ],
-      ),
+    await showWebViewHistoryDialog(
+      context,
+      _history,
+      onJump: (url) async {
+        final controller = _controller;
+        if (controller == null) return;
+        await wv.loadUrl(controller, url);
+      },
     );
   }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -327,140 +414,10 @@ class _BrowserPageState extends State<BrowserPage> {
       ),
       body: Stack(
         children: [
-          InAppWebView(
-            webViewEnvironment: WebViewEnv.instance,
-            initialUrlRequest: URLRequest(url: WebUri(_normalize(widget.url))),
-            initialSettings: InAppWebViewSettings(
-              // 关键：开启 useShouldOverrideUrlLoading 必须同时提供
-              // shouldOverrideUrlLoading 回调（与 text_dialog.dart、
-              // visible_web_view.dart 等其它 WebView 一致）。
-              // 只设开关而缺回调会导致导航被吞、最终退回 about:blank。
-              useShouldOverrideUrlLoading: true,
-              mediaPlaybackRequiresUserGesture: false,
-              // 必须开启并配合 onDownloadStartRequest：否则点击网页中的下载
-              // 链接时，WebView 会把它当作普通导航去加载，最终显示
-              // 「无法访问此页面」而不是触发下载。
-              useOnDownloadStart: true,
-            ),
-            // 下载网页中的资源（对应原项目 setDownloadListener）
-            onDownloadStartRequest: (controller, request) async {
-              final downloadUrl = request.url.toString();
-              if (!mounted) return;
-              final fileName =
-                  Uri.tryParse(downloadUrl)?.pathSegments.lastOrNull ??
-                  downloadUrl;
-              AppToast.showActionContext(
-                context,
-                message: fileName,
-                actionLabel: 'action_download'.getString(context),
-                duration: const Duration(seconds: 10),
-                bottomMargin: 56,
-                onAction: () {
-                  unawaited(
-                    Download().start(
-                      url: downloadUrl,
-                      fileName: fileName,
-                      onProgress: (progress) {
-                        AppLog().put('浏览器: 下载进度 $progress%');
-                      },
-                      onComplete: (path) {
-                        AppLog().put('浏览器: 下载完成 $path');
-                      },
-                      onError: (error) {
-                        AppLog().put('浏览器: 下载失败 $error');
-                      },
-                    ),
-                  );
-                },
-              );
-            },
-            // 拦截非 http/https 协议（如 weixin://、alipay://、market:// 等
-            // 可跳转其他 App 的链接）。
-            //
-            // 此前本页一律 ALLOW，WebView 会尝试加载这些协议并失败，触发
-            // onReceivedError，进而在页面上叠一层**透明且无法关闭**的错误提示
-            // （该层只在下次 onLoadStart 才清除，因此会一直卡在最上方）。
-            // 现与 web_view_activity.dart 对齐：交由外部处理并 CANCEL。
-            shouldOverrideUrlLoading: (controller, navigationAction) async {
-              final url = navigationAction.request.url;
-              if (url == null) return NavigationActionPolicy.ALLOW;
-              final scheme = url.scheme.toLowerCase();
-              if (scheme == 'http' || scheme == 'https') {
-                return NavigationActionPolicy.ALLOW;
-              }
-              if (scheme == 'legado' || scheme == 'yuedu') {
-                if (mounted) {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) =>
-                          OnLineImportActivity(url: url.toString()),
-                    ),
-                  );
-                }
-                return NavigationActionPolicy.CANCEL;
-              }
-              if (mounted) {
-                _showJumpConfirmSnackBar(url.toString());
-              }
-              return NavigationActionPolicy.CANCEL;
-            },
-            // SSL 证书处理：与 RSS 可见 WebView(visible_web_view.dart) 对齐。
-            // 某些网络环境（代理/证书拦截）下证书不受信任，不作处理会导致
-            // WebView 拒绝加载并退回 about:blank。
-            onReceivedServerTrustAuthRequest: (controller, challenge) async =>
-                ServerTrustAuthResponse(
-                  action: ServerTrustAuthResponseAction.PROCEED,
-                ),
-            onWebViewCreated: (controller) => _controller = controller,
-            onLoadStart: (controller, url) {
-              if (!mounted) return;
-              setState(() {
-                _isLoading = true;
-                _errorMessage = null;
-                _currentUrl = url?.toString() ?? _currentUrl;
-              });
-            },
-            onLoadStop: (controller, url) {
-              // 页面加载完成后刷新「后退/前进」可用性，使按钮正确启用或置灰
-              unawaited(_updateNavState());
-              // 注意：getTitle() 可能抛异常（如平台不支持），此前直接 await
-              // 会跳过 setState，导致 _isLoading 永远为 true（表现为一直加载）。
-              // 故先无条件结束加载态，标题再单独异步获取。
-              if (mounted) {
-                setState(() {
-                  _isLoading = false;
-                  _currentUrl = url?.toString() ?? _currentUrl;
-                });
-              }
-              unawaited(
-                controller
-                    .getTitle()
-                    .then((title) {
-                      if (mounted && title != null && title.isNotEmpty) {
-                        setState(() => _currentTitle = title);
-                      }
-                    })
-                    .catchError((_) {}),
-              );
-            },
-            onReceivedError: (controller, request, error) {
-              if (!mounted) return;
-              // 只对主框架（网页文档本身）显示错误层。
-              //
-              // 图片、脚本、接口等子资源失败不应打扰用户：Android WebView 上
-              // 常见 net::ERR_BLOCKED_BY_ORB（Opaque Response Blocking ——
-              // Chrome 对 no-cors 且响应带 nosniff、MIME 又非可渲染类型时
-              // 的拦截），这类错误几乎每次点击链接都会触发。此前不加区分，
-              // 导致「用外部浏览器打开」频繁弹出，实际页面本身是好的。
-              if (request.isForMainFrame != true) {
-                return;
-              }
-              setState(() {
-                _isLoading = false;
-                _errorMessage = error.description;
-              });
-            },
-          ),
+          if (_webViewReady && _controller != null)
+            WebViewWidget(controller: _controller!)
+          else
+            const Center(child: CircularProgressIndicator()),
           // 导航按钮组已改为底部工具栏（Scaffold.bottomNavigationBar），
           // 不再悬浮在内容之上：悬浮既遮挡内容，又要为避开 SnackBar 而
           // 抬得很高，观感不佳。作为独立工具栏时内容区自动上移，不重叠。

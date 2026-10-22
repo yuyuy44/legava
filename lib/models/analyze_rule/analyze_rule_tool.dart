@@ -18,6 +18,7 @@ import 'package:html/parser.dart' as parser;
 import '../../data/entities/book_chapter.dart'; // BookChapter
 import '../../data/entities/book.dart'; // Book
 import '../../data/entities/search_book.dart'; // SearchBook
+import '../../data/entities/base_source.dart'; // BaseSource（put 兜底）
 import '../../data/entities/book_source.dart'; // BookSource
 import '../../data/entities/rss_article.dart'; // RssArticle
 import '../../exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
@@ -27,6 +28,8 @@ import '../../helpers/http/cookie_store.dart';
 import '../../helpers/js_bridge.dart';
 import '../../helpers/js_extensions.dart';
 import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容层）
+import '../../helpers/js_source_runtime.dart'; // evaluateInlineJsLib（jsLib JSON 形式）
+import '../shared_js_scope.dart'; // SharedJsScope（远程 jsLib 缓存）
 import '../../utils/json_extensions.dart';
 import '../../utils/map_extensions.dart';
 import '../../utils/java_regex.dart'; // JavaRegex（Java 内联标志兼容层）
@@ -82,6 +85,14 @@ class AnalyzeRule {
   /// 当前章节
   BookChapter? _chapter;
 
+  /// 局部变量（对应上游 `localBindings`）
+  ///
+  /// 与 `put()` 写入章节/书籍/源的持久化变量不同，这里只活在当前
+  /// AnalyzeRule 实例上，优先级最高（`get()` 与 JS bindings 都先读它）。
+  /// 段评用 setLocal 注入 paraIndex/paraData/page，避免把页码之类
+  /// 一次性参数写进书籍变量表并随书籍持久化。
+  final Map<String, String> _localBindings = {};
+
   /// 是否为正则
   bool _isRegex = false;
 
@@ -119,6 +130,13 @@ class AnalyzeRule {
 
   /// JavaScript引擎（同步模式 - 与原项目Rhino对齐）
   JavascriptRuntime? _jsRuntime;
+
+  /// 当前引擎所属的共享作用域 key（null 表示私有引擎）
+  String? _jsScopeKeyCache;
+
+  /// 桥接当前绑定的引擎（共享引擎被别的实例借用后需要重新注册）
+  JavascriptRuntime? _bridgeBoundRuntime;
+
   JsBridge? _jsBridge;
 
   /// 最近一次传给 JS 的 result，供 javaGetString 桥接按当前结果求值规则
@@ -594,10 +612,25 @@ class AnalyzeRule {
   ///
   /// [jsStr] JS 代码字符串
   /// [result] 要注入到 JS 上下文中的 result 变量
+  /// [extraBindings] 额外注入的 JS 变量（对应原项目 buildScriptBindings 里
+  /// AnalyzeUrl 追加的 page/key/speakText 等）。`result` 键会被忽略——
+  /// 它由 [result] 专门处理，避免把绑定的 Map 自身当成 result 注入。
+  /// [normalizeResponseResult] 为 true 时，脚本返回响应对象（含 body/code）
+  /// 会先 JSON 化再返回，供调用方还原成 StrResponse（loginCheckJs 用）。
   ///
   /// 返回: JS 执行结果
-  dynamic evalJS(String jsStr, {dynamic result}) {
-    return _evalJS(jsStr, result);
+  dynamic evalJS(
+    String jsStr, {
+    dynamic result,
+    Map<String, dynamic>? extraBindings,
+    bool normalizeResponseResult = false,
+  }) {
+    return _evalJS(
+      jsStr,
+      result,
+      extraBindings: extraBindings,
+      normalizeResponseResult: normalizeResponseResult,
+    );
   }
 
   /// 获取单个文本
@@ -1073,14 +1106,61 @@ class AnalyzeRule {
   ///
   /// 当JS脚本中包含 java.ajax()、java.webView() 等异步调用时，
   /// 必须使用此异步版本，否则异步操作无法正确完成。
-  Future<dynamic> evalJSAsync(String script, {dynamic result}) async {
+  Future<dynamic> evalJSAsync(
+    String script, {
+    dynamic result,
+    Map<String, dynamic>? extraBindings,
+    bool normalizeResponseResult = false,
+  }) async {
+    // jsLib 的 JSON 形式可能引用远程 JS，先落缓存（同步建引擎时无法下载）
+    await SharedJsScope.prefetchRemoteJsLib(_sourceJsLibOf(_source));
+
+    // 懒初始化引擎（会按情况借用共享作用域）
+    _ensureJsEngine();
+
+    // 共享作用域内必须串行：bindings（result / java 回调）是按实例注入的，
+    // 并发求值会互相覆盖，故同一作用域排队执行。
+    final scopeKey = _jsScopeKeyCache;
+    if (scopeKey == null) {
+      return _evalJSAsyncUnlocked(
+        script,
+        result: result,
+        extraBindings: extraBindings,
+        normalizeResponseResult: normalizeResponseResult,
+      );
+    }
+    return SharedJsScope.withRuleLock(
+      scopeKey,
+      () => _evalJSAsyncUnlocked(
+        script,
+        result: result,
+        extraBindings: extraBindings,
+        normalizeResponseResult: normalizeResponseResult,
+      ),
+    );
+  }
+
+  /// [evalJSAsync] 的实现体（调用方保证已在共享作用域锁内）
+  Future<dynamic> _evalJSAsyncUnlocked(
+    String script, {
+    dynamic result,
+    Map<String, dynamic>? extraBindings,
+    bool normalizeResponseResult = false,
+  }) async {
     try {
-      // 懒初始化：首次使用时创建引擎并注册JsExtensions
-      _ensureJsEngine();
+      _ensureBridgeBound();
+
+      // 规则里用到 CryptoJS 时异步装入（同步路径见 _ensureJsEngine 的惰性注入）
+      if (SharedJsScope.needsCryptoJs(script)) {
+        await SharedJsScope.installCryptoJs(_jsRuntime);
+      }
 
       // 注入所有 bindings 变量
       _lastJsResult = result; // 供 java.getString 按当前结果求值
-      final bindingsScript = _buildBindingsScript(result);
+      final bindingsScript = _buildBindingsScript(
+        result,
+        extraBindings: extraBindings,
+      );
 
       // 检测并预处理异步操作
       final needsAsync = _containsAsyncCall(script);
@@ -1091,7 +1171,21 @@ class AnalyzeRule {
         finalScript = script;
       }
 
-      final wrappedScript = '$bindingsScript$finalScript';
+      // 同步分支需要把「响应对象」先 JSON 化（QuickJS 对对象结果只给
+      // 非 JSON 的 toString 文本）；异步分支的 JSON.stringify 已覆盖该语义。
+      //
+      // 同一条同步路径还要规范化 Elements/Element（→ 带标记的 JSON 数组 /
+      // outerHtml 字符串），与 `_evalJS` 保持一致，否则
+      // `evalJSAsync("result.select('a')")` 会把包装对象拼成
+      // "[{text: function(){...}}, …]" 这样的文本。
+      final String wrappedScript;
+      if (needsAsync) {
+        wrappedScript = '$bindingsScript$finalScript';
+      } else if (normalizeResponseResult) {
+        wrappedScript = _wrapScriptForResponseResult(bindingsScript, script);
+      } else {
+        wrappedScript = _wrapScriptForSyncResult(bindingsScript, script);
+      }
 
       if (needsAsync) {
         // 异步脚本：使用 Promise + sendMessage 机制获取结果
@@ -1108,36 +1202,75 @@ class AnalyzeRule {
 
         // 包装异步脚本：执行完成后通过 sendMessage 返回结果
         //
-        // 关键：flutter_js 的 sendMessage 会对 message 调用 jsonDecode，
-        // 所以必须发送有效 JSON 字符串。
+        // 关键：sendMessage 的 Dart 侧会对 message 调用 jsonDecode，
+        // 所以必须发送有效 JSON 字符串：
         // - JSON.stringify(null) 返回 "null"，jsonDecode("null") 返回 Dart null
         // - JSON.stringify("hello") 返回 '"hello"'，jsonDecode 返回 Dart "hello"
-        // 因此无需特殊 null 标记，直接 stringify 所有值即可。
-        // 错误时也发送 null，对齐同步分支 isError 返回 null 的行为。
+        // - JSON.stringify(undefined) 返回 **undefined**（不是字符串），
+        //   Dart 侧接收参数声明为 String，会直接抛 TypeError，故显式转 null。
         //
-        // 对齐原项目：原项目 evalJS 返回后调用 result.toString()，
+        // 对齐原项目：evalJS 返回后调用 result.toString()，
         // 当 JS 返回 JSoup Element/Elements 对象时，toString() 返回 outer HTML。
         // Flutter 中 JS 返回 _wrapElement/_wrapElements 包装对象时，
         // 需调用 toString() 转为 HTML 字符串后再 JSON.stringify。
+        //
+        // bindings 必须在**全局作用域**求值：脚本通过 new Function 执行，
+        // 看不到外层函数作用域里的变量。
+        _jsRuntime!.evaluate(bindingsScript);
+
+        // 关键：脚本的「完成值」必须显式 return 才拿得到。
+        //
+        // 原实现写成 `await (async function(){ SCRIPT })()`——语句块的完成值
+        // 不会成为函数返回值，于是结果恒为 undefined；而
+        // JSON.stringify(undefined) 返回的是 undefined（不是字符串），
+        // sendMessage 的 Dart 侧参数声明为 String，直接抛
+        // "type 'Null' is not a subtype of type 'String' of 'message'"。
+        // 结果就是所有异步脚本（如 loginCheckJs 里 java.ajax 刷新 token）
+        // 一律返回 null。
+        //
+        // 因此改为按「表达式 / 多语句」两种方式编译：
+        // 1. 单表达式或 IIFE（绝大多数脚本）：`return (表达式)`；
+        // 2. 多语句：只能当函数体执行（没有完成值，保持原有 null 语义）。
+        final asyncBody = _stripTrailingSemicolons(finalScript);
         final asyncWrappedScript =
             '''
           (async function() {
             try {
-              var __asyncResult = await (async function() {
-                $wrappedScript
-              })();
+              var __body = ${jsonEncode(asyncBody)};
+              var __fn;
+              try {
+                __fn = new Function('return (async function(){ return (' + __body + '\\n); })()');
+              } catch (__err) {
+                __fn = new Function('return (async function(){ ' + __body + '\\n })()');
+              }
+              var __asyncResult = await __fn();
               // 转换 Element/Elements 包装对象为字符串（对齐原项目 result.toString()）
               if (__asyncResult && typeof __asyncResult === 'object' && typeof __asyncResult.outerHtml === 'function') {
                 __asyncResult = __asyncResult.outerHtml();
+              } else if (Array.isArray(__asyncResult)) {
+                // Elements/数组：逐项取 outerHtml，避免 JSON.stringify 把
+                // 包装对象（方法在闭包里）序列化成 [{},{}]。
+                var __arr = [];
+                for (var __i = 0; __i < __asyncResult.length; __i++) {
+                  var __it = __asyncResult[__i];
+                  __arr.push((__it && typeof __it === 'object' &&
+                              typeof __it.outerHtml === 'function')
+                      ? __it.outerHtml() : __it);
+                }
+                __asyncResult = __arr;
               }
-              sendMessage('$resultHandler', JSON.stringify(__asyncResult));
+              sendMessage('$resultHandler', JSON.stringify(__asyncResult === undefined ? null : __asyncResult));
             } catch (e) {
-              sendMessage('$resultHandler', JSON.stringify(null));
+              sendMessage('$resultHandler', JSON.stringify('$_asyncJsErrorMarker' + String(e)));
             }
           })();
         ''';
 
         _jsRuntime!.evaluate(asyncWrappedScript);
+
+        // QuickJS 的同步 evaluate 只跑同步代码：async IIFE 的续体是微任务，
+        // 不冲刷就永远走不到 sendMessage（结果只能等 30s 超时变 null）。
+        _flushJsJobs();
 
         // 等待异步结果（超时30秒）
         final asyncResult = await completer.future.timeout(
@@ -1146,6 +1279,15 @@ class AnalyzeRule {
         );
         // JSON.stringify(null) 经 sendMessage 的 jsonDecode 后为 Dart null
         if (asyncResult == null) {
+          return null;
+        }
+        // 脚本执行异常：对齐原项目「抛异常」，这里记到调试面板并返回 null
+        if (asyncResult is String &&
+            asyncResult.startsWith(_asyncJsErrorMarker)) {
+          Debug.log(
+            sourceUrl: _debugSourceKey(),
+            msg: '≡JS执行失败: ${asyncResult.substring(_asyncJsErrorMarker.length)}',
+          );
           return null;
         }
         return asyncResult;
@@ -1165,7 +1307,7 @@ class AnalyzeRule {
         if (jsResult.rawResult == null) {
           return null;
         }
-        return jsResult.stringResult;
+        return _decodeJsStringResult(jsResult.stringResult);
       }
     } catch (e) {
       return null;
@@ -1222,6 +1364,21 @@ class AnalyzeRule {
     return _source;
   }
 
+  /// 设置局部变量（对应上游 `setLocal`）
+  ///
+  /// 不落库、不写书籍/章节变量表，只作用于当前实例；`get()` 与 JS
+  /// bindings 优先读它。段评的 paraIndex/paraData/page 就用它。
+  AnalyzeRule setLocal(String key, String value) {
+    _localBindings[key] = value;
+    return this;
+  }
+
+  /// 批量设置局部变量（对应上游多次 `setLocal`）
+  AnalyzeRule setLocals(Map<String, String> values) {
+    _localBindings.addAll(values);
+    return this;
+  }
+
   /// 保存数据
   ///
   /// [key] 键
@@ -1232,18 +1389,18 @@ class AnalyzeRule {
       // 变量在特定情况下会被覆盖
     }
 
-    // 尝试保存到各个对象
+    // 对齐上游：`chapter ?: book ?: ruleData ?: source`，只写第一个非空对象。
     //
-    // 此前这里先 `(_ruleData as dynamic).putVariable(...)`，紧接着又
-    // `_ruleData?.putVariable(...)` —— 同一对象、同一方法被写了两次。
-    // dynamic 版本还多了个 `book.putVariable != null` 判断，而 _ruleData 的
-    // 静态类型就是 RuleDataInterface?，方法必然存在，该判断恒真。
-    // 删掉冗余的 dynamic 分支，保留强类型调用。
-    _chapter?.putVariable(key, value);
-    _ruleData?.putVariable(key, value);
-
-    if (_source != null && _source is Map) {
+    // 此前 chapter 与 ruleData 都写，章节变量会被同时复制进书籍变量表
+    // 并随书籍持久化（一本书读几十章后变量表里全是章节级脏数据）。
+    if (_chapter != null) {
+      _chapter!.putVariable(key, value);
+    } else if (_ruleData != null) {
+      _ruleData!.putVariable(key, value);
+    } else if (_source is Map) {
       (_source as Map)[key] = value;
+    } else if (_source is BaseSource) {
+      (_source as BaseSource).put(key, value);
     }
 
     return value;
@@ -1254,6 +1411,10 @@ class AnalyzeRule {
   /// [key] 键
   /// 返回：保存的值，不存在返回空字符串
   String get(String key) {
+    // 局部变量优先级最高（对应上游 `localBindings[key]?.let { return it }`）
+    final local = _localBindings[key];
+    if (local != null) return local;
+
     // 特殊处理 bookName 和 title
     if (key == 'bookName') {
       // 只有 Book / SearchBook 有 name 字段，RssArticle、BookChapter、

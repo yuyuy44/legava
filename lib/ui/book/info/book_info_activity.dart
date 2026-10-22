@@ -1450,6 +1450,18 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     // 如果在书架，保存进度（对应原项目 appDb.bookDao.update(book)）
     if (state.inBookshelf) {
       await ref.read(bookInfoViewModelProvider.notifier).saveBook(book);
+    } else {
+      // 不在书架：按「临时书籍」落库（对齐上游 readBook 的
+      // addType(notShelf) → saveBook → saveChapterList）。
+      // 此前这里直接打开阅读器，阅读过程中的保存会把这本书以
+      // 「在书架」的形态写进 books 表，于是没加入书架也会出现在书架里。
+      book.addType([BookType.notShelf]);
+      await ref.read(bookInfoViewModelProvider.notifier).saveBook(book);
+      if (state.chapterList.isNotEmpty) {
+        await appDb.bookChapterDao.insertChapter(
+          chaptersList: state.chapterList,
+        );
+      }
     }
 
     if (mounted) {

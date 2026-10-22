@@ -556,7 +556,9 @@ class _DebugLogItem extends StatelessWidget {
           Icon(icon, size: 16, color: textColor),
           const SizedBox(width: 4),
           Expanded(
-            child: Text(
+            // 对应上游 item_log.xml：android:textIsSelectable="true"
+            // （每行都可选择/复制；颜色与图标是本端的增强）
+            child: SelectableText(
               log.message,
               style: TextStyle(color: textColor, fontFamily: 'monospace'),
             ),

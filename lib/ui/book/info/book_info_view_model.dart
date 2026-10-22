@@ -677,8 +677,15 @@ class BookInfoViewModel extends _$BookInfoViewModel {
   }
 
   /// 保存书籍
+  ///
+  /// 未加入书架的书籍（发现/搜索进来的临时书籍）保存时补上 `notShelf`，
+  /// 否则一旦落库就会出现在书架里——上游 `readBook` 也是先
+  /// `book.addType(BookType.notShelf)` 再 `save()`。
   Future<void> saveBook(Book book) async {
     try {
+      if (!state.inBookshelf && !book.isNotShelf) {
+        book.addType([BookType.notShelf]);
+      }
       if (book.order == 0) {
         final minOrder = await _bookDao.minOrder;
         book.order = minOrder - 1;

@@ -7322,6 +7322,94 @@ class $RssSourcesTable extends RssSources
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _startStyleMeta = const VerificationMeta(
+    'startStyle',
+  );
+  @override
+  late final GeneratedColumn<String> startStyle = GeneratedColumn<String>(
+    'start_style',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _startHtmlMeta = const VerificationMeta(
+    'startHtml',
+  );
+  @override
+  late final GeneratedColumn<String> startHtml = GeneratedColumn<String>(
+    'start_html',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _startJsMeta = const VerificationMeta(
+    'startJs',
+  );
+  @override
+  late final GeneratedColumn<String> startJs = GeneratedColumn<String>(
+    'start_js',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _preloadJsMeta = const VerificationMeta(
+    'preloadJs',
+  );
+  @override
+  late final GeneratedColumn<String> preloadJs = GeneratedColumn<String>(
+    'preload_js',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _searchUrlMeta = const VerificationMeta(
+    'searchUrl',
+  );
+  @override
+  late final GeneratedColumn<String> searchUrl = GeneratedColumn<String>(
+    'search_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nextContentUrlMeta = const VerificationMeta(
+    'nextContentUrl',
+  );
+  @override
+  late final GeneratedColumn<String> nextContentUrl = GeneratedColumn<String>(
+    'next_content_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<int> type = GeneratedColumn<int>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _cacheFirstMeta = const VerificationMeta(
+    'cacheFirst',
+  );
+  @override
+  late final GeneratedColumn<int> cacheFirst = GeneratedColumn<int>(
+    'cache_first',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _enableJsMeta = const VerificationMeta(
     'enableJs',
   );
@@ -7413,6 +7501,14 @@ class $RssSourcesTable extends RssSources
     contentBlacklist,
     shouldOverrideUrlLoading,
     style,
+    startStyle,
+    startHtml,
+    startJs,
+    preloadJs,
+    searchUrl,
+    nextContentUrl,
+    type,
+    cacheFirst,
     enableJs,
     loadWithBaseUrl,
     injectJs,
@@ -7669,6 +7765,57 @@ class $RssSourcesTable extends RssSources
         style.isAcceptableOrUnknown(data['style']!, _styleMeta),
       );
     }
+    if (data.containsKey('start_style')) {
+      context.handle(
+        _startStyleMeta,
+        startStyle.isAcceptableOrUnknown(data['start_style']!, _startStyleMeta),
+      );
+    }
+    if (data.containsKey('start_html')) {
+      context.handle(
+        _startHtmlMeta,
+        startHtml.isAcceptableOrUnknown(data['start_html']!, _startHtmlMeta),
+      );
+    }
+    if (data.containsKey('start_js')) {
+      context.handle(
+        _startJsMeta,
+        startJs.isAcceptableOrUnknown(data['start_js']!, _startJsMeta),
+      );
+    }
+    if (data.containsKey('preload_js')) {
+      context.handle(
+        _preloadJsMeta,
+        preloadJs.isAcceptableOrUnknown(data['preload_js']!, _preloadJsMeta),
+      );
+    }
+    if (data.containsKey('search_url')) {
+      context.handle(
+        _searchUrlMeta,
+        searchUrl.isAcceptableOrUnknown(data['search_url']!, _searchUrlMeta),
+      );
+    }
+    if (data.containsKey('next_content_url')) {
+      context.handle(
+        _nextContentUrlMeta,
+        nextContentUrl.isAcceptableOrUnknown(
+          data['next_content_url']!,
+          _nextContentUrlMeta,
+        ),
+      );
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    }
+    if (data.containsKey('cache_first')) {
+      context.handle(
+        _cacheFirstMeta,
+        cacheFirst.isAcceptableOrUnknown(data['cache_first']!, _cacheFirstMeta),
+      );
+    }
     if (data.containsKey('enable_js')) {
       context.handle(
         _enableJsMeta,
@@ -7837,6 +7984,38 @@ class $RssSourcesTable extends RssSources
         DriftSqlType.string,
         data['${effectivePrefix}style'],
       ),
+      startStyle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}start_style'],
+      ),
+      startHtml: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}start_html'],
+      ),
+      startJs: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}start_js'],
+      ),
+      preloadJs: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}preload_js'],
+      ),
+      searchUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}search_url'],
+      ),
+      nextContentUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}next_content_url'],
+      ),
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}type'],
+      )!,
+      cacheFirst: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cache_first'],
+      )!,
       enableJs: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}enable_js'],
@@ -7897,6 +8076,14 @@ class RssSource extends DataClass implements Insertable<RssSource> {
   final String? contentBlacklist;
   final String? shouldOverrideUrlLoading;
   final String? style;
+  final String? startStyle;
+  final String? startHtml;
+  final String? startJs;
+  final String? preloadJs;
+  final String? searchUrl;
+  final String? nextContentUrl;
+  final int type;
+  final int cacheFirst;
   final int enableJs;
   final int loadWithBaseUrl;
   final String? injectJs;
@@ -7933,6 +8120,14 @@ class RssSource extends DataClass implements Insertable<RssSource> {
     this.contentBlacklist,
     this.shouldOverrideUrlLoading,
     this.style,
+    this.startStyle,
+    this.startHtml,
+    this.startJs,
+    this.preloadJs,
+    this.searchUrl,
+    this.nextContentUrl,
+    required this.type,
+    required this.cacheFirst,
     required this.enableJs,
     required this.loadWithBaseUrl,
     this.injectJs,
@@ -8022,6 +8217,26 @@ class RssSource extends DataClass implements Insertable<RssSource> {
     if (!nullToAbsent || style != null) {
       map['style'] = Variable<String>(style);
     }
+    if (!nullToAbsent || startStyle != null) {
+      map['start_style'] = Variable<String>(startStyle);
+    }
+    if (!nullToAbsent || startHtml != null) {
+      map['start_html'] = Variable<String>(startHtml);
+    }
+    if (!nullToAbsent || startJs != null) {
+      map['start_js'] = Variable<String>(startJs);
+    }
+    if (!nullToAbsent || preloadJs != null) {
+      map['preload_js'] = Variable<String>(preloadJs);
+    }
+    if (!nullToAbsent || searchUrl != null) {
+      map['search_url'] = Variable<String>(searchUrl);
+    }
+    if (!nullToAbsent || nextContentUrl != null) {
+      map['next_content_url'] = Variable<String>(nextContentUrl);
+    }
+    map['type'] = Variable<int>(type);
+    map['cache_first'] = Variable<int>(cacheFirst);
     map['enable_js'] = Variable<int>(enableJs);
     map['load_with_base_url'] = Variable<int>(loadWithBaseUrl);
     if (!nullToAbsent || injectJs != null) {
@@ -8112,6 +8327,26 @@ class RssSource extends DataClass implements Insertable<RssSource> {
       style: style == null && nullToAbsent
           ? const Value.absent()
           : Value(style),
+      startStyle: startStyle == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startStyle),
+      startHtml: startHtml == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startHtml),
+      startJs: startJs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startJs),
+      preloadJs: preloadJs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(preloadJs),
+      searchUrl: searchUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(searchUrl),
+      nextContentUrl: nextContentUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextContentUrl),
+      type: Value(type),
+      cacheFirst: Value(cacheFirst),
       enableJs: Value(enableJs),
       loadWithBaseUrl: Value(loadWithBaseUrl),
       injectJs: injectJs == null && nullToAbsent
@@ -8160,6 +8395,14 @@ class RssSource extends DataClass implements Insertable<RssSource> {
         json['shouldOverrideUrlLoading'],
       ),
       style: serializer.fromJson<String?>(json['style']),
+      startStyle: serializer.fromJson<String?>(json['startStyle']),
+      startHtml: serializer.fromJson<String?>(json['startHtml']),
+      startJs: serializer.fromJson<String?>(json['startJs']),
+      preloadJs: serializer.fromJson<String?>(json['preloadJs']),
+      searchUrl: serializer.fromJson<String?>(json['searchUrl']),
+      nextContentUrl: serializer.fromJson<String?>(json['nextContentUrl']),
+      type: serializer.fromJson<int>(json['type']),
+      cacheFirst: serializer.fromJson<int>(json['cacheFirst']),
       enableJs: serializer.fromJson<int>(json['enableJs']),
       loadWithBaseUrl: serializer.fromJson<int>(json['loadWithBaseUrl']),
       injectJs: serializer.fromJson<String?>(json['injectJs']),
@@ -8203,6 +8446,14 @@ class RssSource extends DataClass implements Insertable<RssSource> {
         shouldOverrideUrlLoading,
       ),
       'style': serializer.toJson<String?>(style),
+      'startStyle': serializer.toJson<String?>(startStyle),
+      'startHtml': serializer.toJson<String?>(startHtml),
+      'startJs': serializer.toJson<String?>(startJs),
+      'preloadJs': serializer.toJson<String?>(preloadJs),
+      'searchUrl': serializer.toJson<String?>(searchUrl),
+      'nextContentUrl': serializer.toJson<String?>(nextContentUrl),
+      'type': serializer.toJson<int>(type),
+      'cacheFirst': serializer.toJson<int>(cacheFirst),
       'enableJs': serializer.toJson<int>(enableJs),
       'loadWithBaseUrl': serializer.toJson<int>(loadWithBaseUrl),
       'injectJs': serializer.toJson<String?>(injectJs),
@@ -8242,6 +8493,14 @@ class RssSource extends DataClass implements Insertable<RssSource> {
     Value<String?> contentBlacklist = const Value.absent(),
     Value<String?> shouldOverrideUrlLoading = const Value.absent(),
     Value<String?> style = const Value.absent(),
+    Value<String?> startStyle = const Value.absent(),
+    Value<String?> startHtml = const Value.absent(),
+    Value<String?> startJs = const Value.absent(),
+    Value<String?> preloadJs = const Value.absent(),
+    Value<String?> searchUrl = const Value.absent(),
+    Value<String?> nextContentUrl = const Value.absent(),
+    int? type,
+    int? cacheFirst,
     int? enableJs,
     int? loadWithBaseUrl,
     Value<String?> injectJs = const Value.absent(),
@@ -8296,6 +8555,16 @@ class RssSource extends DataClass implements Insertable<RssSource> {
         ? shouldOverrideUrlLoading.value
         : this.shouldOverrideUrlLoading,
     style: style.present ? style.value : this.style,
+    startStyle: startStyle.present ? startStyle.value : this.startStyle,
+    startHtml: startHtml.present ? startHtml.value : this.startHtml,
+    startJs: startJs.present ? startJs.value : this.startJs,
+    preloadJs: preloadJs.present ? preloadJs.value : this.preloadJs,
+    searchUrl: searchUrl.present ? searchUrl.value : this.searchUrl,
+    nextContentUrl: nextContentUrl.present
+        ? nextContentUrl.value
+        : this.nextContentUrl,
+    type: type ?? this.type,
+    cacheFirst: cacheFirst ?? this.cacheFirst,
     enableJs: enableJs ?? this.enableJs,
     loadWithBaseUrl: loadWithBaseUrl ?? this.loadWithBaseUrl,
     injectJs: injectJs.present ? injectJs.value : this.injectJs,
@@ -8370,6 +8639,20 @@ class RssSource extends DataClass implements Insertable<RssSource> {
           ? data.shouldOverrideUrlLoading.value
           : this.shouldOverrideUrlLoading,
       style: data.style.present ? data.style.value : this.style,
+      startStyle: data.startStyle.present
+          ? data.startStyle.value
+          : this.startStyle,
+      startHtml: data.startHtml.present ? data.startHtml.value : this.startHtml,
+      startJs: data.startJs.present ? data.startJs.value : this.startJs,
+      preloadJs: data.preloadJs.present ? data.preloadJs.value : this.preloadJs,
+      searchUrl: data.searchUrl.present ? data.searchUrl.value : this.searchUrl,
+      nextContentUrl: data.nextContentUrl.present
+          ? data.nextContentUrl.value
+          : this.nextContentUrl,
+      type: data.type.present ? data.type.value : this.type,
+      cacheFirst: data.cacheFirst.present
+          ? data.cacheFirst.value
+          : this.cacheFirst,
       enableJs: data.enableJs.present ? data.enableJs.value : this.enableJs,
       loadWithBaseUrl: data.loadWithBaseUrl.present
           ? data.loadWithBaseUrl.value
@@ -8417,6 +8700,14 @@ class RssSource extends DataClass implements Insertable<RssSource> {
           ..write('contentBlacklist: $contentBlacklist, ')
           ..write('shouldOverrideUrlLoading: $shouldOverrideUrlLoading, ')
           ..write('style: $style, ')
+          ..write('startStyle: $startStyle, ')
+          ..write('startHtml: $startHtml, ')
+          ..write('startJs: $startJs, ')
+          ..write('preloadJs: $preloadJs, ')
+          ..write('searchUrl: $searchUrl, ')
+          ..write('nextContentUrl: $nextContentUrl, ')
+          ..write('type: $type, ')
+          ..write('cacheFirst: $cacheFirst, ')
           ..write('enableJs: $enableJs, ')
           ..write('loadWithBaseUrl: $loadWithBaseUrl, ')
           ..write('injectJs: $injectJs, ')
@@ -8458,6 +8749,14 @@ class RssSource extends DataClass implements Insertable<RssSource> {
     contentBlacklist,
     shouldOverrideUrlLoading,
     style,
+    startStyle,
+    startHtml,
+    startJs,
+    preloadJs,
+    searchUrl,
+    nextContentUrl,
+    type,
+    cacheFirst,
     enableJs,
     loadWithBaseUrl,
     injectJs,
@@ -8498,6 +8797,14 @@ class RssSource extends DataClass implements Insertable<RssSource> {
           other.contentBlacklist == this.contentBlacklist &&
           other.shouldOverrideUrlLoading == this.shouldOverrideUrlLoading &&
           other.style == this.style &&
+          other.startStyle == this.startStyle &&
+          other.startHtml == this.startHtml &&
+          other.startJs == this.startJs &&
+          other.preloadJs == this.preloadJs &&
+          other.searchUrl == this.searchUrl &&
+          other.nextContentUrl == this.nextContentUrl &&
+          other.type == this.type &&
+          other.cacheFirst == this.cacheFirst &&
           other.enableJs == this.enableJs &&
           other.loadWithBaseUrl == this.loadWithBaseUrl &&
           other.injectJs == this.injectJs &&
@@ -8536,6 +8843,14 @@ class RssSourcesCompanion extends UpdateCompanion<RssSource> {
   final Value<String?> contentBlacklist;
   final Value<String?> shouldOverrideUrlLoading;
   final Value<String?> style;
+  final Value<String?> startStyle;
+  final Value<String?> startHtml;
+  final Value<String?> startJs;
+  final Value<String?> preloadJs;
+  final Value<String?> searchUrl;
+  final Value<String?> nextContentUrl;
+  final Value<int> type;
+  final Value<int> cacheFirst;
   final Value<int> enableJs;
   final Value<int> loadWithBaseUrl;
   final Value<String?> injectJs;
@@ -8573,6 +8888,14 @@ class RssSourcesCompanion extends UpdateCompanion<RssSource> {
     this.contentBlacklist = const Value.absent(),
     this.shouldOverrideUrlLoading = const Value.absent(),
     this.style = const Value.absent(),
+    this.startStyle = const Value.absent(),
+    this.startHtml = const Value.absent(),
+    this.startJs = const Value.absent(),
+    this.preloadJs = const Value.absent(),
+    this.searchUrl = const Value.absent(),
+    this.nextContentUrl = const Value.absent(),
+    this.type = const Value.absent(),
+    this.cacheFirst = const Value.absent(),
     this.enableJs = const Value.absent(),
     this.loadWithBaseUrl = const Value.absent(),
     this.injectJs = const Value.absent(),
@@ -8611,6 +8934,14 @@ class RssSourcesCompanion extends UpdateCompanion<RssSource> {
     this.contentBlacklist = const Value.absent(),
     this.shouldOverrideUrlLoading = const Value.absent(),
     this.style = const Value.absent(),
+    this.startStyle = const Value.absent(),
+    this.startHtml = const Value.absent(),
+    this.startJs = const Value.absent(),
+    this.preloadJs = const Value.absent(),
+    this.searchUrl = const Value.absent(),
+    this.nextContentUrl = const Value.absent(),
+    this.type = const Value.absent(),
+    this.cacheFirst = const Value.absent(),
     this.enableJs = const Value.absent(),
     this.loadWithBaseUrl = const Value.absent(),
     this.injectJs = const Value.absent(),
@@ -8653,6 +8984,14 @@ class RssSourcesCompanion extends UpdateCompanion<RssSource> {
     Expression<String>? contentBlacklist,
     Expression<String>? shouldOverrideUrlLoading,
     Expression<String>? style,
+    Expression<String>? startStyle,
+    Expression<String>? startHtml,
+    Expression<String>? startJs,
+    Expression<String>? preloadJs,
+    Expression<String>? searchUrl,
+    Expression<String>? nextContentUrl,
+    Expression<int>? type,
+    Expression<int>? cacheFirst,
     Expression<int>? enableJs,
     Expression<int>? loadWithBaseUrl,
     Expression<String>? injectJs,
@@ -8692,6 +9031,14 @@ class RssSourcesCompanion extends UpdateCompanion<RssSource> {
       if (shouldOverrideUrlLoading != null)
         'should_override_url_loading': shouldOverrideUrlLoading,
       if (style != null) 'style': style,
+      if (startStyle != null) 'start_style': startStyle,
+      if (startHtml != null) 'start_html': startHtml,
+      if (startJs != null) 'start_js': startJs,
+      if (preloadJs != null) 'preload_js': preloadJs,
+      if (searchUrl != null) 'search_url': searchUrl,
+      if (nextContentUrl != null) 'next_content_url': nextContentUrl,
+      if (type != null) 'type': type,
+      if (cacheFirst != null) 'cache_first': cacheFirst,
       if (enableJs != null) 'enable_js': enableJs,
       if (loadWithBaseUrl != null) 'load_with_base_url': loadWithBaseUrl,
       if (injectJs != null) 'inject_js': injectJs,
@@ -8732,6 +9079,14 @@ class RssSourcesCompanion extends UpdateCompanion<RssSource> {
     Value<String?>? contentBlacklist,
     Value<String?>? shouldOverrideUrlLoading,
     Value<String?>? style,
+    Value<String?>? startStyle,
+    Value<String?>? startHtml,
+    Value<String?>? startJs,
+    Value<String?>? preloadJs,
+    Value<String?>? searchUrl,
+    Value<String?>? nextContentUrl,
+    Value<int>? type,
+    Value<int>? cacheFirst,
     Value<int>? enableJs,
     Value<int>? loadWithBaseUrl,
     Value<String?>? injectJs,
@@ -8771,6 +9126,14 @@ class RssSourcesCompanion extends UpdateCompanion<RssSource> {
       shouldOverrideUrlLoading:
           shouldOverrideUrlLoading ?? this.shouldOverrideUrlLoading,
       style: style ?? this.style,
+      startStyle: startStyle ?? this.startStyle,
+      startHtml: startHtml ?? this.startHtml,
+      startJs: startJs ?? this.startJs,
+      preloadJs: preloadJs ?? this.preloadJs,
+      searchUrl: searchUrl ?? this.searchUrl,
+      nextContentUrl: nextContentUrl ?? this.nextContentUrl,
+      type: type ?? this.type,
+      cacheFirst: cacheFirst ?? this.cacheFirst,
       enableJs: enableJs ?? this.enableJs,
       loadWithBaseUrl: loadWithBaseUrl ?? this.loadWithBaseUrl,
       injectJs: injectJs ?? this.injectJs,
@@ -8875,6 +9238,30 @@ class RssSourcesCompanion extends UpdateCompanion<RssSource> {
     if (style.present) {
       map['style'] = Variable<String>(style.value);
     }
+    if (startStyle.present) {
+      map['start_style'] = Variable<String>(startStyle.value);
+    }
+    if (startHtml.present) {
+      map['start_html'] = Variable<String>(startHtml.value);
+    }
+    if (startJs.present) {
+      map['start_js'] = Variable<String>(startJs.value);
+    }
+    if (preloadJs.present) {
+      map['preload_js'] = Variable<String>(preloadJs.value);
+    }
+    if (searchUrl.present) {
+      map['search_url'] = Variable<String>(searchUrl.value);
+    }
+    if (nextContentUrl.present) {
+      map['next_content_url'] = Variable<String>(nextContentUrl.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<int>(type.value);
+    }
+    if (cacheFirst.present) {
+      map['cache_first'] = Variable<int>(cacheFirst.value);
+    }
     if (enableJs.present) {
       map['enable_js'] = Variable<int>(enableJs.value);
     }
@@ -8929,6 +9316,14 @@ class RssSourcesCompanion extends UpdateCompanion<RssSource> {
           ..write('contentBlacklist: $contentBlacklist, ')
           ..write('shouldOverrideUrlLoading: $shouldOverrideUrlLoading, ')
           ..write('style: $style, ')
+          ..write('startStyle: $startStyle, ')
+          ..write('startHtml: $startHtml, ')
+          ..write('startJs: $startJs, ')
+          ..write('preloadJs: $preloadJs, ')
+          ..write('searchUrl: $searchUrl, ')
+          ..write('nextContentUrl: $nextContentUrl, ')
+          ..write('type: $type, ')
+          ..write('cacheFirst: $cacheFirst, ')
           ..write('enableJs: $enableJs, ')
           ..write('loadWithBaseUrl: $loadWithBaseUrl, ')
           ..write('injectJs: $injectJs, ')
@@ -9548,6 +9943,16 @@ class $RssArticlesTable extends RssArticles
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<int> type = GeneratedColumn<int>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _groupMeta = const VerificationMeta('group');
   @override
   late final GeneratedColumn<String> group = GeneratedColumn<String>(
@@ -9589,6 +9994,7 @@ class $RssArticlesTable extends RssArticles
     description,
     content,
     image,
+    type,
     group,
     read,
     variable,
@@ -9672,6 +10078,12 @@ class $RssArticlesTable extends RssArticles
         image.isAcceptableOrUnknown(data['image']!, _imageMeta),
       );
     }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    }
     if (data.containsKey('group')) {
       context.handle(
         _groupMeta,
@@ -9737,6 +10149,10 @@ class $RssArticlesTable extends RssArticles
         DriftSqlType.string,
         data['${effectivePrefix}image'],
       ),
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}type'],
+      )!,
       group: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}group'],
@@ -9768,6 +10184,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
   final String? description;
   final String? content;
   final String? image;
+  final int type;
   final String group;
   final int read;
   final String? variable;
@@ -9781,6 +10198,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
     this.description,
     this.content,
     this.image,
+    required this.type,
     required this.group,
     required this.read,
     this.variable,
@@ -9805,6 +10223,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
     if (!nullToAbsent || image != null) {
       map['image'] = Variable<String>(image);
     }
+    map['type'] = Variable<int>(type);
     map['group'] = Variable<String>(group);
     map['read'] = Variable<int>(read);
     if (!nullToAbsent || variable != null) {
@@ -9832,6 +10251,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
       image: image == null && nullToAbsent
           ? const Value.absent()
           : Value(image),
+      type: Value(type),
       group: Value(group),
       read: Value(read),
       variable: variable == null && nullToAbsent
@@ -9855,6 +10275,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
       description: serializer.fromJson<String?>(json['description']),
       content: serializer.fromJson<String?>(json['content']),
       image: serializer.fromJson<String?>(json['image']),
+      type: serializer.fromJson<int>(json['type']),
       group: serializer.fromJson<String>(json['group']),
       read: serializer.fromJson<int>(json['read']),
       variable: serializer.fromJson<String?>(json['variable']),
@@ -9873,6 +10294,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
       'description': serializer.toJson<String?>(description),
       'content': serializer.toJson<String?>(content),
       'image': serializer.toJson<String?>(image),
+      'type': serializer.toJson<int>(type),
       'group': serializer.toJson<String>(group),
       'read': serializer.toJson<int>(read),
       'variable': serializer.toJson<String?>(variable),
@@ -9889,6 +10311,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
     Value<String?> description = const Value.absent(),
     Value<String?> content = const Value.absent(),
     Value<String?> image = const Value.absent(),
+    int? type,
     String? group,
     int? read,
     Value<String?> variable = const Value.absent(),
@@ -9902,6 +10325,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
     description: description.present ? description.value : this.description,
     content: content.present ? content.value : this.content,
     image: image.present ? image.value : this.image,
+    type: type ?? this.type,
     group: group ?? this.group,
     read: read ?? this.read,
     variable: variable.present ? variable.value : this.variable,
@@ -9919,6 +10343,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
           : this.description,
       content: data.content.present ? data.content.value : this.content,
       image: data.image.present ? data.image.value : this.image,
+      type: data.type.present ? data.type.value : this.type,
       group: data.group.present ? data.group.value : this.group,
       read: data.read.present ? data.read.value : this.read,
       variable: data.variable.present ? data.variable.value : this.variable,
@@ -9937,6 +10362,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
           ..write('description: $description, ')
           ..write('content: $content, ')
           ..write('image: $image, ')
+          ..write('type: $type, ')
           ..write('group: $group, ')
           ..write('read: $read, ')
           ..write('variable: $variable')
@@ -9955,6 +10381,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
     description,
     content,
     image,
+    type,
     group,
     read,
     variable,
@@ -9972,6 +10399,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
           other.description == this.description &&
           other.content == this.content &&
           other.image == this.image &&
+          other.type == this.type &&
           other.group == this.group &&
           other.read == this.read &&
           other.variable == this.variable);
@@ -9987,6 +10415,7 @@ class RssArticlesCompanion extends UpdateCompanion<RssArticle> {
   final Value<String?> description;
   final Value<String?> content;
   final Value<String?> image;
+  final Value<int> type;
   final Value<String> group;
   final Value<int> read;
   final Value<String?> variable;
@@ -10001,6 +10430,7 @@ class RssArticlesCompanion extends UpdateCompanion<RssArticle> {
     this.description = const Value.absent(),
     this.content = const Value.absent(),
     this.image = const Value.absent(),
+    this.type = const Value.absent(),
     this.group = const Value.absent(),
     this.read = const Value.absent(),
     this.variable = const Value.absent(),
@@ -10016,6 +10446,7 @@ class RssArticlesCompanion extends UpdateCompanion<RssArticle> {
     this.description = const Value.absent(),
     this.content = const Value.absent(),
     this.image = const Value.absent(),
+    this.type = const Value.absent(),
     this.group = const Value.absent(),
     required int read,
     this.variable = const Value.absent(),
@@ -10036,6 +10467,7 @@ class RssArticlesCompanion extends UpdateCompanion<RssArticle> {
     Expression<String>? description,
     Expression<String>? content,
     Expression<String>? image,
+    Expression<int>? type,
     Expression<String>? group,
     Expression<int>? read,
     Expression<String>? variable,
@@ -10051,6 +10483,7 @@ class RssArticlesCompanion extends UpdateCompanion<RssArticle> {
       if (description != null) 'description': description,
       if (content != null) 'content': content,
       if (image != null) 'image': image,
+      if (type != null) 'type': type,
       if (group != null) 'group': group,
       if (read != null) 'read': read,
       if (variable != null) 'variable': variable,
@@ -10068,6 +10501,7 @@ class RssArticlesCompanion extends UpdateCompanion<RssArticle> {
     Value<String?>? description,
     Value<String?>? content,
     Value<String?>? image,
+    Value<int>? type,
     Value<String>? group,
     Value<int>? read,
     Value<String?>? variable,
@@ -10083,6 +10517,7 @@ class RssArticlesCompanion extends UpdateCompanion<RssArticle> {
       description: description ?? this.description,
       content: content ?? this.content,
       image: image ?? this.image,
+      type: type ?? this.type,
       group: group ?? this.group,
       read: read ?? this.read,
       variable: variable ?? this.variable,
@@ -10120,6 +10555,9 @@ class RssArticlesCompanion extends UpdateCompanion<RssArticle> {
     if (image.present) {
       map['image'] = Variable<String>(image.value);
     }
+    if (type.present) {
+      map['type'] = Variable<int>(type.value);
+    }
     if (group.present) {
       map['group'] = Variable<String>(group.value);
     }
@@ -10147,6 +10585,7 @@ class RssArticlesCompanion extends UpdateCompanion<RssArticle> {
           ..write('description: $description, ')
           ..write('content: $content, ')
           ..write('image: $image, ')
+          ..write('type: $type, ')
           ..write('group: $group, ')
           ..write('read: $read, ')
           ..write('variable: $variable, ')
@@ -20544,6 +20983,14 @@ typedef $$RssSourcesTableCreateCompanionBuilder = RssSourcesCompanion Function({
   Value<String?> contentBlacklist,
   Value<String?> shouldOverrideUrlLoading,
   Value<String?> style,
+  Value<String?> startStyle,
+  Value<String?> startHtml,
+  Value<String?> startJs,
+  Value<String?> preloadJs,
+  Value<String?> searchUrl,
+  Value<String?> nextContentUrl,
+  Value<int> type,
+  Value<int> cacheFirst,
   Value<int> enableJs,
   Value<int> loadWithBaseUrl,
   Value<String?> injectJs,
@@ -20582,6 +21029,14 @@ typedef $$RssSourcesTableUpdateCompanionBuilder = RssSourcesCompanion Function({
   Value<String?> contentBlacklist,
   Value<String?> shouldOverrideUrlLoading,
   Value<String?> style,
+  Value<String?> startStyle,
+  Value<String?> startHtml,
+  Value<String?> startJs,
+  Value<String?> preloadJs,
+  Value<String?> searchUrl,
+  Value<String?> nextContentUrl,
+  Value<int> type,
+  Value<int> cacheFirst,
   Value<int> enableJs,
   Value<int> loadWithBaseUrl,
   Value<String?> injectJs,
@@ -20746,6 +21201,46 @@ class $$RssSourcesTableFilterComposer
 
   ColumnFilters<String> get style => $composableBuilder(
     column: $table.style,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get startStyle => $composableBuilder(
+    column: $table.startStyle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get startHtml => $composableBuilder(
+    column: $table.startHtml,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get startJs => $composableBuilder(
+    column: $table.startJs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get preloadJs => $composableBuilder(
+    column: $table.preloadJs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get searchUrl => $composableBuilder(
+    column: $table.searchUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nextContentUrl => $composableBuilder(
+    column: $table.nextContentUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get cacheFirst => $composableBuilder(
+    column: $table.cacheFirst,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -20934,6 +21429,46 @@ class $$RssSourcesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get startStyle => $composableBuilder(
+    column: $table.startStyle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get startHtml => $composableBuilder(
+    column: $table.startHtml,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get startJs => $composableBuilder(
+    column: $table.startJs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get preloadJs => $composableBuilder(
+    column: $table.preloadJs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get searchUrl => $composableBuilder(
+    column: $table.searchUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nextContentUrl => $composableBuilder(
+    column: $table.nextContentUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get cacheFirst => $composableBuilder(
+    column: $table.cacheFirst,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get enableJs => $composableBuilder(
     column: $table.enableJs,
     builder: (column) => ColumnOrderings(column),
@@ -21095,6 +21630,36 @@ class $$RssSourcesTableAnnotationComposer
   GeneratedColumn<String> get style =>
       $composableBuilder(column: $table.style, builder: (column) => column);
 
+  GeneratedColumn<String> get startStyle => $composableBuilder(
+    column: $table.startStyle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get startHtml =>
+      $composableBuilder(column: $table.startHtml, builder: (column) => column);
+
+  GeneratedColumn<String> get startJs =>
+      $composableBuilder(column: $table.startJs, builder: (column) => column);
+
+  GeneratedColumn<String> get preloadJs =>
+      $composableBuilder(column: $table.preloadJs, builder: (column) => column);
+
+  GeneratedColumn<String> get searchUrl =>
+      $composableBuilder(column: $table.searchUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get nextContentUrl => $composableBuilder(
+    column: $table.nextContentUrl,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<int> get cacheFirst => $composableBuilder(
+    column: $table.cacheFirst,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get enableJs =>
       $composableBuilder(column: $table.enableJs, builder: (column) => column);
 
@@ -21178,6 +21743,14 @@ class $$RssSourcesTableTableManager
                 Value<String?> contentBlacklist = const Value.absent(),
                 Value<String?> shouldOverrideUrlLoading = const Value.absent(),
                 Value<String?> style = const Value.absent(),
+                Value<String?> startStyle = const Value.absent(),
+                Value<String?> startHtml = const Value.absent(),
+                Value<String?> startJs = const Value.absent(),
+                Value<String?> preloadJs = const Value.absent(),
+                Value<String?> searchUrl = const Value.absent(),
+                Value<String?> nextContentUrl = const Value.absent(),
+                Value<int> type = const Value.absent(),
+                Value<int> cacheFirst = const Value.absent(),
                 Value<int> enableJs = const Value.absent(),
                 Value<int> loadWithBaseUrl = const Value.absent(),
                 Value<String?> injectJs = const Value.absent(),
@@ -21215,6 +21788,14 @@ class $$RssSourcesTableTableManager
                 contentBlacklist: contentBlacklist,
                 shouldOverrideUrlLoading: shouldOverrideUrlLoading,
                 style: style,
+                startStyle: startStyle,
+                startHtml: startHtml,
+                startJs: startJs,
+                preloadJs: preloadJs,
+                searchUrl: searchUrl,
+                nextContentUrl: nextContentUrl,
+                type: type,
+                cacheFirst: cacheFirst,
                 enableJs: enableJs,
                 loadWithBaseUrl: loadWithBaseUrl,
                 injectJs: injectJs,
@@ -21254,6 +21835,14 @@ class $$RssSourcesTableTableManager
                 Value<String?> contentBlacklist = const Value.absent(),
                 Value<String?> shouldOverrideUrlLoading = const Value.absent(),
                 Value<String?> style = const Value.absent(),
+                Value<String?> startStyle = const Value.absent(),
+                Value<String?> startHtml = const Value.absent(),
+                Value<String?> startJs = const Value.absent(),
+                Value<String?> preloadJs = const Value.absent(),
+                Value<String?> searchUrl = const Value.absent(),
+                Value<String?> nextContentUrl = const Value.absent(),
+                Value<int> type = const Value.absent(),
+                Value<int> cacheFirst = const Value.absent(),
                 Value<int> enableJs = const Value.absent(),
                 Value<int> loadWithBaseUrl = const Value.absent(),
                 Value<String?> injectJs = const Value.absent(),
@@ -21291,6 +21880,14 @@ class $$RssSourcesTableTableManager
                 contentBlacklist: contentBlacklist,
                 shouldOverrideUrlLoading: shouldOverrideUrlLoading,
                 style: style,
+                startStyle: startStyle,
+                startHtml: startHtml,
+                startJs: startJs,
+                preloadJs: preloadJs,
+                searchUrl: searchUrl,
+                nextContentUrl: nextContentUrl,
+                type: type,
+                cacheFirst: cacheFirst,
                 enableJs: enableJs,
                 loadWithBaseUrl: loadWithBaseUrl,
                 injectJs: injectJs,
@@ -21600,6 +22197,7 @@ typedef $$RssArticlesTableCreateCompanionBuilder =
       Value<String?> description,
       Value<String?> content,
       Value<String?> image,
+      Value<int> type,
       Value<String> group,
       required int read,
       Value<String?> variable,
@@ -21616,6 +22214,7 @@ typedef $$RssArticlesTableUpdateCompanionBuilder =
       Value<String?> description,
       Value<String?> content,
       Value<String?> image,
+      Value<int> type,
       Value<String> group,
       Value<int> read,
       Value<String?> variable,
@@ -21673,6 +22272,11 @@ class $$RssArticlesTableFilterComposer
 
   ColumnFilters<String> get image => $composableBuilder(
     column: $table.image,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get type => $composableBuilder(
+    column: $table.type,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -21746,6 +22350,11 @@ class $$RssArticlesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get group => $composableBuilder(
     column: $table.group,
     builder: (column) => ColumnOrderings(column),
@@ -21800,6 +22409,9 @@ class $$RssArticlesTableAnnotationComposer
   GeneratedColumn<String> get image =>
       $composableBuilder(column: $table.image, builder: (column) => column);
 
+  GeneratedColumn<int> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
   GeneratedColumn<String> get group =>
       $composableBuilder(column: $table.group, builder: (column) => column);
 
@@ -21850,6 +22462,7 @@ class $$RssArticlesTableTableManager
                 Value<String?> description = const Value.absent(),
                 Value<String?> content = const Value.absent(),
                 Value<String?> image = const Value.absent(),
+                Value<int> type = const Value.absent(),
                 Value<String> group = const Value.absent(),
                 Value<int> read = const Value.absent(),
                 Value<String?> variable = const Value.absent(),
@@ -21864,6 +22477,7 @@ class $$RssArticlesTableTableManager
                 description: description,
                 content: content,
                 image: image,
+                type: type,
                 group: group,
                 read: read,
                 variable: variable,
@@ -21880,6 +22494,7 @@ class $$RssArticlesTableTableManager
                 Value<String?> description = const Value.absent(),
                 Value<String?> content = const Value.absent(),
                 Value<String?> image = const Value.absent(),
+                Value<int> type = const Value.absent(),
                 Value<String> group = const Value.absent(),
                 required int read,
                 Value<String?> variable = const Value.absent(),
@@ -21894,6 +22509,7 @@ class $$RssArticlesTableTableManager
                 description: description,
                 content: content,
                 image: image,
+                type: type,
                 group: group,
                 read: read,
                 variable: variable,

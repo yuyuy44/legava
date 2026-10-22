@@ -28,30 +28,31 @@ class BookInfoParser {
     required String redirectUrl,
     bool canReName = true,
   }) async {
-    try {
-      if (html.isEmpty) {
-        throw Exception('HTML内容为空');
-      }
-
-      // 创建AnalyzeRule实例
-      final analyzeRule = AnalyzeRule(ruleData: book, source: source);
-      analyzeRule.setContent(html);
-      analyzeRule.setBaseUrl(baseUrl);
-      analyzeRule.setRedirectUrl(redirectUrl);
-
-      // 执行解析
-      await _analyzeBookInfo(
-        book,
-        html,
-        analyzeRule,
-        source,
-        baseUrl,
-        redirectUrl,
-        canReName,
-      );
-    } catch (e) {
-      throw Exception('解析书籍详情失败: $e');
+    // 对齐上游 BookInfo.kt:36-40：空正文直接抛原始异常（不再包一层
+    // 「解析书籍详情失败」，否则调用方/校验服务拿不到真实类型与文案），
+    // 并把请求到的 HTML 以 state=20 推给调试面板（详情页源码标签页）。
+    if (html.isEmpty) {
+      throw Exception(AppI18n.tFormat('error_get_web_content', [baseUrl]));
     }
+    Debug.log(sourceUrl: source.bookSourceUrl, msg: '≡获取成功:$baseUrl');
+    Debug.log(sourceUrl: source.bookSourceUrl, msg: html, state: 20);
+
+    // 创建AnalyzeRule实例
+    final analyzeRule = AnalyzeRule(ruleData: book, source: source);
+    analyzeRule.setContent(html);
+    analyzeRule.setBaseUrl(baseUrl);
+    analyzeRule.setRedirectUrl(redirectUrl);
+
+    // 执行解析
+    await _analyzeBookInfo(
+      book,
+      html,
+      analyzeRule,
+      source,
+      baseUrl,
+      redirectUrl,
+      canReName,
+    );
   }
 
   /// 执行书籍信息解析
@@ -154,7 +155,8 @@ class BookInfoParser {
         if (kept.isNotEmpty) book.intro = kept;
         Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└$kept');
       } else {
-        final formattedIntro = HtmlFormatter.format(intro);
+        // 对齐上游 BookInfo.kt:129 使用 formatIntro（简介不补段首缩进）
+      final formattedIntro = HtmlFormatter.formatIntro(intro);
         if (formattedIntro.isNotEmpty) {
           book.intro = formattedIntro;
         }

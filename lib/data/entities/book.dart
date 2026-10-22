@@ -466,8 +466,17 @@ class Book with RuleDataInterface, BaseBook {
   /// 是否是音频书籍（对应原项目 BookExtensions.kt Line 39-40）
   bool get isAudio => isType(BookType.audio);
 
+  /// 是否是视频书籍（对应原项目 BookExtensions.kt Line 44-45）
+  bool get isVideo => isType(BookType.video);
+
   /// 是否是漫画书籍（对应原项目 BookExtensions.kt Line 42-43）
   bool get isImage => isType(BookType.image);
+
+  /// 是否是在线文本（对应原项目 BookExtensions.kt Line 75-76）
+  ///
+  /// `!isLocal && isType(BookType.text)`：正文的分页缩进、副文拼接
+  /// 等分支都依赖它，不能简单用 "非本地" 代替。
+  bool get isOnLineTxt => !isLocal && isType(BookType.text);
 
   /// 是否是 PDF 书籍（对应原项目 BookExtensions.kt Line 62-63）
   bool get isPdf => isLocal && originName.toLowerCase().endsWith('.pdf');
@@ -667,7 +676,14 @@ class Book with RuleDataInterface, BaseBook {
       return false;
     }
     // 从 AppConfig 获取默认值（对应原项目 AppConfig.replaceEnableDefault）
-    return AppConfig.instance.replaceEnableDefault;
+    //
+    // AppConfig 未初始化时（后台 isolate / 单测）不能抛异常：
+    // 章节解析会整条中断，表现为「目录页一解析就崩」。
+    try {
+      return AppConfig.instance.replaceEnableDefault;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// 设置重新分段（对应原项目 setReSegment）

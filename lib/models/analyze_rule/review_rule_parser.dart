@@ -103,7 +103,10 @@ class ReviewRuleParser {
     final indexRule = rule.summaryParagraphIndexRule?.trim() ?? '';
     if (listRule.isEmpty || indexRule.isEmpty) return null;
 
-    final analyzeRule = AnalyzeRule(ruleData: book, source: source);
+    // 对应上游 `AnalyzeRule(book, source).setChapter(chapter)`：
+    // 段评规则常用 `{{chapter.title}}` / JS 里的 chapter 取当前章节。
+    final analyzeRule = AnalyzeRule(ruleData: book, source: source)
+      ..setChapter(chapter);
     analyzeRule.setContent(body, baseUrl: baseUrl);
     final loggedRules = <String>{};
     final items = await _getElementList(analyzeRule, listRule, loggedRules);
@@ -113,7 +116,8 @@ class ReviewRuleParser {
     final keys = <int, String>{};
     final countRule = rule.summaryCountRule?.trim() ?? '';
     final dataRule = rule.summaryParagraphDataRule?.trim() ?? '';
-    final itemRule = AnalyzeRule(ruleData: book, source: source);
+    final itemRule = AnalyzeRule(ruleData: book, source: source)
+      ..setChapter(chapter);
 
     for (var index = 0; index < items.length; index++) {
       final item = items[index];
@@ -162,9 +166,10 @@ class ReviewRuleParser {
     final listRule = rule.detailListRule?.trim() ?? '';
     if (listRule.isEmpty) return const ReviewDetailPage([], null);
 
-    final analyzeRule = AnalyzeRule(ruleData: book, source: source);
+    final analyzeRule = AnalyzeRule(ruleData: book, source: source)
+      ..setChapter(chapter)
+      ..setLocals(_locals(paraIndex: paraIndex, paraData: paraData, page: page));
     analyzeRule.setContent(body, baseUrl: baseUrl);
-    _setLocals(book, paraIndex: paraIndex, paraData: paraData, page: page);
     final loggedRules = <String>{};
     final items = await _getElementList(analyzeRule, listRule, loggedRules);
 
@@ -214,9 +219,10 @@ class ReviewRuleParser {
     final listRule = rule.replyListRule?.trim() ?? '';
     if (listRule.isEmpty) return const [];
 
-    final analyzeRule = AnalyzeRule(ruleData: book, source: source);
+    final analyzeRule = AnalyzeRule(ruleData: book, source: source)
+      ..setChapter(chapter)
+      ..setLocals(_locals(paraIndex: paraIndex, paraData: paraData, page: page));
     analyzeRule.setContent(body, baseUrl: baseUrl);
-    _setLocals(book, paraIndex: paraIndex, paraData: paraData, page: page);
     final loggedRules = <String>{};
     final items = await _getElementList(analyzeRule, listRule, loggedRules);
 
@@ -240,18 +246,21 @@ class ReviewRuleParser {
 
   // ==================== 内部实现 ====================
 
-  /// 设置规则局部变量（对应原项目 AnalyzeRule.setLocal）
+  /// 段评局部变量（对应原项目 `AnalyzeRule.setLocal`）
   ///
-  /// Flutter 端通过 ruleData 变量表暴露，规则内以 `{{paraIndex}}` 等形式引用。
-  static void _setLocals(
-    Book book, {
+  /// 只装在 AnalyzeRule 实例上（`{{paraIndex}}` 与 JS 变量都可见），
+  /// 不写书籍变量表——原先写 `book.putVariable` 会把页码这类一次性参数
+  /// 持久化进书籍，污染同一本书后续的规则求值。
+  static Map<String, String> _locals({
     required String paraIndex,
     required String paraData,
     required String page,
   }) {
-    book.putVariable('paraIndex', paraIndex);
-    book.putVariable('paraData', paraData);
-    book.putVariable('page', page);
+    return <String, String>{
+      'paraIndex': paraIndex,
+      'paraData': paraData,
+      'page': page,
+    };
   }
 
   static Future<ReviewDetailItem?> _parseDetailItem(

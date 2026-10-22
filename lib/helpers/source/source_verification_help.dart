@@ -10,7 +10,7 @@
 /// **Flutter 适配说明**：
 /// - 原项目使用 Android Activity + LockSupport 线程阻塞
 /// - Flutter 使用 Completer 异步等待 + showDialog/Navigator
-/// - WebView 使用 flutter_inappwebview 实现
+/// - WebView 使用 webview_all 实现
 library;
 
 import 'dart:async';

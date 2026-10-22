@@ -58,8 +58,8 @@ dependencies:
   socks5_proxy: ^2.1.2 # SOCKS5 代理支持
 
   # ==================== WebView ====================
-  flutter_inappwebview: ^6.1.5 # WebView插件（支持Android/iOS/macOS/Windows/Linux）
-
+  webview_all: ^1.4.4
+  
   # ==================== 数据解析 ====================
   # HTML/XML
   html: ^0.15.7 # HTML解析
@@ -168,7 +168,7 @@ dependencies:
 
   # 电子书格式
   epub_plus: ^5.1.0 # EPUB解析（活跃维护，替代epubx）
-  pdfrx: ^2.6.5 # PDF渲染（跨平台，基于PDFium）
+  pdfrx: ^2.9.0 # PDF渲染（跨平台，基于PDFium）
 
   # ==================== JS引擎（书源规则）====================
   # JavaScript 引擎：QuickJS-NG 0.14.0（2026），全平台统一。
@@ -195,8 +195,9 @@ dependencies:
   pretty_qr_code: ^3.6.0 # 二维码生成（高度可定制，活跃维护）
 
   # ==================== 远程同步 ====================
-  webdav_client_plus: ^2.0.0 # WebDAV客户端（流式上传/下载、进度回调、ACL/Locking 等完整协议支持）
+  webdav_client_plus: ^3.0.0 # WebDAV客户端（流式上传/下载、进度回调、ACL/Locking 等完整协议支持）
   super_drag_and_drop: 0.10.0-dev.2
+  
 dependency_overrides:
   # 必需：epub_plus 5.1.0 的约束是 xml ">=6.4.0 <7.0.0"（明确排除 7.x，且该包已
   # 10 个月未更新），而本项目需要 xml 7.x 的 XPath 3.1（书源规则）且
@@ -221,7 +222,7 @@ dev_dependencies:
 
   # ==================== 代码生成 ====================
   build_runner: ^2.16.1 # 代码生成器
-  json_serializable: ^6.14.1 # JSON序列化生成
+  json_serializable: ^6.15.0 # JSON序列化生成
   riverpod_generator: ^4.0.9 # Riverpod代码生成（与 riverpod_annotation 配套，见上方状态管理说明）
   drift_dev: ^2.35.1 # Drift 代码生成器
 
@@ -230,6 +231,9 @@ flutter:
 
   # 资源文件
   assets:
+    # CryptoJS：书源 jsLib / 规则里常用 CryptoJS.MD5 / AES 等，
+    # 对应原项目 assets/scripts/cryptojs.min.js（MIT）
+    - assets/js/crypto-js.min.js
     # EPUB导出资源
     - assets/epub/chapter.html
     - assets/epub/cover.html

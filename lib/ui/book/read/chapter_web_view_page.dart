@@ -7,7 +7,9 @@ library;
 
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:webview_all/webview_all.dart';
+import 'package:legava/helpers/webview/webview_utils.dart' as wv;
+import 'package:legava/helpers/webview/webview_history.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/constants/app_log.dart';
@@ -16,7 +18,6 @@ import 'package:legava/utils/network_utils.dart';
 import 'package:legava/utils/app_toast.dart';
 import 'package:legava/models/download.dart';
 import 'package:legava/ui/association/on_line_import_activity.dart';
-import 'package:legava/helpers/webview_env.dart';
 
 /// 章节 WebView 页面
 class ChapterWebViewPage extends StatefulWidget {
@@ -33,7 +34,10 @@ class ChapterWebViewPage extends StatefulWidget {
 }
 
 class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
-  InAppWebViewController? _controller;
+  WebViewController? _controller;
+
+  final _history = WebViewHistoryTracker();
+  bool _webViewReady = false;
   // 进度条改用 ValueNotifier 局部重建（对应原项目 ProgressBar 视图直接更新，
   // 避免 onProgressChanged 高频 setState 重建整个 Scaffold + InAppWebView）
   final ValueNotifier<double> _progressNotifier = ValueNotifier<double>(0);
@@ -42,8 +46,7 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
   @override
   void initState() {
     super.initState();
-    // 在加载 URL 前注入 Cookie（对应原项目 CookieManager.applyToWebView）
-    unawaited(_applyCookiesToWebView(widget.url));
+    unawaited(_initWebView());
   }
 
   @override
@@ -57,6 +60,120 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
     super.dispose();
   }
 
+  /// 创建控制器并加载页面
+  Future<void> _initWebView() async {
+    final controller = await wv.createWebViewController();
+    if (!mounted) return;
+    _controller = controller;
+
+    _history.titleProvider = () => controller.getTitle();
+    await _applyCookiesToWebView(widget.url);
+    await controller.setNavigationDelegate(
+      NavigationDelegate(
+        onPageStarted: (url) {
+          _history.onPageStarted(url);
+          _currentUrl = url;
+        },
+        onPageFinished: (url) async {
+          _history.onPageFinished(url);
+          _progressNotifier.value = 1;
+          // 保存 Cookie（对应原项目 CookieStore.setCookie）
+          try {
+            final cookies = await WebViewCookieManager()
+                .getCookies(domain: Uri.parse(url));
+            if (cookies.isNotEmpty) {
+              final cookieStr = cookies
+                  .map((c) => '${c.name}=${c.value}')
+                  .join('; ');
+              cookieStore.setCookie(url, cookieStr);
+            }
+          } catch (e) {
+            AppLog().put('ChapterWebViewPage: 保存 Cookie 失败: $e');
+          }
+        },
+        onProgress: (progress) {
+          _progressNotifier.value = progress / 100;
+          if (progress >= 100) unawaited(_updateNavState());
+        },
+        onNavigationRequest: _handleNavigationRequest,
+        onWebResourceError: (error) {
+          debugPrint('ChapterWebViewPage - 加载错误: ${error.description}');
+        },
+        // 对应原项目 onReceivedSslError → handler.proceed()
+        onSslAuthError: (request) => request.proceed(),
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _webViewReady = true);
+    await wv.loadUrl(controller, widget.url);
+  }
+
+  /// 导航拦截（下载交下载器；legado/yuedu 跳导入页；其它 scheme 交系统）
+  Future<NavigationDecision> _handleNavigationRequest(
+    NavigationRequest request,
+  ) async {
+    if (wv.isLikelyDownloadUrl(request.url)) {
+      _showDownload(request.url);
+      return NavigationDecision.prevent;
+    }
+    final uri = Uri.tryParse(request.url);
+    if (uri == null) return NavigationDecision.navigate;
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme == 'legado' || scheme == 'yuedu') {
+      if (mounted) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) => OnLineImportActivity(url: request.url),
+          ),
+        );
+      }
+      return NavigationDecision.prevent;
+    }
+    if (scheme == 'http' || scheme == 'https') {
+      _currentUrl = request.url;
+      return NavigationDecision.navigate;
+    }
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    } catch (e) {
+      AppLog().put('ChapterWebViewPage: 打开外部链接失败: $e');
+    }
+    return NavigationDecision.prevent;
+  }
+
+  /// 下载提示（对应原项目 setDownloadListener）
+  void _showDownload(String downloadUrl) {
+    if (!mounted) return;
+    final fileName =
+        Uri.tryParse(downloadUrl)?.pathSegments.lastOrNull ?? downloadUrl;
+    AppToast.showActionContext(
+      context,
+      message: fileName,
+      actionLabel: 'action_download'.getString(context),
+      duration: const Duration(seconds: 10),
+      bottomMargin: 56,
+      onAction: () {
+        unawaited(
+          Download().start(
+            url: downloadUrl,
+            fileName: fileName,
+            onProgress: (progress) {
+              AppLog().put('章节页: 下载进度 $progress%');
+            },
+            onComplete: (path) {
+              AppLog().put('章节页: 下载完成 $path');
+            },
+            onError: (error) {
+              AppLog().put('章节页: 下载失败 $error');
+            },
+          ),
+        );
+      },
+    );
+  }
+
   /// 注入 Cookie 到 WebView（对应原项目 CookieManager.applyToWebView）
   Future<void> _applyCookiesToWebView(String url) async {
     try {
@@ -66,18 +183,20 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
       final cookieStr = cookieStore.getCookie(url);
       if (cookieStr == null || cookieStr.isEmpty) return;
 
-      final cookieManager = CookieManager.instance();
+      final cookieManager = WebViewCookieManager();
+      final host = Uri.parse(baseUrl).host;
       final cookies = cookieStr.split(';').where((s) => s.trim().isNotEmpty);
       for (final cookie in cookies) {
         final trimmed = cookie.trim();
         final eqIndex = trimmed.indexOf('=');
         if (eqIndex > 0) {
-          final name = trimmed.substring(0, eqIndex).trim();
-          final value = trimmed.substring(eqIndex + 1).trim();
           await cookieManager.setCookie(
-            url: WebUri(baseUrl),
-            name: name,
-            value: value,
+            WebViewCookie(
+              name: trimmed.substring(0, eqIndex).trim(),
+              value: trimmed.substring(eqIndex + 1).trim(),
+              domain: host,
+              path: '/',
+            ),
           );
         }
       }
@@ -148,54 +267,18 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
     );
   }
 
-  /// 显示浏览历史，点击可跳转到对应条目
+/// 历史记录（自建历史列表，替代旧插件的 getCopyBackForwardList）
   Future<void> _showHistory(BuildContext context) async {
-    final controller = _controller;
-    if (controller == null) return;
-    final history = await controller.getCopyBackForwardList();
-    final items = history?.list ?? [];
-    if (!context.mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('history'.getString(dialogContext)),
-        content: items.isEmpty
-            ? const SizedBox.shrink()
-            : SizedBox(
-                width: double.maxFinite,
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: items.length,
-                  itemBuilder: (itemContext, index) {
-                    final item = items[index];
-                    final title = (item.title?.isNotEmpty ?? false)
-                        ? item.title!
-                        : (item.url?.toString() ?? '');
-                    return ListTile(
-                      title: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      onTap: () {
-                        Navigator.pop(dialogContext);
-                        unawaited(controller.goTo(historyItem: item));
-                      },
-                    );
-                  },
-                ),
-              ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text('close'.getString(dialogContext)),
-          ),
-        ],
-      ),
+    await showWebViewHistoryDialog(
+      context,
+      _history,
+      onJump: (url) async {
+        final controller = _controller;
+        if (controller == null) return;
+        await wv.loadUrl(controller, url);
+      },
     );
-  }
-
-  /// 返回上一页（仅回退 WebView 历史，不退出页面）
+  }  /// 返回上一页（仅回退 WebView 历史，不退出页面）
   ///
   /// 与「关闭」区分：关闭是完全退出页面，不回退历史。
   Future<void> _goBack() async {
@@ -252,129 +335,10 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
       ),
       body: Stack(
         children: [
-          InAppWebView(
-            webViewEnvironment: WebViewEnv.instance,
-            initialUrlRequest: URLRequest(url: WebUri(widget.url)),
-            initialSettings: InAppWebViewSettings(
-              useShouldOverrideUrlLoading: true,
-              mediaPlaybackRequiresUserGesture: false,
-              allowsInlineMediaPlayback: true,
-              iframeAllow: "camera; microphone",
-              iframeAllowFullscreen: true,
-              // 必须开启并配合 onDownloadStartRequest：否则点击网页中的下载
-              // 链接时 WebView 会当作普通导航加载，显示「无法访问此页面」。
-              useOnDownloadStart: true,
-            ),
-            onWebViewCreated: (controller) {
-              _controller = controller;
-            },
-            onLoadStart: (controller, url) {
-              // _currentUrl 仅在按钮 onPressed 中读取，无需 setState 重建
-              _currentUrl = url?.toString() ?? '';
-            },
-            onLoadStop: (controller, url) async {
-              _progressNotifier.value = 100;
-              // 保存 Cookie（对应原项目 CookieStore.setCookie）
-              try {
-                if (url != null) {
-                  final cookieManager = CookieManager.instance();
-                  final cookies = await cookieManager.getCookies(url: url);
-                  if (cookies.isNotEmpty) {
-                    final cookieStr = cookies
-                        .map((c) => '${c.name}=${c.value}')
-                        .join('; ');
-                    cookieStore.setCookie(url.toString(), cookieStr);
-                  }
-                }
-              } catch (e) {
-                AppLog().put('ChapterWebViewPage: 保存 Cookie 失败: $e');
-              }
-            },
-            onProgressChanged: (controller, progress) {
-              _progressNotifier.value = progress / 100;
-              // 加载完成后刷新「后退/前进」可用性，使按钮正确启用或置灰
-              if (progress >= 100) unawaited(_updateNavState());
-            },
-            // 下载网页中的资源（对应原项目 setDownloadListener）
-            onDownloadStartRequest: (controller, request) async {
-              final downloadUrl = request.url.toString();
-              if (!mounted) return;
-              final fileName =
-                  Uri.tryParse(downloadUrl)?.pathSegments.lastOrNull ??
-                  downloadUrl;
-              AppToast.showActionContext(
-                context,
-                message: fileName,
-                actionLabel: 'action_download'.getString(context),
-                duration: const Duration(seconds: 10),
-                bottomMargin: 56,
-                onAction: () {
-                  unawaited(
-                    Download().start(
-                      url: downloadUrl,
-                      fileName: fileName,
-                      onProgress: (progress) {
-                        AppLog().put('章节页: 下载进度 $progress%');
-                      },
-                      onComplete: (path) {
-                        AppLog().put('章节页: 下载完成 $path');
-                      },
-                      onError: (error) {
-                        AppLog().put('章节页: 下载失败 $error');
-                      },
-                    ),
-                  );
-                },
-              );
-            },
-            onReceivedError: (controller, request, error) {
-              debugPrint('ChapterWebViewPage - 加载错误: ${error.description}');
-            },
-            // 拦截 URL Scheme（对应原项目 shouldOverrideUrlLoading）
-            shouldOverrideUrlLoading: (controller, navigationAction) async {
-              final url = navigationAction.request.url;
-              if (url != null) {
-                final scheme = url.scheme.toLowerCase();
-                // 拦截 legado:// 和 yuedu:// scheme，跳转到在线导入页面
-                if (scheme == 'legado' || scheme == 'yuedu') {
-                  if (mounted) {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (context) =>
-                            OnLineImportActivity(url: url.toString()),
-                      ),
-                    );
-                  }
-                  return NavigationActionPolicy.CANCEL;
-                }
-                if (scheme != 'http' && scheme != 'https') {
-                  // 非 http/https 协议，尝试用外部浏览器打开
-                  try {
-                    final uri = Uri.parse(url.toString());
-                    if (await canLaunchUrl(uri)) {
-                      await launchUrl(
-                        uri,
-                        mode: LaunchMode.externalApplication,
-                      );
-                    }
-                  } catch (e) {
-                    AppLog().put('ChapterWebViewPage: 打开外部链接失败: $e');
-                  }
-                  return NavigationActionPolicy.CANCEL;
-                }
-                // _currentUrl 仅在按钮 onPressed 中读取，无需 setState 重建
-                _currentUrl = url.toString();
-              }
-              return NavigationActionPolicy.ALLOW;
-            },
-            // SSL 错误处理（对应原项目 onReceivedSslError handler?.proceed()）
-            onReceivedServerTrustAuthRequest: (controller, challenge) async {
-              return ServerTrustAuthResponse(
-                action: ServerTrustAuthResponseAction.PROCEED,
-              );
-            },
-          ),
-          // 进度条（ValueListenableBuilder 仅重建进度条，避免重建 InAppWebView）
+          if (_webViewReady && _controller != null)
+            WebViewWidget(controller: _controller!)
+          else
+            const Center(child: CircularProgressIndicator()),          // 进度条（ValueListenableBuilder 仅重建进度条，避免重建 InAppWebView）
           ValueListenableBuilder<double>(
             valueListenable: _progressNotifier,
             builder: (context, progress, _) {

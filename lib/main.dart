@@ -23,7 +23,6 @@ import 'package:talker_riverpod_logger/talker_riverpod_logger.dart'; // Talker R
 import 'package:flutter_localization/flutter_localization.dart'; // flutter_localization
 
 import 'helpers/app_webdav.dart'; // AppWebDav
-import 'helpers/webview_env.dart'; // WebViewEnv
 import 'view_models/local_book.dart'; // 本地书籍服务
 import 'helpers/app_freeze_monitor.dart'; // AppFreezeMonitor
 import 'helpers/event_loop_monitor.dart'; // EventLoopMonitor
@@ -429,7 +428,6 @@ void _initAsyncTasks() {
         //    延后到首次打开时再创建同样安全）。
         //    音频服务排在最前，因为用户进入书籍后可能较快触发朗读。
         await _initAudioService();
-        await WebViewEnv.getInstance();
 
         // 1. LogUtils.init() - 日志系统初始化（文件日志）
         // 对应原项目 App.kt Line 82-84: LogUtils.init(appCtx)

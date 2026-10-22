@@ -69,7 +69,7 @@ final class RssSourceDebugViewModelProvider
 }
 
 String _$rssSourceDebugViewModelHash() =>
-    r'cb93151d61da33e6f3aeb5662f738629cb341b8f';
+    r'd839146c89a405d1c2659edb1dbefb4428cecaf8';
 
 /// 订阅源调试 ViewModel
 ///
