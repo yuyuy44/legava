@@ -176,6 +176,79 @@ mixin _ReadBookPreDownloadMixin on _$ReadBookNotifier {
     }
   }
 
+  /// 批量预取（对应上游 ReadBook.preDownloadBatch）
+  ///
+  /// 书源声明了批量正文（contentBatch / JS 源 getContentBatch）时，一次请求
+  /// 预取多章：书源在规则里调用 `java.cacheContent` 回存，返回的是**未回存**
+  /// 的章节，这些章节留给下面的单章预下载兜底。
+  Future<void> _preDownloadBatch(Book book) async {
+    final source = await appDb.bookSourceDao.getBookSource(book.origin);
+    if (source == null || !source.supportContentBatch()) return;
+
+    final batchSize = source.contentBatchSize();
+    if (batchSize <= 1) return;
+
+    final durChapterIndex = state.durChapterIndex;
+    final chapterSize = state.chapterList.length;
+    if (chapterSize <= 0) return;
+
+    final preDownloadNum = AppConfig.instance.preDownloadNum;
+    // 对应上游：min(durChapterIndex + preDownloadNum, chapterSize)
+    // 与 max(durChapterIndex - min(5, preDownloadNum), 0)
+    final maxChapterIndex = math.min(durChapterIndex + preDownloadNum, chapterSize - 1);
+    final minChapterIndex = math.max(
+      durChapterIndex - math.min(5, preDownloadNum),
+      0,
+    );
+
+    // 先向后、再向前（上游顺序：(dur+2..max) + (dur-2 downTo min)）
+    final indexes = <int>[
+      for (var i = durChapterIndex + 2; i <= maxChapterIndex; i++) i,
+      for (var i = durChapterIndex - 2; i >= minChapterIndex; i--) i,
+    ];
+
+    final pending = <BookChapter>[];
+    for (final index in indexes) {
+      if (index < 0 || index > chapterSize - 1) continue;
+      if (_downloadedChapters.contains(index)) continue;
+      // 上游：失败 3 次以上不再重试
+      if ((_downloadFailChapters[index] ?? 0) >= 3) continue;
+
+      final chapter = state.chapterList[index];
+      // 卷章节与已有内容的直接记为已处理（上游同样加入 downloadedChapters）
+      if (chapter.isVolume || await BookHelp.hasContent(book, chapter)) {
+        _downloadedChapters.add(index);
+        continue;
+      }
+      pending.add(chapter);
+    }
+
+    // 少于 2 章不值得走批量（上游同）
+    if (pending.length < 2) return;
+
+    // 按 batchSize 分批
+    for (var start = 0; start < pending.length; start += batchSize) {
+      final end = math.min(start + batchSize, pending.length);
+      final batch = pending.sublist(start, end);
+      if (batch.length < 2) continue;
+      try {
+        final missing =
+            await WebBook.getContentBatchAwait(source, book, batch);
+        final missingIndexes = missing.map((c) => c.index).toSet();
+        for (final chapter in batch) {
+          if (missingIndexes.contains(chapter.index)) continue;
+          _downloadedChapters.add(chapter.index);
+          _downloadFailChapters.remove(chapter.index);
+        }
+      } catch (e) {
+        // 与上游 CacheBook.runBatch 一致：脚本可能已保存了部分章节，
+        // 保留这部分进度，剩余章节交给单章流程。
+        AppLog().put('批量预下载失败，未完成章节退回单章下载\n$e', error: e);
+        break;
+      }
+    }
+  }
+
   /// 启动后台预下载任务（对应原项目 ReadBook.preDownload Line 928-957）
   ///
   /// 逻辑：
@@ -214,6 +287,10 @@ mixin _ReadBookPreDownloadMixin on _$ReadBookNotifier {
     _preDownloadTaskCompleter = completer;
 
     try {
+      // 书源支持批量正文时先整批预取；没取到的章节由下面的单章流程兜底
+      // （对应上游 ReadBook.preDownloadTask 里的 preDownloadBatch(source)）
+      await _preDownloadBatch(book);
+
       // 向前预下载（对应原项目 Line 938-946）
       final forwardTask = _preDownloadForward(preDownloadNum);
 
