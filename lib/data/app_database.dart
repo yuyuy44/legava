@@ -1,4 +1,4 @@
-/// Legado Flutter 数据库访问入口
+/// Legava 数据库访问入口
 ///
 /// 使用 Drift ORM 实现类型安全的 SQLite 数据库访问
 ///
@@ -8,10 +8,10 @@ library;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'; // appDatabaseProvider
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'dart:io'; // File
 
 import '../constants/app_log.dart'; // AppLog
+import '../utils/app_paths.dart'; // AppPaths
 
 // 导入 Drift 数据库定义（包含 AppDatabase 类）
 import 'app_database_schema.dart';
@@ -79,27 +79,12 @@ Future<void> initDriftDatabase({bool inMemory = false}) async {
       ),
     );
   } else {
-    // 获取数据库文件路径
-    // 所有平台统一使用 <base_dir>/data/db/legado.db（结构化存储）
-    Directory baseDir;
-    if (Platform.isWindows || Platform.isMacOS) {
-      // 桌面平台：使用可执行文件所在目录
-      final executablePath = Platform.resolvedExecutable;
-      baseDir = Directory(p.dirname(executablePath));
-    } else {
-      // 移动平台：使用应用支持目录
-      baseDir = await getApplicationSupportDirectory();
-    }
-
-    // 统一使用 data/db 子目录
-    final dbDir = Directory(p.join(baseDir.path, 'data', 'db'));
-
-    // 确保目录存在
-    if (!await dbDir.exists()) {
-      await dbDir.create(recursive: true);
-    }
-
-    final dbFile = File(p.join(dbDir.path, 'legado.db'));
+    // 数据库统一落在 [AppPaths.databaseDir]，文件名为 legava.db。
+    //
+    // 早期桌面端把库放在可执行文件同级目录：安装到 Program Files 时既不可写，
+    // 卸载又会被连带删除；移动端则分散在 support / documents 两处。
+    // 现在全平台收口到 [AppPaths]，由它统一决定根目录。
+    final dbFile = File(p.join(await AppPaths.databaseDir, 'legava.db'));
 
     AppLog().put('数据库文件路径: ${dbFile.path}');
 

@@ -9,7 +9,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:legava/data/app_database.dart';
-import 'package:path_provider/path_provider.dart';
 import '../../helpers/storage/backup_config.dart';
 import '../../helpers/storage/backup_aes.dart';
 import '../../helpers/config/local_config.dart';
@@ -22,6 +21,7 @@ import '../../constants/app_log.dart';
 import '../../constants/prefer_key.dart';
 import '../../models/book_cover.dart';
 import '../../utils/string_extensions.dart';
+import '../../utils/app_paths.dart'; // AppPaths
 
 /// 备份类（对应原项目的 object Backup）
 class Backup {
@@ -69,22 +69,14 @@ class Backup {
 
   /// 获取备份路径（懒加载）
   static Future<String> get backupPath async {
-    if (_backupPath == null) {
-      final dir = await getApplicationDocumentsDirectory();
-      final backupDir = Directory('${dir.path}/backup');
-      if (!await backupDir.exists()) {
-        await backupDir.create(recursive: true);
-      }
-      _backupPath = backupDir.path;
-    }
-    return _backupPath!;
+    return _backupPath ??= await AppPaths.backupDir;
   }
 
   /// 获取 ZIP 文件临时路径
   static Future<String> get zipFilePath async {
     if (_zipFilePath == null) {
-      final dir = await getApplicationSupportDirectory();
-      _zipFilePath = '${dir.path}/tmp_backup.zip';
+      final root = await AppPaths.root;
+      _zipFilePath = '$root/tmp_backup.zip';
     }
     return _zipFilePath!;
   }
@@ -196,9 +188,9 @@ class Backup {
   static Future<String> backupForLanTransfer({
     void Function(double progress)? onProgress,
   }) async {
-    final dir = await getApplicationSupportDirectory();
+    final root = await AppPaths.root;
     final sendDir =
-        '${dir.path}/lan_backup/send/'
+        '$root/lan_backup/send/'
         '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
     await Directory(sendDir).create(recursive: true);
     final zip = '$sendDir/backup.zip';
@@ -425,11 +417,7 @@ class Backup {
     } else {
       // 否则保存到默认位置（应用文档目录）
       try {
-        final appDir = await getApplicationDocumentsDirectory();
-        final backupDir = Directory('${appDir.path}/backups');
-        if (!await backupDir.exists()) {
-          await backupDir.create(recursive: true);
-        }
+        final backupDir = Directory(await AppPaths.backupDir);
 
         final sourceFile = File(zf);
         final destFile = File('${backupDir.path}/$backupFileName');
@@ -476,8 +464,7 @@ class Backup {
       final bgFiles = ReadBookConfig.getAllPicBgStr();
       if (bgFiles.isNotEmpty) {
         // 获取 bg 目录路径（对应原项目 appCtx.externalFiles/bg）
-        final externalFilesDir = await getApplicationSupportDirectory();
-        final bgDirPath = '${externalFilesDir.path}/bg';
+        final bgDirPath = await AppPaths.bgDir;
 
         final files = bgFiles.map((bgPath) {
           // 对应原项目: if (it.contains(File.separator)) File(it) else ...getFile("bg", it)

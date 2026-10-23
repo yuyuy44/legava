@@ -12,7 +12,6 @@ import 'dart:io';
 import 'dart:typed_data'; // Uint8List
 import 'package:dio/dio.dart'; // Dio, Options, ResponseType
 import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
@@ -25,6 +24,7 @@ import '../../utils/md5_utils.dart'; // MD5Utils
 import '../../utils/network_utils.dart'; // NetworkUtils.getAbsoluteURL
 import '../../utils/url_utils.dart'; // UrlUtils
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
+import '../../utils/app_paths.dart'; // AppPaths
 import '../view_models/web_book.dart'; // WebBook
 import '../../utils/app_i18n.dart';
 
@@ -469,14 +469,9 @@ class CacheBookService {
   ///
   /// 对应原项目: downloadDir.getFile(cacheFolderName, book.getFolderName(), bookChapter.getFileName())
   Future<File> _getCacheFilePath(Book book, BookChapter chapter) async {
-    // 获取应用文档目录
-    final appDocDir = await getApplicationDocumentsDirectory();
-
-    // 构建路径: documents/legado/cache/book_folder/chapter_file.txt
+    // 构建路径: <AppPaths.cacheDir>/book_folder/chapter_file.txt
     final cacheDir = path.join(
-      appDocDir.path,
-      'legado',
-      'cache', // 对应原项目的 cacheFolderName
+      await AppPaths.cacheDir, // 对应原项目的 cacheFolderName
       _getBookFolderName(book),
     );
 
@@ -877,22 +872,17 @@ class CacheBookService {
 
   /// 获取图片缓存文件路径（对应原项目 BookHelp.getImage）
   ///
-  /// 路径格式: documents/legado/cache/book_folder/images/{md5}.{suffix}
+  /// 路径格式: `AppPaths.cacheDir`/book_folder/images/{md5}.{suffix}
   Future<File> _getImageFile(Book book, String imageUrl) async {
-    // 获取应用文档目录
-    final appDocDir = await getApplicationDocumentsDirectory();
-
     // 计算图片文件名的 MD5
     final md5Hash = MD5Utils.md5Encode16(imageUrl);
 
     // 获取图片后缀（jpg, png, gif 等）
     final suffix = _getImageSuffix(imageUrl);
 
-    // 构建路径: documents/legado/cache/book_folder/images/md5.suffix
+    // 构建路径: <AppPaths.cacheDir>/book_folder/images/md5.suffix
     final cacheDir = path.join(
-      appDocDir.path,
-      'legado',
-      'cache', // 对应原项目的 cacheFolderName
+      await AppPaths.cacheDir, // 对应原项目的 cacheFolderName
       _getBookFolderName(book),
       'images', // 对应原项目的 cacheImageFolderName
     );

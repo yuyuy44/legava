@@ -32,6 +32,7 @@ import 'models/image_provider.dart'; // 图片提供者
 import 'models/shared_js_scope.dart'; // 共享 JS 作用域
 import 'models/analyze_rule/rss_js_actions.dart'; // RssJsActions
 import 'utils/app_navigator.dart'; // AppNavigator
+import 'utils/app_paths.dart'; // AppPaths
 import 'ui/app_navigator_impl.dart'; // AppNavigatorImpl
 import 'ui/rss/read/rss_js_actions_impl.dart'; // RssJsActionsImpl
 import 'receivers/media_button_receiver.dart'; // 媒体按钮监听器
@@ -142,6 +143,12 @@ void main() async {
     BookCover.preloadDefaultCover(),
     ImageProviderManager.preloadErrorImage(),
   ]);
+
+  // 迁移旧版分散的目录布局（文档目录 / 可执行文件同级目录 → AppPaths 根）
+  //
+  // 必须在打开数据库之前完成：桌面端旧版本把库放在可执行文件同级目录，
+  // 迁移后才由 initDriftDatabase() 在新位置打开。
+  await AppPaths.migrateLegacyLayout();
 
   // 初始化 Drift 数据库
   await initDriftDatabase();

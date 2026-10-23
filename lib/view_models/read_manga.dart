@@ -6,7 +6,8 @@ library;
 import 'dart:async';
 import 'dart:io';
 
-import 'package:path_provider/path_provider.dart';
+import '../utils/app_paths.dart'; // AppPaths
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:legava/data/entities/book.dart';
@@ -481,10 +482,11 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
   /// [chapter] 章节对象
   Future<File?> _getCacheFile(Book book, BookChapter chapter) async {
     try {
-      // 使用与 ReadBook 相同的缓存路径逻辑
-      final dir = await getApplicationDocumentsDirectory();
+      // 与 ReadBook 保持同一套路径：BookHelp 写入的缓存根目录。
+      // 早期实现少了品牌目录这一层（直接拼到文档目录），
+      // 导致漫画永远读不到已缓存正文、每次都重新走网络。
       final cacheDir = Directory(
-        '${dir.path}/book_cache/${book.getFolderName()}',
+        '${await AppPaths.bookCacheDir}/${book.getFolderName()}',
       );
 
       if (!await cacheDir.exists()) {

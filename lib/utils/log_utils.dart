@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import '../constants/app_const.dart';
+import 'app_paths.dart'; // AppPaths
 import '../helpers/config/app_config.dart';
 import '../helpers/webview/webview_utils.dart'; // webViewDefaultUserAgent
 
@@ -36,9 +36,6 @@ class LogUtils {
   /// 日志保留天数（对应原项目 7.days）
   static const int logRetentionDays = 7;
 
-  /// 日志目录名
-  static const String _logFolderName = 'log';
-
   /// 是否已初始化
   static bool _initialized = false;
 
@@ -68,12 +65,9 @@ class LogUtils {
     if (_initialized) return;
 
     try {
-      final appDir = await getApplicationDocumentsDirectory();
-      _logDirPath = '${appDir.path}${Platform.pathSeparator}$_logFolderName';
-      final logDir = Directory(_logDirPath!);
-      if (!await logDir.exists()) {
-        await logDir.create(recursive: true);
-      }
+      // 统一落在 [AppPaths.logDir]。
+      // 早期实现直接写在「文档」目录根部（<文档>/log），会污染用户的文档库。
+      _logDirPath = await AppPaths.logDir;
 
       // 创建当日日志文件
       await _createFileHandler();

@@ -11,7 +11,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
+import 'package:path_provider/path_provider.dart'; // getTemporaryDirectory
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/constants/app_log.dart';
@@ -19,6 +19,7 @@ import '../../constants/prefer_key.dart';
 import '../read/punctuation_compress_rule.dart'; // PunctuationCompressMode
 import '../../utils/bitmap_utils.dart';
 import '../../utils/zip_utils.dart';
+import '../../utils/app_paths.dart'; // AppPaths
 import 'app_config.dart';
 
 /// 阅读器配置管理器（单例）
@@ -31,16 +32,13 @@ class ReadBookConfig {
 
   /// 获取配置文件基础目录
   ///
-  /// 桌面平台（Windows/macOS）：使用可执行文件所在目录下的 config 子目录
-  /// 移动平台（Android/iOS）：使用应用文档目录下的 legado/config 子目录
+  /// 全平台统一使用 [AppPaths.configDir]：
+  /// 桌面端为 `%LOCALAPPDATA%\legava\config`，移动端为应用文档目录下的
+  /// `legava\config` 子目录。
+  ///
+  /// 早期实现把桌面端配置写在可执行文件同级目录，安装到 Program Files 时不可写。
   static Future<String> get _configBaseDir async {
-    if (Platform.isWindows || Platform.isMacOS) {
-      final executablePath = Platform.resolvedExecutable;
-      return path.join(path.dirname(executablePath), 'config');
-    } else {
-      final appDocDir = await getApplicationDocumentsDirectory();
-      return path.join(appDocDir.path, 'legado', 'config');
-    }
+    return await AppPaths.configDir;
   }
 
   /// 配置文件路径（对应原项目的 val configFilePath）
@@ -92,7 +90,7 @@ class ReadBookConfig {
   /// 返回: 背景图片目录路径，如果未初始化则返回空字符串
   static String get bgDirPath {
     if (_appFilesDir == null) return '';
-    return path.join(_appFilesDir!, 'legado', 'bg');
+    return path.join(_appFilesDir!, 'bg');
   }
 
   /// 阅读模式样式选择索引（对应原项目 ReadBookConfig.readStyleSelect Line 208-213）
@@ -690,8 +688,7 @@ class ReadBookConfig {
     // 1. 缓存应用文件目录路径（对应原项目 appCtx.externalFiles）
     //    供 Config 类的 curBgDrawable() 和 getBgPath() 同步使用
     try {
-      final appDocDir = await getApplicationDocumentsDirectory();
-      _appFilesDir = appDocDir.path;
+      _appFilesDir = await AppPaths.root;
     } catch (_) {
       _appFilesDir = '';
     }
@@ -881,8 +878,8 @@ class ReadBookConfig {
       }
 
       // 2. 删除未使用的背景图片（对应原项目 Line 174-178）
-      final appDocDir = await getApplicationDocumentsDirectory();
-      final bgDir = Directory('${appDocDir.path}/legado/bg');
+      final bgRoot = await AppPaths.bgDir;
+      final bgDir = Directory(bgRoot);
 
       if (await bgDir.exists()) {
         final bgFiles = await bgDir.list().toList();
@@ -979,13 +976,13 @@ class ReadBookConfig {
       if (config.bgType == 2) {
         final bgName = _getFileName(config.bgStr);
         config.bgStr = bgName;
-        final appDocDir = await getApplicationDocumentsDirectory();
-        final bgPath = '${appDocDir.path}/legado/bg/$bgName';
+        final bgRoot = await AppPaths.bgDir;
+        final bgPath = '$bgRoot/$bgName';
 
         if (!await File(bgPath).exists()) {
           final bgFile = File('${configDir.path}/$bgName');
           if (await bgFile.exists()) {
-            final bgDir = Directory('${appDocDir.path}/legado/bg');
+            final bgDir = Directory(bgRoot);
             if (!await bgDir.exists()) {
               await bgDir.create(recursive: true);
             }
@@ -999,13 +996,13 @@ class ReadBookConfig {
       if (config.bgTypeNight == 2) {
         final bgName = _getFileName(config.bgStrNight);
         config.bgStrNight = bgName;
-        final appDocDir = await getApplicationDocumentsDirectory();
-        final bgPath = '${appDocDir.path}/legado/bg/$bgName';
+        final bgRoot = await AppPaths.bgDir;
+        final bgPath = '$bgRoot/$bgName';
 
         if (!await File(bgPath).exists()) {
           final bgFile = File('${configDir.path}/$bgName');
           if (await bgFile.exists()) {
-            final bgDir = Directory('${appDocDir.path}/legado/bg');
+            final bgDir = Directory(bgRoot);
             if (!await bgDir.exists()) {
               await bgDir.create(recursive: true);
             }
@@ -1019,13 +1016,13 @@ class ReadBookConfig {
       if (config.bgTypeEInk == 2) {
         final bgName = _getFileName(config.bgStrEInk);
         config.bgStrEInk = bgName;
-        final appDocDir = await getApplicationDocumentsDirectory();
-        final bgPath = '${appDocDir.path}/legado/bg/$bgName';
+        final bgRoot = await AppPaths.bgDir;
+        final bgPath = '$bgRoot/$bgName';
 
         if (!await File(bgPath).exists()) {
           final bgFile = File('${configDir.path}/$bgName');
           if (await bgFile.exists()) {
-            final bgDir = Directory('${appDocDir.path}/legado/bg');
+            final bgDir = Directory(bgRoot);
             if (!await bgDir.exists()) {
               await bgDir.create(recursive: true);
             }
@@ -1091,12 +1088,12 @@ class ReadBookConfig {
     String configDirPath,
   ) async {
     if (fontName.isEmpty) return '';
-    final appDocDir = await getApplicationDocumentsDirectory();
-    final fontPath = '${appDocDir.path}/legado/font/$fontName';
+    final fontRoot = await AppPaths.fontDir;
+    final fontPath = '$fontRoot/$fontName';
     final fontFile = File('$configDirPath/$fontName');
 
     if (await fontFile.exists()) {
-      final fontDir = Directory('${appDocDir.path}/legado/font');
+      final fontDir = Directory(fontRoot);
       if (!await fontDir.exists()) {
         await fontDir.create(recursive: true);
       }

@@ -8,7 +8,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
+import 'package:path_provider/path_provider.dart'; // getTemporaryDirectory
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
@@ -18,6 +18,7 @@ import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'package:legava/utils/color_utils.dart';
 import 'package:legava/utils/md5_utils.dart';
 import 'package:legava/utils/zip_utils.dart';
+import 'package:legava/utils/app_paths.dart'; // AppPaths
 import 'bg_adapter.dart';
 
 /// 背景文本配置对话框 - 对应原 Android 项目的 BgTextConfigDialog.kt
@@ -996,8 +997,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       final fileName = '${MD5Utils.md5EncodeBytes(bytes)}$suffix';
 
       // 获取 bg 目录路径并复制文件（对应原项目 externalFiles/bg/fileName）
-      final appDocDir = await getApplicationDocumentsDirectory();
-      final bgDir = Directory('${appDocDir.path}/legado/bg');
+      final bgDir = Directory(await AppPaths.bgDir);
       if (!await bgDir.exists()) {
         await bgDir.create(recursive: true);
       }

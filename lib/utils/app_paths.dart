@@ -1,0 +1,251 @@
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+/// 应用文件系统路径的统一入口。
+///
+/// 历史实现在各业务文件里直接调用 `getApplicationDocumentsDirectory()`
+/// 并硬编码 `'legado'` 作为子目录，导致三个问题：
+///
+/// 1. **Windows 上污染「文档」目录**：正文缓存落在 `<文档>/legado/book_cache`，
+///    日志甚至直接写到文档根目录（`<文档>/log`）；
+/// 2. **品牌不一致**：目录沿用原项目的 `legado`，本项目品牌为 legava；
+/// 3. **无法收口**：更换存储位置需要修改几十个文件。
+///
+/// 收口之后的位置：
+///
+/// | 平台 | 根目录 |
+/// | --- | --- |
+/// | Windows | `%LOCALAPPDATA%\legava`（本机、不参与漫游与云同步） |
+/// | Android / iOS | `<应用文档目录>/legava`（应用私有，卸载即清理） |
+///
+/// 对应原 Android 项目 `App.INSTANCE.externalFiles`，语义同样是
+/// 「应用专属、可再生成的数据区」。
+class AppPaths {
+  AppPaths._();
+
+  /// 统一的数据根目录名。
+  ///
+  /// 早期实现沿用了 legado 这个名字；本项目品牌为 legava，目录随之统一。
+  static const String rootDirName = 'legava';
+
+  /// 迁移完成标记文件名。
+  static const String _migrationMarker = '.migrated';
+
+  static String? _rootCache;
+
+  /// 应用数据根目录。
+  ///
+  /// 首次调用后会缓存，进程内后续调用不再有 IO。
+  static Future<String> get root async {
+    final cached = _rootCache;
+    if (cached != null) return cached;
+    final resolved = await _resolveRoot();
+    _rootCache = resolved;
+    return resolved;
+  }
+
+  static Future<String> _resolveRoot() async {
+    if (Platform.isWindows) {
+      final localAppData = Platform.environment['LOCALAPPDATA'];
+      if (localAppData != null && localAppData.isNotEmpty) {
+        return p.join(localAppData, rootDirName);
+      }
+      final userProfile = Platform.environment['USERPROFILE'];
+      if (userProfile != null && userProfile.isNotEmpty) {
+        return p.join(userProfile, 'AppData', 'Local', rootDirName);
+      }
+    }
+    final docs = await getApplicationDocumentsDirectory();
+    return p.join(docs.path, rootDirName);
+  }
+
+  /// 清除 [root] 的进程内缓存（仅测试使用）。
+  static void resetCacheForTest() => _rootCache = null;
+
+  // ==================== 子目录 ====================
+
+  /// 根目录下名为 [name] 的子目录路径（不保证已存在）。
+  static Future<String> sub(String name) async => p.join(await root, name);
+
+  /// 根目录下名为 [name] 的子目录路径，并保证其已存在。
+  static Future<String> ensureSub(String name) async {
+    final dir = Directory(await sub(name));
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir.path;
+  }
+
+  /// 正文与图片缓存：`book_cache`
+  ///
+  /// 对应原项目 `BookHelp.cacheFolderName`。
+  static Future<String> get bookCacheDir => sub('book_cache');
+
+  /// EPUB 本地副本：`epub`
+  ///
+  /// 对应原项目 `BookHelp.cacheEpubFolderName`，与 [bookCacheDir] 同级。
+  static Future<String> get epubCacheDir => ensureSub('epub');
+
+  /// 阅读/主题配置：`config`
+  static Future<String> get configDir => ensureSub('config');
+
+  /// 阅读背景图：`bg`
+  static Future<String> get bgDir => ensureSub('bg');
+
+  /// 主题背景图（日间）：`bgImage`
+  static Future<String> get bgImageDir => ensureSub('bgImage');
+
+  /// 主题背景图（夜间）：`bgImageN`
+  static Future<String> get bgImageNDir => ensureSub('bgImageN');
+
+  /// 导入字体：`font`
+  static Future<String> get fontDir => ensureSub('font');
+
+  /// 普通缓存（`cache`，含 httpTTS 等）
+  static Future<String> get cacheDir => ensureSub('cache');
+
+  /// 文件日志：`log`
+  static Future<String> get logDir => ensureSub('log');
+
+  /// 本地备份：`backup`
+  static Future<String> get backupDir => ensureSub('backup');
+
+  /// 数据库：`data/db`
+  static Future<String> get databaseDir => ensureSub(p.join('data', 'db'));
+
+  // ==================== 旧布局迁移 ====================
+
+  /// 把旧版分散在各处的目录迁移到 [root] 下。
+  ///
+  /// 只在启动时调用一次（见 `AppPaths.migrateLegacyLayout` 的调用点），
+  /// 完成后写入标记文件 [_migrationMarker]，之后不再重复。
+  /// 任何一步失败都不影响启动；未迁移成功的旧数据仍留在原处。
+  static Future<void> migrateLegacyLayout() async {
+    try {
+      final target = await root;
+      final marker = File(p.join(target, _migrationMarker));
+      if (await marker.exists()) return;
+
+      final docs = await getApplicationDocumentsDirectory();
+      var migrated = false;
+
+      // 1) 旧品牌目录：各平台 <docs>/legado → 新根目录。
+      //    目录内部结构保持不变（book_cache / epub / config / bg ...），
+      //    因此逐条目搬运即可无损对接。
+      final legacyBrand = Directory(p.join(docs.path, 'legado'));
+      if (await legacyBrand.exists()) {
+        await _moveContents(legacyBrand, Directory(target));
+        migrated = true;
+      }
+
+      // 2) Windows 上曾直接写在文档根目录的日志与备份。
+      if (Platform.isWindows) {
+        for (final entry in <String, String>{
+          'log': 'log',
+          'backup': 'backup',
+        }.entries) {
+          final src = Directory(p.join(docs.path, entry.key));
+          if (await src.exists()) {
+            await _moveContents(src, Directory(p.join(target, entry.value)));
+            migrated = true;
+          }
+        }
+
+        // 3) 数据库在桌面端曾放在可执行文件同级目录。
+        //    那里通常不可写（安装到 Program Files），且会让卸载连带删库，
+        //    因此改为「复制」而不是移动：源文件缺失或只读都不会中断启动。
+        final exeDbDir = Directory(
+          p.join(p.dirname(Platform.resolvedExecutable), 'data', 'db'),
+        );
+        if (await exeDbDir.exists()) {
+          await _copyContents(exeDbDir, Directory(await databaseDir));
+          migrated = true;
+        }
+      }
+
+      // 4) 数据库文件名从 legado.db 统一为 legava.db。
+      await _renameLegacyDatabase(target);
+
+      if (migrated) {
+        await marker.writeAsString(
+          '${DateTime.now().toIso8601String()}\n',
+        );
+      }
+    } catch (_) {
+      // 迁移是尽力而为：失败不应阻塞启动
+    }
+  }
+
+  /// 把旧的 legado.db 改名为 legava.db。
+  ///
+  /// SQLite 处于 WAL 模式时还会产生 `-wal` / `-shm` 两个副文件，
+  /// 必须与主库一并重命名，否则新库会表现为空书架。
+  static Future<void> _renameLegacyDatabase(String root) async {
+    const legacyName = 'legado.db';
+    const currentName = 'legava.db';
+
+    final dbDir = Directory(p.join(root, 'data', 'db'));
+    if (!await dbDir.exists()) return;
+
+    if (!await File(p.join(dbDir.path, legacyName)).exists()) return;
+    if (await File(p.join(dbDir.path, currentName)).exists()) return;
+
+    for (final suffix in const ['', '-wal', '-shm']) {
+      final src = File(p.join(dbDir.path, '$legacyName$suffix'));
+      if (!await src.exists()) continue;
+      try {
+        await src.rename(p.join(dbDir.path, '$currentName$suffix'));
+      } catch (_) {}
+    }
+  }
+
+  /// 把 [src] 下的每个条目搬到 [dst] 同名位置。
+  ///
+  /// 目标已存在时不覆盖（旧版和新版可能同时存在，保留先到的那份）。
+  static Future<void> _moveContents(Directory src, Directory dst) async {
+    if (!await dst.exists()) {
+      await dst.create(recursive: true);
+    }
+    await for (final entity in src.list()) {
+      final target = p.join(dst.path, p.basename(entity.path));
+      if (await FileSystemEntity.type(target) !=
+          FileSystemEntityType.notFound) {
+        continue;
+      }
+      try {
+        await entity.rename(target);
+      } catch (_) {
+        // 跨卷 rename 会失败，退回复制后删除
+        try {
+          if (entity is File) {
+            await entity.copy(target);
+            await entity.delete();
+          } else if (entity is Directory) {
+            await _copyContents(entity, Directory(target));
+            await entity.delete(recursive: true);
+          }
+        } catch (_) {}
+      }
+    }
+  }
+
+  /// 递归复制 [src] 到 [dst]，跳过目标中已存在的条目。
+  static Future<void> _copyContents(Directory src, Directory dst) async {
+    if (!await dst.exists()) {
+      await dst.create(recursive: true);
+    }
+    await for (final entity in src.list()) {
+      final target = p.join(dst.path, p.basename(entity.path));
+      try {
+        if (entity is File) {
+          if (await File(target).exists()) continue;
+          await entity.copy(target);
+        } else if (entity is Directory) {
+          await _copyContents(entity, Directory(target));
+        }
+      } catch (_) {}
+    }
+  }
+}

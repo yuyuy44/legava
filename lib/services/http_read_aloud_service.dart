@@ -18,7 +18,7 @@ import 'dart:typed_data';
 
 import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
+import 'package:legava/utils/app_paths.dart'; // AppPaths
 
 import 'package:legava/data/entities/http_tts.dart';
 import 'package:legava/models/analyze_rule/analyze_url.dart';
@@ -141,8 +141,7 @@ class HttpReadAloudService extends BaseReadAloudController {
 
   /// 初始化缓存目录
   Future<void> _initCacheDir() async {
-    final appDir = await getApplicationDocumentsDirectory();
-    _cacheDir = path.join(appDir.path, 'legado', 'cache', 'httpTTS');
+    _cacheDir = path.join(await AppPaths.cacheDir, 'httpTTS');
 
     final cacheDir = Directory(_cacheDir!);
     if (!await cacheDir.exists()) {

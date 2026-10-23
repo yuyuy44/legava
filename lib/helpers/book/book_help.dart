@@ -8,7 +8,6 @@ import 'dart:io';
 import 'dart:typed_data'; // Uint8List
 import 'package:legava/data/app_database.dart';
 import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
 import 'package:crypto/crypto.dart';
 import 'package:archive/archive_io.dart'; // ZIP解压支持
 import 'dart:convert';
@@ -21,6 +20,7 @@ import '../../utils/network_utils.dart';
 import '../../utils/url_utils.dart'; // UrlUtils
 import '../../utils/image_utils.dart'; // ImageUtils
 import '../../utils/string_utils.dart'; // StringUtils
+import '../../utils/app_paths.dart'; // AppPaths
 // ArchiveUtils
 import '../../constants/event_bus.dart'; // EventBus, postEvent
 import '../../constants/app_pattern.dart'; // AppPattern
@@ -100,10 +100,7 @@ class BookHelp {
   /// 对齐原项目 FileUtils.delete 内部处理异常的行为,此处记录日志而非吞掉异常。
   static Future<void> clearCache() async {
     try {
-      final appDocDir = await getApplicationDocumentsDirectory();
-      final cacheDir = Directory(
-        path.join(appDocDir.path, 'legado', cacheFolderName),
-      );
+      final cacheDir = Directory(await AppPaths.bookCacheDir);
 
       if (await cacheDir.exists()) {
         await cacheDir.delete(recursive: true);
@@ -197,14 +194,10 @@ class BookHelp {
   ) async {
     if (content.isEmpty) return;
 
-    final appDocDir = await getApplicationDocumentsDirectory();
-
     // 构建文件路径
     final textFile = File(
       path.join(
-        appDocDir.path,
-        'legado',
-        cacheFolderName,
+        await AppPaths.bookCacheDir,
         _getBookFolderName(book),
         bookChapter.getFileName(),
       ),
@@ -239,12 +232,9 @@ class BookHelp {
   /// 对齐原项目 FileUtils.delete 内部处理异常的行为,此处记录日志而非吞掉异常。
   static Future<void> clearCacheByBook(Book book) async {
     try {
-      final appDocDir = await getApplicationDocumentsDirectory();
       final bookCacheDir = Directory(
         path.join(
-          appDocDir.path,
-          'legado',
-          cacheFolderName,
+          await AppPaths.bookCacheDir,
           _getBookFolderName(book),
         ),
       );
@@ -276,13 +266,9 @@ class BookHelp {
         return; // 文件夹名未变化
       }
 
-      final appDocDir = await getApplicationDocumentsDirectory();
-      final oldDir = Directory(
-        path.join(appDocDir.path, 'legado', cacheFolderName, oldFolderName),
-      );
-      final newDir = Directory(
-        path.join(appDocDir.path, 'legado', cacheFolderName, newFolderName),
-      );
+      final cacheRoot = await AppPaths.bookCacheDir;
+      final oldDir = Directory(path.join(cacheRoot, oldFolderName));
+      final newDir = Directory(path.join(cacheRoot, newFolderName));
 
       if (await oldDir.exists()) {
         // 移动文件夹
@@ -308,12 +294,9 @@ class BookHelp {
       return fileNames;
     }
 
-    final appDocDir = await getApplicationDocumentsDirectory();
     final chapterDir = Directory(
       path.join(
-        appDocDir.path,
-        'legado',
-        cacheFolderName,
+        await AppPaths.bookCacheDir,
         _getBookFolderName(book),
       ),
     );
@@ -346,18 +329,20 @@ class BookHelp {
       return true;
     }
 
-    final appDocDir = await getApplicationDocumentsDirectory();
     final chapterFile = File(
       path.join(
-        appDocDir.path,
-        'legado',
-        cacheFolderName,
+        await AppPaths.bookCacheDir,
         _getBookFolderName(book),
         bookChapter.getFileName(),
       ),
     );
 
-    return await chapterFile.exists();
+    // 空文件不能算“已缓存”：中断的写入、磁盘异常或旧版本留下的 0 字节
+    // 文件如果被当成已下载，阅读器会直接排版空正文，表现为“正文消失”。
+    if (!await chapterFile.exists()) {
+      return false;
+    }
+    return await chapterFile.length() > 0;
   }
 
   /// 检测图片是否下载完整（对应原项目 hasImageContent Line 358-385）
@@ -373,22 +358,25 @@ class BookHelp {
 
     var ret = true;
     final content = await getContent(book, bookChapter);
-    if (content != null) {
-      // 对齐原项目 BookHelp.kt L366: val matcher = AppPattern.imgPattern.matcher(it)
-      for (final match in AppPattern.imgPattern.allMatches(content)) {
-        final src = match.group(1);
-        if (src != null) {
-          final imageFile = await getImage(book, src);
-          if (!await imageFile.exists()) {
-            ret = false;
-            continue;
-          }
-          // 检查图片文件是否有效（对应原项目 BitmapFactory + SvgUtils 双重检测）
-          final bytes = await imageFile.readAsBytes();
-          if (!_checkImage(Uint8List.fromList(bytes), filePath: imageFile.path)) {
-            ret = false;
-            await imageFile.delete();
-          }
+    // 文件存在但内容为空时不能判定“图片完整”：否则调用方会误以为章节
+    // 已缓存完成，跳过下载并拿到空正文。
+    if (content == null || content.trim().isEmpty) {
+      return false;
+    }
+    // 对齐原项目 BookHelp.kt L366: val matcher = AppPattern.imgPattern.matcher(it)
+    for (final match in AppPattern.imgPattern.allMatches(content)) {
+      final src = match.group(1);
+      if (src != null) {
+        final imageFile = await getImage(book, src);
+        if (!await imageFile.exists()) {
+          ret = false;
+          continue;
+        }
+        // 检查图片文件是否有效（对应原项目 BitmapFactory + SvgUtils 双重检测）
+        final bytes = await imageFile.readAsBytes();
+        if (!_checkImage(Uint8List.fromList(bytes), filePath: imageFile.path)) {
+          ret = false;
+          await imageFile.delete();
         }
       }
     }
@@ -404,14 +392,11 @@ class BookHelp {
   ///
   /// 对齐原项目:无 try-catch,先检查文件存在再读取。
   static Future<String?> getContent(Book book, BookChapter bookChapter) async {
-    final appDocDir = await getApplicationDocumentsDirectory();
 
     // 1. 检查缓存文件是否存在（对应原项目 Line 401-412）
     final cacheFile = File(
       path.join(
-        appDocDir.path,
-        'legado',
-        cacheFolderName,
+        await AppPaths.bookCacheDir,
         _getBookFolderName(book),
         bookChapter.getFileName(),
       ),
@@ -452,12 +437,9 @@ class BookHelp {
     Set<String> imageNames,
   ) async {
     try {
-      final appDocDir = await getApplicationDocumentsDirectory();
       final imageDir = Directory(
         path.join(
-          appDocDir.path,
-          'legado',
-          cacheFolderName,
+          await AppPaths.bookCacheDir,
           _getBookFolderName(book),
           cacheImageFolderName,
         ),
@@ -684,12 +666,9 @@ class BookHelp {
   ///
   /// 返回: 图片文件对象
   static Future<File> getImage(Book book, String src) async {
-    final appDocDir = await getApplicationDocumentsDirectory();
 
     final imagePath = path.join(
-      appDocDir.path,
-      'legado',
-      cacheFolderName,
+      await AppPaths.bookCacheDir,
       _getBookFolderName(book),
       cacheImageFolderName,
       '${_md5Encode16(src)}.${_getImageSuffix(src)}',
@@ -1045,11 +1024,8 @@ class BookHelp {
       return null;
     }
 
-    final appDocDir = await getApplicationDocumentsDirectory();
     // 对应原项目: downloadDir.getFile(cacheEpubFolderName) - 与 book_cache 同级
-    final epubCacheDir = Directory(
-      path.join(appDocDir.path, 'legado', cacheEpubFolderName),
-    );
+    final epubCacheDir = Directory(await AppPaths.epubCacheDir);
 
     // 创建缓存目录
     if (!await epubCacheDir.exists()) {
@@ -1141,10 +1117,9 @@ class BookHelp {
   /// 对齐原项目 withContext(IO) 的批量清理逻辑,记录日志而非吞掉异常。
   static Future<void> clearInvalidCache() async {
     try {
-      final appDocDir = await getApplicationDocumentsDirectory();
-      final legadoDir = Directory(path.join(appDocDir.path, 'legado'));
+      final rootDir = Directory(await AppPaths.root);
 
-      if (!await legadoDir.exists()) {
+      if (!await rootDir.exists()) {
         return;
       }
 
@@ -1168,7 +1143,7 @@ class BookHelp {
 
       // 2. 删除无效的书籍缓存文件夹（对应原项目 Line 104-108）
       // 原项目不检查文件类型，直接删除名称不在 bookFolderNames 中的条目
-      final cacheDir = Directory(path.join(legadoDir.path, cacheFolderName));
+      final cacheDir = Directory(path.join(rootDir.path, cacheFolderName));
 
       if (await cacheDir.exists()) {
         final bookFiles = await cacheDir.list().toList();
@@ -1185,9 +1160,9 @@ class BookHelp {
       // 对应原项目 BookHelp.kt Line 109-113:
       //   downloadDir.getFile(cacheEpubFolderName)?.let { ... }
       //
-      // **关键**: epub 目录与 book_cache 同级，路径为 `<legado>/epub`
+      // **关键**: epub 目录与 book_cache 同级，路径为 `<AppPaths.root>/epub`
       final epubCacheDir = Directory(
-        path.join(legadoDir.path, cacheEpubFolderName),
+        path.join(rootDir.path, cacheEpubFolderName),
       );
 
       if (await epubCacheDir.exists()) {
@@ -1204,7 +1179,7 @@ class BookHelp {
       // ArchiveUtils.TEMP_PATH 在 Flutter 中不需要，因为 archive 包不创建临时文件
 
       // 5. 删除共享文件（对应原项目 Line 115-118）
-      final filesDir = appDocDir;
+      final filesDir = Directory(await AppPaths.root);
       await _deleteIfExists(
         File(path.join(filesDir.path, 'shareBookSource.json')),
       );
@@ -1263,12 +1238,9 @@ class BookHelp {
       }
 
       // 删除不在保留范围内的图片
-      final appDocDir = await getApplicationDocumentsDirectory();
       final imageDir = Directory(
         path.join(
-          appDocDir.path,
-          'legado',
-          cacheFolderName,
+          await AppPaths.bookCacheDir,
           _getBookFolderName(book),
           cacheImageFolderName,
         ),
@@ -1308,13 +1280,10 @@ class BookHelp {
   /// 对齐原项目:无 try-catch,通过 createFileIfNotExist().delete() 直接操作。
   static Future<void> delContent(Book book, BookChapter bookChapter) async {
     // 1. 获取应用文档目录（与其他方法保持一致）
-    final appDocDir = await getApplicationDocumentsDirectory();
 
     // 2. 构建缓存文件路径（对应原项目 Line 427-432）
     final cachePath = path.join(
-      appDocDir.path,
-      'legado',
-      cacheFolderName,
+      await AppPaths.bookCacheDir,
       _getBookFolderName(book),
       bookChapter.getFileName(),
     );
@@ -1337,11 +1306,8 @@ class BookHelp {
     bool removeSameTitleFlag,
   ) async {
     final fileName = bookChapter.getFileName(suffix: 'nr');
-    final appDocDir = await getApplicationDocumentsDirectory();
     final nrFilePath = path.join(
-      appDocDir.path,
-      'legado',
-      cacheFolderName,
+      await AppPaths.bookCacheDir,
       _getBookFolderName(book),
       fileName,
     );
@@ -1376,11 +1342,8 @@ class BookHelp {
   ///
   /// 对齐原项目:无 try-catch,通过 File(path).exists() 检查。
   static Future<bool> removeSameTitle(Book book, BookChapter bookChapter) async {
-    final appDocDir = await getApplicationDocumentsDirectory();
     final nrFilePath = path.join(
-      appDocDir.path,
-      'legado',
-      cacheFolderName,
+      await AppPaths.bookCacheDir,
       _getBookFolderName(book),
       bookChapter.getFileName(suffix: 'nr'),
     );
@@ -1389,7 +1352,7 @@ class BookHelp {
   }
 }
 
-/// 章节正文缓存版本令牌（对应上游 ContentSaveToken）
+/// 章节正文缓存版本令牌（对应上游 `ContentSaveToken`）
 class ContentSaveToken {
   const ContentSaveToken(this.bookUrl, this.chapterIndex, this.version);
 

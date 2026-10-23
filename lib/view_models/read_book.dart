@@ -5,12 +5,10 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:path_provider/path_provider.dart';
 
 import 'package:legava/constants/constants.dart';
 import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
@@ -442,13 +440,14 @@ class ReadBookNotifier extends _$ReadBookNotifier
   @override
   Future<String> _getNetworkBookContent(Book book, BookChapter chapter) async {
     try {
-      // 1. 检查缓存文件是否存在（已实现）
-      final cacheFile = await _getCacheFile(book, chapter);
-      if (cacheFile != null && await cacheFile.exists()) {
-        final content = await cacheFile.readAsString();
-        if (content.isNotEmpty) {
-          return content;
-        }
+      // 1. 检查缓存文件是否存在。
+      //
+      // 必须和 BookHelp.saveContent() 使用同一套路径，即 [AppPaths.bookCacheDir]。
+      // 历史实现在这里直接用 getExternalStorageDirectory()：后者在 Windows/iOS
+      // 上不可用，在 Android 上也与文档目录不同，会导致已缓存章节被当成未缓存。
+      final cachedContent = await BookHelp.getContent(book, chapter);
+      if (cachedContent != null && cachedContent.isNotEmpty) {
+        return cachedContent;
       }
 
       // 2. 缓存不存在，尝试从书源下载
@@ -485,44 +484,6 @@ class ReadBookNotifier extends _$ReadBookNotifier
     } catch (e) {
       AppLog().put('加载正文出错', error: e);
       return AppI18n.tFormat('load_content_failed_arg', [e]);
-    }
-  }
-
-  /// 获取缓存文件路径（内部方法）
-  ///
-  /// 对应原项目 BookHelp.kt Line 184-188:
-  ///   downloadDir.getFile(
-  ///     cacheFolderName,
-  ///     book.getFolderName(),
-  ///     bookChapter.getFileName(),
-  ///   )
-  ///
-  /// 路径结构: {externalFilesDir}/book_cache/{bookFolder}/{chapterFileName}
-  Future<File?> _getCacheFile(Book book, BookChapter chapter) async {
-    try {
-      // 1. 获取外部文件目录（对应原项目 appCtx.externalFiles）
-      final externalDir = await getExternalStorageDirectory();
-      if (externalDir == null) {
-        return null;
-      }
-
-      // 2. 构建缓存文件夹路径（对应原项目 cacheFolderName = "book_cache"）
-      final cacheDir = Directory('${externalDir.path}/book_cache');
-
-      // 3. 创建书籍文件夹（对应原项目 book.getFolderName()）
-      final bookFolderName = book.getFolderName();
-      final bookDir = Directory('${cacheDir.path}/$bookFolderName');
-      if (!await bookDir.exists()) {
-        await bookDir.create(recursive: true);
-      }
-
-      // 4. 构建章节文件路径（对应原项目 bookChapter.getFileName()）
-      final chapterFileName = chapter.getFileName();
-      final cacheFile = File('${bookDir.path}/$chapterFileName');
-
-      return cacheFile;
-    } catch (e) {
-      return null;
     }
   }
 

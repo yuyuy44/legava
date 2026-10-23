@@ -15,7 +15,6 @@ import 'dart:io';
 import 'dart:typed_data'; // Uint8List
 
 import 'package:flutter/widgets.dart'; // VoidCallback
-import 'package:path_provider/path_provider.dart'; // getApplicationDocumentsDirectory
 
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/app_database.dart';
@@ -31,6 +30,7 @@ import '../helpers/config/app_config.dart'; // AppConfig
 import '../helpers/storage/backup.dart'; // Backup
 import '../helpers/storage/restore.dart'; // Restore
 import '../models/remote/remote_book_webdav.dart'; // RemoteBookWebDav
+import '../utils/app_paths.dart'; // AppPaths
 
 /// WebDav帮助类
 class AppWebDav {
@@ -664,8 +664,7 @@ class AppWebDav {
       final cloudFileNames = cloudFiles.map((f) => f.displayName).toSet();
 
       // 获取本地背景图片目录
-      final appDocDir = await getApplicationDocumentsDirectory();
-      final bgDir = Directory('${appDocDir.path}/legado/bg');
+      final bgDir = Directory(await AppPaths.bgDir);
 
       // 获取本地已有的背景图片文件名
       final localFileNames = <String>{};

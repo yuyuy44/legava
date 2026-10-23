@@ -12,13 +12,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/constants/prefer_key.dart';
 import 'package:legava/constants/theme.dart' as theme_const;
 import 'package:legava/models/book_cover.dart';
 import 'package:legava/utils/color_utils.dart';
+import 'package:legava/utils/app_paths.dart'; // AppPaths
 import 'app_config.dart';
 
 /// 主题配置管理器（单例）
@@ -28,16 +28,13 @@ class ThemeConfig {
 
   /// 获取配置文件基础目录
   ///
-  /// 桌面平台（Windows/macOS）：使用可执行文件所在目录下的 config 子目录
-  /// 移动平台（Android/iOS）：使用应用文档目录下的 legado/config 子目录
+  /// 全平台统一使用 [AppPaths.configDir]：
+  /// 桌面端为 `%LOCALAPPDATA%\legava\config`，移动端为应用文档目录下的
+  /// `legava\config` 子目录。
+  ///
+  /// 早期实现把桌面端配置写在可执行文件同级目录，安装到 Program Files 时不可写。
   static Future<String> get _configBaseDir async {
-    if (Platform.isWindows || Platform.isMacOS) {
-      final executablePath = Platform.resolvedExecutable;
-      return path.join(path.dirname(executablePath), 'config');
-    } else {
-      final appDocDir = await getApplicationDocumentsDirectory();
-      return path.join(appDocDir.path, 'legado', 'config');
-    }
+    return await AppPaths.configDir;
   }
 
   /// 配置文件路径（对应原项目的 val configFilePath）
@@ -161,11 +158,9 @@ class ThemeConfig {
   /// 2. 删除其他未使用的背景图片
   static Future<void> clearBg() async {
     try {
-      final appDocDir = await getApplicationDocumentsDirectory();
-
       // 1. 清理日间模式背景图片（对应原项目 Line 298-303）
       final bgImagePath = AppConfig.instance.prefs.getString('bgImage');
-      final bgImageDir = Directory('${appDocDir.path}/legado/bgImage');
+      final bgImageDir = Directory(await AppPaths.bgImageDir);
 
       if (await bgImageDir.exists()) {
         final bgFiles = await bgImageDir.list().toList();
@@ -178,7 +173,7 @@ class ThemeConfig {
 
       // 2. 清理夜间模式背景图片（对应原项目 Line 304-309）
       final bgImageNPath = AppConfig.instance.prefs.getString('bgImageN');
-      final bgImageNDir = Directory('${appDocDir.path}/legado/bgImageN');
+      final bgImageNDir = Directory(await AppPaths.bgImageNDir);
 
       if (await bgImageNDir.exists()) {
         final bgFiles = await bgImageNDir.list().toList();

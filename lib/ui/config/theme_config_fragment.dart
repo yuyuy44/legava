@@ -17,8 +17,8 @@ import 'package:legava/helpers/launcher_icon_help.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'package:legava/utils/md5_utils.dart';
+import 'package:legava/utils/app_paths.dart'; // AppPaths
 import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
 
 import 'cover_config_fragment.dart';
 import 'config_activity.dart';
@@ -478,9 +478,9 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
       final fileName = '$md5Hash$suffix';
 
       // 获取存储目录（对应原项目 externalFiles）
-      final appDocDir = await getApplicationDocumentsDirectory();
-      final bgDirName = isNight ? 'bgImageN' : 'bgImage';
-      final bgDir = Directory(path.join(appDocDir.path, 'legado', bgDirName));
+      final bgDir = Directory(
+        isNight ? await AppPaths.bgImageNDir : await AppPaths.bgImageDir,
+      );
 
       // 创建目录（如果不存在）
       if (!await bgDir.exists()) {
