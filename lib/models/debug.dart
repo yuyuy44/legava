@@ -83,16 +83,13 @@ class Debug {
     // 避免正常搜索/换源操作产生大量控制台输出。
     if (kDebugMode && (callback != null || debugSource != null)) {
       if (state == 10 && msg.length > 200) {
-        // HTML 内容只输出前 200 字符 + 长度信息
+        // HTML 内容只输出前 200 字符 + 长度信息（整页 HTML 直接打印会让
+        // IDE 卡死；调试面板里仍是完整内容）
         debugPrint(
           'sourceDebug: ${msg.substring(0, 200)}... (${msg.length} chars)',
         );
-      } else if (msg.length > 500) {
-        // 其他大段内容截断到 500 字符
-        debugPrint(
-          'sourceDebug: ${msg.substring(0, 500)}... (${msg.length} chars)',
-        );
       } else {
+        // 普通日志完整输出（对齐上游 `Log.d("sourceDebug", msg)`）
         debugPrint('sourceDebug: $msg');
       }
     }
@@ -328,7 +325,7 @@ class Debug {
     } catch (e, st) {
       // 对齐上游 `log(debugSource, it.stackTraceStr, state = -1)`：
       // 只有 message 无法定位到具体规则，堆栈是排查规则错误的关键。
-      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
+      log(sourceUrl: debugSource, msg: '$e\n$st', state: -1);
     }
   }
 
@@ -344,7 +341,9 @@ class Debug {
       final index = key.indexOf('::');
       final sortName = key.substring(0, index);
       final sortUrl = key.substring(index + 2);
-      logSimple('︾按地址调试分类[$sortName]: $sortUrl');
+      // 对齐上游 startDebug：先报访问地址，再报开始解析分类页
+      logSimple('⇒开始访问分类页:$sortUrl');
+      logSimple('︾开始解析分类页');
       final (articles, _) = await RssNotifier.getArticlesAwait(
         sortName,
         sortUrl,
@@ -358,7 +357,7 @@ class Debug {
 
     // 2. 绝对地址 → 正文
     if (key.startsWith('http://') || key.startsWith('https://')) {
-      logSimple('︾按地址调试正文: $key');
+      logSimple('⇒开始访问内容页:$key');
       final ruleContent = rssSource.ruleContent;
       if (ruleContent == null || ruleContent.isEmpty) {
         log(
@@ -377,15 +376,12 @@ class Debug {
     // 3. 关键词搜索
     final searchUrl = rssSource.searchUrl;
     if (searchUrl == null || searchUrl.trim().isEmpty) {
-      log(
-        sourceUrl: debugSource,
-        msg: '⇒源未配置搜索地址（searchUrl），无法按关键词调试',
-        showTime: false,
-        state: 1000,
-      );
+      // 对应上游 `log(debugSource, "⇒搜索URL为空", state = -1)`
+      log(sourceUrl: debugSource, msg: '⇒搜索URL为空', state: -1);
       return;
     }
-    logSimple('︾搜索调试: $key');
+    logSimple('⇒开始搜索关键字:$key');
+    logSimple('︾开始解析搜索页');
     final (articles, _) = await RssNotifier.getArticlesAwait(
       '搜索',
       searchUrl,
@@ -481,7 +477,7 @@ class Debug {
     } catch (e, st) {
       // 对齐上游 `log(debugSource, it.stackTraceStr, state = -1)`：
       // 只有 message 无法定位到具体规则，堆栈是排查规则错误的关键。
-      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
+      log(sourceUrl: debugSource, msg: '$e\n$st', state: -1);
     }
   }
 
@@ -507,7 +503,7 @@ class Debug {
         }
       } catch (e, st) {
         // 兜底：任何未预期异常都必须收尾，否则调试面板一直转圈
-        log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
+        log(sourceUrl: debugSource, msg: '$e\n$st', state: -1);
       }
       return;
     }
@@ -529,7 +525,7 @@ class Debug {
       } else if (key.startsWith('++')) {
         // 目录页调试
         final url = key.substring(2);
-        logSimple('⇒开始访问目录页:$url');
+        logSimple('⇒开始访目录页:$url');
         await _tocDebug(
           bookSource,
           _createBook(bookSource.bookSourceUrl, tocUrl: url),
@@ -537,7 +533,7 @@ class Debug {
       } else if (key.startsWith('--')) {
         // 正文页调试
         final url = key.substring(2);
-        logSimple('⇒开始访问正文页:$url');
+        logSimple('⇒开始访正文页:$url');
         final chapter = _createChapter(AppI18n.t('debug'), url);
         await _contentDebug(
           bookSource,
@@ -559,7 +555,7 @@ class Debug {
       }
     } catch (e, st) {
       // 兜底：任何未预期异常都必须收尾，否则调试面板一直转圈
-      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
+      log(sourceUrl: debugSource, msg: '$e\n$st', state: -1);
     }
   }
 
@@ -589,13 +585,13 @@ class Debug {
     } else if (key.startsWith('++')) {
       // 目录页调试
       final url = key.substring(2);
-      logSimple('⇒开始访问目录页:$url');
+      logSimple('⇒开始访目录页:$url');
       final book = _createBook(bookSource.bookSourceUrl, tocUrl: url);
       await _jsTocDebug(bookSource, book);
     } else if (key.startsWith('--')) {
       // 正文页调试
       final url = key.substring(2);
-      logSimple('⇒开始访问正文页:$url');
+      logSimple('⇒开始访正文页:$url');
       final chapter = _createChapter(AppI18n.t('debug'), url);
       await _jsContentDebug(
         bookSource,
@@ -638,7 +634,7 @@ class Debug {
     } catch (e, st) {
       // 对齐上游 `log(debugSource, it.stackTraceStr, state = -1)`：
       // 只有 message 无法定位到具体规则，堆栈是排查规则错误的关键。
-      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
+      log(sourceUrl: debugSource, msg: '$e\n$st', state: -1);
     }
   }
 
@@ -655,7 +651,7 @@ class Debug {
     } catch (e, st) {
       // 对齐上游 `log(debugSource, it.stackTraceStr, state = -1)`：
       // 只有 message 无法定位到具体规则，堆栈是排查规则错误的关键。
-      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
+      log(sourceUrl: debugSource, msg: '$e\n$st', state: -1);
     }
   }
 
@@ -680,7 +676,7 @@ class Debug {
     } catch (e, st) {
       // 对齐上游 `log(debugSource, it.stackTraceStr, state = -1)`：
       // 只有 message 无法定位到具体规则，堆栈是排查规则错误的关键。
-      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
+      log(sourceUrl: debugSource, msg: '$e\n$st', state: -1);
     }
   }
 
@@ -713,7 +709,7 @@ class Debug {
     } catch (e, st) {
       // 对齐上游 `log(debugSource, it.stackTraceStr, state = -1)`：
       // 只有 message 无法定位到具体规则，堆栈是排查规则错误的关键。
-      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
+      log(sourceUrl: debugSource, msg: '$e\n$st', state: -1);
     }
   }
 
@@ -743,7 +739,7 @@ class Debug {
     } catch (e, st) {
       // 对齐上游 `log(debugSource, it.stackTraceStr, state = -1)`：
       // 只有 message 无法定位到具体规则，堆栈是排查规则错误的关键。
-      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
+      log(sourceUrl: debugSource, msg: '$e\n$st', state: -1);
     }
   }
 
@@ -779,7 +775,7 @@ class Debug {
     } catch (e, st) {
       // 对齐上游 `log(debugSource, it.stackTraceStr, state = -1)`：
       // 只有 message 无法定位到具体规则，堆栈是排查规则错误的关键。
-      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
+      log(sourceUrl: debugSource, msg: '$e\n$st', state: -1);
     }
   }
 
@@ -822,7 +818,7 @@ class Debug {
     } catch (e, st) {
       // 对齐上游 `log(debugSource, it.stackTraceStr, state = -1)`：
       // 只有 message 无法定位到具体规则，堆栈是排查规则错误的关键。
-      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
+      log(sourceUrl: debugSource, msg: '$e\n$st', state: -1);
     }
   }
 
@@ -865,7 +861,7 @@ class Debug {
     } catch (e, st) {
       // 对齐上游 `log(debugSource, it.stackTraceStr, state = -1)`：
       // 只有 message 无法定位到具体规则，堆栈是排查规则错误的关键。
-      log(sourceUrl: debugSource, msg: '❌ 错误: $e\n$st', state: -1);
+      log(sourceUrl: debugSource, msg: '$e\n$st', state: -1);
     }
   }
 

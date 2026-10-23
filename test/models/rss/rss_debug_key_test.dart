@@ -88,7 +88,9 @@ void main() {
 
   test('key 为「分类名::url」时调试该分类', () async {
     final dump = await runDebug('我的分类::$base/feed');
-    expect(dump, contains('我的分类'));
+    // 对齐上游：分类调试先报访问地址，再报开始解析分类页
+    expect(dump, contains('⇒开始访问分类页'), reason: dump);
+    expect(dump, contains('︾开始解析分类页'), reason: dump);
     expect(dump, contains('文章一'), reason: dump);
     expect(dump, contains('正文内容一'), reason: dump);
   });
@@ -103,7 +105,7 @@ void main() {
       Debug.cancelDebug(destroy: true);
     }
     final dump = recorder.dump;
-    expect(dump, contains('按地址调试正文'));
+    expect(dump, contains('⇒开始访问内容页'));
     expect(dump, contains('正文内容一'), reason: dump);
     expect(dump, contains('内容页解析完成'), reason: dump);
     expect(recorder.logs.last.$1, 1000, reason: dump);
@@ -111,7 +113,8 @@ void main() {
 
   test('key 为关键词时走 searchUrl 搜索', () async {
     final dump = await runDebug('关键词');
-    expect(dump, contains('搜索调试'));
+    expect(dump, contains('⇒开始搜索关键字'));
+    expect(dump, contains('︾开始解析搜索页'));
     expect(dump, contains('搜索结果'), reason: dump);
   });
 
@@ -130,7 +133,8 @@ void main() {
     } finally {
       Debug.cancelDebug(destroy: true);
     }
-    expect(recorder.dump, contains('未配置搜索地址'));
-    expect(recorder.logs.last.$1, 1000, reason: recorder.dump);
+    expect(recorder.dump, contains('搜索URL为空'));
+    // 上游这条用 state = -1（红色错误态），不是正常完成
+    expect(recorder.logs.last.$1, -1, reason: recorder.dump);
   });
 }

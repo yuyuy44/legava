@@ -17,6 +17,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../constants/app_log.dart';
 import '../../constants/event_bus.dart';
+import '../../helpers/http/http_log_store.dart';
 import '../../utils/log_utils.dart';
 
 /// 超过该长度改写文件分享（对应原项目 MAX_SHARE_TEXT = 64_000）
@@ -68,17 +69,26 @@ class _AppLogDialogState extends State<AppLogDialog> {
                 itemCount: _logs.length,
                 itemBuilder: (context, index) {
                   final log = _logs[index];
-                  return ListTile(
-                    title: Text(log.message),
-                    subtitle: Text(_formatTime(log.timestamp)),
-                    trailing: log.error != null
-                        ? const Icon(Icons.info_outline)
-                        : null,
-                    onTap: () {
-                      if (log.error != null) {
-                        _showExceptionDetail(context, log.error!);
-                      }
-                    },
+                  // 对应上游 item_app_log.xml：时间一行、内容一行，
+                  // 内容可长按选择/复制（textIsSelectable="true"）
+                  return InkWell(
+                    onTap: () => _onLogTap(context, log),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _formatTime(log.timestamp),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          SelectableText(log.message),
+                        ],
+                      ),
+                    ),
                   );
                 },
               ),
@@ -170,22 +180,44 @@ class _AppLogDialogState extends State<AppLogDialog> {
     );
     if (confirmed != true || !mounted) return;
     _appLog.clear();
+    // 对应上游 AppLogDialog 的 clear 分支：连 HTTP 日志一起清
+    HttpLogStore.clear();
     setState(() => _logs = _appLog.logs);
   }
 
-  /// 显示异常详情
-  void _showExceptionDetail(BuildContext context, Object exception) {
+  /// 点击日志项（对应上游 LogAdapter.registerListener 的 onClick）
+  ///
+  /// - 消息里带 `[HTTP#id]`：打开该请求的详情（方法/URL/头/体/耗时）；
+  /// - 否则有异常时：打开堆栈详情。
+  void _onLogTap(BuildContext context, LogEntry log) {
+    final httpId = HttpLogRecord.parseId(log.message);
+    if (httpId != null) {
+      final record = HttpLogStore.get(httpId);
+      _showTextDetail(context, 'HTTP', record?.detail ?? log.message);
+      return;
+    }
+    final error = log.error;
+    if (error != null) {
+      _showTextDetail(context, 'Log', error.toString());
+    }
+  }
+
+  /// 显示纯文本详情（上游用 TextDialog(title, content)）
+  void _showTextDetail(BuildContext context, String title, String content) {
     unawaited(showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text('exception_details'.getString(context)),
-        content: SingleChildScrollView(
-          child: SelectableText(exception.toString()),
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: SelectableText(content),
+          ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('close'.getString(context)),
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text('close'.getString(dialogContext)),
           ),
         ],
       ),
