@@ -59,7 +59,10 @@ class BookListParser {
       // 在解析前显式检查 html 是否为空，避免后续 getElementsAsync 静默返回空列表
       // 导致误判为详情页解析（_parseAsDetailPage → BookInfoParser 抛 "HTML内容为空"）
       if (html.isEmpty) {
-        throw Exception('获取网页内容失败: ${baseUrl ?? ''}');
+        // 对齐上游 appCtx.getString(R.string.error_get_web_content, url)
+    throw Exception(
+      AppI18n.tFormat('error_get_web_content', [baseUrl ?? '']),
+    );
       }
 
       // 对齐原项目 BookList.kt Line 53-54:

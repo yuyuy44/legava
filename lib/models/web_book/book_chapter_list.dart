@@ -32,7 +32,10 @@ class BookChapterListParser {
     int startIndex = 0,
   }) async {
     if (html.isEmpty) {
-      throw Exception('HTML内容为空');
+      // 对齐上游：body 为空 → error_get_web_content（访问网站失败：<url>）
+      throw Exception(
+        AppI18n.tFormat('error_get_web_content', [baseUrl]),
+      );
     }
 
     var chapterList = <BookChapter>[];
