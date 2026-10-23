@@ -716,15 +716,23 @@ class CacheBookNotifier extends _$CacheBookNotifier {
     }
 
     // 3. 检查图片内容是否完整（对应原项目 L328-331）
-    // 如果图片内容已完整，说明章节已缓存完毕，跳过下载
+    // 如果正文和图片都已缓存，直接返回缓存正文。
+    //
+    // 注意：hasImageContent() 对“纯文本、无图片”的章节也会返回 true，
+    // 因此这里绝不能直接 return ''——那会让所有已缓存章节都变成
+    // “[内容为空]”。必须把缓存正文读出来返回。
     if (await BookHelp.hasImageContent(task.book, chapter)) {
-      task.waitDownloadSet.remove(chapter.index);
+      final cachedContent = await BookHelp.getContent(task.book, chapter);
+      if (cachedContent != null && cachedContent.isNotEmpty) {
+        task.waitDownloadSet.remove(chapter.index);
 
-      final updatedMap0 = Map<String, CacheTask>.from(state.cacheBookMap);
-      updatedMap0[bookUrl] = task;
-      state = state.copyWith(cacheBookMap: updatedMap0);
+        final updatedMap0 = Map<String, CacheTask>.from(state.cacheBookMap);
+        updatedMap0[bookUrl] = task;
+        state = state.copyWith(cacheBookMap: updatedMap0);
 
-      return '';
+        _downloadFinish(task.book, chapter, cachedContent);
+        return cachedContent;
+      }
     }
 
     // 4. 添加到正在下载集合（对应原项目 Line 383-384）
@@ -740,7 +748,7 @@ class CacheBookNotifier extends _$CacheBookNotifier {
       // 已有内容则只下载图片，不重新获取正文
       if (await BookHelp.hasContent(task.book, chapter)) {
         final cachedContent = await BookHelp.getContent(task.book, chapter);
-        if (cachedContent != null) {
+        if (cachedContent != null && cachedContent.isNotEmpty) {
           // 只下载图片（对应原项目 BookHelp.saveImages(bookSource, book, chapter, it, 1)）
           await BookHelp.saveImages(
             task.bookSource,
@@ -749,33 +757,34 @@ class CacheBookNotifier extends _$CacheBookNotifier {
             cachedContent,
             concurrency: 1,
           );
+
+          // 下载成功处理
+          task.onSuccess(chapter);
+
+          // 更新成功下载集合（对应原项目 ReadBook.downloadedChapters）
+          final successSet = <String>{...state.successDownloadSet};
+          successSet.add('${chapter.bookUrl}_${chapter.index}');
+
+          // 从错误集合中移除（对应原项目 ReadBook.downloadFailChapters.remove）
+          final errorMap = Map<String, int>.from(state.errorDownloadMap);
+          errorMap.remove('${chapter.bookUrl}_${chapter.index}');
+
+          final updatedMapCached = Map<String, CacheTask>.from(
+            state.cacheBookMap,
+          );
+          updatedMapCached[bookUrl] = task;
+          state = state.copyWith(
+            cacheBookMap: updatedMapCached,
+            successDownloadSet: successSet,
+            errorDownloadMap: errorMap,
+          );
+
+          // 通知 ReadBook 内容加载完成（对应原项目 downloadFinish）
+          _downloadFinish(task.book, chapter, cachedContent);
+
+          return cachedContent;
         }
-
-        // 下载成功处理
-        task.onSuccess(chapter);
-
-        // 更新成功下载集合（对应原项目 ReadBook.downloadedChapters）
-        final successSet = <String>{...state.successDownloadSet};
-        successSet.add('${chapter.bookUrl}_${chapter.index}');
-
-        // 从错误集合中移除（对应原项目 ReadBook.downloadFailChapters.remove）
-        final errorMap = Map<String, int>.from(state.errorDownloadMap);
-        errorMap.remove('${chapter.bookUrl}_${chapter.index}');
-
-        final updatedMapCached = Map<String, CacheTask>.from(
-          state.cacheBookMap,
-        );
-        updatedMapCached[bookUrl] = task;
-        state = state.copyWith(
-          cacheBookMap: updatedMapCached,
-          successDownloadSet: successSet,
-          errorDownloadMap: errorMap,
-        );
-
-        // 通知 ReadBook 内容加载完成（对应原项目 downloadFinish）
-        _downloadFinish(task.book, chapter, cachedContent ?? '');
-
-        return cachedContent ?? '';
+        // 空缓存文件：当作未缓存，继续走下面的书源下载。
       }
 
       // 6. 调用 WebBook 获取内容（对应原项目 Line 387）
