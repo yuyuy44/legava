@@ -32,6 +32,8 @@ import 'package:legava/models/analyze_rule/rule_data.dart'; // RuleData
 import 'package:legava/models/debug.dart'; // Debug
 import 'package:legava/models/js_source/js_source_engine.dart'; // JsSourceEngine
 import 'package:legava/models/js_source/js_source_result.dart'; // JsSourceResult
+import 'package:legava/helpers/book/book_help.dart'; // BookHelp
+import 'package:legava/exceptions/content_empty_exception.dart'; // ContentEmptyException
 import 'package:legava/models/web_book/book_chapter_list.dart'; // BookChapterListParser
 import 'package:legava/models/web_book/book_content.dart'; // BookContentParser
 import 'package:legava/models/web_book/book_info.dart'; // BookInfoParser
@@ -365,15 +367,22 @@ class WebBook {
     return JsSourceResult.parseChapters(json, book);
   }
 
-  /// JS 书源正文（对应上游 JsSource.getContent）
+  /// JS 书源正文（对应上游 `JsSourceBook.getContentAwait`）
   static Future<String> _getContentByJs(
     BookSource bookSource,
     Book book,
     BookChapter bookChapter, {
     String? nextChapterUrl,
+    bool needSave = true,
   }) async {
-    // 一级目录（卷标题）无正文（对应上游 isVolume 处理）
-    if (bookChapter.isVolume) return bookChapter.tag ?? '';
+    // 一级目录（卷标题）无正文
+    // 对应上游：`chapter.isVolume && chapter.url.startsWith(chapter.title)`
+    if (bookChapter.isVolume &&
+        bookChapter.url.startsWith(bookChapter.title)) {
+      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '⇒一级目录正文不解析');
+      return '';
+    }
+
     final json = await JsSourceEngine(
       bookSource,
       book: book,
@@ -383,7 +392,25 @@ class WebBook {
       book: book,
       nextChapterUrl: nextChapterUrl,
     );
-    return JsSourceResult.parseContent(json);
+    final content = JsSourceResult.parseContent(json);
+
+    // 对应上游：非卷章节正文为空 → ContentEmptyException("内容为空")
+    if (!bookChapter.isVolume && content.trim().isEmpty) {
+      throw const ContentEmptyException('内容为空');
+    }
+
+    Debug.log(
+      sourceUrl: bookSource.bookSourceUrl,
+      msg: content,
+      state: 40,
+    );
+
+    // 对应上游：`if (needSave) BookHelp.saveContent(source, book, chapter, content)`
+    // JS 源此前**没有落盘**，导致每次阅读都要重新请求。
+    if (needSave) {
+      await BookHelp.saveContent(bookSource, book, bookChapter, content);
+    }
+    return content;
   }
 
   /// 检查重定向（对应原项目 checkRedirect）
@@ -658,6 +685,7 @@ class WebBook {
         book,
         bookChapter,
         nextChapterUrl: nextChapterUrl,
+        needSave: needSave,
       );
     }
 
