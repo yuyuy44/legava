@@ -15,10 +15,9 @@ class _FakeDataSource implements DataSource {
   _FakeDataSource({
     this.currentChapter,
     this.nextChapter,
-    bool hasNext = false,
-    bool isScroll = false,
-  }) : _hasNext = hasNext,
-       _isScroll = isScroll;
+    this._hasNext = false,
+    this._isScroll = false,
+  });
 
   @override
   int get pageIndex => 0;
