@@ -17,6 +17,7 @@ import 'package:legava/utils/java_regex.dart'; // JavaRegex（Java 内联标志�
 import 'package:legava/utils/string_extensions.dart'; // cnCompare
 import 'package:legava/utils/json_extensions.dart'; // JsonExtensions.decodeInIsolate
 // BookSourcePart
+import 'package:legava/exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
 import 'package:legava/view_models/web_book.dart'; // WebBook.preciseSearchAwait, WebBook.getBookInfoAwait, WebBook.getChapterListAwait
 import 'package:legava/helpers/book/book_help.dart';
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig.threadCount
@@ -572,33 +573,26 @@ class BookshelfViewModel extends _$BookshelfViewModel {
         // 使用信号量控制并发（对应原项目 Line 166-179）
         await semaphore.acquire();
         try {
-          // 遍历所有书源进行精确搜索（对应原项目 Line 167-170）
-          Book? foundBook;
-          for (final part in bookSourceParts) {
-            if (foundBook != null) break;
+          // 多源精确搜索（对应上游 BookshelfViewModel.kt:223：
+          // 逐个源 `preciseSearchAwait(...).getOrNull()`，全部失败抛
+          // 「没有搜索到<$name>$author>」）
+          final (foundBook, _) = await WebBook.preciseSearchAwaitAll(
+            bookSourceParts,
+            name,
+            author,
+          );
 
-            // 获取完整的 BookSource
-            final source = await _sources.findByKey(part.bookSourceUrl);
-            if (source == null) continue;
-
-            // 在单个书源中精确搜索
-            final book = await WebBook.preciseSearchAwait(source, name, author);
-            if (book != null) {
-              foundBook = book;
-              break; // 找到第一个匹配项就停止
-            }
+          // 设置分组 ID（对应原项目 Line 172-174）
+          if (groupId > 0) {
+            foundBook.group = groupId;
           }
-
-          if (foundBook != null) {
-            // 设置分组 ID（对应原项目 Line 172-174）
-            if (groupId > 0) {
-              foundBook.group = groupId;
-            }
-            // 保存书籍（对应原项目 Line 175）
-            await foundBook.save();
-          }
+          // 保存书籍（对应原项目 Line 175）
+          await foundBook.save();
+        } on NoStackTraceException {
+          // 上游把「没有搜索到<…>」作为整次导入的失败原因抛给调用方
+          rethrow;
         } catch (e) {
-          // 搜索失败，忽略（对应原项目 Line 176-178）
+          // 其它错误忽略（对应原项目 Line 176-178）
         } finally {
           // 释放信号量
           semaphore.release();

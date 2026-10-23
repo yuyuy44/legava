@@ -1501,18 +1501,19 @@ class AnalyzeRule {
   /// reGetBook 内部实现（分离以便应用超时）
   Future<void> _reGetBookInner(BookSource bookSource, Book book) async {
     // 精确搜索书籍
+    //
+    // 对应上游 AnalyzeRule.kt:995 的 `.getOrThrow()`：
+    // 搜不到就把 `未搜索到 $name($author) 书籍` 抛出去，不静默跳过。
     final searchResult = await WebBook.preciseSearchAwait(
       bookSource,
       book.name,
       book.author,
     );
-    if (searchResult != null) {
-      book.bookUrl = searchResult.bookUrl;
-      // 复制 variableMap（对应原项目 it.variableMap.forEach）
-      searchResult.variableMap.forEach((key, value) {
-        book.putVariable(key, value);
-      });
-    }
+    book.bookUrl = searchResult.bookUrl;
+    // 复制 variableMap（对应原项目 it.variableMap.forEach）
+    searchResult.variableMap.forEach((key, value) {
+      book.putVariable(key, value);
+    });
     // 获取书籍详情（对应原项目 WebBook.getBookInfoAwait(bookSource, book, false)）
     await WebBook.getBookInfoAwait(bookSource, book, canReName: false);
   }

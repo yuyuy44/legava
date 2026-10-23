@@ -21,6 +21,8 @@ import 'package:legava/data/dao/book_source_dao.dart'; // BookSourceDao
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/data/entities/book_source_part.dart'; // BookSourcePart
+import 'package:legava/exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
 import 'package:legava/data/entities/rule/book_list_rule.dart'; // BookListRule
 import 'package:legava/data/entities/search_book.dart';
 import 'package:legava/helpers/http/str_response.dart'; // StrResponse
@@ -775,46 +777,73 @@ class WebBook {
     }
   }
 
-  /// 精确搜索书籍（对应原项目 Line 381-402: preciseSearchAwait）
+  /// 精确搜索书籍（对应原项目 `WebBook.preciseSearchAwait`）
   ///
-  /// 用于批量换源时，根据书名和作者精确匹配书籍
-  static Future<Book?> preciseSearchAwait(
+  /// 用于批量换源 / 自动换源时，根据书名和作者精确匹配书籍。
+  ///
+  /// 上游返回 `Result<Book>`，找不到时 failure 带
+  /// `NoStackTraceException("未搜索到 $name($author) 书籍")`。
+  /// Dart 没有 Result，这里直接抛该异常：
+  /// - 需要「失败即跳过」的调用方用 `try/catch` 得到等价于 `getOrNull()` 的效果；
+  /// - 需要 `getOrThrow()` 的调用方（reGetBook、自动换源）直接用即可。
+  static Future<Book> preciseSearchAwait(
     BookSource bookSource,
     String name,
     String author,
   ) async {
-    try {
-      // 调用 searchBookAwait，使用过滤器精确匹配
-      final results = await searchBookAwait(
-        bookSource,
-        name,
-        filter: (fName, fAuthor) => fName == name && fAuthor == author,
-        shouldBreak: (size) => size > 0, // 找到第一个匹配项就停止
-      );
+    // 调用 searchBookAwait，使用过滤器精确匹配
+    final results = await searchBookAwait(
+      bookSource,
+      name,
+      filter: (fName, fAuthor) => fName == name && fAuthor == author,
+      shouldBreak: (size) => size > 0, // 找到第一个匹配项就停止
+    );
 
-      if (results.isEmpty) {
-        return null;
-      }
-
-      // 将 SearchBook 转换为 Book
-      final searchBook = results.first;
-      final book = Book(
-        name: searchBook.name,
-        author: searchBook.author,
-        kind: searchBook.kind,
-        wordCount: searchBook.wordCount,
-        coverUrl: searchBook.coverUrl,
-        intro: searchBook.intro,
-        origin: bookSource.bookSourceUrl,
-        originName: bookSource.bookSourceName,
-        bookUrl: searchBook.bookUrl,
-        tocUrl: searchBook.tocUrl,
-      );
-
-      return book;
-    } catch (e) {
-      // 搜索失败，返回 null
-      return null;
+    final searchBook = results.firstOrNull;
+    if (searchBook == null) {
+      throw NoStackTraceException('未搜索到 $name($author) 书籍');
     }
+
+    // 将 SearchBook 转换为 Book
+    return Book(
+      name: searchBook.name,
+      author: searchBook.author,
+      kind: searchBook.kind,
+      wordCount: searchBook.wordCount,
+      coverUrl: searchBook.coverUrl,
+      intro: searchBook.intro,
+      origin: bookSource.bookSourceUrl,
+      originName: bookSource.bookSourceName,
+      bookUrl: searchBook.bookUrl,
+      tocUrl: searchBook.tocUrl,
+    );
+  }
+
+  /// 多源精确搜索（对应原项目 `WebBook.preciseSearch`）
+  ///
+  /// 逐个书源精确搜索，找到第一个匹配就返回；全部失败抛
+  /// `NoStackTraceException("没有搜索到<$name>$author")`（上游同文案）。
+  ///
+  /// 上游返回 `Coroutine<Pair<Book, BookSource>>`；本端没有 Coroutine 抽象，
+  /// 用 `Future<(Book, BookSource)>` 作为等价载体。
+  static Future<(Book, BookSource)> preciseSearchAwaitAll(
+    List<BookSourcePart> bookSourceParts,
+    String name,
+    String author,
+  ) async {
+    for (final part in bookSourceParts) {
+      final source = await appDb.bookSourceDao.getBookSource(
+        part.bookSourceUrl,
+      );
+      if (source == null) continue;
+      try {
+        // 上游用 getOrNull()：单个源失败（搜不到/网络错误）直接跳过
+        final book = await preciseSearchAwait(source, name, author);
+        return (book, source);
+      } catch (_) {
+        continue;
+      }
+    }
+    throw NoStackTraceException('没有搜索到<$name>$author');
   }
 }

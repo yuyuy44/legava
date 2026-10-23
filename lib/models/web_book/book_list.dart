@@ -219,7 +219,11 @@ class BookListParser {
       );
       return uniqueBooks;
     } catch (e) {
-      throw Exception(AppI18n.tFormat('parse_book_list_failed', [e]));
+      // 对齐上游 BookList.kt：**不包装异常**，原样抛出。
+      // 上游空响应/正文为空/规则错误都是带着自己的文案直接冒泡
+      // （error_get_web_content、ContentEmptyException…），
+      // 包成「解析书籍列表失败: …」会把真正原因埋掉一层。
+      rethrow;
     }
   }
 

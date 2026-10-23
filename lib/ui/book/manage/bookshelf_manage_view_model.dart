@@ -286,12 +286,20 @@ class BookshelfManageViewModel extends _$BookshelfManageViewModel {
       if (book.origin == source.bookSourceUrl) continue;
 
       try {
-        final newBook = await WebBook.preciseSearchAwait(
-          source,
-          book.name,
-          book.author,
-        );
-        if (newBook == null) continue;
+        final Book newBook;
+        try {
+          newBook = await WebBook.preciseSearchAwait(
+            source,
+            book.name,
+            book.author,
+          );
+        } catch (e) {
+          // 对应上游 BookshelfManageViewModel.kt:138 的
+          // `.onFailure { AppLog.put("搜索书籍出错\n…", it, toast = true) }`
+          // 然后 `getOrNull() ?: return@forEachIndexed` —— 记录后跳过本书。
+          AppLog().put('搜索书籍出错\n$e', error: e, toast: true);
+          continue;
+        }
 
         if (newBook.tocUrl.isEmpty) {
           await WebBook.getBookInfoAwait(source, newBook);

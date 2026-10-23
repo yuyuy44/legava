@@ -545,8 +545,10 @@ mixin _ReadBookChangeSourceMixin on _$ReadBookNotifier {
   ) async {
     try {
       // 精确搜索（对应原项目 WebBook.preciseSearchAwait）
+      //
+      // 上游在 ReadBookViewModel 里是 `.getOrThrow()`：搜不到就让本次换源
+      // 尝试失败（异常由下面的 catch 收尾），不静默继续。
       final book = await WebBook.preciseSearchAwait(source, name, author);
-      if (book == null) return;
 
       // 如果 tocUrl 为空，获取书籍详情（对应原项目 Line 307-309）
       if (book.tocUrl.isEmpty) {
