@@ -81,7 +81,8 @@ class Debug {
     // 会造成 IDE 严重卡顿（尤其换源并行搜索多书源时）。因此仅在调试面板打开
     // （callback != null 或 debugSource != null）时才输出到控制台，
     // 避免正常搜索/换源操作产生大量控制台输出。
-    if (kDebugMode && (callback != null || debugSource != null)) {
+    // 对齐上游：DEBUG 下无条件输出（BuildConfig.DEBUG → Log.d）
+    if (kDebugMode) {
       if (state == 10 && msg.length > 200) {
         // HTML 内容只输出前 200 字符 + 长度信息（整页 HTML 直接打印会让
         // IDE 卡死；调试面板里仍是完整内容）
