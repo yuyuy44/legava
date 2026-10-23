@@ -92,7 +92,7 @@ class _DictDialogState extends ConsumerState<DictDialog>
     final uri = Uri.tryParse(request.url);
     if (uri == null) return NavigationDecision.navigate;
     final scheme = uri.scheme.toLowerCase();
-    if (scheme == 'legado' || scheme == 'yuedu') {
+    if (scheme == 'legado' || scheme == 'yuedu' || scheme == 'legava') {
       if (mounted) {
         Navigator.of(context).push(
           MaterialPageRoute(

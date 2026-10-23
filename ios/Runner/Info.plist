@@ -79,11 +79,12 @@
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 			<key>CFBundleURLName</key>
-			<string>io.legava.app</string>
+			<string>xy.legava.reader</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>legado</string>
 				<string>yuedu</string>
+				<string>legava</string>
 			</array>
 		</dict>
 	</array>

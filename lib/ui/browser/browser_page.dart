@@ -148,7 +148,7 @@ class _BrowserPageState extends State<BrowserPage> {
     if (scheme == 'http' || scheme == 'https') {
       return NavigationDecision.navigate;
     }
-    if (scheme == 'legado' || scheme == 'yuedu') {
+    if (scheme == 'legado' || scheme == 'yuedu' || scheme == 'legava') {
       if (mounted) {
         Navigator.of(context).push(
           MaterialPageRoute(

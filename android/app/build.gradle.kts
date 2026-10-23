@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "io.legava.app"
+    namespace = "xy.legava.reader"
     // 显式指定为 37：permission_handler_android 需要编译到 SDK 37，
     // 而 flutter.compileSdkVersion 当前是 36，会导致该插件编译失败。
     // （SDK 向后兼容，编译到更高版本不会影响运行范围。）
@@ -31,7 +31,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.legava.app"
+        applicationId = "xy.legava.reader"
         // 显式声明而非沿用 flutter.minSdkVersion：
         // 后者会随本地 Flutter SDK 升级而漂移，导致同一份代码在不同机器上
         // 打出兼容范围不同的包。24 与 Flutter 3.x 官方默认值一致（Android 7.0+）。

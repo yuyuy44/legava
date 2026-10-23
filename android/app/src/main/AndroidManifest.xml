@@ -52,13 +52,14 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Deep Link: legado:// 和 yuedu:// scheme -->
+            <!-- Deep Link: legado://、yuedu:// 与本项目自有 legava:// scheme -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="legado"/>
                 <data android:scheme="yuedu"/>
+                <data android:scheme="legava"/>
             </intent-filter>
             <!-- 文件关联：mimeType -->
             <intent-filter>

@@ -163,7 +163,7 @@ class AppConst {
         packageName.contains('debug') ||
         packageName.contains('test')) {
       return AppVariant.betaRelease;
-    } else if (packageName.contains('io.legava.app')) {
+    } else if (packageName.contains('xy.legava.reader')) {
       return AppVariant.official;
     } else {
       return AppVariant.unknown;

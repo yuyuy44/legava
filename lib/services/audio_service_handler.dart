@@ -38,7 +38,7 @@ class LegavaAudioHandler extends BaseAudioHandler {
     return await AudioService.init(
       builder: () => LegavaAudioHandler(),
       config: AudioServiceConfig(
-        androidNotificationChannelId: 'io.legava.app.channel.audio',
+        androidNotificationChannelId: 'xy.legava.reader.channel.audio',
         androidNotificationChannelName: AppI18n.t('audio_read_aloud_channel'),
         androidShowNotificationBadge: true,
         // iOS 配置

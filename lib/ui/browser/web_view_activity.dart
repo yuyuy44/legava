@@ -288,7 +288,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       if (mounted) setState(() => _currentUrl = request.url);
       return NavigationDecision.navigate;
     }
-    if (scheme == 'legado' || scheme == 'yuedu') {
+    if (scheme == 'legado' || scheme == 'yuedu' || scheme == 'legava') {
       if (mounted) {
         Navigator.of(context).push(
           MaterialPageRoute(

@@ -518,6 +518,7 @@ class _VisibleWebViewState extends State<VisibleWebView> {
         return true;
       case 'legado':
       case 'yuedu':
+      case 'legava':
         // 对应原项目 Line 505-509: 跳转在线导入页面
         if (mounted) {
           Navigator.of(context).push(

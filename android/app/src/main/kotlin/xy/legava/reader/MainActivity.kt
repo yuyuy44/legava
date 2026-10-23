@@ -1,4 +1,4 @@
-package io.legava.app
+package xy.legava.reader
 
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver

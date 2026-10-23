@@ -16,6 +16,9 @@
 #endif
 
 #define MyAppName "新阅"
+; 目录一律使用英文名：避免中文路径的编码/兼容问题，
+; 也与 AppPaths 的数据根目录（legava）保持一致。
+#define MyDirName "legava"
 #define MyAppExeName "legava.exe"
 #define MyAppPublisher "legava"
 #define MyAppURL "https://github.com/yuyuy44/legava"
@@ -30,8 +33,8 @@ AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}/releases
 ; 默认装在 Program Files，用户可在向导中修改（即"可自定义安装路径"）
-DefaultDirName={autopf}\{#MyAppName}
-DefaultGroupName={#MyAppName}
+DefaultDirName={autopf}\{#MyDirName}
+DefaultGroupName={#MyDirName}
 DisableProgramGroupPage=yes
 DisableDirPage=no
 ; 始终显示安装路径页，确保用户能改路径
@@ -76,6 +79,20 @@ Source: "build\windows\{#Arch}\runner\Release\*"; DestDir: "{app}"; Flags: ignor
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{group}\卸载 {#MyAppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+
+; URL Protocol 注册：让系统把 legava:// 链接交给本应用处理。
+;
+; 对应 android/app/src/main/AndroidManifest.xml 的 <data android:scheme="legava"/>
+; 与 ios/Runner/Info.plist 的 CFBundleURLSchemes。
+; Windows 侧的链接由 app_links 插件接收（已编译进 windows/generated_plugins.cmake）。
+;
+; legado:// 与 yuedu:// 只是为兼容第三方存量链接而保留的应用内判断，
+; 不在系统层面抢注，以免影响机器上可能存在的其它阅读器。
+[Registry]
+Root: HKCR; Subkey: "legava"; ValueType: string; ValueName: ""; ValueData: "URL:legava Protocol"; Flags: uninsdeletekey
+Root: HKCR; Subkey: "legava"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Flags: uninsdeletekey
+Root: HKCR; Subkey: "legava\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},0"; Flags: uninsdeletekey
+Root: HKCR; Subkey: "legava\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Flags: uninsdeletekey
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "立即运行 {#MyAppName}"; Flags: nowait postinstall skipifsilent

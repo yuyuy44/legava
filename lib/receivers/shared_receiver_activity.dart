@@ -108,7 +108,7 @@ class SharedReceiverActivity {
     final scheme = uri.scheme;
 
     // 根据不同的 link 类型处理
-    if (scheme == 'legado' || scheme == 'yuedu') {
+    if (scheme == 'legado' || scheme == 'yuedu' || scheme == 'legava') {
       // legado:// 或 yuedu:// 协议的 links（对应原项目 Line 318, 505）
       // 直接导航到在线导入页面，由 OnLineImportActivity 解析并处理
       _navigateToOnLineImport(uri.toString());

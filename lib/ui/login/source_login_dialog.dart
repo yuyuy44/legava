@@ -379,7 +379,9 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     final uri = Uri.tryParse(url);
     return uri != null &&
         uri.hasScheme &&
-        (uri.scheme == 'legado' || uri.scheme == 'yuedu');
+        (uri.scheme == 'legado' ||
+            uri.scheme == 'yuedu' ||
+            uri.scheme == 'legava');
   }
 
   /// 处理按钮点击（对应原项目 Line 131-151）
