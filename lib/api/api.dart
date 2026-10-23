@@ -10,6 +10,7 @@ export 'reader_provider.dart';
 
 // Controllers
 export 'controller/book_controller.dart';
+export 'controller/book_source_check_controller.dart';
 export 'controller/book_source_controller.dart';
 export 'controller/replace_rule_controller.dart';
 export 'controller/rss_source_controller.dart';

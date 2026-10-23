@@ -194,25 +194,14 @@ class Debug {
     _isCancelled = false;
   }
 
-  /// 开始校验书源
-  static void startChecking(String sourceUrl) {
-    isChecking = true;
-    debugTimeMap[sourceUrl] = DateTime.now().millisecondsSinceEpoch;
-    debugMessageMap[sourceUrl] = '${_formatTime(0)} 开始校验';
-  }
-
-  /// 完成校验
-  static void finishChecking() {
-    isChecking = false;
-  }
-
   /// 获取响应时间（毫秒）
   ///
-  /// 对应上游 `Debug.getRespondTime`：`now - startTime`；校验失败时再加
+  /// 对应上游 `Debug.getRespondTime`：`now - 开始校验时间`；校验失败时再加
   /// `CheckSource.timeout`（用于"按响应时间换源"时把失败源排到后面）。
   ///
-  /// 此前直接返回 `debugTimeMap[url]`（epoch 毫秒），会把 `respondTime`
-  /// 写成约 1.7e12 并持久化进数据库，导致响应时间排序完全失效。
+  /// 注意：`debugTimeMap` 里必须始终是**开始时间戳**；
+  /// 之前 [updateFinalMessage] 会把它改写成耗时，导致随后取值变成
+  /// `now - 耗时` ≈ 1.7e12 并持久化进 `respondTime`，排序彻底失效。
   static int getRespondTime(String sourceUrl, {bool succeeded = true}) {
     final start = debugTimeMap[sourceUrl];
     if (start == null) return 180000; // CheckSource.timeout
@@ -220,25 +209,194 @@ class Debug {
     return succeeded ? spendingTime : 180000 + spendingTime;
   }
 
-  /// 更新最终消息
-  static void updateFinalMessage(String sourceUrl, String state) {
-    if (debugTimeMap.containsKey(sourceUrl) &&
-        debugMessageMap.containsKey(sourceUrl)) {
-      final spendingTime =
-          DateTime.now().millisecondsSinceEpoch - debugTimeMap[sourceUrl]!;
+  /// 更新某书源的最终消息（对应上游 `updateFinalMessage(sessionId, url, msg)`）
+  ///
+  /// 只写消息，不动 [debugTimeMap]（那是开始时间戳，响应时间要用）。
+  static void updateFinalMessage(int sessionId, String sourceUrl, String state) {
+    if (!isCheckingSession(sessionId)) return;
+    final start = debugTimeMap[sourceUrl];
+    if (start == null) return;
+    final spendingTime = DateTime.now().millisecondsSinceEpoch - start;
+    debugMessageMap[sourceUrl] = '${_formatTime(spendingTime)} $state';
+  }
 
-      // 对齐上游："校验成功"与"无法校验"都不算失败，不追加超时惩罚
-      final succeeded =
-          state == AppI18n.t('check_source_success') ||
-          state == AppI18n.t('source_not_checkable') ||
-          state.startsWith(AppI18n.t('source_not_checkable'));
-      debugTimeMap[sourceUrl] = succeeded
-          ? spendingTime
-          : 180000 + spendingTime; // CheckSource.timeout
+  // ==================== 校验会话 / 快照 ====================
+  //
+  // 对应上游 `Debug.kt` 的 check-session 区：
+  // 一次「校验书源」是一个 session，服务在多线程里并发跑各书源，
+  // 界面/API 通过 `getCheckSnapshot(sessionId, urls)` 取各自的进度与结果，
+  // 结束后快照保留在 `_finishedCheckSnapshots`（最多 4 个），
+  // 便于 API 在校验刚结束时取到最终结果。
 
-      final printTime = _formatTime(spendingTime);
-      debugMessageMap[sourceUrl] = '$printTime $state';
+  /// 已结束会话快照的保留上限（对应上游 MAX_FINISHED_CHECK_SESSIONS）
+  static const int maxFinishedCheckSessions = 4;
+
+  static int _nextCheckSessionId = 0;
+  static int? _activeCheckSessionId;
+  static int? _startedCheckSessionId;
+  static final Set<String> _activeCheckSourceUrls = <String>{};
+  static final Map<String, CheckSourceResult> _activeCheckResults =
+      <String, CheckSourceResult>{};
+  static final Map<int, CheckSourceSnapshot> _finishedCheckSnapshots =
+      <int, CheckSourceSnapshot>{};
+
+  /// 开启校验会话；已被调试面板或其它校验占用时返回 null
+  ///
+  /// 对应上游 `tryStartCheckSession()`。
+  static int? tryStartCheckSession() {
+    if (callback != null || isChecking) return null;
+    final sessionId = ++_nextCheckSessionId;
+    _activeCheckSessionId = sessionId;
+    _startedCheckSessionId = null;
+    _activeCheckSourceUrls.clear();
+    _activeCheckResults.clear();
+    isChecking = true;
+    return sessionId;
+  }
+
+  /// 仅判断能否开始校验（对应上游 `tryStartChecking()`）
+  static bool tryStartChecking() => tryStartCheckSession() != null;
+
+  /// 服务真正开始执行该会话（对应上游 `markCheckServiceStarted`）
+  static bool markCheckServiceStarted(int sessionId) {
+    if (!isChecking || _activeCheckSessionId != sessionId) return false;
+    _startedCheckSessionId = sessionId;
+    return true;
+  }
+
+  /// 服务是否已启动过该会话（或该会话已有结束快照）
+  static bool isCheckServiceStarted(int sessionId) =>
+      _startedCheckSessionId == sessionId ||
+      _finishedCheckSnapshots.containsKey(sessionId);
+
+  /// 该会话是否仍在进行（对应上游 `isChecking(sessionId)`）
+  static bool isCheckingSession(int sessionId) =>
+      isChecking && _activeCheckSessionId == sessionId;
+
+  /// 当前进行中的校验会话 id
+  static int? currentCheckSession() =>
+      isChecking ? _activeCheckSessionId : null;
+
+  /// 准备会话：登记本次要校验的书源，清掉它们的历史消息
+  ///
+  /// 对应上游 `prepareCheckSession(sessionId, sourceUrls)`。
+  static void prepareCheckSession(int sessionId, Iterable<String> sourceUrls) {
+    if (_activeCheckSessionId != sessionId) return;
+    _activeCheckSourceUrls
+      ..clear()
+      ..addAll(sourceUrls);
+    _activeCheckResults.clear();
+    for (final url in sourceUrls) {
+      debugMessageMap.remove(url);
+      debugTimeMap.remove(url);
     }
+  }
+
+  /// 取会话快照（对应上游 `getCheckSnapshot`）
+  static CheckSourceSnapshot getCheckSnapshot(
+    int sessionId,
+    Iterable<String> sourceUrls,
+  ) {
+    final snapshot = _activeCheckSessionId == sessionId
+        ? CheckSourceSnapshot(
+            Map<String, String>.of(debugMessageMap),
+            Map<String, CheckSourceResult>.of(_activeCheckResults),
+          )
+        : _finishedCheckSnapshots[sessionId] ??
+            const CheckSourceSnapshot(<String, String>{},
+                <String, CheckSourceResult>{});
+
+    return CheckSourceSnapshot(
+      <String, String>{
+        for (final url in sourceUrls) url: snapshot.messages[url] ?? '',
+      },
+      <String, CheckSourceResult>{
+        for (final url in sourceUrls)
+          if (snapshot.results[url] != null) url: snapshot.results[url]!,
+      },
+    );
+  }
+
+  /// 取快照并消费掉已结束会话的快照（对应上游 `takeCheckSnapshot`）
+  static CheckSourceSnapshot takeCheckSnapshot(
+    int sessionId,
+    Iterable<String> sourceUrls,
+  ) {
+    final snapshot = getCheckSnapshot(sessionId, sourceUrls);
+    if (_activeCheckSessionId != sessionId) {
+      _finishedCheckSnapshots.remove(sessionId);
+    }
+    return snapshot;
+  }
+
+  /// 记录单个书源的校验结果（对应上游 `recordCheckResult`）
+  static void recordCheckResult(
+    int sessionId,
+    String sourceUrl,
+    CheckSourceResult result,
+  ) {
+    if (_activeCheckSessionId != sessionId) return;
+    _activeCheckResults[sourceUrl] = result;
+  }
+
+  /// 标记某个书源开始校验（对应上游 `startChecking(sessionId, source)`）
+  static void startChecking(int sessionId, String sourceUrl) {
+    if (!isChecking || _activeCheckSessionId != sessionId) return;
+    if (callback != null) return;
+    debugTimeMap[sourceUrl] = DateTime.now().millisecondsSinceEpoch;
+    debugMessageMap[sourceUrl] = '${_formatTime(0)} 开始校验';
+  }
+
+  /// 结束会话（对应上游 `finishChecking(sessionId)`）
+  static bool finishChecking(int sessionId) {
+    if (!isChecking || _activeCheckSessionId != sessionId) return false;
+    if (_startedCheckSessionId == sessionId) {
+      _finishedCheckSnapshots[sessionId] = CheckSourceSnapshot(
+        <String, String>{
+          for (final url in _activeCheckSourceUrls)
+            url: debugMessageMap[url] ?? '',
+        },
+        <String, CheckSourceResult>{
+          for (final url in _activeCheckSourceUrls)
+            if (_activeCheckResults[url] != null) url: _activeCheckResults[url]!,
+        },
+      );
+    }
+    while (_finishedCheckSnapshots.length > maxFinishedCheckSessions) {
+      _finishedCheckSnapshots.remove(_finishedCheckSnapshots.keys.first);
+    }
+    isChecking = false;
+    _activeCheckSessionId = null;
+    _startedCheckSessionId = null;
+    _activeCheckSourceUrls.clear();
+    _activeCheckResults.clear();
+    return true;
+  }
+
+  /// 结束当前会话（无参重载，对应上游 `finishChecking()`）
+  static void finishCurrentCheckSession() {
+    final session = _activeCheckSessionId;
+    if (session != null) finishChecking(session);
+  }
+
+  /// 取响应时间（对应上游 `getRespondTime(sessionId, url, succeeded)`）
+  static int getRespondTimeInSession(
+    int sessionId,
+    String sourceUrl, {
+    bool succeeded = true,
+  }) {
+    if (_activeCheckSessionId != sessionId) return 180000;
+    return getRespondTime(sourceUrl, succeeded: succeeded);
+  }
+
+  /// 更新某书源的中间消息（对应上游 `updateCheckMessage`）
+  static void updateCheckMessage(
+    int sessionId,
+    String sourceUrl,
+    String message,
+  ) {
+    if (_activeCheckSessionId != sessionId) return;
+    debugMessageMap[sourceUrl] = '${_formatTime(0)} $message';
   }
 
   /// 开始调试订阅源（对应原项目 Debug.startDebug Line 110-139）
@@ -904,4 +1062,39 @@ class Debug {
 /// 调试回调接口
 abstract class Callback {
   void printLog(int state, String msg);
+}
+
+/// 书源校验状态（对应上游 CheckSourceStatus）
+enum CheckSourceStatus {
+  passed,
+  failed,
+  uncheckable,
+  notCompleted;
+
+  /// 上游用大写枚举名写入数据库（PASSED/FAILED/...）；这里提供同样形态
+  String get upperName => switch (this) {
+        CheckSourceStatus.passed => 'PASSED',
+        CheckSourceStatus.failed => 'FAILED',
+        CheckSourceStatus.uncheckable => 'UNCHECKABLE',
+        CheckSourceStatus.notCompleted => 'NOT_COMPLETED',
+      };
+}
+
+/// 单个书源的校验结果（对应上游 CheckSourceResult）
+class CheckSourceResult {
+  const CheckSourceResult(this.status, [this.detail = '']);
+
+  final CheckSourceStatus status;
+  final String detail;
+}
+
+/// 一次校验会话的快照（对应上游 CheckSourceSnapshot）
+class CheckSourceSnapshot {
+  const CheckSourceSnapshot(this.messages, this.results);
+
+  /// 书源 URL -> 进度/结果消息
+  final Map<String, String> messages;
+
+  /// 书源 URL -> 校验结果
+  final Map<String, CheckSourceResult> results;
 }

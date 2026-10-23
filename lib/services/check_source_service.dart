@@ -116,6 +116,15 @@ class CheckSourceService {
   bool _isRunning = false;
   int _currentIndex = 0;
 
+  /// 当前校验会话 id（对应上游 CheckSourceService.checkSessionId）
+  ///
+  /// 一次「校验书源」= 一个 Debug 会话：进度消息、结果快照都按会话隔离，
+  /// 这样 API 侧可以用 sessionToken 查询本次校验的进度与结果。
+  int? _sessionId;
+
+  /// 当前校验会话 id（供 API/界面读取）
+  int? get sessionId => _sessionId;
+
   /// 并发数（对应原项目 threadCount，读取 AppConfig 配置）
   int get _concurrentCount => AppConfig.instance.threadCount;
 
@@ -152,7 +161,10 @@ class CheckSourceService {
   }
 
   /// 启动服务
-  void start(List<BookSourcePart> sources) {
+  ///
+  /// [sessionId] 由 API 侧预申请的校验会话（对应上游 CheckSource.start 传入的
+  /// sessionId）；为空时自行申请一个。
+  void start(List<BookSourcePart> sources, {int? sessionId}) {
     if (_isRunning) {
       AppLog().putDebug('已有书源在校验，等完成后再试');
       return;
@@ -162,6 +174,20 @@ class CheckSourceService {
       AppLog().putDebug('没有要校验的书源');
       return;
     }
+
+    // 开启校验会话（对应上游 CheckSource.start → Debug.tryStartCheckSession）
+    final session = sessionId ?? Debug.tryStartCheckSession();
+    if (session == null) {
+      AppLog().putDebug('书源调试通道占用中，无法开始校验');
+      return;
+    }
+    _sessionId = session;
+    Debug.prepareCheckSession(
+      session,
+      sources.map((source) => source.bookSourceUrl),
+    );
+    // 对应上游 service 里的 markCheckServiceStarted
+    Debug.markCheckServiceStarted(session);
 
     _tasks = sources.map((source) => CheckTask(source: source)).toList();
     _currentIndex = 0;
@@ -180,6 +206,16 @@ class CheckSourceService {
 
     // 开始处理
     unawaited(_processNextTask());
+  }
+
+  /// 结束当前校验会话（对应上游 finishCheckSession）
+  ///
+  /// 只结束自己持有的会话，避免把别人的调试/校验通道关掉。
+  void _finishCheckSession() {
+    final session = _sessionId;
+    _sessionId = null;
+    if (session == null) return;
+    Debug.finishChecking(session);
   }
 
   /// 停止服务
@@ -207,7 +243,7 @@ class CheckSourceService {
       await Future.delayed(const Duration(milliseconds: 100));
     }
     // 停止服务时同样要收尾校验态（对齐上游 finishChecking）
-    Debug.finishChecking();
+    _finishCheckSession();
   }
 
   /// 更新进度（对应原项目 upNotification）
@@ -271,7 +307,7 @@ class CheckSourceService {
 
       // 对齐上游 finishCheckSession：必须收尾，否则 Debug.isChecking
       // 永久为 true（MCP 调试被拒、书源列表进度条失真、Debug.log 校验分支常开）
-      Debug.finishChecking();
+      _finishCheckSession();
 
       // 调用完成回调（对应原项目 postEvent(EventBus.CHECK_SOURCE_DONE, 0)）
       onComplete?.call();
@@ -344,6 +380,22 @@ class CheckSourceService {
           state: CheckStatus.uncheckable.name,
           detail: task.error,
         );
+        final session = _sessionId;
+        if (session != null) {
+          Debug.updateCheckMessage(
+            session,
+            source.bookSourceUrl,
+            task.error ?? '',
+          );
+          Debug.recordCheckResult(
+            session,
+            source.bookSourceUrl,
+            CheckSourceResult(
+              CheckSourceStatus.uncheckable,
+              task.error ?? '',
+            ),
+          );
+        }
         _updateProgressAfterTask();
         return;
       }
@@ -395,10 +447,19 @@ class CheckSourceService {
 
       // 校验成功
       task.status = CheckStatus.passed;
-      Debug.updateFinalMessage(
-        source.bookSourceUrl,
-        AppI18n.t('check_source_success'),
-      );
+      final session = _sessionId;
+      if (session != null) {
+        Debug.updateFinalMessage(
+          session,
+          source.bookSourceUrl,
+          AppI18n.t('check_source_success'),
+        );
+        Debug.recordCheckResult(
+          session,
+          source.bookSourceUrl,
+          const CheckSourceResult(CheckSourceStatus.passed),
+        );
+      }
     } catch (e) {
       // 错误分类（对应原项目 onFailure）
       if (e is TimeoutException) {
@@ -411,19 +472,35 @@ class CheckSourceService {
       }
 
       source.addErrorComment(e.toString());
-      Debug.updateFinalMessage(
-        source.bookSourceUrl,
-        AppI18n.tFormat('check_source_failed_arg', [e]),
-      );
+      final session = _sessionId;
+      if (session != null) {
+        Debug.updateFinalMessage(
+          session,
+          source.bookSourceUrl,
+          AppI18n.tFormat('check_source_failed_arg', [e]),
+        );
+        Debug.recordCheckResult(
+          session,
+          source.bookSourceUrl,
+          CheckSourceResult(CheckSourceStatus.failed, e.toString()),
+        );
+      }
 
       task.status = CheckStatus.failed;
       task.error = e.toString();
     } finally {
       // 更新响应时间（对应原项目 respondTime）
-      source.respondTime = Debug.getRespondTime(
-        source.bookSourceUrl,
-        succeeded: task.status == CheckStatus.passed,
-      );
+      final session = _sessionId;
+      source.respondTime = session != null
+          ? Debug.getRespondTimeInSession(
+              session,
+              source.bookSourceUrl,
+              succeeded: task.status == CheckStatus.passed,
+            )
+          : Debug.getRespondTime(
+              source.bookSourceUrl,
+              succeeded: task.status == CheckStatus.passed,
+            );
       task.duration = DateTime.now().difference(task.startTime!).inMilliseconds;
 
       // 保存书源（对应原项目 appDb.bookSourceDao.update）
@@ -501,7 +578,8 @@ class CheckSourceService {
   /// [source] 书源对象
   Future<void> _doCheckSource(BookSource source) async {
     // 开始校验
-    Debug.startChecking(source.bookSourceUrl);
+    final session = _sessionId;
+    if (session != null) Debug.startChecking(session, source.bookSourceUrl);
 
     // 移除无效分组和错误注释
     source.removeInvalidGroups();
