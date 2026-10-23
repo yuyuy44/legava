@@ -173,11 +173,13 @@ class CrashHandler {
   /// 下次启动走进崩溃恢复流程——用户看到的是"用着用着被重置了"。
   /// 上游是 pub 依赖改不动，只能在这一层按类型吸收。
   ///
-  /// 判据用**异常类型**而不是堆栈文本：release 构建会混淆符号，堆栈里匹配不到
-  /// 包名；而"网络失败"本身就是非致命的，无论来自哪条代码路径都不该算崩溃。
+  /// 网络类判据用**异常类型**而不是堆栈文本：release 构建会混淆符号，堆栈里
+  /// 匹配不到包名；而"网络失败"本身就是非致命的，无论来自哪条代码路径都不该
+  /// 算崩溃。WebView 的 Pigeon 清理异常则额外按精确的 channel 名收窄范围，
+  /// 避免把其它 `channel-error` 也当成可忽略异常。
   ///
-  /// 对外可见仅为测试：这是纯函数（只按 `runtimeType` 判断），
-  /// 直接断言它比"起一个服务再制造网络故障"稳定得多。
+  /// 对外可见仅为测试：这是纯函数，直接断言它比"起一个服务再制造网络故障"
+  /// 稳定得多。
   @visibleForTesting
   bool shouldAbsorb(Object exception) {
     // 对齐原项目：CannotDeliverBroadcastException
@@ -199,6 +201,19 @@ class CrashHandler {
     // 网络类异常：进程照常运行，只是这一次请求失败，不算崩溃
     // （详见 _networkExceptionTypes 与 shouldAbsorb 的注释）
     if (_networkExceptionTypes.contains(exception.runtimeType.toString())) {
+      return true;
+    }
+
+    // webview_all 的 Pigeon finalizer 在页面/引擎销毁后仍可能调用
+    // PigeonInternalInstanceManager.removeStrongReference。此时原生 channel
+    // 已经不可用，会抛 channel-error；这是清理阶段的非致命异常，既不代表
+    // WebView 功能异常，也不应触发崩溃恢复流程或弹出错误提示。
+    if (exception is PlatformException &&
+        exception.code == 'channel-error' &&
+        (exception.message?.contains(
+              'PigeonInternalInstanceManager.removeStrongReference',
+            ) ??
+            false)) {
       return true;
     }
 

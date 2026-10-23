@@ -7,13 +7,14 @@
 /// （`LocalConfig.appCrash = true`），下次启动走进崩溃恢复流程——
 /// 用户看到的现象是"用着用着被重置了"。
 ///
-/// 这里直接断言 `shouldAbsorb`（纯函数，只按 `runtimeType` 判断），
-/// 比"起一个服务再制造网络故障"稳定得多。
+/// 这里直接断言 `shouldAbsorb`（纯函数），比"起一个服务再制造网络故障"
+/// 稳定得多。
 library;
 
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:legava/helpers/crash_handler.dart';
@@ -103,6 +104,35 @@ void main() {
       );
       expect(
         handler.shouldAbsorb(SecurityException('other permission')),
+        isFalse,
+      );
+    });
+  });
+
+  group('WebView/Pigeon 销毁清理异常', () {
+    test('webview_all finalizer 的 removeStrongReference channel-error 吸收', () {
+      expect(
+        handler.shouldAbsorb(
+          PlatformException(
+            code: 'channel-error',
+            message:
+                'Unable to establish connection on channel: '
+                '"com.abandoft.pigeon.webview_all_wkwebview.'
+                'PigeonInternalInstanceManager.removeStrongReference"',
+          ),
+        ),
+        isTrue,
+      );
+    });
+
+    test('其它 channel-error 不被误吸收', () {
+      expect(
+        handler.shouldAbsorb(
+          PlatformException(
+            code: 'channel-error',
+            message: 'Unable to establish connection on channel: "foo"',
+          ),
+        ),
         isFalse,
       );
     });
