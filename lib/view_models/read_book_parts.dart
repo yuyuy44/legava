@@ -195,7 +195,10 @@ mixin _ReadBookPreDownloadMixin on _$ReadBookNotifier {
     final preDownloadNum = AppConfig.instance.preDownloadNum;
     // 对应上游：min(durChapterIndex + preDownloadNum, chapterSize)
     // 与 max(durChapterIndex - min(5, preDownloadNum), 0)
-    final maxChapterIndex = math.min(durChapterIndex + preDownloadNum, chapterSize - 1);
+    final maxChapterIndex = math.min(
+      durChapterIndex + preDownloadNum,
+      chapterSize - 1,
+    );
     final minChapterIndex = math.max(
       durChapterIndex - math.min(5, preDownloadNum),
       0,
@@ -232,8 +235,7 @@ mixin _ReadBookPreDownloadMixin on _$ReadBookNotifier {
       final batch = pending.sublist(start, end);
       if (batch.length < 2) continue;
       try {
-        final missing =
-            await WebBook.getContentBatchAwait(source, book, batch);
+        final missing = await WebBook.getContentBatchAwait(source, book, batch);
         final missingIndexes = missing.map((c) => c.index).toSet();
         for (final chapter in batch) {
           if (missingIndexes.contains(chapter.index)) continue;
@@ -703,6 +705,22 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
 
   _SimpleMutex _getChapterLoadingLock(int offset);
 
+  /// 每个章节最近一次加载请求的序号。
+  ///
+  /// `forceReload` 会绕过 `_loadingChapters` 的并发检查，同一章可能同时存在
+  /// 两个排版任务；旧任务如果后完成，会把新排版的 TextChapter 覆盖回去。
+  /// 赋值前用序号确认“自己仍是最新请求”，过期结果直接丢弃。
+  final Map<int, int> _chapterLoadGenerations = {};
+
+  int _beginChapterLoad(int index) {
+    final generation = (_chapterLoadGenerations[index] ?? 0) + 1;
+    _chapterLoadGenerations[index] = generation;
+    return generation;
+  }
+
+  bool _isLatestChapterLoad(int index, int generation) =>
+      _chapterLoadGenerations[index] == generation;
+
   Future<void> saveProgress({bool pageChanged = false});
 
   void _updateReadAloudNotification({required bool isPlaying});
@@ -748,7 +766,8 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
     Book book,
     BookChapter chapter,
     String rawContent,
-  ) async {    final processor = await ContentProcessor.getAsync(book);
+  ) async {
+    final processor = await ContentProcessor.getAsync(book);
     // 按书籍手动选择了替换规则时，把本书限定在选中的规则上
     // （对应原项目 processChapterContent 的 manualReplaceRules）
     final manual = await manualReplaceRules(book);
@@ -779,7 +798,8 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
     } else if (offset == 0) {
       state = state.copyWith(
         curTextChapter: textChapter,
-        totalPages: textChapter.pageSize,
+        // 页数至少为 1，避免空章节时页脚显示 1/0、hasNextPage 计算异常。
+        totalPages: textChapter.pageSize > 0 ? textChapter.pageSize : 1,
         chapterContent: textChapter.textPages.isNotEmpty
             ? textChapter.textPages.first.text
             : '',
@@ -838,6 +858,7 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
     }
 
     _loadingChapters.add(index);
+    final generation = _beginChapterLoad(index);
 
     try {
       final book = state.book!;
@@ -873,6 +894,7 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
         upContent,
         resetPageOffset,
         chapterIndex: index,
+        generation: generation,
       );
 
       // 执行成功回调
@@ -884,8 +906,12 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
       // 原项目不设置 error 状态，仅记录 AppLog。原始异常不显示给用户。
       AppLog().put('加载正文出错\n$e', error: e);
     } finally {
-      // 移除加载标记（对应原项目 removeLoading Line 152-154）
-      _loadingChapters.remove(index);
+      // 移除加载标记（对应原项目 removeLoading Line 152-154）。
+      // 只有最新请求才能移除：旧请求结束时新请求可能仍在加载，提前移除会让
+      // 后续 loadContentAwait 误判为“没在加载”而重复发起排版。
+      if (_isLatestChapterLoad(index, generation)) {
+        _loadingChapters.remove(index);
+      }
     }
   }
 
@@ -1034,6 +1060,11 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
     bool resetPageOffset = false,
     bool canceled = false,
   }) async {
+    // 外部（CacheBook 等）送来的内容不登记 generation。
+    //
+    // generation 只用于用户主动发起的加载（尤其是 forceReload）：它需要让
+    // 同一章的旧排版结果失效。缓存/下载完成不是新的用户请求，如果也登记
+    // 序号，缓存里的空内容或错误文本会把仍在进行的正常加载直接作废。
     await _contentLoadFinish(
       book,
       chapter,
@@ -1060,33 +1091,65 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
     bool resetPageOffset, {
     int? chapterIndex,
     bool canceled = false,
+    int? generation,
   }) async {
-    // 移除加载标记（对应原项目 Line 789: removeLoading）
     final effectiveIndex = chapterIndex ?? chapter.index;
-    _loadingChapters.remove(effectiveIndex);
 
-    // 检查是否已取消或章节不在当前范围（对应原项目 Line 701-703）
-    if (canceled ||
+    // 已经取消、被更新的请求取代，或章节不在当前范围（对应原项目 Line 701-703）
+    if ((generation != null &&
+            !_isLatestChapterLoad(effectiveIndex, generation)) ||
+        canceled ||
         effectiveIndex < state.durChapterIndex - 1 ||
         effectiveIndex > state.durChapterIndex + 1) {
       return;
     }
 
-    final offset = effectiveIndex - state.durChapterIndex;
-    final lock = _getChapterLoadingLock(offset);
+    // 空正文如果直接排版，在“隐藏标题”模式下会得到一页没有任何行的空白页
+    // （页脚仍有章节标题）。缓存路径可能把空字符串传进来，这里统一补一个
+    // 可见提示，至少不会让用户误以为正文丢失。
+    if (!chapter.isVolume && content.trim().isEmpty) {
+      content = AppI18n.t('content_empty_brackets');
+    }
+
+    // 只有带 generation 的请求（loadContentAwait）才管理加载标记。
+    // 外部缓存完成不能提前移除用户请求的标记，否则同一章会被重复加载。
+    if (generation != null &&
+        _isLatestChapterLoad(effectiveIndex, generation)) {
+      _loadingChapters.remove(effectiveIndex);
+    }
 
     try {
       final textChapter = await _buildTextChapter(book, chapter, content);
       if (!ref.mounted) return;
 
+      // 排版是异步的，期间用户可能已经切章或触发了更新的一次重排。
+      if (generation != null &&
+          !_isLatestChapterLoad(effectiveIndex, generation)) {
+        return;
+      }
+      final currentOffset = effectiveIndex - state.durChapterIndex;
+      if (currentOffset < -1 || currentOffset > 1) {
+        return;
+      }
+
+      final lock = _getChapterLoadingLock(currentOffset);
+
       // 使用锁保护 TextChapter 赋值（对应原项目 withLock）
       await lock.withLock(() async {
         if (!ref.mounted) return;
+        if (generation != null &&
+            !_isLatestChapterLoad(effectiveIndex, generation)) {
+          return;
+        }
+
+        // 等待锁期间章节可能又变了，必须用**此刻**的偏移决定赋值位置。
+        final offset = effectiveIndex - state.durChapterIndex;
+        if (offset < -1 || offset > 1) return;
 
         // 赋值 TextChapter（对应原项目 _assignTextChapter）
         _assignTextChapter(effectiveIndex, textChapter);
 
-        if (offset == 0) {
+        if (offset == 0 && state.curTextChapter == textChapter) {
           // 当前章节加载完成
           // 对齐原项目: durPageIndex 是由 durChapterPos 派生的计算属性
           // (ReadBook.kt Line 505: curTextChapter?.getPageIndexByCharIndex(durChapterPos))
@@ -1094,10 +1157,17 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
           // 否则重新打开书籍会停留在章节首页(resetData 设 durPageIndex=0 但 durChapterPos 为保存值)。
           // 不再依赖 resetPageOffset 门控, 因为原项目 durPageIndex 始终由 durChapterPos 派生,
           // 任何当前章节(重新)加载完成后都应同步 durPageIndex。
+          final pageSize = textChapter.pageSize;
           int pageIndex = textChapter.getPageIndexByCharIndex(
             state.durChapterPos,
           );
-          if (pageIndex < 0) pageIndex = 0;
+          if (pageSize <= 0) {
+            pageIndex = 0;
+          } else if (pageIndex < 0 || pageIndex >= pageSize) {
+            // durChapterPos 可能来自旧排版/旧章节，越界时落到末页而不是
+            // 保留一个取不到页面的下标（getPage 返回 null 会显示加载页）。
+            pageIndex = pageSize - 1;
+          }
           state = state.copyWith(
             durPageIndex: pageIndex,
             isLoadingChapter: false,
@@ -1105,7 +1175,7 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
             clearMsg: true,
           );
           await saveProgress();
-          if (!ref.mounted) return;
+          if (!ref.mounted || state.curTextChapter != textChapter) return;
           _updateReadAloudNotification(isPlaying: false);
 
           // 朗读跨章续接（对应原项目 curPageChanged -> readAloud(!pause)）：
@@ -1116,15 +1186,20 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
           // 当前章节加载完成后自动加载前后章节（对应原项目 loadContent 逻辑）
           final prevIndex = state.durChapterIndex - 1;
           final nextIndex = state.durChapterIndex + 1;
-          if (prevIndex >= 0 && state.prevTextChapter == null) {
+          final prev = state.preloadedChapterForTarget(
+            state.prevTextChapter,
+            prevIndex,
+          );
+          final next = state.preloadedChapterForTarget(
+            state.nextTextChapter,
+            nextIndex,
+          );
+          if (prevIndex >= 0 && prev == null) {
             unawaited(loadContentAwait(prevIndex, upContent: false));
           }
-          if (nextIndex < state.chapterList.length &&
-              state.nextTextChapter == null) {
+          if (nextIndex < state.chapterList.length && next == null) {
             unawaited(loadContentAwait(nextIndex, upContent: false));
           }
-        } else {
-          state = state.copyWith(isLoadingChapter: false);
         }
       });
     } catch (e) {
@@ -1136,7 +1211,9 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
       // 会导致 changeTo 换源后 msg 残留 (changeTo 中 loadContentAwait 失败时
       // msg 被设为错误信息, 但 changeTo 末尾没有 upMsg(null) 清除,
       // _autoChangeSource 的 finally 块在 changeTo 启动后已执行过, 无法清除)。
-      if (effectiveIndex == state.durChapterIndex) {
+      if ((generation == null ||
+              _isLatestChapterLoad(effectiveIndex, generation)) &&
+          effectiveIndex == state.durChapterIndex) {
         state = state.copyWith(
           isLoadingChapter: false,
           isInitFinish: true,
@@ -1503,6 +1580,11 @@ mixin _ReadBookBookDataMixin
       curTextChapter: curTextChapter,
       prevTextChapter: prevTextChapter,
       nextTextChapter: nextTextChapter,
+      // copyWith 的 `??` 语义无法用 null 清空；未完成排版的章节必须显式清掉，
+      // 否则重新进入同一本书时会继续复用旧的半成品 TextChapter。
+      clearCurTextChapter: curTextChapter == null,
+      clearPrevTextChapter: prevTextChapter == null,
+      clearNextTextChapter: nextTextChapter == null,
     );
 
     // 更新书源配置（对应原项目 Line 152: upWebBook(book)）
@@ -1521,7 +1603,21 @@ mixin _ReadBookBookDataMixin
   /// 同时检查前后章节是否需要加载。
   Future<void> loadOrUpContent() async {
     // 当前章节
-    if (state.curTextChapter == null) {
+    final target = state.currentChapter;
+    final cur = state.curTextChapter;
+    final curValid =
+        cur != null &&
+        cur.isCompleted &&
+        cur.pageSize > 0 &&
+        target != null &&
+        cur.position == target.index;
+
+    if (!curValid) {
+      // 旧状态可能保留了错误章节（章节索引已变但 curTextChapter 还是旧的）。
+      // 必须先显式清空，否则 loadContentAwait 期间/失败后仍会显示旧内容。
+      if (cur != null) {
+        state = state.copyWith(clearCurTextChapter: true);
+      }
       await loadContentAwait(state.durChapterIndex);
     } else {
       // 已加载，刷新视图（对应原项目 callBack?.upContent()）
@@ -1529,19 +1625,23 @@ mixin _ReadBookBookDataMixin
     }
 
     // 下一章节
-    if (state.nextTextChapter == null) {
-      final nextIndex = state.durChapterIndex + 1;
-      if (nextIndex < state.chapterList.length) {
-        unawaited(loadContentAwait(nextIndex, upContent: false));
-      }
+    final nextIndex = state.durChapterIndex + 1;
+    final next = state.preloadedChapterForTarget(
+      state.nextTextChapter,
+      nextIndex,
+    );
+    if (nextIndex < state.chapterList.length && next == null) {
+      unawaited(loadContentAwait(nextIndex, upContent: false));
     }
 
     // 上一章节
-    if (state.prevTextChapter == null) {
-      final prevIndex = state.durChapterIndex - 1;
-      if (prevIndex >= 0) {
-        unawaited(loadContentAwait(prevIndex, upContent: false));
-      }
+    final prevIndex = state.durChapterIndex - 1;
+    final prev = state.preloadedChapterForTarget(
+      state.prevTextChapter,
+      prevIndex,
+    );
+    if (prevIndex >= 0 && prev == null) {
+      unawaited(loadContentAwait(prevIndex, upContent: false));
     }
   }
 }
@@ -1573,30 +1673,40 @@ mixin _ReadBookChapterNavMixin
       return false;
     }
 
-    final prevChapter = state.prevTextChapter;
+    final targetIndex = state.durChapterIndex - 1;
+    final oldCurChapter = state.curTextChapter;
+    final prevChapter = state.preloadedChapterForTarget(
+      state.prevTextChapter,
+      targetIndex,
+    );
     // 对齐原项目 ReadBook.moveToPrevChapter Line 398:
     //   durChapterPos = if (toLast) prevTextChapter?.lastReadLength ?: Int.MAX_VALUE else 0
     // prevTextChapter 未预加载时用 Int.MAX_VALUE, 配合 _contentLoadFinish 从 durChapterPos
     // 重新计算 durPageIndex, 使跨章落到上一章末页(而非首页)。
     final newPos = toLast ? (prevChapter?.lastReadLength ?? 0x7FFFFFFF) : 0;
-    final lastPageIndex = toLast
-        ? (prevChapter != null ? prevChapter.pageSize - 1 : 0)
+    final lastPageIndex = toLast && prevChapter != null
+        ? prevChapter.pageSize - 1
         : 0;
 
     state = state.copyWith(
       durChapterPos: newPos,
-      durChapterIndex: state.durChapterIndex - 1,
+      durChapterIndex: targetIndex,
       durPageIndex: lastPageIndex,
-      nextTextChapter: state.curTextChapter,
-      curTextChapter: state.prevTextChapter,
+      // 上一章的“下一章”就是当前章；当前章未加载时也要显式清空，
+      // 避免 copyWith 保留一个不属于目标位置的旧引用。
+      nextTextChapter: oldCurChapter,
+      clearNextTextChapter: oldCurChapter == null,
+      curTextChapter: prevChapter,
+      clearCurTextChapter: prevChapter == null,
+      clearPrevTextChapter: true,
       totalPages: prevChapter?.pageSize ?? 1,
     );
 
-    if (state.curTextChapter == null) {
-      await loadContentAwait(state.durChapterIndex);
+    if (prevChapter == null) {
+      await loadContentAwait(targetIndex);
     }
 
-    final preload = state.durChapterIndex - 1;
+    final preload = targetIndex - 1;
     if (preload >= 0) {
       unawaited(loadContentAwait(preload, upContent: false));
     }
@@ -1620,21 +1730,33 @@ mixin _ReadBookChapterNavMixin
       return false;
     }
 
-    state = state.copyWith(
-      durChapterPos: 0,
-      durChapterIndex: state.durChapterIndex + 1,
-      durPageIndex: 0,
-      prevTextChapter: state.curTextChapter,
-      curTextChapter: state.nextTextChapter,
-      totalPages: state.nextTextChapter?.pageSize ?? 1,
+    final targetIndex = state.durChapterIndex + 1;
+    final oldCurChapter = state.curTextChapter;
+    final nextChapter = state.preloadedChapterForTarget(
+      state.nextTextChapter,
+      targetIndex,
     );
 
-    if (state.curTextChapter == null) {
+    state = state.copyWith(
+      durChapterPos: 0,
+      durChapterIndex: targetIndex,
+      durPageIndex: 0,
+      prevTextChapter: oldCurChapter,
+      clearPrevTextChapter: oldCurChapter == null,
+      curTextChapter: nextChapter,
+      clearCurTextChapter: nextChapter == null,
+      // 提升后必须清空 nextTextChapter：预加载慢时它可能仍指向同一个对象，
+      // 下一次翻章会再次“提升”当前章，导致原地不动且不再触发加载。
+      clearNextTextChapter: true,
+      totalPages: nextChapter?.pageSize ?? 1,
+    );
+
+    if (nextChapter == null) {
       AppLog().putDebug('moveToNextChapter-章节未加载,开始加载');
-      await loadContentAwait(state.durChapterIndex);
+      await loadContentAwait(targetIndex);
     }
 
-    final preload = state.durChapterIndex + 1;
+    final preload = targetIndex + 1;
     if (preload < state.chapterList.length) {
       unawaited(loadContentAwait(preload, upContent: false));
     }
@@ -1676,9 +1798,12 @@ mixin _ReadBookChapterNavMixin
       // 已是本章最后一页, 返回 false 由调用者跨章
       return false;
     }
+    // 页码由字符位置反推，而不是简单 +1：排版变化或 durPageIndex 越界后，
+    // 两者可能已经不同步，继续 +1 会落到错误页甚至越界页。
+    final nextPageIndex = textChapter.getPageIndexByCharIndex(nextPagePos);
     state = state.copyWith(
       durChapterPos: nextPagePos,
-      durPageIndex: state.durPageIndex + 1,
+      durPageIndex: nextPageIndex < 0 ? 0 : nextPageIndex,
     );
     unawaited(saveProgress(pageChanged: true));
     _onPageChanged(byReadAloud: byReadAloud);
@@ -1699,9 +1824,10 @@ mixin _ReadBookChapterNavMixin
       // 已是本章第一页, 返回 false 由调用者跨章
       return false;
     }
+    final prevPageIndex = textChapter.getPageIndexByCharIndex(prevPagePos);
     state = state.copyWith(
       durChapterPos: prevPagePos,
-      durPageIndex: state.durPageIndex - 1,
+      durPageIndex: prevPageIndex < 0 ? 0 : prevPageIndex,
     );
     unawaited(saveProgress(pageChanged: true));
     _onPageChanged(byReadAloud: byReadAloud);
@@ -1773,7 +1899,8 @@ mixin _ReadBookChapterNavMixin
         'paragraphIndex': paragraphIndex,
         'startPos': startPos,
         'rewindToSentenceStart':
-            rewindToSentenceStart ?? AppConfig.instance.readAloudStartAtSentence,
+            rewindToSentenceStart ??
+            AppConfig.instance.readAloudStartAtSentence,
         'textContent': textContent,
       };
 
@@ -2018,7 +2145,9 @@ List<int> computeResourceRefreshIndexes({
   bool includePreloaded = true,
 }) {
   if (chapterCount <= 0) return const [];
-  final before = includePreloaded ? math.max(1, math.min(5, preDownloadNum)) : 0;
+  final before = includePreloaded
+      ? math.max(1, math.min(5, preDownloadNum))
+      : 0;
   final after = includePreloaded ? math.max(1, preDownloadNum) : 0;
   final from = math.max(0, current - before);
   final to = math.min(chapterCount - 1, current + after);

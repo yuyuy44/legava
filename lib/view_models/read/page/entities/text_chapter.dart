@@ -65,7 +65,20 @@ class TextChapter {
     this.isPay = false,
     this.effectiveReplaceRules,
     List<TextPage>? textPages,
-  }) : textPages = textPages ?? [];
+  }) : textPages = textPages ?? [] {
+    // 反向引用必须在构造时建立。
+    //
+    // 页面需要知道“自己属于哪个 TextChapter”：PageView 的 DataSource、
+    // 书签/标注、朗读和滚动模式取下一页都依赖 `TextPage.textChapter`。
+    // ChapterProvider 构造 TextChapter 时直接传 textPages 列表（而不是逐页
+    // 调 addPage）。此前只有经过 TextPageFactory.curPage 级联赋值的当前页
+    // 才有反向引用，其余页面（nextPage/prevPage、预加载、直接 getPage 取得
+    // 的页）仍指向 emptyTextChapter，滚动翻到短页或章节边界时会按错误章节
+    // 计算页码/偏移，表现为正文空白。
+    for (final page in this.textPages) {
+      page.textChapter = this;
+    }
+  }
 
   /// 获取指定页（对应原项目 Line 40-42）
   TextPage? getPage(int index) {
@@ -178,9 +191,11 @@ class TextChapter {
     final endIdx = pageEndIndex ?? (pages.isNotEmpty ? pages.length - 1 : 0);
     final sb = StringBuffer();
     if (pages.isNotEmpty) {
-      for (int index = pageIndex;
-          index <= endIdx && index < pages.length;
-          index++) {
+      for (
+        int index = pageIndex;
+        index <= endIdx && index < pages.length;
+        index++
+      ) {
         sb.write(pages[index].text);
         if (pageSplit && !sb.toString().endsWith('\n')) {
           sb.write('\n');

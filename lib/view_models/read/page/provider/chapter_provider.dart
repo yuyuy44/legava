@@ -115,7 +115,8 @@ class ChapterProvider {
     if (count <= 0) return;
     if (line.columns.any((c) => c is ReviewColumn)) return;
     // 评论列宽度：与图标 + 计数文本比例对齐（原项目 reviewCharWidth 的近似）
-    final width = (isTitle
+    final width =
+        (isTitle
             ? (titlePaint?.text?.style?.fontSize ?? 16.0)
             : (contentPaint?.text?.style?.fontSize ?? 16.0)) *
         1.8;
@@ -421,26 +422,23 @@ class ChapterProvider {
     final mode = ReadBookConfig().punctuationCompress;
     if (!mode.enabled) return null;
     final em = measure?.chineseCharWidth ?? contentPaintTextHeight;
-    return PunctuationCompressor(
-      (char) {
-        final width = measure?.measureText(char) ?? em;
-        // 优先用实测墨迹（离屏渲染 + 像素扫描，见 InkBoundsMeasurer）。
-        // 只有拿到真实边界，裁掉的才确确实实是墨迹外的空白——挤压力度可以
-        // 放到半宽，同时保证字形不会被压到相邻的字上。
-        final ink = _inkBounds?.cached(char);
-        if (ink != null) {
-          return (width: width, left: ink.left, right: ink.right);
-        }
-        // 尚未测量完成（首次排版、字体刚切换，或测量失败）：
-        // 认定"墨迹占满整个字框"，于是两侧空白为 0 → 不挤压。
-        //
-        // 这里**不能**退回成估计值：不知道墨迹有多宽就去裁，裁掉的可能是字形
-        // 本身，标点就会贴到相邻的字上（用户反馈的【兵 重叠、】（+） 紧贴）。
-        // 宁可暂时不挤压，也不能压坏排版。
-        return (width: width, left: 0.0, right: width);
-      },
-      em: em,
-    );
+    return PunctuationCompressor((char) {
+      final width = measure?.measureText(char) ?? em;
+      // 优先用实测墨迹（离屏渲染 + 像素扫描，见 InkBoundsMeasurer）。
+      // 只有拿到真实边界，裁掉的才确确实实是墨迹外的空白——挤压力度可以
+      // 放到半宽，同时保证字形不会被压到相邻的字上。
+      final ink = _inkBounds?.cached(char);
+      if (ink != null) {
+        return (width: width, left: ink.left, right: ink.right);
+      }
+      // 尚未测量完成（首次排版、字体刚切换，或测量失败）：
+      // 认定"墨迹占满整个字框"，于是两侧空白为 0 → 不挤压。
+      //
+      // 这里**不能**退回成估计值：不知道墨迹有多宽就去裁，裁掉的可能是字形
+      // 本身，标点就会贴到相邻的字上（用户反馈的【兵 重叠、】（+） 紧贴）。
+      // 宁可暂时不挤压，也不能压坏排版。
+      return (width: width, left: 0.0, right: width);
+    }, em: em);
   }
 
   // 视图尺寸更新防抖 Timer（对应原项目 upViewSizeRunnable）
@@ -521,8 +519,9 @@ class ChapterProvider {
     if (current != null && current.isComplete) return;
     // 并发调用共享同一次测量：否则每次排版都会新建测量器重测一遍，
     // 越排越慢
-    final future = _inkMeasuring ??=
-        _measureInkBounds().whenComplete(() => _inkMeasuring = null);
+    final future = _inkMeasuring ??= _measureInkBounds().whenComplete(
+      () => _inkMeasuring = null,
+    );
     try {
       // 首次测量要做多次离屏光栅化，可能明显偏慢甚至迟迟不返回；
       // 排版若一直 await 它，就会表现为"首次进入后持续卡顿、直到退出重进"
@@ -541,9 +540,7 @@ class ChapterProvider {
     if (style == null) return;
     // 字体与字号都没变且已测完：直接复用，不必重测
     final current = _inkBounds;
-    if (current != null &&
-        current.isComplete &&
-        _inkBoundsStyle == style) {
+    if (current != null && current.isComplete && _inkBoundsStyle == style) {
       return;
     }
     final measurer = InkBoundsMeasurer(style);
@@ -576,8 +573,7 @@ class ChapterProvider {
         ? null
         : await FontLoaderService().loadFont(textFontPath);
     // 标题未配置时与正文相同；相同路径只加载一次
-    final titleFamily =
-        titleFontPath.isEmpty || titleFontPath == textFontPath
+    final titleFamily = titleFontPath.isEmpty || titleFontPath == textFontPath
         ? textFamily
         : await FontLoaderService().loadFont(titleFontPath);
 
@@ -801,9 +797,7 @@ class ChapterProvider {
         // 传入的 contentPaint）
         style: TextStyle(
           fontSize: textSize,
-          fontWeight: textFontWeightOf(
-            ReadBookConfig.instance.config.textBold,
-          ),
+          fontWeight: textFontWeightOf(ReadBookConfig.instance.config.textBold),
           fontFamily: textFontFamily,
           letterSpacing: letterSpacing,
         ),
@@ -1001,15 +995,18 @@ class ChapterProvider {
     final manualReserve = underlineReserveOfStyles(
       manual.$1.map((m) => m.style),
     );
-    underlineReserve =
-        ruleReserve > manualReserve ? ruleReserve : manualReserve;
+    underlineReserve = ruleReserve > manualReserve
+        ? ruleReserve
+        : manualReserve;
 
     // 高亮自定义字体：异步加载，加载完成后会重建 painters 并重排（见
     // _loadHighlightFonts）。绘制时再从 FontLoaderService 同步取 family。
-    unawaited(_loadHighlightFonts([
-      ...matchRules.map((r) => r.style.fontPath),
-      ...manual.$2.map((h) => h.styleObj().fontPath),
-    ]));
+    unawaited(
+      _loadHighlightFonts([
+        ...matchRules.map((r) => r.style.fontPath),
+        ...manual.$2.map((h) => h.styleObj().fontPath),
+      ]),
+    );
 
     var absStartX = paddingLeft + columnOffset;
     var durY = 0.0;
@@ -1039,7 +1036,7 @@ class ChapterProvider {
 
       for (final title in titles) {
         final result = await _setTypeText(
-     matchRules: matchRules,
+          matchRules: matchRules,
           book: book,
           x: absStartX,
           y: durY,
@@ -1063,11 +1060,7 @@ class ChapterProvider {
         final titleLine = textPages.last.lines.last;
         titleLine.isParagraphEnd = true;
         // 标题段评论列（reviewId = -1，对应上游 appendReviewColumnIfNeeded）
-        appendReviewColumnIfNeeded(
-          titleLine,
-          paragraphNum: 0,
-          isTitle: true,
-        );
+        appendReviewColumnIfNeeded(titleLine, paragraphNum: 0, isTitle: true);
       }
       stringBuilder.write('\n');
       titleLength = stringBuilder.length;
@@ -1112,7 +1105,7 @@ class ChapterProvider {
 
         // 调用 _setTypeText，传入 srcList
         final result = await _setTypeText(
-     matchRules: matchRules,
+          matchRules: matchRules,
           book: book,
           x: absStartX,
           y: durY,
@@ -1135,7 +1128,7 @@ class ChapterProvider {
           final textBefore = content.substring(start, match.start);
           if (textBefore.isNotEmpty) {
             final result = await _setTypeText(
-     matchRules: matchRules,
+              matchRules: matchRules,
               book: book,
               x: absStartX,
               y: durY,
@@ -1175,7 +1168,7 @@ class ChapterProvider {
           final textAfter = content.substring(start);
           if (textAfter.isNotEmpty) {
             final result = await _setTypeText(
-     matchRules: matchRules,
+              matchRules: matchRules,
               book: book,
               x: absStartX,
               y: durY,
@@ -1228,6 +1221,20 @@ class ChapterProvider {
       manualMatches: manual.$1,
       manualItems: manual.$2,
     );
+
+    // 排版后一页正文行都没有时补一个可见提示页。
+    //
+    // 典型场景：正文本身为空、正文只有与标题重复的一行被去除、或替换规则
+    // 清空了正文，同时用户开启了“隐藏标题”。此时如果直接返回空 TextPage，
+    // ContentTextPainter 画不出任何内容，只剩 PageView 的页脚章节标题，
+    // 看起来就是正文丢失。消息页会按 visibleHeight 居中显示提示。
+    if (textPages.every((page) => page.lines.isEmpty)) {
+      for (final page in textPages) {
+        page.text = AppI18n.t('content_empty_brackets');
+        page.isMsgPage = true;
+        page.format();
+      }
+    }
 
     for (var index = 0; index < textPages.length; index++) {
       final item = textPages[index];
@@ -1420,8 +1427,9 @@ class ChapterProvider {
     final effectiveFontMetrics = fontMetrics ?? contentPaintFontMetrics;
     final effectiveMeasure = measureForLayout ?? textMeasure;
     // 标题行使用独立的行距系数（见 [_setTypeText] 里 durY 推进处）
-    final effectiveLineSpacing =
-        isTitle ? titleLineSpacingFactor : lineSpacingExtra;
+    final effectiveLineSpacing = isTitle
+        ? titleLineSpacingFactor
+        : lineSpacingExtra;
 
     final useZhLayout = ReadBookConfig().useZhLayout;
     final cnCharWidth = effectiveMeasure?.chineseCharWidth ?? 0.0;
@@ -1447,7 +1455,8 @@ class ChapterProvider {
     // 注意：标点挤压仍只在中文排版下生效——TextPainter 按字体原生字宽断行，
     // 不接受自定义字宽数组（上游 StaticLayout 接受 textWidths），这是平台差异。
     final bodyIndent = ReadBookConfig().paragraphIndent;
-    final hangingWidth = (!isTitle &&
+    final hangingWidth =
+        (!isTitle &&
             ReadBookConfig().hangingPunctuation &&
             HangingPunctuation.shouldHang(text, bodyIndent))
         ? HangingPunctuation.hangingWidth(
@@ -1474,18 +1483,18 @@ class ChapterProvider {
             hangingWidth,
           )
         : needsCustomWidths
-            ? WidthLayout.layout(
-                words,
-                widths,
-                visibleWidth.toDouble(),
-                hangingWidth: hangingWidth,
-              )
-            : _layoutWithTextPainter(
-                text,
-                visibleWidth.toDouble(),
-                isTitle ? titlePaint! : contentPaint!,
-                widths: widths,
-              );
+        ? WidthLayout.layout(
+            words,
+            widths,
+            visibleWidth.toDouble(),
+            hangingWidth: hangingWidth,
+          )
+        : _layoutWithTextPainter(
+            text,
+            visibleWidth.toDouble(),
+            isTitle ? titlePaint! : contentPaint!,
+            widths: widths,
+          );
 
     var durY = y;
 
@@ -1933,8 +1942,10 @@ class ChapterProvider {
     required bool hasIndent,
     required List<double> widths,
     List<String>? srcList,
+
     /// 标点挤压后每个字的绘制偏移，与 words 同下标（对应原项目 drawOffsets）
     List<double>? drawOffsets,
+
     /// 段首标点悬挂宽度：大于 0 时缩进后的首个标点挂进缩进内
     double hangingWidth = 0.0,
   }) {
@@ -2016,8 +2027,10 @@ class ChapterProvider {
     required double desiredWidth,
     required List<double> widths,
     List<String>? srcList,
+
     /// 标点挤压后每个字的绘制偏移，与 words 同下标（对应原项目 drawOffsets）
     List<double>? drawOffsets,
+
     /// 段首标点悬挂宽度：大于 0 时缩进后的首个标点挂进缩进内
     double hangingWidth = 0.0,
   }) {
@@ -2127,6 +2140,7 @@ class ChapterProvider {
     required double startX,
     required List<double> widths,
     List<String>? srcList,
+
     /// 标点挤压后每个字的绘制偏移，与 words 同下标（对应原项目 drawOffsets）
     List<double>? drawOffsets,
   }) {
@@ -2236,6 +2250,7 @@ class ChapterProvider {
     required double xEnd,
     required bool isLineEnd,
     List<String>? srcList,
+
     /// 标点挤压后字形在列内的绘制偏移（对应原项目 drawOffsets[index]）
     double drawOffset = 0.0,
   }) {
@@ -2282,6 +2297,7 @@ class ChapterProvider {
     String text,
     double lineWidth,
     TextPainter painter, {
+
     /// 逐字宽度（标点挤压后就地改写过）
     ///
     /// 列排布按它排字，行宽也必须按它累加，否则两端对齐的间隙

@@ -24,6 +24,7 @@ import 'delegate/page_delegate.dart';
 import 'delegate/scroll_page_delegate.dart';
 import 'delegate/simulation_page_delegate.dart';
 import 'delegate/slide_page_delegate.dart';
+
 import 'package:legava/view_models/read/page/entities/column/text_column.dart'; // ✅ 新增 - TextColumn
 // ✅ 新增 - 获取 visibleHeight
 // DataSource
@@ -31,9 +32,12 @@ import 'package:legava/view_models/read/page/entities/page_direction.dart';
 import 'package:legava/view_models/read/page/entities/text_chapter.dart';
 import 'package:legava/view_models/read/page/entities/text_page.dart'; // TextPage
 import 'package:legava/view_models/read/page/entities/text_pos.dart'; // ✅ 新增 - TextPos
+
 //import 'package:characters/characters.dart'; // ✅ 新增 - Unicode 字符处理
 import 'page_view.dart' as legado_page;
+
 import 'package:legava/view_models/read/page/provider/text_page_factory.dart';
+
 import 'read_book_view_data_source.dart';
 import 'read_view_state_interface.dart';
 
@@ -432,6 +436,7 @@ class _ReadViewState extends ConsumerState<ReadView>
   void upPageAnim() {
     // 从 ReadBookConfig.durConfig 读取动画类型（与 UI 保存路径一致）
     final pageAnim = ReadBookConfig.durConfig.curPageAnim();
+    final wasScroll = isScroll;
     isScroll = pageAnim == 3;
 
     // 对应原项目：滚动翻页时禁用双页模式
@@ -453,6 +458,17 @@ class _ReadViewState extends ConsumerState<ReadView>
       _pageDelegate = ScrollPageDelegate(this);
     } else {
       _pageDelegate = NoAnimPageDelegate(this);
+    }
+
+    if (wasScroll != isScroll) {
+      // 滚动/横向切换后必须重新同步一次当前页并清掉页内偏移。
+      // ContentTextView.didUpdateWidget 也会做兜底，但这里主动触发可以保证
+      // 即使外层没有因为 isScroll 重建，旧 pageOffset 也不会把正文移出裁剪区。
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _pageFactoryReady) {
+          upContent(resetPageOffset: true);
+        }
+      });
     }
 
     // 双页模式变化时需要重新加载内容（对应原项目 loadContentAwait + upContent）
@@ -583,7 +599,13 @@ class _ReadViewState extends ConsumerState<ReadView>
           resetPageOffset: false,
         );
       }
-      return pageFactory.moveToPrev(upContent: true);
+      final moved = pageFactory.moveToPrev(upContent: true);
+      // 滚动模式下自动翻页/E-Ink 不走 ContentTextView.scroll，换页后同样要
+      // 清掉页内偏移，否则新页可能整体落在裁剪区外。
+      if (moved && isScroll) {
+        curPageKey.currentState?.contentTextViewState?.resetPageOffset();
+      }
+      return moved;
     } else {
       // 跨章节时先同步显示 nextPage，避免动画移交瞬间显示旧页面
       // moveToNextChapter 是异步的，.then 回调才更新 curPageWidget，
@@ -598,7 +620,11 @@ class _ReadViewState extends ConsumerState<ReadView>
           resetPageOffset: false,
         );
       }
-      return pageFactory.moveToNext(upContent: true);
+      final moved = pageFactory.moveToNext(upContent: true);
+      if (moved && isScroll) {
+        curPageKey.currentState?.contentTextViewState?.resetPageOffset();
+      }
+      return moved;
     }
   }
 
@@ -634,9 +660,8 @@ class _ReadViewState extends ConsumerState<ReadView>
   /// Flutter 中 ChapterProvider.upStyle() 更新静态配置，setState 触发重建。
   void upStyle() {
     // 同步 textScaleFactor（对应原项目 spToPx() 中的 fontScale 补偿）
-    ChapterProvider.textScaleFactor = MediaQuery.textScalerOf(
-      context,
-    ).scale(1.0);
+    ChapterProvider.textScaleFactor = MediaQuery.textScalerOf(context)
+        .scale(1.0);
     ChapterProvider.upStyle();
     setState(() {});
   }
@@ -1509,7 +1534,8 @@ class _ReadViewState extends ConsumerState<ReadView>
                   );
 
                   // 下拉书签候选（对应原项目 Line 335-337）
-                  _pullBookmarkCandidate = AppConfig.instance.pullToToggleBookmark &&
+                  _pullBookmarkCandidate =
+                      AppConfig.instance.pullToToggleBookmark &&
                       !pressOnTextSelected &&
                       !isAutoPage &&
                       (!isScroll || _atChapterTop);

@@ -152,6 +152,9 @@ class ReadBookState {
     BookProgress? webBookProgress,
     BookSource? bookSource,
     bool clearTextChapters = false,
+    bool clearCurTextChapter = false,
+    bool clearPrevTextChapter = false,
+    bool clearNextTextChapter = false,
     bool clearMsg = false,
     bool localFileError = false,
   }) {
@@ -166,13 +169,13 @@ class ReadBookState {
       error: error,
       isLoadingChapter: isLoadingChapter ?? this.isLoadingChapter,
       totalPages: totalPages ?? this.totalPages,
-      curTextChapter: clearTextChapters
+      curTextChapter: clearTextChapters || clearCurTextChapter
           ? null
           : (curTextChapter ?? this.curTextChapter),
-      prevTextChapter: clearTextChapters
+      prevTextChapter: clearTextChapters || clearPrevTextChapter
           ? null
           : (prevTextChapter ?? this.prevTextChapter),
-      nextTextChapter: clearTextChapters
+      nextTextChapter: clearTextChapters || clearNextTextChapter
           ? null
           : (nextTextChapter ?? this.nextTextChapter),
       msg: clearMsg ? null : (msg ?? this.msg),
@@ -181,6 +184,26 @@ class ReadBookState {
       bookSource: bookSource ?? this.bookSource,
       localFileError: localFileError,
     );
+  }
+
+  /// 取出与目标章节索引匹配、且已完成排版的预加载章节。
+  ///
+  /// 不能只看预加载字段非空：它可能保留的是旧章节，也可能是预加载失败留下的
+  /// 半成品。直接提升会把错误章节当成目标章节，随后又因为 `curTextChapter`
+  /// 非空跳过加载，正文就会停在旧章节或空章节上。
+  TextChapter? preloadedChapterForTarget(
+    TextChapter? chapter,
+    int targetIndex,
+  ) {
+    if (chapter == null || !chapter.isCompleted || chapter.pageSize <= 0) {
+      return null;
+    }
+    if (targetIndex < 0 || targetIndex >= chapterList.length) {
+      return null;
+    }
+    // TextChapter.position 保存的是 BookChapter.index；正常情况下与列表下标
+    // 一致，但目录被重新解析后两者可能短暂不同，以列表里的章节 index 为准。
+    return chapter.position == chapterList[targetIndex].index ? chapter : null;
   }
 
   /// 是否有上一章节

@@ -23,12 +23,14 @@ import 'package:url_launcher/url_launcher.dart'; // launchUrl
 
 import 'api/data_source.dart'; // DataSource（统一接口）
 import 'delegate/page_delegate.dart';
+
 import 'package:legava/view_models/read/page/entities/bookmark_indicator_geometry.dart';
 import 'package:legava/view_models/read/page/entities/text_chapter.dart'; // TextChapter
 import 'package:legava/view_models/read/page/entities/text_page.dart';
 import 'package:legava/view_models/read/page/entities/text_pos.dart';
 import 'package:legava/view_models/read/page/provider/text_page_factory.dart';
 import 'package:legava/ui/book/read/review_detail_dialog.dart'; // ReviewDetailDialog
+
 import 'view/content_text_view.dart';
 import 'view/content_text_view_state_interface.dart'; // ContentTextViewStateInterface
 
@@ -41,8 +43,8 @@ import 'view/content_text_view_state_interface.dart'; // ContentTextViewStateInt
 /// key 为 (bookName, bookAuthor)；书籍未加载时用空串，flowByBook('','') 返回空流。
 final bookmarksProvider = StreamProvider.autoDispose
     .family<List<Bookmark>, (String, String)>((ref, key) {
-  return appDb.bookmarkDao.flowByBook(key.$1, key.$2);
-});
+      return appDb.bookmarkDao.flowByBook(key.$1, key.$2);
+    });
 
 /// 页面视图 - 对应原 Android 项目的 PageView.kt
 ///
@@ -429,69 +431,69 @@ class PageViewState extends ConsumerState<PageView> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-            // 状态栏占位（对应原项目 vwStatusBar）
-            // 仅占用状态栏高度，header 区域由下方 Padding+TipRow+Divider 自行布局
-            // 此前误用 headerHeight 导致内容起始 Y 比 delegate 的 pageContentOffsetY
-            // 多出约 20px（row+padding+divider），翻页动画移交瞬间产生抖动
-            if (!hideStatusBar) SizedBox(height: statusBarHeight),
+                // 状态栏占位（对应原项目 vwStatusBar）
+                // 仅占用状态栏高度，header 区域由下方 Padding+TipRow+Divider 自行布局
+                // 此前误用 headerHeight 导致内容起始 Y 比 delegate 的 pageContentOffsetY
+                // 多出约 20px（row+padding+divider），翻页动画移交瞬间产生抖动
+                if (!hideStatusBar) SizedBox(height: statusBarHeight),
 
-            // Header 区域（对应原项目 llHeader）
-            if (showHeader)
-              Padding(
-                padding: EdgeInsets.only(
-                  left: config.headerPaddingLeft.toDouble(),
-                  top: config.headerPaddingTop.toDouble(),
-                  right: config.headerPaddingRight.toDouble(),
-                  bottom: config.headerPaddingBottom.toDouble(),
+                // Header 区域（对应原项目 llHeader）
+                if (showHeader)
+                  Padding(
+                    padding: EdgeInsets.only(
+                      left: config.headerPaddingLeft.toDouble(),
+                      top: config.headerPaddingTop.toDouble(),
+                      right: config.headerPaddingRight.toDouble(),
+                      bottom: config.headerPaddingBottom.toDouble(),
+                    ),
+                    child: _buildTipRow(
+                      leftType: ReadTipConfig.tipHeaderLeft,
+                      middleType: ReadTipConfig.tipHeaderMiddle,
+                      rightType: ReadTipConfig.tipHeaderRight,
+                      tipColor: tipColor,
+                      isHeader: true,
+                    ),
+                  ),
+
+                // 顶部分隔线（对应原项目 vwTopDivider）
+                if (showHeader && config.showHeaderLine)
+                  Divider(height: 0.5, thickness: 0.5, color: tipDividerColor),
+
+                // 主要内容区域
+                Expanded(
+                  child: ContentTextView(
+                    key: contentTextViewKey,
+                    textPage: textPage,
+                    isMainView: widget.isMainView,
+                    isScroll: widget.isScroll,
+                    callBack: _buildCallBack(),
+                  ),
                 ),
-                child: _buildTipRow(
-                  leftType: ReadTipConfig.tipHeaderLeft,
-                  middleType: ReadTipConfig.tipHeaderMiddle,
-                  rightType: ReadTipConfig.tipHeaderRight,
-                  tipColor: tipColor,
-                  isHeader: true,
-                ),
-              ),
 
-            // 顶部分隔线（对应原项目 vwTopDivider）
-            if (showHeader && config.showHeaderLine)
-              Divider(height: 0.5, thickness: 0.5, color: tipDividerColor),
+                // 底部分隔线（对应原项目 vwBottomDivider）
+                if (showFooter && config.showFooterLine)
+                  Divider(height: 0.5, thickness: 0.5, color: tipDividerColor),
 
-            // 主要内容区域
-            Expanded(
-              child: ContentTextView(
-                key: contentTextViewKey,
-                textPage: textPage,
-                isMainView: widget.isMainView,
-                isScroll: widget.isScroll,
-                callBack: _buildCallBack(),
-              ),
-            ),
+                // Footer 区域（对应原项目 llFooter）
+                if (showFooter)
+                  Padding(
+                    padding: EdgeInsets.only(
+                      left: config.footerPaddingLeft.toDouble(),
+                      top: config.footerPaddingTop.toDouble(),
+                      right: config.footerPaddingRight.toDouble(),
+                      bottom: config.footerPaddingBottom.toDouble(),
+                    ),
+                    child: _buildTipRow(
+                      leftType: ReadTipConfig.tipFooterLeft,
+                      middleType: ReadTipConfig.tipFooterMiddle,
+                      rightType: ReadTipConfig.tipFooterRight,
+                      tipColor: tipColor,
+                      isHeader: false,
+                    ),
+                  ),
 
-            // 底部分隔线（对应原项目 vwBottomDivider）
-            if (showFooter && config.showFooterLine)
-              Divider(height: 0.5, thickness: 0.5, color: tipDividerColor),
-
-            // Footer 区域（对应原项目 llFooter）
-            if (showFooter)
-              Padding(
-                padding: EdgeInsets.only(
-                  left: config.footerPaddingLeft.toDouble(),
-                  top: config.footerPaddingTop.toDouble(),
-                  right: config.footerPaddingRight.toDouble(),
-                  bottom: config.footerPaddingBottom.toDouble(),
-                ),
-                child: _buildTipRow(
-                  leftType: ReadTipConfig.tipFooterLeft,
-                  middleType: ReadTipConfig.tipFooterMiddle,
-                  rightType: ReadTipConfig.tipFooterRight,
-                  tipColor: tipColor,
-                  isHeader: false,
-                ),
-              ),
-
-            // 导航栏占位（对应原项目 vwNavigationBar）
-            if (!hideNavigationBar) SizedBox(height: footerHeight),
+                // 导航栏占位（对应原项目 vwNavigationBar）
+                if (!hideNavigationBar) SizedBox(height: footerHeight),
               ],
             ),
             // 书签标志（对应原项目 pageBookmarkIndicator）：开关开启、非滚动模式
@@ -527,7 +529,8 @@ class PageViewState extends ConsumerState<PageView> {
     final rootTop = hideStatusBar ? 0.0 : statusBarHeight;
     // header 右提示行的近似基线：状态栏 + 顶部内边距 + 行内基线下移量。
     // Flutter 里没有 Text 的 baseline 可直接拿，这里用行高 * 0.75 近似。
-    final baseline = rootTop +
+    final baseline =
+        rootTop +
         (showHeader ? config.headerPaddingTop.toDouble() : 0.0) +
         (showHeader ? 20.0 : 0.0) * 0.75;
     final top = BookmarkIndicatorGeometry.top(baseline, size, 0, rootTop);
@@ -979,16 +982,16 @@ class _PageViewCallBack implements CallBack {
     final readState = pageViewState.ref.read(readBookProvider);
     final source = readState.bookSource;
     if (source == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('review_rule_missing'))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('review_rule_missing'))));
       return;
     }
     final rule = source.ruleReview;
     if (rule == null || !rule.enabled) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('review_rule_missing'))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('review_rule_missing'))));
       return;
     }
     if ((rule.reviewDetailUrl ?? '').trim().isEmpty) {
@@ -1111,7 +1114,7 @@ class _ReadBookDataSource implements DataSource {
   _ReadBookDataSource(this.pageViewState, this.ref);
 
   @override
-  int get pageIndex => pageViewState.textPage.index;
+  int get pageIndex => ref.read(readBookProvider).durPageIndex;
 
   @override
   void setPageIndex(int index) {
@@ -1147,8 +1150,12 @@ class _ReadBookDataSource implements DataSource {
 
   @override
   TextChapter? get currentChapter {
-    // 返回当前页面的 TextChapter（对应原项目 DataSource.currentChapter）
-    return pageViewState.textPage.textChapter;
+    // 与 ReadView 的 DataSource 保持一致：以阅读状态里的当前章节为准。
+    //
+    // 不能依赖 `pageViewState.textPage.textChapter`：页面在切章、重新排版、
+    // 显示加载页的瞬间可能仍指向旧章节（或空章节），此时滚动翻页会把
+    // 下一章当成“当前章的下一页”，页码和偏移都会错位。
+    return ref.read(readBookProvider).curTextChapter;
   }
 
   @override
@@ -1166,7 +1173,7 @@ class _ReadBookDataSource implements DataSource {
   }
 
   @override
-  String? get msg => null; // 暂无错误消息
+  String? get msg => ref.read(readBookProvider).msg;
 
   @override
   bool get isScroll => pageViewState.widget.isScroll;

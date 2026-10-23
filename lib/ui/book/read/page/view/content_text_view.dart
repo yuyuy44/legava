@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math; // math.max, math.min
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // Clipboard, ClipboardData
 import 'package:legava/view_models/read/page/entities/text_line.dart'; // TextLine
 import 'package:legava/view_models/read/page/entities/text_pos.dart'; // TextPos
+
 import 'content_text_view_state_interface.dart'; // ContentTextViewStateInterface
+
 import 'package:legava/view_models/read/page/entities/column/base_column.dart'; // BaseColumn
 import 'package:legava/view_models/read/page/entities/column/image_column.dart'; // ImageColumn
 import 'package:legava/view_models/read/page/entities/column/text_column.dart'; // TextColumn
@@ -12,7 +15,9 @@ import 'package:legava/view_models/read/page/entities/column/button_column.dart'
 import 'package:legava/view_models/read/page/entities/column/review_column.dart'; // ReviewColumn
 import 'package:legava/view_models/read/page/entities/text_page.dart';
 import 'package:legava/view_models/read/page/provider/text_page_factory.dart';
+
 import '../delegate/page_delegate.dart';
+
 import 'package:legava/view_models/read/page/provider/chapter_provider.dart'; // ChapterProvider
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
@@ -107,10 +112,32 @@ class _ContentTextViewState extends State<ContentTextView>
   @override
   void didUpdateWidget(ContentTextView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.textPage != oldWidget.textPage) {
-      setState(() {
-        textPage = widget.textPage;
-      });
+
+    final pageChanged = widget.textPage != oldWidget.textPage;
+    final scrollChanged = widget.isScroll != oldWidget.isScroll;
+
+    if (pageChanged) {
+      textPage = widget.textPage;
+    }
+
+    if (scrollChanged) {
+      // 翻页方式切换时 pageOffset 的语义完全不同：
+      // 横向模式必须是 0；从滚动模式切回横向时若保留 -height 附近的偏移，
+      // 新页会被整体平移到裁剪区之外，正文直接消失。这里直接归零并强制重绘。
+      pageOffset = 0;
+      _repaintCounter++;
+    } else if (pageChanged && !widget.isScroll && pageOffset != 0) {
+      // 横向模式不存在页内滚动偏移，任何残留值都应清掉。
+      pageOffset = 0;
+      _repaintCounter++;
+    } else if (pageChanged && widget.isScroll) {
+      // 滚动模式换页后，如果新页比旧页短，旧偏移可能让整页落到裁剪区上方；
+      // 反向的残留正值也会把正文整体推到可见区域下方。这里统一夹回新页范围。
+      final height = textPage.height;
+      if (height <= 0 || pageOffset < -height || pageOffset > 0) {
+        pageOffset = 0;
+        _repaintCounter++;
+      }
     }
   }
 
@@ -140,18 +167,34 @@ class _ContentTextViewState extends State<ContentTextView>
       } else if (pageOffset > 0) {
         if (factory.moveToPrev(upContent: true)) {
           pageOffset -= textPage.height.toInt();
+          _clampPageOffsetToCurrentPage();
         } else {
           pageOffset = 0;
         }
-      } else if (pageOffset < -textPage.height) {
+      } else if (pageOffset <= -textPage.height) {
         final height = textPage.height;
         if (factory.moveToNext(upContent: true)) {
           pageOffset += height.toInt();
+          _clampPageOffsetToCurrentPage();
         } else {
-          pageOffset = -height.toInt();
+          // 没有下一页时不能把当前页整体平移到裁剪区上方：滚动到底后
+          // 正文会整页消失，只剩页脚。保持在当前页顶部即可。
+          pageOffset = 0;
         }
       }
     });
+  }
+
+  /// 换页后把页内偏移限制在新页高度内。
+  ///
+  /// 旧页很高、新页很短时（章节末页、图片页、空页），沿用“旧偏移 + 旧页高”
+  /// 可能让新页整页落在裁剪区上方，表现为翻页后只剩页脚标题。这里改为从
+  /// 新页顶部开始显示，宁可少保留一点连续滚动位置，也不能出现空白页。
+  void _clampPageOffsetToCurrentPage() {
+    final height = widget.callBack.pageFactory.curPage.height;
+    if (height <= 0 || pageOffset < -height || pageOffset > 0) {
+      pageOffset = 0;
+    }
   }
 
   /// 重置滚动位置（对应原项目 Line 204-206）
@@ -439,9 +482,8 @@ class _ContentTextViewState extends State<ContentTextView>
     selectStart.lineIndex = textPos.lineIndex;
     selectStart.columnIndex = math.max(0, textPos.columnIndex);
 
-    final textLine = _relativePage(
-      textPos.relativePagePos,
-    ).getLine(textPos.lineIndex);
+    final textLine = _relativePage(textPos.relativePagePos)
+        .getLine(textPos.lineIndex);
     final textColumn = textLine.getColumn(textPos.columnIndex);
 
     widget.callBack.upSelectedStart(
@@ -460,9 +502,8 @@ class _ContentTextViewState extends State<ContentTextView>
     selectEnd.relativePagePos = textPos.relativePagePos;
     selectEnd.lineIndex = textPos.lineIndex;
 
-    final textLine = _relativePage(
-      textPos.relativePagePos,
-    ).getLine(textPos.lineIndex);
+    final textLine = _relativePage(textPos.relativePagePos)
+        .getLine(textPos.lineIndex);
     selectEnd.columnIndex = math.min(
       textPos.columnIndex,
       textLine.columns.length - 1,
@@ -873,7 +914,8 @@ class _ContentTextViewState extends State<ContentTextView>
     final endLine = endPage.getLine(selectEnd.lineIndex);
     if (startLine.isTitle || endLine.isTitle) return null;
 
-    final start = startPage.textChapter.getReadLength(startPage.index) +
+    final start =
+        startPage.textChapter.getReadLength(startPage.index) +
         startPage.getPosByLineColumn(
           selectStart.lineIndex,
           selectStart.columnIndex,
@@ -885,13 +927,10 @@ class _ContentTextViewState extends State<ContentTextView>
     // 不能直接写 columnIndex + 1：getPosByLineColumn 按 charData.length 累加，
     // 遇上一个字占多个码元（代理对）时两者不等价。
     final endColumn = endLine.getColumn(selectEnd.columnIndex);
-    final endLength =
-        endColumn is TextColumn ? endColumn.charData.length : 0;
-    final end = endPage.textChapter.getReadLength(endPage.index) +
-        endPage.getPosByLineColumn(
-          selectEnd.lineIndex,
-          selectEnd.columnIndex,
-        ) +
+    final endLength = endColumn is TextColumn ? endColumn.charData.length : 0;
+    final end =
+        endPage.textChapter.getReadLength(endPage.index) +
+        endPage.getPosByLineColumn(selectEnd.lineIndex, selectEnd.columnIndex) +
         endLength;
 
     if (end <= start) return null;
@@ -1042,9 +1081,8 @@ class _ContentTextViewState extends State<ContentTextView>
   Widget build(BuildContext context) {
     // 对应原项目 spToPx() 中的 fontScale 补偿
     // Flutter 中 TextPainter 不自动应用 MediaQuery.textScaler，需手动设置
-    ChapterProvider.textScaleFactor = MediaQuery.textScalerOf(
-      context,
-    ).scale(1.0);
+    ChapterProvider.textScaleFactor = MediaQuery.textScalerOf(context)
+        .scale(1.0);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1139,6 +1177,7 @@ class ContentTextPainter extends CustomPainter {
   bool shouldRepaint(covariant ContentTextPainter oldDelegate) {
     return oldDelegate.textPage != textPage ||
         oldDelegate.pageOffset != pageOffset ||
+        oldDelegate.isScroll != isScroll || // 翻页方式影响是否绘制后续页
         oldDelegate.repaintCounter != repaintCounter || // 检查重绘计数器
         oldDelegate.styleVersion != styleVersion || // 检查样式版本号
         oldDelegate.aloudVersion != aloudVersion; // 检查朗读高亮版本号

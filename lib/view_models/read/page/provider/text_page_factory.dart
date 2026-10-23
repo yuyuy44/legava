@@ -116,15 +116,28 @@ class TextPageFactory {
 
   /// 获取当前页（对应原项目 Line 82-92）
   TextPage get curPage {
-    // 如果有消息，显示消息页
-    if (dataSource.msg != null) {
-      return TextPage(text: dataSource.msg).format();
+    // 如果有消息，显示消息页。
+    //
+    // 必须排除空字符串：`msg` 为空时仍非 null，若直接生成消息页，正文会变成
+    // 一页空文本（只剩页脚标题），看起来就是“正文消失”。
+    final msg = dataSource.msg;
+    if (msg != null && msg.trim().isNotEmpty) {
+      return TextPage(text: msg).format();
     }
 
     final chapter = dataSource.currentChapter;
     if (chapter != null) {
-      return chapter.getPage(dataSource.pageIndex) ??
-            TextPage(title: chapter.title)
+      final page = chapter.getPage(dataSource.pageIndex);
+      if (page != null) {
+        // 构造 TextChapter 时已经建立反向引用；这里再兜底一次，兼容外部
+        // 直接构造/替换 TextPage 的调用方。
+        page.textChapter = chapter;
+        // 保留旧行为：空页（例如排版异常留下的空 TextPage）走消息页格式化，
+        // 避免直接返回一页没有行的空白页。
+        page.format();
+        return page;
+      }
+      return TextPage(title: chapter.title)
         ..textChapter = chapter
         ..format();
     }
@@ -135,8 +148,9 @@ class TextPageFactory {
   /// 获取下一页（对应原项目 Line 94-114）
   TextPage get nextPage {
     // 如果有消息，显示消息页
-    if (dataSource.msg != null) {
-      return TextPage(text: dataSource.msg).format();
+    final msg = dataSource.msg;
+    if (msg != null && msg.trim().isNotEmpty) {
+      return TextPage(text: msg).format();
     }
 
     final chapter = dataSource.currentChapter;
@@ -163,8 +177,9 @@ class TextPageFactory {
   /// 获取上一页（对应原项目 Line 116-136）
   TextPage get prevPage {
     // 如果有消息，显示消息页
-    if (dataSource.msg != null) {
-      return TextPage(text: dataSource.msg).format();
+    final msg = dataSource.msg;
+    if (msg != null && msg.trim().isNotEmpty) {
+      return TextPage(text: msg).format();
     }
 
     final chapter = dataSource.currentChapter;
@@ -190,6 +205,11 @@ class TextPageFactory {
 
   /// 获取下两页（对应原项目 Line 138-159）
   TextPage get nextPlusPage {
+    final msg = dataSource.msg;
+    if (msg != null && msg.trim().isNotEmpty) {
+      return TextPage(text: msg).format();
+    }
+
     final chapter = dataSource.currentChapter;
     if (chapter != null) {
       final pageIndex = dataSource.pageIndex;
