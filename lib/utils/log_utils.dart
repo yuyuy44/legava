@@ -13,7 +13,7 @@ import '../helpers/webview/webview_utils.dart'; // webViewDefaultUserAgent
 /// 功能：
 /// 1. 控制台日志输出（developer.log）
 /// 2. 文件日志写入（异步，不阻塞主线程）
-/// 3. 按天创建日志文件（yyyy-MM-dd.txt）
+/// 3. 每次启动创建一个日志文件（appLog-yy-MM-dd_HH-mm-ss.txt，对齐上游）
 /// 4. 自动清理 7 天前日志
 /// 5. 记录设备信息
 class LogUtils {
@@ -92,13 +92,17 @@ class LogUtils {
   ///
   /// 对应原项目: createFileHandler(context) L57-89
   ///
-  /// 创建当日日志文件，文件名格式：yyyy-MM-dd.txt
+  /// 创建本次会话的日志文件
+  ///
+  /// 对齐上游 `createFileHandler`：文件名 `appLog-<yy-MM-dd_HH-mm-ss>.txt`，
+  /// 即**每次启动一个文件**（不是按天追加）。
   static Future<void> _createFileHandler() async {
     if (_logDirPath == null) return;
 
     try {
-      final dateStr = _formatDate(DateTime.now(), 'yyyy-MM-dd');
-      final logPath = '$_logDirPath${Platform.pathSeparator}$dateStr.txt';
+      final stamp = _formatDate(DateTime.now(), 'yy-MM-dd_HH-mm-ss');
+      final logPath =
+          '$_logDirPath${Platform.pathSeparator}appLog-$stamp.txt';
       _currentLogFile = File(logPath);
 
       // 文件不存在则创建
@@ -115,22 +119,13 @@ class LogUtils {
 
   /// 更新日志级别
   ///
-  /// 对应原项目: upLevel() L91-98
+  /// 对应原项目: upLevel() L91-98（只改 level，不换文件）
   ///
-  /// 切换日志文件并更新记录级别（按天创建新文件）
+  /// 上游按「每次启动一个文件」，运行期间跨天也不换文件，这里保持一致；
+  /// 只在还没有文件时创建。
   static Future<void> upLevel() async {
     _fileLogEnabled = AppConfig.instance.recordLog;
-
-    // 检查是否需要切换到新日志文件（按天）
-    if (_currentLogFile != null && await _currentLogFile!.exists()) {
-      final dateStr = _formatDate(DateTime.now(), 'yyyy-MM-dd');
-      final expectedName = '$dateStr.txt';
-      final currentName = _currentLogFile!.uri.pathSegments.last;
-      if (currentName != expectedName) {
-        // 日期已变更，创建新日志文件
-        await _createFileHandler();
-      }
-    } else {
+    if (_currentLogFile == null || !await _currentLogFile!.exists()) {
       await _createFileHandler();
     }
   }
