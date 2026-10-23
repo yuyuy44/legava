@@ -58,7 +58,11 @@ dependencies:
   socks5_proxy: ^2.1.2 # SOCKS5 代理支持
 
   # ==================== WebView ====================
-  webview_all: ^1.4.4
+  webview_all: ^1.4.5
+  # Android 平台专属设置（MixedContent 等）需要显式依赖，见官方安装文档
+  webview_all_android: ^1.4.5
+  # Windows 平台专属生命周期处理（controller 延迟释放，见 visible_web_view.dart）
+  webview_all_windows: ^1.4.5
   
   # ==================== 数据解析 ====================
   # HTML/XML
@@ -168,7 +172,7 @@ dependencies:
 
   # 电子书格式
   epub_plus: ^5.1.0 # EPUB解析（活跃维护，替代epubx）
-  pdfrx: ^2.9.0 # PDF渲染（跨平台，基于PDFium）
+  pdfrx: ^2.10.0 # PDF渲染（跨平台，基于PDFium）
 
   # ==================== JS引擎（书源规则）====================
   # JavaScript 引擎：QuickJS-NG 0.14.0（2026），全平台统一。

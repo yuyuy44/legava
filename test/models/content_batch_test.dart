@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/data/entities/book_source.dart';
-import 'package:legava/data/entities/rule/content_rule.dart';
 import 'package:legava/models/web_book/book_content.dart';
 
 /// 批量正文（对应上游 BookSource.supportContentBatch / contentBatchSize
@@ -14,55 +13,73 @@ void main() {
     int maxBatchSize = 0,
     String? contentBatch,
     bool jsSource = false,
-  }) =>
-      BookSource(
-        bookSourceUrl: 'https://a.com',
-        bookSourceName: '测试源',
-        mainJs: jsSource
-            ? 'function getContentBatch(chapters, book) { return ""; }'
-            : null,
-        ruleContent: ContentRule(
-          content: 'p@text',
-          maxBatchSize: maxBatchSize,
-          contentBatch: contentBatch,
-        ),
-      );
+  }) => BookSource(
+    bookSourceUrl: 'https://a.com',
+    bookSourceName: '测试源',
+    mainJs: jsSource
+        ? 'function getContentBatch(chapters, book) { return ""; }'
+        : null,
+    ruleContent: ContentRule(
+      content: 'p@text',
+      maxBatchSize: maxBatchSize,
+      contentBatch: contentBatch,
+    ),
+  );
 
   BookChapter chapter(int index) => BookChapter(
-        url: 'https://a.com/c/$index',
-        title: '第$index章',
-        index: index,
-        bookUrl: 'https://a.com/book/1',
-      );
+    url: 'https://a.com/c/$index',
+    title: '第$index章',
+    index: index,
+    bookUrl: 'https://a.com/book/1',
+  );
 
   Book book() => Book(
-        bookUrl: 'https://a.com/book/1',
-        tocUrl: 'https://a.com/toc',
-        origin: 'https://a.com',
-        originName: '测试源',
-        name: '测试书',
-        author: '作者',
-      );
+    bookUrl: 'https://a.com/book/1',
+    tocUrl: 'https://a.com/toc',
+    origin: 'https://a.com',
+    originName: '测试源',
+    name: '测试书',
+    author: '作者',
+  );
 
   group('supportContentBatch', () {
     test('批量上限 <= 1 时不支持', () {
-      expect(source(maxBatchSize: 1, contentBatch: '<js>a</js>')
-          .supportContentBatch(), isFalse);
-      expect(source(maxBatchSize: 0, contentBatch: '<js>a</js>')
-          .supportContentBatch(), isFalse);
+      expect(
+        source(
+          maxBatchSize: 1,
+          contentBatch: '<js>a</js>',
+        ).supportContentBatch(),
+        isFalse,
+      );
+      expect(
+        source(
+          maxBatchSize: 0,
+          contentBatch: '<js>a</js>',
+        ).supportContentBatch(),
+        isFalse,
+      );
     });
 
     test('JS 源：有 maxBatchSize 即支持（不看 contentBatch）', () {
-      expect(source(maxBatchSize: 3, jsSource: true).supportContentBatch(),
-          isTrue);
+      expect(
+        source(maxBatchSize: 3, jsSource: true).supportContentBatch(),
+        isTrue,
+      );
     });
 
     test('普通源：需要 contentBatch 规则', () {
-      expect(source(maxBatchSize: 3, contentBatch: '<js>a</js>')
-          .supportContentBatch(), isTrue);
+      expect(
+        source(
+          maxBatchSize: 3,
+          contentBatch: '<js>a</js>',
+        ).supportContentBatch(),
+        isTrue,
+      );
       expect(source(maxBatchSize: 3).supportContentBatch(), isFalse);
-      expect(source(maxBatchSize: 3, contentBatch: '  ').supportContentBatch(),
-          isFalse);
+      expect(
+        source(maxBatchSize: 3, contentBatch: '  ').supportContentBatch(),
+        isFalse,
+      );
     });
   });
 
@@ -77,8 +94,10 @@ void main() {
         5,
       );
       expect(
-        source(maxBatchSize: 500, contentBatch: '<js>a</js>')
-            .contentBatchSize(),
+        source(
+          maxBatchSize: 500,
+          contentBatch: '<js>a</js>',
+        ).contentBatchSize(),
         100,
       );
     });

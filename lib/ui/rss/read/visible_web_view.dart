@@ -6,8 +6,10 @@ library;
 import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:webview_all/webview_all.dart';
+import 'package:webview_all_windows/webview_all_windows.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/constants/app_log.dart';
@@ -32,6 +34,13 @@ class VisibleWebView extends StatefulWidget {
   final Function(WebViewController)? onWebViewCreated;
   final RssSource? rssSource;
 
+  /// 是否始终让 WebView 原生处理 http/https 导航。
+  ///
+  /// 单 URL 订阅源直接显示网页，不需要 Dart 侧拦截 http/https；置为 true 后
+  /// WebView 会像上游 `ReadRssActivity` 一样自行跟随 301/302 重定向，避免
+  /// webview_all 取消导航再由 Dart 重放导致的偶发卡住。
+  final bool keepNativeNavigation;
+
   const VisibleWebView({
     super.key,
     required this.initialUrl,
@@ -41,6 +50,7 @@ class VisibleWebView extends StatefulWidget {
     this.onProgress,
     this.onWebViewCreated,
     this.rssSource,
+    this.keepNativeNavigation = false,
   });
 
   @override
@@ -54,8 +64,30 @@ class _VisibleWebViewState extends State<VisibleWebView> {
   WebViewController? _controller;
   bool _ready = false;
 
+  /// Windows 冷启动时 WebView2 偶尔吞掉第一次导航：loadRequest 正常返回，
+  /// 但没有任何 onPageStarted。此时在短时间内重试加载，避免页面停在
+  /// http 地址上一直转圈。
+  Timer? _loadRetryTimer;
+  bool _pageStarted = false;
+  int _loadAttempt = 0;
+  int _loadGeneration = 0;
+
+  /// 当前导航委托。Android 端需要用它切换原生重定向拦截。
+  NavigationDelegate? _navigationDelegate;
+
+  /// 是否启用 `webview_all` 的「取消原生导航再由 Dart 重放」行为。
+  ///
+  /// 首屏加载期间关闭，让 WebView 原生跟随 HTTP→HTTPS 301；页面结束后恢复。
+  bool _navigationInterceptionEnabled = true;
+
   /// 长按图片回调的 JS 通道名
   static const String _imageChannel = 'RssImageLongPress';
+
+  /// Windows 上暂时保留上一个页面的 controller，等新 controller 创建并
+  /// 完成首帧后再释放，避免 WebView2 环境在旧 controller 关闭后立刻重建。
+  static WebViewController? _pendingDisposeController;
+  static Timer? _pendingDisposeTimer;
+  static const Duration _pendingDisposeDelay = Duration(seconds: 5);
 
   /// 夜间暗化脚本（对应原 `forceDark: ForceDark.ON`）
   static final String _nightModeScript =
@@ -80,6 +112,52 @@ class _VisibleWebViewState extends State<VisibleWebView> {
     }
   }
 
+  static bool get _isWindows => Platform.isWindows;
+
+  static void _disposeWindowsController(WebViewController controller) {
+    final platform = controller.platform;
+    if (platform is WindowsWebViewController) {
+      unawaited(platform.dispose());
+    }
+  }
+
+  static void _disposePendingController() {
+    final pending = _pendingDisposeController;
+    if (pending == null) return;
+    _pendingDisposeController = null;
+    _pendingDisposeTimer?.cancel();
+    _pendingDisposeTimer = null;
+    _disposeWindowsController(pending);
+  }
+
+  static void _parkController(WebViewController controller) {
+    if (!_isWindows) return;
+    _pendingDisposeTimer?.cancel();
+    final previous = _pendingDisposeController;
+    _pendingDisposeController = controller;
+    if (previous != null && !identical(previous, controller)) {
+      _disposeWindowsController(previous);
+    }
+    _pendingDisposeTimer = Timer(_pendingDisposeDelay, () {
+      final pending = _pendingDisposeController;
+      _pendingDisposeController = null;
+      _pendingDisposeTimer = null;
+      if (pending != null) {
+        _disposeWindowsController(pending);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _loadRetryTimer?.cancel();
+    final controller = _controller;
+    if (controller != null) {
+      _parkController(controller);
+    }
+    super.dispose();
+  }
+
   /// 创建控制器、装配页面脚本与导航回调，然后加载首地址
   Future<void> _initController() async {
     final source = widget.rssSource;
@@ -95,37 +173,62 @@ class _VisibleWebViewState extends State<VisibleWebView> {
       AppLog().put('VisibleWebView: 创建 WebView 失败', error: e);
       return;
     }
-    if (!mounted) return;
+    if (!mounted) {
+      _disposeWindowsController(controller);
+      return;
+    }
     _controller = controller;
+    widget.onWebViewCreated?.call(controller);
+
+    final navigationDelegate = NavigationDelegate(
+      onPageStarted: (url) {
+        _pageStarted = true;
+        _loadRetryTimer?.cancel();
+        widget.onPageStarted?.call(url);
+      },
+      onPageFinished: (url) {
+        _pageStarted = true;
+        _loadRetryTimer?.cancel();
+        // 页面已经完成加载，恢复导航拦截（自定义 scheme / 外链确认框）。
+        // 单 URL 源保持原生处理，后续 http/https 跳转也不再取消重放。
+        if (!widget.keepNativeNavigation) {
+          unawaited(_setNavigationInterceptionEnabled(true));
+        }
+        // 夜间暗化：webview_all 无 forceDark，用 CSS 滤镜近似
+        if (mounted && AppConfig.instance.isNightTheme) {
+          unawaited(controller.runJavaScript(_nightModeScript));
+        }
+        widget.onPageFinished?.call(url);
+      },
+      // 加载进度（对应原项目 onProgressChanged → progressBar）
+      onProgress: (progress) => widget.onProgress?.call(progress),
+      onNavigationRequest: _handleNavigationRequest,
+      // 对应原项目：ReadRssActivity / WebViewActivity 都没有重写
+      // onReceivedError（由 WebView 自己显示错误页），这里同样只记日志。
+      onWebResourceError: (error) {
+        if (error.isForMainFrame ?? false) {
+          AppLog().put('VisibleWebView: 加载失败 ${error.description}');
+          if (!widget.keepNativeNavigation) {
+            unawaited(_setNavigationInterceptionEnabled(true));
+          }
+        }
+      },
+      // SSL 错误按原实现放行（onReceivedSslError → handler.proceed()）
+      onSslAuthError: (request) => request.proceed(),
+    );
 
     try {
       await wv.withWebViewTimeout(
-        controller.setNavigationDelegate(
-          NavigationDelegate(
-            onPageStarted: (url) => widget.onPageStarted?.call(url),
-            onPageFinished: (url) {
-              // 夜间暗化：webview_all 无 forceDark，用 CSS 滤镜近似
-              if (AppConfig.instance.isNightTheme) {
-                unawaited(controller.runJavaScript(_nightModeScript));
-              }
-              widget.onPageFinished?.call(url);
-            },
-            // 加载进度（对应原项目 onProgressChanged → progressBar）
-            onProgress: (progress) => widget.onProgress?.call(progress),
-            onNavigationRequest: _handleNavigationRequest,
-            // 对应原项目：ReadRssActivity / WebViewActivity 都没有重写
-            // onReceivedError（由 WebView 自己显示错误页），这里同样只记日志。
-            onWebResourceError: (error) {
-              if (error.isForMainFrame ?? false) {
-                AppLog().put('VisibleWebView: 加载失败 ${error.description}');
-              }
-            },
-            // SSL 错误按原实现放行（onReceivedSslError → handler.proceed()）
-            onSslAuthError: (request) => request.proceed(),
-          ),
-        ),
+        controller.setNavigationDelegate(navigationDelegate),
         'setNavigationDelegate',
       );
+      _navigationDelegate = navigationDelegate;
+
+      // 与上游 ReadRssActivity 对齐：http/https 交给 WebView 原生处理。
+      // webview_all 默认会把主框架导航（含 301 重定向）取消后由 Dart 重放，
+      // 首屏反复进入时可能卡在 http:// 地址。这里先关闭拦截；普通文章页在
+      // 页面加载完成后再恢复，单 URL 源则一直保持关闭。
+      await _setNavigationInterceptionEnabled(false);
     } catch (e) {
       AppLog().put('VisibleWebView: 装配导航回调失败', error: e);
       return;
@@ -163,6 +266,14 @@ class _VisibleWebViewState extends State<VisibleWebView> {
 
     if (!mounted) return;
     setState(() => _ready = true);
+    if (_isWindows) {
+      // 等 WebViewWidget 完成首帧、WebView2 surface 附加后再发起导航。
+      // 否则 Windows 上偶尔会出现 loadRequest 已返回、但 WebView2 没有
+      // 任何 NavigationStarting/onPageStarted 事件的“假死”状态。
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
+    _disposePendingController();
     try {
       await _loadUrl(widget.initialUrl);
     } catch (e) {
@@ -279,12 +390,61 @@ class _VisibleWebViewState extends State<VisibleWebView> {
 ''';
   }
 
+  /// 切换 Android 端「原生导航拦截」开关
+  ///
+  /// `enabled = false` 时原生 `shouldOverrideUrlLoading` 返回 false，WebView 会
+  /// 自己跟随重定向；`enabled = true` 时恢复 webview_all 默认行为，由 Dart 决定
+  /// 是否放行（自定义 scheme、外链确认框依赖这个能力）。
+  Future<void> _setNavigationInterceptionEnabled(bool enabled) async {
+    final delegate = _navigationDelegate;
+    if (delegate == null || _navigationInterceptionEnabled == enabled) return;
+    try {
+      final applied = await wv.setAndroidNavigationOverride(delegate, enabled);
+      // 非 Android 平台没有这层拦截，保持原分支逻辑，避免误挡导航。
+      if (applied) _navigationInterceptionEnabled = enabled;
+    } catch (e) {
+      AppLog().put('VisibleWebView: 切换导航拦截失败: $e');
+    }
+  }
+
   /// 导航到指定地址（先注入 Cookie，与 initState 中的顺序保持一致）
   Future<void> _loadUrl(String url) async {
     final controller = _controller;
     if (controller == null) return;
+    final generation = ++_loadGeneration;
+    _pageStarted = false;
+    _loadAttempt = 0;
+    _loadRetryTimer?.cancel();
     await _applyCookiesToWebView(url);
     await wv.loadUrl(controller, url, headers: widget.headers);
+    _scheduleLoadRetry(url, generation);
+  }
+
+  void _scheduleLoadRetry(String url, int generation) {
+    if (!_isWindows) return;
+    _loadRetryTimer?.cancel();
+    _loadRetryTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (!mounted ||
+          generation != _loadGeneration ||
+          _pageStarted ||
+          _loadAttempt >= 2) {
+        return;
+      }
+      unawaited(_retryLoad(url, generation));
+    });
+  }
+
+  Future<void> _retryLoad(String url, int generation) async {
+    final controller = _controller;
+    if (controller == null) return;
+    _loadAttempt++;
+    try {
+      await wv.loadUrl(controller, url, headers: widget.headers);
+      if (!mounted || generation != _loadGeneration) return;
+      _scheduleLoadRetry(url, generation);
+    } catch (_) {
+      // 重试失败时保留原页面；下一次重试或用户操作仍可继续。
+    }
   }
 
   /// 注入 Cookie 到 WebView（对应原项目 CookieManager.applyToWebView Line 143-151）
@@ -321,6 +481,19 @@ class _VisibleWebViewState extends State<VisibleWebView> {
   ) async {
     final uri = Uri.tryParse(request.url);
     if (uri == null) return NavigationDecision.navigate;
+
+    // 首屏加载期间原生 shouldOverrideUrlLoading 返回 false，WebView 会自己
+    // 继续加载当前 URL。此时 Dart 侧必须返回 prevent，否则 webview_all 还会
+    // 用 loadRequest 再加载一次，造成重复请求甚至互相取消。
+    if (!_navigationInterceptionEnabled) {
+      final scheme = uri.scheme.toLowerCase();
+      if (scheme != 'http' && scheme != 'https' && scheme != 'jsbridge') {
+        // 自定义 scheme 仍然执行导入/外部打开逻辑（仅副作用，不重放导航）。
+        await _handleShouldOverrideUrlLoading(uri);
+      }
+      return NavigationDecision.prevent;
+    }
+
     final allowed = await _handleShouldOverrideUrlLoading(uri);
     return allowed ? NavigationDecision.navigate : NavigationDecision.prevent;
   }

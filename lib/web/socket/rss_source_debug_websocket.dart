@@ -13,7 +13,11 @@ class RssSourceDebugWebSocket {
   final WebSocket webSocket;
   Timer? _heartbeatTimer;
 
+  /// 本连接的回调（用于按 owner 占用/释放全局调试通道）
+  late final _DebugCallback _debugCallback;
+
   RssSourceDebugWebSocket(this.webSocket) {
+    _debugCallback = _DebugCallback(webSocket);
     _init();
   }
 
@@ -25,8 +29,6 @@ class RssSourceDebugWebSocket {
         timer.cancel();
       }
     });
-
-    final debugCallback = _DebugCallback(webSocket);
 
     webSocket.listen(
       (message) async {
@@ -50,7 +52,12 @@ class RssSourceDebugWebSocket {
 
           final rssSource = await appDb.rssSourceDao.getByKey(tag);
           if (rssSource != null) {
-            Debug.callback = debugCallback;
+            // 对齐上游：同一时刻只允许一个调试会话占用通道
+            if (!Debug.tryAcquireCallback(_debugCallback)) {
+              webSocket.add('调试通道占用中，请稍后重试');
+              unawaited(webSocket.close(1000, AppI18n.t('debug_end')));
+              return;
+            }
             Debug.debugSource = tag;
             await Debug.startDebugRss(rssSource);
           } else {
@@ -74,7 +81,8 @@ class RssSourceDebugWebSocket {
 
   void _cleanup() {
     _heartbeatTimer?.cancel();
-    Debug.cancelDebug(destroy: true);
+    // 只取消本连接持有的调试会话，避免误杀其它页面/连接
+    Debug.cancelDebug(destroy: true, owner: _debugCallback);
   }
 
   bool _isJson(String str) {
@@ -100,7 +108,8 @@ class _DebugCallback implements Callback {
       if (webSocket.readyState == WebSocket.open) {
         webSocket.add(msg);
         if (state == -1 || state == 1000) {
-          Debug.cancelDebug(destroy: true);
+          // 对齐上游 cancelOwnedDebug()：只释放本回调持有的会话
+          Debug.cancelDebug(destroy: true, owner: this);
           unawaited(webSocket.close(1000, AppI18n.t('debug_end')));
         }
       }

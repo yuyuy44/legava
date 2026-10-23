@@ -20,7 +20,7 @@ void main() {
       final b = chapter(2, 'https://a.com/c/1'); // 同 url 不同章
       final context = BatchContentContext(
         chapters: [a, b],
-        onSave: (_, __) async => true,
+        onSave: (_, _) async => true,
       );
 
       expect(context.resolveChapter(b), same(b));
@@ -34,7 +34,7 @@ void main() {
 
       final context = BatchContentContext(
         chapters: [only, dup1, dup2],
-        onSave: (_, __) async => true,
+        onSave: (_, _) async => true,
       );
 
       expect(context.resolveChapter('https://a.com/c/3'), same(only));
@@ -45,7 +45,7 @@ void main() {
       final c = chapter(0, 'https://a.com/c/0');
       final context = BatchContentContext(
         chapters: [c],
-        onSave: (_, __) async => true,
+        onSave: (_, _) async => true,
       );
       expect(context.resolveChapter(0), isNull);
       expect(context.resolveChapter(null), isNull);
@@ -78,7 +78,7 @@ void main() {
       final dup2 = chapter(5, 'https://a.com/c/x');
       final context = BatchContentContext(
         chapters: [dup1, dup2],
-        onSave: (_, __) async => true,
+        onSave: (_, _) async => true,
       );
 
       expect(
@@ -92,7 +92,7 @@ void main() {
       var calls = 0;
       final context = BatchContentContext(
         chapters: [a],
-        onSave: (_, __) async {
+        onSave: (_, _) async {
           calls++;
           return true;
         },

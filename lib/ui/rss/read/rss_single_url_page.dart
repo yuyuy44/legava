@@ -7,7 +7,7 @@
 /// - 左上角：关闭按钮（对应上游 AppBar leading 的关闭）；
 /// - 常驻图标：刷新、分享；
 /// - 溢出菜单：登录、在浏览器打开、阅读记录、编辑订阅源、日志；
-/// - 底部工具栏：后退 / 前进 / 刷新 / 历史（与 RSS 阅读页一致）；
+/// - 底部工具栏：后退 / 前进 / 历史（与 RSS 阅读页一致，刷新见顶部栏）；
 /// - 上游的「收藏 / 朗读」依赖 `rssArticle`（单 URL 源没有文章），
 ///   因此不放，避免出现点击无反应的按钮。
 library;
@@ -126,6 +126,9 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
           VisibleWebView(
             initialUrl: widget.url,
             rssSource: widget.source,
+            // 单 URL 源对齐上游：http/https 交给 WebView 原生处理，
+            // 不在 Dart 侧取消后重放（否则反复进入可能卡在 http 地址）。
+            keepNativeNavigation: true,
             onWebViewCreated: _onWebViewCreated,
             onPageStarted: (current) {
               if (!mounted) return;
@@ -207,7 +210,8 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
               ],
             ),
           ),
-          // 导航作为底部工具栏：后退 / 前进 / 刷新 / 历史（与 RSS 阅读页一致）
+          // 导航作为底部工具栏：后退 / 前进 / 历史（与 RSS 阅读页一致）
+          // 刷新已由顶部 AppBar 提供，此处不再重复
           Container(
             height: 48,
             decoration: BoxDecoration(
@@ -228,11 +232,6 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
                   onPressed: _canGoForward ? _goGoForward : null,
                 ),
                 IconButton(
-                  icon: const Icon(Icons.refresh),
-                  tooltip: 'refresh'.getString(context),
-                  onPressed: _reload,
-                ),
-                IconButton(
                   icon: const Icon(Icons.history),
                   tooltip: 'history'.getString(context),
                   onPressed: _showHistory,
@@ -249,7 +248,6 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
     _controller = controller;
 
     _history.titleProvider = () => controller.getTitle();
-    unawaited(_updateNavState());
   }
 
   Future<void> _updateNavState() async {
@@ -294,7 +292,9 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
     final controller = _controller;
     if (controller == null) return;
     try {
-      await wv.loadUrl(controller, widget.url);
+      // 对应上游 singleUrl 模式：currentWebView.reload()
+      // 不能重新加载 widget.url（可能是 http://），否则会再次触发首屏重定向。
+      await wv.withWebViewTimeout(controller.reload(), 'reload');
     } catch (_) {}
   }
 
@@ -346,9 +346,9 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
         await _openExternal();
       case 'read_record':
         // 对应上游 ReadRecordDialog(sourceUrl)
-        await Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const ReadRecordActivity()),
-        );
+        await Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const ReadRecordActivity()));
       case 'edit_source':
         // 对应上游 editSourceResult.launch { putExtra("sourceUrl", it) }
         await Navigator.of(context).push(

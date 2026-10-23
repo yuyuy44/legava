@@ -26,6 +26,10 @@ import '../utils/app_i18n.dart'; // AppI18n
 /// 调试模块
 class Debug {
   /// 回调接口
+  ///
+  /// 对应上游 `Debug.callback`：同一时刻只允许一个调试会话持有，
+  /// 通过 [tryAcquireCallback] 获取、通过 `cancelDebug(owner: ...)` 释放，
+  /// 避免页面销毁时误取消其它调试会话。
   static Callback? callback;
 
   /// 静态正则：调试符号清理（static final 避免重复编译）
@@ -141,12 +145,33 @@ class Debug {
     log(sourceUrl: debugSource, msg: msg ?? '');
   }
 
-  /// 取消调试
+  /// 尝试获取调试通道（对应上游 `Debug.tryAcquireCallback`）
   ///
-  /// 对应原项目: Debug.cancelDebug() 调用 tasks.clear() 取消所有正在运行的协程
+  /// 同一时刻只允许一个回调持有调试通道：
+  /// - 没有占用者时直接占用并返回 true；
+  /// - 已被同一 owner 占用时返回 true（重复开始调试）；
+  /// - 已被其它 owner 占用（或正在校验）时返回 false。
+  static bool tryAcquireCallback(Callback owner) {
+    if (isChecking) return false;
+    final current = callback;
+    if (current != null) return identical(current, owner);
+    callback = owner;
+    return true;
+  }
+
+  /// 取消调试（对应上游 `Debug.cancelDebug(owner)`）
   ///
   /// [destroy] 是否完全销毁（清除 callback 和 debugSource）
-  static void cancelDebug({bool destroy = false}) {
+  /// [owner] 占用调试通道的回调。传入后只有持有者才能取消，
+  /// 避免页面 onDispose 时把其它正在运行的调试会话一起杀掉。
+  ///
+  /// 返回是否真正执行了取消。
+  static bool cancelDebug({bool destroy = false, Callback? owner}) {
+    if (owner != null && !identical(callback, owner)) {
+      // 通道已释放或已被其它调试会话占用，不能动别人的会话
+      return false;
+    }
+
     // 设置取消标记，使正在运行的异步操作在下一个检查点退出
     _isCancelled = true;
 
@@ -154,6 +179,7 @@ class Debug {
       debugSource = null;
       callback = null;
     }
+    return true;
   }
 
   /// 检查是否已取消，如果已取消则抛出异常中断异步操作

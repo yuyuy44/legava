@@ -104,19 +104,25 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
   /// family 参数：被调试的书源地址
   late final String? _bookSourceUrl;
 
+  /// 本页的调试回调（用于按 owner 占用/释放全局调试通道）
+  late final _DebugCallback _debugCallback;
+
   @override
   BookSourceDebugState build(String? bookSourceUrl) {
     _bookSourceUrl = bookSourceUrl;
+    _debugCallback = _DebugCallback(this);
     // Notifier 没有可覆写的 dispose，清理逻辑改为注册到 ref 生命周期
     ref.onDispose(() {
-      // 对应原项目 onCleared 中 Debug.cancelDebug(true)
-      Debug.cancelDebug(destroy: true);
+      // 对应原项目 onCleared 中 Debug.cancelDebug(this)
+      Debug.cancelDebug(destroy: true, owner: _debugCallback);
     });
     return const BookSourceDebugState();
   }
 
   /// 初始化调试（对应原项目 viewModel.init Line 50-52）
   Future<BookSource?> init() async {
+    // 页面可能在 init 被调用前就已退出（provider autoDispose）
+    if (!ref.mounted) return null;
     final bookSourceUrl = _bookSourceUrl;
     if (bookSourceUrl == null || bookSourceUrl.isEmpty) {
       state = const BookSourceDebugState().copyWith(
@@ -127,10 +133,8 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
 
     // 先整体重置，再进入加载态。
     //
-    // 本 Notifier 是 keepAlive，切换到另一个源调试时会残留上一次的
-    // 源与结果（日志、搜索/详情源码、发现分类等），表现为「调试 B 源却
-    // 显示 A 源的调试结果」——订阅源调试页（RssSourceDebugViewModel）
-    // 已按此处理，这里对齐。
+    // 本 Notifier 使用 autoDispose，切换/返回时会整体释放；这里仍先重置，
+    // 避免复用同一 provider 实例时残留上一次的源与结果。
     state = const BookSourceDebugState(isLoading: true);
 
     try {
@@ -138,6 +142,9 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
       final bookSource = await _appDb.bookSourceDao.getBookSource(
         bookSourceUrl,
       );
+      // 页面可能在 await 期间被关闭，provider 已 dispose，
+      // 此时再读写 state 会抛 Ref disposed 异常。
+      if (!ref.mounted) return null;
       if (bookSource == null) {
         state = state.copyWith(
           isLoading: false,
@@ -146,13 +153,13 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
         return null;
       }
 
-      // 设置 Debug 回调
-      Debug.callback = _DebugCallback(this);
-      Debug.debugSource = bookSourceUrl;
-
+      // 调试回调在 startDebug 时按 owner 获取（对齐上游
+      // BookSourceDebugModel.startDebug 中的 tryAcquireCallback），
+      // 不在 init 阶段占用全局调试通道。
       state = state.copyWith(isLoading: false, bookSource: bookSource);
       return bookSource;
     } catch (e) {
+      if (!ref.mounted) return null;
       state = state.copyWith(
         isLoading: false,
         error: AppI18n.tFormat('init_failed_arg', [e]),
@@ -166,11 +173,13 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
   /// 返回 true 表示发生错误（对应原项目 ERROR 分支或 catch 分支），
   /// 调用方可据此关闭帮助视图并清除搜索框焦点。
   Future<bool> loadExploreKinds() async {
+    if (!ref.mounted) return false;
     final bookSource = state.bookSource;
     if (bookSource == null) return false;
 
     try {
       final kinds = await bookSource.exploreKinds();
+      if (!ref.mounted) return false;
       // 过滤掉 url 为空的分类
       final filteredKinds = kinds
           .where((k) => k.url != null && k.url!.isNotEmpty)
@@ -181,6 +190,7 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
         if (first.title.startsWith('ERROR:')) {
           // 获取发现出错，添加日志（对应原项目 adapter.addItem("获取发现出错\n${it.url}")）
           addLog(-1, AppI18n.tFormat('get_explore_error_arg', [first.url]));
+          if (!ref.mounted) return false;
           state = state.copyWith(exploreKinds: filteredKinds);
           return true; // 发生错误
         }
@@ -199,11 +209,13 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
   ///
   /// 返回 true 表示加载发现分类时发生错误。
   Future<bool> refreshExploreKinds() async {
+    if (!ref.mounted) return false;
     final bookSource = state.bookSource;
     if (bookSource == null) return false;
 
     try {
       await bookSource.clearExploreKindsCache();
+      if (!ref.mounted) return false;
       // 对应原项目 adapter.clearItems()
       clearLogs();
       state = state.copyWith(exploreKinds: [], selectedExploreIndex: 0);
@@ -216,11 +228,13 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
 
   /// 选择发现分类
   void selectExploreKind(int index) {
+    if (!ref.mounted) return;
     state = state.copyWith(selectedExploreIndex: index);
   }
 
   /// 获取当前选中的发现分类文本（格式: title::url）
   String? getExploreKindText() {
+    if (!ref.mounted) return null;
     final kinds = state.exploreKinds;
     final index = state.selectedExploreIndex;
     if (kinds.isEmpty || index >= kinds.length) return null;
@@ -230,6 +244,7 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
 
   /// 获取发现分类标题列表（用于长按选择）
   List<String> getExploreKindTitles() {
+    if (!ref.mounted) return const [];
     return state.exploreKinds.map((k) => k.title).toList();
   }
 
@@ -242,17 +257,33 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
     void Function()? start,
     void Function()? error,
   }) async {
-    final bookSourceUrl = Debug.debugSource;
-    if (bookSourceUrl == null) {
+    // provider 可能已 autoDispose（页面已退出但旧回调仍在跑）
+    if (!ref.mounted) return;
+    final bookSourceUrl = _bookSourceUrl;
+    if (bookSourceUrl == null || bookSourceUrl.isEmpty) {
       // 对应原项目 onError
       error?.call();
       return;
     }
 
+    // 占用调试通道（对应上游 Debug.tryAcquireCallback）。
+    // 不能再直接赋值 Debug.callback，否则会顶掉正在运行的
+    // WebSocket / 其它调试页会话。
+    if (!Debug.tryAcquireCallback(_debugCallback)) {
+      addLog(-1, '调试通道占用中，请稍后重试');
+      if (ref.mounted && state.isLoading) {
+        state = state.copyWith(isLoading: false);
+      }
+      return;
+    }
+    Debug.debugSource = bookSourceUrl;
+
     try {
       final bookSource = await _appDb.bookSourceDao.getBookSource(
         bookSourceUrl,
       );
+      // 页面可能在 await 期间被关闭，provider 已 dispose
+      if (!ref.mounted) return;
       if (bookSource == null) {
         // 对应原项目 bookSource!! 抛出 NPE 触发 onError
         error?.call();
@@ -276,16 +307,23 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
       // 兜底：调试流程已返回就说明没有任务在跑，进度条必须收起。
       // 正常路径由 state -1/1000 收起；万一某个分支漏了结束态，
       // 这里保证不会出现「日志已打完但一直转圈」。
-      if (state.isLoading) {
+      if (ref.mounted && state.isLoading) {
         state = state.copyWith(isLoading: false);
       }
     } catch (e) {
+      // 对应原项目 catch -> Debug.cancelDebug(this)
+      Debug.cancelDebug(destroy: true, owner: _debugCallback);
+      if (!ref.mounted) return;
       // 对应原项目 onError
       error?.call();
       state = state.copyWith(
         error: AppI18n.tFormat('debug_failed_arg', [e]),
         isLoading: false,
       );
+    } finally {
+      // 调试流程返回即无任务在跑（Dart 版 startDebugBook 会 await 全部步骤），
+      // 释放通道；正常结束态在 _DebugCallback.printLog 中已释放，这里是兜底。
+      Debug.cancelDebug(destroy: true, owner: _debugCallback);
     }
   }
 
@@ -294,6 +332,9 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
   /// 对应原项目 BookSourceDebugActivity Line 53-60:
   /// 当 state == -1（错误）或 state == 1000（完成）时，隐藏加载状态。
   void addLog(int logState, String message) {
+    // 调试任务可能在页面退出后才回调，此时 provider 已 dispose，
+    // 继续访问 state 会崩溃。
+    if (!ref.mounted) return;
     final newLog = DebugLogItem(
       state: logState,
       message: message,
@@ -306,11 +347,13 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
 
   /// 设置加载状态（对应原项目 binding.rotateLoading.visible()/gone()）
   void setLoading(bool loading) {
+    if (!ref.mounted) return;
     state = state.copyWith(isLoading: loading);
   }
 
   /// 存储源码（对应原项目 printLog 中 state 10/20/30/40 的处理）
   void _storeSource(int logState, String msg) {
+    if (!ref.mounted) return;
     switch (logState) {
       case 10:
         state = state.copyWith(searchSrc: msg);
@@ -329,6 +372,7 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
 
   /// 清空日志
   void clearLogs() {
+    if (!ref.mounted) return;
     state = state.copyWith(logs: []);
   }
 }
@@ -347,6 +391,10 @@ class _DebugCallback implements Callback {
       notifier._storeSource(state, msg);
     } else {
       notifier.addLog(state, msg);
+      // 对齐上游：结束态（-1/1000）立即释放调试通道，而不是等页面销毁
+      if (state == -1 || state == 1000) {
+        Debug.cancelDebug(destroy: true, owner: this);
+      }
     }
   }
 }

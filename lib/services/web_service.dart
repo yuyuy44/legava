@@ -592,7 +592,8 @@ class WebService {
       }
     });
 
-    // 创建调试回调
+    // 创建调试回调（用于按 owner 占用/释放全局调试通道）
+    final debugCallback = _BookSourceDebugCallback(webSocket);
     webSocket.listen(
       (message) async {
         try {
@@ -621,7 +622,12 @@ class WebService {
           // 获取书源并开始调试（对应原项目 Line 64-67）
           final bookSource = await appDb.bookSourceDao.getBookSource(tag);
           if (bookSource != null) {
-            Debug.callback = _BookSourceDebugCallback(webSocket);
+            // 对齐上游：同一时刻只允许一个调试会话占用通道
+            if (!Debug.tryAcquireCallback(debugCallback)) {
+              webSocket.add('调试通道占用中，请稍后重试');
+              unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
+              return;
+            }
             Debug.debugSource = tag;
             await Debug.startDebugBook(bookSource, key);
           } else {
@@ -638,11 +644,11 @@ class WebService {
       },
       onDone: () {
         heartbeatTimer.cancel();
-        Debug.cancelDebug(destroy: true);
+        Debug.cancelDebug(destroy: true, owner: debugCallback);
       },
       onError: (error) {
         heartbeatTimer.cancel();
-        Debug.cancelDebug(destroy: true);
+        Debug.cancelDebug(destroy: true, owner: debugCallback);
         AppLog().put('书源调试错误', error: error);
       },
     );
@@ -659,7 +665,8 @@ class WebService {
       }
     });
 
-    // 创建调试回调
+    // 创建调试回调（用于按 owner 占用/释放全局调试通道）
+    final debugCallback = _RssSourceDebugCallback(webSocket);
     webSocket.listen(
       (message) async {
         try {
@@ -687,7 +694,12 @@ class WebService {
           // 获取 订阅源并开始调试（对应原项目 Line 63-66）
           final rssSource = await appDb.rssSourceDao.getByKey(tag);
           if (rssSource != null) {
-            Debug.callback = _RssSourceDebugCallback(webSocket);
+            // 对齐上游：同一时刻只允许一个调试会话占用通道
+            if (!Debug.tryAcquireCallback(debugCallback)) {
+              webSocket.add('调试通道占用中，请稍后重试');
+              unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
+              return;
+            }
             Debug.debugSource = tag;
             await Debug.startDebugRss(rssSource);
           } else {
@@ -704,11 +716,11 @@ class WebService {
       },
       onDone: () {
         heartbeatTimer.cancel();
-        Debug.cancelDebug(destroy: true);
+        Debug.cancelDebug(destroy: true, owner: debugCallback);
       },
       onError: (error) {
         heartbeatTimer.cancel();
-        Debug.cancelDebug(destroy: true);
+        Debug.cancelDebug(destroy: true, owner: debugCallback);
         AppLog().put('订阅源调试错误', error: error);
       },
     );
@@ -2045,7 +2057,8 @@ class _BookSourceDebugCallback implements Callback {
 
         // 调试结束时关闭连接（对应原项目 Line 92-95）
         if (state == -1 || state == 1000) {
-          Debug.cancelDebug(destroy: true);
+          // 对齐上游 cancelOwnedDebug()：只释放本回调持有的会话
+          Debug.cancelDebug(destroy: true, owner: this);
           unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
         }
       }
@@ -2075,7 +2088,8 @@ class _RssSourceDebugCallback implements Callback {
 
         // 调试结束时关闭连接（对应原项目 Line 87-90）
         if (state == -1 || state == 1000) {
-          Debug.cancelDebug(destroy: true);
+          // 对齐上游 cancelOwnedDebug()：只释放本回调持有的会话
+          Debug.cancelDebug(destroy: true, owner: this);
           unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
         }
       }

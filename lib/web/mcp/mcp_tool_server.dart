@@ -448,15 +448,14 @@ class McpToolServer {
     if (source == null) {
       throw const NoStackTraceException('未找到书源，请检查书源地址');
     }
-    // 通道占用保护（对应上游 debugMutex + Debug 状态检查）
-    if (Debug.callback != null || Debug.isChecking) {
-      throw const NoStackTraceException('调试通道占用中，请稍后重试');
-    }
-
     final lines = <String>[];
     final completer = Completer<void>();
     // 临时回调收集日志（对应上游 McpDebugCollector）
-    Debug.callback = _LogCollector(lines, completer, progress);
+    final collector = _LogCollector(lines, completer, progress);
+    // 通道占用保护（对应上游 McpDebugCollector 的 tryAcquireCallback）
+    if (!Debug.tryAcquireCallback(collector)) {
+      throw const NoStackTraceException('调试通道占用中，请稍后重试');
+    }
     try {
       await Debug.startDebugBook(source, key);
       // 等待完成（state 1000）或超时
@@ -472,7 +471,7 @@ class McpToolServer {
     } finally {
       // 对齐上游 McpDebugCollector 的 finally { Debug.cancelDebug(this) }：
       // 超时/结束后仅清 callback 会让后台任务继续跑、debugSource 残留。
-      Debug.cancelDebug(destroy: true);
+      Debug.cancelDebug(destroy: true, owner: collector);
     }
   }
 

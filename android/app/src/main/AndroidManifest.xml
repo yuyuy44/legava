@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 网络权限（WebView、书源、订阅源、HTTP 服务等）。
+         注意：Flutter 模板只在 debug/profile 的 Manifest 里声明 INTERNET，
+         release 包必须在这里也声明，否则安装后所有网络请求失败。 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- 相机权限（image_picker） -->
     <uses-permission android:name="android.permission.CAMERA" />
     
@@ -24,7 +29,8 @@
     <application
         android:label="新阅"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:networkSecurityConfig="@xml/network_security_config">
         <activity
             android:name=".MainActivity"
             android:exported="true"

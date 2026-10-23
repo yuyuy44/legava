@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  书源、订阅源以及在线导入大量使用 http 站点，部分站点还会由 http 跳转到
+  https。Android 9（API 28）起默认禁止明文流量，未放开时 WebView 会表现为
+  一直加载/白屏，http 跳转 https 也无法完成。这里与上游 Legado 的
+  network_security_config.xml 保持一致：允许明文 HTTP。
+-->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config
+        cleartextTrafficPermitted="true"
+        tools:ignore="InsecureBaseConfiguration" />
+
+    <!-- 调试包允许用户安装的证书，便于抓包排查 HTTPS 问题 -->
+    <debug-overrides cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="user" />
+            <certificates src="system" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>

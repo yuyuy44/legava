@@ -10,6 +10,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:webview_all/webview_all.dart';
+import 'package:webview_all_android/webview_all_android.dart';
 
 /// WebView 平台不可用（原生插件未注册 / 未安装 WebView2 运行时）
 ///
@@ -35,10 +36,7 @@ const Duration kWebViewCallTimeout = Duration(seconds: 15);
 /// 带超时地执行一次 WebView 原生调用
 ///
 /// [step] 只用于错误信息，说明这是哪一步（如 `setNavigationDelegate`）。
-Future<T> withWebViewTimeout<T>(
-  Future<T> future,
-  String step,
-) async {
+Future<T> withWebViewTimeout<T>(Future<T> future, String step) async {
   try {
     return await future.timeout(kWebViewCallTimeout);
   } on TimeoutException {
@@ -77,6 +75,17 @@ Future<WebViewController> createWebViewController({
       ),
       'setJavaScriptMode',
     );
+    // 对齐上游 WebViewPool：MIXED_CONTENT_ALWAYS_ALLOW。
+    // HTTPS 页面加载 HTTP 图片/脚本时，Android 默认会拦截（NEVER_ALLOW），
+    // 表现为资源一直加载、页面不完整甚至像卡死。书源/订阅源大量依赖 http
+    // 资源，因此这里与上游保持一致，显式放开。
+    final platform = controller.platform;
+    if (platform is AndroidWebViewController) {
+      await withWebViewTimeout(
+        platform.setMixedContentMode(MixedContentMode.alwaysAllow),
+        'setMixedContentMode',
+      );
+    }
     if (userAgent != null && userAgent.isNotEmpty) {
       await withWebViewTimeout(
         controller.setUserAgent(userAgent),
@@ -84,10 +93,7 @@ Future<WebViewController> createWebViewController({
       );
     }
     if (!zoomEnabled) {
-      await withWebViewTimeout(
-        controller.enableZoom(false),
-        'enableZoom',
-      );
+      await withWebViewTimeout(controller.enableZoom(false), 'enableZoom');
     }
     return controller;
   } catch (e) {
@@ -144,12 +150,64 @@ bool isLikelyDownloadUrl(String url) {
   if (uri.scheme == 'blob' || uri.scheme == 'data') return true;
   final path = uri.path.toLowerCase();
   const extensions = <String>[
-    '.zip', '.rar', '.7z', '.tar', '.gz', '.apk', '.exe', '.msi', '.dmg',
-    '.pdf', '.epub', '.mobi', '.azw3', '.txt', '.doc', '.docx', '.xls',
-    '.xlsx', '.ppt', '.pptx', '.mp3', '.m4a', '.flac', '.wav', '.mp4',
-    '.mkv', '.avi', '.rmvb', '.torrent',
+    '.zip',
+    '.rar',
+    '.7z',
+    '.tar',
+    '.gz',
+    '.apk',
+    '.exe',
+    '.msi',
+    '.dmg',
+    '.pdf',
+    '.epub',
+    '.mobi',
+    '.azw3',
+    '.txt',
+    '.doc',
+    '.docx',
+    '.xls',
+    '.xlsx',
+    '.ppt',
+    '.pptx',
+    '.mp3',
+    '.m4a',
+    '.flac',
+    '.wav',
+    '.mp4',
+    '.mkv',
+    '.avi',
+    '.rmvb',
+    '.torrent',
   ];
   return extensions.any(path.endsWith);
+}
+
+/// 开启/关闭 Android 原生 `shouldOverrideUrlLoading` 的同步拦截
+///
+/// `webview_all` 一旦设置了 `NavigationDelegate.onNavigationRequest`，就会让
+/// 原生 `shouldOverrideUrlLoading` 同步返回 true：主框架导航（包括
+/// HTTP→HTTPS 301 重定向）会被取消，再由 Dart 侧通过 `loadRequest` 重放。
+/// 上游 `ReadRssActivity` 对 http/https 返回 false，交给 WebView 自己处理。
+///
+/// 首屏加载期间传 `enabled = false`，让 WebView 原生跟随重定向；普通文章页
+/// 可在页面加载完成后再恢复 true，保留自定义 scheme 的拦截能力。单 URL 源
+/// 可以一直保持 false，后续 http/https 跳转也交给 WebView 自己处理。
+///
+/// 返回是否真的应用到了 Android 原生层；非 Android 平台返回 false，调用方
+/// 不应据此改变 Dart 侧的分支判断。
+Future<bool> setAndroidNavigationOverride(
+  NavigationDelegate delegate,
+  bool enabled,
+) async {
+  final platform = delegate.platform;
+  if (platform is! AndroidNavigationDelegate) return false;
+  await withWebViewTimeout(
+    platform.androidWebViewClient
+        .setSynchronousReturnValueForShouldOverrideUrlLoading(enabled),
+    enabled ? 'enableNavigationOverride' : 'disableNavigationOverride',
+  );
+  return true;
 }
 
 /// 夜间模式暗化 CSS（对应原 `forceDark: ForceDark.ON`）
@@ -198,7 +256,7 @@ class SimpleHtmlWebView extends StatefulWidget {
   final String? baseUrl;
   final bool javaScriptEnabled;
   final Future<NavigationDecision> Function(NavigationRequest request)?
-      onNavigationRequest;
+  onNavigationRequest;
 
   /// 页面加载完成回调（用于收起 loading）
   final void Function()? onPageFinished;

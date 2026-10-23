@@ -145,8 +145,9 @@
 	</dict>
 	<!-- 书源与订阅源多为 http 明文站点。iOS 的 ATS 默认只放行 HTTPS，
 	     未声明时所有 http 请求会被系统直接拦掉，表现为：书源探索与订阅源
-	     无内容、在线导入下载不到书源（进而解析报错）。Android 无此限制，
-	     所以该问题只在 iOS 真机出现。 -->
+	     无内容、在线导入下载不到书源（进而解析报错）。
+	     Android 9+ 默认同样禁止明文流量，已在 AndroidManifest.xml 的
+	     network_security_config 中放开；iOS 则在这里通过 ATS 放开。 -->
 	<!-- 关闭 Flutter 引擎自带的 deep linking（默认开启）。
 	     开启时引擎会把启动用的外部 URL（legado:// / yuedu://）直接喂给
 	     Dart 的路由系统，GoRouter 匹配不到 /auto、/importonline 就渲染
