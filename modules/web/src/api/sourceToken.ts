@@ -77,8 +77,8 @@ export const sourceApiTokenWebSocketProtocol = (token: string) => {
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
     .replace(/=+$/, '')
-  return `legado.token.${encoded}`
+  return `legava.token.${encoded}`
 }
 
 export const sourceApiTokenWebSocketProtocols = (token?: string) =>
-  token ? ['legado', sourceApiTokenWebSocketProtocol(token)] : ['legado']
+  token ? ['legava', sourceApiTokenWebSocketProtocol(token)] : ['legava']

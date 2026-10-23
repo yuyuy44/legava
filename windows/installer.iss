@@ -86,13 +86,31 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 ; 与 ios/Runner/Info.plist 的 CFBundleURLSchemes。
 ; Windows 侧的链接由 app_links 插件接收（已编译进 windows/generated_plugins.cmake）。
 ;
-; legado:// 与 yuedu:// 只是为兼容第三方存量链接而保留的应用内判断，
-; 不在系统层面抢注，以免影响机器上可能存在的其它阅读器。
+; legava:// 为本协议所有者，无条件注册；legado:// 与 yuedu:// 见下方条件注册。
 [Registry]
 Root: HKCR; Subkey: "legava"; ValueType: string; ValueName: ""; ValueData: "URL:legava Protocol"; Flags: uninsdeletekey
 Root: HKCR; Subkey: "legava"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Flags: uninsdeletekey
 Root: HKCR; Subkey: "legava\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},0"; Flags: uninsdeletekey
 Root: HKCR; Subkey: "legava\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Flags: uninsdeletekey
 
+; legado:// 与 yuedu:// 是阅读器生态的存量导入协议。为避免抢注同机可能存在的
+; 其它阅读器，仅在系统尚未有人占用时才注册；一旦被占用则完全跳过，
+; 卸载时自然也不会删除不属于自己的项（uninsdeletekey 只对实际写入的项生效）。
+Root: HKCR; Subkey: "legado"; ValueType: string; ValueName: ""; ValueData: "URL:legado Protocol"; Flags: uninsdeletekey; Check: SchemeIsFree('legado')
+Root: HKCR; Subkey: "legado"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Flags: uninsdeletekey; Check: SchemeIsFree('legado')
+Root: HKCR; Subkey: "legado\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},0"; Flags: uninsdeletekey; Check: SchemeIsFree('legado')
+Root: HKCR; Subkey: "legado\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Flags: uninsdeletekey; Check: SchemeIsFree('legado')
+Root: HKCR; Subkey: "yuedu"; ValueType: string; ValueName: ""; ValueData: "URL:yuedu Protocol"; Flags: uninsdeletekey; Check: SchemeIsFree('yuedu')
+Root: HKCR; Subkey: "yuedu"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Flags: uninsdeletekey; Check: SchemeIsFree('yuedu')
+Root: HKCR; Subkey: "yuedu\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},0"; Flags: uninsdeletekey; Check: SchemeIsFree('yuedu')
+Root: HKCR; Subkey: "yuedu\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Flags: uninsdeletekey; Check: SchemeIsFree('yuedu')
+
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "立即运行 {#MyAppName}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+{ 方案是否被其它程序占用：占用则跳过注册，避免抢走第三方阅读器的协议 }
+function SchemeIsFree(const Scheme: String): Boolean;
+begin
+  Result := not RegKeyExists(HKEY_CLASSES_ROOT, Scheme);
+end;

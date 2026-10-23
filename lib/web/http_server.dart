@@ -23,7 +23,7 @@ import 'utils/assets_web.dart'; // AssetsWeb
 /// HTTP 服务器类（对应原项目 HttpServer）
 class HttpServer {
   /// 令牌请求头（对应原项目 JS_SOURCE_TOKEN_HEADER）
-  static const String tokenHeader = 'x-legado-token';
+  static const String tokenHeader = 'x-legava-token';
 
   /// 需要令牌保护的写操作路由（对应原项目 PROTECTED_SOURCE_WRITE_ROUTES）
   static const Set<String> protectedSourceWriteRoutes = {
@@ -104,10 +104,10 @@ class HttpServer {
 
       if (method == 'OPTIONS') {
         // CORS 预检请求（对应原项目 Line 46-57）
-        // Allow-Headers 需包含 x-legado-token，否则浏览器无法携带令牌头
+        // Allow-Headers 需包含 x-legava-token，否则浏览器无法携带令牌头
         final headers = <String, String>{
           'Access-Control-Allow-Methods': 'GET, POST',
-          'Access-Control-Allow-Headers': 'content-type, x-legado-token',
+          'Access-Control-Allow-Headers': 'content-type, x-legava-token',
           'X-Content-Type-Options': 'nosniff',
         };
         // 仅在有 Origin 请求头时才回显该值（对齐上游 addWebHeaders）

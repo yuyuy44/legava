@@ -40,7 +40,7 @@ ajax.interceptors.request.use(async config => {
   const endpoint = path.split('/').filter(Boolean).pop() || ''
   if (protectedSourcePaths.has(endpoint)) {
     const token = getSourceApiToken() || (await requestSourceApiToken())
-    if (token) config.headers.set('X-Legado-Token', token)
+    if (token) config.headers.set('X-Legava-Token', token)
   }
   return config
 })

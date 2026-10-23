@@ -22,7 +22,7 @@ void main() {
       final result = response!['result'] as Map;
       expect(result['protocolVersion'], mcpProtocolVersion);
       expect((result['capabilities'] as Map).containsKey('tools'), true);
-      expect((result['serverInfo'] as Map)['name'], 'legado');
+      expect((result['serverInfo'] as Map)['name'], 'legava');
     });
 
     test('ping 返回空结果', () async {

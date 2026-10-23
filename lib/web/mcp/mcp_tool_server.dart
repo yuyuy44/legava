@@ -33,7 +33,7 @@ const String mcpProtocolVersion = '2024-11-05';
 
 /// MCP 服务器信息
 const Map<String, Object?> mcpServerInfo = {
-  'name': 'legado',
+  'name': 'legava',
   'version': '1.0.0',
 };
 

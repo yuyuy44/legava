@@ -776,8 +776,13 @@ class AppConfig {
       prefs.setBool(PreferKey.syncBookProgress, value);
 
   /// WebDAV 子目录（对应原项目 AppConfig.webDavDir）
-  /// 默认值 "legado"（对应原项目 AppConfig.kt 行 474）
-  String? get webDavDir => prefs.getString(PreferKey.webDavDir) ?? 'legado';
+  ///
+  /// 默认值 "legava"（对应原项目 AppConfig.kt 行 474 的 "legado"）。
+  ///
+  /// 注意这是 WebDAV 服务端的目录名：改动只会影响之后写入的备份，
+  /// 此前落在 "legado" 目录的历史备份不会随之移动，仍可在设置里
+  /// 把本项改回 "legado" 读取它们。
+  String? get webDavDir => prefs.getString(PreferKey.webDavDir) ?? 'legava';
   set webDavDir(String? value) {
     if (value == null || value.isEmpty) {
       unawaited(prefs.remove(PreferKey.webDavDir));

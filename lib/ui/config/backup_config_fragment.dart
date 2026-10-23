@@ -36,7 +36,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
   String _webDavUrl = '';
   String _webDavAccount = '';
   String _webDavPassword = '';
-  String _webDavDir = 'legado';
+  String _webDavDir = 'legava';
   String _webDavDeviceName = '';
 
   // 同步设置
@@ -88,7 +88,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       _webDavUrl = AppConfig.instance.webDavUrl ?? '';
       _webDavAccount = AppConfig.instance.webDavAccount ?? '';
       _webDavPassword = AppConfig.instance.webDavPassword ?? '';
-      _webDavDir = AppConfig.instance.webDavDir ?? 'legado';
+      _webDavDir = AppConfig.instance.webDavDir ?? 'legava';
       _webDavDeviceName = AppConfig.instance.webDavDeviceName;
 
       // 同步设置
@@ -439,13 +439,13 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
               // WebDav 子目录（对应原项目 XML Line 30-35 EditTextPreference）
               ListTile(
                 title: Text('sub_dir'.getString(context)),
-                subtitle: Text(_webDavDir.isEmpty ? 'legado' : _webDavDir),
+                subtitle: Text(_webDavDir.isEmpty ? 'legava' : _webDavDir),
                 onTap: () => _editWebDavField(
                   title: 'sub_dir'.getString(context),
                   currentValue: _webDavDir,
-                  hint: 'legado',
+                  hint: 'legava',
                   onSave: (value) {
-                    _webDavDir = value.isEmpty ? 'legado' : value;
+                    _webDavDir = value.isEmpty ? 'legava' : value;
                     AppConfig.instance.webDavDir = _webDavDir;
                   },
                 ),
