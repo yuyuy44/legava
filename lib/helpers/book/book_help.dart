@@ -115,27 +115,71 @@ class BookHelp {
 
   // ==================== 内容保存 ====================
 
+  /// 章节正文缓存版本令牌（对应上游 `ContentSaveToken`）
+  ///
+  /// 请求正文前记下版本号，写回时若版本已变（别的任务先写入了），
+  /// 本次写入作废并返回 false，调用方据此抛「正文缓存已更新,请重试」，
+  /// 避免两路下载相互覆盖、静默丢正文。
+  static final Map<String, int> _contentSaveVersions = <String, int>{};
+
+  static String _contentSaveKey(String bookUrl, int chapterIndex) =>
+      '$bookUrl|$chapterIndex';
+
+  /// 取当前版本令牌（对应上游 `contentSaveToken`）
+  static ContentSaveToken contentSaveToken(Book book, BookChapter chapter) {
+    return ContentSaveToken(
+      book.bookUrl,
+      chapter.index,
+      _contentSaveVersions[_contentSaveKey(book.bookUrl, chapter.index)] ?? 0,
+    );
+  }
+
+  /// 令牌是否仍是最新（对应上游 `isContentSaveCurrent`）
+  static bool isContentSaveCurrent(ContentSaveToken token) {
+    return (_contentSaveVersions[_contentSaveKey(
+              token.bookUrl,
+              token.chapterIndex,
+            )] ??
+            0) ==
+        token.version;
+  }
+
   /// 保存章节内容（对应原项目 saveContent）
   ///
   /// [bookSource] 书源对象
   /// [book] 书籍对象
   /// [bookChapter] 章节对象
   /// [content] 章节内容
-  static Future<void> saveContent(
+  /// [token] 请求正文时取的版本令牌；版本已变则不写入并返回 false
+  ///
+  /// 返回 false 只代表「没写进去」：既可能是版本过期，也可能是写文件失败，
+  /// 调用方用 [isContentSaveCurrent] 区分。
+  static Future<bool> saveContent(
     BookSource bookSource,
     Book book,
     BookChapter bookChapter,
-    String content,
-  ) async {
+    String content, {
+    ContentSaveToken? token,
+  }) async {
+    // 对应上游 writeIfCurrent：版本不一致就不写
+    if (token != null && !isContentSaveCurrent(token)) {
+      return false;
+    }
     try {
       // 1. 保存文本
       await saveText(book, bookChapter, content);
 
-      // 2. 发送事件总线通知（对应原项目 Line 169: postEvent(EventBus.SAVE_CONTENT, Pair(book, bookChapter))）
+      // 2. 推进版本：让其它持有旧令牌的写入失效
+      final key = _contentSaveKey(book.bookUrl, bookChapter.index);
+      _contentSaveVersions[key] = (_contentSaveVersions[key] ?? 0) + 1;
+
+      // 3. 发送事件总线通知（对应原项目 Line 169: postEvent(EventBus.SAVE_CONTENT, Pair(book, bookChapter))）
       postEvent(EventBus.saveContent, {'book': book, 'chapter': bookChapter});
+      return true;
     } catch (e) {
       // 对应原项目: AppLog.put("保存正文失败 ${book.name} ${bookChapter.title}", e)
       AppLog().put('保存正文失败 ${book.name} ${bookChapter.title}', error: e);
+      return false;
     }
   }
 
@@ -1344,3 +1388,18 @@ class BookHelp {
     return !await File(nrFilePath).exists();
   }
 }
+
+/// 章节正文缓存版本令牌（对应上游 ContentSaveToken）
+class ContentSaveToken {
+  const ContentSaveToken(this.bookUrl, this.chapterIndex, this.version);
+
+  /// 书源内的书号
+  final String bookUrl;
+
+  /// 章节序号（上层以 index 认章）
+  final int chapterIndex;
+
+  /// 取令牌时的版本号
+  final int version;
+}
+

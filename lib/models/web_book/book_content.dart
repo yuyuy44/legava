@@ -68,6 +68,11 @@ class BookContentParser {
     if (html.isEmpty) {
       throw Exception(AppI18n.tFormat('error_get_web_content', [baseUrl]));
     }
+
+    // 请求前的缓存版本令牌（对应上游 saveToken）：
+    // 若解析期间别的任务已写入本章正文，本次写入会被判过期。
+    final saveToken = BookHelp.contentSaveToken(book, chapter);
+
     try {
       Debug.log(sourceUrl: source.bookSourceUrl, msg: '≡获取成功:$baseUrl');
       Debug.log(sourceUrl: source.bookSourceUrl, msg: html, state: 40);
@@ -298,15 +303,27 @@ class BookContentParser {
 
       // 保存章节内容（对应原项目 Line 152-154: BookHelp.saveContent）
       if (needSave) {
-        await BookHelp.saveContent(source, book, chapter, contentStr);
+        final saved = await BookHelp.saveContent(
+          source,
+          book,
+          chapter,
+          contentStr,
+          token: saveToken,
+        );
+        // 对应上游：写入时发现缓存版本已变 → 抛「正文缓存已更新,请重试」，
+        // 否则两路下载会相互覆盖、静默丢正文。
+        if (!saved && !BookHelp.isContentSaveCurrent(saveToken)) {
+          throw const NoStackTraceException('正文缓存已更新,请重试');
+        }
       }
 
       return contentStr;
     } catch (e) {
-      // 对齐上游：`ContentEmptyException` 必须原样抛出。
-      // 上层（校验书源/换源/阅读器）靠它区分「正文为空」与其他失败，
-      // 包成通用 Exception 会让这条契约永久失效。
+      // 对齐上游：`ContentEmptyException` / `NoStackTraceException` 原样抛出。
+      // 上层（校验书源/换源/阅读器）靠它区分「正文为空」「缓存已更新」与其他失败，
+      // 包成通用 Exception 会让这些契约永久失效。
       if (e is ContentEmptyException) rethrow;
+      if (e is NoStackTraceException) rethrow;
       throw Exception(AppI18n.tFormat('parse_chapter_content_failed', [e]));
     }
   }
