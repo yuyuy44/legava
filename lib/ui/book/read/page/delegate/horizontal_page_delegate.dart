@@ -228,8 +228,8 @@ abstract class HorizontalPageDelegate extends PageDelegate {
       final beforeText = tipType == ReadTipConfig.timeBattery
           ? _formatTime(DateTime.now())
           : null;
-      // 先测量宽度以确定对齐位置
-      final (w, _) = _measureBatteryWidget(beforeText, battery);
+      // 先测量宽高以确定对齐位置与垂直居中
+      final (w, h) = _measureBatteryWidget(beforeText, battery);
       double widgetX;
       if (alignCenter) {
         widgetX = (maxRight - w) / 2;
@@ -238,7 +238,9 @@ abstract class HorizontalPageDelegate extends PageDelegate {
       } else {
         widgetX = x;
       }
-      final ty = y + (rowHeight - 16) / 2; // 电池组件高度约 16
+      // 用测量出的真实高度居中：此前写死 16，系统字体放大时与真实
+      // BatteryView 差几像素，翻页时看起来就是页眉页脚「跳一下」
+      final ty = y + (rowHeight - h) / 2;
       _drawBatteryWidget(
         canvas,
         x: widgetX,
@@ -260,7 +262,11 @@ abstract class HorizontalPageDelegate extends PageDelegate {
         style: _tipTextStyle.copyWith(color: tipColor),
       ),
       textDirection: TextDirection.ltr,
+      // 与真实 Widget 使用同一 TextScaler（系统字体大小），否则翻页时文字会抖
+      textScaler: readView.textScaler,
       maxLines: 1,
+      // 与 PageView._buildTipWidget 的 overflow: ellipsis 一致
+      ellipsis: '…',
     )..layout();
 
     double tx;
@@ -319,6 +325,8 @@ abstract class HorizontalPageDelegate extends PageDelegate {
         style: const TextStyle(fontFamily: 'number', fontSize: 12),
       ),
       textDirection: TextDirection.ltr,
+      // 与真实 Widget 使用同一 TextScaler（系统字体大小），否则翻页时文字会抖
+      textScaler: readView.textScaler,
     )..layout();
 
     // BatteryView 的 padding(4,3,6,3) + 电池框右侧 +2（电极）
@@ -349,6 +357,8 @@ abstract class HorizontalPageDelegate extends PageDelegate {
         style: TextStyle(color: color, fontFamily: 'number', fontSize: 12),
       ),
       textDirection: TextDirection.ltr,
+      // 与真实 Widget 使用同一 TextScaler（系统字体大小），否则翻页时文字会抖
+      textScaler: readView.textScaler,
     )..layout();
 
     // 布局前缀文本（用于计算电池框起始位置）
@@ -359,6 +369,8 @@ abstract class HorizontalPageDelegate extends PageDelegate {
         style: const TextStyle(fontFamily: 'number', fontSize: 12),
       ),
       textDirection: TextDirection.ltr,
+      // 与真实 Widget 使用同一 TextScaler（系统字体大小），否则翻页时文字会抖
+      textScaler: readView.textScaler,
     )..layout();
 
     // 布局数字文本（用于计算电池框宽度）
@@ -368,6 +380,8 @@ abstract class HorizontalPageDelegate extends PageDelegate {
         style: const TextStyle(fontFamily: 'number', fontSize: 12),
       ),
       textDirection: TextDirection.ltr,
+      // 与真实 Widget 使用同一 TextScaler（系统字体大小），否则翻页时文字会抖
+      textScaler: readView.textScaler,
     )..layout();
 
     // 绘制文字（含 padding 4,3,6,3）

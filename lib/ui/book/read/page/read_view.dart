@@ -399,6 +399,10 @@ class _ReadViewState extends ConsumerState<ReadView>
   int get pageBattery => curPage?.battery ?? 100;
 
   @override
+  // 翻页动画手绘页眉/页脚时用同一个 TextScaler，避免与真实 Widget 字号不一致
+  TextScaler get textScaler => MediaQuery.textScalerOf(context);
+
+  @override
   void initState() {
     super.initState();
     autoPager = AutoPager(this);

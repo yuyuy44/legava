@@ -589,11 +589,10 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                               accentColor: accentColor,
                               onTap: () {
                                 unawaited(
-                                  showModalBottomSheet(
+                                  // 该面板自身是 Dialog（居中 + 固定 560 上限），
+                                  // 用底部弹窗打开会让 sheet 铺满全屏、点外部关不掉
+                                  showDialog<void>(
                                     context: context,
-                                    isScrollControlled: true,
-                                    backgroundColor: Colors.transparent,
-                                    constraints: const BoxConstraints(),
                                     builder: (context) =>
                                         const TextSelectMenuConfigDialog(),
                                   ),

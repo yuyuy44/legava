@@ -662,7 +662,13 @@ class PageViewState extends ConsumerState<PageView> {
 
       case ReadTipConfig.time:
         // 对应原项目 tvTime
-        return Text(_formatTime(DateTime.now()), style: style);
+        // 单行 + 省略号：与翻页动画里的手绘保持一致，也避免长文本换行溢出 20px 行
+        return Text(
+          _formatTime(DateTime.now()),
+          style: style,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        );
 
       case ReadTipConfig.battery:
         // 对应原项目 tvBattery（电池图标模式）
@@ -670,11 +676,21 @@ class PageViewState extends ConsumerState<PageView> {
 
       case ReadTipConfig.page:
         // 对应原项目 tvPage
-        return Text(_getPageText(), style: style);
+        return Text(
+          _getPageText(),
+          style: style,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        );
 
       case ReadTipConfig.totalProgress:
         // 对应原项目 tvTotalProgress
-        return Text(textPage.readProgress, style: style);
+        return Text(
+          textPage.readProgress,
+          style: style,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        );
 
       case ReadTipConfig.pageAndTotal:
         // 对应原项目 tvPageAndTotal
@@ -1182,7 +1198,7 @@ class _ReadBookDataSource implements DataSource {
     //
     // 不能依赖 `pageViewState.textPage.textChapter`：页面在切章、重新排版、
     // 显示加载页的瞬间可能仍指向旧章节（或空章节），此时滚动翻页会把
-    // 下一章当成“当前章的下一页”，页码和偏移都会错位。
+    // 下一章当成"当前章的下一页"，页码和偏移都会错位。
     return ref.read(readBookProvider).curTextChapter;
   }
 

@@ -721,11 +721,12 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   /// 显示字体选择（对应原项目 tvTextFont.setOnClickListener）
   void _showFontSelect() {
     unawaited(
-      showModalBottomSheet(
+      // 字体选择本身是 Dialog（90% 宽高的居中面板），不能用底部弹窗打开：
+      // showModalBottomSheet + isScrollControlled + 无高度约束会让 sheet 铺满
+      // 全屏，Dialog 外面那圈全被 sheet 占住，点外部关不掉。
+      showDialog<void>(
         context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        constraints: const BoxConstraints(),
+        barrierDismissible: true,
         builder: (_) => FontSelectDialog(callback: _FontSelectCallback(this)),
       ),
     );

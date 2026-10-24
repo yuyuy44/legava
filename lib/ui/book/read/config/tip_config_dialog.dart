@@ -571,11 +571,9 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
   /// 打开标题字体选择（对应原项目 llTitleFont 弹出的 FontSelectDialog）
   void _showTitleFontSelect() {
     unawaited(
-      showModalBottomSheet(
+      showDialog<void>(
         context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        constraints: const BoxConstraints(),
+        barrierDismissible: true,
         builder: (_) => FontSelectDialog(callback: _TitleFontCallback(this)),
       ),
     );

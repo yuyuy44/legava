@@ -145,4 +145,12 @@ abstract class ReadViewStateInterface {
 
   /// 更新电量显示
   void upBattery(int battery);
+
+  /// 系统字体缩放（对应上游 Widget 树里的 MediaQuery.textScalerOf）
+  ///
+  /// 翻页动画里手绘页眉/页脚时必须使用同一个 [TextScaler]：
+  /// `TextPainter` 默认是 `TextScaler.noScaling`，而真实 Widget 会跟随系统
+  /// 字体大小。两者不一致时，动画帧与静态页的文字字号/行高不同，
+  /// 翻页过程中和翻页后就会看到页眉页脚文字「抖动/跳一下」。
+  TextScaler get textScaler;
 }

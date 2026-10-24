@@ -674,10 +674,9 @@ class _HighlightRuleEditDialogState
   void _showFontSelect() {
     unawaited(
       showModalBottomSheet(
+        // 字体选择本身是 Dialog，不能用底部弹窗打开（否则 sheet 铺满全屏、
+        // 点外部关不掉）；showDialog 默认点外部即可关闭
         context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        constraints: const BoxConstraints(),
         builder: (_) => FontSelectDialog(callback: _FontSelectCallback(this)),
       ),
     );

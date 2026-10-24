@@ -311,6 +311,10 @@ class _FakeReadView implements ReadViewStateInterface {
   int get pageBattery => 100;
 
   @override
+  // 测试环境不跟随系统字体缩放
+  TextScaler get textScaler => TextScaler.noScaling;
+
+  @override
   void cancelSelect() {
     // TODO: implement cancelSelect
   }
