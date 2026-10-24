@@ -912,7 +912,9 @@ class _MainActivityState extends ConsumerState<MainActivity>
         child: SafeArea(
           top: false,
           child: SizedBox(
-            height: 56,
+            // 高度可配（设置 → 其它 → 底部栏高度）；自动模式 iOS 49 / 其他 56，
+            // 之前固定 56 在 iPhone XS 上比原生 tab bar 高一截。
+            height: AppConfig.instance.bottomBarHeight,
             child: Row(
               children: List.generate(tabs.length, (index) {
                 final tab = tabs[index];

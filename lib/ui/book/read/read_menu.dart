@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -1139,8 +1140,14 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
     required Color fabColor,
     required Color iconColor,
   }) {
+    // 浮动行与底部设置栏、与正文之间的留白都随之收放：
+    // 自动模式下 iOS 取 49 高，vertical 从 16 收到 12.5，避免整块显得过高。
+    final heightDelta = AppConfig.instance.bottomBarHeight - 56;
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      margin: EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: math.max(4.0, 16 + heightDelta / 2),
+      ),
       child: FloatingActionButton.small(
         heroTag: icon.toString(),
         tooltip: tooltip,

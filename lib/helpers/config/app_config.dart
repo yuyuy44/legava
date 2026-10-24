@@ -9,7 +9,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' show Brightness, Locale, PlatformDispatcher;
 
-import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/foundation.dart'
+    show ValueNotifier, defaultTargetPlatform, TargetPlatform;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../constants/app_log.dart';
@@ -196,6 +197,36 @@ class AppConfig {
   /// 全屏布局（对应原项目 AppConfig.readBodyToLh）
   bool get readBodyToLh => prefs.getBool(PreferKey.readBodyToLh) ?? true;
   set readBodyToLh(bool value) => prefs.setBool(PreferKey.readBodyToLh, value);
+
+  /// 底部栏高度模式（本端增强，上游没有该配置）
+  ///
+  /// 0=自动（iOS 49 / 其他 56，贴合各平台原生导航栏高度）
+  /// 1=紧凑 48、2=标准 56、3=舒适 64
+  int get bottomBarHeightMode =>
+      prefs.getInt(PreferKey.bottomBarHeight) ?? 0;
+  set bottomBarHeightMode(int value) =>
+      prefs.setInt(PreferKey.bottomBarHeight, value);
+
+  /// 底部栏实际高度（逻辑像素）
+  double get bottomBarHeight => resolveBottomBarHeight(
+        bottomBarHeightMode,
+        isIOS: defaultTargetPlatform == TargetPlatform.iOS,
+      );
+
+  /// 把「高度模式」换算成具体高度（纯函数，便于测试）
+  static double resolveBottomBarHeight(int mode, {required bool isIOS}) {
+    switch (mode) {
+      case 1:
+        return 48;
+      case 2:
+        return 56;
+      case 3:
+        return 64;
+      default:
+        // 自动：iOS 原生 tab bar 49pt，Android BottomNavigationView 56dp
+        return isIOS ? 49 : 56;
+    }
+  }
 
   /// 刘海屏适配（对应原项目 AppConfig.paddingDisplayCutouts）
   bool get paddingDisplayCutouts =>

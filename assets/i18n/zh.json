@@ -2484,6 +2484,12 @@
   "show_mode": "显示模式",
   "show_read_title_addition": "展示顶部工具栏附加区域",
   "show_rss": "显示订阅",
+
+  "bottom_bar_height": "底部栏高度",
+  "bottom_bar_height_auto": "自动（iOS 49 / 其他 56）",
+  "bottom_bar_height_compact": "紧凑（48）",
+  "bottom_bar_height_standard": "标准（56）",
+  "bottom_bar_height_comfort": "舒适（64）",
   "show_rule": "显示规则(showRule)",
   "show_rule_format": "- showRule: 显示规则",
   "show_rule_label": "显示规则",

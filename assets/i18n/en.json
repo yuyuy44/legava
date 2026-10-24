@@ -2484,6 +2484,12 @@
   "show_mode": "Display mode",
   "show_read_title_addition": "show read title addition area",
   "show_rss": "Show RSS feeds",
+
+  "bottom_bar_height": "Bottom bar height",
+  "bottom_bar_height_auto": "Auto (iOS 49 / others 56)",
+  "bottom_bar_height_compact": "Compact (48)",
+  "bottom_bar_height_standard": "Standard (56)",
+  "bottom_bar_height_comfort": "Comfort (64)",
   "show_rule": "显示规则(showRule)",
   "show_rule_format": "- showRule: Show rule",
   "show_rule_label": "Show rule",

@@ -111,6 +111,25 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           },
         ),
 
+        // 底部栏高度（本端增强：iPhone 等机型按原生习惯调矮）
+        ListTile(
+          title: Text('bottom_bar_height'.getString(context)),
+          subtitle: Text(
+            bottomBarHeightModeName(
+              AppConfig.instance.bottomBarHeightMode,
+              context,
+            ),
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () async {
+            final value = await showBottomBarHeightDialog(context);
+            if (value == null || !mounted) return;
+            setState(() => AppConfig.instance.bottomBarHeightMode = value);
+            // 主界面底部导航需要立即重建
+            postEvent(EventBus.notifyMain, true);
+          },
+        ),
+
         // 默认首页（对应原项目 XML Line 45-52）
         ListTile(
           title: Text('default_home_page'.getString(context)),

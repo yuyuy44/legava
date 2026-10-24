@@ -498,3 +498,49 @@ void _showTestResultDialogImpl({
     ),
   ));
 }
+
+/// 底部栏高度模式名称（本端增强）
+String bottomBarHeightModeName(int mode, BuildContext context) {
+  switch (mode) {
+    case 1:
+      return 'bottom_bar_height_compact'.getString(context);
+    case 2:
+      return 'bottom_bar_height_standard'.getString(context);
+    case 3:
+      return 'bottom_bar_height_comfort'.getString(context);
+    default:
+      return 'bottom_bar_height_auto'.getString(context);
+  }
+}
+
+/// 底部栏高度选择对话框（本端增强，返回新模式下标）
+Future<int?> showBottomBarHeightDialog(BuildContext context) {
+  return showDialog<int>(
+    context: context,
+    builder: (dialogContext) {
+      final current = AppConfig.instance.bottomBarHeightMode;
+      return SimpleDialog(
+        title: Text('bottom_bar_height'.getString(dialogContext)),
+        children: [
+          for (final mode in const [0, 1, 2, 3])
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, mode),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(bottomBarHeightModeName(mode, dialogContext)),
+                  ),
+                  if (current == mode)
+                    Icon(
+                      Icons.check,
+                      size: 20,
+                      color: Theme.of(dialogContext).colorScheme.primary,
+                    ),
+                ],
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}

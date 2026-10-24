@@ -2484,6 +2484,12 @@
   "show_mode": "Modo de visualización",
   "show_read_title_addition": "show read title addition área",
   "show_rss": "Mostrar suscripción",
+
+  "bottom_bar_height": "Altura de la barra inferior",
+  "bottom_bar_height_auto": "Automática (iOS 49 / otros 56)",
+  "bottom_bar_height_compact": "Compacta (48)",
+  "bottom_bar_height_standard": "Estándar (56)",
+  "bottom_bar_height_comfort": "Cómoda (64)",
   "show_rule": "显示规则(showRule)",
   "show_rule_format": "- showRule: Show rule",
   "show_rule_label": "Show rule",

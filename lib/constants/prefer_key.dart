@@ -93,6 +93,9 @@ class PreferKey {
   static const String immNavigationBar = 'immNavigationBar';
   static const String barElevation = 'barElevation';
   static const String paddingDisplayCutouts = 'paddingDisplayCutouts';
+
+  /// 底部栏高度模式（0=自动 1=紧凑 2=标准 3=舒适）——本端增强
+  static const String bottomBarHeight = 'bottomBarHeight';
   static const String readBodyToLh = 'readBodyToLh';
   static const String useZhLayout = 'useZhLayout';
   static const String textFullJustify = 'textFullJustify';
