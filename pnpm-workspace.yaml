@@ -22,6 +22,18 @@ onlyBuiltDependencies:
   - '@parcel/watcher'
   - vue-demi
 
+# 不要把 @vueuse/* 提升到 .pnpm/node_modules 公共目录。
+#
+# element-plus 2.8.5 依赖 @vueuse/core@9.13.0 → @vueuse/shared@9.13.0，
+# 而仓库里另有 @vueuse/core@11.3.0 → shared@11.3.0。pnpm 默认会把
+# 较高版本提升到公共目录，element-plus 解析 '@vueuse/shared' 时先命中
+# 公共目录的 11.3.0（该版本已不再导出 isString），vite/rollup 随即报
+#   "isString is not exported by @vueuse/shared"
+# 导致 pnpm build 失败。排除后每个包只会解析到自己依赖的版本。
+hoistPattern:
+  - '*'
+  - '!@vueuse/*'
+
 # 兜底开关：在 pnpm 12.4.2 上实测上面的白名单未能解除拦截
 # （`pnpm config get onlyBuiltDependencies` 能读到，install 仍报
 # ERR_PNPM_IGNORED_BUILDS 并以非零码退出，导致 CI 失败）。
