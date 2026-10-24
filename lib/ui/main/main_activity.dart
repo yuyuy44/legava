@@ -16,6 +16,7 @@ import 'package:legava/constants/prefer_key.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/helpers/app_webdav.dart';
 import 'package:legava/helpers/book/book_help.dart';
+import 'package:legava/helpers/clipboard_helper.dart'; // ClipboardHelper（iOS 粘贴提示）
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/helpers/config/local_config.dart';
@@ -106,6 +107,9 @@ class _MainActivityState extends ConsumerState<MainActivity>
 
   /// 是否正在检查剪贴板（防止定时器重入，避免多个对话框同时弹出）
   bool _isCheckingClipboard = false;
+
+  /// iOS 上是否已提示过「剪贴板有内容」（避免每 2 秒反复弹提示条）
+  bool _iosClipboardHintShown = false;
 
   /// PageView 控制器（对应原项目 ViewPager）
   /// 使用 NeverScrollableScrollPhysics 禁用滑动切换，仅通过控制器切换
@@ -204,7 +208,8 @@ class _MainActivityState extends ConsumerState<MainActivity>
   /// 2. 弹出确认对话框（检测到网址 xxx，是否读取？）
   /// 3. 用户确认后读取该网址，并检查是否为书源/订阅源/主题等有效导入类型
   /// 4. 符合条件 -> 弹出对应的导入弹窗；不符合 -> 弹出消息框提示
-  Future<void> _checkClipboardForImport() async {
+  /// [forceRead] 用户主动点「导入」时为 true：跳过 hasStrings 探测，直接读取
+  Future<void> _checkClipboardForImport({bool forceRead = false}) async {
     // 检查功能是否开启
     if (!AppConfig.instance.clipboardImport) {
       // 关闭期间清空「已检测内容」记录。
@@ -223,6 +228,22 @@ class _MainActivityState extends ConsumerState<MainActivity>
     _isCheckingClipboard = true;
 
     try {
+      // iOS 14+：读取剪贴板会弹「已粘贴」横幅（iOS 16 起还会弹确认框），
+      // 定时轮询就变成频繁弹窗。这里只用 hasStrings 探测是否有内容
+      // （不读取、不弹提示），真正的读取放到用户点「导入」之后。
+      if (Platform.isIOS && !forceRead) {
+        final hasText = await ClipboardHelper.hasText();
+        if (!hasText) {
+          _iosClipboardHintShown = false;
+          _lastCheckedClipboard = null;
+          return;
+        }
+        if (_iosClipboardHintShown) return;
+        _iosClipboardHintShown = true;
+        _showClipboardImportHint();
+        return;
+      }
+
       final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
       final text = clipboardData?.text;
       if (text == null || text.isEmpty) return;
@@ -356,6 +377,26 @@ class _MainActivityState extends ConsumerState<MainActivity>
     }
   }
 
+  /// iOS 剪贴板提示条（不读内容，只告诉用户「有内容可导入」）
+  ///
+  /// 点「导入」后才真正读取剪贴板 —— 这样系统粘贴提示只在用户主动操作时
+  /// 出现一次，而不是每次轮询都弹。
+  void _showClipboardImportHint() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppI18n.t('clipboard_has_content')),
+        duration: const Duration(seconds: 6),
+        action: SnackBarAction(
+          label: AppI18n.t('import'),
+          onPressed: () {
+            // 保持「已提示」标记：读完后不重复提示同一条剪贴板内容
+            unawaited(_checkClipboardForImport(forceRead: true));
+          },
+        ),
+      ),
+    );
+  }
   /// 从文本中提取可导入的 URL
   ///
   /// 匹配 http/https URL，路径以 .json 结尾（可能带 query 或 fragment）。

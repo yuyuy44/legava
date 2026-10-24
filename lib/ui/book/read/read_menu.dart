@@ -1186,8 +1186,8 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
   }
 
   /// 构建章节导航（对应原项目 Line 223-273, 402-433）
-  /// margin left=20dp, top=5dp, right=20dp, bottom=5dp
-  /// 上一章/下一章：文字14sp，padding top/bottom 10dp，margin start/end 10dp
+  /// 上游 margin top/bottom 5dp、按钮 padding 10dp；实测 iOS 上整块偏高，
+  /// 这里压到 2dp/7dp（视觉更紧凑，仍保留足够点击区域）。
   /// SeekBar：高度25dp，gravity center_vertical
   /// 上一章 enabled: durChapterIndex != 0
   /// 下一章 enabled: durChapterIndex != simulatedChapterSize - 1
@@ -1198,14 +1198,14 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
     final textColor = isEInkMode ? Colors.black : _textColor;
     final accentColor = Color(ThemeConfig.getAccentColor());
     return Padding(
-      padding: const EdgeInsets.only(left: 20, top: 5, right: 20, bottom: 5),
+      padding: const EdgeInsets.only(left: 20, top: 2, right: 20, bottom: 2),
       child: Row(
         children: [
           // 上一章按钮
           GestureDetector(
             onTap: hasPrev ? widget.onPreviousChapter : null,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               child: Text(
                 'previous_chapter'.getString(context),
                 style: TextStyle(
@@ -1267,7 +1267,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
           GestureDetector(
             onTap: hasNext ? widget.onNextChapter : null,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               child: Text(
                 'next_chapter'.getString(context),
                 style: TextStyle(
@@ -1395,7 +1395,8 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         onLongPress: onLongPress,
         borderRadius: BorderRadius.circular(8),
         child: Padding(
-          padding: const EdgeInsets.only(bottom: 7),
+          // 上游 7dp；iOS 实测偏高，压到 4dp
+          padding: const EdgeInsets.only(bottom: 4),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1403,7 +1404,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
                 constraints: const BoxConstraints(maxHeight: 20),
                 child: Icon(icon, color: textColor, size: 20),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Text(
                 label,
                 style: TextStyle(color: textColor, fontSize: 12),

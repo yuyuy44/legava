@@ -3067,6 +3067,8 @@
   "import_status_update": "更新",
   "import_status_exist": "已有",
   "import": "导入",
+  "clipboard_has_content": "剪貼簿有內容，點「匯入」讀取",
+  "wifi_upload_ios_hint": "iOS 首次使用需允許「本地網路」權限；傳輸期間請保持應用在前台（背景會被系統掛起）。",
   "highlight_rule_group_delete": "删除分组",
   "highlight_rule_group_delete_message": "删除该分组中的全部规则，还是移动到其他分组？",
   "highlight_rule_group_filter": "按高亮分组筛选",

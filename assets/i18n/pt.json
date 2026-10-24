@@ -3067,6 +3067,8 @@
   "import_status_update": "Update",
   "import_status_exist": "Exists",
   "import": "Import",
+  "clipboard_has_content": "A área de transferência tem conteúdo. Toque em Importar para ler.",
+  "wifi_upload_ios_hint": "No iOS, permita o acesso à rede local na primeira vez e mantenha o app em primeiro plano durante a transferência.",
   "highlight_rule_group_delete": "Delete group",
   "highlight_rule_group_delete_message": "Delete all rules in this group or move them to another group?",
   "highlight_rule_group_filter": "Filter by highlight group",

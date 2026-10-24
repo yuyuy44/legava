@@ -156,6 +156,10 @@
 	     关掉后外部 URL 只由 appLinks 交给 OnLineImportActivity。 -->
 	<key>FlutterDeepLinkingEnabled</key>
 	<false/>
+	<!-- iOS 14+ 使用本地网络（WiFi 传书：手机起 HTTP 服务、电脑浏览器连入）需要声明
+	     本地网络用途，否则系统直接拒绝外部连接且不弹授权框，表现为「电脑打不开手机地址」。 -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>开启本地网络权限后，才能在同一 Wi-Fi 下用电脑浏览器传书（WiFi 传书）。</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

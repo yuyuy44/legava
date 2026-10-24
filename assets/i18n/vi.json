@@ -3067,6 +3067,8 @@
   "import_status_update": "Update",
   "import_status_exist": "Exists",
   "import": "Import",
+  "clipboard_has_content": "Clipboard có nội dung. Nhấn Nhập để đọc.",
+  "wifi_upload_ios_hint": "Trên iOS, hãy cho phép quyền mạng cục bộ lần đầu và giữ ứng dụng ở tiền cảnh khi truyền.",
   "highlight_rule_group_delete": "Delete group",
   "highlight_rule_group_delete_message": "Delete all rules in this group or move them to another group?",
   "highlight_rule_group_filter": "Filter by highlight group",
