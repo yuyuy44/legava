@@ -119,20 +119,41 @@ class FileManageViewModel extends _$FileManageViewModel {
     }
   }
 
-  /// 添加子目录到导航历史（对应原项目 subDocs.add）
+  /// 添加子目录到导航历史（对应原项目 `subDocs.add(item)`）
+  ///
+  /// 之后由调用方 `upFiles(item, withUpEntry: true)`。
   void addSubDoc(Directory dir) {
     final newSubDocs = List<Directory>.from(state.subDocs)..add(dir);
     state = state.copyWith(subDocs: newSubDocs);
   }
 
-  /// 清除子目录导航历史（对应原项目 subDocs.clear）
+  /// 移除最后一个子目录（对应原项目 `subDocs.removeLastOrNull()`，见 gotoLastDir）
+  void removeLastSubDoc() {
+    if (state.subDocs.isEmpty) return;
+    final newSubDocs = List<Directory>.from(state.subDocs)..removeLast();
+    state = state.copyWith(subDocs: newSubDocs);
+  }
+
+  /// 清除子目录导航历史（对应原项目路径栏 root 项 `subDocs.clear()`）
   void clearSubDocs() {
     state = state.copyWith(subDocs: []);
   }
 
-  /// 设置子目录导航历史（对应原项目 subDocs = ...）
+  /// 设置子目录导航历史（对应原项目路径栏点击 `subDocs = subDocs.subList(...)`）
   void setSubDocs(List<Directory> subDocs) {
     state = state.copyWith(subDocs: subDocs);
+  }
+
+  /// 加载「当前目录」的文件（对应原项目 `upFiles(viewModel.lastDir)`）
+  ///
+  /// 上游在 upFiles 内部按 `parentFile != rootDoc` 决定首项是否为 ".."；
+  /// 本端由 [withUpEntry] 显式传入，这里按同一规则推导。
+  Future<void> upLastDir() async {
+    final lastDir = this.lastDir;
+    await upFiles(
+      lastDir,
+      withUpEntry: lastDir != null && lastDir.path != state.rootDoc?.path,
+    );
   }
 
   /// 删除文件（对应原项目 Line 42-50）
@@ -140,8 +161,8 @@ class FileManageViewModel extends _$FileManageViewModel {
     try {
       await file.delete(recursive: true);
 
-      // 刷新文件列表（对应原项目 Line 46）
-      await upFiles(lastDir);
+      // 刷新文件列表（对应原项目 Line 46: upFiles(lastDir)）
+      await upLastDir();
     } catch (e) {
       // 错误信息通过 state.error 传递给 UI 层显示
       state = state.copyWith(error: e.toString());

@@ -21,7 +21,8 @@ class FileManageActivity extends ConsumerStatefulWidget {
 }
 
 class _FileManageActivityState extends ConsumerState<FileManageActivity> {
-  final List<Directory> _subDocs = [];
+  // 目录导航历史由 FileManageViewModel.subDocs 持有（对应原项目
+  // FileManageViewModel.subDocs），不再在页面里另存一份，避免两处状态不同步。
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   String _searchQuery = '';
@@ -59,22 +60,26 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
   /// 使用 identical() 引用比较 + key 缓存，避免 build() 中 itemCount 和 itemBuilder
   /// 多次访问导致 O(N²) 过滤。数据源 [files] 来自 viewModel.files（Riverpod state
   /// 未变时返回同一引用，缓存命中率高）。
-  List<FileSystemEntity> _getFilteredFiles(List<FileSystemEntity> files) {
+  ///
+  /// [upEntryPath] 列表首项 ".." 对应的目录路径（非子目录时为 null）。
+  List<FileSystemEntity> _getFilteredFiles(
+    List<FileSystemEntity> files,
+    String? upEntryPath,
+  ) {
+    final cacheKey = '$_searchQuery\x00$upEntryPath';
     if (identical(_filterCacheRef, files) &&
-        _filterCacheKey == _searchQuery &&
+        _filterCacheKey == cacheKey &&
         _filterCacheValue != null) {
       return _filterCacheValue!;
     }
     _filterCacheRef = files;
-    _filterCacheKey = _searchQuery;
+    _filterCacheKey = cacheKey;
     if (_searchQuery.isEmpty) {
       _filterCacheValue = files;
     } else {
       _filterCacheValue = files.where((file) {
-        final isLastDir =
-            _subDocs.isNotEmpty && _subDocs.last.path == file.path;
         // 对应原项目: it.name == dirParent || it.name.contains(searchView.query)
-        if (isLastDir) return true;
+        if (upEntryPath != null && upEntryPath == file.path) return true;
         final name = _getFileName(file).toLowerCase();
         return name.contains(_searchQuery);
       }).toList();
@@ -87,24 +92,18 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
   }
 
   /// 返回上一级目录（对应原项目 gotoLastDir）
+  ///
+  /// 原项目：
+  /// ```kotlin
+  /// viewModel.subDocs.removeLastOrNull()
+  /// pathAdapter.setItems(viewModel.subDocs)
+  /// viewModel.upFiles(viewModel.lastDir)   // lastDir = lastOrNull() ?: rootDoc
+  /// ```
   void _gotoLastDir() {
-    if (_subDocs.isEmpty) return;
-    _subDocs.removeLast();
-    // 对应原项目 viewModel.lastDir = subDocs.lastOrNull() ?: rootDoc：
-    // 回到根目录时要加载 rootDoc，不能传 null（否则列表为空）。
-    final state = ref.read(fileManageViewModelProvider);
-    final target = _subDocs.isNotEmpty ? _subDocs.last : state.rootDoc;
-    unawaited(
-      ref.read(fileManageViewModelProvider.notifier).upFiles(
-        target,
-        // 根目录不显示 ".."（对应上游 parentFile == rootDoc 分支）
-        withUpEntry: _subDocs.isNotEmpty,
-      ),
-    );
+    final notifier = ref.read(fileManageViewModelProvider.notifier);
+    notifier.removeLastSubDoc();
+    unawaited(notifier.upLastDir());
   }
-
-  /// 是否在子目录中（对应原项目 viewModel.lastDir != viewModel.rootDoc）
-  bool get _isInSubDir => _subDocs.isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -117,16 +116,21 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
         : Colors.black.withValues(alpha: 0.05);
 
     // 对应原项目 onBackPressedDispatcher.addCallback: 子目录中按返回键返回上级
+    final isInSubDir = viewModel.subDocs.isNotEmpty;
     return PopScope(
-      canPop: !_isInSubDir,
+      canPop: !isInSubDir,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         _gotoLastDir();
       },
       child: Builder(
         builder: (context) {
+          // 列表首项 ".." 的路径（子目录里才有，对应上游 lastDir 那一项目）
+          final upEntryPath = viewModel.subDocs.isEmpty
+              ? null
+              : viewModel.subDocs.last.path;
           // 过滤结果只计算一次，避免 O(N²)（对应原项目 updateFiles 后 RecyclerView 增量更新）
-          final displayFiles = _getFilteredFiles(viewModel.files);
+          final displayFiles = _getFilteredFiles(viewModel.files, upEntryPath);
           return Scaffold(
             appBar: AppBar(
               // 对应原项目 TitleBar: 嵌入 SearchView（search_view）在标题区域
@@ -185,7 +189,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
               leading: IconButton(
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () {
-                  if (_isInSubDir) {
+                  if (isInSubDir) {
                     _gotoLastDir();
                   } else {
                     Navigator.pop(context);
@@ -212,7 +216,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
                               ),
                           itemBuilder: (context, index) {
                             final file = displayFiles[index];
-                            return _buildFileItem(file);
+                            return _buildFileItem(file, upEntryPath);
                           },
                         ),
                 ),
@@ -224,23 +228,27 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     );
   }
 
-  /// 构建路径导航栏
+  /// 构建路径导航栏（对应原项目 PathAdapter + headerView "root"）
   Widget _buildPathBar() {
+    final subDocs = ref.watch(fileManageViewModelProvider).subDocs;
     return SizedBox(
       height: 40,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
-        itemCount: _subDocs.length + 1,
+        itemCount: subDocs.length + 1,
         itemBuilder: (context, index) {
           if (index == 0) {
             return InkWell(
               onTap: () {
-                _subDocs.clear();
-                final state = ref.read(fileManageViewModelProvider);
+                // 对应原项目 headerView: subDocs.clear(); upFiles(rootDoc)
+                final notifier = ref.read(
+                  fileManageViewModelProvider.notifier,
+                );
+                notifier.clearSubDocs();
                 unawaited(
-                  ref
-                      .read(fileManageViewModelProvider.notifier)
-                      .upFiles(state.rootDoc),
+                  notifier.upFiles(
+                    ref.read(fileManageViewModelProvider).rootDoc,
+                  ),
                 );
               },
               child: Padding(
@@ -257,17 +265,16 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
             );
           }
 
-          final dir = _subDocs[index - 1];
-          final isLast = index == _subDocs.length;
+          final dir = subDocs[index - 1];
+          final isLast = index == subDocs.length;
 
           return InkWell(
             onTap: () {
-              _subDocs.removeRange(index, _subDocs.length);
-              unawaited(
-                ref
-                    .read(fileManageViewModelProvider.notifier)
-                    .upFiles(dir, withUpEntry: true),
-              );
+              // 对应原项目 PathAdapter 点击：
+              //   subDocs = subDocs.subList(0, layoutPosition); upFiles(subDocs.lastOrNull())
+              final notifier = ref.read(fileManageViewModelProvider.notifier);
+              notifier.setSubDocs(subDocs.take(index).toList());
+              unawaited(notifier.upFiles(dir, withUpEntry: true));
             },
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -286,8 +293,11 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
   }
 
   /// 构建文件项
-  Widget _buildFileItem(FileSystemEntity file) {
-    final isLastDir = _subDocs.isNotEmpty && _subDocs.last.path == file.path;
+  ///
+  /// [lastDirPath] 当前目录路径（列表里渲染为 ".." 的那一项，
+  /// 对应上游 `item == viewModel.lastDir`）。
+  Widget _buildFileItem(FileSystemEntity file, String? lastDirPath) {
+    final isLastDir = lastDirPath != null && lastDirPath == file.path;
     final isDirectory = file is Directory;
     final fileName = _getFileName(file);
 
@@ -307,13 +317,11 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
         if (isLastDir) {
           _gotoLastDir();
         } else if (isDirectory) {
-          _subDocs.add(file);
+          // 对应上游：subDocs.add(item); pathAdapter.setItems(subDocs); upFiles(item)
+          final notifier = ref.read(fileManageViewModelProvider.notifier);
+          notifier.addSubDoc(file);
           // 子目录首项显示 ".."（对应上游 list = arrayListOf(parentFile) + 子项）
-          unawaited(
-            ref
-                .read(fileManageViewModelProvider.notifier)
-                .upFiles(file, withUpEntry: true),
-          );
+          unawaited(notifier.upFiles(file, withUpEntry: true));
         } else {
           // 打开文件（对应原项目 Line 178-184）
           unawaited(_openFile(file));

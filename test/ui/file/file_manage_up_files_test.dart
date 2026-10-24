@@ -86,4 +86,63 @@ void main() {
     expect(names, ['inner', 'b.txt']);
   });
 
+  group('目录导航历史（对应原项目 FileManageViewModel.subDocs）', () {
+    test('进入子目录 → 返回上级 → 回到根的 subDocs 变化', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final notifier = container.read(fileManageViewModelProvider.notifier);
+      await waitRootDoc(container);
+
+      // 进入子目录（对应 FileAdapter: subDocs.add(item)）
+      notifier.addSubDoc(subDir);
+      expect(container.read(fileManageViewModelProvider).subDocs, [subDir]);
+      expect(notifier.lastDir, subDir);
+
+      // 返回上级（对应 gotoLastDir: subDocs.removeLastOrNull()）
+      notifier.removeLastSubDoc();
+      expect(container.read(fileManageViewModelProvider).subDocs, isEmpty);
+
+      // 路径栏 root 项（对应 subDocs.clear()）
+      notifier.addSubDoc(subDir);
+      notifier.clearSubDocs();
+      expect(container.read(fileManageViewModelProvider).subDocs, isEmpty);
+    });
+
+    test('路径栏点击：截断到该层（对应 subDocs.subList(0, position)）', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final notifier = container.read(fileManageViewModelProvider.notifier);
+      await waitRootDoc(container);
+
+      final inner = Directory(path.join(subDir.path, 'inner'));
+      notifier.addSubDoc(subDir);
+      notifier.addSubDoc(inner);
+      expect(container.read(fileManageViewModelProvider).subDocs.length, 2);
+
+      // 点击第 1 层（index=1）→ 保留 [subDir]
+      notifier.setSubDocs(
+        container.read(fileManageViewModelProvider).subDocs.take(1).toList(),
+      );
+      final subDocs = container.read(fileManageViewModelProvider).subDocs;
+      expect(subDocs, [subDir]);
+      expect(notifier.lastDir, subDir);
+    });
+
+    test('upLastDir 加载当前目录，并带 ".." 首项', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final notifier = container.read(fileManageViewModelProvider.notifier);
+      await waitRootDoc(container);
+
+      notifier.addSubDoc(subDir);
+      await notifier.upLastDir();
+
+      final files = container.read(fileManageViewModelProvider).files;
+      expect(files.first.path, subDir.path, reason: '首项应为当前目录（".."）');
+    });
+  });
+
 }
