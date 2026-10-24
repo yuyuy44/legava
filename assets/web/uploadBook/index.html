@@ -264,7 +264,8 @@
         <div class="type">TXT、EPUB、UMD</div>
         <form class="bottom_btn_wrap">
             选择文件
-            <input type="file" id="tap">
+            <!-- multiple：iOS 13+/Android 支持多选；不支持的浏览器自动退化为单选 -->
+            <input type="file" id="tap" multiple>
         </form>
     </div>
 </div>
@@ -338,9 +339,9 @@
     }
     var maskDom = document.getElementById('mask_1');
     var maskDom2 = document.getElementById('mask_2');
-    if(ios){
-        maskDom.style.display="block";
-    }
+    // iOS 同样可以传书：iOS Safari 支持 <input type="file"> + FormData + XMLHttpRequest，
+    // 与桌面/Android 走同一套上传逻辑，故不再显示「暂不支持」遮罩。
+    // （上游在此处对 iOS 直接盖遮罩，本端已开放。）
  
     if(ua.match(/MicroMessenger/i)=="micromessenger") {
         maskDom2.style.display="block";
