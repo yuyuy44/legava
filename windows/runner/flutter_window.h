@@ -2,6 +2,10 @@
 #define RUNNER_FLUTTER_WINDOW_H_
 
 #include <flutter/dart_project.h>
+#include <flutter/encodable_value.h>
+#include <flutter/event_channel.h>
+#include <flutter/event_stream_handler_functions.h>
+#include <flutter/method_channel.h>
 #include <flutter/flutter_view_controller.h>
 
 #include <memory>
@@ -28,6 +32,16 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  // 剪贴板变化计数（GetClipboardSequenceNumber，免读内容，供轮询兜底）
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      clipboard_channel_;
+
+  // 剪贴板变化事件（AddClipboardFormatListener → WM_CLIPBOARDUPDATE）
+  std::unique_ptr<flutter::EventChannel<flutter::EncodableValue>>
+      clipboard_event_channel_;
+  std::unique_ptr<flutter::EventSink<flutter::EncodableValue>>
+      clipboard_event_sink_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

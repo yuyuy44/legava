@@ -14,6 +14,19 @@ class ClipboardHelper {
 
   static const MethodChannel _channel = MethodChannel('legava/clipboard');
 
+  static const EventChannel _eventChannel = EventChannel(
+    'legava/clipboard/events',
+  );
+
+  /// 剪贴板变化事件流（真正的系统事件，无需轮询）
+  ///
+  /// - Android：`ClipboardManager.OnPrimaryClipChangedListener`
+  /// - Windows：`AddClipboardFormatListener` → `WM_CLIPBOARDUPDATE`
+  /// - iOS：系统不提供跨应用通知，订阅会立即收到 notImplemented 错误，
+  ///   调用方应回退到 [changeCount] 轮询。
+  static Stream<void> get changes =>
+      _eventChannel.receiveBroadcastStream().map<void>((_) {});
+
   /// 剪贴板是否有文本（不读取内容、不触发系统粘贴提示）
   static Future<bool> hasText() async {
     try {
@@ -24,12 +37,15 @@ class ClipboardHelper {
     }
   }
 
-  /// 剪贴板变化计数（仅 iOS 实现；其它平台返回 null）
+  /// 剪贴板变化计数（各平台均为「免读内容」的实现）
   ///
-  /// iOS 没有跨应用的变化通知（`UIPasteboard.changedNotification` 只在本 App
-  /// 写入时触发），但 `UIPasteboard.changeCount` 是**免提示**的计数器：
-  /// 任何 App 写入都会 +1，读它不会弹「允许粘贴」。
+  /// - iOS：`UIPasteboard.changeCount`（免提示；读内容才会弹「允许粘贴」）
+  /// - Android：`OnPrimaryClipChangedListener` 累加的计数
+  /// - Windows：`GetClipboardSequenceNumber()`
+  ///
+  /// 任何应用写入剪贴板都会让计数变化，读计数本身不会取内容。
   /// 因此轮询时先比较它，只有计数变了才真正读取内容 —— 一次复制只读一次。
+  /// 未实现的平台（macOS/Linux 等）返回 null，调用方按「无法判断」降级。
   static Future<int?> changeCount() async {
     try {
       return await _channel.invokeMethod<int>('changeCount');

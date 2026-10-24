@@ -108,8 +108,11 @@ class _MainActivityState extends ConsumerState<MainActivity>
   /// 是否正在检查剪贴板（防止定时器重入，避免多个对话框同时弹出）
   bool _isCheckingClipboard = false;
 
-  /// iOS 剪贴板变化计数（UIPasteboard.changeCount，免提示）
-  int? _iosClipboardChangeCount;
+  /// 剪贴板变化计数（iOS changeCount / Android 监听计数 / Windows 序列号）
+  int? _clipboardChangeCount;
+
+  /// 剪贴板变化事件订阅（Android/Windows 用事件，iOS 走计数轮询）
+  StreamSubscription<dynamic>? _clipboardSubscription;
 
   /// PageView 控制器（对应原项目 ViewPager）
   /// 使用 NeverScrollableScrollPhysics 禁用滑动切换，仅通过控制器切换
@@ -143,6 +146,8 @@ class _MainActivityState extends ConsumerState<MainActivity>
   @override
   void dispose() {
     _clipboardCheckTimer?.cancel();
+    unawaited(_clipboardSubscription?.cancel());
+    _clipboardSubscription = null;
     _pageController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     for (final unsubscribe in _eventUnsubscribes) {
@@ -171,10 +176,36 @@ class _MainActivityState extends ConsumerState<MainActivity>
       // （Windows 上会抛 OpenClipboard / ERROR_ACCESS_DENIED 瞬态错误）
       _stopClipboardTimer();
     } else if (state == AppLifecycleState.resumed && _hasBeenBackgrounded) {
-      _startClipboardTimer();
+      _startClipboardWatcher();
       // 应用从后台回到前台，检查剪贴板
       unawaited(_checkClipboardForImport());
     }
+  }
+
+  /// 启动剪贴板监听
+  ///
+  /// 优先用平台**事件**（Android `OnPrimaryClipChangedListener`、
+  /// Windows `WM_CLIPBOARDUPDATE`）：只在剪贴板真的变化时才触发检查，
+  /// 不需要轮询；iOS 没有跨应用事件，退回 changeCount 轮询（同样免提示）。
+  void _startClipboardWatcher() {
+    if (!Platform.isIOS && _clipboardSubscription == null) {
+      try {
+        _clipboardSubscription = ClipboardHelper.changes.listen(
+          (_) => unawaited(_checkClipboardForImport()),
+          onError: (_) {
+            // 通道不可用（旧二进制/未实现）→ 退回计数轮询
+            unawaited(_clipboardSubscription?.cancel());
+            _clipboardSubscription = null;
+            _startClipboardTimer();
+          },
+          cancelOnError: true,
+        );
+        return;
+      } catch (_) {
+        // 忽略，走轮询兜底
+      }
+    }
+    _startClipboardTimer();
   }
 
   /// 启动剪贴板轮询定时器（重复调用只会重建，不会叠加）
@@ -228,19 +259,22 @@ class _MainActivityState extends ConsumerState<MainActivity>
     _isCheckingClipboard = true;
 
     try {
-      // iOS：用 UIPasteboard.changeCount 判断剪贴板**是否变了**，变了才读内容。
+      // 剪贴板变化计数：先比计数，只有**内容变了**才读剪贴板。
       //
-      // iOS 没有跨应用的剪贴板变化通知（changedNotification 只在本 App 写入时
-      // 触发），但 changeCount 是免提示的计数器：任何 App 写入都会 +1，
-      // 读它不会弹系统「允许粘贴」。所以这里先比较计数，只有变化后才
-      // Clipboard.getData —— 一次复制只读一次，不会每 2 秒反复弹窗。
-      // 通道不可用（旧二进制）时退回「不自动读」，仍可用
-      // 「我的 → 从剪贴板导入」手动触发。
-      if (Platform.isIOS && !forceRead) {
+      // - iOS：UIPasteboard.changeCount（免提示；读内容才弹「允许粘贴」）
+      // - Android：OnPrimaryClipChangedListener 累加的计数
+      // - Windows：GetClipboardSequenceNumber()
+      // 计数没变直接返回 —— 不再每 2 秒读一次内容。
+      // 该平台没有计数实现（旧二进制/其它平台）时：iOS 不自动读
+      //（仍可用「我的 → 从剪贴板导入」），其它平台保持读后比对逻辑。
+      if (!forceRead) {
         final count = await ClipboardHelper.changeCount();
-        if (count == null) return;
-        if (count == _iosClipboardChangeCount) return;
-        _iosClipboardChangeCount = count;
+        if (count == null) {
+          if (Platform.isIOS) return;
+        } else {
+          if (count == _clipboardChangeCount) return;
+          _clipboardChangeCount = count;
+        }
       }
 
       final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
@@ -632,11 +666,11 @@ class _MainActivityState extends ConsumerState<MainActivity>
       unawaited(_postLoad());
     });
 
-    // 启动剪贴板检查定时器（每 2 秒检查一次）
-    // Windows 等桌面平台 Alt-Tab 切换窗口可能不触发 AppLifecycleState 变化，
-    // 因此用定时器主动轮询剪贴板内容变化，确保在所有平台上都能正常工作。
+    // 启动剪贴板监听：Android/Windows 用平台事件（变化时才触发），
+    // iOS 用 changeCount 轮询（免提示）。桌面端 Alt-Tab 不一定触发
+    // AppLifecycleState，事件与轮询都能覆盖。
     // 在 _onPostCreate 末尾启动，避免与隐私协议等启动对话框冲突。
-    _startClipboardTimer();
+    _startClipboardWatcher();
   }
 
   /// 版本更新日志（对应原项目 upVersion Line 221-244）

@@ -2,6 +2,7 @@ package xy.legava.reader
 
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -23,6 +24,13 @@ class MainActivity : FlutterActivity() {
 
     private val CHANNEL = "com.legava.flutter/platform"
     private val SCREEN_EVENT_CHANNEL = "com.legava.flutter/screen_status"
+    private val CLIPBOARD_CHANNEL = "legava/clipboard"
+    private val CLIPBOARD_EVENT_CHANNEL = "legava/clipboard/events"
+
+    /// 剪贴板变化计数（任何应用写入剪贴板都会 +1）
+    private var clipboardChangeCount = 0
+    private var clipboardWatcher: ClipboardManager.OnPrimaryClipChangedListener? = null
+    private var clipboardEventSink: EventChannel.EventSink? = null
 
     /**
      * 复用 audio_service 的共享 FlutterEngine。
@@ -87,6 +95,30 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        // 剪贴板变化：Android 有真正的事件 API（OnPrimaryClipChangedListener）
+        //
+        // 这里既暴露事件流（Dart 收到事件才决定是否读内容），也保留计数
+        // 供轮询兜底（旧二进制/事件不可用时）。
+        registerClipboardWatcher()
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CLIPBOARD_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "changeCount" -> result.success(clipboardChangeCount)
+                    else -> result.notImplemented()
+                }
+            }
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, CLIPBOARD_EVENT_CHANNEL)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    clipboardEventSink = events
+                    registerClipboardWatcher()
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    clipboardEventSink = null
+                }
+            })
 
         // EventChannel: 屏幕开关状态流
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, SCREEN_EVENT_CHANNEL)
@@ -230,6 +262,21 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+
+    /// 注册剪贴板变化监听（只计数，不读内容）
+    private fun registerClipboardWatcher() {
+        if (clipboardWatcher != null) return
+        val manager = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        val listener = ClipboardManager.OnPrimaryClipChangedListener {
+            clipboardChangeCount++
+            clipboardEventSink?.success(true)
+        }
+        try {
+            manager.addPrimaryClipChangedListener(listener)
+            clipboardWatcher = listener
+        } catch (_: Throwable) {
+        }
+    }
     private fun registerScreenReceiver() {
         if (screenReceiver != null) return
 
