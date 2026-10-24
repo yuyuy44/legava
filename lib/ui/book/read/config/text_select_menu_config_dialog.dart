@@ -258,16 +258,16 @@ class TextSelectMenuItem {
   const TextSelectMenuItem({required this.key, required this.labelKey});
 
   static const List<TextSelectMenuItem> entries = [
-    TextSelectMenuItem(key: TextSelectMenuConfig.KEY_REPLACE, labelKey: 'replace'),
-    TextSelectMenuItem(key: TextSelectMenuConfig.KEY_COPY, labelKey: 'copy_label'),
-    TextSelectMenuItem(key: TextSelectMenuConfig.KEY_BOOKMARK, labelKey: 'bookmark'),
-    TextSelectMenuItem(key: TextSelectMenuConfig.KEY_HIGHLIGHT, labelKey: 'highlight'),
-    TextSelectMenuItem(key: TextSelectMenuConfig.KEY_ALOUD, labelKey: 'read_aloud'),
-    TextSelectMenuItem(key: TextSelectMenuConfig.KEY_DICT, labelKey: 'dict'),
-    TextSelectMenuItem(key: TextSelectMenuConfig.KEY_SEARCH, labelKey: 'search_content'),
-    TextSelectMenuItem(key: TextSelectMenuConfig.KEY_BROWSER, labelKey: 'browser'),
-    TextSelectMenuItem(key: TextSelectMenuConfig.KEY_SHARE, labelKey: 'share'),
-    TextSelectMenuItem(key: TextSelectMenuConfig.KEY_PROCESS_TEXT, labelKey: 'process_text_actions'),
+    TextSelectMenuItem(key: TextSelectMenuConfig.keyReplace, labelKey: 'replace'),
+    TextSelectMenuItem(key: TextSelectMenuConfig.keyCopy, labelKey: 'copy_label'),
+    TextSelectMenuItem(key: TextSelectMenuConfig.keyBookmark, labelKey: 'bookmark'),
+    TextSelectMenuItem(key: TextSelectMenuConfig.keyHighlight, labelKey: 'highlight'),
+    TextSelectMenuItem(key: TextSelectMenuConfig.keyAloud, labelKey: 'read_aloud'),
+    TextSelectMenuItem(key: TextSelectMenuConfig.keyDict, labelKey: 'dict'),
+    TextSelectMenuItem(key: TextSelectMenuConfig.keySearch, labelKey: 'search_content'),
+    TextSelectMenuItem(key: TextSelectMenuConfig.keyBrowser, labelKey: 'browser'),
+    TextSelectMenuItem(key: TextSelectMenuConfig.keyShare, labelKey: 'share'),
+    TextSelectMenuItem(key: TextSelectMenuConfig.keyProcessText, labelKey: 'process_text_actions'),
   ];
 
   static Map<String, TextSelectMenuItem> get byKey =>

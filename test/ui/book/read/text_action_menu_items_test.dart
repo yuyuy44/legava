@@ -6,10 +6,10 @@ void main() {
   /// 折叠模式（默认）实际会出现的动作 = bar 项 + more 项
   List<TextAction> collapsedActions() {
     return [
-      ...TextSelectMenuConfig.DEFAULT_BAR
+      ...TextSelectMenuConfig.defaultBar
           .map((k) => keyToAction[k])
           .whereType<TextAction>(),
-      ...TextSelectMenuConfig.DEFAULT_MORE
+      ...TextSelectMenuConfig.defaultMore
           .map((k) => keyToAction[k])
           .whereType<TextAction>(),
     ];
@@ -17,7 +17,7 @@ void main() {
 
   /// 浮动条（bar）动作
   List<TextAction> barActions() {
-    return TextSelectMenuConfig.DEFAULT_BAR
+    return TextSelectMenuConfig.defaultBar
         .map((k) => keyToAction[k])
         .whereType<TextAction>()
         .toList();

@@ -1,20 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/data/entities/book_source.dart';
 
 /// 缓存下载的批量正文门槛（对应上游 CacheBook.download 的批量分支）
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  Book book() => Book(
-    bookUrl: 'https://a.com/book/1',
-    tocUrl: 'https://a.com/toc',
-    origin: 'https://a.com',
-    originName: '测试源',
-    name: '测试书',
-    author: '作者',
-  );
 
   BookChapter chapter(int index, {bool volume = false}) => BookChapter(
     url: volume ? 'volume$index' : 'https://a.com/c/$index',

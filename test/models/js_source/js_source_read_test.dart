@@ -117,10 +117,6 @@ function getContent(chapter) {
 
     test('getBookInfo 返回 null 时保留原书籍', () async {
       final book = Book(bookUrl: 'https://js.example.com/book/1', name: '书籍A');
-      final json = await JsSourceEngine(
-        buildSource(),
-        book: book,
-      ).getBookInfo(book);
       final result = JsSourceResult.parseBookInfo('null', book);
       expect(result.bookUrl, book.bookUrl);
       expect(result.name, '书籍A');

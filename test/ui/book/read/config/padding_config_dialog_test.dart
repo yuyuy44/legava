@@ -21,10 +21,11 @@ void main() {
   });
 
   Future<void> pump(WidgetTester tester, Size surface) async {
-    tester.binding.window.physicalSizeTestValue = surface;
-    tester.binding.window.devicePixelRatioTestValue = 1.0;
-    addTearDown(tester.binding.window.clearPhysicalSizeTestValue);
-    addTearDown(tester.binding.window.clearDevicePixelRatioTestValue);
+    // Flutter 3.9+ 用 tester.view 取代已废弃的 tester.binding.window
+    tester.view.physicalSize = surface;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(body: SafeArea(child: PaddingConfigDialog())),

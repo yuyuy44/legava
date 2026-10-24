@@ -201,28 +201,28 @@ abstract class TextActionMenuCallback {
 
 /// TextAction 到配置 key 的映射（对应原项目 TextSelectMenuItem.key）
 const _actionToKey = <TextAction, String>{
-  TextAction.replace: TextSelectMenuConfig.KEY_REPLACE,
-  TextAction.copy: TextSelectMenuConfig.KEY_COPY,
-  TextAction.bookmark: TextSelectMenuConfig.KEY_BOOKMARK,
-  TextAction.highlight: TextSelectMenuConfig.KEY_HIGHLIGHT,
-  TextAction.aloud: TextSelectMenuConfig.KEY_ALOUD,
-  TextAction.dict: TextSelectMenuConfig.KEY_DICT,
-  TextAction.searchContent: TextSelectMenuConfig.KEY_SEARCH,
-  TextAction.browser: TextSelectMenuConfig.KEY_BROWSER,
-  TextAction.share: TextSelectMenuConfig.KEY_SHARE,
+  TextAction.replace: TextSelectMenuConfig.keyReplace,
+  TextAction.copy: TextSelectMenuConfig.keyCopy,
+  TextAction.bookmark: TextSelectMenuConfig.keyBookmark,
+  TextAction.highlight: TextSelectMenuConfig.keyHighlight,
+  TextAction.aloud: TextSelectMenuConfig.keyAloud,
+  TextAction.dict: TextSelectMenuConfig.keyDict,
+  TextAction.searchContent: TextSelectMenuConfig.keySearch,
+  TextAction.browser: TextSelectMenuConfig.keyBrowser,
+  TextAction.share: TextSelectMenuConfig.keyShare,
 };
 
 /// 配置 key 到 TextAction 的反向映射（供测试使用）
 const keyToAction = <String, TextAction>{
-  TextSelectMenuConfig.KEY_REPLACE: TextAction.replace,
-  TextSelectMenuConfig.KEY_COPY: TextAction.copy,
-  TextSelectMenuConfig.KEY_BOOKMARK: TextAction.bookmark,
-  TextSelectMenuConfig.KEY_HIGHLIGHT: TextAction.highlight,
-  TextSelectMenuConfig.KEY_ALOUD: TextAction.aloud,
-  TextSelectMenuConfig.KEY_DICT: TextAction.dict,
-  TextSelectMenuConfig.KEY_SEARCH: TextAction.searchContent,
-  TextSelectMenuConfig.KEY_BROWSER: TextAction.browser,
-  TextSelectMenuConfig.KEY_SHARE: TextAction.share,
+  TextSelectMenuConfig.keyReplace: TextAction.replace,
+  TextSelectMenuConfig.keyCopy: TextAction.copy,
+  TextSelectMenuConfig.keyBookmark: TextAction.bookmark,
+  TextSelectMenuConfig.keyHighlight: TextAction.highlight,
+  TextSelectMenuConfig.keyAloud: TextAction.aloud,
+  TextSelectMenuConfig.keyDict: TextAction.dict,
+  TextSelectMenuConfig.keySearch: TextAction.searchContent,
+  TextSelectMenuConfig.keyBrowser: TextAction.browser,
+  TextSelectMenuConfig.keyShare: TextAction.share,
 };
 
 /// 菜单项数据

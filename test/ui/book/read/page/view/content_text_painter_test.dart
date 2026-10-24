@@ -14,7 +14,6 @@ import '../../../../../test_helper.dart';
 class _FakeDataSource implements DataSource {
   _FakeDataSource({
     this.currentChapter,
-    this.nextChapter,
     this._hasNext = false,
     this._isScroll = false,
   });
@@ -29,7 +28,7 @@ class _FakeDataSource implements DataSource {
   final TextChapter? currentChapter;
 
   @override
-  final TextChapter? nextChapter;
+  final TextChapter? nextChapter = null;
 
   @override
   TextChapter? get prevChapter => null;

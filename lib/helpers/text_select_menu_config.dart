@@ -37,7 +37,7 @@ class TextSelectMenuConfig {
   ///
   /// 未出现在 bar/more 中的已知 key 会被追加到 more 末尾。
   TextSelectMenuConfig normalized() {
-    final known = ALL_KEYS.toSet();
+    final known = allKeys.toSet();
     final seen = <String>{};
     final normalizedBar = <String>[];
     final normalizedMore = <String>[];
@@ -53,7 +53,7 @@ class TextSelectMenuConfig {
       }
     }
     // 未配置的已知 key 追加到 more 末尾
-    for (final key in ALL_KEYS) {
+    for (final key in allKeys) {
       if (seen.add(key)) {
         normalizedMore.add(key);
       }
@@ -78,7 +78,7 @@ class TextSelectMenuConfig {
     final moreItems = <T>[];
 
     void addItems(String key, List<T> target) {
-      final items = key == KEY_PROCESS_TEXT
+      final items = key == keyProcessText
           ? processTextItems
           : [if (builtInItems.containsKey(key)) builtInItems[key]!];
       for (final item in items) {
@@ -106,54 +106,54 @@ class TextSelectMenuConfig {
 
   /// 默认配置
   factory TextSelectMenuConfig.defaultConfig() =>
-      const TextSelectMenuConfig(bar: DEFAULT_BAR, more: DEFAULT_MORE);
+      const TextSelectMenuConfig(bar: defaultBar, more: defaultMore);
 
   /// 从 expandTextMenu 迁移（对应原项目 migrateFrom）
   factory TextSelectMenuConfig.migrateFrom(bool expandTextMenu) {
     if (expandTextMenu) {
-      return const TextSelectMenuConfig(bar: ALL_KEYS, more: []);
+      return const TextSelectMenuConfig(bar: allKeys, more: []);
     }
     return TextSelectMenuConfig.defaultConfig();
   }
 
-  static const String KEY_REPLACE = 'replace';
-  static const String KEY_COPY = 'copy';
-  static const String KEY_BOOKMARK = 'bookmark';
-  static const String KEY_HIGHLIGHT = 'highlight';
-  static const String KEY_ALOUD = 'aloud';
-  static const String KEY_DICT = 'dict';
-  static const String KEY_SEARCH = 'search';
-  static const String KEY_BROWSER = 'browser';
-  static const String KEY_SHARE = 'share';
-  static const String KEY_PROCESS_TEXT = 'processText';
+  static const String keyReplace = 'replace';
+  static const String keyCopy = 'copy';
+  static const String keyBookmark = 'bookmark';
+  static const String keyHighlight = 'highlight';
+  static const String keyAloud = 'aloud';
+  static const String keyDict = 'dict';
+  static const String keySearch = 'search';
+  static const String keyBrowser = 'browser';
+  static const String keyShare = 'share';
+  static const String keyProcessText = 'processText';
 
-  static const List<String> ALL_KEYS = [
-    KEY_REPLACE,
-    KEY_COPY,
-    KEY_BOOKMARK,
-    KEY_HIGHLIGHT,
-    KEY_ALOUD,
-    KEY_DICT,
-    KEY_SEARCH,
-    KEY_BROWSER,
-    KEY_SHARE,
-    KEY_PROCESS_TEXT,
+  static const List<String> allKeys = [
+    keyReplace,
+    keyCopy,
+    keyBookmark,
+    keyHighlight,
+    keyAloud,
+    keyDict,
+    keySearch,
+    keyBrowser,
+    keyShare,
+    keyProcessText,
   ];
 
-  static const List<String> DEFAULT_BAR = [
-    KEY_REPLACE,
-    KEY_COPY,
-    KEY_BOOKMARK,
-    KEY_HIGHLIGHT,
-    KEY_ALOUD,
+  static const List<String> defaultBar = [
+    keyReplace,
+    keyCopy,
+    keyBookmark,
+    keyHighlight,
+    keyAloud,
   ];
 
-  static const List<String> DEFAULT_MORE = [
-    KEY_DICT,
-    KEY_SEARCH,
-    KEY_BROWSER,
-    KEY_SHARE,
-    KEY_PROCESS_TEXT,
+  static const List<String> defaultMore = [
+    keyDict,
+    keySearch,
+    keyBrowser,
+    keyShare,
+    keyProcessText,
   ];
 }
 
