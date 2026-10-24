@@ -7,6 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../constants/source_type.dart';
@@ -73,7 +74,7 @@ class _OpenUrlConfirmActivityState
   Widget build(BuildContext context) {
     // 如果没有 URL，直接返回空页面（对应原项目 Line 22: finish()）
     if (widget.uri == null) {
-      return Scaffold(body: Center(child: Text('invalid_url'.getString(context))));
+      return Scaffold(body: EmptyView(text: 'invalid_url'.getString(context)));
     }
 
     return const Scaffold(

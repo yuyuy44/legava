@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:legava/data/entities/auto_task_rule.dart';
@@ -152,7 +153,7 @@ class _ImportAutoTaskDialogState
       );
     }
     if (state.allTasks.isEmpty) {
-      return Center(child: Text(AppI18n.t('wrong_format')));
+      return EmptyView(text: AppI18n.t('wrong_format'));
     }
     return ListView.builder(
       itemCount: state.allTasks.length,

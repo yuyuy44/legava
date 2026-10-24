@@ -908,6 +908,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
             child: Center(
               child: Text(
                 'no_search_history'.getString(context),
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Theme.of(
                     context,

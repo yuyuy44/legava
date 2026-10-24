@@ -208,6 +208,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
                 ? Center(
                     child: Text(
                       'no_books'.getString(context),
+                      textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                         color: Theme.of(context).disabledColor,
                       ),

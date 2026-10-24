@@ -2,6 +2,7 @@ library;
 
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/event_bus.dart';
@@ -345,7 +346,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
               ),
             )
           : state.bookList.isEmpty
-          ? Center(child: Text('no_cache_book'.getString(context)))
+          ? EmptyView(text: 'no_cache_book'.getString(context))
           : Consumer(
               builder: (context, ref, _) {
                 // 仅订阅 cacheBookMap，下载进度变化时仅重建此 Consumer，不影响 AppBar

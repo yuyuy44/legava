@@ -13,6 +13,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -133,11 +134,9 @@ class _ImportBookSourceDialogState
                     : state.error != null
                     ? _buildErrorView(state.error!)
                     : state.sources.isEmpty
-                    ? Center(child: Text('format_error'.getString(context)))
+                    ? EmptyView(text: 'format_error'.getString(context))
                     : state.visibleSources.isEmpty
-                    ? Center(
-                        child: Text('settings_search_empty'.getString(context)),
-                      )
+                    ? EmptyView(text: 'settings_search_empty'.getString(context))
                     : _buildSourceList(state),
               ),
 

@@ -12,6 +12,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -819,23 +820,12 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               // 用主题 outline 色替代固定的 Colors.grey，保证深色模式下对比度
               builder: (context) {
                 final outline = Theme.of(context).colorScheme.outline;
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.book, size: 64, color: outline),
-                      const SizedBox(height: 16),
-                      // 窄屏会折行，显式居中（否则多行按 start 对齐，看起来靠左）
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 32),
-                        child: Text(
-                          'bookshelf_empty'.getString(context),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 18, color: outline),
-                        ),
-                      ),
-                    ],
-                  ),
+                // 统一空态（EmptyView 内部已居中并留白）
+                return EmptyView(
+                  icon: Icons.book,
+                  iconColor: outline,
+                  text: 'bookshelf_empty'.getString(context),
+                  style: TextStyle(fontSize: 18, color: outline),
                 );
               },
             )

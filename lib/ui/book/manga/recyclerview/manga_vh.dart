@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:legava/utils/app_i18n.dart';
 import '../entities/base_manga_page.dart';
 
@@ -45,7 +46,7 @@ class MangaVH {
           return const SizedBox.shrink();
         }
         // BaseMangaPage 已添加 imageUrl getter
-        return Center(child: Text(AppI18n.t('image_loading')));
+        return EmptyView(text: AppI18n.t('image_loading'));
       case MangaPageType.error:
         return Center(
           child: Column(

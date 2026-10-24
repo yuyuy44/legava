@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:legava/data/app_database.dart';
@@ -171,7 +172,7 @@ class _HighlightGroupManageDialogState
               )
             else if (_groups.isEmpty)
               Expanded(
-                child: Center(child: Text(AppI18n.t('no_group'))),
+                child: EmptyView(text: AppI18n.t('no_group')),
               )
             else
               Expanded(

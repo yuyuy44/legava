@@ -9,6 +9,7 @@ library;
 
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/app_database.dart';
@@ -179,7 +180,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
               // 列表区域（对应原项目 recyclerView）
               Expanded(
                 child: _groups.isEmpty
-                    ? Center(child: Text('no_groups'.getString(context)))
+                    ? EmptyView(text: 'no_groups'.getString(context))
                     : ListView.builder(
                         controller: scrollController,
                         itemCount: _groups.length,

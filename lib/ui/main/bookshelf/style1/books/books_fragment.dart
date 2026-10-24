@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/app_database.dart';
@@ -126,24 +127,12 @@ class BooksFragmentState extends ConsumerState<BooksFragment> {
   @override
   Widget build(BuildContext context) {
     if (widget.books.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.book, size: 64, color: Colors.grey),
-            const SizedBox(height: 16),
-            // 文案较长，窄屏（iPhone XS 等）会折行；不设 textAlign 时
-            // 多行按 start 对齐，整体看起来像「靠左」，故显式居中 + 左右留白。
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Text(
-                'bookshelf_empty'.getString(context),
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 18, color: Colors.grey),
-              ),
-            ),
-          ],
-        ),
+      // 统一空态：文案长句在窄屏会折行，EmptyView 内部已居中 + 左右留白
+      return EmptyView(
+        icon: Icons.book,
+        iconColor: Colors.grey,
+        text: 'bookshelf_empty'.getString(context),
+        style: const TextStyle(fontSize: 18, color: Colors.grey),
       );
     }
 

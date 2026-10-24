@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/book.dart';
@@ -109,9 +110,9 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
         body: state.isLoading
             ? const Center(child: CircularProgressIndicator())
             : state.error != null
-            ? Center(child: Text(AppI18n.tFormat('error_arg', [state.error])))
+            ? EmptyView(text: AppI18n.tFormat('error_arg', [state.error]))
             : state.book == null
-            ? Center(child: Text('book_not_found'.getString(context)))
+            ? EmptyView(text: 'book_not_found'.getString(context))
             : _buildForm(state.book!),
       ),
     );

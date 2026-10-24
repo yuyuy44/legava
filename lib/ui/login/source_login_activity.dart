@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -101,7 +102,7 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
     if (state.error != null) {
       return Scaffold(
         appBar: AppBar(title: Text('error'.getString(context))),
-        body: Center(child: Text(AppI18n.tFormat('load_failed_format', [state.error]))),
+        body: EmptyView(text: AppI18n.tFormat('load_failed_format', [state.error])),
       );
     }
 
@@ -109,7 +110,7 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
     if (source == null) {
       return Scaffold(
         appBar: AppBar(title: Text('error'.getString(context))),
-        body: Center(child: Text('book_source_not_found'.getString(context))),
+        body: EmptyView(text: 'book_source_not_found'.getString(context)),
       );
     }
 

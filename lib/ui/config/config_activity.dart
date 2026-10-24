@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -112,7 +113,7 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
       case ConfigTag.welcomeConfig:
         return const WelcomeConfigFragment();
       default:
-        return Center(child: Text('unknown_config_type'.getString(context)));
+        return EmptyView(text: 'unknown_config_type'.getString(context));
     }
   }
 

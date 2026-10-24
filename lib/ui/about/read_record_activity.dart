@@ -16,6 +16,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:go_router/go_router.dart';
 import 'package:legava/ui/widget/image/cover_image_view.dart';
@@ -312,7 +313,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _records.isEmpty
-                ? Center(child: Text('no_read_records'.getString(context)))
+                ? EmptyView(text: 'no_read_records'.getString(context))
                 : _buildRecordList(),
           ),
         ],

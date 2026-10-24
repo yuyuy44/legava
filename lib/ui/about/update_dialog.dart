@@ -13,6 +13,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
 import '../../helpers/update/android_update_helper.dart';
@@ -72,7 +73,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
           children: [
             Expanded(
               child: body.isEmpty
-                  ? Center(child: Text(AppI18n.t('update_log')))
+                  ? EmptyView(text: AppI18n.t('update_log'))
                   : MarkdownBody(
                       data: body,
                       selectable: true,

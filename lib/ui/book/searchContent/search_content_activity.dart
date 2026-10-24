@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/event_bus.dart';
@@ -249,10 +250,10 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                 );
               }
               if (searchResults.isEmpty) {
-                return Center(
-                  child: Text(
-                    searchCancelled ? 'search_cancelled'.getString(context) : 'no_search_results'.getString(context),
-                  ),
+                return EmptyView(
+                  text: searchCancelled
+                      ? 'search_cancelled'.getString(context)
+                      : 'no_search_results'.getString(context),
                 );
               }
               return ListView.builder(

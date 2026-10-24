@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -221,7 +222,7 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
     final source = state.source;
 
     if (source == null) {
-      return Center(child: Text('book_source_not_found'.getString(context)));
+      return EmptyView(text: 'book_source_not_found'.getString(context));
     }
 
     return Scaffold(

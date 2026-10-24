@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book.dart';
@@ -218,7 +219,7 @@ class _SearchMenuState extends State<SearchMenu> {
             child: _isSearching
                 ? const Center(child: CircularProgressIndicator())
                 : _searchResults.isEmpty
-                ? Center(child: Text('no_search_results'.getString(context)))
+                ? EmptyView(text: 'no_search_results'.getString(context))
                 : ListView.builder(
                     itemCount: _searchResults.length,
                     itemBuilder: (context, index) {

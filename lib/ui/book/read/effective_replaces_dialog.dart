@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/view_models/read_book.dart'; // ReadBook, readBookProvider
@@ -244,7 +245,7 @@ class _EffectiveReplacesDialogState
             else if (_effectiveRules.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Center(child: Text('no_effective_replace_rules'.getString(context))),
+                child: EmptyView(text: 'no_effective_replace_rules'.getString(context)),
               )
             else
               ConstrainedBox(

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
@@ -240,7 +241,7 @@ class _ChangeChapterSourceDialogState
               child: state.loadingToc
                   ? const Center(child: CircularProgressIndicator())
                   : state.tocList.isEmpty
-                  ? Center(child: Text('no_chapter'.getString(context)))
+                  ? EmptyView(text: 'no_chapter'.getString(context))
                   : ListView.builder(
                       controller: _tocScrollController,
                       itemCount: state.tocList.length,
@@ -299,7 +300,7 @@ class _ChangeChapterSourceDialogState
             ),
           )
         : displayResults.isEmpty
-        ? Center(child: Text('no_search_results'.getString(context)))
+        ? EmptyView(text: 'no_search_results'.getString(context))
         : SuperListView.builder(
             listController: _listController,
             controller: _scrollController,

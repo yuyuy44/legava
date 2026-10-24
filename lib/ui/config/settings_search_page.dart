@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 
 import 'package:legava/ui/config/config_activity.dart';
 import 'package:legava/ui/config/config_tag.dart';
@@ -132,8 +133,6 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
   }
 
   Widget _buildEmpty() {
-    return Center(
-      child: Text(AppI18n.t('settings_search_empty')),
-    );
+    return EmptyView(text: AppI18n.t('settings_search_empty'));
   }
 }

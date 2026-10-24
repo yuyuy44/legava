@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
@@ -232,7 +233,7 @@ class _ReviewDetailDialogState extends State<ReviewDetailDialog> {
     if (_items.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(24),
-        child: Center(child: Text(AppI18n.t('review_empty'))),
+        child: EmptyView(text: AppI18n.t('review_empty')),
       );
     }
     return ListView.builder(

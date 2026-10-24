@@ -10,6 +10,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:path_provider/path_provider.dart';
@@ -321,7 +322,7 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
         child: _isLoading
             ? const Center(child: CircularProgressIndicator())
             : _crashLogs.isEmpty
-            ? Center(child: Text('no_crash_logs'.getString(context)))
+            ? EmptyView(text: 'no_crash_logs'.getString(context))
             : ListView.builder(
                 itemCount: _crashLogs.length,
                 itemBuilder: (context, index) {

@@ -2,6 +2,7 @@ library;
 
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/helpers/config/theme_config.dart';
@@ -283,7 +284,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           // 调试日志列表（对应原项目 RecyclerView + Adapter）
           Expanded(
             child: state.logs.isEmpty
-                ? Center(child: Text('waiting_debug'.getString(context)))
+                ? EmptyView(text: 'waiting_debug'.getString(context))
                 : ListView.builder(
                     controller: _scrollController,
                     itemCount: state.logs.length,

@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -286,7 +287,7 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : _fontItems.isEmpty
-                  ? Center(child: Text(AppI18n.t('no_font_file_hint')))
+                  ? EmptyView(text: AppI18n.t('no_font_file_hint'))
                   : FontAdapter(
                       fonts: _fontItems,
                       curFontPath: widget.callback?.curFontPath ?? '',

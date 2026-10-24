@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart'; // Clipboard
 import 'package:file_selector/file_selector.dart'; // getSaveLocation, XTypeGroup
@@ -118,11 +119,11 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
       ),
       body: asyncRules.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e')),
+        error: (e, _) => EmptyView(text: '$e'),
         data: (rules) {
           final shown = _filter(rules);
           if (shown.isEmpty) {
-            return Center(child: Text(AppI18n.t('highlight_rule_empty')));
+            return EmptyView(text: AppI18n.t('highlight_rule_empty'));
           }
           return ListView.builder(
             itemCount: shown.length,

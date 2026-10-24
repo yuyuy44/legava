@@ -11,6 +11,7 @@ import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/data/entities/book.dart'; // Book
 import 'package:legava/data/entities/bookmark.dart'; // Bookmark
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava/helpers/ui/display_safety.dart'; // DisplaySafety（异形屏安全区）
 import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle
 import 'package:legava/utils/string_extensions.dart'; // isAbsUrl
@@ -344,24 +345,24 @@ class PageViewState extends ConsumerState<PageView> {
     final footerMode = ReadTipConfig.footerMode;
     final showFooter = footerMode != 1;
 
-    // 异形屏（刘海/挖孔）适配 —— 同时覆盖 iOS 安全区与 Android displayCutout：
+    // 异形屏（刘海 / 挖孔 / 灵动岛）适配 —— iOS 与 Android 同一套逻辑：
+    // DisplaySafety 取 viewPadding 与 padding 的较大值，隐藏状态栏后
+    // 挖孔/灵动岛的高度仍然有效（padding 会被系统置 0，viewPadding 不会）。
     //
-    // Flutter 引擎把 iOS safeAreaInsets、Android WindowInsets.displayCutout
-    // 都汇总进 MediaQuery.padding，所以两端用同一套逻辑即可，不需要第三方库。
-    //
-    // - readBodyToLh（「扩展到刘海」）：false 时正文必须避让刘海，
-    //   即使隐藏状态栏也要保留顶部 inset（否则正文顶到屏幕最上沿被刘海切掉）；
-    // - paddingDisplayCutouts（「刘海适配」）：额外避让左右/底部 inset（横屏挖孔在侧边）。
-    final mediaPadding = MediaQuery.paddingOf(context);
+    // - readBodyToLh（「扩展到刘海」）：false 时正文避让顶部剪裁区；
+    // - paddingDisplayCutouts（「刘海适配」）：额外避让左右/底部（横屏侧边挖孔）。
+    final safeInsets = DisplaySafety.insetsOf(context);
     final extendToCutout = AppConfig.instance.readBodyToLh;
-    final cutoutInsets = AppConfig.instance.paddingDisplayCutouts
-        ? mediaPadding
-        : EdgeInsets.zero;
+    final cutoutInsets = DisplaySafety.contentInsetsOf(
+      context,
+      extendToCutout: true, // 顶部单独处理（见 statusBarHeight）
+      paddingCutouts: AppConfig.instance.paddingDisplayCutouts,
+    );
 
-    // 状态栏高度（隐藏状态栏且不扩展到刘海时，仍需让出刘海高度）
+    // 状态栏高度（隐藏状态栏且不扩展到刘海时，仍需让出剪裁区高度）
     final statusBarHeight = hideStatusBar
-        ? (extendToCutout ? 0.0 : mediaPadding.top)
-        : mediaPadding.top;
+        ? (extendToCutout ? 0.0 : safeInsets.top)
+        : MediaQuery.paddingOf(context).top;
     // 对应原项目 PageView.headerHeight: h1(状态栏) + h2(提示行) + paddingTop
     // headerHeight 用于 onClick/longPress 等方法的 y 坐标偏移
     final headerRowHeight = showHeader ? 20.0 : 0.0;
@@ -456,9 +457,11 @@ class PageViewState extends ConsumerState<PageView> {
                 if (showHeader)
                   Padding(
                     padding: EdgeInsets.only(
-                      left: config.headerPaddingLeft.toDouble(),
+                      left: config.headerPaddingLeft.toDouble() +
+                          cutoutInsets.left,
                       top: config.headerPaddingTop.toDouble(),
-                      right: config.headerPaddingRight.toDouble(),
+                      right: config.headerPaddingRight.toDouble() +
+                          cutoutInsets.right,
                       bottom: config.headerPaddingBottom.toDouble(),
                     ),
                     child: _buildTipRow(
@@ -502,9 +505,11 @@ class PageViewState extends ConsumerState<PageView> {
                 if (showFooter)
                   Padding(
                     padding: EdgeInsets.only(
-                      left: config.footerPaddingLeft.toDouble(),
+                      left: config.footerPaddingLeft.toDouble() +
+                          cutoutInsets.left,
                       top: config.footerPaddingTop.toDouble(),
-                      right: config.footerPaddingRight.toDouble(),
+                      right: config.footerPaddingRight.toDouble() +
+                          cutoutInsets.right,
                       bottom: config.footerPaddingBottom.toDouble(),
                     ),
                     child: _buildTipRow(

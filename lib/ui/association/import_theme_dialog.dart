@@ -12,6 +12,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -135,7 +136,7 @@ class _ImportThemeDialogState extends ConsumerState<ImportThemeDialog> {
 
         // 空状态
         if (state.themes.isEmpty) {
-          return Center(child: Text('format_error'.getString(context)));
+          return EmptyView(text: 'format_error'.getString(context));
         }
 
         // 主题列表

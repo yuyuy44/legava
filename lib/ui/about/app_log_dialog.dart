@@ -11,6 +11,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -64,7 +65,7 @@ class _AppLogDialogState extends State<AppLogDialog> {
         width: double.maxFinite,
         height: 400,
         child: _logs.isEmpty
-            ? Center(child: Text('no_app_log'.getString(context)))
+            ? EmptyView(text: 'no_app_log'.getString(context))
             : ListView.builder(
                 itemCount: _logs.length,
                 itemBuilder: (context, index) {

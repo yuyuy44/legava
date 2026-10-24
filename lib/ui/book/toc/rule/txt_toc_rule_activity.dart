@@ -304,6 +304,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
         return Center(
           child: Text(
             'no_valid_txt_toc_rule'.getString(context),
+            textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: Theme.of(context).colorScheme.outline,
             ),

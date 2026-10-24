@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -166,7 +167,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     if (book == null) {
       return Scaffold(
         appBar: AppBar(title: Text('book_detail'.getString(context))),
-        body: Center(child: Text('book_not_exist'.getString(context))),
+        body: EmptyView(text: 'book_not_exist'.getString(context)),
       );
     }
 

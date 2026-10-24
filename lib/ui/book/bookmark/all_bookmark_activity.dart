@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/app_database.dart';
@@ -69,7 +70,7 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
               ),
             )
           : state.bookmarks.isEmpty
-          ? Center(child: Text('no_bookmark'.getString(context)))
+          ? EmptyView(text: 'no_bookmark'.getString(context))
           : _buildStickyHeaderList(state.bookmarks),
     );
   }

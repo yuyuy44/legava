@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/txt_toc_rule.dart';
@@ -71,7 +72,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
         width: double.maxFinite,
         height: 400,
         child: _rules.isEmpty
-            ? Center(child: Text('no_rule'.getString(context)))
+            ? EmptyView(text: 'no_rule'.getString(context))
             : ListView.builder(
                 itemCount: _rules.length,
                 itemBuilder: (context, index) {

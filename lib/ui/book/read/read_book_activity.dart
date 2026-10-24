@@ -32,6 +32,7 @@ import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/helpers/app_webdav.dart';
 import 'package:legava/helpers/book/book_help.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/ui/display_safety.dart'; // DisplaySafety（异形屏安全区）
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/http/http_helper.dart';
 import 'package:legava/helpers/intent_help.dart';
@@ -1366,7 +1367,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     return Positioned(
       left: 0,
       right: 0,
-      bottom: MediaQuery.paddingOf(context).bottom + 24,
+      // 异形屏：底部手势条/挖孔可能比 padding 大（隐藏状态栏后 padding 会被置 0）
+      bottom: DisplaySafety.insetsOf(context).bottom + 24,
       child: Center(
         child: ReadAloudFollowBar(
           onBackToSpeakingPosition: () => unawaited(_backToSpeakingPosition()),
@@ -1411,7 +1413,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         _aloudControlsX = screen.width - width - ReadAloudControls.margin;
         _aloudControlsY = screen.height -
             height -
-            MediaQuery.paddingOf(context).bottom -
+            DisplaySafety.insetsOf(context).bottom -
             ReadAloudControls.margin;
       }
     }

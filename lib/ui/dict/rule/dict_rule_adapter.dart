@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:legava/data/entities/dict_rule.dart';
 import 'package:legava/ui/widget/recycler/drag_select_touch_helper.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -40,7 +41,7 @@ class _DictRuleAdapterState extends State<DictRuleAdapter> {
   @override
   Widget build(BuildContext context) {
     if (widget.rules.isEmpty) {
-      return Center(child: Text('no_dict_rule'.getString(context)));
+      return EmptyView(text: 'no_dict_rule'.getString(context));
     }
 
     // 使用 DragSelectReorderableListView（方案 A 实现）

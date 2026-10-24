@@ -12,6 +12,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -504,7 +505,7 @@ class _HelpPageState extends ConsumerState<HelpPage> {
   Widget _buildDocContent() {
     final doc = _selectedDoc;
     if (doc == null) {
-      return Center(child: Text('select_doc'.getString(context)));
+      return EmptyView(text: 'select_doc'.getString(context));
     }
     final content = _contents[doc];
     if (content == null) {

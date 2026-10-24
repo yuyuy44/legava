@@ -385,6 +385,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       return Center(
         child: Text(
           'no_book_files_found'.getString(context),
+          textAlign: TextAlign.center,
           style: TextStyle(
             color: Theme.of(
               context,

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:go_router/go_router.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/ui/display_safety.dart'; // DisplaySafety（异形屏安全区）
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/ui/widget/popup_action.dart';
@@ -1077,8 +1078,13 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
     final fabIconColor = isEInkMode ? Colors.black : _textColor;
     // 对应原项目 ll_floating_button：paddingStart/End=16dp
     // 按钮间用 Space(weight=1) 均匀分布，按钮本身 margin=16dp
+    // 异形屏：这一行在 SafeArea 之外，横屏侧边挖孔/灵动岛要自己避让
+    final sideInsets = DisplaySafety.insetsOf(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.only(
+        left: 16 + sideInsets.left,
+        right: 16 + sideInsets.right,
+      ),
       child: Row(
         children: [
           _buildMiniFab(

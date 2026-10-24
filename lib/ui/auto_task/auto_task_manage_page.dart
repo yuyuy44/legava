@@ -13,6 +13,7 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -83,7 +84,7 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
             child: state.tasks.isEmpty
                 ? _buildEmpty()
                 : visible.isEmpty
-                ? Center(child: Text(AppI18n.t('settings_search_empty')))
+                ? EmptyView(text: AppI18n.t('settings_search_empty'))
                 : ReorderableListView.builder(
                     buildDefaultDragHandles: false,
                     itemCount: visible.length,

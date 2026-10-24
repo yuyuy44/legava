@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/data/entities/book_source_part.dart'; // BookSourcePart
@@ -203,7 +204,7 @@ class _SearchScopeDialogState extends State<SearchScopeDialog> {
   /// 构建分组列表
   Widget _buildGroupList() {
     if (_groups.isEmpty) {
-      return Center(child: Text('no_groups'.getString(context)));
+      return EmptyView(text: 'no_groups'.getString(context));
     }
 
     return ListView.builder(
@@ -230,7 +231,7 @@ class _SearchScopeDialogState extends State<SearchScopeDialog> {
   /// 构建书源列表
   Widget _buildSourceList() {
     if (_sources.isEmpty) {
-      return Center(child: Text('input_search_keyword'.getString(context)));
+      return EmptyView(text: 'input_search_keyword'.getString(context));
     }
 
     return RadioGroup<BookSourcePart>(
