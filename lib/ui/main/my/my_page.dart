@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:io'; // Platform
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // rootBundle, Clipboard
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -311,6 +312,21 @@ class _MyPageState extends ConsumerState<MyPage> {
           },
         ),
       ),
+      // 手动从剪贴板导入（iOS 专用：系统不允许静默读取剪贴板）
+      if (Platform.isIOS)
+        _MyPageItem(
+          key: 'import_from_clipboard',
+          icon: Icons.content_paste,
+          titleKey: 'import_from_clipboard',
+          subtitleKey: 'import_from_clipboard_s',
+          customBuilder: (state) => ListTile(
+            leading: const Icon(Icons.content_paste),
+            title: Text('import_from_clipboard'.getString(state.context)),
+            subtitle: Text('import_from_clipboard_s'.getString(state.context)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => postEvent(EventBus.importFromClipboard, null),
+          ),
+        ),
       // ===== 设置分组 =====
       _MyPageItem(
         key: 'web_dav_setting',

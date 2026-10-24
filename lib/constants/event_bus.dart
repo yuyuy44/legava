@@ -15,6 +15,9 @@ class EventBus {
   /// 重建界面
   static const String recreate = 'RECREATE';
 
+  /// 手动「从剪贴板导入」（iOS 不能自动访问剪贴板，只能由用户触发）
+  static const String importFromClipboard = 'importFromClipboard';
+
   /// 更新书架
   static const String upBookShelf = 'upBookToc';
 

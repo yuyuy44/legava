@@ -48,4 +48,27 @@ void main() {
     // 绝不能退化成读取内容（那会触发 iOS 系统粘贴提示）
     expect(calls, isNot(contains('Clipboard.getData')));
   });
+
+  group('changeCount（iOS 免提示变化计数）', () {
+    const channel = MethodChannel('legava/clipboard');
+
+    tearDown(() {
+      messenger.setMockMethodCallHandler(channel, null);
+    });
+
+    test('返回原生 changeCount', () async {
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'changeCount') return 42;
+        return null;
+      });
+      expect(await ClipboardHelper.changeCount(), 42);
+    });
+
+    test('通道缺失时返回 null（调用方按“无法判断”处理，不读内容）', () async {
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        throw MissingPluginException('no impl');
+      });
+      expect(await ClipboardHelper.changeCount(), isNull);
+    });
+  });
 }

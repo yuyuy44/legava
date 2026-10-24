@@ -3067,6 +3067,8 @@
   "import_status_update": "Update",
   "import_status_exist": "Exists",
   "import": "Import",
+  "import_from_clipboard": "クリップボードからインポート",
+  "import_from_clipboard_s": "iOS ではバックグラウンドでクリップボードを読めません。タップで一度だけ読み込みます（システムの確認が1回出ます）。",
   "clipboard_has_content": "クリップボードに内容があります。「インポート」で読み込みます。",
   "wifi_upload_ios_hint": "iOS では初回に「ローカルネットワーク」の許可が必要です。転送中はアプリを前面に保ってください。",
   "highlight_rule_group_delete": "Delete group",

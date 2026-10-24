@@ -3067,6 +3067,8 @@
   "import_status_update": "Update",
   "import_status_exist": "Exists",
   "import": "Import",
+  "import_from_clipboard": "Importar da área de transferência",
+  "import_from_clipboard_s": "O iOS não permite ler a área de transferência em segundo plano. Toque para ler uma vez (o sistema pedirá confirmação uma vez).",
   "clipboard_has_content": "A área de transferência tem conteúdo. Toque em Importar para ler.",
   "wifi_upload_ios_hint": "No iOS, permita o acesso à rede local na primeira vez e mantenha o app em primeiro plano durante a transferência.",
   "highlight_rule_group_delete": "Delete group",

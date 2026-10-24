@@ -3067,6 +3067,8 @@
   "import_status_update": "更新",
   "import_status_exist": "已有",
   "import": "导入",
+  "import_from_clipboard": "從剪貼簿匯入",
+  "import_from_clipboard_s": "iOS 不允許背景讀取剪貼簿，點此讀取一次（系統會彈一次貼上確認）",
   "clipboard_has_content": "剪貼簿有內容，點「匯入」讀取",
   "wifi_upload_ios_hint": "iOS 首次使用需允許「本地網路」權限；傳輸期間請保持應用在前台（背景會被系統掛起）。",
   "highlight_rule_group_delete": "删除分组",

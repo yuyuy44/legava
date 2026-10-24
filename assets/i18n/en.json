@@ -3067,6 +3067,8 @@
   "import_status_update": "Update",
   "import_status_exist": "Exists",
   "import": "Import",
+  "import_from_clipboard": "Import from clipboard",
+  "import_from_clipboard_s": "iOS cannot read the clipboard in the background. Tap to read it once (the system will ask for confirmation once).",
   "clipboard_has_content": "Clipboard has content. Tap Import to add it.",
   "wifi_upload_ios_hint": "On iOS, allow Local Network access on first use and keep the app in the foreground while transferring.",
   "highlight_rule_group_delete": "Delete group",

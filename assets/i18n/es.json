@@ -3067,6 +3067,8 @@
   "import_status_update": "Update",
   "import_status_exist": "Exists",
   "import": "Import",
+  "import_from_clipboard": "Importar desde el portapapeles",
+  "import_from_clipboard_s": "iOS no permite leer el portapapeles en segundo plano. Pulsa para leerlo una vez (el sistema pedirá confirmación una vez).",
   "clipboard_has_content": "El portapapeles tiene contenido. Pulsa Importar para leerlo.",
   "wifi_upload_ios_hint": "En iOS, permite el acceso a la red local la primera vez y mantén la app en primer plano durante la transferencia.",
   "highlight_rule_group_delete": "Delete group",
