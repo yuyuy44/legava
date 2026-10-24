@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -101,10 +100,10 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
         // 边距调整面板移至屏幕中间（对应上游 2026/08/20：Gravity.CENTER）
         alignment: Alignment.center,
         child: ConstrainedBox(
+          // 所有平台统一限高：不要再出现「占满整页」。
+          // 内容超过这个高度时由内部 SingleChildScrollView 滚动。
           constraints: BoxConstraints(
-            maxHeight: (Platform.isWindows || Platform.isMacOS)
-                ? MediaQuery.of(context).size.height / 2
-                : double.infinity,
+            maxHeight: MediaQuery.of(context).size.height * 0.85,
           ),
           child: Material(
             color: bgColor,
@@ -115,6 +114,8 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    // 标题 + 关闭（上游靠点击外部关闭，但无可见入口不易发现）
+                    _buildTitleBar(textColor),
                     // 页眉边距（对应原项目 ll_header_padding）
                     _buildHeaderPaddingSection(textColor),
                     _buildDivider(),
@@ -129,6 +130,36 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// 标题栏：标题 + 关闭按钮
+  ///
+  /// 上游这个对话框没有标题栏（点外部关闭），真机上找不到关闭入口，
+  /// 这里补一个显式按钮；外部点击关闭的行为保留。
+  Widget _buildTitleBar(Color textColor) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'read_padding'.getString(context),
+              style: TextStyle(
+                color: textColor,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.close),
+            color: textColor,
+            tooltip: 'close'.getString(context),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
       ),
     );
   }
@@ -153,9 +184,14 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
                   ),
                 ),
               ),
-              Text(
-                'padding_show_line'.getString(context),
-                style: TextStyle(color: textColor, fontSize: 14),
+              // 文案在多语言下长短不一，允许省略号，避免窄屏溢出
+              Flexible(
+                child: Text(
+                  'padding_show_line'.getString(context),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: textColor, fontSize: 14),
+                ),
               ),
               const SizedBox(width: 6),
               SizedBox(
@@ -318,9 +354,14 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
                   ),
                 ),
               ),
-              Text(
-                'padding_show_line'.getString(context),
-                style: TextStyle(color: textColor, fontSize: 14),
+              // 文案在多语言下长短不一，允许省略号，避免窄屏溢出
+              Flexible(
+                child: Text(
+                  'padding_show_line'.getString(context),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: textColor, fontSize: 14),
+                ),
               ),
               const SizedBox(width: 6),
               SizedBox(

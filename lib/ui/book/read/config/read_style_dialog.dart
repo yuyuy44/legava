@@ -868,11 +868,14 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         unawaited(
-          showModalBottomSheet(
+          // 边距面板是「居中对话框」（上游 BaseDialogFragment + Gravity.CENTER），
+          // 之前用 showModalBottomSheet(isScrollControlled + 无高度约束)，
+          // 面板高度没有上限、也没有下拉把手，在手机上会占满整页且没有关闭入口。
+          // 改用 showDialog 后：居中显示、高度受限、点外部即可关闭，
+          // 面板内还有显式关闭按钮。
+          showDialog<void>(
             context: context,
-            isScrollControlled: true,
-            backgroundColor: Colors.transparent,
-            constraints: const BoxConstraints(),
+            barrierDismissible: true,
             builder: (_) => const PaddingConfigDialog(),
           ),
         );
