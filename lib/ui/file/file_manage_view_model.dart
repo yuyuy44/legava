@@ -79,7 +79,15 @@ class FileManageViewModel extends _$FileManageViewModel {
   }
 
   /// 更新文件列表（对应原项目 Line 17-40）
-  Future<void> upFiles(Directory? parentFile) async {
+  ///
+  /// [withUpEntry] 是否把当前目录本身作为首项。
+  /// 对应上游：非根目录时 `val list = arrayListOf(parentFile)` 再加子项，
+  /// 列表里这一项渲染成 ".." 用于返回上级（上游 FileAdapter 判断
+  /// `item == viewModel.lastDir` 显示 `..`）。
+  Future<void> upFiles(
+    Directory? parentFile, {
+    bool withUpEntry = false,
+  }) async {
     if (parentFile == null) {
       state = state.copyWith(files: []);
       return;
@@ -100,6 +108,10 @@ class FileManageViewModel extends _$FileManageViewModel {
 
         return a.path.compareTo(b.path);
       });
+
+      if (withUpEntry) {
+        entities.insert(0, parentFile);
+      }
 
       state = state.copyWith(files: entities, isLoading: false);
     } catch (e) {

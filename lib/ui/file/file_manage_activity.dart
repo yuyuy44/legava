@@ -88,13 +88,19 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
 
   /// 返回上一级目录（对应原项目 gotoLastDir）
   void _gotoLastDir() {
-    if (_subDocs.isNotEmpty) {
-      _subDocs.removeLast();
-      final lastDir = _subDocs.isNotEmpty ? _subDocs.last : null;
-      unawaited(
-        ref.read(fileManageViewModelProvider.notifier).upFiles(lastDir),
-      );
-    }
+    if (_subDocs.isEmpty) return;
+    _subDocs.removeLast();
+    // 对应原项目 viewModel.lastDir = subDocs.lastOrNull() ?: rootDoc：
+    // 回到根目录时要加载 rootDoc，不能传 null（否则列表为空）。
+    final state = ref.read(fileManageViewModelProvider);
+    final target = _subDocs.isNotEmpty ? _subDocs.last : state.rootDoc;
+    unawaited(
+      ref.read(fileManageViewModelProvider.notifier).upFiles(
+        target,
+        // 根目录不显示 ".."（对应上游 parentFile == rootDoc 分支）
+        withUpEntry: _subDocs.isNotEmpty,
+      ),
+    );
   }
 
   /// 是否在子目录中（对应原项目 viewModel.lastDir != viewModel.rootDoc）
@@ -258,7 +264,9 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
             onTap: () {
               _subDocs.removeRange(index, _subDocs.length);
               unawaited(
-                ref.read(fileManageViewModelProvider.notifier).upFiles(dir),
+                ref
+                    .read(fileManageViewModelProvider.notifier)
+                    .upFiles(dir, withUpEntry: true),
               );
             },
             child: Padding(
@@ -300,8 +308,11 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
           _gotoLastDir();
         } else if (isDirectory) {
           _subDocs.add(file);
+          // 子目录首项显示 ".."（对应上游 list = arrayListOf(parentFile) + 子项）
           unawaited(
-            ref.read(fileManageViewModelProvider.notifier).upFiles(file),
+            ref
+                .read(fileManageViewModelProvider.notifier)
+                .upFiles(file, withUpEntry: true),
           );
         } else {
           // 打开文件（对应原项目 Line 178-184）
