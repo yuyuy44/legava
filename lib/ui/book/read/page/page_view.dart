@@ -82,6 +82,16 @@ class PageViewState extends ConsumerState<PageView> {
   double headerHeight = 0.0;
   double footerHeight = 0.0;
 
+  /// 页眉/页脚提示文字的**基准样式**（由 build 时计算并暴露）
+  ///
+  /// 必须是 `DefaultTextStyle.merge(fontSize: 12)` 的结果，不能是裸的
+  /// `TextStyle(fontSize: 12)`：真实 Text 会继承 DefaultTextStyle
+  /// （字体族/行高/字距），而翻页动画 `HorizontalPageDelegate.drawFullPage`
+  /// 用 TextPainter 手绘同一行文字。两边样式不一致时，行高差 4.8px、
+  /// 字距差 0.3/字符，动画起停（图层切换）就会看到文字「跳一下」——即
+  /// 真机反馈的页眉页脚抖动。
+  TextStyle? tipDefaultStyle;
+
   // 截图绘制用 Paint（对应原项目 view.screenshotPaint）
   // 缓存为 final 实例字段，避免每次 screenshot 内联构造
   final Paint _screenshotPaint = Paint();
@@ -399,6 +409,9 @@ class PageViewState extends ConsumerState<PageView> {
     // 分隔线颜色（对应原项目 upStyle 中 tipDividerColor 逻辑）
     final tipDividerColor = _getTipDividerColor();
 
+    // 提示文字基准样式：与翻页动画手绘共用（见 [tipBaseStyle] 说明）
+    tipDefaultStyle = DefaultTextStyle.of(context).style;
+
     // 背景信息（对应原项目 PageView.upBg 的 LayerDrawable）
     // 底层为 bgMeanColor（纯色或图片主色），上层为背景图片 drawable
     final bgDrawable = ReadBookConfig.instance.config.curBgDrawable();
@@ -645,7 +658,11 @@ class PageViewState extends ConsumerState<PageView> {
 
   /// 根据提示类型构建对应的 Widget（对应原项目 upTipStyle 中各 tipView 赋值逻辑）
   Widget _buildTipWidget(int tipType, Color tipColor) {
-    final style = TextStyle(fontSize: 12, color: tipColor);
+    // 用 build 时暴露的 DefaultTextStyle 基准（含字体族/行高/字距），
+    // 保证与 HorizontalPageDelegate.drawFullPage 的手绘完全一致
+    final style = (tipDefaultStyle ?? const TextStyle()).merge(
+      TextStyle(fontSize: 12, color: tipColor),
+    );
 
     switch (tipType) {
       case ReadTipConfig.none:

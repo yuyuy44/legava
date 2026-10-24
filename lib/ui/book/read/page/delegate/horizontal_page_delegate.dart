@@ -33,7 +33,23 @@ abstract class HorizontalPageDelegate extends PageDelegate {
     ..isAntiAlias = true
     ..style = PaintingStyle.fill;
   // 全页渲染 tip 文字 TextStyle 缓存（fontSize/color，color 每次更新）
-  final TextStyle _tipTextStyle = const TextStyle(fontSize: 12);
+  /// 页眉/页脚提示文字样式
+  ///
+  /// 必须与 PageView._buildTipWidget 用同一份样式（DefaultTextStyle 合并后的
+  /// 基准样式，见 PageViewState.tipDefaultStyle）。此前这里是裸的
+  /// TextStyle(fontSize: 12)，与真实 Text 的行高/字距/字体族都不一致，
+  /// 动画起停切换图层时文字会跳一下（真机反馈的页眉页脚抖动）。
+  TextStyle get _tipTextStyle {
+    final base = readView.curPage?.tipDefaultStyle ?? const TextStyle();
+    return base.merge(const TextStyle(fontSize: 12));
+  }
+
+  /// 电池提示文字样式：跟随 DefaultTextStyle 字号 + number 字体族
+  /// （对应 BatteryView 里 TextStyle(color, fontFamily: 'number') 的继承结果）
+  TextStyle get _tipBatteryTextStyle {
+    final base = readView.curPage?.tipDefaultStyle ?? const TextStyle();
+    return base.copyWith(fontFamily: 'number');
+  }
 
   /// 获取当前页 TextPage
   TextPage? get curTextPage => readView.pageFactory.curPage;
@@ -322,7 +338,7 @@ abstract class HorizontalPageDelegate extends PageDelegate {
     final tp = TextPainter(
       text: TextSpan(
         text: displayText,
-        style: const TextStyle(fontFamily: 'number', fontSize: 12),
+        style: _tipBatteryTextStyle,
       ),
       textDirection: TextDirection.ltr,
       // 与真实 Widget 使用同一 TextScaler（系统字体大小），否则翻页时文字会抖
@@ -354,7 +370,7 @@ abstract class HorizontalPageDelegate extends PageDelegate {
     final displayTp = TextPainter(
       text: TextSpan(
         text: displayText,
-        style: TextStyle(color: color, fontFamily: 'number', fontSize: 12),
+        style: _tipBatteryTextStyle.copyWith(color: color),
       ),
       textDirection: TextDirection.ltr,
       // 与真实 Widget 使用同一 TextScaler（系统字体大小），否则翻页时文字会抖
@@ -366,7 +382,7 @@ abstract class HorizontalPageDelegate extends PageDelegate {
     final beforeTp = TextPainter(
       text: TextSpan(
         text: beforeStr,
-        style: const TextStyle(fontFamily: 'number', fontSize: 12),
+        style: _tipBatteryTextStyle,
       ),
       textDirection: TextDirection.ltr,
       // 与真实 Widget 使用同一 TextScaler（系统字体大小），否则翻页时文字会抖
@@ -377,7 +393,7 @@ abstract class HorizontalPageDelegate extends PageDelegate {
     final numberTp = TextPainter(
       text: TextSpan(
         text: batteryStr,
-        style: const TextStyle(fontFamily: 'number', fontSize: 12),
+        style: _tipBatteryTextStyle,
       ),
       textDirection: TextDirection.ltr,
       // 与真实 Widget 使用同一 TextScaler（系统字体大小），否则翻页时文字会抖
