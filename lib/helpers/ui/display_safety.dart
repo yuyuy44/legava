@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../config/read_book_config.dart'; // ReadBookConfig（阅读页布局开关）
+
 /// 异形屏安全区计算（刘海 / 挖孔 / 灵动岛 / 折叠屏铰链）
 ///
 /// 为什么需要单独一层：
@@ -43,6 +45,24 @@ class DisplaySafety {
   static bool hasCutout(BuildContext context) {
     final insets = insetsOf(context);
     return insets.top >= 24 || insets.left > 0 || insets.right > 0;
+  }
+
+  /// 阅读页顶部占位高度（状态栏 / 剪裁区）
+  ///
+  /// **排版与绘制必须共用这一个值**，否则会出现
+  /// 「正文比实际可用区域高 → 文字画到底部信息栏下面」的问题：
+  ///
+  /// - 状态栏可见：等于状态栏高度（`MediaQuery.padding.top`）；
+  /// - 状态栏隐藏且「扩展到刘海」关闭：仍让出剪裁区高度
+  ///   （`viewPadding.top`，iOS 隐藏状态栏后仍是 44~59）；
+  /// - 状态栏隐藏且「扩展到刘海」开启：0（正文真正延伸进剪裁区）。
+  static double readerStatusBarHeight(BuildContext context) {
+    final config = ReadBookConfig.instance;
+    if (!config.hideStatusBar) {
+      return MediaQuery.paddingOf(context).top;
+    }
+    if (config.readBodyToLh) return 0;
+    return insetsOf(context).top;
   }
 
   /// 正文区域需要避让的边距

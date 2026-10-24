@@ -10,8 +10,9 @@ import 'package:legava/helpers/highlight/highlight_action_trigger.dart'; // High
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle
 import 'package:legava/helpers/read/pull_bookmark.dart'; // 下拉书签手势判定
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
-import 'package:legava/helpers/config/read_book_config.dart'; // ✅ 新增 - 读取配置
+import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legava/helpers/config/read_tip_config.dart'; // ReadTipConfig
+import 'package:legava/helpers/ui/display_safety.dart'; // DisplaySafety（顶部占位与排版同源）
 import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig
 import 'package:legava/view_models/read_aloud.dart';
 import 'package:legava/view_models/read_book.dart';
@@ -1381,7 +1382,11 @@ class _ReadViewState extends ConsumerState<ReadView>
         final hideStatusBar = ReadBookConfig.instance.hideStatusBar;
         final hideNavigationBar = ReadBookConfig.instance.hideNavigationBar;
         final padding = MediaQuery.paddingOf(context);
-        final statusBarHeight = hideStatusBar ? 0.0 : padding.top;
+        // 与 PageView 共用同一个顶部占位高度（DisplaySafety.readerStatusBarHeight）：
+        // 隐藏状态栏且未开启「扩展到刘海」时仍要让出剪裁区，
+        // 否则这里算出的 contentHeight 会比实际可用高度多 44~59pt，
+        // 排版出来的正文会画到底部信息栏下面。
+        final statusBarHeight = DisplaySafety.readerStatusBarHeight(context);
         final navBarHeight = hideNavigationBar ? 0.0 : padding.bottom;
         // Header/Footer 区域高度 = Padding + SizedBox(20.0) + Divider(0.5)
         // 使用 instance.config 尊重 shareLayout 配置（与 PageView / delegate 保持一致）

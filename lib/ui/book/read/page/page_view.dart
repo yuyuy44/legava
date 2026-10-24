@@ -351,18 +351,16 @@ class PageViewState extends ConsumerState<PageView> {
     //
     // - readBodyToLh（「扩展到刘海」）：false 时正文避让顶部剪裁区；
     // - paddingDisplayCutouts（「刘海适配」）：额外避让左右/底部（横屏侧边挖孔）。
-    final safeInsets = DisplaySafety.insetsOf(context);
-    final extendToCutout = AppConfig.instance.readBodyToLh;
     final cutoutInsets = DisplaySafety.contentInsetsOf(
       context,
       extendToCutout: true, // 顶部单独处理（见 statusBarHeight）
       paddingCutouts: AppConfig.instance.paddingDisplayCutouts,
     );
 
-    // 状态栏高度（隐藏状态栏且不扩展到刘海时，仍需让出剪裁区高度）
-    final statusBarHeight = hideStatusBar
-        ? (extendToCutout ? 0.0 : safeInsets.top)
-        : MediaQuery.paddingOf(context).top;
+    // 顶部占位高度：与 ReadView 排版用的高度**必须同源**，
+    // 否则正文会比实际区域高，画到底部信息栏下面
+    // （见 DisplaySafety.readerStatusBarHeight）。
+    final statusBarHeight = DisplaySafety.readerStatusBarHeight(context);
     // 对应原项目 PageView.headerHeight: h1(状态栏) + h2(提示行) + paddingTop
     // headerHeight 用于 onClick/longPress 等方法的 y 坐标偏移
     final headerRowHeight = showHeader ? 20.0 : 0.0;
@@ -555,7 +553,8 @@ class PageViewState extends ConsumerState<PageView> {
     required Config config,
   }) {
     const size = 14.0;
-    final rootTop = hideStatusBar ? 0.0 : statusBarHeight;
+    // 顶部实际占位就是这个值（隐藏状态栏但未扩展到刘海时仍为剪裁区高度）
+    final rootTop = statusBarHeight;
     // header 右提示行的近似基线：状态栏 + 顶部内边距 + 行内基线下移量。
     // Flutter 里没有 Text 的 baseline 可直接拿，这里用行高 * 0.75 近似。
     final baseline =

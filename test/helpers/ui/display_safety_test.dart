@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/ui/display_safety.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// 异形屏安全区（刘海 / 挖孔 / 灵动岛）
 void main() {
@@ -109,5 +112,71 @@ void main() {
     expect(shy.left, 10);
     expect(shy.right, 10);
     expect(shy.bottom, 34);
+  });
+
+  group('readerStatusBarHeight（排版与绘制必须同源）', () {
+    Future<double> valueOf(
+      WidgetTester tester, {
+      required EdgeInsets padding,
+      required EdgeInsets viewPadding,
+    }) async {
+      late double value;
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(
+            size: const Size(375, 812),
+            padding: padding,
+            viewPadding: viewPadding,
+          ),
+          child: Builder(
+            builder: (context) {
+              value = DisplaySafety.readerStatusBarHeight(context);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      return value;
+    }
+
+    setUpAll(() async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      await AppConfig.instance.init();
+      await ReadBookConfig.initConfigs();
+    });
+
+    testWidgets('状态栏可见：等于 padding.top', (tester) async {
+      ReadBookConfig.instance.hideStatusBar = false;
+      final value = await valueOf(
+        tester,
+        padding: const EdgeInsets.only(top: 44),
+        viewPadding: const EdgeInsets.only(top: 44),
+      );
+      expect(value, 44);
+    });
+
+    testWidgets('隐藏状态栏且未扩展到刘海：仍让出剪裁区（否则正文遮住底部信息栏）',
+        (tester) async {
+      ReadBookConfig.instance.hideStatusBar = true;
+      ReadBookConfig.instance.readBodyToLh = false;
+      final value = await valueOf(
+        tester,
+        padding: EdgeInsets.zero,
+        viewPadding: const EdgeInsets.only(top: 44),
+      );
+      expect(value, 44);
+    });
+
+    testWidgets('隐藏状态栏且扩展到刘海：顶部不占位', (tester) async {
+      ReadBookConfig.instance.hideStatusBar = true;
+      ReadBookConfig.instance.readBodyToLh = true;
+      final value = await valueOf(
+        tester,
+        padding: EdgeInsets.zero,
+        viewPadding: const EdgeInsets.only(top: 44),
+      );
+      expect(value, 0);
+    });
   });
 }
