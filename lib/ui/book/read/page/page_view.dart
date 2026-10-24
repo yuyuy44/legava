@@ -344,10 +344,24 @@ class PageViewState extends ConsumerState<PageView> {
     final footerMode = ReadTipConfig.footerMode;
     final showFooter = footerMode != 1;
 
-    // 状态栏高度
+    // 异形屏（刘海/挖孔）适配 —— 同时覆盖 iOS 安全区与 Android displayCutout：
+    //
+    // Flutter 引擎把 iOS safeAreaInsets、Android WindowInsets.displayCutout
+    // 都汇总进 MediaQuery.padding，所以两端用同一套逻辑即可，不需要第三方库。
+    //
+    // - readBodyToLh（「扩展到刘海」）：false 时正文必须避让刘海，
+    //   即使隐藏状态栏也要保留顶部 inset（否则正文顶到屏幕最上沿被刘海切掉）；
+    // - paddingDisplayCutouts（「刘海适配」）：额外避让左右/底部 inset（横屏挖孔在侧边）。
+    final mediaPadding = MediaQuery.paddingOf(context);
+    final extendToCutout = AppConfig.instance.readBodyToLh;
+    final cutoutInsets = AppConfig.instance.paddingDisplayCutouts
+        ? mediaPadding
+        : EdgeInsets.zero;
+
+    // 状态栏高度（隐藏状态栏且不扩展到刘海时，仍需让出刘海高度）
     final statusBarHeight = hideStatusBar
-        ? 0.0
-        : MediaQuery.paddingOf(context).top;
+        ? (extendToCutout ? 0.0 : mediaPadding.top)
+        : mediaPadding.top;
     // 对应原项目 PageView.headerHeight: h1(状态栏) + h2(提示行) + paddingTop
     // headerHeight 用于 onClick/longPress 等方法的 y 坐标偏移
     final headerRowHeight = showHeader ? 20.0 : 0.0;
@@ -435,7 +449,8 @@ class PageViewState extends ConsumerState<PageView> {
                 // 仅占用状态栏高度，header 区域由下方 Padding+TipRow+Divider 自行布局
                 // 此前误用 headerHeight 导致内容起始 Y 比 delegate 的 pageContentOffsetY
                 // 多出约 20px（row+padding+divider），翻页动画移交瞬间产生抖动
-                if (!hideStatusBar) SizedBox(height: statusBarHeight),
+                // 隐藏状态栏 + 不扩展到刘海时，这里仍保留刘海高度（见上方说明）
+                if (statusBarHeight > 0) SizedBox(height: statusBarHeight),
 
                 // Header 区域（对应原项目 llHeader）
                 if (showHeader)
@@ -461,12 +476,21 @@ class PageViewState extends ConsumerState<PageView> {
 
                 // 主要内容区域
                 Expanded(
-                  child: ContentTextView(
-                    key: contentTextViewKey,
-                    textPage: textPage,
-                    isMainView: widget.isMainView,
-                    isScroll: widget.isScroll,
-                    callBack: _buildCallBack(),
+                  child: Padding(
+                    // 横屏/挖孔在侧边时避让左右 inset（paddingDisplayCutouts 开启时）；
+                    // 隐藏导航栏时顺带避让底部 home indicator 区域。
+                    padding: EdgeInsets.only(
+                      left: cutoutInsets.left,
+                      right: cutoutInsets.right,
+                      bottom: hideNavigationBar ? cutoutInsets.bottom : 0,
+                    ),
+                    child: ContentTextView(
+                      key: contentTextViewKey,
+                      textPage: textPage,
+                      isMainView: widget.isMainView,
+                      isScroll: widget.isScroll,
+                      callBack: _buildCallBack(),
+                    ),
                   ),
                 ),
 

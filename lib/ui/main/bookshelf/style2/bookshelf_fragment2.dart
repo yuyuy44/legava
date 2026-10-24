@@ -825,9 +825,14 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                     children: [
                       Icon(Icons.book, size: 64, color: outline),
                       const SizedBox(height: 16),
-                      Text(
-                        'bookshelf_empty'.getString(context),
-                        style: TextStyle(fontSize: 18, color: outline),
+                      // 窄屏会折行，显式居中（否则多行按 start 对齐，看起来靠左）
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 32),
+                        child: Text(
+                          'bookshelf_empty'.getString(context),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 18, color: outline),
+                        ),
                       ),
                     ],
                   ),

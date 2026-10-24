@@ -132,9 +132,15 @@ class BooksFragmentState extends ConsumerState<BooksFragment> {
           children: [
             const Icon(Icons.book, size: 64, color: Colors.grey),
             const SizedBox(height: 16),
-            Text(
-              'bookshelf_empty'.getString(context),
-              style: const TextStyle(fontSize: 18, color: Colors.grey),
+            // 文案较长，窄屏（iPhone XS 等）会折行；不设 textAlign 时
+            // 多行按 start 对齐，整体看起来像「靠左」，故显式居中 + 左右留白。
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Text(
+                'bookshelf_empty'.getString(context),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 18, color: Colors.grey),
+              ),
             ),
           ],
         ),

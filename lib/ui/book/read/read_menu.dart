@@ -1047,19 +1047,27 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
   Widget _buildBottomBar(BuildContext context, bool isEInkMode) {
     // 对应原项目 view_read_menu.xml 结构：
     // bottom_menu(无背景) > [ll_floating_button(无背景, FAB浮动), ll_bottom_bg(有背景)]
-    // 浮动按钮在背景区域外，仅底部设置栏有背景色
-    return SafeArea(
-      top: false,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 浮动按钮栏（对应原项目 Line 128-212，无背景，FAB 浮动）
-          _buildFloatingButtons(isEInkMode),
+    // 浮动按钮在背景区域外，仅底部设置栏有背景色。
+    //
+    // 注意：ll_bottom_bg 的背景必须一直铺到屏幕底部（含 home indicator 区域）。
+    // 之前直接把 SafeArea 当根节点，SafeArea 让出的底部安全区是**透明**的，
+    // iOS 上就透出下方正文背景，看起来像「菜单栏悬空」。
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // 浮动按钮栏（对应原项目 Line 128-212，无背景，FAB 浮动）
+        _buildFloatingButtons(isEInkMode),
 
-          // 底部背景区域（对应原项目 Line 215-465，ll_bottom_bg 有背景色）
-          _buildBottomSettings(context, isEInkMode),
-        ],
-      ),
+        // 底部背景区域（对应原项目 Line 215-465，ll_bottom_bg 有背景色）
+        // 外层补一层与 ll_bottom_bg 同色的背景，覆盖安全区那条留白。
+        ColoredBox(
+          color: isEInkMode ? Colors.white : _bgColor,
+          child: SafeArea(
+            top: false,
+            child: _buildBottomSettings(context, isEInkMode),
+          ),
+        ),
+      ],
     );
   }
 
