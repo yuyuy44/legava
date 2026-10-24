@@ -2,8 +2,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/book_source.dart';
-import 'package:legava/data/entities/rule/search_rule.dart'; // SearchRule
-import 'package:legava/models/web_book/book_list.dart';
 import 'package:legava/view_models/web_book.dart';
 
 /// 精确搜索的错误文案（对应上游 WebBook.preciseSearchAwait / preciseSearch）
@@ -37,7 +35,9 @@ void main() {
       server.listen((request) async {
         request.response.headers.contentType = ContentType.html;
         // 页面里没有任何书，规则匹配不到 → results 为空
-        request.response.write('<html><body><div class="none"></div></body></html>');
+        request.response.write(
+          '<html><body><div class="none"></div></body></html>',
+        );
         await request.response.close();
       });
 
