@@ -35,10 +35,15 @@ class AppPaths {
 
   static String? _rootCache;
 
+  /// 测试用根目录覆盖值（null 表示按平台解析）。
+  static String? _rootOverride;
+
   /// 应用数据根目录。
   ///
   /// 首次调用后会缓存，进程内后续调用不再有 IO。
   static Future<String> get root async {
+    final override = _rootOverride;
+    if (override != null) return override;
     final cached = _rootCache;
     if (cached != null) return cached;
     final resolved = await _resolveRoot();
@@ -63,6 +68,15 @@ class AppPaths {
 
   /// 清除 [root] 的进程内缓存（仅测试使用）。
   static void resetCacheForTest() => _rootCache = null;
+
+  /// 覆盖 [root] 的返回值（仅测试使用）。
+  ///
+  /// 测试环境不应读写真实的应用数据目录；传入临时目录即可把
+  /// `book_cache` 等子目录全部重定向到沙箱。传 null 恢复平台默认值。
+  static void setRootForTest(String? path) {
+    _rootOverride = path;
+    _rootCache = null;
+  }
 
   // ==================== 子目录 ====================
 
