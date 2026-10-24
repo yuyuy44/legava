@@ -662,6 +662,9 @@ class _VisibleWebViewState extends State<VisibleWebView> {
       return const Center(child: CircularProgressIndicator());
     }
     // 夜间暗化：webview_all 无 forceDark，用注入的 CSS 近似
-    return WebViewWidget(controller: controller);
+    //
+    // Windows 上先让 WebView2 获得焦点，避免第一次点击只用于聚焦、
+    // 链接需要点两次（详见 WebViewFocusGuard）。
+    return wv.WebViewFocusGuard(child: WebViewWidget(controller: controller));
   }
 }

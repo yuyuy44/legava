@@ -1,3 +1,7 @@
+import 'dart:io';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/helpers/webview/webview_utils.dart';
 
@@ -25,8 +29,14 @@ void main() {
 
   group('injectCss', () {
     test('插入到 head 之后', () {
-      final out = injectCss('<html><head><title>t</title></head></html>', 'a{}');
-      expect(out, '<html><head><style>a{}</style><title>t</title></head></html>');
+      final out = injectCss(
+        '<html><head><title>t</title></head></html>',
+        'a{}',
+      );
+      expect(
+        out,
+        '<html><head><style>a{}</style><title>t</title></head></html>',
+      );
     });
 
     test('大写 HEAD 与无 head 兜底', () {
@@ -34,7 +44,10 @@ void main() {
         injectCss('<HTML><HEAD></HEAD></HTML>', 'a{}'),
         '<HTML><HEAD><style>a{}</style></HEAD></HTML>',
       );
-      expect(injectCss('<div>x</div>', 'a{}'), '<style>a{}</style><div>x</div>');
+      expect(
+        injectCss('<div>x</div>', 'a{}'),
+        '<style>a{}</style><div>x</div>',
+      );
     });
 
     test('空内容不处理', () {
@@ -70,5 +83,68 @@ void main() {
   test('夜间 CSS 保留图片反相', () {
     expect(darkModeCss, contains('invert(1)'));
     expect(darkModeCss, contains('img'));
+  });
+
+  group('WebViewFocusGuard', () {
+    testWidgets('Windows 上自动聚焦子树里的第一个可聚焦节点', (tester) async {
+      final node = FocusNode(debugLabel: 'fake webview');
+      addTearDown(node.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: WebViewFocusGuard(
+              child: Focus(
+                focusNode: node,
+                child: const SizedBox(width: 200, height: 200),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // 轮询间隔 100ms；surface attach 后第一轮即可聚焦。
+      await tester.pump(const Duration(milliseconds: 150));
+
+      expect(node.hasFocus, isTrue);
+    }, skip: !Platform.isWindows);
+
+    testWidgets('鼠标移入时补回被工具栏拿走的焦点', (tester) async {
+      final node = FocusNode(debugLabel: 'fake webview');
+      addTearDown(node.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: WebViewFocusGuard(
+              child: Focus(
+                focusNode: node,
+                child: const SizedBox(
+                  key: ValueKey('webview-area'),
+                  width: 200,
+                  height: 200,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(node.hasFocus, isTrue);
+
+      node.unfocus();
+      await tester.pump();
+      expect(node.hasFocus, isFalse);
+
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.addPointer(location: const Offset(500, 500));
+      addTearDown(gesture.removePointer);
+      await gesture.moveTo(
+        tester.getCenter(find.byKey(const ValueKey('webview-area'))),
+      );
+      await tester.pump();
+
+      expect(node.hasFocus, isTrue);
+    }, skip: !Platform.isWindows);
   });
 }

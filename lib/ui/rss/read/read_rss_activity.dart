@@ -1056,7 +1056,11 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       }
       return const Center(child: CircularProgressIndicator());
     }
-    return WebViewWidget(controller: _webViewController!);
+    // Windows 上先让 WebView2 获得焦点，避免第一次点击只用于聚焦、
+    // 链接需要点两次（详见 WebViewFocusGuard）。
+    return wv.WebViewFocusGuard(
+      child: WebViewWidget(controller: _webViewController!),
+    );
   }
 
   /// 创建正文 WebView 控制器：Cookie / 导航回调 / java 桥 / 加载 HTML

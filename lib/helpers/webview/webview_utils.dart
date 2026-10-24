@@ -6,6 +6,7 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -236,6 +237,106 @@ String injectCss(String html, String css) {
   return '$style$html';
 }
 
+/// Windows 上让 WebView2 在用户点击前先获得焦点。
+///
+/// WebView2 的鼠标输入由插件通过 `SendMouseInput` 注入。插件在鼠标按下时
+/// 会先 `MoveFocus` 把焦点从 Flutter 转到 WebView2，再发送鼠标事件；首次
+/// 点击时这次焦点切换偶尔会吞掉点击，表现为链接/按钮需要点两次。
+///
+/// 这里在 WebView 的 surface attach 后，把 Flutter 焦点主动交给子树里的
+/// WebView FocusNode（插件内部 `debugLabel` 为 `Windows WebView`），并在
+/// 鼠标移入时补一次。这样用户点击时 WebView2 已经是焦点窗口，第一次点击
+/// 就能正常命中页面元素。非 Windows 平台原样返回 [child]。
+class WebViewFocusGuard extends StatefulWidget {
+  const WebViewFocusGuard({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<WebViewFocusGuard> createState() => _WebViewFocusGuardState();
+}
+
+class _WebViewFocusGuardState extends State<WebViewFocusGuard> {
+  static const Duration _pollInterval = Duration(milliseconds: 100);
+  static const int _maxAttempts = 20;
+
+  FocusScopeNode? _scopeNode;
+  Timer? _focusTimer;
+  int _attempts = 0;
+
+  bool get _enabled => Platform.isWindows;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_enabled) return;
+    _scopeNode = FocusScopeNode(debugLabel: 'WebView focus scope');
+    _startFocusPolling();
+  }
+
+  /// 轮询等待 WebView surface attach。
+  ///
+  /// 插件只有在 surface 完成绘制后才会把内部 FocusNode 的
+  /// `canRequestFocus` 置为 true；过早请求焦点会被忽略。
+  void _startFocusPolling() {
+    _focusTimer?.cancel();
+    _focusTimer = Timer.periodic(_pollInterval, (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_focusWebView()) {
+        timer.cancel();
+        _focusTimer = null;
+        return;
+      }
+      _attempts++;
+      if (_attempts >= _maxAttempts) {
+        timer.cancel();
+        _focusTimer = null;
+      }
+    });
+  }
+
+  /// 把焦点交给子树里第一个可聚焦节点（即 WebView 自己的 FocusNode）。
+  bool _focusWebView() {
+    final scope = _scopeNode;
+    if (scope == null) return false;
+    for (final node in scope.traversalDescendants) {
+      if (!node.canRequestFocus || node.skipTraversal) continue;
+      if (!node.hasFocus) {
+        node.requestFocus();
+      }
+      return true;
+    }
+    return false;
+  }
+
+  @override
+  void dispose() {
+    _focusTimer?.cancel();
+    _focusTimer = null;
+    _scopeNode?.dispose();
+    _scopeNode = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = _scopeNode;
+    if (scope == null) return widget.child;
+    return FocusScope(
+      node: scope,
+      child: MouseRegion(
+        // 焦点被工具栏/弹窗拿走后再移回 WebView 时补一次，避免下一次点击
+        // 又变成“第一次点击只用来聚焦”。
+        onEnter: (_) => _focusWebView(),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
 /// 只读 HTML 的简易 WebView（用于弹窗/详情页展示富文本）
 ///
 /// 对应原 `InAppWebView(initialData: ..., initialSettings: ...)`：
@@ -300,7 +401,7 @@ class _SimpleHtmlWebViewState extends State<SimpleHtmlWebView> {
     if (controller == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    return WebViewWidget(controller: controller);
+    return WebViewFocusGuard(child: WebViewWidget(controller: controller));
   }
 }
 
