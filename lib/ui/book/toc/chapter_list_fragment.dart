@@ -294,7 +294,9 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
     int? currentChapterIndex,
   ) {
     // Corresponds to ChapterListFragment.kt:47-52
-    final bbg = Color(AppConfig.instance.colorBottomBackground);
+    // 取当前主题的底部栏背景色：直接读 colorBottomBackground 只会拿到日间值，
+    // 夜间模式下这条底部信息栏会变成浅色（与书籍详情页同一个坑）。
+    final bbg = Color(AppConfig.instance.curBottomBackgroundColor);
     final btc = ColorUtils.getPrimaryTextColor(ColorUtils.isColorLight(bbg));
     final durChapterIndex = currentChapterIndex ?? 0;
     return Container(

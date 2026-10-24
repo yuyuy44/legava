@@ -138,6 +138,18 @@ class AppConfig {
 
   // ==================== 夜间模式颜色 ====================
 
+  /// 当前主题下的背景色
+  ///
+  /// 对应原项目 `ThemeConfig` 里的 `config.backgroundColor`（随日夜切换）。
+  /// **不能直接读 [colorBackground]**：那是日间值，夜间模式下拿它当背景会出现
+  /// 「浅色面板 + 白色文字」导致文字完全看不见（书籍详情页就是这个坑）。
+  int get curBackgroundColor =>
+      isNightTheme ? colorBackgroundNight : colorBackground;
+
+  /// 当前主题下的底部栏背景色（夜间取 [colorBottomBackgroundNight]）
+  int get curBottomBackgroundColor =>
+      isNightTheme ? colorBottomBackgroundNight : colorBottomBackground;
+
   /// 夜间主色调（对应原项目 AppConfig.colorPrimaryNight）
   int get colorPrimaryNight => prefs.getInt(PreferKey.cNPrimary) ?? 0xFF546E7A;
   set colorPrimaryNight(int value) => prefs.setInt(PreferKey.cNPrimary, value);

@@ -182,8 +182,12 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
           );
     // 对应原项目 BookInfoActivity.kt:160-162
     // arcView.setBgColor(backgroundColor); llInfo.setBackgroundColor(backgroundColor)
-    final backgroundColor = Color(AppConfig.instance.colorBackground);
-    final bottomBackground = Color(AppConfig.instance.colorBottomBackground);
+    //
+    // 必须取**当前主题**的背景色：原项目 ThemeConfig.backgroundColor 会随日夜切换，
+    // 直接读 colorBackground 只会拿到日间值 —— 夜间模式下就变成
+    // 「浅色信息面板 + 白色文字」，文字与背景融为一体看不见。
+    final backgroundColor = Color(AppConfig.instance.curBackgroundColor);
+    final bottomBackground = Color(AppConfig.instance.curBottomBackgroundColor);
     final accentColor = Color(ThemeConfig.getAccentColor());
     final onAccentColor = ColorUtils.getSecondaryTextColor(
       ColorUtils.isColorLight(accentColor),
