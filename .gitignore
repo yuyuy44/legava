@@ -50,6 +50,13 @@ tool/
 # 例外：版本发布脚本是项目公共资产（README「发布版本」章节有引用），需入库
 !scripts/bump_version.ps1
 
+# 例外：Web UI 的构建/同步脚本必须入库
+#   modules/web/package.json 的 `build` 会执行 node scripts/sync.js，
+#   GitHub Actions「Sync Web UI to Flutter」也依赖它；
+#   曾被上面的 `**/scripts/*` 一并忽略，导致 CI 里 MODULE_NOT_FOUND。
+!modules/web/scripts/
+!modules/web/scripts/**
+
 # Symbolication related
 app.*.symbols
 

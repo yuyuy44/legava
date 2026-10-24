@@ -5,12 +5,17 @@ name: Sync Web UI to Flutter
 # 其中 scripts/sync.js 负责把产物同步到 assets/web/vue，
 # 且它内部通过 process.env.GITHUB_ENV 判断，仅在 Actions 环境才复制
 # ——本地 pnpm build 不会污染 assets。本工作流不再手写 rm/mkdir/cp。
+#
+# 触发方式：**仅手动触发**（Actions → Sync Web UI to Flutter → Run workflow）。
+# 原先监听 `modules/web/**` 的 push，但 Web UI 源码很少改动，
+# 且每次都要装依赖+构建+自动提交，成本高、噪音大，故取消自动触发。
 on:
-  push:
-    branches: [main, master]
-    paths:
-      - 'modules/web/**'  # 监听 Web UI 源码变更
-  workflow_dispatch:      # 允许手动触发
+  workflow_dispatch:
+
+# 末尾的 git-auto-commit-action 需要写权限；仓库默认 token 可能是只读，
+# 不显式声明会以「Permission denied」失败。
+permissions:
+  contents: write
 
 jobs:
   sync-web-ui:
@@ -22,6 +27,20 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0  # 获取完整历史，便于溯源
+
+      # 预检：`scripts/` 曾被 .gitignore 的 `**/scripts/*` 一并忽略，
+      # 导致 sync.js 没入库、CI 里 node 直接 MODULE_NOT_FOUND。
+      # 这里先显式检查，缺文件时报出可定位的原因，而不是一句 Cannot find module。
+      - name: Verify Web UI sources
+        run: |
+          set -e
+          for f in modules/web/package.json modules/web/scripts/sync.js; do
+            if [ ! -f "$f" ]; then
+              echo "::error file=$f::缺少 $f（检查 .gitignore 是否把它忽略了）"
+              exit 1
+            fi
+          done
+          echo "Web UI 源码与同步脚本齐全"
 
       # 原项目 modules/web/package.json 的 engines 要求 pnpm >=9，
       # 故此处使用 pnpm 而非 npm。
