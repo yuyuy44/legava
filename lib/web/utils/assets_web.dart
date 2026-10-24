@@ -1,12 +1,27 @@
-/// 静态资源服务 - 对应原项目 app/web/utils/AssetsWeb.kt
+/// 静态资源服务 - 对应原项目 web/utils/AssetsWeb.kt
 ///
-/// 提供 Web UI 静态文件服务（HTML/CSS/JS/图片等）
+/// 上游逻辑（`AssetsWeb.kt`）：
+/// ```kotlin
+/// class AssetsWeb(rootPath: String) {
+///   private val assetManager: AssetManager = appCtx.assets
+///   fun getResponse(path: String): NanoHTTPD.Response {
+///     val path1 = (rootPath + path).replace("/+".toRegex(), File.separator)
+///     val inputStream = assetManager.open(path1)     // ← 只读 assets
+///     return NanoHTTPD.newChunkedResponse(OK, getMimeType(path1), inputStream)
+///   }
+/// }
+/// ```
+///
+/// 即：**只从打包进 App 的 assets 读取**，不做任何文件系统查找。
+/// 本端曾在此基础上加过「优先读应用文档目录」的方案，上游没有该逻辑，
+/// 且会带来两个问题：
+/// 1. 文档目录里的旧副本会盖过 assets 里的新版本（比如修好了 WiFi 传书页，
+///    浏览器拿到的还是旧文件）；
+/// 2. 桌面端热更新 Web 界面这条路本项目从未使用，属于死路。
+/// 故按上游收回为「仅 assets」。
 library;
 
-import 'dart:io'; // File
 import 'package:flutter/services.dart' show rootBundle; // Flutter assets
-import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart'; // getApplicationDocumentsDirectory
 import 'package:shelf/shelf.dart' as shelf;
 
 import '../../utils/app_i18n.dart';
@@ -26,21 +41,22 @@ class AssetsWeb {
     path1 = '$rootPath$path1'.replaceAll(RegExp(r'/+'), '/');
 
     try {
-      // 方案 1：尝试从文件系统加载（优先，支持动态更新）
-      final fileResponse = await _loadFromFileSystem(path1);
-      if (fileResponse != null) {
-        return fileResponse;
+      // 仅从 Flutter assets 读取（对应原项目 assetManager.open(path1)）
+      final bytes = await _loadFromAssets(path1);
+      if (bytes == null) {
+        return shelf.Response.notFound(
+          'Static resource not found: $path1\n${AppI18n.t('web_resource_not_found_hint')}',
+        );
       }
 
-      // 方案 2：尝试从 Flutter assets 加载（备用）
-      final assetResponse = await _loadFromAssets(path1);
-      if (assetResponse != null) {
-        return assetResponse;
-      }
-
-      // 方案 3：资源不存在，返回 404
-      return shelf.Response.notFound(
-        'Static resource not found: $path1\n${AppI18n.t('web_resource_not_found_hint')}',
+      return shelf.Response.ok(
+        bytes,
+        headers: {
+          'Content-Type': _getMimeType(path1),
+          // 上游不带头缓存；这里显式禁缓存，避免浏览器拿旧页面
+          // （修 Web UI / 传书页后不需要用户手动清缓存）。
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+        },
       );
     } catch (e) {
       return shelf.Response.internalServerError(
@@ -49,50 +65,14 @@ class AssetsWeb {
     }
   }
 
-  /// 从文件系统加载资源（推荐方式，支持动态更新）
-  Future<shelf.Response?> _loadFromFileSystem(String assetPath) async {
+  /// 从 Flutter assets 读取（对应原项目 assetManager.open）
+  ///
+  /// assets 根下的实际路径是 `assets/<rootPath>/...`
+  /// （pubspec.yaml 声明了 `assets/web/` 整目录）。
+  Future<List<int>?> _loadFromAssets(String assetPath) async {
     try {
-      // 获取应用文档目录
-      final appDocDir = await getApplicationDocumentsDirectory();
-      final filePath = path.join(appDocDir.path, assetPath);
-      final file = File(filePath);
-
-      // 检查文件是否存在
-      if (!await file.exists()) {
-        return null;
-      }
-
-      // 读取文件内容
-      final bytes = await file.readAsBytes();
-      final mimeType = _getMimeType(assetPath);
-
-      return shelf.Response.ok(
-        bytes,
-        headers: {
-          'Content-Type': mimeType,
-          'Cache-Control': 'no-cache, no-store, must-revalidate', // 不缓存，确保修改后立即生效
-        },
-      );
-    } catch (e) {
-      return null;
-    }
-  }
-
-  /// 从 Flutter assets 加载资源（备用方式）
-  Future<shelf.Response?> _loadFromAssets(String assetPath) async {
-    try {
-      // 尝试从 rootBundle 加载
       final byteData = await rootBundle.load('assets/$assetPath');
-      final bytes = byteData.buffer.asUint8List();
-      final mimeType = _getMimeType(assetPath);
-
-      return shelf.Response.ok(
-        bytes,
-        headers: {
-          'Content-Type': mimeType,
-          'Cache-Control': 'no-cache, no-store, must-revalidate', // 不缓存，确保修改后立即生效
-        },
-      );
+      return byteData.buffer.asUint8List();
     } catch (e) {
       return null;
     }
@@ -112,7 +92,6 @@ class AssetsWeb {
 
       // JavaScript
       case '.js':
-        return 'text/javascript';
       case '.mjs':
         return 'text/javascript';
 
@@ -154,24 +133,12 @@ class AssetsWeb {
         return 'application/json';
       case '.xml':
         return 'application/xml';
-
-      // 媒体
-      case '.mp4':
-        return 'video/mp4';
-      case '.webm':
-        return 'video/webm';
-      case '.mp3':
-        return 'audio/mpeg';
-      case '.wav':
-        return 'audio/wav';
-
-      // 其他
       case '.txt':
+      case '.md':
         return 'text/plain';
-      case '.pdf':
-        return 'application/pdf';
 
       default:
+        // 对应原项目：未知后缀一律按 text/html
         return 'text/html';
     }
   }
