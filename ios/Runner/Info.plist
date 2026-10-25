@@ -49,6 +49,13 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<!-- 「我的 → 文件管理」只浏览应用内部目录（iOS 上是沙盒 Documents）。
+	     默认这个目录对用户不可见、也放不进书，打开就是空的；开启文件共享后
+	     App 的 Documents 会出现在「文件」App 与 iTunes 里，用户可以把书籍
+	     拷进来，再用文件管理浏览/打开/删除。
+	     代价：该目录会向「文件」App / iTunes 暴露，属已知取舍。 -->
+	<key>UIFileSharingEnabled</key>
+	<true/>
 	<!-- audio_service 要求：声明后台音频模式。
 	     缺失时 App 退到后台后朗读会中断，且音频服务无法正常工作。 -->
 	<key>UIBackgroundModes</key>
