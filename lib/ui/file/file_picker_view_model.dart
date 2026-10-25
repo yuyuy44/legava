@@ -3,7 +3,7 @@ library;
 
 import 'dart:async';
 import 'dart:io';
-import 'package:legava/helpers/file/storage_root.dart'; // resolveStorageRoot（按平台解析根目录）
+import 'package:legava/helpers/file/storage_root.dart'; // resolvePickerRoot（可访问用户文件）
 import 'package:legava/utils/app_i18n.dart';
 import 'handle_file_contract.dart';
 
@@ -99,8 +99,9 @@ class FilePickerViewModel extends _$FilePickerViewModel {
       state = state.copyWith(rootDoc: Directory(initPath));
     } else {
       try {
-        // 与原项目一致（Android），其它平台按 [resolveStorageRoot] 兜底
-        final rootDoc = await resolveStorageRoot();
+        // 文件选择器要能选到用户自己放的文件（本地导入/缓存目录/备份导出
+        // 都用它），所以与「文件管理（仅应用内部）」不同，见 [resolvePickerRoot]
+        final rootDoc = await resolvePickerRoot();
         state = state.copyWith(rootDoc: rootDoc);
       } catch (e) {
         state = state.copyWith(error: e.toString());

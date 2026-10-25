@@ -1,9 +1,16 @@
 /// 文件管理 ViewModel - 对应原 Android 项目的 FileManageViewModel.kt
+///
+/// **与原项目的区别（有意的平台适配，不是漏对齐）**：
+/// 原项目 `rootDoc = context.getExternalFilesDir(null)?.parentFile`，
+/// 只存在于 Android，且能看到 App 私有目录下的 `files/`、`cache/`。
+/// 本端要同时支持 Android / iOS / Windows，改为「**只访问应用内部文件**」，
+/// 根目录由 `resolveAppFilesRoot()` 按平台给出（详见该函数的注释）。
+/// iOS 无法访问沙盒之外的文件是**系统限制**，任何移植都绕不过去。
 library;
 
 import 'dart:async';
 import 'dart:io';
-import 'package:legava/helpers/file/storage_root.dart'; // resolveStorageRoot（按平台解析根目录）
+import 'package:legava/helpers/file/storage_root.dart'; // resolveAppFilesRoot（仅应用内部目录）
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'file_manage_view_model.g.dart';
 
@@ -56,9 +63,10 @@ class FileManageViewModel extends _$FileManageViewModel {
   /// 初始化根目录
   Future<void> _initRootDoc() async {
     try {
-      // 对应原项目: context.getExternalFilesDir(null)?.parentFile
-      // 该 API 只有 Android 有实现，其它平台见 [resolveStorageRoot] 的兜底
-      final rootDoc = await resolveStorageRoot();
+      // 原项目: context.getExternalFilesDir(null)?.parentFile（仅 Android）。
+      // 本端统一为「只访问应用内部文件」，三端各自给出 App 自己的目录，
+      // 详见 [resolveAppFilesRoot] 的注释。
+      final rootDoc = await resolveAppFilesRoot();
 
       state = state.copyWith(rootDoc: rootDoc);
 
