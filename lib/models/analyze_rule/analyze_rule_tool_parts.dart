@@ -509,8 +509,32 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
       // getString(rule, unescape) 等重载只转发首参会丢参数。
       java.getString = function() { return javaGetString.apply(null, arguments); };
       java.getStringList = function() { return javaGetStringList.apply(null, arguments); };
-      java.getElement = function() { return javaGetElement.apply(null, arguments); };
-      java.getElements = function() { return javaGetElements.apply(null, arguments); };
+      // getElement/getElements 的桥接层只能把 Element 转成 outerHtml 文本
+      //（QuickJS 拿不到 Dart 对象），这里再包成 JSoup 风格的 Element/Elements，
+      // 否则规则里的 `.text()/.select()/.forEach()` 全部不可用。
+      java.getElement = function() {
+        var __r = javaGetElement.apply(null, arguments);
+        // AnalyzeRule.getElement 的默认模式目前走 getElements（返回数组），
+        // 上游 getElement 语义是单个元素，这里取第一项。
+        if (Array.isArray(__r)) __r = __r.length ? __r[0] : null;
+        if (__r === null || __r === undefined || __r === '') return null;
+        if (typeof __r === 'string' && __r.charAt(0) === '<') return _wrapElement(__r);
+        return __r;
+      };
+      java.getElements = function() {
+        var __r = javaGetElements.apply(null, arguments);
+        if (typeof __r === 'string') {
+          try { __r = JSON.parse(__r); } catch (__e) { __r = []; }
+        }
+        if (!Array.isArray(__r)) return _wrapElements([]);
+        // JSON 规则会返回 Map 数组，只有 HTML 字符串才需要包装。
+        for (var __i = 0; __i < __r.length; __i++) {
+          if (typeof __r[__i] !== 'string' || __r[__i].charAt(0) !== '<') {
+            return __r;
+          }
+        }
+        return _wrapElements(__r);
+      };
       java.setContent = function(content, baseUrl) { return javaSetContent(content, baseUrl); };
     ''');
     // 注：曾有一份 `javaExtra` 对象但从未合并进 java（死代码），
@@ -959,6 +983,397 @@ String _stripTrailingSemicolons(String script) {
   return body;
 }
 
+/// 为异步脚本的最后一条表达式补 `return`
+///
+/// Rhino 的 `eval` 返回脚本的**完成值**，所以 `@js:` 规则常写成：
+///
+/// ```js
+/// let list = ...;
+/// list.map(x => JSON.stringify(x))
+/// ```
+///
+/// 异步路径必须把脚本包进 `async function` 才能 `await java.ajax(...)`，
+/// 而函数体的完成值恒为 `undefined`，最后一条表达式不会自动返回。
+/// 结果就是所有「含 java.ajax + 末尾表达式」的列表规则都拿到 null。
+///
+/// 这里扫描顶层语句，若最后一条是表达式（不是 let/const/if/for 等声明或
+/// 控制语句），在它前面补 `return`。扫描会跳过字符串、模板字符串、注释和
+/// 正则字面量，避免把其中的 `;` / `{}` 当成语句边界。
+String _withImplicitAsyncReturn(String body) {
+  if (body.trim().isEmpty) return body;
+
+  var lastStart = 0;
+  var braceDepth = 0;
+  var parenDepth = 0;
+  var bracketDepth = 0;
+  final braceIsObject = <bool>[];
+  var i = 0;
+
+  while (i < body.length) {
+    final c = body.codeUnitAt(i);
+
+    // 注释 / 正则
+    if (c == 0x2F /* / */ && i + 1 < body.length) {
+      final next = body.codeUnitAt(i + 1);
+      if (next == 0x2F) {
+        final nl = body.indexOf('\n', i + 2);
+        if (nl < 0) break;
+        i = nl + 1;
+        continue;
+      }
+      if (next == 0x2A) {
+        final end = body.indexOf('*/', i + 2);
+        if (end < 0) break;
+        i = end + 2;
+        continue;
+      }
+      if (_isRegexLiteralStart(body, i)) {
+        i = _skipRegexLiteral(body, i);
+        continue;
+      }
+    }
+
+    // 字符串 / 模板字符串
+    if (c == 0x27 || c == 0x22) {
+      i = _skipQuotedString(body, i);
+      continue;
+    }
+    if (c == 0x60 /* ` */ ) {
+      i = _skipTemplateString(body, i);
+      continue;
+    }
+
+    if (c == 0x7B /* { */ ) {
+      braceIsObject.add(_looksLikeObjectLiteral(body, i));
+      braceDepth++;
+      i++;
+      continue;
+    }
+    if (c == 0x7D /* } */ ) {
+      braceDepth--;
+      final wasObject = braceIsObject.isNotEmpty
+          ? braceIsObject.removeLast()
+          : false;
+      if (!wasObject &&
+          braceDepth == 0 &&
+          parenDepth == 0 &&
+          bracketDepth == 0) {
+        final nextWord = _nextWord(body, i + 1);
+        if (nextWord == null || !_isContinuationWord(nextWord)) {
+          lastStart = i + 1;
+        }
+      }
+      i++;
+      continue;
+    }
+    if (c == 0x28 /* ( */ ) {
+      parenDepth++;
+      i++;
+      continue;
+    }
+    if (c == 0x29 /* ) */ ) {
+      parenDepth--;
+      i++;
+      continue;
+    }
+    if (c == 0x5B /* [ */ ) {
+      bracketDepth++;
+      i++;
+      continue;
+    }
+    if (c == 0x5D /* ] */ ) {
+      bracketDepth--;
+      i++;
+      continue;
+    }
+    if (c == 0x3B /* ; */ &&
+        braceDepth == 0 &&
+        parenDepth == 0 &&
+        bracketDepth == 0) {
+      lastStart = i + 1;
+      i++;
+      continue;
+    }
+    i++;
+  }
+
+  final start = _skipWhitespaceAndComments(body, lastStart);
+  if (start >= body.length) return body;
+
+  final rest = body.substring(start);
+  if (_isNonExpressionStatement(rest)) return body;
+
+  return '${body.substring(0, start)}return $rest';
+}
+
+bool _isIdentifierChar(int c) =>
+    (c >= 0x30 && c <= 0x39) ||
+    (c >= 0x41 && c <= 0x5A) ||
+    (c >= 0x61 && c <= 0x7A) ||
+    c == 0x5F ||
+    c == 0x24;
+
+int _skipQuotedString(String s, int i) {
+  final quote = s.codeUnitAt(i);
+  i++;
+  while (i < s.length) {
+    final c = s.codeUnitAt(i);
+    if (c == 0x5C /* \ */ ) {
+      i += 2;
+      continue;
+    }
+    if (c == quote) return i + 1;
+    i++;
+  }
+  return s.length;
+}
+
+int _skipTemplateString(String s, int i) {
+  i++; // skip `
+  while (i < s.length) {
+    final c = s.codeUnitAt(i);
+    if (c == 0x5C) {
+      i += 2;
+      continue;
+    }
+    if (c == 0x60) return i + 1;
+    if (c == 0x24 && i + 1 < s.length && s.codeUnitAt(i + 1) == 0x7B) {
+      i = _skipBalancedBraces(s, i + 2);
+      continue;
+    }
+    i++;
+  }
+  return s.length;
+}
+
+int _skipBalancedBraces(String s, int i) {
+  var depth = 1;
+  while (i < s.length) {
+    final c = s.codeUnitAt(i);
+    if (c == 0x27 || c == 0x22) {
+      i = _skipQuotedString(s, i);
+      continue;
+    }
+    if (c == 0x60) {
+      i = _skipTemplateString(s, i);
+      continue;
+    }
+    if (c == 0x2F && i + 1 < s.length) {
+      final next = s.codeUnitAt(i + 1);
+      if (next == 0x2F) {
+        final nl = s.indexOf('\n', i + 2);
+        if (nl < 0) return s.length;
+        i = nl + 1;
+        continue;
+      }
+      if (next == 0x2A) {
+        final end = s.indexOf('*/', i + 2);
+        if (end < 0) return s.length;
+        i = end + 2;
+        continue;
+      }
+    }
+    if (c == 0x7B) depth++;
+    if (c == 0x7D) {
+      depth--;
+      if (depth == 0) return i + 1;
+    }
+    i++;
+  }
+  return s.length;
+}
+
+bool _isRegexLiteralStart(String s, int i) {
+  var j = i - 1;
+  while (j >= 0) {
+    final c = s.codeUnitAt(j);
+    if (c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D) {
+      j--;
+      continue;
+    }
+    break;
+  }
+  if (j < 0) return true;
+
+  final p = s.codeUnitAt(j);
+  if (_isIdentifierChar(p)) {
+    // 关键字后面的 / 是正则；普通标识符/数字后面是除法。
+    var k = j;
+    while (k >= 0 && _isIdentifierChar(s.codeUnitAt(k))) {
+      k--;
+    }
+    final word = s.substring(k + 1, j + 1);
+    const regexKeywords = {
+      'return',
+      'typeof',
+      'case',
+      'delete',
+      'void',
+      'instanceof',
+      'in',
+      'of',
+      'new',
+      'do',
+      'else',
+      'yield',
+      'await',
+      'throw',
+    };
+    return regexKeywords.contains(word);
+  }
+
+  // ) ] } 后面是除法；其余运算符/分隔符后面是正则。
+  return p != 0x29 && p != 0x5D && p != 0x7D;
+}
+
+int _skipRegexLiteral(String s, int i) {
+  i++; // skip /
+  var inClass = false;
+  while (i < s.length) {
+    final c = s.codeUnitAt(i);
+    if (c == 0x5C) {
+      i += 2;
+      continue;
+    }
+    if (c == 0x0A || c == 0x0D) break;
+    if (c == 0x5B) {
+      inClass = true;
+    } else if (c == 0x5D) {
+      inClass = false;
+    } else if (c == 0x2F && !inClass) {
+      i++;
+      break;
+    }
+    i++;
+  }
+  while (i < s.length && _isIdentifierChar(s.codeUnitAt(i))) {
+    i++;
+  }
+  return i;
+}
+
+/// 从 [i] 开始跳过空白与注释，返回第一个有效字符下标
+int _skipWhitespaceAndComments(String s, int i) {
+  while (i < s.length) {
+    final c = s.codeUnitAt(i);
+    if (c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D) {
+      i++;
+      continue;
+    }
+    if (c == 0x2F && i + 1 < s.length) {
+      final next = s.codeUnitAt(i + 1);
+      if (next == 0x2F) {
+        final nl = s.indexOf('\n', i + 2);
+        if (nl < 0) return s.length;
+        i = nl + 1;
+        continue;
+      }
+      if (next == 0x2A) {
+        final end = s.indexOf('*/', i + 2);
+        if (end < 0) return s.length;
+        i = end + 2;
+        continue;
+      }
+    }
+    break;
+  }
+  return i;
+}
+
+/// 读取 [i] 之后的下一个单词（标识符/关键字），没有则返回 null
+String? _nextWord(String s, int i) {
+  i = _skipWhitespaceAndComments(s, i);
+  if (i >= s.length || !_isIdentifierChar(s.codeUnitAt(i))) return null;
+  final start = i;
+  while (i < s.length && _isIdentifierChar(s.codeUnitAt(i))) {
+    i++;
+  }
+  return s.substring(start, i);
+}
+
+bool _isContinuationWord(String word) =>
+    word == 'else' || word == 'catch' || word == 'finally' || word == 'while';
+
+/// `{` 是对象字面量还是语句块
+bool _looksLikeObjectLiteral(String s, int braceIndex) {
+  var i = braceIndex - 1;
+  while (i >= 0) {
+    final c = s.codeUnitAt(i);
+    if (c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D) {
+      i--;
+      continue;
+    }
+    break;
+  }
+  if (i < 0) return false;
+
+  final p = s.codeUnitAt(i);
+  if (_isIdentifierChar(p)) {
+    var k = i;
+    while (k >= 0 && _isIdentifierChar(s.codeUnitAt(k))) {
+      k--;
+    }
+    final word = s.substring(k + 1, i + 1);
+    const objectKeywords = {
+      'return',
+      'yield',
+      'await',
+      'case',
+      'typeof',
+      'in',
+      'of',
+      'new',
+      'delete',
+      'void',
+      'instanceof',
+    };
+    return objectKeywords.contains(word);
+  }
+
+  // 赋值/参数/数组/三元/箭头等位置后面的 { 视为对象字面量。
+  return p == 0x3D || // =
+      p == 0x28 || // (
+      p == 0x5B || // [
+      p == 0x2C || // ,
+      p == 0x3A || // :
+      p == 0x3F || // ?
+      p == 0x7C || // |
+      p == 0x26 || // &
+      p == 0x2B || // +
+      p == 0x2D || // -
+      p == 0x2A || // *
+      p == 0x2F || // /
+      p == 0x25 || // %
+      p == 0x5E || // ^
+      p == 0x7E || // ~
+      p == 0x21 || // !
+      p == 0x3C || // <
+      p == 0x3E; // >
+}
+
+/// 最后一条语句是否不是表达式（声明/控制语句/标签）
+bool _isNonExpressionStatement(String rest) {
+  if (rest.startsWith('{') ||
+      rest.startsWith('}') ||
+      rest.startsWith(')') ||
+      rest.startsWith(']') ||
+      rest.startsWith(';') ||
+      rest.startsWith('=')) {
+    return true;
+  }
+
+  final keyword = RegExp(
+    r'^(?:let|const|var|function|class|if|for|while|do|switch|try|throw|'
+    r'import|export|return|break|continue|debugger|with|yield|async\s+function)\b',
+  ).firstMatch(rest);
+  if (keyword != null) return true;
+
+  // 标签语句 `label: ...`
+  if (RegExp(r'^[A-Za-z_$][\w$]*\s*:').hasMatch(rest)) return true;
+
+  return false;
+}
+
 /// JS 引擎与求值（_evalJS / evalJSAsync / _ensureJsEngine / 异步缓存触发）
 extension _AnalyzeRuleJsEngineX on AnalyzeRule {
   /// 执行JavaScript（同步 - 与原项目Rhino完全对齐）
@@ -1262,13 +1677,22 @@ $bindingsScript
     });
     _jsBridge!.register('javaGetElement', (args) {
       if (args is List && args.isNotEmpty) {
-        return getElement(args[0].toString());
+        var element = getElement(args[0].toString());
+        // 默认模式下 getElement 返回的是列表，按上游语义取第一项。
+        if (element is List) {
+          element = element.isEmpty ? null : element.first;
+        }
+        // Element 无法跨 QuickJS 传递，退化为 outerHtml 文本；
+        // JS 侧 java.getElement 再包回 _wrapElement。
+        return element is html.Element ? element.outerHtml : element;
       }
       return null;
     });
     _jsBridge!.register('javaGetElements', (args) {
       if (args is List && args.isNotEmpty) {
-        return getElements(args[0].toString());
+        return getElements(args[0].toString())
+            .map((e) => e is html.Element ? e.outerHtml : e.toString())
+            .toList();
       }
       return <dynamic>[];
     });

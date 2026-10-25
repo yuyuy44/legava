@@ -168,6 +168,48 @@ void main() {
       expect(node.hasFocus, isTrue);
     }, skip: !Platform.isWindows);
 
+    testWidgets('页面在鼠标下方出现时补发 hover，同步原生点击坐标', (tester) async {
+      final hovers = <Offset>[];
+
+      Widget build({required bool showGuard}) {
+        final child = Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerHover: (event) => hovers.add(event.localPosition),
+          child: const SizedBox(
+            key: ValueKey('webview-area'),
+            width: 200,
+            height: 200,
+          ),
+        );
+        return MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: showGuard ? WebViewFocusGuard(child: child) : child,
+            ),
+          ),
+        );
+      }
+
+      await tester.pumpWidget(build(showGuard: false));
+
+      // 鼠标先停在 WebView 将要出现的位置，之后不再移动。
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.addPointer(
+        location: tester.getCenter(find.byKey(const ValueKey('webview-area'))),
+      );
+      addTearDown(gesture.removePointer);
+      await tester.pump();
+
+      // WebView 在静止的鼠标下方出现：MouseTracker 只会触发 onEnter，
+      // 不会产生真实的 hover 事件，必须由守卫补发一次。
+      await tester.pumpWidget(build(showGuard: true));
+      await tester.pump();
+      await tester.pump();
+
+      expect(hovers, isNotEmpty);
+      expect(hovers.last, const Offset(100, 100));
+    }, skip: !Platform.isWindows);
+
     testWidgets('refocus 通知后重新请求焦点', (tester) async {
       final node = FocusNode(debugLabel: 'fake webview');
       final trigger = ValueNotifier<int>(0);

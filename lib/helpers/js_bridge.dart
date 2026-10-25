@@ -181,22 +181,22 @@ class JsBridge {
     _registerAsync(
       // 上游：webView(html, url, js) / webView(html, url, js, cacheFirst)
       'webView',
-        (args) => jsExt.webView(
-          _getNullableString(args, 0),
-          _getNullableString(args, 1),
-          _getNullableString(args, 2),
-          cacheFirst: _getBoolAt(args, 3),
-        ),
-      );
+      (args) => jsExt.webView(
+        _getNullableString(args, 0),
+        _getNullableString(args, 1),
+        _getNullableString(args, 2),
+        cacheFirst: _getBoolAt(args, 3),
+      ),
+    );
     _registerAsync(
       'webViewAsync',
-        (args) => jsExt.webViewAsync(
-          _getNullableString(args, 0),
-          _getNullableString(args, 1),
-          _getNullableString(args, 2),
-          cacheFirst: _getBoolAt(args, 3),
-        ),
-      );
+      (args) => jsExt.webViewAsync(
+        _getNullableString(args, 0),
+        _getNullableString(args, 1),
+        _getNullableString(args, 2),
+        cacheFirst: _getBoolAt(args, 3),
+      ),
+    );
 
     // webViewGetSource - 带 sourceRegex 的 WebView 获取源码
     // 上游签名：webViewGetSource(html, url, js, sourceRegex, cacheFirst, delayTime)
@@ -209,8 +209,8 @@ class JsBridge {
         _getNullableString(args, 3) ?? '',
         cacheFirst: _getBoolAt(args, 4),
         delayTime: _getIntAt(args, 5),
-        ),
-        );
+      ),
+    );
 
     // webViewGetOverrideUrl - 获取 overrideUrl
     _registerAsync(
@@ -1200,6 +1200,21 @@ class JsBridge {
     _registerAsync(name, callback);
   }
 
+  /// 每个引擎上各通道的**当前**回调
+  ///
+  /// quickjs_engine 的 `QuickJsRuntime2.setupBridge` 对已注册的同名 channel
+  /// 直接返回 false（拒绝覆盖）。共享作用域下同一引擎会先后绑定多个
+  /// JsBridge（每个 AnalyzeRule 一个），若不转发，`java.getString` /
+  /// `java.getElements` 等会永远算到第一个 AnalyzeRule 的 content 上，
+  /// 表现为「换分类/换规则后仍按上一页内容解析」。
+  ///
+  /// 因此每个引擎每个通道只注册一次转发器，真正的回调放在这里，
+  /// 后注册的 JsBridge 覆盖对应项即可。
+  static final Expando<Map<String, dynamic Function(dynamic)>> _syncCallbacks =
+      Expando('JsBridge.syncCallbacks');
+  static final Expando<Map<String, Future<dynamic> Function(dynamic)>>
+  _asyncCallbacks = Expando('JsBridge.asyncCallbacks');
+
   /// 注册同步桥接方法
   ///
   /// 适用于不需要异步操作的Dart方法（如编码、哈希等）
@@ -1207,10 +1222,17 @@ class JsBridge {
   void _register(String name, dynamic Function(dynamic) callback) {
     try {
       if (_engine is JavascriptRuntime) {
-        // 注册 Dart 回调，将结果存储在全局变量中
+        final callbacks = _syncCallbacks[_engine as Object] ??= {};
+        callbacks[name] = callback;
+
+        // 注册 Dart 回调，将结果存储在全局变量中。
+        // 同名通道已注册时 onMessage 会返回 false，此时旧转发器
+        // 仍在，读取上面的 callbacks 就能拿到新回调。
         _engine.onMessage(name, (dynamic args) {
+          final current = _syncCallbacks[_engine as Object]?[name];
+          if (current == null) return;
           try {
-            final result = callback(args);
+            final result = current(args);
 
             // 容器结果必须按 JSON 字面量写回。
             //
@@ -1280,11 +1302,16 @@ class JsBridge {
   void _registerAsync(String name, Future<dynamic> Function(dynamic) callback) {
     try {
       if (_engine is JavascriptRuntime) {
-        // 注册 Dart 异步回调
+        final callbacks = _asyncCallbacks[_engine as Object] ??= {};
+        callbacks[name] = callback;
+
+        // 注册 Dart 异步回调（同 _register：同名通道只装一次转发器）
         _engine.onMessage(name, (dynamic args) {
+          final current = _asyncCallbacks[_engine as Object]?[name];
+          if (current == null) return;
           // 启动异步操作，完成后通过 evaluate 解析 Promise
           unawaited(
-            callback(args)
+            current(args)
                 .then((result) {
                   // Map/List 结果用 JSON 编码，JS 侧包装层再 parse 成对象。
                   // 直接 toString() 会得到 Dart 的 `{k: v}` 表示，JS 无法取值

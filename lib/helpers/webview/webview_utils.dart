@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_all/webview_all.dart';
 import 'package:webview_all_android/webview_all_android.dart';
@@ -319,6 +320,24 @@ class _WebViewFocusGuardState extends State<WebViewFocusGuard> {
   Timer? _focusTimer;
   int _attempts = 0;
 
+  /// 最近一次鼠标在守卫区域内的全局位置。
+  ///
+  /// webview_all 的 Windows 实现只在 hover/move 时更新原生
+  /// `last_cursor_pos_`，鼠标按下时直接复用该值。若页面在鼠标下方出现
+  /// （用户点开页面后没有移动鼠标），Flutter 不会产生真实的 hover 事件，
+  /// 原生坐标仍是初始的 (0,0)，第一次点击的 down/up 会落在不同位置而被
+  /// 丢弃，表现为“要点两次”。这里在鼠标进入/页面加载完成时补发一次
+  /// hover，让插件在用户按下前同步坐标。
+  Offset? _lastPointerPosition;
+  int _lastPointerDevice = 0;
+  int _lastPointerViewId = 0;
+  int _pointerButtons = 0;
+  bool _pointerInside = false;
+  bool _pointerSyncScheduled = false;
+
+  /// 合成 hover 用的指针 id，避免与真实按下的指针共用 hit test 记录。
+  static const int _syntheticHoverPointer = 0x7FFFFFF0;
+
   bool get _enabled => Platform.isWindows;
 
   @override
@@ -372,6 +391,58 @@ class _WebViewFocusGuardState extends State<WebViewFocusGuard> {
     }
   }
 
+  void _handlePointerEnter(PointerEnterEvent event) {
+    _rememberPointer(event);
+    _schedulePointerSync();
+  }
+
+  void _handlePointerHover(PointerHoverEvent event) {
+    _rememberPointer(event);
+  }
+
+  void _handlePointerExit(PointerExitEvent event) {
+    _pointerInside = false;
+  }
+
+  void _rememberPointer(PointerEvent event) {
+    if (event.kind == PointerDeviceKind.touch) return;
+    _lastPointerPosition = event.position;
+    _lastPointerDevice = event.device;
+    _lastPointerViewId = event.viewId;
+    _pointerButtons = event.buttons;
+    _pointerInside = true;
+  }
+
+  /// 补发一次 hover，让 webview_all 更新原生 `last_cursor_pos_`。
+  ///
+  /// 用 microtask 延迟，避免在 MouseTracker 回调里重入指针分发。
+  void _schedulePointerSync() {
+    if (!_enabled || !mounted || !_pointerInside) return;
+    if (_pointerSyncScheduled) return;
+    _pointerSyncScheduled = true;
+    scheduleMicrotask(() {
+      _pointerSyncScheduled = false;
+      _syncPluginPointer();
+    });
+  }
+
+  void _syncPluginPointer() {
+    if (!_enabled || !mounted || !_pointerInside) return;
+    // 按住鼠标时真实的 move 事件已经在同步坐标，补发会插入额外的移动。
+    if (_pointerButtons != 0) return;
+    final position = _lastPointerPosition;
+    if (position == null) return;
+    GestureBinding.instance.handlePointerEvent(
+      PointerHoverEvent(
+        pointer: _syntheticHoverPointer,
+        kind: PointerDeviceKind.mouse,
+        device: _lastPointerDevice,
+        position: position,
+        viewId: _lastPointerViewId,
+      ),
+    );
+  }
+
   /// 把焦点交给子树里第一个可聚焦节点（即 WebView 自己的 FocusNode）。
   ///
   /// 返回 false 表示节点还没出现（surface 未 attach）。
@@ -380,7 +451,10 @@ class _WebViewFocusGuardState extends State<WebViewFocusGuard> {
   bool _ensureFocus() {
     final node = _firstFocusableNode();
     if (node == null) return false;
-    if (FocusManager.instance.primaryFocus == FocusManager.instance.rootScope) {
+    // surface 已挂上（节点可聚焦），此时补一次 hover 能让插件真正收到坐标。
+    _schedulePointerSync();
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary == FocusManager.instance.rootScope) {
       return true;
     }
     if (!node.hasFocus) {
@@ -418,7 +492,12 @@ class _WebViewFocusGuardState extends State<WebViewFocusGuard> {
       child: MouseRegion(
         // 焦点被工具栏/弹窗拿走后再移回 WebView 时补一次，避免下一次点击
         // 又变成“第一次点击只用来聚焦”。只补请求，不主动 unfocus。
-        onEnter: (_) => _ensureFocus(),
+        onEnter: (event) {
+          _handlePointerEnter(event);
+          _ensureFocus();
+        },
+        onHover: _handlePointerHover,
+        onExit: _handlePointerExit,
         child: widget.child,
       ),
     );

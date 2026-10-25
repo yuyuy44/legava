@@ -10,6 +10,7 @@ import 'dart:convert'; // jsonEncode
 import 'dart:collection';
 
 import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime, QuickJsRuntime2
+
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 
 import 'package:html/dom.dart' as html;
@@ -39,10 +40,14 @@ import '../../utils/string_extensions.dart';
 import '../../utils/app_i18n.dart'; // AppI18n
 import '../debug.dart'; // Debug（JS 执行失败时输出到调试面板）
 import '../../data/entities/rss_source.dart'; // RssSource
+
 import 'package:legava/view_models/web_book.dart'; // WebBook（2026-09-24 已从 models/ 迁出）
+
 import 'java_bindings.dart'; // kJavaObjectScript
 import 'rss_js_actions.dart'; // RssJsActions
+
 import 'package:legava/utils/app_navigator.dart'; // AppNavigator
+
 import 'analyze_by_jsonpath.dart';
 import 'analyze_by_jsoup.dart' hide SourceRule;
 import 'analyze_by_regex.dart';
@@ -1242,18 +1247,23 @@ class AnalyzeRule {
         //
         // 因此改为按「表达式 / 多语句」两种方式编译：
         // 1. 单表达式或 IIFE（绝大多数脚本）：`return (表达式)`；
-        // 2. 多语句：只能当函数体执行（没有完成值，保持原有 null 语义）。
+        // 2. 多语句：给最后一条表达式补 `return` 后再当函数体执行。
+        //    规则里 `java.ajax(...)` 只在多语句脚本中出现，若不给末尾
+        //    表达式补 return，函数完成值恒为 undefined，Dart 侧拿到 null
+        //    （「明月书阁」等把数据拼在最后一条 map/filter 表达式的源全挂）。
         final asyncBody = _stripTrailingSemicolons(finalScript);
+        final asyncBodyWithReturn = _withImplicitAsyncReturn(asyncBody);
         final asyncWrappedScript =
             '''
           (async function() {
             try {
               var __body = ${jsonEncode(asyncBody)};
+              var __bodyReturn = ${jsonEncode(asyncBodyWithReturn)};
               var __fn;
               try {
                 __fn = new Function('return (async function(){ return (' + __body + '\\n); })()');
               } catch (__err) {
-                __fn = new Function('return (async function(){ ' + __body + '\\n })()');
+                __fn = new Function('return (async function(){ ' + __bodyReturn + '\\n })()');
               }
               var __asyncResult = await __fn();
               // 转换 Element/Elements 包装对象为字符串（对齐原项目 result.toString()）
@@ -1298,7 +1308,8 @@ class AnalyzeRule {
             asyncResult.startsWith(_asyncJsErrorMarker)) {
           Debug.log(
             sourceUrl: _debugSourceKey(),
-            msg: '≡JS执行失败: ${asyncResult.substring(_asyncJsErrorMarker.length)}',
+            msg:
+                '≡JS执行失败: ${asyncResult.substring(_asyncJsErrorMarker.length)}',
           );
           return null;
         }
