@@ -1160,6 +1160,7 @@
   "flow_sys": "跟隨系統",
   "folder_chooser": "文件夾選擇",
   "folder_name_hint": "資料夾名稱",
+  "folder_name_empty": "文件夾名不能為空",
   "follow_background": "跟隨背景",
   "follow_official_account": "關注公眾號",
   "follow_public_account_summary": "",

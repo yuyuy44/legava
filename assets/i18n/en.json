@@ -1160,6 +1160,7 @@
   "flow_sys": "Follow system",
   "folder_chooser": "Folder selection",
   "folder_name_hint": "Folder name",
+  "folder_name_empty": "Folder name cannot be empty",
   "follow_background": "Follow background",
   "follow_official_account": "Follow WeChat Official Accounts",
   "follow_public_account_summary": "",

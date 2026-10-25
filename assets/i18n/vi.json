@@ -1160,6 +1160,7 @@
   "flow_sys": "Theo hệ thống",
   "folder_chooser": "Chọn thư mục",
   "folder_name_hint": "Tên thư mục",
+  "folder_name_empty": "Tên thư mục không được để trống",
   "follow_background": "Theo nền",
   "follow_official_account": "Theo dõi tài khoản WeChat chính thức",
   "follow_public_account_summary": "",

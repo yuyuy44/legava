@@ -1155,6 +1155,7 @@
   "flow_sys": "跟随系统",
   "folder_chooser": "文件夹选择",
   "folder_name_hint": "文件夹名",
+  "folder_name_empty": "文件夹名不能为空",
   "follow_background": "跟随背景",
   "follow_official_account": "关注公众号",
   "follow_public_account_summary": "",

@@ -42,7 +42,8 @@ class FilePickerDialog extends ConsumerStatefulWidget {
 }
 
 class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
-  final List<Directory> _subDocs = [];
+  // 目录导航历史由 FilePickerViewModel 持有（对应原项目
+  // FilePickerViewModel.subDocs），这里不再另存一份。
   FileSystemEntity? _selectFile;
 
   @override
@@ -123,16 +124,26 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
         ),
       );
 
-      if (result != null && result.trim().isNotEmpty) {
-        await ref
-            .read(filePickerViewModelProvider(widget.initPath).notifier)
-            .createFolder(result.trim());
+      if (result == null) return;
 
+      // 对应原项目: if (text.isNullOrBlank()) toastOnUi("文件夹名不能为空")
+      if (result.trim().isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.t('create_success'))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(AppI18n.t('folder_name_empty'))),
+          );
         }
+        return;
+      }
+
+      await ref
+          .read(filePickerViewModelProvider(widget.initPath).notifier)
+          .createFolder(result.trim());
+
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('create_success'))));
       }
     } finally {
       controller.dispose();
@@ -203,21 +214,21 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
     );
   }
 
-  /// 构建路径导航栏
+  /// 构建路径导航栏（对应原项目 PathAdapter + headerView "root"）
   Widget _buildPathBar(FilePickerViewModel notifier) {
+    final subDocs = notifier.subDocs;
     return SizedBox(
       height: 40,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
-        itemCount: _subDocs.length + 1,
+        itemCount: subDocs.length + 1,
         itemBuilder: (context, index) {
           if (index == 0) {
             return InkWell(
               onTap: () {
+                // 对应原项目 headerView: subDocs.clear(); upFiles(rootDoc)
                 notifier.goToRoot();
-                setState(() {
-                  _subDocs.clear();
-                });
+                setState(() => _selectFile = null);
               },
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -233,15 +244,15 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
             );
           }
 
-          final dir = _subDocs[index - 1];
-          final isLast = index == _subDocs.length;
+          final dir = subDocs[index - 1];
+          final isLast = index == subDocs.length;
 
           return InkWell(
             onTap: () {
+              // 对应原项目 PathAdapter 点击：subDocs = subDocs.subList(0, position)
+              // —— 点击的这一层成为新的最后一层
               notifier.jumpToPosition(index - 1);
-              setState(() {
-                _subDocs.removeRange(index, _subDocs.length);
-              });
+              setState(() => _selectFile = null);
             },
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -288,18 +299,13 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
           : null,
       onTap: () {
         if (isLastDir) {
+          // 对应原项目：subDocs.removeLastOrNull(); upFiles(lastDir ?: rootDoc)
           notifier.gotoLastDir();
-          setState(() {
-            if (_subDocs.isNotEmpty) {
-              _subDocs.removeLast();
-            }
-          });
+          setState(() => _selectFile = null);
         } else if (isDirectory) {
+          // 对应原项目：subDocs.add(item); upFiles(item)
           notifier.enterDirectory(file);
-          setState(() {
-            _subDocs.add(file);
-            _selectFile = null;
-          });
+          setState(() => _selectFile = null);
         } else if (notifier.isSelectFile) {
           // 检查文件扩展名
           final canSelect =

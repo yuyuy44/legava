@@ -1160,6 +1160,7 @@
   "flow_sys": "Adaptar do sistema",
   "folder_chooser": "Seletor de pastas",
   "folder_name_hint": "Nome da pasta",
+  "folder_name_empty": "O nome da pasta não pode estar vazio",
   "follow_background": "Seguir fundo",
   "follow_official_account": "Siga a conta oficial de WeChat",
   "follow_public_account_summary": "",

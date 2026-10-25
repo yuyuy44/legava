@@ -11,14 +11,19 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'file_picker_view_model.g.dart';
 
 /// 文件选择器状态
+///
+/// [subDocs] 目录导航历史，对应原项目 `FilePickerViewModel.subDocs`——
+/// 是**唯一来源**（页面不再另存一份，避免两处状态不同步）。
 class FilePickerState {
   final Directory? rootDoc;
+  final List<Directory> subDocs;
   final List<FileSystemEntity> files;
   final bool isLoading;
   final String? error;
 
   const FilePickerState({
     this.rootDoc,
+    this.subDocs = const [],
     this.files = const [],
     this.isLoading = false,
     this.error,
@@ -26,12 +31,14 @@ class FilePickerState {
 
   FilePickerState copyWith({
     Directory? rootDoc,
+    List<Directory>? subDocs,
     List<FileSystemEntity>? files,
     bool? isLoading,
     String? error,
   }) {
     return FilePickerState(
       rootDoc: rootDoc ?? this.rootDoc,
+      subDocs: subDocs ?? this.subDocs,
       files: files ?? this.files,
       isLoading: isLoading ?? this.isLoading,
       error: error,
@@ -54,9 +61,6 @@ class FilePickerViewModel extends _$FilePickerViewModel {
     return const FilePickerState();
   }
 
-  /// 子目录列表（用于路径导航）
-  final List<Directory> _subDocs = [];
-
   int mode = HandleFileContract.file;
   bool isShowHideDir = false;
   List<String>? allowExtensions;
@@ -67,8 +71,12 @@ class FilePickerViewModel extends _$FilePickerViewModel {
   /// 是否选择文件
   bool get isSelectFile => mode == HandleFileContract.file;
 
-  /// 获取最后访问的目录
-  Directory? get lastDir => _subDocs.isNotEmpty ? _subDocs.last : state.rootDoc;
+  /// 获取最后访问的目录（对应原项目 `subDocs.lastOrNull() ?: rootDoc`）
+  Directory? get lastDir =>
+      state.subDocs.isNotEmpty ? state.subDocs.last : state.rootDoc;
+
+  /// 目录导航历史（供路径栏显示）
+  List<Directory> get subDocs => state.subDocs;
 
   /// 初始化数据
   Future<void> initData({
@@ -108,8 +116,14 @@ class FilePickerViewModel extends _$FilePickerViewModel {
     }
   }
 
-  /// 更新文件列表
-  Future<void> upFiles(Directory? parentFile) async {
+  /// 更新文件列表（对应原项目 Line 37-60）
+  ///
+  /// [withUpEntry] 为 true 时把当前目录本身作为首项（界面渲染为 ".."）。
+  /// 对应上游：`parentFile != rootDoc` 时 `list = arrayListOf(parentFile)` + 子项。
+  Future<void> upFiles(
+    Directory? parentFile, {
+    bool withUpEntry = false,
+  }) async {
     if (parentFile == null) {
       state = state.copyWith(files: []);
       return;
@@ -131,11 +145,19 @@ class FilePickerViewModel extends _$FilePickerViewModel {
         return a.path.compareTo(b.path);
       });
 
+      if (withUpEntry) {
+        entities.insert(0, parentFile);
+      }
+
       state = state.copyWith(files: entities, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
     }
   }
+
+  /// 是否需要显示 ".." 首项（对应上游 `parentFile != rootDoc`）
+  bool _withUpFor(Directory? dir) =>
+      dir != null && dir.path != state.rootDoc?.path;
 
   /// 创建文件夹
   Future<void> createFolder(String name) async {
@@ -156,38 +178,50 @@ class FilePickerViewModel extends _$FilePickerViewModel {
 
       await folder.create();
 
-      // 刷新文件列表
-      await upFiles(lastDir);
+      // 刷新文件列表（对应原项目 Line 71: upFiles(lastDir)）
+      await upFiles(lastDir, withUpEntry: _withUpFor(lastDir));
     } catch (e) {
       state = state.copyWith(error: e.toString());
     }
   }
 
-  /// 进入子目录
+  /// 进入子目录（对应原项目 `subDocs.add(item); upFiles(item)`）
   void enterDirectory(Directory dir) {
-    _subDocs.add(dir);
-    unawaited(upFiles(dir));
+    state = state.copyWith(
+      subDocs: List<Directory>.from(state.subDocs)..add(dir),
+    );
+    unawaited(upFiles(dir, withUpEntry: _withUpFor(dir)));
   }
 
   /// 返回上一级目录
+  ///
+  /// 对应原项目 FileAdapter 点击 ".."：
+  /// `subDocs.removeLastOrNull(); upFiles(subDocs.lastOrNull() ?: rootDoc)`
   void gotoLastDir() {
-    if (_subDocs.isNotEmpty) {
-      _subDocs.removeLast();
+    if (state.subDocs.isNotEmpty) {
+      state = state.copyWith(
+        subDocs: List<Directory>.from(state.subDocs)..removeLast(),
+      );
     }
-    unawaited(upFiles(lastDir ?? state.rootDoc));
+    unawaited(upFiles(lastDir, withUpEntry: _withUpFor(lastDir)));
   }
 
-  /// 跳转到指定路径位置
+  /// 跳转到路径栏第 [position] 层（0 基，保留 [0..position]）
+  ///
+  /// 对应原项目 PathAdapter：`subDocs = subDocs.subList(0, layoutPosition)`，
+  /// 点击的那一层会变成新的最后一层并加载它（此前本端多砍了一层，
+  /// 结果加载的是点击目录的**父目录**，且页面另存的 subDocs 与 ViewModel 不一致）。
   void jumpToPosition(int position) {
-    if (position >= 0 && position < _subDocs.length) {
-      _subDocs.removeRange(position, _subDocs.length);
-      unawaited(upFiles(_subDocs.lastOrNull ?? state.rootDoc));
-    }
+    if (position < 0 || position >= state.subDocs.length) return;
+    state = state.copyWith(
+      subDocs: state.subDocs.take(position + 1).toList(),
+    );
+    unawaited(upFiles(lastDir, withUpEntry: _withUpFor(lastDir)));
   }
 
-  /// 回到根目录
+  /// 回到根目录（对应原项目 `subDocs.clear(); upFiles(rootDoc)`）
   void goToRoot() {
-    _subDocs.clear();
+    state = state.copyWith(subDocs: []);
     unawaited(upFiles(state.rootDoc));
   }
 }

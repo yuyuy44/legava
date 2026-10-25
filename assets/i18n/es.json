@@ -1160,6 +1160,7 @@
   "flow_sys": "Adaptar del sistema",
   "folder_chooser": "Selección de carpetas",
   "folder_name_hint": "Nombre de carpeta",
+  "folder_name_empty": "El nombre de la carpeta no puede estar vacío",
   "follow_background": "Seguir fondo",
   "follow_official_account": "Follow WeChat Official Accounts",
   "follow_public_account_summary": "",
