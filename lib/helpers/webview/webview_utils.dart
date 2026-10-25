@@ -290,10 +290,13 @@ String injectCss(String html, String css) {
 ///
 /// 这里在 WebView 的 surface attach 后，把 Flutter 焦点主动交给子树里的
 /// WebView FocusNode（插件内部 `debugLabel` 为 `Windows WebView`），并在
-/// 页面开始/结束加载、鼠标移入时重新确认。插件只有在原生 surface 真正
-/// attach 后才会接受 `SetFocus`；过早请求会被静默忽略，所以第一次请求
-/// 成功后还会短时间重试，直到 Flutter 焦点被原生子窗口接管。非 Windows
-/// 平台原样返回 [child]。
+/// 页面开始/结束加载、鼠标移入时确认一次。
+///
+/// 注意：**不要周期性 `unfocus()` + `requestFocus()`**。那会主动触发
+/// 插件 `onFocusChange(false/true)` → 原生 `SetFocus(false/true)`，正好与
+/// 用户点击时的焦点切换撞车，反而吞掉第一次点击。只在节点尚未获得焦点
+/// 且原生未接管（主焦点不是 rootScope）时请求一次。非 Windows 平台原样
+/// 返回 [child]。
 class WebViewFocusGuard extends StatefulWidget {
   const WebViewFocusGuard({super.key, required this.child, this.refocus});
 
@@ -312,19 +315,9 @@ class _WebViewFocusGuardState extends State<WebViewFocusGuard> {
   static const Duration _pollInterval = Duration(milliseconds: 100);
   static const int _maxAttempts = 20;
 
-  /// 首次聚焦成功后继续确认的间隔与次数（约 3 秒）。
-  ///
-  /// 插件在 surface 尚未 attach 时会忽略 `SetFocus`，但 Flutter 侧已经
-  /// 认为聚焦成功。这里多确认几次，避免第一次点击仍然只用于聚焦。
-  static const Duration _confirmInterval = Duration(milliseconds: 500);
-  static const int _maxConfirmAttempts = 6;
-
   FocusScopeNode? _scopeNode;
   Timer? _focusTimer;
-  Timer? _confirmTimer;
   int _attempts = 0;
-  int _confirmAttempts = 0;
-  bool _focusRequested = false;
 
   bool get _enabled => Platform.isWindows;
 
@@ -352,15 +345,15 @@ class _WebViewFocusGuardState extends State<WebViewFocusGuard> {
   /// `canRequestFocus` 置为 true；过早请求焦点会被忽略。
   void _startFocusPolling() {
     _focusTimer?.cancel();
+    _attempts = 0;
     _focusTimer = Timer.periodic(_pollInterval, (timer) {
       if (!mounted) {
         timer.cancel();
         return;
       }
-      if (_focusWebView()) {
+      if (_ensureFocus()) {
         timer.cancel();
         _focusTimer = null;
-        _startFocusConfirmation();
         return;
       }
       _attempts++;
@@ -371,85 +364,29 @@ class _WebViewFocusGuardState extends State<WebViewFocusGuard> {
     });
   }
 
-  /// 首次聚焦后继续确认原生是否真的拿到了焦点。
-  ///
-  /// 原生 WebView2 获得焦点后，Flutter 的主焦点会停在 rootScope。若几次
-  /// 轮询后主焦点仍在 WebView 节点上，说明 `SetFocus` 被原生忽略了，需要
-  /// 释放后重新请求，强制插件再走一次 `onFocusChange → SetFocus`。
-  void _startFocusConfirmation() {
-    if (!_enabled) return;
-    _confirmTimer?.cancel();
-    _confirmAttempts = 0;
-    _confirmTimer = Timer.periodic(_confirmInterval, (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (FocusManager.instance.primaryFocus ==
-          FocusManager.instance.rootScope) {
-        timer.cancel();
-        _confirmTimer = null;
-        return;
-      }
-      _forceFocus();
-      _confirmAttempts++;
-      if (_confirmAttempts >= _maxConfirmAttempts) {
-        timer.cancel();
-        _confirmTimer = null;
-      }
-    });
-  }
-
   void _handleRefocus() {
     if (!_enabled || !mounted) return;
-    _forceFocus();
-    _startFocusConfirmation();
+    if (!_ensureFocus()) {
+      // surface 还没挂上，重新开始轮询。
+      _startFocusPolling();
+    }
   }
 
   /// 把焦点交给子树里第一个可聚焦节点（即 WebView 自己的 FocusNode）。
-  bool _focusWebView() {
+  ///
+  /// 返回 false 表示节点还没出现（surface 未 attach）。
+  /// 原生 WebView2 接管焦点后 Flutter 主焦点会回到 rootScope，此时不能再
+  /// requestFocus，否则会把焦点从原生抢回 Flutter。
+  bool _ensureFocus() {
     final node = _firstFocusableNode();
     if (node == null) return false;
+    if (FocusManager.instance.primaryFocus == FocusManager.instance.rootScope) {
+      return true;
+    }
     if (!node.hasFocus) {
-      _focusRequested = true;
       node.requestFocus();
     }
     return true;
-  }
-
-  /// 重新确认一次焦点，必要时释放后重新请求。
-  void _forceFocus() {
-    final node = _firstFocusableNode();
-    if (node == null) {
-      // WebView surface 还没挂上，重新开始轮询。
-      _attempts = 0;
-      _startFocusPolling();
-      return;
-    }
-    if (!_focusRequested) {
-      _focusRequested = true;
-      node.requestFocus();
-      return;
-    }
-    // 原生已经拿到焦点：此时再 requestFocus 会把焦点抢回 Flutter。
-    if (FocusManager.instance.primaryFocus == FocusManager.instance.rootScope) {
-      return;
-    }
-    if (!node.hasFocus) {
-      node.requestFocus();
-      return;
-    }
-    // Flutter 焦点停在 WebView 节点上，但原生可能没接住上一次 SetFocus。
-    // 先释放再请求，强制插件重新执行 onFocusChange → SetFocus。
-    node.unfocus();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (FocusManager.instance.primaryFocus ==
-          FocusManager.instance.rootScope) {
-        return;
-      }
-      node.requestFocus();
-    });
   }
 
   FocusNode? _firstFocusableNode() {
@@ -467,8 +404,6 @@ class _WebViewFocusGuardState extends State<WebViewFocusGuard> {
     widget.refocus?.removeListener(_handleRefocus);
     _focusTimer?.cancel();
     _focusTimer = null;
-    _confirmTimer?.cancel();
-    _confirmTimer = null;
     _scopeNode?.dispose();
     _scopeNode = null;
     super.dispose();
@@ -482,8 +417,8 @@ class _WebViewFocusGuardState extends State<WebViewFocusGuard> {
       node: scope,
       child: MouseRegion(
         // 焦点被工具栏/弹窗拿走后再移回 WebView 时补一次，避免下一次点击
-        // 又变成“第一次点击只用来聚焦”。
-        onEnter: (_) => _forceFocus(),
+        // 又变成“第一次点击只用来聚焦”。只补请求，不主动 unfocus。
+        onEnter: (_) => _ensureFocus(),
         child: widget.child,
       ),
     );

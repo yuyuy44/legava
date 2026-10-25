@@ -384,6 +384,10 @@ Future<void> cachePut(String key, dynamic value, {int saveTime = 0}) async {
   // 这与原项目行为等效: 原项目 put() 后,get() 能立即读到
   cachePutMemory(key, value);
 
+  // 数据库尚未初始化（测试、启动早期、后台 isolate）时只保留内存缓存。
+  // 否则 setVariable 等「触发即忘」调用会产生未捕获的异步异常。
+  if (!isDriftDatabaseInitialized) return;
+
   // 对应原项目: when (value) { is ByteArray -> ACache.get().put(...) else -> database }
   if (value is List<int> || value is Uint8List) {
     // ByteArray 使用文件缓存(flutter_cache_manager.putFile)
@@ -441,6 +445,9 @@ Future<String?> cacheGet(String key, {bool onlyDisk = false}) async {
     if (memoryValue != null) return memoryValue.toString();
   }
 
+  // 数据库未初始化时只能依赖内存缓存；未命中即视为不存在。
+  if (!isDriftDatabaseInitialized) return null;
+
   // 使用 Drift DAO（对应原项目 appDb.cacheDao.get(key)）
   final cache = await appDb.cacheDao.get(key);
 
@@ -492,7 +499,9 @@ Future<String?> cacheGetFile(String key) async {
 /// 删除缓存（同时删除数据库、内存、文件缓存）- 对应原项目 CacheManager.delete()
 Future<void> cacheDelete(String key) async {
   // 使用 Drift DAO（对应原项目 appDb.cacheDao.delete(key)）
-  await appDb.cacheDao.deleteByKey(key);
+  if (isDriftDatabaseInitialized) {
+    await appDb.cacheDao.deleteByKey(key);
+  }
 
   cacheDeleteMemory(key);
   await _fileCache.removeFile(key);

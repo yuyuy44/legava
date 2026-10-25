@@ -66,6 +66,16 @@ void main() {
     expect(result, contains('"relogin"'));
   });
 
+  test('source.getVariable/setVariable 可用', () {
+    final source = buildSource();
+    final result = source.evalJS('''
+      source.setVariable("host-value");
+      source.getVariable();
+    ''');
+
+    expect(result, 'host-value');
+  });
+
   test('bindingsConfig 可注入额外变量', () {
     final source = buildSource();
     final result = source.evalJS(

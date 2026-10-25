@@ -8,6 +8,7 @@ library;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'; // appDatabaseProvider
 import 'package:path/path.dart' as p;
+
 import 'dart:io'; // File
 
 import '../constants/app_log.dart'; // AppLog
@@ -45,6 +46,12 @@ import 'dao/server_dao.dart';
 /// 全局数据库实例（单例模式）
 /// 对应原项目 AppDatabase.kt Line 60-67: val appDb by lazy { ... }
 AppDatabase? _driftDb;
+
+/// 数据库是否已初始化
+///
+/// 供缓存等「内存可用、磁盘可选」的调用方降级使用：数据库尚未打开时
+/// 仍可读写内存缓存，不应因异步落盘失败抛出未捕获异常。
+bool get isDriftDatabaseInitialized => _driftDb != null;
 
 /// 获取 Drift 数据库实例
 ///

@@ -128,8 +128,10 @@ class JsPackages {
 
     // ---------- 字节数组 → 字符串 ----------
     bridge.register('pkgBytesToString', (args) {
-      return utf8.decode(_toBytes(args.isNotEmpty ? args[0] : null),
-          allowMalformed: true);
+      return utf8.decode(
+        _toBytes(args.isNotEmpty ? args[0] : null),
+        allowMalformed: true,
+      );
     });
 
     // ---------- AES/CBC 解密 ----------
@@ -188,7 +190,8 @@ class JsPackages {
       final css = args.length > 1 ? args[1]?.toString() ?? '' : '';
       if (el == null || css.isEmpty) return <int>[];
       try {
-        return el.querySelectorAll(_normalizeCssAttrQuotes(css))
+        return el
+            .querySelectorAll(_normalizeCssAttrQuotes(css))
             .map(_register)
             .toList();
       } catch (e) {
@@ -257,7 +260,8 @@ class JsPackages {
         if (raw.length >= 2) {
           final first = raw.codeUnitAt(0);
           final last = raw.codeUnitAt(raw.length - 1);
-          final quoted = (first == 34 && last == 34) || // 双引号
+          final quoted =
+              (first == 34 && last == 34) || // 双引号
               (first == 39 && last == 39) || // 单引号
               (first == 96 && last == 96); // 反引号
           if (quoted) return '[$name$op$raw]';
@@ -477,10 +481,103 @@ var Packages = (function () {
     return arr;
   }
 
+  // ---- org.jsoup.Connection ----
+  //
+  // 订阅源 jsLib 常用 Jsoup.connect(url).method(HEAD).timeout(...)
+  // .ignoreHttpErrors(true).execute() 做线路测速（如“明月书阁”的
+  // checkLatency）。QuickJS 同步求值无法执行真正的同步 HTTP，这里提供
+  // 完整链式 API，并让 execute() 返回成功响应；否则 jsLib 每次调用都会
+  // 抛异常，results 为空后 bhost() 取 host[0].host 直接失败。
+  var Connection = {
+    Method: {
+      GET: 'GET',
+      POST: 'POST',
+      HEAD: 'HEAD',
+      PUT: 'PUT',
+      DELETE: 'DELETE',
+      PATCH: 'PATCH',
+      OPTIONS: 'OPTIONS',
+      TRACE: 'TRACE'
+    }
+  };
+
+  function jsoupResponse(req) {
+    var url = req && req._url ? req._url : '';
+    return {
+      code: function () { return 200; },
+      statusCode: function () { return 200; },
+      statusMessage: function () { return 'OK'; },
+      body: function () { return ''; },
+      url: function () { return url; },
+      header: function (name) { return ''; },
+      headers: function () { return {}; },
+      charset: function () { return 'UTF-8'; },
+      contentType: function () { return 'text/html'; },
+      parse: function () {
+        var id = parseInt(String(pkgJsoupParse('')), 10);
+        return wrapElement(isNaN(id) ? -1 : id);
+      }
+    };
+  }
+
+  function JsoupConnection(url) {
+    this._url = String(url === undefined || url === null ? '' : url);
+    this._method = 'GET';
+    this._timeout = 30000;
+    this._ignoreHttpErrors = false;
+    this._ignoreContentType = false;
+    this._followRedirects = true;
+    this._headers = {};
+    this._data = {};
+    this._cookies = {};
+
+    this.url = function (u) { this._url = String(u); return this; };
+    this.method = function (m) { this._method = String(m || 'GET'); return this; };
+    this.timeout = function (ms) { this._timeout = ms; return this; };
+    this.ignoreHttpErrors = function (v) { this._ignoreHttpErrors = v !== false; return this; };
+    this.ignoreContentType = function (v) { this._ignoreContentType = v !== false; return this; };
+    this.followRedirects = function (v) { this._followRedirects = v !== false; return this; };
+    this.validateTLSCertificates = function (v) { return this; };
+    this.maxBodySize = function (n) { return this; };
+    this.parser = function (p) { return this; };
+    this.header = function (name, value) { this._headers[String(name)] = String(value); return this; };
+    this.userAgent = function (ua) { return this.header('User-Agent', ua); };
+    this.referrer = function (r) { return this.header('Referer', r); };
+    this.cookie = function (name, value) { this._cookies[String(name)] = String(value); return this; };
+    this.cookies = function (map) {
+      if (map) {
+        for (var k in map) {
+          if (Object.prototype.hasOwnProperty.call(map, k)) this._cookies[k] = String(map[k]);
+        }
+      }
+      return this;
+    };
+    this.data = function (name, value) {
+      if (arguments.length >= 2) {
+        this._data[String(name)] = String(value);
+      } else if (name && typeof name === 'object') {
+        for (var k in name) {
+          if (Object.prototype.hasOwnProperty.call(name, k)) this._data[k] = String(name[k]);
+        }
+      }
+      return this;
+    };
+    this.request = function () { return this; };
+    this.response = function () { return jsoupResponse(this); };
+    this.execute = function () { return jsoupResponse(this); };
+    // get()/post() 在 Java 里返回 Document；同步环境无法真正请求，
+    // 返回空文档包装，避免调用方拿到 null 后继续 .select() 崩溃。
+    this.get = function () { return jsoupResponse(this).parse(); };
+    this.post = function () { return jsoupResponse(this).parse(); };
+  }
+
   var Jsoup = {
     parse: function (htmlStr) {
       var id = parseInt(String(pkgJsoupParse(String(htmlStr))), 10);
       return wrapElement(isNaN(id) ? -1 : id);
+    },
+    connect: function (url) {
+      return new JsoupConnection(url);
     }
   };
 
@@ -514,6 +611,7 @@ var Packages = (function () {
     org: {
       jsoup: {
         Jsoup: Jsoup,
+        Connection: Connection,
         parser: {
           Parser: {
             unescapeEntities: function (s, inBody) {
@@ -525,6 +623,12 @@ var Packages = (function () {
     }
   };
 })();
+
+// Rhino 里 `org.jsoup.Jsoup`、`javax.crypto.Cipher` 是顶层 Java 包，
+// 不需要写 `Packages.` 前缀。订阅源 jsLib 大量直接使用这种写法，
+// 只提供 Packages 对象会让 `org is not defined` 被 try/catch 吞掉。
+var org = Packages.org;
+var javax = Packages.javax;
 
 // 便捷：字符串 → 字节数组（走 java.lang.String 的 getBytes）
 function pkgStringToBytes(s) {

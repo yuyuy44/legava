@@ -92,9 +92,7 @@ class AnalyzeUrl {
   /// 请求地址里带着 `<` `>`（被百分号编码成 %3C / %3E）→ 404。
   ///
   /// `{{1,2,3}}` 是本端的兼容扩展（上游没有），一并保留。
-  static final RegExp _pagePattern = RegExp(
-    r'<(.*?)>|\{\{(\d+(?:,\d+)*)\}\}',
-  );
+  static final RegExp _pagePattern = RegExp(r'<(.*?)>|\{\{(\d+(?:,\d+)*)\}\}');
 
   /// XML Content-Type 检测（application/xml 或 text/xml）
   static final RegExp _xmlContentTypeRegex = RegExp(
@@ -286,8 +284,10 @@ class AnalyzeUrl {
   /// QuickJS 没有阻塞能力，同步路径下 `java.ajax` 只会得到 Promise。
   /// 因此含 JS 的 URL 在**发请求前**用异步链路重新求值一遍。
   bool get _urlHasJs =>
-      mUrl.contains('@js:') || mUrl.contains('<js>') ||
-      mUrl.contains('{{') || ruleUrl.contains('@js:');
+      mUrl.contains('@js:') ||
+      mUrl.contains('<js>') ||
+      mUrl.contains('{{') ||
+      ruleUrl.contains('@js:');
 
   /// 发请求前用异步链路重新求值 URL（解锁 `@js:` / `{{}}` 里的 `java.ajax`）
   Future<void> _ensureUrlAsyncEvaluated() async {
@@ -979,6 +979,13 @@ class AnalyzeUrl {
       // 注册所有 JsExtensions 桥接方法（包括 ajax/webView 等）
       bridge.registerAllSync();
 
+      // source 不能只注入 JSON：jsLib 里的 bhost() 等函数会调用
+      // source.getVariable() / source.setVariable()，缺少桥接时直接抛
+      // “is not a function”，订阅源整块不可用。
+      if (source != null) {
+        registerSourceApiBindings(bridge, source);
+      }
+
       // jsLib 常通过 Packages.java.* 调用 Java 类（如七猫源的 MD5 签名），
       // 缺少兼容层时 jsLib 一加载就会失败。
       JsPackages.registerTo(bridge);
@@ -1208,17 +1215,12 @@ class AnalyzeUrl {
       }
 
       // bindings["source"] = source
+      //
+      // 原项目直接把 source 实体作为 Rhino 作用域变量，JS 可调用其
+      // getVariable/setVariable 等方法；这里注入序列化字段 + 同名方法。
       if (source != null) {
-        // 序列化 source 对象为 JSON（对应原项目的 GSON.toJson(source)）
         try {
-          // 尝试将 source 转换为 Map 并序列化
-          if (source is Map<String, dynamic>) {
-            final sourceJson = JsonExtensions.encodeCompact(source);
-            engine.evaluate('var source = $sourceJson;');
-          } else {
-            // 其他类型转为字符串表示
-            engine.evaluate('var source = ${_jsString(source.toString())};');
-          }
+          engine.evaluate(buildSourceObjectScript(source));
         } catch (e) {
           LogUtils.w('Source 序列化失败', tag: 'AnalyzeUrl', error: e);
           engine.evaluate('var source = {};');
@@ -1586,10 +1588,7 @@ class AnalyzeUrl {
         final bodyJsRule = bodyJs;
         if (bodyJsRule != null && bodyJsRule.isNotEmpty) {
           final newBody = evalJS(bodyJsRule, result: strResponse.body);
-          return _copyStrResponse(
-            strResponse,
-            body: newBody?.toString() ?? '',
-          );
+          return _copyStrResponse(strResponse, body: newBody?.toString() ?? '');
         }
 
         return strResponse;
@@ -1696,7 +1695,6 @@ class AnalyzeUrl {
       callTime: source.callTime,
     );
   }
-
 
   /// 发起 GET 请求（同步）
   /// Dart/Flutter 是单线程事件循环模型，不支持真正的同步阻塞。

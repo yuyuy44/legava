@@ -77,6 +77,63 @@ void main() {
     expect(int.tryParse(result.toString()), kBaseUrl.length);
   });
 
+  test('jsLib 的 bhost() 可调用 source.getVariable/setVariable', () async {
+    // “明月书阁”等订阅源的 jsLib 用 bhost() 选线路：
+    //   source.getVariable() 为空 -> checkLatency() -> source.setVariable()
+    // source 若只注入 JSON，getVariable/setVariable 都是 undefined，
+    // bhost() 直接失败，整条订阅源报“访问网站失败”。
+    final source = RssSource()
+      ..sourceUrl = 'https://bhost.example.com'
+      ..sourceName = 'bhost测试源'
+      ..jsLib = r'''
+        let hosts = ["https://skybook.pages.dev", "https://skybook.legado1.top"];
+        function bhost() {
+          const { source, java } = this;
+          let host = source.getVariable();
+          if (host == "") {
+            host = checkLatency(hosts, this);
+            source.setVariable(JSON.stringify(host));
+            return host[0].host;
+          }
+          return JSON.parse(host)[0].host;
+        }
+        function checkLatency(urls, ctx) {
+          const { java } = ctx;
+          var results = [], count = 0;
+          for (var i = 0; i < urls.length; i++) {
+            var url = urls[i].startsWith("http") ? urls[i] : "https://" + urls[i];
+            try {
+              java.toast("检测可用线路：" + (i + 1) + "/" + urls.length);
+              var start = Date.now();
+              org.jsoup.Jsoup.connect(url)
+                .method(org.jsoup.Connection.Method.HEAD)
+                .timeout(10000)
+                .ignoreHttpErrors(true)
+                .execute();
+              var end = Date.now();
+              var latency = end - start;
+              if (latency > 0) count++;
+              results.push({host: url, latency: latency});
+            } catch (e) {
+              java.log(e);
+            }
+          }
+          return results;
+        }
+      ''';
+
+    final rule = AnalyzeRule(source: source);
+    rule.setContent(kBody).setBaseUrl('https://bhost.example.com');
+
+    final first = await rule.evalJSAsync('bhost()');
+    expect(first.toString(), 'https://skybook.pages.dev');
+    expect(source.getVariable(), contains('skybook.pages.dev'));
+
+    // 第二次应直接读取 source 变量，不再走测速。
+    final second = await rule.evalJSAsync('bhost()');
+    expect(second.toString(), 'https://skybook.pages.dev');
+  });
+
   test('RSS 作用域注入 java.open（对应上游 RssJsExtensions.open）', () async {
     // 订阅源 jsLib / 跳转拦截 JS 里常用 java.open("login"/"sort"/"rss"/...)
     // 做页面内导航。此前 RSS 作用域没有这个方法，调用直接

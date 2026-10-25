@@ -289,11 +289,14 @@ void registerJavaRuntimeBindings(JsBridge bridge, dynamic source) {
   });
 }
 
-/// 注入 source / sourceApi / baseUrl / cookie / cache。
-void injectSourceRuntimeGlobals(JavascriptRuntime engine, dynamic source) {
+/// 将 source 序列化为 camelCase 的 JS 对象字面量。
+///
+/// 排除 `mainJs` / `source` 这类运行时字段，避免循环引用或把运行时上下文
+/// 写回源对象。
+String sourceJsonLiteral(dynamic source) {
   Map<String, dynamic> json = <String, dynamic>{};
   try {
-    final raw = source.toJson();
+    final raw = source is Map ? source : source.toJson();
     if (raw is Map) {
       json = JsonUtils.snakeToCamelKeys(Map<String, dynamic>.from(raw));
     }
@@ -301,8 +304,22 @@ void injectSourceRuntimeGlobals(JavascriptRuntime engine, dynamic source) {
     // 个别源对象没有 toJson，仍然提供空对象 + 方法
   }
   json.remove('mainJs');
-  engine.evaluate('var source = ${jsonEncode(json)};');
-  engine.evaluate('''
+  json.remove('source');
+  try {
+    return jsonEncode(json);
+  } catch (_) {
+    return '{}';
+  }
+}
+
+/// 构建 `source` / `sourceApi` 绑定脚本。
+///
+/// QuickJS 不能直接暴露 Dart 对象，必须先序列化字段再补上方法；只注入
+/// JSON 会让 `source.getVariable()` / `source.put()` 变成 undefined，
+/// 订阅源 jsLib 里的 `bhost()` 等函数因此直接失败。
+String buildSourceObjectScript(dynamic source) {
+  return '''
+    var source = ${sourceJsonLiteral(source)};
     source.getKey = function() { return sourceGetKey(); };
     source.getTag = function() { return sourceGetTag(); };
     source.getLoginInfo = function() { return sourceGetLoginInfo(); };
@@ -324,8 +341,14 @@ void injectSourceRuntimeGlobals(JavascriptRuntime engine, dynamic source) {
     source.get = function(k) { return sourceGet(k); };
     source.getConcurrentRate = function() { return sourceGetConcurrentRate(); };
     source.putConcurrent = function(v) { return sourcePutConcurrent(v); };
-
     var sourceApi = source;
+  ''';
+}
+
+/// 注入 source / sourceApi / baseUrl / cookie / cache。
+void injectSourceRuntimeGlobals(JavascriptRuntime engine, dynamic source) {
+  engine.evaluate(buildSourceObjectScript(source));
+  engine.evaluate('''
     var baseUrl = source.getKey();
     var cookie = {
       getCookie: function(tag) { return cookieGetCookie(tag); },

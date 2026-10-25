@@ -4,6 +4,7 @@
 library;
 
 import 'package:drift/drift.dart';
+
 import '../app_database_schema.dart';
 import '../entities/rss_source.dart' as rs;
 import '../../constants/app_pattern.dart'; // AppPattern
@@ -626,6 +627,10 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
       sourceIcon: row.sourceIcon as String? ?? '',
       sourceGroup: row.sourceGroup as String?,
       sourceComment: row.sourceComment as String?,
+      jsLib: row.jsLib as String?,
+      enabledCookieJar: (row.enabledCookieJar as int?) == 1,
+      loginCheckJs: row.loginCheckJs as String?,
+      coverDecodeJs: row.coverDecodeJs as String?,
       sortUrl: row.sortUrl as String?,
       articleStyle: row.articleStyle as int,
       ruleArticles: row.ruleArticles as String?,
@@ -636,6 +641,9 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
       ruleImage: row.ruleImage as String?,
       ruleLink: row.ruleLink as String?,
       ruleContent: row.ruleContent as String?,
+      contentWhitelist: row.contentWhitelist as String?,
+      contentBlacklist: row.contentBlacklist as String?,
+      shouldOverrideUrlLoading: row.shouldOverrideUrlLoading as String?,
       style: row.style as String?,
       header: row.header as String?,
       singleUrl: (row.singleUrl as int) == 1, // int -> bool
@@ -654,6 +662,10 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
       nextContentUrl: row.nextContentUrl as String?,
       type: (row.type as int?) ?? 0,
       cacheFirst: ((row.cacheFirst as int?) ?? 0) == 1, // int -> bool
+      enableJs: ((row.enableJs as int?) ?? 1) == 1,
+      loadWithBaseUrl: ((row.loadWithBaseUrl as int?) ?? 1) == 1,
+      injectJs: row.injectJs as String?,
+      lastUpdateTime: (row.lastUpdateTime as int?) ?? 0,
     );
   }
 
@@ -665,6 +677,10 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
       sourceIcon: Value(rssSource.sourceIcon),
       sourceGroup: Value(rssSource.sourceGroup),
       sourceComment: Value(rssSource.sourceComment),
+      jsLib: Value(rssSource.jsLib),
+      enabledCookieJar: Value(rssSource.enabledCookieJar ? 1 : 0),
+      loginCheckJs: Value(rssSource.loginCheckJs),
+      coverDecodeJs: Value(rssSource.coverDecodeJs),
       sortUrl: Value(rssSource.sortUrl),
       articleStyle: Value(rssSource.articleStyle),
       ruleArticles: Value(rssSource.ruleArticles),
@@ -675,6 +691,9 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
       ruleImage: Value(rssSource.ruleImage),
       ruleLink: Value(rssSource.ruleLink),
       ruleContent: Value(rssSource.ruleContent),
+      contentWhitelist: Value(rssSource.contentWhitelist),
+      contentBlacklist: Value(rssSource.contentBlacklist),
+      shouldOverrideUrlLoading: Value(rssSource.shouldOverrideUrlLoading),
       style: Value(rssSource.style),
       header: Value(rssSource.header),
       singleUrl: Value(rssSource.singleUrl ? 1 : 0), // bool -> int
@@ -693,6 +712,10 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
       nextContentUrl: Value(rssSource.nextContentUrl),
       type: Value(rssSource.type),
       cacheFirst: Value(rssSource.cacheFirst ? 1 : 0), // bool -> int
+      enableJs: Value(rssSource.enableJs ? 1 : 0),
+      loadWithBaseUrl: Value(rssSource.loadWithBaseUrl ? 1 : 0),
+      injectJs: Value(rssSource.injectJs),
+      lastUpdateTime: Value(rssSource.lastUpdateTime),
     );
   }
 }

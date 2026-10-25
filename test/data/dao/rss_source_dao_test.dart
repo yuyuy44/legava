@@ -736,4 +736,129 @@ void main() {
       },
     );
   });
+
+  // =========================================================================
+  // 全字段 round-trip
+  // =========================================================================
+  group('full field round-trip', () {
+    test('preserves all columns including jsLib', () async {
+      final source = rs.RssSource(
+        sourceUrl: 'https://full.example.com',
+        sourceName: 'Full',
+        sourceIcon: 'https://full.example.com/icon.png',
+        sourceGroup: 'tech,news',
+        sourceComment: 'comment',
+        enabled: true,
+        variableComment: '变量说明',
+        jsLib: 'function bhost() { return "https://host.example.com"; }',
+        enabledCookieJar: true,
+        concurrentRate: '1000',
+        header: '{"User-Agent":"Legado"}',
+        loginUrl: 'https://full.example.com/login',
+        loginUi: '[{"name":"账号"}]',
+        loginCheckJs: 'cookie.getCookie("token") != null',
+        coverDecodeJs: 'result = result.replace("small", "large")',
+        sortUrl: 'https://full.example.com/sort',
+        singleUrl: true,
+        articleStyle: 2,
+        ruleArticles: '.article',
+        ruleNextPage: '.next',
+        ruleTitle: '.title',
+        rulePubDate: '.date',
+        ruleDescription: '.desc',
+        ruleImage: '.img',
+        ruleLink: 'a@href',
+        ruleContent: '.content',
+        contentWhitelist: 'example.com',
+        contentBlacklist: 'ads.example.com',
+        shouldOverrideUrlLoading: 'https://full.example.com/.*',
+        style: 'body { color: #333; }',
+        startStyle: '.start',
+        startHtml: '<div>start</div>',
+        startJs: 'java.log("start")',
+        preloadJs: 'java.log("preload")',
+        searchUrl: 'https://full.example.com/search?q={{key}}',
+        nextContentUrl: '.next-content',
+        type: 1,
+        cacheFirst: true,
+        enableJs: false,
+        loadWithBaseUrl: false,
+        injectJs: 'java.log("inject")',
+        lastUpdateTime: 1729900000000,
+        customOrder: -42,
+      );
+
+      await rssSourceDao.insertRssSource(rssSource: source);
+      final result = await rssSourceDao.getByKey('https://full.example.com');
+
+      expect(result, isNotNull);
+      final r = result!;
+      expect(r.sourceUrl, source.sourceUrl);
+      expect(r.sourceName, source.sourceName);
+      expect(r.sourceIcon, source.sourceIcon);
+      expect(r.sourceGroup, source.sourceGroup);
+      expect(r.sourceComment, source.sourceComment);
+      expect(r.enabled, source.enabled);
+      expect(r.variableComment, source.variableComment);
+      expect(r.jsLib, source.jsLib);
+      expect(r.enabledCookieJar, source.enabledCookieJar);
+      expect(r.concurrentRate, source.concurrentRate);
+      expect(r.header, source.header);
+      expect(r.loginUrl, source.loginUrl);
+      expect(r.loginUi, source.loginUi);
+      expect(r.loginCheckJs, source.loginCheckJs);
+      expect(r.coverDecodeJs, source.coverDecodeJs);
+      expect(r.sortUrl, source.sortUrl);
+      expect(r.singleUrl, source.singleUrl);
+      expect(r.articleStyle, source.articleStyle);
+      expect(r.ruleArticles, source.ruleArticles);
+      expect(r.ruleNextPage, source.ruleNextPage);
+      expect(r.ruleTitle, source.ruleTitle);
+      expect(r.rulePubDate, source.rulePubDate);
+      expect(r.ruleDescription, source.ruleDescription);
+      expect(r.ruleImage, source.ruleImage);
+      expect(r.ruleLink, source.ruleLink);
+      expect(r.ruleContent, source.ruleContent);
+      expect(r.contentWhitelist, source.contentWhitelist);
+      expect(r.contentBlacklist, source.contentBlacklist);
+      expect(r.shouldOverrideUrlLoading, source.shouldOverrideUrlLoading);
+      expect(r.style, source.style);
+      expect(r.startStyle, source.startStyle);
+      expect(r.startHtml, source.startHtml);
+      expect(r.startJs, source.startJs);
+      expect(r.preloadJs, source.preloadJs);
+      expect(r.searchUrl, source.searchUrl);
+      expect(r.nextContentUrl, source.nextContentUrl);
+      expect(r.type, source.type);
+      expect(r.cacheFirst, source.cacheFirst);
+      expect(r.enableJs, source.enableJs);
+      expect(r.loadWithBaseUrl, source.loadWithBaseUrl);
+      expect(r.injectJs, source.injectJs);
+      expect(r.lastUpdateTime, source.lastUpdateTime);
+      expect(r.customOrder, source.customOrder);
+    });
+
+    test('preserves jsLib through updateRssSource', () async {
+      final source = _createRssSource(sourceUrl: 'https://update.com');
+      await rssSourceDao.insertRssSource(rssSource: source);
+
+      final updated = source
+        ..jsLib = 'function bhost() { return "https://a"; }'
+        ..enableJs = false
+        ..loadWithBaseUrl = false
+        ..injectJs = 'java.log("updated")'
+        ..enabledCookieJar = false
+        ..lastUpdateTime = 123;
+      await rssSourceDao.updateRssSource(rssSource: updated);
+
+      final result = await rssSourceDao.getByKey('https://update.com');
+      expect(result, isNotNull);
+      expect(result!.jsLib, updated.jsLib);
+      expect(result.enableJs, isFalse);
+      expect(result.loadWithBaseUrl, isFalse);
+      expect(result.injectJs, updated.injectJs);
+      expect(result.enabledCookieJar, isFalse);
+      expect(result.lastUpdateTime, 123);
+    });
+  });
 }

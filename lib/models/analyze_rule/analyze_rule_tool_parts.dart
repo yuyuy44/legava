@@ -571,9 +571,7 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
     }
     final paraDataLocal = _localBindings['paraData'];
     if (paraDataLocal != null) {
-      bindingsScript.writeln(
-        'var paraData = ${_toJsonString(paraDataLocal)};',
-      );
+      bindingsScript.writeln('var paraData = ${_toJsonString(paraDataLocal)};');
     }
     final pageLocal = _localBindings['page'];
     if (pageLocal != null) {
@@ -585,15 +583,15 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
 
     // bindings["source"] = source
     //
-    // JsonExtensions.encodeCompact 编码失败时返回**空字符串**而非抛异常，
-    // 直接拼进脚本会得到 `var source = ;` —— 语法错误会让**整个**包装脚本
-    // 执行失败，evalJS 静默返回 null。故必须判空后再拼。
+    // 不能只注入 JSON：jsLib 里的 bhost() 等函数会调用
+    // source.getVariable() / source.setVariable()，缺少方法时直接抛
+    // “is not a function”。这里序列化字段并补齐与桥接同名的方法。
     if (_source != null) {
-      var sourceJson = JsonExtensions.encodeCompact(_source);
-      if (sourceJson.isEmpty) {
-        sourceJson = _toJsonString(_source.toString());
+      try {
+        bindingsScript.writeln(buildSourceObjectScript(_source));
+      } catch (_) {
+        bindingsScript.writeln('var source = {};');
       }
-      bindingsScript.writeln('var source = $sourceJson;');
     }
 
     // bindings["book"] = ruleData as? Book
@@ -886,9 +884,7 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
         if (entry.key == 'result') continue;
         final value = entry.value;
         if (value == null) continue;
-        bindingsScript.writeln(
-          'var ${entry.key} = ${_toJsLiteral(value)};',
-        );
+        bindingsScript.writeln('var ${entry.key} = ${_toJsLiteral(value)};');
       }
     }
 
@@ -1080,10 +1076,7 @@ $bindingsScript
   /// 用 `(0, eval)`（间接 eval）求值，语义等价于引擎直接 eval 这段脚本：
   /// 取脚本的完成值，且 var 声明仍落在全局作用域。区别只是多了最后一步
   /// 规范化——否则 QuickJS 对对象结果只会给出非 JSON 的 toString 文本。
-  String _wrapScriptForResponseResult(
-    String bindingsScript,
-    String script,
-  ) {
+  String _wrapScriptForResponseResult(String bindingsScript, String script) {
     return '''
 $bindingsScript
 (function() {
@@ -1099,7 +1092,8 @@ $bindingsScript
 
     final jsLib = _sourceJsLibOf(_source);
     final scopeKey = _jsScopeKey();
-    final shared = (scopeKey != null &&
+    final shared =
+        (scopeKey != null &&
             jsLib != null &&
             !SharedJsScope.isRuleScopeBusy(scopeKey))
         ? SharedJsScope.createRuleRuntime(jsLib)
@@ -1179,6 +1173,11 @@ $bindingsScript
         : _JsExtensionsWrapper();
     _jsBridge = JsBridge(_jsRuntime, jsExt: jsExt);
     _jsBridge!.registerAllSync(); // 同步注册！
+    // source 方法（getVariable/setVariable/put/get 等）：jsLib 与规则脚本
+    // 都会直接调用，原项目里 source 就是实体本身。
+    if (_source != null) {
+      registerSourceApiBindings(_jsBridge!, _source);
+    }
     // 批量正文上下文（对应上游 analyzeRule.setBatchContext）
     _jsBridge!.batchContext = _batchContext;
 

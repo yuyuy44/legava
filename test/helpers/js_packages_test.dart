@@ -4,6 +4,7 @@ import 'package:legava/helpers/js_bridge.dart';
 import 'package:legava/helpers/js_packages.dart';
 import 'package:legava/models/analyze_rule/analyze_rule_tool.dart';
 import 'package:legava/utils/js_engine/js_engine_manager.dart';
+
 import 'test_setup.dart'; // setupDllPath
 
 /// Rhino `Packages.java.*` 兼容层测试
@@ -123,7 +124,8 @@ void main() {
   test('Elements.attr()：数组也能取属性', () async {
     // 书源普遍写作 n.attr('href')，其中 n 是 select() 的结果（Elements）。
     // 缺少该方***抛 "TypeError: not a function"，导致整条列表规则失败。
-    const html = '<div class="item">'
+    const html =
+        '<div class="item">'
         '<dl><dt><a href="/book/aaa.html">書名一</a></dt></dl></div>';
     final out = await _js(
       "var d = Packages.org.jsoup.Jsoup.parse('$html');"
@@ -139,7 +141,7 @@ void main() {
     const html = '<a href="/book/aaa.html">x</a>';
     final n1 = await _js(
       "String(Packages.org.jsoup.Jsoup.parse('$html')"
-          '.select("a[href^=/book/]").size())',
+      '.select("a[href^=/book/]").size())',
     );
     expect(n1, '1');
   });
@@ -156,7 +158,8 @@ void main() {
   });
 
   test('org.jsoup.Jsoup：解析并选择', () async {
-    const html = '<html><body>'
+    const html =
+        '<html><body>'
         '<div class="shu_box"><div class="shu_xinxi"><h4>'
         '<a href="/novel/1/">书名A</a><small>作者A</small></h4></div></div>'
         '<div class="shu_box"><div class="shu_xinxi"><h4>'
@@ -164,14 +167,14 @@ void main() {
         '</body></html>';
     final out = await _js(
       "var doc = Packages.org.jsoup.Jsoup.parse('"
-          "${html.replaceAll("'", "\\'")}');"
-          "var bs = doc.select('div.shu_box');"
-          "var names = [];"
-          "for (var i = 0; i < bs.size(); i++) {"
-          "  var a = bs.get(i).select('div.shu_xinxi h4 a');"
-          "  if (a.size() > 0) names.push(a.get(0).text() + '|' + a.get(0).attr('href'));"
-          "}"
-          "names.join(' , ');",
+      "${html.replaceAll("'", "\\'")}');"
+      "var bs = doc.select('div.shu_box');"
+      "var names = [];"
+      "for (var i = 0; i < bs.size(); i++) {"
+      "  var a = bs.get(i).select('div.shu_xinxi h4 a');"
+      "  if (a.size() > 0) names.push(a.get(0).text() + '|' + a.get(0).attr('href'));"
+      "}"
+      "names.join(' , ');",
     );
     expect(out, '书名A|/novel/1/ , 书名B|/novel/2/');
   });
@@ -179,7 +182,8 @@ void main() {
   test('@js: 返回数组可逐项取值', () async {
     // 书源常见写法：列表规则返回逐项 JSON 数组，再用 $.xxx 取值。
     // 曾因数组被当成单个元素、且 Map 内容时规则被当字面键，导致书名全空。
-    const html = '<div class="item">'
+    const html =
+        '<div class="item">'
         '<dl><dt><a href="/book/aaa.html">書名一</a><span>作者一</span></dt></dl>'
         '</div>'
         '<div class="item">'
@@ -188,7 +192,8 @@ void main() {
     final rule = _rule();
     rule.setContent(html);
 
-    const js = '@js:'
+    const js =
+        '@js:'
         'var d=Packages.org.jsoup.Jsoup.parse(String(result));'
         'var a=[];'
         'var bs=d.select(".item");'
@@ -208,5 +213,25 @@ void main() {
     final url1 = await rule.getStringAsync(r'$.bookUrl', mContent: els[1]);
     expect(name0, '書名一');
     expect(url1, '/book/bbb.html');
+  });
+
+  test('org.jsoup.Jsoup.connect：HEAD 测速链式调用可用', () async {
+    // “明月书阁”的 checkLatency 直接用顶层 org.jsoup.Jsoup，
+    // 并链式调用 method/timeout/ignoreHttpErrors/execute。
+    // 同步引擎无法真正发 HTTP，但 API 必须存在且不抛异常，
+    // 否则 checkLatency 的 results 为空，bhost() 取 host[0] 失败。
+    final out = await _js(r'''
+      var r = org.jsoup.Jsoup.connect('https://example.com')
+        .method(org.jsoup.Connection.Method.HEAD)
+        .timeout(10000)
+        .ignoreHttpErrors(true)
+        .execute();
+      JSON.stringify({
+        code: r.code(),
+        status: r.statusCode(),
+        url: r.url()
+      });
+    ''');
+    expect(out, '{"code":200,"status":200,"url":"https://example.com"}');
   });
 }
