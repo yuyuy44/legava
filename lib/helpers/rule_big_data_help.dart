@@ -1,11 +1,25 @@
 /// 规则大数据帮助 - 对应原 Android 项目的 help/RuleBigDataHelp.kt
 ///
-/// 用于存储书源规则中的大数据量变量，使用文件系统存储：
-/// - 书籍变量（book variable）
-/// - 章节变量（chapter variable）
-/// - RSS 变量（rss variable）
+/// 用于存储书源/订阅源规则中的**大数据量变量**，使用文件系统存储：
+/// - 书籍变量（book variable）   → `ruleData/book/<md5(bookUrl)>/<md5(key)>.txt`
+/// - 章节变量（chapter variable）→ 上述目录下再套一层 `<md5(chapterUrl)>/`
+/// - 订阅源变量（rss variable）  → `ruleData/rss/<md5(origin)>/<md5(link)>/<md5(key)>.txt`
 ///
-/// 所有键值都经过 MD5 编码后作为文件名存储
+/// 每个目录里还会写一个标记文件（`bookUrl.txt` / `origin.txt`），
+/// 供 [clearInvalid] 判断该目录是否仍属于某本书/某个订阅源。
+/// 所有键值都经过 MD5 编码后作为文件名。
+///
+/// ================= 与原项目的区别（平台适配，非漏对齐）=================
+/// - 原项目：目录在 `appCtx.externalFiles/ruleData`（Android 的外部私有目录）；
+///   本端（[initDirs]）改为 `getApplicationSupportDirectory()/ruleData`，
+///   以便在 Android / iOS / Windows 三端都能落盘。
+///
+/// ================= 为什么这个目录经常是空的 =================
+/// 只有 **值长度 ≥ 10000** 的变量才会落到文件（见 `Book.putVariable`）：
+/// - < 10000：存在内存/数据库字段（`variableMap` / `variable` 列），不产生文件；
+/// - ≥ 10000：才写进 `ruleData`，这就是它通常为空的原因；
+/// - 本地书籍不经过书源规则，完全没有变量；普通 JSON 规则的源也大多不写变量。
+/// 因此「有本地书籍/书源/订阅源但 ruleData 为空」是**正常现象**。
 ///
 /// **注意**: 所有方法都是同步的，严格对齐原项目 Kotlin 实现
 library;
@@ -82,6 +96,11 @@ class RuleBigDataHelp {
   }
 
   /// 初始化数据目录（异步版本，仅在应用启动时调用一次）
+  ///
+  /// 原项目：`FileUtils.createFolderIfNotExist(appCtx.externalFiles, "ruleData")`
+  /// 本端：`getApplicationSupportDirectory()/ruleData`（三端通用，见文件头注释）。
+  ///
+  /// 目录本身在启动时就会创建，但**里面的文件只有变量 ≥10000 字符时才会出现**。
   static Future<void> initDirs() async {
     if (_ruleDataDir != null) return;
 
