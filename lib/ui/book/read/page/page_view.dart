@@ -92,6 +92,20 @@ class PageViewState extends ConsumerState<PageView> {
   /// 真机反馈的页眉页脚抖动。
   TextStyle? tipDefaultStyle;
 
+  /// 页眉/页脚文字在**真实 Text** 里还会从环境继承的三样东西：
+  ///
+  /// - `textHeightBehavior`：来自 `DefaultTextStyle` / `DefaultTextHeightBehavior`，
+  ///   影响首末行的行高分配（默认值不同会让整行基线上下偏 1~2px）；
+  /// - `locale`：`Text` 用 `Localizations.maybeLocaleOf` 选字体回退，
+  ///   中文/日文汉字在不同 locale 下字形不同；
+  /// - `boldText`：系统「粗体文本」无障碍开关，`Text` 会自动加粗。
+  ///
+  /// `TextPainter` 默认这三项全是 null/false，所以翻页动画手绘出来的
+  /// 页眉页脚与静止状态不一致（看起来就是字一直在变）。
+  TextHeightBehavior? tipTextHeightBehavior;
+  Locale? tipLocale;
+  bool tipBoldText = false;
+
   // 截图绘制用 Paint（对应原项目 view.screenshotPaint）
   // 缓存为 final 实例字段，避免每次 screenshot 内联构造
   final Paint _screenshotPaint = Paint();
@@ -409,8 +423,13 @@ class PageViewState extends ConsumerState<PageView> {
     // 分隔线颜色（对应原项目 upStyle 中 tipDividerColor 逻辑）
     final tipDividerColor = _getTipDividerColor();
 
-    // 提示文字基准样式：与翻页动画手绘共用（见 [tipBaseStyle] 说明）
+    // 提示文字基准样式：与翻页动画手绘共用（见 [tipDefaultStyle] 说明）
     tipDefaultStyle = DefaultTextStyle.of(context).style;
+    tipTextHeightBehavior =
+        DefaultTextStyle.of(context).textHeightBehavior ??
+        DefaultTextHeightBehavior.maybeOf(context);
+    tipLocale = Localizations.maybeLocaleOf(context);
+    tipBoldText = MediaQuery.boldTextOf(context);
 
     // 背景信息（对应原项目 PageView.upBg 的 LayerDrawable）
     // 底层为 bgMeanColor（纯色或图片主色），上层为背景图片 drawable
@@ -660,9 +679,14 @@ class PageViewState extends ConsumerState<PageView> {
   Widget _buildTipWidget(int tipType, Color tipColor) {
     // 用 build 时暴露的 DefaultTextStyle 基准（含字体族/行高/字距），
     // 保证与 HorizontalPageDelegate.drawFullPage 的手绘完全一致
-    final style = (tipDefaultStyle ?? const TextStyle()).merge(
+    var style = (tipDefaultStyle ?? const TextStyle()).merge(
       TextStyle(fontSize: 12, color: tipColor),
     );
+    // Text 会自动应用系统「粗体文本」开关；这里显式合并一次，
+    // 使手绘侧（delegate）用同一份样式时结果一致（合并是幂等的）
+    if (tipBoldText) {
+      style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
+    }
 
     switch (tipType) {
       case ReadTipConfig.none:

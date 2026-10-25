@@ -41,15 +41,31 @@ abstract class HorizontalPageDelegate extends PageDelegate {
   /// 动画起停切换图层时文字会跳一下（真机反馈的页眉页脚抖动）。
   TextStyle get _tipTextStyle {
     final base = readView.curPage?.tipDefaultStyle ?? const TextStyle();
-    return base.merge(const TextStyle(fontSize: 12));
+    var style = base.merge(const TextStyle(fontSize: 12));
+    // Text 会自动应用系统「粗体文本」开关，手绘侧必须一样
+    if (readView.curPage?.tipBoldText == true) {
+      style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
+    }
+    return style;
   }
 
   /// 电池提示文字样式：跟随 DefaultTextStyle 字号 + number 字体族
   /// （对应 BatteryView 里 TextStyle(color, fontFamily: 'number') 的继承结果）
   TextStyle get _tipBatteryTextStyle {
     final base = readView.curPage?.tipDefaultStyle ?? const TextStyle();
-    return base.copyWith(fontFamily: 'number');
+    var style = base.copyWith(fontFamily: 'number');
+    if (readView.curPage?.tipBoldText == true) {
+      style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
+    }
+    return style;
   }
+
+  /// 与真实 `Text` 一致的 locale（字体回退依赖它，中文/日文汉字字形不同）
+  Locale? get _tipLocale => readView.curPage?.tipLocale;
+
+  /// 与真实 `Text` 一致的 textHeightBehavior（影响首末行行高分配）
+  TextHeightBehavior? get _tipTextHeightBehavior =>
+      readView.curPage?.tipTextHeightBehavior;
 
   /// 获取当前页 TextPage
   TextPage? get curTextPage => readView.pageFactory.curPage;
@@ -280,6 +296,10 @@ abstract class HorizontalPageDelegate extends PageDelegate {
       textDirection: TextDirection.ltr,
       // 与真实 Widget 使用同一 TextScaler（系统字体大小），否则翻页时文字会抖
       textScaler: readView.textScaler,
+      // 与真实 Text 一致：locale 决定字体回退（中文/日文字形不同），
+      // textHeightBehavior 决定首末行行高分配
+      locale: _tipLocale,
+      textHeightBehavior: _tipTextHeightBehavior,
       maxLines: 1,
       // 与 PageView._buildTipWidget 的 overflow: ellipsis 一致
       ellipsis: '…',
@@ -343,6 +363,10 @@ abstract class HorizontalPageDelegate extends PageDelegate {
       textDirection: TextDirection.ltr,
       // 与真实 Widget 使用同一 TextScaler（系统字体大小），否则翻页时文字会抖
       textScaler: readView.textScaler,
+      // 与真实 Text 一致：locale 决定字体回退（中文/日文字形不同），
+      // textHeightBehavior 决定首末行行高分配
+      locale: _tipLocale,
+      textHeightBehavior: _tipTextHeightBehavior,
     )..layout();
 
     // BatteryView 的 padding(4,3,6,3) + 电池框右侧 +2（电极）
@@ -375,6 +399,10 @@ abstract class HorizontalPageDelegate extends PageDelegate {
       textDirection: TextDirection.ltr,
       // 与真实 Widget 使用同一 TextScaler（系统字体大小），否则翻页时文字会抖
       textScaler: readView.textScaler,
+      // 与真实 Text 一致：locale 决定字体回退（中文/日文字形不同），
+      // textHeightBehavior 决定首末行行高分配
+      locale: _tipLocale,
+      textHeightBehavior: _tipTextHeightBehavior,
     )..layout();
 
     // 布局前缀文本（用于计算电池框起始位置）
@@ -387,6 +415,10 @@ abstract class HorizontalPageDelegate extends PageDelegate {
       textDirection: TextDirection.ltr,
       // 与真实 Widget 使用同一 TextScaler（系统字体大小），否则翻页时文字会抖
       textScaler: readView.textScaler,
+      // 与真实 Text 一致：locale 决定字体回退（中文/日文字形不同），
+      // textHeightBehavior 决定首末行行高分配
+      locale: _tipLocale,
+      textHeightBehavior: _tipTextHeightBehavior,
     )..layout();
 
     // 布局数字文本（用于计算电池框宽度）
@@ -398,6 +430,10 @@ abstract class HorizontalPageDelegate extends PageDelegate {
       textDirection: TextDirection.ltr,
       // 与真实 Widget 使用同一 TextScaler（系统字体大小），否则翻页时文字会抖
       textScaler: readView.textScaler,
+      // 与真实 Text 一致：locale 决定字体回退（中文/日文字形不同），
+      // textHeightBehavior 决定首末行行高分配
+      locale: _tipLocale,
+      textHeightBehavior: _tipTextHeightBehavior,
     )..layout();
 
     // 绘制文字（含 padding 4,3,6,3）
