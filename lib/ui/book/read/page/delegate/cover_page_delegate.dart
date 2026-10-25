@@ -17,21 +17,19 @@ class CoverPageDelegate extends HorizontalPageDelegate {
     if (!isRunning) return;
     drawPageBackground(canvas);
 
-    final offsetX = touchX - startX;
+    // 位移限制在一屏之内：来回拖动时手指可能拖出 ±一屏，
+    // 那样两页会被画到几乎相同的位置 —— 就是「上下文本穿透重叠」。
+    final width = viewWidth.toDouble();
+    final offsetX = (touchX - startX).clamp(-width, width);
 
-    // 边界保护：相邻页不存在（首页往前 / 末页往后），或手指反向拖过起点时，
-    // 原实现 return 后屏幕上只剩背景色 → 表现为「翻到了空白页」。
-    // 这里一律把当前页画在原地，避免出现空白帧。
-    final adjacentExists = mDirection == PageDirection.prev
-        ? prevTextPage != null
-        : mDirection == PageDirection.next
-        ? nextTextPage != null
-        : false;
-    final reversed =
+    // 方向为 none，或手指反向拖过起点：与上游一致只保留背景色。
+    //
+    // ⚠️ 这里**不能**补画当前页：动画层下面是静态页面 Widget 层，
+    // 两层画同一页会因微小偏移出现「上下文本穿透重叠」。
+    // 松手后的空白页由 onAnimStop 的 fillPage 失败兜底（invalidate）解决。
+    if (mDirection == PageDirection.none ||
         (mDirection == PageDirection.next && offsetX > 0) ||
-        (mDirection == PageDirection.prev && offsetX < 0);
-    if (mDirection == PageDirection.none || reversed || !adjacentExists) {
-      drawFullPage(canvas, curTextPage);
+        (mDirection == PageDirection.prev && offsetX < 0)) {
       return;
     }
 
@@ -56,10 +54,16 @@ class CoverPageDelegate extends HorizontalPageDelegate {
         canvas.restore();
         _addShadow(distanceX.toDouble(), canvas);
       } else {
+        // 拖过一整屏：上一页铺满全屏。
+        // 必须先填背景色 —— drawFullPage 不画背景，直接画会和下面的
+        // 当前页文字叠在一起（「上下文本穿透重叠」就是这么来的）。
+        canvas.save();
+        canvas.translate(0, 0);
+        drawPageBackground(canvas);
         drawFullPage(canvas, prevTextPage);
+        canvas.restore();
       }
     } else if (mDirection == PageDirection.next) {
-      final width = viewWidth.toDouble();
       final height = viewHeight.toDouble();
 
       // 裁剪并绘制下一页（对应原项目 canvas.withClip(...) { nextRecorder.draw(this) }）
