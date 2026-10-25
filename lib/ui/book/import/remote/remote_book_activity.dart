@@ -146,8 +146,18 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
                 decoration: InputDecoration(
                   hintText: 'screen_remote_book'.getString(context),
                   border: InputBorder.none,
+                  // AppBar 背景是 primaryColor，提示文字按 primaryColor 取色
+                  hintStyle: TextStyle(
+                    color: Theme.of(
+                      context,
+                    ).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
+                  ),
                 ),
-                style: Theme.of(context).textTheme.bodyLarge,
+                // 不能用 textTheme.bodyLarge：那是按「页面背景」取色的，
+                // 浅色主题下是深色文字，压在深色的 AppBar 上看不清
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: Theme.of(context).appBarTheme.foregroundColor,
+                ),
                 onChanged: _onSearchTextChanged,
               )
             : Text('remote_book'.getString(context)),

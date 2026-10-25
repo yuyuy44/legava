@@ -142,6 +142,11 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     final searchBgColor = theme.brightness == Brightness.dark
         ? Colors.white.withValues(alpha: 0.1)
         : Colors.black.withValues(alpha: 0.05);
+    // 搜索框在 AppBar 里，背景是 primaryColor，文字必须按 **primaryColor**
+    // 亮度取色（appBarTheme.foregroundColor）；用 textTheme.bodyLarge
+    // （按页面背景取色）会得到深色文字，压在深色 AppBar 上看不清。
+    final searchTextColor =
+        theme.appBarTheme.foregroundColor ?? theme.colorScheme.onPrimary;
 
     return Scaffold(
       appBar: AppBar(
@@ -155,9 +160,16 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
             decoration: InputDecoration(
               // 对应原项目 queryHint = "搜索"
               hintText: 'search'.getString(context),
-              hintStyle: const TextStyle(fontSize: 14),
+              hintStyle: TextStyle(
+                fontSize: 14,
+                color: searchTextColor.withValues(alpha: 0.7),
+              ),
               // 对应原项目 searchHintIcon = ic_search_hint
-              prefixIcon: const Icon(Icons.search, size: 16),
+              prefixIcon: Icon(
+                Icons.search,
+                size: 16,
+                color: searchTextColor.withValues(alpha: 0.8),
+              ),
               prefixIconConstraints: const BoxConstraints(minWidth: 28),
               suffixIcon: _searchController.text.isNotEmpty
                   ? GestureDetector(
@@ -166,7 +178,11 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                         _searchKeyword = '';
                         unawaited(_loadRecords());
                       },
-                      child: const Icon(Icons.clear, size: 16),
+                      child: Icon(
+                        Icons.clear,
+                        size: 16,
+                        color: searchTextColor.withValues(alpha: 0.8),
+                      ),
                     )
                   : null,
               suffixIconConstraints: const BoxConstraints(minWidth: 28),
@@ -187,7 +203,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                 borderSide: BorderSide.none,
               ),
             ),
-            style: const TextStyle(fontSize: 14),
+            style: TextStyle(fontSize: 14, color: searchTextColor),
             textInputAction: TextInputAction.search,
             // 对应原项目 onQueryTextChange: 从数据库重新查询（对应原项目 initData(newText)）
             onChanged: (value) {

@@ -114,6 +114,12 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     final searchBgColor = theme.brightness == Brightness.dark
         ? Colors.white.withValues(alpha: 0.1)
         : Colors.black.withValues(alpha: 0.05);
+    // 搜索框在 AppBar 里，背景是 primaryColor，文字必须按 **primaryColor**
+    // 亮度取色（appBarTheme.foregroundColor）。
+    // 若沿用 textTheme.bodyLarge —— 那是按「页面背景」取色的，浅色主题下是
+    // 深色文字，压在深色的 AppBar 上完全看不清。
+    final searchTextColor =
+        theme.appBarTheme.foregroundColor ?? theme.colorScheme.onPrimary;
 
     // 对应原项目 onBackPressedDispatcher.addCallback: 子目录中按返回键返回上级
     final isInSubDir = viewModel.subDocs.isNotEmpty;
@@ -144,9 +150,16 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
                     // 对应原项目 queryHint = "屏幕查找 • 文件管理"
                     hintText:
                         '${'screen'.getString(context)} • ${'file_manage'.getString(context)}',
-                    hintStyle: const TextStyle(fontSize: 14),
+                    hintStyle: TextStyle(
+                      fontSize: 14,
+                      color: searchTextColor.withValues(alpha: 0.7),
+                    ),
                     // 对应原项目 searchHintIcon = ic_search_hint
-                    prefixIcon: const Icon(Icons.search, size: 16),
+                    prefixIcon: Icon(
+                      Icons.search,
+                      size: 16,
+                      color: searchTextColor.withValues(alpha: 0.8),
+                    ),
                     prefixIconConstraints: const BoxConstraints(minWidth: 28),
                     suffixIcon: _searchController.text.isNotEmpty
                         ? GestureDetector(
@@ -156,10 +169,14 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
                                 _searchQuery = '';
                               });
                             },
-                            child: const Icon(Icons.clear, size: 16),
-                          )
-                        : null,
-                    suffixIconConstraints: const BoxConstraints(minWidth: 28),
+                            child: Icon(
+                              Icons.clear,
+                              size: 16,
+                              color: searchTextColor.withValues(alpha: 0.8),
+                            ),
+                            )
+                            : null,
+                            suffixIconConstraints: const BoxConstraints(minWidth: 28),
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(),
                     filled: true,
@@ -177,7 +194,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
                       borderSide: BorderSide.none,
                     ),
                   ),
-                  style: const TextStyle(fontSize: 14),
+                  style: TextStyle(fontSize: 14, color: searchTextColor),
                   // 对应原项目 onQueryTextChange: 实时过滤
                   onChanged: (value) {
                     setState(() {

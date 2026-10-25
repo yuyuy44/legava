@@ -240,9 +240,21 @@ class _BookshelfManageActivityState
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: TextField(
               controller: _searchController,
+              // 该搜索框在 AppBar.bottom 上（背景 = primaryColor）；
+              // 文字必须按 primaryColor 取色，用默认的 bodyLarge
+              // （按页面背景取色）会得到深色文字，压在深色 AppBar 上看不清。
+              style: TextStyle(color: Theme.of(context).appBarTheme.foregroundColor),
               decoration: InputDecoration(
                 hintText: 'search_book'.getString(context),
-                prefixIcon: const Icon(Icons.search),
+                hintStyle: TextStyle(
+                  color: Theme.of(
+                    context,
+                  ).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
+                ),
+                prefixIcon: Icon(
+                  Icons.search,
+                  color: Theme.of(context).appBarTheme.foregroundColor,
+                ),
                 isDense: true,
                 border: const UnderlineInputBorder(),
                 enabledBorder: const UnderlineInputBorder(),
