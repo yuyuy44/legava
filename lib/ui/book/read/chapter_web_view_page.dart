@@ -42,6 +42,9 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
   // 进度条改用 ValueNotifier 局部重建（对应原项目 ProgressBar 视图直接更新，
   // 避免 onProgressChanged 高频 setState 重建整个 Scaffold + InAppWebView）
   final ValueNotifier<double> _progressNotifier = ValueNotifier<double>(0);
+
+  /// 页面开始/结束加载时递增，通知 WebViewFocusGuard 重新确认 WebView2 焦点。
+  final ValueNotifier<int> _focusEpoch = ValueNotifier<int>(0);
   String _currentUrl = '';
 
   @override
@@ -58,6 +61,7 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
     // "A WindowsInAppWebViewController was used after being disposed"。
     _controller = null;
     _progressNotifier.dispose();
+    _focusEpoch.dispose();
     super.dispose();
   }
 
@@ -74,10 +78,14 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
         onPageStarted: (url) {
           _history.onPageStarted(url);
           _currentUrl = url;
+          if (mounted) _focusEpoch.value++;
         },
         onPageFinished: (url) async {
           _history.onPageFinished(url);
-          _progressNotifier.value = 1;
+          if (mounted) {
+            _progressNotifier.value = 1;
+            _focusEpoch.value++;
+          }
           // 保存 Cookie（对应原项目 CookieStore.setCookie）
           try {
             final cookies = await WebViewCookieManager().getCookies(
@@ -333,7 +341,10 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
       body: Stack(
         children: [
           if (_webViewReady && _controller != null)
-            WebViewWidget(controller: _controller!)
+            wv.WebViewFocusGuard(
+              refocus: _focusEpoch,
+              child: WebViewWidget(controller: _controller!),
+            )
           else
             const Center(
               child: CircularProgressIndicator(),

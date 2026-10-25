@@ -167,5 +167,36 @@ void main() {
 
       expect(node.hasFocus, isTrue);
     }, skip: !Platform.isWindows);
+
+    testWidgets('refocus 通知后重新请求焦点', (tester) async {
+      final node = FocusNode(debugLabel: 'fake webview');
+      final trigger = ValueNotifier<int>(0);
+      addTearDown(node.dispose);
+      addTearDown(trigger.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: WebViewFocusGuard(
+              refocus: trigger,
+              child: Focus(
+                focusNode: node,
+                child: const SizedBox(width: 200, height: 200),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(node.hasFocus, isTrue);
+
+      node.unfocus();
+      await tester.pump();
+      expect(node.hasFocus, isFalse);
+
+      trigger.value++;
+      await tester.pump();
+      expect(node.hasFocus, isTrue);
+    }, skip: !Platform.isWindows);
   });
 }

@@ -80,6 +80,11 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   /// AppBar、工具栏和 WebView）既浪费又容易让 WebView 抖动。
   final ValueNotifier<int> _loadingProgress = ValueNotifier<int>(0);
 
+  /// 页面开始/结束加载时递增，通知 WebViewFocusGuard 重新确认 WebView2 焦点。
+  ///
+  /// 仅 Windows 使用；其他平台 guard 不会监听。
+  final ValueNotifier<int> _focusEpoch = ValueNotifier<int>(0);
+
   /// 获取订阅源（对应原项目 Line 95-97）
   RssSource? getSource() {
     return ref
@@ -116,6 +121,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     // 并导致界面卡死。这里只丢弃引用，释放交给插件。
     _webViewController = null;
     _loadingProgress.dispose();
+    _focusEpoch.dispose();
     super.dispose();
   }
 
@@ -1069,6 +1075,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     // Windows 上先让 WebView2 获得焦点，避免第一次点击只用于聚焦、
     // 链接需要点两次（详见 WebViewFocusGuard）。
     return wv.WebViewFocusGuard(
+      refocus: _focusEpoch,
       child: WebViewWidget(controller: _webViewController!),
     );
   }
@@ -1102,13 +1109,17 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         onPageStarted: (_) {
           if (!mounted) return;
           _loadingProgress.value = 0;
+          _focusEpoch.value++;
         },
         onProgress: (progress) {
           if (!mounted) return;
           _loadingProgress.value = progress;
         },
         onPageFinished: (url) async {
-          if (mounted) _loadingProgress.value = 100;
+          if (mounted) {
+            _loadingProgress.value = 100;
+            _focusEpoch.value++;
+          }
           _history.onPageFinished(url);
           // 对应原项目 onPageFinished：同步标题 / 重装 java 桥 / 注入 injectJs
           await _updatePageTitle();

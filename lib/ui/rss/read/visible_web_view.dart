@@ -80,6 +80,11 @@ class _VisibleWebViewState extends State<VisibleWebView> {
   /// 首屏加载期间关闭，让 WebView 原生跟随 HTTP→HTTPS 301；页面结束后恢复。
   bool _navigationInterceptionEnabled = true;
 
+  /// 页面开始/结束加载时递增，通知 WebViewFocusGuard 重新确认 WebView2 焦点。
+  ///
+  /// 仅 Windows 使用；其他平台 guard 不会监听。
+  final ValueNotifier<int> _focusEpoch = ValueNotifier<int>(0);
+
   /// 长按图片回调的 JS 通道名
   static const String _imageChannel = 'RssImageLongPress';
 
@@ -151,6 +156,7 @@ class _VisibleWebViewState extends State<VisibleWebView> {
   @override
   void dispose() {
     _loadRetryTimer?.cancel();
+    _focusEpoch.dispose();
     final controller = _controller;
     if (controller != null) {
       _parkController(controller);
@@ -184,11 +190,13 @@ class _VisibleWebViewState extends State<VisibleWebView> {
       onPageStarted: (url) {
         _pageStarted = true;
         _loadRetryTimer?.cancel();
+        if (mounted) _focusEpoch.value++;
         widget.onPageStarted?.call(url);
       },
       onPageFinished: (url) {
         _pageStarted = true;
         _loadRetryTimer?.cancel();
+        if (mounted) _focusEpoch.value++;
         // 页面已经完成加载，恢复导航拦截（自定义 scheme / 外链确认框）。
         // 单 URL 源保持原生处理，后续 http/https 跳转也不再取消重放。
         if (!widget.keepNativeNavigation) {
@@ -661,6 +669,9 @@ class _VisibleWebViewState extends State<VisibleWebView> {
     //
     // Windows 上先让 WebView2 获得焦点，避免第一次点击只用于聚焦、
     // 链接需要点两次（详见 WebViewFocusGuard）。
-    return wv.WebViewFocusGuard(child: WebViewWidget(controller: controller));
+    return wv.WebViewFocusGuard(
+      refocus: _focusEpoch,
+      child: WebViewWidget(controller: controller),
+    );
   }
 }

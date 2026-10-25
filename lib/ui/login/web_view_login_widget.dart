@@ -43,6 +43,9 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
   WebViewController? _webViewController;
   bool _webViewReady = false;
 
+  /// 页面开始/结束加载时递增，通知 WebViewFocusGuard 重新确认 WebView2 焦点。
+  final ValueNotifier<int> _focusEpoch = ValueNotifier<int>(0);
+
   /// 浏览历史（webview_all 不提供历史列表，页面侧自建）
   final _history = WebViewHistoryTracker();
 
@@ -67,6 +70,8 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
     await controller.setNavigationDelegate(
       NavigationDelegate(
         onPageStarted: (url) async {
+          if (!mounted) return;
+          _focusEpoch.value++;
           setState(() {
             _isLoading = true;
             _progress = 0;
@@ -76,6 +81,8 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
         },
         onPageFinished: (url) async {
           _history.onPageFinished(url);
+          if (!mounted) return;
+          _focusEpoch.value++;
           final navigator = Navigator.of(context);
           setState(() => _isLoading = false);
           await _saveCookies(url, source);
@@ -133,6 +140,7 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
     // Windows 端会抛
     // "A WindowsInAppWebViewController was used after being disposed"。
     _webViewController = null;
+    _focusEpoch.dispose();
     super.dispose();
   }
 
@@ -256,7 +264,10 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
         children: [
           // WebView
           if (_webViewReady && _webViewController != null)
-            WebViewWidget(controller: _webViewController!),
+            wv.WebViewFocusGuard(
+              refocus: _focusEpoch,
+              child: WebViewWidget(controller: _webViewController!),
+            ),
           // 进度条
           if (_isLoading || _progress < 1.0)
             LinearProgressIndicator(
