@@ -168,27 +168,50 @@ class ReadBookConfig {
     } else if (bgType == 2) {
       // 图片背景，需要加载图片并计算平均颜色（对应原项目 Line 108-110）
       try {
-        final imageFile = File(bgStr);
+        // bgStr 可能只是文件名，必须拼到 BG 目录下再读
+        // （此前直接 File(bgStr)，相对路径必然不存在，图片背景永远算不出主色）
+        final imageFile = File(resolveBgFilePath(bgStr));
         if (await imageFile.exists()) {
           final imageData = await imageFile.readAsBytes();
           final dominantColor = BitmapUtils.getDominantColor(imageData);
           if (dominantColor != null) {
             bgMeanColor = dominantColor;
           } else {
-            // 计算失败，使用默认黑色
-            bgMeanColor = 0xFF000000;
+            // 计算失败，使用默认背景色
+            bgMeanColor = defaultBgColor;
           }
         } else {
-          // 文件不存在，使用默认黑色
-          bgMeanColor = 0xFF000000;
+          // 文件不存在（被删/迁移丢失），回退到默认背景色而不是纯黑，
+          // 否则夜间深色文字压在纯黑底上会看不清
+          bgMeanColor = defaultBgColor;
         }
       } catch (_) {
-        bgMeanColor = 0xFF000000;
+        bgMeanColor = defaultBgColor;
       }
     } else {
-      // 其他类型（如 assets 图片），使用默认黑色
-      bgMeanColor = 0xFF000000;
+      // 其他类型（如 assets 图片），使用默认背景色
+      bgMeanColor = defaultBgColor;
     }
+  }
+
+  /// 图片背景解析不出来时的兜底底色（浅灰，深浅文字都能看清）
+  static const int defaultBgColor = 0xFFEEEEEE;
+
+  /// 把背景字符串解析成可读的绝对路径
+  ///
+  /// 对应上游 `FileUtils.getPath(appCtx.externalFiles, "bg", curBgStr())`：
+  /// 配置里 `bgStr` 通常只存**文件名**（见 [saveConfigList] 里 `_getFileName`），
+  /// 只有用户手填过完整路径时才含分隔符。
+  ///
+  /// 此前 `upBg()` 与样式圆圈预览都直接 `File(bgStr)`，等于用相对文件名去读，
+  /// 结果图片背景永远「不存在」——阅读页背景不生效、样式圆圈空白都是它。
+  static String resolveBgFilePath(String bgStr) {
+    if (bgStr.isEmpty) return bgStr;
+    final hasSeparator = bgStr.contains('/') || bgStr.contains('\\');
+    if (hasSeparator) return bgStr;
+    final dir = bgDirPath;
+    if (dir.isEmpty) return bgStr;
+    return path.join(dir, bgStr);
   }
 
   /// 解析颜色字符串为 ARGB int 值
@@ -1761,14 +1784,12 @@ class Config {
         case 2:
           // 文件图片背景（对应原项目 Line 714-722）
           // 原项目: 如果 bgStr 包含路径分隔符则直接使用，否则拼接 externalFiles/bg/
-          String imagePath = bgStr;
-          if (!bgStr.contains('/') && !bgStr.contains('\\')) {
-            // 不包含路径分隔符，拼接 bg 目录
-            // 对应原项目: FileUtils.getPath(appCtx.externalFiles, "bg", curBgStr())
-            final bgDir = ReadBookConfig.bgDirPath;
-            if (bgDir.isNotEmpty) {
-              imagePath = path.join(bgDir, bgStr);
-            }
+          final imagePath = ReadBookConfig.resolveBgFilePath(bgStr);
+          // 图片丢了（被删/迁移丢失）就退回纯色底，
+          // 否则阅读页会变成「只有一张加载不出来的图 + 主色底」，
+          // 用户看到的就是「换了主题背景没变化」
+          if (!File(imagePath).existsSync()) {
+            return const BgDrawableInfo(color: ReadBookConfig.defaultBgColor);
           }
           return BgDrawableInfo(imagePath: imagePath);
         case 3:

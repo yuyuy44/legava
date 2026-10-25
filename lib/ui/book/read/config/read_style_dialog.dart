@@ -575,13 +575,12 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
         margin: const EdgeInsets.symmetric(horizontal: 6),
         decoration: BoxDecoration(
           // 背景支持纯色和图片（对应原项目 ivStyle.setImageDrawable(item.curBgDrawable(100, 150))）
-          color: config.curBgType() == 0 ? _parseConfigBgColor(config) : null,
-          image: config.curBgType() != 0
-              ? DecorationImage(
-                  image: _getConfigBgImage(config),
-                  fit: BoxFit.cover,
-                )
-              : null,
+          //
+          // 底色**始终**给上：图片类背景（bgType 1/2/3）一旦加载失败
+          // （文件被删/路径变化/网络不可达），若 color 为 null 圆圈就会整个
+          // 空白 —— 真机反馈的「样式圆圈空白/看不见」就是这么来的。
+          color: _parseConfigBgColor(config),
+          image: _buildConfigBgImage(config),
           shape: BoxShape.circle,
           // 对应原项目 civ_border_width=1dp（固定，不随选中状态变化）
           // 对应原项目 StyleAdapter.convert: 选中=accentColor, 未选中=item.curTextColor()
@@ -974,21 +973,39 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   /// 获取配置背景图片（对应原项目 item.curBgDrawable(100, 150)）
   /// bgType=1 为 Assets 图片，bgType=2 为本地文件图片，bgType=3 为网络图片
   /// 预览图仅 48x48 显示，使用 ResizeImage 限制解码尺寸避免全图解码浪费内存
-  ImageProvider _getConfigBgImage(Config config) {
+  ///
+  /// 返回 null 表示「这张图解析不出来」，调用方只用纯色底。
+  /// 之前解析失败时返回 `AssetImage('')` —— 那是**非法资源**，
+  /// 既画不出图也会让圆圈彻底变空（真机反馈的「圆圈空白」）。
+  ImageProvider? _getConfigBgImage(Config config) {
     final bgType = config.curBgType();
     final bgStr = config.curBgStr();
-    if (bgType == 1 && bgStr.isNotEmpty) {
-      // Assets 图片
+    if (bgStr.isEmpty) return null;
+
+    if (bgType == 1) {
+      // Assets 图片（对应上游 "bg/" + curBgStr()）
       return ResizeImage(AssetImage(bgStr), width: 96);
-    } else if (bgType == 2 && bgStr.isNotEmpty) {
-      // 本地文件图片
-      return ResizeImage(FileImage(File(bgStr)), width: 96);
-    } else if (bgType == 3 && bgStr.isNotEmpty) {
+    }
+    if (bgType == 2) {
+      // 本地文件图片：bgStr 可能只是文件名，必须落到 BG 目录下
+      // （对应上游 FileUtils.getPath(appCtx.externalFiles, "bg", curBgStr())）
+      final path = ReadBookConfig.resolveBgFilePath(bgStr);
+      if (!File(path).existsSync()) return null;
+      return ResizeImage(FileImage(File(path)), width: 96);
+    }
+    if (bgType == 3) {
       // 网络图片（Flutter 的 NetworkImage 自动处理下载和缓存）
       return ResizeImage(NetworkImage(bgStr), width: 96);
     }
-    // 回退到默认颜色
-    return const AssetImage('');
+    // bgType == 0：纯色，不需要图片
+    return null;
+  }
+
+  /// 组装 [DecorationImage]（图片不可用时返回 null，只显示纯色底）
+  DecorationImage? _buildConfigBgImage(Config config) {
+    final provider = _getConfigBgImage(config);
+    if (provider == null) return null;
+    return DecorationImage(image: provider, fit: BoxFit.cover);
   }
 
   /// 解析配置文字颜色
