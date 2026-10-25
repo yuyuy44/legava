@@ -6,6 +6,7 @@ import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle
 import 'package:legava/ui/book/read/page/api/data_source.dart';
 import 'package:legava/ui/book/read/page/delegate/cover_page_delegate.dart';
+import 'package:legava/ui/book/read/page/delegate/slide_page_delegate.dart';
 import 'package:legava/ui/book/read/page/page_view.dart';
 import 'package:legava/view_models/read/page/entities/page_direction.dart';
 import 'package:legava/view_models/read/page/entities/text_page.dart';
@@ -122,6 +123,34 @@ void main() {
       expect(delegate.isRunning, isTrue);
       expect(delegate.isStarted, isTrue);
 
+      delegate.abortAnim();
+    });
+
+    testWidgets('中间页来回拖：位移不越过起点（避免反向空白帧）', (tester) async {
+      final vsync = await _provideVsync(tester);
+      final readView = _FakeReadView(
+        vsync: vsync,
+        hasPrevChapter: true,
+        hasNextChapter: true,
+        pageIndex: 1,
+      );
+      final delegate = SlidePageDelegate(readView)..setViewSize(400, 800);
+
+      delegate.onDown();
+      // 向左拖 → 下一页
+      delegate.onTouch({'action': 'move', 'x': 20.0, 'y': 400.0});
+      expect(delegate.mDirection, PageDirection.next);
+
+      final startX = delegate.startX;
+      // 不松手反向拖回，越过起点
+      delegate.onTouch({'action': 'move', 'x': 380.0, 'y': 400.0});
+
+      // touchX 必须被钳在起点，否则绘制层 offsetX 与方向相反 →
+      // 只能画背景色，用户看到的就是「空白」
+      expect(delegate.touchX, lessThanOrEqualTo(startX));
+      expect(delegate.isCancel, isTrue);
+
+      delegate.onTouch({'action': 'up'});
       delegate.abortAnim();
     });
 

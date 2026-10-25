@@ -642,7 +642,25 @@ abstract class HorizontalPageDelegate extends PageDelegate {
       isRunning = true;
 
       // 设置触摸点（对应原项目 Line 108）
-      readView.setTouchPoint(x, y);
+      //
+      // 位移不允许越过起点：手指反向拖回超过起点时，页面停在起始位置
+      // 不再继续反方向移动。否则 offsetX 会与方向相反，绘制层只能画背景
+      // （否则两页会叠在一起），用户看到的就是「空白」。
+      readView.setTouchPoint(_clampToDirectionSide(x), y);
+    }
+  }
+
+  /// 把 [x] 钳制在「当前方向允许的一侧」，避免反向后越过起点
+  double _clampToDirectionSide(double x) {
+    switch (mDirection) {
+      case PageDirection.next:
+        // next = 向左拖，touchX 不能大于起点
+        return x > startX ? startX : x;
+      case PageDirection.prev:
+        // prev = 向右拖，touchX 不能小于起点
+        return x < startX ? startX : x;
+      default:
+        return x;
     }
   }
 }
