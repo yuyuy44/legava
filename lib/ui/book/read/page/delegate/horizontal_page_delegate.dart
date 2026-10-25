@@ -602,6 +602,10 @@ abstract class HorizontalPageDelegate extends PageDelegate {
           // 向右滑动 → 上一页
           if (!hasPrev()) {
             noNext = true;
+            // 边界：本次手势内先「顶到墙」。复位 isMoved，
+            // 这样同一次按住里反向滑回来还能正常翻页
+            //（否则整段手势都被吞掉，甚至停在空白帧）。
+            isMoved = false;
             return;
           }
           setDirection(PageDirection.prev);
@@ -609,10 +613,15 @@ abstract class HorizontalPageDelegate extends PageDelegate {
           // 向左滑动 → 下一页
           if (!hasNext()) {
             noNext = true;
+            isMoved = false;
             return;
           }
           setDirection(PageDirection.next);
         }
+
+        // 已找到有效方向：解除「无下一页」锁，否则后面的 setTouchPoint
+        // 会被 `if (isMoved && !noNext)` 拦掉，手指移动不再跟随
+        noNext = false;
 
         // 更新起始点（对应原项目 Line 101）
         readView.setStartPoint(x, y, invalidate: false);

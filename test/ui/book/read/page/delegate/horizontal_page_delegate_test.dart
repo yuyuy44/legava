@@ -29,8 +29,9 @@ void main() {
       // 向右滑动 —— 前翻手势（首页已无上一页）
       delegate.onTouch({'action': 'move', 'x': 200.0, 'y': 400.0});
 
-      // 已判定为移动，但因无上一页，方向未被设置、noNext 置位
-      expect(delegate.isMoved, isTrue);
+      // 无上一页：方向未被设置、noNext 置位；
+      // isMoved 复位，允许同一次按住里反向再翻（见下一个用例）
+      expect(delegate.isMoved, isFalse);
       expect(delegate.mDirection, PageDirection.none);
       expect(delegate.noNext, isTrue);
 
@@ -56,7 +57,7 @@ void main() {
       // 向左滑动 —— 后翻手势（末页已无下一页）
       delegate.onTouch({'action': 'move', 'x': 20.0, 'y': 400.0});
 
-      expect(delegate.isMoved, isTrue);
+      expect(delegate.isMoved, isFalse);
       expect(delegate.mDirection, PageDirection.none);
 
       delegate.onTouch({'action': 'up'});
@@ -89,6 +90,38 @@ void main() {
       expect(delegate.isStarted, isTrue);
 
       // 清理动画，避免 Ticker 泄漏影响后续用例
+      delegate.abortAnim();
+    });
+
+    testWidgets('首页先朝上一页滑（被拦）再反向滑：正常翻到下一页', (tester) async {
+      final vsync = await _provideVsync(tester);
+      final readView = _FakeReadView(
+        vsync: vsync,
+        hasPrevChapter: false,
+        hasNextChapter: true,
+        pageIndex: 0,
+      );
+      final delegate = CoverPageDelegate(readView)..setViewSize(400, 800);
+
+      delegate.onDown();
+      // 第一步：朝「上一页」方向按住拖（首页没有上一页 → 被拦）
+      delegate.onTouch({'action': 'move', 'x': 300.0, 'y': 400.0});
+      expect(delegate.mDirection, PageDirection.none);
+      expect(delegate.isMoved, isFalse);
+
+      // 第二步：不松手，反向朝「下一页」拖
+      delegate.onTouch({'action': 'move', 'x': 40.0, 'y': 400.0});
+
+      // 修复前：isMoved 一直为 true、noNext 一直为 true，
+      // 方向不再判定、触摸点也不更新 → 松手后停在空白帧
+      expect(delegate.mDirection, PageDirection.next);
+      expect(delegate.isMoved, isTrue);
+      expect(delegate.noNext, isFalse);
+
+      delegate.onTouch({'action': 'up'});
+      expect(delegate.isRunning, isTrue);
+      expect(delegate.isStarted, isTrue);
+
       delegate.abortAnim();
     });
 

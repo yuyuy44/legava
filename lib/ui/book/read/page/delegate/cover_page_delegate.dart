@@ -19,8 +19,19 @@ class CoverPageDelegate extends HorizontalPageDelegate {
 
     final offsetX = touchX - startX;
 
-    if ((mDirection == PageDirection.next && offsetX > 0) ||
-        (mDirection == PageDirection.prev && offsetX < 0)) {
+    // 边界保护：相邻页不存在（首页往前 / 末页往后），或手指反向拖过起点时，
+    // 原实现 return 后屏幕上只剩背景色 → 表现为「翻到了空白页」。
+    // 这里一律把当前页画在原地，避免出现空白帧。
+    final adjacentExists = mDirection == PageDirection.prev
+        ? prevTextPage != null
+        : mDirection == PageDirection.next
+        ? nextTextPage != null
+        : false;
+    final reversed =
+        (mDirection == PageDirection.next && offsetX > 0) ||
+        (mDirection == PageDirection.prev && offsetX < 0);
+    if (mDirection == PageDirection.none || reversed || !adjacentExists) {
+      drawFullPage(canvas, curTextPage);
       return;
     }
 
@@ -98,7 +109,13 @@ class CoverPageDelegate extends HorizontalPageDelegate {
   @override
   void onAnimStop() {
     if (!isCancel) {
-      readView.fillPage(mDirection);
+      // fillPage 返回 false = 相邻页不存在（首页往前 / 末页往后）：
+      // 动画已停在「翻过去」的位置而那一页不存在，画面会保持空白。
+      // 立刻清方向并失效重绘，让静态层把当前页画回来。
+      if (!readView.fillPage(mDirection)) {
+        mDirection = PageDirection.none;
+        readView.invalidate();
+      }
     }
   }
 
