@@ -2,12 +2,14 @@
 library;
 
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:webview_all/webview_all.dart';
 import 'package:legava/helpers/webview/webview_utils.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+
 import 'dict_view_model.dart';
 import '../association/on_line_import_activity.dart';
 
@@ -89,6 +91,11 @@ class _DictDialogState extends ConsumerState<DictDialog>
   Future<NavigationDecision> _handleNavigationRequest(
     NavigationRequest request,
   ) async {
+    // 子框架（iframe/广告）交给 WebView 自己处理：iOS 的 WKWebView 会对
+    // 每个子框架都回调，若在这里拦截或弹提示，会拖慢词典页加载。
+    if (!shouldHandleNavigationRequest(request)) {
+      return NavigationDecision.navigate;
+    }
     final uri = Uri.tryParse(request.url);
     if (uri == null) return NavigationDecision.navigate;
     final scheme = uri.scheme.toLowerCase();
@@ -119,7 +126,8 @@ class _DictDialogState extends ConsumerState<DictDialog>
         html: result,
         javaScriptEnabled: false,
         onNavigationRequest: _handleNavigationRequest,
-      );    }
+      );
+    }
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: SelectableText(

@@ -15,7 +15,9 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/utils/color_utils.dart';
+
 import '../../association/on_line_import_activity.dart';
+
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/utils/app_i18n.dart';
 
@@ -175,9 +177,8 @@ class _TextDialogState extends State<TextDialog> {
         return MarkdownBody(
           data: content,
           selectable: true,
-          styleSheet: MarkdownStyleSheet.fromTheme(
-            Theme.of(context),
-          ).copyWith(p: const TextStyle(fontFamily: 'monospace')),
+          styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
+              .copyWith(p: const TextStyle(fontFamily: 'monospace')),
         );
 
       case TextDialogMode.html:
@@ -231,6 +232,11 @@ class _TextDialogState extends State<TextDialog> {
   Future<NavigationDecision> _handleNavigationRequest(
     NavigationRequest request,
   ) async {
+    // 子框架（iframe/广告）交给 WebView 自己处理：iOS 的 WKWebView 会对
+    // 每个子框架都回调，若在这里拦截或弹提示，会拖慢页面加载。
+    if (!shouldHandleNavigationRequest(request)) {
+      return NavigationDecision.navigate;
+    }
     final uri = Uri.tryParse(request.url);
     if (uri == null) return NavigationDecision.navigate;
     final scheme = uri.scheme.toLowerCase();

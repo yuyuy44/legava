@@ -456,20 +456,11 @@ class _VisibleWebViewState extends State<VisibleWebView> {
       final cookieStr = cookieStore.getCookie(url);
       if (cookieStr == null || cookieStr.isEmpty) return;
 
-      final cookieManager = WebViewCookieManager();
-      final host = Uri.parse(baseUrl).host;
-      final cookies = cookieStr.split(';').where((s) => s.trim().isNotEmpty);
-      for (final cookie in cookies) {
-        final trimmed = cookie.trim();
-        final eqIndex = trimmed.indexOf('=');
-        if (eqIndex > 0) {
-          final name = trimmed.substring(0, eqIndex).trim();
-          final value = trimmed.substring(eqIndex + 1).trim();
-          await cookieManager.setCookie(
-            WebViewCookie(name: name, value: value, domain: host, path: '/'),
-          );
-        }
-      }
+      await wv.applyCookiesToWebView(
+        cookieManager: WebViewCookieManager(),
+        cookieStr: cookieStr,
+        host: Uri.parse(baseUrl).host,
+      );
     } catch (e) {
       AppLog().put('VisibleWebView: 注入 Cookie 失败: $e');
     }
@@ -479,6 +470,11 @@ class _VisibleWebViewState extends State<VisibleWebView> {
   Future<NavigationDecision> _handleNavigationRequest(
     NavigationRequest request,
   ) async {
+    // 子框架（iframe/广告）交给 WebView 自己处理：iOS 的 WKWebView 会对
+    // 每个子框架都回调，若在这里执行 JS 规则/弹确认框，会拖慢整页加载。
+    if (!wv.shouldHandleNavigationRequest(request)) {
+      return NavigationDecision.navigate;
+    }
     final uri = Uri.tryParse(request.url);
     if (uri == null) return NavigationDecision.navigate;
 

@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
@@ -15,6 +16,7 @@ import 'package:url_launcher/url_launcher.dart'; // url_launcher
 import 'package:legava/helpers/http/cookie_store.dart'; // cookieStore
 import 'package:legava/utils/network_utils.dart'; // NetworkUtils
 import 'package:legava/utils/app_toast.dart';
+
 import 'source_login_view_model.dart';
 
 /// WebView 登录组件
@@ -101,6 +103,11 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
   Future<NavigationDecision> _handleNavigationRequest(
     NavigationRequest request,
   ) async {
+    // 子框架（iframe/广告）交给 WebView 自己处理：iOS 的 WKWebView 会对
+    // 每个子框架都回调，若在这里弹跳转提示，会拖慢登录页加载。
+    if (!wv.shouldHandleNavigationRequest(request)) {
+      return NavigationDecision.navigate;
+    }
     final uri = Uri.tryParse(request.url);
     if (uri == null) return NavigationDecision.navigate;
     final scheme = uri.scheme;
@@ -191,7 +198,7 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
     }
   }
 
-/// 历史记录（自建历史列表，替代旧插件的 getCopyBackForwardList）
+  /// 历史记录（自建历史列表，替代旧插件的 getCopyBackForwardList）
   Future<void> _showHistory(BuildContext context) async {
     await showWebViewHistoryDialog(
       context,
@@ -202,7 +209,9 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
         await wv.loadUrl(controller, url);
       },
     );
-  }  /// 返回上一页（仅回退 WebView 历史，不退出页面）
+  }
+
+  /// 返回上一页（仅回退 WebView 历史，不退出页面）
   ///
   /// 与「关闭」区分：关闭是完全退出页面，不回退历史。
   Future<void> _goBack() async {

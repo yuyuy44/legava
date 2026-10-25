@@ -8,6 +8,7 @@
 library;
 
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:webview_all/webview_all.dart';
 import 'package:legava/helpers/webview/webview_utils.dart' as wv;
@@ -138,6 +139,11 @@ class _BrowserPageState extends State<BrowserPage> {
   Future<NavigationDecision> _handleNavigationRequest(
     NavigationRequest request,
   ) async {
+    // 子框架（iframe/广告）交给 WebView 自己处理：iOS 的 WKWebView 会对
+    // 每个子框架都回调，若在这里拦截下载/弹跳转提示，会拖慢整页加载。
+    if (!wv.shouldHandleNavigationRequest(request)) {
+      return NavigationDecision.navigate;
+    }
     if (wv.isLikelyDownloadUrl(request.url)) {
       _showDownload(request.url);
       return NavigationDecision.prevent;
@@ -348,6 +354,7 @@ class _BrowserPageState extends State<BrowserPage> {
       },
     );
   }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);

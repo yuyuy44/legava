@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/helpers/webview/webview_utils.dart';
+import 'package:webview_all/webview_all.dart';
 
 /// `webview_all` 迁移后新增的公共工具（纯逻辑部分）
 void main() {
@@ -24,6 +25,26 @@ void main() {
       expect(isLikelyDownloadUrl('https://a.com/chapter/1'), isFalse);
       expect(isLikelyDownloadUrl('https://a.com/index.html'), isFalse);
       expect(isLikelyDownloadUrl(''), isFalse);
+    });
+  });
+
+  group('shouldHandleNavigationRequest', () {
+    test('只处理主框架导航', () {
+      expect(
+        shouldHandleNavigationRequest(
+          const NavigationRequest(url: 'https://a.com/', isMainFrame: true),
+        ),
+        isTrue,
+      );
+      expect(
+        shouldHandleNavigationRequest(
+          const NavigationRequest(
+            url: 'https://ads.example/frame',
+            isMainFrame: false,
+          ),
+        ),
+        isFalse,
+      );
     });
   });
 

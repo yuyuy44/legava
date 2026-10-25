@@ -49,7 +49,17 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
   bool _canGoBack = false;
   bool _canGoForward = false;
   bool _isLoading = true;
-  double _progress = 0;
+
+  /// 加载进度（0-1）。
+  ///
+  /// 用 ValueNotifier 而不是 setState：进度事件很密集，重建整个页面（含
+  /// WebView）既浪费又容易让 WebView 抖动。
+  final ValueNotifier<double> _progress = ValueNotifier<double>(0);
+
+  /// 加载看门狗：部分页面的子资源长期不结束，onPageFinished 可能很久都
+  /// 不触发。超过这个时间就收起进度动画，避免界面看起来永远卡在加载。
+  static const Duration _loadWatchdogTimeout = Duration(seconds: 20);
+  Timer? _loadWatchdog;
 
   /// 当前页面地址（分享 / 浏览器打开用，跟随重定向后的最终地址）
   String _currentUrl = '';
@@ -62,6 +72,27 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
     super.initState();
     _currentUrl = widget.url;
     _statusBarText = widget.url;
+    _startLoadWatchdog();
+  }
+
+  @override
+  void dispose() {
+    _stopLoadWatchdog();
+    _progress.dispose();
+    super.dispose();
+  }
+
+  void _startLoadWatchdog() {
+    _stopLoadWatchdog();
+    _loadWatchdog = Timer(_loadWatchdogTimeout, () {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+    });
+  }
+
+  void _stopLoadWatchdog() {
+    _loadWatchdog?.cancel();
+    _loadWatchdog = null;
   }
 
   @override
@@ -132,16 +163,19 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
             onWebViewCreated: _onWebViewCreated,
             onPageStarted: (current) {
               if (!mounted) return;
+              _progress.value = 0;
+              _startLoadWatchdog();
               setState(() {
                 _isLoading = true;
-                _progress = 0;
                 _currentUrl = current;
                 _statusBarText = current;
               });
             },
             onPageFinished: (current) {
-              unawaited(_updateNavState());
               if (!mounted) return;
+              _stopLoadWatchdog();
+              _progress.value = 1;
+              unawaited(_updateNavState());
               setState(() {
                 _isLoading = false;
                 _currentUrl = current;
@@ -151,21 +185,24 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
             // 加载进度（对应原项目 onProgressChanged → progressBar）
             onProgress: (progress) {
               if (!mounted) return;
-              setState(() => _progress = progress / 100);
+              _progress.value = progress / 100;
             },
           ),
           // 页面加载进度条（对应原项目 ReadRssActivity 的 progressBar：
           // onProgressChanged 更新，加载完成隐藏）
-          if (_isLoading || _progress < 1.0)
+          if (_isLoading)
             Positioned(
               top: 0,
               left: 0,
               right: 0,
-              child: LinearProgressIndicator(
-                // 有真实进度时按进度走，否则 indeterminate
-                value: _progress > 0 && _progress < 1 ? _progress : null,
-                minHeight: 2,
-                backgroundColor: Colors.transparent,
+              child: ValueListenableBuilder<double>(
+                valueListenable: _progress,
+                builder: (context, progress, _) => LinearProgressIndicator(
+                  // 有真实进度时按进度走，否则 indeterminate
+                  value: progress > 0 && progress < 1 ? progress : null,
+                  minHeight: 2,
+                  backgroundColor: Colors.transparent,
+                ),
               ),
             ),
         ],
@@ -186,11 +223,15 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
                   width: 14,
                   height: 14,
                   child: _isLoading
-                      ? CircularProgressIndicator(
-                          value: _progress > 0 && _progress < 1
-                              ? _progress
-                              : null,
-                          strokeWidth: 2,
+                      ? ValueListenableBuilder<double>(
+                          valueListenable: _progress,
+                          builder: (context, progress, _) =>
+                              CircularProgressIndicator(
+                                value: progress > 0 && progress < 1
+                                    ? progress
+                                    : null,
+                                strokeWidth: 2,
+                              ),
                         )
                       : Icon(
                           Icons.link,

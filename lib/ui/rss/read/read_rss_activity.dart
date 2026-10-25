@@ -75,7 +75,10 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   String? _pageTitle;
 
   /// 页面加载进度（对应原项目 progressBar，0-100，100时隐藏）
-  int _loadingProgress = 0;
+  ///
+  /// 用 ValueNotifier 而不是 setState：进度事件很密集，重建整个页面（含
+  /// AppBar、工具栏和 WebView）既浪费又容易让 WebView 抖动。
+  final ValueNotifier<int> _loadingProgress = ValueNotifier<int>(0);
 
   /// 获取订阅源（对应原项目 Line 95-97）
   RssSource? getSource() {
@@ -112,6 +115,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     // "A WindowsInAppWebViewController was used after being disposed"，
     // 并导致界面卡死。这里只丢弃引用，释放交给插件。
     _webViewController = null;
+    _loadingProgress.dispose();
     super.dispose();
   }
 
@@ -345,7 +349,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                     String? openUrl;
                     if (_webViewController != null) {
                       try {
-                        final currentUrl = await _webViewController!.currentUrl();
+                        final currentUrl = await _webViewController!
+                            .currentUrl();
                         openUrl = currentUrl?.toString();
                       } catch (_) {}
                     }
@@ -439,12 +444,21 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                         notifier,
                         getSource(),
                       );
-                      unawaited(wv.loadHtml(controller, styled, baseUrl: newBaseUrl));
+                      unawaited(
+                        wv.loadHtml(controller, styled, baseUrl: newBaseUrl),
+                      );
                     },
                   );
                   unawaited(_javaBridge!.register());
                 },
+                onPageStarted: (_) {
+                  if (mounted) _loadingProgress.value = 0;
+                },
+                onProgress: (progress) {
+                  if (mounted) _loadingProgress.value = progress;
+                },
                 onPageFinished: (pageUrl) {
+                  if (mounted) _loadingProgress.value = 100;
                   unawaited(_updatePageTitle());
                   // 页面加载完成后刷新「后退/前进」可用性
                   unawaited(_updateNavState());
@@ -458,21 +472,28 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             // 导航按钮组已改为底部工具栏（见 Scaffold.bottomNavigationBar），
             // 不再悬浮在内容之上。
             // 页面加载进度条（对应原项目 progressBar，accentColor 着色，加载完成时隐藏）
-            if (_loadingProgress > 0 && _loadingProgress < 100)
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: LinearProgressIndicator(
-                  value: _loadingProgress / 100.0,
-                  backgroundColor: Colors.transparent,
-                  // 对齐原项目 ReadRssActivity.kt:221:
-                  //   binding.progressBar.fontColor = accentColor
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    Color(ThemeConfig.getAccentColor()),
-                  ),
-                ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: ValueListenableBuilder<int>(
+                valueListenable: _loadingProgress,
+                builder: (context, progress, _) {
+                  if (progress <= 0 || progress >= 100) {
+                    return const SizedBox.shrink();
+                  }
+                  return LinearProgressIndicator(
+                    value: progress / 100.0,
+                    backgroundColor: Colors.transparent,
+                    // 对齐原项目 ReadRssActivity.kt:221:
+                    //   binding.progressBar.fontColor = accentColor
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      Color(ThemeConfig.getAccentColor()),
+                    ),
+                  );
+                },
               ),
+            ),
           ],
         ),
         // 关闭按钮已移到 AppBar 左上角（leading），
@@ -688,7 +709,6 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       );
     }
   }
-
 
   /// 长按图片弹出保存选项（由页面脚本通过 `RssImageLongPress` 通道回调）
   ///
@@ -961,21 +981,11 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       if (baseUrl == null) return;
       final cookieStr = cookieStore.getCookie(url);
       if (cookieStr == null || cookieStr.isEmpty) return;
-      final manager = WebViewCookieManager();
-      final host = Uri.parse(baseUrl).host;
-      for (final cookie in cookieStr.split(';')) {
-        final trimmed = cookie.trim();
-        final eq = trimmed.indexOf('=');
-        if (eq <= 0) continue;
-        await manager.setCookie(
-          WebViewCookie(
-            name: trimmed.substring(0, eq).trim(),
-            value: trimmed.substring(eq + 1).trim(),
-            domain: host,
-            path: '/',
-          ),
-        );
-      }
+      await wv.applyCookiesToWebView(
+        cookieManager: WebViewCookieManager(),
+        cookieStr: cookieStr,
+        host: Uri.parse(baseUrl).host,
+      );
     } catch (e) {
       AppLog().put('RSS 阅读页注入 Cookie 失败', error: e);
     }
@@ -1089,11 +1099,16 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
 
     await controller.setNavigationDelegate(
       NavigationDelegate(
+        onPageStarted: (_) {
+          if (!mounted) return;
+          _loadingProgress.value = 0;
+        },
         onProgress: (progress) {
           if (!mounted) return;
-          setState(() => _loadingProgress = progress);
+          _loadingProgress.value = progress;
         },
         onPageFinished: (url) async {
+          if (mounted) _loadingProgress.value = 100;
           _history.onPageFinished(url);
           // 对应原项目 onPageFinished：同步标题 / 重装 java 桥 / 注入 injectJs
           await _updatePageTitle();
@@ -1132,11 +1147,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       onContentReplaced: (newHtml, newBaseUrl) {
         final styled = _prepareContentHtml(newHtml, notifier, source);
         unawaited(
-          wv.loadHtml(
-            controller,
-            styled,
-            baseUrl: newBaseUrl ?? baseUrl,
-          ),
+          wv.loadHtml(controller, styled, baseUrl: newBaseUrl ?? baseUrl),
         );
       },
     );
@@ -1192,6 +1203,11 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   Future<NavigationDecision> _handleNavigationRequest(
     NavigationRequest request,
   ) async {
+    // 子框架（iframe/广告）交给 WebView 自己处理：iOS 的 WKWebView 会对
+    // 每个子框架都回调，若在这里执行 JS 规则/弹确认框，会拖慢整页加载。
+    if (!wv.shouldHandleNavigationRequest(request)) {
+      return NavigationDecision.navigate;
+    }
     final uri = Uri.tryParse(request.url);
     if (uri == null) return NavigationDecision.navigate;
     // 下载链接：交给下载器（替代 onDownloadStartRequest）
@@ -1199,17 +1215,13 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       _showDownloadMenu(request.url);
       return NavigationDecision.prevent;
     }
-    final allowed = await _handleShouldOverrideUrlLoading(
-      getSource(),
-      uri,
-    );
+    final allowed = await _handleShouldOverrideUrlLoading(getSource(), uri);
     return allowed ? NavigationDecision.navigate : NavigationDecision.prevent;
   }
 
   /// 下载提示（对应原项目 setDownloadListener）
   void _showDownloadMenu(String url) {
-    final fileName =
-        Uri.tryParse(url)?.pathSegments.lastOrNull ?? url;
+    final fileName = Uri.tryParse(url)?.pathSegments.lastOrNull ?? url;
     if (!mounted) return;
     AppToast.showActionContext(
       context,

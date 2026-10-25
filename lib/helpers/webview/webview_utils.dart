@@ -184,6 +184,51 @@ bool isLikelyDownloadUrl(String url) {
   return extensions.any(path.endsWith);
 }
 
+/// 导航请求是否应由应用层处理。
+///
+/// Android/Windows 插件只在主框架回调 `onNavigationRequest`；iOS 的
+/// `WKWebView` 会对 iframe、广告等子框架也回调
+/// `decidePolicyForNavigationAction`。上游 `shouldOverrideUrlLoading` 只处理
+/// 主框架；如果子框架也执行 JS 规则、弹确认框，会把整页加载拖慢甚至卡住。
+/// 因此子框架一律交给 WebView 自己处理。
+bool shouldHandleNavigationRequest(NavigationRequest request) =>
+    request.isMainFrame;
+
+/// 把 Cookie 写入 WebView，失败或超时都不阻塞页面加载。
+///
+/// `WKHTTPCookieStore.setCookie` / Android `CookieManager.setCookie` 都是跨
+/// 平台调用。串行 await 多个 Cookie 时，只要其中一个迟迟不返回，后面的
+/// `loadUrl` 就永远不会发起，表现就是页面一直转圈。这里并行写入，并给每个
+/// 写入加超时，尽量不影响首屏。
+Future<void> applyCookiesToWebView({
+  required WebViewCookieManager cookieManager,
+  required String cookieStr,
+  required String host,
+  Duration timeout = const Duration(seconds: 3),
+}) async {
+  final futures = <Future<void>>[];
+  for (final cookie in cookieStr.split(';')) {
+    final trimmed = cookie.trim();
+    final eqIndex = trimmed.indexOf('=');
+    if (eqIndex <= 0) continue;
+    final name = trimmed.substring(0, eqIndex).trim();
+    final value = trimmed.substring(eqIndex + 1).trim();
+    futures.add(
+      Future<void>.sync(
+        () => cookieManager.setCookie(
+          WebViewCookie(name: name, value: value, domain: host, path: '/'),
+        ),
+      ).timeout(timeout, onTimeout: () {}),
+    );
+  }
+  if (futures.isEmpty) return;
+  try {
+    await Future.wait(futures);
+  } catch (_) {
+    // Cookie 只是登录态补充，写失败不应让页面停在加载中。
+  }
+}
+
 /// 开启/关闭 Android 原生 `shouldOverrideUrlLoading` 的同步拦截
 ///
 /// `webview_all` 一旦设置了 `NavigationDelegate.onNavigationRequest`，就会让

@@ -7,6 +7,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/bootstrap/app_container.dart'; // appContainer（全局唯一容器）
@@ -277,6 +278,11 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
   Future<NavigationDecision> _handleNavigationRequest(
     NavigationRequest request,
   ) async {
+    // 子框架（iframe/广告）交给 WebView 自己处理：iOS 的 WKWebView 会对
+    // 每个子框架都回调，若在这里拦截下载/弹跳转提示，会拖慢整页加载。
+    if (!wv.shouldHandleNavigationRequest(request)) {
+      return NavigationDecision.navigate;
+    }
     if (wv.isLikelyDownloadUrl(request.url)) {
       _showDownload(request.url);
       return NavigationDecision.prevent;
@@ -649,6 +655,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       },
     );
   }
+
   /// 返回上一页（仅回退 WebView 历史，不退出页面）
   ///
   /// 与「关闭」区分：关闭是完全退出页面，不回退历史。
@@ -878,9 +885,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
   }
 
   /// 自动保存验证结果（对应原项目 saveVerificationResult Line 96-124）
-  Future<void> _autoSaveVerificationResult(
-    WebViewController controller,
-  ) async {
+  Future<void> _autoSaveVerificationResult(WebViewController controller) async {
     if (widget.saveResult != true) {
       // 不需要保存结果，直接关闭
       if (mounted) {
@@ -931,15 +936,15 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
           AppLog().put('WebView: AnalyzeUrl 重新获取失败: $e，降级为 JavaScript 获取');
           // 降级为 JavaScript 获取
           final result = await controller.runJavaScriptReturningResult(
-              'document.documentElement.outerHTML',
-            );
+            'document.documentElement.outerHTML',
+          );
           htmlContent = result.toString();
         }
       } else {
         // 通过 JavaScript 获取当前页面 HTML（对应原项目 Line 115-122）
         final result = await controller.runJavaScriptReturningResult(
-              'document.documentElement.outerHTML',
-            );
+          'document.documentElement.outerHTML',
+        );
         htmlContent = result.toString();
       }
 

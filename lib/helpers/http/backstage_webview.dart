@@ -14,11 +14,14 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:webview_all/webview_all.dart';
+
 import 'str_response.dart';
 import 'cookie_store.dart';
 import 'http_helper.dart'; // HttpHelper.currentUserAgent（UA 兜底）
+
 import 'package:legava/helpers/webview/webview_utils.dart' as wv;
 import 'package:legava/utils/java_regex.dart'; // JavaRegex（Java 内联标志兼容层）
 import 'package:legava/utils/network_utils.dart';
@@ -202,7 +205,6 @@ class BackstageWebView {
   ///
   /// 对应原项目: @Throws(AndroidRuntimeException::class) private fun load()
   Future<void> _load(WebViewController controller) async {
-
     try {
       // 在加载 URL 前注入 Cookie（对应原项目 CookieManager.applyToWebView）
       final loadUrl = url ?? '';
@@ -247,25 +249,11 @@ class BackstageWebView {
       final cookieStr = cookieStore.getCookie(url);
       if (cookieStr == null || cookieStr.isEmpty) return;
 
-      final cookieManager = WebViewCookieManager();
-      final host = Uri.parse(baseUrl).host;
-      final cookies = cookieStr.split(';').where((s) => s.trim().isNotEmpty);
-      for (final cookie in cookies) {
-        final trimmed = cookie.trim();
-        final eqIndex = trimmed.indexOf('=');
-        if (eqIndex > 0) {
-          final name = trimmed.substring(0, eqIndex).trim();
-          final value = trimmed.substring(eqIndex + 1).trim();
-          await cookieManager.setCookie(
-            WebViewCookie(
-              name: name,
-              value: value,
-              domain: host,
-              path: '/',
-            ),
-          );
-        }
-      }
+      await wv.applyCookiesToWebView(
+        cookieManager: WebViewCookieManager(),
+        cookieStr: cookieStr,
+        host: Uri.parse(baseUrl).host,
+      );
       // 调试日志已移除：Cookie 注入信息在换源并行场景下产生大量控制台输出
     } catch (e) {
       // Cookie 注入失败不中断流程
@@ -607,13 +595,11 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
               widget.webView._getJs(),
             );
 
-            if (result.toString().isNotEmpty &&
-                result.toString() != 'null') {
+            if (result.toString().isNotEmpty && result.toString() != 'null') {
               // 处理结果
               // 对应原项目: val content = StringEscapeUtils.unescapeJson(result).replace(quoteRegex, "")
-              final content = _unescapeJson(
-                result.toString(),
-              ).replaceAll(BackstageWebView.quoteRegex, '');
+              final content = _unescapeJson(result.toString())
+                  .replaceAll(BackstageWebView.quoteRegex, '');
 
               try {
                 // 对应原项目: val response = buildStrResponse(content)
@@ -662,6 +648,11 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
   ) async {
     final webView = widget.webView;
     if (!webView._useSnifferMode) return NavigationDecision.navigate;
+    // 只处理主框架：iOS 会对 iframe/广告子框架也回调，子框架命中
+    // overrideUrlRegex 会误判为嗅探结果并提前销毁 WebView。
+    if (!wv.shouldHandleNavigationRequest(request)) {
+      return NavigationDecision.navigate;
+    }
 
     final requestUrl = request.url;
     final overrideUrlRegex = webView.overrideUrlRegex;

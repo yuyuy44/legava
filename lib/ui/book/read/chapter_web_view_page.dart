@@ -6,6 +6,7 @@
 library;
 
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:webview_all/webview_all.dart';
 import 'package:legava/helpers/webview/webview_utils.dart' as wv;
@@ -79,8 +80,9 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
           _progressNotifier.value = 1;
           // 保存 Cookie（对应原项目 CookieStore.setCookie）
           try {
-            final cookies = await WebViewCookieManager()
-                .getCookies(domain: Uri.parse(url));
+            final cookies = await WebViewCookieManager().getCookies(
+              domain: Uri.parse(url),
+            );
             if (cookies.isNotEmpty) {
               final cookieStr = cookies
                   .map((c) => '${c.name}=${c.value}')
@@ -112,6 +114,11 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
   Future<NavigationDecision> _handleNavigationRequest(
     NavigationRequest request,
   ) async {
+    // 子框架（iframe/广告）交给 WebView 自己处理：iOS 的 WKWebView 会对
+    // 每个子框架都回调，若在这里拦截下载/跳导入页，会拖慢整页加载。
+    if (!wv.shouldHandleNavigationRequest(request)) {
+      return NavigationDecision.navigate;
+    }
     if (wv.isLikelyDownloadUrl(request.url)) {
       _showDownload(request.url);
       return NavigationDecision.prevent;
@@ -183,23 +190,11 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
       final cookieStr = cookieStore.getCookie(url);
       if (cookieStr == null || cookieStr.isEmpty) return;
 
-      final cookieManager = WebViewCookieManager();
-      final host = Uri.parse(baseUrl).host;
-      final cookies = cookieStr.split(';').where((s) => s.trim().isNotEmpty);
-      for (final cookie in cookies) {
-        final trimmed = cookie.trim();
-        final eqIndex = trimmed.indexOf('=');
-        if (eqIndex > 0) {
-          await cookieManager.setCookie(
-            WebViewCookie(
-              name: trimmed.substring(0, eqIndex).trim(),
-              value: trimmed.substring(eqIndex + 1).trim(),
-              domain: host,
-              path: '/',
-            ),
-          );
-        }
-      }
+      await wv.applyCookiesToWebView(
+        cookieManager: WebViewCookieManager(),
+        cookieStr: cookieStr,
+        host: Uri.parse(baseUrl).host,
+      );
     } catch (e) {
       AppLog().put('ChapterWebViewPage: 注入 Cookie 失败: $e');
     }
@@ -267,7 +262,7 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
     );
   }
 
-/// 历史记录（自建历史列表，替代旧插件的 getCopyBackForwardList）
+  /// 历史记录（自建历史列表，替代旧插件的 getCopyBackForwardList）
   Future<void> _showHistory(BuildContext context) async {
     await showWebViewHistoryDialog(
       context,
@@ -278,7 +273,9 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
         await wv.loadUrl(controller, url);
       },
     );
-  }  /// 返回上一页（仅回退 WebView 历史，不退出页面）
+  }
+
+  /// 返回上一页（仅回退 WebView 历史，不退出页面）
   ///
   /// 与「关闭」区分：关闭是完全退出页面，不回退历史。
   Future<void> _goBack() async {
@@ -338,7 +335,9 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
           if (_webViewReady && _controller != null)
             WebViewWidget(controller: _controller!)
           else
-            const Center(child: CircularProgressIndicator()),          // 进度条（ValueListenableBuilder 仅重建进度条，避免重建 InAppWebView）
+            const Center(
+              child: CircularProgressIndicator(),
+            ), // 进度条（ValueListenableBuilder 仅重建进度条，避免重建 InAppWebView）
           ValueListenableBuilder<double>(
             valueListenable: _progressNotifier,
             builder: (context, progress, _) {
