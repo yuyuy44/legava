@@ -171,7 +171,10 @@ class TextPageFactory {
           TextPage(title: nextChapter.title).format();
     }
 
-    return TextPage().format();
+    // 下一章还没加载好（hasNextChapter 为真但内容未就绪）：
+    // 上游这里显示 message（「加载数据中…」），本端原先返回空 TextPage，
+    // 翻页动画里就会滑进来一张**纯背景的空白页**（章节末页附近拖动能看到）。
+    return TextPage(text: AppI18n.t('data_loading')).format();
   }
 
   /// 获取上一页（对应原项目 Line 116-136）
@@ -200,7 +203,8 @@ class TextPageFactory {
           TextPage(title: prevChapter.title).format();
     }
 
-    return TextPage().format();
+    // 上一章还没加载好：同 nextPage，显示加载提示而不是空白页
+    return TextPage(text: AppI18n.t('data_loading')).format();
   }
 
   /// 获取下两页（对应原项目 Line 138-159）
@@ -232,6 +236,7 @@ class TextPageFactory {
       }
     }
 
-    return TextPage().format();
+    // 相邻章节未就绪：显示加载提示，避免滑入空白页
+    return TextPage(text: AppI18n.t('data_loading')).format();
   }
 }
