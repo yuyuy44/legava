@@ -3,7 +3,7 @@ library;
 
 import 'dart:async';
 import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+import 'package:legava/helpers/file/storage_root.dart'; // resolveStorageRoot（按平台解析根目录）
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'file_manage_view_model.g.dart';
 
@@ -57,10 +57,8 @@ class FileManageViewModel extends _$FileManageViewModel {
   Future<void> _initRootDoc() async {
     try {
       // 对应原项目: context.getExternalFilesDir(null)?.parentFile
-      final externalDir = await getExternalStorageDirectory();
-      final rootDoc = externalDir?.parent != null
-          ? Directory(externalDir!.parent.path)
-          : null;
+      // 该 API 只有 Android 有实现，其它平台见 [resolveStorageRoot] 的兜底
+      final rootDoc = await resolveStorageRoot();
 
       state = state.copyWith(rootDoc: rootDoc);
 

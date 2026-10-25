@@ -3,7 +3,7 @@ library;
 
 import 'dart:async';
 import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+import 'package:legava/helpers/file/storage_root.dart'; // resolveStorageRoot（按平台解析根目录）
 import 'package:legava/utils/app_i18n.dart';
 import 'handle_file_contract.dart';
 
@@ -99,10 +99,8 @@ class FilePickerViewModel extends _$FilePickerViewModel {
       state = state.copyWith(rootDoc: Directory(initPath));
     } else {
       try {
-        final externalDir = await getExternalStorageDirectory();
-        final rootDoc = externalDir?.parent != null
-            ? Directory(externalDir!.parent.path)
-            : null;
+        // 与原项目一致（Android），其它平台按 [resolveStorageRoot] 兜底
+        final rootDoc = await resolveStorageRoot();
         state = state.copyWith(rootDoc: rootDoc);
       } catch (e) {
         state = state.copyWith(error: e.toString());
