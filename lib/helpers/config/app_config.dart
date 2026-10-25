@@ -1781,6 +1781,16 @@ class AppConfig {
     unawaited(prefs.setBool('recordHttpLog', value));
   }
 
+  /// 发现页是否显示快速滚动条（对应上游 PreferKey.showDiscoveryFastScroller）
+  ///
+  /// 上游是给 RecyclerView 加 FastScroller（常驻的快速拖动把手）；
+  /// Flutter 端等价实现 = 常驻 `Scrollbar(thumbVisibility: true)`。
+  bool get showDiscoveryFastScroller =>
+      prefs.getBool('showDiscoveryFastScroller') ?? false;
+  set showDiscoveryFastScroller(bool value) {
+    unawaited(prefs.setBool('showDiscoveryFastScroller', value));
+  }
+
   /// 我的页面移入「更多」的入口 key 集合（对应上游 PreferKey.myMoreItems）
   ///
   /// 默认 {check_update, check_beta_update}：检查更新类入口默认在更多页。

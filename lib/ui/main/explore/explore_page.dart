@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -21,6 +22,7 @@ import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/widget/skeleton.dart'; // 骨架屏（加载占位）
+
 import 'explore_view_model.dart';
 
 /// 发现页面
@@ -188,16 +190,17 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
             tooltip: 'group'.getString(context),
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
             onSelected: (group) {
-              _searchController.text = group.isEmpty
-                  ? ''
-                  : 'group:$group';
+              _searchController.text = group.isEmpty ? '' : 'group:$group';
               viewModel.search(group.isEmpty ? null : 'group:$group');
               setState(() {});
             },
             itemBuilder: (context) {
               // 首项「全部书源」（对应原项目 menu_group_all）：清空分组筛选
               return [
-                PopupMenuItem(value: '', child: Text('all_source'.getString(context))),
+                PopupMenuItem(
+                  value: '',
+                  child: Text('all_source'.getString(context)),
+                ),
                 ...state.groups.map(
                   (group) => PopupMenuItem(value: group, child: Text(group)),
                 ),
@@ -217,37 +220,43 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
                         ? Text('no_explore_source'.getString(context))
                         : const SizedBox.shrink(),
                   ))
-          : ListView.builder(
+          // 快速滚动条（对应上游 showDiscoveryFastScroller）：
+          // 开启时常驻拖动把手，关闭时保持系统默认（仅滚动时出现）
+          : Scrollbar(
               controller: _scrollController,
-              itemCount: state.sources.length,
-              itemBuilder: (context, index) {
-                final source = state.sources[index];
-                final isExpanded = state.expandedIndex == index;
-                return _ExploreSourceItem(
-                  // 必须按书源标识给 key。
-                  //
-                  // 本项是 StatefulWidget，分类结果 _exploreKinds 缓存在 State 里。
-                  // ListView.builder 按 index 复用 widget，源列表一旦变化
-                  //（搜索/分组/排序/启停/编辑后刷新），第 N 位会换成另一个源，
-                  // 却复用同一个 State —— 于是该行显示**上一个源**的分类，
-                  // 且 didUpdateWidget 的判据（isExpanded/kindsVersion）没变，
-                  // 不会触发重载。按 bookSourceUrl 设 key 可让 State 跟随书源。
-                  key: ValueKey(source.bookSourceUrl),
-                  source: source,
-                  isExpanded: isExpanded,
-                  // 分类刷新版本号：点击按钮后递增，触发重新执行发现页脚本
-                  kindsVersion: state.kindsVersion,
-                  onToggle: () => viewModel.toggleExpand(index),
-                  onExploreKindTap: (kind) =>
-                      _openExplore(source, kind, index, viewModel),
-                  onLongPress: (details) => _showItemMenu(
-                    source,
-                    index,
-                    viewModel,
-                    details.globalPosition,
-                  ),
-                );
-              },
+              thumbVisibility: AppConfig.instance.showDiscoveryFastScroller,
+              child: ListView.builder(
+                controller: _scrollController,
+                itemCount: state.sources.length,
+                itemBuilder: (context, index) {
+                  final source = state.sources[index];
+                  final isExpanded = state.expandedIndex == index;
+                  return _ExploreSourceItem(
+                    // 必须按书源标识给 key。
+                    //
+                    // 本项是 StatefulWidget，分类结果 _exploreKinds 缓存在 State 里。
+                    // ListView.builder 按 index 复用 widget，源列表一旦变化
+                    //（搜索/分组/排序/启停/编辑后刷新），第 N 位会换成另一个源，
+                    // 却复用同一个 State —— 于是该行显示**上一个源**的分类，
+                    // 且 didUpdateWidget 的判据（isExpanded/kindsVersion）没变，
+                    // 不会触发重载。按 bookSourceUrl 设 key 可让 State 跟随书源。
+                    key: ValueKey(source.bookSourceUrl),
+                    source: source,
+                    isExpanded: isExpanded,
+                    // 分类刷新版本号：点击按钮后递增，触发重新执行发现页脚本
+                    kindsVersion: state.kindsVersion,
+                    onToggle: () => viewModel.toggleExpand(index),
+                    onExploreKindTap: (kind) =>
+                        _openExplore(source, kind, index, viewModel),
+                    onLongPress: (details) => _showItemMenu(
+                      source,
+                      index,
+                      viewModel,
+                      details.globalPosition,
+                    ),
+                  );
+                },
+              ),
             ),
     );
   }
@@ -403,9 +412,8 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
             Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => SearchScreen(
-                  searchScope: SearchScope.fromBookSourcePart(
-                    source,
-                  ).toString(),
+                  searchScope: SearchScope.fromBookSourcePart(source)
+                      .toString(),
                 ),
               ),
             );
@@ -645,9 +653,8 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
                           builder: (context) {
                             // 预计算 screenWidth 避免每个 chip 调用 MediaQuery.of
                             // 使用 sizeOf 仅订阅 size 变化（对应原项目 View 宽度属性访问）
-                            final screenWidth = MediaQuery.sizeOf(
-                              context,
-                            ).width;
+                            final screenWidth = MediaQuery.sizeOf(context)
+                                .width;
                             return _buildKindsLayout(
                               _exploreKinds!,
                               screenWidth,

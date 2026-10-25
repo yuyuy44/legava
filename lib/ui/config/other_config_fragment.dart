@@ -98,6 +98,19 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           },
         ),
 
+        // 发现页快速滚动条（对应原项目 XML Line 48-52 showDiscoveryFastScroller）
+        SwitchListTile(
+          title: Text('show_discovery_fast_scroller'.getString(context)),
+          value: AppConfig.instance.showDiscoveryFastScroller,
+          onChanged: (value) {
+            setState(() {
+              AppConfig.instance.showDiscoveryFastScroller = value;
+            });
+            // 发现页读取该开关决定是否常驻滚动条
+            postEvent(EventBus.notifyMain, true);
+          },
+        ),
+
         // 显示订阅源（对应原项目 XML Line 39-43）
         SwitchListTile(
           title: Text('show_rss'.getString(context)),
@@ -558,6 +571,20 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               AppFreezeMonitor().init();
               EventLoopMonitor().init();
             }
+          },
+        ),
+
+        // 记录 HTTP 请求（对应原项目 XML Line 269-271 recordHttpLog）
+        //
+        // 开启后所有书源/网络请求会进入内存环形缓冲，供 MCP 的
+        // get_http_logs / get_http_log 查询（HttpLogInterceptor 受它控制）。
+        SwitchListTile(
+          title: Text('record_http_log'.getString(context)),
+          value: AppConfig.instance.recordHttpLog,
+          onChanged: (value) {
+            setState(() {
+              AppConfig.instance.recordHttpLog = value;
+            });
           },
         ),
 
