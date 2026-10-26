@@ -57,6 +57,38 @@ class _BrowserPageState extends State<BrowserPage> {
   bool _canGoBack = false;
   bool _canGoForward = false;
 
+  /// 导航兜底定时器
+  ///
+  /// `webview_all` 在 Windows 上把 `target="_blank"` 弹窗改成同窗导航时，
+  /// 走的是「原生取消 → Dart 允许 → 原生重新 Navigate」链路；WebView2 会
+  /// 静默丢弃恢复的那次导航（NavigationStarting 根本不触发），表现为第一
+  /// 次点击有按压动画、click 也触发了但不跳转。允许导航后若迟迟没有
+  /// onPageStarted，就主动重新加载该地址。
+  Timer? _navigationFallbackTimer;
+  String? _pendingNavigationUrl;
+  static const Duration _navigationFallbackDelay = Duration(milliseconds: 600);
+
+  void _scheduleNavigationFallback(String url) {
+    final uri = Uri.tryParse(url);
+    final scheme = uri?.scheme.toLowerCase();
+    if (scheme != 'http' && scheme != 'https') return;
+    _navigationFallbackTimer?.cancel();
+    _pendingNavigationUrl = url;
+    _navigationFallbackTimer = Timer(_navigationFallbackDelay, () {
+      if (!mounted || _pendingNavigationUrl != url) return;
+      final controller = _controller;
+      if (controller == null) return;
+      AppLog().put('浏览器: 导航未启动，重试加载 $url');
+      unawaited(wv.loadUrl(controller, url));
+    });
+  }
+
+  void _cancelNavigationFallback() {
+    _navigationFallbackTimer?.cancel();
+    _navigationFallbackTimer = null;
+    _pendingNavigationUrl = null;
+  }
+
   /// 刷新导航按钮可用状态
   Future<void> _updateNavState() async {
     final controller = _controller;
@@ -80,6 +112,7 @@ class _BrowserPageState extends State<BrowserPage> {
 
   @override
   void dispose() {
+    _navigationFallbackTimer?.cancel();
     _focusEpoch.dispose();
     super.dispose();
   }
@@ -95,6 +128,7 @@ class _BrowserPageState extends State<BrowserPage> {
     await controller.setNavigationDelegate(
       NavigationDelegate(
         onPageStarted: (url) {
+          _cancelNavigationFallback();
           _history.onPageStarted(url);
           if (!mounted) return;
           _focusEpoch.value++;
@@ -163,6 +197,10 @@ class _BrowserPageState extends State<BrowserPage> {
     if (uri == null) return NavigationDecision.navigate;
     final scheme = uri.scheme.toLowerCase();
     if (scheme == 'http' || scheme == 'https') {
+      // `target="_blank"` 链接在 Windows 上被插件改为同窗导航后，WebView2
+      // 可能丢弃「取消-恢复」的那次导航；允许后若迟迟没有 onPageStarted
+      // 就主动补一次，避免首次点击有按压动画却不跳转。
+      _scheduleNavigationFallback(request.url);
       return NavigationDecision.navigate;
     }
     if (scheme == 'legado' || scheme == 'yuedu' || scheme == 'legava') {

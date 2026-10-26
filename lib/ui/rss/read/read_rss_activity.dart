@@ -85,6 +85,36 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   /// 仅 Windows 使用；其他平台 guard 不会监听。
   final ValueNotifier<int> _focusEpoch = ValueNotifier<int>(0);
 
+  /// 导航兜底定时器（详见 BrowserPage 同名逻辑）
+  ///
+  /// `target="_blank"` 链接在 Windows 上被插件改为同窗导航时，WebView2 会
+  /// 静默丢弃「取消-恢复」后的那次导航，导致首次点击不跳转。允许导航后若
+  /// 迟迟没有 onPageStarted，主动重新加载一次。
+  Timer? _navigationFallbackTimer;
+  String? _pendingNavigationUrl;
+  static const Duration _navigationFallbackDelay = Duration(milliseconds: 600);
+
+  void _scheduleNavigationFallback(String url) {
+    final uri = Uri.tryParse(url);
+    final scheme = uri?.scheme.toLowerCase();
+    if (scheme != 'http' && scheme != 'https') return;
+    _navigationFallbackTimer?.cancel();
+    _pendingNavigationUrl = url;
+    _navigationFallbackTimer = Timer(_navigationFallbackDelay, () {
+      if (!mounted || _pendingNavigationUrl != url) return;
+      final controller = _webViewController;
+      if (controller == null) return;
+      AppLog().put('RSS 阅读页: 导航未启动，重试加载 $url');
+      unawaited(wv.loadUrl(controller, url));
+    });
+  }
+
+  void _cancelNavigationFallback() {
+    _navigationFallbackTimer?.cancel();
+    _navigationFallbackTimer = null;
+    _pendingNavigationUrl = null;
+  }
+
   /// 获取订阅源（对应原项目 Line 95-97）
   RssSource? getSource() {
     return ref
@@ -120,6 +150,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     // "A WindowsInAppWebViewController was used after being disposed"，
     // 并导致界面卡死。这里只丢弃引用，释放交给插件。
     _webViewController = null;
+    _navigationFallbackTimer?.cancel();
     _loadingProgress.dispose();
     _focusEpoch.dispose();
     super.dispose();
@@ -1106,7 +1137,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
 
     await controller.setNavigationDelegate(
       NavigationDelegate(
-        onPageStarted: (_) {
+        onPageStarted: (url) {
+          _cancelNavigationFallback();
           if (!mounted) return;
           _loadingProgress.value = 0;
           _focusEpoch.value++;
@@ -1227,6 +1259,12 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       return NavigationDecision.prevent;
     }
     final allowed = await _handleShouldOverrideUrlLoading(getSource(), uri);
+    if (allowed) {
+      // `target="_blank"` 链接在 Windows 上被插件改为同窗导航后，WebView2
+      // 可能丢弃「取消-恢复」的那次导航；允许后若迟迟没有 onPageStarted
+      // 就主动补一次，避免首次点击有按压动画却不跳转。
+      _scheduleNavigationFallback(request.url);
+    }
     return allowed ? NavigationDecision.navigate : NavigationDecision.prevent;
   }
 
