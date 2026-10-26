@@ -392,16 +392,42 @@ class _WebViewFocusGuardState extends State<WebViewFocusGuard> {
   }
 
   void _handlePointerEnter(PointerEnterEvent event) {
+    if (event.pointer == _syntheticHoverPointer) return;
     _rememberPointer(event);
     _schedulePointerSync();
   }
 
   void _handlePointerHover(PointerHoverEvent event) {
+    if (event.pointer == _syntheticHoverPointer) return;
     _rememberPointer(event);
   }
 
   void _handlePointerExit(PointerExitEvent event) {
+    if (event.pointer == _syntheticHoverPointer) return;
     _pointerInside = false;
+    _pointerButtons = 0;
+  }
+
+  void _handlePointerDown(PointerDownEvent event) {
+    if (event.pointer == _syntheticHoverPointer) return;
+    _rememberPointer(event);
+  }
+
+  void _handlePointerMove(PointerMoveEvent event) {
+    if (event.pointer == _syntheticHoverPointer) return;
+    _rememberPointer(event);
+  }
+
+  void _handlePointerUp(PointerUpEvent event) {
+    if (event.pointer == _syntheticHoverPointer) return;
+    _rememberPointer(event);
+    // 抬起后补一次，保证下一次按下前原生坐标是最新的。
+    _schedulePointerSync();
+  }
+
+  void _handlePointerCancel(PointerCancelEvent event) {
+    if (event.pointer == _syntheticHoverPointer) return;
+    _pointerButtons = 0;
   }
 
   void _rememberPointer(PointerEvent event) {
@@ -489,16 +515,25 @@ class _WebViewFocusGuardState extends State<WebViewFocusGuard> {
     if (scope == null) return widget.child;
     return FocusScope(
       node: scope,
-      child: MouseRegion(
-        // 焦点被工具栏/弹窗拿走后再移回 WebView 时补一次，避免下一次点击
-        // 又变成“第一次点击只用来聚焦”。只补请求，不主动 unfocus。
-        onEnter: (event) {
-          _handlePointerEnter(event);
-          _ensureFocus();
-        },
-        onHover: _handlePointerHover,
-        onExit: _handlePointerExit,
-        child: widget.child,
+      child: Listener(
+        // 只用于跟踪真实鼠标按键状态：按下期间不能再补发 hover，否则
+        // down/up 之间插入一次移动会把点击取消（表现为有按压动画但不跳转）。
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: _handlePointerDown,
+        onPointerMove: _handlePointerMove,
+        onPointerUp: _handlePointerUp,
+        onPointerCancel: _handlePointerCancel,
+        child: MouseRegion(
+          // 焦点被工具栏/弹窗拿走后再移回 WebView 时补一次，避免下一次点击
+          // 又变成“第一次点击只用来聚焦”。只补请求，不主动 unfocus。
+          onEnter: (event) {
+            _handlePointerEnter(event);
+            _ensureFocus();
+          },
+          onHover: _handlePointerHover,
+          onExit: _handlePointerExit,
+          child: widget.child,
+        ),
       ),
     );
   }

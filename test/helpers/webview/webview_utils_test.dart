@@ -210,6 +210,66 @@ void main() {
       expect(hovers.last, const Offset(100, 100));
     }, skip: !Platform.isWindows);
 
+    testWidgets('按住鼠标时不补发 hover，抬起后再补', (tester) async {
+      final hovers = <Offset>[];
+      final node = FocusNode(debugLabel: 'fake webview');
+      addTearDown(node.dispose);
+      final refocus = ValueNotifier<int>(0);
+      addTearDown(refocus.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: WebViewFocusGuard(
+                refocus: refocus,
+                child: Focus(
+                  focusNode: node,
+                  child: Listener(
+                    behavior: HitTestBehavior.opaque,
+                    onPointerHover: (event) => hovers.add(event.localPosition),
+                    child: const SizedBox(
+                      key: ValueKey('press-area'),
+                      width: 200,
+                      height: 200,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.addPointer(
+        location: tester.getCenter(find.byKey(const ValueKey('press-area'))),
+      );
+      addTearDown(gesture.removePointer);
+      await tester.pump();
+      await tester.pump();
+
+      final baseline = hovers.length;
+      expect(baseline, greaterThan(0));
+
+      // 按下后（例如页面加载完成触发 refocus）不能再补发 hover，
+      // 否则 down/up 之间插入移动会把点击取消。
+      await gesture.down(
+        tester.getCenter(find.byKey(const ValueKey('press-area'))),
+      );
+      await tester.pump();
+      refocus.value++;
+      await tester.pump();
+      await tester.pump();
+      expect(hovers.length, baseline, reason: '按住鼠标时不应补发 hover');
+
+      // 抬起后补一次，保证下一次按下前原生坐标最新。
+      await gesture.up();
+      await tester.pump();
+      await tester.pump();
+      expect(hovers.length, greaterThan(baseline), reason: '抬起后应补发 hover');
+    }, skip: !Platform.isWindows);
+
     testWidgets('refocus 通知后重新请求焦点', (tester) async {
       final node = FocusNode(debugLabel: 'fake webview');
       final trigger = ValueNotifier<int>(0);
