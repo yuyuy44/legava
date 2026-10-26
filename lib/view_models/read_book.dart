@@ -12,6 +12,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:legava/constants/constants.dart';
 import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
+import 'package:legava/view_models/read/page/provider/text_page_factory.dart'; // 相邻章预取阈值
 import 'package:legava/view_models/read_aloud.dart'; // ReadAloudNotifier, readAloudProvider
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/dao/book_chapter_dao.dart';
@@ -580,6 +581,9 @@ class ReadBookNotifier extends _$ReadBookNotifier
         state.curTextChapter?.getReadLength(pageIndex) ?? pageIndex;
     state = state.copyWith(durPageIndex: pageIndex, durChapterPos: chapterPos);
 
+    // 跳页同样触发相邻章预取（进度条/目录跳转后也可能直接落在章节边界）
+    _preloadAdjacentChapterIfNeeded(pageIndex);
+
     // 执行回调（对应原项目 Line 423-425）
     success?.call();
 
@@ -603,11 +607,56 @@ class ReadBookNotifier extends _$ReadBookNotifier
     final pos = state.curTextChapter?.getReadLength(index) ?? index;
     state = state.copyWith(durPageIndex: index, durChapterPos: pos);
 
+    // 临近章节边界时预取相邻章（对应上游 loadOrUpContent 的相邻章预取，
+    // 提前到「翻到末页附近」就发起，避免翻到章节交界时还没有内容）
+    _preloadAdjacentChapterIfNeeded(index);
+
     // 保存阅读进度（对应原项目 Line 433: saveRead(true)）
     unawaited(saveProgress());
 
     // 通知页面变化（对应原项目 Line 434: curPageChanged(true)）
     _onPageChanged();
+  }
+
+  /// 正在预取的章节索引（避免同一章被并发重复加载）
+  final Set<int> _preloadingChapters = <int>{};
+
+  /// 临近章节末尾（或开头）时预取相邻章节
+  ///
+  /// 上游 `ReadBook.loadOrUpContent` 在打开/切章时就预取前后各一章；
+  /// 本端此前只在打开书籍、切章时调用它，长章节读到末尾时若那一章已被
+  /// 回收（recycleRecorders / 换源 / 缓存失效），翻页动画就会滑入
+  /// 「加载数据中…」提示页。这里在**翻到末页前两页**时再补一次预取。
+  void _preloadAdjacentChapterIfNeeded(int pageIndex) {
+    final chapter = state.curTextChapter;
+    if (chapter == null || !chapter.isCompleted || chapter.pageSize == 0) {
+      return;
+    }
+    if (shouldPreloadNextChapter(pageIndex, chapter.pageSize)) {
+      _preloadChapter(state.durChapterIndex + 1, forward: true);
+    }
+    if (shouldPreloadPrevChapter(pageIndex)) {
+      _preloadChapter(state.durChapterIndex - 1, forward: false);
+    }
+  }
+
+  /// 按索引预取某一章（已就绪或正在加载时直接跳过）
+  void _preloadChapter(int index, {required bool forward}) {
+    if (index < 0 || index >= state.chapterList.length) return;
+    final existing = forward ? state.nextTextChapter : state.prevTextChapter;
+    final ready =
+        existing != null &&
+        existing.isCompleted &&
+        existing.pageSize > 0 &&
+        existing.position == index;
+    if (ready) return;
+    if (!_preloadingChapters.add(index)) return;
+
+    unawaited(
+      loadContentAwait(index, upContent: false).whenComplete(
+        () => _preloadingChapters.remove(index),
+      ),
+    );
   }
 
   /// 更新朗读位置 - 对应原项目 ReadBook.durChapterPos = chapterStart

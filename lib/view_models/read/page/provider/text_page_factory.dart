@@ -2,6 +2,18 @@ import 'package:legava/view_models/read/page/entities/text_page.dart';
 import 'package:legava/ui/book/read/page/api/data_source.dart'; // 导入统一的 DataSource 接口
 import 'package:legava/utils/app_i18n.dart';
 
+/// 是否需要预取下一章（临近本章末尾两页）
+///
+/// 上游 `ReadBook.loadOrUpContent` 在打开/切章时就预取前后各一章；
+/// 长章节读到末尾时那一章可能已被回收，所以在「末页前两页」再补一次。
+bool shouldPreloadNextChapter(int pageIndex, int pageSize) {
+  if (pageSize <= 0) return false;
+  return pageIndex >= pageSize - 2;
+}
+
+/// 是否需要预取上一章（临近本章开头两页）
+bool shouldPreloadPrevChapter(int pageIndex) => pageIndex <= 1;
+
 /// 文本页工厂 - 对应原 Android 项目的 TextPageFactory.kt
 class TextPageFactory {
   final DataSource dataSource;
