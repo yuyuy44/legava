@@ -22,6 +22,7 @@ import 'package:legava/utils/localization_config.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/log_utils.dart';
 
+import '../video/video_settings_dialog.dart'; // 视频播放设置
 import 'check_source_config_dialog.dart';
 
 part 'other_config_fragment_parts.dart';
@@ -457,6 +458,14 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               AppConfig.instance.showMangaUi = value;
             });
           },
+        ),
+
+        // 视频设置（对应原项目 XML Line 203-205 videoSetting）
+        // 上游：`PreferKey.videoSetting -> showDialogFragment(SettingsDialog(...))`
+        ListTile(
+          title: Text('video_setting'.getString(context)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => unawaited(showVideoSettingsDialog(context)),
         ),
 
         // Web端口（对应原项目 XML Line 177-180）
