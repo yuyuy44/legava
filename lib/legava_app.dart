@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // flutter_localization
+import 'package:pip_kit/pip_kit.dart'; // iOS 系统画中画的宿主
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/app_router.dart';
 import 'package:legava/ui/theme_adapter.dart';
@@ -93,6 +95,15 @@ class _LegavaAppState extends State<LegavaApp> {
               child: MaterialApp.router(
                 title: AppI18n.t('app_name'),
                 debugShowCheckedModeBanner: false,
+                // iOS 系统画中画：pip_kit 要求 PipHost 挂在 Navigator 之上，
+                // 用于承载浮窗内容（Android 走自己的原生 PiP，不需要）
+                builder: (context, child) {
+                  final content = child ?? const SizedBox.shrink();
+                  if (defaultTargetPlatform == TargetPlatform.iOS) {
+                    return PipHost(child: content);
+                  }
+                  return content;
+                },
                 routerConfig: appRouter,
                 theme: ThemeAdapter.lightTheme,
                 darkTheme: ThemeAdapter.darkTheme,

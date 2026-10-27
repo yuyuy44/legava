@@ -576,6 +576,13 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     if (controller != null && controller.value.isInitialized) {
       final ratio = controller.value.aspectRatio;
       final ok = await VideoPip.enter(
+        // iOS：pip_kit 会把「屏幕上这个 widget 里的 AVPlayerLayer」交给系统，
+        // 所以必须给它正在显示的播放器；Android 忽略该参数（整页缩进 PiP）
+        builder: (_) => AspectRatio(
+          aspectRatio: ratio,
+          child: VideoPlayer(controller),
+        ),
+        contentSize: Size(ratio * 1000, 1000),
         width: (ratio * 1000).round().clamp(1, 1 << 20),
         height: 1000,
       );

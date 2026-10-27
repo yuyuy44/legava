@@ -6,6 +6,8 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:video_player/video_player.dart';
 
 /// 视频播放器辅助类
@@ -22,19 +24,29 @@ class VideoPlayerHelper {
   }) async {
     late VideoPlayerController controller;
 
+    // iOS 必须用 platformView 渲染：系统画中画只能接管真实的 AVPlayerLayer，
+    // 而 texture 模式没有 AVPlayerLayer（见 video_pip.dart 的说明）。
+    final viewType = (!kIsWeb && Platform.isIOS)
+        ? VideoViewType.platformView
+        : VideoViewType.textureView;
+
     if (url.startsWith('http://') || url.startsWith('https://')) {
       // 网络视频
       controller = VideoPlayerController.networkUrl(
         Uri.parse(url),
         httpHeaders: headers ?? {},
+        viewType: viewType,
       );
     } else if (url.startsWith('file://')) {
       // 本地文件（file://协议）
       final filePath = Uri.parse(url).toFilePath();
-      controller = VideoPlayerController.file(File(filePath));
+      controller = VideoPlayerController.file(
+        File(filePath),
+        viewType: viewType,
+      );
     } else {
       // 本地文件（直接路径）
-      controller = VideoPlayerController.file(File(url));
+      controller = VideoPlayerController.file(File(url), viewType: viewType);
     }
 
     // 初始化播放器

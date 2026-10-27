@@ -1,22 +1,25 @@
-/// 系统级悬浮窗（画中画）- 对应上游的浮窗播放能力
+/// 系统级悬浮窗（画中画）
 ///
-/// 平台能力差异：
-/// - **Android**：原生 `PictureInPictureParams` + `enterPictureInPictureMode`，
-///   效果就是「浮在其它 App 之上继续播放」，无需悬浮窗权限。
-///   （上游 legado 用 Service + SYSTEM_ALERT_WINDOW 自绘浮窗；Flutter 的
-///   video 纹理搬不进原生浮窗，PiP 是等价且更省事的方案。）
-/// - **iOS**：系统 PiP 需要 `AVPictureInPictureController` + `AVPlayerLayer`，
-///   `video_player` 不暴露该能力；pub 上的 `fl_pip` 作者自述 iOS 后台会黑屏。
-///   因此 iOS / 桌面端统一退回**页内小窗**（见 video_mini_window.dart）。
+/// 两端的实现路径不同：
 ///
-/// 通道：
-/// - MethodChannel `legava/pip`：`isSupported` / `isInPip` / `enter{width,height}`
-/// - EventChannel `legava/pip/events`：进入/退出画中画时推 `bool`
+/// | 平台 | 方案 | 要求 |
+/// |---|---|---|
+/// | Android | 原生 `PictureInPictureParams` + `enterPictureInPictureMode`（本项目 `MainActivity`，通道 `legava/pip`） | API 26+，`android:supportsPictureInPicture="true"` |
+/// | iOS | 三方包 [pip_kit]：把屏幕上真实的 `AVPlayerLayer` 交给系统 | iOS 15+，`UIBackgroundModes: audio`，且播放器必须用 `VideoViewType.platformView` 渲染 |
+///
+/// 为什么 iOS 必须用 platformView：iOS 只允许把 **AVPlayerLayer** 放进画中画窗口，
+/// 而 `video_player` 默认用 Flutter texture 渲染（没有 AVPlayerLayer）。
+///
+/// 其它平台（Windows / macOS / Linux）一律返回 false，页面退回**页内小窗**。
 library;
 
 import 'dart:async';
+import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:pip_kit/pip_kit.dart';
 
 /// 画中画（系统级悬浮窗）
 class VideoPip {
@@ -26,11 +29,22 @@ class VideoPip {
   static const EventChannel _eventChannel = EventChannel('legava/pip/events');
 
   static bool? _cachedSupported;
+  static StreamController<bool>? _iosStateController;
 
-  /// 当前平台是否支持系统级浮窗（仅在 Android 8.0+ 且设备声明该特性时为真）
+  /// 是否 iOS（只有 iOS 走 pip_kit）
+  static bool get _isIos => !kIsWeb && Platform.isIOS;
+
+  /// 当前平台是否支持系统级浮窗
   ///
-  /// 通道缺失（iOS / 桌面 / 单测环境）视为不支持，不抛异常。
+  /// 通道缺失 / 平台不支持时返回 false，调用方退回页内小窗，不抛异常。
   static Future<bool> isSupported() async {
+    if (_isIos) {
+      try {
+        return await PipController.instance.isSupported();
+      } catch (_) {
+        return false;
+      }
+    }
     final cached = _cachedSupported;
     if (cached != null) return cached;
     try {
@@ -43,6 +57,13 @@ class VideoPip {
 
   /// 是否正处于画中画
   static Future<bool> isInPip() async {
+    if (_isIos) {
+      try {
+        return PipController.instance.isOpen;
+      } catch (_) {
+        return false;
+      }
+    }
     try {
       return await _channel.invokeMethod<bool>('isInPip') ?? false;
     } catch (_) {
@@ -50,10 +71,36 @@ class VideoPip {
     }
   }
 
-  /// 进入画中画（[width]/[height] 用于设置窗口宽高比）
+  /// 进入画中画
   ///
-  /// 返回是否成功进入；不支持或系统拒绝时返回 false，调用方可退回页内小窗。
-  static Future<bool> enter({int width = 16, int height = 9}) async {
+  /// [builder]：iOS 上 `pip_kit` 要求传入**正在屏幕上显示**的播放器 widget
+  /// （它会把该 widget 里的 AVPlayerLayer 交给系统），Android 不需要。
+  /// [contentSize]：用于计算窗口宽高比。
+  ///
+  /// 返回是否成功进入；不支持或系统拒绝时返回 false，调用方退回页内小窗。
+  static Future<bool> enter({
+    WidgetBuilder? builder,
+    Size? contentSize,
+    int width = 16,
+    int height = 9,
+  }) async {
+    if (_isIos) {
+      if (builder == null) return false;
+      final pip = PipController.instance;
+      if (!await pip.isSupported()) return false;
+      try {
+        await pip.enter(
+          content: PipContent.video(builder),
+          options: PipOptions(
+            aspectRatio: PipAspectRatio.fromSize(contentSize ?? const Size(16, 9)),
+          ),
+        );
+        return pip.isOpen;
+      } catch (_) {
+        return false;
+      }
+    }
+
     if (!await isSupported()) return false;
     try {
       return await _channel.invokeMethod<bool>('enter', {
@@ -66,8 +113,30 @@ class VideoPip {
     }
   }
 
+  /// 退出画中画（iOS 可主动关闭；Android 的系统 PiP 只能由用户关闭）
+  static Future<void> exit() async {
+    if (!_isIos) return;
+    try {
+      await PipController.instance.disarm();
+    } catch (_) {
+      // 忽略：未进入或平台不支持
+    }
+  }
+
   /// 画中画状态流（进入 = true，退出 = false）
   static Stream<bool> get stateStream {
+    if (_isIos) {
+      final existing = _iosStateController;
+      if (existing != null) return existing.stream;
+      final controller = StreamController<bool>.broadcast();
+      _iosStateController = controller;
+      PipController.instance.status.addListener(() {
+        if (!controller.isClosed) {
+          controller.add(PipController.instance.isOpen);
+        }
+      });
+      return controller.stream;
+    }
     return _eventChannel.receiveBroadcastStream().map((event) => event == true);
   }
 
