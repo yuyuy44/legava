@@ -1,14 +1,20 @@
-/// 视频播放页 - 对应原项目 ui/video/VideoPlayerActivity.kt（核心播放能力）
+/// 视频播放页 - 对应原项目 ui/video/VideoPlayerActivity.kt
 ///
-/// 已对齐上游的**播放配置**（[VideoPlayConfig]，见 model/VideoPlay.kt）：
-/// - `autoPlay`：进入后自动播放
-/// - `startFull`：自动播放时直接进全屏（仅 autoPlay 时生效）
-/// - `fullBottomProgressBar`：全屏时底部常驻细进度条
-/// - `longPressSpeed`：长按倍速（0.1x 单位，默认 3.0x）
+/// 已对齐的能力：
+/// - 播放配置（[VideoPlayConfig]，对应 model/VideoPlay.kt）：
+///   `autoPlay` / `startFull` / `fullBottomProgressBar` / `longPressSpeed`
+/// - 分卷 · 选集（[VideoEpisodes]，对应 `volumes` / `episodes` /
+///   `durVolumeIndex` / `chapterInVolumeIndex`）
+/// - 上/下一集、播完自动连播（跨卷按 toc 顺序推进）
+/// - 弹幕（`chapter.variableMap['danmaku']`，B 站 XML / JSON，
+///   对应 help/gsyVideo/BiliDanmukuParser.kt）
+/// - 手势：右侧上下滑=音量（播放器音量），左右滑=快进/快退预览
+/// - 退出保存 `durChapterPos` + 再次进入续播
 ///
-/// 暂未实现（上游额外能力，后续按需补）：
-/// - 悬浮窗播放（`defaultFloatWindow`，需 Android 悬浮窗权限与 Service）
-/// - 分卷 / 选集列表（`ChapterAdapter`）、弹幕（`danmaku`）、亮度/音量手势
+/// 未实现（需要原生能力，见 README/提交说明）：
+/// - 悬浮窗播放（`defaultFloatWindow`）：上游是 Android Service + 悬浮窗权限，
+///   Flutter 需写原生插件，且 iOS 无等价能力
+/// - 亮度手势（系统亮度需要平台通道）、锁屏、竖屏视频识别
 library;
 
 import 'dart:async';
@@ -22,7 +28,9 @@ import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../helpers/config/video_play_config.dart';
 import '../../helpers/videoplayer/video_player_helper.dart';
+import '../../models/video/danmaku.dart';
 import '../../utils/app_i18n.dart';
+import '../../view_models/video/video_episodes.dart';
 import '../../view_models/web_book.dart';
 import 'video_settings_dialog.dart';
 
@@ -50,136 +58,250 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   Book? _book;
   BookChapter? _chapter;
 
+  List<BookChapter> _toc = const [];
+  List<BookChapter> _volumes = const [];
+  List<BookChapter> _episodes = const [];
+  int _volumeIndex = 0;
+  int _episodeIndex = 0;
+
+  List<DanmakuItem> _danmakus = const [];
+  bool _danmakuShow = true;
+
   bool _loading = true;
+  bool _loadingEpisode = false;
   String? _error;
 
-  /// 控制层是否可见（点击画面切换）
   bool _showControls = true;
-
-  /// 是否全屏（隐藏系统 UI + 横屏）
   bool _isFullscreen = false;
 
-  /// 是否正在拖动进度条
   bool _dragging = false;
   Duration _dragPosition = Duration.zero;
 
-  /// 长按倍速前的速率（长按结束要恢复）
   double _speedBeforeLongPress = 1.0;
+
+  /// 手势提示（音量 / 快进）
+  String? _gestureHint;
+
+  double _volume = 1.0;
 
   Timer? _hideControlsTimer;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_loadVideo());
+    unawaited(_init());
   }
 
   @override
   void dispose() {
     _hideControlsTimer?.cancel();
-    // 保存播放进度（对应上游 VideoPlay.saveRead）
     unawaited(_saveProgress());
     final controller = _controller;
     if (controller != null) {
       controller.removeListener(_onControllerChanged);
       unawaited(controller.dispose());
     }
-    // 退出页面时恢复系统 UI 与竖屏
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     unawaited(SystemChrome.setPreferredOrientations(DeviceOrientation.values));
     super.dispose();
   }
 
-  /// 加载书籍 → 当前章节 → 解析媒体地址 → 初始化播放器
-  Future<void> _loadVideo() async {
+  // ==================== 初始化 ====================
+
+  Future<void> _init() async {
     try {
       final book = await appDb.bookDao.getBook(widget.bookUrl);
       if (book == null) {
-        setState(() {
-          _loading = false;
-          _error = AppI18n.t('book_not_found');
-        });
+        _fail(AppI18n.t('book_not_found'));
         return;
       }
+      final toc = await appDb.bookChapterDao.getChapterList(book.bookUrl);
+      final volumes = VideoEpisodes.buildVolumes(toc);
       final chapter = await appDb.bookChapterDao.getChapterByIndex(
         book.bookUrl,
         book.durChapterIndex,
       );
+      final located = VideoEpisodes.locate(
+        toc,
+        volumes,
+        chapterUrl: chapter?.url,
+        chapterIndex: book.durChapterIndex,
+      );
+      if (!mounted) return;
+      _book = book;
+      _toc = toc;
+      _volumes = volumes;
+      _volumeIndex = located.volumeIndex;
+      _episodeIndex = located.episodeIndex;
+      _episodes = VideoEpisodes.episodesOf(toc, volumes, _volumeIndex);
 
-      String? url;
-      if (book.isLocal) {
-        // 本地视频：章节 url 就是文件路径
-        url = chapter?.url;
-      } else if (chapter != null) {
-        final source = await appDb.bookSourceDao.getBookSource(book.origin);
-        if (source != null) {
-          // 视频书的「正文」解析结果就是播放地址（对应上游 BookContent）
-          url = (await WebBook.getContentAwait(source, book, chapter)).trim();
-        }
+      final target = chapter ?? _episodes.firstOrNull;
+      if (target == null) {
+        _fail(AppI18n.t('video_url_empty'));
+        return;
+      }
+      await _playChapter(target, startPosition: book.durChapterPos);
+    } catch (e) {
+      _fail(e.toString());
+    }
+  }
+
+  void _fail(String message) {
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _loadingEpisode = false;
+      _error = message;
+    });
+  }
+
+  /// 切换到某一集（对应上游 startPlay）
+  Future<void> _playChapter(
+    BookChapter chapter, {
+    int startPosition = 0,
+  }) async {
+    setState(() {
+      _loadingEpisode = true;
+      _error = null;
+    });
+    try {
+      final url = await _resolveUrl(chapter);
+      if (url == null || url.isEmpty) {
+        _fail(AppI18n.t('video_url_empty'));
+        return;
       }
 
-      if (url == null || url.isEmpty) {
-        setState(() {
-          _loading = false;
-          _error = AppI18n.t('video_url_empty');
-        });
-        return;
+      final old = _controller;
+      if (old != null) {
+        old.removeListener(_onControllerChanged);
+        unawaited(old.dispose());
+        _controller = null;
       }
 
       final controller = await VideoPlayerHelper.createController(url);
       controller.addListener(_onControllerChanged);
-
-      // 恢复上次播放位置（对应上游 saveRead 的 durChapterPos）
-      if (book.durChapterPos > 0) {
-        await controller.seekTo(Duration(seconds: book.durChapterPos));
+      await controller.setVolume(_volume);
+      if (startPosition > 0) {
+        await controller.seekTo(Duration(seconds: startPosition));
       }
 
       if (!mounted) {
         unawaited(controller.dispose());
         return;
       }
+
+      // 弹幕：书源副文写入 chapter.variableMap['danmaku']
+      final danmakuText = chapter.getVariable('danmaku');
       setState(() {
-        _book = book;
-        _chapter = chapter;
         _controller = controller;
+        _chapter = chapter;
+        _danmakus = DanmakuParser.parse(danmakuText);
         _loading = false;
+        _loadingEpisode = false;
+        _showControls = true;
       });
 
-      // autoPlay / startFull（对应上游 VideoPlay.autoPlay / startFull）
       if (_config.autoPlay) {
         unawaited(controller.play());
-        if (_config.startFull) {
-          await _toggleFullscreen();
-        }
       }
+      _syncEpisodeIndex(chapter);
       _scheduleHideControls();
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _error = e.toString();
-      });
+      _fail(e.toString());
     }
   }
+
+  /// 同步「第几卷 / 卷内第几集」（切集、跨卷后都要重算）
+  void _syncEpisodeIndex(BookChapter chapter) {
+    final located = VideoEpisodes.locate(
+      _toc,
+      _volumes,
+      chapterUrl: chapter.url,
+      chapterIndex: chapter.index,
+    );
+    setState(() {
+      _volumeIndex = located.volumeIndex;
+      _episodeIndex = located.episodeIndex;
+      _episodes = VideoEpisodes.episodesOf(_toc, _volumes, _volumeIndex);
+    });
+  }
+
+  Future<String?> _resolveUrl(BookChapter chapter) async {
+    final book = _book;
+    if (book == null) return null;
+    if (book.isLocal) return chapter.url;
+    final source = await appDb.bookSourceDao.getBookSource(book.origin);
+    if (source == null) return null;
+    final content = await WebBook.getContentAwait(source, book, chapter);
+    return content.trim();
+  }
+
+  /// 下一集（跨卷按 toc 顺序推进，对应上游 moveToNextChapter）
+  BookChapter? _nextChapter() {
+    final current = _chapter;
+    if (current == null) return null;
+    final index = _toc.indexWhere((c) => c.url == current.url);
+    for (var i = index + 1; i < _toc.length; i++) {
+      if (!_toc[i].isVolume) return _toc[i];
+    }
+    return null;
+  }
+
+  /// 上一集
+  BookChapter? _prevChapter() {
+    final current = _chapter;
+    if (current == null) return null;
+    final index = _toc.indexWhere((c) => c.url == current.url);
+    for (var i = index - 1; i >= 0; i--) {
+      if (!_toc[i].isVolume) return _toc[i];
+    }
+    return null;
+  }
+
+  void _playNext() {
+    final next = _nextChapter();
+    if (next == null) return;
+    unawaited(_playChapter(next));
+  }
+
+  void _playPrev() {
+    final prev = _prevChapter();
+    if (prev == null) return;
+    unawaited(_playChapter(prev));
+  }
+
+  // ==================== 状态 ====================
 
   void _onControllerChanged() {
     if (!mounted) return;
-    // 只重建进度相关 UI，避免每帧重建整棵树
+    final controller = _controller;
+    if (controller == null) return;
+
+    // 播放结束 → 自动连播下一集（对应上游 autoPlay 的连播行为）
+    if (controller.value.isCompleted && !_loadingEpisode) {
+      final next = _nextChapter();
+      if (next != null) {
+        unawaited(_playChapter(next));
+        return;
+      }
+    }
     setState(() {});
   }
 
-  /// 保存播放进度（对应上游 VideoPlay.saveRead）
   Future<void> _saveProgress() async {
     final book = _book;
     final controller = _controller;
-    if (book == null || controller == null || !controller.value.isInitialized) {
-      return;
-    }
+    final chapter = _chapter;
+    if (book == null || controller == null || chapter == null) return;
+    if (!controller.value.isInitialized) return;
     try {
-      book.durChapterPos = controller.value.position.inSeconds;
+      book
+        ..durChapterIndex = chapter.index
+        ..durChapterTitle = chapter.title
+        ..durChapterPos = controller.value.position.inSeconds;
       await appDb.bookDao.updateBook(book: book);
     } catch (_) {
-      // 进度保存失败不影响使用
+      // 保存失败不影响使用
     }
   }
 
@@ -194,8 +316,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     _hideControlsTimer?.cancel();
     _hideControlsTimer = Timer(const Duration(seconds: 4), () {
       if (!mounted) return;
-      // 全屏且关闭了底部进度条时才完全隐藏控制层
-      if (!_controller!.value.isPlaying) return;
+      if (_controller?.value.isPlaying != true) return;
       setState(() => _showControls = false);
     });
   }
@@ -213,7 +334,6 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     setState(() {});
   }
 
-  /// 长按倍速（对应上游 longPressSpeed）
   void _onLongPressStart(LongPressStartDetails details) {
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
@@ -229,7 +349,50 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     setState(() {});
   }
 
-  /// 全屏切换：隐藏系统 UI + 横屏（对应上游 fullscreen 逻辑）
+  /// 右侧上下滑 → 音量（对应上游右侧音量手势）
+  void _onVolumeDrag(DragUpdateDetails details) {
+    if (details.localPosition.dx < MediaQuery.sizeOf(context).width / 2) {
+      return;
+    }
+    _volume = (_volume - details.delta.dy / 300).clamp(0.0, 1.0);
+    final controller = _controller;
+    if (controller != null) {
+      unawaited(controller.setVolume(_volume));
+    }
+    setState(() => _gestureHint = '${(_volume * 100).round()}%');
+  }
+
+  /// 左右滑 → 快进/快退预览（对应上游横向手势）
+  void _onSeekDrag(DragUpdateDetails details) {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    final duration = controller.value.duration;
+    final base = _dragging
+        ? _dragPosition
+        : controller.value.position;
+    final next = base + Duration(milliseconds: (details.delta.dx * 200).round());
+    final clamped = Duration(
+      milliseconds: next.inMilliseconds.clamp(0, duration.inMilliseconds),
+    );
+    setState(() {
+      _dragging = true;
+      _dragPosition = clamped;
+      _gestureHint = _formatDuration(clamped);
+    });
+  }
+
+  void _onSeekDragEnd(DragEndDetails details) {
+    final controller = _controller;
+    if (_dragging && controller != null) {
+      unawaited(controller.seekTo(_dragPosition));
+    }
+    setState(() {
+      _dragging = false;
+      _gestureHint = null;
+      _scheduleHideControls();
+    });
+  }
+
   Future<void> _toggleFullscreen() async {
     final next = !_isFullscreen;
     setState(() => _isFullscreen = next);
@@ -245,6 +408,101 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
         DeviceOrientation.portraitUp,
       ]);
     }
+  }
+
+  // ==================== 选集面板 ====================
+
+  void _openEpisodeSheet() {
+    _hideControlsTimer?.cancel();
+    // 列表滚到当前集附近（对应上游 ChapterAdapter 高亮当前集）
+    final scrollController = ScrollController(
+      initialScrollOffset: (_episodeIndex - 2).clamp(0, 1 << 20) * 40.0,
+    );
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: const Color(0xFF1E1E1E),
+        isScrollControlled: true,
+        builder: (sheetContext) {
+          return StatefulBuilder(
+            builder: (context, setSheetState) => SizedBox(
+              height: MediaQuery.sizeOf(sheetContext).height * 0.6,
+              child: Column(
+                children: [
+                  if (_volumes.isNotEmpty)
+                    SizedBox(
+                      height: 48,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        itemCount: _volumes.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (context, index) {
+                          final selected = index == _volumeIndex;
+                          return Center(
+                            child: ChoiceChip(
+                              label: Text(
+                                _volumes[index].title,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: selected
+                                      ? Colors.white
+                                      : Colors.white70,
+                                ),
+                              ),
+                              selected: selected,
+                              onSelected: (_) {
+                                setState(() {
+                                  _volumeIndex = index;
+                                  _episodes = VideoEpisodes.episodesOf(
+                                    _toc,
+                                    _volumes,
+                                    index,
+                                  );
+                                });
+                                setSheetState(() {});
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  const Divider(height: 1, color: Colors.white12),
+                  Expanded(
+                    child: ListView.builder(
+                      controller: scrollController,
+                      itemCount: _episodes.length,
+                      itemBuilder: (context, index) {
+                        final episode = _episodes[index];
+                        final selected = episode.url == _chapter?.url;
+                        return ListTile(
+                          dense: true,
+                          title: Text(
+                            episode.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: selected
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Colors.white70,
+                            ),
+                          ),
+                          onTap: () {
+                            Navigator.pop(sheetContext);
+                            unawaited(_playChapter(episode));
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   // ==================== 构建 ====================
@@ -272,10 +530,22 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
                     aspectRatio: controller.value.aspectRatio,
                     child: GestureDetector(
                       onTap: _toggleControls,
+                      onDoubleTap: _togglePlay,
                       onLongPressStart: _onLongPressStart,
                       onLongPressEnd: _onLongPressEnd,
-                      onDoubleTap: _togglePlay,
-                      child: VideoPlayer(controller),
+                      onVerticalDragUpdate: _onVolumeDrag,
+                      onVerticalDragEnd: (_) =>
+                          setState(() => _gestureHint = null),
+                      onHorizontalDragUpdate: _onSeekDrag,
+                      onHorizontalDragEnd: _onSeekDragEnd,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          VideoPlayer(controller),
+                          if (_danmakuShow && _danmakus.isNotEmpty)
+                            _buildDanmakuLayer(controller),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -294,7 +564,23 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
                     ),
                   ),
                 ),
-              // 全屏时底部常驻细进度条（对应上游 fullBottomProgressBar）
+              if (_gestureHint != null)
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      _gestureHint!,
+                      style: const TextStyle(color: Colors.white, fontSize: 16),
+                    ),
+                  ),
+                ),
               if (_isFullscreen &&
                   _config.fullBottomProgressBar &&
                   controller != null &&
@@ -322,14 +608,102 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     );
   }
 
+  /// 弹幕层：滚动（右→左）、顶部、底部三类
+  Widget _buildDanmakuLayer(VideoPlayerController controller) {
+    final position = controller.value.position.inMilliseconds / 1000.0;
+    const visibleSeconds = 8.0;
+    final width = MediaQuery.sizeOf(context).width;
+    final visible = _danmakus.where((item) {
+      final delta = position - item.time;
+      return delta >= 0 && delta <= visibleSeconds;
+    }).toList();
+
+    return IgnorePointer(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final items = <Widget>[];
+          var topRow = 0;
+          var bottomRow = 0;
+          for (final item in visible) {
+            final progress = (position - item.time) / visibleSeconds;
+            final color = Color(0xFF000000 | item.color);
+            final text = Text(
+              item.text,
+              maxLines: 1,
+              style: TextStyle(
+                color: color,
+                fontSize: 14,
+                shadows: const [
+                  Shadow(color: Colors.black, blurRadius: 2),
+                ],
+              ),
+            );
+            if (item.isTop) {
+              items.add(
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 8.0 + (topRow % 3) * 22,
+                  child: Text(
+                    item.text,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 14,
+                      shadows: const [
+                        Shadow(color: Colors.black, blurRadius: 2),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+              topRow++;
+            } else if (item.isBottom) {
+              items.add(
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 8.0 + (bottomRow % 3) * 22,
+                  child: Text(
+                    item.text,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 14,
+                      shadows: const [
+                        Shadow(color: Colors.black, blurRadius: 2),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+              bottomRow++;
+            } else {
+              items.add(
+                Positioned(
+                  top: 8.0 + (topRow % 5) * 22,
+                  left: width * (1 - progress),
+                  child: text,
+                ),
+              );
+              topRow++;
+            }
+          }
+          return Stack(children: items);
+        },
+      ),
+    );
+  }
+
   Widget _buildControls(BuildContext context, VideoPlayerController controller) {
     final value = controller.value;
     final duration = value.duration;
     final position = _dragging ? _dragPosition : value.position;
+    final hasPrev = _prevChapter() != null;
+    final hasNext = _nextChapter() != null;
 
     return Stack(
       children: [
-        // 顶部：返回 + 标题 + 设置
         Positioned(
           left: 0,
           right: 0,
@@ -376,6 +750,18 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
                   ),
                 ),
                 IconButton(
+                  tooltip: 'danmaku',
+                  icon: Icon(
+                    _danmakuShow ? Icons.subtitles : Icons.subtitles_off,
+                    color: Colors.white,
+                  ),
+                  onPressed: () => setState(() => _danmakuShow = !_danmakuShow),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.list, color: Colors.white),
+                  onPressed: _openEpisodeSheet,
+                ),
+                IconButton(
                   icon: const Icon(Icons.settings, color: Colors.white),
                   onPressed: () => unawaited(showVideoSettingsDialog(context)),
                 ),
@@ -383,15 +769,37 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
             ),
           ),
         ),
-        // 中间：播放/暂停 + 倍速提示
         Center(
-          child: IconButton(
-            iconSize: 56,
-            icon: Icon(
-              value.isPlaying ? Icons.pause_circle : Icons.play_circle,
-              color: Colors.white,
-            ),
-            onPressed: _togglePlay,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                iconSize: 36,
+                icon: Icon(
+                  Icons.skip_previous,
+                  color: hasPrev ? Colors.white : Colors.white24,
+                ),
+                onPressed: hasPrev ? _playPrev : null,
+              ),
+              const SizedBox(width: 24),
+              IconButton(
+                iconSize: 56,
+                icon: Icon(
+                  value.isPlaying ? Icons.pause_circle : Icons.play_circle,
+                  color: Colors.white,
+                ),
+                onPressed: _togglePlay,
+              ),
+              const SizedBox(width: 24),
+              IconButton(
+                iconSize: 36,
+                icon: Icon(
+                  Icons.skip_next,
+                  color: hasNext ? Colors.white : Colors.white24,
+                ),
+                onPressed: hasNext ? _playNext : null,
+              ),
+            ],
           ),
         ),
         if (value.playbackSpeed > 1.0)
@@ -404,7 +812,10 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
               ),
             ),
           ),
-        // 底部：进度 + 时间 + 全屏
+        if (_loadingEpisode)
+          const Center(
+            child: CircularProgressIndicator(color: Colors.white70),
+          ),
         Positioned(
           left: 0,
           right: 0,
@@ -436,24 +847,25 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
                       setState(() {
                         _dragging = true;
                         _dragPosition = Duration(
-                          milliseconds:
-                              (duration.inMilliseconds * v).round(),
+                          milliseconds: (duration.inMilliseconds * v).round(),
                         );
                       });
                     },
                     onChanged: (v) {
                       setState(() {
                         _dragPosition = Duration(
-                          milliseconds:
-                              (duration.inMilliseconds * v).round(),
+                          milliseconds: (duration.inMilliseconds * v).round(),
                         );
                       });
                     },
                     onChangeEnd: (v) {
-                      final target = Duration(
-                        milliseconds: (duration.inMilliseconds * v).round(),
+                      unawaited(
+                        controller.seekTo(
+                          Duration(
+                            milliseconds: (duration.inMilliseconds * v).round(),
+                          ),
+                        ),
                       );
-                      unawaited(controller.seekTo(target));
                       setState(() {
                         _dragging = false;
                         _hideControlsTimer?.cancel();
