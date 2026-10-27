@@ -77,6 +77,32 @@ void main() {
     expect(result.stringResult, '3:ff10');
   });
 
+  test('未实现的 Java 类：调用时抛出带类名的错误（不再静默 undefined）', () {
+    final result = holder.engine.evaluate('''
+      var msg = '';
+      try {
+        Packages.java.zzz.MissingClass.someMethod(1);
+      } catch (e) {
+        msg = String(e);
+      }
+      msg;
+    ''');
+    expect(result.isError, isFalse, reason: result.stringResult);
+    // 修复前：Packages.java.zzz 是 undefined → 调用处只报
+    // "TypeError: not a function"，看不出缺哪个类
+    expect(result.stringResult, contains('java.zzz.MissingClass'));
+    expect(result.stringResult, contains('未实现'));
+  });
+
+  test('未实现的类仍可被 typeof 探测（书源常用写法不炸在探测阶段）', () {
+    final result = holder.engine.evaluate('''
+      var B = Packages.android.util.Base64;
+      typeof B.encodeToString;
+    ''');
+    expect(result.isError, isFalse, reason: result.stringResult);
+    expect(result.stringResult, 'function');
+  });
+
   test('ByteArrayOutputStream.write / toByteArray', () {
     final result = holder.engine.evaluate('''
       var bos = new Packages.java.io.ByteArrayOutputStream();

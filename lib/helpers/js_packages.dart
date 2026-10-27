@@ -727,50 +727,65 @@ var Packages = (function () {
     }
   };
 
-  return {
-    java: {
-      lang: { String: JavaString, System: System },
-      nio: { charset: { Charset: Charset } },
-      math: { BigInteger: BigInteger },
-      io: { ByteArrayOutputStream: ByteArrayOutputStream },
-      util: {
-        Arrays: Arrays,
-        Base64: Base64,
-        zip: { Inflater: Inflater }
-      },
-      security: { MessageDigest: MessageDigest },
-      net: {
-        URLEncoder: {
-          encode: function (s, enc) { return pkgUrlEncoderEncode(String(s), enc); }
-        },
-        URLDecoder: {
-          decode: function (s, enc) { return pkgUrlDecoderDecode(String(s), enc); }
-        }
-      }
+  // ================= 类注册表（三端同一份实现，无 JVM） =================
+  //
+  // 设计（避免「每来一个书源就贴一段补丁」这种不可持续的做法）：
+  // 1. 每个受支持的 Java 类在此登记一次，键是全限定名；
+  // 2. `Packages` 是 Proxy：`Packages.a.b.C` 先查注册表，命中返回实现，
+  //    未命中返回「调用时抛出明确错误」的占位对象 ——
+  //    不再静默给 undefined（那只会在调用处报毫无信息量的
+  //    "TypeError: not a function"，排错成本极高）；
+  // 3. 因此「新增一个类」= 加一条注册表项，分发逻辑不用动；
+  //    也因为这样，本层三端行为完全一致（都是纯 JS，不依赖 JVM）。
+  var JavaClasses = {
+    'java.lang.String': JavaString,
+    'java.lang.System': System,
+    'java.nio.charset.Charset': Charset,
+    'java.math.BigInteger': BigInteger,
+    'java.io.ByteArrayOutputStream': ByteArrayOutputStream,
+    'java.util.Arrays': Arrays,
+    'java.util.Base64': Base64,
+    'java.util.zip.Inflater': Inflater,
+    'java.security.MessageDigest': MessageDigest,
+    'java.net.URLEncoder': {
+      encode: function (s, enc) { return pkgUrlEncoderEncode(String(s), enc); }
     },
-    javax: {
-      crypto: {
-        Cipher: Cipher,
-        spec: {
-          SecretKeySpec: SecretKeySpec,
-          IvParameterSpec: IvParameterSpec
-        }
-      }
+    'java.net.URLDecoder': {
+      decode: function (s, enc) { return pkgUrlDecoderDecode(String(s), enc); }
     },
-    org: {
-      jsoup: {
-        Jsoup: Jsoup,
-        Connection: Connection,
-        parser: {
-          Parser: {
-            unescapeEntities: function (s, inBody) {
-              return pkgJsoupUnescape(String(s));
-            }
-          }
-        }
+    'javax.crypto.Cipher': Cipher,
+    'javax.crypto.spec.SecretKeySpec': SecretKeySpec,
+    'javax.crypto.spec.IvParameterSpec': IvParameterSpec,
+    'org.jsoup.Jsoup': Jsoup,
+    'org.jsoup.Connection': Connection,
+    'org.jsoup.parser.Parser': {
+      unescapeEntities: function (s, inBody) {
+        return pkgJsoupUnescape(String(s));
       }
     }
   };
+
+  /// 未登记的类：访问子属性继续下沉，调用时抛出**带类名**的错误
+  function makePackageProxy(path) {
+    return new Proxy(function () {}, {
+      get: function (_t, prop) {
+        if (typeof prop === 'symbol') return undefined;
+        var name = String(prop);
+        var full = path ? path + '.' + name : name;
+        if (Object.prototype.hasOwnProperty.call(JavaClasses, full)) {
+          return JavaClasses[full];
+        }
+        return makePackageProxy(full);
+      },
+      apply: function () {
+        throw new Error(
+          'Packages.' + path + ' 未实现：本端兼容层还没有这个 Java 类/方法',
+        );
+      },
+    });
+  }
+
+  return makePackageProxy('');
 })();
 
 // Rhino 里 `org.jsoup.Jsoup`、`javax.crypto.Cipher` 是顶层 Java 包，
