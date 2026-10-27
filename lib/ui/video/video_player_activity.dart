@@ -23,6 +23,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:screen_brightness/screen_brightness.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../data/app_database.dart';
@@ -36,6 +37,7 @@ import '../../models/video/danmaku.dart';
 import '../../utils/app_i18n.dart';
 import '../../view_models/video/video_episodes.dart';
 import '../../view_models/web_book.dart';
+import 'video_interaction.dart';
 import 'video_mini_window.dart';
 import 'video_settings_dialog.dart';
 
@@ -100,12 +102,29 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
 
   double _volume = 1.0;
 
+  /// 应用内亮度（0~1，左半屏上下滑调整）
+  double _brightness = 1.0;
+
+  /// 本次纵向手势是否在左半屏（true=亮度，false=音量）
+  bool _verticalIsBrightness = false;
+
+  /// 桌面端不支持亮度调节
+  bool get _brightnessSupported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+
+  /// 锁屏（对应上游 VideoPlay.lockCurScreen）：锁住后所有手势失效，
+  /// 避免躺着看视频时误触
+  bool _locked = false;
+
+  // 竖屏视频判定见 VideoDisplay.isPortrait（全屏方向由
+  // VideoDisplay.fullscreenOrientations 决定，对应上游 isPortraitVideo）
+
   Timer? _hideControlsTimer;
 
   @override
   void initState() {
     super.initState();
     unawaited(_initPip());
+    unawaited(_loadBrightness());
     unawaited(_init());
   }
 
@@ -136,6 +155,8 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     }
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     unawaited(SystemChrome.setPreferredOrientations(DeviceOrientation.values));
+    // 退出页面恢复系统亮度（对应上游离开视频页时还原屏幕亮度）
+    unawaited(_resetBrightness());
     super.dispose();
   }
 
@@ -344,7 +365,77 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
 
   // ==================== 交互 ====================
 
+  /// 读取应用当前亮度（桌面端不支持，保持默认 1.0）
+  Future<void> _loadBrightness() async {
+    if (!_brightnessSupported) return;
+    try {
+      final value = await ScreenBrightness().application;
+      if (!mounted) return;
+      setState(() => _brightness = value);
+    } catch (_) {
+      // 读取失败就用默认值，不阻塞播放
+    }
+  }
+
+  /// 设置应用亮度（只影响本 App，不改系统亮度）
+  Future<void> _setBrightness(double value) async {
+    _brightness = value.clamp(0.0, 1.0);
+    if (!_brightnessSupported) return;
+    try {
+      await ScreenBrightness().setApplicationScreenBrightness(_brightness);
+    } catch (_) {
+      // 桌面/权限受限时忽略
+    }
+  }
+
+  /// 恢复系统亮度
+  Future<void> _resetBrightness() async {
+    if (!_brightnessSupported) return;
+    try {
+      await ScreenBrightness().resetApplicationScreenBrightness();
+    } catch (_) {
+      // 忽略
+    }
+  }
+
+  /// 纵向手势起点：决定调亮度（左半屏）还是音量（右半屏）
+  void _onVerticalDragStart(DragStartDetails details) {
+    if (_locked) return;
+    _verticalIsBrightness =
+        details.localPosition.dx < MediaQuery.sizeOf(context).width / 2;
+  }
+
+  /// 纵向拖动：左半屏调亮度、右半屏调音量（对应上游左右分区手势）
+  void _onVerticalDragUpdate(DragUpdateDetails details) {
+    if (_locked) return;
+    if (_verticalIsBrightness) {
+      final next = VideoGestureMath.adjust(_brightness, details.delta.dy);
+      unawaited(_setBrightness(next));
+      setState(() {
+        _gestureHint = '亮度 ${VideoGestureMath.percent(_brightness)}%';
+      });
+      return;
+    }
+    _onVolumeDrag(details);
+  }
+
+  /// 锁屏 / 解锁（对应上游 lockCurScreen）
+  ///
+  /// 锁住后点击、双击、长按、滑动全部失效，只留右上角一个解锁按钮，
+  /// 避免躺着看视频时误触进度条。
+  void _toggleLock() {
+    setState(() {
+      _locked = !_locked;
+      if (_locked) {
+        _showControls = false;
+        _gestureHint = null;
+        _hideControlsTimer?.cancel();
+      }
+    });
+  }
+
   void _toggleControls() {
+    if (_locked) return;
     setState(() => _showControls = !_showControls);
     if (_showControls) _scheduleHideControls();
   }
@@ -372,6 +463,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   }
 
   void _onLongPressStart(LongPressStartDetails details) {
+    if (_locked) return;
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
     _speedBeforeLongPress = controller.value.playbackSpeed;
@@ -388,19 +480,23 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
 
   /// 右侧上下滑 → 音量（对应上游右侧音量手势）
   void _onVolumeDrag(DragUpdateDetails details) {
+    if (_locked) return;
     if (details.localPosition.dx < MediaQuery.sizeOf(context).width / 2) {
       return;
     }
-    _volume = (_volume - details.delta.dy / 300).clamp(0.0, 1.0);
+    _volume = VideoGestureMath.adjust(_volume, details.delta.dy);
     final controller = _controller;
     if (controller != null) {
       unawaited(controller.setVolume(_volume));
     }
-    setState(() => _gestureHint = '${(_volume * 100).round()}%');
+    setState(() {
+      _gestureHint = '${VideoGestureMath.percent(_volume)}%';
+    });
   }
 
   /// 左右滑 → 快进/快退预览（对应上游横向手势）
   void _onSeekDrag(DragUpdateDetails details) {
+    if (_locked) return;
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
     final duration = controller.value.duration;
@@ -435,10 +531,12 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     setState(() => _isFullscreen = next);
     if (next) {
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-      await SystemChrome.setPreferredOrientations(const [
-        DeviceOrientation.landscapeLeft,
-        DeviceOrientation.landscapeRight,
-      ]);
+      // 竖屏视频（对应上游 isPortraitVideo）保持竖屏，否则两侧全是黑边
+      await SystemChrome.setPreferredOrientations(
+        VideoDisplay.fullscreenOrientations(
+          _controller?.value.aspectRatio ?? (16 / 9),
+        ),
+      );
     } else {
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
       await SystemChrome.setPreferredOrientations(const [
@@ -551,10 +649,14 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
         aspectRatio: controller.value.aspectRatio,
         child: GestureDetector(
           onTap: _toggleControls,
-          onDoubleTap: _togglePlay,
+          // 锁屏时双击也不能播放/暂停（避免误触）
+          onDoubleTap: () {
+            if (!_locked) _togglePlay();
+          },
           onLongPressStart: _onLongPressStart,
           onLongPressEnd: _onLongPressEnd,
-          onVerticalDragUpdate: _onVolumeDrag,
+          onVerticalDragStart: _onVerticalDragStart,
+          onVerticalDragUpdate: _onVerticalDragUpdate,
           onVerticalDragEnd: (_) => setState(() => _gestureHint = null),
           onHorizontalDragUpdate: _onSeekDrag,
           onHorizontalDragEnd: _onSeekDragEnd,
@@ -772,7 +874,19 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
                   ),
                 ),
               // 小窗模式下不铺全屏控制层（否则会盖住整块黑底页面）
-              if (_showControls && !_miniMode && !_inPip && controller != null)
+              // 锁屏：只保留一个解锁按钮，其余手势/控件全部隐藏
+              if (_locked)
+                Positioned(
+                  right: 16,
+                  bottom: 96,
+                  child: IconButton(
+                    iconSize: 32,
+                    tooltip: AppI18n.t('unlock_screen'),
+                    icon: const Icon(Icons.lock, color: Colors.white70),
+                    onPressed: _toggleLock,
+                  ),
+                ),
+              if (_showControls && !_miniMode && !_inPip && !_locked && controller != null)
                 _buildControls(context, controller),
             ],
           ),
@@ -939,6 +1053,12 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
                     color: Colors.white,
                   ),
                   onPressed: () => unawaited(_enterPipOrMini()),
+                ),
+                // 锁屏（对应上游 VideoPlay.lockCurScreen）：锁住后所有手势失效
+                IconButton(
+                  tooltip: AppI18n.t('lock_screen'),
+                  icon: const Icon(Icons.lock_open, color: Colors.white),
+                  onPressed: _toggleLock,
                 ),
                 IconButton(
                   icon: const Icon(Icons.list, color: Colors.white),

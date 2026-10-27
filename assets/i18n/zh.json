@@ -1298,6 +1298,8 @@
   "video_url_empty": "视频地址为空",
   "float_window": "画中画",
   "pip_audio_interrupt_message": "其它应用正在播放音频，进入画中画会打断它，是否继续？",
+  "lock_screen": "锁屏",
+  "unlock_screen": "解锁",
   "img_cover": "封面",
   "imm_navigation_bar": "沉浸式导航栏",
   "imm_navigation_bar_s": "导航栏颜色透明",

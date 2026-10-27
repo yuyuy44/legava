@@ -1303,6 +1303,8 @@
   "video_url_empty": "A URL do vídeo está vazia",
   "float_window": "Imagem em imagem",
   "pip_audio_interrupt_message": "Outro aplicativo está reproduzindo áudio. Entrar em imagem em imagem irá interrompê-lo. Continuar?",
+  "lock_screen": "Bloquear tela",
+  "unlock_screen": "Desbloquear",
   "img_cover": "Capa",
   "imm_navigation_bar": "barra de navegação de imersão",
   "imm_navigation_bar_s": "A barra de navegação fica transparente",
