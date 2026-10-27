@@ -4,6 +4,8 @@ library;
 
 import 'dart:io';
 import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 
@@ -13,6 +15,9 @@ class QRCodeUtils {
   /// @param imagePath 图片文件路径
   /// @return 解析出的二维码字符串，如果解析失败返回 null
   static Future<String?> parseCodeFromFile(String imagePath) async {
+    // mobile_scanner 只实现 Android / iOS：其它平台创建控制器会抛
+    // MissingPluginException，这里直接返回 null（调用方按「解析失败」处理）。
+    if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return null;
     try {
       final file = File(imagePath);
       if (!await file.exists()) {
