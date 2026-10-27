@@ -1781,6 +1781,20 @@ class AppConfig {
     unawaited(prefs.setBool('recordHttpLog', value));
   }
 
+  /// JS 执行失败时是否输出「诊断详情」（默认关闭）
+  ///
+  /// 关闭时只输出引擎原文（与原项目一致：`≡JS执行失败: <原文>`）；
+  /// 打开后额外输出：
+  /// - 出错位置（栈帧 `<eval>:行:列`）与该行源码；
+  /// - 该函数在 jsLib / 规则里是否有定义；
+  /// - 缺函数时的排查方向 + 本次执行的规则片段。
+  ///
+  /// 用于排查第三方书源（尤其依赖 `Packages.java.*` 的番茄系 jsLib）。
+  bool get jsErrorDetail => prefs.getBool('jsErrorDetail') ?? false;
+  set jsErrorDetail(bool value) {
+    unawaited(prefs.setBool('jsErrorDetail', value));
+  }
+
   /// 发现页是否显示快速滚动条（对应上游 PreferKey.showDiscoveryFastScroller）
   ///
   /// 上游是给 RecyclerView 加 FastScroller（常驻的快速拖动把手）；

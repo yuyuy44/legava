@@ -1302,6 +1302,8 @@
   "video_type": "Video",
   "video_url_empty": "Video URL is empty",
   "scan_not_supported": "Camera scanning is not supported on this platform",
+  "js_error_detail": "JS error details",
+  "js_error_detail_summary": "When book source JS fails, also log the failing line and missing function (for troubleshooting; off by default)",
   "float_window": "Picture-in-picture",
   "pip_audio_interrupt_message": "Another app is playing audio. Entering picture-in-picture will interrupt it. Continue?",
   "lock_screen": "Lock screen",

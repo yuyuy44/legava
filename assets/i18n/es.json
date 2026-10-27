@@ -1302,6 +1302,8 @@
   "video_type": "Vídeo",
   "video_url_empty": "La URL del vídeo está vacía",
   "scan_not_supported": "Esta plataforma no admite escaneo con cámara",
+  "js_error_detail": "Detalles de error de JS",
+  "js_error_detail_summary": "Si falla el JS de la fuente, registra la línea y la función faltante (para diagnóstico; desactivado por defecto)",
   "float_window": "Imagen en imagen",
   "pip_audio_interrupt_message": "Otra aplicación está reproduciendo audio. Entrar en imagen en imagen la interrumpirá. ¿Continuar?",
   "lock_screen": "Bloquear pantalla",

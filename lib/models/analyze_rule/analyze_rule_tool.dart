@@ -23,12 +23,14 @@ import '../../data/entities/base_source.dart'; // BaseSource（put 兜底）
 import '../../data/entities/book_source.dart'; // BookSource
 import '../../data/entities/rss_article.dart'; // RssArticle
 import '../../exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
+import '../../helpers/config/app_config.dart'; // AppConfig（jsErrorDetail 开关）
 import '../../helpers/cache_manager.dart'; // cachePutMemory, cacheGetFromMemory 等
 import '../../helpers/http/str_response.dart'; // StrResponse
 import '../../helpers/http/cookie_store.dart';
 import '../../helpers/js_bridge.dart';
 import '../../helpers/js_extensions.dart';
 import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容层）
+import 'js_error_reporter.dart'; // JS 错误诊断（开关控制）
 import '../batch_content_context.dart'; // BatchContentContext（批量正文）
 import '../../helpers/js_source_runtime.dart'; // evaluateInlineJsLib（jsLib JSON 形式）
 import '../shared_js_scope.dart'; // SharedJsScope（远程 jsLib 缓存）
@@ -1311,6 +1313,20 @@ class AnalyzeRule {
             msg:
                 '≡JS执行失败: ${asyncResult.substring(_asyncJsErrorMarker.length)}',
           );
+          // 诊断详情：受设置项 jsErrorDetail 控制（默认关闭）
+          if (AppConfig.instance.jsErrorDetail) {
+            final detail = JsErrorReporter.enhance(
+              asyncResult.substring(_asyncJsErrorMarker.length),
+              script: script,
+              jsLib: _sourceJsLibOf(_source),
+            );
+            if (detail != null) {
+              Debug.log(
+                sourceUrl: _debugSourceKey(),
+                msg: '≡JS执行失败(诊断):\n$detail',
+              );
+            }
+          }
           return null;
         }
         return asyncResult;
@@ -1322,6 +1338,10 @@ class AnalyzeRule {
         // 需检查 isError 避免错误消息字符串（如 "SyntaxError:..."）进入搜索结果
         if (jsResult.isError) {
           _logJsError(jsResult);
+          // 诊断详情：受设置项 jsErrorDetail 控制（默认关闭）
+          if (AppConfig.instance.jsErrorDetail) {
+            _logJsErrorDetail(jsResult, script: wrappedScript);
+          }
           return null;
         }
         // 对齐原项目 Rhino 行为：JS 返回 null/undefined 时应返回 Dart null

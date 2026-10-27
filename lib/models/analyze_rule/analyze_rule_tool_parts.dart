@@ -1447,6 +1447,10 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
       // 对齐原项目：JS 执行错误时返回 null
       if (jsResult.isError) {
         _logJsError(jsResult);
+        // 诊断详情：受设置项 jsErrorDetail 控制（默认关闭）
+        if (AppConfig.instance.jsErrorDetail) {
+          _logJsErrorDetail(jsResult, script: script);
+        }
         return null;
       }
       // 对齐原项目 Rhino 行为：JS 返回 null/undefined 时应返回 Dart null
@@ -2278,6 +2282,23 @@ extension _AnalyzeRuleTextUtilX on AnalyzeRule {
     var msg = jsResult.stringResult.trim();
     if (msg.isEmpty) msg = '引擎未给出错误信息';
     Debug.log(sourceUrl: _debugSourceKey(), msg: '≡JS执行失败: $msg');
+  }
+
+  /// 额外输出「诊断」信息（只在该开关打开时被调用）
+  ///
+  /// 全部格式化逻辑在 [JsErrorReporter]，本方法只负责写调试面板；
+  /// 默认关闭时原样保持 [\_logJsError] 的单行输出。
+  void _logJsErrorDetail(JsEvalResult jsResult, {String? script}) {
+    final detail = JsErrorReporter.enhance(
+      jsResult.stringResult.trim(),
+      script: script,
+      jsLib: _sourceJsLibOf(_source),
+    );
+    if (detail == null) return;
+    Debug.log(
+      sourceUrl: _debugSourceKey(),
+      msg: '≡JS执行失败(诊断):\n$detail',
+    );
   }
 
   /// 当前源的标识，用于调试日志归类

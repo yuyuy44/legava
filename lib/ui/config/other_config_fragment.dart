@@ -112,6 +112,22 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           },
         ),
 
+        // JS 错误详情（本端新增，原项目没有这个开关）
+        //
+        // 关闭（默认）：只输出引擎原文「≡JS执行失败: <原文>」，与原项目一致。
+        // 打开：额外输出出错行源码、函数是否有定义、缺函数排查方向。
+        // 用于排查依赖 Packages.java.* 的第三方 jsLib。
+        SwitchListTile(
+          title: Text('js_error_detail'.getString(context)),
+          subtitle: Text('js_error_detail_summary'.getString(context)),
+          value: AppConfig.instance.jsErrorDetail,
+          onChanged: (value) {
+            setState(() {
+              AppConfig.instance.jsErrorDetail = value;
+            });
+          },
+        ),
+
         // 显示订阅源（对应原项目 XML Line 39-43）
         SwitchListTile(
           title: Text('show_rss'.getString(context)),
