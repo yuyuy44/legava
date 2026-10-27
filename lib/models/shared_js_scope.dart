@@ -13,7 +13,6 @@ import 'package:path_provider/path_provider.dart';
 import '../utils/json_extensions.dart';
 import '../utils/log_utils.dart';
 import '../helpers/http/http_helper.dart';
-import '../helpers/js_source_runtime.dart'; // evaluateInlineJsLib（jsLib JSON 形式）
 import '../utils/js_engine/js_engine_manager.dart';
 import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
 import '../utils/md5_utils.dart';
@@ -71,6 +70,22 @@ class SharedJsScope {
   /// 每个共享运行时的锁（异步求值串行化）
   static final Map<String, Future<void>> _ruleLocks = {};
 
+  /// 已经在「桥接就绪」状态下求值过 jsLib 的作用域
+  ///
+  /// jsLib 不能用 `createRuleRuntime()` 里求值：那时 `Packages` / `java` /
+  /// `source` 还没注册，顶层第一句就会失败，后面所有函数定义全部丢失
+  ///（典型现象：`HG_jb is not a function`）。
+  /// 因此实际求值挪到 AnalyzeRule 注册完桥接之后，并用这个集合保证
+  /// **每个作用域只求值一次**（重复求值会重置 jsLib 里的全局状态，
+  /// 破坏「同一书源共享全局变量」的语义）。
+  static final Set<String> _libEvaluated = {};
+
+  /// 该作用域是否已经求值过 jsLib
+  static bool isLibEvaluated(String key) => _libEvaluated.contains(key);
+
+  /// 标记该作用域已求值 jsLib
+  static void markLibEvaluated(String key) => _libEvaluated.add(key);
+
   /// 规则共享作用域的 key
   static String ruleScopeKey(String jsLib) => MD5Utils.md5Encode(jsLib);
 
@@ -108,21 +123,17 @@ class SharedJsScope {
         // CryptoJS 求值失败不阻断
       }
     }
-    try {
-      evaluateInlineJsLib(
-        runtime,
-        jsLib,
-        resolveUrl: SharedJsScope.getCachedJsSync,
-      );
-    } catch (_) {
-      // jsLib 求值失败不应阻断规则执行
-    }
+    // jsLib **不在这里求值**：此刻 Packages / java / source 尚未注册，
+    // 顶层用到它们会立即失败并把后面的函数定义全丢掉。
+    // 实际求值由 AnalyzeRule 在注册完桥接后调用
+    // `SharedJsScope.markLibEvaluated()` 配合完成（见 isLibEvaluated）。
 
     _ruleRuntimeMap[key] = runtime;
     _touchRuleRuntime(key);
     while (_ruleRuntimeMap.length > maxRuleRuntimeSize) {
       final oldest = _ruleRuntimeOrder.removeAt(0);
       _ruleRuntimeMap.remove(oldest)?.dispose();
+      _libEvaluated.remove(oldest);
       final removedLock = _ruleLocks.remove(oldest);
       if (removedLock != null) unawaited(removedLock);
     }

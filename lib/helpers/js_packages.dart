@@ -319,15 +319,143 @@ var Packages = (function () {
   //   new Packages.java.lang.String(s)              -> 字符串
   //   new Packages.java.lang.String(s).getBytes()   -> 字节数组
   //   new Packages.java.lang.String(bytes, 'UTF-8') -> 字符串
+  //
+  // ISO-8859-1（latin1）必须逐字节一对一转换：
+  // 番茄系 jsLib 的 HG_jb() 就是 `new String(s).getBytes(HG_CS)` 拼 MD5 原文，
+  // 用 UTF-8 会把 >0x7f 的字节扩成两字节，签名全错。
+  function _csName(cs) {
+    if (!cs) return '';
+    if (typeof cs === 'string') return cs.toUpperCase();
+    if (cs._name) return String(cs._name).toUpperCase();
+    if (typeof cs.name === 'function') return String(cs.name()).toUpperCase();
+    if (cs.name) return String(cs.name).toUpperCase();
+    return String(cs).toUpperCase();
+  }
+  function _isLatin1(name) {
+    return name.indexOf('ISO-8859-1') >= 0 || name.indexOf('LATIN1') >= 0 ||
+           name.indexOf('8859_1') >= 0 || name.indexOf('US-ASCII') >= 0;
+  }
+  function _latin1ToBytes(s) {
+    var out = [];
+    for (var i = 0; i < s.length; i++) out.push(s.charCodeAt(i) & 0xff);
+    return out;
+  }
+  function _bytesToLatin1(b) {
+    var arr = _asArray(b);
+    var s = '';
+    for (var i = 0; i < arr.length; i++) s += String.fromCharCode(arr[i] & 0xff);
+    return s;
+  }
   function JavaString(a, charset) {
     if (Object.prototype.toString.call(a) === '[object Array]' ||
         (typeof a === 'string' && a.charAt(0) === '[')) {
-      this._s = bytesToStr(a);
+      this._s = _isLatin1(_csName(charset)) ? _bytesToLatin1(a) : bytesToStr(a);
     } else {
       this._s = String(a === undefined || a === null ? '' : a);
     }
-    this.getBytes = function () { return strToBytes(this._s); };
+    this.getBytes = function (cs) {
+      var name = _csName(cs) || _csName(charset);
+      return _isLatin1(name) ? _latin1ToBytes(this._s) : strToBytes(this._s);
+    };
     this.toString = function () { return this._s; };
+  }
+
+  // ---- java.nio.charset.Charset ----
+  // 用法：java.nio.charset.Charset.forName('ISO-8859-1')
+  // 返回对象只承载名字（getBytes 侧按名字判断编码）。
+  var Charset = {
+    forName: function (name) {
+      var n = String(name === undefined || name === null ? 'UTF-8' : name).toUpperCase();
+      return {
+        name: function () { return n; },
+        _name: n,
+        toString: function () { return n; }
+      };
+    }
+  };
+
+  // ---- java.lang.System ----
+  var System = {
+    arraycopy: function (src, srcPos, dst, dstPos, len) {
+      var s = _asArray(src);
+      for (var i = 0; i < len; i++) dst[dstPos + i] = s[srcPos + i];
+    },
+    currentTimeMillis: function () { return new Date().getTime(); },
+    getProperty: function (k) { return ''; }
+  };
+
+  // ---- java.math.BigInteger ----
+  // 只覆盖书源里出现的用法：
+  //   new BigInteger(hexString, 16).toByteArray()
+  //   new BigInteger(1, bytes).toString(16)
+  function _hexStrip(h) {
+    var s = String(h || '').replace(/^[+-]/, '').toLowerCase();
+    if (s.length % 2 === 1) s = '0' + s;
+    return s;
+  }
+  function _hexToBytes(h) {
+    var s = _hexStrip(h);
+    var out = [];
+    for (var i = 0; i < s.length; i += 2) out.push(parseInt(s.substr(i, 2), 16));
+    return out;
+  }
+  function _bytesToHex(b) {
+    var CH = '0123456789abcdef';
+    var s = '';
+    for (var i = 0; i < b.length; i++) {
+      var v = b[i] & 0xff;
+      s += CH.charAt(v >> 4) + CH.charAt(v & 15);
+    }
+    return s;
+  }
+  function BigInteger(a, b) {
+    if (typeof a === 'string') {
+      // new BigInteger('hex', 16)
+      this._hex = _hexStrip(a).replace(/^00+/, '') || '0';
+    } else if (typeof a === 'number' && b !== undefined) {
+      // new BigInteger(sign, bytes)
+      var arr = _asArray(b);
+      var h = _bytesToHex(arr).replace(/^00+/, '');
+      this._hex = h || '0';
+    } else {
+      this._hex = '0';
+    }
+    this.toByteArray = function () {
+      var h = this._hex;
+      if (h.length % 2 === 1) h = '0' + h;
+      var out = _hexToBytes(h);
+      // 正数且最高位为 1：补 0x00 保持正号
+      if (out.length > 0 && (out[0] & 0x80) !== 0) out.unshift(0);
+      return out;
+    };
+    this.toString = function (radix) {
+      if (radix === 16 || radix === undefined) return this._hex;
+      return this._hex;
+    };
+    this.intValue = function () {
+      var arr = this.toByteArray();
+      var v = 0;
+      for (var i = 0; i < arr.length && i < 4; i++) v = (v << 8) | arr[i];
+      return v | 0;
+    };
+    this.bitLength = function () { return this._hex.length * 4; };
+    this.signum = function () { return this._hex === '0' ? 0 : 1; };
+  }
+
+  // ---- java.io.ByteArrayOutputStream ----
+  function ByteArrayOutputStream() {
+    this._buf = [];
+    this.write = function (b, off, len) {
+      if (typeof b === 'number') { this._buf.push(b & 0xff); return; }
+      var arr = _asArray(b);
+      var o = off || 0;
+      var l = (len === undefined || len === null) ? arr.length : len;
+      for (var i = 0; i < l; i++) this._buf.push(arr[o + i] & 0xff);
+    };
+    this.toByteArray = function () { return this._buf.slice(0); };
+    this.size = function () { return this._buf.length; };
+    this.reset = function () { this._buf = []; };
+    this.toString = function () { return _bytesToLatin1(this._buf); };
   }
 
   // ---- java.util.Arrays ----
@@ -344,10 +472,28 @@ var Packages = (function () {
   };
 
   // ---- java.security.MessageDigest ----
+  // Java 的用法是 update(...) 多次后 digest()；这里补上累积逻辑，
+  // 否则 `d.update(x)` 直接 "not a function"（番茄系 jsLib 的 HG_md5 就这么用）。
   var MessageDigest = {
     getInstance: function (algo) {
+      var buf = [];
       return {
-        digest: function (bytes) { return _asArray(pkgDigest(algo, bytes)); }
+        update: function (bytes) {
+          var arr = _asArray(bytes);
+          for (var i = 0; i < arr.length; i++) buf.push(arr[i] & 0xff);
+          return this;
+        },
+        digest: function (bytes) {
+          var all = buf.slice(0);
+          if (bytes !== undefined && bytes !== null) {
+            var extra = _asArray(bytes);
+            for (var i = 0; i < extra.length; i++) all.push(extra[i] & 0xff);
+          }
+          buf = [];
+          return _asArray(pkgDigest(algo, all));
+        },
+        reset: function () { buf = []; },
+        getAlgorithm: function () { return String(algo || '').toUpperCase(); }
       };
     }
   };
@@ -583,7 +729,10 @@ var Packages = (function () {
 
   return {
     java: {
-      lang: { String: JavaString },
+      lang: { String: JavaString, System: System },
+      nio: { charset: { Charset: Charset } },
+      math: { BigInteger: BigInteger },
+      io: { ByteArrayOutputStream: ByteArrayOutputStream },
       util: {
         Arrays: Arrays,
         Base64: Base64,

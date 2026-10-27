@@ -1518,15 +1518,22 @@ $bindingsScript
         : null;
 
     if (shared != null) {
-      // 复用共享作用域：jsLib 已求值过，且同一源的多个 AnalyzeRule
-      // 共享同一份全局变量（对齐上游 SharedJsScope）。
+      // 复用共享作用域：同一源的多个 AnalyzeRule 共享同一份全局变量
+      //（对齐上游 SharedJsScope）。
       _jsRuntime = shared;
       _jsScopeKeyCache = scopeKey;
-    } else {
-      _usePrivateRuntime(scopeKey);
+      _ensureBridgeBound();
+      // 共享运行时是在 bridge 注册**之前**创建的（那时 Packages/java/source
+      // 都还不存在），顶层用到它们的 jsLib 会在第一句就失败、后面所有函数
+      // 定义全部丢失。这里在桥接就绪后补一次求值。
+      _evalJsLibIntoRuntime();
+      return;
     }
 
+    _usePrivateRuntime(scopeKey);
     _ensureBridgeBound();
+    // 与共享路径同理：jsLib 必须在桥接注册之后求值
+    _evalJsLibIntoRuntime();
   }
 
   /// 共享作用域的 key（jsLib 为空时不共享）
@@ -1547,18 +1554,25 @@ $bindingsScript
     _jsRuntime = JsEngineManager.createRuntime();
     _jsScopeKeyCache = null;
 
-    // 预先求值书源的 jsLib（对应原项目 source.getShareScope()）。
-    //
-    // 原项目会把 jsLib 执行进一个共享作用域，规则脚本在该作用域内运行，
-    // 因此可直接调用 jsLib 定义的函数与变量（如七猫源的 QM_TAGS、qmTag()）。
-    // 此处若不求值，所有依赖 jsLib 的规则都会因「函数未定义」而失败——
-    // 这类书源的发现页/搜索/目录会整块不可用。
-    //
-    // jsLib 支持 `{"name": "代码或 http URL"}`（对应 SharedJsScope.evaluateJsLib），
-    // 之前直接 evaluate(jsLib) 会把这串 JSON 当 JS 执行 → 语法错误；
-    // 远程地址读已缓存源码（下载由 evalJSAsync 的 prefetch 完成）。
+    // 注意：jsLib 的求值不在这里做 —— 必须等 _ensureBridgeBound() 注册完
+    // java / source / Packages 之后才能跑（见 _evalJsLibIntoRuntime 的说明）。
+  }
+
+  /// 把书源 jsLib 求值进当前运行时
+  ///
+  /// ⚠️ 必须在 `_registerJsBridge()` **之后**调用：
+  /// 番茄系等书的 jsLib 顶层直接使用 `Packages.java.nio.charset.Charset`、
+  /// `java.*`、`source.*`。若在桥接注册前求值，第一句就会抛错，
+  /// 后面所有函数定义都不会执行（`HG_jb is not a function` 就是这么来的）。
+  void _evalJsLibIntoRuntime() {
+    final runtime = _jsRuntime;
+    if (runtime == null) return;
     final jsLib = _sourceJsLibOf(_source);
     if (jsLib == null || jsLib.trim().isEmpty) return;
+
+    // 共享作用域只求值一次：重复求值会重置 jsLib 的全局状态
+    final scopeKey = _jsScopeKeyCache;
+    if (scopeKey != null && SharedJsScope.isLibEvaluated(scopeKey)) return;
 
     // CryptoJS：上游装在共享作用域里（SharedJsScope.installCryptoJs），
     // 本端引擎逐实例创建，故按「是否引用」惰性注入；
@@ -1566,21 +1580,22 @@ $bindingsScript
     final cryptoJs = SharedJsScope.cryptoJsSourceSync;
     if (SharedJsScope.needsCryptoJs(jsLib) && cryptoJs != null) {
       try {
-        _jsRuntime!.evaluate(cryptoJs);
-        _jsRuntime!.evaluate(SharedJsScope.cryptoJsRandomPatch);
+        runtime.evaluate(cryptoJs);
+        runtime.evaluate(SharedJsScope.cryptoJsRandomPatch);
       } catch (e) {
         // CryptoJS 求值失败不阻断后续规则执行
       }
     }
     try {
       evaluateInlineJsLib(
-        _jsRuntime!,
+        runtime,
         jsLib,
         resolveUrl: SharedJsScope.getCachedJsSync,
       );
     } catch (e) {
       // jsLib 本身求值失败不应阻断后续规则执行
     }
+    if (scopeKey != null) SharedJsScope.markLibEvaluated(scopeKey);
   }
 
   /// 注册 JS 桥接（可重复调用：借用共享引擎时按当前实例重新注册）
