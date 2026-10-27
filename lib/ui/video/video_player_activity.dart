@@ -27,6 +27,7 @@ import '../../data/app_database.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../helpers/config/video_play_config.dart';
+import '../../helpers/videoplayer/video_pip.dart';
 import '../../helpers/videoplayer/video_player_helper.dart';
 import '../../models/video/danmaku.dart';
 import '../../utils/app_i18n.dart';
@@ -79,6 +80,13 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   bool _miniMode = false;
   Offset? _miniOffset;
 
+  /// 系统是否支持画中画（Android 8.0+ 且设备声明了该特性）
+  bool _pipSupported = false;
+
+  /// 当前是否处于画中画
+  bool _inPip = false;
+  StreamSubscription<bool>? _pipSub;
+
   bool _dragging = false;
   Duration _dragPosition = Duration.zero;
 
@@ -94,12 +102,29 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   @override
   void initState() {
     super.initState();
+    unawaited(_initPip());
     unawaited(_init());
+  }
+
+  /// 初始化系统级浮窗（画中画）能力检测与状态流
+  Future<void> _initPip() async {
+    final supported = await VideoPip.isSupported();
+    if (!mounted) return;
+    setState(() => _pipSupported = supported);
+    if (!supported) return;
+    _pipSub = VideoPip.stateStream.listen((inPip) {
+      if (!mounted) return;
+      setState(() {
+        _inPip = inPip;
+        if (inPip) _showControls = false;
+      });
+    });
   }
 
   @override
   void dispose() {
     _hideControlsTimer?.cancel();
+    unawaited(_pipSub?.cancel());
     unawaited(_saveProgress());
     final controller = _controller;
     if (controller != null) {
@@ -211,7 +236,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
       }
       // 默认小窗播放（对应上游 defaultFloatWindow）
       if (_config.defaultFloatWindow) {
-        setState(() => _miniMode = true);
+        unawaited(_enterPipOrMini());
       }
       _syncEpisodeIndex(chapter);
       _scheduleHideControls();
@@ -543,6 +568,29 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     );
   }
 
+  /// 进入「悬浮窗」：优先系统画中画（Android），否则退回页内小窗
+  ///
+  /// 返回 true 表示已进入系统画中画。
+  Future<bool> _enterPipOrMini() async {
+    final controller = _controller;
+    if (controller != null && controller.value.isInitialized) {
+      final ratio = controller.value.aspectRatio;
+      final ok = await VideoPip.enter(
+        width: (ratio * 1000).round().clamp(1, 1 << 20),
+        height: 1000,
+      );
+      if (ok && mounted) {
+        setState(() {
+          _inPip = true;
+          _showControls = false;
+        });
+        return true;
+      }
+    }
+    if (mounted) setState(() => _miniMode = true);
+    return false;
+  }
+
   /// 小窗（对应配置 defaultFloatWindow 的跨平台实现，见 video_mini_window.dart）
   Widget _buildMiniWindow(VideoPlayerController controller) {
     final size = MediaQuery.sizeOf(context);
@@ -598,10 +646,22 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   Widget build(BuildContext context) {
     final controller = _controller;
     return PopScope(
-      canPop: !_isFullscreen,
+      // 支持画中画时，返回键进入系统浮窗而不是退出页面
+      canPop: !_isFullscreen && !_pipSupported,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        unawaited(_toggleFullscreen());
+        if (_isFullscreen) {
+          unawaited(_toggleFullscreen());
+          return;
+        }
+        // 先取出 Navigator：await 之后不能再碰 context
+        final navigator = Navigator.of(context);
+        unawaited(
+          _enterPipOrMini().then((entered) {
+            // 系统拒绝/不支持时按普通返回处理，避免页面卡住
+            if (!entered) navigator.maybePop();
+          }),
+        );
       },
       child: Scaffold(
         backgroundColor: Colors.black,
@@ -667,7 +727,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
                   ),
                 ),
               // 小窗模式下不铺全屏控制层（否则会盖住整块黑底页面）
-              if (_showControls && !_miniMode && controller != null)
+              if (_showControls && !_miniMode && !_inPip && controller != null)
                 _buildControls(context, controller),
             ],
           ),
@@ -833,7 +893,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
                         : Icons.picture_in_picture_alt_outlined,
                     color: Colors.white,
                   ),
-                  onPressed: () => setState(() => _miniMode = !_miniMode),
+                  onPressed: () => unawaited(_enterPipOrMini()),
                 ),
                 IconButton(
                   icon: const Icon(Icons.list, color: Colors.white),

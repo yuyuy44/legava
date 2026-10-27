@@ -1,17 +1,20 @@
 package xy.legava.reader
 
 import android.annotation.SuppressLint
+import android.app.PictureInPictureParams
 import android.content.BroadcastReceiver
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.util.Rational
 import android.view.Display
 import com.ryanheise.audioservice.AudioServicePlugin
 import io.flutter.embedding.android.FlutterActivity
@@ -26,11 +29,14 @@ class MainActivity : FlutterActivity() {
     private val SCREEN_EVENT_CHANNEL = "com.legava.flutter/screen_status"
     private val CLIPBOARD_CHANNEL = "legava/clipboard"
     private val CLIPBOARD_EVENT_CHANNEL = "legava/clipboard/events"
+    private val PIP_CHANNEL = "legava/pip"
+    private val PIP_EVENT_CHANNEL = "legava/pip/events"
 
     /// 剪贴板变化计数（任何应用写入剪贴板都会 +1）
     private var clipboardChangeCount = 0
     private var clipboardWatcher: ClipboardManager.OnPrimaryClipChangedListener? = null
     private var clipboardEventSink: EventChannel.EventSink? = null
+    private var pipEventSink: EventChannel.EventSink? = null
 
     /**
      * 复用 audio_service 的共享 FlutterEngine。
@@ -95,6 +101,9 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        // 画中画（系统级悬浮窗）通道：只在系统支持时可用
+        registerPipChannel(flutterEngine)
 
         // 剪贴板变化：Android 有真正的事件 API（OnPrimaryClipChangedListener）
         //
@@ -309,5 +318,81 @@ class MainActivity : FlutterActivity() {
             }
             screenReceiver = null
         }
+    }
+
+    // ==================== 画中画（系统级悬浮窗） ====================
+
+    /**
+     * 是否支持画中画（对应 Android 8.0+ 且设备声明了该特性）。
+     *
+     * 上游 legado 的「悬浮窗」是 Service + SYSTEM_ALERT_WINDOW 的自绘窗口，
+     * Flutter 端无法把 video 纹理搬进原生浮窗，因此这里用系统 PiP：
+     * 效果同样是「浮在其它 App 之上继续播放」，且不需要悬浮窗权限。
+     */
+    private fun isPipSupported(): Boolean {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+    }
+
+    /** 是否正处于画中画（低于 API 26 一律 false，避免 NewApi 风险） */
+    private fun isInPipMode(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            isInPictureInPictureMode
+        } else {
+            false
+        }
+    }
+
+    private fun enterPip(width: Int, height: Int): Boolean {
+        if (!isPipSupported()) return false
+        return try {
+            val ratio = Rational(
+                if (width > 0) width else 16,
+                if (height > 0) height else 9
+            )
+            val params = PictureInPictureParams.Builder()
+                .setAspectRatio(ratio)
+                .build()
+            setPictureInPictureParams(params)
+            enterPictureInPictureMode(params)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun registerPipChannel(flutterEngine: FlutterEngine) {
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PIP_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "isSupported" -> result.success(isPipSupported())
+                    "isInPip" -> result.success(isInPipMode())
+                    "enter" -> {
+                        val width = call.argument<Int>("width") ?: 16
+                        val height = call.argument<Int>("height") ?: 9
+                        result.success(enterPip(width, height))
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, PIP_EVENT_CHANNEL)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    pipEventSink = events
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    pipEventSink = null
+                }
+            })
+    }
+
+    /** 画中画状态变化：Dart 侧据此隐藏控制层 */
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        pipEventSink?.success(isInPictureInPictureMode)
     }
 }
