@@ -126,6 +126,13 @@ const String kJavaObjectScript = '''
     refreshBookInfo: function() { return javaRefreshBookInfo(); },
     refreshBookToc: function() { return javaRefreshBookToc(); },
     refreshContent: function() { return javaRefreshContent(); },
+
+    // 打开内置视频播放器（上游 @JavascriptInterface openVideoPlayer）
+    // openVideoPlayer(url, title) / openVideoPlayer(url, title, isFloat)
+    // isFloat=true 时以悬浮窗（画中画 / 页内小窗）打开
+    openVideoPlayer: function(url, title, isFloat) {
+      return javaOpenVideoPlayer(url, title, isFloat === true);
+    },
     reLoginView: function(deltaUp) { return javaReLoginView(deltaUp); },
     open: function(url) { return javaOpen(url); },
 

@@ -6,11 +6,14 @@
 library;
 
 import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'dart:convert'; // jsonEncode
 import 'dart:collection';
 
 import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime, QuickJsRuntime2
 
+import '../../utils/app_navigator_key.dart'; // appNavigatorKey（openVideoPlayer）
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 
 import 'package:html/dom.dart' as html;
@@ -31,6 +34,7 @@ import '../../helpers/http/cookie_store.dart';
 import '../../helpers/js_bridge.dart';
 import '../../helpers/js_extensions.dart';
 import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容层）
+import '../../ui/video/video_url_player_activity.dart'; // 直链播放页（openVideoPlayer）
 import 'js_error_reporter.dart'; // JS 错误诊断（开关控制）
 import '../batch_content_context.dart'; // BatchContentContext（批量正文）
 import '../../helpers/js_source_runtime.dart'; // evaluateInlineJsLib（jsLib JSON 形式）
