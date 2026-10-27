@@ -37,24 +37,33 @@ class SlidePageDelegate extends HorizontalPageDelegate {
   void onDraw(Canvas canvas) {
     // 对应原项目 SlidePageDelegate.onDraw Line 34-57
     if (!isRunning) return;
-    drawPageBackground(canvas);
 
     // 位移限制在一屏之内：来回拖动时手指可能拖出 ±一屏，
     // 那样两页会被画到几乎相同的位置 —— 就是「上下文本穿透重叠」。
     final width = viewWidth.toDouble();
     final offsetX = (touchX - startX).clamp(-width, width);
 
-    // 方向为 none（本次手势没判定出方向），或手指反向拖过起点：
-    // 与上游一致，只保留背景色，不再画任何页面。
+    // 本次手势没有可翻的页时（方向未判定 / 手指反向越过起点 /
+    // 相邻页为空），**什么都不要画**，连背景也不要填。
     //
-    // ⚠️ 这里**不能**补画当前页：动画层下面是静态的页面 Widget 层，
-    // 两层画同一页会因为微小偏移出现「上下文本穿透重叠」。
-    // 松手时的空白页由 onAnimStop 里的 fillPage 失败兜底（invalidate）解决。
-    if (mDirection == PageDirection.none ||
+    // ⚠️ 关键：早期版本在这里先 drawPageBackground 再 return，
+    // 等于用整屏底色把下面真实的页面 Widget 盖掉 —— 手指按住来回拖时
+    // 就会看到「页面变成空白」。什么都不画时动画层是透明的，
+    // 静态层照常显示当前页，既不会空白，也不会出现两页叠字
+    //（叠字只会发生在「手绘当前页 + 静态层同页」的情况下）。
+    final neighbour = mDirection == PageDirection.next
+        ? nextTextPage
+        : mDirection == PageDirection.prev
+        ? prevTextPage
+        : null;
+    if (neighbour == null ||
+        mDirection == PageDirection.none ||
         (mDirection == PageDirection.next && offsetX > 0) ||
         (mDirection == PageDirection.prev && offsetX < 0)) {
       return;
     }
+
+    drawPageBackground(canvas);
 
     final distanceX = offsetX > 0 ? offsetX - viewWidth : offsetX + viewWidth;
 

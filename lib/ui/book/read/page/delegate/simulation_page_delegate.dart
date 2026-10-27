@@ -242,6 +242,12 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
   void onDraw(Canvas canvas) {
     // 对应原项目 SimulationPageDelegate.onDraw Line 247-268
     if (!isRunning) return;
+
+    // 本次手势没判定出方向（首页往前 / 末页往后被边界拦下）：
+    // 什么都不画，保持动画层透明，让下面真实的页面照常显示。
+    // 若先 drawPageBackground 再返回，整屏会被底色盖住 —— 就是「空白页」。
+    if (mDirection == PageDirection.none) return;
+
     drawPageBackground(canvas);
 
     // 注意：原项目在 setDirection 中计算翻页角，onDraw 中不再重新计算

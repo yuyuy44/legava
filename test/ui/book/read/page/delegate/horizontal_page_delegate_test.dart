@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -199,6 +201,131 @@ void main() {
       expect(delegate.isRunning, isFalse);
     });
   });
+
+  group('翻页动画「无可画页」时不得涂背景（防空白页）', () {
+    testWidgets('方向为 none：onDraw 既不填背景也不画页面', (tester) async {
+      final vsync = await _provideVsync(tester);
+      final readView = _FakeReadView(
+        vsync: vsync,
+        hasPrevChapter: true,
+        hasNextChapter: true,
+        pageIndex: 1,
+      );
+      final delegate = _ProbeSlideDelegate(readView)..setViewSize(400, 800);
+
+      delegate.isRunning = true;
+      delegate.setDirection(PageDirection.none);
+      readView.startX = 100;
+      readView.touchX = 200;
+
+      delegate.onDraw(Canvas(ui.PictureRecorder()));
+
+      // 修复前：先 drawPageBackground 再 return → 整屏只剩底色
+      //（用户看到的「拖动中变成空白页」）；修复后动画层保持透明，
+      // 静态层的当前页照常可见
+      expect(delegate.bgCount, 0);
+      expect(delegate.pageCount, 0);
+    });
+
+    testWidgets('方向 next 但手指反向越过起点：同样什么都不画', (tester) async {
+      final vsync = await _provideVsync(tester);
+      final readView = _FakeReadView(
+        vsync: vsync,
+        hasPrevChapter: true,
+        hasNextChapter: true,
+        pageIndex: 1,
+      );
+      final delegate = _ProbeCoverDelegate(readView)..setViewSize(400, 800);
+
+      delegate.isRunning = true;
+      delegate.setDirection(PageDirection.next);
+      readView.startX = 100;
+      readView.touchX = 200; // offsetX = +100，与 next 相反
+
+      delegate.onDraw(Canvas(ui.PictureRecorder()));
+
+      expect(delegate.bgCount, 0);
+      expect(delegate.pageCount, 0);
+    });
+
+    testWidgets('方向 next 且位移在允许一侧：正常绘制（背景 + 两页）', (tester) async {
+      final vsync = await _provideVsync(tester);
+      final readView = _FakeReadView(
+        vsync: vsync,
+        hasPrevChapter: true,
+        hasNextChapter: true,
+        pageIndex: 1,
+      );
+      final delegate = _ProbeSlideDelegate(readView)..setViewSize(400, 800);
+
+      delegate.isRunning = true;
+      delegate.setDirection(PageDirection.next);
+      readView.startX = 100;
+      readView.touchX = 0; // offsetX = -100
+
+      delegate.onDraw(Canvas(ui.PictureRecorder()));
+
+      // 修复不得影响正常翻页：先铺背景，再画下一页与当前页
+      expect(delegate.bgCount, 1);
+      expect(delegate.pageCount, 2);
+    });
+
+    testWidgets('松手时位移已反向（越过起点）：复位且不启动动画', (tester) async {
+      final vsync = await _provideVsync(tester);
+      final readView = _FakeReadView(
+        vsync: vsync,
+        hasPrevChapter: true,
+        hasNextChapter: true,
+        pageIndex: 1,
+      );
+      final delegate = SlidePageDelegate(readView)..setViewSize(400, 800);
+
+      delegate.onDown();
+      // 向左拖 → next
+      delegate.onTouch({'action': 'move', 'x': 20.0, 'y': 400.0});
+      expect(delegate.mDirection, PageDirection.next);
+
+      // 模拟「又被拖回起点右侧」（正常路径会被 _clampToDirectionSide 挡住，
+      // 这里直接改字段以覆盖兜底逻辑）
+      readView.touchX = 200;
+
+      delegate.onTouch({'action': 'up'});
+
+      expect(delegate.isRunning, isFalse, reason: '反向状态不能启动翻页动画');
+      expect(delegate.isStarted, isFalse);
+      expect(delegate.mDirection, PageDirection.none);
+
+      delegate.abortAnim();
+    });
+  });
+}
+
+/// 记录绘制调用的探针（slide）
+class _ProbeSlideDelegate extends SlidePageDelegate {
+  _ProbeSlideDelegate(super.readView);
+
+  int bgCount = 0;
+  int pageCount = 0;
+
+  @override
+  void drawPageBackground(Canvas canvas) => bgCount++;
+
+  @override
+  void drawFullPage(Canvas canvas, TextPage? textPage) => pageCount++;
+}
+
+/// 记录绘制调用的探针（cover）
+class _ProbeCoverDelegate extends CoverPageDelegate {
+  _ProbeCoverDelegate(super.readView);
+
+  int bgCount = 0;
+  int pageCount = 0;
+
+  @override
+  void drawPageBackground(Canvas canvas) => bgCount++;
+
+  @override
+  void drawFullPage(Canvas canvas, TextPage? textPage) => pageCount++;
 }
 
 /// 提供 TickerProvider（AnimationController 需要）

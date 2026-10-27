@@ -599,16 +599,20 @@ abstract class HorizontalPageDelegate extends PageDelegate {
           // 原项目 UP 时直接启动动画，不检查 isMoved
           // 因为即使没有移动，也需要执行回弹/停止动画
           //
-          // 边界修复（首页继续前翻 / 末页继续后翻）：
-          // _onScroll 在 !hasPrev() / !hasNext() 时会提前 return，setDirection 未被
-          // 调用，mDirection 仍是 none。若此时照常 onAnimStart，会以 none 方向启动
-          // 一次约整屏宽的动画；而子类 onDraw 在 none 下虽不绘制页面内容，却会先
-          // 绘制整屏不透明背景，视觉上就是"闪一下背景色"的抖动。
-          // 原项目 onDraw 在 NONE 时两个分支都不进、且无背景绘制，故无此现象。
-          if (mDirection == PageDirection.none) {
+          // 边界修复（首页继续前翻 / 末页继续后翻 / 被拦后反向拖过起点）：
+          // 下面三种情况都不该启动动画，否则会以「已翻过去」的位置收尾，
+          // 而那一页根本不存在 → 停在空白页：
+          //   1. mDirection 仍是 none（_onScroll 在 !hasPrev/!hasNext 时提前返回）；
+          //   2. 手指在反方向（offsetX 与方向相反，说明用户拖回并越过了起点）；
+          //   3. 相邻页不存在（数据未就绪/章节交界）。
+          if (!_canStartPageAnim()) {
             isMoved = false;
             isRunning = false;
             isStarted = false;
+            noNext = false;
+            setDirection(PageDirection.none);
+            // 让静态层重画当前页，避免残留上一次的半透明帧
+            readView.invalidate();
             return;
           }
           onAnimStart(300);
@@ -683,6 +687,27 @@ abstract class HorizontalPageDelegate extends PageDelegate {
       // 不再继续反方向移动。否则 offsetX 会与方向相反，绘制层只能画背景
       // （否则两页会叠在一起），用户看到的就是「空白」。
       readView.setTouchPoint(_clampToDirectionSide(x), y);
+    }
+  }
+
+  /// 松手时是否具备启动翻页动画的条件
+  ///
+  /// 三个必要条件缺一不可，缺了就复位（见 `up` 分支）：
+  /// - 已经判定出方向（none 表示本次手势根本没翻成）；
+  /// - 位移仍在方向允许的一侧（反向越过起点时 offsetX 会与方向相反）；
+  /// - 该方向的相邻页存在。
+  bool _canStartPageAnim() {
+    if (mDirection == PageDirection.none) return false;
+    final offsetX = touchX - startX;
+    switch (mDirection) {
+      case PageDirection.next:
+        if (offsetX > 0) return false;
+        return nextTextPage != null;
+      case PageDirection.prev:
+        if (offsetX < 0) return false;
+        return prevTextPage != null;
+      default:
+        return false;
     }
   }
 
