@@ -627,7 +627,10 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
     if (book is Book) {
       var bookJson = JsonExtensions.encodeCompact(book);
       if (bookJson.isEmpty) bookJson = 'null';
-      bindingsScript.writeln('var book = $bookJson;');
+      // 字段 + 方法（getVariable/putVariable 等），对齐上游
+      // bindings["book"] = book —— 否则脚本里 book.getVariable() 会报
+      // TypeError: not a function
+      bindingsScript.writeln(buildBookObjectScript(bookJson));
     }
 
     // bindings["result"] = result
@@ -1593,6 +1596,11 @@ $bindingsScript
     if (_source != null) {
       registerSourceApiBindings(_jsBridge!, _source);
     }
+    // book 方法（getVariable/putVariable）：上游 book 是实体本身
+    registerBookApiBindings(
+      _jsBridge!,
+      () => _ruleData is Book ? _ruleData : null,
+    );
     // 批量正文上下文（对应上游 analyzeRule.setBatchContext）
     _jsBridge!.batchContext = _batchContext;
 
@@ -2246,14 +2254,14 @@ extension _AnalyzeRuleTextUtilX on AnalyzeRule {
   /// 结果就是：书源/订阅源解析为空，而界面上**没有任何提示**，
   /// 只能靠逐个猜测排查。这里把引擎给出的错误信息打出来，
   /// 让「规则为空」直接可见（如 TypeError / SyntaxError 及具体原因）。
+  ///
+  /// 说明：原项目 evalJS 本身不做 try/catch，异常直接抛给调用方（调试入口可见）；
+  /// 本端引擎把错误塞进结果对象、调用方一律返回 null，若不补这一行就会彻底静默，
+  /// 比原项目更差。因此只保留「原样输出错误信息」这一条，**不做任何额外加工**
+  /// （不加提示、不贴脚本片段）。
   void _logJsError(JsEvalResult jsResult) {
     var msg = jsResult.stringResult.trim();
     if (msg.isEmpty) msg = '引擎未给出错误信息';
-    // 只写调试面板，不写控制台：原项目 evalJS 无 try/catch、无任何日志，
-    // 错误直接向上抛。控制台输出需与原项目保持一致（原项目无则不输出）。
-    //
-    // 保留这一条是因为原项目出错时异常会一路抛到调试入口、在面板上可见；
-    // 本端返回 null 会使错误彻底静默，比原项目**更差**，故补上等量的可见性。
     Debug.log(sourceUrl: _debugSourceKey(), msg: '≡JS执行失败: $msg');
   }
 

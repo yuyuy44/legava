@@ -119,12 +119,25 @@ mixin BaseSource on JsExtensions {
     }
   }
 
-  /// 是否有登录表单（loginUi 非空且非 "[]"）
+  /// 是否有**可用的**登录表单
   ///
   /// 对应原项目: `fun hasLoginForm(): Boolean`
+  ///
+  /// ⚠️ 这里必须比原项目更严格：书源经过多次编辑/导入后，`loginUi` 里
+  /// 经常残留空壳（`[]`、`{}`、字符串 `null`、或解析不出任何行）。
+  /// 之前只判 `!= '[]'`，于是「有 loginUrl、但 loginUi 是空壳」的源会走
+  /// 对话框分支 → 对话框里没有任何表单项 → 显示「无登录配置」，
+  /// 而真正可用的登录地址（loginUrl）反而没被使用。
   bool hasLoginForm() {
     final form = (loginUi ?? '').trim();
-    return form.isNotEmpty && form.replaceAll(RegExp(r'\s'), '') != '[]';
+    if (form.isEmpty) return false;
+    final compact = form.replaceAll(RegExp(r'\s'), '');
+    // 空壳写法一律视为「没有表单」
+    if (compact == '[]' || compact == '{}' || compact == 'null') return false;
+    // v2 表单由脚本渲染，静态行数未知：格式正确就算有表单
+    if (isLoginUiV2()) return true;
+    final rows = parseLoginUi();
+    return rows != null && rows.isNotEmpty;
   }
 
   /// 执行登录 UI v2 渲染脚本

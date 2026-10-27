@@ -22,6 +22,55 @@ class SourceJsExtensions with JsExtensions {
   }
 }
 
+/// 注册 book 暴露给 JS 的方法（对应上游 `bindings["book"] = book`）。
+///
+/// 上游把 Book 实体直接塞进 JS 上下文，脚本里可以写
+/// `book.getVariable("token")` / `book.putVariable(k, v)`；
+/// 本端只能序列化字段，方法必须显式补上，否则脚本会报
+/// `TypeError: not a function`（书源调试里很常见）。
+void registerBookApiBindings(
+  JsBridge bridge,
+  dynamic Function()? bookGetter,
+) {
+  bridge.register('bookGetVariable', (args) {
+    final book = bookGetter?.call();
+    if (book == null || args is! List || args.isEmpty) return '';
+    try {
+      return book.getVariable(args[0].toString()) ?? '';
+    } catch (_) {
+      return '';
+    }
+  });
+  bridge.register('bookPutVariable', (args) {
+    final book = bookGetter?.call();
+    if (book == null || args is! List || args.length < 2) return false;
+    try {
+      book.putVariable(args[0].toString(), args[1]?.toString());
+      return true;
+    } catch (_) {
+      return false;
+    }
+  });
+}
+
+/// 构造 JS 里的 book 对象：字段 + 常用方法
+///
+/// [bookJson] 由调用方序列化（避免本文件依赖 JsonExtensions）。
+String buildBookObjectScript(String bookJson) {
+  final literal = bookJson.isEmpty ? 'null' : bookJson;
+  return '''
+    var book = $literal;
+    if (book) {
+      book.getVariable = function(k) { return bookGetVariable(k); };
+      book.putVariable = function(k, v) { return bookPutVariable(k, v); };
+      book.getUrl = function() { return book.bookUrl; };
+      book.getName = function() { return book.name; };
+      book.getAuthor = function() { return book.author; };
+      book.getKind = function() { return book.type; };
+    }
+  ''';
+}
+
 /// 注册 source/sourceApi 暴露给 JS 的方法。
 void registerSourceApiBindings(JsBridge bridge, dynamic source) {
   bridge.register('sourceGetKey', (args) {

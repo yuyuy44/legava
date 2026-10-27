@@ -64,6 +64,21 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
     sourceLoginViewModelProvider(widget.sourceKey, widget.sourceType),
   );
 
+  /// 是否已经退出（登录页只允许退出一次）
+  ///
+  /// 之前存在两条退出路径：WebView 自己 `Navigator.pop()` + 本页再 pop，
+  /// 一次登录会退两层 —— 回到的就不是「书源发现页」，而是更下面一层
+  /// （书源列表 / 书架）。现在所有退出都收敛到 [_exitLoginPage]。
+  bool _exiting = false;
+
+  /// 退出登录页（唯一出口）
+  void _exitLoginPage() {
+    if (_exiting || !mounted) return;
+    _exiting = true;
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) navigator.pop();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -92,8 +107,9 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
     if (source == null) return;
     if (_dialogOpened) return;
 
-    final hasLoginUi = source.loginUi?.isNotEmpty ?? false;
-    if (!hasLoginUi) return;
+    // 用 hasLoginForm() 而不是「loginUi 非空」：空壳（[] / {} / null）
+    // 也会被 isNotEmpty 判为真，导致「有登录地址却显示无登录配置」。
+    if (!source.hasLoginForm()) return;
 
     _dialogOpened = true;
     final isV2 = source.isLoginUiV2();
@@ -119,10 +135,8 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
       });
       return;
     }
-    // 对话框关闭（登录完成或用户取消）→ 退出登录页
-    if (mounted) {
-      Navigator.of(context).maybePop();
-    }
+    // 对话框关闭（登录完成或用户取消）→ 退出登录页（单一出口）
+    _exitLoginPage();
   }
 
   @override
@@ -171,12 +185,24 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
       );
     }
 
-    final hasLoginUi = source.loginUi?.isNotEmpty ?? false;
-    if (!hasLoginUi) {
-      // WebView 登录：组件自带 Scaffold / AppBar
-      return WebViewLoginWidget(
-        sourceKey: widget.sourceKey,
-        sourceType: widget.sourceType,
+    final hasLoginForm = source.hasLoginForm();
+    final hasLoginUrl = (source.loginUrl ?? '').trim().isNotEmpty;
+
+    if (!hasLoginForm) {
+      // 没有自定义表单：有登录地址就走 WebView（对应上游 loginUi 为空的分支）
+      if (hasLoginUrl) {
+        return WebViewLoginWidget(
+          sourceKey: widget.sourceKey,
+          sourceType: widget.sourceType,
+          // 退出统一交回本页处理，避免 WebView 与本页各 pop 一次
+          onFinish: _exitLoginPage,
+        );
+      }
+      // 表单与登录地址都没有：明确提示，而不是弹一个空对话框
+      return _buildHostPage(
+        context,
+        title: '${'login_source'.getString(context)} ${source.getTag()}',
+        body: EmptyView(text: 'no_login_config'.getString(context)),
       );
     }
 
@@ -220,7 +246,7 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
         leading: IconButton(
           icon: const Icon(Icons.close),
           tooltip: 'close'.getString(context),
-          onPressed: () => Navigator.of(context).maybePop(),
+          onPressed: _exitLoginPage,
         ),
       ),
       body: body,

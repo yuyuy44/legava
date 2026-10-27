@@ -29,7 +29,15 @@ class WebViewLoginWidget extends ConsumerStatefulWidget {
     super.key,
     required this.sourceKey,
     required this.sourceType,
+    this.onFinish,
   });
+
+  /// 登录完成后的退出动作
+  ///
+  /// 由 [SourceLoginActivity] 传入，**单一出口**退出登录页：
+  /// 组件自己 `Navigator.pop()` 时若外层也在 pop，就会出现「一次登录退两层」
+  /// （回到书源列表/书架而不是发现页）。
+  final VoidCallback? onFinish;
 
   @override
   ConsumerState<WebViewLoginWidget> createState() => _WebViewLoginWidgetState();
@@ -55,6 +63,29 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
 
   /// 浏览历史（webview_all 不提供历史列表，页面侧自建）
   final _history = WebViewHistoryTracker();
+
+  /// 是否已经触发退出（防止 onPageFinished + 超时兜底 重复退出）
+  bool _finishing = false;
+
+  /// 「检查登录」后的兜底计时器
+  ///
+  /// 某些站点 reload 后 onPageFinished 不回调（重定向/缓存/子框架），
+  /// 只等回调会导致点了 ✓ 之后页面一直停着。
+  Timer? _checkTimeout;
+
+  /// 退出登录页（单一出口）
+  void _finish() {
+    if (_finishing) return;
+    _finishing = true;
+    _checkTimeout?.cancel();
+    if (!mounted) return;
+    final finish = widget.onFinish;
+    if (finish != null) {
+      finish();
+    } else {
+      Navigator.of(context).pop();
+    }
+  }
 
   @override
   void initState() {
@@ -101,10 +132,12 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
           _history.onPageFinished(url);
           if (!mounted) return;
           _focusEpoch.value++;
-          final navigator = Navigator.of(context);
           setState(() => _isLoading = false);
+          // Cookie 保存不能挡在退出之前：部分平台 getCookies 会延迟/失败，
+          // 之前的写法是 `await _saveCookies()` 之后才 pop，一旦卡住就
+          // 「点 ✓ 后页面不关闭」。这里先退出，再落 Cookie。
+          if (_checking) _finish();
           await _saveCookies(url, source);
-          if (_checking && mounted) navigator.pop();
         },
         onProgress: (progress) {
           setState(() => _progress = progress / 100.0);
@@ -158,6 +191,7 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
     // Windows 端会抛
     // "A WindowsInAppWebViewController was used after being disposed"。
     _webViewController = null;
+    _checkTimeout?.cancel();
     _focusEpoch.dispose();
     super.dispose();
   }
@@ -268,7 +302,7 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
         leading: IconButton(
           icon: const Icon(Icons.close),
           tooltip: 'close'.getString(context),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _finish,
         ),
         actions: [
           IconButton(
@@ -361,6 +395,11 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
           source.getKey(),
           loginUrl,
         );
+        // 兜底：3 秒内没有 onPageFinished 也要退出，避免一直停在登录页
+        _checkTimeout?.cancel();
+        _checkTimeout = Timer(const Duration(seconds: 3), () {
+          if (_checking) _finish();
+        });
         await wv.loadUrl(
           _webViewController!,
           absoluteUrl,

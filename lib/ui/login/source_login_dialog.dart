@@ -281,10 +281,19 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
             );
 
             // 应用 RowUi 的 style 配置（对应原项目 rowUi.style().apply(it.root)）
+            //
+            // ⚠️ Flexible 必须是 Flex（Column/Row）的**直接子节点**。
+            // 以前写成 Padding(child: _applyFlexChildStyle(...))，
+            // 就变成 Padding → Flexible → ElevatedButton，运行时抛
+            // "Incorrect use of ParentDataWidget"（登录页整页报错）。
+            // 现在把 Padding 放进 Flexible 内部，Flexible 直接挂在 Column 上。
             widgets.add(
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8.0),
-                child: _applyFlexChildStyle(buttonWidget, rowUi.style),
+              _applyFlexChildStyle(
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8.0),
+                  child: buttonWidget,
+                ),
+                rowUi.style,
               ),
             );
             break;
@@ -311,10 +320,6 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
 
     // flexGrow > 0 时使用 Expanded（对应原项目 lp.flexGrow）
     final flexGrow = flexStyle.layoutFlexGrow;
-    // flexShrink == 0 时使用 FlexFit.tight（不可收缩），否则 FlexFit.loose（可收缩）
-    final fit = flexStyle.layoutFlexShrink == 0
-        ? FlexFit.tight
-        : FlexFit.loose;
 
     Widget result = child;
 
@@ -354,14 +359,21 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       );
     }
 
-    // 使用 Flexible 应用 flexGrow 和 flexShrink（对应原项目 FlexboxLayout.LayoutParams）
-    // flexGrow 转换为 int（向下取整），最小为 1 以确保 Flexible 生效
-    final flex = flexGrow > 0 ? flexGrow.toInt().clamp(1, 999) : 1;
-    result = Flexible(
-      flex: flex,
-      fit: fit,
-      child: result,
-    );
+    // ⚠️ 这里**不能**包 Flexible。
+    //
+    // 原项目用 FlexboxLayout 的 layout_flexGrow/flexShrink，那是**横向**弹性布局；
+    // 本端登录表单是纵向 `Column`（且在 `SingleChildScrollView` 里）：
+    // - 包成 Flexible 且父级是 Padding → 报
+    //   "Incorrect use of ParentDataWidget"（登录页整页崩溃）；
+    // - 就算把 Flexible 直接挂到 Column 上，纵向 + 高度无界也会报
+    //   "RenderFlex children have non-zero flex but incoming height constraints
+    //    are unbounded"。
+    //
+    // 纵向堆叠本来就不需要 flex —— 这里只保留 flexBasisPercent / alignSelf
+    // 这两个真正有意义的映射；flexGrow/flexShrink 在纵向布局中直接忽略
+    // （Flutter 与 Android FlexboxLayout 的差异，非漏实现）。
+    // ignore: unused_local_variable
+    final flexGrowHint = flexGrow;
 
     // 平台差异：layout_wrapBefore 在 Flutter 中无直接等价物，FlexboxLayout 的换行前属性无法直接映射
 
@@ -616,9 +628,11 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     if (loginData.isEmpty) {
       source.removeLoginInfo();
       if (mounted) {
-        // 对应原项目 onDismiss -> activity?.finish()
-        Navigator.pop(context); // 关闭对话框
-        Navigator.pop(context); // 关闭 SourceLoginActivity
+        // 只关对话框：登录页本体由 SourceLoginActivity 在 showDialog
+        // 返回后统一 maybePop —— 不要连续 pop 两次
+        //（第二次 pop 用的是已经失效的 context，且会把下面的书源/发现页
+        //  一起弹掉，表现为「登录后跳到了错误的页面」）。
+        Navigator.of(context).pop();
       }
       return;
     }
@@ -651,12 +665,9 @@ if(typeof login=='function'){
       }
 
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.t('login_success'))));
-        // 对应原项目 onDismiss -> activity?.finish()
-        Navigator.pop(context); // 关闭对话框
-        Navigator.pop(context); // 关闭 SourceLoginActivity
+        // 提示交给登录页关闭后的上层（这里 pop 完 context 就失效了，
+        // SnackBar 也看不到）；只关对话框，由 SourceLoginActivity 退出本页。
+        Navigator.of(context).pop();
       }
     } catch (e) {
       if (mounted) {

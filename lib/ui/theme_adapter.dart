@@ -229,7 +229,18 @@ class ThemeAdapter {
         labelTextStyle: WidgetStateProperty.all(
           TextStyle(color: onSurfaceColor, fontSize: 16),
         ),
-        iconColor: onSurfaceColor,
+        // ⚠️ 这里**不要**设置 iconColor。
+        //
+        // PopupMenuButton 的取色顺序是：
+        //   widget.iconColor ?? popupMenuTheme.iconColor ?? IconTheme.of(context).color
+        // 一旦全局设了 popupMenuTheme.iconColor，就会**盖掉** AppBar 的
+        // actionsIconTheme —— 于是 AppBar（primaryColor 底）上的「更多菜单」
+        // 图标用 body 文字色，看起来就是颜色不对。之前每次都在页面里单独
+        // 指定颜色、或补 appBarTheme.actionsIconTheme，都被这个全局值盖掉，
+        // 所以同类问题反复出现。
+        //
+        // 去掉后：AppBar 里回落到 actionsIconTheme（primaryTextColor），
+        // 正文里回落到全局 iconTheme（onSurfaceColor），二者都正确。
         elevation: 2,
       ),
       // 卡片主题（对应原项目 background_card）
