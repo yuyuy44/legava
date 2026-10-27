@@ -32,6 +32,7 @@ import '../../models/video/danmaku.dart';
 import '../../utils/app_i18n.dart';
 import '../../view_models/video/video_episodes.dart';
 import '../../view_models/web_book.dart';
+import 'video_mini_window.dart';
 import 'video_settings_dialog.dart';
 
 /// 视频播放页（对应上游 VideoPlayerActivity）
@@ -73,6 +74,10 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
 
   bool _showControls = true;
   bool _isFullscreen = false;
+
+  /// 是否小窗播放（对应 defaultFloatWindow，跨平台页内小窗）
+  bool _miniMode = false;
+  Offset? _miniOffset;
 
   bool _dragging = false;
   Duration _dragPosition = Duration.zero;
@@ -203,6 +208,10 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
 
       if (_config.autoPlay) {
         unawaited(controller.play());
+      }
+      // 默认小窗播放（对应上游 defaultFloatWindow）
+      if (_config.defaultFloatWindow) {
+        setState(() => _miniMode = true);
       }
       _syncEpisodeIndex(chapter);
       _scheduleHideControls();
@@ -507,6 +516,84 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
 
   // ==================== 构建 ====================
 
+  /// 大屏播放区域（含手势 + 弹幕层）
+  Widget _buildBigVideo(VideoPlayerController controller) {
+    return Center(
+      child: AspectRatio(
+        aspectRatio: controller.value.aspectRatio,
+        child: GestureDetector(
+          onTap: _toggleControls,
+          onDoubleTap: _togglePlay,
+          onLongPressStart: _onLongPressStart,
+          onLongPressEnd: _onLongPressEnd,
+          onVerticalDragUpdate: _onVolumeDrag,
+          onVerticalDragEnd: (_) => setState(() => _gestureHint = null),
+          onHorizontalDragUpdate: _onSeekDrag,
+          onHorizontalDragEnd: _onSeekDragEnd,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              VideoPlayer(controller),
+              if (_danmakuShow && _danmakus.isNotEmpty)
+                _buildDanmakuLayer(controller),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 小窗（对应配置 defaultFloatWindow 的跨平台实现，见 video_mini_window.dart）
+  Widget _buildMiniWindow(VideoPlayerController controller) {
+    final size = MediaQuery.sizeOf(context);
+    final windowSize = MiniWindowGeometry.sizeFor(
+      size,
+      aspectRatio: controller.value.aspectRatio,
+    );
+    final offset = MiniWindowGeometry.clampOffset(
+      _miniOffset ?? MiniWindowGeometry.defaultOffset(windowSize, size),
+      windowSize,
+      size,
+    );
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            onTap: () => setState(() => _miniMode = false),
+            child: const ColoredBox(
+              color: Colors.black,
+              child: Center(
+                child: Text(
+                  '小窗播放中，点击画面还原',
+                  style: TextStyle(color: Colors.white24, fontSize: 13),
+                ),
+              ),
+            ),
+          ),
+        ),
+        VideoMiniWindow(
+          offset: offset,
+          size: windowSize,
+          bounds: size,
+          onMove: (value) => setState(() => _miniOffset = value),
+          onRestore: () => setState(() => _miniMode = false),
+          onClose: () => Navigator.maybePop(context),
+          child: AspectRatio(
+            aspectRatio: controller.value.aspectRatio,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                VideoPlayer(controller),
+                if (_danmakuShow && _danmakus.isNotEmpty)
+                  _buildDanmakuLayer(controller),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
@@ -525,30 +612,10 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
             fit: StackFit.expand,
             children: [
               if (controller != null && controller.value.isInitialized)
-                Center(
-                  child: AspectRatio(
-                    aspectRatio: controller.value.aspectRatio,
-                    child: GestureDetector(
-                      onTap: _toggleControls,
-                      onDoubleTap: _togglePlay,
-                      onLongPressStart: _onLongPressStart,
-                      onLongPressEnd: _onLongPressEnd,
-                      onVerticalDragUpdate: _onVolumeDrag,
-                      onVerticalDragEnd: (_) =>
-                          setState(() => _gestureHint = null),
-                      onHorizontalDragUpdate: _onSeekDrag,
-                      onHorizontalDragEnd: _onSeekDragEnd,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          VideoPlayer(controller),
-                          if (_danmakuShow && _danmakus.isNotEmpty)
-                            _buildDanmakuLayer(controller),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+                if (_miniMode)
+                  _buildMiniWindow(controller)
+                else
+                  _buildBigVideo(controller),
               if (_loading)
                 const Center(
                   child: CircularProgressIndicator(color: Colors.white),
@@ -599,7 +666,8 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
                     ),
                   ),
                 ),
-              if (_showControls && controller != null)
+              // 小窗模式下不铺全屏控制层（否则会盖住整块黑底页面）
+              if (_showControls && !_miniMode && controller != null)
                 _buildControls(context, controller),
             ],
           ),
@@ -756,6 +824,16 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
                     color: Colors.white,
                   ),
                   onPressed: () => setState(() => _danmakuShow = !_danmakuShow),
+                ),
+                IconButton(
+                  tooltip: 'float_window',
+                  icon: Icon(
+                    _miniMode
+                        ? Icons.picture_in_picture_alt
+                        : Icons.picture_in_picture_alt_outlined,
+                    color: Colors.white,
+                  ),
+                  onPressed: () => setState(() => _miniMode = !_miniMode),
                 ),
                 IconButton(
                   icon: const Icon(Icons.list, color: Colors.white),
