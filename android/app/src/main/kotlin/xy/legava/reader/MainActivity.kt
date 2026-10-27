@@ -10,6 +10,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.hardware.display.DisplayManager
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -85,6 +86,10 @@ class MainActivity : FlutterActivity() {
                     "ignoreBatteryOptimization" -> {
                         requestIgnoreBatteryOptimization()
                         result.success(true)
+                    }
+                    // 其它 App 是否正在播放音频（判断进画中画/播放前是否要先提示）
+                    "isOtherAudioPlaying" -> {
+                        result.success(isOtherAudioPlaying())
                     }
                     "isScreenOn" -> {
                         result.success(isScreenOn())
@@ -329,6 +334,16 @@ class MainActivity : FlutterActivity() {
      * Flutter 端无法把 video 纹理搬进原生浮窗，因此这里用系统 PiP：
      * 效果同样是「浮在其它 App 之上继续播放」，且不需要悬浮窗权限。
      */
+    /** 其它应用是否正在播放音频（AudioManager.isMusicActive） */
+    private fun isOtherAudioPlaying(): Boolean {
+        return try {
+            val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            audioManager?.isMusicActive == true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     private fun isPipSupported(): Boolean {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)

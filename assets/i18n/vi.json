@@ -1301,6 +1301,8 @@
   "image_type": "Image",
   "video_type": "Video",
   "video_url_empty": "Địa chỉ video trống",
+  "float_window": "Hình trong hình",
+  "pip_audio_interrupt_message": "Ứng dụng khác đang phát âm thanh. Vào hình trong hình sẽ làm gián đoạn. Tiếp tục?",
   "img_cover": "Bìa",
   "imm_navigation_bar": "Thanh điều hướng chìm",
   "imm_navigation_bar_s": "Thanh điều hướng trở nên trong suốt",

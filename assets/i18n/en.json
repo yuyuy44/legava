@@ -1301,6 +1301,8 @@
   "image_type": "Image",
   "video_type": "Video",
   "video_url_empty": "Video URL is empty",
+  "float_window": "Picture-in-picture",
+  "pip_audio_interrupt_message": "Another app is playing audio. Entering picture-in-picture will interrupt it. Continue?",
   "img_cover": "Cover",
   "imm_navigation_bar": "immersion navigation bar",
   "imm_navigation_bar_s": "The navigation bar becomes transparent",

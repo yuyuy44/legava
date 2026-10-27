@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import AVFAudio
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -28,6 +29,23 @@ import UIKit
         switch call.method {
         case "changeCount":
           result(UIPasteboard.general.changeCount)
+        default:
+          result(FlutterMethodNotImplemented)
+        }
+      }
+    }
+
+    // 其它 App 是否正在放音频（进入画中画会激活 .playback 会话、打断它们）
+    // AVAudioSession.isOtherAudioPlaying 是系统公开 API，可安全读取。
+    if let audioRegistrar = engineBridge.pluginRegistry.registrar(forPlugin: "LegavaAudio") {
+      let audioChannel = FlutterMethodChannel(
+        name: "legava/audio",
+        binaryMessenger: audioRegistrar.messenger()
+      )
+      audioChannel.setMethodCallHandler { call, result in
+        switch call.method {
+        case "isOtherAudioPlaying":
+          result(AVAudioSession.sharedInstance().isOtherAudioPlaying)
         default:
           result(FlutterMethodNotImplemented)
         }

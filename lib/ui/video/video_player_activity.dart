@@ -18,7 +18,9 @@
 library;
 
 import 'dart:async';
+import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
@@ -26,6 +28,7 @@ import 'package:video_player/video_player.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
+import '../../helpers/audio/other_audio_guard.dart';
 import '../../helpers/config/video_play_config.dart';
 import '../../helpers/videoplayer/video_pip.dart';
 import '../../helpers/videoplayer/video_player_helper.dart';
@@ -574,6 +577,14 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   Future<bool> _enterPipOrMini() async {
     final controller = _controller;
     if (controller != null && controller.value.isInitialized) {
+      // iOS 的系统画中画会激活 .playback 音频会话，**打断**其它 App 正在放的音乐。
+      // 进入前先探测一下，用户不同意就中止（Android 的 PiP 不动音频会话，无需询问）。
+      if (!kIsWeb &&
+          Platform.isIOS &&
+          await VideoPip.isSupported() &&
+          !await _confirmInterruptOtherAudio()) {
+        return false;
+      }
       final ratio = controller.value.aspectRatio;
       final ok = await VideoPip.enter(
         // iOS：pip_kit 会把「屏幕上这个 widget 里的 AVPlayerLayer」交给系统，
@@ -596,6 +607,33 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     }
     if (mounted) setState(() => _miniMode = true);
     return false;
+  }
+
+  /// 其它 App 正在放音频时弹确认框
+  ///
+  /// 返回 false 表示用户选择取消 —— 调用方不要进入画中画
+  /// （否则会把用户的音乐打断，且没有任何提示）。
+  Future<bool> _confirmInterruptOtherAudio() async {
+    final playing = await OtherAudioGuard.isOtherAudioPlaying();
+    if (!playing || !mounted) return true;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(AppI18n.t('float_window')),
+        content: Text(AppI18n.t('pip_audio_interrupt_message')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(AppI18n.t('cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(AppI18n.t('ok')),
+          ),
+        ],
+      ),
+    );
+    return go ?? false;
   }
 
   /// 小窗（对应配置 defaultFloatWindow 的跨平台实现，见 video_mini_window.dart）

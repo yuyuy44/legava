@@ -1301,6 +1301,8 @@
   "image_type": "圖片",
   "video_type": "影片",
   "video_url_empty": "影片位址為空",
+  "float_window": "子母畫面",
+  "pip_audio_interrupt_message": "其它應用程式正在播放音訊，進入子母畫面會中斷它，是否繼續？",
   "img_cover": "封面",
   "imm_navigation_bar": "沉浸式導航欄",
   "imm_navigation_bar_s": "導航欄顏色透明",

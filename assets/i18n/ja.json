@@ -1301,6 +1301,8 @@
   "image_type": "Image",
   "video_type": "動画",
   "video_url_empty": "動画のURLが空です",
+  "float_window": "ピクチャ・イン・ピクチャ",
+  "pip_audio_interrupt_message": "他のアプリが音声を再生しています。ピクチャ・イン・ピクチャにすると中断されます。続行しますか？",
   "img_cover": "Cover",
   "imm_navigation_bar": "immersion navigation bar",
   "imm_navigation_bar_s": "The navigation bar becomes transparent",
