@@ -202,6 +202,7 @@ dependencies:
   webdav_client_plus: ^3.0.0 # WebDAV客户端（流式上传/下载、进度回调、ACL/Locking 等完整协议支持）
   super_drag_and_drop: 0.10.0-dev.2
   pip_kit: ^1.0.2
+  zxing2: ^0.2.4
   
 dependency_overrides:
   # 必需：epub_plus 5.1.0 的约束是 xml ">=6.4.0 <7.0.0"（明确排除 7.x，且该包已

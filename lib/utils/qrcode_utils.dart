@@ -9,38 +9,39 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 
+import 'qr_image_decoder.dart'; // 纯 Dart 二维码解码（三端）
+
 class QRCodeUtils {
   /// 从图片文件解析二维码（对应原项目 HandleFileContract.IMAGE + QRCodeUtils.parseCodeResult）
+  ///
+  /// 三端统一：先用纯 Dart 的 `zxing2` 解码（不依赖任何原生插件），
+  /// 移动端再兜底用 `mobile_scanner.analyzeImage`（对某些畸形码更宽容）。
   ///
   /// @param imagePath 图片文件路径
   /// @return 解析出的二维码字符串，如果解析失败返回 null
   static Future<String?> parseCodeFromFile(String imagePath) async {
-    // mobile_scanner 只实现 Android / iOS：其它平台创建控制器会抛
-    // MissingPluginException，这里直接返回 null（调用方按「解析失败」处理）。
-    if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return null;
     try {
       final file = File(imagePath);
-      if (!await file.exists()) {
-        return null;
-      }
+      if (!await file.exists()) return null;
+      final bytes = await file.readAsBytes();
 
-      // 使用 MobileScannerController 的 analyzeImage 方法解析图片
+      // ① 纯 Dart 解码：Windows / macOS / Linux / Android / iOS 都可用
+      final pureDart = decodeQrFromImageBytes(bytes);
+      if (pureDart != null && pureDart.isNotEmpty) return pureDart;
+
+      // ② 移动端兜底：mobile_scanner 只实现 Android / iOS，
+      //    其它平台调用会抛 MissingPluginException，故先判平台
+      if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return null;
       final controller = MobileScannerController();
-
       try {
-        // analyzeImage 方法接受文件路径
         final result = await controller.analyzeImage(imagePath);
-
-        if (result != null && result.barcodes.isNotEmpty) {
-          final barcode = result.barcodes.first;
-          if (barcode.rawValue != null && barcode.rawValue!.isNotEmpty) {
-            return barcode.rawValue;
-          }
+        final barcodes = result?.barcodes;
+        if (barcodes != null && barcodes.isNotEmpty) {
+          final raw = barcodes.first.rawValue;
+          if (raw != null && raw.isNotEmpty) return raw;
         }
-
         return null;
       } finally {
-        // 释放资源
         await controller.dispose();
       }
     } catch (e) {
