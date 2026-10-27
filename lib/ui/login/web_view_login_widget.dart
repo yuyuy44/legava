@@ -43,6 +43,13 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
   WebViewController? _webViewController;
   bool _webViewReady = false;
 
+  /// WebView 创建/加载失败的原因
+  ///
+  /// 之前 `_initWebView()` 是 fire-and-forget，抛异常时没有任何兜底：
+  /// `_webViewReady` 停在 false，body 就剩一个空 Stack —— 用户看到的是
+  /// 一片黑色内容区，只有标题栏还能点。现在把失败原因显示出来并给「重试」。
+  String? _initError;
+
   /// 页面开始/结束加载时递增，通知 WebViewFocusGuard 重新确认 WebView2 焦点。
   final ValueNotifier<int> _focusEpoch = ValueNotifier<int>(0);
 
@@ -56,7 +63,18 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
   }
 
   /// 创建控制器并加载登录页
+  ///
+  /// 任一环节失败都要落到 [_initError]，否则内容区会一直是黑的。
   Future<void> _initWebView() async {
+    try {
+      await _createAndLoad();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _initError = e.toString());
+    }
+  }
+
+  Future<void> _createAndLoad() async {
     final state = ref.read(
       sourceLoginViewModelProvider(widget.sourceKey, widget.sourceType),
     );
@@ -262,6 +280,35 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
       ),
       body: Stack(
         children: [
+          // WebView 创建失败：给出原因和重试，而不是留一片黑
+          if (_initError != null)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    EmptyView(
+                      text: AppI18n.tFormat('load_failed_format', [
+                        _initError!,
+                      ]),
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: () {
+                        setState(() {
+                          _initError = null;
+                          _webViewReady = false;
+                        });
+                        unawaited(_initWebView());
+                      },
+                      icon: const Icon(Icons.refresh),
+                      label: Text('retry'.getString(context)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           // WebView
           if (_webViewReady && _webViewController != null)
             wv.WebViewFocusGuard(
