@@ -1751,6 +1751,18 @@ $bindingsScript
     _jsBridge!.register('javaGetTag', (args) {
       return _source?.getTag?.call() ?? '';
     });
+
+    // 上游 JsExtensions 里带 @JavascriptInterface 的三个配置读取：
+    // getReadBookConfig / getThemeMode / getThemeConfig（都返回字符串）
+    _jsBridge!.register('javaGetReadBookConfig', (args) {
+      return jsReadBookConfigJson();
+    });
+    _jsBridge!.register('javaGetThemeMode', (args) {
+      return jsThemeMode();
+    });
+    _jsBridge!.register('javaGetThemeConfig', (args) {
+      return jsThemeConfigJson();
+    });
     // java.open(name, url, title, origin)（对应上游 RssJsExtensions.open）
     //
     // 注意名字不能叫 javaOpen：那已被 JsExtensions.open(url) 占用

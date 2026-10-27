@@ -24,6 +24,7 @@ import '../../data/entities/book_source.dart'; // BookSource
 import '../../data/entities/rss_article.dart'; // RssArticle
 import '../../exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
 import '../../helpers/config/app_config.dart'; // AppConfig（jsErrorDetail 开关）
+import '../../helpers/config/js_config_bridge.dart'; // JS 读取本端配置（上游 JsExtensions）
 import '../../helpers/cache_manager.dart'; // cachePutMemory, cacheGetFromMemory 等
 import '../../helpers/http/str_response.dart'; // StrResponse
 import '../../helpers/http/cookie_store.dart';

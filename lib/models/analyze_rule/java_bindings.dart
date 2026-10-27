@@ -116,6 +116,12 @@ const String kJavaObjectScript = '''
     getKey: function() { return javaGetKey(); },
     getTag: function() { return javaGetTag(); },
 
+    // ===== 上游 JsExtensions 里的配置读取（@JavascriptInterface） =====
+    // 书源可据此自适应配色 / 排版，返回值一律是字符串（与上游一致）
+    getReadBookConfig: function() { return javaGetReadBookConfig(); },
+    getThemeMode: function() { return javaGetThemeMode(); },
+    getThemeConfig: function() { return javaGetThemeConfig(); },
+
     // ===== 刷新 / 登录界面 =====
     refreshBookInfo: function() { return javaRefreshBookInfo(); },
     refreshBookToc: function() { return javaRefreshBookToc(); },
