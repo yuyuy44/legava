@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:code_forge/code_forge.dart';
 import 'package:flutter/material.dart';
 import 'package:legava/ui/widget/code/code_view.dart'; // CodeView
 import 'package:legava/ui/widget/text/edit_entity.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// 书源编辑规则列表适配器 - 对应原 Android 项目的 BookSourceEditAdapter.kt
 class BookSourceEditAdapter extends StatefulWidget {
@@ -43,6 +46,34 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
   /// "Tried to modify a provider while the widget tree was building"。
   /// 故补填期间抑制回调。
   bool _fillingValues = false;
+
+  /// 大字段（jsLib）编辑器是否使用 CodeForge
+  ///
+  /// 默认 false：用 TextField（换行与滚动都正确，但没有语法高亮）。
+  /// CodeForge 在 1MB+ 文本上会卡，且 lineWrap 时滚动区高度有偏差，
+  /// 仅作为可选增强。
+  static const String _useCodeForgePrefKey = 'source_edit_heavy_use_codeforge';
+  bool _useCodeForge = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(
+      SharedPreferences.getInstance().then((prefs) {
+        if (!mounted) return;
+        final value = prefs.getBool(_useCodeForgePrefKey) ?? false;
+        if (value != _useCodeForge) {
+          setState(() => _useCodeForge = value);
+        }
+      }),
+    );
+  }
+
+  Future<void> _setUseCodeForge(bool value) async {
+    setState(() => _useCodeForge = value);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_useCodeForgePrefKey, value);
+  }
 
   /// 内边距（顶部 label + 底部间距）
   static const double _verticalPadding = 28.0;
@@ -147,8 +178,16 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
   /// 13 个实例同步构建会阻塞主线程导致卡死。
   /// 根据 project_memory "Flutter 优化" 原则，单行字段降级为 TextField。
   Widget _buildTextFieldItem(BuildContext context, EditEntity editEntity) {
-    // 单行字段：使用轻量 TextField
-    if (editEntity.maxLines <= 1) {
+    // 超大字段（如 jsLib，可达数 MB）：首屏只显示摘要，点开再编辑
+    if (editEntity.deferLoad) {
+      return _buildDeferredItem(context, editEntity);
+    }
+    // 单行/双行字段：使用轻量 TextField
+    //
+    // CodeForge 每个实例 initState 都要加载字体、attach IME、起动画控制器，
+    // 首屏同时创建 8 个会阻塞约 0.5s（进编辑页白屏）。实际只有 3 行以上的
+    // 规则字段值得上语法高亮，2 行以内用 TextField 体验几乎无差别。
+    if (editEntity.maxLines <= 2) {
       return _buildSingleLineItem(context, editEntity);
     }
     // 多行字段：使用 CodeForge（需要语法高亮）
@@ -180,8 +219,21 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
               ),
             ),
           ),
+          // 单行字段（URL / 名称等）保持一行，快且符合预期；
+          // 多行字段（规则）放开换行，高度随内容增长。
+          //
+          // Flutter 的 TextField 无法「自适应高度 + 上限 5 行 + 输入不限」：
+          // maxLines 设数字会同时限制输入，maxLines: null 才会随内容长高。
+          // 这里按字段声明区分，避免所有字段都做全文排版。
           TextField(
             controller: _textControllers[editEntity.key],
+            maxLines: editEntity.maxLines <= 1 ? 1 : null,
+            minLines: 1,
+            style: const TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 13,
+              height: 1.45,
+            ),
             decoration: InputDecoration(
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(
@@ -216,6 +268,189 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
         ],
       ),
     );
+  }
+
+  /// 超大字段的占位行：显示字符数与摘要，点击进编辑器
+  Widget _buildDeferredItem(BuildContext context, EditEntity editEntity) {
+    final text = editEntity.value ?? '';
+    final preview = text.isEmpty
+        ? '（空）'
+        : (text.length > 120 ? '${text.substring(0, 120)}…' : text);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 4),
+            child: Text(
+              editEntity.hint,
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          ),
+          InkWell(
+            onTap: () => _openHeavyEditor(editEntity),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${text.length} 字符 · $preview',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontFamily: 'monospace',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.edit,
+                    size: 18,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 打开大字段编辑器
+  ///
+  /// 创建时机挪到对话框里：首屏不建，避免 1.4MB 的 jsLib 卡住入口。
+  ///
+  /// 对话框内、编辑框外有「CodeForge 高亮」开关：
+  /// - 关（默认）→ TextField：换行与滚动都正确，无高亮
+  /// - 开 → CodeView（CodeForge）：有高亮，但 1MB+ 会卡、lineWrap 时能滚到空白
+  ///
+  /// 切换时先把当前编辑内容取出再换控件，保证不丢改动。
+  Future<void> _openHeavyEditor(EditEntity editEntity) async {
+    var edited = editEntity.value ?? '';
+    var useCodeForge = _useCodeForge;
+
+    final textController = TextEditingController(text: edited);
+    CodeForgeController? codeController;
+
+    try {
+      final result = await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: Text(editEntity.hint),
+            content: SizedBox(
+              width: double.maxFinite,
+              height: MediaQuery.sizeOf(ctx).height * 0.6,
+              child: Column(
+                children: [
+                  // 开关放在编辑框外：切换后立即重建编辑器本体
+                  Row(
+                    children: [
+                      // 不写「语法高亮」：超过 10 万字符 CodeView 会自动降级
+                      // 为纯文本，1.4MB 的 jsLib 实际没有高亮。这里切的是
+                      // 编辑器实现本身。
+                      Text(
+                        'CodeForge 编辑器',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const Spacer(),
+                      Transform.scale(
+                        scale: 0.8,
+                        child: Switch(
+                          value: useCodeForge,
+                          onChanged: (value) {
+                            // 先把当前控件里的内容取出来，避免切换时丢改动
+                            edited = useCodeForge
+                                ? (codeController?.text ?? edited)
+                                : textController.text;
+                            if (value) {
+                              codeController ??= CodeForgeController();
+                              codeController!.text = edited;
+                            } else {
+                              textController.text = edited;
+                            }
+                            unawaited(_setUseCodeForge(value));
+                            setDialogState(() => useCodeForge = value);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Expanded(
+                    child: useCodeForge
+                        ? CodeView(
+                            controller: codeController ??=
+                                CodeForgeController(),
+                            hintText: editEntity.hint,
+                            lineWrap: true,
+                            onChanged: (value) => edited = value,
+                            scrollbarDecoration: const ScrollbarDecoration(
+                              thumbVisibility: false,
+                              thickness: 6,
+                              showLineNumberIndicator: false,
+                            ),
+                          )
+                        : TextField(
+                            controller: textController,
+                            maxLines: null,
+                            expands: true,
+                            textAlignVertical: TextAlignVertical.top,
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 13,
+                              height: 1.45,
+                            ),
+                            decoration: const InputDecoration(
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                              contentPadding: EdgeInsets.all(8),
+                            ),
+                            onChanged: (value) => edited = value,
+                          ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, edited),
+                child: const Text('保存'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (result != null) {
+        widget.onValueChanged(editEntity.key, result);
+      }
+    } finally {
+      textController.dispose();
+      codeController?.dispose();
+    }
   }
 
   /// 构建多行字段（使用 CodeForge，支持语法高亮）

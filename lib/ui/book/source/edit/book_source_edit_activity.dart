@@ -398,6 +398,8 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
         value: values[field.key],
         hint: field.label,
         maxLines: field.maxLines,
+        // jsLib 常有数百 KB 到数 MB，首屏同步灌入 CodeForge 会卡 1–2 秒
+        deferLoad: field.key == 'jsLib',
       );
     }).toList();
 

@@ -31,11 +31,19 @@ class EditEntity {
   /// 最大行数（对应原项目 AppConfig.sourceEditMaxLine）
   int maxLines;
 
+  /// 是否延迟加载正文
+  ///
+  /// `jsLib` 可达数 MB，CodeForge 是 Rust FFI + 语法高亮，首屏同步
+  /// 灌入全文会阻塞主线程 1–2 秒（进编辑页一片空白就是这么来的）。
+  /// 标记为 true 的字段在列表里只显示摘要，点开才进编辑器。
+  bool deferLoad;
+
   EditEntity({
     required this.key,
     this.value,
     required this.hint,
     this.viewType = ViewType.normal,
     this.maxLines = 5,
+    this.deferLoad = false,
   });
 }

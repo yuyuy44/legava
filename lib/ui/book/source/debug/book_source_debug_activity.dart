@@ -1,13 +1,17 @@
 library;
 
 import 'dart:async';
+import 'package:code_forge/code_forge.dart';
 import 'package:flutter/material.dart';
+import 'package:legava/ui/widget/code/code_view.dart'; // CodeView
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/models/analyze_rule/analyze_rule_tool.dart'; // AnalyzeRule
 import 'package:legava/ui/qrcode/qrcode_result.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'book_source_debug_view_model.dart';
 
 part 'book_source_debug_activity_parts.dart';
@@ -180,6 +184,320 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
     ));
   }
 
+  /// JS 控制台：在书源 runtime 里执行任意语句
+  ///
+  /// 书源出现「规则返回 null / 缺某个方法」时，只看日志很难定位到具体
+  /// 表达式。这里复用书源自己的 jsLib 与 bindings（java/source/baseUrl），
+  /// 输入即可求值并显示返回结果。
+  ///
+  /// 支持多行：整段作为一个脚本执行，返回**最后一个表达式**的完成值；
+  /// 需要多个结果时让脚本返回数组（如 `[a, b, c]`）。
+  Future<void> _openJsConsole() async {
+    final source = ref
+        .read(bookSourceDebugProvider(widget.bookSourceUrl))
+        .bookSource;
+    if (source == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('no_book_source_loaded'.getString(context))),
+      );
+      return;
+    }
+
+    // 输入框留空，示例走 hintText，避免用户要先删掉默认文本
+    final input = TextEditingController();
+    CodeForgeController? codeController;
+    var useCodeForge = await _jsConsoleUseCodeForge();
+    if (!mounted) return;
+    var edited = '';
+    var resultText = '';
+    var running = false;
+
+    await showDialog<void>(
+      context: context,
+      // 与书源编辑页一致：控制台里通常已经敲了一半的语句，误点外部就全丢
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('JS 控制台'),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: MediaQuery.sizeOf(ctx).height * 0.55,
+            child: Column(
+              children: [
+                // 与书源编辑页的大字段编辑器保持一致的开关：
+                // 默认 TextField（换行/滚动都正常），打开后换 CodeForge。
+                Row(
+                  children: [
+                    Text(
+                      'CodeForge 编辑器',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const Spacer(),
+                    Transform.scale(
+                      scale: 0.8,
+                      child: Switch(
+                        value: useCodeForge,
+                        onChanged: (value) {
+                          // 切换前取出当前内容，避免丢失已输入的语句
+                          edited = useCodeForge
+                              ? (codeController?.text ?? edited)
+                              : input.text;
+                          if (value) {
+                            codeController ??= CodeForgeController();
+                            codeController!.text = edited;
+                          } else {
+                            input.text = edited;
+                          }
+                          unawaited(_setJsConsoleUseCodeForge(value));
+                          setDialogState(() => useCodeForge = value);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                Expanded(
+                  flex: 2,
+                  child: useCodeForge
+                      ? CodeView(
+                          controller: codeController ??=
+                              CodeForgeController()..text = edited,
+                          lineWrap: true,
+                          hintText: _jsConsoleHint,
+                          onChanged: (value) => edited = value,
+                        )
+                      : TextField(
+                          controller: input,
+                          maxLines: null,
+                          expands: true,
+                          textAlignVertical: TextAlignVertical.top,
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 12,
+                          ),
+                          decoration: const InputDecoration(
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                            hintText: _jsConsoleHint,
+                          ),
+                          onChanged: (value) => edited = value,
+                        ),
+                ),
+                // 清除按钮放在编辑框与输出框之间，靠右
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: running
+                        ? null
+                        : () {
+                            edited = '';
+                            input.clear();
+                            if (codeController != null) {
+                              codeController!.text = '';
+                            }
+                            setDialogState(() => resultText = '');
+                          },
+                    child: const Text('清除'),
+                  ),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Theme.of(ctx).dividerColor),
+                    ),
+                    child: SingleChildScrollView(
+                      child: SelectableText(
+                        resultText.isEmpty
+                            ? (running
+                                  ? '执行中…'
+                                  : '（首次执行需要加载 jsLib，可能稍慢）')
+                            : resultText,
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('close'.getString(context)),
+            ),
+            FilledButton(
+              onPressed: running
+                  ? null
+                  : () async {
+                      final code = useCodeForge
+                          ? (codeController?.text ?? edited)
+                          : input.text;
+                      // 先清掉上一次结果，避免执行失败时新旧混在一起
+                      setDialogState(() {
+                        resultText = '';
+                        running = true;
+                      });
+                      // 让「执行中…」这一帧真正画出来：
+                      // evalJSAsync 内部是同步求值，会一直占住 UI 线程，
+                      // 仅让出微任务（Duration.zero）不足以触发一次绘制，
+                      // 必须等当前帧结束。
+                      await WidgetsBinding.instance.endOfFrame;
+                      // 按顶层语句切分（不是按行）：IIFE、跨行对象字面量
+                      // 必须整体求值，否则语法错误
+                      final statements = _splitStatements(code);
+                      final results = <String>[];
+                      for (final stmt in statements) {
+                        try {
+                          final rule = AnalyzeRule(source: source);
+                          final ret = await rule.evalJSAsync(stmt);
+                          results.add('$stmt  →  ${ret?.toString() ?? 'null'}');
+                        } catch (e) {
+                          results.add('$stmt  →  Error: $e');
+                        }
+                      }
+                      if (ctx.mounted) {
+                        setDialogState(() {
+                          resultText = results.isEmpty
+                              ? '（没有可执行的语句）'
+                              : results.join('\n');
+                          running = false;
+                        });
+                      }
+                    },
+              child: const Text('执行'),
+            ),
+          ],
+        ),
+      ),
+    );
+    input.dispose();
+    codeController?.dispose();
+  }
+
+  /// JS 控制台输入框的提示文本
+  static const String _jsConsoleHint =
+      '// 每行一个表达式，逐行执行、逐行输出\n'
+      '// 例：FQ_pickBooks(java, source, "0", "101", 1).length';
+
+  /// JS 控制台是否使用 CodeForge 编辑器（持久化）
+  static const String _jsConsoleCodeForgeKey = 'js_console_use_codeforge';
+
+  Future<bool> _jsConsoleUseCodeForge() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_jsConsoleCodeForgeKey) ?? false;
+  }
+
+  Future<void> _setJsConsoleUseCodeForge(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_jsConsoleCodeForgeKey, value);
+  }
+
+  /// 把脚本按「顶层语句」切分
+  ///
+  /// 直接按行切会把 `(function(){ ... })()` 和跨行的对象字面量拆散，
+  /// 每段单独求值必然语法错误。这里按括号深度切：只有深度为 0 时的
+  /// `;` 或换行才是分隔点，字符串与注释内部不切。
+  static List<String> _splitStatements(String code) {
+    final out = <String>[];
+    final buf = StringBuffer();
+    var depth = 0;
+    var i = 0;
+    final n = code.length;
+    var quote = '';
+    var inLineComment = false;
+    var inBlockComment = false;
+
+    void flush() {
+      final stmt = buf.toString().trim();
+      if (stmt.isNotEmpty && stmt != ';') out.add(stmt);
+      buf.clear();
+    }
+
+    while (i < n) {
+      final c = code[i];
+      final next = i + 1 < n ? code[i + 1] : '';
+      if (inLineComment) {
+        buf.write(c);
+        if (c == '\n') {
+          inLineComment = false;
+          if (depth == 0) flush();
+        }
+        i++;
+        continue;
+      }
+      if (inBlockComment) {
+        buf.write(c);
+        if (c == '*' && next == '/') {
+          buf.write('/');
+          i += 2;
+          inBlockComment = false;
+          continue;
+        }
+        i++;
+        continue;
+      }
+      if (quote.isNotEmpty) {
+        buf.write(c);
+        if (c == '\\' && next.isNotEmpty) {
+          buf.write(next);
+          i += 2;
+          continue;
+        }
+        if (c == quote) quote = '';
+        i++;
+        continue;
+      }
+      if (c == '/' && next == '/') {
+        buf.write('//');
+        i += 2;
+        inLineComment = true;
+        continue;
+      }
+      if (c == '/' && next == '*') {
+        buf.write('/*');
+        i += 2;
+        inBlockComment = true;
+        continue;
+      }
+      if (c == "'" || c == '"' || c == '`') {
+        quote = c;
+        buf.write(c);
+        i++;
+        continue;
+      }
+      if (c == '{' || c == '(' || c == '[') {
+        depth++;
+        buf.write(c);
+        i++;
+        continue;
+      }
+      if (c == '}' || c == ')' || c == ']') {
+        if (depth > 0) depth--;
+        buf.write(c);
+        i++;
+        continue;
+      }
+      if (depth == 0 && (c == ';' || c == '\n')) {
+        buf.write(c);
+        flush();
+        i++;
+        continue;
+      }
+      buf.write(c);
+      i++;
+    }
+    flush();
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(bookSourceDebugProvider(widget.bookSourceUrl));
@@ -224,6 +542,12 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
               }
             },
             tooltip: 'scan_qr_code'.getString(context),
+          ),
+          // JS 控制台：直接对书源 runtime 求值，便于定位「规则返回 null」
+          IconButton(
+            icon: const Icon(Icons.terminal),
+            onPressed: _openJsConsole,
+            tooltip: 'JS 控制台',
           ),
           // 更多菜单（对应原项目 onCompatCreateOptionsMenu）
           PopupMenuButton<String>(

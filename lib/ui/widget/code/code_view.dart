@@ -73,6 +73,12 @@ class CodeView extends StatefulWidget {
   /// 仅在滚动时显示。默认为 null（CodeForge 使用其默认配置）。
   final ScrollbarDecoration? scrollbarDecoration;
 
+  /// 长行是否自动折行（透传 CodeForge 的 lineWrap）
+  ///
+  /// 书源的 jsLib 常是压缩成一行的代码，不开折行时只能水平滚动，
+  /// 基本没法阅读。
+  final bool lineWrap;
+
   const CodeView({
     super.key,
     this.text,
@@ -87,6 +93,7 @@ class CodeView extends StatefulWidget {
     this.onChanged,
     this.controller,
     this.scrollbarDecoration,
+    this.lineWrap = false,
   });
 
   @override
@@ -384,6 +391,7 @@ class CodeViewState extends State<CodeView> {
           : langLegado, // Legado 规则 + Dart(JS/JSON) 语法
       editorTheme: isDark ? vs2015Theme : atomOneLightTheme,
       readOnly: widget.disableEdit,
+      lineWrap: widget.lineWrap,
       scrollbarDecoration: widget.scrollbarDecoration,
       textStyle: TextStyle(
         fontFamily: 'monospace', // 等宽字体
