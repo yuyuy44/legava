@@ -1,6 +1,6 @@
 [package]
 name = "legava_http"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 
 [lib]
@@ -9,8 +9,33 @@ edition = "2021"
 crate-type = ["staticlib", "cdylib"]
 
 [dependencies]
-# 纯 Rust 同步 HTTP 客户端，自带 rustls（无系统 TLS 依赖，三端一致）
-ureq = "2.10"
+# 纯 Rust 同步 HTTP 客户端，自带 rustls（无系统 TLS 依赖，三端一致）。
+#
+# **必须关闭 default-features**：默认特性含 `gzip`，ureq 会自动加
+# `Accept-Encoding: gzip` 并**透明解压**响应。这会让番茄系书源直接坏掉——
+# 它们的 jsLib（FQ_hget）自己读 `Content-Encoding` 再套 GZIPInputStream，
+# 拿到已解压的正文会二次解压失败。上游 OkHttp 也只在自己加的头才解压，
+# 这里统一不解压：原样回字节，由书源自己决定。
+#
+# - tls         : rustls + webpki-roots，三端同一份根证书
+# - socks-proxy : 书源代理设置支持 socks5://
+#
+# 不启用 ureq 的 `cookies` 特性：它的 jar 是**每个 agent 私有**的，而这里会
+# 按超时/代理等选项缓存多个 agent，登录态会分裂。改为自己持有一个全局
+# CookieStore（见 lib.rs 的 cookie_store()），所有 agent 共用。
+ureq = { version = "2.12", default-features = false, features = [
+    "tls",
+    "socks-proxy",
+] }
+
+# cookie jar 实现（ureq 的 cookies 特性基于它，需同大版本才能共用类型）
+cookie_store = "0.21"
+
+# CookieStore 的 API 用 url::Url 定位作用域
+url = "2"
+
+# 请求选项以 JSON 传入：新增选项不必改 C ABI，Dart 侧无需跟着改签名
+serde_json = "1"
 
 [profile.release]
 opt-level = "z"      # 最小体积

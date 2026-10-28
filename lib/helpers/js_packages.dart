@@ -22,6 +22,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:brotli/brotli.dart';
 import 'package:crypto/crypto.dart';
 import 'package:encrypter_plus/encrypter_plus.dart';
 import 'package:html/dom.dart' as html;
@@ -31,8 +32,10 @@ import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
 import 'package:legava/constants/app_log.dart';
 
+import '../utils/app_charset.dart';
 import '../utils/sync_http_rust.dart';
 import '../utils/url_encoder.dart';
+import 'config/app_config.dart';
 import 'crypto/symmetric_crypto.dart';
 import 'js_bridge.dart';
 
@@ -272,11 +275,38 @@ class JsPackages {
             final b64 = list[3].toString();
             if (b64.isNotEmpty) body = base64Decode(b64);
           }
+          // 第 5 个参数：JS 侧 setConnectTimeout / setReadTimeout /
+          // setRequestProperty('proxy', ...) 汇总出来的选项
+          var timeout = const Duration(seconds: 30);
+          String? proxy;
+          if (list.length > 4 && list[4] != null) {
+            final raw = list[4].toString();
+            if (raw.isNotEmpty) {
+              try {
+                final opt = jsonDecode(raw);
+                if (opt is Map) {
+                  final timeoutMs = int.tryParse('${opt['timeoutMs'] ?? ''}');
+                  if (timeoutMs != null && timeoutMs > 0) {
+                    timeout = Duration(milliseconds: timeoutMs);
+                  }
+                  final p = opt['proxy']?.toString();
+                  if (p != null && p.isNotEmpty) proxy = p;
+                }
+              } catch (_) {
+                // 选项解析失败按默认值处理
+              }
+            }
+          }
+          // 上游 AnalyzeUrl 会把 proxy 从 headerMap 里摘掉单独处理
+          proxy ??= headers.remove('proxy') ?? headers.remove('Proxy');
           final r = RustSyncHttp.request(
             url,
             method: method,
             headers: headers.isEmpty ? null : headers,
             body: body,
+            timeout: timeout,
+            proxy: proxy,
+            userAgent: _syncUserAgent(),
           );
           if (r == null) {
             return jsonEncode({
@@ -284,7 +314,7 @@ class JsPackages {
               'body': '',
               'b64': '',
               'headers': <String, String>{},
-              'error': 'rust sync http unavailable',
+              'error': RustSyncHttp.lastError ?? 'rust sync http unavailable',
             });
           }
           // 必须回传原始字节的 base64：书源要按 Content-Encoding 自己解 gzip，
@@ -365,23 +395,36 @@ class JsPackages {
             method: method,
             headers: headers.isEmpty ? null : headers,
             body: body,
+            // 上游 AnalyzeUrl 的 proxy 就在 URL option 里，不放进请求头
+            proxy: option['proxy']?.toString(),
+            timeout: Duration(
+              milliseconds: int.tryParse('${option['timeout'] ?? ''}') ?? 30000,
+            ),
+            userAgent: _syncUserAgent(),
           );
           // 原生库不可用：返回 null 让 JS 侧回落到异步桥
-          if (r == null) return null;
+          if (r == null) {
+            AppLog().put(
+              '[pkgSyncAjax] $method $url 同步通道不可用: '
+              '${RustSyncHttp.lastError ?? "未知原因"}',
+            );
+            return null;
+          }
+          final text = _decodeSyncBody(r);
           // 只保留一行摘要：调书源时日志太吵
           if (kDebugMode) {
             debugPrint(
               '[pkgSyncAjax] $method ${Uri.tryParse(url)?.host ?? url} '
-              '-> ${r.code} ${r.body.length}B',
+              '-> ${r.code} ${text.length}B',
             );
           }
-          if (r.code != 200 || r.body.length < 800) {
+          if (r.code != 200 || text.length < 800) {
             AppLog().put(
               '[pkgSyncAjax] $method $url -> ${r.code}\n'
-              '${r.body.length > 400 ? r.body.substring(0, 400) : r.body}',
+              '${text.length > 400 ? text.substring(0, 400) : text}',
             );
           }
-          return r.body;
+          return text;
         } catch (e) {
           if (kDebugMode) {
             debugPrint('[pkgSyncAjax] $method $url 失败: $e');
@@ -391,7 +434,7 @@ class JsPackages {
         }
       });
       if (kDebugMode) {
-        debugPrint('[js_packages] pkgSyncAjax 已注册（Windows 同步 HTTP）');
+        debugPrint('[js_packages] pkgSyncAjax 已注册（Rust 同步 HTTP，三端通用）');
       }
     }
 
@@ -1351,8 +1394,8 @@ var Packages = (function () {
     this.openConnection = function () {
       if (typeof pkgSyncHttp !== 'function') {
         throw new Error(
-          'Packages.java.net.URL.openConnection 需要同步 HTTP；'
-          + '当前平台尚未实现（目前只有 Windows 原型可用）',
+          'Packages.java.net.URL.openConnection 需要同步 HTTP，'
+          + '但原生库 legava_http 未加载',
         );
       }
       var conn = {
@@ -1360,7 +1403,9 @@ var Packages = (function () {
         _method: 'GET',
         _headers: {},
         _body: null,
-        _resp: null
+        _resp: null,
+        _connectTimeout: 0,
+        _readTimeout: 0
       };
       conn.setRequestMethod = function (m) { this._method = String(m); };
       conn.setRequestProperty = function (k, v) {
@@ -1369,8 +1414,12 @@ var Packages = (function () {
       conn.addRequestProperty = conn.setRequestProperty;
       conn.setDoOutput = function () {};
       conn.setDoInput = function () {};
-      conn.setConnectTimeout = function () {};
-      conn.setReadTimeout = function () {};
+      conn.setConnectTimeout = function (ms) {
+        this._connectTimeout = Number(ms) || 0;
+      };
+      conn.setReadTimeout = function (ms) {
+        this._readTimeout = Number(ms) || 0;
+      };
       conn.setUseCaches = function () {};
       conn.getOutputStream = function () {
         var chunks = [];
@@ -1397,11 +1446,23 @@ var Packages = (function () {
         var payload = (this._body && this._body.length)
           ? pkgBase64Encode(this._body)
           : '';
+        // 上游把 proxy 从 headerMap 里摘掉单独处理；超时则来自
+        // setConnectTimeout / setReadTimeout（Rhino 直接作用在连接上）
+        var opt = {};
+        var proxy = this._headers['proxy'] || this._headers['Proxy'];
+        if (proxy) {
+          opt.proxy = String(proxy);
+          delete this._headers['proxy'];
+          delete this._headers['Proxy'];
+        }
+        var total = (this._connectTimeout || 0) + (this._readTimeout || 0);
+        if (total > 0) opt.timeoutMs = total;
         var raw = pkgSyncHttp(
           this._url,
           this._method,
           JSON.stringify(this._headers),
-          payload
+          payload,
+          JSON.stringify(opt)
         );
         var parsed = raw;
         if (typeof raw === 'string') {
@@ -1419,7 +1480,17 @@ var Packages = (function () {
           : strToBytes(String(r.body || ''));
         return new ByteArrayInputStream(bytes);
       };
-      conn.getErrorStream = function () { return null; };
+      conn.getErrorStream = function () {
+        // 上游 HttpURLConnection 的 errorStream 就是响应正文（4xx/5xx 时）。
+        // 番茄 FQ_hget 就是 `code>=400 ? getErrorStream() : getInputStream()`，
+        // 返回 null 会让错误正文丢失，只能看到 "HTTP 4xx" 而查不出原因。
+        var r = this._send();
+        if (r.code < 400) return null;
+        var bytes = r.b64
+          ? _asArray(pkgBase64Decode(r.b64))
+          : strToBytes(String(r.body || ''));
+        return new ByteArrayInputStream(bytes);
+      };
       conn.getHeaderField = function (name) {
         var r = this._send();
         var h = r.headers || {};
@@ -1576,4 +1647,74 @@ function pkgStringToBytes(s) {
   return out;
 }
 ''';
+}
+
+/// 同步通道的默认 UA
+///
+/// 上游 `AnalyzeUrl` 会给每个请求带上 `AppConfig.userAgent`；这里没有请求头
+/// 上下文（java.ajax 的 option 里通常没有 UA），不补就会露出 `ureq/2.x`，
+/// 部分站点会直接 403。
+String? _syncUserAgent() {
+  try {
+    final ua = AppConfig.instance.userAgent;
+    return ua.isEmpty ? null : ua;
+  } catch (_) {
+    // 测试 / 配置未初始化的场景
+    return null;
+  }
+}
+
+/// 把同步响应转成文本：先按 `Content-Encoding` 解压，再按 charset 解码。
+///
+/// 原生侧**故意不解压**（番茄系书源要自己读 `Content-Encoding` 走
+/// GZIPInputStream），但 `java.ajax` 在上游是 OkHttp 的透明解压，
+/// 返回的是明文。同步 ajax 只回字符串，所以在这里补上这一步。
+String _decodeSyncBody(SyncHttpResponse r) {
+  var bytes = r.bodyBytes;
+  // 形如 "gzip, br" 时实际编码是最后一段
+  final encoding = (r.headers['content-encoding'] ?? '')
+      .split(',')
+      .last
+      .trim()
+      .toLowerCase();
+  try {
+    switch (encoding) {
+      case 'gzip':
+        // 按魔数确认仍是压缩流，避免二次解压
+        if (bytes.length > 2 && bytes[0] == 0x1f && bytes[1] == 0x8b) {
+          bytes = Uint8List.fromList(const GZipDecoder().decodeBytes(bytes));
+        }
+        break;
+      case 'deflate':
+        bytes = _inflateBytes(bytes);
+        break;
+      case 'br':
+        bytes = Uint8List.fromList(const BrotliDecoder().convert(bytes));
+        break;
+    }
+  } catch (_) {
+    // 解压失败就按原样返回，至少还能看到正文
+  }
+
+  final name = r.charset;
+  if (name != null) {
+    final charset = AppCharset.getByName(name);
+    if (charset != null) {
+      try {
+        return charset.decode(bytes);
+      } catch (_) {
+        // 声明与实际不符，退回 UTF-8
+      }
+    }
+  }
+  return utf8.decode(bytes, allowMalformed: true);
+}
+
+/// deflate：先按带 zlib 头解，失败再按 raw deflate 解
+Uint8List _inflateBytes(Uint8List bytes) {
+  try {
+    return const ZLibDecoder().decodeBytes(bytes);
+  } catch (_) {
+    return const ZLibDecoder().decodeBytes(bytes, raw: true);
+  }
 }

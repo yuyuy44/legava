@@ -4,42 +4,425 @@
 //! 而 Dart 的 HTTP 栈是异步的。这里用 Rust 的 `ureq`（同步客户端 + rustls）
 //! 提供一份三端通用的实现，避免为 Windows / iOS / Android 各写一套原生代码。
 //!
+//! 设计约定（与上游 OkHttp 对齐）：
+//!
+//! 1. **原样回字节**。不按 charset 转码、不按 `Content-Encoding` 解压。
+//!    番茄系书源的 jsLib（`FQ_hget`）自己读 `Content-Encoding` 再套
+//!    `GZIPInputStream`，宿主一旦替它解压就会二次解压失败。
+//! 2. **4xx/5xx 也回正文**。上游 OkHttp 对所有状态码都返回 Response，
+//!    书源要靠错误正文判断风控/登录态。
+//! 3. **进程内共享 cookie jar**。对应上游 `CookieManager` 的全局 CookieJar。
+//! 4. **并发有上限**。同步调用会在 JS 线程上阻塞，不设上限会打满 fd。
+//!
 //! 所有导出函数均为 C ABI，且不 unwind（panic = "abort"）。
 
-use std::ffi::CStr;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::ffi::{CStr, CString};
+use std::io::Read;
 use std::os::raw::c_char;
-use std::slice;
+use std::sync::{Condvar, Mutex, OnceLock};
+use std::time::Duration;
+
+use cookie_store::{CookieStore, RawCookie};
 
 // 返回码
 const OK: i32 = 0;
 const ERR_NULL_PTR: i32 = -1;
 const ERR_INVALID_UTF8: i32 = -2;
 const ERR_REQUEST: i32 = -3;
-const ERR_READ_BODY: i32 = -4;
 const ERR_EMPTY_URL: i32 = -5;
+const ERR_BAD_OPTIONS: i32 = -6;
 
-/// 同步发起一次 HTTP 请求
+const DEFAULT_TIMEOUT_MS: u64 = 30_000;
+const DEFAULT_MAX_REDIRECTS: u32 = 5;
+const DEFAULT_MAX_BODY_BYTES: u64 = 32 * 1024 * 1024;
+
+/// 同时进行的同步请求上限。
+///
+/// 每次 `java.ajax` / `openConnection` 都会占住一条 JS 求值线程，
+/// 批量换源、批量正文时并发数很容易上两位数；不限流会打满 fd 并拖慢
+/// 整个进程（TLS 握手是最贵的部分）。
+const MAX_CONCURRENCY: usize = 16;
+
+// ==================== 请求选项 ====================
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct Opts {
+    timeout_ms: u64,
+    follow_redirects: bool,
+    max_redirects: u32,
+    cookies: bool,
+    proxy: Option<String>,
+    max_body_bytes: u64,
+    /// 仅在调用方没显式给 `User-Agent` 时补上（对应上游 AppConfig.userAgent）
+    user_agent: Option<String>,
+}
+
+impl Default for Opts {
+    fn default() -> Self {
+        Self {
+            timeout_ms: DEFAULT_TIMEOUT_MS,
+            follow_redirects: true,
+            max_redirects: DEFAULT_MAX_REDIRECTS,
+            cookies: true,
+            proxy: None,
+            max_body_bytes: DEFAULT_MAX_BODY_BYTES,
+            user_agent: None,
+        }
+    }
+}
+
+impl Opts {
+    /// 解析 JSON 选项。空 / 缺省一律用默认值；解析失败报错而不是静默降级，
+    /// 否则「代理没生效」这类问题会查很久。
+    fn from_json(raw: Option<&str>) -> Result<Self, String> {
+        let mut o = Opts::default();
+        let Some(text) = raw else { return Ok(o) };
+        if text.trim().is_empty() {
+            return Ok(o);
+        }
+        let value: serde_json::Value =
+            serde_json::from_str(text).map_err(|e| format!("options 不是合法 JSON: {e}"))?;
+        let obj = value
+            .as_object()
+            .ok_or_else(|| "options 必须是 JSON 对象".to_string())?;
+
+        if let Some(v) = obj.get("timeoutMs").and_then(|v| v.as_u64()) {
+            if v > 0 {
+                o.timeout_ms = v;
+            }
+        }
+        if let Some(v) = obj.get("followRedirects").and_then(|v| v.as_bool()) {
+            o.follow_redirects = v;
+        }
+        if let Some(v) = obj.get("maxRedirects").and_then(|v| v.as_u64()) {
+            o.max_redirects = v.min(u32::MAX as u64) as u32;
+        }
+        if let Some(v) = obj.get("cookies").and_then(|v| v.as_bool()) {
+            o.cookies = v;
+        }
+        if let Some(v) = obj.get("proxy").and_then(|v| v.as_str()) {
+            if !v.trim().is_empty() {
+                o.proxy = Some(v.trim().to_string());
+            }
+        }
+        if let Some(v) = obj.get("maxBodyBytes").and_then(|v| v.as_u64()) {
+            if v > 0 {
+                o.max_body_bytes = v;
+            }
+        }
+        if let Some(v) = obj.get("userAgent").and_then(|v| v.as_str()) {
+            if !v.trim().is_empty() {
+                o.user_agent = Some(v.trim().to_string());
+            }
+        }
+        Ok(o)
+    }
+
+    /// agent 缓存键。`user_agent` 是请求头，不影响连接池，故不参与。
+    fn cache_key(&self) -> String {
+        format!(
+            "{}|{}|{}|{}|{}|{}",
+            self.timeout_ms,
+            self.follow_redirects,
+            self.max_redirects,
+            self.cookies,
+            self.max_body_bytes,
+            self.proxy.as_deref().unwrap_or(""),
+        )
+    }
+}
+
+// ==================== 全局状态 ====================
+
+/// 全局 cookie jar（对应上游 `CookieManager` 的全局 CookieJar）。
+///
+/// 不用 ureq 自带的 cookies 特性：它的 store 是每个 agent 私有的，而这里会
+/// 按超时/代理等选项缓存多个 agent，登录态会分裂成几份。
+fn cookie_store() -> &'static Mutex<CookieStore> {
+    static JAR: OnceLock<Mutex<CookieStore>> = OnceLock::new();
+    JAR.get_or_init(|| Mutex::new(CookieStore::default()))
+}
+
+/// agent 缓存：连接池 + TLS 会话都在 agent 里，每次请求重建会让
+/// rustls 重新解析根证书（毫秒级），批量抓取时非常明显。
+fn agent_cache() -> &'static Mutex<HashMap<String, ureq::Agent>> {
+    static CACHE: OnceLock<Mutex<HashMap<String, ureq::Agent>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn build_agent(o: &Opts) -> Result<ureq::Agent, String> {
+    let mut builder = ureq::AgentBuilder::new()
+        .timeout(Duration::from_millis(o.timeout_ms))
+        .redirects(if o.follow_redirects { o.max_redirects } else { 0 });
+    if let Some(proxy) = &o.proxy {
+        let proxy = ureq::Proxy::new(proxy).map_err(|e| format!("代理地址无效({proxy}): {e}"))?;
+        builder = builder.proxy(proxy);
+    }
+    Ok(builder.build())
+}
+
+fn agent_for(o: &Opts) -> Result<ureq::Agent, String> {
+    let key = o.cache_key();
+    {
+        let cache = agent_cache().lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(agent) = cache.get(&key) {
+            return Ok(agent.clone());
+        }
+    }
+    let agent = build_agent(o)?;
+    let mut cache = agent_cache().lock().unwrap_or_else(|e| e.into_inner());
+    // 选项组合通常只有一两种，缓存不该无限增长
+    if cache.len() >= 8 {
+        cache.clear();
+    }
+    cache.insert(key, agent.clone());
+    Ok(agent)
+}
+
+/// 计数信号量：同步请求在 JS 线程上阻塞，必须限流。
+struct Semaphore {
+    free: Mutex<usize>,
+    cv: Condvar,
+}
+
+impl Semaphore {
+    fn new(n: usize) -> Self {
+        Self {
+            free: Mutex::new(n),
+            cv: Condvar::new(),
+        }
+    }
+
+    fn acquire(&self) -> Permit<'_> {
+        let mut free = self.free.lock().unwrap_or_else(|e| e.into_inner());
+        while *free == 0 {
+            free = self.cv.wait(free).unwrap_or_else(|e| e.into_inner());
+        }
+        *free -= 1;
+        Permit { sem: self }
+    }
+}
+
+struct Permit<'a> {
+    sem: &'a Semaphore,
+}
+
+impl Drop for Permit<'_> {
+    fn drop(&mut self) {
+        let mut free = self.sem.free.lock().unwrap_or_else(|e| e.into_inner());
+        *free += 1;
+        self.sem.cv.notify_one();
+    }
+}
+
+fn limiter() -> &'static Semaphore {
+    static SEM: OnceLock<Semaphore> = OnceLock::new();
+    SEM.get_or_init(|| Semaphore::new(MAX_CONCURRENCY))
+}
+
+thread_local! {
+    /// 最近一次失败的详细信息（供 Dart 侧取回，避免只有错误码查不出原因）
+    static LAST_ERROR: RefCell<CString> = RefCell::new(CString::new("").unwrap());
+}
+
+fn set_last_error(msg: &str) {
+    // 内嵌 NUL 会让 CString::new 失败，此时退化成截断
+    let sanitized = msg.replace('\0', " ");
+    LAST_ERROR.with(|slot| {
+        if let Ok(s) = CString::new(sanitized) {
+            *slot.borrow_mut() = s;
+        }
+    });
+}
+
+// ==================== 请求 ====================
+
+struct Response {
+    status: i32,
+    body: Vec<u8>,
+    headers: String,
+}
+
+fn perform(
+    url: &str,
+    method: &str,
+    headers: &[(String, String)],
+    body: Option<&[u8]>,
+    opts: &Opts,
+) -> Result<Response, String> {
+    let agent = agent_for(opts)?;
+    // cookie 的作用域判定需要解析后的 URL；解析失败交给 ureq 报错也一样，
+    // 这里提前报能给出更清楚的信息。
+    let parsed_url =
+        url::Url::parse(url).map_err(|e| format!("url 解析失败({url}): {e}"))?;
+
+    let method_upper = method.to_uppercase();
+    let mut request = match method_upper.as_str() {
+        "POST" => agent.post(url),
+        "PUT" => agent.put(url),
+        "DELETE" => agent.delete(url),
+        "HEAD" => agent.head(url),
+        "PATCH" => agent.patch(url),
+        _ => agent.get(url),
+    };
+
+    let mut has_user_agent = false;
+    let mut has_cookie = false;
+    for (key, value) in headers {
+        if key.eq_ignore_ascii_case("user-agent") {
+            has_user_agent = true;
+        }
+        if key.eq_ignore_ascii_case("cookie") {
+            has_cookie = true;
+        }
+        request = request.set(key, value);
+    }
+    // 书源大多自带 UA；没带时补应用设置里的默认值，避免露出 ureq/2.x
+    if !has_user_agent {
+        if let Some(ua) = &opts.user_agent {
+            request = request.set("User-Agent", ua);
+        }
+    }
+    // 书源显式给了 Cookie 头就以它为准（上游也是 setRequestProperty 覆盖）
+    if opts.cookies && !has_cookie {
+        if let Some(cookie_header) = cookie_header_for(&parsed_url) {
+            request = request.set("Cookie", &cookie_header);
+        }
+    }
+
+    let _permit = limiter().acquire();
+
+    // 4xx/5xx 在 ureq 里是 Err(Status)，但对书源来说仍是一次正常响应：
+    // 错误正文里常有风控提示/登录跳转，丢了就没法诊断。
+    let response = match body {
+        Some(bytes) => request.send_bytes(bytes),
+        None => request.call(),
+    };
+    let response = match response {
+        Ok(r) => r,
+        Err(ureq::Error::Status(_, r)) => r,
+        Err(e) => return Err(format!("请求失败: {e}")),
+    };
+
+    let status = response.status() as i32;
+
+    // 响应头必须原样带出去（含 content-encoding / content-length / set-cookie），
+    // 书源要按它决定是否解压。
+    let mut header_text = String::new();
+    for name in response.headers_names() {
+        for value in response.all(&name) {
+            header_text.push_str(&name);
+            header_text.push_str(": ");
+            header_text.push_str(value);
+            header_text.push('\n');
+        }
+    }
+
+    // Set-Cookie 必须在读 body 之前收集（into_reader 会消耗 response）
+    if opts.cookies {
+        store_response_cookies(&response, &parsed_url);
+    }
+
+    let mut bytes = Vec::new();
+    response
+        .into_reader()
+        .take(opts.max_body_bytes)
+        .read_to_end(&mut bytes)
+        .map_err(|e| format!("读取响应体失败: {e}"))?;
+
+    Ok(Response {
+        status,
+        body: bytes,
+        headers: header_text,
+    })
+}
+
+/// 取本次请求要带的 `Cookie` 头（`k=v; k2=v2`），无匹配返回 None。
+fn cookie_header_for(url: &url::Url) -> Option<String> {
+    let jar = cookie_store().lock().unwrap_or_else(|e| e.into_inner());
+    let pairs: Vec<String> = jar
+        .get_request_values(url)
+        .map(|(name, value)| format!("{name}={value}"))
+        .collect();
+    if pairs.is_empty() {
+        None
+    } else {
+        Some(pairs.join("; "))
+    }
+}
+
+/// 把响应里的 `Set-Cookie` 写进全局 jar。
+///
+/// 存到**重定向后的最终 URL**：登录接口常先 302 到带 cookie 的地址，
+/// 按原始 URL 存会让作用域算错。
+fn store_response_cookies(response: &ureq::Response, requested: &url::Url) {
+    let final_url = response
+        .get_url()
+        .parse::<url::Url>()
+        .unwrap_or_else(|_| requested.clone());
+    let cookies: Vec<RawCookie<'static>> = response
+        .all("set-cookie")
+        .into_iter()
+        .filter_map(|value| RawCookie::parse(value.to_string()).ok())
+        .map(|c| c.into_owned())
+        .collect();
+    if cookies.is_empty() {
+        return;
+    }
+    let mut jar = cookie_store().lock().unwrap_or_else(|e| e.into_inner());
+    jar.store_response_cookies(cookies.into_iter(), &final_url);
+}
+
+/// 写入输出缓冲：空正文写空指针，非空则移交所有权给调用方（用
+/// [`legava_bytes_free`] 释放）。
+unsafe fn write_out(ptr: *mut *mut u8, len_ptr: *mut usize, data: Vec<u8>) {
+    if data.is_empty() {
+        *ptr = std::ptr::null_mut();
+        *len_ptr = 0;
+        return;
+    }
+    let boxed = data.into_boxed_slice();
+    *len_ptr = boxed.len();
+    *ptr = Box::into_raw(boxed) as *mut u8;
+}
+
+unsafe fn cstr<'a>(ptr: *const c_char) -> Option<&'a str> {
+    if ptr.is_null() {
+        return None;
+    }
+    CStr::from_ptr(ptr).to_str().ok()
+}
+
+// ==================== 导出：请求 ====================
+
+/// 同步发起一次 HTTP 请求（带选项）。
 ///
 /// # 参数
 /// - `url`：请求地址（UTF-8）
-/// - `method`：GET / POST / PUT / DELETE / HEAD，为空则按 GET
+/// - `method`：GET / POST / PUT / DELETE / HEAD / PATCH，为空则按 GET
 /// - `headers`：请求头，格式 `Key: Value`，多个用 `\n` 分隔；可为空
 /// - `body_ptr` / `body_len`：请求体字节；`body_ptr` 为空或 `body_len` 为 0 时无 body
+/// - `options_json`：JSON 选项，可为空。字段：
+///   `timeoutMs` / `followRedirects` / `maxRedirects` / `cookies` /
+///   `proxy`（`http://` 或 `socks5://`）/ `maxBodyBytes` / `userAgent`
 /// - `out_status`：接收 HTTP 状态码
-/// - `out_body` / `out_body_len`：接收响应体字节；用完后必须调用
-///   [`legava_bytes_free`] 释放
-/// - `out_headers` / `out_headers_len`：接收响应头（`Key: Value\n` 格式）；
-///   同样需要 [`legava_bytes_free`] 释放
+/// - `out_body` / `out_body_len`：接收响应体原始字节；用完必须
+///   [`legava_bytes_free`]
+/// - `out_headers` / `out_headers_len`：接收响应头（`Key: Value\n`），
+///   同名多值会重复出现；同样需要 [`legava_bytes_free`]
 ///
 /// # 返回
-/// 0 表示成功，负数为错误码。
+/// 0 成功（注意：HTTP 4xx/5xx 也算成功，状态码在 `out_status`），负数为错误码。
 #[no_mangle]
-pub unsafe extern "C" fn legava_http_request(
+pub unsafe extern "C" fn legava_http_request_ex(
     url: *const c_char,
     method: *const c_char,
     headers: *const c_char,
     body_ptr: *const u8,
     body_len: usize,
+    options_json: *const c_char,
     out_status: *mut i32,
     out_body: *mut *mut u8,
     out_body_len: *mut usize,
@@ -55,107 +438,130 @@ pub unsafe extern "C" fn legava_http_request(
     {
         return ERR_NULL_PTR;
     }
+    *out_body = std::ptr::null_mut();
+    *out_body_len = 0;
+    *out_headers = std::ptr::null_mut();
+    *out_headers_len = 0;
+    *out_status = 0;
 
-    let url = match CStr::from_ptr(url).to_str() {
-        Ok(s) if !s.is_empty() => s,
-        Ok(_) => return ERR_EMPTY_URL,
-        Err(_) => return ERR_INVALID_UTF8,
-    };
-
-    let method = if method.is_null() {
-        "GET"
-    } else {
-        match CStr::from_ptr(method).to_str() {
-            Ok(s) => s,
-            Err(_) => return ERR_INVALID_UTF8,
+    let url = match cstr(url) {
+        Some(s) if !s.is_empty() => s,
+        Some(_) => {
+            set_last_error("url 为空");
+            return ERR_EMPTY_URL;
+        }
+        None => {
+            set_last_error("url 不是合法 UTF-8");
+            return ERR_INVALID_UTF8;
         }
     };
 
-    // 构造请求
-    let mut req = match method.to_uppercase().as_str() {
-        "POST" => ureq::post(url),
-        "PUT" => ureq::put(url),
-        "DELETE" => ureq::delete(url),
-        "HEAD" => ureq::head(url),
-        _ => ureq::get(url),
-    };
+    let method = cstr(method).unwrap_or("GET");
 
-    // 请求头：`Key: Value\nKey2: Value2`
-    if !headers.is_null() {
-        match CStr::from_ptr(headers).to_str() {
-            Ok(raw) => {
-                for line in raw.split('\n') {
-                    if let Some(idx) = line.find(':') {
-                        let key = line[..idx].trim();
-                        let value = line[idx + 1..].trim();
-                        if !key.is_empty() {
-                            req = req.set(key, value);
-                        }
-                    }
+    let mut header_list: Vec<(String, String)> = Vec::new();
+    if let Some(raw) = cstr(headers) {
+        for line in raw.split('\n') {
+            if let Some(idx) = line.find(':') {
+                let key = line[..idx].trim();
+                let value = line[idx + 1..].trim();
+                if !key.is_empty() {
+                    header_list.push((key.to_string(), value.to_string()));
                 }
             }
-            Err(_) => return ERR_INVALID_UTF8,
         }
     }
 
-    // 请求体
+    let opts = match Opts::from_json(cstr(options_json)) {
+        Ok(o) => o,
+        Err(e) => {
+            set_last_error(&e);
+            return ERR_BAD_OPTIONS;
+        }
+    };
+
     let body: Option<&[u8]> = if body_ptr.is_null() || body_len == 0 {
         None
     } else {
-        Some(slice::from_raw_parts(body_ptr, body_len))
+        Some(std::slice::from_raw_parts(body_ptr, body_len))
     };
 
-    // 同步发送（阻塞直到响应返回）
-    let resp = match body {
-        Some(bytes) => req.send_bytes(bytes),
-        None => req.call(),
-    };
-
-    match resp {
+    match perform(url, method, &header_list, body, &opts) {
         Ok(response) => {
-            let status = response.status() as i32;
-
-            // 必须先读响应头：into_string() 会消耗 response
-            let mut header_text = String::new();
-            for name in response.headers_names() {
-                if let Some(value) = response.header(&name) {
-                    header_text.push_str(&name);
-                    header_text.push_str(": ");
-                    header_text.push_str(value);
-                    header_text.push('\n');
-                }
-            }
-
-            match response.into_string() {
-                Ok(text) => {
-                    // 响应体
-                    let mut body_boxed = text.into_bytes().into_boxed_slice();
-                    let body_len = body_boxed.len();
-                    *out_body = Box::into_raw(body_boxed) as *mut u8;
-                    *out_body_len = body_len;
-
-                    // 响应头
-                    let mut header_boxed = header_text.into_bytes().into_boxed_slice();
-                    let header_len = header_boxed.len();
-                    *out_headers = Box::into_raw(header_boxed) as *mut u8;
-                    *out_headers_len = header_len;
-
-                    *out_status = status;
-                    OK
-                }
-                Err(_) => ERR_READ_BODY,
-            }
+            *out_status = response.status;
+            write_out(out_body, out_body_len, response.body);
+            write_out(out_headers, out_headers_len, response.headers.into_bytes());
+            OK
         }
-        Err(_) => ERR_REQUEST,
+        Err(msg) => {
+            set_last_error(&msg);
+            ERR_REQUEST
+        }
     }
 }
 
-/// 释放 [`legava_http_request`] 分配的响应体缓冲
+/// 同步发起一次 HTTP 请求（全默认选项）。
+///
+/// 保留旧签名，内部转发到 [`legava_http_request_ex`]。
+#[no_mangle]
+pub unsafe extern "C" fn legava_http_request(
+    url: *const c_char,
+    method: *const c_char,
+    headers: *const c_char,
+    body_ptr: *const u8,
+    body_len: usize,
+    out_status: *mut i32,
+    out_body: *mut *mut u8,
+    out_body_len: *mut usize,
+    out_headers: *mut *mut u8,
+    out_headers_len: *mut usize,
+) -> i32 {
+    legava_http_request_ex(
+        url,
+        method,
+        headers,
+        body_ptr,
+        body_len,
+        std::ptr::null(),
+        out_status,
+        out_body,
+        out_body_len,
+        out_headers,
+        out_headers_len,
+    )
+}
+
+// ==================== 导出：辅助 ====================
+
+/// 释放 [`legava_http_request`] / [`legava_http_request_ex`] 分配的缓冲
 #[no_mangle]
 pub unsafe extern "C" fn legava_bytes_free(ptr: *mut u8, len: usize) {
     if ptr.is_null() {
         return;
     }
-    let slice = slice::from_raw_parts_mut(ptr, len);
+    let slice = std::slice::from_raw_parts_mut(ptr, len);
     let _ = Box::from_raw(slice as *mut [u8]);
+}
+
+/// 取本线程最近一次失败的详细信息。
+///
+/// 返回的指针归库所有，**下次调用即失效**，调用方应立刻复制成 Dart 字符串。
+#[no_mangle]
+pub extern "C" fn legava_http_last_error() -> *const c_char {
+    LAST_ERROR.with(|slot| slot.borrow().as_ptr())
+}
+
+/// 清空进程内 cookie jar（对应上游「清除 Cookie」）。
+#[no_mangle]
+pub extern "C" fn legava_http_clear_cookies() {
+    let mut jar = cookie_store().lock().unwrap_or_else(|e| e.into_inner());
+    jar.clear();
+}
+
+/// 库版本号（诊断用，确认加载的是哪一份产物）
+#[no_mangle]
+pub extern "C" fn legava_http_version() -> *const c_char {
+    static VERSION: OnceLock<CString> = OnceLock::new();
+    VERSION
+        .get_or_init(|| CString::new(env!("CARGO_PKG_VERSION")).unwrap())
+        .as_ptr()
 }
