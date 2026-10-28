@@ -190,13 +190,20 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
 
   /// 设置当前主题的文字颜色
   void _setCurTextColor(String value) {
-    if (AppConfig.instance.isEInkMode) {
-      _config.textColorEInk = value;
-    } else if (AppConfig.instance.isNightTheme) {
-      _config.textColorNight = value;
-    } else {
-      _config.textColor = value;
+    // 必须走 Config.setCurTextColor(int)：它同步维护 _textColorInt* 缓存。
+    // 直接写 textColor 字符串时，curTextColor() 仍返回首次解析的旧缓存值，
+    // 表现就是「点颜色不出现 √、阅读页文字颜色也不变」。
+    final hex = value.startsWith('#') ? value.substring(1) : value;
+    int? argb;
+    try {
+      argb = hex.length <= 6
+          ? 0xFF000000 | int.parse(hex, radix: 16)
+          : int.parse(hex, radix: 16);
+    } catch (_) {
+      argb = null;
     }
+    if (argb == null) return;
+    _config.setCurTextColor(argb);
   }
 
   /// 通知配置变更并保存
@@ -938,6 +945,9 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
     _config.textColor = preset.textColor;
     _config.textColorNight = preset.textColorNight;
     _config.textColorEInk = preset.textColorEInk;
+    // curTextColor() 有延迟缓存，直接改字符串后必须重新解析，
+    // 否则「恢复预设」只换背景、文字颜色不动
+    _config.resetColorCache();
     _config.darkStatusIcon = preset.darkStatusIcon;
     _config.darkStatusIconNight = preset.darkStatusIconNight;
     _config.darkStatusIconEInk = preset.darkStatusIconEInk;

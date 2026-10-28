@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart'; // getTemporaryDirectory
@@ -143,7 +144,24 @@ class ReadBookConfig {
   /// 索引越界时返回第一个配置
   static Config getConfig(int index) {
     if (configList.length < 5) {
-      resetAll();
+      // 走到这里说明配置没加载成功（initConfigs 没跑 / 读盘失败）。
+      //
+      // 这里**只做内存兜底、绝不写盘**：早期实现调 resetAll()，而 resetAll
+      // 会 saveConfigList()，于是一次初始化失败就把 5 套 Config()（全
+      // #EEEEEE）永久写进 readConfig.json —— 之后每次启动都读这份脏数据，
+      // 再也回不到 assets 里的 6 套预设（微信读书等）。用户「没改过设置却
+      // 变成 5 套纯灰」就是这么来的。
+      if (kDebugMode) {
+        debugPrint(
+          '[ReadBookConfig] configList=${configList.length} < 5，'
+          '本次仅内存兜底（不写盘）',
+        );
+      }
+      configList
+        ..clear()
+        ..addAll(_createFallbackDefaults());
+      // 补齐默认样式，下次启动就能拿到完整预设
+      unawaited(_loadDefaultConfigs());
     }
     if (index < 0 || index >= configList.length) {
       return configList[0];
@@ -192,6 +210,14 @@ class ReadBookConfig {
       // 其他类型（如 assets 图片），使用默认背景色
       bgMeanColor = defaultBgColor;
     }
+    if (kDebugMode) {
+      debugPrint(
+        '[ReadBookConfig.upBg] styleSelect=$styleSelect '
+        'bgType=$bgType bgStr="$bgStr" '
+        'bgMeanColor=0x${bgMeanColor.toRadixString(16)} '
+        'textColor=0x${durConfig.curTextColor().toRadixString(16)}',
+      );
+    }
   }
 
   /// 图片背景解析不出来时的兜底底色（浅灰，深浅文字都能看清）
@@ -207,9 +233,17 @@ class ReadBookConfig {
   /// 结果图片背景永远「不存在」——阅读页背景不生效、样式圆圈空白都是它。
   static String resolveBgFilePath(String bgStr) {
     if (bgStr.isEmpty) return bgStr;
-    final hasSeparator = bgStr.contains('/') || bgStr.contains('\\');
-    if (hasSeparator) return bgStr;
     final dir = bgDirPath;
+    final hasSeparator = bgStr.contains('/') || bgStr.contains('\\');
+    if (hasSeparator) {
+      // 旧数据可能存的是绝对路径。AppPaths 迁移（<文档>/legado → <文档>/legava、
+      // 桌面端 exe 同级）之后原路径失效，背景直接「消失」。
+      // 原路径读不到时退回按文件名到当前 bg 目录找。
+      if (dir.isEmpty || File(bgStr).existsSync()) return bgStr;
+      final byName = path.join(dir, path.basename(bgStr));
+      if (File(byName).existsSync()) return byName;
+      return bgStr;
+    }
     if (dir.isEmpty) return bgStr;
     return path.join(dir, bgStr);
   }
@@ -718,18 +752,7 @@ class ReadBookConfig {
 
     // 2. 加载并缓存默认配置列表（对应原项目 DefaultData.readConfigs）
     //    供 resetAll() 同步使用，避免循环依赖 DefaultData
-    try {
-      final jsonString = await rootBundle.loadString(
-        'assets/defaultData/readConfig.json',
-      );
-      final List<dynamic> jsonList = jsonDecode(jsonString);
-      _defaultConfigs = jsonList
-          .map((e) => Config.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } catch (e) {
-      AppLog().put('加载默认阅读配置失败', error: e);
-      _defaultConfigs = null;
-    }
+    await _loadDefaultConfigs();
 
     // 3. 加载用户配置文件
     try {
@@ -743,7 +766,16 @@ class ReadBookConfig {
         configList.addAll(
           list.map((item) => Config.fromJson(item as Map<String, dynamic>)),
         );
+        if (kDebugMode) {
+          debugPrint(
+            '[initConfigs] 已加载 ${configList.length} 套 <- $configPath '
+            'first.bgStr=${configList.isNotEmpty ? configList[0].bgStr : "-"}',
+          );
+        }
       } else {
+        if (kDebugMode) {
+          debugPrint('[initConfigs] 配置文件不存在 <- $configPath（使用默认）');
+        }
         // 使用默认配置（对应原项目 Line 87: configs ?: DefaultData.readConfigs）
         configList.clear();
         configList.addAll(_defaultConfigs ?? _createFallbackDefaults());
@@ -759,6 +791,33 @@ class ReadBookConfig {
     final prefs = AppConfig.instance.prefs;
     _readStyleSelect = prefs.getInt(PreferKey.readStyleSelect) ?? 0;
     _comicStyleSelect = prefs.getInt(PreferKey.comicStyleSelect) ?? _readStyleSelect;
+  }
+
+  /// 加载 assets 里的默认样式（含微信读书等 6 套预设）
+  ///
+  /// 抽成独立方法，供 `initConfigs` 与 `getConfig` 的兜底路径复用。
+  static Future<void> _loadDefaultConfigs() async {
+    try {
+      final jsonString = await rootBundle.loadString(
+        'assets/defaultData/readConfig.json',
+      );
+      final List<dynamic> jsonList = jsonDecode(jsonString);
+      _defaultConfigs = jsonList
+          .map((e) => Config.fromJson(e as Map<String, dynamic>))
+          .toList();
+      if (kDebugMode) {
+        debugPrint(
+          '[initConfigs] 默认样式 ${_defaultConfigs!.length} 套: '
+          '${_defaultConfigs!.map((c) => c.name).join(",")}',
+        );
+      }
+    } catch (e) {
+      AppLog().put('加载默认阅读配置失败', error: e);
+      _defaultConfigs = null;
+      if (kDebugMode) {
+        debugPrint('[initConfigs] 默认样式加载失败: $e');
+      }
+    }
   }
 
   /// 创建备用默认配置（当 assets 加载失败时使用）
@@ -1078,6 +1137,12 @@ class ReadBookConfig {
         configList.map((config) => config.toJson()).toList(),
       );
       await configFile.writeAsString(configJson);
+      if (kDebugMode) {
+        debugPrint(
+          '[saveConfigList] ${configJson.length}B -> $configPath '
+          'first.bgStr=${configList.isNotEmpty ? configList[0].bgStr : "-"}',
+        );
+      }
 
       // 保存 shareConfig
       if (shareConfig != null) {
@@ -1738,6 +1803,15 @@ class Config {
     } else {
       return _textColorInt;
     }
+  }
+
+  /// 重新解析文字颜色缓存
+  ///
+  /// [curTextColor] 带延迟缓存，外部直接改 `textColor*` 字符串后必须调用本
+  /// 方法，否则仍返回旧值。恢复预设只改背景不改文字颜色就是漏了这一步。
+  void resetColorCache() {
+    _initColorInt = false;
+    _initColorIntCache();
   }
 
   /// 设置当前主题的文字颜色（对应原项目 Config.setCurTextColor Line 615-622）
