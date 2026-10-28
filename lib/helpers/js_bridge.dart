@@ -19,6 +19,7 @@ import 'js_intl.dart'; // JsIntl（完整 ICU 数据）
 import 'crypto/asymmetric_crypto.dart'; // AsymmetricCrypto（RSA）
 import 'crypto/sign.dart'; // Sign
 import '../models/analyze_rule/query_ttf.dart';
+import '../models/debug.dart'; // Debug.log（java.log 输出到调试面板）
 import '../models/batch_content_context.dart';
 import '../utils/url_encoder.dart';
 import './js_extensions.dart';
@@ -868,7 +869,13 @@ class JsBridge {
       return jsExt.formatDate(_getInt(args));
     });
 
+    // 上游 JsExtensions.log 会把内容写到调试面板。此前这里是空实现，
+    // 书源里的 java.log(...) 全部静默丢弃，排查规则时完全没有输出。
     _register('log', (args) {
+      final msg = _getArgAt(args, 0)?.toString() ?? '';
+      if (msg.isEmpty) return null;
+      final sourceUrl = jsExt.source?.bookSourceUrl ?? '';
+      Debug.log(sourceUrl: sourceUrl, msg: msg);
       return null;
     });
   }

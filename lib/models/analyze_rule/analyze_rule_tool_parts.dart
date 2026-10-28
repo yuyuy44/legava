@@ -454,8 +454,19 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
   String _buildBindingsScript(
     dynamic result, {
     Map<String, dynamic>? extraBindings,
+    String? script,
   }) {
     final bindingsScript = StringBuffer();
+
+    // 按需注入 src / result：
+    //
+    // 发现页 HTML 常 100KB+，注入它们意味着每次求值都要在同步桥上
+    // 拷一次 142KB 字符串。实测这会破坏同一脚本内 IIFE 的完成值
+    // （番茄发现页：数据全对，但 evalJSAsync 恒返回 null）。
+    // 脚本里根本不提这两个变量的（绝大多数列表规则）直接跳过，
+    // 只在真正引用时才注入。
+    final needsSrc = script == null || script.contains('src');
+    final needsResult = script == null || script.contains('result');
 
     // 补齐引擎缺失的内置对象。
     //
@@ -582,6 +593,12 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
     // bindings["baseUrl"] = baseUrl
     if (_baseUrl != null && _baseUrl!.isNotEmpty) {
       bindingsScript.writeln('var baseUrl = ${_toJsonString(_baseUrl)};');
+      // java.getStrResponse() 用「当前请求 URL」重发一次。正文/目录解析
+      // 不经过 AnalyzeUrl 的 _evalJsAsync，这里用 baseUrl 兜底；
+      // AnalyzeUrl 路径随后由 extraBindings 用真实 url 覆盖。
+      bindingsScript.writeln(
+        'var __legadoUrl = ${_toJsonString(_baseUrl)};',
+      );
     }
 
     // 局部变量注入（对应上游 buildScriptBindings 里的 localBindings）：
@@ -612,7 +629,11 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
     // “is not a function”。这里序列化字段并补齐与桥接同名的方法。
     if (_source != null) {
       try {
-        bindingsScript.writeln(buildSourceObjectScript(_source));
+        final sourceScript = buildSourceObjectScript(_source);
+        bindingsScript.writeln(sourceScript);
+        if (kDebugMode && sourceScript.length > 20000) {
+          debugPrint('[bindings] sourceScript=${sourceScript.length}');
+        }
       } catch (_) {
         bindingsScript.writeln('var source = {};');
       }
@@ -757,11 +778,12 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
       }
     ''');
 
-    if (result is html.Element) {
+    if (needsResult && result is html.Element) {
       // 单个 html.Element：创建 JSoup Element 包装
       final htmlStr = jsonEncode(result.outerHtml);
       bindingsScript.writeln('var result = _wrapElement($htmlStr);');
-    } else if (result is List &&
+    } else if (needsResult &&
+        result is List &&
         result.isNotEmpty &&
         result.every((e) => e is html.Element)) {
       // List<html.Element>：创建 JSoup Elements 包装
@@ -769,7 +791,7 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
         result.map((e) => (e as html.Element).outerHtml).toList(),
       );
       bindingsScript.writeln('var result = _wrapElements($htmlStrs);');
-    } else if (result is StrResponse) {
+    } else if (needsResult && result is StrResponse) {
       // 注入为对象而非字符串。
       //
       // 原项目（Rhino）把响应对象直接放入 bindings，书源规则普遍通过
@@ -784,7 +806,20 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
       bindingsScript.writeln(
         'result.callTime = function() { return ${result.callTime}; };',
       );
-    } else {
+    } else if (needsResult && result is String && result.length > 8192) {
+      // 超大文本（发现页 HTML 常 100KB+）不在脚本里写字面量：
+      // 无论单字面量还是分块 `+` 拼接，都会让整个脚本膨胀到数百 KB，
+      // QuickJS 在这种规模的脚本里会静默丢掉 IIFE 的完成值
+      //（evalJSAsync 返回 null 但 isError 为 false）。
+      // 改为运行时经桥接取一次，脚本本身保持很小。
+      if (kDebugMode) {
+        debugPrint('[bindings] result 走桥接 len=${result.length}');
+      }
+      bindingsScript.writeln('var result = __legadoContent();');
+    } else if (needsResult) {
+      if (kDebugMode && result is String && result.length > 1024) {
+        debugPrint('[bindings] result 走字面量 len=${result.length}');
+      }
       bindingsScript.writeln('var result = ${_toJsonString(result)};');
     }
 
@@ -875,10 +910,20 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
     }
 
     // bindings["src"] = content
-    if (_content != null) {
-      bindingsScript.writeln(
-        'var src = ${_toJsonString(_content.toString())};',
-      );
+    //
+    // 发现页 HTML 常 100KB+，直接写成字面量会让整段脚本膨胀到 190KB，
+    // QuickJS 在这种规模下会静默丢掉 IIFE 的完成值（番茄发现页恒为 null）。
+    // 大文本改为运行时经桥接取，脚本自身保持很小。
+    if (_content != null && needsSrc) {
+      final src = _content.toString();
+      if (src.length > 8192) {
+        if (kDebugMode) {
+          debugPrint('[bindings] src 走桥接 len=${src.length}');
+        }
+        bindingsScript.writeln('var src = __legadoSrc();');
+      } else {
+        bindingsScript.writeln('var src = ${_toJsonString(src)};');
+      }
     }
 
     // bindings["nextChapterUrl"] = nextChapterUrl
@@ -915,6 +960,17 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
       }
     }
 
+    if (kDebugMode) {
+      final total = bindingsScript.length;
+      if (total > 60000) {
+        debugPrint(
+          '[bindings] total=$total '
+          'java=${kJavaObjectScript.length} '
+          'resultType=${result.runtimeType} '
+          'extra=${extraBindings?.keys.toList() ?? const []}',
+        );
+      }
+    }
     return bindingsScript.toString();
   }
 
@@ -963,6 +1019,17 @@ const String _jsJsonResultMarker = '__LEGADO_JSON__';
 /// 带 [_jsJsonResultMarker] 前缀时还原成 Dart List（对齐上游 Rhino
 /// 「evalJS 返回 Any，可为 Elements/数组」）；其余原样返回。
 dynamic _decodeJsStringResult(String text) {
+  // debug 诊断标记：脚本求值结果为 null/undefined 时由
+  // _wrapScriptForSyncResult 编码进来，形如 `__LEGADO_NULL__:fn:undefined`
+  const nullMarker = '__LEGADO_NULL__:';
+  if (text.startsWith(nullMarker)) {
+    if (kDebugMode) {
+      debugPrint(
+        '[js result] 脚本返回空 —— path/type=${text.substring(nullMarker.length)}',
+      );
+    }
+    return null;
+  }
   if (!text.startsWith(_jsJsonResultMarker)) return text;
   final payload = text.substring(_jsJsonResultMarker.length);
   try {
@@ -1412,6 +1479,7 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
       final bindingsScript = _buildBindingsScript(
         result,
         extraBindings: extraBindings,
+        script: script,
       );
 
       // 检测脚本是否包含异步操作（ajax/webView等）
@@ -1469,11 +1537,51 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
 
   /// 包装脚本：求值后规范化结果（Element → outerHtml、数组 → 带标记 JSON）
   String _wrapScriptForSyncResult(String bindingsScript, String script) {
+    // debug 下把「走了哪个求值分支 + 原始结果类型」编码进返回值。
+    // 求值成功时这段不生效，不影响正常规则；一旦结果为 null/undefined，
+    // 能直接看出是 new Function 还是 fallback eval 返回了空。
+    const diagnostic = kDebugMode
+        ? '''
+  if (__legadoNorm === null || __legadoNorm === undefined) {
+    return '__LEGADO_NULL__:' + __legadoPath + ':' + (typeof __legadoSyncResult);
+  }
+'''
+        : '';
+
+    // 与异步分支保持同一套处理：先去尾部分号，再给最后一条表达式补 return。
+    //
+    // 同步分支原本只做 `new Function('return (' + src + ')')()`，这对
+    // 「多语句」脚本是**语法错误**（`return (A; B)` 不合法），于是退化到
+    // (0, eval)，而 eval 对含同步 HTTP 调用的脚本拿不到完成值——这就是
+    // 番茄发现页数据全对（PICK=16）却恒返回 null 的直接原因。
+    final syncBody = _withImplicitAsyncReturn(_stripTrailingSemicolons(script));
+
     return '''
 $bindingsScript
 (function() {
-  var __legadoSyncResult = (0, eval)(${jsonEncode(script)});
-  return __legadoNormalizeSyncResult(__legadoSyncResult);
+  var __legadoSrc = ${jsonEncode(script)};
+  var __legadoSyncBody = ${jsonEncode(syncBody)};
+  var __legadoSyncResult;
+  var __legadoPath = 'fn';
+  try {
+    __legadoSyncResult = new Function('return (' + __legadoSrc + '\\n)')();
+  } catch (e) {
+    // 多语句：走补过 return 的函数体
+    __legadoPath = 'fn-body';
+    try {
+      __legadoSyncResult = new Function(__legadoSyncBody)();
+    } catch (e2) {
+      __legadoPath = 'eval';
+      __legadoSyncResult = (0, eval)(__legadoSrc);
+    }
+  }
+  var __legadoNorm = __legadoNormalizeSyncResult(__legadoSyncResult);
+$diagnostic
+  // 结果同时存到全局：脚本内若发生过同步桥调用（如 java.ajax），
+  // evaluate 的返回值会在传递中丢失（rawResult 为 null 但结果其实已算出），
+  // Dart 侧可再求值一次把这个变量取回。
+  __legadoNormResult = __legadoNorm;
+  return __legadoNorm;
 })()
 ''';
   }
@@ -1549,6 +1657,8 @@ $bindingsScript
     if (jsLib == null || jsLib.trim().isEmpty) return null;
     return SharedJsScope.ruleScopeKey(jsLib);
   }
+
+
 
   /// 创建（或切回）私有引擎
   void _usePrivateRuntime(String? scopeKey) {
@@ -1728,6 +1838,35 @@ $bindingsScript
         args is List && args.isNotEmpty ? args[0] : null,
         baseUrl: args is List && args.length > 1 ? args[1]?.toString() : null,
       );
+      return true;
+    });
+    // 超大 content（发现页 HTML，常 100KB+）不在绑定脚本里写字面量，
+    // 改由这里按需同步取。脚本体积保持很小，避免 QuickJS 在数百 KB 的
+    // 脚本里静默丢掉 IIFE 的完成值。
+    _jsBridge!.register('__legadoContent', (args) {
+      final v = _lastJsResult;
+      final s = v is String ? v : (v?.toString() ?? '');
+      if (kDebugMode) {
+        debugPrint('[__legadoContent] len=${s.length} type=${v.runtimeType}');
+      }
+      return s;
+    });
+    // bindings["src"] = content（setContent 的内容），与 result 可能不同，
+    // 单独开一个桥接，避免大 HTML 写进脚本字面量。
+    _jsBridge!.register('__legadoSrc', (args) {
+      final v = _content;
+      return v is String ? v : (v?.toString() ?? '');
+    });
+    // java.headerMap.put(k, v)：上游直接改 AnalyzeUrl 的可变 headerMap，
+    // 本次请求随即带上。本端 JS 拿不到 Dart 对象，先记到
+    // [jsHeaderOverrides]，由 AnalyzeUrl 求值结束后合并回自己的 headerMap。
+    _jsBridge!.register('javaHeaderMapPut', (args) {
+      if (args is List && args.length >= 2) {
+        final key = args[0]?.toString();
+        if (key != null && key.isNotEmpty) {
+          jsHeaderOverrides[key] = args[1]?.toString() ?? '';
+        }
+      }
       return true;
     });
 
@@ -2047,6 +2186,13 @@ final RegExp _webViewAsyncRegex = RegExp(r'\bwebViewAsync\s*\(');
 final RegExp _ajaxRegex = RegExp(r'\bajax\s*\(');
 final RegExp _webViewRegex = RegExp(r'\bwebView\s*\(');
 
+/// 任意对象上的 `.ajax(`（如番茄 jsLib 里的 `jv.ajax(...)`）
+///
+/// 书源会把 java 作为参数传进工具函数，这类**间接调用**匹配不到
+/// `java.ajax(`，但语义仍是异步的。漏判会让脚本走同步分支，而同步分支
+/// 在发生同步桥调用后 evaluate 的返回值会丢失。
+final RegExp _anyObjectAjaxRegex = RegExp(r'\.\s*ajax\s*\(');
+
 /// 预处理：在 java.ajax( / java.webView( 等前添加 await（避免重复添加）
 final RegExp _awaitJavaAjaxRegex = RegExp(r'(?<!await\s)java\.ajax\(');
 final RegExp _awaitJavaWebViewRegex = RegExp(r'(?<!await\s)java\.webView\(');
@@ -2056,6 +2202,7 @@ final RegExp _awaitJavaAjaxAsyncRegex = RegExp(
 final RegExp _awaitJavaWebViewAsyncRegex = RegExp(
   r'(?<!await\s)java\.webViewAsync\(',
 );
+
 
 /// 预处理：独立 ajax( / webView( / ajaxAsync( / webViewAsync(（不在 java. 后面）
 final RegExp _standaloneAjaxRegex = RegExp(r'(?<!\.)(?<!\w)ajax\s*\(');
@@ -2111,6 +2258,11 @@ extension _AnalyzeRuleAsyncPreprocessX on AnalyzeRule {
     // 检测 java.ajax()、java.webView() 等异步调用
     // 也检测直接的 ajax()、webView() 调用
     if (script.contains(_javaAjaxRegex)) return true;
+    // 书源常把 java 当参数传进工具函数再调用（番茄的 `jv.ajax(...)`）。
+    // 字面量 `java.ajax(` 匹配不到它，于是被判为同步脚本；而同步分支在
+    // 发生同步桥调用后 evaluate 的返回值会丢失（恒为 null）。这里按
+    // 「任意对象 .ajax(」识别，让这类脚本走异步分支。
+    if (_anyObjectAjaxRegex.hasMatch(script)) return true;
     if (script.contains(_javaWebViewRegex)) return true;
     if (script.contains(_ajaxAsyncRegex)) return true;
     if (script.contains(_webViewAsyncRegex)) return true;
@@ -2167,6 +2319,8 @@ extension _AnalyzeRuleAsyncPreprocessX on AnalyzeRule {
       _awaitJavaWebViewAsyncRegex,
       (match) => 'await java.webViewAsync(',
     );
+
+
 
     // 替换独立的 ajax(...) 调用（不在 java. 后面的）
     // 使用负向零宽断言避免匹配 java.ajax
@@ -2310,6 +2464,8 @@ extension _AnalyzeRuleTextUtilX on AnalyzeRule {
     if (value is bool) return value.toString();
     return jsonEncode(value.toString());
   }
+
+
 
   /// 把 JS 执行错误输出到调试面板
   ///

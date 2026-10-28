@@ -18,6 +18,7 @@
 library;
 
 import 'dart:convert';
+
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -26,7 +27,13 @@ import 'package:encrypter_plus/encrypter_plus.dart';
 import 'package:html/dom.dart' as html;
 import 'package:html/parser.dart' as html_parser;
 
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
+
+import 'package:legava/constants/app_log.dart';
+
+import '../utils/sync_http_rust.dart';
 import '../utils/url_encoder.dart';
+import 'crypto/symmetric_crypto.dart';
 import 'js_bridge.dart';
 
 /// `Packages.java.*` 兼容层
@@ -81,9 +88,23 @@ class JsPackages {
         case 'SHA1':
           d = sha1;
           break;
+        case 'SHA-224':
+        case 'SHA224':
+          d = sha224;
+          break;
         case 'SHA-256':
         case 'SHA256':
           d = sha256;
+          break;
+        case 'SHA-384':
+        case 'SHA384':
+          d = sha384;
+          break;
+        // 番茄系 FQ_ttEnc 用 SHA-512 派生 AES 的 key/iv；退化成 MD5 会让
+        // 密钥错、服务端直接拒绝，表现为"设备池为空"。
+        case 'SHA-512':
+        case 'SHA512':
+          d = sha512;
           break;
         default:
           d = md5;
@@ -155,6 +176,31 @@ class JsPackages {
       }
     });
 
+    // ---------- javax.crypto.Cipher 通用 ----------
+    // 委托 SymmetricCrypto 完成完整的 JCE transformation 解析与填充处理；
+    // 旧实现只映射到 AES/CBC 解密，ENCRYPT_MODE 与 ECB 都会走错分支。
+    bridge.register('pkgCipherRun', (args) {
+      final transform = args.isNotEmpty ? args[0]?.toString() ?? '' : '';
+      final keyBytes = _toBytes(args.length > 1 ? args[1] : null);
+      final ivBytes = _toBytes(args.length > 2 ? args[2] : null);
+      final data = _toBytes(args.length > 3 ? args[3] : null);
+      final encrypt = args.length > 4 && (args[4] == true || args[4] == 1);
+      if (transform.isEmpty || keyBytes.isEmpty) return <int>[];
+      try {
+        final cipher = SymmetricCrypto(
+          transform,
+          Uint8List.fromList(keyBytes),
+          ivBytes.isEmpty ? null : Uint8List.fromList(ivBytes),
+        );
+        final out = encrypt
+            ? cipher.encryptBytes(Uint8List.fromList(data))
+            : cipher.decryptBytes(Uint8List.fromList(data));
+        return _toJsBytes(out);
+      } catch (e) {
+        return <int>[];
+      }
+    });
+
     // ---------- raw deflate 解压 ----------
     // Java 的 `new Inflater(true)` 表示 raw deflate（无 zlib 头），
     // archive 包的 Inflate 类正是该语义。
@@ -172,6 +218,182 @@ class JsPackages {
         return <int>[];
       }
     });
+
+    // ---------- gzip ----------
+    bridge.register('pkgGunzip', (args) {
+      final bytes = _toBytes(args.isNotEmpty ? args[0] : null);
+      try {
+        return _toJsBytes(const GZipDecoder().decodeBytes(bytes));
+      } catch (e) {
+        return <int>[];
+      }
+    });
+    bridge.register('pkgGzip', (args) {
+      final bytes = _toBytes(args.isNotEmpty ? args[0] : null);
+      try {
+        return _toJsBytes(const GZipEncoder().encode(bytes));
+      } catch (e) {
+        return <int>[];
+      }
+    });
+
+    // ---------- 同步 HTTP（openConnection 语义） ----------
+    // JS 侧一路同步调用：建连 → 设 method/header → 写 body →
+    // getResponseCode()/getInputStream()。QuickJS 与 Dart 不在同一条
+    // isolate 上，同步通道里做阻塞 IO 不会死锁（见 sync_bridge_winhttp_test）。
+    //
+    // 走 Rust 实现（ureq + rustls），一份代码三端通用；
+    // 不再限定 Windows，也不依赖各平台的原生 HTTP API。
+    {
+      bridge.register('pkgSyncHttp', (args) {
+        final list = args is List ? args : <dynamic>[args];
+        final url = list.isNotEmpty ? list[0]?.toString() ?? '' : '';
+        if (url.isEmpty) {
+          return jsonEncode({'code': -1, 'body': '', 'error': 'empty url'});
+        }
+        final method = list.length > 1 && list[1] != null
+            ? list[1].toString()
+            : 'GET';
+        try {
+          final headers = <String, String>{};
+          if (list.length > 2 && list[2] != null) {
+            final raw = list[2].toString();
+            if (raw.isNotEmpty) {
+              final decoded = jsonDecode(raw);
+              if (decoded is Map) {
+                decoded.forEach((k, v) {
+                  headers[k.toString()] = v?.toString() ?? '';
+                });
+              }
+            }
+          }
+          List<int>? body;
+          if (list.length > 3 && list[3] != null) {
+            final b64 = list[3].toString();
+            if (b64.isNotEmpty) body = base64Decode(b64);
+          }
+          final r = RustSyncHttp.request(
+            url,
+            method: method,
+            headers: headers.isEmpty ? null : headers,
+            body: body,
+          );
+          if (r == null) {
+            return jsonEncode({
+              'code': -1,
+              'body': '',
+              'b64': '',
+              'headers': <String, String>{},
+              'error': 'rust sync http unavailable',
+            });
+          }
+          // 必须回传原始字节的 base64：书源要按 Content-Encoding 自己解 gzip，
+          // 只给 UTF-8 解码后的字符串会把二进制烧掉。
+          return jsonEncode({
+            'code': r.code,
+            'body': r.body,
+            'b64': base64Encode(r.bodyBytes),
+            'headers': r.headers,
+          });
+        } catch (e) {
+          return jsonEncode({
+            'code': -1,
+            'body': '',
+            'b64': '',
+            'headers': <String, String>{},
+            'error': e.toString(),
+          });
+        }
+      });
+    }
+
+    // ---------- 同步 ajax ----------
+    // 书源里存在 `jv.ajax(...)` 这种**间接调用**（番茄 FQ_api 把 java 作为
+    // 参数传进函数）。`_preprocessJsForAsync` 只能匹配字面量 `java.ajax(`，
+    // 间接调用拿到的是 Promise，`String(Promise)` 变成 "[object Promise]"，
+    // 随后 JSON.parse 直接炸。
+    // 因此让 java.ajax 走同步 HTTP，与上游 Rhino 语义一致；
+    // 原生库不可用时回落到异步桥（调用点由预处理补 await）。
+    {
+      bridge.register('pkgSyncAjax', (args) {
+        final list = args is List ? args : <dynamic>[args];
+        if (list.isEmpty) return null;
+        final raw = list[0]?.toString() ?? '';
+        if (raw.isEmpty) return null;
+
+        // legado 的 URL option 语法：`url,{"headers":{...},"method":"POST"}`
+        var url = raw;
+        var option = <String, dynamic>{};
+        final optIndex = raw.indexOf(',{');
+        if (optIndex > 0) {
+          url = raw.substring(0, optIndex);
+          try {
+            final decoded = jsonDecode(raw.substring(optIndex + 1));
+            if (decoded is Map) option = Map<String, dynamic>.from(decoded);
+          } catch (_) {
+            // option 解析失败按纯 URL 处理
+          }
+        }
+        if (url.isEmpty) return null;
+
+        // 回环地址回落异步桥：同进程/同 isolate 的本地 server 在同步阻塞
+        // 期间无法响应，会自锁（测试里就是这个场景）。
+        // 用显式标记对象而不是 null —— 桥接层会把 null 写成空串，
+        // JS 侧无法区分"空响应"和"请回落"。
+        final parsed = Uri.tryParse(url);
+        final host = parsed?.host ?? '';
+        if (host == '127.0.0.1' || host == 'localhost' || host == '::1') {
+          return <String, dynamic>{'__async': true};
+        }
+
+        final headers = <String, String>{};
+        final rawHeaders = option['headers'];
+        if (rawHeaders is Map) {
+          rawHeaders.forEach((k, v) {
+            headers[k.toString()] = v?.toString() ?? '';
+          });
+        }
+        final method = (option['method']?.toString() ?? 'GET').toUpperCase();
+        List<int>? body;
+        final rawBody = option['body'];
+        if (rawBody != null && rawBody.toString().isNotEmpty) {
+          body = utf8.encode(rawBody.toString());
+        }
+        try {
+          final r = RustSyncHttp.request(
+            url,
+            method: method,
+            headers: headers.isEmpty ? null : headers,
+            body: body,
+          );
+          // 原生库不可用：返回 null 让 JS 侧回落到异步桥
+          if (r == null) return null;
+          // 只保留一行摘要：调书源时日志太吵
+          if (kDebugMode) {
+            debugPrint(
+              '[pkgSyncAjax] $method ${Uri.tryParse(url)?.host ?? url} '
+              '-> ${r.code} ${r.body.length}B',
+            );
+          }
+          if (r.code != 200 || r.body.length < 800) {
+            AppLog().put(
+              '[pkgSyncAjax] $method $url -> ${r.code}\n'
+              '${r.body.length > 400 ? r.body.substring(0, 400) : r.body}',
+            );
+          }
+          return r.body;
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint('[pkgSyncAjax] $method $url 失败: $e');
+          }
+          AppLog().put('[pkgSyncAjax] $method $url 失败: $e');
+          return 'Error: $e';
+        }
+      });
+      if (kDebugMode) {
+        debugPrint('[js_packages] pkgSyncAjax 已注册（Windows 同步 HTTP）');
+      }
+    }
 
     // ---------- Jsoup ----------
     bridge.register('pkgJsoupParse', (args) {
@@ -376,6 +598,8 @@ var Packages = (function () {
 
   // ---- java.lang.System ----
   var System = {
+    currentTimeMillis: function () { return Date.now(); },
+    nanoTime: function () { return Date.now() * 1000000; },
     arraycopy: function (src, srcPos, dst, dstPos, len) {
       var s = _asArray(src);
       for (var i = 0; i < len; i++) dst[dstPos + i] = s[srcPos + i];
@@ -408,39 +632,176 @@ var Packages = (function () {
     }
     return s;
   }
-  function BigInteger(a, b) {
-    if (typeof a === 'string') {
-      // new BigInteger('hex', 16)
-      this._hex = _hexStrip(a).replace(/^00+/, '') || '0';
-    } else if (typeof a === 'number' && b !== undefined) {
-      // new BigInteger(sign, bytes)
-      var arr = _asArray(b);
-      var h = _bytesToHex(arr).replace(/^00+/, '');
-      this._hex = h || '0';
-    } else {
-      this._hex = '0';
+  // ---- java.math.BigInteger ----
+  //
+  // 用原生 BigInt 承载：番茄正文的 FQ_cmGet 做 2048 位 Diffie-Hellman，
+  // 需要「随机私钥 + 模幂」，早前的十六进制字符串壳完全无法胜任。
+  function _bi(v) {
+    if (v && typeof v === 'object' && typeof v._biValue !== 'undefined') {
+      return v._biValue;
     }
+    if (typeof v === 'number') return BigInt(v);
+    if (typeof v === 'string') {
+      var s = String(v).trim();
+      return s.length ? BigInt(s) : BigInt(0);
+    }
+    return BigInt(0);
+  }
+
+  /// 快速模幂：base^exp mod m
+  ///
+  /// 不能用 `base ** exp` —— 2048 位指数会直接爆内存。这里按二进制展开，
+  /// 循环次数等于指数位数（约 2048 次），在移动端约几十毫秒。
+  function _biModPow(base, exp, m) {
+    if (m === BigInt(0)) throw new Error('BigInteger.modPow: 模数为 0');
+    var result = BigInt(1);
+    var b = base % m;
+    if (b < BigInt(0)) b += m;
+    var e = exp;
+    while (e > BigInt(0)) {
+      if (e & BigInt(1)) result = (result * b) % m;
+      e = e >> BigInt(1);
+      b = (b * b) % m;
+    }
+    return result;
+  }
+
+  function BigInteger(a, b) {
+    var v = BigInt(0);
+    if (typeof a === 'string') {
+      // new BigInteger('hex', 16) / new BigInteger('123', 10)
+      var raw = String(a).trim();
+      // Number(b) 兼容 16 与 '16' 两种传参
+      if (Number(b) === 16) {
+        var hs = raw.replace(/[^0-9a-fA-F]/g, '');
+        v = hs.length ? BigInt('0x' + hs) : BigInt(0);
+      } else {
+        var ds = raw.replace(/[^0-9-]/g, '');
+        v = ds.length && ds !== '-' ? BigInt(ds) : BigInt(0);
+      }
+    } else if (Array.isArray(b)) {
+      // new BigInteger(signum, byte[])
+      //
+      // ⚠️ 只能用 Array.isArray 判定：早期写成 `typeof b.length === 'number'`
+      // 会把 SecureRandom 实例也误判成字节数组（_asArray 得到空数组 → 值为 0），
+      // 于是 `new BigInteger(256, new SecureRandom())` 恒为 0，DH 私钥失效。
+      var arr = _asArray(b);
+      var hex = '';
+      for (var k = 0; k < arr.length; k++) {
+        var byte = arr[k] & 0xff;
+        hex += (byte < 16 ? '0' : '') + byte.toString(16);
+      }
+      if (!hex) hex = '0';
+      v = BigInt('0x' + hex);
+      if (Number(a) < 0) v = -v;
+    } else if (typeof a === 'number' && b !== undefined && typeof b === 'number') {
+      v = BigInt(a);
+    } else if (typeof a === 'number' && b !== undefined) {
+      // new BigInteger(bitLength, random)：构造指定长度的随机数（DH 私钥）
+      var bits = Number(a) || 0;
+      v = BigInt(0);
+      for (var i = 0; i < bits; i++) {
+        v = (v << BigInt(1)) | BigInt(Math.random() < 0.5 ? 0 : 1);
+      }
+      // 置顶最高位，保证位长（否则随机结果可能远小于指定位数）
+      if (bits > 0) v = v | (BigInt(1) << BigInt(bits - 1));
+    } else if (typeof a === 'number') {
+      v = BigInt(a);
+    }
+
+    // ⚠️ 所有实例方法必须读 this._biValue，不能读构造函数闭包里的 v：
+    // valueOf()/add()/mod() 等会先 `new BigInteger(0)` 再改 _biValue，
+    // 若方法读闭包 v（恒为 0），结果就会全部变成 0。
+    this._biValue = v;
     this.toByteArray = function () {
-      var h = this._hex;
+      var cur = this._biValue;
+      var neg = cur < BigInt(0);
+      var h = (neg ? -cur : cur).toString(16);
       if (h.length % 2 === 1) h = '0' + h;
-      var out = _hexToBytes(h);
-      // 正数且最高位为 1：补 0x00 保持正号
-      if (out.length > 0 && (out[0] & 0x80) !== 0) out.unshift(0);
-      return out;
+      // 正数且最高位为 1 时补 0x00，保持 Java 的补码语义
+      if (!neg && h.length > 0 && parseInt(h.charAt(0), 16) >= 8) h = '00' + h;
+      return _hexToBytes(h);
     };
     this.toString = function (radix) {
-      if (radix === 16 || radix === undefined) return this._hex;
-      return this._hex;
+      var cur = this._biValue;
+      if (radix === undefined || radix === null) return cur.toString();
+      var r = Number(radix);
+      return cur.toString(r === 0 ? 10 : r);
     };
     this.intValue = function () {
-      var arr = this.toByteArray();
-      var v = 0;
-      for (var i = 0; i < arr.length && i < 4; i++) v = (v << 8) | arr[i];
-      return v | 0;
+      return Number(this._biValue & BigInt(0xffffffff)) | 0;
     };
-    this.bitLength = function () { return this._hex.length * 4; };
-    this.signum = function () { return this._hex === '0' ? 0 : 1; };
+    this.longValue = function () {
+      return Number(this._biValue & BigInt(0xffffffff));
+    };
+    this.bitLength = function () {
+      var cur = this._biValue;
+      return cur === BigInt(0) ? 0 : cur.toString(2).length;
+    };
+    this.signum = function () {
+      var cur = this._biValue;
+      return cur < BigInt(0) ? -1 : (cur > BigInt(0) ? 1 : 0);
+    };
+    this.abs = function () {
+      var cur = this._biValue;
+      var r = new BigInteger(0);
+      r._biValue = cur < BigInt(0) ? -cur : cur;
+      return r;
+    };
+    this.add = function (o) {
+      var r = new BigInteger(0);
+      r._biValue = this._biValue + _bi(o);
+      return r;
+    };
+    this.subtract = function (o) {
+      var r = new BigInteger(0);
+      r._biValue = this._biValue - _bi(o);
+      return r;
+    };
+    this.multiply = function (o) {
+      var r = new BigInteger(0);
+      r._biValue = this._biValue * _bi(o);
+      return r;
+    };
+    this.divide = function (o) {
+      var r = new BigInteger(0);
+      r._biValue = this._biValue / _bi(o);
+      return r;
+    };
+    this.remainder = function (o) {
+      var r = new BigInteger(0);
+      r._biValue = this._biValue % _bi(o);
+      return r;
+    };
+    this.mod = function (o) {
+      var m = _bi(o);
+      var r = new BigInteger(0);
+      var res = this._biValue % m;
+      if (res < BigInt(0)) res += m;
+      r._biValue = res;
+      return r;
+    };
+    this.modPow = function (exp, m) {
+      var r = new BigInteger(0);
+      r._biValue = _biModPow(this._biValue, _bi(exp), _bi(m));
+      return r;
+    };
+    this.equals = function (o) {
+      return this._biValue === _bi(o);
+    };
+    this.compareTo = function (o) {
+      var other = _bi(o);
+      var cur = this._biValue;
+      return cur < other ? -1 : (cur > other ? 1 : 0);
+    };
   }
+  BigInteger.valueOf = function (n) {
+    // 走正常构造，让实例方法的闭包值也是对的
+    return new BigInteger(Number(n) || 0);
+  };
+  BigInteger.ZERO = new BigInteger(0);
+  BigInteger.ONE = new BigInteger(1);
+  BigInteger.TEN = new BigInteger(10);
 
   // ---- java.io.ByteArrayOutputStream ----
   function ByteArrayOutputStream() {
@@ -511,27 +872,127 @@ var Packages = (function () {
           return _asArray(pkgBase64Decode(String(s)));
         }
       };
+    },
+    getUrlEncoder: function () {
+      return {
+        encodeToString: function (bytes) {
+          return pkgBase64Encode(bytes)
+            .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+      };
+    },
+    getUrlDecoder: function () {
+      return {
+        decode: function (s) {
+          var t = String(s).replace(/-/g, '+').replace(/_/g, '/');
+          while (t.length % 4 !== 0) t += '=';
+          return _asArray(pkgBase64Decode(t));
+        }
+      };
     }
   };
 
   // ---- javax.crypto ----
   function SecretKeySpec(bytes, algo) { this.bytes = bytes; }
   function IvParameterSpec(bytes) { this.bytes = bytes; }
+  // 走 SymmetricCrypto 的完整 JCE 解析：AES/DES/DESede × ECB/CBC/CFB/OFB/CTR
+  // × PKCS5/PKCS7/NoPadding/ZeroPadding，且区分 ENCRYPT/DECRYPT。
+  // 旧实现无条件调 AES/CBC 解密，书源做加密或写 ECB 时会静默拿到垃圾字节。
   var Cipher = {
     DECRYPT_MODE: 2,
     ENCRYPT_MODE: 1,
     getInstance: function (transform) {
-      var self = this;
+      var alg = String(
+        transform === undefined || transform === null ? '' : transform,
+      );
+      if (!alg) alg = 'AES/ECB/PKCS5Padding';
       return {
+        _alg: alg,
+        _mode: 2,
+        _key: [],
+        _iv: [],
+        _buf: [],
         init: function (mode, key, iv) {
-          this._mode = mode;
-          this._key = key ? key.bytes : [];
-          this._iv = iv ? iv.bytes : [];
+          this._mode = mode === 1 ? 1 : 2;
+          this._key = key ? (key.bytes || key) : [];
+          this._iv = iv ? (iv.bytes || iv) : [];
+          this._buf = [];
+          return this;
+        },
+        // 流式累积：真正计算放到 doFinal 一次完成。
+        // 每次跨语言往返约 1ms，逐块提交会让加密循环慢一个数量级。
+        update: function (bytes) {
+          var arr = _asArray(bytes);
+          for (var i = 0; i < arr.length; i++) this._buf.push(arr[i] & 0xff);
+          return [];
         },
         doFinal: function (bytes) {
-          return _asArray(pkgAesCbcDecrypt(bytes, this._key, this._iv));
-        }
+          var all = this._buf.slice(0);
+          if (bytes !== undefined && bytes !== null) {
+            var extra = _asArray(bytes);
+            for (var i = 0; i < extra.length; i++) all.push(extra[i] & 0xff);
+          }
+          this._buf = [];
+          return _asArray(
+            pkgCipherRun(this._alg, this._key, this._iv, all, this._mode === 1),
+          );
+        },
+        getAlgorithm: function () { return this._alg; },
+        getBlockSize: function () { return 16; },
+        getIV: function () { return this._iv; }
       };
+    }
+  };
+
+  // ---- java.lang.Thread ----
+  // 书源只用 sleep 做节流；同步忙等与 Java 语义一致，且不占用 Dart 线程。
+  var Thread = {
+    sleep: function (ms) {
+      var end = Date.now() + Number(ms === undefined ? 0 : ms);
+      while (Date.now() < end) { /* spin */ }
+    }
+  };
+
+  // ---- java.security.SecureRandom ----
+  function SecureRandom() {
+    this.nextBytes = function (arr) {
+      for (var i = 0; i < arr.length; i++) {
+        arr[i] = (Math.floor(Math.random() * 256) & 0xff) - 128;
+      }
+    };
+    // generateSeed(n)：番茄正文的 DH 交换用它生成 IV
+    this.generateSeed = function (n) {
+      var out = [];
+      var count = Number(n) || 0;
+      for (var i = 0; i < count; i++) {
+        out.push((Math.floor(Math.random() * 256) & 0xff) - 128);
+      }
+      return out;
+    };
+    this.nextInt = function (n) {
+      var m = Number(n || 0);
+      return m > 0 ? Math.floor(Math.random() * m) : 0;
+    };
+    this.nextLong = function () {
+      return Math.floor(Math.random() * 0x7fffffff);
+    };
+  }
+  SecureRandom.getInstanceStrong = function () { return new SecureRandom(); };
+
+  // ---- android.util.Base64 ----
+  // flags 一律忽略：书源用它只是为了拿标准 Base64 字符串。
+  var AndroidBase64 = {
+    DEFAULT: 0,
+    NO_PADDING: 1,
+    NO_WRAP: 2,
+    CRLF: 4,
+    URL_SAFE: 8,
+    URL_SAFE_NO_PADDING: 9,
+    encodeToString: function (bytes, flags) { return pkgBase64Encode(bytes); },
+    encode: function (bytes, flags) { return strToBytes(pkgBase64Encode(bytes)); },
+    decode: function (s, flags) { return _asArray(pkgBase64Decode(String(s))); },
+    decodeToString: function (s, flags) {
+      return bytesToStr(_asArray(pkgBase64Decode(String(s))));
     }
   };
 
@@ -727,6 +1188,290 @@ var Packages = (function () {
     }
   };
 
+  // ---- java.util.UUID ----
+  // 番茄系 jsLib 的 FQ_uuid 用它生成请求 ID。
+  function _uuidV4() {
+    var hex = '0123456789abcdef';
+    var s = '';
+    for (var i = 0; i < 36; i++) {
+      if (i === 8 || i === 13 || i === 18 || i === 23) s += '-';
+      else if (i === 14) s += '4';
+      else if (i === 19) s += hex.charAt(8 + Math.floor(Math.random() * 4));
+      else s += hex.charAt(Math.floor(Math.random() * 16));
+    }
+    return s;
+  }
+  function UUID(a, b) {
+    this._s = (a !== undefined && b === undefined) ? String(a) : _uuidV4();
+    this.toString = function () { return this._s; };
+    this.equals = function (o) { return String(o) === this._s; };
+    this.hashCode = function () {
+      var h = 0;
+      for (var i = 0; i < this._s.length; i++) h = (h * 31 + this._s.charCodeAt(i)) | 0;
+      return h;
+    };
+  }
+  UUID.randomUUID = function () { return new UUID(_uuidV4()); };
+  UUID.fromString = function (s) { return new UUID(String(s)); };
+
+  // ---- java.io.ByteArrayInputStream ----
+  function ByteArrayInputStream(bytes) {
+    this._b = _asArray(bytes);
+    this._p = 0;
+    this.read = function () {
+      return this._p < this._b.length ? (this._b[this._p++] & 0xff) : -1;
+    };
+    this.available = function () { return this._b.length - this._p; };
+    this.skip = function (n) {
+      this._p = Math.min(this._b.length, this._p + (Number(n) || 0));
+      return 0;
+    };
+    this.close = function () {};
+  }
+
+  // ---- java.io.InputStreamReader / BufferedReader ----
+  function InputStreamReader(is, charset) {
+    var bytes = [];
+    var b;
+    while ((b = is.read()) !== -1) bytes.push(b);
+    this._text = bytesToStr(bytes);
+    this._pos = 0;
+    this.read = function () {
+      return this._pos < this._text.length ? this._text.charCodeAt(this._pos++) : -1;
+    };
+    this.close = function () {};
+  }
+  function BufferedReader(reader) {
+    this._lines = String(reader._text === undefined ? '' : reader._text).split(/\r?\n/);
+    this._i = 0;
+    this.readLine = function () {
+      return this._i < this._lines.length ? this._lines[this._i++] : null;
+    };
+    this.ready = function () { return this._i < this._lines.length; };
+    this.close = function () {};
+  }
+
+  // ---- java.util.zip.GZIPInputStream / GZIPOutputStream ----
+  function GZIPInputStream(is) {
+    var bytes = [];
+    var b;
+    while ((b = is.read()) !== -1) bytes.push(b);
+    this._out = new ByteArrayInputStream(_asArray(pkgGunzip(bytes)));
+    this.read = function () { return this._out.read(); };
+    this.available = function () { return this._out.available(); };
+    this.close = function () {};
+  }
+  function GZIPOutputStream(os) {
+    this._buf = [];
+    this.write = function (b, off, len) {
+      if (typeof b === 'number') { this._buf.push(b & 0xff); return; }
+      var arr = _asArray(b);
+      var start = Number(off || 0);
+      var count = (len === undefined || len === null) ? arr.length : Number(len);
+      for (var i = start; i < start + count && i < arr.length; i++) {
+        this._buf.push(arr[i] & 0xff);
+      }
+    };
+    this.finish = function () {
+      var gz = _asArray(pkgGzip(this._buf));
+      if (os && typeof os.write === 'function') os.write(gz, 0, gz.length);
+    };
+    this.close = function () { this.finish(); };
+  }
+
+  // ---- java.util.HashMap / ArrayList ----
+  function HashMap() {
+    this._m = {};
+    this.put = function (k, v) { this._m[String(k)] = v; return v; };
+    this.get = function (k) {
+      var key = String(k);
+      return Object.prototype.hasOwnProperty.call(this._m, key) ? this._m[key] : null;
+    };
+    this.getOrDefault = function (k, d) {
+      var v = this.get(k);
+      return v === null ? d : v;
+    };
+    this.containsKey = function (k) {
+      return Object.prototype.hasOwnProperty.call(this._m, String(k));
+    };
+    this.putAll = function (o) {
+      var src = o && o._m ? o._m : o;
+      for (var k in src) {
+        if (Object.prototype.hasOwnProperty.call(src, k)) this._m[k] = src[k];
+      }
+    };
+    this.remove = function (k) { delete this._m[String(k)]; };
+    this.size = function () { return Object.keys(this._m).length; };
+    this.isEmpty = function () { return Object.keys(this._m).length === 0; };
+    this.keySet = function () { return Object.keys(this._m); };
+    this.values = function () {
+      var s = this;
+      return Object.keys(this._m).map(function (k) { return s._m[k]; });
+    };
+    this.toString = function () { return JSON.stringify(this._m); };
+  }
+  function ArrayList(init) {
+    this._a = _asArray(init || []);
+    this.add = function (v) { this._a.push(v); return true; };
+    this.get = function (i) { return this._a[Number(i)]; };
+    this.set = function (i, v) { this._a[Number(i)] = v; return v; };
+    this.size = function () { return this._a.length; };
+    this.isEmpty = function () { return this._a.length === 0; };
+    this.toArray = function () { return this._a.slice(0); };
+    this.remove = function (i) { this._a.splice(Number(i), 1); };
+    this.clear = function () { this._a = []; };
+    this.contains = function (v) { return this._a.indexOf(v) >= 0; };
+    this.toString = function () { return JSON.stringify(this._a); };
+  }
+
+  // ---- java.net.URL（仅解析语义；openStream 需要同步 HTTP，不支持） ----
+  function JavaURL(spec) {
+    var s = String(spec === undefined || spec === null ? '' : spec);
+    var m = /^([a-zA-Z][\w+.-]*):\/\/([^\/?#:]*)(?::(\d+))?([^?#]*)(?:\?([^#]*))?(?:#(.*))?$/.exec(s);
+    this._protocol = m ? m[1] : '';
+    this._host = m ? m[2] : '';
+    this._port = m && m[3] ? parseInt(m[3], 10) : -1;
+    this._path = m ? (m[4] || '') : '';
+    this._query = m && m[5] !== undefined ? m[5] : null;
+    this.toString = function () { return s; };
+    this.toExternalForm = function () { return s; };
+    this.getProtocol = function () { return this._protocol; };
+    this.getHost = function () { return this._host; };
+    this.getPort = function () { return this._port; };
+    this.getPath = function () { return this._path; };
+    this.getQuery = function () { return this._query; };
+    this.getAuthority = function () {
+      return this._port > 0 ? this._host + ':' + this._port : this._host;
+    };
+    this.getDefaultPort = function () { return this._protocol === 'https' ? 443 : 80; };
+    // 上游是同步阻塞 HTTP：openConnection() → 设 method/header → 写 body
+    // → getResponseCode()/getInputStream()。本端 HTTP 全走异步桥，无法在
+    // 这条同步调用链里返回真实响应（番茄系 FQ_hpost 就卡在这里）。
+    // 这里给出可读的错误，而不是 "openConnection is not a function"。
+    this.openConnection = function () {
+      if (typeof pkgSyncHttp !== 'function') {
+        throw new Error(
+          'Packages.java.net.URL.openConnection 需要同步 HTTP；'
+          + '当前平台尚未实现（目前只有 Windows 原型可用）',
+        );
+      }
+      var conn = {
+        _url: s,
+        _method: 'GET',
+        _headers: {},
+        _body: null,
+        _resp: null
+      };
+      conn.setRequestMethod = function (m) { this._method = String(m); };
+      conn.setRequestProperty = function (k, v) {
+        this._headers[String(k)] = String(v);
+      };
+      conn.addRequestProperty = conn.setRequestProperty;
+      conn.setDoOutput = function () {};
+      conn.setDoInput = function () {};
+      conn.setConnectTimeout = function () {};
+      conn.setReadTimeout = function () {};
+      conn.setUseCaches = function () {};
+      conn.getOutputStream = function () {
+        var chunks = [];
+        var owner = this;
+        return {
+          write: function (b, off, len) {
+            if (typeof b === 'number') { chunks.push(b & 0xff); return; }
+            var arr = _asArray(b);
+            var start = Number(off || 0);
+            var n = (len === undefined || len === null)
+              ? arr.length
+              : Number(len);
+            for (var i = start; i < start + n && i < arr.length; i++) {
+              chunks.push(arr[i] & 0xff);
+            }
+          },
+          flush: function () {},
+          close: function () { owner._body = chunks; }
+        };
+      };
+      // 首次取值时同步发请求，之后复用（对应上游 getResponseCode 的语义）
+      conn._send = function () {
+        if (this._resp) return this._resp;
+        var payload = (this._body && this._body.length)
+          ? pkgBase64Encode(this._body)
+          : '';
+        var raw = pkgSyncHttp(
+          this._url,
+          this._method,
+          JSON.stringify(this._headers),
+          payload
+        );
+        var parsed = raw;
+        if (typeof raw === 'string') {
+          try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+        }
+        this._resp = parsed || { code: -1, body: '' };
+        return this._resp;
+      };
+      conn.getResponseCode = function () { return this._send().code; };
+      conn.getInputStream = function () {
+        var r = this._send();
+        // 优先用原始字节：书源要按 Content-Encoding 走 GZIPInputStream
+        var bytes = r.b64
+          ? _asArray(pkgBase64Decode(r.b64))
+          : strToBytes(String(r.body || ''));
+        return new ByteArrayInputStream(bytes);
+      };
+      conn.getErrorStream = function () { return null; };
+      conn.getHeaderField = function (name) {
+        var r = this._send();
+        var h = r.headers || {};
+        var k = String(name === undefined || name === null ? '' : name)
+          .toLowerCase();
+        return Object.prototype.hasOwnProperty.call(h, k) ? h[k] : null;
+      };
+      conn.disconnect = function () {};
+      return conn;
+    };
+    this.openStream = function () {
+      throw new Error(
+        'Packages.java.net.URL.openStream 需要同步 HTTP，本端不支持；'
+        + '请改用 java.ajax',
+      );
+    };
+  }
+
+  // ---- cn.hutool 常用静态工具 ----
+  // 只依赖本层已有的 pkgDigest / strToBytes，不能引用 java_bindings 的
+  // md5Encode 等（那是另一个作用域的 java.* 方法）。
+  function _pkgHex(bytes) {
+    var arr = _asArray(bytes);
+    var s = '';
+    for (var i = 0; i < arr.length; i++) {
+      var b = arr[i] & 0xff;
+      s += (b < 16 ? '0' : '') + b.toString(16);
+    }
+    return s;
+  }
+  var HutoolDigestUtil = {
+    md5Hex: function (s) { return _pkgHex(pkgDigest('MD5', strToBytes(String(s)))); },
+    sha1Hex: function (s) { return _pkgHex(pkgDigest('SHA-1', strToBytes(String(s)))); },
+    sha256Hex: function (s) { return _pkgHex(pkgDigest('SHA-256', strToBytes(String(s)))); },
+    md5: function (s) { return HutoolDigestUtil.md5Hex(s); }
+  };
+  var HutoolHexUtil = {
+    encodeHexStr: function (a) { return _pkgHex(a); },
+    decodeHex: function (hex) {
+      var s = String(hex === undefined || hex === null ? '' : hex)
+        .replace(/[^0-9a-fA-F]/g, '');
+      if (s.length % 2 === 1) s = '0' + s;
+      var out = [];
+      for (var i = 0; i < s.length; i += 2) {
+        var v = parseInt(s.substr(i, 2), 16);
+        out.push(v > 127 ? v - 256 : v);
+      }
+      return out;
+    },
+    toHex: function (b) { return HutoolHexUtil.encodeHexStr([b]); }
+  };
+
   // ================= 类注册表（三端同一份实现，无 JVM） =================
   //
   // 设计（避免「每来一个书源就贴一段补丁」这种不可持续的做法）：
@@ -745,7 +1490,18 @@ var Packages = (function () {
     'java.io.ByteArrayOutputStream': ByteArrayOutputStream,
     'java.util.Arrays': Arrays,
     'java.util.Base64': Base64,
+    'java.util.UUID': UUID,
+    'java.util.HashMap': HashMap,
+    'java.util.ArrayList': ArrayList,
     'java.util.zip.Inflater': Inflater,
+    'java.util.zip.GZIPInputStream': GZIPInputStream,
+    'java.util.zip.GZIPOutputStream': GZIPOutputStream,
+    'java.io.ByteArrayInputStream': ByteArrayInputStream,
+    'java.io.InputStreamReader': InputStreamReader,
+    'java.io.BufferedReader': BufferedReader,
+    'java.net.URL': JavaURL,
+    'cn.hutool.crypto.digest.DigestUtil': HutoolDigestUtil,
+    'cn.hutool.core.util.HexUtil': HutoolHexUtil,
     'java.security.MessageDigest': MessageDigest,
     'java.net.URLEncoder': {
       encode: function (s, enc) { return pkgUrlEncoderEncode(String(s), enc); }
@@ -756,6 +1512,9 @@ var Packages = (function () {
     'javax.crypto.Cipher': Cipher,
     'javax.crypto.spec.SecretKeySpec': SecretKeySpec,
     'javax.crypto.spec.IvParameterSpec': IvParameterSpec,
+    'java.lang.Thread': Thread,
+    'java.security.SecureRandom': SecureRandom,
+    'android.util.Base64': AndroidBase64,
     'org.jsoup.Jsoup': Jsoup,
     'org.jsoup.Connection': Connection,
     'org.jsoup.parser.Parser': {

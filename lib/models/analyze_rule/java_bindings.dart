@@ -141,7 +141,25 @@ const String kJavaObjectScript = '''
     // 这些方法在上游签名里还有 timeout / headers / cacheFirst / html 等参数，
     // 逐个硬编码会漏参（如 java.webViewGetSource 一个参数都不转发时恒返回空）。
     // 统一用 `apply(null, arguments)` 原样透传，由 Dart 桥接按需取用。
-    ajax: function() { return ajax.apply(null, arguments); },
+    // 书源会把 java 作为参数传进工具函数再调用（番茄 FQ_api 的 jv.ajax），
+    // 这类间接调用拿不到 _preprocessJsForAsync 补的 await，异步桥会返回
+    // Promise 并被 String() 成 "[object Promise]"。
+    // Windows 原型里优先走同步 HTTP，与上游 Rhino 语义一致。
+    ajax: function() {
+      if (typeof pkgSyncAjax === 'function') {
+        try {
+          var syncResult = pkgSyncAjax.apply(null, arguments);
+          // 宿主用 {__async:true} 表示「这条请求走异步桥」（如回环地址）
+          if (syncResult && typeof syncResult === 'object' && syncResult.__async) {
+            return ajax.apply(null, arguments);
+          }
+          if (syncResult !== undefined && syncResult !== null) return syncResult;
+        } catch (e) {
+          // 回落异步桥
+        }
+      }
+      return ajax.apply(null, arguments);
+    },
     ajaxAsync: function() { return ajaxAsync.apply(null, arguments); },
     ajaxAll: function() { return ajaxAll.apply(null, arguments); },
     ajaxAllAsync: function() { return ajaxAllAsync.apply(null, arguments); },
@@ -170,6 +188,36 @@ const String kJavaObjectScript = '''
       }
       return _legadoWrapHttpResponse(p);
     },
+    // 上游 AnalyzeUrl.getStrResponse(jsStr, sourceRegex, useWebView)：
+    // 用**当前 URL** 再请求一次，同步返回 StrResponse（可 .code() / .body）。
+    // 不能靠 _preprocessJsForAsync 补 await——jsLib 里存在同步函数内调用，
+    // 替换成 await 会让整段脚本语法错误。Windows 下走同步 HTTP。
+    getStrResponse: function(jsStr, sourceRegex, useWebView) {
+      var u = (typeof __legadoUrl !== 'undefined' && __legadoUrl) ? __legadoUrl : '';
+      if (!u && typeof __legadoRuleUrl !== 'undefined') u = __legadoRuleUrl;
+      if (!u) return null;
+      if (typeof pkgSyncHttp === 'function') {
+        try {
+          var raw = pkgSyncHttp(u, 'GET', '{}', '');
+          var r = typeof raw === 'string' ? JSON.parse(raw) : raw;
+          if (r && typeof r === 'object') {
+            var code = Number(r.code);
+            return {
+              body: String(r.body || ''),
+              url: u,
+              code: function () { return isNaN(code) ? 0 : code; },
+              callTime: function () { return 0; },
+              isSuccessful: function () {
+                return !isNaN(code) && code >= 200 && code < 300;
+              }
+            };
+          }
+        } catch (e) {
+          // 回落到异步桥
+        }
+      }
+      return java.connect(u);
+    },
     downloadFile: function() { return downloadFile.apply(null, arguments); },
     webView: function() { return webView.apply(null, arguments); },
     webViewAsync: function() { return webViewAsync.apply(null, arguments); },
@@ -177,6 +225,10 @@ const String kJavaObjectScript = '''
     webViewGetOverrideUrl: function() { return webViewGetOverrideUrl.apply(null, arguments); },
     startBrowser: function() { return startBrowser.apply(null, arguments); },
     startBrowserAwait: function() { return startBrowserAwait.apply(null, arguments); },
+    // 上游 JsExtensions.showBrowser(url[, html, preloadJs])：打开内置浏览器
+    // 让用户手动操作（登录/过验证）。与 startBrowser 同源，html/preloadJs
+    // 在 QuickJS 侧没有等价物，忽略即可。
+    showBrowser: function(url) { return startBrowser(url); },
     openUrl: function(url) { return openUrl(url); },
 
     // ===== 编码 / 摘要 =====
@@ -285,4 +337,83 @@ const String kJavaObjectScript = '''
     refreshTocUrl: function() { return javaRefreshTocUrl(); },
     refreshExplore: function() { return javaRefreshExplore(); }
   };
+
+  // ===== AnalyzeUrl 实例状态 =====
+  // 上游的 `java` 就是 AnalyzeUrl 本身（class AnalyzeUrl(...) : JsExtensions），
+  // 因此规则可以直接读 java.ruleUrl / java.url / java.headerMap，
+  // 或调用 java.getUserAgent()。本端 java 是独立对象，改由宿主在求值前注入
+  // __legado* 变量，这里用 getter 转发。
+  // 未注入时（普通 AnalyzeRule.evalJS 路径）回退空值，不抛错。
+  Object.defineProperty(java, 'ruleUrl', {
+    get: function () {
+      return typeof __legadoRuleUrl === 'undefined' ? '' : __legadoRuleUrl;
+    },
+    configurable: true
+  });
+  Object.defineProperty(java, 'url', {
+    get: function () {
+      return typeof __legadoUrl === 'undefined' ? '' : __legadoUrl;
+    },
+    configurable: true
+  });
+  Object.defineProperty(java, 'type', {
+    get: function () {
+      return typeof __legadoType === 'undefined' ? '' : __legadoType;
+    },
+    configurable: true
+  });
+  // 上游 java.headerMap 是 AnalyzeUrl 的可变 LinkedHashMap，书源会
+  // `java.headerMap.put('Cookie', ...)` 直接影响本次请求。
+  // 这里用普通对象承载：初始值来自 __legadoHeaderMapJson，put 通过
+  // javaHeaderMapPut 记到宿主，求值结束后由 AnalyzeUrl 合并回 headerMap。
+  var _legadoHeaderMap = {};
+  if (typeof __legadoHeaderMapJson !== 'undefined' && __legadoHeaderMapJson) {
+    try {
+      var _legadoParsed = JSON.parse(__legadoHeaderMapJson);
+      for (var _legadoKey in _legadoParsed) {
+        if (Object.prototype.hasOwnProperty.call(_legadoParsed, _legadoKey)) {
+          _legadoHeaderMap[_legadoKey] = _legadoParsed[_legadoKey];
+        }
+      }
+    } catch (e) {
+      // 解析失败按空表处理，不影响规则执行
+    }
+  }
+  // 方法用 defineProperty 挂成不可枚举，避免污染 for...in / Object.keys
+  Object.defineProperty(_legadoHeaderMap, 'put', {
+    value: function (k, v) {
+      var key = String(k);
+      var val = v === undefined || v === null ? '' : String(v);
+      this[key] = val;
+      if (typeof javaHeaderMapPut === 'function') {
+        try { javaHeaderMapPut(key, val); } catch (e) { /* 宿主未注册时忽略 */ }
+      }
+      return val;
+    },
+    enumerable: false, writable: true, configurable: true
+  });
+  Object.defineProperty(_legadoHeaderMap, 'get', {
+    value: function (k) { return this[String(k)]; },
+    enumerable: false, writable: true, configurable: true
+  });
+  Object.defineProperty(_legadoHeaderMap, 'containsKey', {
+    value: function (k) {
+      return Object.prototype.hasOwnProperty.call(this, String(k));
+    },
+    enumerable: false, writable: true, configurable: true
+  });
+  Object.defineProperty(_legadoHeaderMap, 'remove', {
+    value: function (k) { delete this[String(k)]; },
+    enumerable: false, writable: true, configurable: true
+  });
+  Object.defineProperty(java, 'headerMap', {
+    get: function () { return _legadoHeaderMap; },
+    configurable: true
+  });
+  java.getUserAgent = function () {
+    return typeof __legadoUserAgent === 'undefined' ? '' : __legadoUserAgent;
+  };
+  // 上游 initUrl() 会重置并重新解析 ruleUrl；本端 URL 在求值前已解析完，
+  // 这里保持可调用（不抛错），但不会触发二次解析。
+  java.initUrl = function () { return undefined; };
 ''';

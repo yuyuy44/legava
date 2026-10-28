@@ -626,11 +626,30 @@ class AnalyzeUrl {
   Future<dynamic> _evalJsAsync(String jsStr, [dynamic result]) async {
     final analyzeRule = AnalyzeRule(ruleData: ruleData, source: source);
     if (baseUrl.isNotEmpty) analyzeRule.setBaseUrl(baseUrl);
-    return analyzeRule.evalJSAsync(
+    final ret = await analyzeRule.evalJSAsync(
       jsStr,
       result: result,
       extraBindings: _jsExtraBindings(),
     );
+    // 规则里 java.headerMap.put(...) 写下的请求头，上游会直接影响本次
+    // 请求（java.headerMap 就是本对象的 headerMap），这里在求值后合并。
+    if (analyzeRule.jsHeaderOverrides.isNotEmpty) {
+      headerMap.addAll(analyzeRule.jsHeaderOverrides);
+    }
+    return ret;
+  }
+
+  /// headerMap 序列化成 JSON 字符串注入 JS
+  ///
+  /// 不能直接把 Map 交给 bindings：本端 headerMap 是自定义 TreeMap，
+  /// `JsonExtensions.encodeCompact` 认不出它，会退化成
+  /// `Instance of ...` 这样的非法 JS 字面量，导致整段脚本语法错误。
+  String _encodeHeaderMapJson() {
+    try {
+      return jsonEncode(Map<String, String>.from(headerMap));
+    } catch (_) {
+      return '{}';
+    }
   }
 
   /// 简单变量替换（不依赖 JS 引擎）
@@ -2205,12 +2224,32 @@ class AnalyzeUrl {
   /// java/cookie/cache/source/book/result 由 _buildBindingsScript 统一注入，
   /// 这里只补它拿不到的量。
   Map<String, dynamic> _jsExtraBindings() {
+    // getUserAgent() 会读 AppConfig.instance，早期路径上它可能尚未初始化而
+    // 抛错。它只是 java.getUserAgent() 的数据源，失败回退空串即可——
+    // 让异常冒出去会中断整个 bindings 构建，进而导致 java.ajax 退化为
+    // 同步路径（返回 Promise）。
+    String userAgent = '';
+    try {
+      userAgent = getUserAgent();
+    } catch (_) {
+      userAgent = '';
+    }
     final bindings = <String, dynamic>{
       'baseUrl': baseUrl,
       'page': page,
       'key': key,
       'speakText': speakText,
       'speakSpeed': speakSpeed,
+      // 上游 `java` 即 AnalyzeUrl 实例，规则里直接读 java.ruleUrl /
+      // java.url / java.type、调 java.getUserAgent()。本端把这些状态以
+      // 宿主变量注入，由 kJavaObjectScript 的 getter 转发。
+      // headerMap 是自定义 TreeMap，直接序列化会产出非法 JS 字面量，
+      // 故不注入（上游书源里用它只有个位数）。
+      '__legadoRuleUrl': ruleUrl,
+      '__legadoUrl': url,
+      '__legadoType': type,
+      '__legadoUserAgent': userAgent,
+      '__legadoHeaderMapJson': _encodeHeaderMapJson(),
     };
     // 对应上游 buildScriptBindings：
     // `extraParams.forEach { bindings[name] = if (name == "page") toIntOrNull() ?: value else value }`

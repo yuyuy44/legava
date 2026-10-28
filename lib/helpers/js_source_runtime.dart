@@ -354,6 +354,12 @@ String sourceJsonLiteral(dynamic source) {
   }
   json.remove('mainJs');
   json.remove('source');
+  // jsLib 常有 1MB+（番茄 1.4MB）。它已经在引擎初始化时单独求值，
+  // 再塞进每次规则的 `var source = {...}` 会让脚本膨胀到 1.7MB，
+  // QuickJS 在这种规模下会静默丢失 IIFE 的完成值
+  //（现象：evalJSAsync 返回 null 但 isError 为 false）。
+  // 规则里也从不读 source.jsLib，去掉不影响任何语义。
+  json.remove('jsLib');
   try {
     return jsonEncode(json);
   } catch (_) {

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/helpers/js_bridge.dart';
 import 'package:legava/helpers/js_packages.dart';
@@ -65,6 +67,64 @@ void main() {
     expect(result.stringResult, '2:255:65');
   });
 
+  test('MessageDigest 支持 SHA-512 / SHA-384（不再退化为 MD5）', () {
+    final result = holder.engine.evaluate('''
+      var a = Packages.java.security.MessageDigest.getInstance('SHA-512');
+      a.update(new Packages.java.lang.String('abc').getBytes('UTF-8'));
+      var b = Packages.java.security.MessageDigest.getInstance('SHA-384');
+      b.update(new Packages.java.lang.String('abc').getBytes('UTF-8'));
+      a.digest().length + '|' + b.digest().length;
+    ''');
+    expect(result.isError, isFalse, reason: result.stringResult);
+    expect(result.stringResult, '64|48');
+  });
+
+  test('BigInteger 各构造返回值（最小分段）', () {
+    final r = holder.engine.evaluate('''
+      var a = new Packages.java.math.BigInteger('ff', 16);
+      var b = new Packages.java.math.BigInteger(256,
+        new Packages.java.security.SecureRandom());
+      var c = Packages.java.math.BigInteger.valueOf(2);
+      var d = new Packages.java.math.BigInteger('12345678901234567890', 10);
+      'a=' + a.toString(10) + '/' + a.bitLength()
+        + ' | b.bits=' + b.bitLength()
+        + ' | c=' + c.toString(10)
+        + ' | d=' + d.toString(10);
+    ''');
+    expect(r.isError, isFalse, reason: r.stringResult);
+    // a 应为 255/8 位；b 应约 256 位；c=2；d 为十进制大数
+    expect(r.stringResult, startsWith('a=255/8'));
+    expect(r.stringResult, contains('b.bits=256'));
+    expect(r.stringResult, contains('c=2'));
+    expect(r.stringResult, contains('d=12345678901234567890'));
+  });
+
+  test('BigInteger 模幂 + SecureRandom.generateSeed（番茄正文 DH 交换所需）', () {
+    final result = holder.engine.evaluate('''
+      var m = new Packages.java.math.BigInteger(
+        'ffffffffffffffffc90fdaa22168c234c4c6628b80dc1cd129024e088a67cc74'
+        + '020bbea63b139b22514a08798e3404ddef9519b3cd3a431b302b0a6df25f14'
+        + '374fe1356d6d51c245e485b576625e7ec6f44c42e9a637ed6b0bff5cb6f406'
+        + 'b7edee386bfb5a899fa5ae9f24117c4b1fe649286651ece45b3dc2007cb8a1'
+        + '63bf0598da48361c55d39a69163fa8fd24cf5f83655d23dca3ad961c62f356'
+        + '208552bb9ed529077096966d670c354e4abc9804f1746c08ca237327ffffff'
+        + 'ffffffffff', 16);
+      // 用固定私钥验证模幂（(bitLength, random) 构造另行简单断言）
+      var priv = new Packages.java.math.BigInteger(
+        '8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff1',
+        16);
+      priv = priv.mod(m.subtract(Packages.java.math.BigInteger.ONE));
+      var pub = Packages.java.math.BigInteger.valueOf(2).modPow(priv, m);
+      var rnd = new Packages.java.math.BigInteger(
+        256, new Packages.java.security.SecureRandom());
+      var seed = new Packages.java.security.SecureRandom().generateSeed(16);
+      (pub.signum() > 0 ? 1 : 0) + '|' + (priv.bitLength() > 250 ? 1 : 0)
+        + '|' + (rnd.bitLength() > 200 ? 1 : 0) + '|' + seed.length;
+    ''');
+    expect(result.isError, isFalse, reason: result.stringResult);
+    expect(result.stringResult, '1|1|1|16');
+  });
+
   test('BigInteger 十六进制 ↔ 字节数组', () {
     final result = holder.engine.evaluate('''
       var bi = new Packages.java.math.BigInteger('00ff10', 16);
@@ -112,6 +172,106 @@ void main() {
     ''');
     expect(result.isError, isFalse, reason: result.stringResult);
     expect(result.stringResult, '1,2,3');
+  });
+
+  test('Cipher 的 ENCRYPT_MODE 不再走解密分支（AES/ECB 往返）', () {
+    final result = holder.engine.evaluate('''
+      var key = new Packages.javax.crypto.spec.SecretKeySpec(
+        new Packages.java.lang.String('0123456789abcdef').getBytes('UTF-8'), 'AES');
+      var plain = new Packages.java.lang.String('hello 世界').getBytes('UTF-8');
+      var enc = Packages.javax.crypto.Cipher.getInstance('AES/ECB/PKCS5Padding');
+      enc.init(1, key);
+      var cipher = enc.doFinal(plain);
+      var dec = Packages.javax.crypto.Cipher.getInstance('AES/ECB/PKCS5Padding');
+      dec.init(2, key);
+      var back = new Packages.java.lang.String(dec.doFinal(cipher)).toString();
+      cipher.length + ':' + back;
+    ''');
+    expect(result.isError, isFalse, reason: result.stringResult);
+    // 'hello 世界' UTF-8 为 12 字节，PKCS5 填充后 16 字节
+    expect(result.stringResult, '16:hello 世界');
+  });
+
+  test('UUID / HashMap / ArrayList / BufferedReader / hutool DigestUtil', () {
+    final result = holder.engine.evaluate('''
+      var u = Packages.java.util.UUID.randomUUID().toString();
+      var m = new Packages.java.util.HashMap();
+      m.put('a', 1);
+      var l = new Packages.java.util.ArrayList();
+      l.add('x');
+      l.add('y');
+      var bis = new Packages.java.io.ByteArrayInputStream(
+        new Packages.java.lang.String('l1\\nl2').getBytes('UTF-8'));
+      var br = new Packages.java.io.BufferedReader(
+        new Packages.java.io.InputStreamReader(bis));
+      var r1 = br.readLine();
+      var r2 = br.readLine();
+      var r3 = br.readLine();
+      u.length + '|' + (u.charAt(14) === '4') + '|' + m.get('a') + '|' + l.size()
+        + '|' + r1 + ',' + r2 + ',' + (r3 === null) + '|'
+        + Packages.cn.hutool.crypto.digest.DigestUtil.md5Hex('abc');
+    ''');
+    expect(result.isError, isFalse, reason: result.stringResult);
+    expect(
+      result.stringResult,
+      '36|true|1|2|l1,l2,true|900150983cd24fb0d6963f7d28e17f72',
+    );
+  });
+
+  test('GZIPOutputStream / GZIPInputStream 往返', () {
+    final result = holder.engine.evaluate('''
+      var text = new Packages.java.lang.String('hello gzip').getBytes('UTF-8');
+      var bos = new Packages.java.io.ByteArrayOutputStream();
+      var gz = new Packages.java.util.zip.GZIPOutputStream(bos);
+      gz.write(text, 0, text.length);
+      gz.close();
+      var packed = bos.toByteArray();
+      var gis = new Packages.java.util.zip.GZIPInputStream(
+        new Packages.java.io.ByteArrayInputStream(packed));
+      var out = [];
+      var b;
+      while ((b = gis.read()) !== -1) out.push(b);
+      new Packages.java.lang.String(out).toString() + '|' + packed.length;
+    ''');
+    expect(result.isError, isFalse, reason: result.stringResult);
+    expect(result.stringResult, startsWith('hello gzip|'));
+  });
+
+  test('java.net.URL.openConnection 同步拿状态码与正文（Windows 原型）', () {
+    if (!Platform.isWindows) {
+      return;
+    }
+    final result = holder.engine.evaluate('''
+      var c = new Packages.java.net.URL('https://example.com').openConnection();
+      c.setRequestMethod('GET');
+      var code = c.getResponseCode();
+      var is = c.getInputStream();
+      var text = '';
+      var b;
+      while ((b = is.read()) !== -1) text += String.fromCharCode(b);
+      code + '|' + (text.indexOf('Example Domain') >= 0);
+    ''');
+    expect(result.isError, isFalse, reason: result.stringResult);
+    expect(result.stringResult, '200|true');
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('Cipher AES/CBC + update 累积后 doFinal', () {
+    final result = holder.engine.evaluate('''
+      var key = new Packages.javax.crypto.spec.SecretKeySpec(
+        new Packages.java.lang.String('0123456789abcdef').getBytes('UTF-8'), 'AES');
+      var iv = new Packages.javax.crypto.spec.IvParameterSpec(
+        new Packages.java.lang.String('abcdef0123456789').getBytes('UTF-8'));
+      var enc = Packages.javax.crypto.Cipher.getInstance('AES/CBC/PKCS5Padding');
+      enc.init(1, key, iv);
+      enc.update(new Packages.java.lang.String('hello ').getBytes('UTF-8'));
+      var cipher = enc.doFinal(
+        new Packages.java.lang.String('世界').getBytes('UTF-8'));
+      var dec = Packages.javax.crypto.Cipher.getInstance('AES/CBC/PKCS5Padding');
+      dec.init(2, key, iv);
+      new Packages.java.lang.String(dec.doFinal(cipher)).toString();
+    ''');
+    expect(result.isError, isFalse, reason: result.stringResult);
+    expect(result.stringResult, 'hello 世界');
   });
 }
 

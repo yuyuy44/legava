@@ -53,6 +53,8 @@ import 'package:legava/view_models/web_book.dart'; // WebBook（2026-09-24 已�
 import 'java_bindings.dart'; // kJavaObjectScript
 import 'rss_js_actions.dart'; // RssJsActions
 
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
+
 import 'package:legava/utils/app_navigator.dart'; // AppNavigator
 
 import 'analyze_by_jsonpath.dart';
@@ -151,6 +153,13 @@ class AnalyzeRule {
   JavascriptRuntime? _bridgeBoundRuntime;
 
   JsBridge? _jsBridge;
+
+  /// 规则里 `java.headerMap.put(k, v)` 写下的请求头
+  ///
+  /// 上游 `java.headerMap` 就是 `AnalyzeUrl.headerMap`（可变 LinkedHashMap），
+  /// 改了会直接影响本次请求。本端 JS 拿不到 Dart 对象，改由 bridge 记到
+  /// 这里，由 [AnalyzeUrl] 在求值结束后合并回自己的 headerMap。
+  final Map<String, String> jsHeaderOverrides = {};
 
   /// 批量正文上下文（对应上游 `AnalyzeRule.setBatchContext`）；非空时
   /// 规则里的 `java.cacheContent(chapter, content)` 才能回存正文。
@@ -500,7 +509,12 @@ class AnalyzeRule {
       }
     }
 
-    if (result == null) return [];
+    if (result == null) {
+      if (kDebugMode) {
+        debugPrint('[getElementsAsync] result=null（规则没产出内容）');
+      }
+      return [];
+    }
     if (result is List) return result;
 
     // `@js:` 规则返回数组时，evalJSAsync 取的是 stringResult（字符串），
@@ -508,6 +522,13 @@ class AnalyzeRule {
     //（如返回 JSON 字符串数组，再用 $.name 逐项取值）。
     // 故把 JSON 数组字符串还原成真正的列表。
     if (result is String) {
+      if (kDebugMode) {
+        final text = result;
+        debugPrint(
+          '[getElementsAsync] result=String len=${text.length} '
+          'head=${text.length > 80 ? text.substring(0, 80) : text}',
+        );
+      }
       final decoded = _tryDecodeJsonList(result);
       if (decoded != null) return decoded;
     }
@@ -1059,7 +1080,24 @@ class AnalyzeRule {
         return _getAnalyzeByXPath(content).getElements(rule);
       case AnalyzeMode.js:
         // JS模式不返回元素列表
-        return await evalJSAsync(rule, result: content);
+        if (kDebugMode) {
+          debugPrint(
+            '[js elements] len=${rule.length} '
+            'baseUrl="${_baseUrl ?? ''}"',
+          );
+        }
+        // 列表规则不传 result：发现页 HTML 142KB，即使不注入变量，
+        // `_lastJsResult` 也会被设成这份大字符串，同步桥与 JS 堆会因此
+        // 处于异常状态。列表规则用不到它。
+        final jsOut = await evalJSAsync(rule);
+        if (kDebugMode) {
+          final text = jsOut?.toString() ?? 'null';
+          debugPrint(
+            '[js elements] out=${jsOut.runtimeType} '
+            'head=${text.length > 100 ? text.substring(0, 100) : text}',
+          );
+        }
+        return jsOut;
       default: // AnalyzeMode.defaultMode
         return _getAnalyzeByJSoup(content).getElements(rule);
     }
@@ -1130,11 +1168,45 @@ class AnalyzeRule {
   ///
   /// 当JS脚本中包含 java.ajax()、java.webView() 等异步调用时，
   /// 必须使用此异步版本，否则异步操作无法正确完成。
+  /// jsLib 里是否封装了 HTTP / WebView 调用（扫描结果缓存）
+  bool? _jsLibUsesAjaxCache;
+
+  /// 书源的 jsLib 是否内含 ajax / webView 调用
+  ///
+  /// 规则字符串经常只调用 jsLib 里的函数（番茄是 `FQ_pickBooks(...)`），
+  /// 真正的 `jv.ajax(...)` 藏在 jsLib 中，`_containsAsyncCall` 扫不到。
+  /// 这类脚本若留在同步分支，求值期间发生的同步桥调用会让
+  /// `evaluate()` 拿不到返回值（列表恒为空），因此必须走异步分支。
+  ///
+  /// jsLib 可达数 MB，扫描结果按实例缓存，只算一次。
+  bool _jsLibUsesAjax() {
+    final cached = _jsLibUsesAjaxCache;
+    if (cached != null) return cached;
+    final jsLib = _sourceJsLibOf(_source);
+    if (jsLib == null || jsLib.isEmpty) {
+      _jsLibUsesAjaxCache = false;
+      return false;
+    }
+    final result =
+        jsLib.contains('ajax(') ||
+        jsLib.contains('ajax (') ||
+        jsLib.contains('webView(') ||
+        jsLib.contains('webview(');
+    _jsLibUsesAjaxCache = result;
+    return result;
+  }
+
   Future<dynamic> evalJSAsync(
     String script, {
     dynamic result,
     Map<String, dynamic>? extraBindings,
     bool normalizeResponseResult = false,
+    /// 强制走异步求值链（async IIFE + await）。
+    ///
+    /// 脚本里用到的异步能力可能写在 jsLib 中（如番茄的 `jv.ajax(...)`），
+    /// `_containsAsyncCall` 只看脚本本身，检测不到。留在同步分支时，
+    /// 同步桥调用之后 IIFE 的完成值传不回 Dart（恒为 null）。
+    bool forceAsync = false,
   }) async {
     // jsLib 的 JSON 形式可能引用远程 JS，先落缓存（同步建引擎时无法下载）
     await SharedJsScope.prefetchRemoteJsLib(_sourceJsLibOf(_source));
@@ -1151,6 +1223,7 @@ class AnalyzeRule {
         result: result,
         extraBindings: extraBindings,
         normalizeResponseResult: normalizeResponseResult,
+        forceAsync: forceAsync,
       );
     }
     return SharedJsScope.withRuleLock(
@@ -1160,6 +1233,7 @@ class AnalyzeRule {
         result: result,
         extraBindings: extraBindings,
         normalizeResponseResult: normalizeResponseResult,
+        forceAsync: forceAsync,
       ),
     );
   }
@@ -1170,6 +1244,7 @@ class AnalyzeRule {
     dynamic result,
     Map<String, dynamic>? extraBindings,
     bool normalizeResponseResult = false,
+    bool forceAsync = false,
   }) async {
     try {
       _ensureBridgeBound();
@@ -1184,10 +1259,17 @@ class AnalyzeRule {
       final bindingsScript = _buildBindingsScript(
         result,
         extraBindings: extraBindings,
+        script: script,
       );
 
       // 检测并预处理异步操作
-      final needsAsync = _containsAsyncCall(script);
+      //
+      // 第三项 `_jsLibUsesAjax()`：书源常把 HTTP 调用封装进 jsLib
+      //（番茄是 `FQ_api` 里的 `jv.ajax(...)`），规则字符串本身只有
+      // `FQ_pickBooks(...)`，_containsAsyncCall 检测不到。若留在同步分支，
+      // 脚本内发生同步桥调用之后 evaluate() 的返回值会丢失（恒为 null）。
+      final needsAsync =
+          _containsAsyncCall(script) || forceAsync || _jsLibUsesAjax();
       String finalScript;
       if (needsAsync) {
         finalScript = _preprocessJsForAsync(script);
@@ -1337,6 +1419,14 @@ class AnalyzeRule {
         return asyncResult;
       } else {
         // 同步脚本：直接执行
+        if (kDebugMode && script.contains('FQ_pickBooks')) {
+          // 仅对番茄这类「数据对但 IIFE 返回 null」的脚本打尾部，
+          // 用来确认绑定串末尾与 IIFE 的拼接是否完整
+          debugPrint(
+            '[js wrap] totalLen=${wrappedScript.length} '
+            'tail=${wrappedScript.length > 360 ? wrappedScript.substring(wrappedScript.length - 360) : wrappedScript}',
+          );
+        }
         final jsResult = _jsRuntime!.evaluate(wrappedScript);
         // 对齐原项目 Rhino 行为：JS 执行错误时返回 null
         // flutter_js 的 evaluate 不会抛出异常，而是通过 isError 标记错误，
@@ -1353,11 +1443,36 @@ class AnalyzeRule {
         // flutter_js 的 stringResult 对 null/undefined 返回字面字符串 "null"，
         // 需通过 rawResult 判断真实 null
         if (jsResult.rawResult == null) {
+          // 脚本里若发生过同步桥调用（java.ajax / openConnection 等），
+          // evaluate 的返回值会在传递中丢失——结果其实已算出并存进了全局
+          // __legadoNormResult。这里再求值一次把它取回，避免
+          // 「数据全对但恒返回 null」（番茄发现页即如此）。
+          try {
+            final fallback = _jsRuntime!.evaluate('__legadoNormResult');
+            if (fallback.rawResult != null) {
+              if (kDebugMode) {
+                debugPrint('[evalJSAsync] 二次取值成功');
+              }
+              return _decodeJsStringResult(fallback.stringResult);
+            }
+          } catch (_) {
+            // 取不到就按原语义返回 null
+          }
+          if (kDebugMode) {
+            debugPrint(
+              '[evalJSAsync] rawResult=null '
+              'stringResult="${jsResult.stringResult}"',
+            );
+          }
           return null;
         }
         return _decodeJsStringResult(jsResult.stringResult);
       }
     } catch (e) {
+      // 此前静默吞掉，导致「规则没产出内容」无从定位
+      if (kDebugMode) {
+        debugPrint('[evalJSAsync] 执行异常: $e');
+      }
       return null;
     }
   }
