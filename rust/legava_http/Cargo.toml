@@ -1,0 +1,20 @@
+[package]
+name = "legava_http"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+# staticlib: iOS / Android 静态链接（Dart 侧用 DynamicLibrary.process()）
+# cdylib:   Windows / Linux 动态库（dart:ffi DynamicLibrary.open）
+crate-type = ["staticlib", "cdylib"]
+
+[dependencies]
+# 纯 Rust 同步 HTTP 客户端，自带 rustls（无系统 TLS 依赖，三端一致）
+ureq = "2.10"
+
+[profile.release]
+opt-level = "z"      # 最小体积
+lto = true
+codegen-units = 1
+panic = "abort"      # FFI 边界不允许 unwind
+strip = true

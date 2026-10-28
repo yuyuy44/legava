@@ -121,6 +121,15 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
+# Rust 同步 HTTP 库（rust/legava_http）
+# 由 tool/build_rust.ps1 复制到 windows/ 目录，这里随 Bundle 一起安装，
+# 保证运行时 LoadLibrary 能在 exe 同目录找到它。
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/legava_http.dll")
+  install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/legava_http.dll"
+    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+    COMPONENT Runtime)
+endif()
+
 if(PLUGIN_BUNDLED_LIBRARIES)
   install(FILES "${PLUGIN_BUNDLED_LIBRARIES}"
     DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"

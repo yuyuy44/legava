@@ -10,6 +10,7 @@ dependencies:
   # ==================== Flutter SDK ====================
   flutter:
     sdk: flutter
+  ffi: ^2.1.0 # 同步 HTTP 原型（winhttp / libcurl FFI 绑定）
 
   # ==================== 状态管理 ====================
   flutter_riverpod: ^3.4.3 # Riverpod状态管理

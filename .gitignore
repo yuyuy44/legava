@@ -45,10 +45,17 @@ migrate_working_dir/
 # 只写 `scripts/*` 因含中间斜杠，按 gitignore 规则仅匹配仓库根目录。
 scripts/*
 **/scripts/*
-tool/
+# 忽略目录内容而非目录本身，以便下方对需入库的脚本加例外（`tool/` 会让例外失效）。
+tool/*
 
 # 例外：版本发布脚本是项目公共资产（README「发布版本」章节有引用），需入库
 !scripts/bump_version.ps1
+
+# 例外：Rust 原生库构建脚本必须入库
+#   rust/legava_http 是书源规则同步 HTTP 的三端实现，产物由这两个脚本生成，
+#   windows/CMakeLists.txt 与 iOS/Android 打包流程都依赖它们。
+!tool/build_rust.ps1
+!tool/build_rust.sh
 
 # 例外：Web UI 的构建/同步脚本必须入库
 #   modules/web/package.json 的 `build` 会执行 node scripts/sync.js，
@@ -69,3 +76,9 @@ app.*.map.json
 /android/app/release
 # Widget Preview related
 .widget_preview/
+
+# Rust 原生库（rust/legava_http）
+# target/ 是 cargo 构建产物；windows/ 下的 dll 由 tool/build_rust.ps1 复制，
+# 属于构建产物而非源码（iOS/Android 用 staticlib，不走这个文件）。
+/rust/**/target/
+/windows/legava_http.dll
