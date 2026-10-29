@@ -443,6 +443,12 @@ class AnalyzeRule {
 
     if (result == null) return '';
 
+    // 多个匹配拼接（对齐上游 `AnalyzeByJSoup.getString`）。
+    //
+    // **URL 字段不能走这里**：上游为此单独提供了 `getString0`（只取第一个），
+    // 由 `_executeRule` 在 `isUrl: true` 时调用——否则
+    // "http://.../a.jpg\nhttps://.../b.png" 这种多行值必然加载失败。
+    // 详情页的 coverUrl 就是因为没传 `isUrl: true` 才踩到这个坑。
     String resultStr = result is List ? result.join('\n') : result.toString();
 
     // HTML实体解码（与原项目对齐）

@@ -169,8 +169,14 @@ class BookInfoParser {
     // 获取封面链接
     Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '┌获取封面链接');
     try {
+      // `isUrl: true` 是关键：详情页封面规则常写成 `img@src` 这种不带作用域的
+      // 选择器，页面上会命中多个 <img>（站点 logo、推荐位、占位图）。上游
+      // `BookInfo.kt` 就是 `getString(coverUrl, isUrl = true)`，走
+      // `AnalyzeByJSoup.getString0`——**只取第一个**；漏了它就会拿到
+      // "http://.../a.jpg\nhttps://.../xs_use.png" 这种多行值，封面必然失败。
       final coverUrl = await analyzeRule.getStringAsync(
         infoRule.coverUrl ?? '',
+        isUrl: true,
       );
       if (coverUrl.isNotEmpty) {
         book.coverUrl = NetworkUtils.getAbsoluteURL(redirectUrl, coverUrl);
