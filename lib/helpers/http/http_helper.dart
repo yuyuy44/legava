@@ -115,30 +115,37 @@ class HttpHelper {
       ),
     );
 
-    // 域级 Cookie（NetworkUtils.getSubDomain，对齐原项目 CookieManager）
-    // 使用自定义拦截器替代 dio_cookie_manager 的 CookieManager：
-    // dio_cookie_manager 在 onResponse 中调用 cookieJar.saveFromResponse，
-    // 当服务器返回无效的 Set-Cookie 日期（如 Expires=session）时，
-    // cookie_jar 包抛出 HttpException，导致整个响应处理链中断。
-    // 自定义拦截器使用 try-catch 包裹解析逻辑，对无效日期宽容处理。
-    _dio.interceptors.add(createHttpCookieInterceptor());
-    // HTTP 响应解压拦截器（对应原项目 DecompressInterceptor）
-    _dio.interceptors.add(decompressInterceptor);
-    // HTTP 日志拦截器（对应原项目 HttpLogInterceptor，受 recordHttpLog 控制）
-    _dio.interceptors.add(const HttpLogInterceptor());
+    // 拦截器链统一由 _installInterceptors 安装（三个 Dio 实例共用，
+    // 此前各注册一遍且已经漂移：代理实例漏了解压与日志）
+    _installInterceptors(_dio, retryOnConnectionFailure: true);
+    _applyInsecureSsl(_dio);
+  }
 
-    // HTTP 日志：TalkerDioLogger 已移除。
-    // 原因：Talker 的 useConsoleLogs=true 会导致 TalkerDioLogger 在每次 HTTP 请求时
-    // 向控制台输出请求/响应摘要，换源等并行场景下（64并发）产生大量日志导致 IDE 严重卡顿。
-    // 调试时的 HTTP 详情已由 Debug.log 系统在调试面板打开时输出，无需 TalkerDioLogger。
-
-    // 添加请求拦截器
-    _dio.interceptors.add(
+  /// 安装基础拦截器链
+  ///
+  /// 顺序有讲究，别随手调整：
+  /// 1. **Cookie**：必须在最前，它靠 `CookieJar` 标记头判断是否读写 CookieStore，
+  ///    并在 onRequest 里把这个标记删掉（响应阶段靠 extra 记住）
+  /// 2. [beforeDecompress]：漫画的限流/进度监听要在这里插入——
+  ///    进度监听读 `content-length`，而解压拦截器会把它删掉
+  /// 3. **解压**：按 `Content-Encoding` 还原正文
+  /// 4. **日志**：记录最终发出去的请求与原始响应
+  /// 5. **UA + 重试**：UA 缺失时补 AppConfig 的值；重试只对连接级错误
+  void _installInterceptors(
+    Dio dio, {
+    bool retryOnConnectionFailure = false,
+    void Function(Dio dio)? beforeDecompress,
+  }) {
+    dio.interceptors.add(createHttpCookieInterceptor());
+    beforeDecompress?.call(dio);
+    dio.interceptors.add(decompressInterceptor);
+    dio.interceptors.add(const HttpLogInterceptor());
+    dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
           // 自动添加 User-Agent（对应原项目 HttpHelper.kt 行 73-77）
           // UA 头缺失时补 AppConfig.userAgent（用户可在设置里改）
-          // 如果 UA 头值为字符串 "null"，移除该头
+          // 如果 UA 头值值为字符串 "null"，移除该头
           if (!options.headers.containsKey('User-Agent')) {
             options.headers['User-Agent'] = currentUserAgent;
           } else if (options.headers['User-Agent'] == 'null') {
@@ -147,6 +154,9 @@ class HttpHelper {
           return handler.next(options);
         },
         onError: (error, handler) async {
+          if (!retryOnConnectionFailure) {
+            return handler.next(error);
+          }
           // 对齐原项目 retryOnConnectionFailure(true)
           // 在 SSL 握手失败（HandshakeException）或连接被拒绝时自动重试
           // Windows 上 SChannel SSL 实现与 Android BoringSSL 行为不同，
@@ -166,7 +176,7 @@ class HttpHelper {
               Duration(milliseconds: 500 * (retryCount + 1)),
             );
             try {
-              final response = await _dio.fetch(error.requestOptions);
+              final response = await dio.fetch(error.requestOptions);
               return handler.resolve(response);
             } catch (e) {
               return handler.next(
@@ -179,18 +189,21 @@ class HttpHelper {
             }
           }
 
-          // HTTP 错误已由 Talker 日志拦截器记录（原项目无额外日志）
           return handler.next(error);
         },
       ),
     );
+  }
 
-    // 配置 SSL
-    // 对齐原项目 unsafeTrustManager，但改为读取用户配置：
-    // 原先无条件信任所有证书，用户无法关闭。现在由 AppConfig.allowInsecureHttps
-    // 控制，默认开启以兼容自签名证书的书源，可在「其他设置」中关闭。
-    // 使用 createHttpClient（dio 5.x 推荐API）替代已废弃的 onHttpClientCreate
-    (_dio.httpClientAdapter as IOHttpClientAdapter).createHttpClient = () {
+  /// 允许自签名证书（受 AppConfig.allowInsecureHttps 控制）
+  ///
+  /// 对齐原项目 unsafeTrustManager，但改为可关闭：默认开启以兼容自签名证书的
+  /// 书源，用户可在「其他设置」里关掉。使用 `createHttpClient`（dio 5.x 推荐 API）
+  /// 替代已废弃的 `onHttpClientCreate`。
+  void _applyInsecureSsl(Dio dio) {
+    final adapter = dio.httpClientAdapter;
+    if (adapter is! IOHttpClientAdapter) return;
+    adapter.createHttpClient = () {
       final client = HttpClient();
       client.badCertificateCallback = _badCertificateCallback;
       return client;
@@ -220,76 +233,49 @@ class HttpHelper {
     // 基于默认 Dio 创建漫画专用实例
     _dioManga = Dio(_dio.options);
 
-    // 域级 Cookie（对齐原项目 CookieManager，使用自定义拦截器替代 dio_cookie_manager）
-    _dioManga!.interceptors.add(createHttpCookieInterceptor());
+    // 基础链（cookie → [限流 → 进度] → 解压 → 日志 → UA）
+    //
+    // 限流与进度必须插在**解压之前**：进度监听读 `content-length`，
+    // 而解压拦截器解压后会把这个头删掉，放到后面就永远读不到总大小。
+    _installInterceptors(
+      _dioManga!,
+      beforeDecompress: (dio) {
+        if (rateLimiter != null) {
+          // 对齐原项目: rateLimiter.withLimitBlocking { chain.proceed(...) }
+          dio.interceptors.add(
+            InterceptorsWrapper(
+              onRequest: (options, handler) async {
+                await rateLimiter.withLimit(() async => null);
+                return handler.next(options);
+              },
+            ),
+          );
+        }
 
-    // 速率限制拦截器（对应原项目 ReadManga.rateLimiter.withLimitBlocking）
-    // 原项目在 interceptors 位置1插入，在请求发出前阻塞等待速率许可
-    if (rateLimiter != null) {
-      _dioManga!.interceptors.add(
-        InterceptorsWrapper(
-          onRequest: (options, handler) async {
-            // 对齐原项目: rateLimiter.withLimitBlocking { chain.proceed(chain.request()) }
-            // 阻塞等待速率限制许可，获得许可后才继续请求
-            await rateLimiter.withLimit(() async {
-              // 仅做限流等待，不修改请求
-              return null;
-            });
-            return handler.next(options);
-          },
-        ),
-      );
-    }
-
-    // 进度监听拦截器（对应原项目 ProgressResponseBody）
-    // 原项目通过包装 Response.body 实现，Dio 通过 onReceiveProgress 回调实现
-    // 这里在响应拦截器中通知完成状态，实际下载进度通过 Dio 的 onReceiveProgress 参数传递
-    _dioManga!.interceptors.add(
-      InterceptorsWrapper(
-        onResponse: (response, handler) {
-          final url = response.requestOptions.uri.toString();
-          final listener = _mangaProgressListeners[url];
-          if (listener != null) {
-            final contentLength = response.headers.value('content-length');
-            final total = contentLength != null
-                ? int.tryParse(contentLength) ?? 0
-                : 0;
-            // 通知下载完成（对应原项目 ProgressResponseBody 读取完毕后的回调）
-            listener(total, total);
-          }
-          return handler.next(response);
-        },
-      ),
+        // 进度监听（对应原项目 ProgressResponseBody）
+        //
+        // 原项目包装 Response.body 实现，Dio 侧真正的字节进度由
+        // `onReceiveProgress` 提供，这里只在响应到达时补一次「完成」通知，
+        // 保证缓存命中（无进度回调）时也能收到 100%。
+        dio.interceptors.add(
+          InterceptorsWrapper(
+            onResponse: (response, handler) {
+              final url = response.requestOptions.uri.toString();
+              final listener = _mangaProgressListeners[url];
+              if (listener != null) {
+                final contentLength =
+                    response.headers.value('content-length');
+                final total =
+                    contentLength != null ? int.tryParse(contentLength) ?? 0 : 0;
+                listener(total, total);
+              }
+              return handler.next(response);
+            },
+          ),
+        );
+      },
     );
-
-    // HTTP 响应解压拦截器
-    _dioManga!.interceptors.add(decompressInterceptor);
-
-    // TalkerDioLogger 已移除（原因见 _dio 初始化处注释）
-
-    // 添加请求拦截器
-    _dioManga!.interceptors.add(
-      InterceptorsWrapper(
-        onRequest: (options, handler) {
-          if (!options.headers.containsKey('User-Agent')) {
-            options.headers['User-Agent'] = currentUserAgent;
-          }
-          return handler.next(options);
-        },
-        onError: (error, handler) {
-          // HTTP 错误已由 Talker 日志拦截器记录（原项目无额外日志）
-          return handler.next(error);
-        },
-      ),
-    );
-
-    // 配置 SSL（同主 Dio，使用 createHttpClient 替代已废弃的 onHttpClientCreate）
-    (_dioManga!.httpClientAdapter as IOHttpClientAdapter).createHttpClient =
-        () {
-          final client = HttpClient();
-          client.badCertificateCallback = _badCertificateCallback;
-          return client;
-        };
+    _applyInsecureSsl(_dioManga!);
 
     return _dioManga!;
   }
@@ -808,17 +794,21 @@ class HttpHelper {
     // 创建新的 Dio 实例，基于默认配置
     final proxyDio = Dio(_dio.options);
 
-    // 域级 Cookie（对齐原项目 CookieManager，使用自定义拦截器替代 dio_cookie_manager）
-    proxyDio.interceptors.add(createHttpCookieInterceptor());
+    // 基础链（cookie → 解压 → 日志 → UA）
+    //
+    // 此前这里只注册了 cookie 与 UA，**漏了解压与日志**：代理访问返回 gzip
+    // 的站点时正文是压缩流，书源解析直接失败。收敛到统一入口后一并修好。
+    _installInterceptors(proxyDio);
 
-    // TalkerDioLogger 已移除（原因见 _dio 初始化处注释）
-
-    // 添加代理认证拦截器（如果需要）
+    // 代理认证（基础链里没有，属代理实例独有）
+    //
+    // 注意：这段在重构时曾被误删——它原本夹在 cookie 与 UA 拦截器之间，
+    // 被「整段替换」一起带走了。有账号密码的代理会因此拿不到
+    // `Proxy-Authorization`，表现为 407。
     if (config.username != null && config.password != null) {
       proxyDio.interceptors.add(
         InterceptorsWrapper(
           onRequest: (options, handler) {
-            // 添加 Proxy-Authorization 头
             final credentials = base64Encode(
               utf8.encode('${config.username}:${config.password}'),
             );
@@ -828,18 +818,6 @@ class HttpHelper {
         ),
       );
     }
-
-    // 添加相同的请求拦截器
-    proxyDio.interceptors.add(
-      InterceptorsWrapper(
-        onRequest: (options, handler) {
-          if (!options.headers.containsKey('User-Agent')) {
-            options.headers['User-Agent'] = currentUserAgent;
-          }
-          return handler.next(options);
-        },
-      ),
-    );
 
     // 配置代理
     if (config.type == ProxyType.http) {
