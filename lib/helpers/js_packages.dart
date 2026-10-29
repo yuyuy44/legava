@@ -39,6 +39,7 @@ import '../utils/url_encoder.dart';
 import 'config/app_config.dart';
 import 'crypto/symmetric_crypto.dart';
 import 'js_bridge.dart';
+import 'jsoup_selector.dart';
 
 /// `Packages.java.*` 兼容层
 class JsPackages {
@@ -455,14 +456,9 @@ class JsPackages {
       final el = _get(args.isNotEmpty ? args[0] : null);
       final css = args.length > 1 ? args[1]?.toString() ?? '' : '';
       if (el == null || css.isEmpty) return <int>[];
-      try {
-        return el
-            .querySelectorAll(_normalizeCssAttrQuotes(css))
-            .map(_register)
-            .toList();
-      } catch (e) {
-        return <int>[];
-      }
+      // Jsoup 的扩展伪类（:contains / :has / :eq …）csslib 不认且会抛异常，
+      // 由 jsoupSelect 先剥离再用标准选择器求值
+      return jsoupSelect(el, css).map(_register).toList();
     });
 
     bridge.register('pkgJsoupText', (args) {
@@ -503,40 +499,6 @@ class JsPackages {
       final s = args.isNotEmpty ? args[0]?.toString() ?? '' : '';
       return _unescapeEntities(s);
     });
-  }
-
-  /// 给未加引号的属性值补上引号
-  ///
-  /// 底层选择器库要求含特殊字符的属性值必须加引号：
-  /// `a[href^=/book/]` 匹配不到（甚至抛异常），写成 `a[href^="/book/"]` 才合法。
-  /// 而书源规则大量使用未加引号的写法（原项目 JSoup 更宽容），故需归一化。
-  ///
-  /// 只处理属性值含 `[A-Za-z0-9_-]` 之外字符的情况；
-  /// 无 `=` 的选择器（如 `[href]`、`[0]`）不受影响。
-  static String _normalizeCssAttrQuotes(String selector) {
-    if (!selector.contains('[') || !selector.contains('=')) return selector;
-    return selector.replaceAllMapped(
-      RegExp(r'\[\s*@?([\w\-:]+)\s*([*^$~|]?=)\s*([^\[\]]+?)\s*\]'),
-      (m) {
-        final name = m.group(1)!;
-        final op = m.group(2)!;
-        final raw = m.group(3)!.trim();
-
-        // 已加引号则保持原样（用码点比较，避免在字符类里写引号）
-        if (raw.length >= 2) {
-          final first = raw.codeUnitAt(0);
-          final last = raw.codeUnitAt(raw.length - 1);
-          final quoted =
-              (first == 34 && last == 34) || // 双引号
-              (first == 39 && last == 39) || // 单引号
-              (first == 96 && last == 96); // 反引号
-          if (quoted) return '[$name$op$raw]';
-        }
-
-        final needsQuote = RegExp(r'[^A-Za-z0-9_\-]').hasMatch(raw);
-        return '[$name$op${needsQuote ? '"$raw"' : raw}]';
-      },
-    );
   }
 
   /// 简易 HTML 实体解码（对齐 Jsoup Parser.unescapeEntities）
