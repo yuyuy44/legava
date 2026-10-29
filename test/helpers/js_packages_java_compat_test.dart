@@ -34,6 +34,143 @@ void main() {
     holder.dispose();
   });
 
+  test('ZipOutputStream / ZipInputStream 往返（cn.hutool.ZipUtil 依赖）', () {
+    final result = holder.engine.evaluate('''
+      var bos = new Packages.java.io.ByteArrayOutputStream();
+      var zos = new Packages.java.util.zip.ZipOutputStream(bos);
+      zos.putNextEntry(new Packages.java.util.zip.ZipEntry('a.txt'));
+      var data = new Packages.java.lang.String('hello zip').getBytes('UTF-8');
+      zos.write(data, 0, data.length);
+      zos.closeEntry();
+      zos.close();
+
+      var zis = new Packages.java.util.zip.ZipInputStream(
+        new Packages.java.io.ByteArrayInputStream(bos.toByteArray()));
+      var names = [];
+      var texts = [];
+      var entry, b, text;
+      while ((entry = zis.getNextEntry()) != null) {
+        names.push(entry.getName());
+        text = '';
+        while ((b = zis.read()) !== -1) text += String.fromCharCode(b & 0xff);
+        texts.push(text);
+        zis.closeEntry();
+      }
+      names.join(',') + '|' + texts.join(',');
+    ''');
+    expect(result.isError, isFalse, reason: result.stringResult);
+    expect(result.stringResult, 'a.txt|hello zip');
+  });
+
+  test('javax.crypto.Mac HMAC-SHA256 与标准一致', () {
+    // RFC 4231：key="key", data="The quick brown fox jumps over the lazy dog"
+    final result = holder.engine.evaluate('''
+      var m = Packages.javax.crypto.Mac.getInstance('HmacSHA256');
+      m.init(new Packages.java.lang.String('key').getBytes('UTF-8'));
+      m.update(new Packages.java.lang.String(
+        'The quick brown fox jumps over the lazy dog').getBytes('UTF-8'));
+      var d = m.doFinal();
+      var hex = '';
+      for (var i = 0; i < d.length; i++) {
+        var v = d[i] & 0xff;
+        hex += (v < 16 ? '0' : '') + v.toString(16);
+      }
+      hex;
+    ''');
+    expect(result.isError, isFalse, reason: result.stringResult);
+    expect(
+      result.stringResult,
+      'f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8',
+    );
+  });
+
+  test('ByteBuffer allocate / put / flip / get', () {
+    final result = holder.engine.evaluate('''
+      var bb = Packages.java.nio.ByteBuffer.allocate(4);
+      bb.put([1, 2, 3]);
+      var afterPut = bb.position();
+      bb.flip();
+      var rem = bb.remaining();
+      var out = [];
+      while (bb.hasRemaining()) out.push(bb.get());
+      afterPut + '|' + rem + '|' + out.join(',') + '|' + bb.capacity();
+    ''');
+    expect(result.isError, isFalse, reason: result.stringResult);
+    expect(result.stringResult, '3|3|1,2,3|4');
+  });
+
+  test('SimpleDateFormat：格式化与解析往返', () {
+    final result = holder.engine.evaluate('''
+      var d = new Packages.java.util.Date();
+      var sdf = new Packages.java.text.SimpleDateFormat('yyyy-MM-dd HH:mm:ss');
+      var s = sdf.format(d);
+      var shape = s.length === 19
+          && s.charAt(4) === '-' && s.charAt(7) === '-'
+          && s.charAt(13) === ':' && s.charAt(16) === ':';
+      var d2 = sdf.parse(s);
+      var diff = Math.abs(d2.getTime() - d.getTime());
+      shape + '|' + (diff < 1000) + '|' + s;
+    ''');
+    expect(result.isError, isFalse, reason: result.stringResult);
+    // 形状正确 + 解析回原时间点（pattern 不含毫秒，秒级一致即可）
+    expect(result.stringResult, startsWith('true|true|'));
+  });
+
+  test('SimpleDateFormat：yyyyMMdd 紧凑格式', () {
+    final result = holder.engine.evaluate('''
+      var d = new Packages.java.util.Date();
+      var sdf = new Packages.java.text.SimpleDateFormat('yyyyMMdd');
+      var s = sdf.format(d);
+      (s.length === 8) + '|' + (/^\\d{8}\$/.test(s) ? 'digits' : 'other');
+    ''');
+    expect(result.isError, isFalse, reason: result.stringResult);
+    expect(result.stringResult, 'true|digits');
+  });
+
+  test('BigDecimal：四则运算与 setScale', () {
+    final result = holder.engine.evaluate('''
+      var a = new Packages.java.math.BigDecimal('1.5');
+      var b = new Packages.java.math.BigDecimal('2.25');
+      var ten = new Packages.java.math.BigDecimal('10');
+      var four = new Packages.java.math.BigDecimal('4');
+      a.add(b).toString()
+        + '|' + a.subtract(b).toString()
+        + '|' + a.multiply(b).toString()
+        + '|' + ten.divide(four, 2).toString()
+        + '|' + a.setScale(1).toString()
+        + '|' + a.compareTo(b);
+    ''');
+    expect(result.isError, isFalse, reason: result.stringResult);
+    // 1.5+2.25=3.75 / 1.5-2.25=-0.75 / 1.5*2.25=3.375
+    // 10÷4 指定 2 位 → Java 语义结果是 2.50（不是 2.5）
+    // setScale(1)=1.5 / 1.5<2.25 → -1
+    expect(result.stringResult, '3.75|-0.75|3.375|2.50|1.5|-1');
+  });
+
+  test('BigDecimal：定点精度（0.1+0.2 必须得 0.3）', () {
+    // 双精度会算出 0.30000000000000004；BigInt 定点不会
+    final result = holder.engine.evaluate('''
+      var x = new Packages.java.math.BigDecimal('0.1');
+      var y = new Packages.java.math.BigDecimal('0.2');
+      x.add(y).toString() + '|' + x.add(y).doubleValue();
+    ''');
+    expect(result.isError, isFalse, reason: result.stringResult);
+    expect(result.stringResult, startsWith('0.3|'));
+  });
+
+  test('未实现的 Packages 路径被收集，pkgMissingReport 可读', () {
+    final result = holder.engine.evaluate('''
+      try { Packages.com.example.Foo.bar(); } catch (e) {}
+      try { Packages.com.example.Foo.bar(); } catch (e) {}
+      try { Packages.another.Missing.baz(); } catch (e) {}
+      pkgMissingReport();
+    ''');
+    expect(result.isError, isFalse, reason: result.stringResult);
+    // 同路径累计次数，并按次数降序
+    expect(result.stringResult, contains('2×  com.example.Foo.bar'));
+    expect(result.stringResult, contains('1×  another.Missing.baz'));
+  });
+
   test('Charset + latin1 getBytes + MessageDigest.update 与 Java 一致', () {
     // 期望：MD5('abc') = 900150983cd24fb0d6963f7d28e17f72
     final result = holder.engine.evaluate('''

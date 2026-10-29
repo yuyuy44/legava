@@ -97,6 +97,257 @@ class JsPackages {
   static List<int> _toJsBytes(List<int> bytes) =>
       bytes.map((b) => b > 127 ? b - 256 : b).toList();
 
+  /// 十进制字符串 →（未缩放整数, 小数位数）
+  ///
+  /// 只支持普通十进制与可选的指数形式（`1.5e3`），书源用不到更复杂的写法。
+  static (BigInt, int) _parseDecimal(String input) {
+    var s = input.trim();
+    if (s.isEmpty) return (BigInt.zero, 0);
+
+    // 指数：1.5e3 / 1.5E-2
+    var exp = 0;
+    final eIdx = s.indexOf(RegExp(r'[eE]'));
+    if (eIdx >= 0) {
+      exp = int.tryParse(s.substring(eIdx + 1)) ?? 0;
+      s = s.substring(0, eIdx);
+    }
+
+    var neg = false;
+    if (s.startsWith('-')) {
+      neg = true;
+      s = s.substring(1);
+    } else if (s.startsWith('+')) {
+      s = s.substring(1);
+    }
+
+    var scale = 0;
+    final dot = s.indexOf('.');
+    var digits = s;
+    if (dot >= 0) {
+      digits = s.substring(0, dot) + s.substring(dot + 1);
+      scale = s.length - dot - 1;
+    }
+    if (digits.isEmpty) digits = '0';
+    final v = BigInt.tryParse(digits) ?? BigInt.zero;
+
+    // 指数调整：正指数减少小数位，负指数增加
+    scale -= exp;
+    if (scale < 0) {
+      return (neg ? -(v * BigInt.from(10).pow(-scale)) : v * BigInt.from(10).pow(-scale), 0);
+    }
+    return (neg ? -v : v, scale);
+  }
+
+  /// （未缩放整数, 小数位数）→ 十进制字符串
+  static String _formatDecimal(BigInt v, int scale) {
+    if (scale <= 0) return v.toString();
+    final neg = v < BigInt.zero;
+    final abs = neg ? -v : v;
+    final digits = abs.toString().padLeft(scale + 1, '0');
+    final i = digits.length - scale;
+    final out = '${digits.substring(0, i)}.${digits.substring(i)}';
+    return neg ? '-$out' : out;
+  }
+
+  /// 对齐小数位
+  static BigInt _rescale(BigInt v, int from, int to) {
+    if (to >= from) return v * BigInt.from(10).pow(to - from);
+    return v ~/ BigInt.from(10).pow(from - to);
+  }
+
+  /// BigDecimal 四则运算（BigInt 定点，结果保持 Java 的 scale 语义）
+  static String _decimalOp(String op, String a, String b, int scale) {
+    // 注意：`as` 是 Dart 关键字，不能用作变量名
+    final (av, aScale) = _parseDecimal(a);
+    final (bv, bScale) = _parseDecimal(b);
+    switch (op) {
+      case 'add':
+        final s = aScale > bScale ? aScale : bScale;
+        return _formatDecimal(
+          _rescale(av, aScale, s) + _rescale(bv, bScale, s),
+          s,
+        );
+      case 'sub':
+        final s = aScale > bScale ? aScale : bScale;
+        return _formatDecimal(
+          _rescale(av, aScale, s) - _rescale(bv, bScale, s),
+          s,
+        );
+      case 'mul':
+        return _formatDecimal(av * bv, aScale + bScale);
+      case 'div':
+        if (bv == BigInt.zero) throw StateError('divide by zero');
+        // a/b 保留 scale 位小数
+        final num = av * BigInt.from(10).pow(bScale + scale);
+        final den = bv * BigInt.from(10).pow(aScale);
+        return _formatDecimal(num ~/ den, scale);
+      case 'scale':
+        return _formatDecimal(_rescale(av, aScale, scale), scale);
+      case 'cmp':
+        final s = aScale > bScale ? aScale : bScale;
+        final x = _rescale(av, aScale, s);
+        final y = _rescale(bv, bScale, s);
+        return x < y ? '-1' : (x > y ? '1' : '0');
+      default:
+        return a;
+    }
+  }
+
+  /// 按 Java `SimpleDateFormat` 的 pattern 格式化时间
+  ///
+  /// 只覆盖书源常用的 token；不认识的 token（如 `EEE`、`Z`、分隔符）原样输出，
+  /// 不会因为格式串里有陌生片段就整体失败。
+  static String _javaDateFormat(DateTime dt, String pattern) {
+    final out = StringBuffer();
+    var i = 0;
+    while (i < pattern.length) {
+      final c = pattern[i];
+      var count = 1;
+      while (i + count < pattern.length && pattern[i + count] == c) {
+        count++;
+      }
+      final token = pattern.substring(i, i + count);
+      i += count;
+      switch (token) {
+        case 'yyyy':
+          out.write(dt.year.toString().padLeft(4, '0'));
+        case 'yy':
+          out.write((dt.year % 100).toString().padLeft(2, '0'));
+        case 'MM':
+          out.write(dt.month.toString().padLeft(2, '0'));
+        case 'M':
+          out.write(dt.month);
+        case 'dd':
+          out.write(dt.day.toString().padLeft(2, '0'));
+        case 'd':
+          out.write(dt.day);
+        case 'HH':
+          out.write(dt.hour.toString().padLeft(2, '0'));
+        case 'H':
+          out.write(dt.hour);
+        case 'hh':
+          final h = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+          out.write(h.toString().padLeft(2, '0'));
+        case 'mm':
+          out.write(dt.minute.toString().padLeft(2, '0'));
+        case 'm':
+          out.write(dt.minute);
+        case 'ss':
+          out.write(dt.second.toString().padLeft(2, '0'));
+        case 's':
+          out.write(dt.second);
+        case 'SSS':
+          out.write(dt.millisecond.toString().padLeft(3, '0'));
+        case 'EEE':
+        case 'EE':
+        case 'E':
+          out.write(_zhWeekday(dt.weekday));
+        case 'MMM':
+          out.write('${dt.month}月');
+        case 'MMMM':
+          out.write(_zhMonth(dt.month));
+        case 'Z':
+          out.write(_tzOffset(dt));
+        case 'a':
+          out.write(dt.hour < 12 ? '上午' : '下午');
+        default:
+          // 不认识的 token 原样输出，避免整段格式化失败
+          out.write(token);
+      }
+    }
+    return out.toString();
+  }
+
+  /// 中文星期（DateTime.weekday：1=周一 … 7=周日）
+  static String _zhWeekday(int w) => switch (w) {
+        1 => '周一',
+        2 => '周二',
+        3 => '周三',
+        4 => '周四',
+        5 => '周五',
+        6 => '周六',
+        _ => '周日',
+      };
+
+  /// 中文月份名
+  static String _zhMonth(int m) => switch (m) {
+        1 => '一月',
+        2 => '二月',
+        3 => '三月',
+        4 => '四月',
+        5 => '五月',
+        6 => '六月',
+        7 => '七月',
+        8 => '八月',
+        9 => '九月',
+        10 => '十月',
+        11 => '十一月',
+        12 => '十二月',
+        _ => '$m月',
+      };
+
+  /// 时区偏移，形如 `+0800` / `-0500`
+  static String _tzOffset(DateTime dt) {
+    final total = dt.timeZoneOffset.inMinutes;
+    final sign = total < 0 ? '-' : '+';
+    final abs = total.abs();
+    final h = (abs ~/ 60).toString().padLeft(2, '0');
+    final m = (abs % 60).toString().padLeft(2, '0');
+    return '$sign$h$m';
+  }
+
+  /// 按 Java `SimpleDateFormat` 的 pattern 解析时间，返回毫秒时间戳
+  ///
+  /// 从文本里按出现顺序取数字，再按 pattern 的 token 顺序回填；
+  /// 书源的日期格式基本都是纯数字型，这个简化实现足够。
+  static int _javaDateParse(String text, String pattern) {
+    final nums = RegExp(r'\d+')
+        .allMatches(text)
+        .map((m) => int.tryParse(m.group(0) ?? '') ?? 0)
+        .toList();
+    var idx = 0;
+    var year = 1970, month = 1, day = 1;
+    var hour = 0, minute = 0, second = 0, ms = 0;
+    var i = 0;
+    while (i < pattern.length && idx < nums.length) {
+      final c = pattern[i];
+      var count = 1;
+      while (i + count < pattern.length && pattern[i + count] == c) {
+        count++;
+      }
+      final token = pattern.substring(i, i + count);
+      i += count;
+      if (!'yMdHhmsS'.contains(c)) continue;
+      final v = nums[idx++];
+      switch (token) {
+        case 'yyyy':
+          year = v;
+        case 'yy':
+          year = v < 70 ? 2000 + v : 1900 + v;
+        case 'MM':
+        case 'M':
+          month = v;
+        case 'dd':
+        case 'd':
+          day = v;
+        case 'HH':
+        case 'H':
+        case 'hh':
+          hour = v;
+        case 'mm':
+        case 'm':
+          minute = v;
+        case 'ss':
+        case 's':
+          second = v;
+        case 'SSS':
+          ms = v;
+      }
+    }
+    return DateTime(year, month, day, hour, minute, second, ms)
+        .millisecondsSinceEpoch;
+  }
+
   /// 注册所有桥接方法
   static void registerTo(JsBridge bridge) {
     // ---------- 摘要 ----------
@@ -256,6 +507,107 @@ class JsPackages {
       } catch (e) {
         return <int>[];
       }
+    });
+
+    // ---------- Zip（cn.hutool.ZipUtil / java.util.zip.* 依赖） ----------
+    // JS 没有内置 zip，交给 Dart 的 archive 包；JS 侧只做流语义封装。
+    bridge.register('pkgZipDecode', (args) {
+      final bytes = _toBytes(args.isNotEmpty ? args[0] : null);
+      try {
+        final archive = ZipDecoder().decodeBytes(bytes);
+        final list = <Map<String, dynamic>>[];
+        for (final file in archive) {
+          if (!file.isFile) continue;
+          list.add({
+            'name': file.name,
+            'b64': base64Encode(file.content),
+          });
+        }
+        return jsonEncode(list);
+      } catch (e) {
+        return '[]';
+      }
+    });
+    bridge.register('pkgZipEncode', (args) {
+      // 入参：JSON 字符串 [{"name":..., "b64":...}]
+      try {
+        final raw = args.isNotEmpty ? args[0]?.toString() ?? '[]' : '[]';
+        final decoded = jsonDecode(raw);
+        final archive = Archive();
+        if (decoded is List) {
+          for (final item in decoded) {
+            if (item is Map) {
+              final name = item['name']?.toString() ?? 'file';
+              final content = base64Decode(item['b64']?.toString() ?? '');
+              archive.addFile(ArchiveFile(name, content.length, content));
+            }
+          }
+        }
+        return _toJsBytes(ZipEncoder().encode(archive));
+      } catch (e) {
+        return <int>[];
+      }
+    });
+
+    // ---------- HMAC（javax.crypto.Mac） ----------
+    bridge.register('pkgHmac', (args) {
+      final algo = (args.isNotEmpty ? args[0]?.toString() : '') ?? '';
+      final key = _toBytes(args.length > 1 ? args[1] : null);
+      final data = _toBytes(args.length > 2 ? args[2] : null);
+      final Hash h;
+      switch (algo.toUpperCase().replaceAll('-', '')) {
+        case 'HMACSHA1':
+          h = sha1;
+          break;
+        case 'HMACSHA224':
+          h = sha224;
+          break;
+        case 'HMACSHA256':
+          h = sha256;
+          break;
+        case 'HMACSHA384':
+          h = sha384;
+          break;
+        case 'HMACSHA512':
+          h = sha512;
+          break;
+        default:
+          h = md5;
+      }
+      return _toJsBytes(Hmac(h, key).convert(data).bytes);
+    });
+
+    // ---------- java.math.BigDecimal ----------
+    // 用 BigInt 做定点运算（unscaled + scale），避免双精度在大数/高精度小数
+    // 上的误差。JS 侧只保存字符串表示，运算全部走这里。
+    bridge.register('pkgDecimal', (args) {
+      final op = args.isNotEmpty ? args[0]?.toString() ?? '' : '';
+      final a = args.length > 1 ? args[1]?.toString() ?? '0' : '0';
+      final b = args.length > 2 ? args[2]?.toString() ?? '0' : '0';
+      final scale =
+          args.length > 3 ? int.tryParse(args[3]?.toString() ?? '') ?? 0 : 0;
+      try {
+        return _decimalOp(op, a, b, scale);
+      } catch (e) {
+        return '0';
+      }
+    });
+
+    // ---------- java.text.SimpleDateFormat ----------
+    // 日期语义交给 Dart 的 DateTime，避免 JS Date 在时区/补零上的差异。
+    bridge.register('pkgDateFormat', (args) {
+      final millis =
+          args.isNotEmpty ? int.tryParse(args[0]?.toString() ?? '') ?? 0 : 0;
+      final pattern = args.length > 1 ? args[1]?.toString() ?? '' : '';
+      return _javaDateFormat(
+        DateTime.fromMillisecondsSinceEpoch(millis),
+        pattern,
+      );
+    });
+    bridge.register('pkgDateParse', (args) {
+      final text = args.isNotEmpty ? args[0]?.toString() ?? '' : '';
+      final pattern = args.length > 1 ? args[1]?.toString() ?? '' : '';
+      return _javaDateParse(text, pattern);
     });
 
     // ---------- 同步 HTTP（openConnection 语义） ----------
@@ -581,6 +933,13 @@ class JsPackages {
   static const String jsSource = r'''
 // ===== Rhino Packages.java.* 兼容层 =====
 // 由 lib/helpers/js_packages.dart 提供，Dart 侧实现见该文件。
+// 运行时收集「被调用但未实现」的 Packages 路径。
+//
+// 书源常把 `Packages.xxx` 调用包在 try/catch 里，缺实现的错误被静默吞掉；
+// 静态扫描又查不到动态拼出的类名。这里在抛错前记一笔，跑完一批书源后在
+// JS 控制台执行 `pkgMissingReport()` 就能拿到真实缺口。
+var __legadoMissing = Object.create(null);
+
 var Packages = (function () {
   // Dart 桥接方法的返回值经 JSON 传递，数组会变成 JSON 字符串。
   // 这里统一还原为真正的数组，否则 b[i] 取到的是字符、结果全错。
@@ -1327,6 +1686,262 @@ var Packages = (function () {
     this.close = function () {};
   }
 
+  // ---- java.util.zip.ZipEntry / ZipInputStream / ZipOutputStream ----
+  //
+  // `cn.hutool.ZipUtil` 与书源解压逻辑会用到。JS 没有内置 zip，实际编解码
+  // 走 Dart 的 archive 包（pkgZipDecode / pkgZipEncode），这里只实现 Java
+  // 的流语义：putNextEntry → write → closeEntry。
+  function ZipEntry(name) {
+    this._name = String(name === undefined || name === null ? '' : name);
+    this.getName = function () { return this._name; };
+    this.toString = function () { return this._name; };
+    this.isDirectory = function () { return /\/$/.test(this._name); };
+  }
+
+  function ZipInputStream(is) {
+    var bytes = [];
+    var b;
+    while ((b = is.read()) !== -1) bytes.push(b);
+    var entries = [];
+    try {
+      entries = JSON.parse(pkgZipDecode(bytes)) || [];
+    } catch (e) {
+      entries = [];
+    }
+    var idx = 0;
+    var cur = null;
+    var pos = 0;
+    this.getNextEntry = function () {
+      if (idx >= entries.length) {
+        cur = null;
+        return null;
+      }
+      var e = entries[idx++];
+      cur = {
+        name: String(e.name || ''),
+        bytes: _asArray(pkgBase64Decode(String(e.b64 || ''))),
+      };
+      pos = 0;
+      return new ZipEntry(cur.name);
+    };
+    this.read = function (buf, off, len) {
+      if (!cur || pos >= cur.bytes.length) return -1;
+      // 无参：读单个字节
+      if (buf === undefined || buf === null) return cur.bytes[pos++] & 0xff;
+      var start = Number(off || 0);
+      var n = (len === undefined || len === null)
+          ? (buf.length - start)
+          : Number(len);
+      var count = 0;
+      while (count < n && pos < cur.bytes.length && start + count < buf.length) {
+        buf[start + count] = cur.bytes[pos++];
+        count++;
+      }
+      return count === 0 ? -1 : count;
+    };
+    this.available = function () {
+      return cur ? (cur.bytes.length - pos) : 0;
+    };
+    this.closeEntry = function () { cur = null; pos = 0; };
+    this.close = function () { cur = null; };
+  }
+
+  function ZipOutputStream(os) {
+    var entries = [];
+    var curName = '';
+    var curBuf = null;
+    this.putNextEntry = function (entry) {
+      curName = (entry && entry.getName) ? entry.getName() : String(entry);
+      curBuf = [];
+    };
+    this.write = function (b, off, len) {
+      if (typeof b === 'number') {
+        if (curBuf) curBuf.push(b & 0xff);
+        return;
+      }
+      var arr = _asArray(b);
+      var start = Number(off || 0);
+      var n = (len === undefined || len === null) ? arr.length : Number(len);
+      for (var i = start; i < start + n && i < arr.length; i++) {
+        if (curBuf) curBuf.push(arr[i] & 0xff);
+      }
+    };
+    this.closeEntry = function () {
+      if (curBuf) {
+        entries.push({ name: curName, b64: pkgBase64Encode(curBuf) });
+      }
+      curBuf = null;
+    };
+    this.setComment = function () {};
+    this.setLevel = function () {};
+    this.finish = function () {
+      var packed = _asArray(pkgZipEncode(JSON.stringify(entries)));
+      if (os && typeof os.write === 'function') os.write(packed, 0, packed.length);
+    };
+    this.close = function () {
+      this.closeEntry();
+      this.finish();
+    };
+  }
+
+  // ---- javax.crypto.Mac（HMAC）----
+  function Mac(algo) {
+    var keyBytes = null;
+    var chunks = [];
+    this.init = function (k) {
+      keyBytes = _asArray(k);
+    };
+    this.update = function (b) {
+      var arr = _asArray(b);
+      for (var i = 0; i < arr.length; i++) chunks.push(arr[i] & 0xff);
+    };
+    this.doFinal = function (input) {
+      if (input !== undefined && input !== null) this.update(input);
+      return _asArray(pkgHmac(String(algo), keyBytes || [], chunks));
+    };
+    this.reset = function () { chunks = []; };
+  }
+  Mac.getInstance = function (name) {
+    return new Mac(String(name === undefined || name === null ? 'HmacMD5' : name));
+  };
+
+  // ---- java.nio.ByteBuffer ----
+  function ByteBuffer(size) {
+    var cap = Number(size) || 0;
+    var arr = new Array(cap);
+    for (var i = 0; i < cap; i++) arr[i] = 0;
+    var pos = 0;
+    var lim = cap;
+    this.capacity = function () { return cap; };
+    this.position = function (p) {
+      if (p === undefined) return pos;
+      pos = Number(p);
+      return this;
+    };
+    this.limit = function (l) {
+      if (l === undefined) return lim;
+      lim = Number(l);
+      return this;
+    };
+    this.flip = function () { lim = pos; pos = 0; return this; };
+    this.clear = function () { pos = 0; lim = cap; return this; };
+    this.remaining = function () { return lim - pos; };
+    this.hasRemaining = function () { return pos < lim; };
+    this.put = function (b) {
+      if (typeof b === 'number') {
+        arr[pos++] = b & 0xff;
+        return this;
+      }
+      var src = _asArray(b);
+      for (var i = 0; i < src.length; i++) arr[pos++] = src[i] & 0xff;
+      return this;
+    };
+    this.get = function (out) {
+      if (out === undefined) return arr[pos++] & 0xff;
+      var dst = _asArray(out);
+      for (var i = 0; i < dst.length && pos < lim; i++) dst[i] = arr[pos++] & 0xff;
+      return this;
+    };
+    this.array = function () { return arr.slice(0); };
+  }
+  ByteBuffer.allocate = function (n) { return new ByteBuffer(n); };
+  ByteBuffer.wrap = function (arr) {
+    var src = _asArray(arr);
+    var bb = new ByteBuffer(src.length);
+    bb.put(src);
+    bb.flip();
+    return bb;
+  };
+
+  // ---- java.util.Date ----
+  function JavaDate(millis) {
+    var m = Number(
+      millis === undefined || millis === null ? Date.now() : millis,
+    );
+    this.getTime = function () { return m; };
+    this.setTime = function (t) { m = Number(t); };
+    this.toString = function () { return String(m); };
+    this.valueOf = function () { return m; };
+  }
+
+  // ---- java.text.SimpleDateFormat ----
+  // 真正的格式化在 Dart（pkgDateFormat / pkgDateParse），保证与 Java 的
+  // 补零/时区语义一致，不依赖 JS Date 的 locale 行为。
+  function SimpleDateFormat(pattern) {
+    var p = String(pattern === undefined || pattern === null ? '' : pattern);
+    this.format = function (d) {
+      var ms = (d && typeof d.getTime === 'function')
+          ? d.getTime()
+          : Number(d || 0);
+      return pkgDateFormat(ms, p);
+    };
+    this.parse = function (s) {
+      return new JavaDate(pkgDateParse(String(s), p));
+    };
+    this.toPattern = function () { return p; };
+  }
+
+  // ---- java.math.BigDecimal ----
+  // 真正的运算在 Dart（pkgDecimal，BigInt 定点），保证任意精度与 Java 的
+  // scale 语义；这里只保存十进制字符串并转发。
+  function _bdStr(v) {
+    if (v && typeof v === 'object' && typeof v._s === 'string') return v._s;
+    if (typeof v === 'string') return v;
+    if (typeof v === 'number') return String(v);
+    return '0';
+  }
+
+  function BigDecimal(v) {
+    this._s = _bdStr(v);
+    this.add = function (o) {
+      return new BigDecimal(pkgDecimal('add', this._s, _bdStr(o), 0));
+    };
+    this.subtract = function (o) {
+      return new BigDecimal(pkgDecimal('sub', this._s, _bdStr(o), 0));
+    };
+    this.multiply = function (o) {
+      return new BigDecimal(pkgDecimal('mul', this._s, _bdStr(o), 0));
+    };
+    // divide(o[, scale])：Java 的 scale 决定结果小数位
+    this.divide = function (o, scale, mode) {
+      var sc = Number(scale === undefined || scale === null ? 0 : scale);
+      return new BigDecimal(pkgDecimal('div', this._s, _bdStr(o), sc));
+    };
+    this.setScale = function (s, mode) {
+      return new BigDecimal(pkgDecimal('scale', this._s, '0', Number(s)));
+    };
+    this.stripTrailingZeros = function () {
+      var t = this._s;
+      if (t.indexOf('.') >= 0) {
+        t = t.replace(/0+\$/, '').replace(/\.\$/, '');
+      }
+      return new BigDecimal(t);
+    };
+    this.abs = function () {
+      return new BigDecimal(this._s.replace(/^-/, ''));
+    };
+    this.negate = function () {
+      return new BigDecimal(
+        this._s.indexOf('-') === 0 ? this._s.substring(1) : '-' + this._s,
+      );
+    };
+    this.compareTo = function (o) {
+      return parseInt(pkgDecimal('cmp', this._s, _bdStr(o), 0), 10);
+    };
+    this.equals = function (o) { return this.compareTo(o) === 0; };
+    this.intValue = function () { return parseInt(this._s, 10) || 0; };
+    this.longValue = function () { return parseInt(this._s, 10) || 0; };
+    this.doubleValue = function () { return parseFloat(this._s); };
+    this.floatValue = function () { return parseFloat(this._s); };
+    this.toPlainString = function () { return this._s; };
+    this.toString = function () { return this._s; };
+    this.valueOf = function () { return parseFloat(this._s); };
+  }
+  BigDecimal.valueOf = function (n) { return new BigDecimal(n); };
+  BigDecimal.ZERO = new BigDecimal('0');
+  BigDecimal.ONE = new BigDecimal('1');
+  BigDecimal.TEN = new BigDecimal('10');
+
   // ---- java.util.zip.GZIPInputStream / GZIPOutputStream ----
   function GZIPInputStream(is) {
     var bytes = [];
@@ -1598,6 +2213,14 @@ var Packages = (function () {
     'java.util.HashMap': HashMap,
     'java.util.ArrayList': ArrayList,
     'java.util.zip.Inflater': Inflater,
+    'java.util.zip.ZipEntry': ZipEntry,
+    'java.util.zip.ZipInputStream': ZipInputStream,
+    'java.util.zip.ZipOutputStream': ZipOutputStream,
+    'javax.crypto.Mac': Mac,
+    'java.nio.ByteBuffer': ByteBuffer,
+    'java.util.Date': JavaDate,
+    'java.text.SimpleDateFormat': SimpleDateFormat,
+    'java.math.BigDecimal': BigDecimal,
     'java.util.zip.GZIPInputStream': GZIPInputStream,
     'java.util.zip.GZIPOutputStream': GZIPOutputStream,
     'java.io.ByteArrayInputStream': ByteArrayInputStream,
@@ -1641,6 +2264,7 @@ var Packages = (function () {
         return makePackageProxy(full);
       },
       apply: function () {
+        __legadoMissing[path] = (__legadoMissing[path] || 0) + 1;
         throw new Error(
           'Packages.' + path + ' 未实现：本端兼容层还没有这个 Java 类/方法',
         );
@@ -1650,6 +2274,20 @@ var Packages = (function () {
 
   return makePackageProxy('');
 })();
+
+/// 列出运行期间被调用但本端未实现的 Packages 路径（按调用次数降序）
+///
+/// 在 JS 控制台执行 `pkgMissingReport()` 即可查看。
+function pkgMissingReport() {
+  var out = [];
+  for (var k in __legadoMissing) {
+    if (Object.prototype.hasOwnProperty.call(__legadoMissing, k)) {
+      out.push([k, __legadoMissing[k]]);
+    }
+  }
+  out.sort(function (a, b) { return b[1] - a[1]; });
+  return out.map(function (e) { return e[1] + '×  ' + e[0]; }).join('\n') || '（无）';
+}
 
 // Rhino 里 `org.jsoup.Jsoup`、`javax.crypto.Cipher` 是顶层 Java 包，
 // 不需要写 `Packages.` 前缀。订阅源 jsLib 大量直接使用这种写法，
