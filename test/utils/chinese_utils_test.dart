@@ -5,13 +5,9 @@
 ///   `book_chapter_list.dart`（目录）、`js_extensions.dart`（书源 JS）调用，是热路径。
 /// - 中文字符判定系列。
 ///
-/// 不覆盖 `t2sConvert` / `s2tConvert` / `preLoad`：它们走
-/// `flutter_open_chinese_convert` 的原生通道，属于集成测试范畴。
-///
-/// **为什么期望值是"部分转换"（如 電腦→电腦）**：同步版是异步原生转换不可用时的
-/// 回退实现，只带一张常用字表（各约 90 条），字表里没有的字原样保留。
-/// 完整转换请用异步的 [ChineseUtils.t2sConvert]。这里的断言记录的是**真实行为**，
-/// 不是"理想结果"——字表补全时这些用例需要同步更新。
+/// 转换原语现在是 Rust（hanconv / OpenCC 词典），**不再有「字表缺字」的限制**：
+/// 以前同步版只有一张约 90 条的常用字表，`電腦` 会转成 `电腦`；现在能整词转换。
+/// 原生库不可用时才回落到那张字表（单测环境若缺 dll 会看到旧行为）。
 library;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -26,11 +22,12 @@ void main() {
       expect(ChineseUtils.t2s('一個人'), '一个人');
     });
 
-    test('字表缺字时原样保留（回退实现的固有行为）', () {
-      // '電'→'电' 在表里，'腦' 不在，因此只转一半
-      expect(ChineseUtils.t2s('電腦'), '电腦');
-      // '網' 不在表里，整词不变
-      expect(ChineseUtils.t2s('網路'), '網路');
+    test('整词转换（Rust 词典，不再受字表限制）', () {
+      // 旧字表里 '腦' 缺失只能转一半（电腦）；Rust 词典能整词转换
+      expect(ChineseUtils.t2s('電腦'), '电脑');
+      // 旧字表里 '網' 缺失整词不变（網路）；Rust 词典逐字转换（网络≠网路，
+      // OpenCC 的 t2s 不做「网路→网络」这种地区用词改写，那是 tw2sp 的活）
+      expect(ChineseUtils.t2s('網路'), '网路');
     });
 
     test('非中文与空串原样返回', () {
@@ -47,13 +44,9 @@ void main() {
       expect(ChineseUtils.s2t('一个人'), '一個人');
     });
 
-    test('字表缺字时原样保留', () {
-      // '电'→'電' 在表里（转），'脑' 不在（留）=> '電脑'
-      //
-      // ⚠️ 别和上面 t2s 的 '电脑'→'电腦' 看串：两串都是「一个简一个繁」，
-      // 只是**谁被转了**不同——t2s 转的是第一个字，s2t 转的也是第一个字，
-      // 但输入/输出的简繁位置正好相反。字形太近，改这里时请对着字表核。
-      expect(ChineseUtils.s2t('电脑'), '電脑');
+    test('整词转换（Rust 词典）', () {
+      // 旧字表只有 '电'→'電'，'脑' 缺失会留成 '電脑'；Rust 词典整词转成 '電腦'
+      expect(ChineseUtils.s2t('电脑'), '電腦');
     });
 
     test('非中文与空串原样返回', () {
@@ -77,7 +70,7 @@ void main() {
       // 排除词在尾部
       expect(ChineseUtils.t2s('這個機械人'), '这个機械人');
       // 排除词在头部
-      expect(ChineseUtils.t2s('機械人和電腦'), '機械人和电腦');
+      expect(ChineseUtils.t2s('機械人和電腦'), '機械人和电脑');
       // 排除词在中间
       expect(ChineseUtils.t2s('我愛吃馬鈴薯'), '我爱吃馬鈴薯');
       expect(ChineseUtils.t2s('一個馬鈴薯'), '一个馬鈴薯');

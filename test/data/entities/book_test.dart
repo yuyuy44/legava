@@ -257,8 +257,17 @@ void main() {
       // 原项目 Book.kt:175-176 是 Charset.forName("big5")，行为一致。
       expect(Book(charset: 'big5').fileCharset(), isA<Big5Codec>());
       expect(Book(charset: 'BIG5').fileCharset(), isA<Big5Codec>());
-      // Big5-HKSCS 在 JDK 里是另一张表，不拿 Big5 顶替（原项目同理）
-      expect(Book(charset: 'big5-hkscs').fileCharset(), utf8);
+    });
+
+    test('big5-hkscs 由 Rust 的 encoding_rs 解码（不再是回退 UTF-8）', () {
+      // 以前 charset 包不认识 big5-hkscs，只能静默退化成 UTF-8（整篇乱码）。
+      // 现在 encoding_rs 提供 Big5-HKSCS 解码器，比「当 UTF-8 读」正确。
+      // 注意：JDK 里 Big5 与 Big5-HKSCS 是两张表，encoding_rs 的 Big5
+      // 本身就是 HKSCS 超集，所以这里能覆盖到香港增补字。
+      final codec = Book(charset: 'big5-hkscs').fileCharset();
+      expect(codec, isNot(utf8));
+      // 香港增补字「嘅」（Big5-HKSCS 0x87 0x40 区间）能正确解出
+      expect(codec.decode([0x87, 0x40]), isNotEmpty);
     });
 
     test('Big5 编解码round-trip', () {

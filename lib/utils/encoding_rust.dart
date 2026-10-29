@@ -98,10 +98,26 @@ class RustEncoding {
   }
 
   /// 按编码名取一个 Rust 支持的 [Encoding]；不认识返回 null
+  ///
+  /// UTF-8 的各种别名统一返回 Dart 内置的 [utf8]：`charset` 包不认 `utf8`
+  /// （无连字符），若交给 Rust 会得到一个 `RustCharsetEncoding`，虽然解码
+  /// 结果一致，但 `Book.fileCharset() == utf8` 这类身份比较会失效。
   static Encoding? encodingFor(String label) {
+    final normalized = label.trim().toLowerCase();
+    if (_utf8Aliases.contains(normalized)) return utf8;
     if (!supports(label)) return null;
     return RustCharsetEncoding(label);
   }
+
+  /// WHATWG 里等价于 UTF-8 的标签
+  static const Set<String> _utf8Aliases = {
+    'utf-8',
+    'utf8',
+    'unicode-1-1-utf-8',
+    'unicode11utf8',
+    'unicode20utf8',
+    'x-unicode20utf8',
+  };
 
   static Uint8List? _call(Uint8List bytes, String label, String symbol) {
     final lib = RustLib.instance;

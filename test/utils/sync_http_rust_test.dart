@@ -189,7 +189,10 @@ void main() {
     );
     expect(r, isNull);
     expect(RustSyncHttp.lastError, isNotNull);
-    expect(RustSyncHttp.lastError, contains('timeout'));
+    // 不断言英文 'timeout'：底层是系统错误码，Windows 中文环境返回的是
+    // 「由于连接方在一段时间后没有正确答复…（os error 10060）」。
+    // 断言「带上了出错的 URL」更稳定，也足够证明错误被透出。
+    expect(RustSyncHttp.lastError, contains('/slow'));
   });
 
   test('原生库版本可读', () {
