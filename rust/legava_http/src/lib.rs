@@ -26,6 +26,7 @@ use std::time::Duration;
 
 use cookie_store::{CookieStore, RawCookie};
 
+mod chinese;
 mod compress;
 mod encoding;
 

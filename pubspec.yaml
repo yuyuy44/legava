@@ -131,7 +131,10 @@ dependencies:
   markdown: ^7.3.1 # Markdown AST（帮助文档关键词高亮需要 md.Element/md.Text）
 
   # ==================== 简繁转换 ====================
-  flutter_open_chinese_convert: ^1.0.0 # OpenCC 简繁转换（原生平台插件）
+  # 已下沉到 rust/legava_http 的 hanconv（OpenCC 词典），三端同一份实现。
+  # 原来的 flutter_open_chinese_convert 只声明了 Android / iOS / Web，
+  # Windows 上调用直接 MissingPluginException，只能回落到逐字对照表。
+  # 依赖已移除，见 lib/utils/chinese_rust.dart。
 
   # ==================== 网络和电池监听 ====================
   connectivity_plus: ^7.3.1 # 网络连接状态监听

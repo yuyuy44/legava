@@ -54,6 +54,13 @@ encoding_rs = "0.8"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 brotli-decompressor = "4"
 
+# 简繁转换（见 src/chinese.rs）
+#
+# 项目原本用 flutter_open_chinese_convert，但那个插件**只有 Android / iOS / Web**
+# 三个平台，Windows 上直接 MissingPluginException，只能回落到自带的逐字对照表
+# （精度明显更低）。hanconv 用 OpenCC 的词典与转换规则，纯 Rust，三端一致。
+hanconv = "0.5"
+
 [profile.release]
 opt-level = "z"      # 最小体积
 lto = true

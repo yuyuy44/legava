@@ -1,7 +1,11 @@
 /// 中文工具类 - 对应原 Android 项目的 ChineseUtils.kt
+///
+/// 转换原语优先走 Rust（hanconv / OpenCC 词典），原生库不可用时回落到自带的
+/// 逐字对照表。原本用 `flutter_open_chinese_convert`，但那个插件只支持
+/// Android / iOS / Web，Windows 上调用直接抛 MissingPluginException。
 library;
 
-import 'package:flutter_open_chinese_convert/flutter_open_chinese_convert.dart';
+import 'package:legava/utils/chinese_rust.dart';
 
 /// 转换类型枚举（对应原项目的 TransType）
 enum TransType {
@@ -173,14 +177,10 @@ class ChineseUtils {
     return buffer.toString();
   }
 
-  /// 繁体转简体（同步版本，基于常用字对照表）
+  /// 繁体转简体（同步版本）
   ///
-  /// **Dart 语言限制**：原项目使用同步 Java 库 quick-transfer，
-  /// Flutter 的 flutter_open_chinese_convert 仅支持异步 API。
-  /// 在同步上下文（如 BookChapter.getDisplayTitle）中无法 await，
-  /// 因此提供基于常用字对照表的同步回退实现。
-  ///
-  /// 对于完整转换，请在异步上下文中使用 [t2sConvert]
+  /// 原项目用同步 Java 库 quick-transfer；这里同步调用 Rust（hanconv），
+  /// 没有 await 限制，所以同步路径与异步路径的结果一致。
   ///
   /// 对应原项目: fun t2s(content: String): String
   /// 如果未修复字典，先调用 fixT2sDict 加载排除列表
@@ -192,19 +192,30 @@ class ChineseUtils {
     return _applyExcludeListSync(traditional);
   }
 
-  /// 简体转繁体（同步版本，基于常用字对照表）
+  /// 简体转繁体（同步版本）
   ///
-  /// **Dart 语言限制**：原项目使用同步 Java 库 quick-transfer，
-  /// Flutter 的 flutter_open_chinese_convert 仅支持异步 API。
-  /// 在同步上下文中无法 await，因此提供基于常用字对照表的同步回退实现。
-  ///
-  /// 对于完整转换，请在异步上下文中使用 [s2tConvert]
+  /// 原项目用同步 Java 库 quick-transfer；这里同步调用 Rust（hanconv），
+  /// 没有 await 限制，所以同步路径与异步路径的结果一致。
   static String s2t(String simplified) {
     if (simplified.isEmpty) return simplified;
-    return _convertChinese(simplified, _simplifiedToTraditional);
+    return _convertPart(simplified, ChineseRust.s2tKind, _simplifiedToTraditional);
   }
 
-  /// 内部方法：执行中文字符转换
+  /// 转换原语：Rust（OpenCC 词典）优先，原生库不可用时回落到逐字表
+  ///
+  /// [kind] 取 `s2t` / `t2s`，与 [ChineseRust.convert] 一致。
+  static String _convertPart(
+    String input,
+    String kind,
+    Map<String, String> table,
+  ) {
+    if (input.isEmpty) return input;
+    final converted = ChineseRust.convert(input, kind);
+    if (converted != null) return converted;
+    return _convertChinese(input, table);
+  }
+
+  /// 逐字表转换（原生库不可用时的回落实现）
   static String _convertChinese(String input, Map<String, String> map) {
     final buffer = StringBuffer();
     for (int i = 0; i < input.length; i++) {
@@ -399,18 +410,17 @@ class ChineseUtils {
   /// [async] 是否异步加载
   /// [transTypes] 转换类型列表（TransType.traditionalToSimple 或 TransType.simpleToTraditional）
   ///
-  /// flutter_open_chinese_convert 使用原生平台插件，无需手动初始化转换器，
-  /// 此方法保留以对齐原项目接口，仅执行一次空转换以预热原生引擎。
+  /// Rust 侧的词典是 `LazyLock`，第一次转换时建一次 trie 后常驻；这里做一次
+  /// 空转换把它预热，避免首屏第一次翻页时才付这笔开销。
   static Future<void> preLoad(bool async, List<TransType> transTypes) async {
     try {
-      // 预热：执行一次空转换以加载原生引擎
       for (final transType in transTypes) {
         switch (transType) {
           case TransType.traditionalToSimple:
-            await ChineseConverter.convert('', T2S());
+            ChineseRust.convert('繁', ChineseRust.t2sKind);
             break;
           case TransType.simpleToTraditional:
-            await ChineseConverter.convert('', S2T());
+            ChineseRust.convert('简', ChineseRust.s2tKind);
             break;
         }
       }
@@ -426,8 +436,7 @@ class ChineseUtils {
 
   /// 卸载简繁转换引擎（对应原项目 Line 25-27: unLoad）
   static void unLoad(List<TransType> transTypes) {
-    // flutter_open_chinese_convert 使用原生平台插件，无需手动卸载
-    // 保留接口以对齐原项目
+    // Rust 侧词典是进程级静态数据，没有卸载接口；保留以对齐原项目
   }
 
   /// 修复繁体转简体字典（对应原项目 Line 29-49: fixT2sDict）
@@ -439,7 +448,7 @@ class ChineseUtils {
     // 排除列表在 convert 时通过 _applyExcludeList 处理
   }
 
-  /// 繁体转简体（使用 flutter_open_chinese_convert 完整实现）
+  /// 繁体转简体（异步入口，与同步入口结果一致）
   ///
   /// 对应原项目 ChineseUtils.t2s()
   ///
@@ -452,32 +461,25 @@ class ChineseUtils {
       fixT2sDict();
     }
 
-    try {
-      return await _applyExcludeList(traditional);
-    } catch (e) {
-      // 降级到同步字表转换
-      return _applyExcludeListSync(traditional);
-    }
+    return _applyExcludeList(traditional);
   }
 
-  /// 简体转繁体（使用 flutter_open_chinese_convert 完整实现）
+  /// 简体转繁体（异步入口，与同步入口结果一致）
   ///
   /// 对应原项目 ChineseUtils.s2t()
   static Future<String> s2tConvert(String simplified) async {
     if (simplified.isEmpty) return simplified;
-
-    try {
-      return await ChineseConverter.convert(simplified, S2T());
-    } catch (e) {
-      // 降级到同步字表转换
-      return _convertChinese(simplified, _simplifiedToTraditional);
-    }
+    return _convertPart(
+      simplified,
+      ChineseRust.s2tKind,
+      _simplifiedToTraditional,
+    );
   }
 
   /// 应用排除列表（对应原项目 fixT2sDict 中 loadExcludeDict 的行为）
   ///
   /// 排除列表中的词汇不做繁简转换，只对非排除部分进行转换。
-  /// 实现方式：用排除列表中的词汇分割文本，只对非排除部分调用 ChineseConverter.convert，
+  /// 实现方式：用排除列表中的词汇分割文本，只对非排除部分调用转换原语，
   /// 排除词汇保持原样拼接回去。
   ///
   /// [text] 原始繁体文本
@@ -487,7 +489,7 @@ class ChineseUtils {
 
     if (!_fixed) {
       // 未加载排除列表，直接转换全部
-      return await ChineseConverter.convert(text, T2S());
+      return _convertPart(text, ChineseRust.t2sKind, _traditionalToSimplified);
     }
 
     // 构建排除词汇正则表达式（按长度降序，确保最长匹配优先）
@@ -498,7 +500,7 @@ class ChineseUtils {
 
     if (matches.isEmpty) {
       // 没有排除词汇，直接转换全部
-      return await ChineseConverter.convert(text, T2S());
+      return _convertPart(text, ChineseRust.t2sKind, _traditionalToSimplified);
     }
 
     // 按排除词汇分割文本，只转换非排除部分
@@ -509,7 +511,9 @@ class ChineseUtils {
       // 转换排除词之前的部分
       if (match.start > lastEnd) {
         final part = text.substring(lastEnd, match.start);
-        buffer.write(await ChineseConverter.convert(part, T2S()));
+        buffer.write(
+          _convertPart(part, ChineseRust.t2sKind, _traditionalToSimplified),
+        );
       }
       // 排除词保持原样
       buffer.write(match.group(0));
@@ -519,23 +523,26 @@ class ChineseUtils {
     // 转换最后一段非排除部分
     if (lastEnd < text.length) {
       buffer.write(
-        await ChineseConverter.convert(text.substring(lastEnd), T2S()),
+        _convertPart(
+          text.substring(lastEnd),
+          ChineseRust.t2sKind,
+          _traditionalToSimplified,
+        ),
       );
     }
 
     return buffer.toString();
   }
 
-  /// 应用排除列表（同步版本，使用字表映射转换）
+  /// 应用排除列表（同步版本）
   ///
-  /// 逻辑与 [_applyExcludeList] 相同，但使用同步的 [_convertChinese] 进行转换，
-  /// 用于无法使用异步的场景（如 [t2s] 同步方法，受 Dart 语言限制）
+  /// 逻辑与 [_applyExcludeList] 相同；Rust 转换本身是同步的，所以两者结果一致。
   static String _applyExcludeListSync(String text) {
     if (text.isEmpty) return text;
 
     if (!_fixed) {
       // 未加载排除列表，直接转换全部
-      return _convertChinese(text, _traditionalToSimplified);
+      return _convertPart(text, ChineseRust.t2sKind, _traditionalToSimplified);
     }
 
     // 构建排除词汇正则表达式（按长度降序，确保最长匹配优先）
@@ -546,7 +553,7 @@ class ChineseUtils {
 
     if (matches.isEmpty) {
       // 没有排除词汇，直接转换全部
-      return _convertChinese(text, _traditionalToSimplified);
+      return _convertPart(text, ChineseRust.t2sKind, _traditionalToSimplified);
     }
 
     // 按排除词汇分割文本，只转换非排除部分
@@ -557,7 +564,9 @@ class ChineseUtils {
       // 转换排除词之前的部分
       if (match.start > lastEnd) {
         final part = text.substring(lastEnd, match.start);
-        buffer.write(_convertChinese(part, _traditionalToSimplified));
+        buffer.write(
+          _convertPart(part, ChineseRust.t2sKind, _traditionalToSimplified),
+        );
       }
       // 排除词保持原样
       buffer.write(match.group(0));
@@ -567,7 +576,11 @@ class ChineseUtils {
     // 转换最后一段非排除部分
     if (lastEnd < text.length) {
       buffer.write(
-        _convertChinese(text.substring(lastEnd), _traditionalToSimplified),
+        _convertPart(
+          text.substring(lastEnd),
+          ChineseRust.t2sKind,
+          _traditionalToSimplified,
+        ),
       );
     }
 
