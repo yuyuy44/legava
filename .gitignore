@@ -52,10 +52,11 @@ tool/*
 !scripts/bump_version.ps1
 
 # 例外：Rust 原生库构建脚本必须入库
-#   rust/legava_http 是书源规则同步 HTTP 的三端实现，产物由这两个脚本生成，
+#   rust/legava_http 是书源规则同步 HTTP 的三端实现，产物由这三个脚本生成，
 #   windows/CMakeLists.txt 与 iOS/Android 打包流程都依赖它们。
 !tool/build_rust.ps1
 !tool/build_rust.sh
+!tool/build_rust_android.ps1
 
 # 例外：Web UI 的构建/同步脚本必须入库
 #   modules/web/package.json 的 `build` 会执行 node scripts/sync.js，
@@ -79,6 +80,8 @@ app.*.map.json
 
 # Rust 原生库（rust/legava_http）
 # target/ 是 cargo 构建产物；windows/ 下的 dll 由 tool/build_rust.ps1 复制，
-# 属于构建产物而非源码（iOS/Android 用 staticlib，不走这个文件）。
+# Android 的 .so 由 tool/build_rust_android.ps1 复制到 jniLibs，
+# 都属于构建产物而非源码（iOS 用 staticlib，产物在 ios/Rust/）。
 /rust/**/target/
 /windows/legava_http.dll
+/android/app/src/main/jniLibs/

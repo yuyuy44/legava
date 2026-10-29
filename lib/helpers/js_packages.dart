@@ -452,7 +452,20 @@ class JsPackages {
         }
       });
       if (kDebugMode) {
-        debugPrint('[js_packages] pkgSyncAjax 已注册（Rust 同步 HTTP，三端通用）');
+        // 原生库缺失时同步 ajax 会静默回落到异步桥，规则仍能跑但语义变弱
+        // （间接调用 `jv.ajax(...)` 会拿到 Promise）。这类问题只看日志很难
+        // 定位，所以启动时就把状态打出来。
+        if (RustSyncHttp.isAvailable) {
+          debugPrint(
+            '[js_packages] pkgSyncAjax 已注册'
+            '（Rust 同步 HTTP ${RustSyncHttp.version ?? ""}）',
+          );
+        } else {
+          debugPrint(
+            '[js_packages] 原生库不可用，同步 ajax 回落到异步桥；'
+            'Windows 跑 tool/build_rust.ps1，Android 跑 tool/build_rust_android.ps1',
+          );
+        }
       }
     }
 

@@ -49,8 +49,9 @@ typedef DartVoid = void Function();
 /// 而 Dart 的 HTTP 栈是异步的。这里用 Rust 提供一份三端通用实现，
 /// 避免为 Windows / iOS / Android 各写一套原生代码。
 ///
-/// - Windows：加载 `legava_http.dll`（cdylib）
-/// - iOS / Android：静态链接，`DynamicLibrary.process()` 直接取符号
+/// - Windows：加载 `legava_http.dll`（cdylib，与 exe 同目录）
+/// - Android：加载 `liblegava_http.so`（cdylib，打进 `jniLibs/<abi>/`）
+/// - iOS：静态链接，`DynamicLibrary.process()` 直接取符号
 ///
 /// 行为约定（与上游 OkHttp 对齐，详见 rust/legava_http/src/lib.rs）：
 /// - **原样回字节**，不按 charset 转码、不按 Content-Encoding 解压；

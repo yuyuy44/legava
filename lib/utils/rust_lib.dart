@@ -5,14 +5,16 @@ import 'package:ffi/ffi.dart'; // Utf8 / toDartString
 
 /// Rust 原生库（`rust/legava_http`）的统一加载入口
 ///
-/// 同步 HTTP 与字符编码都在这一个库里，避免为每个能力各打一个动态库
-/// （iOS/Android 静态链接后要各自配一遍链接参数）。
+/// 同步 HTTP、编码、解压、简繁转换、二维码都在这一个库里，避免为每个能力
+/// 各打一个动态库（移动端每个动态库都要单独配一遍打包与链接）。
 ///
-/// - Windows：加载 `legava_http.dll`（cdylib，与 exe 同目录）
-/// - iOS / Android：静态链接，`DynamicLibrary.process()` 直接取符号
+/// - Windows：`legava_http.dll`（cdylib，与 exe 同目录）
+/// - Android：`liblegava_http.so`（cdylib，打进 `jniLibs/<abi>/`）
+/// - iOS：静态库（`liblegava_http.a`）链接进 App，用
+///   `DynamicLibrary.process()` 直接取符号
 ///
 /// 库缺失时返回 null，调用方必须回落到纯 Dart 实现——单元测试、以及
-/// 还没跑过 `tool/build_rust.ps1` 的环境都走这条路径。
+/// 还没跑过 `tool/build_rust*.ps1` 的环境都走这条路径。
 class RustLib {
   RustLib._();
 
@@ -25,13 +27,20 @@ class RustLib {
     final cached = _cached;
     if (cached != null) return cached;
     try {
-      final lib = Platform.isWindows ? _openWindows() : DynamicLibrary.process();
+      final lib = _open();
       _cached = lib;
       return lib;
     } catch (_) {
       _unavailable = true;
       return null;
     }
+  }
+
+  static DynamicLibrary _open() {
+    if (Platform.isWindows) return _openWindows();
+    if (Platform.isAndroid) return DynamicLibrary.open('liblegava_http.so');
+    // iOS / macOS：静态链接进 App，符号已在主程序里
+    return DynamicLibrary.process();
   }
 
   /// 是否可用（启动时打日志 / 单测跳过用）
