@@ -111,6 +111,7 @@ Future<void> _serve(SendPort sendPort) async {
 
 void main() {
   late _TestServer server;
+  var started = false;
 
   setUpAll(() async {
     if (!RustSyncHttp.isAvailable) {
@@ -119,9 +120,14 @@ void main() {
       );
     }
     server = await _TestServer.start();
+    started = true;
   });
 
-  tearDownAll(() => server.stop());
+  // setUpAll 抛异常时不能再去 stop 一个没初始化的 server
+  // （否则会叠一个 LateInitializationError，把真正的失败原因盖住）
+  tearDownAll(() {
+    if (started) return server.stop();
+  });
 
   test('GET 返回状态码与正文', () {
     final r = RustSyncHttp.request(server.url('/ok').toString());

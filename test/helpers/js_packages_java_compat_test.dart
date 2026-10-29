@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/helpers/js_bridge.dart';
 import 'package:legava/helpers/js_packages.dart';
 import 'package:legava/utils/js_engine/js_engine_manager.dart';
+import 'package:legava/utils/rust_lib.dart';
 
 import 'test_setup.dart'; // setupDllPath（QuickJS 原生库）
 
@@ -239,6 +240,11 @@ void main() {
 
   test('java.net.URL.openConnection 同步拿状态码与正文（Windows 原型）', () {
     if (!Platform.isWindows) {
+      return;
+    }
+    // 走 Rust 同步 HTTP；dll 没构建时 openConnection 会返回 code=-1，
+    // 那不是实现错了，直接跳过（这个用例还依赖外网，本身也脆）
+    if (!RustLib.isAvailable) {
       return;
     }
     final result = holder.engine.evaluate('''

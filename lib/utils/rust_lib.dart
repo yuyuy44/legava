@@ -37,17 +37,32 @@ class RustLib {
   /// 是否可用（启动时打日志 / 单测跳过用）
   static bool get isAvailable => instance != null;
 
-  /// Windows：先按部署位置找（exe 同目录），再退回源码树
+  /// Windows 下的候选路径，按优先级依次尝试
+  ///
+  /// 1. `legava_http.dll`：生产环境，dll 与 exe 同目录（LoadLibrary 会
+  ///    搜索应用程序目录）
+  /// 2. `windows\legava_http.dll`：仓库里入库的那份（`tool/build_rust.ps1`
+  ///    的产物落点）。`flutter test` 的工作目录是项目根，这条能命中；
+  ///    没有 cargo 构建环境时也能跑测试
+  /// 3. `rust\legava_http\target\release\legava_http.dll`：刚 `cargo build`
+  ///    完的产物，开发时优先级其实最高，但只有在跑过构建后存在
+  static const _windowsCandidates = <String>[
+    'legava_http.dll',
+    r'windows\legava_http.dll',
+    r'rust\legava_http\target\release\legava_http.dll',
+  ];
+
   static DynamicLibrary _openWindows() {
-    try {
-      // 生产：dll 与 exe 同目录（LoadLibrary 会搜索应用程序目录）
-      return DynamicLibrary.open('legava_http.dll');
-    } catch (_) {
-      // 开发：flutter test / flutter run 的工作目录是项目根
-      return DynamicLibrary.open(
-        r'rust\legava_http\target\release\legava_http.dll',
-      );
+    Object? firstError;
+    for (final path in _windowsCandidates) {
+      try {
+        return DynamicLibrary.open(path);
+      } catch (e) {
+        firstError ??= e;
+      }
     }
+    // 全部失败时抛出第一个错误（调用方只关心「不可用」）
+    throw firstError ?? Exception('legava_http.dll 未找到');
   }
 
   /// 原生库版本号；不可用或取不到时返回 null
