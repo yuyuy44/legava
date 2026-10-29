@@ -37,6 +37,15 @@ url = "2"
 # 请求选项以 JSON 传入：新增选项不必改 C ABI，Dart 侧无需跟着改签名
 serde_json = "1"
 
+# 字符编码：探测 + 编解码（见 src/encoding.rs）
+#
+# 三端原本各走一套：Android 用 juniversalchardet、iOS 用 NSString 的
+# stringEncoding、Windows **根本没有实现**（抛 UnimplementedError 后被
+# catch 成 UTF-8），同一个 GBK 页面识别结果不同。chardetng 是 Firefox 用的
+# 探测器，encoding_rs 是 Firefox 的解码器，两者配合覆盖全部 WHATWG 编码。
+chardetng = "0.1"
+encoding_rs = "0.8"
+
 [profile.release]
 opt-level = "z"      # 最小体积
 lto = true

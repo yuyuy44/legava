@@ -26,13 +26,15 @@ use std::time::Duration;
 
 use cookie_store::{CookieStore, RawCookie};
 
+mod encoding;
+
 // 返回码
-const OK: i32 = 0;
-const ERR_NULL_PTR: i32 = -1;
-const ERR_INVALID_UTF8: i32 = -2;
-const ERR_REQUEST: i32 = -3;
-const ERR_EMPTY_URL: i32 = -5;
-const ERR_BAD_OPTIONS: i32 = -6;
+pub(crate) const OK: i32 = 0;
+pub(crate) const ERR_NULL_PTR: i32 = -1;
+pub(crate) const ERR_INVALID_UTF8: i32 = -2;
+pub(crate) const ERR_REQUEST: i32 = -3;
+pub(crate) const ERR_EMPTY_URL: i32 = -5;
+pub(crate) const ERR_BAD_OPTIONS: i32 = -6;
 
 const DEFAULT_TIMEOUT_MS: u64 = 30_000;
 const DEFAULT_MAX_REDIRECTS: u32 = 5;
@@ -377,7 +379,7 @@ fn store_response_cookies(response: &ureq::Response, requested: &url::Url) {
 
 /// 写入输出缓冲：空正文写空指针，非空则移交所有权给调用方（用
 /// [`legava_bytes_free`] 释放）。
-unsafe fn write_out(ptr: *mut *mut u8, len_ptr: *mut usize, data: Vec<u8>) {
+pub(crate) unsafe fn write_out(ptr: *mut *mut u8, len_ptr: *mut usize, data: Vec<u8>) {
     if data.is_empty() {
         *ptr = std::ptr::null_mut();
         *len_ptr = 0;

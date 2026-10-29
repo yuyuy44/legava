@@ -4,10 +4,14 @@ import 'dart:typed_data';
 
 import 'package:flutter_charset_detector/flutter_charset_detector.dart';
 
+import 'encoding_rust.dart'; // RustEncoding（chardetng，三端同一份）
+
 /// 编码检测工具类 - 对应原项目的 EncodingDetect.kt
 ///
-/// 使用 flutter_charset_detector 提供高精度编码检测
-/// 基于 Mozilla UniversalCharsetDetector 算法
+/// 探测优先走 Rust（`chardetng`，Firefox 在用的探测器）：Android 的
+/// juniversalchardet、iOS 的 `NSString.stringEncoding`、Windows 的
+/// 「没有实现」三者结果不一致，同一页面在不同平台可能一页乱码一页正常。
+/// 原生库不可用时回落到 `flutter_charset_detector`。
 class EncodingDetect {
   /// UTF-8 BOM
   static const List<int> utf8Bom = [0xEF, 0xBB, 0xBF];
@@ -69,7 +73,24 @@ class EncodingDetect {
       final match = _charsetInTagRegex.firstMatch(meta.group(0)!);
       if (match != null) return match.group(1);
     }
-    return null;
+
+    // 没有 charset 声明时：
+    // - 合法 UTF-8 → 返回 null，由调用方按 UTF-8 处理（别让探测器乱猜）；
+    // - 否则做统计探测。GBK/Big5 站点漏写 meta 时，此前一律按 UTF-8 解码，
+    //   整页都是乱码。
+    final headBytes = Uint8List.sublistView(bytes, 0, scanLength);
+    if (_isUtf8(headBytes)) return null;
+    return RustEncoding.detect(headBytes);
+  }
+
+  /// 字节是否为合法 UTF-8（截断在多字节字符中间时会判否，影响可忽略）
+  static bool _isUtf8(Uint8List bytes) {
+    try {
+      utf8.decode(bytes);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// 检测字节数组的编码
@@ -82,6 +103,11 @@ class EncodingDetect {
   static Future<String> getEncode(Uint8List bytes) async {
     if (bytes.isEmpty) return 'UTF-8';
 
+    // Rust（chardetng）优先：三端同一份探测器，结果一致。
+    final detected = RustEncoding.detect(bytes);
+    if (detected != null) return detected;
+
+    // 原生库不可用（单测 / 未构建 dll）：回落各平台自带的探测器
     try {
       final result = await CharsetDetector.autoDecode(bytes);
       return result.charset;

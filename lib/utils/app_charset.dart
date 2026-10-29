@@ -9,6 +9,10 @@
 ///
 /// **为什么用统一入口而不是在启动时 `Charset.register`**：legava 有后台 isolate
 /// 走自己的入口、不执行 `main()`，注册会漏掉；统一入口没有时序依赖。
+///
+/// 长尾编码（GB18030 / Shift_JIS / windows-125x / ISO-8859-x …）交给 Rust 的
+/// `encoding_rs`：`charset` 包对不认识的名字会静默回退 UTF-8，整页乱码且没有
+/// 任何提示。详见 [RustEncoding]。
 library;
 
 import 'dart:convert';
@@ -17,6 +21,7 @@ import 'package:charset/charset.dart';
 
 import 'package:legava/utils/big5_codec.dart';
 import 'package:legava/utils/euc_kr_codec.dart';
+import 'package:legava/utils/encoding_rust.dart';
 
 /// 按编码名取 [Encoding]
 class AppCharset {
@@ -26,10 +31,21 @@ class AppCharset {
   ///
   /// [defaultEncoding] 与原项目不同：原项目对认不出的名字会抛
   /// `UnsupportedCharsetException`，这里按调用点的既有约定回退到它。
+  ///
+  /// 查找顺序：自带码表（Big5 / EUC-KR）→ `charset` 包 → Rust
+  /// （`encoding_rs`，覆盖 GB18030 / Shift_JIS / windows-125x 等长尾）
+  /// → [defaultEncoding]。
+  ///
+  /// 最后一步很重要：`charset` 包对不认识的名字会**静默返回默认值**，
+  /// 以前 GB18030、Shift_JIS 这类编码一律变成 UTF-8，整页乱码却毫无提示。
   static Encoding? getByName(String? name, [Encoding? defaultEncoding]) {
     if (name == null) return defaultEncoding;
     if (Big5Codec.isBig5(name)) return Big5Codec.instance;
     if (EucKrCodec.isEucKr(name)) return EucKrCodec.instance;
-    return Charset.getByName(name, defaultEncoding);
+    // 注意：这里**不能**把 defaultEncoding 传进去，否则不认识的名字会直接
+    // 拿到默认值，永远走不到 Rust 分支。
+    final dartEncoding = Charset.getByName(name);
+    if (dartEncoding != null) return dartEncoding;
+    return RustEncoding.encodingFor(name) ?? defaultEncoding;
   }
 }

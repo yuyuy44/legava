@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'dart:ffi';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
 import 'app_charset.dart'; // AppCharset（GBK/Big5/EUC-KR 等）
+import 'rust_lib.dart'; // RustLib（原生库统一入口）
 
 // FFI 的 typedef 必须定义在顶层：放在类内时 lookupFunction 无法识别
 // （报 “isn't a type”）。
@@ -42,7 +42,6 @@ typedef DartFree = void Function(Pointer<Uint8> ptr, int len);
 typedef NativeLastError = Pointer<Utf8> Function();
 typedef NativeVoid = Void Function();
 typedef DartVoid = void Function();
-typedef NativeVersion = Pointer<Utf8> Function();
 
 /// Rust 实现的跨平台同步 HTTP（ureq + rustls）
 ///
@@ -62,66 +61,21 @@ typedef NativeVersion = Pointer<Utf8> Function();
 class RustSyncHttp {
   RustSyncHttp._();
 
-  static DynamicLibrary? _cached;
-  static bool _unavailable = false;
-
   /// 最近一次失败的详细信息（原生侧错误码本身说明不了原因）
   static String? _lastError;
 
   /// 最近一次失败的详细信息；成功时为 null
   static String? get lastError => _lastError;
 
-  /// 打开动态库；失败时返回 null（调用方应回落到其它实现）
-  static DynamicLibrary? _dylib() {
-    if (_unavailable) return null;
-    final cached = _cached;
-    if (cached != null) return cached;
-    try {
-      final lib = Platform.isWindows ? _openWindows() : DynamicLibrary.process();
-      _cached = lib;
-      return lib;
-    } catch (_) {
-      // 原生库未部署时不要反复尝试
-      _unavailable = true;
-      return null;
-    }
-  }
-
-  /// Windows：先按部署位置找（exe 同目录），再退回源码树
-  static DynamicLibrary _openWindows() {
-    try {
-      // 生产：dll 与 exe 同目录（LoadLibrary 会搜索应用程序目录）
-      return DynamicLibrary.open('legava_http.dll');
-    } catch (_) {
-      // 开发：flutter test / flutter run 的工作目录是项目根
-      return DynamicLibrary.open(
-        r'rust\legava_http\target\release\legava_http.dll',
-      );
-    }
-  }
-
-  /// 库是否可用（用于启动时打日志）
-  static bool get isAvailable => _dylib() != null;
+  /// 原生库是否可用
+  static bool get isAvailable => RustLib.isAvailable;
 
   /// 原生库版本号；不可用或取不到时返回 null
-  static String? get version {
-    final lib = _dylib();
-    if (lib == null) return null;
-    try {
-      final fn = lib.lookupFunction<NativeVersion, NativeVersion>(
-        'legava_http_version',
-      );
-      final ptr = fn();
-      if (ptr == nullptr) return null;
-      return ptr.toDartString();
-    } catch (_) {
-      return null;
-    }
-  }
+  static String? get version => RustLib.version;
 
   /// 清空原生侧的 cookie jar（对应上游「清除 Cookie」）
   static void clearCookies() {
-    final lib = _dylib();
+    final lib = RustLib.instance;
     if (lib == null) return;
     try {
       lib.lookupFunction<NativeVoid, DartVoid>('legava_http_clear_cookies')();
@@ -149,7 +103,7 @@ class RustSyncHttp {
     int? maxBodyBytes,
   }) {
     _lastError = null;
-    final lib = _dylib();
+    final lib = RustLib.instance;
     if (lib == null) {
       _lastError = '原生库不可用';
       return null;
