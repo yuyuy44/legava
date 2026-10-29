@@ -56,9 +56,17 @@ void _applyRequestCookies(RequestOptions options) {
   if (session != null && session.isNotEmpty) parts.add(session);
   if (jarMemory != null && jarMemory.isNotEmpty) parts.add(jarMemory);
 
+  // 显式传入的 Cookie（urlOption 的 headers.Cookie）必须**最后**合并。
+  //
+  // mergeCookies 是「后者覆盖前者」，而上游语义是 urlOption 的 cookie 优先
+  // （AnalyzeUrl._setCookie 里 `mergeCookies(cookieStore, headerMap)`，headerMap
+  // 在后）。此前这里用 insert(0, existing)，把显式值放到了最前面，于是被
+  // cookieStore / 会话 / jar 里的同名值覆盖——书源在规则里算好 Cookie 显式
+  // 拼进请求头（zzbook 的 zzGet 就是这样）时，发出去的仍是本地旧值，
+  // 服务端判为无效，返回 278 字节的壳页，列表自然为 0。
   final existing = options.headers['Cookie']?.toString();
   if (existing != null && existing.isNotEmpty) {
-    parts.insert(0, existing);
+    parts.add(existing);
   }
 
   if (parts.isEmpty) return;

@@ -165,6 +165,13 @@ extension BookSourceExtensions on BookSource {
       }
       return true;
     });
+    // cookie.getKey(url, name)：取单个 Cookie 的值（对应上游 CookieStore.getKey）
+    bridge.register('cookieGetKey', (args) {
+      if (args is List && args.length >= 2) {
+        return cookieStore.getKey(args[0].toString(), args[1].toString());
+      }
+      return '';
+    });
 
     engine.evaluate(JsPackages.jsSource);
     // 与规则求值共用同一份 java 绑定：原项目注入的是 JsExtensions 实例，

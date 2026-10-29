@@ -557,13 +557,19 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
     // 注：曾有一份 `javaExtra` 对象但从未合并进 java（死代码），
     // 方法清单统一由 kJavaObjectScript 维护，避免两套定义漂移。
 
-    // bindings["cookie"] = CookieStore（getCookie / setCookie / removeCookie）
+    // bindings["cookie"] = CookieStore（getCookie / getKey / setCookie / removeCookie）
     //
     // `removeCookie` 是源里常见的「搜索前清登录态」写法：
     // `{{cookie.removeCookie(source.key)}}`。
+    //
+    // `getKey(url, name)` 取单个 Cookie 的**值**（不含 name=），上游 JsExtensions
+    // 直接暴露 CookieStore.getKey。此前只绑了 getCookie/setCookie，凡是
+    // `ck.getKey(...)` 的 jsLib 都会抛 TypeError 被 catch 成空串——典型如
+    // zzbook 的 zzJar()，导致「缓存 Cookie 续期」整条逻辑失效。
     bindingsScript.writeln('''
       var cookie = {
         getCookie: function(domain) { return cookieGetCookie(domain); },
+        getKey: function(url, key) { return cookieGetKey(url, key); },
         setCookie: function(url, cookie) { return cookieSetCookie(url, cookie); },
         removeCookie: function(url) { return cookieRemoveCookie(url); }
       };
@@ -2016,6 +2022,14 @@ $bindingsScript
         return true;
       }
       return false;
+    });
+
+    // cookie.getKey(url, name)：取单个 Cookie 的值（对应上游 CookieStore.getKey）
+    _jsBridge!.register('cookieGetKey', (args) {
+      if (args is List && args.length >= 2) {
+        return cookieStore.getKey(args[0].toString(), args[1].toString());
+      }
+      return '';
     });
 
     // cookie.removeCookie（对应上游 CookieStore.removeCookie）

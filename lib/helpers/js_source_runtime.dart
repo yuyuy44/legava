@@ -268,6 +268,13 @@ void registerJavaRuntimeBindings(JsBridge bridge, dynamic source) {
     }
     return true;
   });
+  // cookie.getKey(url, name)：取单个 Cookie 的值（对应上游 CookieStore.getKey）
+  bridge.register('cookieGetKey', (args) {
+    if (args is List && args.length >= 2) {
+      return cookieStore.getKey(args[0].toString(), args[1].toString());
+    }
+    return '';
+  });
 
   // cache 对象（对应上游 bindings["cache"] = CacheManager）
   bridge.register('cacheGet', (args) {
@@ -407,6 +414,7 @@ void injectSourceRuntimeGlobals(JavascriptRuntime engine, dynamic source) {
     var baseUrl = source.getKey();
     var cookie = {
       getCookie: function(tag) { return cookieGetCookie(tag); },
+      getKey: function(url, key) { return cookieGetKey(url, key); },
       setCookie: function(url, value) { return cookieSetCookie(url, value); }
     };
     var cache = {
