@@ -10,7 +10,7 @@ library;
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:legava/helpers/image_loader.dart';
 import 'package:legava/view_models/read_book.dart'; // ReadBook
 import 'package:legava/helpers/book/book_help.dart'; // BookHelp
 import 'package:legava/data/app_database.dart'; // appDb
@@ -76,14 +76,14 @@ class _PhotoDialogState extends ConsumerState<PhotoDialog> {
 
       setState(() {
         if (headers != null && headers.isNotEmpty) {
-          // 使用 CachedNetworkImageProvider 支持自定义 header
-          _imageProvider = CachedNetworkImageProvider(
+          // 走 Rust 单栈，支持自定义 header
+          _imageProvider = RustNetworkImageProvider(
             widget.src,
             headers: headers,
           );
         } else {
-          // 无 header，使用标准 NetworkImage
-          _imageProvider = NetworkImage(widget.src);
+          // 无 header 时也走单栈（NetworkImage 是 dart:io 直连）
+          _imageProvider = RustNetworkImageProvider(widget.src);
         }
         _isLoading = false;
         _errorMessage = null;

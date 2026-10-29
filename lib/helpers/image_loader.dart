@@ -15,6 +15,7 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter/foundation.dart' show mapEquals, SynchronousFuture;
 import 'package:http/http.dart' as http;
 
+import '../utils/sync_http_rust.dart'; // RustSyncHttp（流式读）
 import 'http/http_stack_config.dart';
 import 'http/sync_http_worker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -216,6 +217,17 @@ class ImageLoader {
     }
   }
 
+  /// 只查磁盘缓存（未命中返回 null）
+  Future<Uint8List?> readCachedBytes(String url) async {
+    try {
+      final info = await DefaultCacheManager().getFileFromCache(url);
+      if (info != null) return await info.file.readAsBytes();
+    } catch (_) {
+      // 缓存不可用就当未命中
+    }
+    return null;
+  }
+
   /// 带磁盘缓存的字节加载（封面用）
   ///
   /// 先查 `DefaultCacheManager`（沿用 cached_network_image 的缓存目录，
@@ -224,12 +236,8 @@ class ImageLoader {
     String url, {
     Map<String, String>? headers,
   }) async {
-    try {
-      final info = await DefaultCacheManager().getFileFromCache(url);
-      if (info != null) return await info.file.readAsBytes();
-    } catch (_) {
-      // 缓存不可用就当未命中
-    }
+    final cached = await readCachedBytes(url);
+    if (cached != null) return cached;
     final bytes = await loadImageBytes(url, headers: headers);
     if (bytes != null && bytes.isNotEmpty) {
       try {
@@ -383,25 +391,80 @@ class RustNetworkImageProvider extends ImageProvider<RustNetworkImageProvider> {
     RustNetworkImageProvider key,
     ImageDecoderCallback decode,
   ) {
+    // 分块事件：`Image.loadingBuilder` 靠它拿到下载进度（条漫阅读器的百分比）
+    final chunkEvents = StreamController<ImageChunkEvent>();
     return MultiFrameImageStreamCompleter(
-      codec: _loadAsync(key, decode),
+      codec: _loadAsync(key, decode, chunkEvents),
       scale: key.scale,
       debugLabel: key.url,
+      chunkEvents: chunkEvents.stream,
     );
   }
 
   Future<ui.Codec> _loadAsync(
     RustNetworkImageProvider key,
     ImageDecoderCallback decode,
+    StreamController<ImageChunkEvent> chunkEvents,
   ) async {
-    final bytes = await ImageLoader().loadImageBytesCached(
-      key.url,
-      headers: key.headers,
-    );
-    if (bytes == null || bytes.isEmpty) {
-      throw StateError('图片加载失败: ${key.url}');
+    try {
+      // 缓存命中：直接解码（此时没有「下载进度」可言）
+      final cached = await ImageLoader().readCachedBytes(key.url);
+      if (cached != null && cached.isNotEmpty) {
+        return await decode(await ui.ImmutableBuffer.fromUint8List(cached));
+      }
+
+      // 未命中：用 Rust 流式读，边读边发分块事件
+      final stream = RustSyncHttp.openStream(
+        key.url,
+        headers: key.headers,
+        timeout: const Duration(seconds: 30),
+      );
+      if (stream == null) {
+        throw StateError(
+          '图片加载失败: ${key.url} (${RustSyncHttp.lastError ?? "未知原因"})',
+        );
+      }
+      if (stream.status < 200 || stream.status >= 300) {
+        final status = stream.status;
+        stream.close();
+        throw StateError('图片加载失败: ${key.url} (HTTP $status)');
+      }
+
+      final builder = BytesBuilder(copy: false);
+      try {
+        while (true) {
+          final chunk = stream.read();
+          if (chunk == null) {
+            throw StateError(
+              '图片读取中断: ${key.url} (${RustSyncHttp.lastError ?? "已取消"})',
+            );
+          }
+          if (chunk.isEmpty) break;
+          builder.add(chunk);
+          chunkEvents.add(
+            ImageChunkEvent(
+              cumulativeBytesLoaded: builder.length,
+              expectedTotalBytes:
+                  stream.totalBytes > 0 ? stream.totalBytes : null,
+            ),
+          );
+        }
+      } finally {
+        stream.close();
+      }
+
+      final bytes = builder.takeBytes();
+      if (bytes.isEmpty) {
+        throw StateError('图片内容为空: ${key.url}');
+      }
+      // 回填磁盘缓存（下次直接命中）
+      try {
+        await ImageLoader().saveToCache(key.url, bytes);
+      } catch (_) {}
+      return await decode(await ui.ImmutableBuffer.fromUint8List(bytes));
+    } finally {
+      await chunkEvents.close();
     }
-    return decode(await ui.ImmutableBuffer.fromUint8List(bytes));
   }
 
   @override
@@ -440,6 +503,7 @@ class RustNetworkImage extends StatelessWidget {
     this.httpHeaders,
     this.placeholder,
     this.errorWidget,
+    this.progressIndicatorBuilder,
     this.gaplessPlayback = true,
   });
 
@@ -455,24 +519,65 @@ class RustNetworkImage extends StatelessWidget {
   /// 与 `CachedNetworkImage` 同签名：(context, url, error)
   final Widget Function(BuildContext, String, Object)? errorWidget;
 
+  /// 下载进度（条漫阅读器按百分比显示）。
+  ///
+  /// `CachedNetworkImage` 的 `DownloadProgress` 是本端无法复用的私有类型，
+  /// 这里换成 [RustImageProgress]，字段语义一致（`progress` 可为 null）。
+  final Widget Function(BuildContext, String, RustImageProgress)?
+      progressIndicatorBuilder;
+
   final bool gaplessPlayback;
 
   @override
   Widget build(BuildContext context) {
+    final withProgress = progressIndicatorBuilder != null;
     return Image(
       image: RustNetworkImageProvider(imageUrl, headers: httpHeaders),
       width: width,
       height: height,
       fit: fit,
       gaplessPlayback: gaplessPlayback,
-      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-        if (wasSynchronouslyLoaded || frame != null) return child;
-        return placeholder?.call(context, imageUrl) ??
-            const Center(child: CircularProgressIndicator());
-      },
+      loadingBuilder: !withProgress
+          ? null
+          : (context, child, progress) {
+              // progress 为 null 表示已解码完成
+              if (progress == null) return child;
+              return progressIndicatorBuilder!(
+                context,
+                imageUrl,
+                RustImageProgress(
+                  progress.cumulativeBytesLoaded,
+                  progress.expectedTotalBytes,
+                ),
+              );
+            },
+      frameBuilder: withProgress
+          ? null
+          : (context, child, frame, wasSynchronouslyLoaded) {
+              if (wasSynchronouslyLoaded || frame != null) return child;
+              return placeholder?.call(context, imageUrl) ??
+                  const Center(child: CircularProgressIndicator());
+            },
       errorBuilder: (context, error, stackTrace) =>
           errorWidget?.call(context, imageUrl, error) ??
           const Icon(Icons.error),
     );
+  }
+}
+
+/// 图片下载进度（对应 `CachedNetworkImage` 的 `DownloadProgress`）
+class RustImageProgress {
+  const RustImageProgress(this.downloadedBytes, this.totalBytes);
+
+  final int downloadedBytes;
+
+  /// 服务端没给 `Content-Length` 时为 null
+  final int? totalBytes;
+
+  /// 0..1；总大小未知时为 null
+  double? get progress {
+    final total = totalBytes;
+    if (total == null || total <= 0) return null;
+    return (downloadedBytes / total).clamp(0.0, 1.0);
   }
 }

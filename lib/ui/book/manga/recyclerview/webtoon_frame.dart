@@ -1,12 +1,12 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+import 'package:legava/helpers/image_loader.dart';
 
 /// 条漫帧容器 - 对应原 Android 项目的 WebtoonFrame.kt
 ///
 /// 用于包裹单个漫画页面，处理图片加载和显示
 ///
-/// 使用 CachedNetworkImage 替代原项目的 Glide + OkHttp + ProgressManager，
+/// 使用 RustNetworkImage（Rust 单栈）替代原项目的 Glide + OkHttp + ProgressManager，
 /// 通过 httpHeaders 参数支持书源 headers 和 cookie（对齐原项目 Glide 定制配置）。
 class WebtoonFrame extends StatelessWidget {
   final String imageUrl;
@@ -22,10 +22,10 @@ class WebtoonFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 使用 CachedNetworkImage 加载图片（对应原项目 Line 14-16 Glide + OkHttp + ProgressManager）
+    // 使用 RustNetworkImage 加载图片（对应原项目 Line 14-16 Glide + OkHttp + ProgressManager）
     // httpHeaders 支持书源 headers 和 cookie，对齐原项目定制 Glide 配置
     return Center(
-      child: CachedNetworkImage(
+      child: RustNetworkImage(
         imageUrl: imageUrl,
         fit: BoxFit.contain,
         httpHeaders: headers,

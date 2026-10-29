@@ -314,13 +314,9 @@ class BookCover {
 
     // 如果是网络图片
     if (path.startsWith('http://') || path.startsWith('https://')) {
-      // 使用 cached_network_image（对应原项目的 Glide/Coin 图片加载）
-      return CachedNetworkImageProvider(
-        path,
-        // 可选：配置缓存策略
-        // maxWidthDiskCache: 800,  // 限制磁盘缓存最大宽度
-        // maxHeightDiskCache: 1200, // 限制磁盘缓存最大高度
-      );
+      // 走 Rust 单栈（封面同样受站点指纹校验影响），缓存仍复用
+      // DefaultCacheManager，见 ImageLoader.loadImageBytesCached
+      return RustNetworkImageProvider(path);
     }
 
     // 其他情况，尝试作为资产图片
@@ -566,7 +562,7 @@ class BookCover {
     try {
       // 如果是网络图片，预加载到缓存
       if (path.startsWith('http://') || path.startsWith('https://')) {
-        final imageProvider = CachedNetworkImageProvider(path);
+        final imageProvider = RustNetworkImageProvider(path);
 
         if (context != null) {
           // 使用 precacheImage 预加载到内存缓存
@@ -729,7 +725,7 @@ class BlurCoverViewState extends State<BlurCoverView> {
   /// 逻辑与原 BookCover.loadBlur 一致：
   /// - useDefaultCover 或 url 为空：返回默认封面
   /// - loadOnlyWifi 且非 WiFi：返回默认封面
-  /// - http(s)://：CachedNetworkImageProvider（带 Referer header）
+  /// - http(s)://：RustNetworkImageProvider（带 Referer header）
   /// - /开头：FileImage
   /// - 其他：AssetImage
   ImageProvider _resolveProvider() {
