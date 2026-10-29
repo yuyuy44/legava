@@ -318,7 +318,11 @@ class BookChapterListParser {
         );
         analyzeRule.setChapter(bookChapter);
         bookChapter.title = await analyzeRule.getStringFromRulesAsync(nameRule);
-        bookChapter.url = await analyzeRule.getStringFromRulesAsync(urlRule);
+        // 章节链接必须走 isUrl：URL 规则多命中时拼接会得到多行废地址
+        bookChapter.url = await analyzeRule.getStringFromRulesAsync(
+          urlRule,
+          isUrl: true,
+        );
 
         // 章节信息（更新时间/字数混合），对齐上游 BookChapterList.kt:244-261
         final info = await analyzeRule.getStringFromRulesAsync(upTimeRule);

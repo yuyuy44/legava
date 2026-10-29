@@ -53,6 +53,20 @@ void main() {
     expect(v, 'http://img.example.com/cover.jpg');
   });
 
+  test('异步路径 isUrl: true 也只取第一个（详情页走这条）', () async {
+    final v = await rule.getStringAsync('img@src', isUrl: true);
+    expect(v.split('\n'), hasLength(1),
+        reason: '详情页封面用的是 getStringAsync，必须同样只取第一个');
+  });
+
+  test('列表项路径（splitSourceRule + getStringFromRulesAsync）同样只取第一个', () async {
+    // 复刻 book_list.dart 的调用形态：规则先切分，再按 isUrl 求值
+    final rules = rule.splitSourceRule('img@src');
+    final v = await rule.getStringFromRulesAsync(rules, isUrl: true);
+    expect(v.split('\n'), hasLength(1),
+        reason: '列表封面漏传 isUrl 时同样会拼成多行');
+  });
+
   test('getStringList 始终返回全部（列表规则要用）', () {
     final list = rule.getStringList('img@src') ?? const <String>[];
     expect(list, hasLength(3));

@@ -214,7 +214,11 @@ class RssParserByRule {
     // 会让整个订阅源列表变空）。
     Debug.log(sourceUrl: sourceUrlForLog, msg: '┌获取图片url', print: log);
     try {
-      final image = await analyzeRule.getStringFromRulesAsync(ruleImage);
+      // 图片地址同样走 isUrl（上游 RssParserByRule 也传了）
+      final image = await analyzeRule.getStringFromRulesAsync(
+        ruleImage,
+        isUrl: true,
+      );
       if (image.isNotEmpty) {
         rssArticle.image = NetworkUtils.getAbsoluteURL(sourceUrl, image);
       }

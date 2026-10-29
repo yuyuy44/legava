@@ -396,7 +396,13 @@ class BookListParser {
       // 获取封面链接
       Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取封面链接', print: log);
       try {
-        final coverUrl = await analyzeRule.getStringFromRulesAsync(coverUrlRules);
+        // `isUrl: true` 不能少：列表项的封面规则常写成 `img@src`，条目内可能
+        // 同时有封面与占位图（如 `xs_use.png`），不传就会拼成多行。
+        // 上游 `BookList.kt` 对封面同样传了 isUrl。同函数下面的 bookUrl 也传了。
+        final coverUrl = await analyzeRule.getStringFromRulesAsync(
+          coverUrlRules,
+          isUrl: true,
+        );
         if (coverUrl.isNotEmpty) {
           searchBook.coverUrl = NetworkUtils.getAbsoluteURL(baseUrl, coverUrl);
         }

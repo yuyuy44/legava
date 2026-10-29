@@ -145,6 +145,7 @@ class DirectLinkUpload {
       analyzeRule.setContent(response.body ?? '', baseUrl: response.url);
       final downloadUrl = await analyzeRule.getStringAsync(
         uploadRule.downloadUrlRule,
+        isUrl: true,
       );
 
       if (downloadUrl.isEmpty) {
