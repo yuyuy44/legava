@@ -1222,6 +1222,23 @@ class JsBridge {
   static final Expando<Map<String, Future<dynamic> Function(dynamic)>>
   _asyncCallbacks = Expando('JsBridge.asyncCallbacks');
 
+  /// 桥接方法抛异常时的统一出口
+  ///
+  /// 之前这里只把 `"ERROR: xxx"` 写进 JS 全局变量，Dart 侧一行日志都没有：
+  /// 书源拿到的可能是「正文就是 ERROR: xxx」这种假内容，调试面板里看不到
+  /// 任何线索。规则报「没有内容」时，真正的原因往往就在这条被吞掉的异常里。
+  ///
+  /// [Debug.log] 在没有调试会话时是空操作（只留 debugPrint），不会影响
+  /// 正常换源/批量抓取的性能。
+  void _reportBridgeError(String name, Object error, StackTrace? stack) {
+    final msg = 'java.$name 调用失败: $error';
+    try {
+      Debug.log(sourceUrl: jsExt.source?.bookSourceUrl ?? '', msg: msg);
+    } catch (_) {
+      // 调试面板不可用（后台 isolate / 未初始化）时忽略
+    }
+  }
+
   /// 注册同步桥接方法
   ///
   /// 适用于不需要异步操作的Dart方法（如编码、哈希等）
@@ -1263,8 +1280,13 @@ class JsBridge {
 
             // 将结果存储到 JS 全局变量中
             _engine.evaluate('_bridgeResult_$name = ${_jsString(resultStr)};');
-          } catch (e) {
-            _engine.evaluate('_bridgeResult_$name = "ERROR: $e";');
+          } catch (e, stack) {
+            _reportBridgeError(name, e, stack);
+            try {
+              _engine.evaluate('_bridgeResult_$name = "ERROR: $e";');
+            } catch (_) {
+              // 引擎已销毁等极端情况，忽略
+            }
           }
         });
 
@@ -1342,7 +1364,8 @@ class JsBridge {
                     } catch (_) {}
                   }
                 })
-                .catchError((e) {
+                .catchError((e, stack) {
+                  _reportBridgeError(name, e, stack);
                   try {
                     _engine.evaluate(
                       '_bridgeReject_$name(${_jsString('ERROR: $e')});',

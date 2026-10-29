@@ -32,6 +32,7 @@ import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
 import 'package:legava/constants/app_log.dart';
 
+import '../models/debug.dart'; // Debug.log（选择器错误写调试面板）
 import '../utils/app_charset.dart';
 import '../utils/compress_rust.dart';
 import '../utils/sync_http_rust.dart';
@@ -457,8 +458,19 @@ class JsPackages {
       final css = args.length > 1 ? args[1]?.toString() ?? '' : '';
       if (el == null || css.isEmpty) return <int>[];
       // Jsoup 的扩展伪类（:contains / :has / :eq …）csslib 不认且会抛异常，
-      // 由 jsoupSelect 先剥离再用标准选择器求值
-      return jsoupSelect(el, css).map(_register).toList();
+      // 由 jsoupSelect 先剥离再用标准选择器求值。
+      // 选择器本身写错时记到调试面板：静默返回空会让「选择器写错」
+      // 看起来像「页面里没有这个元素」，是最难查的一类书源问题。
+      return jsoupSelect(
+        el,
+        css,
+        onError: (selector, error) {
+          Debug.log(
+            sourceUrl: bridge.jsExt.source?.bookSourceUrl ?? '',
+            msg: '≡选择器无效: $selector ($error)',
+          );
+        },
+      ).map(_register).toList();
     });
 
     bridge.register('pkgJsoupText', (args) {

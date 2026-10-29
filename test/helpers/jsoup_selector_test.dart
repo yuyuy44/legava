@@ -82,4 +82,18 @@ void main() {
       expect(texts('a.item[href="/b/2"]:contains(发展)'), '第二章 发展');
     });
   });
+
+  group('非法选择器', () {
+    test('返回空集，但通过 onError 报告', () {
+      var reported = '';
+      final result = jsoupSelect(
+        body,
+        'a:no-such-pseudo(x)',
+        onError: (selector, error) => reported = selector,
+      );
+      expect(result, isEmpty);
+      // 关键：不能静默——「选择器写错」和「页面里没有」必须能区分
+      expect(reported, isNotEmpty);
+    });
+  });
 }

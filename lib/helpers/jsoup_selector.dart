@@ -35,15 +35,25 @@ import 'package:html/dom.dart' as html;
 /// 用 Jsoup 语义执行选择
 ///
 /// 与 `Element.querySelectorAll` 的差异只有扩展伪类；其余选择器原样透传。
-List<html.Element> jsoupSelect(html.Element root, String css) {
+///
+/// [onError] 在「选择器语法本身不合法」时回调。默认静默返回空集，
+/// 调用方应传入日志回调——把「选择器写错」变成「没有匹配」是最难查的一类
+/// 书源问题（见 `pkgJsoupSelect`）。
+List<html.Element> jsoupSelect(
+  html.Element root,
+  String css, {
+  void Function(String selector, Object error)? onError,
+}) {
   final parts = _splitTopLevel(css, ',');
-  if (parts.length == 1) return _selectPart(root, parts.first.trim());
+  if (parts.length == 1) {
+    return _selectPart(root, parts.first.trim(), onError);
+  }
 
   // 逗号分组：各组分别求值后按文档顺序去重合并
   final seen = <html.Element>{};
   final out = <html.Element>[];
   for (final part in parts) {
-    for (final el in _selectPart(root, part.trim())) {
+    for (final el in _selectPart(root, part.trim(), onError)) {
       if (seen.add(el)) out.add(el);
     }
   }
@@ -52,13 +62,17 @@ List<html.Element> jsoupSelect(html.Element root, String css) {
 
 // ==================== 单组选择器求值 ====================
 
-List<html.Element> _selectPart(html.Element root, String part) {
+List<html.Element> _selectPart(
+  html.Element root,
+  String part,
+  void Function(String, Object)? onError,
+) {
   if (part.isEmpty) return const [];
 
   // ① `:has(...)` 出现在中间：`div:has(a) > span`
   final hasAt = _findTopLevelPseudo(part, ':has(');
   if (hasAt >= 0) {
-    return _selectWithHas(root, part, hasAt);
+    return _selectWithHas(root, part, hasAt, onError);
   }
 
   // ② 末尾的过滤型伪类，可能连续多个：`a:contains(x):eq(0)`
@@ -71,10 +85,11 @@ List<html.Element> _selectPart(html.Element root, String part) {
     filters.insert(0, trailing.filter);
   }
 
-  if (filters.isEmpty) return _plainSelect(root, base);
+  if (filters.isEmpty) return _plainSelect(root, base, onError);
 
   // 基础集：base 为空（如 `:contains(x)` 单独出现）时用 root 自身
-  final candidates = base.isEmpty ? <html.Element>[root] : _plainSelect(root, base);
+  final candidates =
+      base.isEmpty ? <html.Element>[root] : _plainSelect(root, base, onError);
 
   var current = candidates;
   for (final f in filters) {
@@ -85,7 +100,12 @@ List<html.Element> _selectPart(html.Element root, String part) {
 }
 
 /// `A:has(B) C` → 取 A 中能选出 B 的元素，再在其内部继续选 C
-List<html.Element> _selectWithHas(html.Element root, String part, int hasAt) {
+List<html.Element> _selectWithHas(
+  html.Element root,
+  String part,
+  int hasAt,
+  void Function(String, Object)? onError,
+) {
   final pre = part.substring(0, hasAt).trim();
   final argStart = hasAt + ':has('.length;
   final argEnd = _matchingParen(part, hasAt + ':has('.length - 1);
@@ -94,20 +114,25 @@ List<html.Element> _selectWithHas(html.Element root, String part, int hasAt) {
   final arg = part.substring(argStart, argEnd).trim();
   final post = part.substring(argEnd + 1).trim();
 
-  final candidates = pre.isEmpty ? <html.Element>[root] : _selectPart(root, pre);
+  final candidates =
+      pre.isEmpty ? <html.Element>[root] : _selectPart(root, pre, onError);
   final filtered =
-      candidates.where((e) => _selectPart(e, arg).isNotEmpty).toList();
+      candidates.where((e) => _selectPart(e, arg, onError).isNotEmpty).toList();
   if (post.isEmpty) return filtered;
 
   final out = <html.Element>[];
   for (final c in filtered) {
-    out.addAll(_selectRelative(c, post));
+    out.addAll(_selectRelative(c, post, onError));
   }
   return out;
 }
 
 /// 在 [el] 内部/同级继续选择 [selector]（可带前导组合符）
-List<html.Element> _selectRelative(html.Element el, String selector) {
+List<html.Element> _selectRelative(
+  html.Element el,
+  String selector,
+  void Function(String, Object)? onError,
+) {
   var s = selector.trim();
   if (s.isEmpty) return const [];
 
@@ -115,7 +140,7 @@ List<html.Element> _selectRelative(html.Element el, String selector) {
     s = s.substring(1).trim();
     if (s.isEmpty) return const [];
     // 只取直接子元素：querySelectorAll 包含所有后代，与 children 求交集即可
-    final matched = _selectPart(el, s).toSet();
+    final matched = _selectPart(el, s, onError).toSet();
     return el.children.where(matched.contains).toList();
   }
   if (s.startsWith('+') || s.startsWith('~')) {
@@ -125,21 +150,28 @@ List<html.Element> _selectRelative(html.Element el, String selector) {
     if (parent == null) return const [];
     try {
       return parent.querySelectorAll(s);
-    } catch (_) {
+    } catch (e) {
+      onError?.call(s, e);
       return const [];
     }
   }
-  return _selectPart(el, s);
+  return _selectPart(el, s, onError);
 }
 
 /// 不含扩展伪类时直接走 csslib
-List<html.Element> _plainSelect(html.Element root, String base) {
+List<html.Element> _plainSelect(
+  html.Element root,
+  String base,
+  void Function(String, Object)? onError,
+) {
   final s = _normalizeCssAttrQuotes(base.trim());
   if (s.isEmpty) return const [];
   try {
     return root.querySelectorAll(s);
-  } catch (_) {
-    // 真的不支持的选择器：返回空，由调用方决定是否记日志
+  } catch (e) {
+    // 真的不支持 / 语法错误的选择器：交给调用方记录，
+    // 静默返回空会让「选择器写错」看起来像「页面里没有这个元素」
+    onError?.call(s, e);
     return const [];
   }
 }
