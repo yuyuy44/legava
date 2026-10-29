@@ -73,6 +73,44 @@ typedef DartRequestEx2 = int Function(
   Pointer<Int32> outRedirected,
 );
 
+/// 流式下载（`legava_http_open` / `read` / `cancel` / `close`）
+typedef NativeOpen = Int32 Function(
+  Pointer<Utf8> url,
+  Pointer<Utf8> method,
+  Pointer<Utf8> headers,
+  Pointer<Uint8> body,
+  IntPtr bodyLen,
+  Pointer<Utf8> optionsJson,
+  Pointer<Uint64> outId,
+  Pointer<Int32> outStatus,
+  Pointer<Pointer<Uint8>> outHeaders,
+  Pointer<IntPtr> outHeadersLen,
+  Pointer<Int64> outTotal,
+  Pointer<Pointer<Uint8>> outFinalUrl,
+  Pointer<IntPtr> outFinalUrlLen,
+);
+typedef DartOpen = int Function(
+  Pointer<Utf8> url,
+  Pointer<Utf8> method,
+  Pointer<Utf8> headers,
+  Pointer<Uint8> body,
+  int bodyLen,
+  Pointer<Utf8> optionsJson,
+  Pointer<Uint64> outId,
+  Pointer<Int32> outStatus,
+  Pointer<Pointer<Uint8>> outHeaders,
+  Pointer<IntPtr> outHeadersLen,
+  Pointer<Int64> outTotal,
+  Pointer<Pointer<Uint8>> outFinalUrl,
+  Pointer<IntPtr> outFinalUrlLen,
+);
+typedef NativeStreamRead = Int32 Function(Uint64 id, Pointer<Uint8> buf, IntPtr cap);
+typedef DartStreamRead = int Function(int id, Pointer<Uint8> buf, int cap);
+typedef NativeStreamCancel = Void Function(Uint64 id);
+typedef DartStreamCancel = void Function(int id);
+typedef NativeStreamClose = Int32 Function(Uint64 id);
+typedef DartStreamClose = int Function(int id);
+
 typedef NativeLastError = Pointer<Utf8> Function();
 typedef NativeVoid = Void Function();
 typedef DartVoid = void Function();
@@ -314,6 +352,149 @@ class RustSyncHttp {
     }
   }
 
+  /// 打开一个流式响应（下载用）
+  ///
+  /// 为什么不用 [request]：书籍文件几十上百 MB，整包进内存会 OOM，而且没有
+  /// 中间进度、取消只能等整包读完。这里返回句柄，由调用方按块读。
+  static RustStream? openStream(
+    String url, {
+    String method = 'GET',
+    Map<String, String>? headers,
+    List<int>? body,
+    Duration? timeout,
+    bool? followRedirects,
+    String? proxy,
+    String? userAgent,
+  }) {
+    _lastError = null;
+    final lib = RustLib.instance;
+    if (lib == null) {
+      _lastError = '原生库不可用';
+      return null;
+    }
+
+    final urlPtr = url.toNativeUtf8();
+    final methodPtr = method.toNativeUtf8();
+    final headerText = (headers == null || headers.isEmpty)
+        ? ''
+        : headers.entries.map((e) => '${e.key}: ${e.value}').join('\n');
+    final headersPtr = headerText.toNativeUtf8();
+
+    final optionMap = <String, dynamic>{};
+    if (timeout != null) optionMap['timeoutMs'] = timeout.inMilliseconds;
+    if (followRedirects != null) optionMap['followRedirects'] = followRedirects;
+    if (proxy != null && proxy.isNotEmpty) optionMap['proxy'] = proxy;
+    if (userAgent != null && userAgent.isNotEmpty) {
+      optionMap['userAgent'] = userAgent;
+    }
+    final optionsPtr =
+        (optionMap.isEmpty ? '' : jsonEncode(optionMap)).toNativeUtf8();
+
+    Pointer<Uint8> bodyPtr = nullptr;
+    var bodyLen = 0;
+    Pointer<Uint8> bodyAlloc = nullptr;
+    if (body != null && body.isNotEmpty) {
+      final bytes = Uint8List.fromList(body);
+      bodyLen = bytes.length;
+      bodyAlloc = calloc<Uint8>(bodyLen);
+      bodyAlloc.asTypedList(bodyLen).setAll(0, bytes);
+      bodyPtr = bodyAlloc;
+    }
+
+    final idPtr = calloc<Uint64>();
+    final statusPtr = calloc<Int32>();
+    final headersOutPtr = calloc<Pointer<Uint8>>();
+    final headersLenPtr = calloc<IntPtr>();
+    final totalPtr = calloc<Int64>();
+    final finalUrlOutPtr = calloc<Pointer<Uint8>>();
+    final finalUrlLenPtr = calloc<IntPtr>();
+
+    try {
+      final fn = lib.lookupFunction<NativeOpen, DartOpen>('legava_http_open');
+      final free = lib.lookupFunction<NativeFree, DartFree>('legava_bytes_free');
+      final rc = fn(
+        urlPtr,
+        methodPtr,
+        headersPtr,
+        bodyPtr,
+        bodyLen,
+        optionsPtr,
+        idPtr,
+        statusPtr,
+        headersOutPtr,
+        headersLenPtr,
+        totalPtr,
+        finalUrlOutPtr,
+        finalUrlLenPtr,
+      );
+      if (rc != 0) {
+        _lastError = _readLastError(lib) ?? '错误码 $rc';
+        return null;
+      }
+
+      var respHeaders = const <String, String>{};
+      final hLen = headersLenPtr.value;
+      if (hLen > 0 && headersOutPtr.value != nullptr) {
+        respHeaders = parseHeaders(
+          utf8.decode(
+            headersOutPtr.value.asTypedList(hLen),
+            allowMalformed: true,
+          ),
+        );
+        free(headersOutPtr.value, hLen);
+      }
+
+      var finalUrl = url;
+      final uLen = finalUrlLenPtr.value;
+      if (uLen > 0 && finalUrlOutPtr.value != nullptr) {
+        finalUrl = utf8.decode(
+          finalUrlOutPtr.value.asTypedList(uLen),
+          allowMalformed: true,
+        );
+        free(finalUrlOutPtr.value, uLen);
+      }
+
+      return RustStream._(
+        id: idPtr.value,
+        status: statusPtr.value,
+        headers: respHeaders,
+        totalBytes: totalPtr.value,
+        finalUrl: finalUrl,
+      );
+    } catch (e) {
+      _lastError = '$e';
+      return null;
+    } finally {
+      malloc.free(urlPtr);
+      malloc.free(methodPtr);
+      malloc.free(headersPtr);
+      malloc.free(optionsPtr);
+      if (bodyAlloc != nullptr) malloc.free(bodyAlloc);
+      calloc.free(idPtr);
+      calloc.free(statusPtr);
+      calloc.free(headersOutPtr);
+      calloc.free(headersLenPtr);
+      calloc.free(totalPtr);
+      calloc.free(finalUrlOutPtr);
+      calloc.free(finalUrlLenPtr);
+    }
+  }
+
+  /// 请求取消某个流（**可以在任意 isolate 调用**：标志在 Rust 侧共享）
+  ///
+  /// 故意不碰流的锁，所以即使 read 正阻塞在 socket 上也能立刻生效。
+  static void cancelStream(int id) {
+    final lib = RustLib.instance;
+    if (lib == null) return;
+    try {
+      lib.lookupFunction<NativeStreamCancel, DartStreamCancel>(
+        'legava_http_cancel',
+      )(id);
+    } catch (_) {
+      // 旧产物没有该符号
+    }
+  }
+
   /// 解析 `Key: Value\n` 格式的响应头（键统一小写，便于按名查找）
   static Map<String, String> parseHeaders(String text) {
     final map = <String, String>{};
@@ -398,4 +579,77 @@ class SyncHttpResponse {
   @override
   String toString() =>
       'SyncHttpResponse($code, ${bodyBytes.length}B, ${headers.length} headers)';
+}
+
+/// 流式响应句柄（下载用）
+///
+/// 用法：`openStream` 拿到句柄后循环 [read]，结束（空 [Uint8List]）或出错
+/// （null）时 [close]。取消在**任意 isolate** 调用 [cancel] 都能立刻生效。
+class RustStream {
+  RustStream._({
+    required this.id,
+    required this.status,
+    required this.headers,
+    required this.totalBytes,
+    required this.finalUrl,
+  });
+
+  final int id;
+
+  /// HTTP 状态码（4xx/5xx 也会正常打开，由调用方判断）
+  final int status;
+  final Map<String, String> headers;
+
+  /// `Content-Length`；未知时为 -1
+  final int totalBytes;
+
+  /// 重定向后的最终 URL
+  final String finalUrl;
+
+  bool _closed = false;
+
+  /// 读一块。
+  ///
+  /// - 返回非空 `Uint8List`：本次读到的数据
+  /// - 返回**空** `Uint8List`：读完了（EOF）
+  /// - 返回 `null`：出错或被取消（原因见 [RustSyncHttp.lastError]）
+  Uint8List? read([int capacity = 64 * 1024]) {
+    if (_closed) return null;
+    final lib = RustLib.instance;
+    if (lib == null) return null;
+    final buf = calloc<Uint8>(capacity);
+    try {
+      final fn = lib.lookupFunction<NativeStreamRead, DartStreamRead>(
+        'legava_http_read',
+      );
+      final n = fn(id, buf, capacity);
+      if (n > 0) {
+        return Uint8List.fromList(buf.asTypedList(n));
+      }
+      if (n == 0) return Uint8List(0);
+      return null;
+    } catch (_) {
+      return null;
+    } finally {
+      calloc.free(buf);
+    }
+  }
+
+  /// 请求取消（下一次 [read] 会返回 null）
+  void cancel() => RustSyncHttp.cancelStream(id);
+
+  /// 关闭句柄并归还并发许可（重复调用安全）
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    final lib = RustLib.instance;
+    if (lib == null) return;
+    try {
+      lib.lookupFunction<NativeStreamClose, DartStreamClose>(
+        'legava_http_close',
+      )(id);
+    } catch (_) {
+      // 旧产物没有该符号
+    }
+  }
 }

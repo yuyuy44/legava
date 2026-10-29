@@ -8,6 +8,8 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:path/path.dart' as path;
 import '../helpers/http/http_helper.dart';
+import '../helpers/http/http_stack_config.dart'; // 单栈开关
+import '../helpers/http/sync_http_worker.dart'; // Rust 流式下载
 import '../utils/app_i18n.dart';
 import '../helpers/download_path_helper.dart';
 
@@ -268,25 +270,51 @@ class DownloadService {
     try {
       task.status = DownloadStatus.downloading;
 
-      // 使用Dio下载文件（对应原项目 DownloadManager.Request）
-      await _dio.download(
-        task.url,
-        task.savePath,
-        cancelToken: task.cancelToken,
-        onReceiveProgress: (received, total) {
-          // 更新进度（对应原项目 queryState 中的进度更新）
-          task.downloadedBytes = received;
-          task.totalBytes = total > 0 ? total : 0;
+      void reportProgress(int received, int total) {
+        task.downloadedBytes = received;
+        task.totalBytes = total > 0 ? total : 0;
+        // 发送进度事件（对应原项目 upDownloadNotification）
+        _emitProgressEvent(task);
+      }
 
-          // 发送进度事件（对应原项目 upDownloadNotification）
-          _emitProgressEvent(task);
-        },
-      );
+      // 单栈路径：与书源请求、java.ajax 走同一个 Rust 栈。
+      //
+      // 这不只是「统一实现」——`downloadUrls` 是规则算出来的，里面可能带
+      // 站点签发的 token；若用 Dio 下载（dart:io 指纹）而 token 由 Rust 铸造，
+      // 服务端会判无效，表现是「书能看但下不下来」。
+      if (HttpStackConfig.rulesUseRust) {
+        final dl = SyncHttpWorker.instance.startDownload(
+          url: task.url,
+          path: task.savePath,
+          onProgress: reportProgress,
+        );
+        // Dio 的取消信号转成 Rust 侧取消：标志在原生侧共享，
+        // 即使下载 isolate 正阻塞在 socket 上也能立刻生效
+        final token = task.cancelToken;
+        if (token != null) {
+          unawaited(token.whenCancel.then((_) => dl.cancel()));
+        }
+        final result = await dl.done;
+        if (!result.ok) {
+          throw Exception(result.error ?? '下载失败');
+        }
+      } else {
+        // 回退：Dio 下载（对应原项目 DownloadManager.Request）
+        await _dio.download(
+          task.url,
+          task.savePath,
+          cancelToken: task.cancelToken,
+          onReceiveProgress: reportProgress,
+        );
+      }
 
       // 下载成功（对应原项目 successDownload）
       _successDownload(task.id);
     } catch (e) {
-      if (e is DioException && e.type == DioExceptionType.cancel) {
+      // Rust 路径不会抛 DioException，取消靠 token 状态判断
+      final cancelled = (e is DioException && e.type == DioExceptionType.cancel) ||
+          (task.cancelToken?.isCancelled ?? false);
+      if (cancelled) {
         // 取消下载
         task.status = DownloadStatus.cancelled;
         task.endTime = DateTime.now();

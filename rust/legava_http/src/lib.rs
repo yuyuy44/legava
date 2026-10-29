@@ -21,7 +21,8 @@ use std::collections::HashMap;
 use std::ffi::{CStr, CString};
 use std::io::Read;
 use std::os::raw::c_char;
-use std::sync::{Condvar, Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::Duration;
 
 use cookie_store::{CookieStore, RawCookie};
@@ -37,6 +38,10 @@ pub(crate) const ERR_INVALID_UTF8: i32 = -2;
 pub(crate) const ERR_REQUEST: i32 = -3;
 pub(crate) const ERR_EMPTY_URL: i32 = -5;
 pub(crate) const ERR_BAD_OPTIONS: i32 = -6;
+/// 流式下载：句柄不存在 / 已关闭
+pub(crate) const ERR_BAD_HANDLE: i32 = -7;
+/// 流式下载：调用方取消
+pub(crate) const ERR_CANCELLED: i32 = -8;
 
 const DEFAULT_TIMEOUT_MS: u64 = 30_000;
 const DEFAULT_MAX_REDIRECTS: u32 = 5;
@@ -256,13 +261,21 @@ struct Response {
     redirected: bool,
 }
 
-fn perform(
+/// 建请求并发送，返回响应 + 解析后的 URL + 并发许可
+///
+/// 抽出来给「一次性读取」（[`perform`]）和「流式读取」（[`legava_http_open`]）
+/// 共用：两者在建请求、补 UA/Cookie、限流、处理 4xx/5xx 这些行为上必须完全一致，
+/// 否则下载和页面请求会出现「一个能通一个不通」。
+///
+/// 返回的 [`Permit`] 必须活到读取结束——流式路径把它存进句柄，
+/// 保证同时打开的下载数也受 [`MAX_CONCURRENCY`] 限制。
+fn send_request(
     url: &str,
     method: &str,
     headers: &[(String, String)],
     body: Option<&[u8]>,
     opts: &Opts,
-) -> Result<Response, String> {
+) -> Result<(ureq::Response, url::Url, Permit<'static>), String> {
     let agent = agent_for(opts)?;
     // cookie 的作用域判定需要解析后的 URL；解析失败交给 ureq 报错也一样，
     // 这里提前报能给出更清楚的信息。
@@ -317,12 +330,18 @@ fn perform(
         Err(e) => return Err(format!("请求失败: {e}")),
     };
 
-    let status = response.status() as i32;
-    let final_url = response.get_url().to_string();
-    let redirected = final_url != url;
+    // Set-Cookie 必须在读 body 之前收集（into_reader 会消耗 response）
+    if opts.cookies {
+        store_response_cookies(&response, &parsed_url);
+    }
 
-    // 响应头必须原样带出去（含 content-encoding / content-length / set-cookie），
-    // 书源要按它决定是否解压。
+    Ok((response, parsed_url, _permit))
+}
+
+/// 把响应头原样拼成 `Key: Value\n`（同名多值重复出现）
+///
+/// 书源要按它决定是否解压、是否跳转，所以不能丢任何一条。
+fn collect_headers(response: &ureq::Response) -> String {
     let mut header_text = String::new();
     for name in response.headers_names() {
         for value in response.all(&name) {
@@ -332,11 +351,24 @@ fn perform(
             header_text.push('\n');
         }
     }
+    header_text
+}
 
-    // Set-Cookie 必须在读 body 之前收集（into_reader 会消耗 response）
-    if opts.cookies {
-        store_response_cookies(&response, &parsed_url);
-    }
+/// 一次性读取响应体
+fn perform(
+    url: &str,
+    method: &str,
+    headers: &[(String, String)],
+    body: Option<&[u8]>,
+    opts: &Opts,
+) -> Result<Response, String> {
+    let (response, _parsed_url, _permit) =
+        send_request(url, method, headers, body, opts)?;
+
+    let status = response.status() as i32;
+    let final_url = response.get_url().to_string();
+    let redirected = final_url != url;
+    let header_text = collect_headers(&response);
 
     let mut bytes = Vec::new();
     response
@@ -568,6 +600,220 @@ pub unsafe extern "C" fn legava_http_request_ex(
         std::ptr::null_mut(),
         std::ptr::null_mut(),
     )
+}
+
+// ==================== 导出：流式下载 ====================
+//
+// 为什么不用「一次性读完再写盘」：书籍文件动辄几十上百 MB，整包进内存会
+// 在低端机上直接 OOM；而且没有中间进度，取消也只能等整包读完。
+//
+// 为什么不用 FFI 回调上报进度：Rust 线程回调 Dart 需要 native port，
+// 而调用方 isolate 正阻塞在这个 FFI 里，收不到消息。改成「句柄 + 分块读」，
+// 进度和取消都由 Dart 侧在两次 read 之间决定，简单且可测。
+
+struct StreamState {
+    reader: Box<dyn Read + Send>,
+    /// 下载期间一直持有并发许可，避免同时打开过多下载把 fd 打满
+    _permit: Permit<'static>,
+    cancel: Arc<AtomicBool>,
+}
+
+type StreamSlot = Arc<Mutex<StreamState>>;
+
+/// 注册表同时存取消标志的克隆。
+///
+/// 取消必须**不碰流的 Mutex**：`read` 可能正卡在 socket 上（最长到读超时），
+/// 若取消要等它释放锁，用户点了取消也要等好几秒才生效。
+fn streams() -> &'static Mutex<HashMap<u64, (StreamSlot, Arc<AtomicBool>)>> {
+    static S: OnceLock<Mutex<HashMap<u64, (StreamSlot, Arc<AtomicBool>)>>> =
+        OnceLock::new();
+    S.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn next_stream_id() -> u64 {
+    static N: AtomicU64 = AtomicU64::new(1);
+    N.fetch_add(1, Ordering::Relaxed)
+}
+
+fn take_stream(id: u64) -> Option<(StreamSlot, Arc<AtomicBool>)> {
+    streams()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&id)
+        .cloned()
+}
+
+/// 打开一个流式响应，返回句柄。
+///
+/// 除 `out_id` 外的出参与 [`legava_http_request_ex2`] 含义相同；
+/// `out_total_len` 取 `Content-Length`，未知时写 -1。
+///
+/// # 返回
+/// 0 成功（4xx/5xx 也算成功，状态码在 `out_status`），负数为错误码。
+/// 成功后必须调用 [`legava_http_close`] 释放句柄，否则并发许可不会归还。
+#[no_mangle]
+pub unsafe extern "C" fn legava_http_open(
+    url: *const c_char,
+    method: *const c_char,
+    headers: *const c_char,
+    body_ptr: *const u8,
+    body_len: usize,
+    options_json: *const c_char,
+    out_id: *mut u64,
+    out_status: *mut i32,
+    out_headers: *mut *mut u8,
+    out_headers_len: *mut usize,
+    out_total_len: *mut i64,
+    out_final_url: *mut *mut u8,
+    out_final_url_len: *mut usize,
+) -> i32 {
+    if url.is_null() || out_id.is_null() || out_status.is_null() {
+        return ERR_NULL_PTR;
+    }
+    *out_id = 0;
+    *out_status = 0;
+    if !out_total_len.is_null() {
+        *out_total_len = -1;
+    }
+
+    let url = match cstr(url) {
+        Some(s) if !s.is_empty() => s,
+        Some(_) => {
+            set_last_error("url 为空");
+            return ERR_EMPTY_URL;
+        }
+        None => {
+            set_last_error("url 不是合法 UTF-8");
+            return ERR_INVALID_UTF8;
+        }
+    };
+    let method = cstr(method).unwrap_or("GET");
+
+    let mut header_list: Vec<(String, String)> = Vec::new();
+    if let Some(raw) = cstr(headers) {
+        for line in raw.split('\n') {
+            if let Some(idx) = line.find(':') {
+                let key = line[..idx].trim();
+                let value = line[idx + 1..].trim();
+                if !key.is_empty() {
+                    header_list.push((key.to_string(), value.to_string()));
+                }
+            }
+        }
+    }
+
+    let opts = match Opts::from_json(cstr(options_json)) {
+        Ok(o) => o,
+        Err(e) => {
+            set_last_error(&e);
+            return ERR_BAD_OPTIONS;
+        }
+    };
+
+    let body: Option<&[u8]> = if body_ptr.is_null() || body_len == 0 {
+        None
+    } else {
+        Some(std::slice::from_raw_parts(body_ptr, body_len))
+    };
+
+    let (response, _parsed_url, permit) =
+        match send_request(url, method, &header_list, body, &opts) {
+            Ok(v) => v,
+            Err(msg) => {
+                set_last_error(&msg);
+                return ERR_REQUEST;
+            }
+        };
+
+    let status = response.status() as i32;
+    let final_url = response.get_url().to_string();
+    let header_text = collect_headers(&response);
+    let total = response
+        .header("content-length")
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or(-1);
+
+    let id = next_stream_id();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let state = StreamState {
+        reader: response.into_reader(),
+        _permit: permit,
+        cancel: cancel.clone(),
+    };
+    streams()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(id, (Arc::new(Mutex::new(state)), cancel));
+
+    *out_id = id;
+    *out_status = status;
+    if !out_total_len.is_null() {
+        *out_total_len = total;
+    }
+    if !out_headers.is_null() && !out_headers_len.is_null() {
+        write_out(out_headers, out_headers_len, header_text.into_bytes());
+    }
+    if !out_final_url.is_null() && !out_final_url_len.is_null() {
+        write_out(out_final_url, out_final_url_len, final_url.into_bytes());
+    }
+    OK
+}
+
+/// 从流里读一块。
+///
+/// # 返回
+/// - `> 0`：读到的字节数
+/// - `0`：结束（EOF）
+/// - [`ERR_BAD_HANDLE`]：句柄不存在（已关闭）
+/// - [`ERR_CANCELLED`]：调用方已取消
+/// - [`ERR_REQUEST`]：读失败，详情见 [`legava_http_last_error`]
+#[no_mangle]
+pub unsafe extern "C" fn legava_http_read(id: u64, buf: *mut u8, cap: usize) -> i32 {
+    if buf.is_null() || cap == 0 {
+        return ERR_NULL_PTR;
+    }
+    let Some((slot, cancel)) = take_stream(id) else {
+        return ERR_BAD_HANDLE;
+    };
+    if cancel.load(Ordering::Relaxed) {
+        return ERR_CANCELLED;
+    }
+    // 只锁这一条流，别把整个注册表锁住——否则并行下载会互相阻塞
+    let mut state = slot.lock().unwrap_or_else(|e| e.into_inner());
+    if state.cancel.load(Ordering::Relaxed) {
+        return ERR_CANCELLED;
+    }
+    let slice = std::slice::from_raw_parts_mut(buf, cap);
+    match state.reader.read(slice) {
+        Ok(n) => n as i32,
+        Err(e) => {
+            set_last_error(&format!("读取失败: {e}"));
+            ERR_REQUEST
+        }
+    }
+}
+
+/// 请求取消（下一次 [`legava_http_read`] 会返回 [`ERR_CANCELLED`]）
+#[no_mangle]
+pub extern "C" fn legava_http_cancel(id: u64) {
+    // 只翻标志，不碰流的锁：read 可能正阻塞在 socket 上
+    if let Some((_, cancel)) = take_stream(id) {
+        cancel.store(true, Ordering::Relaxed);
+    }
+}
+
+/// 关闭句柄并归还并发许可。重复关闭返回 [`ERR_BAD_HANDLE`]。
+#[no_mangle]
+pub extern "C" fn legava_http_close(id: u64) -> i32 {
+    let removed = streams()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&id);
+    if removed.is_some() {
+        OK
+    } else {
+        ERR_BAD_HANDLE
+    }
 }
 
 /// 同步发起一次 HTTP 请求（全默认选项）。

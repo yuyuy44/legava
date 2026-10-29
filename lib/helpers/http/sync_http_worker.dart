@@ -18,6 +18,7 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
@@ -255,3 +256,167 @@ SyncHttpResponse? _call(SyncHttpRequest req) => RustSyncHttp.request(
       userAgent: req.userAgent,
       maxBodyBytes: req.maxBodyBytes,
     );
+
+// ==================== 流式下载 ====================
+
+/// 一次流式下载的结果
+class RustDownloadResult {
+  const RustDownloadResult(this.ok, [this.error]);
+  final bool ok;
+  final String? error;
+}
+
+/// 可取消的下载句柄
+///
+/// 取消**不需要经过 worker**：Rust 侧的取消标志是进程级共享的，主 isolate
+/// 直接翻一下就行，即使 worker 正阻塞在 socket 上也能立刻生效。
+class RustDownload {
+  RustDownload._(this._done, this._idRef);
+
+  final Future<RustDownloadResult> _done;
+  final _StreamIdRef _idRef;
+
+  /// 完成（成功/失败/取消都会完成，用 [RustDownloadResult.ok] 区分）
+  Future<RustDownloadResult> get done => _done;
+
+  /// 请求取消（下一次 read 会返回取消，句柄随即关闭）
+  void cancel() {
+    final id = _idRef.value;
+    if (id != null) RustSyncHttp.cancelStream(id);
+  }
+}
+
+class _StreamIdRef {
+  int? value;
+}
+
+extension SyncHttpWorkerDownload on SyncHttpWorker {
+  /// 边下边写盘（独立 isolate，不占主 isolate、也不占请求 worker）
+  ///
+  /// 为什么每次下载单独开 isolate：worker 是单线程的，一个几十 MB 的下载会把
+  /// 后续的书源请求全部堵在队列里。
+  RustDownload startDownload({
+    required String url,
+    required String path,
+    Map<String, String>? headers,
+    Duration? timeout,
+    String? proxy,
+    void Function(int received, int total)? onProgress,
+  }) {
+    final receive = ReceivePort();
+    final idRef = _StreamIdRef();
+    final completer = Completer<RustDownloadResult>();
+
+    receive.listen((msg) {
+      if (msg is! List || msg.isEmpty) return;
+      final tag = msg[0];
+      switch (tag) {
+        case 'open':
+          idRef.value = msg[1] as int;
+          onProgress?.call(0, msg[2] as int? ?? -1);
+          break;
+        case 'p':
+          onProgress?.call(msg[1] as int, msg[2] as int? ?? -1);
+          break;
+        case 'done':
+          receive.close();
+          if (!completer.isCompleted) {
+            completer.complete(
+              RustDownloadResult(
+                msg[1] as bool,
+                msg[2] as String?,
+              ),
+            );
+          }
+          break;
+      }
+    });
+
+    unawaited(Isolate.spawn(_downloadMain, [
+      receive.sendPort,
+      url,
+      path,
+      headers,
+      timeout?.inMilliseconds,
+      proxy,
+    ]).catchError((Object e) {
+      receive.close();
+      if (!completer.isCompleted) {
+        completer.complete(RustDownloadResult(false, '$e'));
+      }
+      return Isolate.current;
+    }));
+
+    return RustDownload._(completer.future, idRef);
+  }
+}
+
+/// 下载 isolate 主体
+Future<void> _downloadMain(List<Object?> args) async {
+  final reply = args[0] as SendPort;
+  final url = args[1] as String;
+  final path = args[2] as String;
+  final headers = (args[3] as Map?)?.cast<String, String>();
+  final timeoutMs = args[4] as int?;
+  final proxy = args[5] as String?;
+
+  final stream = RustSyncHttp.openStream(
+    url,
+    headers: headers,
+    timeout: timeoutMs == null ? null : Duration(milliseconds: timeoutMs),
+    proxy: proxy,
+  );
+  if (stream == null) {
+    reply.send(['done', false, RustSyncHttp.lastError ?? '打开失败']);
+    return;
+  }
+
+  reply.send(['open', stream.id, stream.totalBytes]);
+
+  // 4xx/5xx：把正文当作错误信息带回去，别把错误页写成书
+  if (stream.status < 200 || stream.status >= 300) {
+    stream.close();
+    reply.send(['done', false, 'HTTP ${stream.status}']);
+    return;
+  }
+
+  IOSink? openSink;
+  try {
+    final file = File(path);
+    await file.parent.create(recursive: true);
+    final sink = file.openWrite();
+    openSink = sink;
+
+    var received = 0;
+    while (true) {
+      final chunk = stream.read();
+      if (chunk == null) {
+        await sink.flush();
+        await sink.close();
+        openSink = null;
+        reply.send([
+          'done',
+          false,
+          RustSyncHttp.lastError ?? '读取中断（已取消？）',
+        ]);
+        return;
+      }
+      if (chunk.isEmpty) break;
+      sink.add(chunk);
+      received += chunk.length;
+      reply.send(['p', received, stream.totalBytes]);
+    }
+
+    await sink.flush();
+    await sink.close();
+    openSink = null;
+    reply.send(['done', true, null]);
+  } catch (e) {
+    reply.send(['done', false, '$e']);
+  } finally {
+    try {
+      await openSink?.close();
+    } catch (_) {}
+    stream.close();
+  }
+}
