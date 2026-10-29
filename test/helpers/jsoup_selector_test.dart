@@ -44,6 +44,19 @@ void main() {
       expect(sel('a:matches(第.章)'), hasLength(3));
       expect(sel('a:matches(^第三章)'), hasLength(1));
     });
+
+    test('空白差异不影响匹配', () {
+      // package:html 的 .text 保留源码换行/缩进，Jsoup 会压成单空格；
+      // 比较时必须归一，否则 `:contains(第一段 有)` 在双空格上匹配失败
+      const spaced = '''
+      <div><p>第一段  有  多空格</p><p>第二段</p></div>''';
+      final spacedBody = html_parser.parse(spaced).body!;
+      expect(
+        jsoupSelect(spacedBody, 'p:contains(第一段 有 多空格)'),
+        hasLength(1),
+      );
+      expect(jsoupSelect(spacedBody, 'p:contains(第二段)'), hasLength(1));
+    });
   });
 
   group(':has', () {

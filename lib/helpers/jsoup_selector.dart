@@ -230,16 +230,27 @@ class _Filter {
     if (regex) {
       final re = RegExp(arg, caseSensitive: false);
       return input.where((e) {
-        final t = own ? _ownText(e) : e.text;
+        final t = _normWs(own ? _ownText(e) : e.text);
         return re.hasMatch(t);
       }).toList();
     }
-    final needle = arg.toLowerCase();
+    final needle = _normWs(arg).toLowerCase();
     return input.where((e) {
-      final t = own ? _ownText(e) : e.text;
+      final t = _normWs(own ? _ownText(e) : e.text);
       return t.toLowerCase().contains(needle);
     }).toList();
   }
+
+  /// 空白归一：连续空白压成一个空格并 trim
+  ///
+  /// Jsoup 的 `text()` 本来就做这件事，而 `package:html` 的 `.text` 是**原始
+  /// 拼接**（保留源码里的换行与缩进）。两边不一致会让 `:contains(第一段 有)`
+  /// 在「第一段  有」（双空格）上匹配失败。
+  ///
+  /// 这里只归一**比较用的文本**，不改变 `text()` 的输出——正文分段依赖换行，
+  /// 动它会伤到正文渲染。
+  static String _normWs(String s) =>
+      s.replaceAll(RegExp(r'[\s\u00a0]+'), ' ').trim();
 
   /// Jsoup 的 ownText：只取直接文本节点，按空格连接
   static String _ownText(html.Element el) => el.nodes
