@@ -41,6 +41,7 @@ import 'config/app_config.dart';
 import 'crypto/symmetric_crypto.dart';
 import 'js_bridge.dart';
 import 'jsoup_selector.dart';
+import 'jsoup_url.dart';
 
 /// `Packages.java.*` 兼容层
 class JsPackages {
@@ -50,14 +51,28 @@ class JsPackages {
   static final Map<int, html.Element> _elements = {};
   static int _nextId = 1;
 
-  static int _register(html.Element el) {
+  /// 元素所属文档的 baseUri（供 `attr("abs:href")` / `absUrl()` 解析相对地址）
+  ///
+  /// Jsoup 的 `Element` 自带 baseUri，而 `package:html` 的元素没有这个概念，
+  /// 这里按 id 平行存一份；选择出来的元素继承来源元素的 base。
+  static final Map<int, String> _elementBase = {};
+
+  static int _register(html.Element el, {String base = ''}) {
     final id = _nextId++;
     _elements[id] = el;
+    if (base.isNotEmpty) _elementBase[id] = base;
     return id;
   }
 
   static html.Element? _get(dynamic id) =>
       _elements[id is int ? id : int.tryParse(id.toString())];
+
+  /// 取元素对应的 baseUri（没登记过则为空）
+  static String _baseOf(dynamic id) {
+    final key = id is int ? id : int.tryParse(id.toString());
+    if (key == null) return '';
+    return _elementBase[key] ?? '';
+  }
 
   /// 把字节数组（JS 传入的 List）规整为 Dart 的字节列表
   static List<int> _toBytes(dynamic v) {
@@ -444,10 +459,13 @@ class JsPackages {
     // ---------- Jsoup ----------
     bridge.register('pkgJsoupParse', (args) {
       final htmlStr = args.isNotEmpty ? args[0]?.toString() ?? '' : '';
+      // 第二个参数是 baseUri（对应 Jsoup.parse(html, baseUri)）；
+      // 书源大多不传，此时由 JS 侧补当前页面 URL
+      final base = args.length > 1 ? args[1]?.toString() ?? '' : '';
       try {
         final doc = html_parser.parse(htmlStr);
         final root = doc.body ?? doc.documentElement!;
-        return _register(root);
+        return _register(root, base: _effectiveBase(doc, base));
       } catch (e) {
         return -1;
       }
@@ -461,6 +479,7 @@ class JsPackages {
       // 由 jsoupSelect 先剥离再用标准选择器求值。
       // 选择器本身写错时记到调试面板：静默返回空会让「选择器写错」
       // 看起来像「页面里没有这个元素」，是最难查的一类书源问题。
+      final base = _baseOf(args.isNotEmpty ? args[0] : null);
       return jsoupSelect(
         el,
         css,
@@ -470,7 +489,7 @@ class JsPackages {
             msg: '≡选择器无效: $selector ($error)',
           );
         },
-      ).map(_register).toList();
+      ).map((e) => _register(e, base: base)).toList();
     });
 
     bridge.register('pkgJsoupText', (args) {
@@ -490,7 +509,16 @@ class JsPackages {
     bridge.register('pkgJsoupAttr', (args) {
       final el = _get(args.isNotEmpty ? args[0] : null);
       final name = args.length > 1 ? args[1]?.toString() ?? '' : '';
-      return el?.attributes[name] ?? '';
+      if (el == null || name.isEmpty) return '';
+      // Jsoup 的 `abs:` 前缀：把属性值解析成绝对地址。
+      // 书源里 `attr("abs:href")` / `absUrl("href")` 很常见，
+      // 拿不到绝对地址就会拼出错误的章节链接。
+      if (name.startsWith('abs:')) {
+        final attr = name.substring(4);
+        final raw = el.attributes[attr] ?? '';
+        return jsoupAbsUrl(raw, _baseOf(args.isNotEmpty ? args[0] : null));
+      }
+      return el.attributes[name] ?? '';
     });
 
     bridge.register('pkgJsoupHtml', (args) {
@@ -511,6 +539,15 @@ class JsPackages {
       final s = args.isNotEmpty ? args[0]?.toString() ?? '' : '';
       return _unescapeEntities(s);
     });
+  }
+
+  /// 计算文档的有效 baseUri
+  ///
+  /// 有 `<base href>` 时以它为准（相对地址按传入的 base 解析），
+  /// 与 Jsoup 的 `Element.baseUri()` 一致。
+  static String _effectiveBase(html.Document doc, String base) {
+    final href = doc.querySelector('base[href]')?.attributes['href'];
+    return jsoupEffectiveBase(base, href);
   }
 
   /// 简易 HTML 实体解码（对齐 Jsoup Parser.unescapeEntities）
@@ -1041,6 +1078,8 @@ var Packages = (function () {
       text: function () { return pkgJsoupText(id); },
       ownText: function () { return pkgJsoupOwnText(id); },
       attr: function (n) { return pkgJsoupAttr(id, n); },
+      // 对应 Jsoup Element.absUrl(key)：把属性解析成绝对地址
+      absUrl: function (n) { return pkgJsoupAttr(id, 'abs:' + String(n)); },
       html: function () { return pkgJsoupHtml(id); },
       outerHtml: function () { return pkgJsoupOuterHtml(id); },
       remove: function () { pkgJsoupRemove(id); return this; },
@@ -1197,8 +1236,14 @@ var Packages = (function () {
   }
 
   var Jsoup = {
-    parse: function (htmlStr) {
-      var id = parseInt(String(pkgJsoupParse(String(htmlStr))), 10);
+    parse: function (htmlStr, baseUri) {
+      // 对应 Jsoup.parse(html) / parse(html, baseUri)。
+      // 书源大多不传 baseUri，此时用当前页面地址兜底——否则
+      // attr("abs:href") 一律返回空，章节链接拼不出来。
+      var base = (baseUri === undefined || baseUri === null || baseUri === '')
+        ? (typeof __legadoUrl !== 'undefined' && __legadoUrl ? String(__legadoUrl) : '')
+        : String(baseUri);
+      var id = parseInt(String(pkgJsoupParse(String(htmlStr), base)), 10);
       return wrapElement(isNaN(id) ? -1 : id);
     },
     connect: function (url) {
