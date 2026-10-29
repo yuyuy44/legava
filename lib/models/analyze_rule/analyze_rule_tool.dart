@@ -515,7 +515,7 @@ class AnalyzeRule {
       }
       return [];
     }
-    if (result is List) return result;
+    if (result is List) return _normalizeElementItems(result);
 
     // `@js:` 规则返回数组时，evalJSAsync 取的是 stringResult（字符串），
     // 这里会退化成「1 个元素」，而书源普遍依赖返回逐项数组
@@ -845,8 +845,35 @@ class AnalyzeRule {
     }
 
     if (result == null) return [];
-    if (result is List) return result;
+    if (result is List) return _normalizeElementItems(result);
     return [result];
+  }
+
+  /// 把 JS 列表规则返回的 outerHtml 字符串还原成 [html.Element]
+  ///
+  /// QuickJS 拿不到 Dart 对象，`doc.select('a')` 返回的 Elements 只能逐项
+  /// 转成 outerHtml 字符串（见 `__legadoNormalizeSyncResult`）。下游的字段
+  /// 规则（`.size15@text` / `href` / `img@src`）是按 Element 写的：
+  /// 传字符串时 `AnalyzeByJSoup` 会把它当整篇文档解析，`href` 这类
+  /// **属性名规则**取不到值（实测 `href` 恒为空，最终拼成 baseUrl）。
+  ///
+  /// 这里还原成 Element，让 JS 列表规则与 CSS 列表规则走完全相同的下游路径。
+  /// 只处理「看起来是 HTML 片段」的字符串，JSON 之类的原样保留。
+  static List<dynamic> _normalizeElementItems(List<dynamic> items) {
+    return items.map((item) {
+      if (item is String) {
+        final s = item.trimLeft();
+        if (s.startsWith('<') && s.endsWith('>')) {
+          try {
+            final frag = parser.parseFragment(item);
+            if (frag.children.isNotEmpty) return frag.children.first;
+          } catch (_) {
+            // 解析失败就保持原样
+          }
+        }
+      }
+      return item;
+    }).toList();
   }
 
   // ==================== 规则分割 ====================

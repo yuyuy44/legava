@@ -29,6 +29,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:html/dom.dart' as html;
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/models/analyze_rule/analyze_rule_tool.dart';
 
@@ -37,17 +38,17 @@ void main() {
   final hasEngine =
       Platform.environment['LIBQUICKJSC_TEST_PATH']?.isNotEmpty ?? false;
 
-  late String html;
+  late String pageHtml;
   late AnalyzeRule rule;
 
   setUpAll(() {
     if (!hasEngine) return;
-    html = File('test/fixtures/gushi_rank.html').readAsStringSync();
+    pageHtml = File('test/fixtures/gushi_rank.html').readAsStringSync();
     final source = BookSource()
       ..bookSourceUrl = 'https://www.gushizu.com'
       ..bookSourceName = '📂故事族';
     rule = AnalyzeRule(source: source);
-    rule.setContent(html);
+    rule.setContent(pageHtml);
     rule.setBaseUrl('https://m.gushizu.com/rank/allvisit');
   });
 
@@ -71,5 +72,18 @@ void main() {
     final els = await rule.getElementsAsync(broken);
     // 修复前这里恒为 0（evaluate 返回值丢失）；现在走 sendMessage 兜底
     expect(els, hasLength(50));
+
+    // 返回的必须是 Element 而不是 outerHtml 字符串：
+    // 下游字段规则（`.size15@text` / `href` / `img@src`）按 Element 写的，
+    // 传字符串时 `href` 这类**属性名规则**取不到值（实测恒为空，
+    // 最终所有书的 URL 都退化成 baseUrl，去重后只剩 1 本）。
+    final first = els.first;
+    expect(first, isA<html.Element>());
+    // 属性规则能取到真实链接
+    rule.setContent(first);
+    final href = await rule.getStringFromRulesAsync(
+      rule.splitSourceRule('href'),
+    );
+    expect(href, contains('/novel/novel/index/novelId/'));
   }, skip: !hasEngine);
 }
