@@ -12,6 +12,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import '../helpers/http/unified_http.dart';
 import '../constants/app_const.dart';
 import '../constants/app_log.dart'; // AppLog 统一日志
 import '../data/app_database.dart'; // AppDatabase, appDb
@@ -21,7 +22,6 @@ import '../data/entities/keyboard_assist.dart';
 import '../data/entities/rss_source.dart';
 import '../data/entities/txt_toc_rule.dart';
 import '../models/book_cover.dart'; // CoverRule
-import 'http/http_helper.dart'; // HttpHelper：默认订阅源走网络获取
 import 'config/local_config.dart';
 import 'config/read_book_config.dart' as read_config;
 import 'config/theme_config.dart' as theme_config;
@@ -256,7 +256,7 @@ class DefaultData {
     final result = <RssSource>[];
     try {
       // 1. 索引地址 -> 默认源链接列表
-      final indexResponse = await HttpHelper().get(defaultRssSourceIndexUrl);
+      final indexResponse = await UnifiedHttp().get(defaultRssSourceIndexUrl);
       final indexBody = indexResponse.body;
       if (indexBody == null || indexBody.isEmpty) {
         // 第一级拿到空内容：回退内置源
@@ -290,7 +290,7 @@ class DefaultData {
       // 2. 逐个读取默认源链接 -> 订阅源
       for (final url in urls) {
         try {
-          final response = await HttpHelper().get(url);
+          final response = await UnifiedHttp().get(url);
           final body = response.body;
           if (body == null || body.isEmpty) continue;
           final decoded = jsonDecode(body);

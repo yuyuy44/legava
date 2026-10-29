@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import '../../../helpers/http/unified_http.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -15,7 +16,6 @@ import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/helpers/http/cookie_store.dart';
-import 'package:legava/helpers/http/http_helper.dart';
 import 'package:legava/models/analyze_rule/analyze_rule_tool.dart';
 import 'package:legava/services/download_service.dart';
 import 'package:legava/ui/association/on_line_import_activity.dart';
@@ -709,7 +709,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       // 判断是 URL 还是 Base64 数据（对应原项目 webData2bitmap Line 190-198）
       if (webPic.startsWith('http')) {
         // URL 图片，使用 Dio 下载
-        await HttpHelper().dio.download(webPic, filePath);
+        final ok = await UnifiedHttp().download(webPic, filePath);
+        if (!ok) debugPrint('保存图片失败: ${UnifiedHttp().lastError}');
       } else if (webPic.startsWith('data:')) {
         // Base64 图片
         final base64Data = webPic.split(',').last;

@@ -9,6 +9,7 @@ import 'dart:async'; // StreamSubscription
 import 'package:async/async.dart'; // CancelableOperation
 import 'package:path_provider/path_provider.dart'; // getApplicationDocumentsDirectory
 import 'package:semaphore/semaphore.dart'; // LocalSemaphore
+import 'package:legava/helpers/http/unified_http.dart';
 import 'package:legava/data/repository/book_repository.dart';
 import 'package:legava/data/repository/book_source_repository.dart';
 import 'package:legava/data/entities/book.dart';
@@ -21,7 +22,6 @@ import 'package:legava/exceptions/no_stack_trace_exception.dart'; // NoStackTrac
 import 'package:legava/view_models/web_book.dart'; // WebBook.preciseSearchAwait, WebBook.getBookInfoAwait, WebBook.getChapterListAwait
 import 'package:legava/helpers/book/book_help.dart';
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig.threadCount
-import 'package:legava/helpers/http/http_helper.dart'; // HttpHelper
 import 'package:legava/utils/network_utils.dart'; // NetworkUtils.getBaseUrl
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/constants/event_bus.dart'; // EventBus
@@ -514,7 +514,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
         // HTTP 下载功能（对应原项目 Line 136-140）
         // 原项目: okHttpClient.newCallResponseBody { url(text) }.decompressed().text()
         // Flutter 实现: HttpHelper().get(url).body
-        final response = await HttpHelper().get(text);
+        final response = await UnifiedHttp().get(text);
 
         if (response.errorBody != null) {
           throw Exception('下载失败: ${response.errorBody}');

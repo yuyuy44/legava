@@ -3,11 +3,11 @@ library;
 
 import 'dart:convert';
 import 'package:flutter/services.dart';
+import 'package:legava/helpers/http/unified_http.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/helpers/cache_manager.dart';
 import 'package:legava/helpers/http/cookie_store.dart';
-import 'package:legava/helpers/http/http_helper.dart';
 import 'package:legava/helpers/rule_complete.dart';
 import 'package:legava/helpers/source/rss_source_extensions.dart';
 import 'package:legava/models/shared_js_scope.dart';
@@ -194,7 +194,7 @@ class RssSourceEditViewModel extends _$RssSourceEditViewModel {
     // 1. URL 导入：下载远程内容再解析（对应原项目 text.isAbsUrl() 分支）
     if (text.isAbsUrl()) {
       try {
-        final response = await HttpHelper().get(text);
+        final response = await UnifiedHttp().get(text);
         final body = response.body;
         if (body != null && body.isNotEmpty) {
           return await _parseSource(body.trim());

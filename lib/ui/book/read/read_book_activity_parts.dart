@@ -697,7 +697,11 @@ Future<void> _saveImageImpl({
     final filePath = '$saveDir${Platform.pathSeparator}$fileName';
 
     if (src.startsWith('http')) {
-      await HttpHelper().dio.download(src, filePath);
+      final ok = await UnifiedHttp().download(src, filePath);
+      if (!ok) {
+        // 图片另存失败不阻断阅读，记日志即可
+        debugPrint('保存图片失败: ${UnifiedHttp().lastError}');
+      }
     } else if (src.startsWith('data:')) {
       final bytes = _decodeBase64ImageBytes(src);
       final file = File(filePath);

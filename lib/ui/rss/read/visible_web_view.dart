@@ -4,6 +4,7 @@
 library;
 
 import 'dart:async';
+import '../../../helpers/http/unified_http.dart';
 import 'dart:io';
 import 'dart:convert';
 
@@ -15,7 +16,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/helpers/http/cookie_store.dart';
-import 'package:legava/helpers/http/http_helper.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/webview/webview_utils.dart' as wv;
 import 'package:legava/utils/network_utils.dart';
@@ -616,7 +616,8 @@ class _VisibleWebViewState extends State<VisibleWebView> {
       final filePath = '${directory.path}${Platform.pathSeparator}$fileName';
 
       if (webPic.startsWith('http')) {
-        await HttpHelper().dio.download(webPic, filePath);
+        final ok = await UnifiedHttp().download(webPic, filePath);
+        if (!ok) debugPrint('保存图片失败: ${UnifiedHttp().lastError}');
       } else if (webPic.startsWith('data:')) {
         final base64Data = webPic.split(',').last;
         final bytes = base64Decode(base64Data);

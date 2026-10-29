@@ -10,9 +10,9 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/services.dart'; // rootBundle
 import 'package:path_provider/path_provider.dart';
+import '../helpers/http/unified_http.dart';
 import '../utils/json_extensions.dart';
 import '../utils/log_utils.dart';
-import '../helpers/http/http_helper.dart';
 import '../utils/js_engine/js_engine_manager.dart';
 import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
 import '../utils/md5_utils.dart';
@@ -247,7 +247,7 @@ class SharedJsScope {
       }
 
       try {
-        final response = await HttpHelper().get(value);
+        final response = await UnifiedHttp().get(value);
         final js = response.body;
         if (js != null && js.isNotEmpty) {
           await _saveJsToFile(fileName, js);
@@ -370,8 +370,7 @@ class SharedJsScope {
                 if (js == null) {
                   // 从网络下载
                   try {
-                    final http = HttpHelper();
-                    final response = await http.get(value);
+                    final response = await UnifiedHttp().get(value);
                     js = response.body;
 
                     if (js != null && js.isNotEmpty) {

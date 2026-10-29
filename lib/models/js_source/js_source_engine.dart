@@ -18,6 +18,7 @@ import 'dart:convert';
 
 import 'package:quickjs_engine/quickjs_engine.dart';
 
+import '../../helpers/http/unified_http.dart';
 import '../../constants/app_log.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/book.dart';
@@ -26,7 +27,6 @@ import '../../data/entities/book_source.dart';
 import '../../exceptions/no_stack_trace_exception.dart';
 import '../../helpers/cache_manager.dart';
 import '../../helpers/http/cookie_store.dart';
-import '../../helpers/http/http_helper.dart';
 import '../../helpers/book/book_help.dart'; // BookHelp.saveContent
 import '../../helpers/js_bridge.dart';
 import '../../models/batch_content_context.dart'; // BatchContentContext
@@ -473,7 +473,7 @@ class JsSourceEngine {
     final cached = _jsLibCache[value];
     if (cached != null) return cached;
     try {
-      final response = await HttpHelper().get(value);
+      final response = await UnifiedHttp().get(value);
       final js = response.body;
       if (js != null && js.isNotEmpty) {
         _jsLibCache[value] = js;
