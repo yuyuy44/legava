@@ -25,12 +25,12 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 
-# ABI -> (rust target, NDK clang 前缀)
+# ABI -> (rust target, NDK clang 名)。clang 名不含 .cmd 后缀，由宿主决定。
 $map = @{
-    'arm64-v8a'   = @{ Target = 'aarch64-linux-android';      Clang = 'aarch64-linux-android21-clang.cmd' }
-    'armeabi-v7a' = @{ Target = 'armv7-linux-androideabi';    Clang = 'armv7a-linux-androideabi21-clang.cmd' }
-    'x86_64'      = @{ Target = 'x86_64-linux-android';       Clang = 'x86_64-linux-android21-clang.cmd' }
-    'x86'         = @{ Target = 'i686-linux-android';         Clang = 'i686-linux-android21-clang.cmd' }
+    'arm64-v8a'   = @{ Target = 'aarch64-linux-android';   Clang = 'aarch64-linux-android21-clang' }
+    'armeabi-v7a' = @{ Target = 'armv7-linux-androideabi'; Clang = 'armv7a-linux-androideabi21-clang' }
+    'x86_64'      = @{ Target = 'x86_64-linux-android';    Clang = 'x86_64-linux-android21-clang' }
+    'x86'         = @{ Target = 'i686-linux-android';      Clang = 'i686-linux-android21-clang' }
 }
 
 # ---- 定位 NDK ----
@@ -53,12 +53,26 @@ if (-not $ndk -or -not (Test-Path $ndk)) {
     }
     $ndk = $candidates[0].FullName
 }
-$bin = Join-Path $ndk 'toolchains/llvm/prebuilt/windows-x86_64/bin'
+
+# NDK 的 prebuilt 目录按**宿主**区分。同一份脚本要在 CI 的 ubuntu runner 上跑，
+# 所以不能写死 windows-x86_64（PowerShell 7 在 Linux/macOS 上也能执行本脚本）。
+$hostTriple = if ($IsWindows -or $env:OS -eq 'Windows_NT') {
+    'windows-x86_64'
+} elseif ($IsMacOS) {
+    'darwin-x86_64'
+} else {
+    'linux-x86_64'
+}
+$bin = Join-Path $ndk "toolchains/llvm/prebuilt/$hostTriple/bin"
 if (-not (Test-Path $bin)) {
     Pop-Location
     throw "NDK 工具链路径不存在: $bin"
 }
-Write-Host "==> NDK: $ndk"
+Write-Host "==> NDK: $ndk ($hostTriple)"
+
+# Windows 下 clang 是 .cmd 包装脚本，其它平台是可执行文件
+$clangSuffix = if ($hostTriple -like 'windows*') { '.cmd' } else { '' }
+$llvmAr = if ($hostTriple -like 'windows*') { 'llvm-ar.exe' } else { 'llvm-ar' }
 
 $outRoot = Join-Path $root 'android/app/src/main/jniLibs'
 
@@ -69,7 +83,7 @@ foreach ($abi in $Abis) {
         throw "未知 ABI: $abi（可选 $($map.Keys -join ', ')）"
     }
     $target = $info.Target
-    $clang = Join-Path $bin $info.Clang
+    $clang = Join-Path $bin ($info.Clang + $clangSuffix)
     if (-not (Test-Path $clang)) {
         Pop-Location
         throw "找不到 $abi 的编译器: $clang"
@@ -79,7 +93,7 @@ foreach ($abi in $Abis) {
     $envName = 'CARGO_TARGET_' + ($target.ToUpper() -replace '-', '_') + '_LINKER'
     Set-Item -Path "env:$envName" -Value $clang
     Set-Item -Path "env:CC_$($target -replace '-', '_')" -Value $clang
-    Set-Item -Path "env:AR_$($target -replace '-', '_')" -Value (Join-Path $bin 'llvm-ar.exe')
+    Set-Item -Path "env:AR_$($target -replace '-', '_')" -Value (Join-Path $bin $llvmAr)
 
     Write-Host "==> 构建 $abi ($target)"
     cargo build --release --manifest-path rust/legava_http/Cargo.toml --target $target

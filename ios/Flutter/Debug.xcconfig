@@ -1,1 +1,7 @@
 #include "Generated.xcconfig"
+
+// Rust 同步 HTTP 静态库的链接参数（由 tool/build_rust.sh 生成）。
+//
+// 用 `#include?`（带问号）：文件不存在时**静默跳过**，编译照常进行——
+// 没跑过构建脚本的机器会走 RustLib 的纯 Dart 回落，不会因为缺库直接报错。
+#include? "Rust.xcconfig"

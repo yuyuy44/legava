@@ -53,6 +53,8 @@ jobs:
           - arch: x64
             runner: windows-latest
     runs-on: ${{ matrix.runner }}
+    # 超时兜底：Windows 首次构建要下 mpv/ANGLE/sqlite3，正常 20-30 分钟
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
@@ -64,11 +66,34 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
+      # rust/legava_http 的编译缓存（同步 HTTP + 编码 + 解压 + 简繁都在里面）
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/legava_http
+
+      # 同步 HTTP / 编码探测 / 解压 / 简繁转换都在 rust/legava_http 里。
+      # windows/CMakeLists.txt 是 `if(EXISTS legava_http.dll)` 才 install，
+      # 所以**漏跑这一步不会报错**，只是产物缺能力（运行时静默回落纯 Dart）。
+      - name: Build Rust native lib
+        shell: pwsh
+        run: ./tool/build_rust.ps1
+
       - name: Install dependencies
         run: flutter pub get
 
       - name: Build
         run: flutter build windows --release
+
+      # 兜底校验：dll 没进 Bundle 时构建依然「成功」，这里显式失败
+      - name: Verify native lib packaged
+        shell: pwsh
+        run: |
+          $dll = "build/windows/${{ matrix.arch }}/runner/Release/legava_http.dll"
+          if (-not (Test-Path $dll)) {
+            Write-Host "::error::legava_http.dll 未打进 Bundle（tool/build_rust.ps1 没生效？）"
+            exit 1
+          }
+          Write-Host "OK: $dll ($((Get-Item $dll).Length) bytes)"
 
       - name: Inspect build output
         if: always()
@@ -167,6 +192,8 @@ jobs:
     name: Build Android
     if: github.event_name == 'push' || inputs.build_android
     runs-on: ubuntu-latest
+    # 超时兜底：Gradle 首次构建要下依赖 + 编 Rust，正常 15-25 分钟
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
@@ -192,18 +219,49 @@ jobs:
           flutter-version: '3.47.7'
           channel: stable
           cache: true
-      # code_forge 依赖 super_native_extensions，其 Rust 构建需要 Rust 工具链
+      # code_forge 依赖 super_native_extensions，其 Rust 构建需要 Rust 工具链；
+      # android targets 是给 rust/legava_http 交叉编译用的（见下一步）
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/legava_http
 
       - name: Install dependencies
         run: flutter pub get
+
+      # 同步 HTTP / 编码 / 解压 / 简繁在 Android 上原本完全没生效：RustLib 走
+      # DynamicLibrary.process()，而 .so 从没编译也没打包，全部静默回落纯 Dart。
+      # 本步用 NDK clang 交叉编译三个 ABI，产物落到 jniLibs（AGP 自动打包）。
+      # 脚本是 .ps1，但逻辑与宿主无关（NDK 的 prebuilt 目录按宿主探测），
+      # ubuntu runner 上的 pwsh 可直接执行，避免再维护一份 bash 版本。
+      - name: Build Rust native lib (Android)
+        shell: pwsh
+        run: ./tool/build_rust_android.ps1
 
       # super_native_extensions 通过 native_toolchain_rust 交叉编译 Rust
       # （4 个 Android 架构），此步明显慢于普通 Flutter 工程。
       # debug 构建使用自动生成的 debug keystore，无需签名配置。
       - name: Build APK (debug)
         run: flutter build apk --debug
+
+      # 兜底校验：jniLibs 没被打进 APK 时构建依然「成功」
+      - name: Verify native lib packaged
+        run: |
+          set -e
+          APK=build/app/outputs/flutter-apk/app-debug.apk
+          echo "== APK 内的 .so =="
+          unzip -l "$APK" | grep '\.so' || true
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            if ! unzip -l "$APK" | grep -q "lib/$abi/liblegava_http.so"; then
+              echo "::error::lib/$abi/liblegava_http.so 未打进 APK（tool/build_rust_android.ps1 没生效？）"
+              exit 1
+            fi
+          done
+          echo "OK: 三个 ABI 的 liblegava_http.so 都在 APK 里"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -217,6 +275,8 @@ jobs:
     name: Build iOS (unsigned)
     if: github.event_name == 'push' || inputs.build_ios
     runs-on: macos-latest
+    # macOS runner 按 10x 计费，超时兜底尤其重要（正常 25-40 分钟）
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
@@ -224,12 +284,40 @@ jobs:
           flutter-version: '3.47.7'
           channel: stable
           cache: true
-      # code_forge 依赖 super_native_extensions，其 Rust 构建需要 Rust 工具链
+      # code_forge 依赖 super_native_extensions，其 Rust 构建需要 Rust 工具链；
+      # 两个 iOS target 是给 rust/legava_http 静态库交叉编译用的
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/legava_http
 
       - name: Install dependencies
         run: flutter pub get
+
+      # 构建 Rust 静态库，并生成 ios/Flutter/Rust.xcconfig（链接参数）。
+      # 工程里 Debug/Release.xcconfig 用 `#include?` 引入它，所以这步跑过
+      # 才会真正链接；没跑过也能编译，只是运行时回落到纯 Dart 实现。
+      - name: Build Rust static lib (iOS)
+        run: bash tool/build_rust.sh
+
+      - name: Verify static lib symbols
+        run: |
+          set -e
+          lipo -info ios/Rust/liblegava_http.a
+          echo "== Rust.xcconfig =="
+          cat ios/Flutter/Rust.xcconfig
+          # 符号必须真的在库里，否则 -force_load 会链接一个空壳
+          if ! nm -g ios/Rust/liblegava_http.a | grep -q ' _legava_http_request$'; then
+            echo "::error::静态库里没有 legava_http_request 符号"
+            nm -g ios/Rust/liblegava_http.a | head -40
+            exit 1
+          fi
+          echo "OK: legava_http_request 已导出"
+
       - name: Install CocoaPods dependencies
         run: |
           cd ios
@@ -239,6 +327,20 @@ jobs:
       # （该步骤才需要证书），仅产出未签名的 .xcarchive。
       - name: Build app bundle (unsigned)
         run: flutter build ios --release --no-codesign
+
+      # 校验符号确实链进了可执行文件。
+      # release 构建会被 strip，符号表可能被剥掉，所以只做提示、不阻断。
+      - name: Check native symbols in app binary
+        continue-on-error: true
+        run: |
+          BIN=build/ios/iphoneos/Runner.app/Runner
+          if nm -a "$BIN" 2>/dev/null | grep -q legava_http_request; then
+            echo "OK: legava_http_request 在 Runner 符号表里"
+          elif strings "$BIN" | grep -q legava_http_request; then
+            echo "OK: legava_http_request 在 Runner 二进制里（strings 命中）"
+          else
+            echo "::warning::Runner 里没找到 legava_http_request —— 可能被 strip，也可能没链接上，请核对 ios/Flutter/Rust.xcconfig"
+          fi
 
       # 按 IPA 标准结构手动打包。
       #

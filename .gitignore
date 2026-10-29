@@ -85,3 +85,6 @@ app.*.map.json
 /rust/**/target/
 /windows/legava_http.dll
 /android/app/src/main/jniLibs/
+# iOS：静态库 + 由脚本生成的链接配置（Debug/Release.xcconfig 用 #include? 引入）
+/ios/Rust/
+/ios/Flutter/Rust.xcconfig

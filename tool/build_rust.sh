@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
 # 构建 Rust 同步 HTTP 库（macOS，供 iOS 使用）
 #
-# 用法：在项目根目录执行
+# 用法：在项目根目录执行（iOS 构建只能在 macOS 上进行）
 #   bash tool/build_rust.sh
 #
 # 产物：
-#   ios/Rust/liblegava_http.a   （device + simulator 合并的 fat 库）
-#   ios/Rust/legava_http.h      （供 Xcode 检查符号用，实际由 dart:ffi 直接取）
+#   ios/Rust/liblegava_http.a      （device + simulator 合并的 fat 库）
+#   ios/Rust/legava_http.h         （头文件，供 Xcode 检查符号用；
+#                                   实际符号由 dart:ffi 按名查找）
+#   ios/Flutter/Rust.xcconfig      （链接参数，自动被工程引入）
 #
-# Xcode 集成（只需做一次）：
-#   1. 打开 ios/Runner.xcworkspace
-#   2. Runner target → Build Phases → Link Binary With Libraries
-#      → 添加 ios/Rust/liblegava_http.a
-#   3. Build Settings → Library Search Paths 添加 $(SRCROOT)/Rust
-#   4. 若链接时报缺少系统库，在 Link Binary 里再加：
-#      libresolv.9.tbd、Security.framework、Foundation.framework
+# Xcode 集成**不需要手工操作**：
+#   ios/Flutter/Debug.xcconfig / Release.xcconfig 里有一行
+#   `#include? "Rust.xcconfig"`——文件存在才引入。所以：
+#   - 跑过本脚本 → 自动带上 `-force_load liblegava_http.a`，符号可用
+#   - 没跑过     → 不引入，编译照常通过，RustLib 回落到纯 Dart 实现
+#   不需要改 project.pbxproj，也不需要在 Xcode 里手点 Link Binary。
 
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -69,5 +70,23 @@ void legava_bytes_free(uint8_t *ptr, uintptr_t len);
 #endif
 EOF
 
+# 生成链接配置。
+#
+# 为什么写到 xcconfig 而不是让人去 Xcode 里手点：
+# Debug/Release.xcconfig 里有 `#include? "Rust.xcconfig"`——**文件存在才引入**，
+# 所以没跑过本脚本的机器照常能编译（RustLib 会回落到纯 Dart 实现），
+# 跑过之后自动带上链接参数，不需要改 project.pbxproj。
+#
+# 必须用 -force_load 而不是 -llegava_http：
+# 静态库里没有被显式引用的 object 会被链接器丢弃，而 dart:ffi 是运行时
+# 按符号名查找，链接器看不到任何引用，不加 -force_load 整个库会被丢掉，
+# 表现为「编译通过但符号找不到」。
+cat > ios/Flutter/Rust.xcconfig <<'EOF'
+// 由 tool/build_rust.sh 生成，不要手改（已被 gitignore）
+LEGAVA_RUST_LIB = $(SRCROOT)/Rust/liblegava_http.a
+OTHER_LDFLAGS = $(inherited) -force_load $(LEGAVA_RUST_LIB)
+EOF
+
 echo "==> 产物: ios/Rust/liblegava_http.a"
-echo "==> 完成。请在 Xcode 中按脚本顶部注释链接该静态库。"
+echo "==> 链接配置: ios/Flutter/Rust.xcconfig（由 Debug/Release.xcconfig 用 #include? 引入）"
+echo "==> 完成"
