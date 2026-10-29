@@ -8,7 +8,6 @@
 /// 服务跑在**独立 isolate**：下载走阻塞 FFI，同 isolate 的服务会自锁。
 library;
 
-import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';

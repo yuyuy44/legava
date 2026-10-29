@@ -5,13 +5,18 @@
 /// - 提供与原项目一致的API接口
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:flutter/foundation.dart' show mapEquals, SynchronousFuture;
 import 'package:http/http.dart' as http;
+
+import 'http/http_stack_config.dart';
+import 'http/sync_http_worker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:legava/utils/svg_utils.dart';
 import 'package:legava/utils/string_extensions.dart';
@@ -163,6 +168,34 @@ class ImageLoader {
     String url, {
     Map<String, String>? headers,
   }) async {
+    // 封面同样走单栈：部分站点对图片也校验 token / 指纹，
+    // 用 dart:io 抓会 403，或者回一张「请开启 JS」的占位图。
+    if (HttpStackConfig.rulesUseRust) {
+      try {
+        final r = await SyncHttpWorker.instance.request(
+          SyncHttpRequest(
+            url: url,
+            headers: headers,
+            timeout: const Duration(seconds: 30),
+          ),
+        );
+        if (r == null) {
+          debugPrint(
+            'ImageLoader: 加载图片失败: ${SyncHttpWorker.instance.lastError}',
+          );
+          return null;
+        }
+        if (r.code != 200) {
+          debugPrint('ImageLoader: 加载图片失败，状态码: ${r.code}');
+          return null;
+        }
+        return r.bodyBytes;
+      } catch (e) {
+        debugPrint('ImageLoader: 加载图片异常: $e');
+        return null;
+      }
+    }
+
     try {
       final client = http.Client();
       try {
@@ -181,6 +214,31 @@ class ImageLoader {
       debugPrint('ImageLoader: 加载图片异常: $e');
       return null;
     }
+  }
+
+  /// 带磁盘缓存的字节加载（封面用）
+  ///
+  /// 先查 `DefaultCacheManager`（沿用 cached_network_image 的缓存目录，
+  /// 老缓存仍能命中），未命中再用 Rust 抓并回填。
+  Future<Uint8List?> loadImageBytesCached(
+    String url, {
+    Map<String, String>? headers,
+  }) async {
+    try {
+      final info = await DefaultCacheManager().getFileFromCache(url);
+      if (info != null) return await info.file.readAsBytes();
+    } catch (_) {
+      // 缓存不可用就当未命中
+    }
+    final bytes = await loadImageBytes(url, headers: headers);
+    if (bytes != null && bytes.isNotEmpty) {
+      try {
+        await DefaultCacheManager().putFile(url, bytes);
+      } catch (_) {
+        // 回填失败不影响本次显示
+      }
+    }
+    return bytes;
   }
 
   /// 从缓存加载图片
@@ -284,15 +342,137 @@ class ImageLoader {
     Widget? placeholder,
     Widget? errorWidget,
   }) {
-    return CachedNetworkImage(
-      imageUrl: url,
+    // 不用 CachedNetworkImage：它内部用 dart:io 直连，绕过了单栈，
+    // 对做指纹校验的站点会拿不到封面。这里用 Rust 抓字节 + 同一份磁盘缓存。
+    return Image(
+      image: RustNetworkImageProvider(url),
       width: width,
       height: height,
       fit: fit,
-      placeholder: (context, url) =>
-          placeholder ?? const Center(child: CircularProgressIndicator()),
-      errorWidget: (context, url, error) =>
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        if (wasSynchronouslyLoaded || frame != null) return child;
+        return placeholder ?? const Center(child: CircularProgressIndicator());
+      },
+      errorBuilder: (context, error, stackTrace) =>
           errorWidget ?? const Icon(Icons.error),
+    );
+  }
+}
+
+/// 走 Rust 单栈的图片 provider
+///
+/// 为什么不用 `CachedNetworkImageProvider`：它内部是 flutter_cache_manager
+/// 自己的 `HttpClient`（dart:io），与 `java.ajax`/书源请求的 Rust 栈指纹不同。
+/// 做指纹校验的站点上，封面会 403 或返回占位图。
+///
+/// 缓存仍复用 `DefaultCacheManager`（见 [ImageLoader.loadImageBytesCached]），
+/// 所以磁盘缓存目录、老缓存都保持不变。
+class RustNetworkImageProvider extends ImageProvider<RustNetworkImageProvider> {
+  RustNetworkImageProvider(this.url, {this.headers, this.scale = 1.0});
+
+  final String url;
+  final Map<String, String>? headers;
+  final double scale;
+
+  @override
+  Future<RustNetworkImageProvider> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture<RustNetworkImageProvider>(this);
+
+  @override
+  ImageStreamCompleter loadImage(
+    RustNetworkImageProvider key,
+    ImageDecoderCallback decode,
+  ) {
+    return MultiFrameImageStreamCompleter(
+      codec: _loadAsync(key, decode),
+      scale: key.scale,
+      debugLabel: key.url,
+    );
+  }
+
+  Future<ui.Codec> _loadAsync(
+    RustNetworkImageProvider key,
+    ImageDecoderCallback decode,
+  ) async {
+    final bytes = await ImageLoader().loadImageBytesCached(
+      key.url,
+      headers: key.headers,
+    );
+    if (bytes == null || bytes.isEmpty) {
+      throw StateError('图片加载失败: ${key.url}');
+    }
+    return decode(await ui.ImmutableBuffer.fromUint8List(bytes));
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is RustNetworkImageProvider &&
+      other.url == url &&
+      mapEquals(other.headers, headers);
+
+  @override
+  int get hashCode => Object.hash(
+        url,
+        headers == null
+            ? null
+            : Object.hashAll(
+                headers!.entries.map((e) => '${e.key}=${e.value}'),
+              ),
+      );
+
+  @override
+  String toString() => 'RustNetworkImageProvider("$url")';
+}
+
+/// `CachedNetworkImage` 的参数兼容替代品（内部走 Rust 单栈）
+///
+/// 为什么做成同名参数的包装：调用点遍布发现页、书架、漫画阅读器等，
+/// 逐个改 `Image(image: ...)` 的样板容易漏 `frameBuilder` / `gaplessPlayback`，
+/// 也容易把 `placeholder` 的语义写错。这里保持 `CachedNetworkImage` 的
+/// 参数形状，调用方只改类名，行为集中在一处。
+class RustNetworkImage extends StatelessWidget {
+  const RustNetworkImage({
+    super.key,
+    required this.imageUrl,
+    this.width,
+    this.height,
+    this.fit,
+    this.httpHeaders,
+    this.placeholder,
+    this.errorWidget,
+    this.gaplessPlayback = true,
+  });
+
+  final String imageUrl;
+  final double? width;
+  final double? height;
+  final BoxFit? fit;
+  final Map<String, String>? httpHeaders;
+
+  /// 与 `CachedNetworkImage` 同签名：(context, url)
+  final Widget Function(BuildContext, String)? placeholder;
+
+  /// 与 `CachedNetworkImage` 同签名：(context, url, error)
+  final Widget Function(BuildContext, String, Object)? errorWidget;
+
+  final bool gaplessPlayback;
+
+  @override
+  Widget build(BuildContext context) {
+    return Image(
+      image: RustNetworkImageProvider(imageUrl, headers: httpHeaders),
+      width: width,
+      height: height,
+      fit: fit,
+      gaplessPlayback: gaplessPlayback,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        if (wasSynchronouslyLoaded || frame != null) return child;
+        return placeholder?.call(context, imageUrl) ??
+            const Center(child: CircularProgressIndicator());
+      },
+      errorBuilder: (context, error, stackTrace) =>
+          errorWidget?.call(context, imageUrl, error) ??
+          const Icon(Icons.error),
     );
   }
 }

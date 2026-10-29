@@ -5,9 +5,9 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:io';
 import 'package:screen_brightness/screen_brightness.dart'; // ScreenBrightness
+import 'package:legava/helpers/image_loader.dart';
 import 'package:legava/data/entities/book.dart'; // Book
 import 'package:legava/data/entities/book_progress.dart'; // BookProgress
 import 'package:legava/view_models/read_manga.dart'; // ReadMangaNotifier, readMangaProvider
@@ -648,7 +648,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     final imageUrl = page.imageUrl;
 
     // 使用 InteractiveViewer 支持缩放（对应原项目 webtoonFrame 缩放手势）
-    Widget imageWidget = CachedNetworkImage(
+    Widget imageWidget = RustNetworkImage(
       imageUrl: imageUrl,
       fit: BoxFit.fitWidth,
       width: double.infinity,

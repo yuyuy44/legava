@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava/helpers/image_loader.dart';
 import 'package:legava/data/entities/search_book.dart';
 import 'explore_view_model.dart';
 import '../info/book_info_activity.dart';
@@ -284,7 +284,7 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
                 width: 80,
                 height: 110,
                 child: book.coverUrl != null && book.coverUrl!.isNotEmpty
-                    ? CachedNetworkImage(
+                    ? RustNetworkImage(
                         imageUrl: book.coverUrl!,
                         fit: BoxFit.cover,
                         placeholder: (context, url) => ColoredBox(

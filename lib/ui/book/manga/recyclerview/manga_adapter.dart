@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:legava/helpers/image_loader.dart';
 import 'package:legava/utils/app_i18n.dart';
 import '../entities/base_manga_page.dart';
 import '../entities/reader_loading.dart';
@@ -341,7 +341,7 @@ class _RetryableMangaImageState extends State<_RetryableMangaImage> {
   @override
   Widget build(BuildContext context) {
     // 使用 retryCount 作为 key，使 CachedNetworkImage 在重试时重新加载
-    final imageWidget = CachedNetworkImage(
+    final imageWidget = RustNetworkImage(
       key: ValueKey('${widget.imageUrl}_$_retryCount'),
       imageUrl: widget.imageUrl,
       fit: BoxFit.fitWidth,

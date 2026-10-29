@@ -11,10 +11,10 @@ library;
 
 import 'dart:io';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:legava/constants/app_pattern.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/image_loader.dart'; // RustNetworkImageProvider
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/models/book_cover.dart';
 import 'package:legava/utils/network_utils.dart';
@@ -138,9 +138,11 @@ class CoverImageViewState extends State<CoverImageView> {
     final path = widget.imageUrl;
     if (path != null && path.isNotEmpty) {
       if (path.startsWith('http://') || path.startsWith('https://')) {
-        await CachedNetworkImageProvider(
+        await RustNetworkImageProvider(
           path,
-          headers: widget.sourceOrigin != null ? {'Referer': widget.sourceOrigin!} : null,
+          headers: widget.sourceOrigin != null
+              ? {'Referer': widget.sourceOrigin!}
+              : null,
         ).evict();
       } else {
         // 本地/资产图片：清除 PaintingBinding 缓存
@@ -198,7 +200,7 @@ class CoverImageViewState extends State<CoverImageView> {
   ImageProvider _getImageProvider(String path, String? sourceOrigin) {
     if (path.startsWith('http://') || path.startsWith('https://')) {
       final headers = sourceOrigin != null ? {'Referer': sourceOrigin} : null;
-      return CachedNetworkImageProvider(path, headers: headers);
+      return RustNetworkImageProvider(path, headers: headers);
     } else if (path.startsWith('/')) {
       // ResizeImage 限制解码尺寸，对齐原项目 Glide 自动降采样（封面缩略图固定 360px）
       return ResizeImage(FileImage(File(path)), width: 360);
@@ -306,12 +308,15 @@ class CoverImageViewState extends State<CoverImageView> {
       final headers = widget.sourceOrigin != null
           ? {'Referer': widget.sourceOrigin!}
           : null;
-      return CachedNetworkImage(
-        imageUrl: path,
-        httpHeaders: headers,
+      return Image(
+        image: RustNetworkImageProvider(path, headers: headers),
         fit: widget.fit,
-        placeholder: (context, url) => _buildDefaultImage(),
-        errorWidget: (context, url, error) => _buildDefaultImage(),
+        gaplessPlayback: true,
+        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+          if (wasSynchronouslyLoaded || frame != null) return child;
+          return _buildDefaultImage();
+        },
+        errorBuilder: (context, error, stackTrace) => _buildDefaultImage(),
       );
     } else if (path.startsWith('/')) {
       return Image(
