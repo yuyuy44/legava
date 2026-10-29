@@ -62,16 +62,17 @@ class RustLib {
   ];
 
   static DynamicLibrary _openWindows() {
-    Object? firstError;
+    final errors = <String>[];
     for (final path in _windowsCandidates) {
       try {
         return DynamicLibrary.open(path);
       } catch (e) {
-        firstError ??= e;
+        errors.add('$path: $e');
       }
     }
-    // 全部失败时抛出第一个错误（调用方只关心「不可用」）
-    throw firstError ?? Exception('legava_http.dll 未找到');
+    // 全部失败时把每个候选的失败原因都带上（调用方只关心「不可用」，
+    // 但排查时能看出是路径不对还是依赖缺失）
+    throw Exception('legava_http.dll 加载失败\n${errors.join('\n')}');
   }
 
   /// 原生库版本号；不可用或取不到时返回 null
