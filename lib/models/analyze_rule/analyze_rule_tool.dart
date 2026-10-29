@@ -1435,6 +1435,18 @@ class AnalyzeRule {
             'tail=${wrappedScript.length > 360 ? wrappedScript.substring(wrappedScript.length - 360) : wrappedScript}',
           );
         }
+        // 同步结果的备用通道：脚本末尾会经 sendMessage 送一份规范化结果。
+        //
+        // 起因：JS 列表规则返回 Elements 对象时（`...; doc.select('a');`），
+        // evaluate 的返回值恒为 null，但结果其实已经算出来了——长度、转义、
+        // 桥调用次数都排除过（16000 字符 / 4401 字符含转义 / 69 次桥调用均正常）。
+        // sendMessage 能稳定传大字符串（result 就是这么注入的），故用它兜底。
+        String? syncOut;
+        _jsBridge?.register('__legadoSyncOut', (args) {
+          syncOut = args?.toString();
+          return null;
+        });
+
         final jsResult = _jsRuntime!.evaluate(wrappedScript);
         // 对齐原项目 Rhino 行为：JS 执行错误时返回 null
         // flutter_js 的 evaluate 不会抛出异常，而是通过 isError 标记错误，
@@ -1451,10 +1463,17 @@ class AnalyzeRule {
         // flutter_js 的 stringResult 对 null/undefined 返回字面字符串 "null"，
         // 需通过 rawResult 判断真实 null
         if (jsResult.rawResult == null) {
-          // 脚本里若发生过同步桥调用（java.ajax / openConnection 等），
-          // evaluate 的返回值会在传递中丢失——结果其实已算出并存进了全局
-          // __legadoNormResult。这里再求值一次把它取回，避免
-          // 「数据全对但恒返回 null」（番茄发现页即如此）。
+          // ① 优先用脚本末尾 sendMessage 送回来的结果（Elements 返回值的兜底）
+          if (syncOut != null && syncOut!.isNotEmpty) {
+            final decoded = _decodeJsStringResult(syncOut!);
+            if (decoded != null) {
+              if (kDebugMode) {
+                debugPrint('[evalJSAsync] 走 sendMessage 兜底');
+              }
+              return decoded;
+            }
+          }
+          // ② 其次读全局变量（脚本里若发生过同步桥调用，返回值会丢）
           try {
             final fallback = _jsRuntime!.evaluate('__legadoNormResult');
             if (fallback.rawResult != null) {

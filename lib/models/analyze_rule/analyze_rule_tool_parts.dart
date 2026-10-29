@@ -1587,6 +1587,16 @@ $diagnostic
   // evaluate 的返回值会在传递中丢失（rawResult 为 null 但结果其实已算出），
   // Dart 侧可再求值一次把这个变量取回。
   __legadoNormResult = __legadoNorm;
+  // 再经 sendMessage 送一份给 Dart。
+  //
+  // 为什么不能只靠 evaluate 的返回值：JS 列表规则返回 Elements 对象时
+  // （`...; doc.select('a');`），规范化后的字符串明明算出来了（实测
+  // 6821–7925 字符），但 evaluate 拿回来是 null——与长度、转义、桥调用
+  // 次数都无关（分别测到 16000 字符 / 4401 字符含转义 / 69 次桥调用都正常）。
+  // sendMessage 这条通道能稳定传 39KB（result 就是这么注入的），故用它兜底。
+  try {
+    sendMessage('__legadoSyncOut', JSON.stringify(__legadoNorm === undefined ? null : __legadoNorm));
+  } catch (__legadoSendErr) {}
   return __legadoNorm;
 })()
 ''';

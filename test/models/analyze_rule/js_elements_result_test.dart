@@ -1,4 +1,4 @@
-/// JS 列表规则返回 Elements 对象时结果丢失
+/// JS 列表规则返回 Elements 对象时的结果传递
 ///
 /// 现象（真实书源「📂故事族」）：
 /// ```
@@ -10,23 +10,19 @@
 /// 页面里明明有 50 个目标链接，`getElementsAsync` 却返回空列表，
 /// 调试面板只有 `列表大小:0`，没有任何错误。
 ///
-/// 已排除的因素（都有对应用例或实测）：
-/// - `result` 注入正常（39299 字符）
-/// - `org.jsoup.Jsoup` 可用
-/// - 选择器本身命中 50 个（`jsoupSelect` 直接测过）
-/// - `els.size()` / `els[i].outerHtml()` / `__legadoNormalizeSyncResult(els)`
-///   单独求值都正常
+/// 排查结论：`evaluate` 的返回值在这一环丢了——规范化后的字符串其实已经
+/// 算出来（实测 6821–7925 字符），但拿回来是 null。已排除长度（16000 字符
+/// 正常）、转义（4401 字符含大量 `\"` 正常）、桥调用次数（69 次正常）。
 ///
-/// 只有「脚本的完成值是 Elements 数组」时返回 null。
+/// 修法：脚本末尾额外经 `sendMessage` 把规范化结果送一份给 Dart，
+/// `rawResult == null` 时用它兜底（见 `_wrapScriptForSyncResult` 的注释）。
 ///
-/// **绕法**（已验证）：让 JS 返回 HTML 字符串，再用 `a` 选择——
-/// 与素书卷的目录规则同一模式。
-///
-/// 运行方式（需要 JS 引擎动态库）：
+/// 运行方式（需要 JS 引擎动态库，且必须清掉代理变量）：
 /// ```bash
-/// FLUTTER_TEST=true \
-/// LIBQUICKJSC_TEST_PATH=build/windows/x64/runner/Debug/quickjs_c_bridge_plugin.dll \
-/// flutter test test/models/analyze_rule/js_elements_result_test.dart
+/// env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY \
+///   FLUTTER_TEST=true \
+///   LIBQUICKJSC_TEST_PATH=build/windows/x64/runner/Debug/quickjs_c_bridge_plugin.dll \
+///   flutter test test/models/analyze_rule/js_elements_result_test.dart
 /// ```
 library;
 
@@ -73,8 +69,7 @@ void main() {
     const broken =
         '''<js>var doc = org.jsoup.Jsoup.parse(result);var els = doc.select('a.flex-wrp.border-b');if (els.size() === 0) { els = doc.select('a[href*="/novel/novel/index/novelId/"]'); } els;</js>''';
     final els = await rule.getElementsAsync(broken);
-    // 期望 50；当前引擎返回 0（见文件头说明）。
-    // 修好引擎后把这里改成 50 并去掉 skip。
+    // 修复前这里恒为 0（evaluate 返回值丢失）；现在走 sendMessage 兜底
     expect(els, hasLength(50));
-  }, skip: true);
+  }, skip: !hasEngine);
 }
