@@ -571,6 +571,7 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
         getCookie: function(domain) { return cookieGetCookie(domain); },
         getKey: function(url, key) { return cookieGetKey(url, key); },
         setCookie: function(url, cookie) { return cookieSetCookie(url, cookie); },
+        replaceCookie: function(url, cookie) { return cookieReplaceCookie(url, cookie); },
         removeCookie: function(url) { return cookieRemoveCookie(url); }
       };
     ''');
@@ -2019,6 +2020,15 @@ $bindingsScript
         final url = args[0].toString();
         final cookie = args[1].toString();
         cookieStore.setCookie(url, cookie);
+        return true;
+      }
+      return false;
+    });
+
+    // cookie.replaceCookie(url, cookie)：合并写入（对应上游 CookieStore.replaceCookie）
+    _jsBridge!.register('cookieReplaceCookie', (args) {
+      if (args is List && args.length >= 2) {
+        cookieStore.replaceCookie(args[0].toString(), args[1].toString());
         return true;
       }
       return false;

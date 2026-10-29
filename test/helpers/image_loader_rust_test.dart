@@ -12,6 +12,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/helpers/http/http_stack_config.dart';
+import 'package:legava/helpers/http/sync_http_worker.dart';
 import 'package:legava/helpers/image_loader.dart';
 
 /// 1x1 透明 PNG
@@ -89,6 +90,19 @@ void main() {
     HttpStackConfig.useRustForRules = false;
     final bytes = await ImageLoader().loadImageBytes(server.url);
     expect(bytes, equals(_png));
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('fetchStream 边读边回调进度，字节一致', () async {
+    var chunks = 0;
+    final bytes = await SyncHttpWorker.instance.fetchStream(
+      url: server.url,
+      onChunk: (cumulative, total) {
+        chunks++;
+        expect(cumulative, greaterThan(0));
+      },
+    );
+    expect(bytes, equals(_png));
+    expect(chunks, greaterThan(0), reason: '应至少回调一次进度');
   }, timeout: const Timeout(Duration(seconds: 60)));
 
   test('404 返回 null 而不是空字节', () async {

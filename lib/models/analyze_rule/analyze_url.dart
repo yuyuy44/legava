@@ -1102,6 +1102,22 @@ class AnalyzeUrl {
         }
         return null;
       });
+      // cookie.getKey / replaceCookie：与其余绑定表保持一致。
+      // 上游 `cookie` 对象是完整的 CookieStore（getCookie / getKey / setCookie /
+      // replaceCookie / removeCookie），少一个方法就会让用它的 jsLib 静默失效。
+      bridge.register('cookieGetKey', (args) {
+        if (args is List && args.length >= 2) {
+          return cookieStore.getKey(args[0].toString(), args[1].toString());
+        }
+        return '';
+      });
+      bridge.register('cookieReplaceCookie', (args) {
+        if (args is List && args.length >= 2) {
+          cookieStore.replaceCookie(args[0].toString(), args[1].toString());
+          return true;
+        }
+        return false;
+      });
 
       engine.evaluate('''
         var cookie = {
@@ -1118,6 +1134,16 @@ class AnalyzeUrl {
           // 删除 Cookie（对应上游 CookieStore.removeCookie）
           removeCookie: function(url) {
             return cookieRemoveCookie(url);
+          },
+
+          // 取单个 Cookie 的值（对应上游 CookieStore.getKey）
+          getKey: function(url, key) {
+            return cookieGetKey(url, key);
+          },
+
+          // 合并写入 Cookie（对应上游 CookieStore.replaceCookie）
+          replaceCookie: function(url, cookie) {
+            return cookieReplaceCookie(url, cookie);
           }
         };
       ''');

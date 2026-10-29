@@ -998,9 +998,17 @@ class AnalyzeRule {
       case AnalyzeMode.js:
         return _evalJS(rule, content);
       case AnalyzeMode.json:
-        return _getAnalyzeByJSonPath(content).getString(rule);
+        // JSON / XPath 模式的 getString 会把多值拼成多行；URL 字段只要第一个，
+        // 否则 "a\nb" 这种地址拼上 baseUrl 后必然打不开。
+        return _firstIfUrl(
+          _getAnalyzeByJSonPath(content).getString(rule),
+          isUrl,
+        );
       case AnalyzeMode.xpath:
-        return _getAnalyzeByXPath(content).getString(rule);
+        return _firstIfUrl(
+          _getAnalyzeByXPath(content).getString(rule),
+          isUrl,
+        );
       case AnalyzeMode.regex:
         // 对齐原项目：getString / getStringList 的 `when (sourceRule.mode)`
         // **没有** Mode.Regex 分支，会落到 `else -> rule`——返回规则本身
@@ -1023,6 +1031,17 @@ class AnalyzeRule {
         }
         return _getAnalyzeByJSoup(content).getString(rule);
     }
+  }
+
+  /// URL 字段只保留第一行
+  ///
+  /// JSON / XPath 模式的 `getString` 对多值是拼接（与 JSoup 的 getString 一致），
+  /// 而 URL 一旦带换行就是废值。这里只对 `isUrl` 的调用方取首行，
+  /// 不影响普通文本字段的拼接行为。
+  static String? _firstIfUrl(String? value, bool isUrl) {
+    if (!isUrl || value == null || !value.contains('\n')) return value;
+    final first = value.split('\n').first.trim();
+    return first.isEmpty ? null : first;
   }
 
   /// 执行规则获取元素
@@ -1080,9 +1099,15 @@ class AnalyzeRule {
       case AnalyzeMode.js:
         return await evalJSAsync(rule, result: content);
       case AnalyzeMode.json:
-        return _getAnalyzeByJSonPath(content).getString(rule);
+        return _firstIfUrl(
+          _getAnalyzeByJSonPath(content).getString(rule),
+          isUrl,
+        );
       case AnalyzeMode.xpath:
-        return _getAnalyzeByXPath(content).getString(rule);
+        return _firstIfUrl(
+          _getAnalyzeByXPath(content).getString(rule),
+          isUrl,
+        );
       case AnalyzeMode.regex:
         // 与同步版本同因，见 _executeRule 里的说明
         if (!sourceRule.isExplicitRegex) return rule;

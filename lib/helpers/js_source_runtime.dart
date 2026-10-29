@@ -275,6 +275,19 @@ void registerJavaRuntimeBindings(JsBridge bridge, dynamic source) {
     }
     return '';
   });
+  bridge.register('cookieReplaceCookie', (args) {
+    if (args is List && args.length >= 2) {
+      cookieStore.replaceCookie(args[0].toString(), args[1].toString());
+      return true;
+    }
+    return false;
+  });
+  bridge.register('cookieRemoveCookie', (args) {
+    if (args is List && args.isNotEmpty) {
+      cookieStore.removeCookie(args[0].toString());
+    }
+    return null;
+  });
 
   // cache 对象（对应上游 bindings["cache"] = CacheManager）
   bridge.register('cacheGet', (args) {
@@ -415,7 +428,9 @@ void injectSourceRuntimeGlobals(JavascriptRuntime engine, dynamic source) {
     var cookie = {
       getCookie: function(tag) { return cookieGetCookie(tag); },
       getKey: function(url, key) { return cookieGetKey(url, key); },
-      setCookie: function(url, value) { return cookieSetCookie(url, value); }
+      setCookie: function(url, value) { return cookieSetCookie(url, value); },
+      replaceCookie: function(url, value) { return cookieReplaceCookie(url, value); },
+      removeCookie: function(url) { return cookieRemoveCookie(url); }
     };
     var cache = {
       get: function(key, onlyDisk) { return cacheGet(key, onlyDisk === true); },

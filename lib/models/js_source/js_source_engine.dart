@@ -288,6 +288,25 @@ class JsSourceEngine {
       }
       return '';
     });
+    bridge.register('cookieGetKey', (args) {
+      if (args is List && args.length >= 2) {
+        return cookieStore.getKey(args[0].toString(), args[1].toString());
+      }
+      return '';
+    });
+    bridge.register('cookieReplaceCookie', (args) {
+      if (args is List && args.length >= 2) {
+        cookieStore.replaceCookie(args[0].toString(), args[1].toString());
+        return true;
+      }
+      return false;
+    });
+    bridge.register('cookieRemoveCookie', (args) {
+      if (args is List && args.isNotEmpty) {
+        cookieStore.removeCookie(args[0].toString());
+      }
+      return null;
+    });
     bridge.register('cookieSetCookie', (args) {
       if (args is List && args.length >= 2) {
         cookieStore.setCookie(args[0].toString(), args[1].toString());
@@ -410,7 +429,10 @@ class JsSourceEngine {
       var baseUrl = source.getKey();
       var cookie = {
         getCookie: function(tag) { return cookieGetCookie(tag); },
-        setCookie: function(url, value) { return cookieSetCookie(url, value); }
+        getKey: function(url, key) { return cookieGetKey(url, key); },
+        setCookie: function(url, value) { return cookieSetCookie(url, value); },
+        replaceCookie: function(url, value) { return cookieReplaceCookie(url, value); },
+        removeCookie: function(url) { return cookieRemoveCookie(url); }
       };
       var cache = {
         get: function(key, onlyDisk) { return cacheGet(key, onlyDisk === true); },

@@ -41,8 +41,30 @@ void main() {
     rule.setBaseUrl(home);
   });
 
-  test('cookie 对象暴露 getKey（上游 CookieStore.getKey）', () async {
-    expect(await rule.evalJSAsync('typeof cookie.getKey'), 'function');
+  test('cookie 对象暴露上游 CookieStore 的全部方法', () async {
+    for (final name in [
+      'getCookie',
+      'getKey',
+      'setCookie',
+      'replaceCookie',
+      'removeCookie',
+    ]) {
+      expect(await rule.evalJSAsync('typeof cookie.$name'), 'function',
+          reason: '缺 $name 会让用它的 jsLib 静默失效');
+    }
+  }, skip: !hasEngine);
+
+  test('replaceCookie 合并写入，removeCookie 清除', () async {
+    await rule.evalJSAsync(
+      "cookie.setCookie('$home', 'a=1');"
+      "cookie.replaceCookie('$home', 'b=2');",
+    );
+    expect(await rule.evalJSAsync("String(cookie.getKey('$home', 'b'))"), '2');
+    await rule.evalJSAsync("cookie.removeCookie('$home');");
+    expect(
+      await rule.evalJSAsync("String(cookie.getKey('$home', 'b'))"),
+      '',
+    );
   }, skip: !hasEngine);
 
   test('getKey 返回 Cookie 的值（不含 name=）', () async {

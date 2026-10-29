@@ -420,3 +420,118 @@ Future<void> _downloadMain(List<Object?> args) async {
     stream.close();
   }
 }
+
+// ==================== 流式读取（图片进度用） ====================
+
+extension SyncHttpWorkerStream on SyncHttpWorker {
+  /// 流式读取整个响应体，边读边回调进度
+  ///
+  /// 与 [SyncHttpWorker.request] 的区别：后者一次性返回，拿不到中间进度。
+  /// 与 `RustSyncHttp.openStream` 的区别：那个是阻塞 FFI，在 UI isolate 上
+  /// 调用会把界面冻住（图片服务器慢时表现为「封面一直不显示」）。
+  ///
+  /// 每次调用单独开一个 isolate——读流是阻塞的，放进共享 worker 会把后续
+  /// 请求堵在队列里。只有需要进度的调用方（条漫阅读器）才走这里，
+  /// 普通封面用 [SyncHttpWorker.request] 即可。
+  Future<Uint8List?> fetchStream({
+    required String url,
+    Map<String, String>? headers,
+    Duration? timeout,
+    String? proxy,
+    void Function(int cumulativeBytes, int totalBytes)? onChunk,
+  }) {
+    final receive = ReceivePort();
+    final completer = Completer<Uint8List?>();
+    final builder = BytesBuilder(copy: false);
+    var total = -1;
+
+    receive.listen((msg) {
+      if (msg is! List || msg.isEmpty) return;
+      switch (msg[0]) {
+        case 'open':
+          total = msg[1] as int? ?? -1;
+          break;
+        case 'c':
+          final data = msg[1] as TransferableTypedData;
+          final bytes = data.materialize().asUint8List();
+          builder.add(bytes);
+          onChunk?.call(builder.length, total);
+          break;
+        case 'done':
+          receive.close();
+          final ok = msg[1] as bool;
+          if (ok) {
+            if (!completer.isCompleted) completer.complete(builder.takeBytes());
+          } else {
+            lastError = msg[2] as String? ?? '读取失败';
+            if (!completer.isCompleted) completer.complete(null);
+          }
+          break;
+      }
+    });
+
+    unawaited(
+      Isolate.spawn(_streamMain, [
+        receive.sendPort,
+        url,
+        headers,
+        timeout?.inMilliseconds,
+        proxy,
+      ]).catchError((Object e) {
+        receive.close();
+        lastError = '$e';
+        if (!completer.isCompleted) completer.complete(null);
+        return Isolate.current;
+      }),
+    );
+
+    return completer.future;
+  }
+}
+
+Future<void> _streamMain(List<Object?> args) async {
+  final reply = args[0] as SendPort;
+  final url = args[1] as String;
+  final headers = (args[2] as Map?)?.cast<String, String>();
+  final timeoutMs = args[3] as int?;
+  final proxy = args[4] as String?;
+
+  final stream = RustSyncHttp.openStream(
+    url,
+    headers: headers,
+    timeout: timeoutMs == null ? null : Duration(milliseconds: timeoutMs),
+    proxy: proxy,
+  );
+  if (stream == null) {
+    reply.send(['done', false, RustSyncHttp.lastError ?? '打开失败']);
+    return;
+  }
+  if (stream.status < 200 || stream.status >= 300) {
+    final status = stream.status;
+    stream.close();
+    reply.send(['done', false, 'HTTP $status']);
+    return;
+  }
+
+  reply.send(['open', stream.totalBytes]);
+  try {
+    while (true) {
+      final chunk = stream.read();
+      if (chunk == null) {
+        reply.send([
+          'done',
+          false,
+          RustSyncHttp.lastError ?? '读取中断（已取消？）',
+        ]);
+        return;
+      }
+      if (chunk.isEmpty) break;
+      reply.send(['c', TransferableTypedData.fromList([chunk])]);
+    }
+    reply.send(['done', true, null]);
+  } catch (e) {
+    reply.send(['done', false, '$e']);
+  } finally {
+    stream.close();
+  }
+}

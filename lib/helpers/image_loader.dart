@@ -15,7 +15,6 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter/foundation.dart' show mapEquals, SynchronousFuture;
 import 'package:http/http.dart' as http;
 
-import '../utils/sync_http_rust.dart'; // RustSyncHttp（流式读）
 import 'http/http_stack_config.dart';
 import 'http/sync_http_worker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -375,12 +374,29 @@ class ImageLoader {
 ///
 /// 缓存仍复用 `DefaultCacheManager`（见 [ImageLoader.loadImageBytesCached]），
 /// 所以磁盘缓存目录、老缓存都保持不变。
+/// 图片请求超时
+///
+/// 比默认 30s 放宽：部分站点的图片服务器响应很慢（浏览器打开也要十几秒），
+/// 30s 会直接把封面判死。
+const Duration _imageTimeout = Duration(seconds: 60);
+
 class RustNetworkImageProvider extends ImageProvider<RustNetworkImageProvider> {
-  RustNetworkImageProvider(this.url, {this.headers, this.scale = 1.0});
+  RustNetworkImageProvider(
+    this.url, {
+    this.headers,
+    this.scale = 1.0,
+    this.wantProgress = false,
+  });
 
   final String url;
   final Map<String, String>? headers;
   final double scale;
+
+  /// 是否需要分块进度（条漫阅读器要，普通封面不要）
+  ///
+  /// 只有需要进度时才开独立的流式 isolate；普通封面走共享 worker 一次性取回，
+  /// 避免一张图一个 isolate。
+  final bool wantProgress;
 
   @override
   Future<RustNetworkImageProvider> obtainKey(ImageConfiguration configuration) =>
@@ -413,50 +429,51 @@ class RustNetworkImageProvider extends ImageProvider<RustNetworkImageProvider> {
         return await decode(await ui.ImmutableBuffer.fromUint8List(cached));
       }
 
-      // 未命中：用 Rust 流式读，边读边发分块事件
-      final stream = RustSyncHttp.openStream(
-        key.url,
-        headers: key.headers,
-        timeout: const Duration(seconds: 30),
-      );
-      if (stream == null) {
-        throw StateError(
-          '图片加载失败: ${key.url} (${RustSyncHttp.lastError ?? "未知原因"})',
-        );
-      }
-      if (stream.status < 200 || stream.status >= 300) {
-        final status = stream.status;
-        stream.close();
-        throw StateError('图片加载失败: ${key.url} (HTTP $status)');
-      }
-
-      final builder = BytesBuilder(copy: false);
-      try {
-        while (true) {
-          final chunk = stream.read();
-          if (chunk == null) {
-            throw StateError(
-              '图片读取中断: ${key.url} (${RustSyncHttp.lastError ?? "已取消"})',
+      // 未命中：走 Rust。**必须在 worker isolate 里读**——`RustSyncHttp`
+      // 是阻塞 FFI，直接在 UI isolate 上读流会把界面冻住；图片服务器慢时
+      // 表现就是「封面地址正确但一直不显示」。
+      final Uint8List? bytes;
+      if (key.wantProgress) {
+        // 需要进度（条漫）：独立 isolate 流式读，逐块回传
+        bytes = await SyncHttpWorker.instance.fetchStream(
+          url: key.url,
+          headers: key.headers,
+          timeout: _imageTimeout,
+          onChunk: (cumulative, total) {
+            chunkEvents.add(
+              ImageChunkEvent(
+                cumulativeBytesLoaded: cumulative,
+                expectedTotalBytes: total > 0 ? total : null,
+              ),
             );
-          }
-          if (chunk.isEmpty) break;
-          builder.add(chunk);
-          chunkEvents.add(
-            ImageChunkEvent(
-              cumulativeBytesLoaded: builder.length,
-              expectedTotalBytes:
-                  stream.totalBytes > 0 ? stream.totalBytes : null,
-            ),
-          );
+          },
+        );
+        if (bytes == null || bytes.isEmpty) {
+          final reason = SyncHttpWorker.instance.lastError ?? '未知原因';
+          debugPrint('[ImageLoader] 加载失败: ${key.url} ($reason)');
+          throw StateError('图片加载失败: ${key.url} ($reason)');
         }
-      } finally {
-        stream.close();
+      } else {
+        // 普通封面：共享 worker 一次性取回，不额外开 isolate
+        final r = await SyncHttpWorker.instance.request(
+          SyncHttpRequest(
+            url: key.url,
+            headers: key.headers,
+            timeout: _imageTimeout,
+          ),
+        );
+        if (r == null || r.code < 200 || r.code >= 300) {
+          final reason =
+              SyncHttpWorker.instance.lastError ?? 'HTTP ${r?.code}';
+          debugPrint('[ImageLoader] 加载失败: ${key.url} ($reason)');
+          throw StateError('图片加载失败: ${key.url} ($reason)');
+        }
+        if (r.bodyBytes.isEmpty) {
+          throw StateError('图片内容为空: ${key.url}');
+        }
+        bytes = r.bodyBytes;
       }
 
-      final bytes = builder.takeBytes();
-      if (bytes.isEmpty) {
-        throw StateError('图片内容为空: ${key.url}');
-      }
       // 回填磁盘缓存（下次直接命中）
       try {
         await ImageLoader().saveToCache(key.url, bytes);
@@ -532,7 +549,11 @@ class RustNetworkImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final withProgress = progressIndicatorBuilder != null;
     return Image(
-      image: RustNetworkImageProvider(imageUrl, headers: httpHeaders),
+      image: RustNetworkImageProvider(
+        imageUrl,
+        headers: httpHeaders,
+        wantProgress: progressIndicatorBuilder != null,
+      ),
       width: width,
       height: height,
       fit: fit,

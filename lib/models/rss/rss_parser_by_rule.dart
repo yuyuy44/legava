@@ -94,7 +94,11 @@ class RssParserByRule {
       if (rssSource.ruleNextPage!.toUpperCase() == 'PAGE') {
         nextUrl = sortUrl;
       } else {
-        nextUrl = await analyzeRule.getStringAsync(rssSource.ruleNextPage);
+        // 下一页链接是 URL：必须走 isUrl，否则多命中时会拼成多行
+        nextUrl = await analyzeRule.getStringAsync(
+          rssSource.ruleNextPage,
+          isUrl: true,
+        );
         if (nextUrl.isNotEmpty) {
           nextUrl = NetworkUtils.getAbsoluteURL(sortUrl, nextUrl);
         }
