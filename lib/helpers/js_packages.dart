@@ -33,6 +33,7 @@ import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:legava/constants/app_log.dart';
 
 import '../utils/app_charset.dart';
+import '../utils/compress_rust.dart';
 import '../utils/sync_http_rust.dart';
 import '../utils/url_encoder.dart';
 import 'config/app_config.dart';
@@ -1682,14 +1683,16 @@ String _decodeSyncBody(SyncHttpResponse r) {
       case 'gzip':
         // 按魔数确认仍是压缩流，避免二次解压
         if (bytes.length > 2 && bytes[0] == 0x1f && bytes[1] == 0x8b) {
-          bytes = Uint8List.fromList(const GZipDecoder().decodeBytes(bytes));
+          bytes = RustCompress.decompress(bytes, 'gzip') ??
+              const GZipDecoder().decodeBytes(bytes);
         }
         break;
       case 'deflate':
         bytes = _inflateBytes(bytes);
         break;
       case 'br':
-        bytes = Uint8List.fromList(const BrotliDecoder().convert(bytes));
+        bytes = RustCompress.decompress(bytes, 'br') ??
+            Uint8List.fromList(const BrotliDecoder().convert(bytes));
         break;
     }
   } catch (_) {
@@ -1712,6 +1715,10 @@ String _decodeSyncBody(SyncHttpResponse r) {
 
 /// deflate：先按带 zlib 头解，失败再按 raw deflate 解
 Uint8List _inflateBytes(Uint8List bytes) {
+  // Rust 优先，失败再走纯 Dart 兜底
+  final rust = RustCompress.decompress(bytes, 'zlib') ??
+      RustCompress.decompress(bytes, 'deflate');
+  if (rust != null) return rust;
   try {
     return const ZLibDecoder().decodeBytes(bytes);
   } catch (_) {

@@ -13,6 +13,7 @@ import 'dart:typed_data';
 import 'package:brotli/brotli.dart';
 import 'package:dio/dio.dart';
 
+import '../../utils/compress_rust.dart';
 import '../../utils/log_utils.dart';
 
 /// HTTP 响应解压拦截器
@@ -76,9 +77,8 @@ class DecompressInterceptor extends Interceptor {
           // （实测：code=200, content-encoding: gzip, 正文已是明文）。
           // 此时再解压一次必然抛异常，所以要按魔数判断是否仍是压缩流。
           if (_isGzip(rawData)) {
-            decompressedBytes = Uint8List.fromList(
-              GZipCodec().decode(rawData),
-            );
+            decompressedBytes = RustCompress.decompress(rawData, 'gzip') ??
+                Uint8List.fromList(GZipCodec().decode(rawData));
           }
           break;
 
@@ -93,10 +93,10 @@ class DecompressInterceptor extends Interceptor {
         case 'br':
           // 对应原项目: BrotliInputStream(body.byteStream())
           //
-          // dart:io 不处理 br，这里是真正需要解码的路径。
-          decompressedBytes = Uint8List.fromList(
-            const BrotliDecoder().convert(rawData),
-          );
+          // dart:io 不处理 br，这里是真正需要解码的路径。Rust 优先：
+          // vendored 的纯 Dart brotli 在大响应上明显慢。
+          decompressedBytes = RustCompress.decompress(rawData, 'br') ??
+              Uint8List.fromList(const BrotliDecoder().convert(rawData));
           break;
 
         default:
@@ -149,6 +149,11 @@ class DecompressInterceptor extends Interceptor {
 
   /// 解 deflate：先 zlib 头，再 raw deflate；都不行返回 null
   static Uint8List? _tryInflate(Uint8List data) {
+    // Rust 优先（zlib 头 → 裸 deflate），失败再走纯 Dart 兜底
+    final rust = RustCompress.decompress(data, 'zlib') ??
+        RustCompress.decompress(data, 'deflate');
+    if (rust != null) return rust;
+
     try {
       return Uint8List.fromList(ZLibCodec().decode(data));
     } catch (_) {

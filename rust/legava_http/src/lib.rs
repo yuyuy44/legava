@@ -26,6 +26,7 @@ use std::time::Duration;
 
 use cookie_store::{CookieStore, RawCookie};
 
+mod compress;
 mod encoding;
 
 // 返回码
@@ -229,7 +230,7 @@ thread_local! {
     static LAST_ERROR: RefCell<CString> = RefCell::new(CString::new("").unwrap());
 }
 
-fn set_last_error(msg: &str) {
+pub(crate) fn set_last_error(msg: &str) {
     // 内嵌 NUL 会让 CString::new 失败，此时退化成截断
     let sanitized = msg.replace('\0', " ");
     LAST_ERROR.with(|slot| {
@@ -390,7 +391,7 @@ pub(crate) unsafe fn write_out(ptr: *mut *mut u8, len_ptr: *mut usize, data: Vec
     *ptr = Box::into_raw(boxed) as *mut u8;
 }
 
-unsafe fn cstr<'a>(ptr: *const c_char) -> Option<&'a str> {
+pub(crate) unsafe fn cstr<'a>(ptr: *const c_char) -> Option<&'a str> {
     if ptr.is_null() {
         return None;
     }
