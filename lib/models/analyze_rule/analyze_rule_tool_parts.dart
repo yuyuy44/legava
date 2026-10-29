@@ -465,8 +465,14 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
     // （番茄发现页：数据全对，但 evalJSAsync 恒返回 null）。
     // 脚本里根本不提这两个变量的（绝大多数列表规则）直接跳过，
     // 只在真正引用时才注入。
-    final needsSrc = script == null || script.contains('src');
-    final needsResult = script == null || script.contains('result');
+    //
+    // 用**词边界**而不是 `contains`：`contains('result')` 会被
+    // `results` / `myresult` 这类无关标识符命中，白白注入大字符串；
+    // 而 `String(result)`、`result.select(...)`、`result[0]` 都能匹配到
+    // `\bresult\b`。漏注入的代价比多注入小得多，但两者都要避免。
+    final needsSrc = script == null || RegExp(r'\bsrc\b').hasMatch(script);
+    final needsResult =
+        script == null || RegExp(r'\bresult\b').hasMatch(script);
 
     // 补齐引擎缺失的内置对象。
     //

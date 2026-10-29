@@ -1086,10 +1086,18 @@ class AnalyzeRule {
             'baseUrl="${_baseUrl ?? ''}"',
           );
         }
-        // 列表规则不传 result：发现页 HTML 142KB，即使不注入变量，
-        // `_lastJsResult` 也会被设成这份大字符串，同步桥与 JS 堆会因此
-        // 处于异常状态。列表规则用不到它。
-        final jsOut = await evalJSAsync(rule);
+        // 必须把 content 作为 result 传进去。
+        //
+        // 此前这里**不传** result（怕 142KB 的发现页 HTML 撑坏 JS 堆），
+        // 但目录规则大量依赖它：素书卷的 chapterList 第一行就是
+        // `var h = String(result)`，拿不到 result 时 `String(undefined)`
+        // 变成 "undefined"，正则一条都匹配不上，最终 `列表大小:0` →
+        // TocEmptyException，而日志里看不到任何错误。
+        //
+        // 「避免注入大字符串」的顾虑由 _buildBindingsScript 兜底：
+        // 它只在 `script.contains('result')` 时才真正拼进绑定脚本，
+        // 不提 result 的规则（发现页那类）不受影响。
+        final jsOut = await evalJSAsync(rule, result: content);
         if (kDebugMode) {
           final text = jsOut?.toString() ?? 'null';
           debugPrint(
