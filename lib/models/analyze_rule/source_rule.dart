@@ -141,6 +141,15 @@ class SourceRule {
       replacement = replaceMatch.group(2) ?? '';
       replaceFirst = replaceMatch.group(3) == 'first';
       processedRule = processedRule.replaceAll(replacePattern, '');
+      // 上游是按 '##' 切分取第 0/1/2 段、第 4 段存在即 replaceFirst。
+      // 正则分支删掉 `##regex##replacement` 后，末尾多余的 '#' 会残留在
+      // 选择器里（`.a@href##x##y###` → `.a@href###`），随后
+      // `_processReplaceRegex` 再按 '##' 切分，就会把 replaceRegex 覆盖成 '#'，
+      // 替换整个失效、选择器也带着脏字符。这里一并清掉并补上 replaceFirst。
+      if (processedRule.endsWith('#')) {
+        replaceFirst = true;
+        processedRule = processedRule.replaceFirst(RegExp(r'#+$'), '');
+      }
     }
 
     // 识别规则模式前缀（对齐原项目 SourceRule.init）

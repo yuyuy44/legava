@@ -250,4 +250,43 @@ void main() {
       expect(identical(rules1, rules2), isTrue); // 重新缓存
     });
   });
+
+  group('替换规则 ##regex##replacement 的尾部 # 处理', () {
+    // 上游按 '##' 切分：第 0 段选择器、第 1 段正则、第 2 段替换串，
+    // 第 4 段存在即 replaceFirst。正则分支删掉中间段后若不清掉残留的 '#'，
+    // 选择器会带上脏字符；随后再按 '##' 切分时还会把 replaceRegex 覆盖成 '#'，
+    // 替换整个失效（表现为选择器匹配不到、URL 没被改写）。
+    test('尾部 ### 不留残留，并置 replaceFirst', () {
+      final r = SourceRule(
+        null,
+        r'.mubtn@a@href##/(\d+)##https://wap.example.com/info.php?aid=$1###',
+      );
+      expect(r.rule, '.mubtn@a@href');
+      expect(r.replaceRegex, r'/(\d+)');
+      expect(r.replacement, 'https://wap.example.com/info.php?aid=\$1');
+      expect(r.replaceFirst, isTrue);
+    });
+
+    test('标准 ## 结尾同样置 replaceFirst', () {
+      final r = SourceRule(null, r'a@href##x##y##');
+      expect(r.rule, 'a@href');
+      expect(r.replaceRegex, 'x');
+      expect(r.replacement, 'y');
+      expect(r.replaceFirst, isTrue);
+    });
+
+    test('无尾部 # 时不置 replaceFirst', () {
+      final r = SourceRule(null, r'a@href##x##y');
+      expect(r.rule, 'a@href');
+      expect(r.replaceRegex, 'x');
+      expect(r.replacement, 'y');
+      expect(r.replaceFirst, isFalse);
+    });
+
+    test('#first 标记仍生效', () {
+      final r = SourceRule(null, r'a@href##x##y#first');
+      expect(r.replaceFirst, isTrue);
+      expect(r.rule, 'a@href');
+    });
+  });
 }
