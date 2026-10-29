@@ -247,6 +247,13 @@ struct Response {
     status: i32,
     body: Vec<u8>,
     headers: String,
+    /// 重定向后的最终 URL（未重定向时等于请求 URL）
+    final_url: String,
+    /// 是否发生过重定向。
+    ///
+    /// ureq 2.x 不暴露完整跳转链，只能判定「有没有」——够用：
+    /// 调用方（`web_book` / `rss`）只关心 `redirects.isNotEmpty`。
+    redirected: bool,
 }
 
 fn perform(
@@ -311,6 +318,8 @@ fn perform(
     };
 
     let status = response.status() as i32;
+    let final_url = response.get_url().to_string();
+    let redirected = final_url != url;
 
     // 响应头必须原样带出去（含 content-encoding / content-length / set-cookie），
     // 书源要按它决定是否解压。
@@ -340,6 +349,8 @@ fn perform(
         status,
         body: bytes,
         headers: header_text,
+        final_url,
+        redirected,
     })
 }
 
@@ -420,7 +431,7 @@ pub(crate) unsafe fn cstr<'a>(ptr: *const c_char) -> Option<&'a str> {
 /// # 返回
 /// 0 成功（注意：HTTP 4xx/5xx 也算成功，状态码在 `out_status`），负数为错误码。
 #[no_mangle]
-pub unsafe extern "C" fn legava_http_request_ex(
+pub unsafe extern "C" fn legava_http_request_ex2(
     url: *const c_char,
     method: *const c_char,
     headers: *const c_char,
@@ -432,6 +443,9 @@ pub unsafe extern "C" fn legava_http_request_ex(
     out_body_len: *mut usize,
     out_headers: *mut *mut u8,
     out_headers_len: *mut usize,
+    out_final_url: *mut *mut u8,
+    out_final_url_len: *mut usize,
+    out_redirected: *mut i32,
 ) -> i32 {
     if url.is_null()
         || out_status.is_null()
@@ -447,6 +461,15 @@ pub unsafe extern "C" fn legava_http_request_ex(
     *out_headers = std::ptr::null_mut();
     *out_headers_len = 0;
     *out_status = 0;
+    if !out_final_url.is_null() {
+        *out_final_url = std::ptr::null_mut();
+    }
+    if !out_final_url_len.is_null() {
+        *out_final_url_len = 0;
+    }
+    if !out_redirected.is_null() {
+        *out_redirected = 0;
+    }
 
     let url = match cstr(url) {
         Some(s) if !s.is_empty() => s,
@@ -494,6 +517,16 @@ pub unsafe extern "C" fn legava_http_request_ex(
             *out_status = response.status;
             write_out(out_body, out_body_len, response.body);
             write_out(out_headers, out_headers_len, response.headers.into_bytes());
+            if !out_final_url.is_null() && !out_final_url_len.is_null() {
+                write_out(
+                    out_final_url,
+                    out_final_url_len,
+                    response.final_url.into_bytes(),
+                );
+            }
+            if !out_redirected.is_null() {
+                *out_redirected = if response.redirected { 1 } else { 0 };
+            }
             OK
         }
         Err(msg) => {
@@ -501,6 +534,40 @@ pub unsafe extern "C" fn legava_http_request_ex(
             ERR_REQUEST
         }
     }
+}
+
+/// 旧签名（不取最终 URL / 重定向标记），内部转发到
+/// [`legava_http_request_ex2`]。
+#[no_mangle]
+pub unsafe extern "C" fn legava_http_request_ex(
+    url: *const c_char,
+    method: *const c_char,
+    headers: *const c_char,
+    body_ptr: *const u8,
+    body_len: usize,
+    options_json: *const c_char,
+    out_status: *mut i32,
+    out_body: *mut *mut u8,
+    out_body_len: *mut usize,
+    out_headers: *mut *mut u8,
+    out_headers_len: *mut usize,
+) -> i32 {
+    legava_http_request_ex2(
+        url,
+        method,
+        headers,
+        body_ptr,
+        body_len,
+        options_json,
+        out_status,
+        out_body,
+        out_body_len,
+        out_headers,
+        out_headers_len,
+        std::ptr::null_mut(),
+        std::ptr::null_mut(),
+        std::ptr::null_mut(),
+    )
 }
 
 /// 同步发起一次 HTTP 请求（全默认选项）。

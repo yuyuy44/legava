@@ -39,6 +39,40 @@ typedef DartRequestEx = int Function(
 typedef NativeFree = Void Function(Pointer<Uint8> ptr, IntPtr len);
 typedef DartFree = void Function(Pointer<Uint8> ptr, int len);
 
+/// v2：额外返回最终 URL 与是否重定向（`legava_http_request_ex2`）
+typedef NativeRequestEx2 = Int32 Function(
+  Pointer<Utf8> url,
+  Pointer<Utf8> method,
+  Pointer<Utf8> headers,
+  Pointer<Uint8> body,
+  IntPtr bodyLen,
+  Pointer<Utf8> optionsJson,
+  Pointer<Int32> outStatus,
+  Pointer<Pointer<Uint8>> outBody,
+  Pointer<IntPtr> outBodyLen,
+  Pointer<Pointer<Uint8>> outHeaders,
+  Pointer<IntPtr> outHeadersLen,
+  Pointer<Pointer<Uint8>> outFinalUrl,
+  Pointer<IntPtr> outFinalUrlLen,
+  Pointer<Int32> outRedirected,
+);
+typedef DartRequestEx2 = int Function(
+  Pointer<Utf8> url,
+  Pointer<Utf8> method,
+  Pointer<Utf8> headers,
+  Pointer<Uint8> body,
+  int bodyLen,
+  Pointer<Utf8> optionsJson,
+  Pointer<Int32> outStatus,
+  Pointer<Pointer<Uint8>> outBody,
+  Pointer<IntPtr> outBodyLen,
+  Pointer<Pointer<Uint8>> outHeaders,
+  Pointer<IntPtr> outHeadersLen,
+  Pointer<Pointer<Uint8>> outFinalUrl,
+  Pointer<IntPtr> outFinalUrlLen,
+  Pointer<Int32> outRedirected,
+);
+
 typedef NativeLastError = Pointer<Utf8> Function();
 typedef NativeVoid = Void Function();
 typedef DartVoid = void Function();
@@ -148,29 +182,57 @@ class RustSyncHttp {
     final bodyLenPtr = calloc<IntPtr>();
     final headersOutPtr = calloc<Pointer<Uint8>>();
     final headersLenPtr = calloc<IntPtr>();
+    final finalUrlOutPtr = calloc<Pointer<Uint8>>();
+    final finalUrlLenPtr = calloc<IntPtr>();
+    final redirectedPtr = calloc<Int32>();
 
     SyncHttpResponse? result;
     try {
-      final fn = lib.lookupFunction<NativeRequestEx, DartRequestEx>(
-        'legava_http_request_ex',
-      );
       final free = lib.lookupFunction<NativeFree, DartFree>(
         'legava_bytes_free',
       );
 
-      final rc = fn(
-        urlPtr,
-        methodPtr,
-        headersPtr,
-        bodyPtr,
-        bodyLen,
-        optionsPtr,
-        statusPtr,
-        bodyOutPtr,
-        bodyLenPtr,
-        headersOutPtr,
-        headersLenPtr,
-      );
+      // 优先用 v2（带最终 URL / 重定向标记）；旧产物没有该符号时回落 v1，
+      // 只是拿不到 finalUrl（Android/iOS 的 .so/.a 没重新构建时走这条）。
+      int rc;
+      if (lib.providesSymbol('legava_http_request_ex2')) {
+        final fn = lib.lookupFunction<NativeRequestEx2, DartRequestEx2>(
+          'legava_http_request_ex2',
+        );
+        rc = fn(
+          urlPtr,
+          methodPtr,
+          headersPtr,
+          bodyPtr,
+          bodyLen,
+          optionsPtr,
+          statusPtr,
+          bodyOutPtr,
+          bodyLenPtr,
+          headersOutPtr,
+          headersLenPtr,
+          finalUrlOutPtr,
+          finalUrlLenPtr,
+          redirectedPtr,
+        );
+      } else {
+        final fn = lib.lookupFunction<NativeRequestEx, DartRequestEx>(
+          'legava_http_request_ex',
+        );
+        rc = fn(
+          urlPtr,
+          methodPtr,
+          headersPtr,
+          bodyPtr,
+          bodyLen,
+          optionsPtr,
+          statusPtr,
+          bodyOutPtr,
+          bodyLenPtr,
+          headersOutPtr,
+          headersLenPtr,
+        );
+      }
       if (rc != 0) {
         _lastError = _readLastError(lib) ?? '错误码 $rc';
         return null;
@@ -194,11 +256,28 @@ class RustSyncHttp {
           headersOutPtr.value.asTypedList(hLen),
           allowMalformed: true,
         );
-        respHeaders = _parseHeaders(text);
+        respHeaders = parseHeaders(text);
         free(headersOutPtr.value, hLen);
       }
 
-      result = SyncHttpResponse(status, bodyBytes, respHeaders);
+      // 最终 URL（重定向后）；旧产物没有该符号时为空串
+      var finalUrl = '';
+      final uLen = finalUrlLenPtr.value;
+      if (uLen > 0 && finalUrlOutPtr.value != nullptr) {
+        finalUrl = utf8.decode(
+          finalUrlOutPtr.value.asTypedList(uLen),
+          allowMalformed: true,
+        );
+        free(finalUrlOutPtr.value, uLen);
+      }
+
+      result = SyncHttpResponse(
+        status,
+        bodyBytes,
+        respHeaders,
+        finalUrl: finalUrl.isEmpty ? url : finalUrl,
+        redirected: redirectedPtr.value != 0,
+      );
     } catch (e) {
       _lastError = '$e';
       result = null;
@@ -213,6 +292,9 @@ class RustSyncHttp {
       calloc.free(bodyLenPtr);
       calloc.free(headersOutPtr);
       calloc.free(headersLenPtr);
+      calloc.free(finalUrlOutPtr);
+      calloc.free(finalUrlLenPtr);
+      calloc.free(redirectedPtr);
     }
     return result;
   }
@@ -233,7 +315,7 @@ class RustSyncHttp {
   }
 
   /// 解析 `Key: Value\n` 格式的响应头（键统一小写，便于按名查找）
-  static Map<String, String> _parseHeaders(String text) {
+  static Map<String, String> parseHeaders(String text) {
     final map = <String, String>{};
     for (final line in text.split('\n')) {
       final idx = line.indexOf(':');
@@ -249,7 +331,14 @@ class RustSyncHttp {
 
 /// 同步 HTTP 响应
 class SyncHttpResponse {
-  SyncHttpResponse(this.code, this.bodyBytes, this.headers);
+  SyncHttpResponse(
+    this.code,
+    this.bodyBytes,
+    this.headers, {
+    String? finalUrl,
+    this.redirected = false,
+    this.rawHeaders = '',
+  }) : finalUrl = finalUrl ?? '';
 
   final int code;
 
@@ -258,6 +347,21 @@ class SyncHttpResponse {
 
   /// 响应头（键小写）
   final Map<String, String> headers;
+
+  /// 重定向后的最终 URL（无重定向时等于请求 URL）
+  ///
+  /// 对应 Dio 的 `Response.realUri`：`web_book` 用它判断
+  /// 「服务端把地址换了」，从而决定是否把新地址写回书源。
+  final String finalUrl;
+
+  /// 是否发生过重定向（ureq 不暴露完整跳转链，只能判定有没有）
+  final bool redirected;
+
+  /// 原始响应头文本（`Key: Value\n`，同名多值重复出现）
+  ///
+  /// [headers] 是合并后的 Map，`Set-Cookie` 多值会被拼在一起无法还原；
+  /// 需要逐条处理 `Set-Cookie`（写 CookieStore）时必须用这个。
+  final String rawHeaders;
 
   /// `Content-Type` 里声明的 charset（没有则为 null）
   String? get charset {

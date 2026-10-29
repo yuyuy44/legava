@@ -69,40 +69,11 @@ class DecompressInterceptor extends Interceptor {
         return;
       }
 
-      Uint8List? decompressedBytes;
-      switch (encoding) {
-        case 'gzip':
-          // dart:io 的 HttpClient.autoUncompress 默认开启，gzip/deflate
-          // 响应**已经被解压**，但它保留了 Content-Encoding 头
-          // （实测：code=200, content-encoding: gzip, 正文已是明文）。
-          // 此时再解压一次必然抛异常，所以要按魔数判断是否仍是压缩流。
-          if (_isGzip(rawData)) {
-            decompressedBytes = RustCompress.decompress(rawData, 'gzip') ??
-                Uint8List.fromList(GZipCodec().decode(rawData));
-          }
-          break;
-
-        case 'deflate':
-          // 对应原项目: InflaterInputStream(body.byteStream(), Inflater(true))
-          //
-          // 先按带 zlib 头的流解，失败再按 nowrap=true（raw deflate）解；
-          // 两者都失败说明 dart:io 已解压过，按「无需处理」继续。
-          decompressedBytes = _tryInflate(rawData);
-          break;
-
-        case 'br':
-          // 对应原项目: BrotliInputStream(body.byteStream())
-          //
-          // dart:io 不处理 br，这里是真正需要解码的路径。Rust 优先：
-          // vendored 的纯 Dart brotli 在大响应上明显慢。
-          decompressedBytes = RustCompress.decompress(rawData, 'br') ??
-              Uint8List.fromList(const BrotliDecoder().convert(rawData));
-          break;
-
-        default:
-          // 对应原项目: else -> return response
-          handler.next(response);
-          return;
+      final decompressedBytes = decode(rawData, encoding);
+      if (decompressedBytes == null && encoding != 'gzip') {
+        // 未知/无需处理的编码：原样返回（对应原项目 else -> return response）
+        handler.next(response);
+        return;
       }
 
       // 无论是否真的解码，Content-Encoding / Content-Length 都已失效
@@ -145,6 +116,46 @@ class DecompressInterceptor extends Interceptor {
   /// 是否 gzip 流（魔数 1F 8B）
   static bool _isGzip(Uint8List data) {
     return data.length >= 2 && data[0] == 0x1f && data[1] == 0x8b;
+  }
+
+  /// 按 `Content-Encoding` 解压响应体
+  ///
+  /// 抽成静态方法是为了让 **Rust 响应路径**（`StrResponse.fromRust`）复用同一份
+  /// 实现——Dio 走拦截器、Rust 走这里，两边解码行为必须一致，否则同一个源在
+  /// 两个栈上会得到不同正文。
+  ///
+  /// 返回 null 表示「无需处理」（未知编码，或 gzip 但正文已是明文）。
+  static Uint8List? decode(Uint8List rawData, String contentEncoding) {
+    final encoding = contentEncoding.split(',').last.trim().toLowerCase();
+    switch (encoding) {
+      case 'gzip':
+        // dart:io 的 HttpClient.autoUncompress 默认开启，gzip/deflate
+        // 响应**已经被解压**，但它保留了 Content-Encoding 头
+        // （实测：code=200, content-encoding: gzip, 正文已是明文）。
+        // 此时再解压一次必然抛异常，所以要按魔数判断是否仍是压缩流。
+        // Rust 路径回的是原始字节，魔数一定在，不受此影响。
+        if (!_isGzip(rawData)) return null;
+        return RustCompress.decompress(rawData, 'gzip') ??
+            Uint8List.fromList(GZipCodec().decode(rawData));
+
+      case 'deflate':
+        // 对应原项目: InflaterInputStream(body.byteStream(), Inflater(true))
+        //
+        // 先按带 zlib 头的流解，失败再按 nowrap=true（raw deflate）解；
+        // 两者都失败说明 dart:io 已解压过，按「无需处理」继续。
+        return _tryInflate(rawData);
+
+      case 'br':
+        // 对应原项目: BrotliInputStream(body.byteStream())
+        //
+        // dart:io 不处理 br，这里是真正需要解码的路径。Rust 优先：
+        // vendored 的纯 Dart brotli 在大响应上明显慢。
+        return RustCompress.decompress(rawData, 'br') ??
+            Uint8List.fromList(const BrotliDecoder().convert(rawData));
+
+      default:
+        return null;
+    }
   }
 
   /// 解 deflate：先 zlib 头，再 raw deflate；都不行返回 null

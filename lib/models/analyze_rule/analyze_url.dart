@@ -30,6 +30,9 @@ import '../../helpers/js_extensions.dart';
 import '../../helpers/http/http_helper.dart';
 import '../../helpers/http/str_response.dart';
 import '../../helpers/http/cookie_store.dart';
+import '../../helpers/http/http_stack_config.dart'; // 单栈开关
+import '../../helpers/http/sync_http_worker.dart'; // Rust 单栈请求
+import '../../utils/sync_http_rust.dart'; // SyncHttpResponse
 import '../../helpers/http/backstage_webview_helper.dart'; // BackstageWebView 辅助工具
 import '../../helpers/cache_manager.dart';
 import '../../helpers/concurrent_rate_limiter.dart'; // 并发限流器
@@ -1642,6 +1645,13 @@ class AnalyzeUrl {
     HttpHelper client,
     int? effectiveCallTimeout,
   ) async {
+    // 单栈路径：与 java.ajax 同栈（同一个 Rust 库、同一份 rustls 配置）。
+    // 部分站点把防爬 token 绑在铸造它的 TLS 指纹上，两个栈会被判无效
+    // （详见 docs/http-single-stack.md）。开关关掉则退回 Dio。
+    if (HttpStackConfig.rulesUseRust) {
+      return _requestOnceRust();
+    }
+
     final hasHeaders = headerMap.isNotEmpty;
     final redirect = followRedirects ?? true;
 
@@ -1700,6 +1710,72 @@ class AnalyzeUrl {
       followRedirects: redirect,
       proxy: proxy, // HttpHelper 自动处理代理
     );
+  }
+
+  /// 单栈路径：请求交给 Rust（在专用 isolate 里阻塞，不卡 UI）
+  Future<StrResponse> _requestOnceRust() async {
+    final sw = Stopwatch()..start();
+    final bodyText = encodedForm ?? body;
+    final r = await SyncHttpWorker.instance.request(
+      SyncHttpRequest(
+        url: url,
+        method: method,
+        headers: headerMap.isEmpty ? null : Map<String, String>.of(headerMap),
+        body: (bodyText == null || bodyText.isEmpty)
+            ? null
+            : utf8.encode(bodyText),
+        // 上游 readTimeout 语义是「读超时」，Rust 侧是整体超时；
+        // 这里取 readTimeout，未设置时交给原生默认（30s）
+        timeout: readTimeout == null
+            ? null
+            : Duration(milliseconds: readTimeout!),
+        followRedirects: followRedirects ?? true,
+        proxy: proxy,
+      ),
+    );
+    final elapsed = sw.elapsedMilliseconds;
+
+    if (r == null) {
+      return StrResponse(
+        url: url,
+        body: null,
+        code: 0,
+        message: SyncHttpWorker.instance.lastError ?? '请求失败',
+        callTime: elapsed,
+      );
+    }
+
+    // CookieJar：Set-Cookie 落库（跨进程持久化）。
+    // 内存 jar 由 Rust 侧维护，且与 java.ajax 共用同一份。
+    if (enabledCookieJar) _persistRustCookies(r);
+
+    return StrResponse.fromRust(r, callTime: elapsed, url: r.finalUrl);
+  }
+
+  /// 把 Rust 响应的 `Set-Cookie` 写进 CookieStore 的持久化缓存
+  ///
+  /// 与 `createHttpCookieInterceptor._saveResponseCookies` 保持同一种存储形态
+  /// （`${domain}_cookieJar` 存 `k=v; k2=v2`），这样 `_saveCookie()` 不用改。
+  void _persistRustCookies(SyncHttpResponse r) {
+    final setCookies = <String>[];
+    for (final line in r.rawHeaders.split('\n')) {
+      final idx = line.indexOf(':');
+      if (idx <= 0) continue;
+      if (line.substring(0, idx).trim().toLowerCase() != 'set-cookie') continue;
+      setCookies.add(line.substring(idx + 1).trim());
+    }
+    if (setCookies.isEmpty) return;
+
+    final buffer = StringBuffer();
+    for (var i = 0; i < setCookies.length; i++) {
+      if (i > 0) buffer.write(';');
+      final nameValue = setCookies[i].split(';').first.trim();
+      if (nameValue.contains('=')) buffer.write(nameValue);
+    }
+    final cookieStr = buffer.toString();
+    if (cookieStr.isNotEmpty) {
+      globalCacheManager.putMemory('${domain}_cookieJar', cookieStr);
+    }
   }
 
   /// 复制一个响应并替换正文（保留原始响应头/状态码/耗时）
@@ -1981,6 +2057,40 @@ class AnalyzeUrl {
     return await concurrentRateLimiter.withLimit(() async {
       // 设置 Cookie
       _setCookie();
+
+      // 单栈路径：二进制请求同样走 Rust（与 java.ajax 同栈）
+      if (HttpStackConfig.rulesUseRust) {
+        final isBodyMethod =
+            method == 'POST' ||
+            method == 'PUT' ||
+            method == 'DELETE' ||
+            method == 'PATCH';
+        final bodyText = encodedForm ?? body;
+        final r = await SyncHttpWorker.instance.request(
+          SyncHttpRequest(
+            url: isBodyMethod ? urlNoQuery : url,
+            method: method,
+            headers:
+                headerMap.isEmpty ? null : Map<String, String>.of(headerMap),
+            body: (isBodyMethod && bodyText != null && bodyText.isNotEmpty)
+                ? utf8.encode(bodyText)
+                : null,
+            timeout: readTimeout == null
+                ? null
+                : Duration(milliseconds: readTimeout!),
+            followRedirects: followRedirects ?? true,
+            proxy: proxy,
+          ),
+        );
+        if (r == null) {
+          throw Exception(
+            SyncHttpWorker.instance.lastError ??
+                AppI18n.t('cannot_parse_response_to_bytes'),
+          );
+        }
+        if (enabledCookieJar) _persistRustCookies(r);
+        return r.bodyBytes;
+      }
 
       // 发起 HTTP 请求获取字节数据（直接使用 Dio，支持代理）
       final dio = proxy != null && proxy!.isNotEmpty

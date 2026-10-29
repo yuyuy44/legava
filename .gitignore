@@ -88,3 +88,8 @@ app.*.map.json
 # iOS：静态库 + 由脚本生成的链接配置（Debug/Release.xcconfig 用 #include? 引入）
 /ios/Rust/
 /ios/Flutter/Rust.xcconfig
+
+# 设计文档只保留在本地，不入库
+# （曾有 484f71df 加过该规则，后来被 f445885d 重写 .gitignore 时丢掉，
+#   导致 docs/ 又被提交进去；这里补回来）
+/docs/

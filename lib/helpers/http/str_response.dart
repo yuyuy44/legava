@@ -10,6 +10,8 @@ import 'package:dio/dio.dart';
 import 'package:http/http.dart' as http;
 
 import '../../utils/app_charset.dart'; // AppCharset（Charset.forName 对齐）
+import '../../utils/sync_http_rust.dart'; // SyncHttpResponse（Rust 单栈响应）
+import 'decompress_interceptor.dart'; // DecompressInterceptor.decode
 import '../../utils/encoding_detect.dart'; // EncodingDetect（HTML meta 探测）
 
 /// HTTP 响应
@@ -35,6 +37,12 @@ class StrResponse {
   /// 状态消息
   final String message;
 
+  /// 原始响应头（Rust 单栈路径用；Dio 路径为 null）
+  ///
+  /// `headers` getter 优先返回它——Rust 路径没有 `dioResponse`，
+  /// 不补这个字段书源里 `response.headers` 会拿到空 Map。
+  final Map<String, String>? rawHeaders;
+
   /// 请求耗时（毫秒）
   ///
   /// 对应上游 `StrResponse.callTime()`：成功时为耗时毫秒数，错误时为
@@ -43,6 +51,7 @@ class StrResponse {
 
   StrResponse({
     this.dioResponse,
+    this.rawHeaders,
     this.httpResponse,
     this.body,
     this.errorBody,
@@ -136,6 +145,43 @@ class StrResponse {
     );
   }
 
+  /// 从 Rust 同步 HTTP 的响应创建（单栈路径）
+  ///
+  /// 与 [StrResponse.fromDioResponse] 的差别：
+  /// - Rust 侧**故意不解压**（番茄系书源要自己读 `Content-Encoding` 再套
+  ///   GZIPInputStream），所以这里要显式走一遍解压
+  /// - 解压与 charset 解码都复用 Dio 路径的同一份实现，避免两个栈行为分叉
+  /// - `dioResponse` 为 null；需要 `redirects` / `realUri` 的调用方改用
+  ///   [redirected] / [url]
+  factory StrResponse.fromRust(
+    SyncHttpResponse r, {
+    int callTime = 0,
+    String? url,
+  }) {
+    final contentType = r.headers['content-type'];
+    final contentEncoding = r.headers['content-encoding'] ?? '';
+    var bytes = r.bodyBytes;
+    if (contentEncoding.isNotEmpty) {
+      try {
+        final decoded = DecompressInterceptor.decode(bytes, contentEncoding);
+        if (decoded != null) bytes = decoded;
+      } catch (_) {
+        // 解压失败按原样解码，至少还能看到部分正文
+      }
+    }
+    final resolved = (url != null && url.isNotEmpty)
+        ? url
+        : (r.finalUrl.isEmpty ? '' : r.finalUrl);
+    return StrResponse(
+      body: _decodeBody(bytes, contentType),
+      url: resolved,
+      code: r.code,
+      message: '',
+      callTime: callTime,
+      rawHeaders: r.headers,
+    );
+  }
+
   /// 从 http.Response 创建
   factory StrResponse.fromHttpResponse(
     http.Response response, {
@@ -164,6 +210,8 @@ class StrResponse {
 
   /// 获取响应头
   Map<String, String> get headers {
+    final raw = rawHeaders;
+    if (raw != null && raw.isNotEmpty) return raw;
     if (dioResponse != null) {
       return dioResponse!.headers.map.map((k, v) => MapEntry(k, v.join(',')));
     } else if (httpResponse != null) {
