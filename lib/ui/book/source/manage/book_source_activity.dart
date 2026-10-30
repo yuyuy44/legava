@@ -1478,14 +1478,24 @@ class _BookSourceManageScreenState
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        subtitle: (r['error'] ?? '').isEmpty
-                            ? null
-                            : Text(
-                                r['error']!,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall,
-                              ),
+                        // 优先显示「哪些检查项失效」——比一条长异常直观；
+                        // 完整异常在详情里看
+                        subtitle: () {
+                          final groups = (r['groups'] ?? '').replaceAll(
+                            '\n',
+                            '、',
+                          );
+                          final text = groups.isNotEmpty
+                              ? groups
+                              : (r['error'] ?? '');
+                          if (text.isEmpty) return null;
+                          return Text(
+                            text,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall,
+                          );
+                        }(),
                         trailing: const Icon(Icons.chevron_right, size: 18),
                         // 错误文本在列表里只能截断，点开看完整内容
                         onTap: () => _showSingleCheckDetail(context, r),
@@ -1573,6 +1583,10 @@ class _BookSourceManageScreenState
                 children: [
                   _detailRow(context, '状态', result['status'] ?? ''),
                   _detailRow(context, '地址', result['url'] ?? ''),
+                  // 一次校验可能同时命中多项（搜索失效 + 发现失效 …），
+                  // 逐行列出，避免被当成「只有一个错误」
+                  if ((result['groups'] ?? '').isNotEmpty)
+                    _detailRow(context, '失效项', result['groups']!),
                   if (error.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Text(

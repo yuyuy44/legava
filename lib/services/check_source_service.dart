@@ -96,6 +96,12 @@ class CheckTask {
   /// 错误信息
   String? error;
 
+  /// 命中的失效项（可能多个，如「搜索失效」「发现失效」「目录失效」）
+  ///
+  /// 对应上游 `source.getInvalidGroupNames()`：一次校验可能同时命中多项，
+  /// 全部塞进 error 会看起来像「只有一个错误」。
+  List<String> failedGroups = const [];
+
   /// 耗时（毫秒）
   int duration;
 
@@ -269,6 +275,9 @@ class CheckSourceService {
           'url': t.source.bookSourceUrl,
           'status': t.status.name,
           'error': t.error ?? '',
+          // 命中的失效项（多行），与 error 分开：前者是「哪些检查项没通过」，
+          // 后者是「具体异常」
+          'groups': t.failedGroups.join('\n'),
         },
       )
       .toList(growable: false);
@@ -660,6 +669,17 @@ class CheckSourceService {
       } catch (e) {
         AppLog().put('持久化校验状态失败或超时: $e');
       }
+      // 记录命中的失效项：可能不止一个（搜索失效 + 发现失效 …），
+      // 详情里逐条展示，不要挤在一条 error 里
+      final invalid = source.getInvalidGroupNames();
+      task.failedGroups = invalid.isEmpty
+          ? const []
+          : invalid
+                .split(',')
+                .map((e) => e.trim())
+                .where((e) => e.isNotEmpty)
+                .toList(growable: false);
+
       // 本端增强：收集该源的 Packages 兼容缺口
       _collectMissingPackages(source);
 
