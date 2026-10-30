@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/utils/app_navigator.dart'; // AppNavigator
 import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
 
@@ -91,6 +94,19 @@ class AppNavigatorImpl implements AppNavigator {
       'refetchAfterSuccess': refetchAfterSuccess.toString(),
     };
     final uri = Uri(path: '/browser/webview', queryParameters: queryParameters);
-    appRouter.go(uri.toString());
+    // 必须用 push，不能用 go：
+    // go 会替换整个路由栈，WebView 成为唯一页面；用户点「完成」时
+    // pop 会让栈变空，go_router 断言 currentConfiguration.isNotEmpty 失败
+    // （书源批量校验触发登录验证时必现）。
+    //
+    // catchError 必须保留：push 失败（路径未注册、路由栈未就绪）时
+    // Future 会带着异常被 unawaited 静默丢弃，表现为「登录弹窗不出现」，
+    // 排查时毫无线索。
+    unawaited(
+      appRouter.push(uri.toString()).catchError((Object e) {
+        AppLog().put('[webview] 打开验证页失败: $e');
+        return null;
+      }),
+    );
   }
 }

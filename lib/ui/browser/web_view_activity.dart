@@ -869,7 +869,9 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       await _autoSaveVerificationResult(_controller!);
     } else {
       // 对应原项目: finish()
-      if (mounted) {
+      // 用 canPop 兜底：WebView 若是栈底页面（历史实现用 go 打开），
+      // pop 会让 go_router 抛 currentConfiguration.isNotEmpty 断言。
+      if (mounted && Navigator.canPop(context)) {
         Navigator.of(context).pop();
       }
     }
