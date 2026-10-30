@@ -1576,7 +1576,9 @@ class _BookSourceManageScreenState
                   if (error.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Text(
-                      '错误详情',
+                      // 通过时这条常常就是「校验成功」，标成「错误详情」
+                      // 并着红色会自相矛盾
+                      passed ? '校验消息' : '错误详情',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -1587,16 +1589,23 @@ class _BookSourceManageScreenState
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
                         border: Border.all(
-                          color: theme.colorScheme.outlineVariant,
+                          color: passed
+                              ? Colors.green.withValues(alpha: 0.5)
+                              : theme.colorScheme.outlineVariant,
                         ),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: SelectableText(
                         error,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 12,
                           height: 1.5,
+                          color: passed
+                              ? (theme.brightness == Brightness.dark
+                                    ? Colors.green.shade300
+                                    : Colors.green.shade800)
+                              : null,
                         ),
                       ),
                     ),
