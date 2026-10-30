@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io'; // Platform（iOS 隐藏自动检查更新开关）
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -73,6 +74,23 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
             });
           },
         ),
+
+        // 自动检查软件更新（对应原项目 autoUpdateVariant）
+        //
+        // 原项目在「其他设置」里，默认开启，每 24 小时检查一次 GitHub 新版本。
+        // iOS 上不做应用内更新提示（App Store 版本应走系统更新），
+        // 所以该平台隐藏这个开关。
+        if (!Platform.isIOS)
+          SwitchListTile(
+            title: const Text('自动检查更新'),
+            subtitle: const Text('每天自动检查软件是否有新版本'),
+            value: AppConfig.instance.autoUpdateVariant,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.autoUpdateVariant = value;
+              });
+            },
+          ),
 
         // 只更新在读的书（对应原项目 PreferKey.onlyUpdateRead）
         //

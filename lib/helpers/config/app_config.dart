@@ -558,6 +558,19 @@ class AppConfig {
   set onlyUpdateRead(bool value) =>
       prefs.setBool(PreferKey.onlyUpdateRead, value);
 
+  /// 自动检查软件更新（对应原项目 AppConfig.autoUpdateVariant）
+  ///
+  /// 上游默认 true，每 24 小时检查一次 GitHub 新版本并弹更新对话框。
+  bool get autoUpdateVariant =>
+      prefs.getBool(PreferKey.autoUpdateVariant) ?? true;
+  set autoUpdateVariant(bool value) =>
+      prefs.setBool(PreferKey.autoUpdateVariant, value);
+
+  /// 上次检查软件更新的时间（毫秒，0 = 从未检查）
+  int get lastCheckUpdate => prefs.getInt(PreferKey.lastCheckUpdate) ?? 0;
+  set lastCheckUpdate(int value) =>
+      prefs.setInt(PreferKey.lastCheckUpdate, value);
+
   /// 自动刷新（对应原项目 AppConfig.autoRefreshBook）
   bool get autoRefreshBook => prefs.getBool(PreferKey.autoRefresh) ?? false;
   set autoRefreshBook(bool value) =>

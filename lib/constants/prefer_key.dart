@@ -74,6 +74,20 @@ class PreferKey {
   /// 上游把它作为 autoRefresh（打开软件时自动更新书籍）的**子选项**：
   /// 仅在 autoRefresh 开启时才在设置页显示。
   static const String onlyUpdateRead = 'onlyUpdateRead';
+
+  /// 自动检查软件更新（对应原项目 PreferKey.autoUpdateVariant）
+  ///
+  /// 上游语义：每天（24 小时）自动检查一次 GitHub 上的新版本并弹更新提示。
+  /// 注意名字里的 Variant 容易误解为「测试版变体」，但上游调用的是稳定版
+  /// check()，测试版走另一处手动检查。
+  static const String autoUpdateVariant = 'autoUpdateVariant';
+
+  /// 上次检查软件更新的时间（毫秒）
+  ///
+  /// 对应原项目 LocalConfig.lastCheckUpdate：用于实现「每 24 小时最多检查一次」。
+  /// 这里放在 AppConfig（SharedPreferences）而非 LocalConfig，
+  /// 因为只是个时间戳，不需要单独的本地配置结构。
+  static const String lastCheckUpdate = 'lastCheckUpdate';
   static const String defaultToRead = 'defaultToRead';
   static const String showLastUpdateTime = 'showLastUpdateTime';
   static const String showWaitUpCount = 'showWaitUpCount';

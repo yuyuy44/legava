@@ -29,7 +29,9 @@ import 'package:legava/services/http_read_aloud_service.dart';
 import 'package:legava/services/base_read_aloud_service.dart'
     show ReadAloudStatus;
 import 'package:legava/services/tts_read_aloud_service.dart';
+import 'package:legava/helpers/update/app_update.dart'; // AppUpdate, UpdateInfo
 import 'package:legava/ui/about/app_log_dialog.dart';
+import 'package:legava/ui/about/update_dialog.dart'; // UpdateDialog
 import 'package:legava/ui/association/import_book_source_dialog.dart';
 import 'package:legava/ui/association/import_dict_rule_dialog.dart';
 import 'package:legava/ui/association/import_http_tts_dialog.dart';
@@ -683,7 +685,12 @@ class _MainActivityState extends ConsumerState<MainActivity>
   /// 否则 DefaultData.upVersion() 会因 versionCode 已更新而跳过默认数据导入
   Future<void> _upVersion() async {
     final currentVersionCode = await AppConst.versionCode;
-    if (LocalConfig.versionCode == currentVersionCode) return;
+    if (LocalConfig.versionCode == currentVersionCode) {
+      // 版本未变化：上游正是在这个分支里做「自动检查软件更新」
+      //（MainActivity.upVersion 中 versionCode 相等时才 check）
+      await _checkAppUpdateIfNeeded();
+      return;
+    }
 
     // 先确保默认数据导入完成（对应原项目 App.onCreate 中先调用 DefaultData.upVersion()）
     await DefaultData.upVersion();
@@ -713,6 +720,42 @@ class _MainActivityState extends ConsumerState<MainActivity>
       }
       if (!mounted) return;
       await _showUpdateLogDialogImpl(context, logText);
+    }
+  }
+
+  /// 自动检查软件更新（对应原项目 MainActivity.upVersion 里的 AppUpdate 检查）
+  ///
+  /// 上游行为：
+  /// - 仅当本地 versionCode 与当前一致（即本次启动没有版本变化）时检查
+  /// - 受 AppConfig.autoUpdateVariant 控制，默认开启
+  /// - 每 24 小时最多检查一次（LocalConfig.lastCheckUpdate）
+  ///
+  /// iOS 不做：App Store 版本应走系统更新，应用内提示非商店更新有审核风险。
+  Future<void> _checkAppUpdateIfNeeded() async {
+    if (Platform.isIOS) return;
+    if (!AppConfig.instance.autoUpdateVariant) return;
+
+    final last = AppConfig.instance.lastCheckUpdate;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (last > 0 && now - last < const Duration(hours: 24).inMilliseconds) {
+      return;
+    }
+
+    try {
+      final gitHubUpdate = AppUpdate.gitHubUpdate;
+      if (gitHubUpdate == null) return;
+
+      final updateInfo = await gitHubUpdate.check();
+      // 无论是否有更新都记下时间，避免失败/无更新时反复请求
+      AppConfig.instance.lastCheckUpdate = now;
+
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => UpdateDialog(updateInfo: updateInfo),
+      );
+    } catch (_) {
+      // 检查失败不打扰用户，下次启动再试
     }
   }
 
