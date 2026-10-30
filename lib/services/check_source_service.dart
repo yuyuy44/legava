@@ -784,6 +784,27 @@ class CheckSourceService {
     }
   }
 
+  /// 读取某个书源持久化的校验详情（重启后仍可查看）
+  ///
+  /// `getCheckStatus` 只返回 `split('|').first`（状态本身），detail 虽然写进了
+  /// cache 却从没被读出来——重启应用后详情弹窗就只剩「失败/成功」。
+  /// 这里把 `|` 之后的部分取回。detail 本身可能含 `|`，所以只按第一个切分。
+  static Future<String?> getCheckDetail(String bookSourceUrl) async {
+    try {
+      final cached = await appDb.cacheDao.get(
+        _checkStatusCacheKey(bookSourceUrl),
+      );
+      final value = cached?.value.value;
+      if (value == null || value.isEmpty) return null;
+      final idx = value.indexOf('|');
+      if (idx < 0 || idx == value.length - 1) return null;
+      final detail = value.substring(idx + 1).trim();
+      return detail.isEmpty ? null : detail;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// 保存单个书源的检验状态
   ///
   /// 两种调用方式：

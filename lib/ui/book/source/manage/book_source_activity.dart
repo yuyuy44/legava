@@ -800,12 +800,25 @@ class _BookSourceManageScreenState
               source.bookSourceUrl,
             ),
             // 点状态小字看完整错误：列表里只能显示一行，真实原因常被截断
-            onStatusTap: () {
+            onStatusTap: () async {
+              // 优先用内存里的实时消息；重启后内存为空，
+              // 回落到持久化的 detail（否则只剩「失败」两个字）
+              var error = Debug.debugMessageMap[source.bookSourceUrl] ?? '';
+              if (error.isEmpty) {
+                error =
+                    await CheckSourceService.getCheckDetail(
+                      source.bookSourceUrl,
+                    ) ??
+                    '';
+              }
+              if (!context.mounted) return;
               _showSingleCheckDetail(context, {
                 'name': source.bookSourceName,
                 'url': source.bookSourceUrl,
                 'status': state.checkStatuses[source.bookSourceUrl] ?? '',
-                'error': Debug.debugMessageMap[source.bookSourceUrl] ?? '',
+                'error': error,
+                // 重启后从书源分组反推命中的失效项
+                'groups': _invalidGroupsOf(source.bookSourceGroup),
               });
             },
             onEnabledChanged: (value) {
@@ -1523,6 +1536,18 @@ class _BookSourceManageScreenState
         ),
       ),
     );
+  }
+
+  /// 从书源分组里挑出「失效类」标签（重启后详情弹窗靠它还原失效项）
+  ///
+  /// 与 `BookSource.getInvalidGroupNames()` 同一判据：含「失效」或等于「校验超时」。
+  String _invalidGroupsOf(String? group) {
+    if (group == null || group.isEmpty) return '';
+    return group
+        .split(RegExp(r'[,;，；]'))
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty && (e.contains('失效') || e == '校验超时'))
+        .join('\n');
   }
 
   /// 安全地清空当前页面上的 SnackBar
