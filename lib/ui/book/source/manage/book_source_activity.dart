@@ -77,6 +77,10 @@ class _BookSourceManageScreenState
 
   @override
   void dispose() {
+    // 离开页面前清掉进度 SnackBar：它的时长是分钟级，
+    // 不清就会跟着用户跑到下一个页面底部（校验完成与否都碍事）。
+    _clearCheckSnackBars();
+
     // CheckSourceService 是 App 级单例，而 onProgress/onComplete 是 static 字段。
     // 若不在页面销毁时解绑，闭包会一直持有本页的 BuildContext / State / WidgetRef，
     // 造成整棵页面子树无法被 GC。校验任务本身由服务继续持有，不受解绑影响。
@@ -130,7 +134,9 @@ class _BookSourceManageScreenState
       messenger.showSnackBar(
         SnackBar(
           content: Text(message),
-          duration: const Duration(days: 1),
+          // 给足时长但不设「永不消失」：一旦 onComplete 因为页面已销毁
+          // 而没能清掉它，也不会永久挂在底部（之前用 days:1 就是这个后果）。
+          duration: const Duration(minutes: 5),
         ),
       );
     };
@@ -139,6 +145,9 @@ class _BookSourceManageScreenState
       if (kDebugMode) {
         debugPrint('[check] onComplete ui mounted=$mounted');
       }
+      // 先无条件清一次：onProgress 的进度条时长为 5 分钟，
+      // 若因页面销毁走到下面的 return，这条常驻提示会一直挂在底部
+      _clearCheckSnackBars();
       if (!mounted) return;
       // 本端增强：本批检查期间收集到的 Packages 兼容缺口。
       // 不自动弹窗打扰，只在完成提示里给一个「查看」入口。
@@ -1498,6 +1507,19 @@ class _BookSourceManageScreenState
         ),
       ),
     );
+  }
+
+  /// 安全地清空当前页面上的 SnackBar
+  ///
+  /// 校验完成时页面可能已经销毁（用户离开了书源管理页），此时
+  /// `ScaffoldMessenger.maybeOf(context)` 会抛异常。用 try/catch 吞掉，
+  /// 宁可不清也不能让收尾流程崩掉。
+  void _clearCheckSnackBars() {
+    try {
+      ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
+    } catch (_) {
+      // context 已失效，忽略
+    }
   }
 
   /// 单个书源的校验详情
