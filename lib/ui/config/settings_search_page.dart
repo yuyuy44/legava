@@ -78,7 +78,11 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
               ).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
             ),
           ),
-          style: TextStyle(color: Theme.of(context).appBarTheme.foregroundColor),
+          // 保留 fallback：自定义主题没设 foregroundColor 时仍可读
+          style: TextStyle(
+            color: Theme.of(context).appBarTheme.foregroundColor ??
+                Theme.of(context).colorScheme.onSurface,
+          ),
           onChanged: (value) => setState(() => _query = value),
         ),
         actions: [

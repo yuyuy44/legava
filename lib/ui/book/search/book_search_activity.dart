@@ -552,8 +552,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
               ).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
             ),
           ),
+          // 与 hint 同色系：TextField 不继承 AppBar 的 foregroundColor，
+          // 不显式指定时正文用的是 onSurface，在主题色背景上对比度不对。
+          // 保留 fallback：自定义主题可能没设 foregroundColor。
           style: TextStyle(
-            color: Theme.of(context).appBarTheme.foregroundColor,
+            color: Theme.of(context).appBarTheme.foregroundColor ??
+                Theme.of(context).colorScheme.onSurface,
           ),
           onChanged: (value) {
             // 输入变化时实时过滤搜索历史和书架（对应原项目 upHistory Line 374-390）

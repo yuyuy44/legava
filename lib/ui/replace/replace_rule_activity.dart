@@ -90,8 +90,10 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
               color: Theme.of(context).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
             ),
           ),
+          // 保留 fallback：自定义主题没设 foregroundColor 时仍可读
           style: TextStyle(
-            color: Theme.of(context).appBarTheme.foregroundColor,
+            color: Theme.of(context).appBarTheme.foregroundColor ??
+                Theme.of(context).colorScheme.onSurface,
           ),
           onChanged: (value) {
             // 实时搜索（对应原项目 onQueryTextChange）

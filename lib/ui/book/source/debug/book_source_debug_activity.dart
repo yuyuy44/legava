@@ -502,6 +502,10 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(bookSourceDebugProvider(widget.bookSourceUrl));
     final notifier = ref.read(bookSourceDebugProvider(widget.bookSourceUrl).notifier);
+    // AppBar 内的 TextField 不继承前景色，需显式取，否则对比度不对
+    final theme = Theme.of(context);
+    final appBarForeground =
+        theme.appBarTheme.foregroundColor ?? theme.colorScheme.onSurface;
 
     return Scaffold(
       appBar: AppBar(
@@ -513,11 +517,14 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
             hintText: 'search_book_key'.getString(context),
             border: InputBorder.none,
             hintStyle: TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              // AppBar 背景是主题色，提示文本要用 AppBar 前景色
+              color: appBarForeground.withValues(alpha: 0.7),
             ),
           ),
           style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurface,
+            // 同上：TextField 不继承 AppBar 的 foregroundColor，
+            // 用 onSurface 在主题色背景上对比度不对
+            color: appBarForeground,
             fontSize: 16,
           ),
           onSubmitted: (value) {
