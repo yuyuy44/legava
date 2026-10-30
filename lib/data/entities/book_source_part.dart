@@ -57,6 +57,11 @@ class BookSourcePart {
   @JsonKey(name: 'has_explore_url', defaultValue: false)
   bool hasExploreUrl;
 
+  // 是否为纯 JS 单文件源（mainJs 非空，对应原项目 `hasJs`）
+  // 仅为展示用派生字段：由 DAO 的 SQL 以 `mainJs 非空` 计算得出
+  @JsonKey(name: 'has_js', defaultValue: false)
+  bool hasJs;
+
   BookSourcePart({
     this.bookSourceUrl = '',
     this.bookSourceName = '',
@@ -69,6 +74,7 @@ class BookSourcePart {
     this.respondTime = 180000,
     this.weight = 0,
     this.hasExploreUrl = false,
+    this.hasJs = false,
   });
 
   factory BookSourcePart.fromJson(Map<String, dynamic> json) =>

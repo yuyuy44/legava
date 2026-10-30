@@ -228,6 +228,48 @@ class BookSourceItem extends StatelessWidget {
                               ],
                             ),
                           ),
+                          // ---- 标志区：紧贴开关左侧（对应原项目 tv_js_badge
+                          // 的 constraintRight_toLeftOf="@id/swt_enabled"）----
+
+                          // JS 单文件源徽标（对应原项目 tv_js_badge）
+                          // 原项目：AccentTextView，10sp、bold、paddingHorizontal 4dp、
+                          // marginEnd 8dp；非 JS 源 gone
+                          if (source.hasJs)
+                            Padding(
+                              // marginEnd 8dp
+                              padding: const EdgeInsets.only(right: 8),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                child: Text(
+                                  'JS',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    // AccentTextView 用强调色
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          // 发现规则圆点（对应原项目 iv_explore）
+                          // 原项目：8dp CircleImageView，启用绿 / 禁用红，
+                          // 无发现规则则 invisible
+                          if (source.hasExploreUrl)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 4),
+                              child: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: source.enabledExplore
+                                      ? Colors.green.shade600
+                                      : Colors.red,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
                           // 启用状态开关（对应原项目 swt_enabled）
                           //
                           // 原用默认尺寸（含较大的触控外边距），与后面两个按钮
@@ -257,6 +299,7 @@ class BookSourceItem extends StatelessWidget {
                             ),
                           ),
                           // 更多操作按钮（对应原项目 iv_menu_more）
+                          // 更多按钮（对应原项目 iv_menu_more）
                           SizedBox(
                             width: 36,
                             height: 36,

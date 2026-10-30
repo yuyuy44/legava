@@ -113,7 +113,8 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
       'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
       'last_update_time, respond_time, weight, '
-      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl, '
+      'CASE WHEN main_js IS NOT NULL AND TRIM(main_js) <> \'\' THEN 1 ELSE 0 END AS hasJs '
       'FROM book_sources WHERE book_source_url = ? LIMIT 1',
       variables: [Variable.withString(key)],
       readsFrom: {bookSources},
@@ -136,6 +137,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       respondTime: row.read<int>('respond_time'),
       weight: row.read<int>('weight'),
       hasExploreUrl: row.read<int>('hasExploreUrl') == 1,
+      hasJs: row.read<int>('hasJs') == 1,
     );
   }
 
@@ -797,7 +799,8 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
       'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
       'last_update_time, respond_time, weight, '
-      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl, '
+      'CASE WHEN main_js IS NOT NULL AND TRIM(main_js) <> \'\' THEN 1 ELSE 0 END AS hasJs '
       'FROM book_sources ORDER BY custom_order ASC',
       readsFrom: {bookSources},
     );
@@ -822,7 +825,8 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       'enabled, enabled_explore, '
       'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
       'last_update_time, respond_time, weight, '
-      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl, '
+      'CASE WHEN main_js IS NOT NULL AND TRIM(main_js) <> \'\' THEN 1 ELSE 0 END AS hasJs '
       'FROM book_sources '
       'WHERE book_source_name LIKE ? OR book_source_group LIKE ? OR book_source_url LIKE ? OR book_source_comment LIKE ? '
       'ORDER BY custom_order ASC',
@@ -848,7 +852,8 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
       'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
       'last_update_time, respond_time, weight, '
-      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl, '
+      'CASE WHEN main_js IS NOT NULL AND TRIM(main_js) <> \'\' THEN 1 ELSE 0 END AS hasJs '
       'FROM book_sources WHERE enabled = 1 ORDER BY custom_order ASC',
       readsFrom: {bookSources},
     );
@@ -1316,6 +1321,9 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
 
   /// 将 customSelect 查询结果映射到 BookSourcePart 实体
   BookSourcePart _mapToBookSourcePart(dynamic row) {
+    // hasJs 是后加的派生列，老查询（分组/搜索等十几个 SQL）没查它。
+    // 用 row.data 容错读取，缺列时回退 false，避免把这些 SQL 逐个改一遍。
+    final hasJs = (row.data['hasJs'] as int? ?? 0) == 1;
     return BookSourcePart(
       bookSourceUrl: row.read<String>('book_source_url'),
       bookSourceName: row.read<String>('book_source_name'),
@@ -1328,6 +1336,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       respondTime: row.read<int>('respond_time'),
       weight: row.read<int>('weight'),
       hasExploreUrl: row.read<int>('hasExploreUrl') == 1,
+      hasJs: hasJs,
     );
   }
 
