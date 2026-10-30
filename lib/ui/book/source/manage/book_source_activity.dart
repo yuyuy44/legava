@@ -136,7 +136,8 @@ class _BookSourceManageScreenState
           content: Text(message),
           // 给足时长但不设「永不消失」：一旦 onComplete 因为页面已销毁
           // 而没能清掉它，也不会永久挂在底部（之前用 days:1 就是这个后果）。
-          duration: const Duration(minutes: 5),
+          // 1 分钟：正常续期靠下一条进度替换，这个值只兜「没人清」的极端情况。
+          duration: const Duration(minutes: 1),
         ),
       );
     };
