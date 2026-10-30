@@ -162,7 +162,12 @@ fn agent_cache() -> &'static Mutex<HashMap<String, ureq::Agent>> {
 }
 
 fn build_agent(o: &Opts) -> Result<ureq::Agent, String> {
+    // 连接超时单独设短：这个 FFI 调用是**同步阻塞**调用方 isolate 的
+    //（书源规则要求 `String(jv.ajax(...))` 立即拿到字符串），连接阶段卡住
+    // 会让整个 UI 线程冻住。连接阶段快速失败，把时间留给真正的传输。
+    let connect_ms = o.timeout_ms.min(8_000);
     let mut builder = ureq::AgentBuilder::new()
+        .timeout_connect(Duration::from_millis(connect_ms))
         .timeout(Duration::from_millis(o.timeout_ms))
         .redirects(if o.follow_redirects { o.max_redirects } else { 0 });
     if let Some(proxy) = &o.proxy {

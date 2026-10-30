@@ -19,6 +19,16 @@ class AppConst {
   static const String channelIdReadAloud = 'channel_read_aloud';
   static const String channelIdWeb = 'channel_web';
 
+  /// 书源校验通知渠道（对应原项目 checkSourceService 的通知）
+  static const String channelIdCheckSource = 'channel_check_source';
+
+  /// 书源校验状态在 cache 表中的键前缀
+  ///
+  /// 原项目用 `book_source_check_states` 表 + 外键级联，删除书源时自动清理；
+  /// legava 存在通用 cache 表里，删除书源时需要按此前缀手动清理
+  ///（见 BookSourceDao 的删除方法）。
+  static const String checkStatusCachePrefix = 'sourceCheckStatus_';
+
   // User-Agent 名称
   static const String uaName = 'User-Agent';
 

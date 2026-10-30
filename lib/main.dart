@@ -49,6 +49,7 @@ import 'view_models/read_book.dart'; // 阅读器核心
 import 'data/app_database.dart'; // 数据库
 import 'constants/status.dart'; // 状态常量
 import 'constants/app_log.dart'; // AppLog
+import 'helpers/notification/check_source_notification.dart'; // 校验通知残留清理
 import 'utils/app_i18n.dart'; // AppI18n（全局国际化访问器）
 import 'utils/chinese_utils.dart'; // 中文工具类（简繁转换）
 import 'utils/log_utils.dart'; // LogUtils
@@ -619,12 +620,26 @@ Future<void> _createNotificationChannels() async {
       enableVibration: false,
     );
 
+    // 书源校验通知渠道（校验在后台跑，离开页面后靠通知栏反馈进度）
+    final checkSourceChannel = AndroidNotificationChannel(
+      AppConst.channelIdCheckSource,
+      AppI18n.t('check_book_source'),
+      description: AppI18n.t('check_source_service'),
+      playSound: false,
+      enableVibration: false,
+    );
+
     // 创建通知渠道（对应原项目 notificationManager.createNotificationChannels）
     await androidImplementation.createNotificationChannel(downloadChannel);
     await androidImplementation.createNotificationChannel(readAloudChannel);
     await androidImplementation.createNotificationChannel(webChannel);
+    await androidImplementation.createNotificationChannel(checkSourceChannel);
 
     AppLog().put('通知渠道创建完成');
+
+    // 清理上次进程残留的校验通知：
+    // 校验是常驻（ongoing）通知，进程被杀后不会自动消失。
+    await CheckSourceNotification.cancel();
   } catch (e) {
     AppLog().put('创建通知渠道失败: $e');
   }
