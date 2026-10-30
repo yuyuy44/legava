@@ -88,15 +88,23 @@ class BookSourceItem extends StatelessWidget {
         !hasFinalMessage && debugMessage.isEmpty && isPendingCheck;
     final theme = Theme.of(context);
 
+    // 状态色：通过=绿，不可校验=中性，**失败**才用红色。
+    // 之前 showDebugMessage 分支无差别用 error 色，
+    // 于是「校验成功」也被显示成红色。
+    final statusColor = switch (checkStatus) {
+      'passed' => Colors.green,
+      // 不可校验不是错误，用次级文字色
+      'uncheckable' => theme.colorScheme.onSurfaceVariant,
+      _ => theme.colorScheme.error,
+    };
+
     // 次级行：优先调试消息，其次检验状态（对应上游 iv_debug_text）
     final Widget? rawStatusLine = showDebugMessage
         ? Text(
             debugMessage,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.error,
-            ),
+            style: theme.textTheme.bodySmall?.copyWith(color: statusColor),
           )
         : checkStatus != null
         ? Text(
@@ -107,14 +115,7 @@ class BookSourceItem extends StatelessWidget {
             },
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: switch (checkStatus) {
-                'passed' => Colors.green,
-                // 不可校验不是错误：用次级文字色，避免误导
-                'uncheckable' => theme.colorScheme.onSurfaceVariant,
-                _ => theme.colorScheme.error,
-              },
-            ),
+            style: theme.textTheme.bodySmall?.copyWith(color: statusColor),
           )
         : null;
 

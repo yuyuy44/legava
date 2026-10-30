@@ -131,7 +131,12 @@ class SharedJsScope {
     _ruleRuntimeMap[key] = runtime;
     _touchRuleRuntime(key);
     while (_ruleRuntimeMap.length > maxRuleRuntimeSize) {
-      final oldest = _ruleRuntimeOrder.removeAt(0);
+      // 必须跳过**正在被锁占用**的作用域：
+      // 批量校验时同一个 jsLib 会被大量书源排队复用，若把正在求值的
+      // runtime 淘汰并 dispose，后续求值会在一个已释放的引擎上跑——
+      // 表现为批量校验跑到某处突然不动或直接崩。
+      final idx = _ruleRuntimeOrder.indexWhere((k) => !_ruleLocks.containsKey(k));
+      final oldest = idx >= 0 ? _ruleRuntimeOrder.removeAt(idx) : _ruleRuntimeOrder.removeAt(0);
       _ruleRuntimeMap.remove(oldest)?.dispose();
       _libEvaluated.remove(oldest);
       final removedLock = _ruleLocks.remove(oldest);
@@ -151,12 +156,27 @@ class SharedJsScope {
   /// 因此同一作用域内的异步求值必须排队。
   static Future<T> withRuleLock<T>(
     String key,
-    Future<T> Function() body,
-  ) async {
+    Future<T> Function() body, {
+    Duration waitTimeout = const Duration(seconds: 200),
+  }) async {
     final previous = _ruleLocks[key] ?? Future<void>.value();
     final completer = Completer<void>();
     _ruleLocks[key] = completer.future;
-    await previous;
+    try {
+      // 等待上一个求值释放锁**必须设上限**，否则一个卡住的书源会让后面
+      // 所有任务永久排队（表现就是批量校验再也恢复不了）。
+      //
+      // 但这个上限必须 **≥ 单个书源的校验超时**（CheckSource.timeout，
+      // 默认 180 秒）。否则共享同一 jsLib 的书源正常串行排队时，等待会被
+      // 误判成超时，任务被标记为失败——用户看到的就是「卡了一会又继续」。
+      await previous.timeout(waitTimeout);
+    } on TimeoutException catch (_) {
+      // 放弃本次求值（不执行 body）：前一个任务仍在持锁运行，
+      // 此时继续跑会并发污染共享引擎的 bindings。
+      // 让本次以超时失败，整批校验得以继续，卡住的书源最后会被报出来。
+      if (!completer.isCompleted) completer.complete();
+      throw TimeoutException('等待 JS 共享作用域超时（上一个求值卡住）', waitTimeout);
+    }
     try {
       return await body();
     } finally {
@@ -473,9 +493,19 @@ class SharedJsScope {
   static void _addToCache(String key, JsEngineManager scope) {
     // 如果已满，移除最久未使用的
     if (_scopeMap.length >= maxCacheSize && _accessOrder.isNotEmpty) {
-      final oldestKey = _accessOrder.removeAt(0);
-      final oldestScope = _scopeMap.remove(oldestKey);
-      unawaited(oldestScope?.dispose());
+      // **必须跳过正在被锁占用的作用域**（与 _ruleRuntimeMap 的淘汰同理）。
+      //
+      // key 同为 jsLib 的 MD5，_ruleLocks 里有记录就说明正有求值在跑，
+      // 此时把它 dispose，那个求值会落在已释放的引擎上——批量校验跑到
+      // 第 16 个（正好触发本缓存上限）突然不动，就是这个原因。
+      final idx = _accessOrder.indexWhere((k) => !_ruleLocks.containsKey(k));
+      if (idx >= 0) {
+        final oldestKey = _accessOrder.removeAt(idx);
+        final oldestScope = _scopeMap.remove(oldestKey);
+        unawaited(oldestScope?.dispose());
+      }
+      // 全部都在使用中时不淘汰：宁可短暂超过上限，
+      // 也不能释放一个正在求值的引擎。
     }
 
     _scopeMap[key] = scope;

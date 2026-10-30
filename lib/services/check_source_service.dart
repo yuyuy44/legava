@@ -145,7 +145,12 @@ class CheckSourceService {
   /// 不会开始，界面就一直停在「开始校验 N 个书源」。
   int get _concurrentCount {
     final n = AppConfig.instance.threadCount;
-    return n < 1 ? 1 : n;
+    final v = n < 1 ? 1 : n;
+    // 上限 = 引擎缓存容量（SharedJsScope.maxRuleRuntimeSize）。
+    // 并发远超缓存上限时，任务会疯狂争抢同一批 runtime：排队等锁 +
+    // 频繁淘汰重建引擎，批量校验（数百个书源）跑着跑着就停住。
+    // 这里并发再高也无收益——JS 求值是同步阻塞主 isolate 的。
+    return v > 8 ? 8 : v;
   }
 
   /// 当前正在进行的校验任务数
@@ -805,6 +810,29 @@ class CheckSourceService {
     }
   }
 
+  /// 完整调试日志在 cache 表中的键前缀
+  ///
+  /// 与校验状态分开存：状态是单行（列表项显示），日志是完整过程（可达数 KB）。
+  static String _checkLogCacheKey(String bookSourceUrl) =>
+      'sourceCheckLog_$bookSourceUrl';
+
+  /// 读取某书源的完整调试日志（重启后仍可查看）
+  ///
+  /// 原项目只持久化 `checkDetail`（失败原因），完整调试过程是内存态、
+  /// 重启即丢。本端把 [Debug] 累积的整段日志也写库，便于事后排查。
+  static Future<String?> getCheckLog(String bookSourceUrl) async {
+    try {
+      final cached = await appDb.cacheDao.get(
+        _checkLogCacheKey(bookSourceUrl),
+      );
+      final value = cached?.value.value;
+      if (value == null || value.isEmpty) return null;
+      return value;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// 保存单个书源的检验状态
   ///
   /// 两种调用方式：
@@ -815,6 +843,7 @@ class CheckSourceService {
     bool? passed,
     String? state,
     String? detail,
+    String? fullLog,
   }) async {
     final resolvedState =
         state ?? (passed == true ? CheckStatus.passed.name : CheckStatus.failed.name);
@@ -831,6 +860,16 @@ class CheckSourceService {
           deadline: 0,
         ),
       );
+      // 完整调试日志单独存：状态是单行，日志是整段过程
+      if (fullLog != null && fullLog.isNotEmpty) {
+        await appDb.cacheDao.insert(
+          cache: CachesCompanion.insert(
+            key: _checkLogCacheKey(bookSourceUrl),
+            value: Value(fullLog),
+            deadline: 0,
+          ),
+        );
+      }
     } catch (_) {
       // 状态持久化失败不影响校验流程
     }

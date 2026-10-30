@@ -42,6 +42,59 @@ class Debug {
   /// 调试消息映射（用于校验模式）
   static final Map<String, String> debugMessageMap = {};
 
+  /// 按书源累积的调试日志（校验收尾时持久化，供重启后查看完整过程）
+  ///
+  /// [debugMessageMap] 只保留**最后一条**消息（列表项就显示这一行），
+  /// 完整过程此前没有留存；这里额外按源累积，校验结束时写库。
+  static final Map<String, StringBuffer> _checkLogBuffers = {};
+
+  /// 最多保留多少个书源的日志缓冲
+  ///
+  /// 不设上限时批量校验（数百个书源）会让缓冲只增不减，
+  /// 每个源最多 20KB —— 800 个源就是十几 MB 常驻且持续增长。
+  static const int maxCheckLogBuffers = 100;
+
+  /// 缓冲的新近使用顺序（LRU 淘汰用）
+  static final List<String> _checkLogBufferOrder = [];
+
+  /// 累积一条调试日志
+  static void appendCheckLog(String? sourceUrl, String line) {
+    if (sourceUrl == null || sourceUrl.isEmpty) return;
+
+    // LRU：淘汰最久未写入的源，保持缓冲规模可控
+    if (!_checkLogBuffers.containsKey(sourceUrl)) {
+      _checkLogBuffers[sourceUrl] = StringBuffer();
+      _checkLogBufferOrder.add(sourceUrl);
+      while (_checkLogBufferOrder.length > maxCheckLogBuffers) {
+        final oldest = _checkLogBufferOrder.removeAt(0);
+        _checkLogBuffers.remove(oldest);
+      }
+    } else {
+      _checkLogBufferOrder
+        ..remove(sourceUrl)
+        ..add(sourceUrl);
+    }
+
+    final sb = _checkLogBuffers[sourceUrl]!;
+    // 单源上限约 20KB，避免超长日志（整页 HTML）撑爆缓冲
+    if (sb.length > 20000) return;
+    sb.writeln(line);
+  }
+
+  /// 取出并清空某源的累积日志
+  static String takeCheckLog(String sourceUrl) {
+    final sb = _checkLogBuffers.remove(sourceUrl);
+    return sb?.toString().trim() ?? '';
+  }
+
+  /// 读取某源的累积日志（**不清空**，供界面反复查看）
+  ///
+  /// [debugMessageMap] 只有最后一行，完整过程在这里。
+  /// 这是内存态：重启应用后自然消失（与上游一致，不做持久化）。
+  static String checkLogOf(String sourceUrl) {
+    return _checkLogBuffers[sourceUrl]?.toString().trim() ?? '';
+  }
+
   /// 调试时间映射（用于校验模式）
   static final Map<String, int> debugTimeMap = {};
 
@@ -134,6 +187,8 @@ class Debug {
         printMsg = printMsg.replaceAll(_debugSymbolRegex, '');
 
         debugMessageMap[sourceUrl] = '$time $printMsg';
+        // 同步累积到完整日志缓冲（供校验收尾时持久化）
+        appendCheckLog(sourceUrl, '$time $printMsg');
       }
     }
   }

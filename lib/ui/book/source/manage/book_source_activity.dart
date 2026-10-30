@@ -301,11 +301,15 @@ class _BookSourceManageScreenState
     if (state.isMultiSelectMode) {
       // 多选模式 AppBar
       return AppBar(
-        title: Text(
-          AppI18n.tFormat('selected_count_items', [
-            state.selectedSources.length,
-          ]),
-        ),
+        // 对齐原项目：多选栏**不显示已选数量**。
+        //
+        // 原项目的 SelectActionBar.CallBack 只有 selectAll / revertSelection /
+        // onClickSelectBarMainAction 三个方法，没有 upSelectCount；
+        // upCountView() 只更新「全选」复选框，不设置标题文字。
+        //
+        // 显示数量还有一个实际问题：校验完成后自动筛选「失效」会把部分
+        // 已选书源过滤掉，于是出现「标题 3 项、列表里只看到 2 个勾选」。
+        title: Text('select_action'.getString(context)),
         leading: IconButton(
           icon: const Icon(Icons.close),
           onPressed: () {
@@ -1612,6 +1616,41 @@ class _BookSourceManageScreenState
                   // 逐行列出，避免被当成「只有一个错误」
                   if ((result['groups'] ?? '').isNotEmpty)
                     _detailRow(context, '失效项', result['groups']!),
+
+                  // 完整调试日志：本次运行的每一步（请求/响应/解析结果）。
+                  // debugMessageMap 只留最后一行，完整过程此前在界面上无处可看。
+                  if (Debug.checkLogOf(result['url'] ?? '').isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      '完整日志',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      width: double.infinity,
+                      // 日志可能很长，限制高度并允许滚动
+                      constraints: const BoxConstraints(maxHeight: 240),
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: theme.colorScheme.outlineVariant,
+                        ),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: SingleChildScrollView(
+                        child: SelectableText(
+                          Debug.checkLogOf(result['url'] ?? ''),
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 11,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                   if (error.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Text(
@@ -1798,10 +1837,12 @@ class _BookSourceManageScreenState
     // 检查分组中是否有"失效"关键字
     for (final group in state.groups) {
       if (group.contains('invalid_label'.getString(context))) {
-        // 必须先退出多选：筛选会把部分已选书源过滤掉，
-        // 而多选栏标题读的是 selectedSources.length（含被过滤的），
-        // 于是出现「标题 3 个、可见勾选 2 个」的对不上。
-        notifier.exitMultiSelectMode();
+        // 对齐原项目：校验完成后**不退出多选**
+        //（BookSourceActivity.checkSource 只启动校验，selection 保持不动）。
+        //
+        // 因此筛选后会出现「已选 3 项、但列表里只看到 2 个勾选」——
+        // 被过滤掉的书源仍在选中集合里，这是原项目的既有行为，不再
+        // 额外退出多选去「修复」它。
 
         final searchKey = AppI18n.t('invalid_label');
         _searchController.text = searchKey;
