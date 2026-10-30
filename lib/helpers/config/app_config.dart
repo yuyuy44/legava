@@ -547,6 +547,17 @@ class AppConfig {
 
   // ==================== 主界面设置 ====================
 
+  /// 只更新在读的书（对应原项目 AppConfig.onlyUpdateRead）
+  ///
+  /// 是 [autoRefreshBook] 的子选项：上游仅在自动刷新开启时展示这个开关。
+  ///
+  /// 注意：上游只保存了这个配置，**没有接任何过滤逻辑**（开关存了但不影响
+  /// 实际更新行为）。本端补全了过滤：开启后，自动更新只处理「有阅读进度」
+  /// 的书（即打开过的），其余书架书籍不参与启动时的自动更新。
+  bool get onlyUpdateRead => prefs.getBool(PreferKey.onlyUpdateRead) ?? false;
+  set onlyUpdateRead(bool value) =>
+      prefs.setBool(PreferKey.onlyUpdateRead, value);
+
   /// 自动刷新（对应原项目 AppConfig.autoRefreshBook）
   bool get autoRefreshBook => prefs.getBool(PreferKey.autoRefresh) ?? false;
   set autoRefreshBook(bool value) =>

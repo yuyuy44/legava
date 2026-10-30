@@ -154,7 +154,16 @@ class MainViewModel extends _$MainViewModel {
   Future<void> upAllBookToc() async {
     try {
       // 获取需要更新的书籍列表（对应原项目 Line 92: appDb.bookDao.hasUpdateBooks）
-      final books = await _books.hasUpdateBooks();
+      var books = await _books.hasUpdateBooks();
+
+      // 只更新在读的书（对应原项目 AppConfig.onlyUpdateRead）
+      //
+      // 上游只存了这个配置、没接过滤逻辑；本端在此补全。
+      // 判定：「有阅读进度」= 打开过（durChapterTime > 0）。
+      // 注意：这只影响**启动时的自动更新**，手动下拉刷新仍更新全部。
+      if (AppConfig.instance.onlyUpdateRead) {
+        books = books.where((book) => book.durChapterTime > 0).toList();
+      }
 
       if (books.isEmpty) {
         return;

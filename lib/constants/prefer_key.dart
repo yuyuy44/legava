@@ -68,6 +68,12 @@ class PreferKey {
   static const String rssSourceLayout = 'rssSourceLayout';
   static const String showBookshelfFastScroller = 'showBookshelfFastScroller';
   static const String autoRefresh = 'auto_refresh';
+
+  /// 只更新在读的书（对应原项目 PreferKey.onlyUpdateRead）
+  ///
+  /// 上游把它作为 autoRefresh（打开软件时自动更新书籍）的**子选项**：
+  /// 仅在 autoRefresh 开启时才在设置页显示。
+  static const String onlyUpdateRead = 'onlyUpdateRead';
   static const String defaultToRead = 'defaultToRead';
   static const String showLastUpdateTime = 'showLastUpdateTime';
   static const String showWaitUpCount = 'showWaitUpCount';

@@ -74,6 +74,22 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           },
         ),
 
+        // 只更新在读的书（对应原项目 PreferKey.onlyUpdateRead）
+        //
+        // 上游是 autoRefresh 的**子选项**：仅在自动刷新开启时可见
+        //（OtherConfigFragment 里 it.isVisible = AppConfig.autoRefreshBook）。
+        if (AppConfig.instance.autoRefreshBook)
+          SwitchListTile(
+            title: const Text('只更新在读的书'),
+            subtitle: const Text('自动更新时只处理打开过的书籍'),
+            value: AppConfig.instance.onlyUpdateRead,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.onlyUpdateRead = value;
+              });
+            },
+          ),
+
         // 默认打开上次阅读（对应原项目 XML Line 26-31）
         SwitchListTile(
           title: Text('default_open_last_read'.getString(context)),
