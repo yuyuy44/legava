@@ -16,6 +16,7 @@ import '../../view_models/read_book.dart'; // ReadBookNotifier
 import '../../view_models/read_manga.dart'; // ReadMangaNotifier
 import '../cache_manager.dart';
 import '../config/source_config.dart';
+
 import '../../utils/app_i18n.dart'; // AppI18n
 import '../../utils/encoder_utils.dart';
 
@@ -209,6 +210,9 @@ class SourceHelp {
 
     // 删除缓存变量
     await appDb.cacheDao.deleteSourceVariables(key);
+
+    // 校验状态的清理已在 BookSourceDao 的删除事务里完成
+    //（原项目靠 BookSourceCheckState 的外键级联，这里在 DAO 层手动级联）
 
     // 删除源配置
     SourceConfig.removeSource(key);

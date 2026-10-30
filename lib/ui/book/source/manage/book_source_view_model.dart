@@ -128,6 +128,9 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
       _subscribeToGroups();
       unawaited(_loadBookshelfCounts());
       unawaited(_loadCheckStatuses());
+      // 修复历史脏数据：文案补齐前校验把 i18n key 写进了分组名，
+      // 导致「从分组移除」按文案匹配不到。改完由 stream 自动刷新列表。
+      unawaited(CheckSourceService.migrateLegacyCheckGroups());
     }));
 
     ref.onDispose(() {
@@ -218,7 +221,15 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
         // 跳过与当前 state.sources 顺序一致的冗余更新
         // upOrder 完成后 DB 流会触发，但 sortedData 与 state.sources 顺序一致，
         // 此时 state.copyWith 会触发 UI 重建导致拖拽动画中断卡死
-        if (_sourcesEqualByOrder(sortedData, state.sources)) return;
+        if (_sourcesEqualByOrder(sortedData, state.sources)) {
+          // 但 loading 必须清掉：首次加载拿到**空列表**时（数据库还没就绪、
+          // 或搜索「失效」后确实没有失效源），两侧都是空数组会命中这个
+          // 分支直接返回，isLoading 就永远停在 true——页面一片空白加转圈。
+          if (state.isLoading) {
+            state = state.copyWith(isLoading: false);
+          }
+          return;
+        }
         state = state.copyWith(sources: sortedData, isLoading: false);
         // 检验状态随列表就绪后加载（对应上游 showSourceCheckStatus）
         unawaited(_loadCheckStatuses());
@@ -378,7 +389,11 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
 
   /// 设置搜索关键字并重新订阅（对应原项目 onQueryTextChange Line 698-703）
   void setSearchKey(String key) {
-    state = state.copyWith(searchKey: key, isLoading: true);
+    // 不要置 isLoading：搜索/筛选是**本地 DB 查询**，新数据毫秒级到达。
+    // 置 true 会让整页立刻变成全屏转圈——校验完成后自动筛选「失效」时，
+    // 用户看到的就是「校验完成 → 页面空白转圈几秒 → 才出结果」。
+    // 保持旧列表直到新数据到达，视觉上更接近原项目的即时过滤。
+    state = state.copyWith(searchKey: key);
     _subscribeToSources();
   }
 

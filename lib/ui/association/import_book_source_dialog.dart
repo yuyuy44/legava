@@ -67,6 +67,10 @@ class _ImportBookSourceDialogState
   @override
   void initState() {
     super.initState();
+    // provider 是 keepAlive 的，关闭对话框后状态不会清空——再次打开会带着
+    // 上次的书源列表与「全选」状态（原项目每次都是新的 DialogFragment，
+    // 不存在这个问题）。这里主动重建以对齐。
+    ref.invalidate(importBookSourceViewModelProvider);
     notifier = ref.read(importBookSourceViewModelProvider.notifier);
 
     // JS 单文件书源内容：关闭本对话框并进入 JS 编辑页

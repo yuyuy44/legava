@@ -8,9 +8,11 @@ import 'package:legava/models/debug.dart'; // Debug
 
 import 'package:drift/drift.dart';
 
+import '../../constants/app_const.dart'; // AppConst（校验状态 cache 前缀）
 import '../../constants/app_pattern.dart'; // AppPattern
 import '../../utils/string_extensions.dart'; // cnCompare（中文拼音排序）
 import '../app_database_schema.dart';
+import 'cache_dao.dart'; // CacheDao（删除书源时级联清校验状态）
 import '../entities/book_source.dart' as bs;
 import '../entities/book_source_part.dart'; // BookSourcePart
 import '../entities/rule/book_info_rule.dart';
@@ -296,6 +298,12 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       await SearchBookDao(
         attachedDatabase,
       ).deleteByOrigin(bookSource.bookSourceUrl);
+      // 级联清理校验状态：原项目靠 BookSourceCheckState 的外键 CASCADE，
+      // legava 存在通用 cache 表里，必须按前缀手动删，否则重新导入
+      // 同一个书源时仍会显示上一次的「校验失败」
+      await CacheDao(attachedDatabase).deleteByKey(
+        '${AppConst.checkStatusCachePrefix}${bookSource.bookSourceUrl}',
+      );
       await (delete(
             bookSources,
           )..where((tbl) => tbl.bookSourceUrl.equals(bookSource.bookSourceUrl)))
@@ -321,6 +329,10 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       if (key != null) {
         // 级联删除搜索结果（drift 未定义外键约束，需手动级联）
         await SearchBookDao(attachedDatabase).deleteByOrigin(key);
+        // 级联清理校验状态（同 deleteBookSource 的说明）
+        await CacheDao(
+          attachedDatabase,
+        ).deleteByKey('${AppConst.checkStatusCachePrefix}$key');
         // 对应原项目 BookSourceDao.kt Line 267-268
         // delete from book_sources where bookSourceUrl = :key
         await (delete(
@@ -337,6 +349,12 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
               .map((item) => item.bookSourceUrl)
               .toList(growable: false),
         );
+        // 级联清理校验状态（同 deleteBookSource 的说明）
+        for (final item in bookSourcesList) {
+          await CacheDao(attachedDatabase).deleteByKey(
+            '${AppConst.checkStatusCachePrefix}${item.bookSourceUrl}',
+          );
+        }
         // 对应原项目 BookSourceDao.kt Line 270-275
         await batch((b) {
           for (final item in bookSourcesList) {
@@ -361,6 +379,12 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       await SearchBookDao(attachedDatabase).deleteByOrigins(
         sources.map((source) => source.bookSourceUrl).toList(growable: false),
       );
+      // 级联清理校验状态（同 deleteBookSource 的说明）
+      for (final source in sources) {
+        await CacheDao(attachedDatabase).deleteByKey(
+          '${AppConst.checkStatusCachePrefix}${source.bookSourceUrl}',
+        );
+      }
       await batch((b) {
         for (final source in sources) {
           // 对应原项目 Line 273: delete(bs.bookSourceUrl)
@@ -787,16 +811,21 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   Stream<List<BookSourcePart>> flowSearch(String searchKey) {
     // 对应原项目 BookSourceDao.kt Line 26-35
     // 注意：Drift 将驼峰命名转换为下划线命名
+    //
+    // ⚠️ 不要 join `book_sources_part`：原项目里那是 `@DatabaseView`，
+    // legava 没有创建它，join 会直接抛
+    // `SqliteException: no such table: book_sources_part`，
+    // 导致搜索输一个字书源列表就整片失败。
+    // 这些字段本来就在 book_sources 里，单表查询即可。
     final query = customSelect(
-      'SELECT bp.book_source_url, bp.book_source_name, bp.book_source_group, bp.custom_order, '
-      'bp.enabled, bp.enabled_explore, '
-      'CASE WHEN b.login_url IS NOT NULL AND TRIM(b.login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'b.last_update_time, b.respond_time, b.weight, '
-      'CASE WHEN b.explore_url IS NOT NULL AND TRIM(b.explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
-      'FROM book_sources b '
-      'INNER JOIN book_sources_part bp ON b.book_source_url = bp.book_source_url '
-      'WHERE b.book_source_name LIKE ? OR b.book_source_group LIKE ? OR b.book_source_url LIKE ? OR b.book_source_comment LIKE ? '
-      'ORDER BY b.custom_order ASC',
+      'SELECT book_source_url, book_source_name, book_source_group, custom_order, '
+      'enabled, enabled_explore, '
+      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'last_update_time, respond_time, weight, '
+      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources '
+      'WHERE book_source_name LIKE ? OR book_source_group LIKE ? OR book_source_url LIKE ? OR book_source_comment LIKE ? '
+      'ORDER BY custom_order ASC',
       variables: [
         Variable.withString('%$searchKey%'),
         Variable.withString('%$searchKey%'),

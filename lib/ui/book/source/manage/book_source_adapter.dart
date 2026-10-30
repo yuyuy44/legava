@@ -45,6 +45,12 @@ class BookSourceItem extends StatelessWidget {
   /// 检验状态（'passed' | 'failed' | null，对应上游 showSourceCheckStatus）
   final String? checkStatus;
 
+  /// 该书源是否在本批校验的待处理队列里（等待中或校验中）
+  ///
+  /// 决定这一行是否显示进度条。不能用全局 `Debug.isChecking`——
+  /// 那样只要有一批在跑，所有行都会转圈。
+  final bool isPendingCheck;
+
   const BookSourceItem({
     super.key,
     required this.source,
@@ -62,17 +68,20 @@ class BookSourceItem extends StatelessWidget {
     this.onMoreActions,
     this.bookshelfCount = 0,
     this.checkStatus,
+    this.isPendingCheck = false,
   });
 
   @override
   Widget build(BuildContext context) {
     // 获取校验状态消息（对应原项目 Line 228-245）
     final debugMessage = Debug.debugMessageMap[source.bookSourceUrl] ?? '';
-    final isChecking = Debug.isChecking;
     final hasFinalMessage = _containsFinalMessage(debugMessage);
     final showDebugMessage = debugMessage.isNotEmpty;
+    // 只有**本批里尚未结束**的书源才显示进度条。
+    // 之前用的是全局 Debug.isChecking：只要有一批在跑，
+    // 列表里每一行都会转圈，看起来像"全部书源都在校验"。
     final showProgressBar =
-        !hasFinalMessage && debugMessage.isEmpty && isChecking;
+        !hasFinalMessage && debugMessage.isEmpty && isPendingCheck;
     final theme = Theme.of(context);
 
     // 次级行：优先调试消息，其次检验状态（对应上游 iv_debug_text）
@@ -205,21 +214,6 @@ class BookSourceItem extends StatelessWidget {
                               ],
                             ),
                           ),
-                          // 探索功能标识（对应原项目 iv_explore，Line 208-226）
-                          if (source.hasExploreUrl)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 4.0),
-                              child: Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: source.enabledExplore
-                                      ? Colors.green
-                                      : Colors.red,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                            ),
                           // 启用状态开关（对应原项目 swt_enabled）
                           //
                           // 原用默认尺寸（含较大的触控外边距），与后面两个按钮
