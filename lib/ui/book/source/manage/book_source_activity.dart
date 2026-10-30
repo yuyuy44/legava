@@ -784,6 +784,15 @@ class _BookSourceManageScreenState
             isPendingCheck: checkSourceService.pendingUrls.contains(
               source.bookSourceUrl,
             ),
+            // 点状态小字看完整错误：列表里只能显示一行，真实原因常被截断
+            onStatusTap: () {
+              _showSingleCheckDetail(context, {
+                'name': source.bookSourceName,
+                'url': source.bookSourceUrl,
+                'status': state.checkStatuses[source.bookSourceUrl] ?? '',
+                'error': Debug.debugMessageMap[source.bookSourceUrl] ?? '',
+              });
+            },
             onEnabledChanged: (value) {
               unawaited(notifier.enableSources(value, [source]));
             },
@@ -1441,7 +1450,9 @@ class _BookSourceManageScreenState
                         dense: true,
                         contentPadding: EdgeInsets.zero,
                         leading: Icon(
-                          passed ? Icons.check_circle_outline : Icons.error_outline,
+                          passed
+                              ? Icons.check_circle_outline
+                              : Icons.error_outline,
                           size: 20,
                           color: passed
                               ? Colors.green
@@ -1454,11 +1465,15 @@ class _BookSourceManageScreenState
                         ),
                         subtitle: (r['error'] ?? '').isEmpty
                             ? null
-                            : SelectableText(
+                            : Text(
                                 r['error']!,
-                                maxLines: 3,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodySmall,
                               ),
+                        trailing: const Icon(Icons.chevron_right, size: 18),
+                        // 错误文本在列表里只能截断，点开看完整内容
+                        onTap: () => _showSingleCheckDetail(context, r),
                       );
                     },
                   ),
@@ -1481,6 +1496,140 @@ class _BookSourceManageScreenState
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// 单个书源的校验详情
+  ///
+  /// 列表里的错误只能显示两行，完整异常（含堆栈、上游返回片段）往往很长，
+  /// 这里给全文，且可选中复制——排查书源问题时最需要的就是这段原文。
+  void _showSingleCheckDetail(
+    BuildContext context,
+    Map<String, String> result,
+  ) {
+    final theme = Theme.of(context);
+    final passed = result['status'] == 'passed';
+    final error = result['error'] ?? '';
+    // 该源本批收集到的兼容缺口（可能为空）
+    final missing =
+        CheckSourceService.missingPackagesBySource[result['url'] ?? ''];
+
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Row(
+            children: [
+              Icon(
+                passed ? Icons.check_circle_outline : Icons.error_outline,
+                size: 20,
+                color: passed ? Colors.green : theme.colorScheme.error,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  result['name'] ?? '',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _detailRow(context, '状态', result['status'] ?? ''),
+                  _detailRow(context, '地址', result['url'] ?? ''),
+                  if (error.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      '错误详情',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: theme.colorScheme.outlineVariant,
+                        ),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: SelectableText(
+                        error,
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 12,
+                          height: 1.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (missing != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      '兼容缺口',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      missing,
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 12,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('close'.getString(context)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 详情弹窗里的「标签 + 值」行
+  Widget _detailRow(BuildContext context, String label, String value) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 44,
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            child: SelectableText(
+              value,
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
+        ],
       ),
     );
   }

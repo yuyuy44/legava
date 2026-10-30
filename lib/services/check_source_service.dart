@@ -17,6 +17,7 @@ import '../../helpers/source/book_source_extensions.dart'; // exploreKinds exten
 import '../../view_models/web_book.dart';
 import '../../models/check_source.dart';
 import '../../models/debug.dart';
+import '../../models/shared_js_scope.dart'; // SharedJsScope（只读已存在的 runtime）
 import '../../helpers/notification/check_source_notification.dart';
 
 import '../../constants/app_pattern.dart'; // AppPattern（分组分隔符）
@@ -659,11 +660,46 @@ class CheckSourceService {
       } catch (e) {
         AppLog().put('持久化校验状态失败或超时: $e');
       }
+      // 本端增强：收集该源的 Packages 兼容缺口
+      _collectMissingPackages(source);
+
       if (kDebugMode) {
         debugPrint(
           '[check] done ${source.bookSourceUrl} status=${task.status.name}',
         );
       }
+    }
+  }
+
+  /// 收集书源在本次检查中触发的「未实现 Packages」缺口
+  ///
+  /// **必须只读已存在的 runtime**：新建 `AnalyzeRule` 会触发引擎初始化
+  ///（必要时重新求值 1MB+ 的 jsLib），同步阻塞 UI 线程——表现为校验
+  /// 完成后界面卡住、SnackBar 停在「开始校验」不消失。
+  ///
+  /// 检查期间跑过 JS 的源，runtime 一定已存在，正常收集；
+  /// 没跑过 JS 的源直接跳过（本来也不会有缺口记录）。
+  void _collectMissingPackages(BookSource source) {
+    try {
+      final jsLib = source.jsLib;
+      if (jsLib == null || jsLib.trim().isEmpty) return;
+      final scopeKey = SharedJsScope.ruleScopeKey(jsLib);
+      final runtime = SharedJsScope.ruleRuntime(scopeKey);
+      if (runtime == null) return;
+      // 引擎正被其他规则占用时跳过，避免抢锁
+      if (SharedJsScope.isRuleScopeBusy(scopeKey)) return;
+
+      final r = runtime.evaluate('pkgMissingReport()');
+      if (r.isError) return;
+      final text = r.stringResult.trim();
+      if (text.isEmpty || text == '（无）' || text == 'undefined') return;
+      missingPackagesBySource[source.bookSourceUrl] = text;
+      Debug.log(
+        sourceUrl: source.bookSourceUrl,
+        msg: 'Packages 缺口：\n$text',
+      );
+    } catch (_) {
+      // 忽略：收集失败不能影响检查流程
     }
   }
 

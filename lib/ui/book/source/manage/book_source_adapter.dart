@@ -51,6 +51,9 @@ class BookSourceItem extends StatelessWidget {
   /// 那样只要有一批在跑，所有行都会转圈。
   final bool isPendingCheck;
 
+  /// 点击校验状态小字时的回调（查看完整错误）
+  final VoidCallback? onStatusTap;
+
   const BookSourceItem({
     super.key,
     required this.source,
@@ -69,6 +72,7 @@ class BookSourceItem extends StatelessWidget {
     this.bookshelfCount = 0,
     this.checkStatus,
     this.isPendingCheck = false,
+    this.onStatusTap,
   });
 
   @override
@@ -85,7 +89,7 @@ class BookSourceItem extends StatelessWidget {
     final theme = Theme.of(context);
 
     // 次级行：优先调试消息，其次检验状态（对应上游 iv_debug_text）
-    final Widget? statusLine = showDebugMessage
+    final Widget? rawStatusLine = showDebugMessage
         ? Text(
             debugMessage,
             maxLines: 1,
@@ -113,6 +117,16 @@ class BookSourceItem extends StatelessWidget {
             ),
           )
         : null;
+
+    // 状态小字可点开看完整错误：列表里只能显示一行，
+    // 而「校验失败」的真实原因往往被截断
+    final Widget? statusLine = rawStatusLine == null || onStatusTap == null
+        ? rawStatusLine
+        : GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onStatusTap,
+            child: rawStatusLine,
+          );
 
     // Material 提供整个 item 的背景色（含 dragHandle/CheckBox 区域）
     return Material(
