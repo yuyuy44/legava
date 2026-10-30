@@ -1234,6 +1234,26 @@ class AnalyzeRule {
   ///
   /// 当JS脚本中包含 java.ajax()、java.webView() 等异步调用时，
   /// 必须使用此异步版本，否则异步操作无法正确完成。
+  /// 读取本运行时收集到的「未实现 Packages 路径」清单
+  ///
+  /// 对应 JS 侧的 `pkgMissingReport()`。书源常把 `Packages.xxx` 调用包在
+  /// try/catch 里，缺实现的错误被静默吞掉；批量检查时会调用本方法把每个
+  /// 书源的兼容缺口汇总出来，免去人工在控制台逐个执行。
+  ///
+  /// 返回 null 表示没有缺口或引擎不可用。
+  String? missingPackages() {
+    try {
+      _ensureJsEngine();
+      final r = _jsRuntime?.evaluate('pkgMissingReport()');
+      if (r == null || r.isError) return null;
+      final text = r.stringResult.trim();
+      if (text.isEmpty || text == '（无）') return null;
+      return text;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// jsLib 里是否封装了 HTTP / WebView 调用（扫描结果缓存）
   bool? _jsLibUsesAjaxCache;
 

@@ -2,6 +2,7 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -55,6 +56,12 @@ class _BookSourceManageScreenState
   /// 是否显示搜索栏
   bool _showSearchBar = false;
 
+  /// 当前搜索词是否来自「校验后自动筛选失效源」
+  ///
+  /// 这种筛选是**结果视图**，不是用户手动搜索：关键词不该可编辑
+  ///（点一下冒出光标会让人以为自己要输入）。点返回或清除即退出。
+  bool _isInvalidFilter = false;
+
   @override
   void initState() {
     super.initState();
@@ -80,9 +87,104 @@ class _BookSourceManageScreenState
   }
 
   /// 恢复校验（对应原项目 resumeCheckSource Line 530-537）
+  ///
+  /// 页面重建时必须**重新绑定回调**：dispose 里已把 onProgress/onComplete
+  /// 置 null（避免闭包持有旧页面的 context），若这里只调 resume()，
+  /// 校验虽然仍在后台跑，但新页面收不到任何进度与完成提示。
   void _resumeCheckSource() {
     if (!Debug.isChecking) return;
-    checkSourceService.resume();
+    // 全部动作延后到首帧之后：
+    // initState 阶段本 widget 还没插入树，此时绑定回调 / 推进度会走到
+    // ScaffoldMessenger.of(context)，找不到祖先直接抛异常（表现为
+    // 「校验中退出页面再回来」时 build 报错并整页白屏）。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _bindCheckCallbacks();
+      checkSourceService.resume();
+      checkSourceService.notifyCurrentProgress();
+    });
+  }
+
+  /// 绑定校验的进度 / 完成回调
+  ///
+  /// 抽成方法供「开始校验」和「重进页面恢复」共用，避免两处逻辑漂移。
+  void _bindCheckCallbacks() {
+    CheckSourceService.onProgress = (message, current, total) {
+      if (!mounted) return;
+      // `0/N` 是启动提示，交给带「停止」按钮的那条 SnackBar 展示。
+      // 这里若也弹一条，会把带按钮的那条顶掉（按钮一闪而过）。
+      if (current == 0) return;
+      // 必须替换而不是排队：showSnackBar 是先进先出队列，
+      // 每条都要依次播完，进度一多就会积压，
+      // 「校验完成」要等前面全部消失才轮到——看起来像卡住。
+      //
+      // duration 给足：进度条应当**常驻**，直到下一条进度把它替换、
+      // 或全部完成后由 onComplete 用 clearSnackBars() 顶掉。
+      // 给 1 秒会导致校验慢时进度条反复消失，界面看着像没在跑。
+      //
+      // 用 maybeOf 兜底：页面正在销毁/重建的瞬间找不到 ScaffoldMessenger，
+      // 用 of() 会抛异常把 build 带崩。
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      if (messenger == null) return;
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(days: 1),
+        ),
+      );
+    };
+
+    CheckSourceService.onComplete = () {
+      if (kDebugMode) {
+        debugPrint('[check] onComplete ui mounted=$mounted');
+      }
+      if (!mounted) return;
+      // 本端增强：本批检查期间收集到的 Packages 兼容缺口。
+      // 不自动弹窗打扰，只在完成提示里给一个「查看」入口。
+      final report = CheckSourceService.missingPackagesReport();
+      final hasMissing = report != '（无）';
+
+      // 先切换筛选、再弹提示：提示里要说明「为什么页面变成了筛选结果」，
+      // 否则用户会以为校验把自己带到了另一个页面。
+      final filtered = _autoFilterInvalidSources(context, ref);
+
+      // 清空队列：完成提示必须立刻可见，不能被之前的进度条挡住
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      if (messenger != null) {
+        // 带统计：只给一句「校验完成」信息量太少，用户看不出好坏比例
+        final buffer = StringBuffer()
+          ..write('check_complete'.getString(context))
+          ..write(' · ${AppI18n.t('source_check_passed')} ')
+          ..write(checkSourceService.passedCount)
+          ..write(' / ${AppI18n.t('source_check_failed')} ')
+          ..write(checkSourceService.failedCount);
+        if (filtered) {
+          buffer
+            ..write('，')
+            ..write('found_invalid_book_source_filtered'.getString(context));
+        }
+        if (hasMissing) {
+          buffer.write('（有兼容缺口）');
+        }
+        messenger.clearSnackBars();
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(buffer.toString()),
+            // 结果明细比缺口更重要（能看出哪个源失败、为什么），
+            // 缺口入口挪到明细对话框里
+            duration: Duration(seconds: filtered || hasMissing ? 8 : 5),
+            action: SnackBarAction(
+              label: '查看详情',
+              onPressed: () => _showCheckResultDialog(
+                context,
+                missingReport: hasMissing ? report : null,
+              ),
+            ),
+          ),
+        );
+      }
+    };
   }
 
   @override
@@ -101,13 +203,69 @@ class _BookSourceManageScreenState
           notifier.setSearchKey('');
           setState(() {
             _showSearchBar = false;
+            _isInvalidFilter = false;
           });
         }
       },
       child: Scaffold(
         appBar: _buildAppBar(context, state, notifier, ref),
-        body: _buildBody(context, state, notifier),
+        body: Column(
+          children: [
+            // 筛选结果视图的常驻标识：否则用户只看到列表变短，
+            // 分不清「这是筛选后的结果」还是「书源丢了」
+            if (_isInvalidFilter) _buildFilterBanner(context, notifier),
+            Expanded(child: _buildBody(context, state, notifier)),
+          ],
+        ),
         // 原项目无 FAB，添加书源仅通过菜单项 menu_add_book_source
+      ),
+    );
+  }
+
+  /// 筛选结果视图的常驻提示条
+  ///
+  /// 校验完成后会自动把列表切到「失效」筛选。没有这条提示时，
+  /// 页面和书源管理页长得完全一样，用户会以为进了另一个页面。
+  Widget _buildFilterBanner(
+    BuildContext context,
+    BookSourceManageNotifier notifier,
+  ) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 16, right: 8),
+        child: Row(
+          children: [
+            Icon(
+              Icons.filter_alt_outlined,
+              size: 18,
+              color: theme.colorScheme.onSecondaryContainer,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '当前为校验结果视图：只显示校验失效的书源',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSecondaryContainer,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                _searchController.clear();
+                notifier.setSearchKey('');
+                setState(() {
+                  _showSearchBar = false;
+                  _isInvalidFilter = false;
+                });
+              },
+              child: const Text('退出筛选'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -119,6 +277,12 @@ class _BookSourceManageScreenState
     BookSourceManageNotifier notifier,
     WidgetRef ref,
   ) {
+    // AppBar 里的 TextField 不会继承强调色，需要显式取前景色，
+    // 否则搜索关键词用的是 onSurface，在主题色背景上对比度不对。
+    final theme = Theme.of(context);
+    final appBarForeground =
+        theme.appBarTheme.foregroundColor ?? theme.colorScheme.onSurface;
+
     if (state.isMultiSelectMode) {
       // 多选模式 AppBar
       return AppBar(
@@ -227,18 +391,38 @@ class _BookSourceManageScreenState
             notifier.setSearchKey('');
             setState(() {
               _showSearchBar = false;
+              // 退出时要解锁，否则下次手动搜索仍是只读
+              _isInvalidFilter = false;
             });
           },
         ),
         title: TextField(
           controller: _searchController,
-          autofocus: true,
+          // 筛选结果视图**不自动聚焦**（避免一进来就冒光标、弹键盘），
+          // 但仍可编辑：用户要能把它改成别的筛选词，
+          // 否则筛选视图就被锁死在「失效」这一条上了。
+          autofocus: !_isInvalidFilter,
+          // TextField 不会继承 AppBar 的 foregroundColor，默认用 onSurface；
+          // 在主题 AppBar 背景上对比度不对（关键词看起来偏灰/发黑）。
+          // 显式取 AppBar 前景色，提示文本用其半透明版本。
+          style: TextStyle(color: appBarForeground),
+          cursorColor: appBarForeground,
           decoration: InputDecoration(
             hintText: 'search_book_source_hint'.getString(context),
+            hintStyle: TextStyle(
+              color: appBarForeground.withValues(alpha: 0.7),
+            ),
             border: InputBorder.none,
           ),
           // 实时搜索（对应原项目 onQueryTextChange）
           onChanged: (value) {
+            // 用户改了关键词 → 已经脱离「校验结果视图」，
+            // 提示条与清除按钮要跟着恢复正常搜索语义
+            if (_isInvalidFilter) {
+              setState(() {
+                _isInvalidFilter = false;
+              });
+            }
             notifier.setSearchKey(value);
           },
           onSubmitted: (value) {
@@ -246,13 +430,17 @@ class _BookSourceManageScreenState
           },
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.clear),
-            onPressed: () {
-              _searchController.clear();
-              notifier.setSearchKey('');
-            },
-          ),
+          // 筛选结果视图只有「返回」一个出口，不再给清除按钮——
+          // 两个按钮做同一件事（退出筛选）纯属重复，容易让人犹豫。
+          // 手动搜索时保留清除：它只清关键词、留在搜索态，便于继续输入。
+          if (!_isInvalidFilter)
+            IconButton(
+              icon: const Icon(Icons.clear),
+              onPressed: () {
+                _searchController.clear();
+                notifier.setSearchKey('');
+              },
+            ),
         ],
       );
     } else {
@@ -454,7 +642,41 @@ class _BookSourceManageScreenState
     // 真正一条书源都没有时才给出提示，否则新用户首次进入会看到完全空白的页面。
     if (state.sources.isEmpty) {
       if (state.searchKey.isNotEmpty) {
-        return const SizedBox.shrink();
+        // 搜索/筛选无结果：给明确空态 + 退出入口。
+        // 之前返回 SizedBox.shrink() 是彻底空白，看着像页面加载失败，
+        // 尤其在「校验完成后自动筛选失效源、但一个失效源都没有」时。
+        final theme = Theme.of(context);
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.search_off,
+                size: 64,
+                color: theme.colorScheme.outline,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '没有匹配的书源',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.tonal(
+                onPressed: () {
+                  _searchController.clear();
+                  notifier.setSearchKey('');
+                  setState(() {
+                    _showSearchBar = false;
+                    _isInvalidFilter = false;
+                  });
+                },
+                child: const Text('退出筛选'),
+              ),
+            ],
+          ),
+        );
       }
       return Center(
         child: Padding(
@@ -558,6 +780,10 @@ class _BookSourceManageScreenState
             // 书架使用数量与检验状态（对应上游 bookshelfCounts / showSourceCheckStatus）
             bookshelfCount: state.bookshelfCounts[source.bookSourceUrl] ?? 0,
             checkStatus: state.checkStatuses[source.bookSourceUrl],
+            // 只有本批校验里还没跑完的书源才显示进度条
+            isPendingCheck: checkSourceService.pendingUrls.contains(
+              source.bookSourceUrl,
+            ),
             onEnabledChanged: (value) {
               unawaited(notifier.enableSources(value, [source]));
             },
@@ -1147,28 +1373,8 @@ class _BookSourceManageScreenState
       );
       if (keyword == null || !context.mounted) return;
 
-      // 3. 设置回调监听进度（亮屏由 CheckSourceService 自行管理）
-      CheckSourceService.onProgress = (message, current, total) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(message),
-              duration: const Duration(seconds: 1),
-            ),
-          );
-        }
-      };
-
-      CheckSourceService.onComplete = () {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('check_complete'.getString(context))),
-          );
-
-          // 自动筛选失效源（对应原项目 Line 637-643）
-          _autoFilterInvalidSources(context, ref);
-        }
-      };
+      // 3. 绑定进度 / 完成回调（亮屏由 CheckSourceService 自行管理）
+      _bindCheckCallbacks();
 
       // 5. 启动校验服务（对应原项目 Line 514）
       checkSourceService.start(selectedSources);
@@ -1192,6 +1398,154 @@ class _BookSourceManageScreenState
     }
   }
 
+  /// 校验结果明细对话框
+  ///
+  /// 原项目完成后只给一条 toast，看不出「哪个源失败、失败原因是什么」。
+  /// 这里按书源列出状态与错误，完整的错误文本可长按复制。
+  void _showCheckResultDialog(
+    BuildContext context, {
+    String? missingReport,
+  }) {
+    final results = checkSourceService.results;
+    final theme = Theme.of(context);
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('check_complete'.getString(context)),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '共 ${results.length} 个 · '
+                  '${AppI18n.t('source_check_passed')} '
+                  '${checkSourceService.passedCount} · '
+                  '${AppI18n.t('source_check_failed')} '
+                  '${checkSourceService.failedCount}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Flexible(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: results.length,
+                    itemBuilder: (_, i) {
+                      final r = results[i];
+                      final passed = r['status'] == 'passed';
+                      return ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          passed ? Icons.check_circle_outline : Icons.error_outline,
+                          size: 20,
+                          color: passed
+                              ? Colors.green
+                              : theme.colorScheme.error,
+                        ),
+                        title: Text(
+                          r['name'] ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: (r['error'] ?? '').isEmpty
+                            ? null
+                            : SelectableText(
+                                r['error']!,
+                                maxLines: 3,
+                                style: theme.textTheme.bodySmall,
+                              ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            if (missingReport != null)
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _showMissingPackagesDialog(context, missingReport);
+                },
+                child: const Text('查看兼容缺口'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('close'.getString(context)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 展示本批检查收集到的 Packages 兼容缺口
+  ///
+  /// 书源常把 `Packages.xxx` 调用包在 try/catch 里，缺实现只表现为
+  /// 「列表为空」或某个字段取不到；这里把检查期间收集到的真实缺口按
+  /// 调用次数列出来，便于判断该优先补哪些 Java 类。
+  void _showMissingPackagesDialog(BuildContext context, String report) {
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Packages 兼容缺口'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '以下 Java 类/方法被书源调用但本端尚未实现，按调用次数排序：',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Flexible(
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: Theme.of(ctx).colorScheme.outlineVariant,
+                      ),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: SingleChildScrollView(
+                      child: SelectableText(
+                        report,
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 12,
+                          height: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('close'.getString(context)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// 显示校验配置对话框（对应原项目 CheckSourceConfig Line 525-527）
   void _showCheckSourceConfigDialog() {
     unawaited(
@@ -1203,34 +1557,39 @@ class _BookSourceManageScreenState
   }
 
   /// 自动筛选失效源（对应原项目 observeLiveBus CHECK_SOURCE_DONE Line 637-643）
-  void _autoFilterInvalidSources(BuildContext context, WidgetRef ref) {
+  /// 自动筛选失效源（对应原项目 `searchView.setQuery("失效", true)`）
+  ///
+  /// 返回是否真的进入了筛选状态：调用方据此把「已筛选」并入完成提示。
+  /// 不再单独弹 SnackBar —— 它与完成提示是竞争关系，会被排队挡住
+  /// （用户只看到「校验完成」，不知道页面为什么变成了筛选结果）。
+  bool _autoFilterInvalidSources(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(bookSourceManageProvider.notifier);
     final state = ref.read(bookSourceManageProvider);
 
     // 对应原项目：仅在搜索框为空时才自动筛选失效源
     // if (group.contains("失效") && searchView.query.isEmpty())
-    if (_searchController.text.isNotEmpty) return;
+    if (_searchController.text.isNotEmpty) return false;
 
     // 检查分组中是否有"失效"关键字
     for (final group in state.groups) {
       if (group.contains('invalid_label'.getString(context))) {
-        // 自动搜索"失效"关键字（对应原项目 searchView.setQuery("失效", true)）
+        // 必须先退出多选：筛选会把部分已选书源过滤掉，
+        // 而多选栏标题读的是 selectedSources.length（含被过滤的），
+        // 于是出现「标题 3 个、可见勾选 2 个」的对不上。
+        notifier.exitMultiSelectMode();
+
         final searchKey = AppI18n.t('invalid_label');
         _searchController.text = searchKey;
         notifier.setSearchKey(searchKey);
         setState(() {
           _showSearchBar = true;
+          // 标记为「结果视图」：关键词只读，避免点出光标
+          _isInvalidFilter = true;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'found_invalid_book_source_filtered'.getString(context),
-            ),
-          ),
-        );
-        return;
+        return true;
       }
     }
+    return false;
   }
 
   /// 处理批量操作（对应原项目 selectActionBar 的批量操作）

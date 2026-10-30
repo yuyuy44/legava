@@ -760,6 +760,14 @@ class JsPackages {
           body = utf8.encode(rawBody.toString());
         }
         try {
+          // 同步阻塞调用方 isolate（书源要求 `String(jv.ajax(...))` 立即返回），
+          // 所以这里「只有 → 没有 ←」就是整个 UI 卡住的直接证据。
+          final sw = Stopwatch()..start();
+          if (kDebugMode) {
+            debugPrint(
+              '[pkgSyncAjax] → $method ${Uri.tryParse(url)?.host ?? url}',
+            );
+          }
           final r = RustSyncHttp.request(
             url,
             method: method,
@@ -784,8 +792,8 @@ class JsPackages {
           // 只保留一行摘要：调书源时日志太吵
           if (kDebugMode) {
             debugPrint(
-              '[pkgSyncAjax] $method ${Uri.tryParse(url)?.host ?? url} '
-              '-> ${r.code} ${text.length}B',
+              '[pkgSyncAjax] ← $method ${Uri.tryParse(url)?.host ?? url} '
+              '-> ${r.code} ${text.length}B ${sw.elapsedMilliseconds}ms',
             );
           }
           if (r.code != 200 || text.length < 800) {

@@ -5,6 +5,8 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
+
 import 'package:drift/drift.dart' show Value; // Value
 import '../../data/entities/book_source_part.dart';
 import '../../data/entities/book_source.dart';
@@ -15,7 +17,11 @@ import '../../helpers/source/book_source_extensions.dart'; // exploreKinds exten
 import '../../view_models/web_book.dart';
 import '../../models/check_source.dart';
 import '../../models/debug.dart';
+import '../../helpers/notification/check_source_notification.dart';
+
+import '../../constants/app_pattern.dart'; // AppPattern（分组分隔符）
 import '../../constants/book_source_type.dart';
+import '../../utils/string_extensions.dart'; // splitNotBlankByRegex
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../data/app_database.dart'; // appDb
@@ -126,10 +132,20 @@ class CheckSourceService {
   int? get sessionId => _sessionId;
 
   /// 并发数（对应原项目 threadCount，读取 AppConfig 配置）
-  int get _concurrentCount => AppConfig.instance.threadCount;
+  ///
+  /// 必须有下限 1：`threadCount` 若被设成 0，`_runningCount >= 0` 恒成立，
+  /// `_processNextTask` 会永远停在「等待并发槽位」分支里空转——一个任务都
+  /// 不会开始，界面就一直停在「开始校验 N 个书源」。
+  int get _concurrentCount {
+    final n = AppConfig.instance.threadCount;
+    return n < 1 ? 1 : n;
+  }
 
   /// 当前正在进行的校验任务数
   int _runningCount = 0;
+
+  /// 本批校验是否已发过完成回调（正常跑完与手动停止共用，防重复）
+  bool _completedNotified = false;
 
   /// 进度回调（对应原项目 postEvent(EventBus.CHECK_SOURCE, notificationMsg)）
   ///
@@ -166,8 +182,20 @@ class CheckSourceService {
   /// sessionId）；为空时自行申请一个。
   void start(List<BookSourcePart> sources, {int? sessionId}) {
     if (_isRunning) {
-      AppLog().putDebug('已有书源在校验，等完成后再试');
-      return;
+      // 残留状态自愈：上一次流程若因异常中断没复位 _isRunning，
+      // 之后所有校验都会被吞掉（界面一直停在「开始校验 N 个书源」）。
+      // 判断依据：没有任何任务在跑、也没有任务处于 checking。
+      final stuck =
+          _runningCount == 0 &&
+          !_tasks.any((t) => t.status == CheckStatus.checking);
+      if (!stuck) {
+        AppLog().putDebug('已有书源在校验，等完成后再试');
+        return;
+      }
+      AppLog().putDebug('检测到残留校验状态，重置后重新开始');
+      _isRunning = false;
+      _checkTimer?.cancel();
+      _checkTimer = null;
     }
 
     if (sources.isEmpty) {
@@ -189,23 +217,89 @@ class CheckSourceService {
     // 对应上游 service 里的 markCheckServiceStarted
     Debug.markCheckServiceStarted(session);
 
-    _tasks = sources.map((source) => CheckTask(source: source)).toList();
+    // 新一轮检查：清空上一轮收集的缺口，避免跨批次累积
+    missingPackagesBySource.clear();
+
+    // 按 URL 去重：多选状态在搜索/筛选切换后可能带入重复项，
+    // 重复的 URL 会让同一个书源被校验多次。
+    final unique = <String, BookSourcePart>{};
+    for (final source in sources) {
+      unique[source.bookSourceUrl] = source;
+    }
+    final uniqueSources = unique.values.toList(growable: false);
+
+    _tasks = uniqueSources.map((source) => CheckTask(source: source)).toList();
     _currentIndex = 0;
     _runningCount = 0;
+    _completedNotified = false;
     _isRunning = true;
+    if (kDebugMode) {
+      debugPrint(
+        '[check] batch start tasks=${_tasks.length} '
+        '(传入 ${sources.length}，去重后 ${uniqueSources.length})',
+      );
+    }
 
     // 亮屏生命周期跟随校验任务本身，而不是发起校验的页面：
     // 页面销毁时校验仍在进行，若由页面负责关闭，回调被置空后亮屏将永远无法解除。
     unawaited(WakelockPlus.enable());
 
     // 输出开始信息
-    AppLog().putDebug('开始校验 ${sources.length} 个书源');
+    AppLog().putDebug('开始校验 ${_tasks.length} 个书源');
 
     // 调用初始进度回调
     onProgress?.call(AppI18n.t('check_source_start'), 0, sources.length);
 
+    // 后台校验：通知栏进度（离开页面后仍可见，对应原项目 CheckSourceService 的通知）
+    unawaited(CheckSourceNotification.start(sources.length));
+
     // 开始处理
     unawaited(_processNextTask());
+  }
+
+  /// 本批校验结果明细（供结果对话框展示）
+  ///
+  /// 每项含书源名、URL、状态与错误原因。原项目只有一条 toast，
+  /// 用户看不到「哪个源失败、为什么失败」，这里补上明细。
+  List<Map<String, String>> get results => _tasks
+      .map(
+        (t) => {
+          'name': t.source.bookSourceName,
+          'url': t.source.bookSourceUrl,
+          'status': t.status.name,
+          'error': t.error ?? '',
+        },
+      )
+      .toList(growable: false);
+
+  /// 本批校验通过的数量（供完成提示展示统计）
+  int get passedCount =>
+      _tasks.where((t) => t.status == CheckStatus.passed).length;
+
+  /// 本批校验失败的数量
+  int get failedCount =>
+      _tasks.where((t) => t.status == CheckStatus.failed).length;
+
+  /// 本批中尚未结束的书源 URL（等待中 + 校验中）
+  ///
+  /// UI 用它决定**哪些行**显示进度条。此前用的是全局 `Debug.isChecking`，
+  /// 只要有一批在跑，列表里所有书源都会转圈，看起来像"全部都在校验"。
+  Set<String> get pendingUrls => _tasks
+      .where(
+        (t) =>
+            t.status == CheckStatus.waiting ||
+            t.status == CheckStatus.checking,
+      )
+      .map((t) => t.source.bookSourceUrl)
+      .toSet();
+
+  /// 主动把当前进度推给已绑定的回调
+  ///
+  /// 页面重建后 SnackBar 已随旧页面销毁，靠这里把「正在校验 3/10」
+  /// 重新显示出来，否则用户回到书源页会以为校验没在跑。
+  void notifyCurrentProgress() {
+    if (!_isRunning) return;
+    _updateProgressAfterTask();
   }
 
   /// 结束当前校验会话（对应上游 finishCheckSession）
@@ -214,8 +308,43 @@ class CheckSourceService {
   void _finishCheckSession() {
     final session = _sessionId;
     _sessionId = null;
-    if (session == null) return;
-    Debug.finishChecking(session);
+
+    // 通知栏：把进度条换成结果并允许划走。
+    // 放在会话判空之前——即使会话已被别处收尾，用户也应当看到最终结果。
+    if (_tasks.isNotEmpty) {
+      final total = _tasks.length;
+      final passed = _tasks
+          .where((t) => t.status == CheckStatus.passed)
+          .length;
+      unawaited(CheckSourceNotification.finish(passed: passed, total: total));
+    }
+
+    if (session != null) {
+      Debug.finishChecking(session);
+
+      // 本端增强：本批检查结束，输出汇总的 Packages 缺口
+      final report = missingPackagesReport();
+      if (report != '（无）') {
+        AppLog().put('本批 Packages 兼容缺口：\n$report');
+      }
+    }
+
+    // 完成回调统一在这里发，且只发一次。
+    //
+    // 两条收尾路径都会走到这里：正常跑完（_processNextTask 的完成分支）
+    // 和用户手动 stop（_waitForRunningTasks）。此前只有前者会调用
+    // onComplete，用户点「停止」后界面永远收不到「校验完成」，
+    // SnackBar 会一直挂在「开始校验 N 个书源」。
+    if (_completedNotified) return;
+    _completedNotified = true;
+    try {
+      onComplete?.call();
+    } catch (e) {
+      AppLog().put('校验完成回调异常: $e');
+    }
+    if (kDebugMode) {
+      debugPrint('[check] batch finished total=${_tasks.length}');
+    }
   }
 
   /// 停止服务
@@ -252,6 +381,9 @@ class CheckSourceService {
 
     // 调用进度回调
     onProgress?.call(message, current, total);
+
+    // 通知栏进度（用户可能已经离开书源页）
+    unawaited(CheckSourceNotification.update(current, total));
 
     // 输出到控制台（调试用）
     AppLog().putDebug(message);
@@ -309,8 +441,7 @@ class CheckSourceService {
       // 永久为 true（MCP 调试被拒、书源列表进度条失真、Debug.log 校验分支常开）
       _finishCheckSession();
 
-      // 调用完成回调（对应原项目 postEvent(EventBus.CHECK_SOURCE_DONE, 0)）
-      onComplete?.call();
+      // 完成回调由 _finishCheckSession 统一发出（那里也覆盖手动停止的路径）
       AppLog().putDebug('校验完成');
       return;
     }
@@ -322,25 +453,18 @@ class CheckSourceService {
     _runningCount++;
 
     // 异步执行校验任务
+    // 用 whenComplete 而不是 then+catchError：
+    // 无论 _executeCheckTask 成功、失败还是抛未捕获异常，都要把
+    // _runningCount 减回来并推进下一个任务，否则整批校验会永久停住
+    //（界面一直停在「开始校验 N 个书源」）。
     unawaited(
       _executeCheckTask(task)
-          .then((_) {
-            _runningCount--;
-
-            // 继续处理下一个任务
-            if (_isRunning) {
-              unawaited(_processNextTask());
-            }
+          .catchError((Object e) {
+            // 任务级异常已在 _executeCheckTask 内记录，这里只负责吞掉，
+            // 避免产生未捕获的 Future 错误。
           })
-          .catchError((e) {
+          .whenComplete(() {
             _runningCount--;
-            task.status = CheckStatus.failed;
-            task.error = e.toString();
-            task.duration = DateTime.now()
-                .difference(task.startTime!)
-                .inMilliseconds;
-
-            // 继续处理下一个任务
             if (_isRunning) {
               unawaited(_processNextTask());
             }
@@ -438,12 +562,21 @@ class CheckSourceService {
   /// [source] 书源对象
   /// [task] 校验任务
   Future<void> _checkSource(BookSource source, CheckTask task) async {
+    // 关键路径埋点：校验卡住时，日志停在哪个阶段就能直接定位
+    //（`start` 之后没有 `checked` 说明卡在校验本身；
+    //  `checked` 之后没有 `done` 说明卡在收尾的写库）
+    if (kDebugMode) {
+      debugPrint('[check] start ${source.bookSourceUrl}');
+    }
     try {
       // 超时控制（对应原项目 withTimeout）
       final timeoutDuration = Duration(milliseconds: CheckSource.timeout);
       await Future.delayed(
         Duration.zero,
       ).then((_) => _doCheckSource(source)).timeout(timeoutDuration);
+      if (kDebugMode) {
+        debugPrint('[check] checked ${source.bookSourceUrl}');
+      }
 
       // 校验成功
       task.status = CheckStatus.passed;
@@ -504,15 +637,33 @@ class CheckSourceService {
       task.duration = DateTime.now().difference(task.startTime!).inMilliseconds;
 
       // 保存书源（对应原项目 appDb.bookSourceDao.update）
-      await appDb.bookSourceDao.updateBookSource(source);
+      //
+      // 加超时：drift 的连接若被别处长事务占用，await 可能迟迟不返回，
+      // 整批校验会卡死在这里（表现为一直停在「开始校验 N 个书源」）。
+      try {
+        await appDb.bookSourceDao
+            .updateBookSource(source)
+            .timeout(const Duration(seconds: 5));
+      } catch (e) {
+        AppLog().put('写回书源失败或超时: $e');
+      }
 
       // 持久化检验状态（对应上游 BookSourceCheckState/checkDetail，
       // legava 无对应实体字段，改用 cache 表按书源 URL 存取）
-      await saveCheckStatus(
-        source.bookSourceUrl,
-        passed: task.status == CheckStatus.passed,
-        detail: task.error,
-      );
+      try {
+        await saveCheckStatus(
+          source.bookSourceUrl,
+          passed: task.status == CheckStatus.passed,
+          detail: task.error,
+        ).timeout(const Duration(seconds: 5));
+      } catch (e) {
+        AppLog().put('持久化校验状态失败或超时: $e');
+      }
+      if (kDebugMode) {
+        debugPrint(
+          '[check] done ${source.bookSourceUrl} status=${task.status.name}',
+        );
+      }
     }
   }
 
@@ -520,6 +671,41 @@ class CheckSourceService {
 
   /// 最近一次检验状态（url -> 'passed' | 'failed'）
   static final Map<String, String> lastCheckStatus = {};
+
+  /// 批量检查期间收集到的 Packages 兼容缺口（书源 URL -> 缺口清单）
+  ///
+  /// 本端增强：书源把 `Packages.xxx` 调用包在 try/catch 里时，缺实现的
+  /// 错误会被静默吞掉，只表现为「列表为空」。检查过程中顺手收集，
+  /// 跑完一批就能知道该补哪些类，无需逐个书源开控制台。
+  static final Map<String, String> missingPackagesBySource = {};
+
+  /// 跨书源聚合缺口，按总调用次数降序
+  ///
+  /// 输出形如 `12×  java.util.zip.ZipInputStream.<init>`，直接告诉
+  /// 兼容层该优先补哪些类。
+  static String missingPackagesReport() {
+    if (missingPackagesBySource.isEmpty) return '（无）';
+    final agg = <String, int>{};
+    final lineRe = RegExp(r'^(\d+)×\s+(.+)$');
+    for (final text in missingPackagesBySource.values) {
+      for (final line in text.split('\n')) {
+        final m = lineRe.firstMatch(line.trim());
+        if (m == null) continue;
+        final count = int.tryParse(m.group(1) ?? '') ?? 0;
+        final path = (m.group(2) ?? '').trim();
+        if (path.isEmpty) continue;
+        agg[path] = (agg[path] ?? 0) + count;
+      }
+    }
+    if (agg.isEmpty) return '（无）';
+    final entries = agg.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final buf = StringBuffer();
+    for (final e in entries) {
+      buf.writeln('${e.value}×  ${e.key}');
+    }
+    return buf.toString().trimRight();
+  }
 
   static String _checkStatusCacheKey(String bookSourceUrl) =>
       'sourceCheckStatus_$bookSourceUrl';
@@ -570,6 +756,66 @@ class CheckSourceService {
       );
     } catch (_) {
       // 状态持久化失败不影响校验流程
+    }
+  }
+
+  /// 修复历史脏数据：把分组名里的 i18n key 换成文案
+  ///
+  /// 文案补齐之前，校验写入的分组名是 `check_source_search_invalid` 这类
+  /// key 本身；补完文案后 `getInvalidGroupNames()` 返回「搜索失效」，
+  /// 与存量 key 对不上——「从分组移除」清不掉，界面上也一直显示 key。
+  ///
+  /// 只替换 i18n 表里确实存在的 key（`AppI18n.t(k) != k`），
+  /// 用户自定义分组不会被误改。
+  static bool _groupMigrated = false;
+
+  static Future<void> migrateLegacyCheckGroups() async {
+    // 每个进程只跑一次：改动是幂等的，但读全表在书源很多时不便宜
+    if (_groupMigrated) return;
+    _groupMigrated = true;
+    try {
+      final all = await appDb.bookSourceDao.all;
+      final updates = <BookSource>[];
+      for (final source in all) {
+        final group = source.bookSourceGroup;
+        if (group == null || group.isEmpty) continue;
+        final parts = group.splitNotBlankByRegex(AppPattern.splitGroupRegex);
+        var changed = false;
+        final fixed = <String>[];
+        for (final g in parts) {
+          final translated = AppI18n.t(g);
+          if (translated != g) {
+            changed = true;
+            fixed.add(translated);
+          } else {
+            fixed.add(g);
+          }
+        }
+        if (!changed) continue;
+        final copy = source.copyWith();
+        copy.bookSourceGroup = fixed.join(',');
+        updates.add(copy);
+      }
+      if (updates.isEmpty) return;
+      await appDb.bookSourceDao.upGroup(bookSourcesList: updates);
+      AppLog().put('修复 ${updates.length} 个书源的历史分组名');
+    } catch (e) {
+      AppLog().put('修复历史分组名失败: $e');
+    }
+  }
+
+  /// 清除某个书源的校验状态
+  ///
+  /// 原项目用 `BookSourceCheckState` 表 + `ForeignKey(onDelete = CASCADE)`
+  /// 实现「删书源即级联删状态」；legava 的状态存在 cache 表（无外键），
+  /// 必须手动清理，否则删除后重新导入同一个书源，列表里仍挂着上一次的
+  /// 「校验失败」小字。
+  static Future<void> clearCheckStatus(String bookSourceUrl) async {
+    lastCheckStatus.remove(bookSourceUrl);
+    try {
+      await appDb.cacheDao.deleteByKey(_checkStatusCacheKey(bookSourceUrl));
+    } catch (_) {
+      // 清理失败不影响删除流程
     }
   }
 
