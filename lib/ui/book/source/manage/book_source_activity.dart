@@ -134,10 +134,15 @@ class _BookSourceManageScreenState
       messenger.showSnackBar(
         SnackBar(
           content: Text(message),
-          // 给足时长但不设「永不消失」：一旦 onComplete 因为页面已销毁
-          // 而没能清掉它，也不会永久挂在底部（之前用 days:1 就是这个后果）。
-          // 1 分钟：正常续期靠下一条进度替换，这个值只兜「没人清」的极端情况。
-          duration: const Duration(minutes: 1),
+          // 不限时长 + 带「关闭」：进度条应当一直挂到用户关掉它、
+          // 或下一条进度替换、或全部完成后由 onComplete 清掉。
+          // 关闭按钮同时兜住了「onComplete 没能清理」的情况，
+          // 用户随时能自己收掉，不必等超时。
+          duration: const Duration(days: 1),
+          action: SnackBarAction(
+            label: 'close'.getString(context),
+            onPressed: () => messenger.hideCurrentSnackBar(),
+          ),
         ),
       );
     };
