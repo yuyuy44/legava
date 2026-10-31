@@ -447,6 +447,31 @@ class _BookSourceManageScreenState
               color: appBarForeground.withValues(alpha: 0.7),
             ),
             border: InputBorder.none,
+            // 清除按钮放在**输入框内部**右侧（对齐原项目 SearchView 的
+            // `close_btn`）：之前放在 AppBar 的 actions 里，尺寸和位置都
+            // 像「关闭页面」，容易误点。
+            // 有内容才显示，且只清关键词、保持搜索态便于继续输入。
+            suffixIcon: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _searchController,
+              builder: (context, value, _) {
+                if (value.text.isEmpty) return const SizedBox.shrink();
+                return IconButton(
+                  icon: const Icon(Icons.close, size: 18),
+                  color: appBarForeground.withValues(alpha: 0.8),
+                  tooltip: 'cancel'.getString(context),
+                  onPressed: () {
+                    _searchController.clear();
+                    notifier.setSearchKey('');
+                    // 用户手动清空 → 已脱离「校验结果视图」语义
+                    if (_isInvalidFilter) {
+                      setState(() {
+                        _isInvalidFilter = false;
+                      });
+                    }
+                  },
+                );
+              },
+            ),
           ),
           // 实时搜索（对应原项目 onQueryTextChange）
           onChanged: (value) {
