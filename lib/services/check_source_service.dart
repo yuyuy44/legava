@@ -18,6 +18,7 @@ import '../../helpers/source/book_source_extensions.dart'; // exploreKinds exten
 import '../../view_models/web_book.dart';
 import '../../models/check_source.dart';
 import '../../models/debug.dart';
+import '../../helpers/source/source_navigation_policy.dart'; // 校验期抑制书源跳转
 import '../../models/shared_js_scope.dart'; // SharedJsScope（只读已存在的 runtime）
 import '../../helpers/notification/check_source_notification.dart';
 
@@ -583,10 +584,36 @@ class CheckSourceService {
     try {
       // 超时控制（对应原项目 withTimeout）
       final timeoutDuration = Duration(milliseconds: CheckSource.timeout);
-      await Future.delayed(
-        Duration.zero,
-      ).then((_) => _doCheckSource(source)).timeout(timeoutDuration);
+      // 包在校验上下文里（对应原项目 `withContext(SuppressSourceNavigation)`）：
+      // 只有「禁止网页跳转」开关打开 **且** 在校验流程中才抑制书源跳转，
+      // 正常阅读时仍然允许。
+      final domainUnchecked = await SourceNavigationPolicy.run(
+        () => Future.delayed(
+          Duration.zero,
+        ).then((_) => _doCheckSource(source)),
+      ).timeout(timeoutDuration);
       // 同上：不逐源打印「checked」，控制台只留失败与批次汇总。
+
+      // 域名未能检查（不是 http 链接）：对应原项目
+      // `if (status == PASSED && domainUnchecked) status = UNCHECKABLE`
+      if (domainUnchecked) {
+        task.status = CheckStatus.uncheckable;
+        task.error = AppI18n.t('check_source_not_http_url');
+        final session = _sessionId;
+        if (session != null) {
+          Debug.updateFinalMessage(
+            session,
+            source.bookSourceUrl,
+            task.error!,
+          );
+          Debug.recordCheckResult(
+            session,
+            source.bookSourceUrl,
+            CheckSourceResult(CheckSourceStatus.uncheckable, task.error!),
+          );
+        }
+        return;
+      }
 
       // 校验成功
       task.status = CheckStatus.passed;
@@ -964,14 +991,31 @@ class CheckSourceService {
   /// 用 **TCP 连接**判断而不是 ICMP ping：很多站点禁 ping 但 HTTP 正常。
   /// 超时参数照搬原项目：整体 2 秒、连接 1.6 秒
   ///（留 400ms 给 DNS 解析，二者不可等长）。
-  Future<bool> _isDomainReachable(String url) async {
+  /// 解析书源地址的 (host, port)（对应原项目 `parseCheckSourceEndpoint`）
+  ///
+  /// 返回 null 表示「不是可连接的 http(s) 链接」。原项目此时**不判失效**，
+  /// 而是记 `domainUnchecked = true`，校验通过时把状态降级为
+  /// `UNCHECKABLE`（消息「无法校验:源地址不是http链接」）。
+  (String, int)? _parseEndpoint(String url) {
     try {
-      final uri = Uri.tryParse(url);
-      if (uri == null || uri.host.isEmpty) return true; // 解析不了就不拦
+      final raw = url.split('#').first;
+      final uri = Uri.tryParse(raw);
+      if (uri == null || uri.host.isEmpty) return null;
+      if (uri.scheme != 'http' && uri.scheme != 'https') return null;
       final port = uri.hasPort ? uri.port : (uri.scheme == 'https' ? 443 : 80);
+      return (uri.host, port);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 域名可达性探测（对应原项目 `isDomainReachable(endpoint)`）
+  Future<bool> _isDomainReachable((String, int) endpoint) async {
+    try {
+      final (host, port) = endpoint;
       return await Future(() async {
         final socket = await Socket.connect(
-          uri.host,
+          host,
           port,
           timeout: const Duration(milliseconds: 1600),
         );
@@ -986,7 +1030,11 @@ class CheckSourceService {
   /// 执行校验（对应原项目 doCheckSource）
   ///
   /// [source] 书源对象
-  Future<void> _doCheckSource(BookSource source) async {
+  Future<bool> _doCheckSource(BookSource source) async {
+    // 域名「未能检查」（不是 http 链接 / 解析不出 host）
+    // 对应原项目 domainUnchecked：不判失效，校验通过时降级为 UNCHECKABLE
+    var domainUnchecked = false;
+
     // 开始校验
     final session = _sessionId;
     if (session != null) Debug.startChecking(session, source.bookSourceUrl);
@@ -998,19 +1046,24 @@ class CheckSourceService {
     source.removeGroup(compatMissingGroup);
     source.removeErrorComment();
 
-    // 域名可达性预检（对应原项目 isDomainReachable）：
-    // 域名彻底不通时直接判失效，避免后面每一项检查各自等网络超时。
+    // 域名可达性预检（对应原项目 isDomainReachable）
     //
     // 受 CheckSource.checkDomain 控制，**默认关闭**（与原项目一致）：
     // 部分站点对非常规 TCP 探测敏感，误判代价高于收益。
-    if (CheckSource.checkDomain &&
-        !await _isDomainReachable(source.bookSourceUrl)) {
-      source.addGroup(AppI18n.t('check_source_domain_invalid'));
-      // 原项目抛的是 NoStackTraceException("源地址不可访问")——
-      // 分组名与异常消息不是同一句，这里照搬。
-      // 抛普通 Exception 也不会被下面的分类逻辑误加「网站失效」：
-      // 该文案不含 Script/js/网站/网络。
-      throw Exception(AppI18n.t('check_source_domain_unreachable'));
+    if (CheckSource.checkDomain) {
+      final endpoint = _parseEndpoint(source.bookSourceUrl);
+      if (endpoint == null) {
+        // 解析不出 host/port → 只标记「未检查」，不判失效
+        domainUnchecked = true;
+      } else if (await _isDomainReachable(endpoint)) {
+        // 可达：清掉上一次的「域名失效」标记
+        source.removeGroup(AppI18n.t('check_source_domain_invalid'));
+      } else {
+        source.addGroup(AppI18n.t('check_source_domain_invalid'));
+        // 原项目抛 NoStackTraceException("源地址不可访问")，
+        // 分组名与异常消息不是同一句。
+        throw Exception(AppI18n.t('check_source_domain_unreachable'));
+      }
     }
 
     // 校验搜索书籍（对应原项目 159-173行）
@@ -1081,6 +1134,9 @@ class CheckSourceService {
     if (finalCheckMessage.isNotEmpty) {
       throw Exception(finalCheckMessage);
     }
+
+    // 域名未能检查（不是 http 链接）：交由 _checkSource 降级为 UNCHECKABLE
+    return domainUnchecked;
   }
 
   /// 校验书源的详情目录正文（对应原项目 checkBook）
