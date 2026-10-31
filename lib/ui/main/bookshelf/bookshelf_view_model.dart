@@ -379,10 +379,10 @@ class BookshelfViewModel extends _$BookshelfViewModel {
   /// 通过 URL 添加书籍（对应原项目 Line 38-100: addBookByUrl）
   ///
   /// [bookUrls] - 书籍 URL 列表（每行一个）
-  Future<void> addBookByUrl(String bookUrls) async {
+  Future<void> addBookByUrl(String bookUrls, int groupId) async {
     // 创建可取消的任务（对应原项目 Line 40: addBookJob = execute { ... }）
     addBookJob = CancelableOperation<int>.fromFuture(
-      _addBookByUrlInternal(bookUrls),
+      _addBookByUrlInternal(bookUrls, groupId),
     );
 
     try {
@@ -401,9 +401,18 @@ class BookshelfViewModel extends _$BookshelfViewModel {
     }
   }
 
+  /// 合并书籍分组掩码（对应原项目 `mergeBookGroupForUrlAdd`）
+  ///
+  /// `group` 是位掩码，一本书可同时属于多个分组，所以用 `or` 合并而不是覆盖。
+  /// `groupId <= 0` 是「全部 / 本地 / 未分组」这类虚拟分组，不参与合并。
+  int _mergeBookGroupForUrlAdd(int currentGroupMask, int selectedShelfGroupId) =>
+      selectedShelfGroupId > 0
+      ? currentGroupMask | selectedShelfGroupId
+      : currentGroupMask;
+
   /// 内部实现：通过 URL 添加书籍
   /// 返回成功添加的书籍数量
-  Future<int> _addBookByUrlInternal(String bookUrls) async {
+  Future<int> _addBookByUrlInternal(String bookUrls, int groupId) async {
     var successCount = 0;
 
     // 一次性取回所有「已启用且配了 URL 匹配模式」的书源。
@@ -422,7 +431,13 @@ class BookshelfViewModel extends _$BookshelfViewModel {
       // 检查书籍是否已存在（对应原项目 Line 48-51）
       final existingBook = await _books.findByUrl(bookUrl);
       if (existingBook != null) {
-        // 书籍已存在，增加计数
+        // 已存在也要并入当前分组（对应原项目：
+        // `existedBook.group = mergeBookGroupForUrlAdd(existedBook.group, groupId)`）
+        final merged = _mergeBookGroupForUrlAdd(existingBook.group, groupId);
+        if (merged != existingBook.group) {
+          existingBook.group = merged;
+          await existingBook.save();
+        }
         continue;
       }
 
@@ -476,10 +491,19 @@ class BookshelfViewModel extends _$BookshelfViewModel {
           final toc = await WebBook.getChapterListAwait(source, bookInfo);
           await dbBook.migrateTo(bookInfo, toc);
           await _books.addToShelf(bookInfo, chapters: toc);
+          // 迁移后并入当前分组（对应原项目 migrateBookForUrlAdd：
+          // `existingBook.migrateTo(...).apply { group = merge(group, id) }`）
+          final merged = _mergeBookGroupForUrlAdd(dbBook.group, groupId);
+          if (merged != dbBook.group) {
+            dbBook.group = merged;
+            await dbBook.save();
+          }
         } else {
           // 新书籍，设置 order 并保存（对应原项目 Line 82-84）
           final minOrder = await _books.minOrder;
           bookInfo.order = minOrder - 1;
+          // 并入当前分组（对应原项目 `it.group = mergeBookGroupForUrlAdd(...)`）
+          bookInfo.group = _mergeBookGroupForUrlAdd(bookInfo.group, groupId);
           // 获取章节列表（对应原项目 Line 82-84）
           final toc = await WebBook.getChapterListAwait(source, bookInfo);
           await bookInfo.save();

@@ -219,7 +219,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                   );
 
                   // 调用 addBookByUrl 方法
-                  await _addBookByUrl(url);
+                  await _addBookByUrl(url, groupId);
 
                   // 隐藏等待对话框
                   if (!context.mounted) return;
@@ -274,7 +274,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
             },
           ),
         );
-        await viewModel.addBookByUrl(text);
+        await viewModel.addBookByUrl(text, groupId);
         if (!ctx.mounted) return;
         hideWaitDialog(ctx);
       } else if (await _isJsonArray(text)) {
@@ -310,8 +310,17 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
     }
   }
 
+  /// 合并书籍分组掩码（对应原项目 `mergeBookGroupForUrlAdd`）
+  ///
+  /// `group` 是位掩码，一本书可属多个分组，用 `or` 合并；
+  /// `groupId <= 0`（全部/本地/未分组）不参与合并。
+  int _mergeBookGroupForUrlAdd(int currentGroupMask, int selectedShelfGroupId) =>
+      selectedShelfGroupId > 0
+      ? currentGroupMask | selectedShelfGroupId
+      : currentGroupMask;
+
   /// 根据 URL 添加书籍（对应原项目 BookshelfViewModel.addBookByUrl Line 38-100）
-  Future<void> _addBookByUrl(String bookUrls) async {
+  Future<void> _addBookByUrl(String bookUrls, int groupId) async {
     var successCount = 0;
 
     try {
@@ -328,6 +337,13 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
         // 检查书籍是否已存在（对应原项目 Line 48-51）
         final existingBook = await _books.findByUrl(bookUrl);
         if (existingBook != null) {
+          // 已存在也要并入当前分组（对应原项目：
+          // `existedBook.group = mergeBookGroupForUrlAdd(existedBook.group, groupId)`）
+          final merged = _mergeBookGroupForUrlAdd(existingBook.group, groupId);
+          if (merged != existingBook.group) {
+            existingBook.group = merged;
+            await existingBook.save();
+          }
           successCount++;
           continue;
         }
@@ -387,10 +403,19 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
 
             // 保存新书籍与章节目录（原子操作）
             await _books.addToShelf(book, chapters: toc);
+
+            // 迁移后并入当前分组（对应原项目 migrateBookForUrlAdd）
+            final merged = _mergeBookGroupForUrlAdd(dbBook.group, groupId);
+            if (merged != dbBook.group) {
+              dbBook.group = merged;
+              await dbBook.save();
+            }
           } else {
             // 设置 order 并保存（对应原项目 Line 82-83）
             final minOrder = await _books.minOrder;
             book.order = minOrder - 1;
+            // 并入当前分组（对应原项目 `it.group = merge(...)`）
+            book.group = _mergeBookGroupForUrlAdd(book.group, groupId);
             // 获取章节列表（对应原项目 Line 82-84）
             final toc = await WebBook.getChapterListAwait(source, book);
             await _books.addToShelf(book, chapters: toc);
