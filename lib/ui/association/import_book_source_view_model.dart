@@ -401,12 +401,20 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
 
     // 只有开启「使用替换」才去查规则，避免无谓开销
     //（对应原项目 refreshBookSourceImportCandidates 的 automatic 分支）
-    final rules = state.useSourceReplacement
+    final allRules = state.useSourceReplacement
         ? await _appDb.replaceRuleDao.allEnabled
         : const <ReplaceRule>[];
 
-    for (final source in newSources) {
+    for (var i = 0; i < newSources.length; i++) {
+      final source = newSources[i];
       final existing = existingMap[source.bookSourceUrl];
+
+      // 手动选过规则的源只用选中的那几条（对应原项目
+      // `if (manualRuleIds == null) rules else rules.filter { it.id in ... }`）
+      final manualIds = _manualRuleIds[i];
+      final rules = manualIds == null
+          ? allRules
+          : allRules.where((r) => manualIds.contains(r.id)).toList();
 
       SourceStatus status;
       if (existing == null) {
@@ -541,6 +549,49 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
     AppConfig.instance.importReplaceSource = enabled;
     state = state.copyWith(useSourceReplacement: enabled, isLoading: true);
     // 用当前列表里的原始书源重跑候选准备（不动用户已导入的数据）
+    final sources = state.sources.map((e) => e.source).toList();
+    await _comparisonSource(sources);
+  }
+
+  /// 每个源手动选择的替换规则 ID（index → ids）
+  ///
+  /// 对应原项目 `manualRuleIds`：有记录就只应用这些规则，
+  /// 没有记录（null）表示自动模式（应用全部匹配规则）。
+  final Map<int, Set<int>> _manualRuleIds = {};
+
+  /// 取某源手动选择的规则 ID（空表示自动模式）
+  ///
+  /// 对应原项目 `selectedManualRuleIds(index)`。
+  List<int> selectedManualRuleIds(int index) =>
+      (_manualRuleIds[index] ?? const <int>{}).toList(growable: false);
+
+  /// 该源当前是否处于手动选规则状态
+  bool isManualReplacement(int index) => _manualRuleIds.containsKey(index);
+
+  /// 用指定规则重建候选（对应原项目 `refreshSourceReplacements`）
+  ///
+  /// [index] 为 -1 表示应用到全部源；[ids] 为空表示清空该源的手动选择
+  /// （回到自动模式）。
+  Future<void> refreshSourceReplacements({
+    int index = -1,
+    List<int>? ids,
+  }) async {
+    if (ids != null) {
+      if (index == -1) {
+        _manualRuleIds.clear();
+        if (ids.isNotEmpty) {
+          for (var i = 0; i < state.sources.length; i++) {
+            _manualRuleIds[i] = ids.toSet();
+          }
+        }
+      } else if (ids.isEmpty) {
+        // 空选择 = 取消手动，回到自动
+        _manualRuleIds.remove(index);
+      } else {
+        _manualRuleIds[index] = ids.toSet();
+      }
+    }
+
     final sources = state.sources.map((e) => e.source).toList();
     await _comparisonSource(sources);
   }

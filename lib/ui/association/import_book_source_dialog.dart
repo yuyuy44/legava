@@ -506,7 +506,7 @@ class _ImportBookSourceDialogState
                     ? Theme.of(context).colorScheme.error
                     : Colors.teal,
               ),
-              onPressed: () => _showReplacementDialog(item),
+              onPressed: () => _showReplacementDialog(item, index),
               tooltip: '替换详情',
             ),
             const SizedBox(width: 4),
@@ -530,7 +530,7 @@ class _ImportBookSourceDialogState
   ///
   /// 对应原项目 `originalSourceJson` / `replacedSourceJson` /
   /// `sourceReplacementError` 三个预览接口。
-  void _showReplacementDialog(BookSourceAdapter item) {
+  void _showReplacementDialog(BookSourceAdapter item, int index) {
     final error = item.replacementError;
     var showReplaced = true;
 
@@ -609,6 +609,13 @@ class _ImportBookSourceDialogState
           ),
           actions: [
             TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                unawaited(_showRulePicker(item, index));
+              },
+              child: const Text('选择规则'),
+            ),
+            TextButton(
               onPressed: () => Navigator.pop(ctx),
               child: Text('close'.getString(context)),
             ),
@@ -616,6 +623,88 @@ class _ImportBookSourceDialogState
         ),
       ),
     ));
+  }
+
+  /// 手动选择某个源要应用的替换规则
+  ///
+  /// 对应原项目 `ManualReplaceRulesDialog`（sourceReplacement 模式）：
+  /// 候选为「启用 + 作用域含书源」的规则，确定后按选中集合重建该源候选。
+  Future<void> _showRulePicker(BookSourceAdapter item, int index) async {
+    final allRules = (await appDb.replaceRuleDao.allEnabled)
+        .where((r) => r.scopeSource)
+        .toList();
+    if (!mounted) return;
+
+    final picked = notifier.selectedManualRuleIds(index).toSet();
+
+    final result = await showDialog<Set<int>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text(item.source.bookSourceName, maxLines: 1),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 400,
+            child: allRules.isEmpty
+                ? const Center(
+                    child: Text(
+                      '没有可用的书源替换规则\n'
+                      '（需要在替换规则里勾选「作用域：书源」并启用）',
+                      textAlign: TextAlign.center,
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: allRules.length,
+                    itemBuilder: (_, i) {
+                      final rule = allRules[i];
+                      return CheckboxListTile(
+                        dense: true,
+                        value: picked.contains(rule.id),
+                        title: Text(
+                          rule.name.isEmpty ? rule.pattern : rule.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          rule.pattern,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onChanged: (v) {
+                          setLocal(() {
+                            if (v == true) {
+                              picked.add(rule.id);
+                            } else {
+                              picked.remove(rule.id);
+                            }
+                          });
+                        },
+                      );
+                    },
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('cancel'.getString(context)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, picked),
+              child: Text('confirm'.getString(context)),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (result != null) {
+      // 空集合 = 取消手动，回到自动模式（对应原项目 refreshSourceReplacements）
+      await notifier.refreshSourceReplacements(
+        index: index,
+        ids: result.toList(),
+      );
+      if (mounted) setState(() {});
+    }
   }
 
   /// 显示代码编辑对话框
