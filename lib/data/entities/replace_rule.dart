@@ -1,5 +1,8 @@
 import 'package:json_annotation/json_annotation.dart';
 import '../../constants/app_log.dart';
+import '../../constants/app_pattern.dart'; // AppPattern.splitGroupRegex
+import '../../utils/java_hash_set.dart'; // javaHashSetOrder
+import '../../utils/string_extensions.dart'; // splitNotBlankByRegex
 import '../../exceptions/no_stack_trace_exception.dart';
 import '../../utils/app_i18n.dart';
 import '../../utils/java_regex.dart';
@@ -97,6 +100,41 @@ class ReplaceRule {
       return name;
     }
     return '$name ($group)';
+  }
+
+  /// 加入分组（对应原项目 `ReplaceRule.addGroup`）
+  ///
+  /// 与原项目一致：先把已有分组 `toHashSet()` 再 `addAll` 新分组——
+  /// HashSet 的初始容量取决于**第一个**列表的长度，所以不能把两个列表
+  /// 拼起来一次性建集（顺序会不同，见 [javaHashSetOrder]）。
+  void addGroup(String groups) {
+    final current = group;
+    if (current != null) {
+      final parts = current.splitNotBlankByRegex(AppPattern.splitGroupRegex);
+      final set = JavaHashSet(javaMapCapacity(parts.length));
+      set.addAll(parts);
+      set.addAll(groups.splitNotBlankByRegex(AppPattern.splitGroupRegex));
+      group = set.toList().join(',');
+    }
+    if (group == null || group!.isEmpty) {
+      group = groups;
+    }
+  }
+
+  /// 移除分组（对应原项目 `ReplaceRule.removeGroup`）
+  ///
+  /// 原项目没有判空分支：`removeAll` 后一律 join，全移除时得到空串。
+  void removeGroup(String groups) {
+    final current = group;
+    if (current != null) {
+      final remaining = javaHashSetOrder(
+        current.splitNotBlankByRegex(AppPattern.splitGroupRegex),
+      );
+      final removeGroups = groups
+          .splitNotBlankByRegex(AppPattern.splitGroupRegex)
+          .toSet();
+      group = remaining.where((g) => !removeGroups.contains(g)).join(',');
+    }
   }
 
   /// 验证规则是否有效

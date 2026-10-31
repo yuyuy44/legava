@@ -264,6 +264,28 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                   ],
                 ),
               ),
+              // 加入分组（对应原项目 menu_add_group）
+              PopupMenuItem(
+                value: 'add_group',
+                child: Row(
+                  children: [
+                    const Icon(Icons.drive_file_move_outline),
+                    const SizedBox(width: 8),
+                    Text('add_group'.getString(context)),
+                  ],
+                ),
+              ),
+              // 移出分组（对应原项目 menu_remove_group）
+              PopupMenuItem(
+                value: 'remove_group',
+                child: Row(
+                  children: [
+                    const Icon(Icons.folder_off_outlined),
+                    const SizedBox(width: 8),
+                    Text('remove_group'.getString(context)),
+                  ],
+                ),
+              ),
               // 置顶选中（对应原项目 menu_top_sel）
               PopupMenuItem(
                 value: 'top_selection',
@@ -420,6 +442,34 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
         });
         break;
 
+      // 加入分组（对应原项目 menu_add_group → selectionAddToGroups）
+      case 'add_group':
+        final addGroupValue = await _showGroupInputDialog(add: true);
+        if (addGroupValue != null && addGroupValue.isNotEmpty) {
+          await ref
+              .read(replaceRuleViewModelProvider.notifier)
+              .addToGroups(_selected.toList(), addGroupValue);
+          setState(() {
+            _selected.clear();
+            _isSelectionMode = false;
+          });
+        }
+        break;
+
+      // 移出分组（对应原项目 menu_remove_group → selectionRemoveFromGroups）
+      case 'remove_group':
+        final removeGroupValue = await _showGroupInputDialog(add: false);
+        if (removeGroupValue != null && removeGroupValue.isNotEmpty) {
+          await ref
+              .read(replaceRuleViewModelProvider.notifier)
+              .removeFromGroups(_selected.toList(), removeGroupValue);
+          setState(() {
+            _selected.clear();
+            _isSelectionMode = false;
+          });
+        }
+        break;
+
       // 置顶选中（对应原项目 Line 251）
       case 'top_selection':
         await ref
@@ -452,6 +502,65 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
         await _deleteSelection();
         break;
     }
+  }
+
+  /// 输入/选择分组
+  ///
+  /// 对应原项目 `selectionAddToGroups` / `selectionRemoveFromGroups` 里的
+  /// `alert { DialogEditText(editView.setFilterValues(groups)) }`：
+  /// 输入框 + 现有分组候选（原项目是输入框下拉，这里用 chip 平铺，
+  /// 触屏上更好点）。
+  Future<String?> _showGroupInputDialog({required bool add}) {
+    final controller = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text((add ? 'add_group' : 'remove_group').getString(context)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: controller,
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: 'group_name'.getString(context),
+              ),
+            ),
+            if (_groups.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                'group'.getString(context),
+                style: Theme.of(ctx).textTheme.labelSmall,
+              ),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: _groups
+                    .map(
+                      (g) => ActionChip(
+                        label: Text(g),
+                        onPressed: () => controller.text = g,
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('cancel'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: Text('ok'.getString(context)),
+          ),
+        ],
+      ),
+    );
   }
 
   /// 显示分组管理对话框

@@ -254,6 +254,39 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
     }
   }
 
+  /// 选中规则加入分组（对应原项目 `selectionAddToGroups`）
+  ///
+  /// 原项目对每条 `copy().addGroup(groups)` 后一次性 update，
+  /// 这里同样逐条改内存对象再批量落库。
+  Future<void> addToGroups(List<ReplaceRule> rules, String groups) async {
+    try {
+      for (final rule in rules) {
+        rule.addGroup(groups);
+      }
+      await _repository.saveAll(rules);
+    } catch (e) {
+      Debug.log(
+        msg: AppI18n.tFormat('add_group_failed_arg', [e]),
+        print: false,
+      );
+    }
+  }
+
+  /// 选中规则移出分组（对应原项目 `selectionRemoveFromGroups`）
+  Future<void> removeFromGroups(List<ReplaceRule> rules, String groups) async {
+    try {
+      for (final rule in rules) {
+        rule.removeGroup(groups);
+      }
+      await _repository.saveAll(rules);
+    } catch (e) {
+      Debug.log(
+        msg: AppI18n.tFormat('remove_group_failed_arg', [e]),
+        print: false,
+      );
+    }
+  }
+
   /// 删除选中规则
   Future<void> delSelection(List<ReplaceRule> rules) async {
     await deleteBatch(rules);

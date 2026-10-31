@@ -28,6 +28,7 @@
   "add_failed_arg": "添加失败: %s",
   "add_group": "添加分组",
   "add_group_failed_arg": "添加分组失败: %s",
+  "remove_group_failed_arg": "移除分组失败: %s",
   "add_http_tts": "添加朗读引擎",
   "add_loaded_books_result": "已加入 %1$d 本，跳过 %2$d 本",
   "add_loaded_books_to_bookshelf": "加入书架",
