@@ -33,6 +33,7 @@ import 'package:legava/helpers/config/app_config.dart'; // AppConfig - 应用配
 import 'package:legava/view_models/cache_book.dart'; // CacheBook - 缓存管理
 import 'package:legava/view_models/web_book.dart'; // WebBook - 网络书籍内容获取
 import 'package:legava/services/audio_service_handler.dart'; // 音频服务处理器
+import 'package:legava/view_models/read/page/entities/replace_preview.dart'; // 替换预览
 import 'package:legava/view_models/read/page/entities/text_chapter.dart';
 import 'package:legava/view_models/read/page/provider/chapter_provider.dart';
 import 'package:legava/models/local_book/epub_file.dart';

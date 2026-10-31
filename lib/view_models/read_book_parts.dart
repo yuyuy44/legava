@@ -793,6 +793,99 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
     return textChapter;
   }
 
+  /// 生成替换预览（对应原项目 `ReadBook.buildReplacePreview`）
+  ///
+  /// 用当前章节的**原始内容**重新走一遍替换流程并排版，得到预览章节，
+  /// 供阅读界面对比「当前显示 / 应用当前替换规则后」的差别。
+  ///
+  /// 返回 null 表示无法生成（没有书、章节未排版完、读不到原始内容等）。
+  Future<ReplacePreview?> buildReplacePreview(int sourcePosition) async {
+    final book = state.book;
+    final sourceChapter = state.curTextChapter;
+    if (book == null || sourceChapter == null || !sourceChapter.isCompleted) {
+      return null;
+    }
+    final chapter = sourceChapter.chapter as BookChapter;
+    // 只处理「当前正在看的这一章」，避免跨章产生无意义的预览
+    if (chapter.index != state.durChapterIndex ||
+        chapter.bookUrl != book.bookUrl) {
+      return null;
+    }
+
+    try {
+      final rawContent = await BookHelp.getContent(book, chapter);
+      if (rawContent == null) return null;
+
+      final processor = await ContentProcessor.getAsync(book);
+      final manual = await manualReplaceRules(book);
+      final bookContent = await processor.getContent(
+        book,
+        chapter,
+        rawContent,
+        includeTitle: false,
+        replaceEnabledOverride: manual?.enabled,
+        titleReplaceRulesOverride: manual?.title,
+        contentReplaceRulesOverride: manual?.content,
+      );
+      final previewChapter = await ChapterProvider.getTextChapter(
+        book: book,
+        bookChapter: chapter,
+        displayTitle: chapter.title,
+        bookContent: bookContent,
+        chapterSize: state.chapterList.length,
+      );
+      previewChapter.isCompleted = true;
+
+      final sourceText = _chapterText(sourceChapter);
+      final previewText = _chapterText(previewChapter);
+
+      return ReplacePreview(
+        sourceChapter: sourceChapter,
+        previewChapter: previewChapter,
+        sourcePosition: sourcePosition,
+        sourceProgressPosition: state.durChapterPos,
+        chapterPosition: resolveReplacePreviewPosition(
+          sourceText: sourceText,
+          sourceTitleLength: chapter.title.length,
+          sourcePosition: sourcePosition,
+          previewText: previewText,
+          previewTitleLength: chapter.title.length,
+        ),
+        bookUrl: book.bookUrl,
+        chapterIndex: chapter.index,
+      );
+    } catch (_) {
+      // 排版失败（比如内容为空）时没有预览，不影响正常阅读
+      return null;
+    }
+  }
+
+  /// 预览是否仍对应当前阅读状态（对应原项目 `isCurrentReplacePreview`）
+  ///
+  /// 书、章节、进度有一项变了，之前算出的预览就过期了。
+  bool isCurrentReplacePreview(ReplacePreview preview) {
+    final book = state.book;
+    if (book == null) return false;
+    return book.bookUrl == preview.bookUrl &&
+        state.durChapterIndex == preview.chapterIndex &&
+        state.durChapterPos == preview.sourceProgressPosition &&
+        identical(state.curTextChapter, preview.sourceChapter);
+  }
+
+  /// 拼接章节全文（对应原项目 `ReadBook.chapterText`）
+  ///
+  /// 逐页逐行拼接，段末补换行。位置映射要用它来取锚点文本。
+  String _chapterText(TextChapter textChapter) {
+    final sb = StringBuffer();
+    for (final page in textChapter.pages) {
+      for (final line in page.lines) {
+        sb.write(line.text);
+        if (line.isParagraphEnd) sb.write('\n');
+      }
+    }
+    return sb.toString();
+  }
+
   void _assignTextChapter(int chapterIndex, TextChapter textChapter) {
     final offset = chapterIndex - state.durChapterIndex;
     if (offset == -1) {
