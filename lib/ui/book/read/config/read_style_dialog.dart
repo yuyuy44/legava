@@ -90,7 +90,8 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
                       _buildDetailSeekBar(
                         title: 'text_size'.getString(context),
                         value: (_textSize - 5).toDouble(),
-                        max: 45,
+                        // 上限 95（+5 偏移 → 字号最大 100），对应上游 65d3ad16a
+                        max: 95,
                         valueFormat: (_textSize - 5).toString(),
                         textColor: textColor,
                         accentColor: accentColor,

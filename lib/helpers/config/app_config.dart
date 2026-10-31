@@ -1108,6 +1108,16 @@ class AppConfig {
   set enableReadRecord(bool value) =>
       prefs.setBool(PreferKey.enableReadRecord, value);
 
+  /// 启用 RSS 阅读记录（对应上游 AppConfig.enableRssReadRecord，默认开启）
+  ///
+  /// 上游把「按源开关」改成了全局开关：RSS 源数量多，逐源配置成本高，
+  /// 且用户的心智是「要不要记阅读历史」而不是「哪个源要记」。
+  bool get enableRssReadRecord =>
+      prefs.getBool('enableRssReadRecord') ?? true;
+  set enableRssReadRecord(bool value) {
+    unawaited(prefs.setBool('enableRssReadRecord', value));
+  }
+
   /// 阅读记录页是否显示秒数（D1）
   ///
   /// 关闭后超过 1 小时的时长省略秒，避免列表里出现「2小时15分43秒」这类长文本

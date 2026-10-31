@@ -14,6 +14,7 @@ library;
 
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/rss_read_record.dart';
+import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/models/debug.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -33,6 +34,8 @@ class RssReadRecordNotifier extends _$RssReadRecordNotifier {
     required String link,
     required String title,
   }) async {
+    // 全局开关关闭时不写历史（对应上游 RssJsExtensions / ReadRss 的判断）
+    if (!AppConfig.instance.enableRssReadRecord) return;
     try {
       final record = RssReadRecord(
         record: link,

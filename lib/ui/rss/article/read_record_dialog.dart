@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/rss_read_record.dart';
+import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/rss/article/rss_read_record_view_model.dart';
 
 /// RSS 阅读记录对话框
@@ -18,6 +19,9 @@ class ReadRecordDialog extends ConsumerStatefulWidget {
 
 class _ReadRecordDialogState extends ConsumerState<ReadRecordDialog> {
   List<RssReadRecord> _records = [];
+
+  /// 全局阅读记录开关（对应上游 AppConfig.enableRssReadRecord）
+  late bool _enableRecord = AppConfig.instance.enableRssReadRecord;
 
   @override
   void initState() {
@@ -96,6 +100,18 @@ class _ReadRecordDialogState extends ConsumerState<ReadRecordDialog> {
                     ),
                   ),
                   const Spacer(),
+                  // 全局开关：关掉后不再写阅读历史（对应上游菜单 menu_enable_record）
+                  IconButton(
+                    icon: Icon(
+                      _enableRecord ? Icons.bookmark : Icons.bookmark_border,
+                      color: Theme.of(context).appBarTheme.foregroundColor,
+                    ),
+                    tooltip: 'read_record'.getString(context),
+                    onPressed: () {
+                      setState(() => _enableRecord = !_enableRecord);
+                      AppConfig.instance.enableRssReadRecord = _enableRecord;
+                    },
+                  ),
                   IconButton(
                     icon: Icon(Icons.delete, color: Theme.of(context).appBarTheme.foregroundColor),
                     onPressed: _clearAllRecords,
