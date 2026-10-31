@@ -8,7 +8,19 @@
 import 'package:flutter_qjs_next/flutter_qjs.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/test_setup.dart';
+
 void main() {
+  // 没构建过插件（或非 Windows 且库缺失）时跳过，而不是让整条测试报红：
+  // 这不是功能回归，只是当前环境没有 native 库。
+  // 构建方式：flutter build windows --debug
+  if (!setupDllPath()) {
+    test('POC 需要 flutter_qjs_next 原生库', () {
+      // 占位，实际不会执行（skip）
+    }, skip: '未找到 flutter_qjs_next_plugin.dll，先执行 flutter build windows --debug');
+    return;
+  }
+
   test('POC-1: timeout 能中断死循环', () {
     final runtime = getJavascriptRuntime(timeout: 1500);
     final sw = Stopwatch()..start();

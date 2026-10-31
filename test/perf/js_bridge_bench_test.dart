@@ -17,7 +17,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quickjs_engine/quickjs_engine.dart';
+import 'package:flutter_qjs_next/flutter_qjs.dart';
 
 void main() {
   test('JS 引擎与同步桥的单次成本', () {
