@@ -348,11 +348,18 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
   Future<void> _comparisonSource(List<BookSource> newSources) async {
     final items = <BookSourceAdapter>[];
 
+    // 一次性取出已有书源做比对。
+    //
+    // 此前是逐个 `getBookSourcePart(url)` —— 导入 N 个书源就是 N 次
+    // 串行 DB 往返，导入 800 个源时会明显卡住（这是「导入加载慢」的主因）。
+    // 改成一次全量查询 + 内存比对，与书源数量无关。
+    final existingParts = await _appDb.bookSourceDao.flowAll().first;
+    final existingMap = <String, BookSourcePart>{
+      for (final p in existingParts) p.bookSourceUrl: p,
+    };
+
     for (final source in newSources) {
-      // 使用 appDb.bookSourceDao 符合 DAO 规范
-      final existing = await _appDb.bookSourceDao.getBookSourcePart(
-        source.bookSourceUrl,
-      );
+      final existing = existingMap[source.bookSourceUrl];
 
       SourceStatus status;
       if (existing == null) {

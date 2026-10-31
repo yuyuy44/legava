@@ -780,6 +780,22 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
   /// [items] 拖拽排序后的完整列表
   Future<void> upOrder(List<BookSourcePart> items) async {
     if (items.isEmpty) return;
+
+    // 顺序没变就不写库（对应原项目 move 里的
+    // `if (reordered == current) return@runInTransaction`）：
+    // 拖到原位松手会走到这里，避免一次无意义的全量更新
+    //（书源多时那是一次几百行的批量写）。
+    if (items.length == state.sources.length) {
+      var same = true;
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].bookSourceUrl != state.sources[i].bookSourceUrl) {
+          same = false;
+          break;
+        }
+      }
+      if (same) return;
+    }
+
     try {
       // 对应原项目 BookSourceAdapter.onClearView 的逻辑
       // 拖拽后更新所有项的 customOrder
