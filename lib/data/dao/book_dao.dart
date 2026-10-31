@@ -7,12 +7,15 @@ import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
 import '../../constants/book_type.dart';
 import '../entities/book.dart' as b;
+import '../entities/bookshelf_book.dart';
 import 'book_chapter_dao.dart';
 
 part 'book_dao.g.dart';
 
 /// BookDao 使用 Drift 实现
-@DriftAccessor(tables: [Books])
+// 声明 BookGroups：书架精简查询用一个子查询读 book_groups 的分组 ID 之和
+//（算 hasUserGroup），并需要把它加进 readsFrom 才能在分组变化时刷新书架。
+@DriftAccessor(tables: [Books, BookGroups])
 class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   BookDao(super.db);
 
@@ -277,6 +280,46 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   // ==================== 待实现方法（需要位运算支持）====================
 
   /// 根据分组获取书籍流（对应原项目 flowByGroup）
+  /// 书架列表专用的精简查询（对应原项目 `flowBookshelfBooks`）
+  ///
+  /// 只取书架真正用到的 13 个字段。整行 `BOOKS` 有 50+ 字段（含 `info_html`、
+  /// `toc_url` 等大文本），书架几百本书时整行查询会带来大量无谓的传输与
+  /// 反序列化开销。
+  ///
+  /// `has_user_group` 用「所有用户分组 ID 之和 & group」计算：分组掩码是
+  /// 用 `or` 累积的，求和后做位与仍能正确判断是否命中任一用户分组。
+  Stream<List<BookshelfBook>> flowBookshelfBooks() {
+    final query = customSelect(
+      'SELECT book_url, origin, name, author, cover_url, custom_cover_url, '
+      'type, `group`, '
+      '((SELECT coalesce(sum(group_id), 0) FROM book_groups WHERE group_id > 0) '
+      "& `group`) != 0 AS hasUserGroup, "
+      'latest_chapter_time, dur_chapter_time, `order` '
+      'FROM books WHERE type & ${BookType.notShelf} = 0',
+      readsFrom: {books, bookGroups},
+    );
+    return query.watch().map(
+      (rows) => rows
+          .map(
+            (row) => BookshelfBook(
+              bookUrl: row.read<String>('book_url'),
+              origin: row.read<String>('origin'),
+              name: row.read<String>('name'),
+              author: row.read<String>('author'),
+              coverUrl: row.read<String?>('cover_url'),
+              customCoverUrl: row.read<String?>('custom_cover_url'),
+              type: row.read<int>('type'),
+              group: row.read<int>('group'),
+              hasUserGroup: row.read<int>('hasUserGroup') != 0,
+              latestChapterTime: row.read<int>('latest_chapter_time'),
+              durChapterTime: row.read<int>('dur_chapter_time'),
+              order: row.read<int>('order'),
+            ),
+          )
+          .toList(),
+    );
+  }
+
   Stream<List<b.Book>> flowByGroup(int groupId) {
     // 对应原项目 BookDao.kt Line 21-34
     // 根据不同的 groupId 调用不同的流式查询

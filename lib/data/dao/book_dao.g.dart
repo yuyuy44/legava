@@ -5,6 +5,7 @@ part of 'book_dao.dart';
 // ignore_for_file: type=lint
 mixin _$BookDaoMixin on DatabaseAccessor<AppDatabase> {
   $BooksTable get books => attachedDatabase.books;
+  $BookGroupsTable get bookGroups => attachedDatabase.bookGroups;
   BookDaoManager get managers => BookDaoManager(this);
 }
 
@@ -13,4 +14,6 @@ class BookDaoManager {
   BookDaoManager(this._db);
   $$BooksTableTableManager get books =>
       $$BooksTableTableManager(_db.attachedDatabase, _db.books);
+  $$BookGroupsTableTableManager get bookGroups =>
+      $$BookGroupsTableTableManager(_db.attachedDatabase, _db.bookGroups);
 }
