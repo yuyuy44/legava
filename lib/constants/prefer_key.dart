@@ -82,6 +82,12 @@ class PreferKey {
   /// check()，测试版走另一处手动检查。
   static const String autoUpdateVariant = 'autoUpdateVariant';
 
+  /// 校验详情是否显示完整异常堆栈（本端增强，默认关闭）
+  ///
+  /// 原项目的校验错误用 `NoStackTraceException`，界面只有一句分组名拼接，
+  /// 从不产生堆栈。本端默认与之对齐（只显示消息），需要排查时再打开。
+  static const String checkDetailFullMessage = 'checkDetailFullMessage';
+
   /// 上次检查软件更新的时间（毫秒）
   ///
   /// 对应原项目 LocalConfig.lastCheckUpdate：用于实现「每 24 小时最多检查一次」。

@@ -566,6 +566,15 @@ class AppConfig {
   set autoUpdateVariant(bool value) =>
       prefs.setBool(PreferKey.autoUpdateVariant, value);
 
+  /// 校验详情是否显示完整异常堆栈（本端增强，默认关闭）
+  ///
+  /// 原项目错误消息用 `NoStackTraceException`，界面只有一句分组名拼接。
+  /// 默认关闭即与之对齐；打开后详情里会带上 `#0 ... #1 ...` 调用链。
+  bool get checkDetailFullMessage =>
+      prefs.getBool(PreferKey.checkDetailFullMessage) ?? false;
+  set checkDetailFullMessage(bool value) =>
+      prefs.setBool(PreferKey.checkDetailFullMessage, value);
+
   /// 上次检查软件更新的时间（毫秒，0 = 从未检查）
   int get lastCheckUpdate => prefs.getInt(PreferKey.lastCheckUpdate) ?? 0;
   set lastCheckUpdate(int value) =>

@@ -95,6 +95,16 @@ class Debug {
     return _checkLogBuffers[sourceUrl]?.toString().trim() ?? '';
   }
 
+  /// 丢弃某源的累积日志
+  ///
+  /// 批量校验几百个源时，缓冲上限（[maxCheckLogBuffers]）会把早期的日志挤掉。
+  /// 校验通过的源不需要留存完整过程，收尾时清掉，把容量让给失败源——
+  /// 这样「哪个源失败、卡在哪一步」的日志不会被无关的成功源冲掉。
+  static void clearCheckLog(String sourceUrl) {
+    _checkLogBuffers.remove(sourceUrl);
+    _checkLogBufferOrder.remove(sourceUrl);
+  }
+
   /// 调试时间映射（用于校验模式）
   static final Map<String, int> debugTimeMap = {};
 
@@ -136,14 +146,16 @@ class Debug {
     // 避免正常搜索/换源操作产生大量控制台输出。
     // 对齐上游：DEBUG 下无条件输出（BuildConfig.DEBUG → Log.d）
     if (kDebugMode) {
-      if (state == 10 && msg.length > 200) {
-        // HTML 内容只输出前 200 字符 + 长度信息（整页 HTML 直接打印会让
-        // IDE 卡死；调试面板里仍是完整内容）
+      // 按**长度**截断，不依赖 state：
+      // 书源调试会打出整页 HTML（几百 KB），大量输出会让 IDE 卡顿，
+      // 也把真正的错误信息淹没。此前只在 state==10 时截断，但很多
+      // 调用点没标 state，msg 同样是整页源码，于是控制台被 HTML 刷满。
+      // 调试面板里仍是完整内容，这里只影响控制台。
+      if (msg.length > 200) {
         debugPrint(
           'sourceDebug: ${msg.substring(0, 200)}... (${msg.length} chars)',
         );
       } else {
-        // 普通日志完整输出（对齐上游 `Log.d("sourceDebug", msg)`）
         debugPrint('sourceDebug: $msg');
       }
     }

@@ -99,6 +99,10 @@ class BookSourceItem extends StatelessWidget {
     };
 
     // 次级行：优先调试消息，其次检验状态（对应上游 iv_debug_text）
+    //
+    // 保留开头的 `[mm:ss.SSS]`：上游 Debug.kt 就是
+    // `debugMessageMap[sourceUrl] = "$time $printMsg"`，
+    // 列表小字带耗时前缀是其原始形态。
     final Widget? rawStatusLine = showDebugMessage
         ? Text(
             debugMessage,

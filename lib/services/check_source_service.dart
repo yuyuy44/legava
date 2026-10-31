@@ -4,6 +4,7 @@
 library;
 
 import 'dart:async';
+import 'dart:io' show Socket; // 域名可达性探测
 
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
@@ -400,8 +401,8 @@ class CheckSourceService {
     // 通知栏进度（用户可能已经离开书源页）
     unawaited(CheckSourceNotification.update(current, total));
 
-    // 输出到控制台（调试用）
-    AppLog().putDebug(message);
+    // 不写日志：每源一条，批量校验几百个源时控制台会被刷满，
+    // 真正需要看的失败信息反而被冲掉。
   }
 
   /// 恢复校验
@@ -577,21 +578,15 @@ class CheckSourceService {
   /// [source] 书源对象
   /// [task] 校验任务
   Future<void> _checkSource(BookSource source, CheckTask task) async {
-    // 关键路径埋点：校验卡住时，日志停在哪个阶段就能直接定位
-    //（`start` 之后没有 `checked` 说明卡在校验本身；
-    //  `checked` 之后没有 `done` 说明卡在收尾的写库）
-    if (kDebugMode) {
-      debugPrint('[check] start ${source.bookSourceUrl}');
-    }
+    // 不再逐源打印 start/checked：批量校验几百个源时会把控制台刷满，
+    // 失败信息（`done status=failed`）反而被淹没。
     try {
       // 超时控制（对应原项目 withTimeout）
       final timeoutDuration = Duration(milliseconds: CheckSource.timeout);
       await Future.delayed(
         Duration.zero,
       ).then((_) => _doCheckSource(source)).timeout(timeoutDuration);
-      if (kDebugMode) {
-        debugPrint('[check] checked ${source.bookSourceUrl}');
-      }
+      // 同上：不逐源打印「checked」，控制台只留失败与批次汇总。
 
       // 校验成功
       task.status = CheckStatus.passed;
@@ -625,7 +620,7 @@ class CheckSourceService {
         Debug.updateFinalMessage(
           session,
           source.bookSourceUrl,
-          AppI18n.tFormat('check_source_failed_arg', [e]),
+          AppI18n.tFormat('check_source_failed_arg', [_errorText(e)]),
         );
         Debug.recordCheckResult(
           session,
@@ -650,6 +645,11 @@ class CheckSourceService {
               succeeded: task.status == CheckStatus.passed,
             );
       task.duration = DateTime.now().difference(task.startTime!).inMilliseconds;
+
+      // 收集兼容缺口（本端增强）——**必须在写库之前**：
+      // 它可能给 source 加上「兼容缺口」分组，写库要一并持久化。
+      // 只读已存在的 runtime，不会重新加载 jsLib，因此不会阻塞 UI。
+      _collectMissingPackages(source);
 
       // 保存书源（对应原项目 appDb.bookSourceDao.update）
       //
@@ -685,8 +685,11 @@ class CheckSourceService {
                 .where((e) => e.isNotEmpty)
                 .toList(growable: false);
 
-      // 本端增强：收集该源的 Packages 兼容缺口
-      _collectMissingPackages(source);
+      // 通过的源不留完整日志：批量校验几百个源时缓冲上限会把早期日志挤掉，
+      // 清掉成功源的，把容量让给失败源（真正需要排查的那些）。
+      if (task.status == CheckStatus.passed) {
+        Debug.clearCheckLog(source.bookSourceUrl);
+      }
 
       if (kDebugMode) {
         debugPrint(
@@ -719,6 +722,9 @@ class CheckSourceService {
       final text = r.stringResult.trim();
       if (text.isEmpty || text == '（无）' || text == 'undefined') return;
       missingPackagesBySource[source.bookSourceUrl] = text;
+      // 写进书源分组：这样「兼容缺口」和「搜索失效」一样，
+      // 能被列表筛选、也能被搜索框搜到（否则只存在内存里，重进页面就看不见）。
+      source.addGroup(compatMissingGroup);
       Debug.log(
         sourceUrl: source.bookSourceUrl,
         msg: 'Packages 缺口：\n$text',
@@ -739,6 +745,12 @@ class CheckSourceService {
   /// 错误会被静默吞掉，只表现为「列表为空」。检查过程中顺手收集，
   /// 跑完一批就能知道该补哪些类，无需逐个书源开控制台。
   static final Map<String, String> missingPackagesBySource = {};
+
+  /// 兼容缺口的分组名（本端增强）
+  ///
+  /// 写进书源分组而不是只放内存，才能像「搜索失效」那样被列表筛选、
+  /// 被搜索框搜到，并在重启后仍然可见。
+  static const String compatMissingGroup = '兼容缺口';
 
   /// 跨书源聚合缺口，按总调用次数降序
   ///
@@ -935,6 +947,40 @@ class CheckSourceService {
     }
   }
 
+  /// 取异常的「消息本身」（对应原项目 `Throwable.localizedMessage`）
+  ///
+  /// 原项目用的是 `localizedMessage`，不含类型前缀；Dart 的 `toString()`
+  /// 会带上 `Exception: ` / `Bad state: ` 之类，列表小字里既占宽又没信息量。
+  static String _errorText(Object e) {
+    final text = e.toString();
+    return text.replaceFirst(
+      RegExp(r'^(Exception|Bad state|FormatException|StateError):\s*'),
+      '',
+    );
+  }
+
+  /// 域名可达性探测（对应原项目 `isDomainReachable`）
+  ///
+  /// 用 **TCP 连接**判断而不是 ICMP ping：很多站点禁 ping 但 HTTP 正常。
+  /// 超时 3 秒——只为快速排除彻底不通的域名，不能拖慢批量校验
+  ///（几百个源时，每源多等 3 秒也是分钟级开销）。
+  Future<bool> _isDomainReachable(String url) async {
+    try {
+      final uri = Uri.tryParse(url);
+      if (uri == null || uri.host.isEmpty) return true; // 解析不了就不拦
+      final port = uri.hasPort ? uri.port : (uri.scheme == 'https' ? 443 : 80);
+      final socket = await Socket.connect(
+        uri.host,
+        port,
+        timeout: const Duration(seconds: 3),
+      );
+      socket.destroy();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// 执行校验（对应原项目 doCheckSource）
   ///
   /// [source] 书源对象
@@ -945,7 +991,20 @@ class CheckSourceService {
 
     // 移除无效分组和错误注释
     source.removeInvalidGroups();
+    // 一并清掉上一次的「兼容缺口」标记：本次会按实际调用重新判定，
+    // 否则该书源修好后旧标记会一直留着。
+    source.removeGroup(compatMissingGroup);
     source.removeErrorComment();
+
+    // 域名可达性预检（对应原项目 isDomainReachable）：
+    // 域名彻底不通时直接判失效，避免后面每一项检查各自等网络超时
+    //（批量校验几百个源时，这些空等会叠加成很长的总耗时）。
+    if (!await _isDomainReachable(source.bookSourceUrl)) {
+      source.addGroup(AppI18n.t('check_source_domain_invalid'));
+      // 抛普通 Exception：「域名失效」不含 Script/js/网站/网络，
+      // 因此不会被下面的分类逻辑误加「网站失效」。
+      throw Exception(AppI18n.t('check_source_domain_invalid'));
+    }
 
     // 校验搜索书籍（对应原项目 159-173行）
     if (CheckSource.checkSearch) {

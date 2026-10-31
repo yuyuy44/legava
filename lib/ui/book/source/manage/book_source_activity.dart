@@ -115,6 +115,10 @@ class _BookSourceManageScreenState
   void _bindCheckCallbacks() {
     CheckSourceService.onProgress = (message, current, total) {
       if (!mounted) return;
+      // 批次已经结束：迟到的进度回调不能再弹提示。
+      // 否则它会顶掉刚显示出来的「校验完成」，并且因为时长很长而一直挂着
+      //（书源很多时，尾部任务的进度回调可能晚于批次收尾）。
+      if (!checkSourceService.isRunning) return;
       // `0/N` 是启动提示，交给带「停止」按钮的那条 SnackBar 展示。
       // 这里若也弹一条，会把带按钮的那条顶掉（按钮一闪而过）。
       if (current == 0) return;
@@ -132,13 +136,20 @@ class _BookSourceManageScreenState
       if (messenger == null) return;
       messenger.hideCurrentSnackBar();
       messenger.showSnackBar(
+        // 必须限制内容行数：书源名 + URL 很长时，Text 会横向撑满，
+        // 把右侧的 action（关闭按钮）挤出屏幕——看起来就是「没有关闭按钮」。
         SnackBar(
-          content: Text(message),
-          // 不限时长 + 带「关闭」：进度条应当一直挂到用户关掉它、
-          // 或下一条进度替换、或全部完成后由 onComplete 清掉。
-          // 关闭按钮同时兜住了「onComplete 没能清理」的情况，
-          // 用户随时能自己收掉，不必等超时。
-          duration: const Duration(days: 1),
+          content: Text(
+            message,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          // 1 分钟 + 关闭按钮：
+          // - 正常续期靠下一条进度替换（书源间隔通常远小于 1 分钟）
+          // - 单源最长 60s（CheckSource.timeout 默认 180s，但常见失败很快），
+          //   无新进度期间也会被下一条顶掉
+          // - 关闭按钮兜住「onComplete 没能清理」的情况，用户随时能自己收掉
+          duration: const Duration(minutes: 1),
           action: SnackBarAction(
             label: 'close'.getString(context),
             onPressed: () => messenger.hideCurrentSnackBar(),
@@ -301,15 +312,19 @@ class _BookSourceManageScreenState
     if (state.isMultiSelectMode) {
       // 多选模式 AppBar
       return AppBar(
-        // 对齐原项目：多选栏**不显示已选数量**。
+        // 显示已选数量，但**只统计当前可见列表里的**。
         //
-        // 原项目的 SelectActionBar.CallBack 只有 selectAll / revertSelection /
-        // onClickSelectBarMainAction 三个方法，没有 upSelectCount；
-        // upCountView() 只更新「全选」复选框，不设置标题文字。
-        //
-        // 显示数量还有一个实际问题：校验完成后自动筛选「失效」会把部分
-        // 已选书源过滤掉，于是出现「标题 3 项、列表里只看到 2 个勾选」。
-        title: Text('select_action'.getString(context)),
+        // 原项目不显示数量（SelectActionBar.CallBack 没有 upSelectCount），
+        // 但数量本身有用。直接显示 selectedSources.length 会与筛选冲突：
+        // 校验后自动筛选「失效」会过滤掉部分已选源，导致
+        //「标题 3 项、列表里只看到 2 个勾选」。按可见项统计永远一致。
+        title: Text(
+          AppI18n.tFormat('selected_count_items', [
+            state.sources
+                .where((s) => state.selectedSources.contains(s))
+                .length,
+          ]),
+        ),
         leading: IconButton(
           icon: const Icon(Icons.close),
           onPressed: () {
@@ -448,19 +463,11 @@ class _BookSourceManageScreenState
             // 对应原项目 onQueryTextSubmit 返回 false（不做额外操作）
           },
         ),
-        actions: [
-          // 筛选结果视图只有「返回」一个出口，不再给清除按钮——
-          // 两个按钮做同一件事（退出筛选）纯属重复，容易让人犹豫。
-          // 手动搜索时保留清除：它只清关键词、留在搜索态，便于继续输入。
-          if (!_isInvalidFilter)
-            IconButton(
-              icon: const Icon(Icons.clear),
-              onPressed: () {
-                _searchController.clear();
-                notifier.setSearchKey('');
-              },
-            ),
-        ],
+        // 不给右侧清除按钮：左侧返回已能退出搜索/筛选，
+        // 而「只清关键词」在筛选中没有实际意义（列表会变成全量，
+        // 但 AppBar 仍是搜索态，反而更混乱）。原项目的 SearchView
+        // 也是靠返回收起、靠输入框本身清空。
+        actions: const [],
       );
     } else {
       // 正常模式 AppBar
@@ -621,6 +628,13 @@ class _BookSourceManageScreenState
                 value: 'block_source_navigation',
                 checked: AppConfig.instance.blockSourceNavigation,
                 label: 'block_source_navigation'.getString(context),
+              ),
+              // 详细校验信息（本端增强，默认关闭，对齐原项目的「无堆栈」）
+              // 打开后校验详情里会显示完整异常调用链
+              AccentCheckedPopupMenuItem(
+                value: 'check_detail_full',
+                checked: AppConfig.instance.checkDetailFullMessage,
+                label: '详细校验信息',
               ),
               PopupMenuItem(
                 value: 'help',
@@ -1056,6 +1070,12 @@ class _BookSourceManageScreenState
         // 切换禁止网页跳转（对应上游 menu_block_source_navigation）
         AppConfig.instance.blockSourceNavigation =
             !AppConfig.instance.blockSourceNavigation;
+        setState(() {});
+        break;
+      case 'check_detail_full':
+        // 切换「详细校验信息」：详情里是否显示完整异常堆栈
+        AppConfig.instance.checkDetailFullMessage =
+            !AppConfig.instance.checkDetailFullMessage;
         setState(() {});
         break;
       case 'help':
@@ -1686,7 +1706,12 @@ class _BookSourceManageScreenState
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: SelectableText(
-                        error,
+                        // 默认只显示消息（对齐原项目 NoStackTraceException：
+                        // 界面只有一句分组名拼接，不带 #0/#1 调用链）。
+                        // 打开「详细校验信息」后才保留完整堆栈。
+                        AppConfig.instance.checkDetailFullMessage
+                            ? error
+                            : error.split('\n').first,
                         style: TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 12,
