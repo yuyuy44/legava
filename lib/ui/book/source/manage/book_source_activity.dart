@@ -312,11 +312,14 @@ class _BookSourceManageScreenState
     if (state.isMultiSelectMode) {
       // 多选模式 AppBar
       return AppBar(
-        // 显示已选数量，但**只统计当前可见列表里的**。
+        // 显示已选数量（对齐原项目 BookSourceActivity.upCountView：
+        // `selectActionBar.upCountView(adapter.selection.size, adapter.itemCount)`）。
         //
-        // 原项目不显示数量（SelectActionBar.CallBack 没有 upSelectCount），
-        // 但数量本身有用。直接显示 selectedSources.length 会与筛选冲突：
-        // 校验后自动筛选「失效」会过滤掉部分已选源，导致
+        // 注意：此前一度认为原项目不显示数量（只查了 upSelectCount，
+        // 而书源页重写的是 upCountView），结论是错的，已纠正。
+        //
+        // 只统计**当前可见列表**里的选中项：校验后自动筛选「失效」会
+        // 过滤掉部分已选源，用 selectedSources.length 会出现
         //「标题 3 项、列表里只看到 2 个勾选」。按可见项统计永远一致。
         title: Text(
           AppI18n.tFormat('selected_count_items', [
