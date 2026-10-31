@@ -793,7 +793,12 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
         // 更新 customOrder（创建新对象避免原地修改 state 中的对象引用）
         final orderedItems = <BookSourcePart>[];
         for (int i = 0; i < items.length; i++) {
-          final order = state.sortAscending ? i : -i;
+          // customOrder 始终写非负的 index（对齐原项目 move：
+          // `reordered.mapIndexed { index, source -> source.copy(customOrder = index) }`）。
+          // 此前降序时写 -i，会让 DB 里出现负 customOrder——
+          // 其它按 custom_order 排序的查询（分组、搜索）会因此错位。
+          // 降序只应在内存排序层处理，不落库。
+          final order = i;
           // 创建新 BookSourcePart 副本，避免修改 state.sources 中的原始对象
           orderedItems.add(items[i].copyWith(customOrder: order));
         }
