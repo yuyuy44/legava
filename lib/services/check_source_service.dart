@@ -641,7 +641,9 @@ class CheckSourceService {
         source.addGroup(AppI18n.t('check_source_website_invalid'));
       }
 
-      source.addErrorComment(e.toString());
+      if (CheckSource.wSourceComment) {
+        source.addErrorComment(e.toString());
+      }
       final session = _sessionId;
       if (session != null) {
         Debug.updateFinalMessage(
@@ -1044,7 +1046,10 @@ class CheckSourceService {
     // 一并清掉上一次的「兼容缺口」标记：本次会按实际调用重新判定，
     // 否则该书源修好后旧标记会一直留着。
     source.removeGroup(compatMissingGroup);
-    source.removeErrorComment();
+    // 错误注释的读写受 wSourceComment 控制（默认开启，与原项目一致）
+    if (CheckSource.wSourceComment) {
+      source.removeErrorComment();
+    }
 
     // 域名可达性预检（对应原项目 isDomainReachable）
     //

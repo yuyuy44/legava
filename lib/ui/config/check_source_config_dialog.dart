@@ -28,6 +28,7 @@ class _CheckSourceConfigDialogState
   final _timeoutController = TextEditingController();
   // 对应原项目 Line 62-70: 初始化时从 CheckSource 读取配置填充 UI
   bool _checkDomain = CheckSource.checkDomain;
+  bool _wSourceComment = CheckSource.wSourceComment;
   bool _checkSearch = CheckSource.checkSearch;
   bool _checkDiscovery = CheckSource.checkDiscovery;
   bool _checkInfo = CheckSource.checkInfo;
@@ -144,6 +145,18 @@ class _CheckSourceConfigDialogState
                     }
                   : null,
             ),
+            const Divider(),
+            // 写入错误注释（对应原项目 CheckSource.wSourceComment，默认开启）
+            // 关闭后不再往书源注释里写 `// Error: ...`
+            CheckboxListTile(
+              title: Text('check_w_source_comment'.getString(context)),
+              value: _wSourceComment,
+              onChanged: (value) {
+                setState(() {
+                  _wSourceComment = value ?? true;
+                });
+              },
+            ),
           ],
         ),
       ),
@@ -182,6 +195,7 @@ class _CheckSourceConfigDialogState
 
     // 2. 更新 CheckSource 的检测选项（对应原项目 Line 93-97）
     CheckSource.checkDomain = _checkDomain;
+    CheckSource.wSourceComment = _wSourceComment;
     CheckSource.checkSearch = _checkSearch;
     CheckSource.checkDiscovery = _checkDiscovery;
     CheckSource.checkInfo = _checkInfo;

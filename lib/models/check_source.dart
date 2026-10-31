@@ -30,6 +30,13 @@ class CheckSource {
   /// 默认关闭是有道理的：部分站点对非常规探测敏感，误判代价高于收益。
   static bool checkDomain = false;
 
+  /// 是否把校验错误写进书源注释（`// Error: ...`）
+  ///
+  /// 对应原项目 `CheckSource.wSourceComment`，**默认开启**
+  ///（`CacheManager.get("wSourceComment")?.toBoolean() ?: true`）。
+  /// 关闭后不再读写书源注释，避免改动用户的源定义。
+  static bool wSourceComment = true;
+
   static bool checkSearch = true;
 
   /// 是否校验发现
@@ -85,6 +92,12 @@ class CheckSource {
     if (domainCache != null && domainCache.value.value != null) {
       checkDomain = domainCache.value.value!.toLowerCase() == 'true';
     }
+
+    // 是否写入错误注释（对应原项目 wSourceComment，默认 true）
+    final commentCache = await cacheDao.get('wSourceComment');
+    if (commentCache != null && commentCache.value.value != null) {
+      wSourceComment = commentCache.value.value!.toLowerCase() == 'true';
+    }
   }
 
   /// 保存配置到缓存
@@ -114,6 +127,10 @@ class CheckSource {
           value: checkContent.toString(),
         ).toCompanion(),
         Cache(key: 'checkDomain', value: checkDomain.toString()).toCompanion(),
+        Cache(
+          key: 'wSourceComment',
+          value: wSourceComment.toString(),
+        ).toCompanion(),
         ],
         );
         }
