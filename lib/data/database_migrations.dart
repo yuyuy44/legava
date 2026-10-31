@@ -1202,45 +1202,76 @@ class DatabaseMigrations {
   static Future<void> _migration_85_86(AppDatabase db) async {
     AppLog().put('执行数据库迁移 85 → 86: TXT 目录规则净化脚本 / 阅读记录展示元数据');
 
-    Future<void> addIfMissing(String table, String column, String ddl) async {
-      final columns = await db.customSelect('PRAGMA table_info($table)').get();
-      final exists = columns.any((col) => col.read<String>('name') == column);
-      if (!exists) {
-        await db.customStatement(ddl);
+    // 解析实际表名。
+    //
+    // drift 建库用 snake_case（txt_toc_rules / read_records），从 Android 导入的
+    // 老库可能仍是 camelCase（txtTocRules / readRecords）。写死一个名字会在另一种
+    // 库上直接 `no such table`，让整个升级中断（启动即崩）。表不存在则跳过。
+    Future<String?> resolveTable(List<String> candidates) async {
+      final rows = await db
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            'AND name IN (${List.filled(candidates.length, '?').join(',')})',
+            variables: candidates.map(Variable.withString).toList(),
+          )
+          .get();
+      if (rows.isEmpty) return null;
+      final found = rows.map((row) => row.read<String>('name')).toSet();
+      for (final candidate in candidates) {
+        if (found.contains(candidate)) return candidate;
       }
+      return null;
     }
 
-    await addIfMissing(
-      'txtTocRules',
-      'replacement',
-      "ALTER TABLE txtTocRules ADD COLUMN replacement TEXT NOT NULL DEFAULT ''",
-    );
-    await addIfMissing(
-      'read_records',
-      'display_book_name',
-      "ALTER TABLE read_records ADD COLUMN display_book_name TEXT NOT NULL DEFAULT ''",
-    );
-    await addIfMissing(
-      'read_records',
-      'display_author',
-      "ALTER TABLE read_records ADD COLUMN display_author TEXT NOT NULL DEFAULT ''",
-    );
-    await addIfMissing(
-      'read_records',
-      'metadata_edited_at',
-      'ALTER TABLE read_records ADD COLUMN metadata_edited_at INTEGER NOT NULL DEFAULT 0',
-    );
+    Future<Set<String>> columnsOf(String table) async {
+      final rows = await db.customSelect('PRAGMA table_info($table)').get();
+      return rows.map((row) => row.read<String>('name')).toSet();
+    }
 
-    // 回填：书名直接取身份键；作者为空时退回 resolved_author
-    await db.customStatement(
-      "UPDATE read_records SET display_book_name = book_name "
-      "WHERE display_book_name = ''",
-    );
-    await db.customStatement(
-      "UPDATE read_records SET display_author = "
-      "CASE WHEN author = '' THEN COALESCE(resolved_author, '') ELSE author END "
-      "WHERE display_author = ''",
-    );
+    Future<void> addIfMissing(String table, String column, String ddlType) async {
+      final columns = await columnsOf(table);
+      if (columns.contains(column)) return;
+      await db.customStatement('ALTER TABLE $table ADD COLUMN $column $ddlType');
+    }
+
+    final tocTable = await resolveTable(const ['txt_toc_rules', 'txtTocRules']);
+    if (tocTable != null) {
+      await addIfMissing(tocTable, 'replacement', "TEXT NOT NULL DEFAULT ''");
+    }
+
+    final recordTable = await resolveTable(const ['read_records', 'readRecords']);
+    if (recordTable != null) {
+      await addIfMissing(
+        recordTable,
+        'display_book_name',
+        "TEXT NOT NULL DEFAULT ''",
+      );
+      await addIfMissing(
+        recordTable,
+        'display_author',
+        "TEXT NOT NULL DEFAULT ''",
+      );
+      await addIfMissing(
+        recordTable,
+        'metadata_edited_at',
+        'INTEGER NOT NULL DEFAULT 0',
+      );
+
+      // 回填：书名直接取身份键；作者为空时退回 resolved_author
+      // （极老的库没有 resolved_author 列，退回 author 本身）
+      final columns = await columnsOf(recordTable);
+      final authorExpr = columns.contains('resolved_author')
+          ? "CASE WHEN author = '' THEN COALESCE(resolved_author, '') ELSE author END"
+          : 'author';
+      await db.customStatement(
+        'UPDATE $recordTable SET display_book_name = book_name '
+        "WHERE display_book_name = ''",
+      );
+      await db.customStatement(
+        'UPDATE $recordTable SET display_author = $authorExpr '
+        "WHERE display_author = ''",
+      );
+    }
 
     AppLog().put('数据库迁移 85 → 86 完成');
   }
