@@ -836,6 +836,29 @@ class AppConfig {
   set webDavDeviceName(String value) =>
       prefs.setString(PreferKey.webDavDeviceName, value);
 
+  /// WebDav 备份保留份数（默认 3，下限 1）
+  ///
+  /// 备份文件名带日期，每天自动备份会不断累积；上传成功后按份数清理旧文件。
+  /// 下限 1 是防止把备份删光——至少要留一份能恢复的。
+  int get webDavBackupKeepCount {
+    final value = prefs.getInt('webDavBackupKeepCount') ?? 3;
+    return value < 1 ? 1 : value;
+  }
+
+  set webDavBackupKeepCount(int value) {
+    unawaited(prefs.setInt('webDavBackupKeepCount', value < 1 ? 1 : value));
+  }
+
+  /// 本地导入书籍后自动上传到 WebDav（对应上游 webDavBookAutoUpload，默认关闭）
+  ///
+  /// 与「恢复缺失的本地书」配套：开启后导入即上传，另一台设备恢复备份时
+  /// 能自动取回文件。默认关闭，避免在用户不知情时把整本书传上去。
+  bool get webDavBookAutoUpload =>
+      prefs.getBool('webDavBookAutoUpload') ?? false;
+  set webDavBookAutoUpload(bool value) {
+    unawaited(prefs.setBool('webDavBookAutoUpload', value));
+  }
+
   /// 是否同步书籍进度（对应原项目 AppConfig.syncBookProgress）
   bool get syncBookProgress =>
       prefs.getBool(PreferKey.syncBookProgress) ?? true;
@@ -1108,8 +1131,7 @@ class AppConfig {
   set enableReadRecord(bool value) =>
       prefs.setBool(PreferKey.enableReadRecord, value);
 
-  /// 启用 RSS 阅读记录（对应上游 AppConfig.enableRssReadRecord，默认开启）
-  ///
+  /// 启用 RSS 阅读记录（对应上游 AppConfig.enableRssReadRecord，默认开启）  ///
   /// 上游把「按源开关」改成了全局开关：RSS 源数量多，逐源配置成本高，
   /// 且用户的心智是「要不要记阅读历史」而不是「哪个源要记」。
   bool get enableRssReadRecord =>

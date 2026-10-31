@@ -39,6 +39,12 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
   String _webDavDir = 'legava';
   String _webDavDeviceName = '';
 
+  /// WebDav 备份保留份数（对应上游 webDavBackupKeepCount）
+  int _backupKeepCount = 3;
+
+  /// 导入书籍后自动上传（对应上游 webDavBookAutoUpload）
+  bool _bookAutoUpload = false;
+
   // 同步设置
   bool _syncBookProgress = true;
   bool _syncBookProgressPlus = false;
@@ -90,6 +96,8 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       _webDavPassword = AppConfig.instance.webDavPassword ?? '';
       _webDavDir = AppConfig.instance.webDavDir ?? 'legava';
       _webDavDeviceName = AppConfig.instance.webDavDeviceName;
+      _backupKeepCount = AppConfig.instance.webDavBackupKeepCount;
+      _bookAutoUpload = AppConfig.instance.webDavBookAutoUpload;
 
       // 同步设置
       _syncBookProgress = AppConfig.instance.syncBookProgress;
@@ -466,6 +474,40 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                     AppConfig.instance.webDavDeviceName = value;
                   },
                 ),
+              ),
+
+              // 备份保留数量（对应上游 webDavBackupKeepCount）
+              //
+              // 备份文件名带日期，每天自动备份会不断累积；上传成功后按这个份数
+              // 清理服务器上的旧备份。默认 3，下限 1（至少留一份能恢复的）。
+              ListTile(
+                title: Text('backup_keep_count'.getString(context)),
+                subtitle: Text('$_backupKeepCount'),
+                onTap: () => _editWebDavField(
+                  title: 'backup_keep_count'.getString(context),
+                  currentValue: '$_backupKeepCount',
+                  hint: '3',
+                  onSave: (value) {
+                    final count = int.tryParse(value.trim());
+                    if (count == null) return;
+                    AppConfig.instance.webDavBackupKeepCount = count;
+                    setState(() {
+                      _backupKeepCount = AppConfig.instance.webDavBackupKeepCount;
+                    });
+                  },
+                ),
+              ),
+
+              // 导入后自动上传书籍（对应上游 webDavBookAutoUpload，默认关闭）
+              SwitchListTile(
+                title: Text('webdav_book_auto_upload'.getString(context)),
+                value: _bookAutoUpload,
+                onChanged: (value) {
+                  setState(() {
+                    _bookAutoUpload = value;
+                    AppConfig.instance.webDavBookAutoUpload = value;
+                  });
+                },
               ),
 
               // 同步阅读进度（对应原项目 XML Line 44-51）

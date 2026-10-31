@@ -515,8 +515,39 @@ class AppWebDav {
           putUrl,
           auth,
         ).uploadFile(bytes, contentType: 'application/zip');
+
+        // 上传成功后再清理旧备份
+        await _pruneOldBackups(auth, fileName);
       }
     } catch (_) {}
+  }
+
+  /// 清理 WebDav 上的旧备份，只保留最近 [AppConfig.webDavBackupKeepCount] 份
+  ///
+  /// 顺序是「先上传、再清理」：上传失败时旧备份还在，最坏只是多留一份，
+  /// 下次备份会再清一次，不会造成数据丢失。反过来先删后传，一旦上传失败
+  /// （断网、配额满）就只剩空目录。
+  ///
+  /// 单个文件删除失败不影响其它文件，也不影响本次备份的结果。
+  Future<void> _pruneOldBackups(Authorization auth, String currentFileName) async {
+    final keepCount = AppConfig.instance.webDavBackupKeepCount;
+    try {
+      // 已按文件名倒序（最新在前）
+      final names = await getBackupNames();
+      final stale = names
+          .where((name) => name.endsWith('.zip'))
+          .skip(keepCount)
+          .where((name) => name != currentFileName);
+      for (final name in stale) {
+        try {
+          await WebDav('$_rootWebDavUrl$name', auth).delete();
+        } catch (_) {
+          // 单个删除失败忽略，继续处理下一个
+        }
+      }
+    } catch (e) {
+      AppLog().put('清理 WebDav 旧备份失败\n$e', error: e);
+    }
   }
 
   /// 获取WebDav上的备份文件列表

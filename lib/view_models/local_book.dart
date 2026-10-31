@@ -3,6 +3,7 @@
 /// 负责本地书籍的导入、解析、章节识别等功能
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:convert'; // jsonEncode, jsonDecode
 import 'package:legava/data/app_database.dart';
@@ -1356,6 +1357,31 @@ class LocalBookNotifier extends _$LocalBookNotifier {
       importedBooks: importedBooks,
       importingFiles: [],
     );
+
+    // 导入后自动上传到 WebDav（对应上游 LocalBook.autoUploadToWebDav）
+    unawaited(_autoUploadToWebDav(importedBooks));
+  }
+
+  /// 导入后自动上传到 WebDav
+  ///
+  /// 开关关闭或未配置 WebDav 时直接返回。上传失败只记日志，不影响导入结果。
+  ///
+  /// 只处理本地书：上传成功后 `origin` 会带上 `webDavTag`，仍被认作本地书，
+  /// 章节解析与阅读行为不变。这条链路让「A 机导入 → 自动上传 → B 机恢复时
+  /// 自动下载」自然成立，不必再手动点一次上传。
+  Future<void> _autoUploadToWebDav(List<Book> books) async {
+    if (books.isEmpty) return;
+    if (!AppConfig.instance.webDavBookAutoUpload) return;
+    final manager = AppWebDav().defaultBookWebDav;
+    if (manager == null) return;
+    for (final book in books) {
+      if (!book.isLocal) continue;
+      try {
+        await manager.upload(book);
+      } catch (e) {
+        AppLog().put('上传书籍到 WebDav 失败: ${book.name}\n$e', error: e);
+      }
+    }
   }
 
   /// 导入TXT文件
