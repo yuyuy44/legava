@@ -8,6 +8,7 @@ import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/ui/widget/popup_action.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'search_content_view_model.dart';
+import 'content_search_scope.dart';
 import 'search_content_adapter.dart'; // SearchContentItem
 
 import 'dart:async';
@@ -83,25 +84,66 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
     final isLoading = ref.watch(
       searchContentProvider(widget.bookUrl).select((s) => s.isLoading),
     );
+    // 搜索选项（范围/替换/正则）都要显示勾选状态
+    final scope = ref.watch(
+      searchContentProvider(widget.bookUrl).select((s) => s.scope),
+    );
+    final regexEnabled = ref.watch(
+      searchContentProvider(widget.bookUrl).select((s) => s.regexEnabled),
+    );
 
     return Scaffold(
       appBar: AppBar(
         title: Text('search_content'.getString(context)),
         actions: [
-          // 替换开关菜单项（对应原项目 content_search.xml menu_enable_replace，checkable）
+          // 搜索选项菜单（对应原项目 content_search.xml）
           PopupMenuButton<String>(
             onSelected: (value) {
-              if (value == 'enable_replace') {
-                ref
-                    .read(searchContentProvider(widget.bookUrl).notifier)
-                    .toggleReplaceEnabled();
+              final notifier =
+                  ref.read(searchContentProvider(widget.bookUrl).notifier);
+              switch (value) {
+                case 'enable_replace':
+                  notifier.toggleReplaceEnabled();
+                  break;
+                case 'enable_regex':
+                  notifier.toggleRegexEnabled();
+                  break;
+                case 'scope_all':
+                  notifier.setScope(ContentSearchScope.all);
+                  break;
+                case 'scope_down':
+                  notifier.setScope(ContentSearchScope.down);
+                  break;
+                case 'scope_up':
+                  notifier.setScope(ContentSearchScope.up);
+                  break;
               }
             },
             itemBuilder: (context) => [
               AccentCheckedPopupMenuItem<String>(
+                value: 'scope_all',
+                checked: scope == ContentSearchScope.all,
+                label: 'content_search_scope_all'.getString(context),
+              ),
+              AccentCheckedPopupMenuItem<String>(
+                value: 'scope_down',
+                checked: scope == ContentSearchScope.down,
+                label: 'content_search_scope_down'.getString(context),
+              ),
+              AccentCheckedPopupMenuItem<String>(
+                value: 'scope_up',
+                checked: scope == ContentSearchScope.up,
+                label: 'content_search_scope_up'.getString(context),
+              ),
+              AccentCheckedPopupMenuItem<String>(
                 value: 'enable_replace',
                 checked: replaceEnabled,
                 label: 'replace'.getString(context),
+              ),
+              AccentCheckedPopupMenuItem<String>(
+                value: 'enable_regex',
+                checked: regexEnabled,
+                label: 'content_search_regex'.getString(context),
               ),
             ],
           ),

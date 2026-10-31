@@ -859,6 +859,25 @@ class AppConfig {
     unawaited(prefs.setBool('webDavBookAutoUpload', value));
   }
 
+  /// 全文搜索范围：0 全书 / 1 向下 / 2 向上（记住上次选择）
+  int get contentSearchScope => prefs.getInt('contentSearchScope') ?? 0;
+  set contentSearchScope(int value) {
+    unawaited(prefs.setInt('contentSearchScope', value));
+  }
+
+  /// 全文搜索是否启用替换净化（默认关，与改造前一致）
+  bool get contentSearchReplace =>
+      prefs.getBool('contentSearchReplace') ?? false;
+  set contentSearchReplace(bool value) {
+    unawaited(prefs.setBool('contentSearchReplace', value));
+  }
+
+  /// 全文搜索是否按正则匹配（默认关）
+  bool get contentSearchRegex => prefs.getBool('contentSearchRegex') ?? false;
+  set contentSearchRegex(bool value) {
+    unawaited(prefs.setBool('contentSearchRegex', value));
+  }
+
   /// 是否同步书籍进度（对应原项目 AppConfig.syncBookProgress）
   bool get syncBookProgress =>
       prefs.getBool(PreferKey.syncBookProgress) ?? true;

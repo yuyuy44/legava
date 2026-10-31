@@ -7,6 +7,7 @@ import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/chinese_utils.dart'; // ChineseUtils
+import 'content_search_scope.dart';
 import 'search_result.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 // DAO 类型（阶段 5-A：字段初始化器改 getter 后需要显式类型）
@@ -23,6 +24,8 @@ class SearchContentState {
   final int searchResultCounts;
   final String lastQuery;
   final bool replaceEnabled; // 是否启用替换规则（对应原项目 Line 24）
+  final bool regexEnabled; // 是否按正则匹配
+  final ContentSearchScope scope; // 搜索范围（全书/向下/向上）
   final int totalChapters; // 总章节数
   final int searchedChapters; // 已搜索章节数
   final bool searchCancelled; // 搜索是否被取消
@@ -45,6 +48,8 @@ class SearchContentState {
     this.searchResultCounts = 0,
     this.lastQuery = '',
     this.replaceEnabled = false,
+    this.regexEnabled = false,
+    this.scope = ContentSearchScope.all,
     this.totalChapters = 0,
     this.searchedChapters = 0,
     this.searchCancelled = false,
@@ -60,6 +65,8 @@ class SearchContentState {
     int? searchResultCounts,
     String? lastQuery,
     bool? replaceEnabled,
+    bool? regexEnabled,
+    ContentSearchScope? scope,
     int? totalChapters,
     int? searchedChapters,
     bool? searchCancelled,
@@ -74,6 +81,8 @@ class SearchContentState {
       searchResultCounts: searchResultCounts ?? this.searchResultCounts,
       lastQuery: lastQuery ?? this.lastQuery,
       replaceEnabled: replaceEnabled ?? this.replaceEnabled,
+      regexEnabled: regexEnabled ?? this.regexEnabled,
+      scope: scope ?? this.scope,
       totalChapters: totalChapters ?? this.totalChapters,
       searchedChapters: searchedChapters ?? this.searchedChapters,
       searchCancelled: searchCancelled ?? this.searchCancelled,
@@ -132,6 +141,12 @@ class SearchContentNotifier extends _$SearchContentNotifier {
         cacheChapterNames: cacheNames,
         // 对应原项目 durChapterIndex = it.durChapterIndex
         durChapterIndex: book.durChapterIndex,
+        // 记住上次的搜索选项（对应上游 contentSearchScope/Replace/Regex）
+        replaceEnabled: AppConfig.instance.contentSearchReplace,
+        regexEnabled: AppConfig.instance.contentSearchRegex,
+        scope: ContentSearchScope.fromValue(
+          AppConfig.instance.contentSearchScope,
+        ),
       );
     } catch (e) {
       state = state.copyWith(
@@ -152,8 +167,25 @@ class SearchContentNotifier extends _$SearchContentNotifier {
   }
 
   /// 切换替换规则开关（对应原项目 menu_enable_replace）
+  ///
+  /// 同时写入偏好：上游把这几项搜索选项都做成「记住上次选择」。
   void toggleReplaceEnabled() {
-    state = state.copyWith(replaceEnabled: !state.replaceEnabled);
+    final enabled = !state.replaceEnabled;
+    state = state.copyWith(replaceEnabled: enabled);
+    AppConfig.instance.contentSearchReplace = enabled;
+  }
+
+  /// 切换正则匹配
+  void toggleRegexEnabled() {
+    final enabled = !state.regexEnabled;
+    state = state.copyWith(regexEnabled: enabled);
+    AppConfig.instance.contentSearchRegex = enabled;
+  }
+
+  /// 切换搜索范围（全书 / 向下 / 向上）
+  void setScope(ContentSearchScope scope) {
+    state = state.copyWith(scope: scope);
+    AppConfig.instance.contentSearchScope = scope.value;
   }
 
   /// 取消搜索
@@ -198,31 +230,32 @@ class SearchContentNotifier extends _$SearchContentNotifier {
       final content = bookContent.textList.join('\n');
 
       // 4. 搜索关键词在内容中的位置
-      final positions = searchPosition(content, query);
-      if (positions.isEmpty) {
+      final matches = searchMatches(content, query);
+      if (matches.isEmpty) {
         return [];
       }
 
       // 5. 构建搜索结果
       final results = <SearchResult>[];
-      for (final queryIndexInChapter in positions) {
+      for (final (start, hitLength) in matches) {
         final pair = getResultAndQueryIndex(
           content,
-          queryIndexInChapter,
+          start,
           query,
+          matchLength: hitLength,
         );
         final queryIndexInResult = pair.first;
         final resultText = pair.second;
 
         results.add(
           SearchResult(
-            resultCountWithinChapter: positions.length,
+            resultCountWithinChapter: matches.length,
             resultText: resultText,
             chapterTitle: chapter.title,
             query: query,
             chapterIndex: chapter.index,
             queryIndexInResult: queryIndexInResult,
-            queryIndexInChapter: queryIndexInChapter,
+            queryIndexInChapter: start,
           ),
         );
       }
@@ -234,27 +267,54 @@ class SearchContentNotifier extends _$SearchContentNotifier {
     }
   }
 
-  /// 搜索位置（对应原项目 searchPosition Line 74-83）
-  List<int> searchPosition(String content, String pattern) {
-    final positions = <int>[];
+  /// 搜索命中位置（起点 + 命中长度）
+  ///
+  /// 正则模式下命中长度与输入不一定相同（如 `第\d+章`），后续截取上下文
+  /// 必须用命中长度而不是关键词长度，否则高亮与定位都会偏。
+  List<(int, int)> searchMatches(String content, String pattern) =>
+      searchContentMatches(content, pattern, regex: state.regexEnabled);
+
+  /// 纯函数版本（便于单测）
+  static List<(int, int)> searchContentMatches(
+    String content,
+    String pattern, {
+    required bool regex,
+  }) {
+    if (pattern.isEmpty) return const [];
+    if (regex) {
+      return RegExp(pattern)
+          .allMatches(content)
+          .where((m) => m.end > m.start)
+          .map((m) => (m.start, m.end - m.start))
+          .toList();
+    }
+    final matches = <(int, int)>[];
     var index = content.indexOf(pattern);
     while (index >= 0) {
-      positions.add(index);
+      matches.add((index, pattern.length));
       index = content.indexOf(pattern, index + pattern.length);
     }
-    return positions;
+    return matches;
   }
 
+  /// 搜索位置（对应原项目 searchPosition Line 74-83）
+  List<int> searchPosition(String content, String pattern) =>
+      searchMatches(content, pattern).map((m) => m.$1).toList();
+
   /// 获取结果和查询索引（对应原项目 getResultAndQueryIndex Line 85-106）
+  ///
+  /// [matchLength] 是命中文本的长度（正则模式下可能与关键词长度不同）。
   Pair<int, String> getResultAndQueryIndex(
     String content,
     int queryIndexInContent,
-    String query,
-  ) {
+    String query, {
+    int? matchLength,
+  }) {
     // 左右移动20个字符，构建关键词周边文字
     const length = 20;
+    final hitLength = matchLength ?? query.length;
     var po1 = queryIndexInContent - length;
-    var po2 = queryIndexInContent + query.length + length;
+    var po2 = queryIndexInContent + hitLength + length;
 
     if (po1 < 0) po1 = 0;
     if (po2 > content.length) po2 = content.length;
@@ -265,12 +325,37 @@ class SearchContentNotifier extends _$SearchContentNotifier {
     return Pair(queryIndexInResult, newText);
   }
 
+  /// 按搜索范围挑章节并决定顺序
+  ///
+  /// 逻辑见 [applyContentSearchScope]；这里只把当前章节索引与 scope 传进去。
+  List<BookChapter> _applyScope(List<BookChapter> chapters) =>
+      applyContentSearchScope(
+        chapters,
+        state.scope,
+        state.durChapterIndex,
+        (chapter) => chapter.index,
+      );
+
   /// 执行全文搜索（增量更新 + 缓存过滤 + 可取消）
   Future<void> searchContent(String query) async {
     final book = state.book;
     if (book == null) {
       state = state.copyWith(error: AppI18n.t('book_not_initialized'));
       return;
+    }
+
+    // 正则模式先校验表达式，否则每个章节都会抛 FormatException 被吞掉，
+    // 用户只看到「没有结果」，不知道是写错了
+    if (state.regexEnabled) {
+      try {
+        RegExp(query);
+      } on FormatException catch (e) {
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.tFormat('search_failed_arg', [e.message]),
+        );
+        return;
+      }
     }
 
     // 重置取消标志
@@ -303,20 +388,23 @@ class SearchContentNotifier extends _$SearchContentNotifier {
         }
       }
 
-      state = state.copyWith(totalChapters: cachedChapters.length);
+      // 按范围裁剪并决定搜索顺序（全书 / 向下 / 向上）
+      final scopedChapters = _applyScope(cachedChapters);
+
+      state = state.copyWith(totalChapters: scopedChapters.length);
 
       final allResults = <SearchResult>[];
       var resultCount = 0;
 
       // 遍历已缓存章节进行搜索（增量更新UI）
-      for (var i = 0; i < cachedChapters.length; i++) {
+      for (var i = 0; i < scopedChapters.length; i++) {
         // 检查取消标志
         if (_cancelSearch) {
           state = state.copyWith(isLoading: false, searchCancelled: true);
           return;
         }
 
-        final chapter = cachedChapters[i];
+        final chapter = scopedChapters[i];
         final chapterResults = await searchChapter(query, chapter);
         allResults.addAll(chapterResults);
         resultCount += chapterResults.length;
