@@ -575,6 +575,14 @@ class AppConfig {
   set importReplaceSource(bool value) =>
       prefs.setBool(PreferKey.importReplaceSource, value);
 
+  /// 双指长按预览替换效果（对应原项目 twoFingerReplacePreview）
+  ///
+  /// 默认 false。开启后在阅读界面双指长按，对比原文与替换规则应用后的内容。
+  bool get twoFingerReplacePreview =>
+      prefs.getBool(PreferKey.twoFingerReplacePreview) ?? false;
+  set twoFingerReplacePreview(bool value) =>
+      prefs.setBool(PreferKey.twoFingerReplacePreview, value);
+
   /// 校验详情是否显示完整异常堆栈（本端增强，默认关闭）
   ///
   /// 原项目错误消息用 `NoStackTraceException`，界面只有一句分组名拼接。

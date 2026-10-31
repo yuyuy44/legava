@@ -93,6 +93,12 @@ class PreferKey {
   /// 默认 false（上游 `getPrefBoolean(PreferKey.importReplaceSource, false)`）。
   static const String importReplaceSource = 'importReplaceSource';
 
+  /// 双指长按预览替换效果（对应原项目 PreferKey.twoFingerReplacePreview）
+  ///
+  /// 默认 false（上游 `getPrefBoolean(PreferKey.twoFingerReplacePreview, false)`）。
+  /// 开启后在阅读界面双指长按，可对比「原文 / 应用替换规则后」的内容。
+  static const String twoFingerReplacePreview = 'twoFingerReplacePreview';
+
   /// 上次检查软件更新的时间（毫秒）
   ///
   /// 对应原项目 LocalConfig.lastCheckUpdate：用于实现「每 24 小时最多检查一次」。
