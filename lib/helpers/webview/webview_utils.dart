@@ -298,6 +298,14 @@ String injectCss(String html, String css) {
 /// 用户点击时的焦点切换撞车，反而吞掉第一次点击。只在节点尚未获得焦点
 /// 且原生未接管（主焦点不是 rootScope）时请求一次。非 Windows 平台原样
 /// 返回 [child]。
+///
+/// 升级插件时不要顺手删掉这层：`webview_all` 1.4.6 / 1.4.7 的 Windows 改动
+/// 只涉及 WebView2 环境配置的复用与清理（`windows_host_api.cc` 与新增的
+/// `environment_request.h`），鼠标注入路径（`MoveFocus` + `last_cursor_pos_`）
+/// 未动，1.4.7 下「首次点击被吞」仍会复现。判断依据：比较
+/// `webview_all_windows-<旧版本>` 与 `<新版本>` 的 `windows/src` 与
+/// `lib/src/windows_webview_controller.dart` 里是否出现 focus/mouse/cursor
+/// 相关改动。
 class WebViewFocusGuard extends StatefulWidget {
   const WebViewFocusGuard({super.key, required this.child, this.refocus});
 
