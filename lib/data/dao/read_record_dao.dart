@@ -109,7 +109,9 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
              snapshot.last_chapter_title AS last_chapter_title,
              snapshot.last_chapter_index AS last_chapter_index,
              snapshot.last_chapter_pos AS last_chapter_pos,
-             snapshot.cover_url AS cover_url
+             snapshot.cover_url AS cover_url,
+             MAX(history.display_book_name) AS display_book_name,
+             MAX(history.display_author) AS display_author
       FROM read_records history
       JOIN read_records snapshot ON snapshot.rowid = (
         SELECT r.rowid FROM read_records r
@@ -136,6 +138,8 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
             lastChapterIndex: row.read<int?>('last_chapter_index') ?? -1,
             lastChapterPos: row.read<int?>('last_chapter_pos') ?? 0,
             coverUrl: row.read<String?>('cover_url'),
+            displayBookName: row.read<String?>('display_book_name') ?? '',
+            displayAuthor: row.read<String?>('display_author') ?? '',
           ),
         )
         .toList();
@@ -160,9 +164,34 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
           : record;
       final readTime = (current?.readTime ?? 0) + delta;
       await insertReadRecord(
-        record: base.copyWith(readTime: readTime),
+        // 展示字段跟随较新的一侧：用户手动改过书名/作者时不会被阅读写回冲掉
+        record: base.copyWith(readTime: readTime).withDisplayMetadata(current),
       );
     });
+  }
+
+  /// 更新展示元数据（只改展示列，不动身份键）
+  ///
+  /// [bookName] / [author] 是身份键：合并、累计时长、恢复匹配都靠它们，
+  /// 一旦被改名就会把同一条记录拆成两条。所以编辑只写展示列，
+  /// 并记录 [metadataEditedAt] 供恢复时判断哪一侧更新。
+  ///
+  /// 按「书名 + 有效作者」更新整组：同一个人在不同设备上的行会一起改，
+  /// 否则聚合列表里展示名会不一致。
+  Future<void> updateDisplayMetadata({
+    required String bookName,
+    required String author,
+    required String displayBookName,
+    required String displayAuthor,
+  }) async {
+    final editedAt = DateTime.now().millisecondsSinceEpoch;
+    await customStatement(
+      'UPDATE read_records SET display_book_name = ?, display_author = ?, '
+      'metadata_edited_at = ? '
+      "WHERE book_name = ? AND "
+      "(CASE WHEN author = '' THEN COALESCE(resolved_author, '') ELSE author END) = ?",
+      [displayBookName, displayAuthor, editedAt, bookName, author],
+    );
   }
 
   /// 回填空作者行的有效作者（对应上游 ReadRecordDao.resolveUnknownAuthor）

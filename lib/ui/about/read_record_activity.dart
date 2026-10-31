@@ -101,6 +101,62 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     }
   }
 
+  /// 编辑展示元数据（对应上游 ReadRecordEditDialog）
+  ///
+  /// 只改展示名：`bookName` / `author` 是身份键，合并、累计时长、恢复匹配都靠
+  /// 它们，改名会把同一条记录拆成两条。写入后由 DAO 记下编辑时间，
+  /// 恢复备份时以较新的一侧为准。
+  Future<void> _editRecordMetadata(ReadRecordShow record) async {
+    final nameController = TextEditingController(text: record.shownBookName);
+    final authorController = TextEditingController(text: record.shownAuthor);
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('read_record'.getString(context)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameController,
+              decoration: InputDecoration(
+                labelText: 'book_name'.getString(context),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: authorController,
+              decoration: InputDecoration(
+                labelText: 'author'.getString(context),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text('no'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text('yes'.getString(context)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    await appDb.readRecordDao.updateDisplayMetadata(
+      bookName: record.bookName,
+      author: record.author,
+      displayBookName: nameController.text.trim(),
+      displayAuthor: authorController.text.trim(),
+    );
+    if (!mounted) return;
+    await _loadRecords();
+  }
+
   /// 加载顶部统计数据（D1）
   Future<void> _loadStats() async {
     try {
@@ -131,7 +187,8 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
         return records..sort((a, b) => b.lastRead.compareTo(a.lastRead));
       default:
         // 按名称升序（中文拼音排序，对应原项目 Collator.getInstance(Locale.CHINA).compare）
-        return records..sort((a, b) => a.bookName.cnCompare(b.bookName));
+        return records
+          ..sort((a, b) => a.shownBookName.cnCompare(b.shownBookName));
     }
   }
 
@@ -410,7 +467,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
       onDismissed: (direction) => _deleteRecord(record),
       child: ListTile(
         leading: _buildCover(record, 40),
-        title: Text(record.bookName),
+        title: Text(record.shownBookName),
         subtitle: Text(_buildSubtitle(record)),
         trailing: IconButton(
           icon: const Icon(Icons.close, size: 18),
@@ -418,6 +475,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
           onPressed: () => _deleteRecordWithConfirm(record),
         ),
         onTap: () => _openBook(record),
+        onLongPress: () => _editRecordMetadata(record),
       ),
     );
   }
@@ -435,6 +493,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () => _openBook(record),
+          onLongPress: () => _editRecordMetadata(record),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Row(
@@ -447,7 +506,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        record.bookName,
+                        record.shownBookName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -505,7 +564,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
           ),
           child: Center(
             child: Text(
-              record.bookName.isEmpty ? '?' : record.bookName[0],
+              record.shownBookName.isEmpty ? '?' : record.shownBookName[0],
               style: const TextStyle(fontSize: 16),
             ),
           ),
@@ -514,8 +573,8 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     }
     return CoverImageView(
       imageUrl: url,
-      name: record.bookName,
-      author: record.author,
+      name: record.shownBookName,
+      author: record.shownAuthor,
       width: size,
       height: size * 1.4,
       radius: 4,
@@ -525,8 +584,8 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
   /// 条目副标题：作者 + 最后章节 + 时长 + 最后阅读时间
   String _buildSubtitle(ReadRecordShow record) {
     final lines = <String>[];
-    if (record.author.isNotEmpty) {
-      lines.add(record.author);
+    if (record.shownAuthor.isNotEmpty) {
+      lines.add(record.shownAuthor);
     }
     if (record.hasSnapshot) {
       final chapter = record.lastChapterTitle;

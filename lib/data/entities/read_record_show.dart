@@ -37,6 +37,14 @@ class ReadRecordShow {
   @JsonKey(name: 'coverUrl')
   String? coverUrl;
 
+  /// 展示用书名（用户手动改过则与 [bookName] 不同）
+  @JsonKey(name: 'displayBookName', defaultValue: '')
+  String displayBookName;
+
+  /// 展示用作者
+  @JsonKey(name: 'displayAuthor', defaultValue: '')
+  String displayAuthor;
+
   ReadRecordShow({
     this.bookName = '',
     this.readTime = 0,
@@ -46,7 +54,16 @@ class ReadRecordShow {
     this.lastChapterIndex = -1,
     this.lastChapterPos = 0,
     this.coverUrl,
+    this.displayBookName = '',
+    this.displayAuthor = '',
   });
+
+  /// 列表里显示的书名：展示名为空时退回身份键
+  String get shownBookName =>
+      displayBookName.isNotEmpty ? displayBookName : bookName;
+
+  /// 列表里显示的作者：展示名为空时退回身份键
+  String get shownAuthor => displayAuthor.isNotEmpty ? displayAuthor : author;
 
   /// 是否有可用的阅读进度快照
   bool get hasSnapshot =>

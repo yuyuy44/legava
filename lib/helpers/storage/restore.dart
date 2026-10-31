@@ -620,10 +620,19 @@ class Restore {
     final deviceId = await _getDeviceId();
 
     for (final record in records) {
+      // 展示元数据取较新的一侧：旧备份没有这三列（metadataEditedAt = 0），
+      // 不会把本机已经改过的书名/作者冲掉
+      final existing = await appDb.readRecordDao.getRecord(
+        deviceId: record.deviceId,
+        bookName: record.bookName,
+        author: record.author,
+      );
+      final merged = record.withDisplayMetadata(existing);
+
       // 判断是不是本机记录
       if (record.deviceId != deviceId) {
         // 非本机记录，直接插入
-        await appDb.readRecordDao.insertReadRecord(record: record);
+        await appDb.readRecordDao.insertReadRecord(record: merged);
       } else {
         // 本机记录，比较时间
         final existingTime = await appDb.readRecordDao.getReadTime(
@@ -633,7 +642,7 @@ class Restore {
         );
 
         if (existingTime == null || existingTime < record.readTime) {
-          await appDb.readRecordDao.insertReadRecord(record: record);
+          await appDb.readRecordDao.insertReadRecord(record: merged);
         }
       }
     }
