@@ -14,6 +14,7 @@ import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/string_extensions.dart';
 import 'package:legava/view_models/read_book.dart'; // readBookProvider
 import '../../data/app_database.dart';
+import '../../constants/app_log.dart'; // AppLog
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book_source_part.dart';
 import '../../data/entities/replace_rule.dart';
@@ -572,10 +573,30 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
   ///
   /// [index] 为 -1 表示应用到全部源；[ids] 为空表示清空该源的手动选择
   /// （回到自动模式）。
+  ///
+  /// 失败时**回滚**到调用前的状态（对应原项目 `restorePreviousState`）：
+  /// 否则规则准备或比对出错后，`manualRuleIds` 已被改掉、列表停在半成品，
+  /// 用户只能关掉对话框重来。
   Future<void> refreshSourceReplacements({
     int index = -1,
     List<int>? ids,
   }) async {
+    // 快照（对应原项目 previousCandidates / previousIds / previousMode）
+    final previousSources = List<BookSourceAdapter>.from(state.sources);
+    final previousManualIds = Map<int, Set<int>>.from(_manualRuleIds);
+    final previousError = state.error;
+
+    void restorePreviousState(String message) {
+      _manualRuleIds
+        ..clear()
+        ..addAll(previousManualIds);
+      state = state.copyWith(
+        sources: previousSources,
+        isLoading: false,
+        error: message,
+      );
+    }
+
     if (ids != null) {
       if (index == -1) {
         _manualRuleIds.clear();
@@ -593,7 +614,17 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
     }
 
     final sources = state.sources.map((e) => e.source).toList();
-    await _comparisonSource(sources);
+    try {
+      await _comparisonSource(sources);
+    } catch (e) {
+      AppLog().put('ImportError:$e', error: e);
+      restorePreviousState('ImportError:$e');
+    } finally {
+      if (state.error == previousError && state.isLoading) {
+        // 正常结束但状态栏还是 loading（极端情况），收一下
+        state = state.copyWith(isLoading: false);
+      }
+    }
   }
 
   /// 对应原项目: ImportBookSourceViewModel.importSelect() L85-129
