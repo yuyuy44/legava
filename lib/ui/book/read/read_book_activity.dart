@@ -303,6 +303,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _screenOffTimer?.cancel();
     _simulatedReadingTimer?.cancel();
     _backupTimer?.cancel();
+    // 双指替换预览的待触发计时器：页面销毁时若它还在跑，
+    // 回调会在一个已卸载的 widget 上触发（回调内虽有 mounted 检查，
+    // 但仍应主动取消，避免持有已释放的引用）
+    _cancelPreviewTimer();
+    _previewPointers.clear();
     _networkChangedListener.unRegister();
     autoPageStop();
     unawaited(_readNotifier.saveProgress());
