@@ -694,11 +694,24 @@ class CheckSourceService {
 
       // 持久化检验状态（对应上游 BookSourceCheckState/checkDetail，
       // legava 无对应实体字段，改用 cache 表按书源 URL 存取）
+      //
+      // detail 的构造与原项目一致：
+      // `if (PASSED) "" else listOf(getInvalidGroupNames(), outcome.message,
+      //  // Error: 注释行).filter { it.isNotEmpty() }.distinct().joinToString(" | ")`
       try {
+        var detail = '';
+        if (task.status != CheckStatus.passed) {
+          final invalidNames = source.getInvalidGroupNames();
+          detail = <String>{
+            if (invalidNames.isNotEmpty) invalidNames,
+            if ((task.error ?? '').isNotEmpty) task.error!,
+            if (CheckSource.wSourceComment) _errorCommentOf(source),
+          }.where((e) => e.isNotEmpty).join(' | ');
+        }
         await saveCheckStatus(
           source.bookSourceUrl,
           passed: task.status == CheckStatus.passed,
-          detail: task.error,
+          detail: detail.isEmpty ? null : detail,
         ).timeout(const Duration(seconds: 5));
       } catch (e) {
         AppLog().put('持久化校验状态失败或超时: $e');
@@ -993,6 +1006,19 @@ class CheckSourceService {
   /// 用 **TCP 连接**判断而不是 ICMP ping：很多站点禁 ping 但 HTTP 正常。
   /// 超时参数照搬原项目：整体 2 秒、连接 1.6 秒
   ///（留 400ms 给 DNS 解析，二者不可等长）。
+  /// 取书源注释里的错误行
+  ///
+  /// 对应原项目 `bookSourceComment?.lineSequence()?.firstOrNull {
+  /// it.startsWith("// Error: ") }`：注释里只会有一条错误行。
+  String _errorCommentOf(BookSource source) {
+    final comment = source.bookSourceComment;
+    if (comment == null || comment.isEmpty) return '';
+    for (final line in comment.split('\n')) {
+      if (line.startsWith('// Error: ')) return line;
+    }
+    return '';
+  }
+
   /// 解析书源地址的 (host, port)（对应原项目 `parseCheckSourceEndpoint`）
   ///
   /// 返回 null 表示「不是可连接的 http(s) 链接」。原项目此时**不判失效**，
