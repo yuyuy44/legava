@@ -860,6 +860,19 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
     }
   }
 
+  /// 进入替换预览：界面改显预览章节
+  ///
+  /// 只是临时替换显示，不动进度、不动已加载的章节，
+  /// 退出（[exitReplacePreview]）后自然恢复。
+  void enterReplacePreview(ReplacePreview preview) {
+    state = state.copyWith(replacePreviewChapter: preview.previewChapter);
+  }
+
+  /// 退出替换预览
+  void exitReplacePreview() {
+    state = state.copyWith(clearReplacePreviewChapter: true);
+  }
+
   /// 预览是否仍对应当前阅读状态（对应原项目 `isCurrentReplacePreview`）
   ///
   /// 书、章节、进度有一项变了，之前算出的预览就过期了。

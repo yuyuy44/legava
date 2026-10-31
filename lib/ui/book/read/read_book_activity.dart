@@ -596,6 +596,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   Widget buildReadContent(BuildContext context) {
     return Listener(
       onPointerSignal: _onPointerSignal,
+      // 双指长按进入替换预览（对应原项目 ReadView.startReplacePreviewGesture）
+      onPointerDown: _onPointerDownForPreview,
+      onPointerUp: _onPointerUpForPreview,
+      onPointerCancel: _onPointerUpForPreview,
       child: Focus(
         focusNode: _focusNode,
         autofocus: true,
@@ -606,6 +610,43 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         ),
       ),
     );
+  }
+
+  /// 当前按下的指针（用于判断是否两指）
+  final Set<int> _previewPointers = {};
+  Timer? _previewTimer;
+
+  void _cancelPreviewTimer() {
+    _previewTimer?.cancel();
+    _previewTimer = null;
+  }
+
+  void _onPointerDownForPreview(PointerDownEvent event) {
+    _previewPointers.add(event.pointer);
+    if (!AppConfig.instance.twoFingerReplacePreview) return;
+    // 与长按菜单一致的时长阈值
+    const timeout = Duration(milliseconds: 500);
+    if (_previewPointers.length == 2 && _previewTimer == null) {
+      _previewTimer = Timer(timeout, () async {
+        if (!mounted || _previewPointers.length != 2) return;
+        final preview = await _readNotifier.buildReplacePreview(
+          _readState.durChapterPos,
+        );
+        if (!mounted || preview == null) return;
+        _readNotifier.enterReplacePreview(preview);
+      });
+    } else if (_previewPointers.length != 2) {
+      _cancelPreviewTimer();
+    }
+  }
+
+  void _onPointerUpForPreview(PointerEvent event) {
+    _previewPointers.remove(event.pointer);
+    _cancelPreviewTimer();
+    // 手指离开即退出预览（对应原项目抬起后恢复原章节）
+    if (_previewPointers.isEmpty && _readState.replacePreviewChapter != null) {
+      _readNotifier.exitReplacePreview();
+    }
   }
 
   @override

@@ -88,7 +88,19 @@ class ReadBookState {
   final int durChapterPos;
 
   /// 排版后的章节（对应原项目 cur/prev/nextTextChapter）
+  /// 当前章节（已排版）
   final TextChapter? curTextChapter;
+
+  /// 替换预览章节（对应原项目双指长按预览）
+  ///
+  /// 非空时界面显示它，代替 [curTextChapter]；松开手指后清空。
+  /// 预览只是临时展示，不影响进度与已加载的章节。
+  final TextChapter? replacePreviewChapter;
+
+  /// 界面实际应显示的章节：预览优先
+  TextChapter? get displayTextChapter =>
+      replacePreviewChapter ?? curTextChapter;
+
   final TextChapter? prevTextChapter;
   final TextChapter? nextTextChapter;
 
@@ -120,6 +132,7 @@ class ReadBookState {
     this.isLoadingChapter = false,
     this.totalPages = 1,
     this.curTextChapter,
+    this.replacePreviewChapter,
     this.prevTextChapter,
     this.nextTextChapter,
     this.msg,
@@ -145,6 +158,7 @@ class ReadBookState {
     bool? isLoadingChapter,
     int? totalPages,
     TextChapter? curTextChapter,
+    TextChapter? replacePreviewChapter,
     TextChapter? prevTextChapter,
     TextChapter? nextTextChapter,
     String? msg,
@@ -153,6 +167,7 @@ class ReadBookState {
     BookSource? bookSource,
     bool clearTextChapters = false,
     bool clearCurTextChapter = false,
+    bool clearReplacePreviewChapter = false,
     bool clearPrevTextChapter = false,
     bool clearNextTextChapter = false,
     bool clearMsg = false,
@@ -172,6 +187,9 @@ class ReadBookState {
       curTextChapter: clearTextChapters || clearCurTextChapter
           ? null
           : (curTextChapter ?? this.curTextChapter),
+      replacePreviewChapter: clearReplacePreviewChapter
+          ? null
+          : (replacePreviewChapter ?? this.replacePreviewChapter),
       prevTextChapter: clearTextChapters || clearPrevTextChapter
           ? null
           : (prevTextChapter ?? this.prevTextChapter),

@@ -31,7 +31,7 @@ class ReadBookViewDataSource implements DataSource {
   }
 
   @override
-  TextChapter? get currentChapter => _state.curTextChapter;
+  TextChapter? get currentChapter => _state.displayTextChapter;
 
   @override
   TextChapter? get prevChapter => _state.prevTextChapter;
