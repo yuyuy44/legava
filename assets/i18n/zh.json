@@ -587,6 +587,7 @@
   "check_source_toc_invalid_arg": "%s目录失效",
   "check_source_website_invalid": "网站失效",
   "check_source_domain_invalid": "域名失效",
+  "check_source_domain_unreachable": "源地址不可访问",
   "check_start_count_sources": "开始校验 %s 个书源",
   "check_update": "检查更新",
   "check_update_failed_format": "检查更新失败: %s",

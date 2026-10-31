@@ -962,20 +962,22 @@ class CheckSourceService {
   /// 域名可达性探测（对应原项目 `isDomainReachable`）
   ///
   /// 用 **TCP 连接**判断而不是 ICMP ping：很多站点禁 ping 但 HTTP 正常。
-  /// 超时 3 秒——只为快速排除彻底不通的域名，不能拖慢批量校验
-  ///（几百个源时，每源多等 3 秒也是分钟级开销）。
+  /// 超时参数照搬原项目：整体 2 秒、连接 1.6 秒
+  ///（留 400ms 给 DNS 解析，二者不可等长）。
   Future<bool> _isDomainReachable(String url) async {
     try {
       final uri = Uri.tryParse(url);
       if (uri == null || uri.host.isEmpty) return true; // 解析不了就不拦
       final port = uri.hasPort ? uri.port : (uri.scheme == 'https' ? 443 : 80);
-      final socket = await Socket.connect(
-        uri.host,
-        port,
-        timeout: const Duration(seconds: 3),
-      );
-      socket.destroy();
-      return true;
+      return await Future(() async {
+        final socket = await Socket.connect(
+          uri.host,
+          port,
+          timeout: const Duration(milliseconds: 1600),
+        );
+        socket.destroy();
+        return true;
+      }).timeout(const Duration(seconds: 2), onTimeout: () => false);
     } catch (_) {
       return false;
     }
@@ -997,13 +999,18 @@ class CheckSourceService {
     source.removeErrorComment();
 
     // 域名可达性预检（对应原项目 isDomainReachable）：
-    // 域名彻底不通时直接判失效，避免后面每一项检查各自等网络超时
-    //（批量校验几百个源时，这些空等会叠加成很长的总耗时）。
-    if (!await _isDomainReachable(source.bookSourceUrl)) {
+    // 域名彻底不通时直接判失效，避免后面每一项检查各自等网络超时。
+    //
+    // 受 CheckSource.checkDomain 控制，**默认关闭**（与原项目一致）：
+    // 部分站点对非常规 TCP 探测敏感，误判代价高于收益。
+    if (CheckSource.checkDomain &&
+        !await _isDomainReachable(source.bookSourceUrl)) {
       source.addGroup(AppI18n.t('check_source_domain_invalid'));
-      // 抛普通 Exception：「域名失效」不含 Script/js/网站/网络，
-      // 因此不会被下面的分类逻辑误加「网站失效」。
-      throw Exception(AppI18n.t('check_source_domain_invalid'));
+      // 原项目抛的是 NoStackTraceException("源地址不可访问")——
+      // 分组名与异常消息不是同一句，这里照搬。
+      // 抛普通 Exception 也不会被下面的分类逻辑误加「网站失效」：
+      // 该文案不含 Script/js/网站/网络。
+      throw Exception(AppI18n.t('check_source_domain_unreachable'));
     }
 
     // 校验搜索书籍（对应原项目 159-173行）

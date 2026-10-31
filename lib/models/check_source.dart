@@ -22,6 +22,14 @@ class CheckSource {
   static int timeout = 180000;
 
   /// 是否校验搜索
+  /// 是否检查源地址（域名）可达性
+  ///
+  /// 对应原项目 `CheckSource.checkDomain`：**默认关闭**
+  ///（`CacheManager.get("checkDomain")?.toBoolean() ?: false`）。
+  /// 开启后会先用 TCP 连接探测域名，不通则直接判「域名失效」。
+  /// 默认关闭是有道理的：部分站点对非常规探测敏感，误判代价高于收益。
+  static bool checkDomain = false;
+
   static bool checkSearch = true;
 
   /// 是否校验发现
@@ -71,6 +79,12 @@ class CheckSource {
     if (contentCache != null && contentCache.value.value != null) {
       checkContent = contentCache.value.value!.toLowerCase() == 'true';
     }
+
+    // 源地址检查（对应原项目 CacheManager.get("checkDomain") ?: false）
+    final domainCache = await cacheDao.get('checkDomain');
+    if (domainCache != null && domainCache.value.value != null) {
+      checkDomain = domainCache.value.value!.toLowerCase() == 'true';
+    }
   }
 
   /// 保存配置到缓存
@@ -99,9 +113,10 @@ class CheckSource {
           key: 'checkContent',
           value: checkContent.toString(),
         ).toCompanion(),
-      ],
-    );
-  }
+        Cache(key: 'checkDomain', value: checkDomain.toString()).toCompanion(),
+        ],
+        );
+        }
 
   /// 获取配置摘要
   static String get summary {
