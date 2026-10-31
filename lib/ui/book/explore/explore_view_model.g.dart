@@ -79,7 +79,7 @@ final class ExploreViewModelProvider
   }
 }
 
-String _$exploreViewModelHash() => r'0c2c76a789f2526f3d0e1d6d7dbff00d1a646ce9';
+String _$exploreViewModelHash() => r'dfb3490f93b4dadc4ce7fe262282304b51955f7c';
 
 /// 发现页 Notifier（对应原项目 ExploreShowViewModel）
 ///

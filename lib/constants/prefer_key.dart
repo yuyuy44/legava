@@ -88,6 +88,11 @@ class PreferKey {
   /// 从不产生堆栈。本端默认与之对齐（只显示消息），需要排查时再打开。
   static const String checkDetailFullMessage = 'checkDetailFullMessage';
 
+  /// 导入书源时是否应用替换规则（对应原项目 PreferKey.importReplaceSource）
+  ///
+  /// 默认 false（上游 `getPrefBoolean(PreferKey.importReplaceSource, false)`）。
+  static const String importReplaceSource = 'importReplaceSource';
+
   /// 上次检查软件更新的时间（毫秒）
   ///
   /// 对应原项目 LocalConfig.lastCheckUpdate：用于实现「每 24 小时最多检查一次」。

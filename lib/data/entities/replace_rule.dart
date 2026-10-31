@@ -42,6 +42,13 @@ class ReplaceRule {
   @JsonKey(name: 'scope_content', defaultValue: true)
   bool scopeContent;
 
+  /// 作用域：书源
+  ///
+  /// 对应原项目 `ReplaceRule.scopeSource`（默认 false）。
+  /// 导入书源时只有它为 true 的规则才会被用于替换书源 JSON。
+  @JsonKey(name: 'scope_source', defaultValue: false)
+  bool scopeSource;
+
   // 排除范围
   @JsonKey(name: 'exclude_scope')
   String? excludeScope;
@@ -71,6 +78,7 @@ class ReplaceRule {
     this.scope,
     this.scopeTitle = false,
     this.scopeContent = true,
+    this.scopeSource = false,
     this.excludeScope,
     this.isEnabled = true,
     this.isRegex = true,
@@ -178,6 +186,7 @@ class ReplaceRule {
     String? scope,
     bool? scopeTitle,
     bool? scopeContent,
+    bool? scopeSource,
     String? excludeScope,
     bool? isEnabled,
     bool? isRegex,
@@ -193,6 +202,7 @@ class ReplaceRule {
       scope: scope ?? this.scope,
       scopeTitle: scopeTitle ?? this.scopeTitle,
       scopeContent: scopeContent ?? this.scopeContent,
+      scopeSource: scopeSource ?? this.scopeSource,
       excludeScope: excludeScope ?? this.excludeScope,
       isEnabled: isEnabled ?? this.isEnabled,
       isRegex: isRegex ?? this.isRegex,

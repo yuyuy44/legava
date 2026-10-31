@@ -269,6 +269,21 @@ class _ImportBookSourceDialogState
                   ],
                 ),
               ),
+              // 使用源替换（对应原项目 ImportBookSourceViewModel
+              // setUseSourceReplacement：导入时对书源 JSON 应用替换规则，
+              // 只作用于「作用域含书源」且启用、作用域匹配的规则）
+              PopupMenuItem<String>(
+                value: 'use_source_replacement',
+                child: Row(
+                  children: [
+                    state.useSourceReplacement
+                        ? const Icon(Icons.check, size: 20)
+                        : const SizedBox(width: 20),
+                    const SizedBox(width: 8),
+                    const Text('使用源替换'),
+                  ],
+                ),
+              ),
             ],
           ),
         ],
@@ -307,6 +322,14 @@ class _ImportBookSourceDialogState
           AppConfig.instance.importLastGroup = '';
           notifier.restoreLastGroup();
         }
+        setState(() {});
+        break;
+      case 'use_source_replacement':
+        // 切换「使用源替换」：重新准备候选（应用规则、算差异、记录错误）
+        final current = ref.read(importBookSourceViewModelProvider);
+        unawaited(
+          notifier.setUseSourceReplacement(!current.useSourceReplacement),
+        );
         setState(() {});
         break;
     }
@@ -469,6 +492,26 @@ class _ImportBookSourceDialogState
           ),
           const SizedBox(width: 8),
 
+          // 替换状态：已应用规则 / 替换失败（点击看明细）
+          if (ref.read(importBookSourceViewModelProvider).useSourceReplacement &&
+              (item.effectiveRuleIds.isNotEmpty ||
+                  item.replacementError != null)) ...[
+            IconButton(
+              icon: Icon(
+                item.replacementError != null
+                    ? Icons.error_outline
+                    : Icons.auto_fix_high,
+                size: 20,
+                color: item.replacementError != null
+                    ? Theme.of(context).colorScheme.error
+                    : Colors.teal,
+              ),
+              onPressed: () => _showReplacementDialog(item),
+              tooltip: '替换详情',
+            ),
+            const SizedBox(width: 4),
+          ],
+
           // 编辑按钮
           IconButton(
             icon: const Icon(Icons.edit, size: 20),
@@ -481,6 +524,98 @@ class _ImportBookSourceDialogState
         notifier.toggleSelect(index);
       },
     );
+  }
+
+  /// 显示替换明细：原始 JSON / 替换后 JSON / 生效规则 / 错误
+  ///
+  /// 对应原项目 `originalSourceJson` / `replacedSourceJson` /
+  /// `sourceReplacementError` 三个预览接口。
+  void _showReplacementDialog(BookSourceAdapter item) {
+    final error = item.replacementError;
+    var showReplaced = true;
+
+    unawaited(showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(item.source.bookSourceName, maxLines: 2),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 420,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      '替换失败：$error',
+                      style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+                    ),
+                  ),
+                Text(
+                  item.effectiveRuleIds.isEmpty
+                      ? '没有规则产生改动'
+                      : '已应用 ${item.effectiveRuleIds.length} 条替换规则',
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    ChoiceChip(
+                      label: const Text('原始'),
+                      selected: !showReplaced,
+                      onSelected: (_) => setDialogState(() {
+                        showReplaced = false;
+                      }),
+                    ),
+                    const SizedBox(width: 8),
+                    ChoiceChip(
+                      label: const Text('替换后'),
+                      selected: showReplaced,
+                      onSelected: (_) => setDialogState(() {
+                        showReplaced = true;
+                      }),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: Theme.of(ctx).colorScheme.outlineVariant,
+                      ),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: SingleChildScrollView(
+                      child: SelectableText(
+                        showReplaced
+                            ? (item.replacedJson ?? item.originalJson)
+                            : item.originalJson,
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 11,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('close'.getString(context)),
+            ),
+          ],
+        ),
+      ),
+    ));
   }
 
   /// 显示代码编辑对话框

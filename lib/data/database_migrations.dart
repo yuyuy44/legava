@@ -207,6 +207,10 @@ class DatabaseMigrations {
         await _migration_85_86(db);
         break;
 
+      case 86:
+        await _migration_86_87(db);
+        break;
+
       default:
         // 版本低于 10（v1~v9 的旧库）或高于当前支持范围：
         // 没有可执行的迁移路径，直接放行会导致「表结构与实体字段不一致」，
@@ -1274,5 +1278,53 @@ class DatabaseMigrations {
     }
 
     AppLog().put('数据库迁移 85 → 86 完成');
+  }
+
+  /// 86 → 87：替换规则新增「作用域：书源」
+  ///
+  /// 对应原项目 `ReplaceRule.scopeSource`（默认 `false`）。
+  /// 导入书源时，只有 `scopeSource = true` 且作用域匹配的规则才会被
+  /// 应用到书源 JSON 上做替换（`BookSourceImport.kt` 的
+  /// `prepareBookSourceImportCandidate`）。
+  static Future<void> _migration_86_87(AppDatabase db) async {
+    AppLog().put('执行数据库迁移 86 → 87: 替换规则新增 scope_source');
+
+    // 表名探测：drift 建库是 replace_rules，Android 导入的老库可能是 replaceRules
+    Future<String?> resolveTable(List<String> candidates) async {
+      final rows = await db
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            'AND name IN (${List.filled(candidates.length, '?').join(',')})',
+            variables: candidates.map(Variable.withString).toList(),
+          )
+          .get();
+      if (rows.isEmpty) return null;
+      final found = rows.map((row) => row.read<String>('name')).toSet();
+      for (final candidate in candidates) {
+        if (found.contains(candidate)) return candidate;
+      }
+      return null;
+    }
+
+    final table = await resolveTable(['replace_rules', 'replaceRules']);
+    if (table == null) {
+      AppLog().put('数据库迁移 86 → 87: 未找到替换规则表，跳过');
+      return;
+    }
+
+    // 列已存在则跳过（同一迁移被重复执行时保持幂等）
+    final columns = await db.customSelect('PRAGMA table_info($table)').get();
+    final exists = columns.any(
+      (row) => row.read<String>('name') == 'scope_source',
+    );
+    if (exists) {
+      AppLog().put('数据库迁移 86 → 87: scope_source 已存在，跳过');
+      return;
+    }
+
+    await db.customStatement(
+      'ALTER TABLE $table ADD COLUMN scope_source INTEGER NOT NULL DEFAULT 0',
+    );
+    AppLog().put('数据库迁移 86 → 87 完成');
   }
 }

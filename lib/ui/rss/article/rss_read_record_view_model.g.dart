@@ -42,7 +42,7 @@ final class RssReadRecordNotifierProvider
 }
 
 String _$rssReadRecordNotifierHash() =>
-    r'46823284c0dcee829d22abb286f843654bbbc6fb';
+    r'd8717ff509b248476408141e678caf66da44274c';
 
 abstract class _$RssReadRecordNotifier extends $Notifier<int> {
   int build();

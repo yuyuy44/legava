@@ -183,6 +183,8 @@ class ReplaceRules extends Table {
       integer().withDefault(const Constant(0))(); // 作用域标题
   IntColumn get scopeContent =>
       integer().withDefault(const Constant(1))(); // 作用域内容
+  IntColumn get scopeSource =>
+      integer().withDefault(const Constant(0))(); // 作用域：书源（导入时替换）
   TextColumn? get excludeScope => text().nullable()(); // 排除作用域
   IntColumn get isEnabled => integer().withDefault(const Constant(1))(); // 是否启用
   IntColumn get isRegex => integer().withDefault(const Constant(1))(); // 是否正则
@@ -759,7 +761,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 86;
+  int get schemaVersion => 87;
 
   @override
   MigrationStrategy get migration {

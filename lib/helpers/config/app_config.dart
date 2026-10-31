@@ -566,6 +566,15 @@ class AppConfig {
   set autoUpdateVariant(bool value) =>
       prefs.setBool(PreferKey.autoUpdateVariant, value);
 
+  /// 导入书源时是否应用替换规则（对应原项目 importReplaceSource）
+  ///
+  /// 默认 false。开启后，导入对话框会用「作用域含书源」的启用规则
+  /// 对书源 JSON 做替换，并可逐个源查看替换前后差异。
+  bool get importReplaceSource =>
+      prefs.getBool(PreferKey.importReplaceSource) ?? false;
+  set importReplaceSource(bool value) =>
+      prefs.setBool(PreferKey.importReplaceSource, value);
+
   /// 校验详情是否显示完整异常堆栈（本端增强，默认关闭）
   ///
   /// 原项目错误消息用 `NoStackTraceException`，界面只有一句分组名拼接。

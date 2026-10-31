@@ -4849,6 +4849,18 @@ class $ReplaceRulesTable extends ReplaceRules
     requiredDuringInsert: false,
     defaultValue: const Constant(1),
   );
+  static const VerificationMeta _scopeSourceMeta = const VerificationMeta(
+    'scopeSource',
+  );
+  @override
+  late final GeneratedColumn<int> scopeSource = GeneratedColumn<int>(
+    'scope_source',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _excludeScopeMeta = const VerificationMeta(
     'excludeScope',
   );
@@ -4917,6 +4929,7 @@ class $ReplaceRulesTable extends ReplaceRules
     scope,
     scopeTitle,
     scopeContent,
+    scopeSource,
     excludeScope,
     isEnabled,
     isRegex,
@@ -4983,6 +4996,15 @@ class $ReplaceRulesTable extends ReplaceRules
         scopeContent.isAcceptableOrUnknown(
           data['scope_content']!,
           _scopeContentMeta,
+        ),
+      );
+    }
+    if (data.containsKey('scope_source')) {
+      context.handle(
+        _scopeSourceMeta,
+        scopeSource.isAcceptableOrUnknown(
+          data['scope_source']!,
+          _scopeSourceMeta,
         ),
       );
     }
@@ -5063,6 +5085,10 @@ class $ReplaceRulesTable extends ReplaceRules
         DriftSqlType.int,
         data['${effectivePrefix}scope_content'],
       )!,
+      scopeSource: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}scope_source'],
+      )!,
       excludeScope: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}exclude_scope'],
@@ -5101,6 +5127,7 @@ class ReplaceRule extends DataClass implements Insertable<ReplaceRule> {
   final String? scope;
   final int scopeTitle;
   final int scopeContent;
+  final int scopeSource;
   final String? excludeScope;
   final int isEnabled;
   final int isRegex;
@@ -5115,6 +5142,7 @@ class ReplaceRule extends DataClass implements Insertable<ReplaceRule> {
     this.scope,
     required this.scopeTitle,
     required this.scopeContent,
+    required this.scopeSource,
     this.excludeScope,
     required this.isEnabled,
     required this.isRegex,
@@ -5136,6 +5164,7 @@ class ReplaceRule extends DataClass implements Insertable<ReplaceRule> {
     }
     map['scope_title'] = Variable<int>(scopeTitle);
     map['scope_content'] = Variable<int>(scopeContent);
+    map['scope_source'] = Variable<int>(scopeSource);
     if (!nullToAbsent || excludeScope != null) {
       map['exclude_scope'] = Variable<String>(excludeScope);
     }
@@ -5160,6 +5189,7 @@ class ReplaceRule extends DataClass implements Insertable<ReplaceRule> {
           : Value(scope),
       scopeTitle: Value(scopeTitle),
       scopeContent: Value(scopeContent),
+      scopeSource: Value(scopeSource),
       excludeScope: excludeScope == null && nullToAbsent
           ? const Value.absent()
           : Value(excludeScope),
@@ -5184,6 +5214,7 @@ class ReplaceRule extends DataClass implements Insertable<ReplaceRule> {
       scope: serializer.fromJson<String?>(json['scope']),
       scopeTitle: serializer.fromJson<int>(json['scopeTitle']),
       scopeContent: serializer.fromJson<int>(json['scopeContent']),
+      scopeSource: serializer.fromJson<int>(json['scopeSource']),
       excludeScope: serializer.fromJson<String?>(json['excludeScope']),
       isEnabled: serializer.fromJson<int>(json['isEnabled']),
       isRegex: serializer.fromJson<int>(json['isRegex']),
@@ -5203,6 +5234,7 @@ class ReplaceRule extends DataClass implements Insertable<ReplaceRule> {
       'scope': serializer.toJson<String?>(scope),
       'scopeTitle': serializer.toJson<int>(scopeTitle),
       'scopeContent': serializer.toJson<int>(scopeContent),
+      'scopeSource': serializer.toJson<int>(scopeSource),
       'excludeScope': serializer.toJson<String?>(excludeScope),
       'isEnabled': serializer.toJson<int>(isEnabled),
       'isRegex': serializer.toJson<int>(isRegex),
@@ -5220,6 +5252,7 @@ class ReplaceRule extends DataClass implements Insertable<ReplaceRule> {
     Value<String?> scope = const Value.absent(),
     int? scopeTitle,
     int? scopeContent,
+    int? scopeSource,
     Value<String?> excludeScope = const Value.absent(),
     int? isEnabled,
     int? isRegex,
@@ -5234,6 +5267,7 @@ class ReplaceRule extends DataClass implements Insertable<ReplaceRule> {
     scope: scope.present ? scope.value : this.scope,
     scopeTitle: scopeTitle ?? this.scopeTitle,
     scopeContent: scopeContent ?? this.scopeContent,
+    scopeSource: scopeSource ?? this.scopeSource,
     excludeScope: excludeScope.present ? excludeScope.value : this.excludeScope,
     isEnabled: isEnabled ?? this.isEnabled,
     isRegex: isRegex ?? this.isRegex,
@@ -5256,6 +5290,9 @@ class ReplaceRule extends DataClass implements Insertable<ReplaceRule> {
       scopeContent: data.scopeContent.present
           ? data.scopeContent.value
           : this.scopeContent,
+      scopeSource: data.scopeSource.present
+          ? data.scopeSource.value
+          : this.scopeSource,
       excludeScope: data.excludeScope.present
           ? data.excludeScope.value
           : this.excludeScope,
@@ -5279,6 +5316,7 @@ class ReplaceRule extends DataClass implements Insertable<ReplaceRule> {
           ..write('scope: $scope, ')
           ..write('scopeTitle: $scopeTitle, ')
           ..write('scopeContent: $scopeContent, ')
+          ..write('scopeSource: $scopeSource, ')
           ..write('excludeScope: $excludeScope, ')
           ..write('isEnabled: $isEnabled, ')
           ..write('isRegex: $isRegex, ')
@@ -5298,6 +5336,7 @@ class ReplaceRule extends DataClass implements Insertable<ReplaceRule> {
     scope,
     scopeTitle,
     scopeContent,
+    scopeSource,
     excludeScope,
     isEnabled,
     isRegex,
@@ -5316,6 +5355,7 @@ class ReplaceRule extends DataClass implements Insertable<ReplaceRule> {
           other.scope == this.scope &&
           other.scopeTitle == this.scopeTitle &&
           other.scopeContent == this.scopeContent &&
+          other.scopeSource == this.scopeSource &&
           other.excludeScope == this.excludeScope &&
           other.isEnabled == this.isEnabled &&
           other.isRegex == this.isRegex &&
@@ -5332,6 +5372,7 @@ class ReplaceRulesCompanion extends UpdateCompanion<ReplaceRule> {
   final Value<String?> scope;
   final Value<int> scopeTitle;
   final Value<int> scopeContent;
+  final Value<int> scopeSource;
   final Value<String?> excludeScope;
   final Value<int> isEnabled;
   final Value<int> isRegex;
@@ -5346,6 +5387,7 @@ class ReplaceRulesCompanion extends UpdateCompanion<ReplaceRule> {
     this.scope = const Value.absent(),
     this.scopeTitle = const Value.absent(),
     this.scopeContent = const Value.absent(),
+    this.scopeSource = const Value.absent(),
     this.excludeScope = const Value.absent(),
     this.isEnabled = const Value.absent(),
     this.isRegex = const Value.absent(),
@@ -5361,6 +5403,7 @@ class ReplaceRulesCompanion extends UpdateCompanion<ReplaceRule> {
     this.scope = const Value.absent(),
     this.scopeTitle = const Value.absent(),
     this.scopeContent = const Value.absent(),
+    this.scopeSource = const Value.absent(),
     this.excludeScope = const Value.absent(),
     this.isEnabled = const Value.absent(),
     this.isRegex = const Value.absent(),
@@ -5376,6 +5419,7 @@ class ReplaceRulesCompanion extends UpdateCompanion<ReplaceRule> {
     Expression<String>? scope,
     Expression<int>? scopeTitle,
     Expression<int>? scopeContent,
+    Expression<int>? scopeSource,
     Expression<String>? excludeScope,
     Expression<int>? isEnabled,
     Expression<int>? isRegex,
@@ -5391,6 +5435,7 @@ class ReplaceRulesCompanion extends UpdateCompanion<ReplaceRule> {
       if (scope != null) 'scope': scope,
       if (scopeTitle != null) 'scope_title': scopeTitle,
       if (scopeContent != null) 'scope_content': scopeContent,
+      if (scopeSource != null) 'scope_source': scopeSource,
       if (excludeScope != null) 'exclude_scope': excludeScope,
       if (isEnabled != null) 'is_enabled': isEnabled,
       if (isRegex != null) 'is_regex': isRegex,
@@ -5408,6 +5453,7 @@ class ReplaceRulesCompanion extends UpdateCompanion<ReplaceRule> {
     Value<String?>? scope,
     Value<int>? scopeTitle,
     Value<int>? scopeContent,
+    Value<int>? scopeSource,
     Value<String?>? excludeScope,
     Value<int>? isEnabled,
     Value<int>? isRegex,
@@ -5423,6 +5469,7 @@ class ReplaceRulesCompanion extends UpdateCompanion<ReplaceRule> {
       scope: scope ?? this.scope,
       scopeTitle: scopeTitle ?? this.scopeTitle,
       scopeContent: scopeContent ?? this.scopeContent,
+      scopeSource: scopeSource ?? this.scopeSource,
       excludeScope: excludeScope ?? this.excludeScope,
       isEnabled: isEnabled ?? this.isEnabled,
       isRegex: isRegex ?? this.isRegex,
@@ -5458,6 +5505,9 @@ class ReplaceRulesCompanion extends UpdateCompanion<ReplaceRule> {
     if (scopeContent.present) {
       map['scope_content'] = Variable<int>(scopeContent.value);
     }
+    if (scopeSource.present) {
+      map['scope_source'] = Variable<int>(scopeSource.value);
+    }
     if (excludeScope.present) {
       map['exclude_scope'] = Variable<String>(excludeScope.value);
     }
@@ -5487,6 +5537,7 @@ class ReplaceRulesCompanion extends UpdateCompanion<ReplaceRule> {
           ..write('scope: $scope, ')
           ..write('scopeTitle: $scopeTitle, ')
           ..write('scopeContent: $scopeContent, ')
+          ..write('scopeSource: $scopeSource, ')
           ..write('excludeScope: $excludeScope, ')
           ..write('isEnabled: $isEnabled, ')
           ..write('isRegex: $isRegex, ')
@@ -20035,6 +20086,7 @@ typedef $$ReplaceRulesTableCreateCompanionBuilder =
       Value<String?> scope,
       Value<int> scopeTitle,
       Value<int> scopeContent,
+      Value<int> scopeSource,
       Value<String?> excludeScope,
       Value<int> isEnabled,
       Value<int> isRegex,
@@ -20051,6 +20103,7 @@ typedef $$ReplaceRulesTableUpdateCompanionBuilder =
       Value<String?> scope,
       Value<int> scopeTitle,
       Value<int> scopeContent,
+      Value<int> scopeSource,
       Value<String?> excludeScope,
       Value<int> isEnabled,
       Value<int> isRegex,
@@ -20104,6 +20157,11 @@ class $$ReplaceRulesTableFilterComposer
 
   ColumnFilters<int> get scopeContent => $composableBuilder(
     column: $table.scopeContent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get scopeSource => $composableBuilder(
+    column: $table.scopeSource,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -20182,6 +20240,11 @@ class $$ReplaceRulesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get scopeSource => $composableBuilder(
+    column: $table.scopeSource,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get excludeScope => $composableBuilder(
     column: $table.excludeScope,
     builder: (column) => ColumnOrderings(column),
@@ -20247,6 +20310,11 @@ class $$ReplaceRulesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get scopeSource => $composableBuilder(
+    column: $table.scopeSource,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get excludeScope => $composableBuilder(
     column: $table.excludeScope,
     builder: (column) => column,
@@ -20306,6 +20374,7 @@ class $$ReplaceRulesTableTableManager
                 Value<String?> scope = const Value.absent(),
                 Value<int> scopeTitle = const Value.absent(),
                 Value<int> scopeContent = const Value.absent(),
+                Value<int> scopeSource = const Value.absent(),
                 Value<String?> excludeScope = const Value.absent(),
                 Value<int> isEnabled = const Value.absent(),
                 Value<int> isRegex = const Value.absent(),
@@ -20320,6 +20389,7 @@ class $$ReplaceRulesTableTableManager
                 scope: scope,
                 scopeTitle: scopeTitle,
                 scopeContent: scopeContent,
+                scopeSource: scopeSource,
                 excludeScope: excludeScope,
                 isEnabled: isEnabled,
                 isRegex: isRegex,
@@ -20336,6 +20406,7 @@ class $$ReplaceRulesTableTableManager
                 Value<String?> scope = const Value.absent(),
                 Value<int> scopeTitle = const Value.absent(),
                 Value<int> scopeContent = const Value.absent(),
+                Value<int> scopeSource = const Value.absent(),
                 Value<String?> excludeScope = const Value.absent(),
                 Value<int> isEnabled = const Value.absent(),
                 Value<int> isRegex = const Value.absent(),
@@ -20350,6 +20421,7 @@ class $$ReplaceRulesTableTableManager
                 scope: scope,
                 scopeTitle: scopeTitle,
                 scopeContent: scopeContent,
+                scopeSource: scopeSource,
                 excludeScope: excludeScope,
                 isEnabled: isEnabled,
                 isRegex: isRegex,

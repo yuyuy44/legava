@@ -45,7 +45,7 @@ final class FileManageViewModelProvider
 }
 
 String _$fileManageViewModelHash() =>
-    r'8395490544250773e5642e6c855095420154f540';
+    r'6e7367e4a5ae2449864c2fb68572c7e3fc5530a9';
 
 /// 文件管理 ViewModel
 

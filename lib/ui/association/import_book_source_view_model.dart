@@ -16,7 +16,9 @@ import 'package:legava/view_models/read_book.dart'; // readBookProvider
 import '../../data/app_database.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book_source_part.dart';
+import '../../data/entities/replace_rule.dart';
 import '../../helpers/config/app_config.dart';
+import '../../models/source_import_candidate.dart';
 import '../../utils/json_extensions.dart'; // JsonExtensions
 import 'association_import_helper.dart';
 
@@ -32,20 +34,49 @@ enum SourceStatus {
 
 /// 书源项（包含选择状态）
 class BookSourceAdapter {
+  /// 原始书源（未经替换规则处理）
   final BookSource source;
   final BookSourcePart? existingSource;
   final SourceStatus status;
   bool isSelected;
+
+  /// 替换候选（含原始/替换后 JSON 与错误）
+  ///
+  /// 对应原项目 `BookSourceImportCandidate`。关闭「使用替换」时仍保留，
+  /// 以便对话框随时切换并展示差异。
+  final BookSourceImportCandidate candidate;
 
   BookSourceAdapter({
     required this.source,
     this.existingSource,
     required this.status,
     this.isSelected = true,
-  });
+    BookSourceImportCandidate? candidate,
+  }) : candidate =
+           candidate ??
+           BookSourceImportCandidate(
+             original: source,
+             originalJson: '',
+             replaced: source,
+           );
 
   bool get isNew => status == SourceStatus.newSource;
   bool get isUpdate => status == SourceStatus.updateSource;
+
+  /// 按开关取最终要导入的书源
+  BookSource sourceFor({required bool useReplacement}) =>
+      candidate.source(useReplacement: useReplacement);
+
+  /// 该源是否允许导入（替换失败时禁止）
+  bool canImport({required bool useReplacement}) =>
+      candidate.canImport(useReplacement: useReplacement);
+
+  String? get replacedJson => candidate.replacedJson;
+
+  /// 原始 JSON（`candidate.originalJson` 本身非空，这里保持非空类型）
+  String get originalJson => candidate.originalJson;
+  String? get replacementError => candidate.replacementError;
+  List<int> get effectiveRuleIds => candidate.effectiveRuleIds;
 }
 
 /// 导入书源状态
@@ -58,12 +89,16 @@ class ImportBookSourceState {
   /// 预览搜索关键字（对应上游导入预览按名称/地址/分组/注释筛选）
   final String searchKey;
 
+  /// 是否对导入的书源应用替换规则（对应原项目 importReplaceSource）
+  final bool useSourceReplacement;
+
   const ImportBookSourceState({
     this.sources = const [],
     this.error,
     this.isLoading = false,
     this.successCount = 0,
     this.searchKey = '',
+    this.useSourceReplacement = false,
   });
 
   ImportBookSourceState copyWith({
@@ -72,6 +107,7 @@ class ImportBookSourceState {
     bool? isLoading,
     int? successCount,
     String? searchKey,
+    bool? useSourceReplacement,
   }) {
     return ImportBookSourceState(
       sources: sources ?? this.sources,
@@ -79,6 +115,7 @@ class ImportBookSourceState {
       isLoading: isLoading ?? this.isLoading,
       successCount: successCount ?? this.successCount,
       searchKey: searchKey ?? this.searchKey,
+      useSourceReplacement: useSourceReplacement ?? this.useSourceReplacement,
     );
   }
 
@@ -171,7 +208,11 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
     _reimportSourceUrl = reimportSourceUrl;
     // 恢复/清空上次自定义分组（对应上游"记住上次分组"）
     restoreLastGroup();
-    state = state.copyWith(isLoading: true);
+    state = state.copyWith(
+      isLoading: true,
+      // 沿用上次的「使用替换」选择（对应原项目 AppConfig.importReplaceSource）
+      useSourceReplacement: AppConfig.instance.importReplaceSource,
+    );
 
     try {
       final trimmedText = text.trim();
@@ -358,6 +399,12 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
       for (final p in existingParts) p.bookSourceUrl: p,
     };
 
+    // 只有开启「使用替换」才去查规则，避免无谓开销
+    //（对应原项目 refreshBookSourceImportCandidates 的 automatic 分支）
+    final rules = state.useSourceReplacement
+        ? await _appDb.replaceRuleDao.allEnabled
+        : const <ReplaceRule>[];
+
     for (final source in newSources) {
       final existing = existingMap[source.bookSourceUrl];
 
@@ -370,12 +417,18 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
         status = SourceStatus.unchanged;
       }
 
+      // 准备替换候选（无匹配规则时等价于原文）
+      final candidate = prepareBookSourceImportCandidate(source, rules);
       items.add(
         BookSourceAdapter(
           source: source,
           existingSource: existing,
           status: status,
-          isSelected: status != SourceStatus.unchanged, // 默认选中新增和更新的
+          // 默认选中新增和更新的；替换失败的源不选中，避免导入半成品
+          isSelected:
+              status != SourceStatus.unchanged &&
+              candidate.canImport(useReplacement: state.useSourceReplacement),
+          candidate: candidate,
         ),
       );
     }
@@ -478,6 +531,20 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
 
   /// 导入选中的书源到数据库
   ///
+  /// 切换「导入时应用替换规则」
+  ///
+  /// 对应原项目 `setUseSourceReplacement` → `refreshSourceReplacements`：
+  /// 重新准备每个源的候选（应用规则、算差异、记录错误），再重建列表。
+  /// 开关值写回 `AppConfig.importReplaceSource` 供下次导入沿用。
+  Future<void> setUseSourceReplacement(bool enabled) async {
+    if (enabled == state.useSourceReplacement) return;
+    AppConfig.instance.importReplaceSource = enabled;
+    state = state.copyWith(useSourceReplacement: enabled, isLoading: true);
+    // 用当前列表里的原始书源重跑候选准备（不动用户已导入的数据）
+    final sources = state.sources.map((e) => e.source).toList();
+    await _comparisonSource(sources);
+  }
+
   /// 对应原项目: ImportBookSourceViewModel.importSelect() L85-129
   Future<void> importSelected() async {
     final selectedSources = <BookSource>[];
@@ -487,8 +554,17 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
 
     for (final item in state.sources) {
       if (item.isSelected) {
-        // 复制书源以避免修改原始数据
-        final source = item.source.copyWith();
+        // 替换失败（且开启替换）的源不能导入，避免写入半成品
+        if (!item.canImport(useReplacement: state.useSourceReplacement)) {
+          continue;
+        }
+
+        // 复制书源以避免修改原始数据。
+        // 开启「使用替换」时取应用规则后的版本（对应原项目
+        // `candidate.source(useSourceReplacement)`）。
+        final source = item
+            .sourceFor(useReplacement: state.useSourceReplacement)
+            .copyWith();
 
         // 应用保持选项（如果存在现有书源）
         if (item.existingSource != null) {

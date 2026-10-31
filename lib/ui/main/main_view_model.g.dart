@@ -44,7 +44,7 @@ final class MainViewModelProvider
   }
 }
 
-String _$mainViewModelHash() => r'322980e3c141b4c84e24c6d11d4be9a0c6a2a28b';
+String _$mainViewModelHash() => r'c678ffeb642817b14e17c98568500456cc178646';
 
 /// 主界面 ViewModel
 

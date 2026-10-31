@@ -68,7 +68,7 @@ void mainTests() {
     });
 
     test('当前 schemaVersion 与迁移链末端一致', () async {
-      expect(db.schemaVersion, 86, reason: 'schemaVersion 与迁移链末端应保持同步');
+      expect(db.schemaVersion, 87, reason: 'schemaVersion 与迁移链末端应保持同步');
 
       // 末端 85 → 86（TXT 目录规则净化脚本 + 阅读记录展示元数据）必须已覆盖
       AppLog().clear();
