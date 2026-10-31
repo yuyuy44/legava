@@ -19,6 +19,7 @@ BookSourcePart _$BookSourcePartFromJson(Map<String, dynamic> json) =>
       respondTime: (json['respond_time'] as num?)?.toInt() ?? 180000,
       weight: (json['weight'] as num?)?.toInt() ?? 0,
       hasExploreUrl: json['has_explore_url'] as bool? ?? false,
+      hasJs: json['has_js'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$BookSourcePartToJson(BookSourcePart instance) =>
@@ -34,4 +35,5 @@ Map<String, dynamic> _$BookSourcePartToJson(BookSourcePart instance) =>
       'respond_time': instance.respondTime,
       'weight': instance.weight,
       'has_explore_url': instance.hasExploreUrl,
+      'has_js': instance.hasJs,
     };

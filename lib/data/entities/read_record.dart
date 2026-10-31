@@ -53,18 +53,73 @@ class ReadRecord {
   @JsonKey(name: 'resolvedAuthor')
   String? resolvedAuthor;
 
+  /// 展示用书名（用户手动改过则与 [bookName] 不同）
+  ///
+  /// [bookName]/[author] 是**身份键**：合并、累计时长、恢复匹配都靠它们，
+  /// 一旦被用户改名就会把同一条记录拆成两条。所以编辑元数据只写这两列，
+  /// 身份键保持不动。默认值等于 [bookName]。
+  @JsonKey(name: 'displayBookName', defaultValue: '')
+  String displayBookName;
+
+  /// 展示用作者；默认取 [author]，作者为空时取 [resolvedAuthor]
+  @JsonKey(name: 'displayAuthor', defaultValue: '')
+  String displayAuthor;
+
+  /// 元数据最后编辑时间（毫秒），0 表示从未编辑
+  ///
+  /// 恢复/合并时用它决定哪一侧的展示字段更新，避免旧备份覆盖新编辑。
+  @JsonKey(name: 'metadataEditedAt', defaultValue: 0)
+  int metadataEditedAt;
+
   ReadRecord({
     this.deviceId = '',
-    this.bookName = '',
-    this.author = '',
+    String? bookName,
+    String? author,
     this.readTime = 0,
     int? lastRead,
     this.lastChapterTitle,
     this.lastChapterIndex = -1,
     this.lastChapterPos = 0,
     this.coverUrl,
-    this.resolvedAuthor,
-  }) : lastRead = lastRead ?? DateTime.now().millisecondsSinceEpoch;
+    String? resolvedAuthor,
+    String? displayBookName,
+    String? displayAuthor,
+    this.metadataEditedAt = 0,
+  })  : bookName = bookName ?? '',
+        author = author ?? '',
+        resolvedAuthor = resolvedAuthor,
+        lastRead = lastRead ?? DateTime.now().millisecondsSinceEpoch,
+        displayBookName = displayBookName ?? bookName ?? '',
+        displayAuthor = displayAuthor ??
+            (((author ?? '').isEmpty)
+                ? (resolvedAuthor ?? '')
+                : (author ?? ''));
+
+  /// 取较新的展示字段（对应上游 `ReadRecord.withDisplayMetadata`）
+  ///
+  /// - [metadata] 编辑过（`metadataEditedAt > 0`）且不早于本记录 → 用它的展示字段
+  /// - 否则用身份键推导：书名取 [bookName]，作者取 [author]（空则 [resolvedAuthor]）
+  ///
+  /// 旧备份没有这三列，反序列化后 `metadataEditedAt` 为 0，走推导分支，
+  /// 不会把用户已经改过的展示名冲掉。
+  ReadRecord withDisplayMetadata(ReadRecord? metadata) {
+    final selected = (metadata != null &&
+            metadata.metadataEditedAt > 0 &&
+            metadata.metadataEditedAt >= metadataEditedAt)
+        ? metadata
+        : this;
+    if (selected.metadataEditedAt > 0) {
+      return copyWith(
+        displayBookName: selected.displayBookName,
+        displayAuthor: selected.displayAuthor,
+        metadataEditedAt: selected.metadataEditedAt,
+      );
+    }
+    return copyWith(
+      displayBookName: bookName,
+      displayAuthor: author.isEmpty ? (resolvedAuthor ?? '') : author,
+    );
+  }
 
   /// 是否有可用的阅读进度快照
   bool get hasSnapshot =>
@@ -98,6 +153,9 @@ class ReadRecord {
     int? lastChapterPos,
     String? coverUrl,
     String? resolvedAuthor,
+    String? displayBookName,
+    String? displayAuthor,
+    int? metadataEditedAt,
   }) {
     return ReadRecord(
       deviceId: deviceId ?? this.deviceId,
@@ -110,6 +168,9 @@ class ReadRecord {
       lastChapterPos: lastChapterPos ?? this.lastChapterPos,
       coverUrl: coverUrl ?? this.coverUrl,
       resolvedAuthor: resolvedAuthor ?? this.resolvedAuthor,
+      displayBookName: displayBookName ?? this.displayBookName,
+      displayAuthor: displayAuthor ?? this.displayAuthor,
+      metadataEditedAt: metadataEditedAt ?? this.metadataEditedAt,
     );
   }
 }

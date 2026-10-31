@@ -222,6 +222,7 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
     final id = row.id;
     final name = row.name;
     final rule = row.rule;
+    final replacement = row.replacement;
     final example = row.example;
     final serialNumber = row.serialNumber;
     final enable = row.enable;
@@ -230,6 +231,7 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
       id: id is int ? id : DateTime.now().millisecondsSinceEpoch,
       name: name is String ? name : '',
       rule: rule is String ? rule : '',
+      replacement: replacement is String ? replacement : '',
       example: example is String ? example : null,
       serialNumber: serialNumber is int ? serialNumber : -1,
       enable: enable is! int || enable == 1,
@@ -242,6 +244,7 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
       id: Value(rule.id),
       name: Value(rule.name),
       rule: Value(rule.rule),
+      replacement: Value(rule.replacement),
       example: Value(rule.example),
       serialNumber: Value(rule.serialNumber),
       enable: Value(rule.enable ? 1 : 0),

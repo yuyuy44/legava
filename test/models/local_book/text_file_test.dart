@@ -122,5 +122,47 @@ void main() {
       // 应已剥离“第一章 开头”标题行本身
       expect(c.trimLeft(), isNot(startsWith('第一章 开头')));
     });
+
+    test('目录规则带净化脚本：标题按脚本清洗', () async {
+      final file = await writeTempTxt(
+        '第一章 风云初起\n清风徐来，水波不兴。\n'
+        '第二章 暗流涌动\n明月几时有，把酒问青天。\n',
+      );
+      // 规则要匹配整行（含标题文字），脚本才有内容可清洗
+      const fullLine = r'^\s*第[一二三四五六七八九十0-9]+章.*';
+      // tocUrl 的格式是「规则 + 分隔符 + 脚本」，与上游一致
+      final book = localBook(
+        file.path,
+        tocUrl:
+            '$fullLine🫅🈳🏻'
+            r"result.replace(/第[一二三四五六七八九十0-9]+章\s*/, '')",
+      );
+      final chapters = await TextFile.parseChapterList(book);
+      final titles = chapters.map((c) => c.title).toList();
+
+      expect(titles, contains('风云初起'));
+      expect(titles, contains('暗流涌动'));
+      expect(titles.any((t) => t.contains('第一章')), isFalse);
+    });
+
+    test('目录规则脚本返回空串：该匹配不算章节', () async {
+      final file = await writeTempTxt(
+        '第一章 风云初起\n清风徐来。\n'
+        '第一卷 卷名\n'
+        '第二章 暗流涌动\n明月几时有。\n',
+      );
+      const fullLine = r'^\s*第[一二三四五六七八九十0-9]+[章卷].*';
+      // 含「卷」的匹配返回空串 → 跳过，不生成章节
+      final book = localBook(
+        file.path,
+        tocUrl: '$fullLine🫅🈳🏻result.indexOf("卷") >= 0 ? "" : result',
+      );
+      final chapters = await TextFile.parseChapterList(book);
+      final titles = chapters.map((c) => c.title).toList();
+
+      expect(titles.any((t) => t.contains('卷名')), isFalse);
+      expect(titles.any((t) => t.contains('第一章')), isTrue);
+      expect(titles.any((t) => t.contains('第二章')), isTrue);
+    });
   });
 }

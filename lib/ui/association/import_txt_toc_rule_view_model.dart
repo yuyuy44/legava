@@ -29,7 +29,13 @@ class TxtTocRuleAdapter {
   });
 
   bool get isNew => existingRule == null;
-  bool get isUpdate => existingRule != null && rule != existingRule;
+
+  /// 同 ID 且内容有变化才算「更新」
+  ///
+  /// 不能用 `rule != existingRule`：`TxtTocRule` 的相等性只看 id，
+  /// 同 ID 的两条记录内容不同也会判成相等，更新会被当成「已存在」跳过。
+  bool get isUpdate =>
+      existingRule != null && !rule.hasSameImportContent(existingRule);
 }
 
 /// 导入 TXT 目录规则状态
@@ -181,8 +187,8 @@ class ImportTxtTocRuleViewModel extends _$ImportTxtTocRuleViewModel {
       // 查询现有规则（按 ID）
       final existingRule = await _appDb.txtTocRuleDao.get(rule.id);
 
-      // 判断是否需要选中（新规则或需要更新）
-      final shouldSelect = existingRule == null || rule != existingRule;
+      // 判断是否需要选中（新规则或内容有更新）
+      final shouldSelect = !rule.hasSameImportContent(existingRule);
 
       items.add(
         TxtTocRuleAdapter(

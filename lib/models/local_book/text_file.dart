@@ -5,15 +5,18 @@
 /// 章节的 start/end 为字节偏移量，与原项目一致
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:charset/charset.dart';
+import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/txt_toc_rule.dart';
 import 'package:legava/helpers/default_data.dart';
 import 'package:legava/utils/encoding_detect.dart';
+import 'package:legava/utils/js_engine/js_engine_manager.dart';
 import 'package:legava/utils/utf8_bom_utils.dart';
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 
@@ -49,6 +52,20 @@ class TextFile implements BaseLocalBookParse {
 
   // 填充空白正则（对应原项目 padRegex）
   static final RegExp _padRegex = RegExp(r'^[\n\s]+');
+
+  /// `book.tocUrl` 里「规则」与「净化脚本」的分隔符
+  ///
+  /// 用一组几乎不可能出现在正则/脚本里的字符，避免切分歧义。
+  /// 对应上游 `TextFile.spaceChars`。
+  static const String _spaceChars = '🫅🈳🏻';
+
+  /// 最近一次 `java.putVolume` 记录的卷名（对应上游 `lastVolumeTitle`）
+  String _lastVolumeTitle = '';
+
+  /// 选中更好的目录规则的判定阈值（对应上游 `overRuleCount = 2`）
+  ///
+  /// 后面的规则要比当前最优多切出 2 个以上章节才替换，避免被偶然匹配扰动。
+  static const int _overRuleCount = 2;
 
   // 编码
   Encoding _charset = utf8;
@@ -145,8 +162,13 @@ class TextFile implements BaseLocalBookParse {
             Uint8List.sublistView(buffer, 0, length),
             _charset,
           );
-          final tocPattern = await _getTocRule(blockContent);
-          _book.tocUrl = tocPattern?.pattern ?? '';
+          final tocRule = await _getTocRule(blockContent);
+          // 与上游一致：`book.tocUrl` 存「规则 + 分隔符 + 净化脚本」，
+          // 这样再次打开这本书时不必重新跑一遍规则匹配，也能取回脚本。
+          // 老数据只有规则本身，split 后第二段为空，行为与改造前一致。
+          _book.tocUrl = tocRule == null
+              ? ''
+              : '${tocRule.rule}$_spaceChars${tocRule.replacement}';
         }
       } finally {
         await raf.close();
@@ -155,13 +177,9 @@ class TextFile implements BaseLocalBookParse {
 
     _charset = _book.fileCharset();
 
-    // 按规则解析目录
-    RegExp? pattern;
-    if (_book.tocUrl.isNotEmpty) {
-      // 原项目: book.tocUrl.toPattern(Pattern.MULTILINE)
-      pattern = JavaRegex.tryCompile(_book.tocUrl, multiLine: true);
-    }
-    final result = await _analyze(pattern);
+    // 按规则解析目录：第 0 段是正则，第 1 段是标题净化脚本（可缺省）
+    final ruleParts = _book.tocUrl.split(_spaceChars);
+    final result = await _analyze(ruleParts);
     final toc = result.$1;
     final wordCount = result.$2;
 
@@ -240,12 +258,81 @@ class TextFile implements BaseLocalBookParse {
 
   /// 按规则解析目录（对应原项目 analyze(pattern: Pattern?)）
   ///
+  /// 按目录规则的净化脚本处理标题（对应上游 `TextFile.replacement`）
+  ///
+  /// [jsStr] 为空时直接返回原文——存量目录规则都没有脚本，走这条路径时
+  /// 行为与改造前完全一致，不会影响已有书籍的目录。
+  ///
+  /// 脚本里可用的变量与上游一致：
+  /// - `result`：匹配到的标题原文
+  /// - `index`：章节序号（从 1 开始）
+  /// - `prevTitle` / `prevLength`：上一章标题 / 上一章之前的正文字数
+  /// - `lastVolumeTitle`：最近一次 `java.putVolume` 记录的卷名
+  /// - `java.putVolume(title)`：把当前标题标记为卷名
+  /// - `book`：`{ name, author }`
+  ///
+  /// 返回空串表示「这一条不是章节标题」，调用方应跳过该匹配。
+  String _replaceTocTitle(
+    String content,
+    String jsStr,
+    List<BookChapter> toc, {
+    String? prevTitle,
+    int prevLength = -1,
+  }) {
+    if (jsStr.trim().isEmpty) return content;
+    final manager = JsEngineManager.createSync();
+    try {
+      final engine = manager.createEngine('txt-toc-title');
+      final script = StringBuffer()
+        ..writeln('var result = ${jsonEncode(content)};')
+        ..writeln('var index = ${toc.length + 1};')
+        ..writeln('var prevTitle = ${jsonEncode(prevTitle)};')
+        ..writeln('var prevLength = $prevLength;')
+        ..writeln('var lastVolumeTitle = ${jsonEncode(_lastVolumeTitle)};')
+        ..writeln(
+          'var book = { name: ${jsonEncode(_book.name)}, '
+          'author: ${jsonEncode(_book.author)} };',
+        )
+        ..writeln(
+          'var java = { putVolume: function(title) { '
+          'lastVolumeTitle = String(title); } };',
+        )
+        ..writeln(jsStr);
+      final result = engine.evaluate(script.toString());
+      if (result.isError) {
+        AppLog().put('TXT目录规则净化脚本出错，按原文处理\n${result.stringResult}');
+        return content;
+      }
+      // 先取标题再回读卷名：求值结果是绑定在引擎上的，再 evaluate 一次会把它覆盖掉
+      final title = result.stringResult;
+      // 脚本可能调用 java.putVolume，回读一次拿到卷名
+      final volume = engine.evaluate('String(lastVolumeTitle)');
+      final volumeTitle = volume.isError ? '' : volume.stringResult;
+      if (volumeTitle.isNotEmpty) _lastVolumeTitle = volumeTitle;
+      return title;
+    } catch (e) {
+      AppLog().put('TXT目录规则净化脚本出错，按原文处理\n$e');
+      return content;
+    } finally {
+      unawaited(manager.dispose());
+    }
+  }
+
   /// 使用流式读取，逐块解析章节标题
   /// 返回 (章节列表, 总字数)
-  Future<(List<BookChapter>, int)> _analyze(RegExp? pattern) async {
+  ///
+  /// [ruleParts]：第 0 段是目录正则，第 1 段是标题净化脚本（可缺省）。
+  /// 对应上游 `analyze(book.tocUrl.split(spaceChars, limit = 2))`。
+  Future<(List<BookChapter>, int)> _analyze(List<String> ruleParts) async {
+    final ruleStr = ruleParts.isNotEmpty ? ruleParts[0] : '';
+    final jsStr = ruleParts.length > 1 ? ruleParts[1] : '';
+    final pattern = ruleStr.isEmpty
+        ? null
+        : JavaRegex.tryCompile(ruleStr, multiLine: true);
     if (pattern == null || pattern.pattern.isEmpty) {
       return _analyzeNoRule();
     }
+    _lastVolumeTitle = '';
 
     final toc = <BookChapter>[];
     var bookWordCount = 0;
@@ -346,11 +433,20 @@ class TextFile implements BaseLocalBookParse {
             toc.addAll(chapters);
             bookWordCount += wordCount;
 
-            // 创建当前章节
+            // 创建当前章节（标题先过净化脚本；返回空表示不是标题，跳过该匹配）
+            final splitTitle = _replaceTocTitle(
+              match.group(0) ?? '',
+              jsStr,
+              toc,
+              prevTitle: lastTitle,
+              prevLength: chapterContent.length,
+            );
+            if (splitTitle.isEmpty) {
+              matchIndex++;
+              continue;
+            }
             final curChapter = BookChapter();
-            curChapter.title =
-                match.group(0)?.trim() ??
-                AppI18n.tFormat('chapter_n', [toc.length + 1]);
+            curChapter.title = splitTitle;
             curChapter.start = curOffset + chapterLength;
             curChapter.end = curChapter.start;
             toc.add(curChapter);
@@ -361,29 +457,55 @@ class TextFile implements BaseLocalBookParse {
             if (toc.isEmpty) {
               // 如果当前没有章节，那么就是序章（对应原项目 Line 226-247）
               if (chapterContent.trim().isNotEmpty) {
-                final qyChapter = BookChapter();
-                qyChapter.title = AppI18n.t('preface');
-                qyChapter.start = curOffset;
-                qyChapter.end = curOffset + chapterLength;
-                qyChapter.wordCount = StringUtils.wordCountFormat(
-                  chapterContent.length,
+                // 序章标题同样过脚本；脚本把它处理成空串时不要序章
+                final prefaceTitle = _replaceTocTitle(
+                  AppI18n.t('preface'),
+                  jsStr,
+                  toc,
                 );
-                toc.add(qyChapter);
+                if (prefaceTitle.isNotEmpty) {
+                  final qyChapter = BookChapter();
+                  qyChapter.title = prefaceTitle;
+                  qyChapter.start = curOffset;
+                  qyChapter.end = curOffset + chapterLength;
+                  qyChapter.wordCount = StringUtils.wordCountFormat(
+                    chapterContent.length,
+                  );
+                  toc.add(qyChapter);
+                }
                 _book.intro = chapterContent.length <= 500
                     ? chapterContent
                     : chapterContent.substring(0, 500);
               }
               // 创建当前章节
+              final prefaceChapterTitle = _replaceTocTitle(
+                match.group(0) ?? '',
+                jsStr,
+                toc,
+              );
+              if (prefaceChapterTitle.isEmpty) {
+                matchIndex++;
+                continue;
+              }
               final curChapter = BookChapter();
-              curChapter.title =
-                  match.group(0)?.trim() ??
-                  AppI18n.tFormat('chapter_n', [toc.length + 1]);
+              curChapter.title = prefaceChapterTitle;
               curChapter.start = curOffset + chapterLength;
               curChapter.end = curChapter.start;
               toc.add(curChapter);
             } else {
               // 否则就block分割之后，上一个章节的剩余内容（对应原项目 Line 248-264）
               final lastChapter = toc.last;
+              final blockTitle = _replaceTocTitle(
+                match.group(0) ?? '',
+                jsStr,
+                toc,
+                prevTitle: lastChapter.title,
+                prevLength: chapterContent.length,
+              );
+              if (blockTitle.isEmpty) {
+                matchIndex++;
+                continue;
+              }
               // isVolume标记：章节内容中标题之后的内容为空
               lastChapter.isVolume = _substringAfter(
                 chapterContent,
@@ -397,9 +519,7 @@ class TextFile implements BaseLocalBookParse {
               );
               // 创建当前章节
               final curChapter = BookChapter();
-              curChapter.title =
-                  match.group(0)?.trim() ??
-                  AppI18n.tFormat('chapter_n', [toc.length + 1]);
+              curChapter.title = blockTitle;
               curChapter.start = lastChapter.end;
               curChapter.end = curChapter.start;
               toc.add(curChapter);
@@ -410,6 +530,17 @@ class TextFile implements BaseLocalBookParse {
             if (toc.isNotEmpty) {
               // 获取上一章节（对应原项目 Line 268-282）
               final lastChapter = toc.last;
+              final midTitle = _replaceTocTitle(
+                match.group(0) ?? '',
+                jsStr,
+                toc,
+                prevTitle: lastChapter.title,
+                prevLength: chapterContent.length,
+              );
+              if (midTitle.isEmpty) {
+                matchIndex++;
+                continue;
+              }
               // isVolume标记：章节内容中标题之后的内容为空
               lastChapter.isVolume = _substringAfter(
                 chapterContent,
@@ -421,18 +552,23 @@ class TextFile implements BaseLocalBookParse {
               );
               // 创建当前章节
               final curChapter = BookChapter();
-              curChapter.title =
-                  match.group(0)?.trim() ??
-                  AppI18n.tFormat('chapter_n', [toc.length + 1]);
+              curChapter.title = midTitle;
               curChapter.start = lastChapter.end;
               curChapter.end = curChapter.start;
               toc.add(curChapter);
             } else {
               // 如果章节不存在则创建章节（对应原项目 Line 283-291）
+              final headTitle = _replaceTocTitle(
+                match.group(0) ?? '',
+                jsStr,
+                toc,
+              );
+              if (headTitle.isEmpty) {
+                matchIndex++;
+                continue;
+              }
               final curChapter = BookChapter();
-              curChapter.title =
-                  match.group(0)?.trim() ??
-                  AppI18n.tFormat('chapter_n', [toc.length + 1]);
+              curChapter.title = headTitle;
               curChapter.start = curOffset;
               curChapter.end = curOffset;
               curChapter.wordCount = StringUtils.wordCountFormat(
@@ -637,14 +773,21 @@ class TextFile implements BaseLocalBookParse {
     return (toc, bookWordCount);
   }
 
-  /// 获取合适的目录规则（对应原项目 getTocRule）
-  Future<RegExp?> _getTocRule(String content) async {
+  /// 获取合适的目录规则（对应原项目 `TextFile.getTocRule`）
+  ///
+  /// 评分规则与上游一致：逐条规则扫描前 512KB，只有「间隔超过 1000 字」的匹配
+  /// 才算章节；不足 100 字的一般是被误判成章节的卷名，累计到 `numE`。
+  /// 章节数要满足 `csNum >= numE * 3` 才算有效，且比当前最优多 2 个以上才替换，
+  /// 命中 70 个以上直接提前结束（说明这条规则基本可用）。
+  ///
+  /// 带净化脚本的规则会先跑一遍脚本——脚本返回空串的匹配不算章节，
+  /// 否则「章节标题 + 正文里出现的同样格式」会被一起算进去，规则选择会偏。
+  Future<TxtTocRule?> _getTocRule(String content) async {
     final rules = await _getTocRules();
-    final reversedRules = rules.reversed.toList();
-    var maxNum = 1;
-    RegExp? tocPattern;
+    var maxNum = -1;
+    TxtTocRule? result;
 
-    for (final tocRule in reversedRules) {
+    for (final tocRule in rules) {
       // 原项目: tocRule.rule.toPattern(Pattern.MULTILINE)
       final pattern = JavaRegex.tryCompile(tocRule.rule, multiLine: true);
       if (pattern == null) {
@@ -654,20 +797,37 @@ class TextFile implements BaseLocalBookParse {
 
       final matches = pattern.allMatches(content).toList();
       var start = 0;
-      var num = 0;
+      var csNum = 0;
+      var numE = 0;
+      String? lastTitle;
       for (final match in matches) {
-        if (start == 0 || match.start - start > 1000) {
-          num++;
+        final contentLength = match.start - start;
+        if (start == 0 || contentLength > 1000) {
+          final title = _replaceTocTitle(
+            match.group(0) ?? '',
+            tocRule.replacement,
+            const <BookChapter>[],
+            prevTitle: lastTitle,
+            prevLength: contentLength,
+          );
+          if (title.isNotEmpty) {
+            lastTitle = title;
+            csNum++;
+          }
           start = match.end;
+        } else if (contentLength < 100) {
+          numE++;
         }
       }
-      if (num >= maxNum) {
-        maxNum = num;
-        tocPattern = pattern;
+      if (csNum >= numE * 3 && csNum > maxNum + _overRuleCount) {
+        maxNum = csNum;
+        result = tocRule;
+        // 能切出 70 章说明这条规则基本可用，不必再看后面的
+        if (maxNum > 70) break;
       }
     }
 
-    return tocPattern;
+    return result;
   }
 
   /// 获取启用的目录规则（对应原项目 TextFile.getTocRules Line 467-477）

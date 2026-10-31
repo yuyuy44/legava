@@ -388,6 +388,12 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
   /// 将 Drift 数据类映射到 ReadRecord 实体
   rr.ReadRecord _mapToReadRecord(dynamic row) {
     // 安全获取字段值而不是使用 as 强制转换
+    //
+    // 展示字段传 null 时由构造函数按身份键推导（书名取 bookName、
+    // 作者取 author 或 resolvedAuthor），避免空串把列表显示成空书名。
+    final displayBookName = row.displayBookName;
+    final displayAuthor = row.displayAuthor;
+    final metadataEditedAt = row.metadataEditedAt;
     return rr.ReadRecord(
       deviceId: row.deviceId is String ? row.deviceId : '',
       bookName: row.bookName is String ? row.bookName : '',
@@ -399,6 +405,12 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
       lastChapterPos: row.lastChapterPos is int ? row.lastChapterPos : 0,
       coverUrl: row.coverUrl as String?,
       resolvedAuthor: row.resolvedAuthor as String?,
+      displayBookName: displayBookName is String && displayBookName.isNotEmpty
+          ? displayBookName
+          : null,
+      displayAuthor:
+          displayAuthor is String && displayAuthor.isNotEmpty ? displayAuthor : null,
+      metadataEditedAt: metadataEditedAt is int ? metadataEditedAt : 0,
     );
   }
 
@@ -415,6 +427,9 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
       lastChapterPos: Value(record.lastChapterPos),
       coverUrl: Value(record.coverUrl),
       resolvedAuthor: Value(record.resolvedAuthor),
+      displayBookName: Value(record.displayBookName),
+      displayAuthor: Value(record.displayAuthor),
+      metadataEditedAt: Value(record.metadataEditedAt),
     );
   }
 }

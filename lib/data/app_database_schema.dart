@@ -436,6 +436,12 @@ class TxtTocRules extends Table {
   IntColumn get id => integer()(); // ID（主键）
   TextColumn get name => text()(); // 名称
   TextColumn get rule => text()(); // 规则
+
+  /// 标题净化脚本（对应上游 `TxtTocRule.replacement`）
+  ///
+  /// 空串表示不处理。老库没有该列，迁移时补默认值。
+  TextColumn get replacement => text().withDefault(const Constant(''))();
+
   TextColumn? get example => text().nullable()(); // 示例
   IntColumn get serialNumber => integer()(); // 序号
   IntColumn get enable => integer()(); // 是否启用
@@ -483,6 +489,17 @@ class ReadRecords extends Table {
   /// 旧数据作者为 ''；用户以真实作者重读时回填该列，聚合查询据此
   /// 把空作者行归并到真实作者分组，避免同一本书拆成两行、时长被平分。
   TextColumn? get resolvedAuthor => text().nullable()();
+
+  /// 展示用书名（用户手动改过则与 [bookName] 不同）
+  ///
+  /// [bookName]/[author] 是身份键，改名只写这一列，避免同一条记录被拆成两条。
+  TextColumn get displayBookName => text().withDefault(const Constant(''))();
+
+  /// 展示用作者（作者为空时默认取 resolvedAuthor）
+  TextColumn get displayAuthor => text().withDefault(const Constant(''))();
+
+  /// 元数据最后编辑时间（毫秒），0 表示从未编辑
+  IntColumn get metadataEditedAt => integer().withDefault(const Constant(0))();
 
   @override
   Set<Column> get primaryKey => {deviceId, bookName, author};
@@ -742,7 +759,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 85;
+  int get schemaVersion => 86;
 
   @override
   MigrationStrategy get migration {

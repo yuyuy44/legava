@@ -11595,6 +11595,18 @@ class $TxtTocRulesTable extends TxtTocRules
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _replacementMeta = const VerificationMeta(
+    'replacement',
+  );
+  @override
+  late final GeneratedColumn<String> replacement = GeneratedColumn<String>(
+    'replacement',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _exampleMeta = const VerificationMeta(
     'example',
   );
@@ -11631,6 +11643,7 @@ class $TxtTocRulesTable extends TxtTocRules
     id,
     name,
     rule,
+    replacement,
     example,
     serialNumber,
     enable,
@@ -11665,6 +11678,15 @@ class $TxtTocRulesTable extends TxtTocRules
       );
     } else if (isInserting) {
       context.missing(_ruleMeta);
+    }
+    if (data.containsKey('replacement')) {
+      context.handle(
+        _replacementMeta,
+        replacement.isAcceptableOrUnknown(
+          data['replacement']!,
+          _replacementMeta,
+        ),
+      );
     }
     if (data.containsKey('example')) {
       context.handle(
@@ -11712,6 +11734,10 @@ class $TxtTocRulesTable extends TxtTocRules
         DriftSqlType.string,
         data['${effectivePrefix}rule'],
       )!,
+      replacement: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}replacement'],
+      )!,
       example: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}example'],
@@ -11737,6 +11763,11 @@ class TxtTocRule extends DataClass implements Insertable<TxtTocRule> {
   final int id;
   final String name;
   final String rule;
+
+  /// 标题净化脚本（对应上游 `TxtTocRule.replacement`）
+  ///
+  /// 空串表示不处理。老库没有该列，迁移时补默认值。
+  final String replacement;
   final String? example;
   final int serialNumber;
   final int enable;
@@ -11744,6 +11775,7 @@ class TxtTocRule extends DataClass implements Insertable<TxtTocRule> {
     required this.id,
     required this.name,
     required this.rule,
+    required this.replacement,
     this.example,
     required this.serialNumber,
     required this.enable,
@@ -11754,6 +11786,7 @@ class TxtTocRule extends DataClass implements Insertable<TxtTocRule> {
     map['id'] = Variable<int>(id);
     map['name'] = Variable<String>(name);
     map['rule'] = Variable<String>(rule);
+    map['replacement'] = Variable<String>(replacement);
     if (!nullToAbsent || example != null) {
       map['example'] = Variable<String>(example);
     }
@@ -11767,6 +11800,7 @@ class TxtTocRule extends DataClass implements Insertable<TxtTocRule> {
       id: Value(id),
       name: Value(name),
       rule: Value(rule),
+      replacement: Value(replacement),
       example: example == null && nullToAbsent
           ? const Value.absent()
           : Value(example),
@@ -11784,6 +11818,7 @@ class TxtTocRule extends DataClass implements Insertable<TxtTocRule> {
       id: serializer.fromJson<int>(json['id']),
       name: serializer.fromJson<String>(json['name']),
       rule: serializer.fromJson<String>(json['rule']),
+      replacement: serializer.fromJson<String>(json['replacement']),
       example: serializer.fromJson<String?>(json['example']),
       serialNumber: serializer.fromJson<int>(json['serialNumber']),
       enable: serializer.fromJson<int>(json['enable']),
@@ -11796,6 +11831,7 @@ class TxtTocRule extends DataClass implements Insertable<TxtTocRule> {
       'id': serializer.toJson<int>(id),
       'name': serializer.toJson<String>(name),
       'rule': serializer.toJson<String>(rule),
+      'replacement': serializer.toJson<String>(replacement),
       'example': serializer.toJson<String?>(example),
       'serialNumber': serializer.toJson<int>(serialNumber),
       'enable': serializer.toJson<int>(enable),
@@ -11806,6 +11842,7 @@ class TxtTocRule extends DataClass implements Insertable<TxtTocRule> {
     int? id,
     String? name,
     String? rule,
+    String? replacement,
     Value<String?> example = const Value.absent(),
     int? serialNumber,
     int? enable,
@@ -11813,6 +11850,7 @@ class TxtTocRule extends DataClass implements Insertable<TxtTocRule> {
     id: id ?? this.id,
     name: name ?? this.name,
     rule: rule ?? this.rule,
+    replacement: replacement ?? this.replacement,
     example: example.present ? example.value : this.example,
     serialNumber: serialNumber ?? this.serialNumber,
     enable: enable ?? this.enable,
@@ -11822,6 +11860,9 @@ class TxtTocRule extends DataClass implements Insertable<TxtTocRule> {
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
       rule: data.rule.present ? data.rule.value : this.rule,
+      replacement: data.replacement.present
+          ? data.replacement.value
+          : this.replacement,
       example: data.example.present ? data.example.value : this.example,
       serialNumber: data.serialNumber.present
           ? data.serialNumber.value
@@ -11836,6 +11877,7 @@ class TxtTocRule extends DataClass implements Insertable<TxtTocRule> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('rule: $rule, ')
+          ..write('replacement: $replacement, ')
           ..write('example: $example, ')
           ..write('serialNumber: $serialNumber, ')
           ..write('enable: $enable')
@@ -11845,7 +11887,7 @@ class TxtTocRule extends DataClass implements Insertable<TxtTocRule> {
 
   @override
   int get hashCode =>
-      Object.hash(id, name, rule, example, serialNumber, enable);
+      Object.hash(id, name, rule, replacement, example, serialNumber, enable);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -11853,6 +11895,7 @@ class TxtTocRule extends DataClass implements Insertable<TxtTocRule> {
           other.id == this.id &&
           other.name == this.name &&
           other.rule == this.rule &&
+          other.replacement == this.replacement &&
           other.example == this.example &&
           other.serialNumber == this.serialNumber &&
           other.enable == this.enable);
@@ -11862,6 +11905,7 @@ class TxtTocRulesCompanion extends UpdateCompanion<TxtTocRule> {
   final Value<int> id;
   final Value<String> name;
   final Value<String> rule;
+  final Value<String> replacement;
   final Value<String?> example;
   final Value<int> serialNumber;
   final Value<int> enable;
@@ -11869,6 +11913,7 @@ class TxtTocRulesCompanion extends UpdateCompanion<TxtTocRule> {
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.rule = const Value.absent(),
+    this.replacement = const Value.absent(),
     this.example = const Value.absent(),
     this.serialNumber = const Value.absent(),
     this.enable = const Value.absent(),
@@ -11877,6 +11922,7 @@ class TxtTocRulesCompanion extends UpdateCompanion<TxtTocRule> {
     this.id = const Value.absent(),
     required String name,
     required String rule,
+    this.replacement = const Value.absent(),
     this.example = const Value.absent(),
     required int serialNumber,
     required int enable,
@@ -11888,6 +11934,7 @@ class TxtTocRulesCompanion extends UpdateCompanion<TxtTocRule> {
     Expression<int>? id,
     Expression<String>? name,
     Expression<String>? rule,
+    Expression<String>? replacement,
     Expression<String>? example,
     Expression<int>? serialNumber,
     Expression<int>? enable,
@@ -11896,6 +11943,7 @@ class TxtTocRulesCompanion extends UpdateCompanion<TxtTocRule> {
       if (id != null) 'id': id,
       if (name != null) 'name': name,
       if (rule != null) 'rule': rule,
+      if (replacement != null) 'replacement': replacement,
       if (example != null) 'example': example,
       if (serialNumber != null) 'serial_number': serialNumber,
       if (enable != null) 'enable': enable,
@@ -11906,6 +11954,7 @@ class TxtTocRulesCompanion extends UpdateCompanion<TxtTocRule> {
     Value<int>? id,
     Value<String>? name,
     Value<String>? rule,
+    Value<String>? replacement,
     Value<String?>? example,
     Value<int>? serialNumber,
     Value<int>? enable,
@@ -11914,6 +11963,7 @@ class TxtTocRulesCompanion extends UpdateCompanion<TxtTocRule> {
       id: id ?? this.id,
       name: name ?? this.name,
       rule: rule ?? this.rule,
+      replacement: replacement ?? this.replacement,
       example: example ?? this.example,
       serialNumber: serialNumber ?? this.serialNumber,
       enable: enable ?? this.enable,
@@ -11931,6 +11981,9 @@ class TxtTocRulesCompanion extends UpdateCompanion<TxtTocRule> {
     }
     if (rule.present) {
       map['rule'] = Variable<String>(rule.value);
+    }
+    if (replacement.present) {
+      map['replacement'] = Variable<String>(replacement.value);
     }
     if (example.present) {
       map['example'] = Variable<String>(example.value);
@@ -11950,6 +12003,7 @@ class TxtTocRulesCompanion extends UpdateCompanion<TxtTocRule> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('rule: $rule, ')
+          ..write('replacement: $replacement, ')
           ..write('example: $example, ')
           ..write('serialNumber: $serialNumber, ')
           ..write('enable: $enable')
@@ -12077,6 +12131,42 @@ class $ReadRecordsTable extends ReadRecords
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _displayBookNameMeta = const VerificationMeta(
+    'displayBookName',
+  );
+  @override
+  late final GeneratedColumn<String> displayBookName = GeneratedColumn<String>(
+    'display_book_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _displayAuthorMeta = const VerificationMeta(
+    'displayAuthor',
+  );
+  @override
+  late final GeneratedColumn<String> displayAuthor = GeneratedColumn<String>(
+    'display_author',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _metadataEditedAtMeta = const VerificationMeta(
+    'metadataEditedAt',
+  );
+  @override
+  late final GeneratedColumn<int> metadataEditedAt = GeneratedColumn<int>(
+    'metadata_edited_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     deviceId,
@@ -12089,6 +12179,9 @@ class $ReadRecordsTable extends ReadRecords
     lastChapterPos,
     coverUrl,
     resolvedAuthor,
+    displayBookName,
+    displayAuthor,
+    metadataEditedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -12178,6 +12271,33 @@ class $ReadRecordsTable extends ReadRecords
         ),
       );
     }
+    if (data.containsKey('display_book_name')) {
+      context.handle(
+        _displayBookNameMeta,
+        displayBookName.isAcceptableOrUnknown(
+          data['display_book_name']!,
+          _displayBookNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('display_author')) {
+      context.handle(
+        _displayAuthorMeta,
+        displayAuthor.isAcceptableOrUnknown(
+          data['display_author']!,
+          _displayAuthorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('metadata_edited_at')) {
+      context.handle(
+        _metadataEditedAtMeta,
+        metadataEditedAt.isAcceptableOrUnknown(
+          data['metadata_edited_at']!,
+          _metadataEditedAtMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -12227,6 +12347,18 @@ class $ReadRecordsTable extends ReadRecords
         DriftSqlType.string,
         data['${effectivePrefix}resolved_author'],
       ),
+      displayBookName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}display_book_name'],
+      )!,
+      displayAuthor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}display_author'],
+      )!,
+      metadataEditedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}metadata_edited_at'],
+      )!,
     );
   }
 
@@ -12260,6 +12392,17 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
   /// 旧数据作者为 ''；用户以真实作者重读时回填该列，聚合查询据此
   /// 把空作者行归并到真实作者分组，避免同一本书拆成两行、时长被平分。
   final String? resolvedAuthor;
+
+  /// 展示用书名（用户手动改过则与 [bookName] 不同）
+  ///
+  /// [bookName]/[author] 是身份键，改名只写这一列，避免同一条记录被拆成两条。
+  final String displayBookName;
+
+  /// 展示用作者（作者为空时默认取 resolvedAuthor）
+  final String displayAuthor;
+
+  /// 元数据最后编辑时间（毫秒），0 表示从未编辑
+  final int metadataEditedAt;
   const ReadRecord({
     required this.deviceId,
     required this.bookName,
@@ -12271,6 +12414,9 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
     required this.lastChapterPos,
     this.coverUrl,
     this.resolvedAuthor,
+    required this.displayBookName,
+    required this.displayAuthor,
+    required this.metadataEditedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -12291,6 +12437,9 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
     if (!nullToAbsent || resolvedAuthor != null) {
       map['resolved_author'] = Variable<String>(resolvedAuthor);
     }
+    map['display_book_name'] = Variable<String>(displayBookName);
+    map['display_author'] = Variable<String>(displayAuthor);
+    map['metadata_edited_at'] = Variable<int>(metadataEditedAt);
     return map;
   }
 
@@ -12312,6 +12461,9 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
       resolvedAuthor: resolvedAuthor == null && nullToAbsent
           ? const Value.absent()
           : Value(resolvedAuthor),
+      displayBookName: Value(displayBookName),
+      displayAuthor: Value(displayAuthor),
+      metadataEditedAt: Value(metadataEditedAt),
     );
   }
 
@@ -12331,6 +12483,9 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
       lastChapterPos: serializer.fromJson<int>(json['lastChapterPos']),
       coverUrl: serializer.fromJson<String?>(json['coverUrl']),
       resolvedAuthor: serializer.fromJson<String?>(json['resolvedAuthor']),
+      displayBookName: serializer.fromJson<String>(json['displayBookName']),
+      displayAuthor: serializer.fromJson<String>(json['displayAuthor']),
+      metadataEditedAt: serializer.fromJson<int>(json['metadataEditedAt']),
     );
   }
   @override
@@ -12347,6 +12502,9 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
       'lastChapterPos': serializer.toJson<int>(lastChapterPos),
       'coverUrl': serializer.toJson<String?>(coverUrl),
       'resolvedAuthor': serializer.toJson<String?>(resolvedAuthor),
+      'displayBookName': serializer.toJson<String>(displayBookName),
+      'displayAuthor': serializer.toJson<String>(displayAuthor),
+      'metadataEditedAt': serializer.toJson<int>(metadataEditedAt),
     };
   }
 
@@ -12361,6 +12519,9 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
     int? lastChapterPos,
     Value<String?> coverUrl = const Value.absent(),
     Value<String?> resolvedAuthor = const Value.absent(),
+    String? displayBookName,
+    String? displayAuthor,
+    int? metadataEditedAt,
   }) => ReadRecord(
     deviceId: deviceId ?? this.deviceId,
     bookName: bookName ?? this.bookName,
@@ -12376,6 +12537,9 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
     resolvedAuthor: resolvedAuthor.present
         ? resolvedAuthor.value
         : this.resolvedAuthor,
+    displayBookName: displayBookName ?? this.displayBookName,
+    displayAuthor: displayAuthor ?? this.displayAuthor,
+    metadataEditedAt: metadataEditedAt ?? this.metadataEditedAt,
   );
   ReadRecord copyWithCompanion(ReadRecordsCompanion data) {
     return ReadRecord(
@@ -12397,6 +12561,15 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
       resolvedAuthor: data.resolvedAuthor.present
           ? data.resolvedAuthor.value
           : this.resolvedAuthor,
+      displayBookName: data.displayBookName.present
+          ? data.displayBookName.value
+          : this.displayBookName,
+      displayAuthor: data.displayAuthor.present
+          ? data.displayAuthor.value
+          : this.displayAuthor,
+      metadataEditedAt: data.metadataEditedAt.present
+          ? data.metadataEditedAt.value
+          : this.metadataEditedAt,
     );
   }
 
@@ -12412,7 +12585,10 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
           ..write('lastChapterIndex: $lastChapterIndex, ')
           ..write('lastChapterPos: $lastChapterPos, ')
           ..write('coverUrl: $coverUrl, ')
-          ..write('resolvedAuthor: $resolvedAuthor')
+          ..write('resolvedAuthor: $resolvedAuthor, ')
+          ..write('displayBookName: $displayBookName, ')
+          ..write('displayAuthor: $displayAuthor, ')
+          ..write('metadataEditedAt: $metadataEditedAt')
           ..write(')'))
         .toString();
   }
@@ -12429,6 +12605,9 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
     lastChapterPos,
     coverUrl,
     resolvedAuthor,
+    displayBookName,
+    displayAuthor,
+    metadataEditedAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -12443,7 +12622,10 @@ class ReadRecord extends DataClass implements Insertable<ReadRecord> {
           other.lastChapterIndex == this.lastChapterIndex &&
           other.lastChapterPos == this.lastChapterPos &&
           other.coverUrl == this.coverUrl &&
-          other.resolvedAuthor == this.resolvedAuthor);
+          other.resolvedAuthor == this.resolvedAuthor &&
+          other.displayBookName == this.displayBookName &&
+          other.displayAuthor == this.displayAuthor &&
+          other.metadataEditedAt == this.metadataEditedAt);
 }
 
 class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
@@ -12457,6 +12639,9 @@ class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
   final Value<int> lastChapterPos;
   final Value<String?> coverUrl;
   final Value<String?> resolvedAuthor;
+  final Value<String> displayBookName;
+  final Value<String> displayAuthor;
+  final Value<int> metadataEditedAt;
   final Value<int> rowid;
   const ReadRecordsCompanion({
     this.deviceId = const Value.absent(),
@@ -12469,6 +12654,9 @@ class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
     this.lastChapterPos = const Value.absent(),
     this.coverUrl = const Value.absent(),
     this.resolvedAuthor = const Value.absent(),
+    this.displayBookName = const Value.absent(),
+    this.displayAuthor = const Value.absent(),
+    this.metadataEditedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ReadRecordsCompanion.insert({
@@ -12482,6 +12670,9 @@ class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
     this.lastChapterPos = const Value.absent(),
     this.coverUrl = const Value.absent(),
     this.resolvedAuthor = const Value.absent(),
+    this.displayBookName = const Value.absent(),
+    this.displayAuthor = const Value.absent(),
+    this.metadataEditedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : deviceId = Value(deviceId),
        bookName = Value(bookName);
@@ -12496,6 +12687,9 @@ class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
     Expression<int>? lastChapterPos,
     Expression<String>? coverUrl,
     Expression<String>? resolvedAuthor,
+    Expression<String>? displayBookName,
+    Expression<String>? displayAuthor,
+    Expression<int>? metadataEditedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -12509,6 +12703,9 @@ class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
       if (lastChapterPos != null) 'last_chapter_pos': lastChapterPos,
       if (coverUrl != null) 'cover_url': coverUrl,
       if (resolvedAuthor != null) 'resolved_author': resolvedAuthor,
+      if (displayBookName != null) 'display_book_name': displayBookName,
+      if (displayAuthor != null) 'display_author': displayAuthor,
+      if (metadataEditedAt != null) 'metadata_edited_at': metadataEditedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -12524,6 +12721,9 @@ class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
     Value<int>? lastChapterPos,
     Value<String?>? coverUrl,
     Value<String?>? resolvedAuthor,
+    Value<String>? displayBookName,
+    Value<String>? displayAuthor,
+    Value<int>? metadataEditedAt,
     Value<int>? rowid,
   }) {
     return ReadRecordsCompanion(
@@ -12537,6 +12737,9 @@ class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
       lastChapterPos: lastChapterPos ?? this.lastChapterPos,
       coverUrl: coverUrl ?? this.coverUrl,
       resolvedAuthor: resolvedAuthor ?? this.resolvedAuthor,
+      displayBookName: displayBookName ?? this.displayBookName,
+      displayAuthor: displayAuthor ?? this.displayAuthor,
+      metadataEditedAt: metadataEditedAt ?? this.metadataEditedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -12574,6 +12777,15 @@ class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
     if (resolvedAuthor.present) {
       map['resolved_author'] = Variable<String>(resolvedAuthor.value);
     }
+    if (displayBookName.present) {
+      map['display_book_name'] = Variable<String>(displayBookName.value);
+    }
+    if (displayAuthor.present) {
+      map['display_author'] = Variable<String>(displayAuthor.value);
+    }
+    if (metadataEditedAt.present) {
+      map['metadata_edited_at'] = Variable<int>(metadataEditedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -12593,6 +12805,9 @@ class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
           ..write('lastChapterPos: $lastChapterPos, ')
           ..write('coverUrl: $coverUrl, ')
           ..write('resolvedAuthor: $resolvedAuthor, ')
+          ..write('displayBookName: $displayBookName, ')
+          ..write('displayAuthor: $displayAuthor, ')
+          ..write('metadataEditedAt: $metadataEditedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -23063,6 +23278,7 @@ typedef $$TxtTocRulesTableCreateCompanionBuilder =
       Value<int> id,
       required String name,
       required String rule,
+      Value<String> replacement,
       Value<String?> example,
       required int serialNumber,
       required int enable,
@@ -23072,6 +23288,7 @@ typedef $$TxtTocRulesTableUpdateCompanionBuilder =
       Value<int> id,
       Value<String> name,
       Value<String> rule,
+      Value<String> replacement,
       Value<String?> example,
       Value<int> serialNumber,
       Value<int> enable,
@@ -23098,6 +23315,11 @@ class $$TxtTocRulesTableFilterComposer
 
   ColumnFilters<String> get rule => $composableBuilder(
     column: $table.rule,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get replacement => $composableBuilder(
+    column: $table.replacement,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -23141,6 +23363,11 @@ class $$TxtTocRulesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get replacement => $composableBuilder(
+    column: $table.replacement,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get example => $composableBuilder(
     column: $table.example,
     builder: (column) => ColumnOrderings(column),
@@ -23174,6 +23401,11 @@ class $$TxtTocRulesTableAnnotationComposer
 
   GeneratedColumn<String> get rule =>
       $composableBuilder(column: $table.rule, builder: (column) => column);
+
+  GeneratedColumn<String> get replacement => $composableBuilder(
+    column: $table.replacement,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get example =>
       $composableBuilder(column: $table.example, builder: (column) => column);
@@ -23221,6 +23453,7 @@ class $$TxtTocRulesTableTableManager
                 Value<int> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<String> rule = const Value.absent(),
+                Value<String> replacement = const Value.absent(),
                 Value<String?> example = const Value.absent(),
                 Value<int> serialNumber = const Value.absent(),
                 Value<int> enable = const Value.absent(),
@@ -23228,6 +23461,7 @@ class $$TxtTocRulesTableTableManager
                 id: id,
                 name: name,
                 rule: rule,
+                replacement: replacement,
                 example: example,
                 serialNumber: serialNumber,
                 enable: enable,
@@ -23237,6 +23471,7 @@ class $$TxtTocRulesTableTableManager
                 Value<int> id = const Value.absent(),
                 required String name,
                 required String rule,
+                Value<String> replacement = const Value.absent(),
                 Value<String?> example = const Value.absent(),
                 required int serialNumber,
                 required int enable,
@@ -23244,6 +23479,7 @@ class $$TxtTocRulesTableTableManager
                 id: id,
                 name: name,
                 rule: rule,
+                replacement: replacement,
                 example: example,
                 serialNumber: serialNumber,
                 enable: enable,
@@ -23294,6 +23530,9 @@ typedef $$ReadRecordsTableCreateCompanionBuilder =
       Value<int> lastChapterPos,
       Value<String?> coverUrl,
       Value<String?> resolvedAuthor,
+      Value<String> displayBookName,
+      Value<String> displayAuthor,
+      Value<int> metadataEditedAt,
       Value<int> rowid,
     });
 typedef $$ReadRecordsTableUpdateCompanionBuilder =
@@ -23308,6 +23547,9 @@ typedef $$ReadRecordsTableUpdateCompanionBuilder =
       Value<int> lastChapterPos,
       Value<String?> coverUrl,
       Value<String?> resolvedAuthor,
+      Value<String> displayBookName,
+      Value<String> displayAuthor,
+      Value<int> metadataEditedAt,
       Value<int> rowid,
     });
 
@@ -23367,6 +23609,21 @@ class $$ReadRecordsTableFilterComposer
 
   ColumnFilters<String> get resolvedAuthor => $composableBuilder(
     column: $table.resolvedAuthor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get displayBookName => $composableBuilder(
+    column: $table.displayBookName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get displayAuthor => $composableBuilder(
+    column: $table.displayAuthor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get metadataEditedAt => $composableBuilder(
+    column: $table.metadataEditedAt,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -23429,6 +23686,21 @@ class $$ReadRecordsTableOrderingComposer
     column: $table.resolvedAuthor,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get displayBookName => $composableBuilder(
+    column: $table.displayBookName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get displayAuthor => $composableBuilder(
+    column: $table.displayAuthor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get metadataEditedAt => $composableBuilder(
+    column: $table.metadataEditedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ReadRecordsTableAnnotationComposer
@@ -23477,6 +23749,21 @@ class $$ReadRecordsTableAnnotationComposer
     column: $table.resolvedAuthor,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get displayBookName => $composableBuilder(
+    column: $table.displayBookName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get displayAuthor => $composableBuilder(
+    column: $table.displayAuthor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get metadataEditedAt => $composableBuilder(
+    column: $table.metadataEditedAt,
+    builder: (column) => column,
+  );
 }
 
 class $$ReadRecordsTableTableManager
@@ -23520,6 +23807,9 @@ class $$ReadRecordsTableTableManager
                 Value<int> lastChapterPos = const Value.absent(),
                 Value<String?> coverUrl = const Value.absent(),
                 Value<String?> resolvedAuthor = const Value.absent(),
+                Value<String> displayBookName = const Value.absent(),
+                Value<String> displayAuthor = const Value.absent(),
+                Value<int> metadataEditedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ReadRecordsCompanion(
                 deviceId: deviceId,
@@ -23532,6 +23822,9 @@ class $$ReadRecordsTableTableManager
                 lastChapterPos: lastChapterPos,
                 coverUrl: coverUrl,
                 resolvedAuthor: resolvedAuthor,
+                displayBookName: displayBookName,
+                displayAuthor: displayAuthor,
+                metadataEditedAt: metadataEditedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -23546,6 +23839,9 @@ class $$ReadRecordsTableTableManager
                 Value<int> lastChapterPos = const Value.absent(),
                 Value<String?> coverUrl = const Value.absent(),
                 Value<String?> resolvedAuthor = const Value.absent(),
+                Value<String> displayBookName = const Value.absent(),
+                Value<String> displayAuthor = const Value.absent(),
+                Value<int> metadataEditedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ReadRecordsCompanion.insert(
                 deviceId: deviceId,
@@ -23558,6 +23854,9 @@ class $$ReadRecordsTableTableManager
                 lastChapterPos: lastChapterPos,
                 coverUrl: coverUrl,
                 resolvedAuthor: resolvedAuthor,
+                displayBookName: displayBookName,
+                displayAuthor: displayAuthor,
+                metadataEditedAt: metadataEditedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

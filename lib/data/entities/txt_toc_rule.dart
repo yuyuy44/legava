@@ -20,6 +20,14 @@ class TxtTocRule {
   @JsonKey(name: 'rule', defaultValue: '')
   String rule;
 
+  /// 标题净化脚本（对应上游 `TxtTocRule.replacement`）
+  ///
+  /// 规则匹配到标题后，把 `result` 交给这段 JS 求值，用返回值当标题。
+  /// 空串表示不处理（保持匹配原文）。同时支持 `java.putVolume(title)`
+  /// 把当前标题标记成卷名，见 `TextFile` 的目录解析。
+  @JsonKey(name: 'replacement', defaultValue: '')
+  String replacement;
+
   // 示例文本
   @JsonKey(name: 'example')
   String? example;
@@ -36,6 +44,7 @@ class TxtTocRule {
     int? id,
     this.name = '',
     this.rule = '',
+    this.replacement = '',
     this.example,
     this.serialNumber = -1,
     this.enable = true,
@@ -59,6 +68,7 @@ class TxtTocRule {
     int? id,
     String? name,
     String? rule,
+    String? replacement,
     String? example,
     int? serialNumber,
     bool? enable,
@@ -67,9 +77,26 @@ class TxtTocRule {
       id: id ?? this.id,
       name: name ?? this.name,
       rule: rule ?? this.rule,
+      replacement: replacement ?? this.replacement,
       example: example ?? this.example,
       serialNumber: serialNumber ?? this.serialNumber,
       enable: enable ?? this.enable,
     );
+  }
+
+  /// 导入时判断「同 ID 是否真的改了内容」
+  ///
+  /// 不能直接用 `==`：本类的相等性只看 [id]（Room/Drift 的实体语义），
+  /// 同 ID 的两条记录内容不同也会被判成相等，导入预览就会把更新当成「已存在」跳过。
+  /// 对应上游 `TxtTocRule.hasSameImportContent`。
+  bool hasSameImportContent(TxtTocRule? other) {
+    if (other == null) return false;
+    return id == other.id &&
+        name == other.name &&
+        rule == other.rule &&
+        replacement == other.replacement &&
+        example == other.example &&
+        serialNumber == other.serialNumber &&
+        enable == other.enable;
   }
 }

@@ -203,6 +203,10 @@ class DatabaseMigrations {
         await _migration_84_85(db);
         break;
 
+      case 85:
+        await _migration_85_86(db);
+        break;
+
       default:
         // 版本低于 10（v1~v9 的旧库）或高于当前支持范围：
         // 没有可执行的迁移路径，直接放行会导致「表结构与实体字段不一致」，
@@ -1185,5 +1189,59 @@ class DatabaseMigrations {
     }
 
     AppLog().put('数据库迁移 84 → 85 完成');
+  }
+
+  /// 85 → 86：TXT 目录规则补净化脚本，阅读记录补展示元数据
+  ///
+  /// - `txtTocRules.replacement`：标题净化 JS（对应上游 `TxtTocRule.replacement`）
+  /// - `readRecords.display_book_name` / `display_author`：用户手动改的展示名。
+  ///   与身份键（book_name/author）分开，改名不会把同一条记录拆成两条
+  /// - `readRecords.metadata_edited_at`：编辑时间，恢复/合并时取较新的一侧
+  ///
+  /// 展示列必须回填，否则老记录在列表里会显示成空书名。
+  static Future<void> _migration_85_86(AppDatabase db) async {
+    AppLog().put('执行数据库迁移 85 → 86: TXT 目录规则净化脚本 / 阅读记录展示元数据');
+
+    Future<void> addIfMissing(String table, String column, String ddl) async {
+      final columns = await db.customSelect('PRAGMA table_info($table)').get();
+      final exists = columns.any((col) => col.read<String>('name') == column);
+      if (!exists) {
+        await db.customStatement(ddl);
+      }
+    }
+
+    await addIfMissing(
+      'txtTocRules',
+      'replacement',
+      "ALTER TABLE txtTocRules ADD COLUMN replacement TEXT NOT NULL DEFAULT ''",
+    );
+    await addIfMissing(
+      'read_records',
+      'display_book_name',
+      "ALTER TABLE read_records ADD COLUMN display_book_name TEXT NOT NULL DEFAULT ''",
+    );
+    await addIfMissing(
+      'read_records',
+      'display_author',
+      "ALTER TABLE read_records ADD COLUMN display_author TEXT NOT NULL DEFAULT ''",
+    );
+    await addIfMissing(
+      'read_records',
+      'metadata_edited_at',
+      'ALTER TABLE read_records ADD COLUMN metadata_edited_at INTEGER NOT NULL DEFAULT 0',
+    );
+
+    // 回填：书名直接取身份键；作者为空时退回 resolved_author
+    await db.customStatement(
+      "UPDATE read_records SET display_book_name = book_name "
+      "WHERE display_book_name = ''",
+    );
+    await db.customStatement(
+      "UPDATE read_records SET display_author = "
+      "CASE WHEN author = '' THEN COALESCE(resolved_author, '') ELSE author END "
+      "WHERE display_author = ''",
+    );
+
+    AppLog().put('数据库迁移 85 → 86 完成');
   }
 }
