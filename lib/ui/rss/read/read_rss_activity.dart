@@ -80,11 +80,6 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   /// AppBar、工具栏和 WebView）既浪费又容易让 WebView 抖动。
   final ValueNotifier<int> _loadingProgress = ValueNotifier<int>(0);
 
-  /// 页面开始/结束加载时递增，通知 WebViewFocusGuard 重新确认 WebView2 焦点。
-  ///
-  /// 仅 Windows 使用；其他平台 guard 不会监听。
-  final ValueNotifier<int> _focusEpoch = ValueNotifier<int>(0);
-
   /// 导航兜底定时器（详见 BrowserPage 同名逻辑）
   ///
   /// `target="_blank"` 链接在 Windows 上被插件改为同窗导航时，WebView2 会
@@ -152,7 +147,6 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     _webViewController = null;
     _navigationFallbackTimer?.cancel();
     _loadingProgress.dispose();
-    _focusEpoch.dispose();
     super.dispose();
   }
 
@@ -1104,12 +1098,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       }
       return const Center(child: CircularProgressIndicator());
     }
-    // Windows 上先让 WebView2 获得焦点，避免第一次点击只用于聚焦、
-    // 链接需要点两次（详见 WebViewFocusGuard）。
-    return wv.WebViewFocusGuard(
-      refocus: _focusEpoch,
-      child: WebViewWidget(controller: _webViewController!),
-    );
+    return WebViewWidget(controller: _webViewController!);
   }
 
   /// 创建正文 WebView 控制器：Cookie / 导航回调 / java 桥 / 加载 HTML
@@ -1142,7 +1131,6 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
           _cancelNavigationFallback();
           if (!mounted) return;
           _loadingProgress.value = 0;
-          _focusEpoch.value++;
         },
         onProgress: (progress) {
           if (!mounted) return;
@@ -1151,8 +1139,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         onPageFinished: (url) async {
           if (mounted) {
             _loadingProgress.value = 100;
-            _focusEpoch.value++;
-          }
+            }
           _history.onPageFinished(url);
           // 对应原项目 onPageFinished：同步标题 / 重装 java 桥 / 注入 injectJs
           await _updatePageTitle();

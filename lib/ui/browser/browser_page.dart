@@ -50,9 +50,6 @@ class _BrowserPageState extends State<BrowserPage> {
   bool _isLoading = true;
   String? _errorMessage;
 
-  /// 页面开始/结束加载时递增，通知 WebViewFocusGuard 重新确认 WebView2 焦点。
-  final ValueNotifier<int> _focusEpoch = ValueNotifier<int>(0);
-
   /// 是否可后退 / 前进（用于禁用左下角导航按钮，而不是点击后才提示）
   bool _canGoBack = false;
   bool _canGoForward = false;
@@ -113,7 +110,6 @@ class _BrowserPageState extends State<BrowserPage> {
   @override
   void dispose() {
     _navigationFallbackTimer?.cancel();
-    _focusEpoch.dispose();
     super.dispose();
   }
 
@@ -131,7 +127,6 @@ class _BrowserPageState extends State<BrowserPage> {
           _cancelNavigationFallback();
           _history.onPageStarted(url);
           if (!mounted) return;
-          _focusEpoch.value++;
           setState(() {
             _isLoading = true;
             _errorMessage = null;
@@ -140,7 +135,6 @@ class _BrowserPageState extends State<BrowserPage> {
         },
         onPageFinished: (url) async {
           _history.onPageFinished(url);
-          if (mounted) _focusEpoch.value++;
           // 页面加载完成后刷新按钮可用性
           unawaited(_updateNavState());
           if (mounted) {
@@ -471,10 +465,7 @@ class _BrowserPageState extends State<BrowserPage> {
       body: Stack(
         children: [
           if (_webViewReady && _controller != null)
-            wv.WebViewFocusGuard(
-              refocus: _focusEpoch,
-              child: WebViewWidget(controller: _controller!),
-            )
+            WebViewWidget(controller: _controller!)
           else
             const Center(child: CircularProgressIndicator()),
           // 导航按钮组已改为底部工具栏（Scaffold.bottomNavigationBar），

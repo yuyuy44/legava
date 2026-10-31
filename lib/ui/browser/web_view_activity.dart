@@ -85,8 +85,6 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
   bool _webViewReady = false;
   double _progress = 0;
 
-  /// 页面开始/结束加载时递增，通知 WebViewFocusGuard 重新确认 WebView2 焦点。
-  final ValueNotifier<int> _focusEpoch = ValueNotifier<int>(0);
   String _currentUrl = '';
   bool _isCloudflareChallenge = false; // 标记是否是 Cloudflare 挑战
   bool _isFullScreen = false; // 全屏模式（对应原项目 isFullScreen）
@@ -115,7 +113,6 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
     // Windows 端会抛
     // "A WindowsInAppWebViewController was used after being disposed"。
     _controller = null;
-    _focusEpoch.dispose();
     super.dispose();
   }
 
@@ -140,7 +137,6 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
         onPageStarted: (url) {
           _history.onPageStarted(url);
           if (!mounted) return;
-          _focusEpoch.value++;
           setState(() {
             _currentUrl = url;
             _progress = 0;
@@ -149,7 +145,6 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
         onPageFinished: (url) async {
           _history.onPageFinished(url);
           if (!mounted) return;
-          _focusEpoch.value++;
           setState(() => _progress = 1.0);
 
           // 1. 更新页面标题（对应原项目 Line 294-299）
@@ -512,10 +507,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                 // WebView
                 Expanded(
                   child: _webViewReady && _controller != null
-                      ? wv.WebViewFocusGuard(
-                          refocus: _focusEpoch,
-                          child: WebViewWidget(controller: _controller!),
-                        )
+                      ? WebViewWidget(controller: _controller!)
                       : const Center(child: CircularProgressIndicator()),
                 ),
               ],

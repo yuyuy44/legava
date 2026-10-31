@@ -6,10 +6,8 @@
 library;
 
 import 'dart:async';
-import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_all/webview_all.dart';
 import 'package:webview_all_android/webview_all_android.dart';
@@ -283,270 +281,6 @@ String injectCss(String html, String css) {
   return '$style$html';
 }
 
-/// Windows 上让 WebView2 在用户点击前先获得焦点。
-///
-/// WebView2 的鼠标输入由插件通过 `SendMouseInput` 注入。插件在鼠标按下时
-/// 会先 `MoveFocus` 把焦点从 Flutter 转到 WebView2，再发送鼠标事件；首次
-/// 点击时这次焦点切换偶尔会吞掉点击，表现为链接/按钮需要点两次。
-///
-/// 这里在 WebView 的 surface attach 后，把 Flutter 焦点主动交给子树里的
-/// WebView FocusNode（插件内部 `debugLabel` 为 `Windows WebView`），并在
-/// 页面开始/结束加载、鼠标移入时确认一次。
-///
-/// 注意：**不要周期性 `unfocus()` + `requestFocus()`**。那会主动触发
-/// 插件 `onFocusChange(false/true)` → 原生 `SetFocus(false/true)`，正好与
-/// 用户点击时的焦点切换撞车，反而吞掉第一次点击。只在节点尚未获得焦点
-/// 且原生未接管（主焦点不是 rootScope）时请求一次。非 Windows 平台原样
-/// 返回 [child]。
-///
-/// 升级插件时不要顺手删掉这层：`webview_all` 1.4.6 / 1.4.7 的 Windows 改动
-/// 只涉及 WebView2 环境配置的复用与清理（`windows_host_api.cc` 与新增的
-/// `environment_request.h`），鼠标注入路径（`MoveFocus` + `last_cursor_pos_`）
-/// 未动，1.4.7 下「首次点击被吞」仍会复现。判断依据：比较
-/// `webview_all_windows-<旧版本>` 与 `<新版本>` 的 `windows/src` 与
-/// `lib/src/windows_webview_controller.dart` 里是否出现 focus/mouse/cursor
-/// 相关改动。
-class WebViewFocusGuard extends StatefulWidget {
-  const WebViewFocusGuard({super.key, required this.child, this.refocus});
-
-  final Widget child;
-
-  /// 页面开始/结束加载时通知，用于重新确认 WebView2 焦点。
-  ///
-  /// 页面跳转后原生焦点可能重新回到 Flutter，仅靠挂载时的一次聚焦不够。
-  final Listenable? refocus;
-
-  @override
-  State<WebViewFocusGuard> createState() => _WebViewFocusGuardState();
-}
-
-class _WebViewFocusGuardState extends State<WebViewFocusGuard> {
-  static const Duration _pollInterval = Duration(milliseconds: 100);
-  static const int _maxAttempts = 20;
-
-  FocusScopeNode? _scopeNode;
-  Timer? _focusTimer;
-  int _attempts = 0;
-
-  /// 最近一次鼠标在守卫区域内的全局位置。
-  ///
-  /// webview_all 的 Windows 实现只在 hover/move 时更新原生
-  /// `last_cursor_pos_`，鼠标按下时直接复用该值。若页面在鼠标下方出现
-  /// （用户点开页面后没有移动鼠标），Flutter 不会产生真实的 hover 事件，
-  /// 原生坐标仍是初始的 (0,0)，第一次点击的 down/up 会落在不同位置而被
-  /// 丢弃，表现为“要点两次”。这里在鼠标进入/页面加载完成时补发一次
-  /// hover，让插件在用户按下前同步坐标。
-  Offset? _lastPointerPosition;
-  int _lastPointerDevice = 0;
-  int _lastPointerViewId = 0;
-  int _pointerButtons = 0;
-  bool _pointerInside = false;
-  bool _pointerSyncScheduled = false;
-
-  /// 合成 hover 用的指针 id，避免与真实按下的指针共用 hit test 记录。
-  static const int _syntheticHoverPointer = 0x7FFFFFF0;
-
-  bool get _enabled => Platform.isWindows;
-
-  @override
-  void initState() {
-    super.initState();
-    if (!_enabled) return;
-    _scopeNode = FocusScopeNode(debugLabel: 'WebView focus scope');
-    widget.refocus?.addListener(_handleRefocus);
-    _startFocusPolling();
-  }
-
-  @override
-  void didUpdateWidget(covariant WebViewFocusGuard oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.refocus != widget.refocus) {
-      oldWidget.refocus?.removeListener(_handleRefocus);
-      widget.refocus?.addListener(_handleRefocus);
-    }
-  }
-
-  /// 轮询等待 WebView surface attach。
-  ///
-  /// 插件只有在 surface 完成绘制后才会把内部 FocusNode 的
-  /// `canRequestFocus` 置为 true；过早请求焦点会被忽略。
-  void _startFocusPolling() {
-    _focusTimer?.cancel();
-    _attempts = 0;
-    _focusTimer = Timer.periodic(_pollInterval, (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_ensureFocus()) {
-        timer.cancel();
-        _focusTimer = null;
-        return;
-      }
-      _attempts++;
-      if (_attempts >= _maxAttempts) {
-        timer.cancel();
-        _focusTimer = null;
-      }
-    });
-  }
-
-  void _handleRefocus() {
-    if (!_enabled || !mounted) return;
-    if (!_ensureFocus()) {
-      // surface 还没挂上，重新开始轮询。
-      _startFocusPolling();
-    }
-  }
-
-  void _handlePointerEnter(PointerEnterEvent event) {
-    if (event.pointer == _syntheticHoverPointer) return;
-    _rememberPointer(event);
-    _schedulePointerSync();
-  }
-
-  void _handlePointerHover(PointerHoverEvent event) {
-    if (event.pointer == _syntheticHoverPointer) return;
-    _rememberPointer(event);
-  }
-
-  void _handlePointerExit(PointerExitEvent event) {
-    if (event.pointer == _syntheticHoverPointer) return;
-    _pointerInside = false;
-    _pointerButtons = 0;
-  }
-
-  void _handlePointerDown(PointerDownEvent event) {
-    if (event.pointer == _syntheticHoverPointer) return;
-    _rememberPointer(event);
-  }
-
-  void _handlePointerMove(PointerMoveEvent event) {
-    if (event.pointer == _syntheticHoverPointer) return;
-    _rememberPointer(event);
-  }
-
-  void _handlePointerUp(PointerUpEvent event) {
-    if (event.pointer == _syntheticHoverPointer) return;
-    _rememberPointer(event);
-    // 抬起后补一次，保证下一次按下前原生坐标是最新的。
-    _schedulePointerSync();
-  }
-
-  void _handlePointerCancel(PointerCancelEvent event) {
-    if (event.pointer == _syntheticHoverPointer) return;
-    _pointerButtons = 0;
-  }
-
-  void _rememberPointer(PointerEvent event) {
-    if (event.kind == PointerDeviceKind.touch) return;
-    _lastPointerPosition = event.position;
-    _lastPointerDevice = event.device;
-    _lastPointerViewId = event.viewId;
-    _pointerButtons = event.buttons;
-    _pointerInside = true;
-  }
-
-  /// 补发一次 hover，让 webview_all 更新原生 `last_cursor_pos_`。
-  ///
-  /// 用 microtask 延迟，避免在 MouseTracker 回调里重入指针分发。
-  void _schedulePointerSync() {
-    if (!_enabled || !mounted || !_pointerInside) return;
-    if (_pointerSyncScheduled) return;
-    _pointerSyncScheduled = true;
-    scheduleMicrotask(() {
-      _pointerSyncScheduled = false;
-      _syncPluginPointer();
-    });
-  }
-
-  void _syncPluginPointer() {
-    if (!_enabled || !mounted || !_pointerInside) return;
-    // 按住鼠标时真实的 move 事件已经在同步坐标，补发会插入额外的移动。
-    if (_pointerButtons != 0) return;
-    final position = _lastPointerPosition;
-    if (position == null) return;
-    GestureBinding.instance.handlePointerEvent(
-      PointerHoverEvent(
-        pointer: _syntheticHoverPointer,
-        kind: PointerDeviceKind.mouse,
-        device: _lastPointerDevice,
-        position: position,
-        viewId: _lastPointerViewId,
-      ),
-    );
-  }
-
-  /// 把焦点交给子树里第一个可聚焦节点（即 WebView 自己的 FocusNode）。
-  ///
-  /// 返回 false 表示节点还没出现（surface 未 attach）。
-  /// 原生 WebView2 接管焦点后 Flutter 主焦点会回到 rootScope，此时不能再
-  /// requestFocus，否则会把焦点从原生抢回 Flutter。
-  bool _ensureFocus() {
-    final node = _firstFocusableNode();
-    if (node == null) return false;
-    // surface 已挂上（节点可聚焦），此时补一次 hover 能让插件真正收到坐标。
-    _schedulePointerSync();
-    final primary = FocusManager.instance.primaryFocus;
-    if (primary == FocusManager.instance.rootScope) {
-      return true;
-    }
-    if (!node.hasFocus) {
-      node.requestFocus();
-    }
-    return true;
-  }
-
-  FocusNode? _firstFocusableNode() {
-    final scope = _scopeNode;
-    if (scope == null) return null;
-    for (final node in scope.traversalDescendants) {
-      if (!node.canRequestFocus || node.skipTraversal) continue;
-      return node;
-    }
-    return null;
-  }
-
-  @override
-  void dispose() {
-    widget.refocus?.removeListener(_handleRefocus);
-    _focusTimer?.cancel();
-    _focusTimer = null;
-    _scopeNode?.dispose();
-    _scopeNode = null;
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scope = _scopeNode;
-    if (scope == null) return widget.child;
-    return FocusScope(
-      node: scope,
-      child: Listener(
-        // 只用于跟踪真实鼠标按键状态：按下期间不能再补发 hover，否则
-        // down/up 之间插入一次移动会把点击取消（表现为有按压动画但不跳转）。
-        behavior: HitTestBehavior.translucent,
-        onPointerDown: _handlePointerDown,
-        onPointerMove: _handlePointerMove,
-        onPointerUp: _handlePointerUp,
-        onPointerCancel: _handlePointerCancel,
-        child: MouseRegion(
-          // 焦点被工具栏/弹窗拿走后再移回 WebView 时补一次，避免下一次点击
-          // 又变成“第一次点击只用来聚焦”。只补请求，不主动 unfocus。
-          onEnter: (event) {
-            _handlePointerEnter(event);
-            _ensureFocus();
-          },
-          onHover: _handlePointerHover,
-          onExit: _handlePointerExit,
-          child: widget.child,
-        ),
-      ),
-    );
-  }
-}
-
 /// 只读 HTML 的简易 WebView（用于弹窗/详情页展示富文本）
 ///
 /// 对应原 `InAppWebView(initialData: ..., initialSettings: ...)`：
@@ -579,8 +313,6 @@ class SimpleHtmlWebView extends StatefulWidget {
 class _SimpleHtmlWebViewState extends State<SimpleHtmlWebView> {
   WebViewController? _controller;
 
-  /// 页面开始/结束加载时递增，通知 WebViewFocusGuard 重新确认 WebView2 焦点。
-  final ValueNotifier<int> _focusEpoch = ValueNotifier<int>(0);
 
   @override
   void initState() {
@@ -590,7 +322,6 @@ class _SimpleHtmlWebViewState extends State<SimpleHtmlWebView> {
 
   @override
   void dispose() {
-    _focusEpoch.dispose();
     super.dispose();
   }
 
@@ -602,10 +333,8 @@ class _SimpleHtmlWebViewState extends State<SimpleHtmlWebView> {
       NavigationDelegate(
         onNavigationRequest: widget.onNavigationRequest,
         onPageStarted: (_) {
-          if (mounted) _focusEpoch.value++;
         },
         onPageFinished: (_) {
-          if (mounted) _focusEpoch.value++;
           widget.onPageFinished?.call();
         },
         onWebResourceError: (error) {
@@ -626,10 +355,7 @@ class _SimpleHtmlWebViewState extends State<SimpleHtmlWebView> {
     if (controller == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    return WebViewFocusGuard(
-      refocus: _focusEpoch,
-      child: WebViewWidget(controller: controller),
-    );
+    return WebViewWidget(controller: controller);
   }
 }
 

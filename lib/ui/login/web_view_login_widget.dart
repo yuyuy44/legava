@@ -58,8 +58,6 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
   /// 一片黑色内容区，只有标题栏还能点。现在把失败原因显示出来并给「重试」。
   String? _initError;
 
-  /// 页面开始/结束加载时递增，通知 WebViewFocusGuard 重新确认 WebView2 焦点。
-  final ValueNotifier<int> _focusEpoch = ValueNotifier<int>(0);
 
   /// 浏览历史（webview_all 不提供历史列表，页面侧自建）
   final _history = WebViewHistoryTracker();
@@ -120,7 +118,6 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
       NavigationDelegate(
         onPageStarted: (url) async {
           if (!mounted) return;
-          _focusEpoch.value++;
           setState(() {
             _isLoading = true;
             _progress = 0;
@@ -131,7 +128,6 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
         onPageFinished: (url) async {
           _history.onPageFinished(url);
           if (!mounted) return;
-          _focusEpoch.value++;
           setState(() => _isLoading = false);
           // Cookie 保存不能挡在退出之前：部分平台 getCookies 会延迟/失败，
           // 之前的写法是 `await _saveCookies()` 之后才 pop，一旦卡住就
@@ -192,7 +188,6 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
     // "A WindowsInAppWebViewController was used after being disposed"。
     _webViewController = null;
     _checkTimeout?.cancel();
-    _focusEpoch.dispose();
     super.dispose();
   }
 
@@ -345,10 +340,7 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
             ),
           // WebView
           if (_webViewReady && _webViewController != null)
-            wv.WebViewFocusGuard(
-              refocus: _focusEpoch,
-              child: WebViewWidget(controller: _webViewController!),
-            ),
+            WebViewWidget(controller: _webViewController!),
           // 进度条
           if (_isLoading || _progress < 1.0)
             LinearProgressIndicator(
