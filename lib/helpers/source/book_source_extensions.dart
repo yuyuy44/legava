@@ -17,7 +17,7 @@ import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容�
 import '../../constants/app_pattern.dart'; // AppPattern
 import '../cache_manager.dart'; // cachePutSync
 import '../http/cookie_store.dart'; // cookieStore
-import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
+import 'package:flutter_qjs_next/flutter_qjs.dart'; // JavascriptRuntime
 import '../../models/analyze_rule/java_bindings.dart'; // kJavaObjectScript
 
 /// 书源的持久 JS 作用域（对应原项目 Rhino 的 source.getShareScope()）

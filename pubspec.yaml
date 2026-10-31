@@ -188,8 +188,6 @@ dependencies:
   # source_files，CocoaPods 会静默忽略 pod 目录外的文件，导致 iOS 上 pod 编出的
   # framework 不含任何 FFI 桥接符号，**每次 evaluate() 都失败**
   # （"Failed to lookup symbol 'jsNewRuntime'"），即 iOS 端书源 JS 全不可用。
-  quickjs_engine: ^0.1.6
-
   # ==================== 代码编辑器 ====================
   code_forge: ^11.4.0
   re_highlight: ^0.0.3 # 语法高亮库（code_forge 依赖，显式声明消除警告）
@@ -207,6 +205,7 @@ dependencies:
   super_drag_and_drop: 0.10.0-dev.2
   pip_kit: ^1.0.2
   zxing2: ^0.2.4
+  flutter_qjs_next: 1.5.2
 
 dependency_overrides:
   # 必需：epub_plus 5.1.0 的约束是 xml ">=6.4.0 <7.0.0"（明确排除 7.x，且该包已

@@ -14,7 +14,7 @@ import '../helpers/http/unified_http.dart';
 import '../utils/json_extensions.dart';
 import '../utils/log_utils.dart';
 import '../utils/js_engine/js_engine_manager.dart';
-import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
+import 'package:flutter_qjs_next/flutter_qjs.dart'; // JavascriptRuntime
 import '../utils/md5_utils.dart';
 import '../utils/string_extensions.dart'; // isAbsUrl
 

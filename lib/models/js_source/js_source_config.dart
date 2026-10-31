@@ -9,7 +9,7 @@ library;
 
 import 'dart:convert';
 
-import 'package:quickjs_engine/quickjs_engine.dart';
+import 'package:flutter_qjs_next/flutter_qjs.dart';
 
 import '../../constants/book_source_type.dart';
 import '../../data/entities/book_source.dart';

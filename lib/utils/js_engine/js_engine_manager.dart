@@ -16,11 +16,9 @@
 library;
 
 import 'dart:async';
-import 'package:quickjs_engine/extensions/xhr.dart'; // enableXhr
-import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
+import 'package:flutter_qjs_next/flutter_qjs.dart'; // JavascriptRuntime, JsWebApis
 import '../../helpers/js_bridge.dart';
 import '../../helpers/js_extensions.dart';
-import 'fetch_polyfill.dart';
 import 'js_polyfill.dart'; // kJsPolyfillSource
 
 /// JsExtensions 的包装类，用于实例化
@@ -39,33 +37,36 @@ class JsEngineManager {
 
   /// 私有构造函数
   ///
-  /// 在此启用 XMLHttpRequest 与 fetch：
-  /// - `enableXhr()` 提供 XHR 能力（quickjs_engine 自带，不依赖旧包）
-  /// - `fetchPolyfillJs` 是基于 XHR 的 fetch 实现。不用包的 `enableFetch()`
-  ///   是因为它是**异步**的（`await rootBundle.loadString` 读
-  ///   'packages/quickjs_engine/assets/js/fetch.js'），而 [createRuntime] 是
-  ///   同步路径（书源规则在同步上下文里求值），没法 await。
-  ///   （注：0.1.5 时 `enableFetch()` 读的是已移除的旧包 asset
-  ///   'packages/flutter_js/assets/js/fetch.js'，0.1.6 已修正该路径；
-  ///    即便如此仍不采用，理由就是上面的同步问题。）
+  /// 引擎能力（fetch 等 Web API）由 `getJavascriptRuntime` 的 `webApis`
+  /// 参数同步注入，不需要再手工 `enableXhr()` + 注入 fetch polyfill。
   ///
-  /// 注意：只能注册一次。`enableXhr()` 每次调用都会新建一个 40ms 轮询
-  /// Timer，若放在 createEngine 中会随调用次数累积。
+  /// 历史说明：此前用 `quickjs_engine`，它自带的 `enableFetch()` 是异步的
+  ///（`await rootBundle.loadString` 读 asset），而这里是同步路径（书源规则
+  /// 在同步上下文求值，没法 await），所以绕道「XHR + 手写 fetch polyfill」，
+  /// 还附带一个每次创建 runtime 都会新建的 40ms 轮询 Timer。
+  /// 换成 `flutter_qjs_next` 后 `webApis` 是构造参数、同步生效，这两层都去掉。
   JsEngineManager._(this._runtime);
 
-  /// 创建底层 runtime 并完成通用配置：XMLHttpRequest + fetch
+  /// 创建底层 runtime 并完成通用配置
   ///
   /// 供本类以及直接使用 `getJavascriptRuntime` 的调用方复用，
   /// 保证各处的引擎能力一致（都支持 fetch）。
   ///
-  /// `xhr: false` 表示不让 [getJavascriptRuntime] 去调包的 `enableFetch()`
-  /// （异步读 asset，同步路径用不了）。这里改为：启用本包自带的 XHR，
-  /// 再注入内联的 fetch polyfill。
+  /// `timeout` 是**兜底书源死循环**的关键参数：超时后 QuickJS 抛
+  /// `InternalError: interrupted`，主 isolate 不再被永久阻塞
+  ///（实测 1.5s 精确中断，且引擎可继续复用）。60 秒对正常书源足够宽裕
+  ///（首次加载 1MB+ jsLib 通常也就几秒）。
   static JavascriptRuntime createRuntime() {
-    final runtime = getJavascriptRuntime(xhr: false);
-    runtime.enableXhr();
-    runtime.evaluate(fetchPolyfillJs);
-    return runtime;
+    return getJavascriptRuntime(
+      timeout: 60000,
+      // 放宽默认限制：包的默认栈 1MiB / 堆 64MiB 偏紧，
+      // CryptoJS 之类的大库（AES/SHA 递归 + 大 Buffer）会触发 InternalError。
+      stackSize: 4 * 1024 * 1024,
+      memoryLimit: 0, // 0 = 不限制，与旧引擎行为对齐
+      // standard 不含 fetch，需显式开启；
+      // 不传 allowUrl 表示放开全部 URL（书源会请求任意站点）
+      webApis: const JsWebApis.standard(fetch: JsFetchOptions()),
+    );
   }
 
   /// 创建管理器实例

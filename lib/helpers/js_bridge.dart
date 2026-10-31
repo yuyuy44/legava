@@ -10,7 +10,7 @@ import 'dart:typed_data';
 
 import 'dart:convert'; // utf8, base64Decode
 
-import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
+import 'package:flutter_qjs_next/flutter_qjs.dart'; // JavascriptRuntime
 
 import '../constants/event_bus.dart'; // EventBus / postEvent
 import '../helpers/config/app_config.dart'; // AppConfig.blockSourceNavigation

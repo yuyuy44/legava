@@ -3,7 +3,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert'; // jsonEncode（生成 JS 字面量）
-import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
+import 'package:flutter_qjs_next/flutter_qjs.dart'; // JavascriptRuntime
 import '../exceptions/regex_timeout_exception.dart';
 import 'java_regex.dart'; // JavaRegex（Java 正则语义：$1 回引展开等）
 import './js_engine/js_engine_manager.dart';

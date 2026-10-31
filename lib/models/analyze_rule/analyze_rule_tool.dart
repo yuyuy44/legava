@@ -11,7 +11,7 @@ import 'package:flutter/material.dart';
 import 'dart:convert'; // jsonEncode
 import 'dart:collection';
 
-import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime, QuickJsRuntime2
+import 'package:flutter_qjs_next/flutter_qjs.dart'; // JavascriptRuntime, QuickJsRuntime2
 
 import '../../utils/app_navigator_key.dart'; // appNavigatorKey（openVideoPlayer）
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager

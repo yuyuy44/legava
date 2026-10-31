@@ -16,7 +16,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:quickjs_engine/quickjs_engine.dart';
+import 'package:flutter_qjs_next/flutter_qjs.dart';
 
 import '../../helpers/http/unified_http.dart';
 import '../../constants/app_log.dart';

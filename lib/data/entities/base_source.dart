@@ -17,7 +17,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:quickjs_engine/quickjs_engine.dart'; // JavascriptRuntime
+import 'package:flutter_qjs_next/flutter_qjs.dart'; // JavascriptRuntime
 
 import '../../constants/app_log.dart';
 import '../../constants/app_const.dart'; // AppConst

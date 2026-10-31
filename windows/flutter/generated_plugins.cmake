@@ -8,12 +8,12 @@ list(APPEND FLUTTER_PLUGIN_LIST
   connectivity_plus
   file_selector_windows
   flutter_localization
+  flutter_qjs_next
   flutter_tts
   irondash_engine_context
   media_kit_libs_windows_video
   media_kit_video
   permission_handler_windows
-  quickjs_engine
   screen_brightness_windows
   share_plus
   super_native_extensions
