@@ -2555,6 +2555,7 @@
   "source_edit_max_line_summary": "%s,设置行数小于屏幕可显示的最大行数可以更方便的滑动到其他的字段进行编辑",
   "block_source_navigation": "ソースのウェブ遷移を禁止",
   "show_source_check_status": "検証状態を表示",
+  "show_source_bookshelf_count": "Show bookshelf counts",
   "source_check_failed": "検証失敗",
   "source_check_uncheckable": "検証不可",
   "source_not_checkable": "HTTP 以外の書源は検証できません",

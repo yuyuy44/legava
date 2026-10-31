@@ -610,6 +610,12 @@ class _BookSourceManageScreenState
                 checked: AppConfig.instance.showSourceCheckStatus,
                 label: 'show_source_check_status'.getString(context),
               ),
+              // 显示书架使用数量（对应上游 menu_show_source_bookshelf_count，默认关闭）
+              AccentCheckedPopupMenuItem(
+                value: 'show_bookshelf_count',
+                checked: AppConfig.instance.showSourceBookshelfCount,
+                label: 'show_source_bookshelf_count'.getString(context),
+              ),
               // 禁止网页跳转（对应上游 menu_block_source_navigation，默认关闭）
               AccentCheckedPopupMenuItem(
                 value: 'block_source_navigation',
@@ -1039,6 +1045,12 @@ class _BookSourceManageScreenState
         AppConfig.instance.showSourceCheckStatus =
             !AppConfig.instance.showSourceCheckStatus;
         unawaited(notifier.loadCheckStatuses());
+        break;
+      case 'show_bookshelf_count':
+        // 切换显示书架使用数量（对应上游 menu_show_source_bookshelf_count）
+        AppConfig.instance.showSourceBookshelfCount =
+            !AppConfig.instance.showSourceBookshelfCount;
+        unawaited(notifier.loadBookshelfCounts());
         break;
       case 'block_source_navigation':
         // 切换禁止网页跳转（对应上游 menu_block_source_navigation）

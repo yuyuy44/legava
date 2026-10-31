@@ -2555,6 +2555,7 @@
   "source_edit_max_line_summary": "%s,设置行数小于屏幕可显示的最大行数可以更方便的滑动到其他的字段进行编辑",
   "block_source_navigation": "Bloquear navegação web da fonte",
   "show_source_check_status": "Mostrar status de verificação",
+  "show_source_bookshelf_count": "Show bookshelf counts",
   "source_check_failed": "Verificação falhou",
   "source_check_uncheckable": "Nao verificavel",
   "source_not_checkable": "Fontes nao HTTP nao podem ser verificadas",

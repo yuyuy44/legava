@@ -147,6 +147,13 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
 
   /// 加载书架使用数量（对应上游 BookSourceActivity 书架变化刷新）
   Future<void> _loadBookshelfCounts() async {
+    // 开关关闭时不统计：这一步要扫一遍书架表，书源多时列表加载会明显变慢
+    if (!AppConfig.instance.showSourceBookshelfCount) {
+      if (state.bookshelfCounts.isNotEmpty) {
+        state = state.copyWith(bookshelfCounts: const {});
+      }
+      return;
+    }
     try {
       final counts = await _appDb.bookDao.getBookCountByOrigin();
       if (!ref.mounted) return;
@@ -186,6 +193,11 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
       return;
     }
     await _loadCheckStatuses();
+  }
+
+  /// 重新加载书架使用数量（开关切换后由 UI 调用）
+  Future<void> loadBookshelfCounts() async {
+    await _loadBookshelfCounts();
   }
 
 

@@ -2553,6 +2553,7 @@
   "source_edit_max_line_summary": "%s,设置行数小于屏幕可显示的最大行数可以更方便的滑动到其他的字段进行编辑",
   "block_source_navigation": "禁止网页跳转",
   "show_source_check_status": "显示检验状态",
+  "show_source_bookshelf_count": "显示书架使用数量",
   "source_check_failed": "校验失败",
   "source_check_uncheckable": "不可校验",
   "source_not_checkable": "非 HTTP 书源不支持校验",

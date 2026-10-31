@@ -1825,6 +1825,16 @@ class AppConfig {
     unawaited(prefs.setBool('showSourceCheckStatus', value));
   }
 
+  /// 书源管理是否显示书架使用数量（对应上游 showSourceBookshelfCount，默认关闭）
+  ///
+  /// 默认关闭：统计要扫一遍书架表，书源多时列表加载会明显变慢，
+  /// 由用户按需打开。
+  bool get showSourceBookshelfCount =>
+      prefs.getBool('showSourceBookshelfCount') ?? false;
+  set showSourceBookshelfCount(bool value) {
+    unawaited(prefs.setBool('showSourceBookshelfCount', value));
+  }
+
   /// 是否禁止书源网页跳转（对应上游 blockSourceNavigation，默认关闭）
   ///
   /// 开启后书源脚本的 startBrowser/openUrl 等网页跳转被抑制，

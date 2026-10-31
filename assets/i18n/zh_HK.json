@@ -2555,6 +2555,7 @@
   "source_edit_max_line_summary": "%s,设置行数小于屏幕可显示的最大行数可以更方便的滑动到其他的字段进行编辑",
   "block_source_navigation": "禁止網頁跳轉",
   "show_source_check_status": "顯示檢驗狀態",
+  "show_source_bookshelf_count": "顯示書架使用數量",
   "source_check_failed": "檢驗失敗",
   "source_check_uncheckable": "不可校驗",
   "source_not_checkable": "非 HTTP 書源不支援校驗",
