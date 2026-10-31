@@ -27,6 +27,7 @@ class _CheckSourceConfigDialogState
   // 表单控制器
   final _timeoutController = TextEditingController();
   // 对应原项目 Line 62-70: 初始化时从 CheckSource 读取配置填充 UI
+  bool _checkDomain = CheckSource.checkDomain;
   bool _checkSearch = CheckSource.checkSearch;
   bool _checkDiscovery = CheckSource.checkDiscovery;
   bool _checkInfo = CheckSource.checkInfo;
@@ -66,6 +67,17 @@ class _CheckSourceConfigDialogState
             const SizedBox(height: 16),
 
             // 检测选项
+            // 源地址（对应原项目 CheckSource.checkDomain，默认关闭）：
+            // 放在最前，与 doCheckSource 的检查顺序一致
+            CheckboxListTile(
+              title: Text('check_domain'.getString(context)),
+              value: _checkDomain,
+              onChanged: (value) {
+                setState(() {
+                  _checkDomain = value ?? false;
+                });
+              },
+            ),
             CheckboxListTile(
               title: Text('check_search'.getString(context)),
               value: _checkSearch,
@@ -169,6 +181,7 @@ class _CheckSourceConfigDialogState
     CheckSource.timeout = timeout * 1000; // 转换为毫秒
 
     // 2. 更新 CheckSource 的检测选项（对应原项目 Line 93-97）
+    CheckSource.checkDomain = _checkDomain;
     CheckSource.checkSearch = _checkSearch;
     CheckSource.checkDiscovery = _checkDiscovery;
     CheckSource.checkInfo = _checkInfo;

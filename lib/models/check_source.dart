@@ -127,6 +127,11 @@ class CheckSource {
   static String _upSummary() {
     var checkItem = '';
 
+    // 与 doCheckSource 的检查顺序一致：域名在最前
+    if (checkDomain) {
+      checkItem = '$checkItem ${AppI18n.t('check_domain')}';
+    }
+
     if (checkSearch) {
       checkItem = '$checkItem ${AppI18n.t('search')}';
     }
