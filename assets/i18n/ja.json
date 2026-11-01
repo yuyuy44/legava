@@ -2514,6 +2514,7 @@
   "press_speed_summary": "長押し倍速 %s",
   "show_mode": "表示モード",
   "show_read_title_addition": "show read title addition area",
+  "show_read_title_chapter_name_only": "Chapter name only in title area",
   "show_rss": "Display Subscription",
 
   "bottom_bar_height": "下部バーの高さ",

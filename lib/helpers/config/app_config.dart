@@ -1684,6 +1684,15 @@ class AppConfig {
   set showReadTitleBarAddition(bool value) =>
       prefs.setBool(PreferKey.showReadTitleAddition, value);
 
+  /// 阅读标题附加区域是否只显示章节名（对应上游 showReadTitleChapterNameOnly）
+  ///
+  /// 打开后隐藏章节 URL、章节名字号加大并垂直居中，把附加区域让给书名。
+  bool get showReadTitleChapterNameOnly =>
+      prefs.getBool('showReadTitleChapterNameOnly') ?? false;
+  set showReadTitleChapterNameOnly(bool value) {
+    unawaited(prefs.setBool('showReadTitleChapterNameOnly', value));
+  }
+
   /// 进度条行为模式（对应原项目 AppConfig.progressBarBehavior Line 503-504）
   /// "page" = 按页进度, "chapter" = 按章节进度
   String get progressBarBehavior =>

@@ -2514,6 +2514,7 @@
   "press_speed_summary": "長按倍速 %s",
   "show_mode": "顯示模式",
   "show_read_title_addition": "展示頂部工具列附加區域",
+  "show_read_title_chapter_name_only": "附加區域僅顯示章節名",
   "show_rss": "顯示訂閱",
 
   "bottom_bar_height": "底部欄高度",

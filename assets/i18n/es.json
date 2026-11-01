@@ -2514,6 +2514,7 @@
   "press_speed_summary": "Velocidad al mantener pulsado %s",
   "show_mode": "Modo de visualización",
   "show_read_title_addition": "show read title addition área",
+  "show_read_title_chapter_name_only": "Chapter name only in title area",
   "show_rss": "Mostrar suscripción",
 
   "bottom_bar_height": "Altura de la barra inferior",

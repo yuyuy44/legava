@@ -50,8 +50,8 @@ void main() {
 
     test('标题长度不同也能正确换算', () {
       // 源标题 5 字符，预览标题 3 字符（标题本身被替换规则改短）
-      final sourceText = 'ABCDEaaabbb';
-      final previewText = 'ABCaaabbb';
+      const sourceText = 'ABCDEaaabbb';
+      const previewText = 'ABCaaabbb';
       final pos = resolveReplacePreviewPosition(
         sourceText: sourceText,
         sourceTitleLength: 5,

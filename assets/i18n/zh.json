@@ -2513,6 +2513,7 @@
   "press_speed_summary": "长按倍速 %s",
   "show_mode": "显示模式",
   "show_read_title_addition": "展示顶部工具栏附加区域",
+  "show_read_title_chapter_name_only": "附加区域仅显示章节名",
   "show_rss": "显示订阅",
   "bottom_bar_height": "底部栏高度",
   "bottom_bar_height_auto": "自动（iOS 49 / 其他 56）",

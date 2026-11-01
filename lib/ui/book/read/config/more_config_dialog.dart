@@ -614,7 +614,24 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                                 setState(() {});
                               },
                             ),
-                            // 28. readBarStyleFollowPage
+                            // 28. showReadTitleChapterNameOnly
+                            _buildSwitchTile(
+                              title: 'show_read_title_chapter_name_only'
+                                  .getString(context),
+                              value: AppConfig
+                                  .instance
+                                  .showReadTitleChapterNameOnly,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance
+                                        .showReadTitleChapterNameOnly =
+                                    value;
+                                postEvent(EventBus.updateReadActionBar, true);
+                                setState(() {});
+                              },
+                            ),
+                            // 29. readBarStyleFollowPage
                             _buildSwitchTile(
                               title: 'read_bar_style_follow_page'.getString(
                                 context,

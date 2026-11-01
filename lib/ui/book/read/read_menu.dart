@@ -894,10 +894,22 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
       ColorUtils.lighten(baseTextColor),
       0.75,
     );
+    // 「附加区域仅显示章节名」：隐藏章节 URL、章节名字号 +2、整体垂直居中
+    // （对应上游 ReadMenu.updateTitleAdditionLayout）。
+    //
+    // 上游把 URL 保留为 alpha 0 占位再用 translationY 把章节名挪到中间；
+    // 这里直接不渲染 URL 并让 Column 居中，视觉效果一致且少一次布局计算。
+    final chapterNameOnly = AppConfig.instance.showReadTitleChapterNameOnly;
+    final hasChapterUrl = widget.chapterUrl != null && !widget.isLocalBook;
     return Padding(
       padding: const EdgeInsets.only(left: 10, right: 10, bottom: 8),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: chapterNameOnly
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
+        mainAxisAlignment: chapterNameOnly
+            ? MainAxisAlignment.center
+            : MainAxisAlignment.start,
         children: [
           if (widget.chapterName != null)
             GestureDetector(
@@ -908,12 +920,15 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
                   : _showChapterViewLongPressDialog,
               child: Text(
                 widget.chapterName!,
-                style: TextStyle(fontSize: 13, color: lightTextColor),
+                style: TextStyle(
+                  fontSize: chapterNameOnly ? 15 : 13,
+                  color: lightTextColor,
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-          if (widget.chapterUrl != null && !widget.isLocalBook)
+          if (hasChapterUrl && !chapterNameOnly)
             GestureDetector(
               onTap: widget.onChapterNameTap,
               // 长按URL弹出对话框选择浏览器打开方式（对应原项目 ReadMenu.kt Line 349-363）
