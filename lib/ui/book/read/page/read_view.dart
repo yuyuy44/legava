@@ -35,6 +35,8 @@ import 'package:legava/view_models/read/page/entities/text_page.dart'; // TextPa
 import 'package:legava/view_models/read/page/entities/text_pos.dart'; // ✅ 新增 - TextPos
 
 //import 'package:characters/characters.dart'; // ✅ 新增 - Unicode 字符处理
+import 'package:legava/view_models/read/page/entities/text_line.dart';
+
 import 'page_view.dart' as legado_page;
 
 import 'package:legava/view_models/read/page/provider/text_page_factory.dart';
@@ -1134,6 +1136,36 @@ class _ReadViewState extends ConsumerState<ReadView>
           return;
         }
 
+        // 长按选择整段（对应上游 AppConfig.longPressSelectParagraph）：
+        // 找到按下行所在段落的起止行，直接选中整段，不再走单词边界
+        if (AppConfig.instance.longPressSelectParagraph) {
+          var first = textPos.lineIndex;
+          while (first > 0 && !page.textLines[first - 1].isParagraphEnd) {
+            first--;
+          }
+          var last = textPos.lineIndex;
+          while (last < page.textLines.length - 1 &&
+              !page.textLines[last].isParagraphEnd) {
+            last++;
+          }
+          // 跳过段内空行（对应上游 selectableParagraphRange）
+          while (first <= last && page.textLines[first].columns.isEmpty) {
+            first++;
+          }
+          while (last >= first && page.textLines[last].columns.isEmpty) {
+            last--;
+          }
+          if (first <= last) {
+            startPos.lineIndex = first;
+            startPos.columnIndex = _firstParagraphColumn(page.textLines[first]);
+            endPos.lineIndex = last;
+            endPos.columnIndex = page.textLines[last].columns.length - 1;
+            curPage?.selectStartMoveIndex(startPos);
+            curPage?.selectEndMoveIndex(endPos);
+          }
+          return;
+        }
+
         // 对应原项目 Line 326-347: 构建段落文本
         final lines = <String>[];
         var cIndex = textPos.columnIndex;
@@ -1205,6 +1237,20 @@ class _ReadViewState extends ConsumerState<ReadView>
     } catch (_) {
       // 忽略长按处理错误
     }
+  }
+
+  /// 段落选择的起始列：跳过行首空白/缩进
+  ///
+  /// 对应上游 `firstParagraphSelectionColumnIndex`。
+  int _firstParagraphColumn(TextLine line) {
+    for (var i = 0; i < line.columns.length; i++) {
+      final column = line.columns[i];
+      // 空白/缩进列跳过，第一个非空字符就是选区起点
+      if (column is TextColumn && column.charData.trim().isNotEmpty) {
+        return i;
+      }
+    }
+    return 0;
   }
 
   void onChapterLoadComplete(TextChapter textChapter) {

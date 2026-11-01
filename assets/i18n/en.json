@@ -2389,6 +2389,7 @@
   "see": "see",
   "segment_n": "Segment_%d",
   "selectText": "Long Tap to select text",
+  "long_press_select_paragraph": "Long press selects paragraph",
   "select_action": "Selection action",
   "select_action_title": "%s - Select action",
   "select_all": "Select all",

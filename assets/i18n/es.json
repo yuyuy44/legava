@@ -2389,6 +2389,7 @@
   "see": "查看",
   "segment_n": "Segmento_%d",
   "selectText": "Long Tap to select text",
+  "long_press_select_paragraph": "Long press selects paragraph",
   "select_action": "Acción de selección",
   "select_action_title": "%s - Seleccionar acción",
   "select_all": "Seleccionar todo",

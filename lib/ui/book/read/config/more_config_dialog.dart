@@ -260,8 +260,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                               textColor: textColor,
                               accentColor: accentColor,
                               onChanged: (value) {
-                                AppConfig.instance.pullToToggleBookmark =
-                                    value;
+                                AppConfig.instance.pullToToggleBookmark = value;
                                 // 开关变化要刷新书签标志的显示
                                 postEvent(EventBus.upConfig, [0, 2]);
                                 setState(() {});
@@ -283,9 +282,8 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                               ),
                               textColor: textColor,
                               accentColor: accentColor,
-                              onTap: () => unawaited(
-                                _showPullDistanceDialog(context),
-                              ),
+                              onTap: () =>
+                                  unawaited(_showPullDistanceDialog(context)),
                             ),
                             // 9. useZhLayout
                             _buildSwitchTile(
@@ -328,7 +326,9 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                               textColor: textColor,
                               accentColor: accentColor,
                               onTap: () => _showListPreferenceDialog(
-                                title: 'punctuation_compress'.getString(context),
+                                title: 'punctuation_compress'.getString(
+                                  context,
+                                ),
                                 options: const [
                                   _Option(
                                     key: 'none',
@@ -344,8 +344,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                                   ),
                                   _Option(
                                     key: 'adjacentLineEnd',
-                                    label:
-                                        'punctuation_compress_adjacent_line_end',
+                                    label: 'punctuation_compress_adjacent_line_end',
                                   ),
                                   _Option(
                                     key: 'all',
@@ -443,7 +442,9 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                             ),
                             // 16.1 pageTouchClick（边缘点击阈值）
                             _buildTapTile(
-                              title: 'page_touch_click_title'.getString(context),
+                              title: 'page_touch_click_title'.getString(
+                                context,
+                              ),
                               subtitle: AppI18n.tFormat(
                                 'page_touch_click_summary',
                                 [AppConfig.instance.pageTouchClick],
@@ -472,6 +473,21 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                               onChanged: (value) {
                                 AppConfig.instance.textSelectAble = value;
                                 postEvent(EventBus.upConfig, [7]);
+                                setState(() {});
+                              },
+                            ),
+                            // 18.1 longPressSelectParagraph
+                            _buildSwitchTile(
+                              title: 'long_press_select_paragraph'.getString(
+                                context,
+                              ),
+                              value:
+                                  AppConfig.instance.longPressSelectParagraph,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.longPressSelectParagraph =
+                                    value;
                                 setState(() {});
                               },
                             ),
@@ -584,7 +600,9 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                             ),
                             // 27. 文本选择菜单配置（浮动条分组/顺序）
                             _buildTapTile(
-                              title: 'text_select_menu_config'.getString(context),
+                              title: 'text_select_menu_config'.getString(
+                                context,
+                              ),
                               textColor: textColor,
                               accentColor: accentColor,
                               onTap: () {
@@ -624,7 +642,8 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                               textColor: textColor,
                               accentColor: accentColor,
                               onChanged: (value) {
-                                AppConfig.instance
+                                AppConfig
+                                        .instance
                                         .showReadTitleChapterNameOnly =
                                     value;
                                 postEvent(EventBus.updateReadActionBar, true);
@@ -807,9 +826,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(
-          'pull_bookmark_distance_dialog_title'.getString(context),
-        ),
+        title: Text('pull_bookmark_distance_dialog_title'.getString(context)),
         content: StatefulBuilder(
           builder: (ctx, setDialogState) {
             return Column(

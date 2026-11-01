@@ -2389,6 +2389,7 @@
   "see": "xem",
   "segment_n": "Đoạn_%d",
   "selectText": "Nhấn giữ để chọn văn bản",
+  "long_press_select_paragraph": "Long press selects paragraph",
   "select_action": "Hành động chọn",
   "select_action_title": "%s - Chọn hành động",
   "select_all": "Chọn tất cả",

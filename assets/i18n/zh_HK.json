@@ -2389,6 +2389,7 @@
   "see": "查看",
   "segment_n": "分段_%d",
   "selectText": "長按選擇文本",
+  "long_press_select_paragraph": "長按選擇整段",
   "select_action": "選擇操作",
   "select_action_title": "%s - 選擇動作",
   "select_all": "全選",

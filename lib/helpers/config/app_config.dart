@@ -1186,6 +1186,13 @@ class AppConfig {
   /// 阅读记录页是否显示秒数（D1）
   ///
   /// 关闭后超过 1 小时的时长省略秒，避免列表里出现「2小时15分43秒」这类长文本
+  /// 长按时选择整段而不是一个词（对应上游 longPressSelectParagraph，默认关）
+  bool get longPressSelectParagraph =>
+      prefs.getBool('longPressSelectParagraph') ?? false;
+  set longPressSelectParagraph(bool value) {
+    unawaited(prefs.setBool('longPressSelectParagraph', value));
+  }
+
   /// 阅读记录统计区是否用简单布局（对应上游 readRecordSimpleLayout，默认开）
   ///
   /// 开：一行紧凑数字；关：带前几本书封面的增强卡片。
