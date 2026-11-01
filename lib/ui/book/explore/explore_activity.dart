@@ -348,8 +348,6 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
       onTap: () => _switchCategory(kind),
       child: Container(
         height: 40,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        alignment: Alignment.center,
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
@@ -358,14 +356,24 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
             ),
           ),
         ),
-        child: Text(
-          kind.title,
-          // 极窄窗口下单个标签也不许撑破一行
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 14,
-            color: selected ? accent : Theme.of(context).colorScheme.onSurface,
+        // 宽度必须收缩到文字宽度：Container 的 alignment 在有界约束下会
+        // 撑满整行，Wrap 就变成「每行一个标签」。widthFactor: 1 收缩到子级宽度。
+        child: Center(
+          widthFactor: 1,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              kind.title,
+              // 极窄窗口下单个标签也不许撑破一行
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                color: selected
+                    ? accent
+                    : Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
           ),
         ),
       ),
