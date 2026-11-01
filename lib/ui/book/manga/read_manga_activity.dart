@@ -27,6 +27,9 @@ import 'package:legava/ui/book/read/chapter_web_view_page.dart'; // ChapterWebVi
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'package:legava/utils/color_utils.dart'; // ColorUtils
 import 'package:url_launcher/url_launcher.dart'; // url_launcher
+import 'package:file_selector/file_selector.dart'; // getSaveLocation
+import 'package:legava/helpers/book/book_help.dart'; // BookHelp.saveImage
+import 'package:legava/utils/app_toast.dart'; // AppToast
 
 import 'config/manga_footer_setting_dialog.dart'; // MangaFooterSettingDialog
 import 'config/manga_footer_config.dart'; // MangaFooterConfig
@@ -734,7 +737,55 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
       );
     }
 
+    // 长按保存图片（对应原项目 longTapListener + mangaLongClickSaveImage）
+    if (AppConfig.instance.mangaLongClickSaveImage) {
+      imageWidget = GestureDetector(
+        onLongPress: () => unawaited(_saveMangaImage(imageUrl)),
+        child: imageWidget,
+      );
+    }
+
     return imageWidget;
+  }
+
+  /// 长按保存图片（对应原项目 saveImage Line 284-291 + ViewModel.saveImage）
+  ///
+  /// 先把图片下载进书籍缓存目录，再让用户选择保存位置并复制过去。
+  /// 上游用 SAF 选目录（selectImageDir），桌面端用系统保存对话框。
+  Future<void> _saveMangaImage(String imageUrl) async {
+    final state = ref.read(readMangaProvider);
+    final book = state.book;
+    if (book == null) return;
+
+    try {
+      // 1. 下载到缓存（对应上游 BookHelp.saveImage）
+      if (!await BookHelp.isImageExist(book, imageUrl)) {
+        await BookHelp.saveImage(state.bookSource, book, imageUrl);
+      }
+      final cached = await BookHelp.getImage(book, imageUrl);
+      if (!await cached.exists()) {
+        throw Exception('图片下载失败');
+      }
+
+      // 2. 选择保存位置并复制（对应上游 FileDoc.writeFile）
+      final fileName = cached.uri.pathSegments.last;
+      final suffix = fileName.contains('.') ? fileName.split('.').last : 'jpg';
+      final location = await getSaveLocation(
+        suggestedName: fileName,
+        acceptedTypeGroups: [
+          XTypeGroup(label: suffix.toUpperCase(), extensions: [suffix]),
+        ],
+      );
+      if (location == null) return;
+      await cached.copy(location.path);
+
+      if (!mounted) return;
+      AppToast.show(context, 'save_success'.getString(context));
+    } catch (e) {
+      AppLog().put('保存漫画图片出错\n$e');
+      if (!mounted) return;
+      AppToast.show(context, AppI18n.tFormat('save_image_failed_format', [e]));
+    }
   }
 
   /// 获取图片请求头（对应原项目 BookCover.preloadManga 的 sourceOrigin 处理）
@@ -1063,6 +1114,15 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                               case 'toggle_scale':
                                 _toggleMangaScale();
                                 break;
+                              case 'toggle_long_click_save_image':
+                                // 长按保存图片（对应上游 mangaLongClickSaveImage）
+                                setState(() {
+                                  AppConfig.instance.mangaLongClickSaveImage =
+                                      !AppConfig
+                                          .instance
+                                          .mangaLongClickSaveImage;
+                                });
+                                break;
                               case 'toggle_click_scroll':
                                 _toggleClickScroll();
                                 break;
@@ -1148,6 +1208,15 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                                     style: const TextStyle(color: Colors.white),
                                   ),
                                 ],
+                              ),
+                            ),
+                            // 长按保存图片（对应原项目 menu_manga_long_click_save_image）
+                            AccentCheckedPopupMenuItem<String>(
+                              value: 'toggle_long_click_save_image',
+                              checked:
+                                  AppConfig.instance.mangaLongClickSaveImage,
+                              label: 'manga_long_click_save_image'.getString(
+                                context,
                               ),
                             ),
                             // 禁用点击翻页（对应原项目 menu_disable_click_scroll）

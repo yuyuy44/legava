@@ -1016,6 +1016,8 @@
   "enable_manga_gray": "Bật ảnh xám",
   "enable_manga_horizontal_scroll": "Cuộn ngang",
   "manga_right_to_left": "Right to left",
+  "manga_long_click_save_image": "Long press to save image",
+  "show_explore_categories": "Show all categories",
   "enable_manga_scale": "启用漫画缩放",
   "enable_optimize_render": "Bật tối ưu hóa vẽ",
   "enable_record": "Bật ghi",

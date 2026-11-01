@@ -1175,7 +1175,8 @@ class AppConfig {
   set enableReadRecord(bool value) =>
       prefs.setBool(PreferKey.enableReadRecord, value);
 
-  /// 启用 RSS 阅读记录（对应上游 AppConfig.enableRssReadRecord，默认开启）  ///
+  /// 启用 RSS 阅读记录（对应上游 AppConfig.enableRssReadRecord，默认开启）
+  ///
   /// 上游把「按源开关」改成了全局开关：RSS 源数量多，逐源配置成本高，
   /// 且用户的心智是「要不要记阅读历史」而不是「哪个源要记」。
   bool get enableRssReadRecord => prefs.getBool('enableRssReadRecord') ?? true;
@@ -1183,13 +1184,27 @@ class AppConfig {
     unawaited(prefs.setBool('enableRssReadRecord', value));
   }
 
-  /// 阅读记录页是否显示秒数（D1）
-  ///
-  /// 关闭后超过 1 小时的时长省略秒，避免列表里出现「2小时15分43秒」这类长文本
   /// 漫画横向阅读时从右往左翻页（对应上游 mangaRightToLeft，默认关）
   bool get mangaRightToLeft => prefs.getBool('mangaRightToLeft') ?? false;
   set mangaRightToLeft(bool value) {
     unawaited(prefs.setBool('mangaRightToLeft', value));
+  }
+
+  /// 发现页是否显示全部分类（对应上游 showExploreCategories，默认关）
+  ///
+  /// 只在从发现 Tab 进入书源发现列表时生效：打开后顶部按发现规则里的分类
+  /// 生成标签栏，可直接切换分类。
+  bool get showExploreCategories =>
+      prefs.getBool('showExploreCategories') ?? false;
+  set showExploreCategories(bool value) {
+    unawaited(prefs.setBool('showExploreCategories', value));
+  }
+
+  /// 漫画长按保存图片（对应上游 mangaLongClickSaveImage，默认开）
+  bool get mangaLongClickSaveImage =>
+      prefs.getBool('mangaLongClickSaveImage') ?? true;
+  set mangaLongClickSaveImage(bool value) {
+    unawaited(prefs.setBool('mangaLongClickSaveImage', value));
   }
 
   /// 阅读页点击图片的处理方式（对应上游 clickImgWay，默认 null = 沿用旧行为）
@@ -1236,6 +1251,9 @@ class AppConfig {
     unawaited(prefs.setBool('readRecordUseDays', value));
   }
 
+  /// 阅读记录页是否显示秒数（D1）
+  ///
+  /// 关闭后超过 1 小时的时长省略秒，避免列表里出现「2小时15分43秒」这类长文本
   bool get readRecordShowSeconds =>
       prefs.getBool(PreferKey.readRecordShowSeconds) ?? false;
   set readRecordShowSeconds(bool value) =>
