@@ -470,14 +470,22 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Text(
-                      'read_record_books'.getString(context),
-                      style: const TextStyle(fontSize: 13, color: Colors.grey),
+                  // 单位与按钮之间用 Spacer 顶开；窗口很窄时单位可省略，
+                  // 避免这一行 RenderFlex 溢出
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        'read_record_books'.getString(context),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Colors.grey,
+                        ),
+                      ),
                     ),
                   ),
-                  const Spacer(),
                   TextButton(
                     onPressed: _clearAllRecords,
                     child: Text('clear'.getString(context)),
