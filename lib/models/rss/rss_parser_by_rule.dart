@@ -94,11 +94,20 @@ class RssParserByRule {
       if (rssSource.ruleNextPage!.toUpperCase() == 'PAGE') {
         nextUrl = sortUrl;
       } else {
-        // 下一页链接是 URL：必须走 isUrl，否则多命中时会拼成多行
-        nextUrl = await analyzeRule.getStringAsync(
+        // 下一页链接是 URL：只取第一个匹配，避免多命中拼成多行。
+        //
+        // 不能走 `isUrl: true`：上游 `getString(isUrl = true)` 在无匹配时
+        // 会返回 baseUrl，最后一页的 nextUrl 就变回当前页，翻页永远停不
+        // 下来（表现为不断重复加载同一页）。这里先取原始匹配，再自行拼
+        // 绝对地址。
+        final nextUrls = await analyzeRule.getStringListAsync(
           rssSource.ruleNextPage,
-          isUrl: true,
         );
+        final matched = nextUrls?.firstWhere(
+          (url) => url.trim().isNotEmpty,
+          orElse: () => '',
+        );
+        nextUrl = matched ?? '';
         if (nextUrl.isNotEmpty) {
           nextUrl = NetworkUtils.getAbsoluteURL(sortUrl, nextUrl);
         }
