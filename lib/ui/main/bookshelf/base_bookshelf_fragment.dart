@@ -549,31 +549,40 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                       ),
                       const Divider(),
                       // 书架条目边距（对应上游 bookshelfMargin）
-                      Row(
-                        children: [
-                          Text('bookshelf_margin'.getString(context)),
-                          Expanded(
-                            child: Slider(
-                              value: bookshelfMargin.toDouble(),
-                              max: 24,
-                              divisions: 24,
-                              label: '$bookshelfMargin',
-                              onChanged: (value) {
-                                setState(() {
-                                  bookshelfMargin = value.round();
-                                });
-                              },
+                      //
+                      // 标题与数值一行、滑块单独一行：窗口变窄时滑块有最小宽度，
+                      // 三者挤在一行会 RenderFlex overflow。
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'bookshelf_margin'.getString(context),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                          ),
-                          // 固定宽度：否则 0 → 24 时位数变化会把弹窗撑宽
-                          SizedBox(
-                            width: 28,
-                            child: Text(
-                              '$bookshelfMargin',
-                              textAlign: TextAlign.end,
+                            // 固定宽度：否则 0 → 24 时位数变化会把弹窗撑宽
+                            SizedBox(
+                              width: 28,
+                              child: Text(
+                                '$bookshelfMargin',
+                                textAlign: TextAlign.end,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
+                      ),
+                      Slider(
+                        value: bookshelfMargin.toDouble(),
+                        max: 24,
+                        divisions: 24,
+                        label: '$bookshelfMargin',
+                        onChanged: (value) {
+                          setState(() {
+                            bookshelfMargin = value.round();
+                          });
+                        },
                       ),
                       // 显示未读章节数（对应原项目 Line 185）
                       SwitchListTile(
