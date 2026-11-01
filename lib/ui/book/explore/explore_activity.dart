@@ -1,9 +1,16 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/data/app_database.dart'; // appDb
+import 'package:legava/data/entities/rule/explore_kind.dart';
+import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/image_loader.dart';
+import 'package:legava/helpers/source/book_source_extensions.dart';
 import 'package:legava/data/entities/search_book.dart';
+
 import 'explore_view_model.dart';
 import '../info/book_info_activity.dart';
 
@@ -13,11 +20,18 @@ class ExploreActivity extends ConsumerStatefulWidget {
   final String exploreUrl;
   final String exploreName;
 
+  /// 是否从发现 Tab 进入（对应上游 `showExploreCategories` extra）
+  ///
+  /// 只有从发现 Tab 进来时才提供「显示全部分类」菜单项与分类栏；
+  /// 从书源菜单、RSS 脚本等其它入口进来时不显示（与上游 isDiscoveryEntry 一致）。
+  final bool fromDiscovery;
+
   const ExploreActivity({
     super.key,
     required this.sourceUrl,
     required this.exploreUrl,
     required this.exploreName,
+    this.fromDiscovery = false,
   });
 
   @override
@@ -27,9 +41,31 @@ class ExploreActivity extends ConsumerStatefulWidget {
 class _ExploreActivityState extends ConsumerState<ExploreActivity> {
   final ScrollController _scrollController = ScrollController();
 
+  /// 当前分类的 URL / 名称
+  ///
+  /// 初始值来自构造参数；点分类栏切换后就地替换，列表按新 URL 重新加载
+  /// （对应上游 switchCategory → skipPage(1) + explore()）。
+  late String _exploreUrl = widget.exploreUrl;
+  late String _exploreName = widget.exploreName;
+
+  /// 是否显示全部分类（对应上游 AppConfig.showExploreCategories）
+  late bool _showCategories = AppConfig.instance.showExploreCategories;
+
+  /// 分类列表（对应上游 categoriesData）
+  List<ExploreKind> _categories = const [];
+
+  /// 分类加载中，避免重复请求
+  bool _loadingCategories = false;
+
   @override
   void initState() {
     super.initState();
+
+    // 从发现 Tab 进入且开启了「显示全部分类」时预取分类
+    // （对应上游 updateCategories → loadCategories）
+    if (widget.fromDiscovery && _showCategories) {
+      unawaited(_loadCategories());
+    }
 
     // 初始化
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -39,12 +75,9 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
       unawaited(
         ref
             .read(
-              exploreViewModelProvider(
-                widget.sourceUrl,
-                widget.exploreUrl,
-              ).notifier,
+              exploreViewModelProvider(widget.sourceUrl, _exploreUrl).notifier,
             )
-            .init(widget.exploreName),
+            .init(_exploreName),
       );
     });
 
@@ -65,16 +98,13 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
 
   void _loadMore() {
     final state = ref.read(
-      exploreViewModelProvider(widget.sourceUrl, widget.exploreUrl),
+      exploreViewModelProvider(widget.sourceUrl, _exploreUrl),
     );
     if (!state.isLoading && state.loadMoreStatus != LoadMoreStatus.noMore) {
       unawaited(
         ref
             .read(
-              exploreViewModelProvider(
-                widget.sourceUrl,
-                widget.exploreUrl,
-              ).notifier,
+              exploreViewModelProvider(widget.sourceUrl, _exploreUrl).notifier,
             )
             .loadMore(),
       );
@@ -86,15 +116,13 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
   /// 空列表时 toast 提示；否则先弹确认框（带上数量），确认后执行批量入库。
   Future<void> _addLoadedBooksToShelf() async {
     final notifier = ref.read(
-      exploreViewModelProvider(widget.sourceUrl, widget.exploreUrl).notifier,
+      exploreViewModelProvider(widget.sourceUrl, _exploreUrl).notifier,
     );
     final loaded = notifier.getLoadedBooks();
     if (loaded.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('no_loaded_books_to_add'.getString(context)),
-        ),
+        SnackBar(content: Text('no_loaded_books_to_add'.getString(context))),
       );
       return;
     }
@@ -139,15 +167,15 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(
-      exploreViewModelProvider(widget.sourceUrl, widget.exploreUrl),
+      exploreViewModelProvider(widget.sourceUrl, _exploreUrl),
     );
     final notifier = ref.read(
-      exploreViewModelProvider(widget.sourceUrl, widget.exploreUrl).notifier,
+      exploreViewModelProvider(widget.sourceUrl, _exploreUrl).notifier,
     );
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.exploreName),
+        title: Text(_exploreName),
         actions: [
           // 已加载结果批量加入书架（对应上游 menu_add_loaded_books）
           IconButton(
@@ -155,46 +183,204 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
             tooltip: 'add_loaded_books_to_bookshelf'.getString(context),
             onPressed: _addLoadedBooksToShelf,
           ),
+          // 显示全部分类（对应上游 menu_show_explore_categories，
+          // 仅从发现 Tab 进入时提供，与上游 isDiscoveryEntry 一致）
+          if (widget.fromDiscovery)
+            PopupMenuButton<String>(
+              onSelected: (_) => _toggleShowCategories(),
+              itemBuilder: (context) => [
+                CheckedPopupMenuItem<String>(
+                  value: 'show_explore_categories',
+                  checked: _showCategories,
+                  child: Text('show_explore_categories'.getString(context)),
+                ),
+              ],
+            ),
         ],
       ),
-      body: state.error != null && state.books.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'error_arg'
-                        .getString(context)
-                        .replaceAll('%s', state.error.toString()),
-                  ),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: () => notifier.explore(),
-                    child: Text('retry'.getString(context)),
-                  ),
-                ],
-              ),
-            )
-          : state.books.isEmpty && state.isLoading
-          ? const Center(child: CircularProgressIndicator())
-          // 原项目不支持下拉刷新，无 refreshLayout
-          : ListView.builder(
-              controller: _scrollController,
-              itemCount: state.books.length + 1,
-              itemBuilder: (context, index) {
-                if (index == state.books.length) {
-                  // 加载更多状态指示器（对应原项目 LoadMoreView）
-                  return _buildLoadMoreIndicator(state);
-                }
-
-                final book = state.books[index];
-                final isInShelf = notifier.isInBookshelf(book);
-
-                // RepaintBoundary 隔离 item 渲染，对齐原项目 RecyclerView ViewHolder
-                return RepaintBoundary(child: _buildBookCard(book, isInShelf));
-              },
-            ),
+      body: Column(
+        children: [
+          // 分类栏（对应上游 categoriesContainer，仅在发现入口且开关打开时显示）
+          _buildCategoryBar(context),
+          Expanded(child: _buildBody(state, notifier)),
+        ],
+      ),
     );
+  }
+
+  /// 列表主体：错误 / 加载中 / 列表（对应上游 recyclerView + 各状态视图）
+  Widget _buildBody(ExploreState state, ExploreViewModel notifier) {
+    if (state.error != null && state.books.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              'error_arg'
+                  .getString(context)
+                  .replaceAll('%s', state.error.toString()),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () => notifier.explore(),
+              child: Text('retry'.getString(context)),
+            ),
+          ],
+        ),
+      );
+    }
+    if (state.books.isEmpty && state.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    // 原项目不支持下拉刷新，无 refreshLayout
+    return ListView.builder(
+      controller: _scrollController,
+      itemCount: state.books.length + 1,
+      itemBuilder: (context, index) {
+        if (index == state.books.length) {
+          // 加载更多状态指示器（对应原项目 LoadMoreView）
+          return _buildLoadMoreIndicator(state);
+        }
+
+        final book = state.books[index];
+        final isInShelf = notifier.isInBookshelf(book);
+
+        // RepaintBoundary 隔离 item 渲染，对齐原项目 RecyclerView ViewHolder
+        return RepaintBoundary(child: _buildBookCard(book, isInShelf));
+      },
+    );
+  }
+
+  /// 加载全部分类（对应上游 ExploreShowViewModel.loadCategories）
+  ///
+  /// 分类来自书源发现规则（`exploreUrl` 的 JS / JSON / 文本），与发现 Tab
+  /// 用的是同一份缓存，不会重复请求。
+  Future<void> _loadCategories() async {
+    if (_loadingCategories || _categories.isNotEmpty) return;
+    _loadingCategories = true;
+    try {
+      final source = await appDb.bookSourceDao.getBookSource(widget.sourceUrl);
+      final kinds = await source?.exploreKinds() ?? const <ExploreKind>[];
+      if (!mounted) return;
+      setState(() {
+        // 上游只保留 url 类型且地址非空的项，并过滤脚本报错项
+        _categories = kinds
+            .where(
+              (kind) =>
+                  !kind.isButton &&
+                  (kind.url ?? '').isNotEmpty &&
+                  !kind.title.startsWith('ERROR:'),
+            )
+            .toList();
+      });
+    } catch (e) {
+      AppLog().put('加载发现分类失败\n$e', error: e);
+    } finally {
+      _loadingCategories = false;
+    }
+  }
+
+  /// 切换分类（对应上游 switchCategory：回到第 1 页并重新请求）
+  void _switchCategory(ExploreKind kind) {
+    final url = kind.url;
+    if (url == null || url.isEmpty || url == _exploreUrl) return;
+    setState(() {
+      _exploreUrl = url;
+      _exploreName = kind.title;
+    });
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+    // 分类换了 provider 也换了实例，需要单独初始化
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        ref
+            .read(
+              exploreViewModelProvider(widget.sourceUrl, _exploreUrl).notifier,
+            )
+            .init(_exploreName),
+      );
+    });
+  }
+
+  /// 切换「显示全部分类」（对应上游 menu_show_explore_categories）
+  void _toggleShowCategories() {
+    setState(() {
+      _showCategories = !_showCategories;
+      AppConfig.instance.showExploreCategories = _showCategories;
+    });
+    if (_showCategories) {
+      unawaited(_loadCategories());
+    }
+  }
+
+  /// 分类栏（对应上游 categoriesContainer + splitExploreCategoryRows）
+  Widget _buildCategoryBar(BuildContext context) {
+    if (!widget.fromDiscovery || !_showCategories || _categories.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final accent = Theme.of(context).colorScheme.primary;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final row in _splitCategoryRows(_categories))
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final kind in row) _buildCategoryTab(kind, accent),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// 单个分类标签（对应上游 TabLayout 的 tab + 选中下划线）
+  Widget _buildCategoryTab(ExploreKind kind, Color accent) {
+    final selected = kind.url == _exploreUrl;
+    return InkWell(
+      onTap: () => _switchCategory(kind),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: selected ? accent : Colors.transparent,
+              width: 2,
+            ),
+          ),
+        ),
+        child: Text(
+          kind.title,
+          style: TextStyle(
+            fontSize: 14,
+            color: selected ? accent : Theme.of(context).colorScheme.onSurface,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 分类分行：最多 3 行，每行尽量均分
+  ///
+  /// 对应上游 `splitExploreCategoryRows`：行数 = min(ceil(n / 10), 3)，
+  /// 余数分给前几行。
+  List<List<ExploreKind>> _splitCategoryRows(List<ExploreKind> categories) {
+    if (categories.isEmpty) return const [];
+    final rowCount = (((categories.length - 1) ~/ 10) + 1).clamp(1, 3);
+    final perRow = categories.length ~/ rowCount;
+    final extra = categories.length % rowCount;
+    var start = 0;
+    return List.generate(rowCount, (row) {
+      final end = start + perRow + (row < extra ? 1 : 0);
+      final slice = categories.sublist(start, end);
+      start = end;
+      return slice;
+    });
   }
 
   /// 构建加载更多状态指示器（对应原项目 LoadMoreView）
@@ -231,7 +417,7 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
                       .read(
                         exploreViewModelProvider(
                           widget.sourceUrl,
-                          widget.exploreUrl,
+                          _exploreUrl,
                         ).notifier,
                       )
                       .loadMore(),
@@ -288,32 +474,32 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
                         imageUrl: book.coverUrl!,
                         fit: BoxFit.cover,
                         placeholder: (context, url) => ColoredBox(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerHighest,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest,
                           child: Icon(
                             Icons.book,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                         errorWidget: (context, url, error) => ColoredBox(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerHighest,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest,
                           child: Icon(
                             Icons.book,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                       )
                     : ColoredBox(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.surfaceContainerHighest,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest,
                         child: Icon(
                           Icons.book,
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -389,18 +575,18 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
                                 vertical: 1,
                               ),
                               decoration: BoxDecoration(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.secondaryContainer,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .secondaryContainer,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 kind,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSecondaryContainer,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSecondaryContainer,
                                 ),
                               ),
                             );

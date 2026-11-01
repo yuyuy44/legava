@@ -302,6 +302,8 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
           sourceUrl: source.bookSourceUrl,
           exploreUrl: kind.url!,
           exploreName: kind.title,
+          // 发现 Tab 是「发现入口」，对应上游 putExtra("showExploreCategories", true)
+          fromDiscovery: true,
         ),
       ),
     );
