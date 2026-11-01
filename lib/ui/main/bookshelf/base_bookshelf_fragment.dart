@@ -565,7 +565,14 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                               },
                             ),
                           ),
-                          Text('$bookshelfMargin'),
+                          // 固定宽度：否则 0 → 24 时位数变化会把弹窗撑宽
+                          SizedBox(
+                            width: 28,
+                            child: Text(
+                              '$bookshelfMargin',
+                              textAlign: TextAlign.end,
+                            ),
+                          ),
                         ],
                       ),
                       // 显示未读章节数（对应原项目 Line 185）
