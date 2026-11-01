@@ -1188,6 +1188,15 @@ class AppConfig {
   /// 阅读记录页是否显示秒数（D1）
   ///
   /// 关闭后超过 1 小时的时长省略秒，避免列表里出现「2小时15分43秒」这类长文本
+  /// 阅读记录时长是否按「天」显示（对应上游 readRecordUseDays，默认关）
+  ///
+  /// 关闭时小时不折算成天：30 小时显示「30小时」，而不是「1天2小时」。
+  bool get readRecordUseDays =>
+      prefs.getBool('readRecordUseDays') ?? false;
+  set readRecordUseDays(bool value) {
+    unawaited(prefs.setBool('readRecordUseDays', value));
+  }
+
   bool get readRecordShowSeconds =>
       prefs.getBool(PreferKey.readRecordShowSeconds) ?? false;
   set readRecordShowSeconds(bool value) =>

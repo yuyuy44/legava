@@ -55,6 +55,9 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
   /// D1：是否显示秒数（时长超过 1 小时时省略秒）
   late bool _showSeconds = AppConfig.instance.readRecordShowSeconds;
 
+  /// 时长是否按「天」显示（对应上游 readRecordUseDays，默认关）
+  late bool _useDays = AppConfig.instance.readRecordUseDays;
+
   /// D1：是否使用卡片布局
   late bool _cardLayout = AppConfig.instance.readRecordCardLayout;
 
@@ -327,6 +330,11 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                     _cardLayout = !_cardLayout;
                     AppConfig.instance.readRecordCardLayout = _cardLayout;
                   });
+                case 3:
+                  setState(() {
+                    _useDays = !_useDays;
+                    AppConfig.instance.readRecordUseDays = _useDays;
+                  });
               }
             },
             itemBuilder: (context) => [
@@ -344,6 +352,11 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                 value: 2,
                 checked: _cardLayout,
                 label: 'read_record_card_layout'.getString(context),
+              ),
+              AccentCheckedPopupMenuItem<int>(
+                value: 3,
+                checked: _useDays,
+                label: 'read_record_use_days'.getString(context),
               ),
             ],
           ),
@@ -721,8 +734,11 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
   String _formatDuration(int seconds) {
     if (seconds <= 0) return AppI18n.t('duration_zero');
 
-    final days = seconds ~/ 86400;
-    final hours = (seconds % 86400) ~/ 3600;
+    // 按天显示（对应上游 readRecordUseDays）：关闭时小时不折算成天，
+    // 30 小时显示「30小时」而不是「1天2小时」
+    final totalHours = seconds ~/ 3600;
+    final days = _useDays ? totalHours ~/ 24 : 0;
+    final hours = _useDays ? totalHours % 24 : totalHours;
     final minutes = (seconds % 3600) ~/ 60;
     final secs = seconds % 60;
 

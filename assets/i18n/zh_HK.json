@@ -3146,6 +3146,7 @@
   "doc_outline": "文檔大綱",
   "no_sections": "此文檔沒有小節標題",
   "read_record_show_seconds": "顯示秒數",
+  "read_record_use_days": "時長按天顯示",
   "read_record_card_layout": "卡片版面",
   "read_record_today": "今日閱讀",
   "read_record_days": "已堅持",

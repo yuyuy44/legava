@@ -3146,6 +3146,7 @@
   "doc_outline": "Mục lục tài liệu",
   "no_sections": "Tài liệu này không có mục nào",
   "read_record_show_seconds": "Hiện giây",
+  "read_record_use_days": "Show duration in days",
   "read_record_card_layout": "Bố cục thẻ",
   "read_record_today": "Hôm nay",
   "read_record_days": "Số ngày",

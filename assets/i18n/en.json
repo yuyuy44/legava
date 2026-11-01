@@ -3146,6 +3146,7 @@
   "doc_outline": "Document Outline",
   "no_sections": "This document has no sections",
   "read_record_show_seconds": "Show seconds",
+  "read_record_use_days": "Show duration in days",
   "read_record_card_layout": "Card layout",
   "read_record_today": "Today",
   "read_record_days": "Days",

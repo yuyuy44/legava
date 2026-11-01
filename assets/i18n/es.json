@@ -3146,6 +3146,7 @@
   "doc_outline": "Índice del documento",
   "no_sections": "Este documento no tiene secciones",
   "read_record_show_seconds": "Mostrar segundos",
+  "read_record_use_days": "Show duration in days",
   "read_record_card_layout": "Diseño de tarjetas",
   "read_record_today": "Hoy",
   "read_record_days": "Días",
