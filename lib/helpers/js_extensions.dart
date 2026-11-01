@@ -27,6 +27,7 @@ import '../models/analyze_rule/analyze_url.dart';
 import '../models/analyze_rule/query_ttf.dart';
 import 'package:legava/utils/app_navigator.dart'; // AppNavigator
 import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
+import 'package:legava/models/analyze_rule/js_eval_profiler.dart';
 import '../utils/archive_utils.dart';
 import '../utils/chinese_utils.dart';
 import '../utils/encoder_utils.dart';
@@ -83,6 +84,7 @@ mixin JsExtensions {
 
   /// 访问网络（异步版本）
   Future<String?> ajaxAsync(dynamic url) async {
+    final sw = Stopwatch()..start();
     try {
       final urlStr = _extractUrl(url);
       if (urlStr.isEmpty) return null;
@@ -95,6 +97,9 @@ mixin JsExtensions {
       return response.body;
     } catch (e) {
       return 'Error: $e';
+    } finally {
+      // 记进当前求值的画像（异步 HTTP 同样占时间）
+      recordJsEvalHttp(sw.elapsedMilliseconds);
     }
   }
 

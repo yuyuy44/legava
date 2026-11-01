@@ -64,6 +64,7 @@ import 'analyze_by_xpath.dart';
 import 'rule_data_interface.dart';
 import 'source_rule.dart';
 import 'package:legava/utils/html_entities.dart';
+import 'js_eval_profiler.dart';
 part 'analyze_rule_tool_parts.dart';
 
 /// JsExtensions 的包装类，用于实例化
@@ -1333,6 +1334,7 @@ class AnalyzeRule {
     bool normalizeResponseResult = false,
     bool forceAsync = false,
   }) async {
+    final profile = beginJsEvalProfile();
     try {
       _ensureBridgeBound();
 
@@ -1580,6 +1582,13 @@ class AnalyzeRule {
         debugPrint('[evalJSAsync] 执行异常: $e');
       }
       return null;
+    } finally {
+      finishJsEvalProfile(
+        profile,
+        kind: 'async',
+        script: script,
+        sourceUrl: _debugSourceKey(),
+      );
     }
   }
 

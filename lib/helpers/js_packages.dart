@@ -42,6 +42,7 @@ import 'crypto/symmetric_crypto.dart';
 import 'js_bridge.dart';
 import 'jsoup_selector.dart';
 import 'jsoup_url.dart';
+import 'package:legava/models/analyze_rule/js_eval_profiler.dart';
 import 'package:legava/utils/html_entities.dart';
 
 /// `Packages.java.*` 兼容层
@@ -797,6 +798,8 @@ class JsPackages {
               '-> ${r.code} ${text.length}B ${sw.elapsedMilliseconds}ms',
             );
           }
+          // 记进当前求值的画像，便于定位「卡住很久」花在哪
+          recordJsEvalHttp(sw.elapsedMilliseconds);
           if (r.code != 200 || text.length < 800) {
             AppLog().put(
               '[pkgSyncAjax] $method $url -> ${r.code}\n'

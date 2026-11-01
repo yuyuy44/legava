@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+
 import 'package:flutter/foundation.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/app_database.dart';
@@ -96,6 +97,16 @@ class ExploreViewModel extends _$ExploreViewModel {
   BookDao get _bookDao => _appDb.bookDao;
   SearchBookDao get _searchBookDao => _appDb.searchBookDao;
   BookSourceDao get _bookSourceDao => _appDb.bookSourceDao;
+
+  /// 发现列表短时缓存（同源 + 同分类）
+  ///
+  /// 有的书源（如番茄漫画）的发现规则要发一条**同步** HTTP（`jv.ajax`），
+  /// 而 JS 求值跑在 UI isolate 上，这 1 秒左右界面是冻结的。3 分钟内
+  /// 重复进入同一分类直接复用上次结果，避免反复冻结。
+  static final Map<String, _ExploreCacheEntry> _exploreCache = {};
+
+  /// 缓存有效期
+  static const Duration _exploreCacheTtl = Duration(minutes: 3);
 
   /// 当前书源
   dynamic _bookSource;
@@ -216,6 +227,20 @@ class ExploreViewModel extends _$ExploreViewModel {
       loadMoreStatus: LoadMoreStatus.hasMore,
     );
 
+    // 命中短时缓存：直接用上次结果，不再发那条会冻住 UI 的同步请求
+    final cacheKey = '$sourceUrl|$exploreUrl';
+    final cached = _exploreCache[cacheKey];
+    if (cached != null &&
+        DateTime.now().difference(cached.time) < _exploreCacheTtl) {
+      _books.addAll(cached.books);
+      state = state.copyWith(
+        books: _books.toList(),
+        page: cached.page,
+        loadMoreStatus: LoadMoreStatus.hasMore,
+      );
+      return;
+    }
+
     await explore();
   }
 
@@ -267,6 +292,14 @@ class ExploreViewModel extends _$ExploreViewModel {
 
       // 保存到数据库（对应原项目 Line 78）
       await _searchBookDao.insertSearchBook(searchBookList: searchBooks);
+
+      // 写回短时缓存（同源 + 同分类）
+      final key = '${state.sourceUrl}|${state.exploreUrl}';
+      _exploreCache[key] = _ExploreCacheEntry(
+        books: List<SearchBook>.of(_books),
+        page: state.page,
+        time: DateTime.now(),
+      );
     } catch (e, stackTrace) {
       // 对齐原项目 ExploreShowViewModel.kt Line 80-83:
       //   onError { it.printOnDebug(); errorLiveData.postValue(it.stackTraceStr) }
@@ -361,4 +394,17 @@ class _AppShelfStore implements shelf_help.ShelfStore {
     await _dao.insertBook(book: book);
     return true;
   }
+}
+
+/// 发现列表缓存条目
+class _ExploreCacheEntry {
+  const _ExploreCacheEntry({
+    required this.books,
+    required this.page,
+    required this.time,
+  });
+
+  final List<SearchBook> books;
+  final int page;
+  final DateTime time;
 }

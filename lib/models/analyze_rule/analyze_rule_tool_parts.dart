@@ -1181,6 +1181,7 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
     Map<String, dynamic>? extraBindings,
     bool normalizeResponseResult = false,
   }) {
+    final profile = beginJsEvalProfile();
     try {
       // 懒初始化：首次使用时创建引擎并注册JsExtensions
       _ensureJsEngine();
@@ -1251,6 +1252,13 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
       return _decodeJsStringResult(jsResult.stringResult);
     } catch (e) {
       return null;
+    } finally {
+      finishJsEvalProfile(
+        profile,
+        kind: 'sync',
+        script: script,
+        sourceUrl: _debugSourceKey(),
+      );
     }
   }
 
