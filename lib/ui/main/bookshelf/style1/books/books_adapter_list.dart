@@ -294,19 +294,26 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
         color ?? Theme.of(context).colorScheme.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.only(top: 2),
-      child: Row(
-        children: [
-          Icon(icon, size: 14, color: effectiveColor),
-          const SizedBox(width: 4),
-          Expanded(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13, color: effectiveColor),
-            ),
-          ),
-        ],
+      // 图标 + 间距是固定 18 宽，窗口极窄时文本列会被挤到 0 并溢出，
+      // 这里按可用宽度决定要不要显示图标（桌面端窗口可拖到很窄）
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final showIcon = constraints.maxWidth >= 24;
+          return Row(
+            children: [
+              if (showIcon) Icon(icon, size: 14, color: effectiveColor),
+              if (showIcon) const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, color: effectiveColor),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
