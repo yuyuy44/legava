@@ -88,6 +88,13 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   /// 简介折叠阈值（对应上游长文本折叠）
   static const int _introCollapseThreshold = 100;
 
+  /// 书籍状态监听订阅（必须在 dispose 释放）
+  ///
+  /// 不释放的话，页面关闭后 provider 每次变化仍会回调到这里，
+  /// 用已失效的 ref 去 loadGroup 会抛异常，打断后续状态更新
+  ///（表现：之后再进详情页一直转圈、封面不出来）。
+  ProviderSubscription<BookInfoState>? _bookInfoSubscription;
+
   /// 封面 GlobalKey（功能增强：用于调用 CoverImageView.reload() 刷新封面）
   final GlobalKey<CoverImageViewState> _coverKey = GlobalKey();
 
@@ -111,7 +118,10 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       );
     });
     // 监听书籍加载完成后加载分组名称
-    ref.listenManual(bookInfoViewModelProvider, (previous, next) {
+    _bookInfoSubscription = ref.listenManual(bookInfoViewModelProvider, (
+      previous,
+      next,
+    ) {
       if (next.book != null && previous?.book != next.book) {
         unawaited(
           ref
@@ -124,6 +134,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
 
   @override
   void dispose() {
+    _bookInfoSubscription?.close();
     _introFocusNode.dispose();
     super.dispose();
   }

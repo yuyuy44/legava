@@ -231,6 +231,14 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
   /// 阅读时间统计 - 当前阅读记录（对应原项目 ReadManga.readRecord Line 58）
   ReadRecord? _currentReadRecord;
 
+  /// 预下载「代次」：每次启动/取消都递增
+  ///
+  /// 退出阅读页时只 complete 了 Completer，正在跑的预下载循环并不知道要停，
+  /// 会继续一章一章地下载。那些下载走的是该**书源**的共享 JS 作用域，
+  /// 于是退出后再打开同一书源的详情页会被排在后面（加载慢、封面取不到），
+  /// 换成别的书源就正常——正是这个原因。循环每轮比对代次即可立刻退出。
+  int _preDownloadGeneration = 0;
+
   /// 预下载任务 Completer（对应原项目 ReadManga.preDownloadTask Line 62）
   Completer<void>? _preDownloadTaskCompleter;
 
@@ -919,6 +927,9 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
       }
     }
     _preDownloadTaskCompleter = null;
+    // 让正在跑的预下载循环立刻停下（否则退出后还在拿书源的 JS 作用域下载，
+    // 同书源的详情页/封面会一直排队）
+    _preDownloadGeneration++;
     _loadingChapters.clear();
     _downloadedChapters.clear();
     _downloadFailChapters.clear();
@@ -1063,15 +1074,17 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
     // 避免误完成后续新任务替换进来的 completer。
     final completer = Completer<void>();
     _preDownloadTaskCompleter = completer;
+    // 本次任务的代次：取消或重新启动都会让旧循环失效
+    final generation = ++_preDownloadGeneration;
 
     try {
       final preDownloadNum = AppConfig().preDownloadNum;
 
       // 向前预下载（对应原项目 Line 389-396）
-      final forwardTask = _preDownloadForward(preDownloadNum);
+      final forwardTask = _preDownloadForward(preDownloadNum, generation);
 
       // 向后预下载（对应原项目 Line 397-405）
-      final backwardTask = _preDownloadBackward(preDownloadNum);
+      final backwardTask = _preDownloadBackward(preDownloadNum, generation);
 
       // 等待两个任务完成
       await Future.wait([forwardTask, backwardTask]);
@@ -1092,7 +1105,7 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
   /// 向前预下载（对应原项目 Line 389-396）
   ///
   /// 从 durChapterIndex + 2 到 min(durChapterIndex + preDownloadNum, chapterSize)
-  Future<void> _preDownloadForward(int preDownloadNum) async {
+  Future<void> _preDownloadForward(int preDownloadNum, int generation) async {
     final durChapterIndex = state.durChapterIndex;
     final chapterSize = state.chapterSize;
 
@@ -1104,6 +1117,9 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
 
     // 遍历章节（对应原项目 Line 393-396）
     for (int i = durChapterIndex + 2; i <= maxChapterIndex; i++) {
+      // 已退出阅读页 / 任务被替换：立刻停止，别再占用书源的 JS 作用域
+      if (generation != _preDownloadGeneration) return;
+
       // 检查是否已下载（对应原项目 Line 394）
       if (_downloadedChapters.contains(i)) continue;
 
@@ -1111,14 +1127,14 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
       if ((_downloadFailChapters[i] ?? 0) >= 3) continue;
 
       // 预下载章节（对应原项目 Line 396）
-      await _downloadIndex(i);
+      await _downloadIndex(i, generation);
     }
   }
 
   /// 向后预下载（对应原项目 Line 397-405）
   ///
   /// 从 durChapterIndex - 2 到 max(durChapterIndex - min(5, preDownloadNum), 0)
-  Future<void> _preDownloadBackward(int preDownloadNum) async {
+  Future<void> _preDownloadBackward(int preDownloadNum, int generation) async {
     final durChapterIndex = state.durChapterIndex;
 
     // 计算最小章节索引（对应原项目 Line 399）
@@ -1130,6 +1146,8 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
 
     // 遍历章节（对应原项目 Line 400-404）
     for (int i = durChapterIndex - 2; i >= minChapterIndex; i--) {
+      if (generation != _preDownloadGeneration) return;
+
       // 检查是否已下载（对应原项目 Line 401）
       if (_downloadedChapters.contains(i)) continue;
 
@@ -1137,15 +1155,16 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
       if ((_downloadFailChapters[i] ?? 0) >= 3) continue;
 
       // 预下载章节（对应原项目 Line 403）
-      await _downloadIndex(i);
+      await _downloadIndex(i, generation);
     }
   }
 
   /// 预下载章节（对应原项目 ReadManga.downloadIndex Line 417-433）
   ///
   /// [index] 章节索引
-  Future<void> _downloadIndex(int index) async {
+  Future<void> _downloadIndex(int index, int generation) async {
     if (index < 0) return;
+    if (generation != _preDownloadGeneration) return;
 
     // 检查是否超出章节范围（对应原项目 Line 419-422）
     if (index > state.chapterSize - 1) {
@@ -1168,6 +1187,9 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
     } else {
       // 延迟 1 秒（对应原项目 Line 428）
       await Future.delayed(const Duration(seconds: 1));
+
+      // 等待期间可能已退出阅读页
+      if (generation != _preDownloadGeneration) return;
 
       // 检查是否已在加载中（对应原项目 Line 429-431）
       if (_loadingChapters.contains(index)) return;
@@ -1214,6 +1236,8 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
       }
       _preDownloadTaskCompleter = null;
     }
+    // 无论上游「是否该取消」的判断如何，退出/切换都让正在跑的循环失效
+    _preDownloadGeneration++;
   }
 
   // ==================== 信号量控制（对应原项目 Semaphore） ====================

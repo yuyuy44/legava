@@ -113,7 +113,15 @@ class BookInfoViewModel extends _$BookInfoViewModel {
   /// - 仅当书籍来自 bookDao 时设置 inBookshelf = !book.isNotShelf
   /// - 来自 searchBookDao 的书籍不设置 inBookshelf（保持默认 false）
   Future<void> initData({String? bookUrl, String? name, String? author}) async {
-    state = state.copyWith(isLoading: true, isTocLoading: true);
+    // 这个 provider 是 keepAlive 的，会把上一本书的 state 一直留着。
+    // 换书时必须先清空：否则新页面第一帧渲染的是上一本的详情
+    //（书名/封面/简介/章节全是别人的），用户看到的就是「点进去先闪一下上一本」；
+    // 上一本的封面也会先被加载一次，新封面反而迟迟不出现。
+    if (_isSameBookTarget(bookUrl: bookUrl, name: name, author: author)) {
+      state = state.copyWith(isLoading: true, isTocLoading: true);
+    } else {
+      state = const BookInfoState(isLoading: true, isTocLoading: true);
+    }
 
     try {
       // 1. 尝试通过 name + author 查找
@@ -176,6 +184,24 @@ class BookInfoViewModel extends _$BookInfoViewModel {
       );
       AppLog().put('BookInfo: 加载书籍异常', error: e);
     }
+  }
+
+  /// 当前 state 里的书是否就是要加载的那一本
+  ///
+  /// 只有「同一本书」才保留旧 state（例如从阅读页返回详情页）：
+  /// - 有 bookUrl 时以它为准
+  /// - 否则按书名 + 作者比对
+  bool _isSameBookTarget({String? bookUrl, String? name, String? author}) {
+    final current = state.book;
+    if (current == null) return false;
+    if (bookUrl != null && bookUrl.isNotEmpty) {
+      return current.bookUrl == bookUrl;
+    }
+    if (name != null && name.isNotEmpty) {
+      if (current.name != name) return false;
+      return author == null || author.isEmpty || current.author == author;
+    }
+    return false;
   }
 
   /// 加载书籍信息
