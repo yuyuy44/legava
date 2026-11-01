@@ -11,11 +11,13 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import '../../data/app_database.dart';
 import '../../data/entities/rss_source.dart';
 import '../../helpers/config/app_config.dart';
@@ -41,6 +43,8 @@ class ImportRssSourceDialog extends ConsumerStatefulWidget {
 }
 
 class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
+  /// 已展开的注释（对应上游点击注释在 3 行 / 39 行之间切换）
+  final Set<String> _expandedComments = <String>{};
   late final ImportRssSourceViewModel notifier;
 
   /// 将 RssSource 转换为 JSON 字符串
@@ -105,7 +109,10 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
           ),
           // 菜单按钮
           PopupMenuButton<String>(
-            icon: Icon(Icons.more_vert, color: Theme.of(context).appBarTheme.foregroundColor),
+            icon: Icon(
+              Icons.more_vert,
+              color: Theme.of(context).appBarTheme.foregroundColor,
+            ),
             onSelected: (value) => _handleMenuSelect(value),
             itemBuilder: (context) => <PopupMenuEntry<String>>[
               PopupMenuItem<String>(
@@ -116,6 +123,30 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
                             ? '+${notifier.groupName}'
                             : notifier.groupName!)
                       : 'custom_group'.getString(context),
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'remember_group',
+                child: Row(
+                  children: [
+                    AppConfig.instance.importRememberGroup
+                        ? const Icon(Icons.check, size: 20)
+                        : const SizedBox(width: 20),
+                    const SizedBox(width: 8),
+                    Text('remember_last_group'.getString(context)),
+                  ],
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'show_comment',
+                child: Row(
+                  children: [
+                    AppConfig.instance.importShowComment
+                        ? const Icon(Icons.check, size: 20)
+                        : const SizedBox(width: 20),
+                    const SizedBox(width: 8),
+                    Text('show_source_comment'.getString(context)),
+                  ],
                 ),
               ),
               PopupMenuItem<String>(
@@ -166,6 +197,30 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
     switch (value) {
       case 'new_group':
         unawaited(_showCustomGroupDialog());
+        break;
+      case 'remember_group':
+        // 记住上次分组（对应上游 menu_remember_group，默认关闭）
+        AppConfig.instance.importRememberGroup =
+            !AppConfig.instance.importRememberGroup;
+        if (!AppConfig.instance.importRememberGroup) {
+          AppConfig.instance.importLastGroup = '';
+          AppConfig.instance.importLastGroupAdd = false;
+          notifier.groupName = null;
+          notifier.isAddGroup = false;
+        } else {
+          // 打开时立刻沿用上次的分组与勾选状态
+          notifier.groupName = AppConfig.instance.importLastGroup.isEmpty
+              ? null
+              : AppConfig.instance.importLastGroup;
+          notifier.isAddGroup = AppConfig.instance.importLastGroupAdd;
+        }
+        setState(() {});
+        break;
+      case 'show_comment':
+        // 显示源注释（对应上游 menu_show_comment，默认关闭）
+        AppConfig.instance.importShowComment =
+            !AppConfig.instance.importShowComment;
+        setState(() {});
         break;
       case 'keep_name':
         // 切换保持名称选项
@@ -256,9 +311,8 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
           ),
           TextButton(
             onPressed: () {
-              Navigator.of(
-                context,
-              ).pop({'groupName': selectedGroup, 'isAddGroup': isAddGroup});
+              Navigator.of(context)
+                  .pop({'groupName': selectedGroup, 'isAddGroup': isAddGroup});
             },
             child: Text('confirm'.getString(context)),
           ),
@@ -275,6 +329,37 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
   }
 
   /// 构建内容区域
+  /// 订阅源项副标题：源注释（勾选「显示源注释」且非空时才显示）
+  ///
+  /// 点一下在 3 行 / 39 行之间切换（对应上游 `showComment.maxLines`）。
+  Widget _buildSourceSubtitle(RssSourceAdapter item) {
+    final comment = item.source.sourceComment;
+    final showComment =
+        AppConfig.instance.importShowComment &&
+        comment != null &&
+        comment.trim().isNotEmpty;
+    if (!showComment) return const SizedBox.shrink();
+    final key = item.source.sourceUrl;
+    final expanded = _expandedComments.contains(key);
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          if (expanded) {
+            _expandedComments.remove(key);
+          } else {
+            _expandedComments.add(key);
+          }
+        });
+      },
+      child: Text(
+        comment.trim(),
+        maxLines: expanded ? 39 : 3,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 12),
+      ),
+    );
+  }
+
   Widget _buildContent() {
     return Consumer(
       builder: (context, ref, child) {
@@ -339,6 +424,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
                 },
               ),
               title: Text(item.source.sourceName),
+              subtitle: _buildSourceSubtitle(item),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -430,9 +516,11 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
           setState(() {});
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('json_parse_failed_format', [e]))));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(AppI18n.tFormat('json_parse_failed_format', [e])),
+              ),
+            );
           }
         }
       }
@@ -474,8 +562,14 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
                   },
                   child: Text(
                     isSelectAll
-                        ? AppI18n.tFormat('unselect_all_short_format', [selectCount, totalCount])
-                        : AppI18n.tFormat('select_all_format', [selectCount, totalCount]),
+                        ? AppI18n.tFormat('unselect_all_short_format', [
+                            selectCount,
+                            totalCount,
+                          ])
+                        : AppI18n.tFormat('select_all_format', [
+                            selectCount,
+                            totalCount,
+                          ]),
                   ),
                 ),
               ),
@@ -493,6 +587,8 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
                 onPressed: selectCount > 0
                     ? () async {
                         await notifier.importSelected();
+                        // 导入成功后记住本次分组选择（对应上游 importLastGroup*）
+                        notifier.saveLastGroup();
                         if (!context.mounted) return;
                         final navigator = Navigator.of(context);
                         final messenger = ScaffoldMessenger.of(context);

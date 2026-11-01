@@ -10,6 +10,7 @@ library;
 import 'package:legava/constants/app_pattern.dart'; // AppPattern.splitGroupRegex
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/string_extensions.dart'; // splitNotBlankByRegex
+
 import '../../data/app_database.dart';
 import '../../data/entities/rss_source.dart';
 import '../../helpers/config/app_config.dart';
@@ -79,15 +80,32 @@ class ImportRssSourceState {
 /// 导入订阅源 Notifier
 @Riverpod(keepAlive: true)
 class ImportRssSourceViewModel extends _$ImportRssSourceViewModel {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
   @override
   ImportRssSourceState build() => const ImportRssSourceState();
 
-  String? groupName;
-  bool isAddGroup = false;
+  /// 自定义分组名：开启「记住上次分组」时沿用上次的值
+  /// （对应上游 `groupName = importLastGroup.takeIf { importRememberGroup }`）
+  String? groupName = AppConfig.instance.importRememberGroup
+      ? AppConfig.instance.importLastGroup
+      : null;
+
+  /// 是否把导入的订阅源加入分组
+  ///
+  /// 初值取「记住上次分组」开启时的上次勾选状态（对应上游
+  /// `isAddGroup = importRememberGroup && importLastGroupAdd`）。
+  bool isAddGroup =
+      AppConfig.instance.importRememberGroup &&
+      AppConfig.instance.importLastGroupAdd;
+
+  /// 记住本次分组选择（对应上游 importLastGroup / importLastGroupAdd）
+  void saveLastGroup() {
+    if (!AppConfig.instance.importRememberGroup) return;
+    AppConfig.instance.importLastGroup = groupName?.trim() ?? '';
+    AppConfig.instance.importLastGroupAdd = isAddGroup;
+  }
 
   /// 导入订阅源（从文本/URL/URI）
   ///
@@ -115,14 +133,20 @@ class ImportRssSourceViewModel extends _$ImportRssSourceViewModel {
       final sources = await _parseJsonToSources(jsonText);
 
       if (sources.isEmpty) {
-        state = state.copyWith(isLoading: false, error: AppI18n.t('no_valid_rss_source'));
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.t('no_valid_rss_source'),
+        );
         return;
       }
 
       // 对比现有订阅源
       await _comparisonSource(sources);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('import_failed_format', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('import_failed_format', [e]),
+      );
     }
   }
 
@@ -146,7 +170,9 @@ class ImportRssSourceViewModel extends _$ImportRssSourceViewModel {
           for (final url in sourceUrls) {
             if (url is String && url.isNotEmpty) {
               try {
-                final urlJson = await AssociationImportHelper.importFromUrl(url);
+                final urlJson = await AssociationImportHelper.importFromUrl(
+                  url,
+                );
                 final urlSources = await _parseJsonToSources(urlJson);
                 allSources.addAll(urlSources);
               } catch (_) {
@@ -342,19 +368,27 @@ class ImportRssSourceViewModel extends _$ImportRssSourceViewModel {
       }
 
       if (selectedSources.isEmpty) {
-        state = state.copyWith(isLoading: false, error: AppI18n.t('no_rss_selected'));
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.t('no_rss_selected'),
+        );
         return;
       }
 
       // 批量插入数据库（单事务，避免逐条 await 的 N 次事务开销）
-      await _appDb.rssSourceDao.insertRssSource(rssSourcesList: selectedSources);
+      await _appDb.rssSourceDao.insertRssSource(
+        rssSourcesList: selectedSources,
+      );
 
       state = state.copyWith(
         isLoading: false,
         successCount: selectedSources.length,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('import_failed_format', [e]));
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.tFormat('import_failed_format', [e]),
+      );
     }
   }
 
@@ -363,5 +397,3 @@ class ImportRssSourceViewModel extends _$ImportRssSourceViewModel {
     state = const ImportRssSourceState();
   }
 }
-
-
