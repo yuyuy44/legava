@@ -428,13 +428,25 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
         if (didPop) return;
         await _handleBackPress();
       },
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        body: state.isLoading && state.currentChapter == null
-            ? _buildLoadingView(state)
-            : state.error != null && state.currentChapter == null
-            ? _buildErrorView(state)
-            : _buildMangaReader(state),
+      // 桌面端没有系统返回键：错误页 / 加载卡住时原本无路可退
+      //（错误视图盖住了整个页面，连菜单都点不出来），这里补 Esc 退出。
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): () {
+            unawaited(_handleBackPress());
+          },
+        },
+        child: Focus(
+          autofocus: true,
+          child: Scaffold(
+            backgroundColor: Colors.black,
+            body: state.isLoading && state.currentChapter == null
+                ? _buildLoadingView(state)
+                : state.error != null && state.currentChapter == null
+                ? _buildErrorView(state)
+                : _buildMangaReader(state),
+          ),
+        ),
       ),
     );
   }
@@ -532,24 +544,38 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   }
 
   /// 构建错误视图（对应原项目 binding.llRetry）
-  Widget _buildErrorView(ReadMangaState state) {
+  Widget _buildErrorView(ReadMangaState state, {String? message}) {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            AppI18n.tFormat('error_with_arg', [state.error]),
-            style: const TextStyle(color: Colors.white),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: () {
-              unawaited(_initData());
-            },
-            // 对齐原项目 activity_manga.xml:91 tv_retry 文案
-            child: Text('reload'.getString(context)),
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              message ?? AppI18n.tFormat('error_with_arg', [state.error]),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () {
+                unawaited(_initData());
+              },
+              // 对齐原项目 activity_manga.xml:91 tv_retry 文案
+              child: Text('reload'.getString(context)),
+            ),
+            const SizedBox(height: 4),
+            // 上游靠 Android 系统返回键退出；桌面端没有，必须给个入口，
+            // 否则错误页会把人困住（错误视图覆盖整页，菜单也点不出来）
+            TextButton(
+              onPressed: () => unawaited(_handleBackPress()),
+              child: Text(
+                'back'.getString(context),
+                style: const TextStyle(color: Colors.white70),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -560,7 +586,13 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     final pages = currentChapter?.pages ?? [];
 
     if (pages.isEmpty) {
-      return _buildLoadingView(state);
+      // 章节没有内容时不能一直停在加载视图（它没有退出入口）：
+      // 不在加载中就按「章节列表为空」给错误视图，可重试 / 返回
+      if (state.isLoading) return _buildLoadingView(state);
+      return _buildErrorView(
+        state,
+        message: 'chapter_list_empty_manga'.getString(context),
+      );
     }
 
     // 计算总项数（页面 + 加载更多/没有更多）
