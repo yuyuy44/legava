@@ -63,6 +63,7 @@ import 'analyze_by_regex.dart';
 import 'analyze_by_xpath.dart';
 import 'rule_data_interface.dart';
 import 'source_rule.dart';
+import 'package:legava/utils/html_entities.dart';
 part 'analyze_rule_tool_parts.dart';
 
 /// JsExtensions 的包装类，用于实例化

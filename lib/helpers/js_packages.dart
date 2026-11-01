@@ -42,6 +42,7 @@ import 'crypto/symmetric_crypto.dart';
 import 'js_bridge.dart';
 import 'jsoup_selector.dart';
 import 'jsoup_url.dart';
+import 'package:legava/utils/html_entities.dart';
 
 /// `Packages.java.*` 兼容层
 class JsPackages {
@@ -923,17 +924,12 @@ class JsPackages {
     return jsoupEffectiveBase(base, href);
   }
 
-  /// 简易 HTML 实体解码（对齐 Jsoup Parser.unescapeEntities）
-  static String _unescapeEntities(String s) {
-    return s
-        .replaceAll('&nbsp;', '\u00a0')
-        .replaceAll('&amp;', '&')
-        .replaceAll('&lt;', '<')
-        .replaceAll('&gt;', '>')
-        .replaceAll('&quot;', '"')
-        .replaceAll('&#39;', "'")
-        .replaceAll('&apos;', "'");
-  }
+  /// HTML 实体解码（对齐 Jsoup Parser.unescapeEntities）
+  ///
+  /// 必须支持数字实体（`&#34;` / `&#x22;`）与完整 HTML4 命名实体：番茄系漫画源
+  /// 把章节 JSON 转义后返回，只认 7 个命名实体会让 `JSON.parse` 抛
+  /// `SyntaxError: expecting property name`（正文为空）。
+  static String _unescapeEntities(String s) => unescapeHtmlEntities(s);
 
   /// 注入到 JS 的兼容层脚本
   ///

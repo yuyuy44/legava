@@ -234,4 +234,19 @@ void main() {
     ''');
     expect(out, '{"code":200,"status":200,"url":"https://example.com"}');
   });
+
+  test('Parser.unescapeEntities：数字实体（番茄漫画章节 JSON 场景）', () async {
+    final out = await _js(r'''
+      Packages.org.jsoup.parser.Parser.unescapeEntities(
+        '{&#34;materials&#34;:{},&#34;skeleton&#34;:{&#34;data&#34;:[]}}', true)
+    ''');
+    expect(out, '{"materials":{},"skeleton":{"data":[]}}');
+  });
+
+  test('Parser.unescapeEntities：命名实体', () async {
+    final out = await _js(r'''
+      Packages.org.jsoup.parser.Parser.unescapeEntities('&quot;a&quot; &amp; &lt;b&gt;', true)
+    ''');
+    expect(out, '"a" & <b>');
+  });
 }
