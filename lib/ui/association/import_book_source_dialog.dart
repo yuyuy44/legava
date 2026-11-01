@@ -58,6 +58,9 @@ class _ImportBookSourceDialogState
   /// 预览搜索控制器（对应上游导入预览筛选）
   final _searchController = TextEditingController();
 
+  /// 已展开的注释（对应上游点击注释在 3 行 / 39 行之间切换）
+  final Set<String> _expandedComments = <String>{};
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -213,6 +216,18 @@ class _ImportBookSourceDialogState
                 ),
               ),
               PopupMenuItem<String>(
+                value: 'show_comment',
+                child: Row(
+                  children: [
+                    AppConfig.instance.importShowComment
+                        ? const Icon(Icons.check, size: 20)
+                        : const SizedBox(width: 20),
+                    const SizedBox(width: 8),
+                    Text('show_source_comment'.getString(context)),
+                  ],
+                ),
+              ),
+              PopupMenuItem<String>(
                 value: 'select_new',
                 child: Text('select_all_new_source'.getString(context)),
               ),
@@ -303,6 +318,12 @@ class _ImportBookSourceDialogState
       case 'select_update':
         notifier.toggleSelectAllUpdate();
         break;
+      case 'show_comment':
+        // 显示源注释（对应上游 menu_show_comment，默认关闭）
+        AppConfig.instance.importShowComment =
+            !AppConfig.instance.importShowComment;
+        setState(() {});
+        break;
       case 'keep_name':
         AppConfig.instance.importKeepName = !AppConfig.instance.importKeepName;
         break;
@@ -320,6 +341,7 @@ class _ImportBookSourceDialogState
             !AppConfig.instance.importRememberGroup;
         if (!AppConfig.instance.importRememberGroup) {
           AppConfig.instance.importLastGroup = '';
+          AppConfig.instance.importLastGroupAdd = false;
           notifier.restoreLastGroup();
         }
         setState(() {});
@@ -451,6 +473,45 @@ class _ImportBookSourceDialogState
     );
   }
 
+  /// 书源项副标题：URL +（可选）源注释
+  ///
+  /// 对应上游：勾选「显示源注释」且注释非空时展示，点一下在 3 行 / 39 行之间
+  /// 切换（`showComment.maxLines` 的两种取值）。
+  Widget _buildSourceSubtitle(BookSourceAdapter item) {
+    final comment = item.source.bookSourceComment;
+    final showComment =
+        AppConfig.instance.importShowComment &&
+        comment != null &&
+        comment.trim().isNotEmpty;
+    if (!showComment) {
+      return Text(item.source.bookSourceUrl);
+    }
+    final expanded = _expandedComments.contains(item.source.bookSourceUrl);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(item.source.bookSourceUrl),
+        GestureDetector(
+          onTap: () {
+            setState(() {
+              if (expanded) {
+                _expandedComments.remove(item.source.bookSourceUrl);
+              } else {
+                _expandedComments.add(item.source.bookSourceUrl);
+              }
+            });
+          },
+          child: Text(
+            comment.trim(),
+            maxLines: expanded ? 39 : 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12),
+          ),
+        ),
+      ],
+    );
+  }
+
   /// 构建书源项
   Widget _buildSourceItem(BookSourceAdapter item, int index) {
     return ListTile(
@@ -466,7 +527,7 @@ class _ImportBookSourceDialogState
         item.source.bookSourceName,
         style: const TextStyle(fontWeight: FontWeight.bold),
       ),
-      subtitle: Text(item.source.bookSourceUrl),
+      subtitle: _buildSourceSubtitle(item),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

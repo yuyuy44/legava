@@ -166,7 +166,14 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
   ImportBookSourceState build() => const ImportBookSourceState();
 
   String? groupName;
-  bool isAddGroup = false;
+
+  /// 是否把导入的书源加入分组
+  ///
+  /// 初值取「记住上次分组」开启时的上次勾选状态（对应上游
+  /// `isAddGroup = importRememberGroup && importLastGroupAdd`）。
+  bool isAddGroup =
+      AppConfig.instance.importRememberGroup &&
+      AppConfig.instance.importLastGroupAdd;
 
   /// 设置预览搜索关键字（对应上游导入预览筛选）
   void setSearchKey(String key) {
@@ -191,6 +198,8 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
     if (!AppConfig.instance.importRememberGroup) return;
     final name = groupName?.trim() ?? '';
     AppConfig.instance.importLastGroup = name;
+    // 「加入分组」的勾选状态一并记住（对应上游 importLastGroupAdd）
+    AppConfig.instance.importLastGroupAdd = isAddGroup;
   }
 
   /// 导入书源（从 JSON 字符串/URL/URI）

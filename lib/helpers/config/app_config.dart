@@ -1881,6 +1881,22 @@ class AppConfig {
   }
 
   /// 导入书源/订阅源时记住上次自定义分组（对应上游默认关闭的"记住上次分组"）
+  /// 导入预览是否显示源注释（对应上游 importShowComment，默认关闭）
+  bool get importShowComment =>
+      prefs.getBool('importShowComment') ?? false;
+  set importShowComment(bool value) {
+    unawaited(prefs.setBool('importShowComment', value));
+  }
+
+  /// 上次导入时「加入分组」是否勾选（对应上游 importLastGroupAdd）
+  ///
+  /// 只有「记住上次分组」打开时才参与恢复，见 [importRememberGroup]。
+  bool get importLastGroupAdd =>
+      prefs.getBool('importLastGroupAdd') ?? false;
+  set importLastGroupAdd(bool value) {
+    unawaited(prefs.setBool('importLastGroupAdd', value));
+  }
+
   bool get importRememberGroup => prefs.getBool('importRememberGroup') ?? false;
   set importRememberGroup(bool value) {
     unawaited(prefs.setBool('importRememberGroup', value));
