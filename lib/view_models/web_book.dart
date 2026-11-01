@@ -293,8 +293,7 @@ class WebBook {
     if ((res.body ?? '').isEmpty) {
       Debug.log(
         sourceUrl: bookSource.bookSourceUrl,
-        msg:
-            '≡响应为空 code=${res.code} message=${res.message} url=${res.url}',
+        msg: '≡响应为空 code=${res.code} message=${res.message} url=${res.url}',
         state: -1,
       );
     }
@@ -344,14 +343,8 @@ class WebBook {
   }
 
   /// JS 书源书籍详情（对应上游 JsSource.getBookInfo）
-  static Future<Book> _getBookInfoByJs(
-    BookSource bookSource,
-    Book book,
-  ) async {
-    final json = await JsSourceEngine(
-      bookSource,
-      book: book,
-    ).getBookInfo(book);
+  static Future<Book> _getBookInfoByJs(BookSource bookSource, Book book) async {
+    final json = await JsSourceEngine(bookSource, book: book).getBookInfo(book);
     return JsSourceResult.parseBookInfo(json, book);
   }
 
@@ -360,10 +353,7 @@ class WebBook {
     BookSource bookSource,
     Book book,
   ) async {
-    final json = await JsSourceEngine(
-      bookSource,
-      book: book,
-    ).getChapters(book);
+    final json = await JsSourceEngine(bookSource, book: book).getChapters(book);
     return JsSourceResult.parseChapters(json, book);
   }
 
@@ -377,8 +367,7 @@ class WebBook {
   }) async {
     // 一级目录（卷标题）无正文
     // 对应上游：`chapter.isVolume && chapter.url.startsWith(chapter.title)`
-    if (bookChapter.isVolume &&
-        bookChapter.url.startsWith(bookChapter.title)) {
+    if (bookChapter.isVolume && bookChapter.url.startsWith(bookChapter.title)) {
       Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '⇒一级目录正文不解析');
       return '';
     }
@@ -387,11 +376,7 @@ class WebBook {
       bookSource,
       book: book,
       chapter: bookChapter,
-    ).getContent(
-      bookChapter,
-      book: book,
-      nextChapterUrl: nextChapterUrl,
-    );
+    ).getContent(bookChapter, book: book, nextChapterUrl: nextChapterUrl);
     final content = JsSourceResult.parseContent(json);
 
     // 对应上游：非卷章节正文为空 → ContentEmptyException("内容为空")
@@ -399,11 +384,7 @@ class WebBook {
       throw const ContentEmptyException('内容为空');
     }
 
-    Debug.log(
-      sourceUrl: bookSource.bookSourceUrl,
-      msg: content,
-      state: 40,
-    );
+    Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: content, state: 40);
 
     // 对应上游：`if (needSave) BookHelp.saveContent(source, book, chapter, content)`
     // JS 源此前**没有落盘**，导致每次阅读都要重新请求。
@@ -446,57 +427,113 @@ class WebBook {
       ruleData: ruleData,
     );
 
-    // 发送 HTTP 请求（对应原项目 Line 119）
-    var res = await analyzeUrl.getStrResponseAwait();
+    Future<List<SearchBook>> parseWith(StrResponse response) {
+      // 调用 BookListParser.analyzeBookList 解析结果（对应原项目 Line 127-134）
+      // 对齐原项目 BookList.kt Line 84-88:
+      //   val bookListRule: BookListRule = when {
+      //       isSearch -> bookSource.getSearchRule()
+      //       bookSource.getExploreRule().bookList.isNullOrBlank() -> bookSource.getSearchRule()
+      //       else -> bookSource.getExploreRule()
+      //   }
+      // 即：发现页场景下，若发现规则的 bookList 为空，则 fallback 到搜索规则
+      final exploreRule = bookSource.getExploreRule();
+      final searchRule = bookSource.getSearchRule();
+      final bool isExploreListEmpty =
+          exploreRule.bookList == null || exploreRule.bookList!.trim().isEmpty;
+      final BookListRule rule = isExploreListEmpty ? searchRule : exploreRule;
 
-    // 检测书源是否已登录（对应原项目 Line 121-125）
-    final loginCheckJs = bookSource.loginCheckJs;
-    if (loginCheckJs != null && loginCheckJs.isNotEmpty) {
-      // 用 is 判断而非 as 强转：loginCheckJs 未必返回响应对象
-      //（返回 null 或字符串都很常见），强转会抛
-      // "type 'Null' is not a subtype of type 'StrResponse'"，
-      // 导致整个搜索/发现/详情/目录流程直接失败。
-      // JS 未返回响应对象时保留原响应，与 http_read_aloud_service 的处理一致。
-      final checked = await analyzeUrl.evalJSAsync(loginCheckJs, result: res);
-      if (checked is StrResponse) {
-        res = checked;
-      }
+      return BookListParser.parseBookList(
+        source: bookSource,
+        html: response.body ?? '',
+        ruleList: rule.bookList ?? '',
+        ruleName: rule.name ?? '',
+        ruleAuthor: rule.author ?? '',
+        ruleCoverUrl: rule.coverUrl ?? '',
+        ruleBookUrl: rule.bookUrl ?? '',
+        ruleIntro: rule.intro ?? '',
+        ruleKind: rule.kind ?? '',
+        ruleWordCount: rule.wordCount ?? '',
+        ruleLastChapter: rule.lastChapter ?? '',
+        baseUrl: response.url,
+        isSearch: false,
+        variable: ruleData.getAllVariablesAsJson(), // 传递变量 JSON 字符串
+        analyzeUrl: analyzeUrl, // 传递 analyzeUrl 用于计算绝对 URL
+      );
     }
 
-    // 检查重定向（对应原项目 Line 126）
-    _checkRedirect(bookSource, res);
+    // 发现规则是「纯 JS 且不引用 result」时，这次页面请求的结果根本用不到。
+    //
+    // 番茄漫画这类源的 bookList 写成 `@js: FQ_tabBooks(java,source,...)`，
+    // 自己发 API 请求取列表；先抓一遍发现页只是白等（实测 2.7s 里占 0.8s）。
+    // 判定同时看规则和 jsLib，任何一处引用 `result` 都不跳过。
+    final ruleTextForSkip = (bookSource.getExploreRule().bookList ?? '').trim();
+    final jsLibText = bookSource.jsLib ?? '';
+    final resultRef = RegExp(r'\bresult\b');
+    final netCallRef = RegExp(r'\.ajax\s*\(|openConnection|openStream');
+    // 必须能确认「它自己会发网络请求」，否则跳过就是断它的数据来源；
+    // jsLib 为空（远程库还没落地）时也不冒险，照旧抓页面。
+    final selfFetches =
+        netCallRef.hasMatch(ruleTextForSkip) || netCallRef.hasMatch(jsLibText);
+    final skipPageFetch =
+        _isPureJsRule(ruleTextForSkip) &&
+        jsLibText.isNotEmpty &&
+        selfFetches &&
+        !resultRef.hasMatch(ruleTextForSkip) &&
+        !resultRef.hasMatch(jsLibText);
 
-    // 调用 BookListParser.analyzeBookList 解析结果（对应原项目 Line 127-134）
-    // 对齐原项目 BookList.kt Line 84-88:
-    //   val bookListRule: BookListRule = when {
-    //       isSearch -> bookSource.getSearchRule()
-    //       bookSource.getExploreRule().bookList.isNullOrBlank() -> bookSource.getSearchRule()
-    //       else -> bookSource.getExploreRule()
-    //   }
-    // 即：发现页场景下，若发现规则的 bookList 为空，则 fallback 到搜索规则
-    final exploreRule = bookSource.getExploreRule();
-    final searchRule = bookSource.getSearchRule();
-    final bool isExploreListEmpty =
-        exploreRule.bookList == null || exploreRule.bookList!.trim().isEmpty;
-    final BookListRule rule = isExploreListEmpty ? searchRule : exploreRule;
+    StrResponse res;
+    if (skipPageFetch) {
+      Debug.log(
+        sourceUrl: bookSource.bookSourceUrl,
+        msg: '⇒发现规则为纯 JS 且不用 result，跳过页面请求',
+      );
+      // 注意不能传空串：BookListParser.parseBookList 有「html 为空就抛
+      // 获取网页内容失败」的守卫（对齐上游 BookList.kt:46-51）。这里给一个
+      // 占位内容，纯 JS 规则不会读它。
+      final skipped = StrResponse(
+        url: url,
+        code: 200,
+        message: 'OK',
+        body: ' ',
+      );
+      final books = await parseWith(skipped);
+      if (books.isNotEmpty) return books;
+      // 纯 JS 没拿到数据（可能它其实依赖页面响应或 Cookie）：退回真实请求，
+      // 让这条优化永远不会把书源弄坏。
+      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '⇒跳过页面请求后无结果，退回真实请求');
+      res = await analyzeUrl.getStrResponseAwait();
+      _checkRedirect(bookSource, res);
+    } else {
+      // 发送 HTTP 请求（对应原项目 Line 119）
+      res = await analyzeUrl.getStrResponseAwait();
 
-    return await BookListParser.parseBookList(
-      source: bookSource,
-      html: res.body ?? '',
-      ruleList: rule.bookList ?? '',
-      ruleName: rule.name ?? '',
-      ruleAuthor: rule.author ?? '',
-      ruleCoverUrl: rule.coverUrl ?? '',
-      ruleBookUrl: rule.bookUrl ?? '',
-      ruleIntro: rule.intro ?? '',
-      ruleKind: rule.kind ?? '',
-      ruleWordCount: rule.wordCount ?? '',
-      ruleLastChapter: rule.lastChapter ?? '',
-      baseUrl: res.url,
-      isSearch: false,
-      variable: ruleData.getAllVariablesAsJson(), // 传递变量 JSON 字符串
-      analyzeUrl: analyzeUrl, // 传递 analyzeUrl 用于计算绝对 URL
-    );
+      // 检测书源是否已登录（对应原项目 Line 121-125）
+      final loginCheckJs = bookSource.loginCheckJs;
+      if (loginCheckJs != null && loginCheckJs.isNotEmpty) {
+        // 用 is 判断而非 as 强转：loginCheckJs 未必返回响应对象
+        //（返回 null 或字符串都很常见），强转会抛
+        // "type 'Null' is not a subtype of type 'StrResponse'"，
+        // 导致整个搜索/发现/详情/目录流程直接失败。
+        // JS 未返回响应对象时保留原响应，与 http_read_aloud_service 的处理一致。
+        final checked = await analyzeUrl.evalJSAsync(loginCheckJs, result: res);
+        if (checked is StrResponse) {
+          res = checked;
+        }
+      }
+
+      // 检查重定向（对应原项目 Line 126）
+      _checkRedirect(bookSource, res);
+    }
+
+    return await parseWith(res);
+  }
+
+  /// 规则是否是「整条都是 JS」（`@js:...` 或 `<js>...</js>`）
+  static bool _isPureJsRule(String rule) {
+    if (rule.isEmpty) return false;
+    final lower = rule.toLowerCase();
+    if (lower.startsWith('@js:')) return true;
+    return lower.startsWith('<js>') && lower.endsWith('</js>');
   }
 
   /// 获取书籍详情（对应原项目 getBookInfoAwait Line 152-193）
@@ -660,8 +697,10 @@ class WebBook {
     List<BookChapter> chapters,
   ) async {
     if (bookSource.isJsSource) {
-      return JsSourceEngine(bookSource, book: book)
-          .getContentBatchMissing(chapters);
+      return JsSourceEngine(
+        bookSource,
+        book: book,
+      ).getContentBatchMissing(chapters);
     }
     return BookContentParser.analyzeContentBatch(
       bookSource: bookSource,
@@ -692,10 +731,7 @@ class WebBook {
     // 一级目录不解析（对齐上游 WebBook.kt:427-430：先判卷，再判正文规则；
     // 卷章节的"正文"必须是空串，不能把 tag/更新时间当正文返回）
     if (bookChapter.isVolume && bookChapter.url.startsWith(bookChapter.title)) {
-      Debug.log(
-        sourceUrl: bookSource.bookSourceUrl,
-        msg: '⇒一级目录正文不解析规则',
-      );
+      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '⇒一级目录正文不解析规则');
       return '';
     }
 
