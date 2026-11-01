@@ -315,28 +315,31 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
     }
   }
 
-  /// 分类栏（对应上游 categoriesContainer + splitExploreCategoryRows）
+  /// 分类栏（对应上游 categoriesContainer）
+  ///
+  /// 上游用 TabLayout：把分类固定切成最多 3 行、每行横向滚动（splitExploreCategoryRows）。
+  /// 桌面端窗口宽度可任意拉伸，且鼠标拖动不支持横向滚动，照搬会出现「行尾留白」
+  /// 和「窗口变窄后标签被裁掉」。这里改成流式换行：按可用宽度自动排布，
+  /// 窗口变窄就多占几行，标签始终可见。
   Widget _buildCategoryBar(BuildContext context) {
     if (!widget.fromDiscovery || !_showCategories || _categories.isEmpty) {
       return const SizedBox.shrink();
     }
     final accent = Theme.of(context).colorScheme.primary;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final row in _splitCategoryRows(_categories))
-          SizedBox(
-            height: 40,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                for (final kind in row) _buildCategoryTab(kind, accent),
-              ],
-            ),
-          ),
-      ],
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: _categoryBarMaxHeight),
+      child: SingleChildScrollView(
+        child: Wrap(
+          children: [
+            for (final kind in _categories) _buildCategoryTab(kind, accent),
+          ],
+        ),
+      ),
     );
   }
+
+  /// 分类栏最高 3 行（每行 40），超出后竖向滚动，避免把书籍列表挤没
+  static const double _categoryBarMaxHeight = 120;
 
   /// 单个分类标签（对应上游 TabLayout 的 tab + 选中下划线）
   Widget _buildCategoryTab(ExploreKind kind, Color accent) {
@@ -344,6 +347,7 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
     return InkWell(
       onTap: () => _switchCategory(kind),
       child: Container(
+        height: 40,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         alignment: Alignment.center,
         decoration: BoxDecoration(
@@ -356,6 +360,9 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
         ),
         child: Text(
           kind.title,
+          // 极窄窗口下单个标签也不许撑破一行
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 14,
             color: selected ? accent : Theme.of(context).colorScheme.onSurface,
@@ -363,24 +370,6 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
         ),
       ),
     );
-  }
-
-  /// 分类分行：最多 3 行，每行尽量均分
-  ///
-  /// 对应上游 `splitExploreCategoryRows`：行数 = min(ceil(n / 10), 3)，
-  /// 余数分给前几行。
-  List<List<ExploreKind>> _splitCategoryRows(List<ExploreKind> categories) {
-    if (categories.isEmpty) return const [];
-    final rowCount = (((categories.length - 1) ~/ 10) + 1).clamp(1, 3);
-    final perRow = categories.length ~/ rowCount;
-    final extra = categories.length % rowCount;
-    var start = 0;
-    return List.generate(rowCount, (row) {
-      final end = start + perRow + (row < extra ? 1 : 0);
-      final slice = categories.sublist(start, end);
-      start = end;
-      return slice;
-    });
   }
 
   /// 构建加载更多状态指示器（对应原项目 LoadMoreView）
