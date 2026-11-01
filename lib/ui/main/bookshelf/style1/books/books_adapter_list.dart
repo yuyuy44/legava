@@ -8,6 +8,7 @@ import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/ui/widget/image/cover_image_view.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/time_utils.dart' as legado_time;
+
 import '../../bookshelf_read_progress.dart';
 import 'base_books_adapter.dart';
 
@@ -30,13 +31,22 @@ class BooksAdapterList extends BaseBooksAdapter {
 class _BooksAdapterListState extends State<BooksAdapterList> {
   @override
   Widget build(BuildContext context) {
+    // 列表布局只作用于上下（对应上游 outRect.set(0, margin, 0, margin)），
+    // 首项顶部 / 末项底部额外 +24
+    final margin = AppConfig.instance.bookshelfMargin.toDouble();
     return ListView.builder(
       controller: widget.scrollController,
+      padding: EdgeInsets.only(top: margin + 24, bottom: margin + 24),
       itemCount: widget.books.length,
       itemBuilder: (context, index) {
         final book = widget.books[index];
         // RepaintBoundary 隔离 item 渲染，对齐原项目 RecyclerView ViewHolder
-        return RepaintBoundary(child: _buildBookListItem(book));
+        return RepaintBoundary(
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: margin),
+            child: _buildBookListItem(book),
+          ),
+        );
       },
     );
   }
@@ -216,9 +226,9 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 13,
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                           ),
                         ),

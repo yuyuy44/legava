@@ -16,8 +16,10 @@ import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态�
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+
 import 'dart:io';
 import 'dart:async';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_group.dart';
@@ -844,7 +846,11 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                     child: _wrapGroupSwipe(
                       isList
                           ? _buildListView(items, bookshelfState.bookSort)
-                          : _buildGridView(items, layout, bookshelfState.bookSort),
+                          : _buildGridView(
+                              items,
+                              layout,
+                              bookshelfState.bookSort,
+                            ),
                     ),
                   ),
                 ],
@@ -925,11 +931,15 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   Widget _buildListView(List<dynamic> items, int bookSort) {
     // 手动排序模式下使用 ReorderableListView（对应原项目 ItemTouchHelper）
     final canReorder = bookSort == 3;
+    // 列表布局只作用于上下，首项顶部 / 末项底部额外 +24
+    final margin = AppConfig.instance.bookshelfMargin.toDouble();
+    final listPadding = EdgeInsets.only(top: margin + 24, bottom: margin + 24);
 
     if (canReorder) {
       return ReorderableListView.builder(
         buildDefaultDragHandles: false,
         scrollController: _scrollController,
+        padding: listPadding,
         itemCount: items.length,
         onReorderItem: (oldIndex, newIndex) {
           _onReorder(items, oldIndex, newIndex);
@@ -957,6 +967,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
 
     return ListView.builder(
       controller: _scrollController,
+      padding: listPadding,
       itemCount: items.length,
       itemBuilder: (context, index) {
         final item = items[index];
@@ -981,9 +992,11 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   /// - childAspectRatio = cellWidth / (imageHeight + textHeight)
   double _calcGridChildAspectRatio(int crossAxisCount) {
     final screenWidth = MediaQuery.sizeOf(context).width;
-    const crossAxisSpacing = 4.0;
+    // 与 GridView 的 padding / spacing 保持一致（对应上游 bookshelfMargin）
+    final margin = AppConfig.instance.bookshelfMargin.toDouble();
+    final crossAxisSpacing = margin * 2;
     final cellWidth =
-        (screenWidth - (crossAxisCount - 1) * crossAxisSpacing) /
+        (screenWidth - margin * 2 - (crossAxisCount - 1) * crossAxisSpacing) /
         crossAxisCount;
     const textHeight = 42.0; // 12 * 2 * 1.2 + 4 * 2 = 36.8, 增加 buffer 至 42
     final imageHeight = cellWidth * 7 / 5;
@@ -1000,16 +1013,19 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
       return _buildReorderableGridView(items, crossAxisCount);
     }
 
+    final margin = AppConfig.instance.bookshelfMargin.toDouble();
     return GridView.builder(
       controller: _scrollController,
+      // 首行顶部 / 末行底部额外 +24（对应上游 rowIndex == 0 / totalRows - 1）
+      padding: EdgeInsets.fromLTRB(margin, margin + 24, margin, margin + 24),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: crossAxisCount,
         // 动态计算 childAspectRatio, 对齐原项目 CoverImageView 的 5:7 宽高比
         // 原项目 GridLayoutManager 使用 wrap_content, 由 CoverImageView.onMeasure 强制 height = width * 7 / 5
         // Flutter GridView 需固定 childAspectRatio, 故根据 cellWidth 动态计算
         childAspectRatio: _calcGridChildAspectRatio(crossAxisCount),
-        crossAxisSpacing: 4,
-        mainAxisSpacing: 4,
+        crossAxisSpacing: margin * 2,
+        mainAxisSpacing: margin * 2,
       ),
       itemCount: items.length,
       itemBuilder: (context, index) {
@@ -1026,13 +1042,15 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
 
   /// 构建可拖拽排序的网格视图（对应原项目 ItemTouchHelper + GridLayoutManager）
   Widget _buildReorderableGridView(List<dynamic> items, int crossAxisCount) {
+    final margin = AppConfig.instance.bookshelfMargin.toDouble();
     return GridView.builder(
       controller: _scrollController,
+      padding: EdgeInsets.fromLTRB(margin, margin + 24, margin, margin + 24),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: crossAxisCount,
         childAspectRatio: _calcGridChildAspectRatio(crossAxisCount),
-        crossAxisSpacing: 4,
-        mainAxisSpacing: 4,
+        crossAxisSpacing: margin * 2,
+        mainAxisSpacing: margin * 2,
       ),
       itemCount: items.length,
       itemBuilder: (context, index) {
@@ -1115,38 +1133,44 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
 
   /// 构建分组列表项（对应原项目 BookGroup ViewHolder）
   Widget _buildGroupListItem(BookGroup group, {Key? key}) {
-    return GestureDetector(
+    return Padding(
       key: key,
-      onTap: () => _onGroupClick(group),
-      onLongPress: () => _onGroupLongClick(group),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 50,
-              height: 70,
-              // 与网格项同一套封面逻辑：自定义封面 → 组内前四本 2×2 → 占位
-              child: _buildGroupCover(group, placeholderIconSize: 36),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                group.getDisplayName(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                // 对应原项目 item_bookshelf_list_group.xml: textColor=@color/primaryText, textSize=16sp
-                style: TextStyle(
-                  fontSize: 16,
-                  color: Theme.of(context).textTheme.bodyLarge?.color,
+      // 列表布局的条目上下边距（对应上游 ItemDecoration 的 outRect）
+      padding: EdgeInsets.symmetric(
+        vertical: AppConfig.instance.bookshelfMargin.toDouble(),
+      ),
+      child: GestureDetector(
+        onTap: () => _onGroupClick(group),
+        onLongPress: () => _onGroupLongClick(group),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 50,
+                height: 70,
+                // 与网格项同一套封面逻辑：自定义封面 → 组内前四本 2×2 → 占位
+                child: _buildGroupCover(group, placeholderIconSize: 36),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  group.getDisplayName(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  // 对应原项目 item_bookshelf_list_group.xml: textColor=@color/primaryText, textSize=16sp
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: Theme.of(context).textTheme.bodyLarge?.color,
+                  ),
                 ),
               ),
-            ),
-            Icon(
-              Icons.chevron_right,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ],
+              Icon(
+                Icons.chevron_right,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1175,9 +1199,11 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
           .toList();
     }
     if (!mounted) return;
-    setState(() => _groupCoverUrls
-      ..clear()
-      ..addAll(result));
+    setState(
+      () => _groupCoverUrls
+        ..clear()
+        ..addAll(result),
+    );
   }
 
   /// 分组封面：自定义封面优先；否则用组内前几本书的封面拼 2×2；
@@ -1255,168 +1281,177 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     final readProgress = book.durChapterTitle ?? '';
     final latestChapter = book.latestChapterTitle;
 
-    return GestureDetector(
-      onTap: () => _onBookClick(book),
-      onLongPress: () => _onBookLongClick(book),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 50,
-              height: 70,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: CoverImageView(
-                      imageUrl: book.coverUrl,
-                      name: book.name,
-                      author: book.author,
-                    ),
-                  ),
-                  if (book.hasUpdate)
+    return Padding(
+      // 列表布局的条目上下边距（对应上游 ItemDecoration 的 outRect）
+      padding: EdgeInsets.symmetric(
+        vertical: AppConfig.instance.bookshelfMargin.toDouble(),
+      ),
+      child: GestureDetector(
+        onTap: () => _onBookClick(book),
+        onLongPress: () => _onBookLongClick(book),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 50,
+                height: 70,
+                child: Stack(
+                  children: [
                     Positioned.fill(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: Color(ThemeConfig.getAccentColor()),
-                            width: 2,
+                      child: CoverImageView(
+                        imageUrl: book.coverUrl,
+                        name: book.name,
+                        author: book.author,
+                      ),
+                    ),
+                    if (book.hasUpdate)
+                      Positioned.fill(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: Color(ThemeConfig.getAccentColor()),
+                              width: 2,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  // 文件缺失标识（本地书籍文件被删除或移动时显示）
-                  if (book.fileMissing)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 1),
-                        color: Colors.red.withValues(alpha: 0.85),
-                        child: Text(
-                          'file_missing'.getString(context),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 8,
-                            fontWeight: FontWeight.bold,
+                    // 文件缺失标识（本地书籍文件被删除或移动时显示）
+                    if (book.fileMissing)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 1),
+                          color: Colors.red.withValues(alpha: 0.85),
+                          child: Text(
+                            'file_missing'.getString(context),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 8,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            textAlign: TextAlign.center,
                           ),
-                          textAlign: TextAlign.center,
                         ),
                       ),
-                    ),
-                  if (showUnread && book.unreadChapterNum > 0)
-                    Positioned(
-                      top: 2,
-                      right: 2,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 3,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.error,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        constraints: const BoxConstraints(minWidth: 14),
-                        child: Text(
-                          '${book.unreadChapterNum}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
+                    if (showUnread && book.unreadChapterNum > 0)
+                      Positioned(
+                        top: 2,
+                        right: 2,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 3,
+                            vertical: 1,
                           ),
-                          textAlign: TextAlign.center,
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.error,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          constraints: const BoxConstraints(minWidth: 14),
+                          child: Text(
+                            '${book.unreadChapterNum}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    book.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                      color: book.hasUpdate
-                          ? Color(ThemeConfig.getAccentColor())
-                          : null,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    book.author,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  if (readProgress.isNotEmpty)
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      readProgress,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: Colors.blue),
-                    ),
-                  if (latestChapter != null && latestChapter.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      latestChapter,
+                      book.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
                         color: book.hasUpdate
                             ? Color(ThemeConfig.getAccentColor())
-                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                            : null,
                       ),
                     ),
-                  ],
-                  if (showLastUpdateTime && book.latestChapterTime > 0) ...[
-                    const SizedBox(height: 2),
-                    ValueListenableBuilder<int>(
-                      valueListenable: _updateTimeTick,
-                      builder: (context, _, _) {
-                        return Text(
-                          _formatTime(book.latestChapterTime),
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                  if (showWaitUpCount && book.lastCheckCount > 0) ...[
                     const SizedBox(height: 2),
                     Text(
-                      AppI18n.tFormat('chapters_pending_update_arg', [
-                        book.lastCheckCount,
-                      ]),
+                      book.author,
                       maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 11,
-                        color: Theme.of(context).colorScheme.error,
+                        fontSize: 13,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
+                    const SizedBox(height: 2),
+                    if (readProgress.isNotEmpty)
+                      Text(
+                        readProgress,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.blue,
+                        ),
+                      ),
+                    if (latestChapter != null && latestChapter.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        latestChapter,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: book.hasUpdate
+                              ? Color(ThemeConfig.getAccentColor())
+                              : Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    if (showLastUpdateTime && book.latestChapterTime > 0) ...[
+                      const SizedBox(height: 2),
+                      ValueListenableBuilder<int>(
+                        valueListenable: _updateTimeTick,
+                        builder: (context, _, _) {
+                          return Text(
+                            _formatTime(book.latestChapterTime),
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                    if (showWaitUpCount && book.lastCheckCount > 0) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        AppI18n.tFormat('chapters_pending_update_arg', [
+                          book.lastCheckCount,
+                        ]),
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

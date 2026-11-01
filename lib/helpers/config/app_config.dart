@@ -1360,6 +1360,15 @@ class AppConfig {
   set openBookInfoByClickTitle(bool value) =>
       prefs.setBool(PreferKey.openBookInfoByClickTitle, value);
 
+  /// 书架条目边距（对应上游 bookshelfMargin，默认 12）
+  ///
+  /// 网格布局下每个条目四周留这么多，相邻两项间距是它的两倍；
+  /// 列表布局只作用于上下。首行顶部 / 末行底部额外加 24，给顶栏和底部留白。
+  int get bookshelfMargin => prefs.getInt('bookshelfMargin') ?? 12;
+  set bookshelfMargin(int value) {
+    unawaited(prefs.setInt('bookshelfMargin', value));
+  }
+
   /// 书架布局样式（对应原项目 AppConfig.bookshelfLayout Line 167-170）
   ///
   /// 0 - 网格视图（grid）

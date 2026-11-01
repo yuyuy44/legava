@@ -413,6 +413,7 @@
   "standard_mode": "Standard",
   "bookshelf_empty": "The bookshelf is still empty. Search for books or add them from discovery!",
   "bookshelf_layout": "Layout",
+  "bookshelf_margin": "Shelf margin",
   "bookshelf_management": "Bookshelf management",
   "bookshelf_px_0": "By recent list",
   "bookshelf_px_1": "By update time",

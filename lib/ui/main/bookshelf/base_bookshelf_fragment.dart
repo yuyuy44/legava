@@ -238,9 +238,8 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
   ///
   /// 跳转到本地书籍导入页面，从本地文件选择器添加书籍
   void addLocalBook() {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => const ImportBookScreen()));
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const ImportBookScreen()));
   }
 
   /// 扫描二维码添加书籍（对应原项目 menu_add_scan — 调用扫码插件）
@@ -281,9 +280,8 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
         // JSON 数组：通过 JSON 导入书架（对应原项目 importBookshelfByJson）
         await viewModel.importBookshelfByJson(text);
         if (!ctx.mounted) return;
-        ScaffoldMessenger.of(
-          ctx,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.t('import_success'))));
+        ScaffoldMessenger.of(ctx)
+            .showSnackBar(SnackBar(content: Text(AppI18n.t('import_success'))));
       } else {
         // 无法识别的内容
         if (!ctx.mounted) return;
@@ -314,8 +312,10 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
   ///
   /// `group` 是位掩码，一本书可属多个分组，用 `or` 合并；
   /// `groupId <= 0`（全部/本地/未分组）不参与合并。
-  int _mergeBookGroupForUrlAdd(int currentGroupMask, int selectedShelfGroupId) =>
-      selectedShelfGroupId > 0
+  int _mergeBookGroupForUrlAdd(
+    int currentGroupMask,
+    int selectedShelfGroupId,
+  ) => selectedShelfGroupId > 0
       ? currentGroupMask | selectedShelfGroupId
       : currentGroupMask;
 
@@ -486,6 +486,8 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
           var showRecentReading = AppConfig.instance.showBookshelfRecentReading;
           var showBookshelfStats = AppConfig.instance.showBookshelfStats;
           var readProgressMode = AppConfig.instance.bookshelfReadProgressMode;
+          // 书架条目边距（对应上游 bookshelfMargin，默认 12）
+          var bookshelfMargin = AppConfig.instance.bookshelfMargin;
 
           // 边界检查（对应原项目 Line 173-183）
           if (bookGroupStyle < 0 ||
@@ -546,6 +548,26 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                         },
                       ),
                       const Divider(),
+                      // 书架条目边距（对应上游 bookshelfMargin）
+                      Row(
+                        children: [
+                          Text('bookshelf_margin'.getString(context)),
+                          Expanded(
+                            child: Slider(
+                              value: bookshelfMargin.toDouble(),
+                              max: 24,
+                              divisions: 24,
+                              label: '$bookshelfMargin',
+                              onChanged: (value) {
+                                setState(() {
+                                  bookshelfMargin = value.round();
+                                });
+                              },
+                            ),
+                          ),
+                          Text('$bookshelfMargin'),
+                        ],
+                      ),
                       // 显示未读章节数（对应原项目 Line 185）
                       SwitchListTile(
                         title: Text(
@@ -874,6 +896,13 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                       if (AppConfig.instance.bookshelfSort != bookshelfSort) {
                         AppConfig.instance.bookshelfSort = bookshelfSort;
                         upSort(); // 调用抽象方法更新排序
+                      }
+
+                      // 保存书架边距（对应上游 bookshelfMargin，改了要重建布局）
+                      if (AppConfig.instance.bookshelfMargin !=
+                          bookshelfMargin) {
+                        AppConfig.instance.bookshelfMargin = bookshelfMargin;
+                        recreate = true;
                       }
 
                       // 保存布局样式（对应原项目 Line 221-229）

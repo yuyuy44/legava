@@ -6,6 +6,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/ui/widget/image/cover_image_view.dart';
+
 import '../../bookshelf_read_progress.dart';
 import 'base_books_adapter.dart';
 
@@ -32,6 +33,9 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
     // bookshelfLayout: 0=列表, 1=网格3列, 2=网格4列, 3=网格5列, 4=网格6列
     final layout = AppConfig.instance.bookshelfLayout;
     final crossAxisCount = layout + 2;
+    // 条目边距（对应上游 bookshelfMargin + ItemDecoration.getItemOffsets）
+    final margin = AppConfig.instance.bookshelfMargin.toDouble();
+    final spacing = margin * 2; // 相邻两项各留 margin
 
     // 使用 LayoutBuilder 获取 GridView 实际可用宽度（对齐原项目 RecyclerView 宽度）
     // 避免 MediaQuery.sizeOf(context).width 与实际可用宽度不一致
@@ -44,8 +48,10 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
         // - LinearLayout: height=wrap_content（cell 高度 = cover + text）
         // Flutter 适配：动态计算 childAspectRatio 使 cell 高度 = cover(5:7) + text
         final gridWidth = constraints.maxWidth;
+        // 左右各留 margin，项间留 2*margin，剩下的才是 cell 宽度
         final cellWidth =
-            (gridWidth - 4 * (crossAxisCount - 1)) / crossAxisCount;
+            (gridWidth - margin * 2 - spacing * (crossAxisCount - 1)) /
+            crossAxisCount;
         final coverHeight = cellWidth * 7 / 5; // 5:7 比例
         // 文本高度：2行 * 12sp * 1.2 行高 + 8 (vertical padding) = 36.8
         // 增加 buffer 至 42.0 以容纳 Flutter 文字渲染的 ascent/descent 度量差异
@@ -56,11 +62,18 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
 
         return GridView.builder(
           controller: widget.scrollController,
+          // 首行顶部 / 末行底部额外 +24（对应上游 rowIndex == 0 / totalRows - 1）
+          padding: EdgeInsets.fromLTRB(
+            margin,
+            margin + 24,
+            margin,
+            margin + 24,
+          ),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: crossAxisCount,
             childAspectRatio: childAspectRatio,
-            crossAxisSpacing: 4,
-            mainAxisSpacing: 4,
+            crossAxisSpacing: spacing,
+            mainAxisSpacing: spacing,
           ),
           itemCount: widget.books.length,
           itemBuilder: (context, index) {
