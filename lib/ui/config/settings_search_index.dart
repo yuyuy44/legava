@@ -32,6 +32,11 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
     configTag: ConfigTag.otherConfig,
   ),
   SettingsSearchEntry(
+    titleKey: 'book_metadata_sync',
+    subtitleKey: 'book_metadata_sync_summary',
+    configTag: ConfigTag.otherConfig,
+  ),
+  SettingsSearchEntry(
     titleKey: 'pt_auto_refresh',
     subtitleKey: 'ps_auto_refresh',
     configTag: ConfigTag.otherConfig,

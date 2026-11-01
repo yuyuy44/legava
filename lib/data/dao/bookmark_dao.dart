@@ -4,6 +4,7 @@
 library;
 
 import 'package:drift/drift.dart';
+
 import '../app_database_schema.dart';
 import '../entities/bookmark.dart' as b;
 
@@ -109,6 +110,26 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
         });
       }
     });
+  }
+
+  /// 同步书签的书名与作者（对应原项目 BookmarkDao.renameBook）
+  ///
+  /// 书签以「书名 + 作者」作为归属键，书籍改名后必须一起改，否则书签会丢。
+  Future<int> renameBook(
+    String oldName,
+    String oldAuthor,
+    String newName,
+    String newAuthor,
+  ) {
+    return (update(bookmarks)..where(
+          (t) => t.bookName.equals(oldName) & t.bookAuthor.equals(oldAuthor),
+        ))
+        .write(
+          BookmarksCompanion(
+            bookName: Value(newName),
+            bookAuthor: Value(newAuthor),
+          ),
+        );
   }
 
   /// 更新书签（对应原项目 update）

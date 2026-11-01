@@ -50,65 +50,59 @@ void main() {
     expect(result, isEmpty);
   });
 
-  test(
-    'all returns all inserted bookmarks ordered by bookName, bookAuthor, chapterIndex, chapterPos',
-    () async {
-      final b1 = makeBookmark(
-        time: 1,
-        bookName: 'BBook',
-        bookAuthor: 'AuthorA',
-        chapterIndex: 2,
-        chapterPos: 10,
-      );
-      final b2 = makeBookmark(
-        time: 2,
-        bookName: 'ABook',
-        bookAuthor: 'AuthorB',
-        chapterPos: 5,
-      );
-      final b3 = makeBookmark(
-        time: 3,
-        bookName: 'ABook',
-        bookAuthor: 'AuthorA',
-        chapterPos: 3,
-      );
-      await dao.insertBookmark(bookmarks: [b1, b2, b3]);
+  test('all returns all inserted bookmarks ordered by bookName, bookAuthor, chapterIndex, chapterPos', () async {
+    final b1 = makeBookmark(
+      time: 1,
+      bookName: 'BBook',
+      bookAuthor: 'AuthorA',
+      chapterIndex: 2,
+      chapterPos: 10,
+    );
+    final b2 = makeBookmark(
+      time: 2,
+      bookName: 'ABook',
+      bookAuthor: 'AuthorB',
+      chapterPos: 5,
+    );
+    final b3 = makeBookmark(
+      time: 3,
+      bookName: 'ABook',
+      bookAuthor: 'AuthorA',
+      chapterPos: 3,
+    );
+    await dao.insertBookmark(bookmarks: [b1, b2, b3]);
 
-      final result = await dao.all;
-      expect(result.length, 3);
-      // Ordered by bookName asc, then bookAuthor asc, then chapterIndex asc, then chapterPos asc
-      expect(result[0].time, 3); // ABook, AuthorA
-      expect(result[1].time, 2); // ABook, AuthorB
-      expect(result[2].time, 1); // BBook, AuthorA
-    },
-  );
+    final result = await dao.all;
+    expect(result.length, 3);
+    // Ordered by bookName asc, then bookAuthor asc, then chapterIndex asc, then chapterPos asc
+    expect(result[0].time, 3); // ABook, AuthorA
+    expect(result[1].time, 2); // ABook, AuthorB
+    expect(result[2].time, 1); // BBook, AuthorA
+  });
 
   // ==================== getByBook ====================
 
-  test(
-    'getByBook returns bookmarks matching bookName and bookAuthor ordered by chapterIndex',
-    () async {
-      final b1 = makeBookmark(
-        time: 10,
-        bookName: 'MyBook',
-        bookAuthor: 'Auth',
-        chapterIndex: 3,
-      );
-      final b2 = makeBookmark(time: 11, bookName: 'MyBook', bookAuthor: 'Auth');
-      final b3 = makeBookmark(
-        time: 12,
-        bookName: 'OtherBook',
-        bookAuthor: 'Auth',
-        chapterIndex: 2,
-      );
-      await dao.insertBookmark(bookmarks: [b1, b2, b3]);
+  test('getByBook returns bookmarks matching bookName and bookAuthor ordered by chapterIndex', () async {
+    final b1 = makeBookmark(
+      time: 10,
+      bookName: 'MyBook',
+      bookAuthor: 'Auth',
+      chapterIndex: 3,
+    );
+    final b2 = makeBookmark(time: 11, bookName: 'MyBook', bookAuthor: 'Auth');
+    final b3 = makeBookmark(
+      time: 12,
+      bookName: 'OtherBook',
+      bookAuthor: 'Auth',
+      chapterIndex: 2,
+    );
+    await dao.insertBookmark(bookmarks: [b1, b2, b3]);
 
-      final result = await dao.getByBook('MyBook', 'Auth');
-      expect(result.length, 2);
-      expect(result[0].chapterIndex, 1);
-      expect(result[1].chapterIndex, 3);
-    },
-  );
+    final result = await dao.getByBook('MyBook', 'Auth');
+    expect(result.length, 2);
+    expect(result[0].chapterIndex, 1);
+    expect(result[1].chapterIndex, 3);
+  });
 
   test('getByBook returns empty list when no match', () async {
     await dao.insertBookmark(
@@ -424,4 +418,26 @@ void main() {
       expect(emission.any((bm) => bm.content == 'Fire and ice'), isTrue);
     },
   );
+
+  test('renameBook 同步书名作者，只影响匹配的行', () async {
+    await dao.insertBookmark(
+      bookmarks: [
+        makeBookmark(time: 1, bookName: '旧名', bookAuthor: '旧作者'),
+        makeBookmark(time: 2, bookName: '别的书', bookAuthor: '旧作者'),
+      ],
+    );
+
+    final affected = await dao.renameBook('旧名', '旧作者', '新名', '新作者');
+    expect(affected, 1);
+
+    final all = await dao.all;
+    final renamed = all.firstWhere((b) => b.time == 1);
+    expect(renamed.bookName, '新名');
+    expect(renamed.bookAuthor, '新作者');
+
+    // 同名不同书的不该被改
+    final untouched = all.firstWhere((b) => b.time == 2);
+    expect(untouched.bookName, '别的书');
+    expect(untouched.bookAuthor, '旧作者');
+  });
 }

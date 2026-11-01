@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
@@ -7,14 +8,18 @@ import 'package:legava/data/entities/book.dart';
 import 'package:legava/constants/book_type.dart';
 import 'package:legava/ui/book/changecover/change_cover_dialog.dart';
 import 'package:legava/helpers/book/book_help.dart'; // BookHelp
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/view_models/read_book.dart'; // readBookProvider
 import 'package:legava/ui/widget/image/cover_image_view.dart';
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'package:image_picker/image_picker.dart'; // ImagePicker
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart'; // getApplicationDocumentsDirectory
+
 import 'dart:io';
+
 import 'package:legava/utils/md5_utils.dart'; // MD5Utils
+
 import 'book_info_edit_view_model.dart';
 
 /// 书籍编辑页面 - 对应原 Android 项目的 BookInfoEditActivity
@@ -421,6 +426,37 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
     final customIntro = _introController.text;
     book.customIntro = customIntro == book.intro ? null : customIntro;
 
+    // 书名/作者变了才需要同步书签与阅读记录（对应上游 Line 156-166）
+    final metadataChanged =
+        oldBook.name != book.name || oldBook.author != book.author;
+    var syncMetadata = AppConfig.instance.bookMetadataSync == 'always';
+    if (metadataChanged && AppConfig.instance.bookMetadataSync == 'ask') {
+      final choice = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('book_metadata_sync'.getString(ctx)),
+          content: Text('book_metadata_sync_question'.getString(ctx)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text('book_metadata_sync_always'.getString(ctx)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text('book_metadata_sync_never'.getString(ctx)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('cancel'.getString(ctx)),
+            ),
+          ],
+        ),
+      );
+      // 取消：整个保存放弃，留在编辑页（与上游 neutralButton 一致）
+      if (choice == null || !mounted) return;
+      syncMetadata = choice;
+    }
+
     try {
       // 更新缓存文件夹（对应原项目 Line 291）
       await BookHelp.updateCacheFolder(oldBook, book);
@@ -428,16 +464,17 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
       // 通知 ReadBook 书籍信息已更新（对应原项目 Line 27-29）
       ref.read(readBookProvider.notifier).updateBook(book);
 
-      await ref.read(bookInfoEditViewModelProvider.notifier).saveBook(book);
+      await ref
+          .read(bookInfoEditViewModelProvider.notifier)
+          .saveBook(book, oldBook: oldBook, synchronizeMetadata: syncMetadata);
 
       if (!mounted) return;
 
       // 返回结果
       Navigator.of(context).pop(true);
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.t('save_success'))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(AppI18n.t('save_success'))));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

@@ -194,6 +194,27 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
+  /// 同步阅读记录的书名与作者（对应上游 ReadRecordDao.renameBook）
+  ///
+  /// 与上游一致：新书名不能为空；名称没变就什么都不做。
+  /// 具体落库走 [updateDisplayMetadata]——阅读记录的身份键不能动，
+  /// 只改展示列（否则会把手上的时长拆成两条记录）。
+  Future<void> renameBook(
+    String oldName,
+    String oldAuthor,
+    String newName,
+    String newAuthor,
+  ) async {
+    if (newName.trim().isEmpty) return;
+    if (oldName == newName && oldAuthor == newAuthor) return;
+    await updateDisplayMetadata(
+      bookName: oldName,
+      author: oldAuthor,
+      displayBookName: newName,
+      displayAuthor: newAuthor,
+    );
+  }
+
   /// 回填空作者行的有效作者（对应上游 ReadRecordDao.resolveUnknownAuthor）
   ///
   /// 首次以真实作者阅读时调用：把该书旧的空作者行标记为该作者，
@@ -437,8 +458,9 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
       displayBookName: displayBookName is String && displayBookName.isNotEmpty
           ? displayBookName
           : null,
-      displayAuthor:
-          displayAuthor is String && displayAuthor.isNotEmpty ? displayAuthor : null,
+      displayAuthor: displayAuthor is String && displayAuthor.isNotEmpty
+          ? displayAuthor
+          : null,
       metadataEditedAt: metadataEditedAt is int ? metadataEditedAt : 0,
     );
   }

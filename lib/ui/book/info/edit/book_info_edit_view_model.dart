@@ -54,7 +54,15 @@ class BookInfoEditViewModel extends _$BookInfoEditViewModel {
   }
 
   /// 保存书籍信息
-  Future<void> saveBook(Book book) async {
+  ///
+  /// [oldBook] 是修改前的快照，用来判断书名/作者是否变化、以及按什么键同步；
+  /// [synchronizeMetadata] 对应上游 `saveBook(..., synchronizeMetadata)`：
+  /// 为 true 且书名或作者变了，就把书签与阅读记录一起改名。
+  Future<void> saveBook(
+    Book book, {
+    Book? oldBook,
+    bool synchronizeMetadata = false,
+  }) async {
     state = state.copyWith(isLoading: true);
 
     try {
@@ -66,8 +74,33 @@ class BookInfoEditViewModel extends _$BookInfoEditViewModel {
       //   ref.read(readBookProvider.notifier).state = ref.read(readBookProvider.notifier).state.copyWith(book: book);
       // }
 
-      // 更新数据库
-      await _appDb.bookDao.updateBook(book: book);
+      // 更新数据库（对应上游 appDb.runInTransaction）
+      final metadataChanged =
+          oldBook != null &&
+          (oldBook.name != book.name || oldBook.author != book.author);
+      await _appDb.runInTransaction(() async {
+        await _appDb.bookDao.updateBook(book: book);
+        // 高亮按 bookUrl 归属书籍，只缓存书名作者，每次保存都顺带刷新
+        await _appDb.highlightDao.updateBookMetadata(
+          book.bookUrl,
+          book.name,
+          book.author,
+        );
+        if (synchronizeMetadata && metadataChanged) {
+          await _appDb.bookmarkDao.renameBook(
+            oldBook.name,
+            oldBook.author,
+            book.name,
+            book.author,
+          );
+          await _appDb.readRecordDao.renameBook(
+            oldBook.name,
+            oldBook.author,
+            book.name,
+            book.author,
+          );
+        }
+      });
 
       state = state.copyWith(book: book, isLoading: false);
     } catch (e) {

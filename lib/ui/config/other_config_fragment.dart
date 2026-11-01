@@ -52,14 +52,34 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           onTap: () => _showLanguageDialog(),
         ),
 
+        // ==================== 同步书籍信息（对应原项目 XML Line 12-19）====================
+        //
+        // 上游 NameListPreference：标题 + 说明 + 当前值，三档 never / ask / always
+        ListTile(
+          title: Text('book_metadata_sync'.getString(context)),
+          subtitle: Text('book_metadata_sync_summary'.getString(context)),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _bookMetadataSyncLabel(AppConfig.instance.bookMetadataSync),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const Icon(Icons.chevron_right),
+            ],
+          ),
+          onTap: _showBookMetadataSyncDialog,
+        ),
+
         // ==================== 主界面设置（对应原项目 XML Line 12-54）====================
         Padding(
           padding: const EdgeInsets.all(16.0),
           child: Text(
             'main_activity'.getString(context),
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
         ),
 
@@ -209,9 +229,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           padding: const EdgeInsets.all(16.0),
           child: Text(
             'other_setting'.getString(context),
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
         ),
 
@@ -329,10 +348,12 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           title: Text('check_source_config'.getString(context)),
           trailing: const Icon(Icons.settings),
           onTap: () {
-            unawaited(showDialog(
-              context: context,
-              builder: (context) => const CheckSourceConfigDialog(),
-            ));
+            unawaited(
+              showDialog(
+                context: context,
+                builder: (context) => const CheckSourceConfigDialog(),
+              ),
+            );
           },
         ),
 
@@ -713,6 +734,44 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
     }
   }
 
+  /// 「同步书籍信息」当前值的显示名（对应上游 arrays 的 entryValues）
+  String _bookMetadataSyncLabel(String value) {
+    return switch (value) {
+      'always' => 'book_metadata_sync_always'.getString(context),
+      'ask' => 'book_metadata_sync_ask'.getString(context),
+      _ => 'book_metadata_sync_never'.getString(context),
+    };
+  }
+
+  /// 选择同步方式（对应上游 NameListPreference）
+  void _showBookMetadataSyncDialog() {
+    const options = ['never', 'ask', 'always'];
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (dialogContext) => SimpleDialog(
+          title: Text('book_metadata_sync'.getString(dialogContext)),
+          children: options.map((value) {
+            return SimpleDialogOption(
+              onPressed: () {
+                AppConfig.instance.bookMetadataSync = value;
+                Navigator.pop(dialogContext);
+                setState(() {});
+              },
+              child: Row(
+                children: [
+                  Expanded(child: Text(_bookMetadataSyncLabel(value))),
+                  if (AppConfig.instance.bookMetadataSync == value)
+                    const Icon(Icons.check, size: 20),
+                ],
+              ),
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
   /// 显示语言选择对话框（对应原项目 XML Line 5-10）
   ///
   /// 原项目 R.array.language 只提供 auto/zh/tw/en 四项，但 res/values-*
@@ -734,36 +793,38 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
       'es',
     ];
 
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text('language'.getString(context)),
-        children: languageCodes.map((code) {
-          return SimpleDialogOption(
-            onPressed: () {
-              Navigator.pop(context);
-              final changed = AppConfig.instance.language != code;
-              if (changed) {
-                // 动态切换语言，无需重启应用
-                // AppConfig.language setter 会更新 localeNotifier，
-                // 触发 LegavaApp 重建 MaterialApp 应用新 locale
-                // 直接传设置值：auto 由 changeLanguage 内部解析为系统语言
-                // （原先这里写死成 'zh'，导致「跟随系统」实际总是简体中文）
-                AppLocalizationsConfig.changeLanguage(code);
-                AppConfig.instance.language = code;
-              }
-            },
-            child: Row(
-              children: [
-                Expanded(child: Text(_getLanguageName(code))),
-                if (AppConfig.instance.language == code)
-                  const Icon(Icons.check, size: 20),
-              ],
-            ),
-          );
-        }).toList(),
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: Text('language'.getString(context)),
+          children: languageCodes.map((code) {
+            return SimpleDialogOption(
+              onPressed: () {
+                Navigator.pop(context);
+                final changed = AppConfig.instance.language != code;
+                if (changed) {
+                  // 动态切换语言，无需重启应用
+                  // AppConfig.language setter 会更新 localeNotifier，
+                  // 触发 LegavaApp 重建 MaterialApp 应用新 locale
+                  // 直接传设置值：auto 由 changeLanguage 内部解析为系统语言
+                  // （原先这里写死成 'zh'，导致「跟随系统」实际总是简体中文）
+                  AppLocalizationsConfig.changeLanguage(code);
+                  AppConfig.instance.language = code;
+                }
+              },
+              child: Row(
+                children: [
+                  Expanded(child: Text(_getLanguageName(code))),
+                  if (AppConfig.instance.language == code)
+                    const Icon(Icons.check, size: 20),
+                ],
+              ),
+            );
+          }).toList(),
+        ),
       ),
-    ));
+    );
   }
 
   /// 显示默认首页选择对话框（对应原项目 XML Line 45-52）
@@ -774,29 +835,31 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
       (AppI18n.t('rss'), 'rss'),
     ];
 
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text('default_home_page_title'.getString(context)),
-        children: pages.map((item) {
-          return SimpleDialogOption(
-            onPressed: () {
-              Navigator.pop(context);
-              setState(() {
-                AppConfig.instance.defaultHomePage = item.$2;
-              });
-            },
-            child: Row(
-              children: [
-                Expanded(child: Text(item.$1)),
-                if (AppConfig.instance.defaultHomePage == item.$2)
-                  const Icon(Icons.check, size: 20),
-              ],
-            ),
-          );
-        }).toList(),
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: Text('default_home_page_title'.getString(context)),
+          children: pages.map((item) {
+            return SimpleDialogOption(
+              onPressed: () {
+                Navigator.pop(context);
+                setState(() {
+                  AppConfig.instance.defaultHomePage = item.$2;
+                });
+              },
+              child: Row(
+                children: [
+                  Expanded(child: Text(item.$1)),
+                  if (AppConfig.instance.defaultHomePage == item.$2)
+                    const Icon(Icons.check, size: 20),
+                ],
+              ),
+            );
+          }).toList(),
+        ),
       ),
-    ));
+    );
   }
 
   /// 显示更新目标版本选择对话框（对应原项目 XML Line 161-169）
@@ -808,29 +871,31 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
       ('BetaA', 'beta_releaseA_version'),
     ];
 
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text('update_to_variant_title'.getString(context)),
-        children: variants.map((item) {
-          return SimpleDialogOption(
-            onPressed: () {
-              Navigator.pop(context);
-              setState(() {
-                AppConfig.instance.updateToVariant = item.$2;
-              });
-            },
-            child: Row(
-              children: [
-                Expanded(child: Text(item.$1)),
-                if (AppConfig.instance.updateToVariant == item.$2)
-                  const Icon(Icons.check, size: 20),
-              ],
-            ),
-          );
-        }).toList(),
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: Text('update_to_variant_title'.getString(context)),
+          children: variants.map((item) {
+            return SimpleDialogOption(
+              onPressed: () {
+                Navigator.pop(context);
+                setState(() {
+                  AppConfig.instance.updateToVariant = item.$2;
+                });
+              },
+              child: Row(
+                children: [
+                  Expanded(child: Text(item.$1)),
+                  if (AppConfig.instance.updateToVariant == item.$2)
+                    const Icon(Icons.check, size: 20),
+                ],
+              ),
+            );
+          }).toList(),
+        ),
       ),
-    ));
+    );
   }
 
   /// 显示 UserAgent 编辑对话框（对应原项目 OtherConfigFragment.showUserAgentDialog Line 254-271）
@@ -852,15 +917,14 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
     required int minValue,
     required int maxValue,
     required ValueChanged<int> onSave,
-  }) =>
-      _showNumberPickerDialogImpl(
-        context: context,
-        title: title,
-        currentValue: currentValue,
-        minValue: minValue,
-        maxValue: maxValue,
-        onSave: onSave,
-      );
+  }) => _showNumberPickerDialogImpl(
+    context: context,
+    title: title,
+    currentValue: currentValue,
+    minValue: minValue,
+    maxValue: maxValue,
+    onSave: onSave,
+  );
 
   /// 显示清除缓存对话框（对应原项目 Line 273-283）
   void _showClearCacheDialog(ConfigViewModel viewModel) =>
@@ -885,21 +949,23 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
   ) async {
     final defaultRules = await DirectLinkUpload.defaultRules;
     if (!dialogContext.mounted) return;
-    unawaited(showDialog(
-      context: dialogContext,
-      builder: (ctx) => SimpleDialog(
-        title: Text('select_default_rule'.getString(dialogContext)),
-        children: defaultRules.map((rule) {
-          return SimpleDialogOption(
-            onPressed: () {
-              Navigator.pop(ctx);
-              onSelected(rule);
-            },
-            child: Text(rule.summary),
-          );
-        }).toList(),
+    unawaited(
+      showDialog(
+        context: dialogContext,
+        builder: (ctx) => SimpleDialog(
+          title: Text('select_default_rule'.getString(dialogContext)),
+          children: defaultRules.map((rule) {
+            return SimpleDialogOption(
+              onPressed: () {
+                Navigator.pop(ctx);
+                onSelected(rule);
+              },
+              child: Text(rule.summary),
+            );
+          }).toList(),
+        ),
       ),
-    ));
+    );
   }
 
   /// 复制规则到剪贴板（对应原项目 DirectLinkUploadConfig.menu_copy_rule）

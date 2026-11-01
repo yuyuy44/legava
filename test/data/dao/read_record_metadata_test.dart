@@ -24,11 +24,7 @@ void main() {
   });
 
   test('默认展示名等于身份键', () {
-    final record = ReadRecord(
-      deviceId: 'dev',
-      bookName: '原名',
-      author: '原作者',
-    );
+    final record = ReadRecord(deviceId: 'dev', bookName: '原名', author: '原作者');
     expect(record.displayBookName, '原名');
     expect(record.displayAuthor, '原作者');
   });
@@ -100,8 +96,7 @@ void main() {
     );
 
     final rows = await dao.allShow;
-    expect(rows.first.shownBookName, '改过的名字',
-        reason: '库里编辑时间较新，展示名应以库为准');
+    expect(rows.first.shownBookName, '改过的名字', reason: '库里编辑时间较新，展示名应以库为准');
   });
 
   test('旧备份（无展示列）不覆盖较新的编辑', () {
@@ -143,5 +138,44 @@ void main() {
 
     final merged = incoming.withDisplayMetadata(current);
     expect(merged.displayBookName, '新名字');
+  });
+
+  test('renameBook 只改展示列，身份键不变', () async {
+    await dao.insertReadRecord(
+      record: ReadRecord(
+        deviceId: 'dev',
+        bookName: '原名',
+        author: '作者',
+        readTime: 10,
+        lastRead: 1000,
+      ),
+    );
+
+    await dao.renameBook('原名', '作者', '新名', '新作者');
+
+    final rows = await dao.allShow;
+    expect(rows.length, 1);
+    expect(rows.first.shownBookName, '新名');
+    expect(rows.first.shownAuthor, '新作者');
+    // 身份键不能动，否则时长会被拆成两条记录
+    expect(rows.first.bookName, '原名');
+    expect(rows.first.author, '作者');
+  });
+
+  test('renameBook 新书名为空时不动', () async {
+    await dao.insertReadRecord(
+      record: ReadRecord(
+        deviceId: 'dev',
+        bookName: '原名',
+        author: '作者',
+        readTime: 10,
+        lastRead: 1000,
+      ),
+    );
+
+    await dao.renameBook('原名', '作者', '   ', '新作者');
+
+    final rows = await dao.allShow;
+    expect(rows.first.shownBookName, '原名');
   });
 }

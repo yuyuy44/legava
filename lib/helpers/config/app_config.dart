@@ -1190,6 +1190,19 @@ class AppConfig {
     unawaited(prefs.setBool('mangaRightToLeft', value));
   }
 
+  /// 修改书名 / 作者时是否同步书签与阅读记录（对应上游 bookMetadataSync）
+  ///
+  /// - `'never'`（默认）只改书籍本身
+  /// - `'ask'` 保存前询问一次
+  /// - `'always'` 直接同步
+  ///
+  /// 高亮（划线）不受此开关控制：它按 bookUrl 归属书籍，只缓存书名作者，
+  /// 上游每次保存都会顺带刷新。
+  String get bookMetadataSync => prefs.getString('bookMetadataSync') ?? 'never';
+  set bookMetadataSync(String value) {
+    unawaited(prefs.setString('bookMetadataSync', value));
+  }
+
   /// 发现页是否显示全部分类（对应上游 showExploreCategories，默认关）
   ///
   /// 只在从发现 Tab 进入书源发现列表时生效：打开后顶部按发现规则里的分类
