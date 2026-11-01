@@ -41,6 +41,8 @@ import 'video_interaction.dart';
 import 'video_mini_window.dart';
 import 'video_settings_dialog.dart';
 
+import 'package:legava/ui/widget/mouse_drag_scroll.dart';
+
 /// 视频播放页（对应上游 VideoPlayerActivity）
 class VideoPlayerActivity extends StatefulWidget {
   const VideoPlayerActivity({
@@ -109,7 +111,8 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   bool _verticalIsBrightness = false;
 
   /// 桌面端不支持亮度调节
-  bool get _brightnessSupported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+  bool get _brightnessSupported =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
   /// 锁屏（对应上游 VideoPlay.lockCurScreen）：锁住后所有手势失效，
   /// 避免躺着看视频时误触
@@ -500,10 +503,9 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
     final duration = controller.value.duration;
-    final base = _dragging
-        ? _dragPosition
-        : controller.value.position;
-    final next = base + Duration(milliseconds: (details.delta.dx * 200).round());
+    final base = _dragging ? _dragPosition : controller.value.position;
+    final next =
+        base + Duration(milliseconds: (details.delta.dx * 200).round());
     final clamped = Duration(
       milliseconds: next.inMilliseconds.clamp(0, duration.inMilliseconds),
     );
@@ -567,39 +569,41 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
                   if (_volumes.isNotEmpty)
                     SizedBox(
                       height: 48,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        itemCount: _volumes.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 8),
-                        itemBuilder: (context, index) {
-                          final selected = index == _volumeIndex;
-                          return Center(
-                            child: ChoiceChip(
-                              label: Text(
-                                _volumes[index].title,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: selected
-                                      ? Colors.white
-                                      : Colors.white70,
+                      child: MouseDragScroll(
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          itemCount: _volumes.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
+                          itemBuilder: (context, index) {
+                            final selected = index == _volumeIndex;
+                            return Center(
+                              child: ChoiceChip(
+                                label: Text(
+                                  _volumes[index].title,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: selected
+                                        ? Colors.white
+                                        : Colors.white70,
+                                  ),
                                 ),
+                                selected: selected,
+                                onSelected: (_) {
+                                  setState(() {
+                                    _volumeIndex = index;
+                                    _episodes = VideoEpisodes.episodesOf(
+                                      _toc,
+                                      _volumes,
+                                      index,
+                                    );
+                                  });
+                                  setSheetState(() {});
+                                },
                               ),
-                              selected: selected,
-                              onSelected: (_) {
-                                setState(() {
-                                  _volumeIndex = index;
-                                  _episodes = VideoEpisodes.episodesOf(
-                                    _toc,
-                                    _volumes,
-                                    index,
-                                  );
-                                });
-                                setSheetState(() {});
-                              },
-                            ),
-                          );
-                        },
+                            );
+                          },
+                        ),
                       ),
                     ),
                   const Divider(height: 1, color: Colors.white12),
@@ -691,10 +695,8 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
       final ok = await VideoPip.enter(
         // iOS：pip_kit 会把「屏幕上这个 widget 里的 AVPlayerLayer」交给系统，
         // 所以必须给它正在显示的播放器；Android 忽略该参数（整页缩进 PiP）
-        builder: (_) => AspectRatio(
-          aspectRatio: ratio,
-          child: VideoPlayer(controller),
-        ),
+        builder: (_) =>
+            AspectRatio(aspectRatio: ratio, child: VideoPlayer(controller)),
         contentSize: Size(ratio * 1000, 1000),
         width: (ratio * 1000).round().clamp(1, 1 << 20),
         height: 1000,
@@ -886,7 +888,11 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
                     onPressed: _toggleLock,
                   ),
                 ),
-              if (_showControls && !_miniMode && !_inPip && !_locked && controller != null)
+              if (_showControls &&
+                  !_miniMode &&
+                  !_inPip &&
+                  !_locked &&
+                  controller != null)
                 _buildControls(context, controller),
             ],
           ),
@@ -920,9 +926,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
               style: TextStyle(
                 color: color,
                 fontSize: 14,
-                shadows: const [
-                  Shadow(color: Colors.black, blurRadius: 2),
-                ],
+                shadows: const [Shadow(color: Colors.black, blurRadius: 2)],
               ),
             );
             if (item.isTop) {
@@ -982,7 +986,10 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     );
   }
 
-  Widget _buildControls(BuildContext context, VideoPlayerController controller) {
+  Widget _buildControls(
+    BuildContext context,
+    VideoPlayerController controller,
+  ) {
     final value = controller.value;
     final duration = value.duration;
     final position = _dragging ? _dragPosition : value.position;
@@ -1116,9 +1123,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
             ),
           ),
         if (_loadingEpisode)
-          const Center(
-            child: CircularProgressIndicator(color: Colors.white70),
-          ),
+          const Center(child: CircularProgressIndicator(color: Colors.white70)),
         Positioned(
           left: 0,
           right: 0,

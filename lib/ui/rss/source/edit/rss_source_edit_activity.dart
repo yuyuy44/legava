@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -25,6 +26,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:legava/ui/widget/keyboard/keyboard_tool_pop.dart';
+import 'package:legava/ui/widget/mouse_drag_scroll.dart';
+
 import 'rss_source_edit_view_model.dart';
 
 part 'rss_source_edit_activity_parts.dart';
@@ -457,9 +460,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       }
       // 显示错误提示
       if (next.error != null && next.error!.isNotEmpty) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(next.error!)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(next.error!)));
       }
     });
 
@@ -615,9 +617,9 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                   //   binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
                   // labelColor 也应使用 accent（accent 强调）
                   labelColor: Color(ThemeConfig.getAccentColor()),
-                  unselectedLabelColor: Theme.of(
-                    context,
-                  ).colorScheme.onSurfaceVariant,
+                  unselectedLabelColor: Theme.of(context)
+                      .colorScheme
+                      .onSurfaceVariant,
                   indicatorColor: Color(ThemeConfig.getAccentColor()),
                   tabs: [
                     Tab(text: 'source_tab_base'.getString(context)),
@@ -681,43 +683,45 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   /// 构建 CheckBox 行 - 在Tab外部，对应原项目 HorizontalScrollView 中的 CheckBox
   /// 原项目有3个CheckBox：启用(checked=true)、单URL(checked=false)、CookieJar(checked=true)
   Widget _buildCheckBoxRow() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Row(
-        children: [
-          CheckboxMenuButton(
-            value: _enabled,
-            onChanged: (value) {
-              setState(() {
-                _enabled = value ?? true;
-              });
-            },
-            child: Text('is_enable'.getString(context)),
-          ),
-          const SizedBox(width: 8),
-          CheckboxMenuButton(
-            value: _singleUrl,
-            onChanged: (value) {
-              setState(() {
-                _singleUrl = value ?? false;
-              });
-            },
-            // R.string.single_url = "单 URL"（含空格）
-            child: Text('single_url'.getString(context)),
-          ),
-          const SizedBox(width: 8),
-          CheckboxMenuButton(
-            value: _enabledCookieJar,
-            onChanged: (value) {
-              setState(() {
-                _enabledCookieJar = value ?? true;
-              });
-            },
-            // R.string.auto_save_cookie = "CookieJar"
-            child: Text('auto_save_cookie'.getString(context)),
-          ),
-        ],
+    return MouseDragScroll(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: Row(
+          children: [
+            CheckboxMenuButton(
+              value: _enabled,
+              onChanged: (value) {
+                setState(() {
+                  _enabled = value ?? true;
+                });
+              },
+              child: Text('is_enable'.getString(context)),
+            ),
+            const SizedBox(width: 8),
+            CheckboxMenuButton(
+              value: _singleUrl,
+              onChanged: (value) {
+                setState(() {
+                  _singleUrl = value ?? false;
+                });
+              },
+              // R.string.single_url = "单 URL"（含空格）
+              child: Text('single_url'.getString(context)),
+            ),
+            const SizedBox(width: 8),
+            CheckboxMenuButton(
+              value: _enabledCookieJar,
+              onChanged: (value) {
+                setState(() {
+                  _enabledCookieJar = value ?? true;
+                });
+              },
+              // R.string.auto_save_cookie = "CookieJar"
+              child: Text('auto_save_cookie'.getString(context)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1277,9 +1281,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           rssSourceEditViewModelProvider(widget.sourceUrl),
         );
         if (state.error != null) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(state.error!)));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(state.error!)));
         } else {
           _updateUI(state.rssSource);
           ScaffoldMessenger.of(context).showSnackBar(
@@ -1302,9 +1305,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
             rssSourceEditViewModelProvider(widget.sourceUrl),
           );
           if (state.error != null) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(state.error!)));
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(state.error!)));
           } else {
             _updateUI(state.rssSource);
             ScaffoldMessenger.of(context).showSnackBar(

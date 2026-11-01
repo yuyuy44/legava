@@ -3,11 +3,14 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 import 'package:open_file/open_file.dart';
+
 // AppStrings
 import 'file_manage_view_model.dart';
 import 'utils/file_picker_icon.dart';
@@ -174,9 +177,9 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
                               size: 16,
                               color: searchTextColor.withValues(alpha: 0.8),
                             ),
-                            )
-                            : null,
-                            suffixIconConstraints: const BoxConstraints(minWidth: 28),
+                          )
+                        : null,
+                    suffixIconConstraints: const BoxConstraints(minWidth: 28),
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(),
                     filled: true,
@@ -250,61 +253,63 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     final subDocs = ref.watch(fileManageViewModelProvider).subDocs;
     return SizedBox(
       height: 40,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        itemCount: subDocs.length + 1,
-        itemBuilder: (context, index) {
-          if (index == 0) {
+      child: MouseDragScroll(
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          itemCount: subDocs.length + 1,
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return InkWell(
+                onTap: () {
+                  // 对应原项目 headerView: subDocs.clear(); upFiles(rootDoc)
+                  final notifier = ref.read(
+                    fileManageViewModelProvider.notifier,
+                  );
+                  notifier.clearSubDocs();
+                  unawaited(
+                    notifier.upFiles(
+                      ref.read(fileManageViewModelProvider).rootDoc,
+                    ),
+                  );
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(FilePickerIcon.getHome(), size: 20),
+                      Text(' ${AppI18n.t('root_dir')}'),
+                      const Icon(Icons.chevron_right, size: 16),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            final dir = subDocs[index - 1];
+            final isLast = index == subDocs.length;
+
             return InkWell(
               onTap: () {
-                // 对应原项目 headerView: subDocs.clear(); upFiles(rootDoc)
-                final notifier = ref.read(
-                  fileManageViewModelProvider.notifier,
-                );
-                notifier.clearSubDocs();
-                unawaited(
-                  notifier.upFiles(
-                    ref.read(fileManageViewModelProvider).rootDoc,
-                  ),
-                );
+                // 对应原项目 PathAdapter 点击：
+                //   subDocs = subDocs.subList(0, layoutPosition); upFiles(subDocs.lastOrNull())
+                final notifier = ref.read(fileManageViewModelProvider.notifier);
+                notifier.setSubDocs(subDocs.take(index).toList());
+                unawaited(notifier.upFiles(dir, withUpEntry: true));
               },
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8.0),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(FilePickerIcon.getHome(), size: 20),
-                    Text(' ${AppI18n.t('root_dir')}'),
-                    const Icon(Icons.chevron_right, size: 16),
+                    Text(_getFileName(dir)),
+                    if (!isLast) const Icon(Icons.chevron_right, size: 16),
                   ],
                 ),
               ),
             );
-          }
-
-          final dir = subDocs[index - 1];
-          final isLast = index == subDocs.length;
-
-          return InkWell(
-            onTap: () {
-              // 对应原项目 PathAdapter 点击：
-              //   subDocs = subDocs.subList(0, layoutPosition); upFiles(subDocs.lastOrNull())
-              final notifier = ref.read(fileManageViewModelProvider.notifier);
-              notifier.setSubDocs(subDocs.take(index).toList());
-              unawaited(notifier.upFiles(dir, withUpEntry: true));
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_getFileName(dir)),
-                  if (!isLast) const Icon(Icons.chevron_right, size: 16),
-                ],
-              ),
-            ),
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -394,9 +399,8 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     await ref.read(fileManageViewModelProvider.notifier).delFile(file);
 
     if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.t('delete_success'))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(AppI18n.t('delete_success'))));
     }
   }
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/constants/event_bus.dart';
@@ -13,6 +14,7 @@ import 'package:legava/ui/book/read/config/tip_config_dialog.dart';
 import 'package:legava/ui/font/font_select_dialog.dart';
 import 'package:legava/utils/chinese_utils.dart';
 import 'package:legava/utils/color_utils.dart';
+import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 
 /// 阅读样式对话框 - 对应原 Android 项目的 ReadStyleDialog.kt
 ///
@@ -534,16 +536,18 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
           child: SizedBox(
             height: 48,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: ReadBookConfig.configList.length + 1,
-              itemBuilder: (context, index) {
-                if (index == ReadBookConfig.configList.length) {
-                  // 添加按钮（对应原项目 styleAdapter.addFooterView）
-                  return _buildAddStyleItem(textColor, accentColor);
-                }
-                return _buildStyleItem(index, textColor, accentColor);
-              },
+            child: MouseDragScroll(
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: ReadBookConfig.configList.length + 1,
+                itemBuilder: (context, index) {
+                  if (index == ReadBookConfig.configList.length) {
+                    // 添加按钮（对应原项目 styleAdapter.addFooterView）
+                    return _buildAddStyleItem(textColor, accentColor);
+                  }
+                  return _buildStyleItem(index, textColor, accentColor);
+                },
+              ),
             ),
           ),
         ),
@@ -703,9 +707,8 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
                     size: 18,
                     color: entry.key == _textBold
                         ? accentColor
-                        : Theme.of(
-                            context,
-                          ).textTheme.bodySmall?.color?.withValues(alpha: 0.4),
+                        : Theme.of(context).textTheme.bodySmall?.color
+                              ?.withValues(alpha: 0.4),
                   ),
                   const SizedBox(width: 8),
                   Text(entry.value),
@@ -770,9 +773,8 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
                     size: 18,
                     color: entry.key == selectedIndex
                         ? accentColor
-                        : Theme.of(
-                            context,
-                          ).textTheme.bodySmall?.color?.withValues(alpha: 0.4),
+                        : Theme.of(context).textTheme.bodySmall?.color
+                              ?.withValues(alpha: 0.4),
                   ),
                   const SizedBox(width: 8),
                   Text(entry.value),
@@ -844,9 +846,8 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
                     size: 18,
                     color: entry.key == currentType
                         ? accentColor
-                        : Theme.of(
-                            context,
-                          ).textTheme.bodySmall?.color?.withValues(alpha: 0.4),
+                        : Theme.of(context).textTheme.bodySmall?.color
+                              ?.withValues(alpha: 0.4),
                   ),
                   const SizedBox(width: 8),
                   Text(entry.value),

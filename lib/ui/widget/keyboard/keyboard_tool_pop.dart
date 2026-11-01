@@ -15,8 +15,10 @@ import 'package:flutter/material.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/data/entities/keyboard_assist.dart'; // KeyboardAssist
+import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 
 import 'keyboard_assists_config.dart';
+
 import 'package:flutter_localization/flutter_localization.dart';
 
 /// 回调接口（对齐原项目 Line 162-170）
@@ -135,37 +137,41 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
   void _showHelpMenu() {
     final actions = widget.callback.helpActions();
 
-    unawaited(showModalBottomSheet(
-      context: context,
-      builder: (context) => ListView(
-        children: [
-          ListTile(
-            title: Text('assists_key_config'.getString(context)),
-            onTap: () {
-              Navigator.of(context).pop();
-              _showConfigDialog();
-            },
-          ),
-          ...actions.map(
-            (action) => ListTile(
-              title: Text(action.label),
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        builder: (context) => ListView(
+          children: [
+            ListTile(
+              title: Text('assists_key_config'.getString(context)),
               onTap: () {
                 Navigator.of(context).pop();
-                widget.callback.onHelpActionSelect(action.value);
+                _showConfigDialog();
               },
             ),
-          ),
-        ],
+            ...actions.map(
+              (action) => ListTile(
+                title: Text(action.label),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  widget.callback.onHelpActionSelect(action.value);
+                },
+              ),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 
   /// 显示配置对话框（对齐原项目 Line 129-131）
   void _showConfigDialog() {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => const KeyboardAssistsConfig(),
-    ));
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => const KeyboardAssistsConfig(),
+      ),
+    );
   }
 
   @override
@@ -177,38 +183,16 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8),
       color: Theme.of(context).cardColor,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            // 帮助按钮（对齐原项目 Line 95-102）
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: InkWell(
-                onTap: _showHelpMenu,
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Theme.of(
-                      context,
-                    ).primaryColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text('❓', style: TextStyle(fontSize: 16)),
-                ),
-              ),
-            ),
-
-            // 辅助按键列表（对齐原项目 Line 133-160）
-            ..._assists.map(
-              (assist) => Padding(
+      child: MouseDragScroll(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              // 帮助按钮（对齐原项目 Line 95-102）
+              Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: InkWell(
-                  onTap: () => widget.callback.sendText(assist.value),
+                  onTap: _showHelpMenu,
                   borderRadius: BorderRadius.circular(20),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -216,20 +200,42 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: Theme.of(
-                        context,
-                      ).primaryColor.withValues(alpha: 0.1),
+                      color: Theme.of(context).primaryColor
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Text(
-                      assist.key,
-                      style: const TextStyle(fontSize: 14),
+                    child: const Text('❓', style: TextStyle(fontSize: 16)),
+                  ),
+                ),
+              ),
+
+              // 辅助按键列表（对齐原项目 Line 133-160）
+              ..._assists.map(
+                (assist) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: InkWell(
+                    onTap: () => widget.callback.sendText(assist.value),
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).primaryColor
+                            .withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        assist.key,
+                        style: const TextStyle(fontSize: 14),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

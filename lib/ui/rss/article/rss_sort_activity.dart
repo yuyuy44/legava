@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +15,7 @@ import 'package:legava/ui/rss/article/rss_sort_view_model.dart';
 import 'package:legava/ui/rss/article/read_record_dialog.dart';
 import 'package:legava/ui/rss/source/edit/rss_source_edit_activity.dart';
 import 'package:legava/ui/widget/dialog/variable_dialog.dart';
+import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 
 /// RSS 排序页面
 class RssSortActivity extends ConsumerStatefulWidget {
@@ -26,11 +28,12 @@ class RssSortActivity extends ConsumerStatefulWidget {
 }
 
 class _RssSortActivityState extends ConsumerState<RssSortActivity>
-    // 用 TickerProviderStateMixin 而非 SingleTickerProviderStateMixin：
-    // 本页的 TabController 会随排序列表变化而重建，每次重建都会创建新的
-    // Ticker，Single 版本不允许多个 Ticker，会抛
-    // "multiple tickers were created"。
-    with TickerProviderStateMixin {
+        // 用 TickerProviderStateMixin 而非 SingleTickerProviderStateMixin：
+        // 本页的 TabController 会随排序列表变化而重建，每次重建都会创建新的
+        // Ticker，Single 版本不允许多个 Ticker，会抛
+        // "multiple tickers were created"。
+        with
+        TickerProviderStateMixin {
   // 改为 nullable 避免 LateInitializationError（dispose 时可能未初始化）
   TabController? _tabController;
   List<Pair<String, String>> _sortList = [];
@@ -57,7 +60,9 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
     super.initState();
     // 初始化 ViewModel
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(ref.read(rssSortViewModelProvider(widget.url).notifier).initData());
+      unawaited(
+        ref.read(rssSortViewModelProvider(widget.url).notifier).initData(),
+      );
     });
   }
 
@@ -137,22 +142,25 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
       appBar: AppBar(
         title: Text(state.title),
         bottom: _sortList.length > 1 && tabController != null
-            ? TabBar(
-                controller: tabController,
-                isScrollable: true,
-                // 对齐原项目 RssSortActivity.kt:48:
-                //   binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
-                indicatorColor: Color(ThemeConfig.getAccentColor()),
-                // 原先未指定 labelColor，文字色取主题默认值，在部分主题下
-                // 与 AppBar 背景接近、几乎融为一体。这里显式使用 AppBar 的
-                // 前景色（与标题一致、必定可读），未选中项用透明度区分。
-                labelColor:
-                    Theme.of(context).appBarTheme.foregroundColor ?? Colors.white,
-                unselectedLabelColor: (Theme.of(context).appBarTheme
-                            .foregroundColor ??
-                        Colors.white)
-                    .withValues(alpha: 0.7),
-                tabs: _sortList.map((pair) => Tab(text: pair.first)).toList(),
+            ? MouseDragScrollTabBar(
+                child: TabBar(
+                  controller: tabController,
+                  isScrollable: true,
+                  // 对齐原项目 RssSortActivity.kt:48:
+                  //   binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
+                  indicatorColor: Color(ThemeConfig.getAccentColor()),
+                  // 原先未指定 labelColor，文字色取主题默认值，在部分主题下
+                  // 与 AppBar 背景接近、几乎融为一体。这里显式使用 AppBar 的
+                  // 前景色（与标题一致、必定可读），未选中项用透明度区分。
+                  labelColor:
+                      Theme.of(context).appBarTheme.foregroundColor ??
+                      Colors.white,
+                  unselectedLabelColor:
+                      (Theme.of(context).appBarTheme.foregroundColor ??
+                              Colors.white)
+                          .withValues(alpha: 0.7),
+                  tabs: _sortList.map((pair) => Tab(text: pair.first)).toList(),
+                ),
               )
             : null,
         actions: [
@@ -165,7 +173,10 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
             itemBuilder: (context) => [
               if (state.rssSource?.loginUrl != null &&
                   state.rssSource!.loginUrl!.isNotEmpty)
-                PopupMenuItem(value: 'login', child: Text('login'.getString(context))),
+                PopupMenuItem(
+                  value: 'login',
+                  child: Text('login'.getString(context)),
+                ),
               // 订阅源搜索（仅配置了 searchUrl 的源显示）
               if (state.rssSource?.searchUrl != null &&
                   state.rssSource!.searchUrl!.trim().isNotEmpty)
@@ -173,13 +184,31 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
                   value: 'search',
                   child: Text('search'.getString(context)),
                 ),
-              PopupMenuItem(value: 'refresh_sort', child: Text('refresh_sort'.getString(context))),
-              PopupMenuItem(value: 'set_variable', child: Text('set_source_variable'.getString(context))),
-              PopupMenuItem(value: 'edit_source', child: Text('edit_source'.getString(context))),
-              PopupMenuItem(value: 'switch_layout', child: Text('switchLayout'.getString(context))),
-              PopupMenuItem(value: 'read_record', child: Text('read_record'.getString(context))),
+              PopupMenuItem(
+                value: 'refresh_sort',
+                child: Text('refresh_sort'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'set_variable',
+                child: Text('set_source_variable'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'edit_source',
+                child: Text('edit_source'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'switch_layout',
+                child: Text('switchLayout'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'read_record',
+                child: Text('read_record'.getString(context)),
+              ),
               // R.string.clear = "清除"
-              PopupMenuItem(value: 'clear_articles', child: Text('clear'.getString(context))),
+              PopupMenuItem(
+                value: 'clear_articles',
+                child: Text('clear'.getString(context)),
+              ),
             ],
           ),
         ],
@@ -223,8 +252,7 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
               child: Text('cancel'.getString(dialogContext)),
             ),
             TextButton(
-              onPressed: () =>
-                  Navigator.of(dialogContext).pop(controller.text),
+              onPressed: () => Navigator.of(dialogContext).pop(controller.text),
               child: Text('ok'.getString(dialogContext)),
             ),
           ],
@@ -255,7 +283,9 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
         await Navigator.of(context).push(
           MaterialPageRoute(
             builder: (context) => Scaffold(
-              appBar: AppBar(title: Text('${'search'.getString(context)}: $keyword')),
+              appBar: AppBar(
+                title: Text('${'search'.getString(context)}: $keyword'),
+              ),
               body: RssArticlesScreen(
                 sortName: 'search'.getString(context),
                 sortUrl: searchUrl,
@@ -292,9 +322,9 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
         final rssSource = state.rssSource;
         if (rssSource == null) {
           if (!mounted) return;
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('source_not_exist'.getString(context))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('source_not_exist'.getString(context))),
+          );
           return;
         }
 
@@ -303,16 +333,18 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
         // 获取变量值
         final variableValue = rssSource.getVariable();
 
-        unawaited(showDialog(
-          context: context,
-          builder: (context) => VariableDialog(
-            title: 'set_source_variable'.getString(context),
-            variableKey: rssSource.getKey(),
-            variable: variableValue,
-            comment: 'source_variable_js_hint'.getString(context),
-            callback: _VariableDialogCallbackImpl(rssSource),
+        unawaited(
+          showDialog(
+            context: context,
+            builder: (context) => VariableDialog(
+              title: 'set_source_variable'.getString(context),
+              variableKey: rssSource.getKey(),
+              variable: variableValue,
+              comment: 'source_variable_js_hint'.getString(context),
+              callback: _VariableDialogCallbackImpl(rssSource),
+            ),
           ),
-        ));
+        );
         break;
 
       case 'edit_source':
@@ -343,10 +375,12 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
       case 'read_record':
         // 阅读记录（对应原项目 Line 94-96: showDialogFragment<ReadRecordDialog>()）
         if (!mounted) return;
-        unawaited(showDialog(
-          context: context,
-          builder: (_) => const ReadRecordDialog(),
-        ));
+        unawaited(
+          showDialog(
+            context: context,
+            builder: (_) => const ReadRecordDialog(),
+          ),
+        );
         break;
 
       case 'switch_layout':

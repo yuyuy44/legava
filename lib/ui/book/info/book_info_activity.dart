@@ -40,6 +40,7 @@ import 'package:legava/ui/widget/labels_bar.dart';
 import 'package:legava/ui/widget/popup_action.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
+import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 import 'package:open_file/open_file.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
@@ -372,24 +373,26 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                           Padding(
                             padding: const EdgeInsets.fromLTRB(10, 8, 10, 3),
                             child: Center(
-                              child: SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: GestureDetector(
-                                  onTap: () {
-                                    // 点击书名搜索（对应原项目 tvName.setOnClickListener）
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (context) => SearchScreen(
-                                          searchScope: book.name,
+                              child: MouseDragScroll(
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: GestureDetector(
+                                    onTap: () {
+                                      // 点击书名搜索（对应原项目 tvName.setOnClickListener）
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (context) => SearchScreen(
+                                            searchScope: book.name,
+                                          ),
                                         ),
+                                      );
+                                    },
+                                    child: Text(
+                                      book.name,
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        color: primaryTextColor,
                                       ),
-                                    );
-                                  },
-                                  child: Text(
-                                    book.name,
-                                    style: TextStyle(
-                                      fontSize: 18,
-                                      color: primaryTextColor,
                                     ),
                                   ),
                                 ),
@@ -881,9 +884,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     final intro = BookIntro.parse(rawIntro);
     switch (intro.kind) {
       case BookIntroKind.markdown:
-        return _clampCollapsed(
-          _buildMarkdownIntro(intro.content, context),
-        );
+        return _clampCollapsed(_buildMarkdownIntro(intro.content, context));
       case BookIntroKind.html:
         return _clampCollapsed(
           HtmlView(
@@ -951,11 +952,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   ///
   /// 内联 WebView 在可滚动页面里无法自适应高度且会抢滚动手势，
   /// 这里按上游"用网页渲染"的意图提供等价入口。
-  Widget _buildWebIntroCard(
-    Book book,
-    String html,
-    BuildContext context,
-  ) {
+  Widget _buildWebIntroCard(Book book, String html, BuildContext context) {
     final theme = Theme.of(context);
     return Card(
       margin: EdgeInsets.zero,
@@ -1004,48 +1001,48 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   /// Markdown 渲染（简介统一版式）
   Widget _buildMarkdownIntro(String data, BuildContext context) {
     return MarkdownBody(
-        data: data,
-        styleSheet: MarkdownStyleSheet(
-          p: TextStyle(
-            fontSize: 14,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            height: 1.6,
-          ),
-          h1: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: Theme.of(context).colorScheme.onSurface,
-          ),
-          h2: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: Theme.of(context).colorScheme.onSurface,
-          ),
-          h3: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: Theme.of(context).colorScheme.onSurface,
-          ),
-          code: TextStyle(
-            fontSize: 13,
-            fontFamily: 'monospace',
-            backgroundColor: Theme.of(context)
-                .colorScheme
-                .surfaceContainerHighest,
-          ),
-          blockquote: TextStyle(
-            fontSize: 14,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            fontStyle: FontStyle.italic,
-          ),
+      data: data,
+      styleSheet: MarkdownStyleSheet(
+        p: TextStyle(
+          fontSize: 14,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          height: 1.6,
         ),
-        onTapLink: (text, href, title) {
-          if (href != null) {
-            unawaited(launchUrl(Uri.parse(href)));
-          }
-        },
-        selectable: true,
-      );
+        h1: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.bold,
+          color: Theme.of(context).colorScheme.onSurface,
+        ),
+        h2: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.bold,
+          color: Theme.of(context).colorScheme.onSurface,
+        ),
+        h3: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.bold,
+          color: Theme.of(context).colorScheme.onSurface,
+        ),
+        code: TextStyle(
+          fontSize: 13,
+          fontFamily: 'monospace',
+          backgroundColor: Theme.of(context)
+              .colorScheme
+              .surfaceContainerHighest,
+        ),
+        blockquote: TextStyle(
+          fontSize: 14,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontStyle: FontStyle.italic,
+        ),
+      ),
+      onTapLink: (text, href, title) {
+        if (href != null) {
+          unawaited(launchUrl(Uri.parse(href)));
+        }
+      },
+      selectable: true,
+    );
   }
 
   /// 处理菜单操作（对应原项目 onCompatOptionsItemSelected）
@@ -1156,8 +1153,12 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   Future<void> _generateAutoTask(Book book) async {
     final existing = await appDb.autoTaskDao.all;
     final found = AutoTask.findBookUpdateTask(existing, book);
-    final task = found ??
-        AutoTask.buildBookUpdateTask(book, book.name.isEmpty ? book.bookUrl : book.name);
+    final task =
+        found ??
+        AutoTask.buildBookUpdateTask(
+          book,
+          book.name.isEmpty ? book.bookUrl : book.name,
+        );
     await AutoTask.upsert(task);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -1197,9 +1198,8 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     } catch (e) {
       if (!mounted) return;
       Navigator.of(context).pop(); // 关闭加载对话框
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.toString())));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 

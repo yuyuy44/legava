@@ -24,6 +24,7 @@ import 'package:legava/ui/widget/dialog/variable_dialog.dart';
 import 'package:legava/ui/widget/keyboard/keyboard_tool_pop.dart';
 import 'package:legava/ui/widget/text/edit_entity.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:share_plus/share_plus.dart';
@@ -208,17 +209,19 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
             Material(
               color: theme.colorScheme.surface,
               elevation: 3,
-              child: TabBar(
-                controller: _tabController,
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                // 对齐原项目 BookSourceEditActivity.kt:190:
-                //   setSelectedTabIndicatorColor(accentColor)
-                // accentColor 来自 ThemeStore.accentColor = ThemeConfig.getAccentColor()
-                labelColor: Color(ThemeConfig.getAccentColor()),
-                unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-                indicatorColor: Color(ThemeConfig.getAccentColor()),
-                tabs: _tabLabels.map((label) => Tab(text: label)).toList(),
+              child: MouseDragScroll(
+                child: TabBar(
+                  controller: _tabController,
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  // 对齐原项目 BookSourceEditActivity.kt:190:
+                  //   setSelectedTabIndicatorColor(accentColor)
+                  // accentColor 来自 ThemeStore.accentColor = ThemeConfig.getAccentColor()
+                  labelColor: Color(ThemeConfig.getAccentColor()),
+                  unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
+                  indicatorColor: Color(ThemeConfig.getAccentColor()),
+                  tabs: _tabLabels.map((label) => Tab(text: label)).toList(),
+                ),
               ),
             ),
             // Tab 内容

@@ -10,10 +10,13 @@
 library;
 
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+
 import 'dart:io';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_group.dart';
@@ -37,6 +40,8 @@ import 'package:legava/ui/book/cache/cache_activity.dart';
 import 'package:legava/ui/about/app_log_dialog.dart';
 import 'package:legava/ui/book/group/group_manage_dialog.dart';
 import 'package:legava/ui/book/group/group_edit_dialog.dart';
+import 'package:legava/ui/widget/mouse_drag_scroll.dart';
+
 import 'books/books_fragment.dart' as books_frag;
 
 /// 样式1书架 Fragment（对应原项目 BookshelfFragment1.kt）
@@ -472,17 +477,19 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
         // Flutter 适配: 当有分组时，title 区域显示 TabBar（scrollable, 左对齐, 替换"书架"文字）
         //   布局: [TabBar(左对齐, scrollable)] [搜索按钮] [更多选项按钮] 同一横行
         title: _bookGroups.isNotEmpty
-            ? TabBar(
-                controller: _tabController,
-                isScrollable: true, // 对应原项目 TabLayout.MODE_SCROLLABLE
-                tabAlignment: TabAlignment.start,
-                indicatorSize: TabBarIndicatorSize
-                    .label, // 对应原项目 isTabIndicatorFullWidth = false
-                dividerHeight: 0, // 无分割线（对应原项目 tabBackground = transparent）
-                indicatorColor: Color(ThemeConfig.getAccentColor()),
-                labelColor: primaryTextColor,
-                unselectedLabelColor: primaryTextColor.withValues(alpha: 0.7),
-                tabs: _buildTabs(),
+            ? MouseDragScroll(
+                child: TabBar(
+                  controller: _tabController,
+                  isScrollable: true, // 对应原项目 TabLayout.MODE_SCROLLABLE
+                  tabAlignment: TabAlignment.start,
+                  indicatorSize: TabBarIndicatorSize
+                      .label, // 对应原项目 isTabIndicatorFullWidth = false
+                  dividerHeight: 0, // 无分割线（对应原项目 tabBackground = transparent）
+                  indicatorColor: Color(ThemeConfig.getAccentColor()),
+                  labelColor: primaryTextColor,
+                  unselectedLabelColor: primaryTextColor.withValues(alpha: 0.7),
+                  tabs: _buildTabs(),
+                ),
               )
             : Text('bookshelf'.getString(context)),
       ),

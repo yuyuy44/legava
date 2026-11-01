@@ -2,12 +2,14 @@
 library;
 
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/ui/rss/favorites/rss_favorites_screen.dart';
+import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 
 /// RSS 收藏夹主页面
 class RssFavoritesActivity extends ConsumerStatefulWidget {
@@ -186,13 +188,15 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
           ),
         ],
         bottom: _groups.length > 1
-            ? TabBar(
-                controller: _tabController,
-                tabs: _groups.map((group) => Tab(text: group)).toList(),
-                isScrollable: true,
-                // 对齐原项目 RssFavoritesActivity.kt:84:
-                //   binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
-                indicatorColor: Color(ThemeConfig.getAccentColor()),
+            ? MouseDragScrollTabBar(
+                child: TabBar(
+                  controller: _tabController,
+                  tabs: _groups.map((group) => Tab(text: group)).toList(),
+                  isScrollable: true,
+                  // 对齐原项目 RssFavoritesActivity.kt:84:
+                  //   binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
+                  indicatorColor: Color(ThemeConfig.getAccentColor()),
+                ),
               )
             : null,
       ),

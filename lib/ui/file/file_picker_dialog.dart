@@ -2,17 +2,20 @@
 library;
 
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 
 import 'file_picker_view_model.dart';
 import 'handle_file_contract.dart';
 import 'utils/file_picker_icon.dart';
 
 import 'dart:async';
+
 /// 文件选择对话框回调接口
 abstract class FilePickerCallback {
   void onResult(String? path);
@@ -52,13 +55,15 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
 
     // 初始化数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(ref
-          .read(filePickerViewModelProvider(widget.initPath).notifier)
-          .initData(
-            initMode: widget.mode,
-            showHideDir: widget.isShowHideDir,
-            extensions: widget.allowExtensions,
-          ));
+      unawaited(
+        ref
+            .read(filePickerViewModelProvider(widget.initPath).notifier)
+            .initData(
+              initMode: widget.mode,
+              showHideDir: widget.isShowHideDir,
+              extensions: widget.allowExtensions,
+            ),
+      );
     });
   }
 
@@ -75,16 +80,18 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
   void _onConfirm() {
     if (widget.mode == HandleFileContract.dir) {
       // 选择目录模式
-      final lastDir = ref.read(filePickerViewModelProvider(widget.initPath).notifier).lastDir;
+      final lastDir = ref
+          .read(filePickerViewModelProvider(widget.initPath).notifier)
+          .lastDir;
       if (lastDir != null) {
         _returnResult(lastDir.path);
       }
     } else {
       // 选择文件模式
       if (_selectFile == null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.t('select_file_prompt'))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('select_file_prompt'))),
+        );
         return;
       }
       _returnResult(_selectFile!.path);
@@ -108,7 +115,9 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
           title: Text('create_folder'.getString(context)),
           content: TextField(
             controller: controller,
-            decoration: InputDecoration(hintText: 'folder_name_hint'.getString(context)),
+            decoration: InputDecoration(
+              hintText: 'folder_name_hint'.getString(context),
+            ),
             autofocus: true,
           ),
           actions: [
@@ -141,9 +150,8 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
           .createFolder(result.trim());
 
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.t('create_success'))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(AppI18n.t('create_success'))));
       }
     } finally {
       controller.dispose();
@@ -153,7 +161,9 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
   @override
   Widget build(BuildContext context) {
     final viewModel = ref.watch(filePickerViewModelProvider(widget.initPath));
-    final notifier = ref.read(filePickerViewModelProvider(widget.initPath).notifier);
+    final notifier = ref.read(
+      filePickerViewModelProvider(widget.initPath).notifier,
+    );
 
     return Dialog(
       child: SizedBox(
@@ -219,15 +229,40 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
     final subDocs = notifier.subDocs;
     return SizedBox(
       height: 40,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        itemCount: subDocs.length + 1,
-        itemBuilder: (context, index) {
-          if (index == 0) {
+      child: MouseDragScroll(
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          itemCount: subDocs.length + 1,
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return InkWell(
+                onTap: () {
+                  // 对应原项目 headerView: subDocs.clear(); upFiles(rootDoc)
+                  notifier.goToRoot();
+                  setState(() => _selectFile = null);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(FilePickerIcon.getHome(), size: 20),
+                      Text(' ${AppI18n.t('root_dir')}'),
+                      const Icon(Icons.chevron_right, size: 16),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            final dir = subDocs[index - 1];
+            final isLast = index == subDocs.length;
+
             return InkWell(
               onTap: () {
-                // 对应原项目 headerView: subDocs.clear(); upFiles(rootDoc)
-                notifier.goToRoot();
+                // 对应原项目 PathAdapter 点击：subDocs = subDocs.subList(0, position)
+                // —— 点击的这一层成为新的最后一层
+                notifier.jumpToPosition(index - 1);
                 setState(() => _selectFile = null);
               },
               child: Padding(
@@ -235,37 +270,14 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(FilePickerIcon.getHome(), size: 20),
-                    Text(' ${AppI18n.t('root_dir')}'),
-                    const Icon(Icons.chevron_right, size: 16),
+                    Text(_getFileName(dir)),
+                    if (!isLast) const Icon(Icons.chevron_right, size: 16),
                   ],
                 ),
               ),
             );
-          }
-
-          final dir = subDocs[index - 1];
-          final isLast = index == subDocs.length;
-
-          return InkWell(
-            onTap: () {
-              // 对应原项目 PathAdapter 点击：subDocs = subDocs.subList(0, position)
-              // —— 点击的这一层成为新的最后一层
-              notifier.jumpToPosition(index - 1);
-              setState(() => _selectFile = null);
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_getFileName(dir)),
-                  if (!isLast) const Icon(Icons.chevron_right, size: 16),
-                ],
-              ),
-            ),
-          );
-        },
+          },
+        ),
       ),
     );
   }

@@ -19,6 +19,8 @@ import 'package:legava/utils/color_utils.dart';
 import 'package:legava/utils/md5_utils.dart';
 import 'package:legava/utils/zip_utils.dart';
 import 'package:legava/utils/app_paths.dart'; // AppPaths
+import 'package:legava/ui/widget/mouse_drag_scroll.dart';
+
 import 'bg_adapter.dart';
 
 /// 背景文本配置对话框 - 对应原 Android 项目的 BgTextConfigDialog.kt
@@ -290,7 +292,9 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
 
                                 // 章节序号与标题分行开关（对应原项目 swSplitChapterTitle）
                                 if (!ReadBookConfig.isComic)
-                                  _buildSplitChapterTitleSwitch(dialogTextColor),
+                                  _buildSplitChapterTitleSwitch(
+                                    dialogTextColor,
+                                  ),
 
                                 const SizedBox(height: 8),
 
@@ -746,60 +750,35 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
         const SizedBox(height: 8),
         SizedBox(
           height: 80,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            // 0: "选择图片"按钮, 1: 间隔, 2..: 预设色块 + 背景图片
-            itemCount:
-                2 + _presetBgColors.length + _bgAdapter.bgFileNames.length,
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                // "选择图片"按钮（对应原项目 recyclerView addHeaderView）
-                return _buildAddImageItem(textColor);
-              }
-              if (index == 1) {
-                return const SizedBox(width: 8);
-              }
-              final presetIndex = index - 2;
-              if (presetIndex < _presetBgColors.length) {
-                // 预设背景色块
-                final color = _presetBgColors[presetIndex];
-                final isSelected =
-                    curBgType == 0 && _colorStrMatch(color, curBgStr);
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: GestureDetector(
-                    onTap: () => _setBgColor(color),
-                    child: Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        color: color,
-                        border: Border.all(
-                          color: isSelected
-                              ? _getAccentColor()
-                              : textColor.withValues(alpha: 0.2),
-                          width: isSelected ? 2.5 : 1,
-                        ),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  ),
-                );
-              }
-              // assets/bg/ 目录下的背景图片（对应原项目 adapter.setItems）
-              final fileIndex = presetIndex - _presetBgColors.length;
-              final fileName = _bgAdapter.bgFileNames[fileIndex];
-              final isSelected = curBgType == 1 && curBgStr == fileName;
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: GestureDetector(
-                  onTap: () => _setBgAsset(fileName),
-                  child: Column(
-                    children: [
-                      Container(
+          child: MouseDragScroll(
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              // 0: "选择图片"按钮, 1: 间隔, 2..: 预设色块 + 背景图片
+              itemCount:
+                  2 + _presetBgColors.length + _bgAdapter.bgFileNames.length,
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  // "选择图片"按钮（对应原项目 recyclerView addHeaderView）
+                  return _buildAddImageItem(textColor);
+                }
+                if (index == 1) {
+                  return const SizedBox(width: 8);
+                }
+                final presetIndex = index - 2;
+                if (presetIndex < _presetBgColors.length) {
+                  // 预设背景色块
+                  final color = _presetBgColors[presetIndex];
+                  final isSelected =
+                      curBgType == 0 && _colorStrMatch(color, curBgStr);
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: GestureDetector(
+                      onTap: () => _setBgColor(color),
+                      child: Container(
                         width: 56,
                         height: 56,
                         decoration: BoxDecoration(
+                          color: color,
                           border: Border.all(
                             color: isSelected
                                 ? _getAccentColor()
@@ -808,47 +787,74 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
                           ),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: Image.asset(
-                            BgAdapter.getAssetPath(fileName),
-                            cacheWidth: 112,
-                            fit: BoxFit.cover,
-                            width: 56,
-                            height: 56,
-                            errorBuilder: (context, error, stackTrace) =>
-                                Container(
-                                  width: 56,
-                                  height: 56,
-                                  color: const Color(0xFFEEEEEE),
-                                  child: Icon(
-                                    Icons.broken_image,
-                                    size: 20,
-                                    color: textColor.withValues(alpha: 0.4),
+                      ),
+                    ),
+                  );
+                }
+                // assets/bg/ 目录下的背景图片（对应原项目 adapter.setItems）
+                final fileIndex = presetIndex - _presetBgColors.length;
+                final fileName = _bgAdapter.bgFileNames[fileIndex];
+                final isSelected = curBgType == 1 && curBgStr == fileName;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: GestureDetector(
+                    onTap: () => _setBgAsset(fileName),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: isSelected
+                                  ? _getAccentColor()
+                                  : textColor.withValues(alpha: 0.2),
+                              width: isSelected ? 2.5 : 1,
+                            ),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: Image.asset(
+                              BgAdapter.getAssetPath(fileName),
+                              cacheWidth: 112,
+                              fit: BoxFit.cover,
+                              width: 56,
+                              height: 56,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  Container(
+                                    width: 56,
+                                    height: 56,
+                                    color: const Color(0xFFEEEEEE),
+                                    child: Icon(
+                                      Icons.broken_image,
+                                      size: 20,
+                                      color: textColor.withValues(alpha: 0.4),
+                                    ),
                                   ),
-                                ),
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      SizedBox(
-                        width: 56,
-                        child: Text(
-                          BgAdapter.getDisplayName(fileName),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: textColor.withValues(alpha: 0.7),
-                            fontSize: 9,
+                        const SizedBox(height: 2),
+                        SizedBox(
+                          width: 56,
+                          child: Text(
+                            BgAdapter.getDisplayName(fileName),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: textColor.withValues(alpha: 0.7),
+                              fontSize: 9,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ],
@@ -1216,7 +1222,9 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       // 2. 处理字体文件（对应原项目 fontPath 处理）
       // 正文字体与标题字体分别处理；两者相同时只导出一次（importFont 幂等）。
       for (final isTitle in const [false, true]) {
-        final fontPath = isTitle ? exportConfig.titleFont : exportConfig.textFont;
+        final fontPath = isTitle
+            ? exportConfig.titleFont
+            : exportConfig.textFont;
         // 与正文字体相同的标题字体已导出，跳过（避免重复拷贝与覆盖）
         if (isTitle && fontPath == exportConfig.textFont) continue;
         if (fontPath.isEmpty) continue;
