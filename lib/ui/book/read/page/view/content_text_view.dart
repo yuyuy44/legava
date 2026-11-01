@@ -583,10 +583,22 @@ class _ContentTextViewState extends State<ContentTextView>
         );
         handled = true;
       } else if (column is ImageColumn) {
-        // 图片列点击：如果启用预览，则调用回调（对应原项目 Line 247-250）
-        if (AppConfig.instance.previewImageByClick) {
-          widget.callBack.onImageClick(column.imageUrl);
-          handled = true;
+        // 图片列点击：按 clickImgWay 分派（对应上游 ContentTextView 的 when）
+        final way = AppConfig.instance.clickImgWay;
+        switch (way) {
+          case '1': // 预览图片
+            widget.callBack.onImageClick(column.imageUrl);
+            handled = true;
+          case '3': // 关闭：不处理
+            break;
+          case '4': // 双击才预览（单击吞掉，避免与双击冲突）
+            handled = true;
+          default:
+            // 沿用旧行为：由 previewImageByClick 决定是否预览
+            if (AppConfig.instance.previewImageByClick) {
+              widget.callBack.onImageClick(column.imageUrl);
+              handled = true;
+            }
         }
       }
     });

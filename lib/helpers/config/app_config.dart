@@ -1186,6 +1186,20 @@ class AppConfig {
   /// 阅读记录页是否显示秒数（D1）
   ///
   /// 关闭后超过 1 小时的时长省略秒，避免列表里出现「2小时15分43秒」这类长文本
+  /// 阅读页点击图片的处理方式（对应上游 clickImgWay，默认 null = 沿用旧行为）
+  ///
+  /// - null/其他：沿用 previewImageByClick（点图预览开关）
+  /// - '1'：点图预览
+  /// - '3'：不处理（点击穿透，用于避免误触）
+  /// - '4'：双击才预览
+  ///
+  /// 上游还有 '2'（兼容处理：优先跳转图片自带的 click 链接），需要
+  /// `ImageColumn.click`，legava 的解析器尚未产出该字段。
+  String? get clickImgWay => prefs.getString('clickImgWay');
+  set clickImgWay(String? value) {
+    unawaited(prefs.setString('clickImgWay', value ?? ''));
+  }
+
   /// 长按时选择整段而不是一个词（对应上游 longPressSelectParagraph，默认关）
   bool get longPressSelectParagraph =>
       prefs.getBool('longPressSelectParagraph') ?? false;

@@ -513,6 +513,44 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                                 setState(() {});
                               },
                             ),
+                            // 20.1 clickImgWay（点击图片的处理方式）
+                            _buildListPreference(
+                              title: 'click_image_way'.getString(context),
+                              options: [
+                                _Option(
+                                  key: '',
+                                  label: 'click_image_way_default'.getString(
+                                    context,
+                                  ),
+                                ),
+                                _Option(
+                                  key: '1',
+                                  label: 'click_image_way_preview'.getString(
+                                    context,
+                                  ),
+                                ),
+                                _Option(
+                                  key: '3',
+                                  label: 'click_image_way_off'.getString(
+                                    context,
+                                  ),
+                                ),
+                                _Option(
+                                  key: '4',
+                                  label: 'click_image_way_double'.getString(
+                                    context,
+                                  ),
+                                ),
+                              ],
+                              currentValue:
+                                  AppConfig.instance.clickImgWay ?? '',
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.clickImgWay = value;
+                                setState(() {});
+                              },
+                            ),
                             // 21. previewImageByClick
                             _buildSwitchTile(
                               title: 'preview_image_by_click'.getString(
