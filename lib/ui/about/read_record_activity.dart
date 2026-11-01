@@ -58,6 +58,12 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
   /// 时长是否按「天」显示（对应上游 readRecordUseDays，默认关）
   late bool _useDays = AppConfig.instance.readRecordUseDays;
 
+  /// 统计区简单布局（对应上游 readRecordSimpleLayout，默认开）
+  late bool _simpleLayout = AppConfig.instance.readRecordSimpleLayout;
+
+  /// 增强卡片固定顶部（对应上游 readRecordFixedCard，默认开）
+  late bool _fixedCard = AppConfig.instance.readRecordFixedCard;
+
   /// D1：是否使用卡片布局
   late bool _cardLayout = AppConfig.instance.readRecordCardLayout;
 
@@ -335,6 +341,16 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                     _useDays = !_useDays;
                     AppConfig.instance.readRecordUseDays = _useDays;
                   });
+                case 4:
+                  setState(() {
+                    _simpleLayout = !_simpleLayout;
+                    AppConfig.instance.readRecordSimpleLayout = _simpleLayout;
+                  });
+                case 5:
+                  setState(() {
+                    _fixedCard = !_fixedCard;
+                    AppConfig.instance.readRecordFixedCard = _fixedCard;
+                  });
               }
             },
             itemBuilder: (context) => [
@@ -358,51 +374,144 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                 checked: _useDays,
                 label: 'read_record_use_days'.getString(context),
               ),
+              AccentCheckedPopupMenuItem<int>(
+                value: 4,
+                checked: _simpleLayout,
+                label: 'read_record_simple_layout'.getString(context),
+              ),
+              AccentCheckedPopupMenuItem<int>(
+                value: 5,
+                checked: _fixedCard,
+                label: 'read_record_fixed_card'.getString(context),
+              ),
             ],
           ),
         ],
       ),
-      body: Column(
-        children: [
-          // 统计卡片（D1：总时长 / 今日时长 / 已坚持天数）
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    _buildStatCell(
-                      'all_read_time'.getString(context),
-                      _formatDuration(_totalTime),
-                    ),
-                    _buildStatCell(
-                      'read_record_today'.getString(context),
-                      _formatDuration(_todayTime),
-                    ),
-                    _buildStatCell(
-                      'read_record_days'.getString(context),
-                      '$_activeDays',
-                    ),
-                    TextButton(
-                      onPressed: _clearAllRecords,
-                      child: Text('clear'.getString(context)),
-                    ),
-                  ],
-                ),
+      body: Builder(
+        builder: (context) {
+          // 简单布局 → 一行紧凑数字；增强布局 → 带封面的卡片
+          // 增强卡片在「固定卡片」关闭时并入列表头部，随列表一起滚动
+          final enhanced = !_simpleLayout;
+          final headerInList = enhanced && !_fixedCard;
+          return Column(
+            children: [
+              if (!headerInList) _buildSummary(context, enhanced: enhanced),
+
+              // 阅读记录列表
+              Expanded(
+                child: _isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _records.isEmpty
+                    ? EmptyView(text: 'no_read_records'.getString(context))
+                    : _buildRecordList(),
               ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// 统计区：简单布局是一行数字，增强布局是带封面的卡片
+  ///
+  /// 对应上游 compactSummary / enhancedSummary 两套统计区。
+  Widget _buildSummary(BuildContext context, {required bool enhanced}) {
+    if (!enhanced) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                _buildStatCell(
+                  'all_read_time'.getString(context),
+                  _formatDuration(_totalTime),
+                ),
+                _buildStatCell(
+                  'read_record_today'.getString(context),
+                  _formatDuration(_todayTime),
+                ),
+                _buildStatCell(
+                  'read_record_days'.getString(context),
+                  '$_activeDays',
+                ),
+                TextButton(
+                  onPressed: _clearAllRecords,
+                  child: Text('clear'.getString(context)),
+                ),
+              ],
             ),
           ),
+        ),
+      );
+    }
 
-          // 阅读记录列表
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _records.isEmpty
-                ? EmptyView(text: 'no_read_records'.getString(context))
-                : _buildRecordList(),
+    // 前三本书（按阅读时长降序）的封面
+    final top = [..._records]..sort((a, b) => b.readTime.compareTo(a.readTime));
+    final covers = top.take(3).toList();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    '${_records.length}',
+                    style: const TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      'read_record_books'.getString(context),
+                      style: const TextStyle(fontSize: 13, color: Colors.grey),
+                    ),
+                  ),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: _clearAllRecords,
+                    child: Text('clear'.getString(context)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${'all_read_time'.getString(context)} '
+                '${_formatDuration(_totalTime)}',
+                style: const TextStyle(fontSize: 13),
+              ),
+              if (covers.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    for (final r in covers)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: CoverImageView(
+                          imageUrl: r.coverUrl,
+                          name: r.shownBookName,
+                          author: r.shownAuthor,
+                          width: 36,
+                          height: 50,
+                          radius: 4,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -426,10 +535,16 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
   /// 记录列表：按天分组，卡片/列表两种布局（D1）
   Widget _buildRecordList() {
     final rows = _buildGroupedRows();
+    // 增强卡片并入列表头部（对应上游 addHeaderView），随列表滚动
+    final headerInList = !_simpleLayout && !_fixedCard;
+    final extra = headerInList ? 1 : 0;
     return ListView.builder(
-      itemCount: rows.length,
+      itemCount: rows.length + extra,
       itemBuilder: (context, index) {
-        final row = rows[index];
+        if (headerInList && index == 0) {
+          return _buildSummary(context, enhanced: true);
+        }
+        final row = rows[index - extra];
         if (row.record == null) {
           return _buildDayHeader(row.dayLabel!);
         }

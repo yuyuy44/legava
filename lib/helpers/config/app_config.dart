@@ -1186,6 +1186,23 @@ class AppConfig {
   /// 阅读记录页是否显示秒数（D1）
   ///
   /// 关闭后超过 1 小时的时长省略秒，避免列表里出现「2小时15分43秒」这类长文本
+  /// 阅读记录统计区是否用简单布局（对应上游 readRecordSimpleLayout，默认开）
+  ///
+  /// 开：一行紧凑数字；关：带前几本书封面的增强卡片。
+  bool get readRecordSimpleLayout =>
+      prefs.getBool('readRecordSimpleLayout') ?? true;
+  set readRecordSimpleLayout(bool value) {
+    unawaited(prefs.setBool('readRecordSimpleLayout', value));
+  }
+
+  /// 增强卡片是否固定在顶部（对应上游 readRecordFixedCard，默认开）
+  ///
+  /// 关掉后卡片并入列表头部，随列表一起滚动（仅在非简单布局时生效）。
+  bool get readRecordFixedCard => prefs.getBool('readRecordFixedCard') ?? true;
+  set readRecordFixedCard(bool value) {
+    unawaited(prefs.setBool('readRecordFixedCard', value));
+  }
+
   /// 阅读记录时长是否按「天」显示（对应上游 readRecordUseDays，默认关）
   ///
   /// 关闭时小时不折算成天：30 小时显示「30小时」，而不是「1天2小时」。
