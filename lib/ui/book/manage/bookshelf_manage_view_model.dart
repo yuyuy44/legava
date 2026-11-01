@@ -20,6 +20,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 // DAO 类型（阶段 5-A：字段初始化器改 getter 后需要显式类型）
 import 'package:legava/data/dao/book_chapter_dao.dart';
 import 'package:legava/data/dao/book_dao.dart';
+import 'package:legava/utils/http_header_utils.dart';
 part 'bookshelf_manage_view_model.g.dart';
 
 /// 书架管理状态
@@ -154,7 +155,7 @@ class BookshelfManageViewModel extends _$BookshelfManageViewModel {
     try {
       final request = await client.getUrl(Uri.parse(url));
       if (origin != null && origin.isNotEmpty) {
-        request.headers.set('Referer', origin);
+        request.headers.set('Referer', refererOf(origin));
       }
       final response = await request.close();
       if (response.statusCode != 200) return null;

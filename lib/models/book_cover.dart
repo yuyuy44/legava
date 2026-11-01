@@ -25,6 +25,7 @@ import '../helpers/image_loader.dart'; // ImageLoader
 import '../helpers/config/app_config.dart'; // AppConfig
 import '../utils/network_utils.dart'; // NetworkUtils
 import '../constants/app_log.dart'; // AppLog
+import 'package:legava/utils/http_header_utils.dart';
 
 /// 封面规则数据类（对应原项目的 data class CoverRule）
 ///
@@ -350,7 +351,7 @@ class BookCover {
     // 构建请求头（对应原项目 sourceOriginOption -> Referer）
     Map<String, String>? headers;
     if (sourceOrigin != null) {
-      headers = {'Referer': sourceOrigin};
+      headers = {'Referer': refererOf(sourceOrigin)};
     }
     return ImageLoader().load(url, headers: headers);
   }
@@ -377,7 +378,7 @@ class BookCover {
       // 构建请求头（对应原项目 sourceOriginOption -> Referer）
       Map<String, String>? headers;
       if (sourceOrigin != null) {
-        headers = {'Referer': sourceOrigin};
+        headers = {'Referer': refererOf(sourceOrigin)};
       }
       // 使用 ImageLoader 加载图片字节并保存到缓存（对应原项目 Glide.downloadOnly()）
       final bytes = await ImageLoader().load(url, headers: headers);
@@ -747,7 +748,7 @@ class BlurCoverViewState extends State<BlurCoverView> {
     final url = widget.url!;
     Map<String, String>? headers;
     if (widget.sourceOrigin != null) {
-      headers = {'Referer': widget.sourceOrigin!};
+      headers = {'Referer': refererOf(widget.sourceOrigin)};
     }
 
     // 根据路径类型选择 ImageProvider
@@ -774,7 +775,7 @@ class BlurCoverViewState extends State<BlurCoverView> {
       try {
         if (url.startsWith('http://') || url.startsWith('https://')) {
           final headers = widget.sourceOrigin != null
-              ? {'Referer': widget.sourceOrigin!}
+              ? {'Referer': refererOf(widget.sourceOrigin)}
               : null;
           await CachedNetworkImageProvider(url, headers: headers).evict();
         } else if (url.startsWith('/')) {

@@ -24,6 +24,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
+import '../../utils/http_header_utils.dart';
 import '../../utils/sync_http_rust.dart';
 
 /// 一次请求的参数（主 → worker）
@@ -243,10 +244,25 @@ Future<void> _workerMain(SendPort sendPort) async {
 }
 
 /// 真正发起阻塞请求（worker 内与回落路径共用）
+/// 清理请求头（值非法会让整个请求失败，见 [sanitizeHeaderValue]）
+Map<String, String>? sanitizeHeaders(Map<String, String>? headers) {
+  if (headers == null || headers.isEmpty) return headers;
+  var changed = false;
+  final out = <String, String>{};
+  headers.forEach((key, value) {
+    final cleaned = sanitizeHeaderValue(value);
+    if (cleaned != value) changed = true;
+    out[key] = cleaned;
+  });
+  return changed ? out : headers;
+}
+
 SyncHttpResponse? _call(SyncHttpRequest req) => RustSyncHttp.request(
       req.url,
       method: req.method,
-      headers: req.headers,
+      // 头值兜底清理：书源 URL 带 `##变体名` 时会被当成 Referer 传下来，
+      // Rust 层遇到非法头值会整条拒绝（Bad Header），图片直接加载失败。
+      headers: sanitizeHeaders(req.headers),
       body: req.body,
       timeout: req.timeout,
       followRedirects: req.followRedirects,

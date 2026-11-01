@@ -30,6 +30,7 @@ import 'package:url_launcher/url_launcher.dart'; // url_launcher
 import 'package:file_selector/file_selector.dart'; // getSaveLocation
 import 'package:legava/helpers/book/book_help.dart'; // BookHelp.saveImage
 import 'package:legava/utils/app_toast.dart'; // AppToast
+import 'package:legava/utils/http_header_utils.dart'; // refererOf
 
 import 'config/manga_footer_setting_dialog.dart'; // MangaFooterSettingDialog
 import 'config/manga_footer_config.dart'; // MangaFooterConfig
@@ -827,7 +828,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     if (book == null) return null;
 
     // 对应原项目 ReadManga.book?.origin 的 Referer 头
-    return {'Referer': book.bookUrl};
+    return {'Referer': refererOf(book.bookUrl)};
   }
 
   /// 构建图片加载占位符（对应原项目 binding.loading / binding.progress）
