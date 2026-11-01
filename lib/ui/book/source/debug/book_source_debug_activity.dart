@@ -1,6 +1,7 @@
 library;
 
 import 'dart:async';
+
 import 'package:code_forge/code_forge.dart';
 import 'package:flutter/material.dart';
 import 'package:legava/ui/widget/code/code_view.dart'; // CodeView
@@ -12,6 +13,7 @@ import 'package:legava/models/analyze_rule/analyze_rule_tool.dart'; // AnalyzeRu
 import 'package:legava/ui/qrcode/qrcode_result.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'book_source_debug_view_model.dart';
 
 part 'book_source_debug_activity_parts.dart';
@@ -43,10 +45,9 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
     super.initState();
     // 初始化调试（对应原项目 onActivityCreated Line 47-61）
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final bookSource =
-          await ref
-              .read(bookSourceDebugProvider(widget.bookSourceUrl).notifier)
-              .init();
+      final bookSource = await ref
+          .read(bookSourceDebugProvider(widget.bookSourceUrl).notifier)
+          .init();
       if (bookSource != null && mounted) {
         await _initHelpView(bookSource);
       }
@@ -71,8 +72,9 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
     }
 
     // 加载发现分类（对应原项目 initExploreKinds Line 121）
-    final hasError =
-        await ref.read(bookSourceDebugProvider(widget.bookSourceUrl).notifier).loadExploreKinds();
+    final hasError = await ref
+        .read(bookSourceDebugProvider(widget.bookSourceUrl).notifier)
+        .loadExploreKinds();
     if (hasError && mounted) {
       // 关闭帮助视图并清除搜索框焦点
       // 对应原项目: openOrCloseHelp(false); searchView.clearFocus();
@@ -94,22 +96,32 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
     if (key.isEmpty) {
       key = 'my'.getString(context);
     }
-    ref.read(bookSourceDebugProvider(widget.bookSourceUrl).notifier).clearLogs();
-    unawaited(ref.read(bookSourceDebugProvider(widget.bookSourceUrl).notifier).startDebug(
-      key,
-      // start 回调：显示加载状态（对应原项目 binding.rotateLoading.visible()）
-      start: () {
-        ref.read(bookSourceDebugProvider(widget.bookSourceUrl).notifier).setLoading(true);
-      },
-      // error 回调：显示错误提示（对应原项目 toastOnUi("未获取到书源")）
-      error: () {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('no_book_source_loaded'.getString(context))),
-          );
-        }
-      },
-    ));
+    ref
+        .read(bookSourceDebugProvider(widget.bookSourceUrl).notifier)
+        .clearLogs();
+    unawaited(
+      ref
+          .read(bookSourceDebugProvider(widget.bookSourceUrl).notifier)
+          .startDebug(
+            key,
+            // start 回调：显示加载状态（对应原项目 binding.rotateLoading.visible()）
+            start: () {
+              ref
+                  .read(bookSourceDebugProvider(widget.bookSourceUrl).notifier)
+                  .setLoading(true);
+            },
+            // error 回调：显示错误提示（对应原项目 toastOnUi("未获取到书源")）
+            error: () {
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('no_book_source_loaded'.getString(context)),
+                  ),
+                );
+              }
+            },
+          ),
+    );
   }
 
   /// 前缀自动补全（对应原项目 prefixAutoComplete Line 158-169）
@@ -141,47 +153,51 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
 
   /// 显示发现分类选择器（对应原项目 textFx.onLongClick selector）
   void _showExploreKindSelector() {
-    final notifier = ref.read(bookSourceDebugProvider(widget.bookSourceUrl).notifier);
+    final notifier = ref.read(
+      bookSourceDebugProvider(widget.bookSourceUrl).notifier,
+    );
     final state = ref.read(bookSourceDebugProvider(widget.bookSourceUrl));
     final titles = notifier.getExploreKindTitles();
 
     if (titles.isEmpty) return;
 
-    unawaited(showModalBottomSheet(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                'select_explore'.getString(context),
-                style: Theme.of(context).textTheme.titleMedium,
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        builder: (context) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  'select_explore'.getString(context),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
-            ),
-            const Divider(height: 1),
-            ...List.generate(titles.length, (index) {
-              return ListTile(
-                title: Text(titles[index]),
-                selected: index == state.selectedExploreIndex,
-                onTap: () {
-                  notifier.selectExploreKind(index);
-                  if (!mounted) return;
-                  Navigator.of(context).pop();
-                  // 选择后自动搜索（对应原项目 searchView.setQuery）
-                  final exploreText = notifier.getExploreKindText();
-                  if (exploreText != null) {
-                    _searchController.text = exploreText;
-                    _startSearch(exploreText);
-                  }
-                },
-              );
-            }),
-          ],
+              const Divider(height: 1),
+              ...List.generate(titles.length, (index) {
+                return ListTile(
+                  title: Text(titles[index]),
+                  selected: index == state.selectedExploreIndex,
+                  onTap: () {
+                    notifier.selectExploreKind(index);
+                    if (!mounted) return;
+                    Navigator.of(context).pop();
+                    // 选择后自动搜索（对应原项目 searchView.setQuery）
+                    final exploreText = notifier.getExploreKindText();
+                    if (exploreText != null) {
+                      _searchController.text = exploreText;
+                      _startSearch(exploreText);
+                    }
+                  },
+                );
+              }),
+            ],
+          ),
         ),
       ),
-    ));
+    );
   }
 
   /// JS 控制台：在书源 runtime 里执行任意语句
@@ -262,9 +278,8 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
                   flex: 2,
                   child: useCodeForge
                       ? CodeView(
-                          controller: codeController ??=
-                              CodeForgeController()..text = edited,
-                          lineWrap: true,
+                          controller: codeController ??= CodeForgeController()
+                            ..text = edited,
                           hintText: _jsConsoleHint,
                           onChanged: (value) => edited = value,
                         )
@@ -313,9 +328,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
                     child: SingleChildScrollView(
                       child: SelectableText(
                         resultText.isEmpty
-                            ? (running
-                                  ? '执行中…'
-                                  : '（首次执行需要加载 jsLib，可能稍慢）')
+                            ? (running ? '执行中…' : '（首次执行需要加载 jsLib，可能稍慢）')
                             : resultText,
                         style: const TextStyle(
                           fontFamily: 'monospace',
@@ -501,7 +514,9 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(bookSourceDebugProvider(widget.bookSourceUrl));
-    final notifier = ref.read(bookSourceDebugProvider(widget.bookSourceUrl).notifier);
+    final notifier = ref.read(
+      bookSourceDebugProvider(widget.bookSourceUrl).notifier,
+    );
     // AppBar 内的 TextField 不继承前景色，需显式取，否则对比度不对
     final theme = Theme.of(context);
     final appBarForeground =
@@ -530,7 +545,9 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           onSubmitted: (value) {
             _searchFocusNode.unfocus();
             setState(() => _showHelp = false);
-            _startSearch(value.trim().isEmpty ? 'my'.getString(context) : value.trim());
+            _startSearch(
+              value.trim().isEmpty ? 'my'.getString(context) : value.trim(),
+            );
           },
         ),
         actions: [
@@ -600,9 +617,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           // 对齐原项目 BookSourceDebugActivity.kt:67:
           //   binding.rotateLoading.loadingColor = accentColor
           if (state.isLoading)
-            LinearProgressIndicator(
-              color: Color(ThemeConfig.getAccentColor()),
-            )
+            LinearProgressIndicator(color: Color(ThemeConfig.getAccentColor()))
           else if (state.error != null)
             Padding(
               padding: const EdgeInsets.all(16.0),
@@ -631,10 +646,13 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
   }
 
   /// 构建帮助视图（对应原项目 activity_source_debug.xml 中的 help 布局）
-  Widget _buildHelpView(BookSourceDebugState state,
-      BookSourceDebugNotifier notifier) {
+  Widget _buildHelpView(
+    BookSourceDebugState state,
+    BookSourceDebugNotifier notifier,
+  ) {
     // 获取发现分类文本
-    final exploreText = notifier.getExploreKindText() ?? 'system_demo_url'.getString(context);
+    final exploreText =
+        notifier.getExploreKindText() ?? 'system_demo_url'.getString(context);
     final hasExploreError = exploreText.startsWith('ERROR:');
     final theme = Theme.of(context);
 
@@ -648,10 +666,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           // 调试搜索说明
           Text(
             'debug_search_hint'.getString(context),
-            style: TextStyle(
-              color: theme.hintColor,
-              fontSize: 13,
-            ),
+            style: TextStyle(color: theme.hintColor, fontSize: 13),
           ),
           const SizedBox(height: 4),
           // 搜索快捷按钮行
@@ -686,10 +701,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           // 调试发现说明
           Text(
             'debug_explore_hint'.getString(context),
-            style: TextStyle(
-              color: theme.hintColor,
-              fontSize: 13,
-            ),
+            style: TextStyle(color: theme.hintColor, fontSize: 13),
           ),
           const SizedBox(height: 4),
           // 发现按钮（对应原项目 textFx）
@@ -710,10 +722,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           // 调试详情页说明
           Text(
             'debug_detail_hint'.getString(context),
-            style: TextStyle(
-              color: theme.hintColor,
-              fontSize: 13,
-            ),
+            style: TextStyle(color: theme.hintColor, fontSize: 13),
           ),
           const SizedBox(height: 4),
           // 详情按钮（对应原项目 textInfo）
@@ -734,10 +743,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           // 调试目录页说明
           Text(
             'debug_toc_hint'.getString(context),
-            style: TextStyle(
-              color: theme.hintColor,
-              fontSize: 13,
-            ),
+            style: TextStyle(color: theme.hintColor, fontSize: 13),
           ),
           const SizedBox(height: 4),
           // 目录按钮（对应原项目 textToc）
@@ -750,10 +756,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           // 调试正文页说明
           Text(
             'debug_content_hint'.getString(context),
-            style: TextStyle(
-              color: theme.hintColor,
-              fontSize: 13,
-            ),
+            style: TextStyle(color: theme.hintColor, fontSize: 13),
           ),
           const SizedBox(height: 4),
           // 正文按钮（对应原项目 textContent）
@@ -767,8 +770,11 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
   }
 
   /// 菜单项选择处理（对应原项目 onCompatOptionsItemSelected Line 196-212）
-  void _onMenuItemSelected(String value, BookSourceDebugState state,
-      BookSourceDebugNotifier notifier) {
+  void _onMenuItemSelected(
+    String value,
+    BookSourceDebugState state,
+    BookSourceDebugNotifier notifier,
+  ) {
     switch (value) {
       case 'menu_search_src':
         _showSourceDialog('search_src'.getString(context), state.searchSrc);
@@ -814,11 +820,7 @@ class _HelpButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final VoidCallback? onLongPress;
 
-  const _HelpButton({
-    required this.text,
-    this.onPressed,
-    this.onLongPress,
-  });
+  const _HelpButton({required this.text, this.onPressed, this.onLongPress});
 
   @override
   Widget build(BuildContext context) {

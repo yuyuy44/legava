@@ -22,6 +22,7 @@ import 'package:legava/ui/config/config_view_model.dart';
 import 'package:legava/utils/localization_config.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/log_utils.dart';
+import 'package:legava/ui/widget/code/code_view.dart'; // 编辑器主题表
 
 import '../video/video_settings_dialog.dart'; // 视频播放设置
 import 'check_source_config_dialog.dart';
@@ -220,6 +221,90 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           subtitle: Text(_getHomePageName(AppConfig.instance.defaultHomePage)),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showDefaultHomePageDialog(),
+        ),
+
+        const Divider(),
+
+        // ==================== 代码编辑（对应上游 editFontScale / editAutoWrap / editTheme*）====================
+        Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Text(
+            'code_editor'.getString(context),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
+        ),
+
+        // 字号
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'edit_font_scale'.getString(context),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              SizedBox(
+                width: 32,
+                child: Text(
+                  '${AppConfig.instance.editFontScale}',
+                  textAlign: TextAlign.end,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Slider(
+          value: AppConfig.instance.editFontScale.toDouble(),
+          min: 12,
+          max: 24,
+          divisions: 12,
+          label: '${AppConfig.instance.editFontScale}',
+          onChanged: (value) {
+            setState(() {
+              AppConfig.instance.editFontScale = value.round();
+            });
+          },
+        ),
+
+        // 自动换行
+        SwitchListTile(
+          title: Text('edit_auto_wrap'.getString(context)),
+          subtitle: Text('edit_auto_wrap_summary'.getString(context)),
+          value: AppConfig.instance.editAutoWrap,
+          onChanged: (value) {
+            setState(() {
+              AppConfig.instance.editAutoWrap = value;
+            });
+          },
+        ),
+
+        // 浅色 / 深色主题
+        ListTile(
+          title: Text('edit_theme_light'.getString(context)),
+          subtitle: Text(
+            kEditorLightThemes[AppConfig.instance.editTheme.clamp(
+                  0,
+                  kEditorLightThemes.length - 1,
+                )]
+                .name,
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _showEditorThemeDialog(dark: false),
+        ),
+        ListTile(
+          title: Text('edit_theme_dark'.getString(context)),
+          subtitle: Text(
+            kEditorDarkThemes[AppConfig.instance.editThemeDark.clamp(
+                  0,
+                  kEditorDarkThemes.length - 1,
+                )]
+                .name,
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _showEditorThemeDialog(dark: true),
         ),
 
         const Divider(),
@@ -732,6 +817,47 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
       default:
         return code;
     }
+  }
+
+  /// 选择代码编辑器主题（对应上游 ChangeThemeDialog）
+  void _showEditorThemeDialog({required bool dark}) {
+    final options = dark ? kEditorDarkThemes : kEditorLightThemes;
+    final current = dark
+        ? AppConfig.instance.editThemeDark
+        : AppConfig.instance.editTheme;
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (dialogContext) => SimpleDialog(
+          title: Text(
+            (dark ? 'edit_theme_dark' : 'edit_theme_light').getString(
+              dialogContext,
+            ),
+          ),
+          children: [
+            for (var i = 0; i < options.length; i++)
+              SimpleDialogOption(
+                onPressed: () {
+                  setState(() {
+                    if (dark) {
+                      AppConfig.instance.editThemeDark = i;
+                    } else {
+                      AppConfig.instance.editTheme = i;
+                    }
+                  });
+                  Navigator.pop(dialogContext);
+                },
+                child: Row(
+                  children: [
+                    Expanded(child: Text(options[i].name)),
+                    if (current == i) const Icon(Icons.check, size: 20),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// 「同步书籍信息」当前值的显示名（对应上游 arrays 的 entryValues）

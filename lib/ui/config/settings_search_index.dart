@@ -27,13 +27,31 @@ class SettingsSearchEntry {
 /// 覆盖其它/主题/备份/封面/启动页五个设置页的主要条目。
 const List<SettingsSearchEntry> settingsSearchIndex = [
   // ==================== 其它设置 ====================
-  SettingsSearchEntry(
-    titleKey: 'language',
-    configTag: ConfigTag.otherConfig,
-  ),
+  SettingsSearchEntry(titleKey: 'language', configTag: ConfigTag.otherConfig),
   SettingsSearchEntry(
     titleKey: 'book_metadata_sync',
     subtitleKey: 'book_metadata_sync_summary',
+    configTag: ConfigTag.otherConfig,
+  ),
+  SettingsSearchEntry(
+    titleKey: 'code_editor',
+    configTag: ConfigTag.otherConfig,
+  ),
+  SettingsSearchEntry(
+    titleKey: 'edit_font_scale',
+    configTag: ConfigTag.otherConfig,
+  ),
+  SettingsSearchEntry(
+    titleKey: 'edit_auto_wrap',
+    subtitleKey: 'edit_auto_wrap_summary',
+    configTag: ConfigTag.otherConfig,
+  ),
+  SettingsSearchEntry(
+    titleKey: 'edit_theme_light',
+    configTag: ConfigTag.otherConfig,
+  ),
+  SettingsSearchEntry(
+    titleKey: 'edit_theme_dark',
     configTag: ConfigTag.otherConfig,
   ),
   SettingsSearchEntry(
@@ -50,10 +68,7 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
     titleKey: 'show_discovery',
     configTag: ConfigTag.otherConfig,
   ),
-  SettingsSearchEntry(
-    titleKey: 'show_rss',
-    configTag: ConfigTag.otherConfig,
-  ),
+  SettingsSearchEntry(titleKey: 'show_rss', configTag: ConfigTag.otherConfig),
   SettingsSearchEntry(
     titleKey: 'default_home_page',
     configTag: ConfigTag.otherConfig,
@@ -63,10 +78,7 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
     subtitleKey: 'set_local_password_summary',
     configTag: ConfigTag.otherConfig,
   ),
-  SettingsSearchEntry(
-    titleKey: 'user_agent',
-    configTag: ConfigTag.otherConfig,
-  ),
+  SettingsSearchEntry(titleKey: 'user_agent', configTag: ConfigTag.otherConfig),
   SettingsSearchEntry(
     titleKey: 'web_service_wake_lock',
     subtitleKey: 'web_service_wake_lock_summary',
@@ -140,10 +152,7 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
     titleKey: 'show_manga_ui',
     configTag: ConfigTag.otherConfig,
   ),
-  SettingsSearchEntry(
-    titleKey: 'web_port',
-    configTag: ConfigTag.otherConfig,
-  ),
+  SettingsSearchEntry(titleKey: 'web_port', configTag: ConfigTag.otherConfig),
   SettingsSearchEntry(
     titleKey: 'web_service_token',
     configTag: ConfigTag.otherConfig,
@@ -206,10 +215,7 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
     titleKey: 'navigation_bar_shadow',
     configTag: ConfigTag.themeConfig,
   ),
-  SettingsSearchEntry(
-    titleKey: 'font_size',
-    configTag: ConfigTag.themeConfig,
-  ),
+  SettingsSearchEntry(titleKey: 'font_size', configTag: ConfigTag.themeConfig),
   SettingsSearchEntry(
     titleKey: 'cover_setting',
     subtitleKey: 'cover_setting_summary',
@@ -263,10 +269,7 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
     titleKey: 'web_dav_pw',
     configTag: ConfigTag.backupConfig,
   ),
-  SettingsSearchEntry(
-    titleKey: 'sub_dir',
-    configTag: ConfigTag.backupConfig,
-  ),
+  SettingsSearchEntry(titleKey: 'sub_dir', configTag: ConfigTag.backupConfig),
   SettingsSearchEntry(
     titleKey: 'webdav_device_name',
     configTag: ConfigTag.backupConfig,

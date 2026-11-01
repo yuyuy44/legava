@@ -1203,6 +1203,30 @@ class AppConfig {
     unawaited(prefs.setString('bookMetadataSync', value));
   }
 
+  /// 代码编辑器字号（对应上游 editFontScale，默认 16）
+  int get editFontScale => prefs.getInt('editFontScale') ?? 16;
+  set editFontScale(int value) {
+    unawaited(prefs.setInt('editFontScale', value));
+  }
+
+  /// 代码编辑器是否自动换行（对应上游 editAutoWrap，默认开）
+  bool get editAutoWrap => prefs.getBool('editAutoWrap') ?? true;
+  set editAutoWrap(bool value) {
+    unawaited(prefs.setBool('editAutoWrap', value));
+  }
+
+  /// 代码编辑器浅色主题序号（对应上游 editTheme，默认 0）
+  int get editTheme => prefs.getInt('editTheme') ?? 0;
+  set editTheme(int value) {
+    unawaited(prefs.setInt('editTheme', value));
+  }
+
+  /// 代码编辑器深色主题序号（对应上游 editThemeDark，默认 0）
+  int get editThemeDark => prefs.getInt('editThemeDark') ?? 0;
+  set editThemeDark(int value) {
+    unawaited(prefs.setInt('editThemeDark', value));
+  }
+
   /// 自绘封面是否保留书名/作者里的标点（对应上游 coverKeepPunctuation，默认关）
   ///
   /// 关闭时按上游行为用 `(\p{P})+` 去掉所有标点——「全民领主：从零开始…1-净土乱」

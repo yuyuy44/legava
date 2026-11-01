@@ -24,11 +24,56 @@ import 'dart:async';
 
 import 'package:code_forge/code_forge.dart';
 import 'package:flutter/material.dart';
+import 'package:legava/helpers/config/app_config.dart';
 import 'package:re_highlight/re_highlight.dart' show Mode; // Mode（纯文本降级）
+import 'package:re_highlight/styles/a11y-light.dart';
+import 'package:re_highlight/styles/atom-one-dark.dart';
 import 'package:re_highlight/styles/atom-one-light.dart';
+import 'package:re_highlight/styles/color-brewer.dart';
+import 'package:re_highlight/styles/docco.dart';
+import 'package:re_highlight/styles/github-dark.dart';
+import 'package:re_highlight/styles/github.dart';
+import 'package:re_highlight/styles/monokai.dart';
+import 'package:re_highlight/styles/nord.dart';
+import 'package:re_highlight/styles/tokyo-night-dark.dart';
 import 'package:re_highlight/styles/vs2015.dart';
+import 'package:re_highlight/styles/xcode.dart';
 
 import 'lang_legado.dart';
+
+/// 编辑器主题选项（序号与设置项 `editTheme` / `editThemeDark` 一一对应）
+///
+/// 对应上游 `ChangeThemeDialog`：浅色/深色各一份可选列表。
+/// 用固定顺序的常量表，序号写进偏好后跨版本仍然稳定。
+class EditorThemeOption {
+  const EditorThemeOption(this.name, this.theme);
+
+  /// 显示名（主题本身的名字，不翻译）
+  final String name;
+
+  /// re_highlight 的主题表
+  final Map<String, TextStyle> theme;
+}
+
+/// 浅色主题
+const List<EditorThemeOption> kEditorLightThemes = [
+  EditorThemeOption('Atom One Light', atomOneLightTheme),
+  EditorThemeOption('GitHub', githubTheme),
+  EditorThemeOption('Xcode', xcodeTheme),
+  EditorThemeOption('Docco', doccoTheme),
+  EditorThemeOption('Color Brewer', colorBrewerTheme),
+  EditorThemeOption('A11y Light', a11YLightTheme),
+];
+
+/// 深色主题
+const List<EditorThemeOption> kEditorDarkThemes = [
+  EditorThemeOption('VS2015', vs2015Theme),
+  EditorThemeOption('Atom One Dark', atomOneDarkTheme),
+  EditorThemeOption('Monokai', monokaiTheme),
+  EditorThemeOption('Nord', nordTheme),
+  EditorThemeOption('Tokyo Night', tokyoNightDarkTheme),
+  EditorThemeOption('GitHub Dark', githubDarkTheme),
+];
 
 /// 代码视图组件
 ///
@@ -76,8 +121,11 @@ class CodeView extends StatefulWidget {
   /// 长行是否自动折行（透传 CodeForge 的 lineWrap）
   ///
   /// 书源的 jsLib 常是压缩成一行的代码，不开折行时只能水平滚动，
-  /// 基本没法阅读。
-  final bool lineWrap;
+  /// 基本没法阅读。传 null 时读设置项 `editAutoWrap`（默认开）。
+  final bool? lineWrap;
+
+  /// 字号。传 null 时读设置项 `editFontScale`（默认 16）
+  final double? fontSize;
 
   const CodeView({
     super.key,
@@ -93,7 +141,8 @@ class CodeView extends StatefulWidget {
     this.onChanged,
     this.controller,
     this.scrollbarDecoration,
-    this.lineWrap = false,
+    this.lineWrap,
+    this.fontSize,
   });
 
   @override
@@ -129,7 +178,6 @@ class CodeViewState extends State<CodeView> {
 
     // 监听文本变化
     _controller.addListener(_onTextChanged);
-
   }
 
   @override
@@ -381,24 +429,31 @@ class CodeViewState extends State<CodeView> {
     // - 浅色主题：atomOneLightTheme（背景 #fafafa）
     // - 暗色主题：vs2015Theme（背景 #1e1e1e）
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    // 主题与字号走设置项（对应上游 editTheme / editThemeDark / editFontScale）
+    final themeOptions = isDark ? kEditorDarkThemes : kEditorLightThemes;
+    final themeIndex =
+        (isDark
+                ? AppConfig.instance.editThemeDark
+                : AppConfig.instance.editTheme)
+            .clamp(0, themeOptions.length - 1);
+    final editorTheme = themeOptions[themeIndex].theme;
+    final fontSize =
+        widget.fontSize ?? AppConfig.instance.editFontScale.toDouble();
     // 超大文本降级为纯文本模式：可正常打开、编辑、保存，只是没有着色
-    final tooLargeToHighlight =
-        _controller.text.length > maxHighlightChars;
+    final tooLargeToHighlight = _controller.text.length > maxHighlightChars;
     return CodeForge(
       controller: _controller,
       language: tooLargeToHighlight
           ? _plainLanguage
           : langLegado, // Legado 规则 + Dart(JS/JSON) 语法
-      editorTheme: isDark ? vs2015Theme : atomOneLightTheme,
+      editorTheme: editorTheme,
       readOnly: widget.disableEdit,
-      lineWrap: widget.lineWrap,
+      lineWrap: widget.lineWrap ?? AppConfig.instance.editAutoWrap,
       scrollbarDecoration: widget.scrollbarDecoration,
       textStyle: TextStyle(
         fontFamily: 'monospace', // 等宽字体
-        fontSize: 14,
-        color: isDark
-            ? const Color(0xFFD4D4D4)
-            : const Color(0xFF383A42),
+        fontSize: fontSize,
+        color: isDark ? const Color(0xFFD4D4D4) : const Color(0xFF383A42),
       ),
     );
   }

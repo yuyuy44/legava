@@ -402,7 +402,6 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
                             controller: codeController ??=
                                 CodeForgeController(),
                             hintText: editEntity.hint,
-                            lineWrap: true,
                             onChanged: (value) => edited = value,
                             scrollbarDecoration: const ScrollbarDecoration(
                               thumbVisibility: false,
