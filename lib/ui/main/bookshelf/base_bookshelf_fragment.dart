@@ -589,14 +589,40 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                       // 显示书名：只对网格布局有意义（对应上游
                       // `bookshelfLayout < 2` 时隐藏该选项）
                       if (bookshelfLayout >= 2)
-                        SwitchListTile(
-                          title: Text('show_bookname'.getString(context)),
-                          value: showBookname == 0,
+                        RadioGroup<int>(
+                          groupValue: showBookname,
                           onChanged: (value) {
-                            setState(() {
-                              showBookname = value ? 0 : 1;
-                            });
+                            if (value != null) {
+                              setState(() => showBookname = value);
+                            }
                           },
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              RadioListTile<int>(
+                                value: 0,
+                                title: Text('show_bookname'.getString(context)),
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                              RadioListTile<int>(
+                                value: 1,
+                                title: Text(
+                                  'show_bookname_none'.getString(context),
+                                ),
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                              RadioListTile<int>(
+                                value: 2,
+                                title: Text(
+                                  'show_bookname_overlay'.getString(context),
+                                ),
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                            ],
+                          ),
                         ),
                       // 显示未读章节数（对应原项目 Line 185）
                       SwitchListTile(

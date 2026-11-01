@@ -416,6 +416,8 @@
   "bookshelf_layout": "书架布局",
   "bookshelf_margin": "书架边距",
   "show_bookname": "显示书名",
+  "show_bookname_none": "不显示书名",
+  "show_bookname_overlay": "书名叠加封面",
   "bookshelf_management": "书架管理",
   "bookshelf_px_0": "按阅读时间",
   "bookshelf_px_1": "按更新时间",

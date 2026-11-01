@@ -998,7 +998,8 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     final cellWidth =
         (screenWidth - margin * 2 - (crossAxisCount - 1) * crossAxisSpacing) /
         crossAxisCount;
-    const textHeight = 42.0; // 12 * 2 * 1.2 + 4 * 2 = 36.8, 增加 buffer 至 42
+    // 模式 1 / 2 封面下方没有文字，cell 高度只需封面本身
+    final textHeight = AppConfig.instance.showBooknameLayout == 0 ? 42.0 : 0.0;
     final imageHeight = cellWidth * 7 / 5;
     return cellWidth / (imageHeight + textHeight);
   }
@@ -1536,6 +1537,40 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                           fontWeight: FontWeight.bold,
                         ),
                         textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                // 模式 2：书名叠加在封面底部（对应 item_bookshelf_grid2）
+                if (AppConfig.instance.showBooknameLayout == 2)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.bottomCenter,
+                          end: Alignment.topCenter,
+                          colors: [
+                            Color(0xA0000000),
+                            Color(0x60000000),
+                            Color(0x00000000),
+                          ],
+                          stops: [0.0, 0.7, 1.0],
+                        ),
+                        borderRadius: BorderRadius.all(Radius.circular(4)),
+                      ),
+                      child: Text(
+                        book.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.left,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          height: 1.2,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),

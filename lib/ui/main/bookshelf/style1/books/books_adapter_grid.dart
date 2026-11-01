@@ -35,6 +35,8 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
     final crossAxisCount = layout + 2;
     // 条目边距（对应上游 bookshelfMargin + ItemDecoration.getItemOffsets）
     final margin = AppConfig.instance.bookshelfMargin.toDouble();
+    // 书名显示方式（对应上游 showBooknameLayout：0 封面下方 / 1 不显示 / 2 叠加封面底部）
+    final showBookname = AppConfig.instance.showBooknameLayout;
     final spacing = margin * 2; // 相邻两项各留 margin
 
     // 使用 LayoutBuilder 获取 GridView 实际可用宽度（对齐原项目 RecyclerView 宽度）
@@ -56,7 +58,8 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
         // 文本高度：2行 * 12sp * 1.2 行高 + 8 (vertical padding) = 36.8
         // 增加 buffer 至 42.0 以容纳 Flutter 文字渲染的 ascent/descent 度量差异
         // （Flutter Text 实际高度通常略大于 fontSize * height * lines）
-        const textHeight = 42.0;
+        // 模式 1 / 2 封面下方没有文字，cell 高度只需封面本身
+        final textHeight = showBookname == 0 ? 42.0 : 0.0;
         final cellHeight = coverHeight + textHeight;
         final childAspectRatio = cellWidth / cellHeight;
 
@@ -89,6 +92,8 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
   /// 构建网格书籍项（对齐原项目：书名2行居中，不显示作者，Badge显示未读数）
   Widget _buildBookGridItem(BookItem book) {
     final showUnread = AppConfig.instance.showUnread;
+    // 书名显示方式（对应上游 showBooknameLayout：0 封面下方 / 1 不显示 / 2 叠加封面底部）
+    final showBookname = AppConfig.instance.showBooknameLayout;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -189,6 +194,41 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
                           fontWeight: FontWeight.bold,
                         ),
                         textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                // 模式 2：书名叠加在封面底部（对应 item_bookshelf_grid2 的
+                // bg_gradient_cover + tv_name：底部渐变、左对齐、最多 2 行）
+                if (showBookname == 2)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.bottomCenter,
+                          end: Alignment.topCenter,
+                          colors: [
+                            Color(0xA0000000),
+                            Color(0x60000000),
+                            Color(0x00000000),
+                          ],
+                          stops: [0.0, 0.7, 1.0],
+                        ),
+                        borderRadius: BorderRadius.all(Radius.circular(4)),
+                      ),
+                      child: Text(
+                        book.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.left,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          height: 1.2,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),

@@ -214,16 +214,15 @@ class AppConfig {
   ///
   /// 0=自动（iOS 49 / 其他 56，贴合各平台原生导航栏高度）
   /// 1=紧凑 48、2=标准 56、3=舒适 64
-  int get bottomBarHeightMode =>
-      prefs.getInt(PreferKey.bottomBarHeight) ?? 0;
+  int get bottomBarHeightMode => prefs.getInt(PreferKey.bottomBarHeight) ?? 0;
   set bottomBarHeightMode(int value) =>
       prefs.setInt(PreferKey.bottomBarHeight, value);
 
   /// 底部栏实际高度（逻辑像素）
   double get bottomBarHeight => resolveBottomBarHeight(
-        bottomBarHeightMode,
-        isIOS: defaultTargetPlatform == TargetPlatform.iOS,
-      );
+    bottomBarHeightMode,
+    isIOS: defaultTargetPlatform == TargetPlatform.iOS,
+  );
 
   /// 把「高度模式」换算成具体高度（纯函数，便于测试）
   static double resolveBottomBarHeight(int mode, {required bool isIOS}) {
@@ -1179,8 +1178,7 @@ class AppConfig {
   /// 启用 RSS 阅读记录（对应上游 AppConfig.enableRssReadRecord，默认开启）  ///
   /// 上游把「按源开关」改成了全局开关：RSS 源数量多，逐源配置成本高，
   /// 且用户的心智是「要不要记阅读历史」而不是「哪个源要记」。
-  bool get enableRssReadRecord =>
-      prefs.getBool('enableRssReadRecord') ?? true;
+  bool get enableRssReadRecord => prefs.getBool('enableRssReadRecord') ?? true;
   set enableRssReadRecord(bool value) {
     unawaited(prefs.setBool('enableRssReadRecord', value));
   }
@@ -1191,8 +1189,7 @@ class AppConfig {
   /// 阅读记录时长是否按「天」显示（对应上游 readRecordUseDays，默认关）
   ///
   /// 关闭时小时不折算成天：30 小时显示「30小时」，而不是「1天2小时」。
-  bool get readRecordUseDays =>
-      prefs.getBool('readRecordUseDays') ?? false;
+  bool get readRecordUseDays => prefs.getBool('readRecordUseDays') ?? false;
   set readRecordUseDays(bool value) {
     unawaited(prefs.setBool('readRecordUseDays', value));
   }
@@ -1369,13 +1366,14 @@ class AppConfig {
   set openBookInfoByClickTitle(bool value) =>
       prefs.setBool(PreferKey.openBookInfoByClickTitle, value);
 
-  /// 网格布局是否显示书名（对应上游 showBooknameLayout，默认 0 = 显示）
+  /// 网格布局的书名显示方式（对应上游 showBooknameLayout，默认 0）
+  ///
+  /// - 0 书名在封面下方
+  /// - 1 不显示书名
+  /// - 2 书名叠加在封面底部（对应上游 item_bookshelf_grid2，带底部渐变遮罩）
   ///
   /// 只对网格生效：上游在列表布局下会把这个选项隐藏。
-  /// 上游还有第三种取值（2，另一套网格条目布局），legava 没有对应布局，
-  /// 这里按「显示书名」处理。
-  int get showBooknameLayout =>
-      prefs.getInt('showBooknameLayout') ?? 0;
+  int get showBooknameLayout => prefs.getInt('showBooknameLayout') ?? 0;
   set showBooknameLayout(int value) {
     unawaited(prefs.setInt('showBooknameLayout', value));
   }
@@ -1911,8 +1909,7 @@ class AppConfig {
 
   /// 导入书源/订阅源时记住上次自定义分组（对应上游默认关闭的"记住上次分组"）
   /// 导入预览是否显示源注释（对应上游 importShowComment，默认关闭）
-  bool get importShowComment =>
-      prefs.getBool('importShowComment') ?? false;
+  bool get importShowComment => prefs.getBool('importShowComment') ?? false;
   set importShowComment(bool value) {
     unawaited(prefs.setBool('importShowComment', value));
   }
@@ -1920,8 +1917,7 @@ class AppConfig {
   /// 上次导入时「加入分组」是否勾选（对应上游 importLastGroupAdd）
   ///
   /// 只有「记住上次分组」打开时才参与恢复，见 [importRememberGroup]。
-  bool get importLastGroupAdd =>
-      prefs.getBool('importLastGroupAdd') ?? false;
+  bool get importLastGroupAdd => prefs.getBool('importLastGroupAdd') ?? false;
   set importLastGroupAdd(bool value) {
     unawaited(prefs.setBool('importLastGroupAdd', value));
   }

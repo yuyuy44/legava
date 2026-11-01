@@ -415,6 +415,8 @@
   "bookshelf_layout": "Bố cục tủ sách",
   "bookshelf_margin": "Shelf margin",
   "show_bookname": "Show book name",
+  "show_bookname_none": "Hide book name",
+  "show_bookname_overlay": "Name on cover",
   "bookshelf_management": "Quản lý tủ sách",
   "bookshelf_px_0": "Theo danh sách gần đây",
   "bookshelf_px_1": "Theo thời gian cập nhật",
