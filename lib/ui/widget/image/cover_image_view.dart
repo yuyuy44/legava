@@ -9,6 +9,7 @@
 /// - AppConfig.useDefaultCover 为 true 时强制使用默认封面（含书名/作者绘制）
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -86,6 +87,18 @@ class CoverImageViewState extends State<CoverImageView> {
   ImageStream? _imageStream;
   ImageStreamListener? _imageStreamListener;
 
+  /// 加载失败后的重试计时器
+  Timer? _retryTimer;
+
+  /// 已重试次数
+  int _retryCount = 0;
+
+  /// 最多重试次数
+  ///
+  /// 图片下载走**串行**的 SyncHttpWorker，漫画阅读器渲染大图时会把它占满，
+  /// 封面请求只能排队。退避总时长约 15 秒，足够等队列排空。
+  static const int _maxRetry = 5;
+
   @override
   void initState() {
     super.initState();
@@ -115,6 +128,7 @@ class CoverImageViewState extends State<CoverImageView> {
 
   @override
   void dispose() {
+    _retryTimer?.cancel();
     _removeImageListener();
     super.dispose();
   }
@@ -131,6 +145,8 @@ class CoverImageViewState extends State<CoverImageView> {
         ? widget.author?.trim()
         : widget.author?.replaceAll(AppPattern.bdRegex, '').trim();
     _defaultCover = true;
+    _retryCount = 0;
+    _retryTimer?.cancel();
   }
 
   /// 重新加载封面（功能增强：供外部通过 GlobalKey 调用）
@@ -182,6 +198,7 @@ class CoverImageViewState extends State<CoverImageView> {
     _imageStream = stream;
     _imageStreamListener = ImageStreamListener(
       (info, synchronousCall) {
+        _retryCount = 0;
         if (mounted && _defaultCover) {
           setState(() => _defaultCover = false);
         }
@@ -190,9 +207,43 @@ class CoverImageViewState extends State<CoverImageView> {
         if (mounted && !_defaultCover) {
           setState(() => _defaultCover = true);
         }
+        // Flutter 的 ImageCache 会把**失败**也缓存下来：同一 URL 之后直接复用
+        // 这个错误、不再发请求，表现就是「封面失败一次就再也不出现」。
+        // 图片下载走串行 worker，漫画阅读器渲染大图时会把它占满，
+        // 封面请求排队超时——退出阅读后本应恢复，却卡在这个错误缓存上。
+        // 这里清掉缓存条目并延迟重试。
+        _scheduleRetry();
       },
     );
     stream.addListener(_imageStreamListener!);
+  }
+
+  /// 清掉失败的图片缓存并延迟重试
+  ///
+  /// 退避间隔：0.8s / 1.6s / 2.4s / 4s / 6s（合计约 15 秒），最多 [_maxRetry] 次。
+  /// 退出阅读页后串行 HTTP worker 里可能还压着几张漫画大图，等它们排空即可恢复。
+  void _scheduleRetry() {
+    if (!mounted) return;
+    if (_retryCount >= _maxRetry) return;
+    _retryCount++;
+    const delaysMs = [800, 1600, 2400, 4000, 6000];
+    final delay = Duration(
+      milliseconds: delaysMs[(_retryCount - 1).clamp(0, delaysMs.length - 1)],
+    );
+    _retryTimer?.cancel();
+    _retryTimer = Timer(delay, () async {
+      if (!mounted) return;
+      final path = widget.imageUrl;
+      if (path == null || path.isEmpty) return;
+      try {
+        await _getImageProvider(path, widget.sourceOrigin).evict();
+      } catch (_) {
+        // 清缓存失败也照样重试
+      }
+      if (!mounted) return;
+      _removeImageListener();
+      _resolveImage();
+    });
   }
 
   void _removeImageListener() {
@@ -241,10 +292,7 @@ class CoverImageViewState extends State<CoverImageView> {
       // 加载中或加载失败：显示默认封面（底层），同时尝试加载实际图片（透明覆盖触发加载）
       content = Stack(
         fit: StackFit.expand,
-        children: [
-          _buildDefaultImage(),
-          _buildActualImage(),
-        ],
+        children: [_buildDefaultImage(), _buildActualImage()],
       );
     } else {
       // 加载成功：显示实际图片
@@ -399,8 +447,11 @@ class _NameAuthorPainter extends CustomPainter {
     required this.drawName,
     required this.drawAuthor,
     required this.accentColor,
-  })  : _nameChars = name?.runes.map((r) => String.fromCharCode(r)).toList() ?? const [],
-        _authorChars = author?.runes.map((r) => String.fromCharCode(r)).toList() ?? const [];
+  }) : _nameChars =
+           name?.runes.map((r) => String.fromCharCode(r)).toList() ?? const [],
+       _authorChars =
+           author?.runes.map((r) => String.fromCharCode(r)).toList() ??
+           const [];
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -429,12 +480,8 @@ class _NameAuthorPainter extends CustomPainter {
     // **实机 debug 数据（Windows Segoe UI, textSize=11, height:1.0）**：
     //   ascent=8.80 baseline=8.92 height=11.00
     // baseline 比 ascent 大 ~0.12（top_leading 残留），用 baseline 定位更精确。
-    final tpLarge = TextPainter(
-      textDirection: TextDirection.ltr,
-    );
-    final tpSmall = TextPainter(
-      textDirection: TextDirection.ltr,
-    );
+    final tpLarge = TextPainter(textDirection: TextDirection.ltr);
+    final tpSmall = TextPainter(textDirection: TextDirection.ltr);
 
     try {
       if (drawName && _nameChars.isNotEmpty) {
@@ -594,7 +641,11 @@ class _NameAuthorPainter extends CustomPainter {
     // 测量大字体度量（TextStyle.height = 1.0 剥离 half-leading）
     tpLarge.text = TextSpan(
       text: chars[0],
-      style: TextStyle(fontSize: textSize, fontWeight: FontWeight.bold, height: 1.0),
+      style: TextStyle(
+        fontSize: textSize,
+        fontWeight: FontWeight.bold,
+        height: 1.0,
+      ),
     );
     tpLarge.layout();
 
@@ -614,7 +665,16 @@ class _NameAuthorPainter extends CustomPainter {
       );
       final tp = isLarge ? tpLarge : tpSmall;
 
-      _drawChar(canvas, tp, char, centerX, baselineY, baseStyle, strokeWidth, accentColor);
+      _drawChar(
+        canvas,
+        tp,
+        char,
+        centerX,
+        baselineY,
+        baseStyle,
+        strokeWidth,
+        accentColor,
+      );
 
       baselineY += lineHeight;
 
@@ -628,7 +688,11 @@ class _NameAuthorPainter extends CustomPainter {
         // 测量小字体度量
         tpSmall.text = TextSpan(
           text: chars[i + 1],
-          style: TextStyle(fontSize: textSize, fontWeight: FontWeight.bold, height: 1.0),
+          style: TextStyle(
+            fontSize: textSize,
+            fontWeight: FontWeight.bold,
+            height: 1.0,
+          ),
         );
         tpSmall.layout();
         lineHeight = _getLineHeight(tpSmall);
@@ -641,7 +705,8 @@ class _NameAuthorPainter extends CustomPainter {
         var k = remaining;
         for (var iter = 0; iter < 10; iter++) {
           final centeredY = (viewHeight - k * lineHeight) / 2 + ascent;
-          var fitCount = ((0.8 * viewHeight - centeredY) / lineHeight).floor() + 1;
+          var fitCount =
+              ((0.8 * viewHeight - centeredY) / lineHeight).floor() + 1;
           if (fitCount < 1) fitCount = 1;
           if (fitCount > remaining) fitCount = remaining;
           if (fitCount == k) break;
@@ -695,7 +760,16 @@ class _NameAuthorPainter extends CustomPainter {
 
     for (final char in chars) {
       final baseStyle = TextStyle(fontSize: textSize, height: 1.0);
-      _drawChar(canvas, tp, char, centerX, baselineY, baseStyle, strokeWidth, accentColor);
+      _drawChar(
+        canvas,
+        tp,
+        char,
+        centerX,
+        baselineY,
+        baseStyle,
+        strokeWidth,
+        accentColor,
+      );
       baselineY += lineHeight;
       if (baselineY > viewHeight * 0.95) break;
     }
