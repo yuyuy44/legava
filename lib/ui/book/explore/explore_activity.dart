@@ -9,6 +9,7 @@ import 'package:legava/data/entities/rule/explore_kind.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/image_loader.dart';
 import 'package:legava/helpers/source/book_source_extensions.dart';
+import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 import 'package:legava/data/entities/search_book.dart';
 
 import 'explore_view_model.dart';
@@ -328,11 +329,14 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
     final accent = Theme.of(context).colorScheme.primary;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxHeight: _categoryBarMaxHeight),
-      child: SingleChildScrollView(
-        child: Wrap(
-          children: [
-            for (final kind in _categories) _buildCategoryTab(kind, accent),
-          ],
+      // 分类多到超过 3 行时这里要竖向滚动，桌面端同样需要放开鼠标拖动
+      child: MouseDragScroll(
+        child: SingleChildScrollView(
+          child: Wrap(
+            children: [
+              for (final kind in _categories) _buildCategoryTab(kind, accent),
+            ],
+          ),
         ),
       ),
     );
