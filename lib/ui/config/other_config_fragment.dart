@@ -281,6 +281,18 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           },
         ),
 
+        // 自动补全（文档词元，对应上游 editAutoComplete）
+        SwitchListTile(
+          title: Text('edit_auto_complete'.getString(context)),
+          subtitle: Text('edit_auto_complete_summary'.getString(context)),
+          value: AppConfig.instance.editAutoComplete,
+          onChanged: (value) {
+            setState(() {
+              AppConfig.instance.editAutoComplete = value;
+            });
+          },
+        ),
+
         // 浅色 / 深色主题
         ListTile(
           title: Text('edit_theme_light'.getString(context)),

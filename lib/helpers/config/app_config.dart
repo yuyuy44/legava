@@ -1215,6 +1215,12 @@ class AppConfig {
     unawaited(prefs.setBool('editAutoWrap', value));
   }
 
+  /// 代码编辑器是否自动补全（对应上游 editAutoComplete，默认开）
+  bool get editAutoComplete => prefs.getBool('editAutoComplete') ?? true;
+  set editAutoComplete(bool value) {
+    unawaited(prefs.setBool('editAutoComplete', value));
+  }
+
   /// 代码编辑器浅色主题序号（对应上游 editTheme，默认 0）
   int get editTheme => prefs.getInt('editTheme') ?? 0;
   set editTheme(int value) {

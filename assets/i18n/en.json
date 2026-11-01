@@ -351,6 +351,8 @@
   "edit_font_scale": "Font size",
   "edit_auto_wrap": "Word wrap",
   "edit_auto_wrap_summary": "Wrap long lines instead of scrolling horizontally",
+  "edit_auto_complete": "Auto complete",
+  "edit_auto_complete_summary": "Complete words already present in the document; may be slow on very large files",
   "edit_theme_light": "Light theme",
   "edit_theme_dark": "Dark theme",
   "book_metadata_sync_never": "Never",

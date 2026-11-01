@@ -352,6 +352,8 @@
   "edit_font_scale": "字号",
   "edit_auto_wrap": "自动换行",
   "edit_auto_wrap_summary": "长行超出宽度时自动折行",
+  "edit_auto_complete": "自动补全",
+  "edit_auto_complete_summary": "按当前文档里出现过的词元补全；大文件可能略有延迟",
   "edit_theme_light": "浅色主题",
   "edit_theme_dark": "深色主题",
   "book_metadata_sync_never": "不同步",

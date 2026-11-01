@@ -127,6 +127,13 @@ class CodeView extends StatefulWidget {
   /// 字号。传 null 时读设置项 `editFontScale`（默认 16）
   final double? fontSize;
 
+  /// 是否启用自动补全（文档词元）。传 null 时读设置项 `editAutoComplete`
+  ///
+  /// 对应上游 Sora 的 `isAutoCompleteEnabled`：按当前文档里出现过的词元补全。
+  /// 上游另有 `RuntimeObjectCompletionLanguage` 提供 `java.` / `source.` 等
+  /// 运行期对象成员表，那是第二层能力，见 [CodeView] 类注释。
+  final bool? autoComplete;
+
   const CodeView({
     super.key,
     this.text,
@@ -143,6 +150,7 @@ class CodeView extends StatefulWidget {
     this.scrollbarDecoration,
     this.lineWrap,
     this.fontSize,
+    this.autoComplete,
   });
 
   @override
@@ -449,6 +457,9 @@ class CodeViewState extends State<CodeView> {
       editorTheme: editorTheme,
       readOnly: widget.disableEdit,
       lineWrap: widget.lineWrap ?? AppConfig.instance.editAutoWrap,
+      // 文档词元补全：对应上游 editAutoComplete（Sora 的 isAutoCompleteEnabled）
+      enableLocalSuggestions:
+          widget.autoComplete ?? AppConfig.instance.editAutoComplete,
       scrollbarDecoration: widget.scrollbarDecoration,
       textStyle: TextStyle(
         fontFamily: 'monospace', // 等宽字体
