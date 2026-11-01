@@ -1203,6 +1203,16 @@ class AppConfig {
     unawaited(prefs.setString('bookMetadataSync', value));
   }
 
+  /// 自绘封面是否保留书名/作者里的标点（对应上游 coverKeepPunctuation，默认关）
+  ///
+  /// 关闭时按上游行为用 `(\p{P})+` 去掉所有标点——「全民领主：从零开始…1-净土乱」
+  /// 会变成「全民领主从零开始…1净土乱」；打开后按原样绘制。
+  bool get coverKeepPunctuation =>
+      prefs.getBool('coverKeepPunctuation') ?? false;
+  set coverKeepPunctuation(bool value) {
+    unawaited(prefs.setBool('coverKeepPunctuation', value));
+  }
+
   /// 发现页是否显示全部分类（对应上游 showExploreCategories，默认关）
   ///
   /// 只在从发现 Tab 进入书源发现列表时生效：打开后顶部按发现规则里的分类

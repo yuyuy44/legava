@@ -121,8 +121,15 @@ class CoverImageViewState extends State<CoverImageView> {
 
   /// 应用 widget 数据（对应原项目 load() 方法前半部分：设置 name/author/defaultCover）
   void _applyWidgetData() {
-    _name = widget.name?.replaceAll(AppPattern.bdRegex, '').trim();
-    _author = widget.author?.replaceAll(AppPattern.bdRegex, '').trim();
+    // 对应上游 normalizeCoverText(value, keepPunctuation)：
+    // 默认去掉所有标点（`\p{P}`），打开「保留标点」后按原样绘制
+    final keepPunctuation = AppConfig.instance.coverKeepPunctuation;
+    _name = keepPunctuation
+        ? widget.name?.trim()
+        : widget.name?.replaceAll(AppPattern.bdRegex, '').trim();
+    _author = keepPunctuation
+        ? widget.author?.trim()
+        : widget.author?.replaceAll(AppPattern.bdRegex, '').trim();
     _defaultCover = true;
   }
 

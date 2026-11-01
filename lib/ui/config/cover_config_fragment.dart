@@ -118,6 +118,19 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
                 : null,
           ),
 
+          // 保留书名和作者标点（对应上游 pref_config_cover_font.xml）
+          SwitchListTile(
+            title: Text('cover_keep_punctuation'.getString(context)),
+            subtitle: Text('cover_keep_punctuation_summary'.getString(context)),
+            value: AppConfig.instance.coverKeepPunctuation,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.coverKeepPunctuation = value;
+                unawaited(BookCover.updateDefaultCover(null));
+              });
+            },
+          ),
+
           const Divider(),
 
           // ==================== 夜间（对应原项目 XML Line 63-96，标题为"夜间"）====================

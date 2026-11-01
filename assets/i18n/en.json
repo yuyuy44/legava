@@ -761,6 +761,8 @@
   "cover_setting_summary": "General cover rules and default cover style",
   "cover_show_author": "show author",
   "cover_show_author_summary": "Author shown on cover",
+  "cover_keep_punctuation": "Keep punctuation in title and author",
+  "cover_keep_punctuation_summary": "Do not strip punctuation when drawing text covers",
   "cover_show_name": "show name",
   "cover_show_name_summary": "Book title shown on cover",
   "cover_url_rule": "Cover URL rule",

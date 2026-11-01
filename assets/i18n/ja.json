@@ -761,6 +761,8 @@
   "cover_setting_summary": "汎用表紙ルールとデフォルト表紙スタイル",
   "cover_show_author": "显示作者",
   "cover_show_author_summary": "封面上显示作者",
+  "cover_keep_punctuation": "Keep punctuation in title and author",
+  "cover_keep_punctuation_summary": "Do not strip punctuation when drawing text covers",
   "cover_show_name": "显示书名",
   "cover_show_name_summary": "封面上显示书名",
   "cover_url_rule": "Cover URL rule",

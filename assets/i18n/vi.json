@@ -761,6 +761,8 @@
   "cover_setting_summary": "Quy tắc bìa chung và kiểu bìa mặc định",
   "cover_show_author": "hiển thị tác giả",
   "cover_show_author_summary": "Tác giả hiển thị trên bìa",
+  "cover_keep_punctuation": "Keep punctuation in title and author",
+  "cover_keep_punctuation_summary": "Do not strip punctuation when drawing text covers",
   "cover_show_name": "hiển thị tên",
   "cover_show_name_summary": "Tên sách hiển thị trên bìa",
   "cover_url_rule": "Cover URL rule",

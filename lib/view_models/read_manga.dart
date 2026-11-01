@@ -555,13 +555,26 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
     int chapterIndex = 0,
     bool inBookshelf = false,
   }) async {
-    state = state.copyWith(
-      book: book,
-      durChapterIndex: chapterIndex,
-      durChapterPos: 0,
-      isLoading: true,
-      inBookshelf: inBookshelf,
-    );
+    // 换书时整份重置：provider 是 keepAlive 的，state 里还留着上一本的
+    // currentChapter/prevChapter/nextChapter，不清就会先渲染上一本的内容
+    //（用户看到的就是「进了阅读页还是上一本」，等新章节加载完才刷新）。
+    if (state.book?.bookUrl != book.bookUrl) {
+      state = ReadMangaState(
+        book: book,
+        durChapterIndex: chapterIndex,
+        durChapterPos: 0,
+        isLoading: true,
+        inBookshelf: inBookshelf,
+      );
+    } else {
+      state = state.copyWith(
+        book: book,
+        durChapterIndex: chapterIndex,
+        durChapterPos: 0,
+        isLoading: true,
+        inBookshelf: inBookshelf,
+      );
+    }
 
     // 初始化阅读记录（对应原项目 Line 73-74）
     // 注意：readTime 不在此播种——落库走 saveReadRecordDelta 的
@@ -590,7 +603,33 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
       _bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
 
       // 2. 获取章节列表（对应原项目 Line 75）
-      final chapters = await appDb.bookChapterDao.getChapterList(book.bookUrl);
+      var chapters = await appDb.bookChapterDao.getChapterList(book.bookUrl);
+
+      // 库里没有目录时联网拉一次并入库。
+      //
+      // 对应上游 `if (ReadManga.chapterSize == 0) loadChapterListAwait(book)`：
+      // 从发现页/搜索直接进阅读（没走过详情页、也没刷新过目录）的书，
+      // 库里本来就没有章节，此前直接抛「章节列表为空」，看着像书源坏了。
+      if (chapters.isEmpty && _bookSource != null) {
+        try {
+          // 对应上游 `if (book.tocUrl.isEmpty() && !loadBookInfo(book)) return`：
+          // 目录地址还没解析过时先拉一次书籍详情，否则 getChapterListAwait
+          // 会拿空 tocUrl 去请求
+          if (book.tocUrl.isEmpty) {
+            await WebBook.getBookInfoAwait(_bookSource!, book);
+          }
+          final fetched = await WebBook.getChapterListAwait(_bookSource!, book);
+          if (fetched.isNotEmpty) {
+            await appDb.bookChapterDao.deleteByBook(book.bookUrl);
+            await appDb.bookChapterDao.insertChaptersDirect(fetched);
+            // 目录拉取可能补上了 tocUrl / 最新章节，落库
+            await appDb.bookDao.updateBook(book: book);
+            chapters = await appDb.bookChapterDao.getChapterList(book.bookUrl);
+          }
+        } catch (e) {
+          AppLog().putDebug('打开漫画时拉取目录失败: $e');
+        }
+      }
 
       // 3. 更新模拟章节总数（对应原项目 ReadManga.simulatedChapterSize）
       // 无论章节列表是否为空，都从数据库获取实际总数
@@ -604,7 +643,14 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
       );
 
       if (chapters.isEmpty) {
-        throw Exception('章节列表为空');
+        // 拉过一次还是空：要么书源确实没给目录（未上架 / 需 VIP / 规则失效），
+        // 要么解析失败。给一条干净的提示，别把 Exception 前缀糊到界面上。
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.t('chapter_list_empty_manga'),
+        );
+        AppLog().putDebug('打开漫画失败：目录为空（书源未返回章节）');
+        return;
       }
 
       // 4. 加载当前章节、前一章、后一章（对应原项目 Line 154-159）
