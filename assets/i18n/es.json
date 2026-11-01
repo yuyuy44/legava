@@ -2393,6 +2393,7 @@
   "click_image_way": "Image tap action",
   "click_image_way_default": "Default",
   "click_image_way_preview": "Preview image",
+  "click_image_way_compat": "Compat (open link first)",
   "click_image_way_off": "Off",
   "click_image_way_double": "Double tap to preview",
   "select_action": "Acción de selección",

@@ -1192,9 +1192,7 @@ class AppConfig {
   /// - '1'：点图预览
   /// - '3'：不处理（点击穿透，用于避免误触）
   /// - '4'：双击才预览
-  ///
-  /// 上游还有 '2'（兼容处理：优先跳转图片自带的 click 链接），需要
-  /// `ImageColumn.click`，legava 的解析器尚未产出该字段。
+  /// - '2'：兼容处理，图片自带 click 链接时先跳转，否则按预览开关处理
   String? get clickImgWay => prefs.getString('clickImgWay');
   set clickImgWay(String? value) {
     unawaited(prefs.setString('clickImgWay', value ?? ''));

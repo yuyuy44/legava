@@ -2393,6 +2393,7 @@
   "click_image_way": "點擊圖片方式",
   "click_image_way_default": "預設（跟隨點圖預覽）",
   "click_image_way_preview": "預覽圖片",
+  "click_image_way_compat": "兼容處理（有連結先跳轉）",
   "click_image_way_off": "關閉",
   "click_image_way_double": "雙擊預覽",
   "select_action": "選擇操作",

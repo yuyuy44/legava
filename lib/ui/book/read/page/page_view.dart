@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:legava/utils/app_navigator.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart'; // Clipboard, ClipboardData
 import 'package:flutter_localization/flutter_localization.dart';
@@ -487,10 +488,12 @@ class PageViewState extends ConsumerState<PageView> {
                 if (showHeader)
                   Padding(
                     padding: EdgeInsets.only(
-                      left: config.headerPaddingLeft.toDouble() +
+                      left:
+                          config.headerPaddingLeft.toDouble() +
                           cutoutInsets.left,
                       top: config.headerPaddingTop.toDouble(),
-                      right: config.headerPaddingRight.toDouble() +
+                      right:
+                          config.headerPaddingRight.toDouble() +
                           cutoutInsets.right,
                       bottom: config.headerPaddingBottom.toDouble(),
                     ),
@@ -535,10 +538,12 @@ class PageViewState extends ConsumerState<PageView> {
                 if (showFooter)
                   Padding(
                     padding: EdgeInsets.only(
-                      left: config.footerPaddingLeft.toDouble() +
+                      left:
+                          config.footerPaddingLeft.toDouble() +
                           cutoutInsets.left,
                       top: config.footerPaddingTop.toDouble(),
-                      right: config.footerPaddingRight.toDouble() +
+                      right:
+                          config.footerPaddingRight.toDouble() +
                           cutoutInsets.right,
                       bottom: config.footerPaddingBottom.toDouble(),
                     ),
@@ -1106,6 +1111,21 @@ class _PageViewCallBack implements CallBack {
           totalCount: count,
         ),
       ),
+    );
+  }
+
+  /// 图片自带链接点击（对应上游 clickImgWay == '2' 的 clickImg）
+  @override
+  void onImageLinkClick(String url) {
+    unawaited(
+      AppNavigator.instance?.showOpenUrlConfirm(
+            uri: url,
+            mimeType: '',
+            sourceOrigin: '',
+            sourceName: '',
+            sourceType: 1,
+          ) ??
+          Future<void>.value(),
     );
   }
 

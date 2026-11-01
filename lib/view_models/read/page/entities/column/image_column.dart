@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:legava/helpers/paint_pool.dart';
 import 'package:legava/view_models/read/page/entities/column/base_column.dart';
@@ -19,8 +21,32 @@ class ImageColumn extends BaseColumn {
     this.aspectRatio,
   });
 
-  /// 对应原项目的 src 字段
-  String get src => imageUrl;
+  /// 真实图片地址：去掉 `{"style":..,"width":..,"click":..}` 参数后缀
+  ///
+  /// 上游把排版参数拼在 src 后面（`url{"click":"..."}`），加载和预览都要用
+  /// 干净地址，否则会把整串当 URL 去请求。
+  String get src {
+    final index = imageUrl.indexOf('{');
+    return index > 0 ? imageUrl.substring(0, index) : imageUrl;
+  }
+
+  /// 图片自带的点击链接（对应上游 ImageColumn.click）
+  ///
+  /// 只在 `clickImgWay == '2'`（兼容处理）时使用。
+  String? get click {
+    final index = imageUrl.indexOf('{');
+    if (index <= 0) return null;
+    try {
+      final decoded = jsonDecode(imageUrl.substring(index));
+      if (decoded is Map && decoded['click'] is String) {
+        final value = (decoded['click'] as String).trim();
+        return value.isEmpty ? null : value;
+      }
+    } catch (_) {
+      // 后缀不是合法 JSON，当作没有参数
+    }
+    return null;
+  }
 
   /// 设置缓存的图片（供外部预加载后调用）
   set cachedImage(ui.Image? image) => _cachedImage = image;

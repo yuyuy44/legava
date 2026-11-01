@@ -530,6 +530,12 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                                   ),
                                 ),
                                 _Option(
+                                  key: '2',
+                                  label: 'click_image_way_compat'.getString(
+                                    context,
+                                  ),
+                                ),
+                                _Option(
                                   key: '3',
                                   label: 'click_image_way_off'.getString(
                                     context,

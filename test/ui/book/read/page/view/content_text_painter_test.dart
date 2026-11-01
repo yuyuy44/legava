@@ -71,6 +71,9 @@ class _FakeCallBack implements CallBack {
   final TextPageFactory pageFactory;
 
   @override
+  void onImageLinkClick(String url) {}
+
+  @override
   int get headerHeight => 0;
 
   @override

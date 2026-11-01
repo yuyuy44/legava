@@ -403,7 +403,7 @@ class _ContentTextViewState extends State<ContentTextView>
       // 根据列类型处理（对应原项目 Line 217-224）
       if (column is ImageColumn) {
         // 图片长按：调用回调（对应原项目 Line 218）
-        widget.callBack.onImageLongPress(x, y, column.imageUrl);
+        widget.callBack.onImageLongPress(x, y, column.src);
       } else if (column is TextColumn) {
         // 文本列长按：设置选中状态并调用回调（对应原项目 Line 219-223）
         if (!AppConfig.instance.textSelectAble || !selectAbleOverride) return;
@@ -587,8 +587,17 @@ class _ContentTextViewState extends State<ContentTextView>
         final way = AppConfig.instance.clickImgWay;
         switch (way) {
           case '1': // 预览图片
-            widget.callBack.onImageClick(column.imageUrl);
+            widget.callBack.onImageClick(column.src);
             handled = true;
+          case '2': // 兼容处理：优先跳转图片自带的 click 链接
+            final click = column.click;
+            if (click != null) {
+              widget.callBack.onImageLinkClick(click);
+              handled = true;
+            } else if (AppConfig.instance.previewImageByClick) {
+              widget.callBack.onImageClick(column.src);
+              handled = true;
+            }
           case '3': // 关闭：不处理
             break;
           case '4': // 双击才预览（单击吞掉，避免与双击冲突）
@@ -596,7 +605,7 @@ class _ContentTextViewState extends State<ContentTextView>
           default:
             // 沿用旧行为：由 previewImageByClick 决定是否预览
             if (AppConfig.instance.previewImageByClick) {
-              widget.callBack.onImageClick(column.imageUrl);
+              widget.callBack.onImageClick(column.src);
               handled = true;
             }
         }
@@ -1214,6 +1223,7 @@ abstract class CallBack {
   void onButtonClick(); // 按钮点击回调
   void onReviewClick({int count = 0, int paragraphNum = 0}); // 评论点击回调（显示段评对话框）
   void onImageClick(String imageUrl); // 图片点击回调（预览）
+  void onImageLinkClick(String url); // 图片自带链接点击（clickImgWay = 2）
   void onCancelSelect();
   bool onLongScreenshotTouchEvent(dynamic event);
   String getSelectedText(); // 获取选中的文本
