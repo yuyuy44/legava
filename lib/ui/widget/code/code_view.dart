@@ -40,6 +40,7 @@ import 'package:re_highlight/styles/vs2015.dart';
 import 'package:re_highlight/styles/xcode.dart';
 
 import 'lang_legado.dart';
+import 'legado_completion.dart';
 
 /// 编辑器主题选项（序号与设置项 `editTheme` / `editThemeDark` 一一对应）
 ///
@@ -165,6 +166,9 @@ class CodeViewState extends State<CodeView> {
   late CodeForgeController _controller;
   Timer? _updateTimer;
 
+  /// 补全触发防抖（打字时不要每个字符都扫全文）
+  Timer? _completionTimer;
+
   // 错误标记集合 - 对应原项目 mErrorHashSet
   final Map<int, Color> _errorHashSet = {};
 
@@ -190,6 +194,7 @@ class CodeViewState extends State<CodeView> {
 
   @override
   void dispose() {
+    _completionTimer?.cancel();
     _updateTimer?.cancel();
     _controller.removeListener(_onTextChanged);
     if (widget.controller == null) {
@@ -198,9 +203,64 @@ class CodeViewState extends State<CodeView> {
     super.dispose();
   }
 
+  /// 是否启用补全
+  bool get _autoCompleteEnabled =>
+      widget.autoComplete ?? AppConfig.instance.editAutoComplete;
+
+  /// 防抖后重算补全候选
+  void _scheduleCompletion() {
+    if (!_autoCompleteEnabled) {
+      _clearSuggestions();
+      return;
+    }
+    _completionTimer?.cancel();
+    _completionTimer = Timer(
+      const Duration(milliseconds: 120),
+      _refreshSuggestions,
+    );
+  }
+
+  void _clearSuggestions() {
+    if (_controller.suggestionsNotifier.value != null) {
+      _controller.suggestionsNotifier.value = null;
+    }
+  }
+
+  /// 按光标位置重算候选并推给编辑器
+  ///
+  /// 对应上游 `RuntimeObjectCompletionLanguage.requireAutoComplete`：
+  /// `java.` / `source.` 等走成员表，其余走文档词元。
+  void _refreshSuggestions() {
+    if (!mounted || !_autoCompleteEnabled) return;
+    final text = _controller.text;
+    final caret = _controller.selection.extentOffset;
+    if (caret < 0 || caret > text.length) {
+      _clearSuggestions();
+      return;
+    }
+    final items = completionCandidates(text.substring(0, caret), text);
+    if (items.isEmpty) {
+      _clearSuggestions();
+      return;
+    }
+    final current = _controller.suggestionsNotifier.value;
+    // 内容没变就不要重设，否则弹层会被反复刷新（列表闪烁）
+    if (current != null &&
+        current.length == items.length &&
+        current.first == items.first &&
+        current.last == items.last) {
+      return;
+    }
+    _controller.suggestionsNotifier.value = items;
+  }
+
   /// 文本变化监听 - 对应原项目 mEditorTextWatcher
   void _onTextChanged() {
     if (!_mounted) return;
+
+    // 光标移动也会走这里（controller 的 listener 同时监听选区变化），
+    // 因此补全不仅跟随输入，也会跟随光标位置重算。
+    _scheduleCompletion();
 
     widget.onChanged?.call(_controller.text);
 
@@ -457,9 +517,10 @@ class CodeViewState extends State<CodeView> {
       editorTheme: editorTheme,
       readOnly: widget.disableEdit,
       lineWrap: widget.lineWrap ?? AppConfig.instance.editAutoWrap,
-      // 文档词元补全：对应上游 editAutoComplete（Sora 的 isAutoCompleteEnabled）
-      enableLocalSuggestions:
-          widget.autoComplete ?? AppConfig.instance.editAutoComplete,
+      // 补全由 CodeView 自己实现（见 _refreshSuggestions）：
+      // 内置的 enableLocalSuggestions 只有「文档词元」一层，且它每 200ms
+      // 会覆盖 suggestionsNotifier，与我们的成员表补全互相打架，故关闭。
+      enableLocalSuggestions: false,
       scrollbarDecoration: widget.scrollbarDecoration,
       textStyle: TextStyle(
         fontFamily: 'monospace', // 等宽字体
