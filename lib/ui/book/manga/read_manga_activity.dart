@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'dart:io';
+
 import 'package:screen_brightness/screen_brightness.dart'; // ScreenBrightness
 import 'package:legava/helpers/image_loader.dart';
 import 'package:legava/data/entities/book.dart'; // Book
@@ -25,6 +27,7 @@ import 'package:legava/ui/book/read/chapter_web_view_page.dart'; // ChapterWebVi
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'package:legava/utils/color_utils.dart'; // ColorUtils
 import 'package:url_launcher/url_launcher.dart'; // url_launcher
+
 import 'config/manga_footer_setting_dialog.dart'; // MangaFooterSettingDialog
 import 'config/manga_footer_config.dart'; // MangaFooterConfig
 import 'config/manga_color_filter_dialog.dart'; // MangaColorFilterDialog
@@ -33,6 +36,7 @@ import 'config/manga_epaper_dialog.dart'; // MangaEpaperDialog
 import '../changesource/change_book_source_dialog.dart'; // ChangeSourceDialog
 import '../toc/toc_activity.dart'; // TocScreen
 import '../toc/toc_activity_result.dart'; // TocActivityResult
+
 import 'dart:async'; // Timer
 import 'dart:convert'; // jsonDecode
 
@@ -1049,6 +1053,13 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                               case 'toggle_horizontal':
                                 _toggleHorizontalScroll();
                                 break;
+                              case 'toggle_right_to_left':
+                                // 从右往左阅读（对应上游 mangaRightToLeft）
+                                setState(() {
+                                  AppConfig.instance.mangaRightToLeft =
+                                      !AppConfig.instance.mangaRightToLeft;
+                                });
+                                break;
                               case 'toggle_scale':
                                 _toggleMangaScale();
                                 break;
@@ -1219,6 +1230,13 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                                 ],
                               ),
                             ),
+                            // 从右往左阅读（对应上游 menu_right_to_left，仅横向滚动时显示）
+                            if (_isHorizontal)
+                              AccentCheckedPopupMenuItem<String>(
+                                value: 'toggle_right_to_left',
+                                checked: AppConfig.instance.mangaRightToLeft,
+                                label: 'manga_right_to_left'.getString(context),
+                              ),
                             // 禁用水平翻页效果（对应原项目 menu_disable_horizontal_page_snap，仅当水平滚动启用且未禁用翻页动画时显示）
                             if (_isHorizontal && !_disableMangaPageAnim)
                               AccentCheckedPopupMenuItem<String>(

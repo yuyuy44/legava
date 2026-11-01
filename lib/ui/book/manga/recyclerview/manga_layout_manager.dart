@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:legava/helpers/config/app_config.dart';
 
 /// 漫画布局管理器 - 对应原 Android 项目的 MangaLayoutManager.kt
 ///
@@ -24,6 +25,8 @@ class MangaLayoutManager {
   }) {
     return ListView.builder(
       scrollDirection: scrollDirection,
+      // 横向阅读时可选从右往左（对应上游 reverseLayout = 横向 && mangaRightToLeft）
+      reverse: isHorizontal && AppConfig.instance.mangaRightToLeft,
       controller: controller,
       itemCount: itemCount,
       itemExtent: itemExtent > 0 ? itemExtent : null,

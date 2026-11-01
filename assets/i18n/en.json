@@ -1015,6 +1015,7 @@
   "enable_js": "Enable js",
   "enable_manga_gray": "开启图片灰色",
   "enable_manga_horizontal_scroll": "水平滚动",
+  "manga_right_to_left": "Right to left",
   "enable_manga_scale": "启用漫画缩放",
   "enable_optimize_render": "启用绘制优化",
   "enable_record": "Enable record",

@@ -1186,6 +1186,12 @@ class AppConfig {
   /// 阅读记录页是否显示秒数（D1）
   ///
   /// 关闭后超过 1 小时的时长省略秒，避免列表里出现「2小时15分43秒」这类长文本
+  /// 漫画横向阅读时从右往左翻页（对应上游 mangaRightToLeft，默认关）
+  bool get mangaRightToLeft => prefs.getBool('mangaRightToLeft') ?? false;
+  set mangaRightToLeft(bool value) {
+    unawaited(prefs.setBool('mangaRightToLeft', value));
+  }
+
   /// 阅读页点击图片的处理方式（对应上游 clickImgWay，默认 null = 沿用旧行为）
   ///
   /// - null/其他：沿用 previewImageByClick（点图预览开关）
