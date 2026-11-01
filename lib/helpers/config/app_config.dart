@@ -1369,6 +1369,17 @@ class AppConfig {
   set openBookInfoByClickTitle(bool value) =>
       prefs.setBool(PreferKey.openBookInfoByClickTitle, value);
 
+  /// 网格布局是否显示书名（对应上游 showBooknameLayout，默认 0 = 显示）
+  ///
+  /// 只对网格生效：上游在列表布局下会把这个选项隐藏。
+  /// 上游还有第三种取值（2，另一套网格条目布局），legava 没有对应布局，
+  /// 这里按「显示书名」处理。
+  int get showBooknameLayout =>
+      prefs.getInt('showBooknameLayout') ?? 0;
+  set showBooknameLayout(int value) {
+    unawaited(prefs.setInt('showBooknameLayout', value));
+  }
+
   /// 书架条目边距（对应上游 bookshelfMargin，默认 12）
   ///
   /// 网格布局下每个条目四周留这么多，相邻两项间距是它的两倍；

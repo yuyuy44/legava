@@ -488,6 +488,8 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
           var readProgressMode = AppConfig.instance.bookshelfReadProgressMode;
           // 书架条目边距（对应上游 bookshelfMargin，默认 12）
           var bookshelfMargin = AppConfig.instance.bookshelfMargin;
+          // 网格是否显示书名（对应上游 showBooknameLayout）
+          var showBookname = AppConfig.instance.showBooknameLayout;
 
           // 边界检查（对应原项目 Line 173-183）
           if (bookGroupStyle < 0 ||
@@ -584,6 +586,18 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                           });
                         },
                       ),
+                      // 显示书名：只对网格布局有意义（对应上游
+                      // `bookshelfLayout < 2` 时隐藏该选项）
+                      if (bookshelfLayout >= 2)
+                        SwitchListTile(
+                          title: Text('show_bookname'.getString(context)),
+                          value: showBookname == 0,
+                          onChanged: (value) {
+                            setState(() {
+                              showBookname = value ? 0 : 1;
+                            });
+                          },
+                        ),
                       // 显示未读章节数（对应原项目 Line 185）
                       SwitchListTile(
                         title: Text(
@@ -918,6 +932,13 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                       if (AppConfig.instance.bookshelfMargin !=
                           bookshelfMargin) {
                         AppConfig.instance.bookshelfMargin = bookshelfMargin;
+                        recreate = true;
+                      }
+
+                      // 保存是否显示书名（对应上游 showBooknameLayout）
+                      if (AppConfig.instance.showBooknameLayout !=
+                          showBookname) {
+                        AppConfig.instance.showBooknameLayout = showBookname;
                         recreate = true;
                       }
 

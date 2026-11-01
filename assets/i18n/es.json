@@ -414,6 +414,7 @@
   "bookshelf_empty": "La estantería está vacía. ¡Busque libros o añádalos desde una fuente pública!",
   "bookshelf_layout": "Layout",
   "bookshelf_margin": "Shelf margin",
+  "show_bookname": "Show book name",
   "bookshelf_management": "Organización de estantería",
   "bookshelf_px_0": "Lista de recientes",
   "bookshelf_px_1": "Fecha de actualización",

@@ -197,26 +197,28 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
           ),
 
           // 书名（2行居中，不显示作者，对齐原项目）
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-            child: Text(
-              book.name,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.2,
-                // 有更新时书名加粗高亮（对应原项目更新状态显示）
-                fontWeight: book.hasUpdate
-                    ? FontWeight.bold
-                    : FontWeight.normal,
-                color: book.hasUpdate
-                    ? Color(ThemeConfig.getAccentColor())
-                    : null,
+          // 可关闭（对应上游 showBooknameLayout，仅网格布局生效）
+          if (AppConfig.instance.showBooknameLayout == 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Text(
+                book.name,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.2,
+                  // 有更新时书名加粗高亮（对应原项目更新状态显示）
+                  fontWeight: book.hasUpdate
+                      ? FontWeight.bold
+                      : FontWeight.normal,
+                  color: book.hasUpdate
+                      ? Color(ThemeConfig.getAccentColor())
+                      : null,
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
