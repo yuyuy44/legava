@@ -5,10 +5,15 @@
 #   bash tool/build_rust.sh
 #
 # 产物：
-#   ios/Rust/liblegava_http.a      （device + simulator 合并的 fat 库）
+#   ios/Rust/liblegava_http.a      （device 静态库，arm64）
+#   ios/Rust/liblegava_http_sim.a  （simulator 静态库，arm64）
 #   ios/Rust/legava_http.h         （头文件，供 Xcode 检查符号用；
 #                                   实际符号由 dart:ffi 按名查找）
 #   ios/Flutter/Rust.xcconfig      （链接参数，自动被工程引入）
+#
+# 注意：device 与 simulator 都是 arm64，**不能** lipo 成同一个 fat 库
+# （lipo 会报 "have the same architectures"）。这里保留两个 thin 库，
+# 由 Rust.xcconfig 按 SDK 选择。
 #
 # Xcode 集成**不需要手工操作**：
 #   ios/Flutter/Debug.xcconfig / Release.xcconfig 里有一行
@@ -43,9 +48,13 @@ if [ ! -f "$DEV_LIB" ] || [ ! -f "$SIM_LIB" ]; then
   exit 1
 fi
 
-echo "==> 合并为 fat 库"
-lipo -create "$DEV_LIB" "$SIM_LIB" -output ios/Rust/liblegava_http.a
+echo "==> 输出 device / simulator 静态库"
+# device 和 simulator 的 arm64 是不同平台，lipo 不能合并；
+# 保留两个 thin 库，交给 xcconfig 按 SDK 选择。
+cp "$DEV_LIB" ios/Rust/liblegava_http.a
+cp "$SIM_LIB" ios/Rust/liblegava_http_sim.a
 lipo -info ios/Rust/liblegava_http.a
+lipo -info ios/Rust/liblegava_http_sim.a
 
 echo "==> 生成头文件"
 cat > ios/Rust/legava_http.h <<'EOF'
@@ -83,10 +92,15 @@ EOF
 # 表现为「编译通过但符号找不到」。
 cat > ios/Flutter/Rust.xcconfig <<'EOF'
 // 由 tool/build_rust.sh 生成，不要手改（已被 gitignore）
+//
+// device 与 simulator 都是 arm64，不能 lipo 成同一个 fat 库；
+// 按 SDK 选择对应的 thin 库。
 LEGAVA_RUST_LIB = $(SRCROOT)/Rust/liblegava_http.a
+LEGAVA_RUST_LIB[sdk=iphonesimulator*] = $(SRCROOT)/Rust/liblegava_http_sim.a
 OTHER_LDFLAGS = $(inherited) -force_load $(LEGAVA_RUST_LIB)
 EOF
 
-echo "==> 产物: ios/Rust/liblegava_http.a"
+echo "==> 产物: ios/Rust/liblegava_http.a（device）"
+echo "==> 产物: ios/Rust/liblegava_http_sim.a（simulator）"
 echo "==> 链接配置: ios/Flutter/Rust.xcconfig（由 Debug/Release.xcconfig 用 #include? 引入）"
 echo "==> 完成"

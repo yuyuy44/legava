@@ -307,16 +307,19 @@ jobs:
       - name: Verify static lib symbols
         run: |
           set -e
-          lipo -info ios/Rust/liblegava_http.a
+          # device 与 simulator 都是 arm64，必须是两个 thin 库（不能 lipo 合并）
+          for lib in ios/Rust/liblegava_http.a ios/Rust/liblegava_http_sim.a; do
+            lipo -info "$lib"
+            # 符号必须真的在库里，否则 -force_load 会链接一个空壳
+            if ! nm -g "$lib" | grep -q ' _legava_http_request$'; then
+              echo "::error::$lib 里没有 legava_http_request 符号"
+              nm -g "$lib" | head -40
+              exit 1
+            fi
+          done
           echo "== Rust.xcconfig =="
           cat ios/Flutter/Rust.xcconfig
-          # 符号必须真的在库里，否则 -force_load 会链接一个空壳
-          if ! nm -g ios/Rust/liblegava_http.a | grep -q ' _legava_http_request$'; then
-            echo "::error::静态库里没有 legava_http_request 符号"
-            nm -g ios/Rust/liblegava_http.a | head -40
-            exit 1
-          fi
-          echo "OK: legava_http_request 已导出"
+          echo "OK: legava_http_request 已导出（device + simulator）"
 
       - name: Install CocoaPods dependencies
         run: |
