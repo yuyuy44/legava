@@ -236,6 +236,15 @@ dev_dependencies:
   drift_dev: ^2.35.2 # Drift 代码生成器
 
 flutter:
+  # 关闭 Swift Package Manager，iOS 继续用 CocoaPods。
+  #
+  # Flutter 3.47 在 macOS 上默认启用 SPM，构建时会执行
+  # `xcodebuild -resolvePackageDependencies`；该命令没有超时，CI 上曾出现
+  # 卡在 "Adding Swift Package Manager integration..." 40+ 分钟不返回。
+  # 本工程所有 iOS 插件都带 podspec，CocoaPods 集成路径更成熟稳定；
+  # 如需 SPM 可删掉下面两行。
+  config:
+    enable-swift-package-manager: false
   uses-material-design: true
 
   # 资源文件
