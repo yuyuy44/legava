@@ -648,6 +648,48 @@ class ReadBookConfig {
   bool get paddingTopBottomLinked => config.paddingTopBottomLinked;
   set paddingTopBottomLinked(bool value) =>
       config.paddingTopBottomLinked = value;
+
+  // ===== 段评图标（对应上游 reviewIcon* 与 put/removeReviewIconSvgTemplate）=====
+
+  /// 段评内置图标颜色（0 = 跟随主题）
+  int get reviewIconColor => config.reviewIconColor;
+  set reviewIconColor(int value) => config.reviewIconColor = value;
+
+  /// 段评图标 SVG（书源自定义段评图标）
+  String get reviewIconSvg => config.reviewIconSvg;
+  set reviewIconSvg(String value) => config.reviewIconSvg = value;
+
+  /// 段评图标缩放百分比（收敛到 50..200，对齐上游 coerceIn）
+  int get reviewIconScale => config.reviewIconScale;
+  set reviewIconScale(int value) =>
+      config.reviewIconScale = value.clamp(50, 200);
+
+  /// 段评 SVG 模板列表
+  List<ReviewIconSvgTemplate> get reviewIconSvgTemplates =>
+      config.reviewIconSvgTemplates;
+
+  /// 添加/更新段评 SVG 模板（按 svg 去重，同 svg 只保留一条可改名）
+  void putReviewIconSvgTemplate(String name, String svg) {
+    final normalizedName = name.trim();
+    final normalizedSvg = svg.trim();
+    if (normalizedName.isEmpty || normalizedSvg.isEmpty) return;
+    final templates = <String, ReviewIconSvgTemplate>{
+      for (final t in config.reviewIconSvgTemplates) t.svg.trim(): t,
+    };
+    templates[normalizedSvg] = ReviewIconSvgTemplate(
+      name: normalizedName,
+      svg: normalizedSvg,
+    );
+    config.reviewIconSvgTemplates = templates.values.toList();
+  }
+
+  /// 删除段评 SVG 模板
+  void removeReviewIconSvgTemplate(String svg) {
+    final normalizedSvg = svg.trim();
+    config.reviewIconSvgTemplates = config.reviewIconSvgTemplates
+        .where((t) => t.svg.trim() != normalizedSvg)
+        .toList();
+  }
   set titleMode(int value) {
     config.titleMode = value;
   }
@@ -1251,6 +1293,35 @@ class ReadBookConfig {
 /// 阅读配置数据类 - 对应原项目 ReadBookConfig.Config (L531-755)
 ///
 /// 存储单个阅读配置的完整信息
+/// 段评图标 SVG 模板（对应上游 `ReadBookConfig.ReviewIconSvgTemplate`）
+///
+/// 段评（书源评论）渲染时按 svg 内容匹配并显示为内置图标；
+/// 按 svg 去重（同一段 svg 只保留一条，name 可改名）。
+class ReviewIconSvgTemplate {
+  const ReviewIconSvgTemplate({this.name = '', this.svg = ''});
+
+  factory ReviewIconSvgTemplate.fromJson(Map<String, dynamic> json) =>
+      ReviewIconSvgTemplate(
+        name: json['name'] as String? ?? '',
+        svg: json['svg'] as String? ?? '',
+      );
+
+  final String name;
+  final String svg;
+
+  Map<String, dynamic> toJson() => {'name': name, 'svg': svg};
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ReviewIconSvgTemplate &&
+          other.name == name &&
+          other.svg == svg;
+
+  @override
+  int get hashCode => Object.hash(name, svg);
+}
+
 class Config {
   /// 配置名称
   String name;
@@ -1356,6 +1427,18 @@ class Config {
 
   /// 章节编号与标题文字的间距（对应上游 Config.titleNumberSpacing）
   int titleNumberSpacing;
+
+  /// 段评内置图标颜色（0 = 跟随主题；对应上游 Config.reviewIconColor）
+  int reviewIconColor;
+
+  /// 段评图标 SVG（书源自定义段评图标；对应上游 Config.reviewIconSvg）
+  String reviewIconSvg;
+
+  /// 段评图标 SVG 模板列表（对应上游 Config.reviewIconSvgTemplates）
+  List<ReviewIconSvgTemplate> reviewIconSvgTemplates;
+
+  /// 段评图标缩放百分比（50..200，默认 100；对应上游 Config.reviewIconScale）
+  int reviewIconScale;
 
   /// 段落缩进
   String paragraphIndent;
@@ -1529,6 +1612,10 @@ class Config {
     this.titleNumberSize = 0,
     this.titleNumberColor = 0,
     this.titleNumberSpacing = 0,
+    this.reviewIconColor = 0,
+    this.reviewIconSvg = '',
+    this.reviewIconSvgTemplates = const [],
+    this.reviewIconScale = 100,
     this.tipHeaderLeftTemplate,
     this.tipHeaderMiddleTemplate,
     this.tipHeaderRightTemplate,
@@ -1611,6 +1698,17 @@ class Config {
       titleNumberSize: json['titleNumberSize'] as int? ?? 0,
       titleNumberColor: json['titleNumberColor'] as int? ?? 0,
       titleNumberSpacing: json['titleNumberSpacing'] as int? ?? 0,
+      reviewIconColor: json['reviewIconColor'] as int? ?? 0,
+      reviewIconSvg: json['reviewIconSvg'] as String? ?? '',
+      reviewIconSvgTemplates:
+          (json['reviewIconSvgTemplates'] as List<dynamic>? ?? const [])
+              .map(
+                (e) => ReviewIconSvgTemplate.fromJson(
+                  e as Map<String, dynamic>,
+                ),
+              )
+              .toList(),
+      reviewIconScale: json['reviewIconScale'] as int? ?? 100,
       tipHeaderLeftTemplate: json['tipHeaderLeftTemplate'] as String?,
       tipHeaderMiddleTemplate: json['tipHeaderMiddleTemplate'] as String?,
       tipHeaderRightTemplate: json['tipHeaderRightTemplate'] as String?,
@@ -1695,6 +1793,12 @@ class Config {
       'titleNumberSize': titleNumberSize,
       'titleNumberColor': titleNumberColor,
       'titleNumberSpacing': titleNumberSpacing,
+      'reviewIconColor': reviewIconColor,
+      'reviewIconSvg': reviewIconSvg,
+      'reviewIconSvgTemplates': reviewIconSvgTemplates
+          .map((t) => t.toJson())
+          .toList(),
+      'reviewIconScale': reviewIconScale,
       'tipHeaderLeftTemplate': tipHeaderLeftTemplate,
       'tipHeaderMiddleTemplate': tipHeaderMiddleTemplate,
       'tipHeaderRightTemplate': tipHeaderRightTemplate,
@@ -1775,6 +1879,10 @@ class Config {
     int? titleNumberSize,
     int? titleNumberColor,
     int? titleNumberSpacing,
+    int? reviewIconColor,
+    String? reviewIconSvg,
+    List<ReviewIconSvgTemplate>? reviewIconSvgTemplates,
+    int? reviewIconScale,
     String? tipHeaderLeftTemplate,
     String? tipHeaderMiddleTemplate,
     String? tipHeaderRightTemplate,
@@ -1852,6 +1960,11 @@ class Config {
       titleNumberSize: titleNumberSize ?? this.titleNumberSize,
       titleNumberColor: titleNumberColor ?? this.titleNumberColor,
       titleNumberSpacing: titleNumberSpacing ?? this.titleNumberSpacing,
+      reviewIconColor: reviewIconColor ?? this.reviewIconColor,
+      reviewIconSvg: reviewIconSvg ?? this.reviewIconSvg,
+      reviewIconSvgTemplates:
+          reviewIconSvgTemplates ?? this.reviewIconSvgTemplates,
+      reviewIconScale: reviewIconScale ?? this.reviewIconScale,
       tipHeaderLeftTemplate:
           tipHeaderLeftTemplate ?? this.tipHeaderLeftTemplate,
       tipHeaderMiddleTemplate:

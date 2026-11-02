@@ -226,4 +226,65 @@ void main() {
       expect(empty.tipHeaderLeftTemplate, isNull);
     });
   });
+
+  group('段评图标（对应上游 reviewIcon* 与 put/remove 模板管理）', () {
+    test('JSON 往返保留 4 个字段', () {
+      final c = Config(
+        reviewIconColor: 0xFF66AA88,
+        reviewIconSvg: '<svg>custom</svg>',
+        reviewIconSvgTemplates: const [
+          ReviewIconSvgTemplate(name: '赞', svg: '<svg>like</svg>'),
+          ReviewIconSvgTemplate(name: '踩', svg: '<svg>dislike</svg>'),
+        ],
+        reviewIconScale: 150,
+      );
+      final back = Config.fromJson(c.toJson());
+      expect(back.reviewIconColor, 0xFF66AA88);
+      expect(back.reviewIconSvg, '<svg>custom</svg>');
+      expect(back.reviewIconSvgTemplates.length, 2);
+      expect(back.reviewIconSvgTemplates[0].name, '赞');
+      expect(back.reviewIconSvgTemplates[0].svg, '<svg>like</svg>');
+      expect(back.reviewIconScale, 150);
+    });
+
+    test('put 按 svg 去重：同 svg 只保留一条且可改名', () {
+      ReadBookConfig().putReviewIconSvgTemplate('赞', '<svg>like</svg>');
+      ReadBookConfig().putReviewIconSvgTemplate('点赞', '<svg>like</svg>');
+      expect(ReadBookConfig().reviewIconSvgTemplates.length, 1);
+      expect(ReadBookConfig().reviewIconSvgTemplates[0].name, '点赞');
+      // 不同 svg 各占一条
+      ReadBookConfig().putReviewIconSvgTemplate('踩', '<svg>dislike</svg>');
+      expect(ReadBookConfig().reviewIconSvgTemplates.length, 2);
+    });
+
+    test('put 空名或空 svg 直接忽略', () {
+      final before = ReadBookConfig().reviewIconSvgTemplates.length;
+      ReadBookConfig().putReviewIconSvgTemplate('', '<svg>a</svg>');
+      ReadBookConfig().putReviewIconSvgTemplate('名', '  ');
+      expect(ReadBookConfig().reviewIconSvgTemplates.length, before);
+    });
+
+    test('remove 按 svg 删除', () {
+      ReadBookConfig().putReviewIconSvgTemplate('赞', '<svg>like2</svg>');
+      ReadBookConfig().putReviewIconSvgTemplate('踩', '<svg>dislike2</svg>');
+      ReadBookConfig().removeReviewIconSvgTemplate('<svg>like2</svg>');
+      expect(
+        ReadBookConfig().reviewIconSvgTemplates.any(
+          (t) => t.svg == '<svg>like2</svg>',
+        ),
+        isFalse,
+      );
+      ReadBookConfig().removeReviewIconSvgTemplate('<svg>dislike2</svg>');
+    });
+
+    test('reviewIconScale 收敛到 50..200（对齐上游 coerceIn）', () {
+      ReadBookConfig().reviewIconScale = 10;
+      expect(ReadBookConfig().reviewIconScale, 50);
+      ReadBookConfig().reviewIconScale = 500;
+      expect(ReadBookConfig().reviewIconScale, 200);
+      ReadBookConfig().reviewIconScale = 120;
+      expect(ReadBookConfig().reviewIconScale, 120);
+      ReadBookConfig().reviewIconScale = 100; // 恢复默认
+    });
+  });
 }
