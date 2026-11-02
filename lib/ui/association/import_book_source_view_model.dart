@@ -20,6 +20,7 @@ import '../../data/entities/book_source_part.dart';
 import '../../data/entities/replace_rule.dart';
 import '../../helpers/config/app_config.dart';
 import '../../models/source_import_candidate.dart';
+import '../../services/check_source_service.dart'; // 清掉被覆盖书源的校验状态
 import '../../utils/json_extensions.dart'; // JsonExtensions
 import 'association_import_helper.dart';
 
@@ -730,6 +731,17 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
       await _appDb.bookSourceDao.insertBookSource(
         bookSourcesList: selectedSources,
       );
+
+      // 导入会覆盖书源定义 → 被覆盖的源，其旧校验结果不再可信。
+      // 只清「确实有更新」的那些（新增的本来就没有状态），避免 800 条
+      // 全量删除把导入拖慢。
+      for (final item in state.sources) {
+        if (item.isSelected && item.isUpdate) {
+          await CheckSourceService.clearCheckStatus(
+            item.source.bookSourceUrl,
+          );
+        }
+      }
 
       state = state.copyWith(successCount: selectedSources.length);
 

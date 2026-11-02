@@ -474,7 +474,16 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
   /// 更新书源（对应原项目 update）
   Future<void> updateSource(BookSource source) async {
     try {
+      // 保存前取旧值：影响抓取的规则改动后，上次的校验结果不再可信
+      //（对应上游 BookSourceDao.update 里的 checkContent 比对）
+      final current = await _bookSourceDao.getBookSource(
+        source.bookSourceUrl,
+      );
       await _bookSourceDao.updateBookSource(source);
+      if (current != null &&
+          !CheckSourceService.isSameCheckContent(current, source)) {
+        await CheckSourceService.clearCheckStatus(source.bookSourceUrl);
+      }
     } catch (e) {
       AppLog().put('BookSourceManage: 更新书源失败', error: e);
     }

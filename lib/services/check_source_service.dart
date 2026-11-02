@@ -4,11 +4,14 @@
 library;
 
 import 'dart:async';
+import 'dart:convert' show jsonEncode; // 书源内容指纹
 import 'dart:io' show Socket; // 域名可达性探测
 
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
 import 'package:drift/drift.dart' show Value; // Value
+
+import '../utils/md5_utils.dart'; // MD5Utils（内容指纹）
 import '../../data/entities/book_source_part.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book.dart';
@@ -520,6 +523,7 @@ class CheckSourceService {
           source.bookSourceUrl,
           state: CheckStatus.uncheckable.name,
           detail: task.error,
+          source: source,
         );
         final session = _sessionId;
         if (session != null) {
@@ -712,6 +716,7 @@ class CheckSourceService {
           source.bookSourceUrl,
           passed: task.status == CheckStatus.passed,
           detail: detail.isEmpty ? null : detail,
+          source: source,
         ).timeout(const Duration(seconds: 5));
       } catch (e) {
         AppLog().put('持久化校验状态失败或超时: $e');
@@ -833,6 +838,49 @@ class CheckSourceService {
   static String _checkStatusAtCacheKey(String bookSourceUrl) =>
       'sourceCheckStatusAt_$bookSourceUrl';
 
+  /// 校验结果对应的书源内容指纹（对应上游 `BookSource.checkContent()`）
+  ///
+  /// 上游做法：把书源序列化，但把 6 个**不影响抓取结果**的字段归一化后再比。
+  /// 即改名、排序、启用开关、更新时间、响应耗时、权重都不算「内容变了」，
+  /// 只有规则本身（搜索/发现/详情/目录/正文/请求头/jsLib…）变了才让
+  /// 上次的校验结果失效。
+  ///
+  /// 这里只存 MD5：jsLib 可能有 1MB+，整串塞进 cache 没必要。
+  static String _checkContentOf(BookSource source) {
+    final json = source.toJson();
+    json['custom_order'] = 0;
+    json['enabled'] = true;
+    json['enabled_explore'] = true;
+    json['last_update_time'] = 0;
+    json['respond_time'] = 0;
+    json['weight'] = 0;
+    return MD5Utils.md5Encode(jsonEncode(json));
+  }
+
+  /// 书源改动是否**不影响**上次校验结果
+  ///
+  /// 对应上游 `BookSourceDao.update()` 里的
+  /// `if (current.checkContent() != source.checkContent()) saveCheckStates(...)`：
+  /// 只改了名称/排序/启用状态这类字段时，校验结果继续沿用。
+  static bool isSameCheckContent(BookSource a, BookSource b) =>
+      _checkContentOf(a) == _checkContentOf(b);
+
+  static String _checkSourceRevisionCacheKey(String bookSourceUrl) =>
+      'sourceCheckRev_$bookSourceUrl';
+
+  /// 读取上次校验时记录的内容指纹
+  static Future<String?> getCheckSourceRevision(String bookSourceUrl) async {
+    try {
+      final cached = await appDb.cacheDao.get(
+        _checkSourceRevisionCacheKey(bookSourceUrl),
+      );
+      final value = cached?.value.value;
+      return (value == null || value.isEmpty) ? null : value;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// 读取上次校验时间（毫秒时间戳），无记录返回 null
   static Future<int?> getCheckStatusAt(String bookSourceUrl) async {
     try {
@@ -850,13 +898,26 @@ class CheckSourceService {
   /// 读取单个书源的持久化检验状态（供书源管理页展示）
   ///
   /// 返回 'passed' / 'failed' / null（从未检验）；同时更新内存映射。
-  static Future<String?> getCheckStatus(String bookSourceUrl) async {
+  static Future<String?> getCheckStatus(
+    String bookSourceUrl, {
+    /// 传了书源就顺带校验「内容指纹是否还对得上」：
+    /// 规则被改动过时，上次的校验结果不再可信，按「未校验」返回
+    BookSource? source,
+  }) async {
     try {
       final cached = await appDb.cacheDao.get(
         _checkStatusCacheKey(bookSourceUrl),
       );
       final value = cached?.value.value;
       if (value == null || value.isEmpty) return null;
+      // 书源规则改过 → 上次的校验结果失效（对应上游 sourceRevision 机制）
+      if (source != null) {
+        final storedRev = await getCheckSourceRevision(bookSourceUrl);
+        if (storedRev != null && storedRev != _checkContentOf(source)) {
+          lastCheckStatus.remove(bookSourceUrl);
+          return null;
+        }
+      }
       final state = value.split('|').first;
       lastCheckStatus[bookSourceUrl] = state;
       return state;
@@ -920,6 +981,9 @@ class CheckSourceService {
     String? state,
     String? detail,
     String? fullLog,
+    /// 校验时的书源对象：传了就一并记录内容指纹，
+    /// 之后书源规则被改动时，这条状态会被判定为失效
+    BookSource? source,
   }) async {
     final resolvedState =
         state ?? (passed == true ? CheckStatus.passed.name : CheckStatus.failed.name);
@@ -944,6 +1008,17 @@ class CheckSourceService {
           deadline: 0,
         ),
       );
+      // 内容指纹（对应上游 BookSourceCheckState.sourceRevision）：
+      // 记下「这条状态是针对哪个版本的书源规则」算出来的
+      if (source != null) {
+        await appDb.cacheDao.insert(
+          cache: CachesCompanion.insert(
+            key: _checkSourceRevisionCacheKey(bookSourceUrl),
+            value: Value(_checkContentOf(source)),
+            deadline: 0,
+          ),
+        );
+      }
       // 完整调试日志单独存：状态是单行，日志是整段过程
       if (fullLog != null && fullLog.isNotEmpty) {
         await appDb.cacheDao.insert(
@@ -1014,9 +1089,13 @@ class CheckSourceService {
     lastCheckStatus.remove(bookSourceUrl);
     try {
       await appDb.cacheDao.deleteByKey(_checkStatusCacheKey(bookSourceUrl));
-      // 时间戳是独立 key，一并清掉（否则重新导入会显示上次的校验时间）
+      // 时间戳与内容指纹都是独立 key，一并清掉
+      //（否则重新导入会显示上次的校验时间、或误判新内容已校验过）
       await appDb.cacheDao.deleteByKey(
         _checkStatusAtCacheKey(bookSourceUrl),
+      );
+      await appDb.cacheDao.deleteByKey(
+        _checkSourceRevisionCacheKey(bookSourceUrl),
       );
     } catch (_) {
       // 清理失败不影响删除流程
