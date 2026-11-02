@@ -2355,6 +2355,7 @@
   "scanning": "正在扫描...",
   "scope_content": "作用于正文",
   "scope_title": "作用于标题",
+  "scope_source": "作用于书源",
   "screen": "筛选",
   "screen_arg": "筛选 • %s",
   "screen_direction": "屏幕方向",

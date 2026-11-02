@@ -49,6 +49,12 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
 
   bool _isRegex = false;
   bool _scopeTitle = false;
+
+  /// 作用域：书源（对应原项目 `cb_scope_source`，默认 false）
+  ///
+  /// 导入书源时只有它为 true 的规则才会被应用（见
+  /// `BookSourceImport` 的 `matchesSourceImport`）。
+  bool _scopeSource = false;
   bool _scopeContent = true; // 对应原项目布局 checked="true"
 
   /// 最近一次填表所用的规则实例，避免重复覆盖用户输入
@@ -64,6 +70,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
   String? _initialTimeout;
   bool? _initialIsRegex;
   bool? _initialScopeTitle;
+  bool? _initialScopeSource;
   bool? _initialScopeContent;
 
   /// 是否存在未保存的改动
@@ -79,7 +86,27 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
         _timeoutController.text != _initialTimeout ||
         _isRegex != _initialIsRegex ||
         _scopeTitle != _initialScopeTitle ||
+        _scopeSource != _initialScopeSource ||
         _scopeContent != _initialScopeContent;
+  }
+
+  /// 作用域复选框（勾选框 + 文案，点文字也能切换）
+  Widget _scopeCheckbox(
+    BuildContext context, {
+    required String label,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return InkWell(
+      onTap: () => onChanged(!value),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Checkbox(value: value, onChanged: (v) => onChanged(v ?? false)),
+          Text(label.getString(context)),
+        ],
+      ),
+    );
   }
 
   @override
@@ -246,28 +273,44 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
                       ),
                     ),
                     const SizedBox(height: 16),
-                    // 对应原项目：cb_scope_title + cb_scope_content 水平排列同一行
-                    Row(
+                    // 对应原项目 cb_scope_title / cb_scope_source /
+                    // cb_scope_content 三个复选框（顺序也照抄）。
+                    // 用 Wrap 而不是 Row：三项加文字在窄屏上会溢出。
+                    Wrap(
+                      spacing: 16,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Checkbox(
+                        _scopeCheckbox(
+                          context,
+                          label: 'scope_title',
                           value: _scopeTitle,
                           onChanged: (value) {
                             setState(() {
-                              _scopeTitle = value ?? false;
+                              _scopeTitle = value;
                             });
                           },
                         ),
-                        Text('scope_title'.getString(context)),
-                        const SizedBox(width: 16),
-                        Checkbox(
+                        _scopeCheckbox(
+                          context,
+                          label: 'scope_source',
+                          value: _scopeSource,
+                          onChanged: (value) {
+                            setState(() {
+                              _scopeSource = value;
+                            });
+                          },
+                        ),
+                        _scopeCheckbox(
+                          context,
+                          label: 'scope_content',
                           value: _scopeContent,
                           onChanged: (value) {
                             setState(() {
-                              _scopeContent = value ?? false;
+                              _scopeContent = value;
                             });
                           },
                         ),
-                        Text('scope_content'.getString(context)),
                       ],
                     ),
                     const SizedBox(height: 16),
@@ -322,6 +365,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
     _timeoutController.text = rule.timeoutMillisecond.toString();
     _isRegex = rule.isRegex;
     _scopeTitle = rule.scopeTitle;
+    _scopeSource = rule.scopeSource;
     _scopeContent = rule.scopeContent;
 
     // 记录初始快照，供返回时判断是否有未保存改动
@@ -334,6 +378,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
     _initialTimeout = _timeoutController.text;
     _initialIsRegex = _isRegex;
     _initialScopeTitle = _scopeTitle;
+    _initialScopeSource = _scopeSource;
     _initialScopeContent = _scopeContent;
   }
 
@@ -377,6 +422,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
     rule.isRegex = _isRegex;
     rule.replacement = _replacementController.text;
     rule.scopeTitle = _scopeTitle;
+    rule.scopeSource = _scopeSource;
     rule.scopeContent = _scopeContent;
     rule.scope = _scopeController.text;
     rule.excludeScope = _excludeScopeController.text;
@@ -401,6 +447,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
       replacement: _replacementController.text,
       isRegex: _isRegex,
       scopeTitle: _scopeTitle,
+      scopeSource: _scopeSource,
       scopeContent: _scopeContent,
       isEnabled: ref.read(replaceEditViewModelProvider(widget.id)).rule?.isEnabled ?? true,
       timeoutMillisecond: int.tryParse(_timeoutController.text) ?? 3000,

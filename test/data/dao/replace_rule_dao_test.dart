@@ -74,4 +74,26 @@ void main() {
     final found = await dao.findByIds([6, 999]);
     expect(found.map((r) => r.id), [6]);
   });
+
+  // 导入书源时按 scopeSource 挑规则，所以这一列必须能存进库再读回来。
+  // 此前 _replaceRuleToCompanion / 行映射都是手写字段列表，漏了它，
+  // 表现为「编辑页勾了作用于书源，导入时却一条规则都匹配不到」。
+  test('scopeSource 写入后能读回', () async {
+    await save(
+      ReplaceRule(
+        id: 8,
+        name: 'src',
+        pattern: 'a',
+        replacement: 'b',
+        scopeSource: true,
+        scopeContent: false,
+      ),
+    );
+    await save(rule(9, name: 'normal'));
+
+    final withSource = await dao.findById(8);
+    final without = await dao.findById(9);
+    expect(withSource!.scopeSource, isTrue);
+    expect(without!.scopeSource, isFalse);
+  });
 }

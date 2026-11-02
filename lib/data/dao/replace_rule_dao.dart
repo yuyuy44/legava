@@ -458,6 +458,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
       timeoutMillisecond: row.timeoutMillisecond as int? ?? 3000,
       order: row.sortOrder as int,
       scopeTitle: (row.scopeTitle as int?) == 1,
+      scopeSource: (row.scopeSource as int?) == 1,
       scopeContent: (row.scopeContent as int?) == 1,
     );
   }
@@ -476,6 +477,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
       isRegex: Value(replaceRule.isRegex ? 1 : 0),
       sortOrder: Value(replaceRule.order),
       scopeTitle: Value(replaceRule.scopeTitle ? 1 : 0),
+      scopeSource: Value(replaceRule.scopeSource ? 1 : 0),
       scopeContent: Value(replaceRule.scopeContent ? 1 : 0),
       timeoutMillisecond: Value(replaceRule.timeoutMillisecond),
     );
