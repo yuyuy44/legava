@@ -334,19 +334,24 @@ jobs:
       - name: Build app bundle (unsigned)
         run: flutter build ios --release --no-codesign
 
-      # 校验符号确实链进了可执行文件。
-      # release 构建会被 strip，符号表可能被剥掉，所以只做提示、不阻断。
+      # 校验符号确实链进了可执行文件，并且是 dart:ffi 能 dlsym 到的导出符号。
+      # tool/build_rust.sh 已用 -Wl,-u,_legava_* 防止 release 的 -dead_strip
+      # 把 FFI 函数删掉；如果这里还查不到，就是链接配置真的没生效，必须失败。
       - name: Check native symbols in app binary
-        continue-on-error: true
         run: |
+          set -e
           BIN=build/ios/iphoneos/Runner.app/Runner
-          if nm -a "$BIN" 2>/dev/null | grep -q legava_http_request; then
-            echo "OK: legava_http_request 在 Runner 符号表里"
-          elif strings "$BIN" | grep -q legava_http_request; then
-            echo "OK: legava_http_request 在 Runner 二进制里（strings 命中）"
-          else
-            echo "::warning::Runner 里没找到 legava_http_request —— 可能被 strip，也可能没链接上，请核对 ios/Flutter/Rust.xcconfig"
-          fi
+          for sym in _legava_http_request _legava_bytes_free; do
+            if ! nm -gU "$BIN" | grep -q " $sym$"; then
+              echo "::error::Runner 里没有导出的 $sym（release 死代码剥离？）"
+              echo "== 当前导出的 legava 符号 =="
+              nm -gU "$BIN" | grep legava || true
+              echo "== Rust.xcconfig =="
+              cat ios/Flutter/Rust.xcconfig
+              exit 1
+            fi
+          done
+          echo "OK: legava_http_request / legava_bytes_free 已导出到 Runner"
 
       # 按 IPA 标准结构手动打包。
       #

@@ -90,14 +90,34 @@ EOF
 # 静态库里没有被显式引用的 object 会被链接器丢弃，而 dart:ffi 是运行时
 # 按符号名查找，链接器看不到任何引用，不加 -force_load 整个库会被丢掉，
 # 表现为「编译通过但符号找不到」。
-cat > ios/Flutter/Rust.xcconfig <<'EOF'
+#
+# 但只有 -force_load 还不够：release 链接默认带 -dead_strip，
+# 没有被任何原生代码引用的 FFI 函数仍会被当成死代码删掉。
+# 所以再对每个 #[no_mangle] 导出的 legava_* 符号加 -Wl,-u,_符号，
+# 把它们标记为「已使用」，既保留函数又保留导出表。
+echo "==> 收集 FFI 符号（用 -u 防止 release 死代码剥离）"
+FFI_SYMBOLS=$(grep -rh -A1 '#\[no_mangle\]' rust/legava_http/src \
+  | grep -oE 'legava_[a-z0-9_]+' | sort -u)
+if [ -z "$FFI_SYMBOLS" ]; then
+  echo "未从 rust/legava_http/src 提取到任何 FFI 符号" >&2
+  exit 1
+fi
+EXPORT_FLAGS=""
+for sym in $FFI_SYMBOLS; do
+  EXPORT_FLAGS="$EXPORT_FLAGS -Wl,-u,_$sym"
+done
+echo "$FFI_SYMBOLS" | sed 's/^/    - /'
+
+cat > ios/Flutter/Rust.xcconfig <<EOF
 // 由 tool/build_rust.sh 生成，不要手改（已被 gitignore）
 //
 // device 与 simulator 都是 arm64，不能 lipo 成同一个 fat 库；
 // 按 SDK 选择对应的 thin 库。
-LEGAVA_RUST_LIB = $(SRCROOT)/Rust/liblegava_http.a
-LEGAVA_RUST_LIB[sdk=iphonesimulator*] = $(SRCROOT)/Rust/liblegava_http_sim.a
-OTHER_LDFLAGS = $(inherited) -force_load $(LEGAVA_RUST_LIB)
+LEGAVA_RUST_LIB = \$(SRCROOT)/Rust/liblegava_http.a
+LEGAVA_RUST_LIB[sdk=iphonesimulator*] = \$(SRCROOT)/Rust/liblegava_http_sim.a
+// -force_load 保证静态库的 object 全部加载；
+// -Wl,-u,_legava_* 防止 release 的 -dead_strip 删除 dart:ffi 按名查找的符号。
+OTHER_LDFLAGS = \$(inherited) -force_load \$(LEGAVA_RUST_LIB)$EXPORT_FLAGS
 EOF
 
 echo "==> 产物: ios/Rust/liblegava_http.a（device）"
