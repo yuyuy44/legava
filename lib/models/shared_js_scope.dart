@@ -448,6 +448,10 @@ class SharedJsScope {
       await scope.dispose();
       _accessOrder.remove(key);
     }
+    // 求值标记**无条件**清理（与 _addToCache 淘汰同理，见彼处注释）：
+    // 标记的意义是「该 jsLib 已在某个活着的 scope 里求值过」，
+    // scope 没了标记就必须清，否则重建 scope 时会跳过求值、丢失函数
+    _libEvaluated.remove(key);
   }
 
   /// 清除所有缓存
@@ -460,6 +464,9 @@ class SharedJsScope {
     _accessOrder.clear();
     _jsCache.clear();
     _jsCacheAccessOrder.clear();
+    // 清空缓存后所有作用域的 jsLib 都没了，求值标记必须一并清空，
+    // 否则重建的 scope 会因 isLibEvaluated=true 跳过求值、丢失函数
+    _libEvaluated.clear();
   }
 
   /// 读取 JS 源码缓存命中项，并将其提升为最近使用
@@ -503,6 +510,13 @@ class SharedJsScope {
         final oldestKey = _accessOrder.removeAt(idx);
         final oldestScope = _scopeMap.remove(oldestKey);
         unawaited(oldestScope?.dispose());
+        // **必须同步清理求值标记**：_libEvaluated 的 key 与本缓存同源
+        // （都是 jsLib 的 MD5）。只淘汰 scope 不清标记的话，该 jsLib
+        // 重新进入缓存时 isLibEvaluated 仍为 true，_evalJsLibIntoRuntime
+        // 会跳过求值 —— 新 scope 里没有任何 jsLib 函数，书源规则全部
+        // 失败，表现就是进发现页变慢（失败重试）且结果缺失。
+        // 批量校验/多书源切换很快就会超过 16 个上限，必现。
+        _libEvaluated.remove(oldestKey);
       }
       // 全部都在使用中时不淘汰：宁可短暂超过上限，
       // 也不能释放一个正在求值的引擎。
