@@ -321,6 +321,8 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
         enableRefresh: row.read<int>('enable_refresh') == 1,
         show: row.read<int>('show') == 1,
         bookSort: row.read<int>('book_sort'),
+        // 对应上游 only_update_read（D-P1-1 加列时漏了映射）
+        onlyUpdateRead: row.read<int>('only_update_read') == 1,
       );
     }
     // Drift 类型安全查询返回 BookGroupsData，使用属性访问
@@ -332,6 +334,7 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
       enableRefresh: (row.enableRefresh as int) == 1,
       show: (row.show as int) == 1,
       bookSort: row.bookSort as int,
+      onlyUpdateRead: (row.onlyUpdateRead as int) == 1,
     );
   }
 
@@ -345,6 +348,7 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
       enableRefresh: Value(bookGroup.enableRefresh ? 1 : 0),
       show: Value(bookGroup.show ? 1 : 0),
       bookSort: Value(bookGroup.bookSort),
+      onlyUpdateRead: Value(bookGroup.onlyUpdateRead ? 1 : 0),
     );
   }
 }

@@ -223,6 +223,7 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
     final group = row.group;
     final read = row.read;
     final variable = row.variable;
+    final durPos = row.durPos;
 
     return ra.RssArticle(
       origin: origin is String ? origin : '',
@@ -237,6 +238,7 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
       group: group is String ? group : '默认分组',
       read: read is int && read == 1,
       variable: variable is String ? variable : null,
+      durPos: durPos is int ? durPos : 0,
     );
   }
 
@@ -256,6 +258,8 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
       group: Value(article.group),
       read: Value(article.read ? 1 : 0),
       variable: Value(article.variable),
+      // D-P1-1 新增列：音视频播放进度，此前漏了映射
+      durPos: Value(article.durPos),
     );
   }
 }

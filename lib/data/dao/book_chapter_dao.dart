@@ -236,6 +236,7 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
       end: chapter.end,
       variable: chapter.variable,
       wordCount: chapter.wordCount,
+      imgUrl: chapter.imgUrl,
     );
   }
 
@@ -256,6 +257,8 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
       end: Value(chapter.end),
       variable: Value(chapter.variable),
       wordCount: Value(chapter.wordCount),
+      // D-P1-1 新增列：章节配图（标题段评图 / 视频封面），此前漏了映射
+      imgUrl: Value(chapter.imgUrl),
     );
   }
 }

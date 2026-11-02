@@ -666,6 +666,10 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
       loadWithBaseUrl: ((row.loadWithBaseUrl as int?) ?? 1) == 1,
       injectJs: row.injectJs as String?,
       lastUpdateTime: (row.lastUpdateTime as int?) ?? 0,
+      // D-P1-1 新增字段（表已加列，此前读取映射也漏了）
+      preload: ((row.preload as int?) ?? 0) == 1,
+      enableReadRecord: ((row.enableReadRecord as int?) ?? 1) == 1,
+      showWebLog: ((row.showWebLog as int?) ?? 0) == 1,
     );
   }
 
@@ -716,6 +720,10 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
       loadWithBaseUrl: Value(rssSource.loadWithBaseUrl ? 1 : 0),
       injectJs: Value(rssSource.injectJs),
       lastUpdateTime: Value(rssSource.lastUpdateTime),
+      // D-P1-1 新增字段：表已加列，但此前这三处映射都漏了
+      preload: Value(rssSource.preload ? 1 : 0),
+      enableReadRecord: Value(rssSource.enableReadRecord ? 1 : 0),
+      showWebLog: Value(rssSource.showWebLog ? 1 : 0),
     );
   }
 }
