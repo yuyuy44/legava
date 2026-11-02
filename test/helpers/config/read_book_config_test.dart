@@ -186,4 +186,44 @@ void main() {
       expect(c.underlineDashed, isFalse);
     });
   });
+
+  group('配置对齐补齐字段的 JSON 往返（对应上游 Config）', () {
+    test('标题颜色与编号样式', () {
+      final c = Config(
+        titleColor: 0xFF336699,
+        titleNumberSize: 14,
+        titleNumberColor: 0xFF888888,
+        titleNumberSpacing: 6,
+      );
+      final back = Config.fromJson(c.toJson());
+      expect(back.titleColor, 0xFF336699);
+      expect(back.titleNumberSize, 14);
+      expect(back.titleNumberColor, 0xFF888888);
+      expect(back.titleNumberSpacing, 6);
+    });
+
+    test('页眉页脚自定义模板', () {
+      final c = Config(
+        tipHeaderLeftTemplate: '{time}',
+        tipFooterRightTemplate: '{chapterTitle} {page}',
+      );
+      final back = Config.fromJson(c.toJson());
+      expect(back.tipHeaderLeftTemplate, '{time}');
+      expect(back.tipFooterRightTemplate, '{chapterTitle} {page}');
+      // 未设置的模板保持 null
+      expect(back.tipHeaderMiddleTemplate, isNull);
+    });
+
+    test('上下边距联动与缺省值', () {
+      final c = Config(paddingTopBottomLinked: true);
+      final back = Config.fromJson(c.toJson());
+      expect(back.paddingTopBottomLinked, isTrue);
+      // 缺字段时用默认值
+      final empty = Config.fromJson({'name': 'x'});
+      expect(empty.paddingTopBottomLinked, isFalse);
+      expect(empty.titleColor, 0);
+      expect(empty.titleNumberSize, 0);
+      expect(empty.tipHeaderLeftTemplate, isNull);
+    });
+  });
 }

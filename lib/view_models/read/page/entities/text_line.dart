@@ -373,7 +373,11 @@ class TextLine {
     if (isReadAloud || searchResultColumnCount > 0) {
       textColor = ThemeConfig.getAccentColor();
     } else {
-      textColor = ReadBookConfig().textColor;
+      // 标题行且配置了 titleColor（非 0）时用标题色，否则跟随正文色
+      final cfg = ReadBookConfig();
+      textColor = isTitle && cfg.titleColor != 0
+          ? cfg.titleColor
+          : cfg.textColor;
     }
     final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
     return TextSpan(
@@ -402,8 +406,11 @@ class TextLine {
       // 对应原项目 ThemeStore.accentColor
       textColor = ThemeConfig.getAccentColor();
     } else {
-      // 对应原项目 ReadBookConfig.textColor
-      textColor = ReadBookConfig.instance.textColor;
+      // 对应原项目 ReadBookConfig.textColor；标题行配置了 titleColor 则覆盖
+      final cfg = ReadBookConfig.instance;
+      textColor = isTitle && cfg.titleColor != 0
+          ? cfg.titleColor
+          : cfg.textColor;
     }
 
     // 获取字体度量（对应原项目 Line 181-185）

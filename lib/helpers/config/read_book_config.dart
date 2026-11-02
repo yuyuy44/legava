@@ -626,6 +626,28 @@ class ReadBookConfig {
   ///
   /// 代理到 config.titleMode
   int get titleMode => config.titleMode;
+
+  /// 标题颜色（0 = 跟随正文颜色；对应上游 Config.titleColor）
+  int get titleColor => config.titleColor;
+  set titleColor(int value) => config.titleColor = value;
+
+  /// 章节编号字号（0 = 跟随标题字号）
+  int get titleNumberSize => config.titleNumberSize;
+  set titleNumberSize(int value) => config.titleNumberSize = value;
+
+  /// 章节编号颜色（0 = 跟随标题颜色）
+  int get titleNumberColor => config.titleNumberColor;
+  set titleNumberColor(int value) => config.titleNumberColor = value;
+
+  /// 章节编号与标题文字的间距
+  int get titleNumberSpacing => config.titleNumberSpacing;
+  set titleNumberSpacing(int value) =>
+      config.titleNumberSpacing = value;
+
+  /// 上下边距联动（设置界面滑块联动）
+  bool get paddingTopBottomLinked => config.paddingTopBottomLinked;
+  set paddingTopBottomLinked(bool value) =>
+      config.paddingTopBottomLinked = value;
   set titleMode(int value) {
     config.titleMode = value;
   }
@@ -1323,6 +1345,18 @@ class Config {
   /// 标题底部间距
   int titleBottomSpacing;
 
+  /// 标题颜色（0 = 跟随主题/正文颜色；对应上游 Config.titleColor）
+  int titleColor;
+
+  /// 章节编号字号（0 = 跟随标题字号；对应上游 Config.titleNumberSize）
+  int titleNumberSize;
+
+  /// 章节编号颜色（0 = 跟随标题颜色；对应上游 Config.titleNumberColor）
+  int titleNumberColor;
+
+  /// 章节编号与标题文字的间距（对应上游 Config.titleNumberSpacing）
+  int titleNumberSpacing;
+
   /// 段落缩进
   String paragraphIndent;
 
@@ -1376,6 +1410,10 @@ class Config {
   /// 顶部内边距
   int paddingTop;
 
+  /// 上下边距联动（对应上游 Config.paddingTopBottomLinked）：
+  /// 设置界面调任一侧滑块时另一侧同步改，默认关闭
+  bool paddingTopBottomLinked;
+
   /// 头部底部内边距
   int headerPaddingBottom;
 
@@ -1427,6 +1465,29 @@ class Config {
   /// 提示颜色
   int tipColor;
 
+  // ===== 页眉页脚自定义模板（对应上游 Config.tip*Template）=====
+  //
+  // null = 按上面的类型渲染（时间/电量/章节名…）；
+  // 非空 = 用模板文本，支持 {time} / {battery} / {chapterTitle} 等占位符。
+
+  /// 头部左侧自定义模板
+  String? tipHeaderLeftTemplate;
+
+  /// 头部中间自定义模板
+  String? tipHeaderMiddleTemplate;
+
+  /// 头部右侧自定义模板
+  String? tipHeaderRightTemplate;
+
+  /// 脚部左侧自定义模板
+  String? tipFooterLeftTemplate;
+
+  /// 脚部中间自定义模板
+  String? tipFooterMiddleTemplate;
+
+  /// 脚部右侧自定义模板
+  String? tipFooterRightTemplate;
+
   /// 分隔线颜色
   int tipDividerColor;
 
@@ -1464,6 +1525,17 @@ class Config {
     this.lineSpacingExtra = 12,
     this.paragraphSpacing = 2,
     this.titleMode = 0,
+    this.titleColor = 0,
+    this.titleNumberSize = 0,
+    this.titleNumberColor = 0,
+    this.titleNumberSpacing = 0,
+    this.tipHeaderLeftTemplate,
+    this.tipHeaderMiddleTemplate,
+    this.tipHeaderRightTemplate,
+    this.tipFooterLeftTemplate,
+    this.tipFooterMiddleTemplate,
+    this.tipFooterRightTemplate,
+    this.paddingTopBottomLinked = false,
     this.splitChapterTitle = false,
     this.titleSize = 0,
     this.titleTopSpacing = 0,
@@ -1535,6 +1607,17 @@ class Config {
       lineSpacingExtra: json['lineSpacingExtra'] as int? ?? 12,
       paragraphSpacing: json['paragraphSpacing'] as int? ?? 2,
       titleMode: json['titleMode'] as int? ?? 0,
+      titleColor: json['titleColor'] as int? ?? 0,
+      titleNumberSize: json['titleNumberSize'] as int? ?? 0,
+      titleNumberColor: json['titleNumberColor'] as int? ?? 0,
+      titleNumberSpacing: json['titleNumberSpacing'] as int? ?? 0,
+      tipHeaderLeftTemplate: json['tipHeaderLeftTemplate'] as String?,
+      tipHeaderMiddleTemplate: json['tipHeaderMiddleTemplate'] as String?,
+      tipHeaderRightTemplate: json['tipHeaderRightTemplate'] as String?,
+      tipFooterLeftTemplate: json['tipFooterLeftTemplate'] as String?,
+      tipFooterMiddleTemplate: json['tipFooterMiddleTemplate'] as String?,
+      tipFooterRightTemplate: json['tipFooterRightTemplate'] as String?,
+      paddingTopBottomLinked: json['paddingTopBottomLinked'] as bool? ?? false,
       splitChapterTitle: json['splitChapterTitle'] as bool? ?? false,
       titleSize: json['titleSize'] as int? ?? 0,
       titleTopSpacing: json['titleTopSpacing'] as int? ?? 0,
@@ -1608,6 +1691,17 @@ class Config {
       'lineSpacingExtra': lineSpacingExtra,
       'paragraphSpacing': paragraphSpacing,
       'titleMode': titleMode,
+      'titleColor': titleColor,
+      'titleNumberSize': titleNumberSize,
+      'titleNumberColor': titleNumberColor,
+      'titleNumberSpacing': titleNumberSpacing,
+      'tipHeaderLeftTemplate': tipHeaderLeftTemplate,
+      'tipHeaderMiddleTemplate': tipHeaderMiddleTemplate,
+      'tipHeaderRightTemplate': tipHeaderRightTemplate,
+      'tipFooterLeftTemplate': tipFooterLeftTemplate,
+      'tipFooterMiddleTemplate': tipFooterMiddleTemplate,
+      'tipFooterRightTemplate': tipFooterRightTemplate,
+      'paddingTopBottomLinked': paddingTopBottomLinked,
       'splitChapterTitle': splitChapterTitle,
       'titleSize': titleSize,
       'titleTopSpacing': titleTopSpacing,
@@ -1677,6 +1771,17 @@ class Config {
     int? lineSpacingExtra,
     int? paragraphSpacing,
     int? titleMode,
+    int? titleColor,
+    int? titleNumberSize,
+    int? titleNumberColor,
+    int? titleNumberSpacing,
+    String? tipHeaderLeftTemplate,
+    String? tipHeaderMiddleTemplate,
+    String? tipHeaderRightTemplate,
+    String? tipFooterLeftTemplate,
+    String? tipFooterMiddleTemplate,
+    String? tipFooterRightTemplate,
+    bool? paddingTopBottomLinked,
     bool? splitChapterTitle,
     int? titleSize,
     int? titleTopSpacing,
@@ -1743,6 +1848,24 @@ class Config {
       lineSpacingExtra: lineSpacingExtra ?? this.lineSpacingExtra,
       paragraphSpacing: paragraphSpacing ?? this.paragraphSpacing,
       titleMode: titleMode ?? this.titleMode,
+      titleColor: titleColor ?? this.titleColor,
+      titleNumberSize: titleNumberSize ?? this.titleNumberSize,
+      titleNumberColor: titleNumberColor ?? this.titleNumberColor,
+      titleNumberSpacing: titleNumberSpacing ?? this.titleNumberSpacing,
+      tipHeaderLeftTemplate:
+          tipHeaderLeftTemplate ?? this.tipHeaderLeftTemplate,
+      tipHeaderMiddleTemplate:
+          tipHeaderMiddleTemplate ?? this.tipHeaderMiddleTemplate,
+      tipHeaderRightTemplate:
+          tipHeaderRightTemplate ?? this.tipHeaderRightTemplate,
+      tipFooterLeftTemplate:
+          tipFooterLeftTemplate ?? this.tipFooterLeftTemplate,
+      tipFooterMiddleTemplate:
+          tipFooterMiddleTemplate ?? this.tipFooterMiddleTemplate,
+      tipFooterRightTemplate:
+          tipFooterRightTemplate ?? this.tipFooterRightTemplate,
+      paddingTopBottomLinked:
+          paddingTopBottomLinked ?? this.paddingTopBottomLinked,
       splitChapterTitle: splitChapterTitle ?? this.splitChapterTitle,
       titleSize: titleSize ?? this.titleSize,
       titleTopSpacing: titleTopSpacing ?? this.titleTopSpacing,

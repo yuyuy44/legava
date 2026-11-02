@@ -624,6 +624,18 @@ class PageViewState extends ConsumerState<PageView> {
     required Color tipColor,
     required bool isHeader,
   }) {
+    // 自定义模板：页眉/页脚各取对应位置的（对应上游 Config.tip*Template）
+    final tipConfig = ReadBookConfig.durConfig;
+    final leftTemplate = isHeader
+        ? tipConfig.tipHeaderLeftTemplate
+        : tipConfig.tipFooterLeftTemplate;
+    final middleTemplate = isHeader
+        ? tipConfig.tipHeaderMiddleTemplate
+        : tipConfig.tipFooterMiddleTemplate;
+    final rightTemplate = isHeader
+        ? tipConfig.tipHeaderRightTemplate
+        : tipConfig.tipFooterRightTemplate;
+
     final leftVisible = leftType != ReadTipConfig.none;
     final middleVisible = middleType != ReadTipConfig.none;
     final rightVisible = rightType != ReadTipConfig.none;
@@ -649,7 +661,7 @@ class PageViewState extends ConsumerState<PageView> {
                     maintainState: true,
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: _buildTipWidget(leftType, tipColor),
+                      child: _buildTipWidget(leftType, tipColor, template: leftTemplate),
                     ),
                   ),
                 )
@@ -657,7 +669,7 @@ class PageViewState extends ConsumerState<PageView> {
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: _buildTipWidget(leftType, tipColor),
+                    child: _buildTipWidget(leftType, tipColor, template: leftTemplate),
                   ),
                 )
               else
@@ -667,21 +679,34 @@ class PageViewState extends ConsumerState<PageView> {
               if (rightVisible)
                 Padding(
                   padding: const EdgeInsets.only(left: 3),
-                  child: _buildTipWidget(rightType, tipColor),
+                  child: _buildTipWidget(rightType, tipColor, template: rightTemplate),
                 ),
             ],
           ),
 
           // 中间提示（对应原项目 tvHeaderMiddle/tvFooterMiddle，居中）
           if (middleVisible)
-            Center(child: _buildTipWidget(middleType, tipColor)),
+            Center(child: _buildTipWidget(middleType, tipColor, template: middleTemplate)),
         ],
       ),
     );
   }
 
   /// 根据提示类型构建对应的 Widget（对应原项目 upTipStyle 中各 tipView 赋值逻辑）
-  Widget _buildTipWidget(int tipType, Color tipColor) {
+  /// 解析页眉页脚自定义模板（对应上游 Config.tip*Template）
+  ///
+  /// 支持 {time} / {battery} / {chapterTitle} / {page} 占位符；
+  /// 模板为空返回 null（走类型渲染）。
+  String? _resolveTipTemplate(String? template) {
+    if (template == null || template.isEmpty) return null;
+    return template
+        .replaceAll('{time}', _formatTime(DateTime.now()))
+        .replaceAll('{battery}', '$battery%')
+        .replaceAll('{chapterTitle}', textPage.title)
+        .replaceAll('{page}', _getPageText());
+  }
+
+  Widget _buildTipWidget(int tipType, Color tipColor, {String? template}) {
     // 用 build 时暴露的 DefaultTextStyle 基准（含字体族/行高/字距），
     // 保证与 HorizontalPageDelegate.drawFullPage 的手绘完全一致
     var style = (tipDefaultStyle ?? const TextStyle()).merge(
@@ -691,6 +716,19 @@ class PageViewState extends ConsumerState<PageView> {
     // 使手绘侧（delegate）用同一份样式时结果一致（合并是幂等的）
     if (tipBoldText) {
       style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
+    }
+
+    // 自定义模板优先（对应上游 Config.tip*Template）：
+    // 模板里支持 {time} / {battery} / {chapterTitle} / {page} 占位符，
+    // 替换后直接显示；模板为空才走类型渲染。
+    final resolved = _resolveTipTemplate(template);
+    if (resolved != null) {
+      return Text(
+        resolved,
+        style: style,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
     }
 
     switch (tipType) {
