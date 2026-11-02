@@ -43,7 +43,14 @@ class SharedJsScope {
   static final List<String> _accessOrder = [];
 
   /// 最大缓存数量
-  static const int maxCacheSize = 16;
+  /// 上游 SharedJsScope 是 16；本端放大到 32。
+  ///
+  /// 原因：上游 Rhino 的 jsLib 求值在后台线程，淘汰后重新求值不卡 UI；
+  /// 本端 QuickJS 在**主 isolate 同步求值**，被淘汰的 jsLib 重新进入缓存
+  /// 时要重新求值（几百 ms 级），书架几百个源远超 16，频繁互相淘汰会让
+  /// 每次进新源的发现页都卡。加大上限以减少重复求值；
+  /// 内存代价（每个 scope 约数 MB）在移动端可接受。
+  static const int maxCacheSize = 32;
 
   /// 初始化
   static Future<void> init() async {
@@ -65,7 +72,14 @@ class SharedJsScope {
   static final List<String> _ruleRuntimeOrder = [];
 
   /// 规则运行时缓存上限（上游 SharedJsScope 是 16）
-  static const int maxRuleRuntimeSize = 8;
+  /// 上游 SharedJsScope 的 scope 缓存是 16；本端从 8 提到 16。
+  ///
+  /// 原因同 [_scopeMap] 的放大（见彼处注释）：本端 QuickJS 在主 isolate
+  /// 同步求值 jsLib，这个缓存是**同步规则执行的主路径**（java.ajax 等
+  /// 同步桥都跑在这里），上限太小会让带 jsLib 的源互相淘汰、每次进
+  /// 发现页都重新求值（几百 ms 级、阻塞 UI）。835 个书源的现实下，
+  /// 16 比 8 明显减少重复求值；内存代价可接受。
+  static const int maxRuleRuntimeSize = 16;
 
   /// 每个共享运行时的锁（异步求值串行化）
   static final Map<String, Future<void>> _ruleLocks = {};
