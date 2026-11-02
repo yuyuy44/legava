@@ -187,9 +187,15 @@ fn agent_for(o: &Opts) -> Result<ureq::Agent, String> {
     }
     let agent = build_agent(o)?;
     let mut cache = agent_cache().lock().unwrap_or_else(|e| e.into_inner());
-    // 选项组合通常只有一两种，缓存不该无限增长
-    if cache.len() >= 8 {
-        cache.clear();
+    // 多源场景下选项组合很容易超过几种（不同源的 timeout/proxy/重定向不同）。
+    // 之前 `len >= 8 就 clear()`：全清会让**所有**源的 TLS 会话同时失效，
+    // 切一个源就重新握手一次（每次 200~500ms），多源切换时非常明显。
+    // 改为容量放大 + 淘汰一半：Agent 本身很轻，会话损失也可控。
+    if cache.len() >= 24 {
+        let evict: Vec<String> = cache.keys().take(12).cloned().collect();
+        for k in evict {
+            cache.remove(&k);
+        }
     }
     cache.insert(key, agent.clone());
     Ok(agent)
