@@ -940,7 +940,14 @@ class CheckSourceService {
       if (value == null || value.isEmpty) return null;
       final idx = value.indexOf('|');
       if (idx < 0 || idx == value.length - 1) return null;
-      final detail = value.substring(idx + 1).trim();
+      var detail = value.substring(idx + 1).trim();
+      // 旧数据（_errorText 引入前写入）带 `Exception: ` 类型前缀；
+      // detail 是「失效项 | 异常消息 | 注释」三段拼接，前缀可能出现在
+      // 开头或 `| ` 之后，这里两处都清掉，让新旧数据展示一致。
+      detail = detail.replaceAllMapped(
+        RegExp(r'(^|\|\s*)(Exception|Bad state|FormatException|StateError):\s*'),
+        (m) => m.group(1) ?? '',
+      );
       return detail.isEmpty ? null : detail;
     } catch (_) {
       return null;
