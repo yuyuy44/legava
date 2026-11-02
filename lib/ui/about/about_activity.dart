@@ -723,10 +723,11 @@ ${AppI18n.t('problem_description_label')}
 
   /// 分享应用
   ///
-  /// 暂未被调用（分享入口已禁用），但保留实现以备恢复：
-  /// 恢复时把 AppBar 分享按钮的 onPressed 改回 () => _shareApp(context)。
-  // TODO(入口恢复): 决定是否重新启用分享入口；长期不启用应删除本方法及
-  // 其 ignore 标记，避免死代码堆积。
+  /// 对应原项目 `AboutActivity` 的 `menu_share_it` →
+  /// `share(getString(R.string.app_share_description), getString(R.string.app_name))`。
+  ///
+  /// 文案走 `share_app_text_format`（应用名 + 版本 + 下载地址）而不是上游的
+  /// 固定文本 `app_share_description`：版本号随构建变化，写死会过期。
   Future<void> _shareApp(BuildContext context) async {
     try {
       final packageInfo = await PackageInfo.fromPlatform();
