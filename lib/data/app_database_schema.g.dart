@@ -349,6 +349,41 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _persistedCoverUrlMeta = const VerificationMeta(
+    'persistedCoverUrl',
+  );
+  @override
+  late final GeneratedColumn<String> persistedCoverUrl =
+      GeneratedColumn<String>(
+        'persisted_cover_url',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _durVolumeIndexMeta = const VerificationMeta(
+    'durVolumeIndex',
+  );
+  @override
+  late final GeneratedColumn<int> durVolumeIndex = GeneratedColumn<int>(
+    'dur_volume_index',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _chapterInVolumeIndexMeta =
+      const VerificationMeta('chapterInVolumeIndex');
+  @override
+  late final GeneratedColumn<int> chapterInVolumeIndex = GeneratedColumn<int>(
+    'chapter_in_volume_index',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     bookUrl,
@@ -382,6 +417,9 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
     variable,
     readConfig,
     syncTime,
+    persistedCoverUrl,
+    durVolumeIndex,
+    chapterInVolumeIndex,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -619,6 +657,33 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
         syncTime.isAcceptableOrUnknown(data['sync_time']!, _syncTimeMeta),
       );
     }
+    if (data.containsKey('persisted_cover_url')) {
+      context.handle(
+        _persistedCoverUrlMeta,
+        persistedCoverUrl.isAcceptableOrUnknown(
+          data['persisted_cover_url']!,
+          _persistedCoverUrlMeta,
+        ),
+      );
+    }
+    if (data.containsKey('dur_volume_index')) {
+      context.handle(
+        _durVolumeIndexMeta,
+        durVolumeIndex.isAcceptableOrUnknown(
+          data['dur_volume_index']!,
+          _durVolumeIndexMeta,
+        ),
+      );
+    }
+    if (data.containsKey('chapter_in_volume_index')) {
+      context.handle(
+        _chapterInVolumeIndexMeta,
+        chapterInVolumeIndex.isAcceptableOrUnknown(
+          data['chapter_in_volume_index']!,
+          _chapterInVolumeIndexMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -752,6 +817,18 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
         DriftSqlType.int,
         data['${effectivePrefix}sync_time'],
       )!,
+      persistedCoverUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}persisted_cover_url'],
+      ),
+      durVolumeIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}dur_volume_index'],
+      )!,
+      chapterInVolumeIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}chapter_in_volume_index'],
+      )!,
     );
   }
 
@@ -793,6 +870,18 @@ class Book extends DataClass implements Insertable<Book> {
   final String? variable;
   final String? readConfig;
   final int syncTime;
+
+  /// 已持久化到本地的封面路径（对应上游 persistedCoverUrl）
+  ///
+  /// 自定义封面选图后会存到书籍缓存目录，这里记路径；显示时优先用它，
+  /// 避免网络封面 URL 过期（番茄系封面带 x-expires）后变空白。
+  final String? persistedCoverUrl;
+
+  /// 分卷书籍的当前卷索引（对应上游 durVolumeIndex）
+  final int durVolumeIndex;
+
+  /// 当前卷内的章节索引（对应上游 chapterInVolumeIndex）
+  final int chapterInVolumeIndex;
   const Book({
     required this.bookUrl,
     required this.tocUrl,
@@ -825,6 +914,9 @@ class Book extends DataClass implements Insertable<Book> {
     this.variable,
     this.readConfig,
     required this.syncTime,
+    this.persistedCoverUrl,
+    required this.durVolumeIndex,
+    required this.chapterInVolumeIndex,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -884,6 +976,11 @@ class Book extends DataClass implements Insertable<Book> {
       map['read_config'] = Variable<String>(readConfig);
     }
     map['sync_time'] = Variable<int>(syncTime);
+    if (!nullToAbsent || persistedCoverUrl != null) {
+      map['persisted_cover_url'] = Variable<String>(persistedCoverUrl);
+    }
+    map['dur_volume_index'] = Variable<int>(durVolumeIndex);
+    map['chapter_in_volume_index'] = Variable<int>(chapterInVolumeIndex);
     return map;
   }
 
@@ -942,6 +1039,11 @@ class Book extends DataClass implements Insertable<Book> {
           ? const Value.absent()
           : Value(readConfig),
       syncTime: Value(syncTime),
+      persistedCoverUrl: persistedCoverUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(persistedCoverUrl),
+      durVolumeIndex: Value(durVolumeIndex),
+      chapterInVolumeIndex: Value(chapterInVolumeIndex),
     );
   }
 
@@ -984,6 +1086,13 @@ class Book extends DataClass implements Insertable<Book> {
       variable: serializer.fromJson<String?>(json['variable']),
       readConfig: serializer.fromJson<String?>(json['readConfig']),
       syncTime: serializer.fromJson<int>(json['syncTime']),
+      persistedCoverUrl: serializer.fromJson<String?>(
+        json['persistedCoverUrl'],
+      ),
+      durVolumeIndex: serializer.fromJson<int>(json['durVolumeIndex']),
+      chapterInVolumeIndex: serializer.fromJson<int>(
+        json['chapterInVolumeIndex'],
+      ),
     );
   }
   @override
@@ -1021,6 +1130,9 @@ class Book extends DataClass implements Insertable<Book> {
       'variable': serializer.toJson<String?>(variable),
       'readConfig': serializer.toJson<String?>(readConfig),
       'syncTime': serializer.toJson<int>(syncTime),
+      'persistedCoverUrl': serializer.toJson<String?>(persistedCoverUrl),
+      'durVolumeIndex': serializer.toJson<int>(durVolumeIndex),
+      'chapterInVolumeIndex': serializer.toJson<int>(chapterInVolumeIndex),
     };
   }
 
@@ -1056,6 +1168,9 @@ class Book extends DataClass implements Insertable<Book> {
     Value<String?> variable = const Value.absent(),
     Value<String?> readConfig = const Value.absent(),
     int? syncTime,
+    Value<String?> persistedCoverUrl = const Value.absent(),
+    int? durVolumeIndex,
+    int? chapterInVolumeIndex,
   }) => Book(
     bookUrl: bookUrl ?? this.bookUrl,
     tocUrl: tocUrl ?? this.tocUrl,
@@ -1094,6 +1209,11 @@ class Book extends DataClass implements Insertable<Book> {
     variable: variable.present ? variable.value : this.variable,
     readConfig: readConfig.present ? readConfig.value : this.readConfig,
     syncTime: syncTime ?? this.syncTime,
+    persistedCoverUrl: persistedCoverUrl.present
+        ? persistedCoverUrl.value
+        : this.persistedCoverUrl,
+    durVolumeIndex: durVolumeIndex ?? this.durVolumeIndex,
+    chapterInVolumeIndex: chapterInVolumeIndex ?? this.chapterInVolumeIndex,
   );
   Book copyWithCompanion(BooksCompanion data) {
     return Book(
@@ -1156,6 +1276,15 @@ class Book extends DataClass implements Insertable<Book> {
           ? data.readConfig.value
           : this.readConfig,
       syncTime: data.syncTime.present ? data.syncTime.value : this.syncTime,
+      persistedCoverUrl: data.persistedCoverUrl.present
+          ? data.persistedCoverUrl.value
+          : this.persistedCoverUrl,
+      durVolumeIndex: data.durVolumeIndex.present
+          ? data.durVolumeIndex.value
+          : this.durVolumeIndex,
+      chapterInVolumeIndex: data.chapterInVolumeIndex.present
+          ? data.chapterInVolumeIndex.value
+          : this.chapterInVolumeIndex,
     );
   }
 
@@ -1192,7 +1321,10 @@ class Book extends DataClass implements Insertable<Book> {
           ..write('originOrder: $originOrder, ')
           ..write('variable: $variable, ')
           ..write('readConfig: $readConfig, ')
-          ..write('syncTime: $syncTime')
+          ..write('syncTime: $syncTime, ')
+          ..write('persistedCoverUrl: $persistedCoverUrl, ')
+          ..write('durVolumeIndex: $durVolumeIndex, ')
+          ..write('chapterInVolumeIndex: $chapterInVolumeIndex')
           ..write(')'))
         .toString();
   }
@@ -1230,6 +1362,9 @@ class Book extends DataClass implements Insertable<Book> {
     variable,
     readConfig,
     syncTime,
+    persistedCoverUrl,
+    durVolumeIndex,
+    chapterInVolumeIndex,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1265,7 +1400,10 @@ class Book extends DataClass implements Insertable<Book> {
           other.originOrder == this.originOrder &&
           other.variable == this.variable &&
           other.readConfig == this.readConfig &&
-          other.syncTime == this.syncTime);
+          other.syncTime == this.syncTime &&
+          other.persistedCoverUrl == this.persistedCoverUrl &&
+          other.durVolumeIndex == this.durVolumeIndex &&
+          other.chapterInVolumeIndex == this.chapterInVolumeIndex);
 }
 
 class BooksCompanion extends UpdateCompanion<Book> {
@@ -1300,6 +1438,9 @@ class BooksCompanion extends UpdateCompanion<Book> {
   final Value<String?> variable;
   final Value<String?> readConfig;
   final Value<int> syncTime;
+  final Value<String?> persistedCoverUrl;
+  final Value<int> durVolumeIndex;
+  final Value<int> chapterInVolumeIndex;
   final Value<int> rowid;
   const BooksCompanion({
     this.bookUrl = const Value.absent(),
@@ -1333,6 +1474,9 @@ class BooksCompanion extends UpdateCompanion<Book> {
     this.variable = const Value.absent(),
     this.readConfig = const Value.absent(),
     this.syncTime = const Value.absent(),
+    this.persistedCoverUrl = const Value.absent(),
+    this.durVolumeIndex = const Value.absent(),
+    this.chapterInVolumeIndex = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   BooksCompanion.insert({
@@ -1367,6 +1511,9 @@ class BooksCompanion extends UpdateCompanion<Book> {
     this.variable = const Value.absent(),
     this.readConfig = const Value.absent(),
     this.syncTime = const Value.absent(),
+    this.persistedCoverUrl = const Value.absent(),
+    this.durVolumeIndex = const Value.absent(),
+    this.chapterInVolumeIndex = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : bookUrl = Value(bookUrl);
   static Insertable<Book> custom({
@@ -1401,6 +1548,9 @@ class BooksCompanion extends UpdateCompanion<Book> {
     Expression<String>? variable,
     Expression<String>? readConfig,
     Expression<int>? syncTime,
+    Expression<String>? persistedCoverUrl,
+    Expression<int>? durVolumeIndex,
+    Expression<int>? chapterInVolumeIndex,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1436,6 +1586,10 @@ class BooksCompanion extends UpdateCompanion<Book> {
       if (variable != null) 'variable': variable,
       if (readConfig != null) 'read_config': readConfig,
       if (syncTime != null) 'sync_time': syncTime,
+      if (persistedCoverUrl != null) 'persisted_cover_url': persistedCoverUrl,
+      if (durVolumeIndex != null) 'dur_volume_index': durVolumeIndex,
+      if (chapterInVolumeIndex != null)
+        'chapter_in_volume_index': chapterInVolumeIndex,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1472,6 +1626,9 @@ class BooksCompanion extends UpdateCompanion<Book> {
     Value<String?>? variable,
     Value<String?>? readConfig,
     Value<int>? syncTime,
+    Value<String?>? persistedCoverUrl,
+    Value<int>? durVolumeIndex,
+    Value<int>? chapterInVolumeIndex,
     Value<int>? rowid,
   }) {
     return BooksCompanion(
@@ -1506,6 +1663,9 @@ class BooksCompanion extends UpdateCompanion<Book> {
       variable: variable ?? this.variable,
       readConfig: readConfig ?? this.readConfig,
       syncTime: syncTime ?? this.syncTime,
+      persistedCoverUrl: persistedCoverUrl ?? this.persistedCoverUrl,
+      durVolumeIndex: durVolumeIndex ?? this.durVolumeIndex,
+      chapterInVolumeIndex: chapterInVolumeIndex ?? this.chapterInVolumeIndex,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1606,6 +1766,17 @@ class BooksCompanion extends UpdateCompanion<Book> {
     if (syncTime.present) {
       map['sync_time'] = Variable<int>(syncTime.value);
     }
+    if (persistedCoverUrl.present) {
+      map['persisted_cover_url'] = Variable<String>(persistedCoverUrl.value);
+    }
+    if (durVolumeIndex.present) {
+      map['dur_volume_index'] = Variable<int>(durVolumeIndex.value);
+    }
+    if (chapterInVolumeIndex.present) {
+      map['chapter_in_volume_index'] = Variable<int>(
+        chapterInVolumeIndex.value,
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1646,6 +1817,9 @@ class BooksCompanion extends UpdateCompanion<Book> {
           ..write('variable: $variable, ')
           ..write('readConfig: $readConfig, ')
           ..write('syncTime: $syncTime, ')
+          ..write('persistedCoverUrl: $persistedCoverUrl, ')
+          ..write('durVolumeIndex: $durVolumeIndex, ')
+          ..write('chapterInVolumeIndex: $chapterInVolumeIndex, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1732,6 +1906,18 @@ class $BookGroupsTable extends BookGroups
     requiredDuringInsert: false,
     defaultValue: const Constant(-1),
   );
+  static const VerificationMeta _onlyUpdateReadMeta = const VerificationMeta(
+    'onlyUpdateRead',
+  );
+  @override
+  late final GeneratedColumn<int> onlyUpdateRead = GeneratedColumn<int>(
+    'only_update_read',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     groupId,
@@ -1741,6 +1927,7 @@ class $BookGroupsTable extends BookGroups
     enableRefresh,
     show,
     bookSort,
+    onlyUpdateRead,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1803,6 +1990,15 @@ class $BookGroupsTable extends BookGroups
         bookSort.isAcceptableOrUnknown(data['book_sort']!, _bookSortMeta),
       );
     }
+    if (data.containsKey('only_update_read')) {
+      context.handle(
+        _onlyUpdateReadMeta,
+        onlyUpdateRead.isAcceptableOrUnknown(
+          data['only_update_read']!,
+          _onlyUpdateReadMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1840,6 +2036,10 @@ class $BookGroupsTable extends BookGroups
         DriftSqlType.int,
         data['${effectivePrefix}book_sort'],
       )!,
+      onlyUpdateRead: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}only_update_read'],
+      )!,
     );
   }
 
@@ -1857,6 +2057,9 @@ class BookGroup extends DataClass implements Insertable<BookGroup> {
   final int enableRefresh;
   final int show;
   final int bookSort;
+
+  /// 只更新已读（对应上游 onlyUpdateRead；上游仅存储，更新逻辑用全局开关）
+  final int onlyUpdateRead;
   const BookGroup({
     required this.groupId,
     required this.groupName,
@@ -1865,6 +2068,7 @@ class BookGroup extends DataClass implements Insertable<BookGroup> {
     required this.enableRefresh,
     required this.show,
     required this.bookSort,
+    required this.onlyUpdateRead,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1878,6 +2082,7 @@ class BookGroup extends DataClass implements Insertable<BookGroup> {
     map['enable_refresh'] = Variable<int>(enableRefresh);
     map['show'] = Variable<int>(show);
     map['book_sort'] = Variable<int>(bookSort);
+    map['only_update_read'] = Variable<int>(onlyUpdateRead);
     return map;
   }
 
@@ -1892,6 +2097,7 @@ class BookGroup extends DataClass implements Insertable<BookGroup> {
       enableRefresh: Value(enableRefresh),
       show: Value(show),
       bookSort: Value(bookSort),
+      onlyUpdateRead: Value(onlyUpdateRead),
     );
   }
 
@@ -1908,6 +2114,7 @@ class BookGroup extends DataClass implements Insertable<BookGroup> {
       enableRefresh: serializer.fromJson<int>(json['enableRefresh']),
       show: serializer.fromJson<int>(json['show']),
       bookSort: serializer.fromJson<int>(json['bookSort']),
+      onlyUpdateRead: serializer.fromJson<int>(json['onlyUpdateRead']),
     );
   }
   @override
@@ -1921,6 +2128,7 @@ class BookGroup extends DataClass implements Insertable<BookGroup> {
       'enableRefresh': serializer.toJson<int>(enableRefresh),
       'show': serializer.toJson<int>(show),
       'bookSort': serializer.toJson<int>(bookSort),
+      'onlyUpdateRead': serializer.toJson<int>(onlyUpdateRead),
     };
   }
 
@@ -1932,6 +2140,7 @@ class BookGroup extends DataClass implements Insertable<BookGroup> {
     int? enableRefresh,
     int? show,
     int? bookSort,
+    int? onlyUpdateRead,
   }) => BookGroup(
     groupId: groupId ?? this.groupId,
     groupName: groupName ?? this.groupName,
@@ -1940,6 +2149,7 @@ class BookGroup extends DataClass implements Insertable<BookGroup> {
     enableRefresh: enableRefresh ?? this.enableRefresh,
     show: show ?? this.show,
     bookSort: bookSort ?? this.bookSort,
+    onlyUpdateRead: onlyUpdateRead ?? this.onlyUpdateRead,
   );
   BookGroup copyWithCompanion(BookGroupsCompanion data) {
     return BookGroup(
@@ -1952,6 +2162,9 @@ class BookGroup extends DataClass implements Insertable<BookGroup> {
           : this.enableRefresh,
       show: data.show.present ? data.show.value : this.show,
       bookSort: data.bookSort.present ? data.bookSort.value : this.bookSort,
+      onlyUpdateRead: data.onlyUpdateRead.present
+          ? data.onlyUpdateRead.value
+          : this.onlyUpdateRead,
     );
   }
 
@@ -1964,7 +2177,8 @@ class BookGroup extends DataClass implements Insertable<BookGroup> {
           ..write('order: $order, ')
           ..write('enableRefresh: $enableRefresh, ')
           ..write('show: $show, ')
-          ..write('bookSort: $bookSort')
+          ..write('bookSort: $bookSort, ')
+          ..write('onlyUpdateRead: $onlyUpdateRead')
           ..write(')'))
         .toString();
   }
@@ -1978,6 +2192,7 @@ class BookGroup extends DataClass implements Insertable<BookGroup> {
     enableRefresh,
     show,
     bookSort,
+    onlyUpdateRead,
   );
   @override
   bool operator ==(Object other) =>
@@ -1989,7 +2204,8 @@ class BookGroup extends DataClass implements Insertable<BookGroup> {
           other.order == this.order &&
           other.enableRefresh == this.enableRefresh &&
           other.show == this.show &&
-          other.bookSort == this.bookSort);
+          other.bookSort == this.bookSort &&
+          other.onlyUpdateRead == this.onlyUpdateRead);
 }
 
 class BookGroupsCompanion extends UpdateCompanion<BookGroup> {
@@ -2000,6 +2216,7 @@ class BookGroupsCompanion extends UpdateCompanion<BookGroup> {
   final Value<int> enableRefresh;
   final Value<int> show;
   final Value<int> bookSort;
+  final Value<int> onlyUpdateRead;
   const BookGroupsCompanion({
     this.groupId = const Value.absent(),
     this.groupName = const Value.absent(),
@@ -2008,6 +2225,7 @@ class BookGroupsCompanion extends UpdateCompanion<BookGroup> {
     this.enableRefresh = const Value.absent(),
     this.show = const Value.absent(),
     this.bookSort = const Value.absent(),
+    this.onlyUpdateRead = const Value.absent(),
   });
   BookGroupsCompanion.insert({
     this.groupId = const Value.absent(),
@@ -2017,6 +2235,7 @@ class BookGroupsCompanion extends UpdateCompanion<BookGroup> {
     this.enableRefresh = const Value.absent(),
     this.show = const Value.absent(),
     this.bookSort = const Value.absent(),
+    this.onlyUpdateRead = const Value.absent(),
   }) : groupName = Value(groupName),
        order = Value(order);
   static Insertable<BookGroup> custom({
@@ -2027,6 +2246,7 @@ class BookGroupsCompanion extends UpdateCompanion<BookGroup> {
     Expression<int>? enableRefresh,
     Expression<int>? show,
     Expression<int>? bookSort,
+    Expression<int>? onlyUpdateRead,
   }) {
     return RawValuesInsertable({
       if (groupId != null) 'group_id': groupId,
@@ -2036,6 +2256,7 @@ class BookGroupsCompanion extends UpdateCompanion<BookGroup> {
       if (enableRefresh != null) 'enable_refresh': enableRefresh,
       if (show != null) 'show': show,
       if (bookSort != null) 'book_sort': bookSort,
+      if (onlyUpdateRead != null) 'only_update_read': onlyUpdateRead,
     });
   }
 
@@ -2047,6 +2268,7 @@ class BookGroupsCompanion extends UpdateCompanion<BookGroup> {
     Value<int>? enableRefresh,
     Value<int>? show,
     Value<int>? bookSort,
+    Value<int>? onlyUpdateRead,
   }) {
     return BookGroupsCompanion(
       groupId: groupId ?? this.groupId,
@@ -2056,6 +2278,7 @@ class BookGroupsCompanion extends UpdateCompanion<BookGroup> {
       enableRefresh: enableRefresh ?? this.enableRefresh,
       show: show ?? this.show,
       bookSort: bookSort ?? this.bookSort,
+      onlyUpdateRead: onlyUpdateRead ?? this.onlyUpdateRead,
     );
   }
 
@@ -2083,6 +2306,9 @@ class BookGroupsCompanion extends UpdateCompanion<BookGroup> {
     if (bookSort.present) {
       map['book_sort'] = Variable<int>(bookSort.value);
     }
+    if (onlyUpdateRead.present) {
+      map['only_update_read'] = Variable<int>(onlyUpdateRead.value);
+    }
     return map;
   }
 
@@ -2095,7 +2321,8 @@ class BookGroupsCompanion extends UpdateCompanion<BookGroup> {
           ..write('order: $order, ')
           ..write('enableRefresh: $enableRefresh, ')
           ..write('show: $show, ')
-          ..write('bookSort: $bookSort')
+          ..write('bookSort: $bookSort, ')
+          ..write('onlyUpdateRead: $onlyUpdateRead')
           ..write(')'))
         .toString();
   }
@@ -4016,6 +4243,15 @@ class $ChaptersTable extends Chapters with TableInfo<$ChaptersTable, Chapter> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _imgUrlMeta = const VerificationMeta('imgUrl');
+  @override
+  late final GeneratedColumn<String> imgUrl = GeneratedColumn<String>(
+    'img_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     url,
@@ -4034,6 +4270,7 @@ class $ChaptersTable extends Chapters with TableInfo<$ChaptersTable, Chapter> {
     startFragmentId,
     endFragmentId,
     variable,
+    imgUrl,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4168,6 +4405,12 @@ class $ChaptersTable extends Chapters with TableInfo<$ChaptersTable, Chapter> {
         variable.isAcceptableOrUnknown(data['variable']!, _variableMeta),
       );
     }
+    if (data.containsKey('img_url')) {
+      context.handle(
+        _imgUrlMeta,
+        imgUrl.isAcceptableOrUnknown(data['img_url']!, _imgUrlMeta),
+      );
+    }
     return context;
   }
 
@@ -4241,6 +4484,10 @@ class $ChaptersTable extends Chapters with TableInfo<$ChaptersTable, Chapter> {
         DriftSqlType.string,
         data['${effectivePrefix}variable'],
       ),
+      imgUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}img_url'],
+      ),
     );
   }
 
@@ -4267,6 +4514,9 @@ class Chapter extends DataClass implements Insertable<Chapter> {
   final String? startFragmentId;
   final String? endFragmentId;
   final String? variable;
+
+  /// 章节配图（对应上游 imgUrl：标题段评图 / 视频封面）
+  final String? imgUrl;
   const Chapter({
     required this.url,
     required this.title,
@@ -4284,6 +4534,7 @@ class Chapter extends DataClass implements Insertable<Chapter> {
     this.startFragmentId,
     this.endFragmentId,
     this.variable,
+    this.imgUrl,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4320,6 +4571,9 @@ class Chapter extends DataClass implements Insertable<Chapter> {
     if (!nullToAbsent || variable != null) {
       map['variable'] = Variable<String>(variable);
     }
+    if (!nullToAbsent || imgUrl != null) {
+      map['img_url'] = Variable<String>(imgUrl);
+    }
     return map;
   }
 
@@ -4353,6 +4607,9 @@ class Chapter extends DataClass implements Insertable<Chapter> {
       variable: variable == null && nullToAbsent
           ? const Value.absent()
           : Value(variable),
+      imgUrl: imgUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(imgUrl),
     );
   }
 
@@ -4378,6 +4635,7 @@ class Chapter extends DataClass implements Insertable<Chapter> {
       startFragmentId: serializer.fromJson<String?>(json['startFragmentId']),
       endFragmentId: serializer.fromJson<String?>(json['endFragmentId']),
       variable: serializer.fromJson<String?>(json['variable']),
+      imgUrl: serializer.fromJson<String?>(json['imgUrl']),
     );
   }
   @override
@@ -4400,6 +4658,7 @@ class Chapter extends DataClass implements Insertable<Chapter> {
       'startFragmentId': serializer.toJson<String?>(startFragmentId),
       'endFragmentId': serializer.toJson<String?>(endFragmentId),
       'variable': serializer.toJson<String?>(variable),
+      'imgUrl': serializer.toJson<String?>(imgUrl),
     };
   }
 
@@ -4420,6 +4679,7 @@ class Chapter extends DataClass implements Insertable<Chapter> {
     Value<String?> startFragmentId = const Value.absent(),
     Value<String?> endFragmentId = const Value.absent(),
     Value<String?> variable = const Value.absent(),
+    Value<String?> imgUrl = const Value.absent(),
   }) => Chapter(
     url: url ?? this.url,
     title: title ?? this.title,
@@ -4441,6 +4701,7 @@ class Chapter extends DataClass implements Insertable<Chapter> {
         ? endFragmentId.value
         : this.endFragmentId,
     variable: variable.present ? variable.value : this.variable,
+    imgUrl: imgUrl.present ? imgUrl.value : this.imgUrl,
   );
   Chapter copyWithCompanion(ChaptersCompanion data) {
     return Chapter(
@@ -4466,6 +4727,7 @@ class Chapter extends DataClass implements Insertable<Chapter> {
           ? data.endFragmentId.value
           : this.endFragmentId,
       variable: data.variable.present ? data.variable.value : this.variable,
+      imgUrl: data.imgUrl.present ? data.imgUrl.value : this.imgUrl,
     );
   }
 
@@ -4487,7 +4749,8 @@ class Chapter extends DataClass implements Insertable<Chapter> {
           ..write('end: $end, ')
           ..write('startFragmentId: $startFragmentId, ')
           ..write('endFragmentId: $endFragmentId, ')
-          ..write('variable: $variable')
+          ..write('variable: $variable, ')
+          ..write('imgUrl: $imgUrl')
           ..write(')'))
         .toString();
   }
@@ -4510,6 +4773,7 @@ class Chapter extends DataClass implements Insertable<Chapter> {
     startFragmentId,
     endFragmentId,
     variable,
+    imgUrl,
   );
   @override
   bool operator ==(Object other) =>
@@ -4530,7 +4794,8 @@ class Chapter extends DataClass implements Insertable<Chapter> {
           other.end == this.end &&
           other.startFragmentId == this.startFragmentId &&
           other.endFragmentId == this.endFragmentId &&
-          other.variable == this.variable);
+          other.variable == this.variable &&
+          other.imgUrl == this.imgUrl);
 }
 
 class ChaptersCompanion extends UpdateCompanion<Chapter> {
@@ -4550,6 +4815,7 @@ class ChaptersCompanion extends UpdateCompanion<Chapter> {
   final Value<String?> startFragmentId;
   final Value<String?> endFragmentId;
   final Value<String?> variable;
+  final Value<String?> imgUrl;
   final Value<int> rowid;
   const ChaptersCompanion({
     this.url = const Value.absent(),
@@ -4568,6 +4834,7 @@ class ChaptersCompanion extends UpdateCompanion<Chapter> {
     this.startFragmentId = const Value.absent(),
     this.endFragmentId = const Value.absent(),
     this.variable = const Value.absent(),
+    this.imgUrl = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ChaptersCompanion.insert({
@@ -4587,6 +4854,7 @@ class ChaptersCompanion extends UpdateCompanion<Chapter> {
     this.startFragmentId = const Value.absent(),
     this.endFragmentId = const Value.absent(),
     this.variable = const Value.absent(),
+    this.imgUrl = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : url = Value(url),
        title = Value(title),
@@ -4613,6 +4881,7 @@ class ChaptersCompanion extends UpdateCompanion<Chapter> {
     Expression<String>? startFragmentId,
     Expression<String>? endFragmentId,
     Expression<String>? variable,
+    Expression<String>? imgUrl,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4632,6 +4901,7 @@ class ChaptersCompanion extends UpdateCompanion<Chapter> {
       if (startFragmentId != null) 'start_fragment_id': startFragmentId,
       if (endFragmentId != null) 'end_fragment_id': endFragmentId,
       if (variable != null) 'variable': variable,
+      if (imgUrl != null) 'img_url': imgUrl,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4653,6 +4923,7 @@ class ChaptersCompanion extends UpdateCompanion<Chapter> {
     Value<String?>? startFragmentId,
     Value<String?>? endFragmentId,
     Value<String?>? variable,
+    Value<String?>? imgUrl,
     Value<int>? rowid,
   }) {
     return ChaptersCompanion(
@@ -4672,6 +4943,7 @@ class ChaptersCompanion extends UpdateCompanion<Chapter> {
       startFragmentId: startFragmentId ?? this.startFragmentId,
       endFragmentId: endFragmentId ?? this.endFragmentId,
       variable: variable ?? this.variable,
+      imgUrl: imgUrl ?? this.imgUrl,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4727,6 +4999,9 @@ class ChaptersCompanion extends UpdateCompanion<Chapter> {
     if (variable.present) {
       map['variable'] = Variable<String>(variable.value);
     }
+    if (imgUrl.present) {
+      map['img_url'] = Variable<String>(imgUrl.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4752,6 +5027,7 @@ class ChaptersCompanion extends UpdateCompanion<Chapter> {
           ..write('startFragmentId: $startFragmentId, ')
           ..write('endFragmentId: $endFragmentId, ')
           ..write('variable: $variable, ')
+          ..write('imgUrl: $imgUrl, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -7520,6 +7796,42 @@ class $RssSourcesTable extends RssSources
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _preloadMeta = const VerificationMeta(
+    'preload',
+  );
+  @override
+  late final GeneratedColumn<int> preload = GeneratedColumn<int>(
+    'preload',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _enableReadRecordMeta = const VerificationMeta(
+    'enableReadRecord',
+  );
+  @override
+  late final GeneratedColumn<int> enableReadRecord = GeneratedColumn<int>(
+    'enable_read_record',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _showWebLogMeta = const VerificationMeta(
+    'showWebLog',
+  );
+  @override
+  late final GeneratedColumn<int> showWebLog = GeneratedColumn<int>(
+    'show_web_log',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     sourceUrl,
@@ -7565,6 +7877,9 @@ class $RssSourcesTable extends RssSources
     injectJs,
     lastUpdateTime,
     customOrder,
+    preload,
+    enableReadRecord,
+    showWebLog,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -7906,6 +8221,30 @@ class $RssSourcesTable extends RssSources
         ),
       );
     }
+    if (data.containsKey('preload')) {
+      context.handle(
+        _preloadMeta,
+        preload.isAcceptableOrUnknown(data['preload']!, _preloadMeta),
+      );
+    }
+    if (data.containsKey('enable_read_record')) {
+      context.handle(
+        _enableReadRecordMeta,
+        enableReadRecord.isAcceptableOrUnknown(
+          data['enable_read_record']!,
+          _enableReadRecordMeta,
+        ),
+      );
+    }
+    if (data.containsKey('show_web_log')) {
+      context.handle(
+        _showWebLogMeta,
+        showWebLog.isAcceptableOrUnknown(
+          data['show_web_log']!,
+          _showWebLogMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -8087,6 +8426,18 @@ class $RssSourcesTable extends RssSources
         DriftSqlType.int,
         data['${effectivePrefix}custom_order'],
       )!,
+      preload: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}preload'],
+      )!,
+      enableReadRecord: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}enable_read_record'],
+      )!,
+      showWebLog: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}show_web_log'],
+      )!,
     );
   }
 
@@ -8140,6 +8491,15 @@ class RssSource extends DataClass implements Insertable<RssSource> {
   final String? injectJs;
   final int lastUpdateTime;
   final int customOrder;
+
+  /// 是否预加载文章列表（对应上游 preload）
+  final int preload;
+
+  /// 是否记录阅读时长（对应上游 enableReadRecord，默认开）
+  final int enableReadRecord;
+
+  /// 阅读页是否显示网页日志（对应上游 showWebLog）
+  final int showWebLog;
   const RssSource({
     required this.sourceUrl,
     required this.sourceName,
@@ -8184,6 +8544,9 @@ class RssSource extends DataClass implements Insertable<RssSource> {
     this.injectJs,
     required this.lastUpdateTime,
     required this.customOrder,
+    required this.preload,
+    required this.enableReadRecord,
+    required this.showWebLog,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -8295,6 +8658,9 @@ class RssSource extends DataClass implements Insertable<RssSource> {
     }
     map['last_update_time'] = Variable<int>(lastUpdateTime);
     map['custom_order'] = Variable<int>(customOrder);
+    map['preload'] = Variable<int>(preload);
+    map['enable_read_record'] = Variable<int>(enableReadRecord);
+    map['show_web_log'] = Variable<int>(showWebLog);
     return map;
   }
 
@@ -8405,6 +8771,9 @@ class RssSource extends DataClass implements Insertable<RssSource> {
           : Value(injectJs),
       lastUpdateTime: Value(lastUpdateTime),
       customOrder: Value(customOrder),
+      preload: Value(preload),
+      enableReadRecord: Value(enableReadRecord),
+      showWebLog: Value(showWebLog),
     );
   }
 
@@ -8459,6 +8828,9 @@ class RssSource extends DataClass implements Insertable<RssSource> {
       injectJs: serializer.fromJson<String?>(json['injectJs']),
       lastUpdateTime: serializer.fromJson<int>(json['lastUpdateTime']),
       customOrder: serializer.fromJson<int>(json['customOrder']),
+      preload: serializer.fromJson<int>(json['preload']),
+      enableReadRecord: serializer.fromJson<int>(json['enableReadRecord']),
+      showWebLog: serializer.fromJson<int>(json['showWebLog']),
     );
   }
   @override
@@ -8510,6 +8882,9 @@ class RssSource extends DataClass implements Insertable<RssSource> {
       'injectJs': serializer.toJson<String?>(injectJs),
       'lastUpdateTime': serializer.toJson<int>(lastUpdateTime),
       'customOrder': serializer.toJson<int>(customOrder),
+      'preload': serializer.toJson<int>(preload),
+      'enableReadRecord': serializer.toJson<int>(enableReadRecord),
+      'showWebLog': serializer.toJson<int>(showWebLog),
     };
   }
 
@@ -8557,6 +8932,9 @@ class RssSource extends DataClass implements Insertable<RssSource> {
     Value<String?> injectJs = const Value.absent(),
     int? lastUpdateTime,
     int? customOrder,
+    int? preload,
+    int? enableReadRecord,
+    int? showWebLog,
   }) => RssSource(
     sourceUrl: sourceUrl ?? this.sourceUrl,
     sourceName: sourceName ?? this.sourceName,
@@ -8621,6 +8999,9 @@ class RssSource extends DataClass implements Insertable<RssSource> {
     injectJs: injectJs.present ? injectJs.value : this.injectJs,
     lastUpdateTime: lastUpdateTime ?? this.lastUpdateTime,
     customOrder: customOrder ?? this.customOrder,
+    preload: preload ?? this.preload,
+    enableReadRecord: enableReadRecord ?? this.enableReadRecord,
+    showWebLog: showWebLog ?? this.showWebLog,
   );
   RssSource copyWithCompanion(RssSourcesCompanion data) {
     return RssSource(
@@ -8715,6 +9096,13 @@ class RssSource extends DataClass implements Insertable<RssSource> {
       customOrder: data.customOrder.present
           ? data.customOrder.value
           : this.customOrder,
+      preload: data.preload.present ? data.preload.value : this.preload,
+      enableReadRecord: data.enableReadRecord.present
+          ? data.enableReadRecord.value
+          : this.enableReadRecord,
+      showWebLog: data.showWebLog.present
+          ? data.showWebLog.value
+          : this.showWebLog,
     );
   }
 
@@ -8763,7 +9151,10 @@ class RssSource extends DataClass implements Insertable<RssSource> {
           ..write('loadWithBaseUrl: $loadWithBaseUrl, ')
           ..write('injectJs: $injectJs, ')
           ..write('lastUpdateTime: $lastUpdateTime, ')
-          ..write('customOrder: $customOrder')
+          ..write('customOrder: $customOrder, ')
+          ..write('preload: $preload, ')
+          ..write('enableReadRecord: $enableReadRecord, ')
+          ..write('showWebLog: $showWebLog')
           ..write(')'))
         .toString();
   }
@@ -8813,6 +9204,9 @@ class RssSource extends DataClass implements Insertable<RssSource> {
     injectJs,
     lastUpdateTime,
     customOrder,
+    preload,
+    enableReadRecord,
+    showWebLog,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -8860,7 +9254,10 @@ class RssSource extends DataClass implements Insertable<RssSource> {
           other.loadWithBaseUrl == this.loadWithBaseUrl &&
           other.injectJs == this.injectJs &&
           other.lastUpdateTime == this.lastUpdateTime &&
-          other.customOrder == this.customOrder);
+          other.customOrder == this.customOrder &&
+          other.preload == this.preload &&
+          other.enableReadRecord == this.enableReadRecord &&
+          other.showWebLog == this.showWebLog);
 }
 
 class RssSourcesCompanion extends UpdateCompanion<RssSource> {
@@ -8907,6 +9304,9 @@ class RssSourcesCompanion extends UpdateCompanion<RssSource> {
   final Value<String?> injectJs;
   final Value<int> lastUpdateTime;
   final Value<int> customOrder;
+  final Value<int> preload;
+  final Value<int> enableReadRecord;
+  final Value<int> showWebLog;
   final Value<int> rowid;
   const RssSourcesCompanion({
     this.sourceUrl = const Value.absent(),
@@ -8952,6 +9352,9 @@ class RssSourcesCompanion extends UpdateCompanion<RssSource> {
     this.injectJs = const Value.absent(),
     this.lastUpdateTime = const Value.absent(),
     this.customOrder = const Value.absent(),
+    this.preload = const Value.absent(),
+    this.enableReadRecord = const Value.absent(),
+    this.showWebLog = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RssSourcesCompanion.insert({
@@ -8998,6 +9401,9 @@ class RssSourcesCompanion extends UpdateCompanion<RssSource> {
     this.injectJs = const Value.absent(),
     this.lastUpdateTime = const Value.absent(),
     this.customOrder = const Value.absent(),
+    this.preload = const Value.absent(),
+    this.enableReadRecord = const Value.absent(),
+    this.showWebLog = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : sourceUrl = Value(sourceUrl),
        sourceName = Value(sourceName),
@@ -9048,6 +9454,9 @@ class RssSourcesCompanion extends UpdateCompanion<RssSource> {
     Expression<String>? injectJs,
     Expression<int>? lastUpdateTime,
     Expression<int>? customOrder,
+    Expression<int>? preload,
+    Expression<int>? enableReadRecord,
+    Expression<int>? showWebLog,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -9095,6 +9504,9 @@ class RssSourcesCompanion extends UpdateCompanion<RssSource> {
       if (injectJs != null) 'inject_js': injectJs,
       if (lastUpdateTime != null) 'last_update_time': lastUpdateTime,
       if (customOrder != null) 'custom_order': customOrder,
+      if (preload != null) 'preload': preload,
+      if (enableReadRecord != null) 'enable_read_record': enableReadRecord,
+      if (showWebLog != null) 'show_web_log': showWebLog,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -9143,6 +9555,9 @@ class RssSourcesCompanion extends UpdateCompanion<RssSource> {
     Value<String?>? injectJs,
     Value<int>? lastUpdateTime,
     Value<int>? customOrder,
+    Value<int>? preload,
+    Value<int>? enableReadRecord,
+    Value<int>? showWebLog,
     Value<int>? rowid,
   }) {
     return RssSourcesCompanion(
@@ -9190,6 +9605,9 @@ class RssSourcesCompanion extends UpdateCompanion<RssSource> {
       injectJs: injectJs ?? this.injectJs,
       lastUpdateTime: lastUpdateTime ?? this.lastUpdateTime,
       customOrder: customOrder ?? this.customOrder,
+      preload: preload ?? this.preload,
+      enableReadRecord: enableReadRecord ?? this.enableReadRecord,
+      showWebLog: showWebLog ?? this.showWebLog,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -9328,6 +9746,15 @@ class RssSourcesCompanion extends UpdateCompanion<RssSource> {
     if (customOrder.present) {
       map['custom_order'] = Variable<int>(customOrder.value);
     }
+    if (preload.present) {
+      map['preload'] = Variable<int>(preload.value);
+    }
+    if (enableReadRecord.present) {
+      map['enable_read_record'] = Variable<int>(enableReadRecord.value);
+    }
+    if (showWebLog.present) {
+      map['show_web_log'] = Variable<int>(showWebLog.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -9380,6 +9807,9 @@ class RssSourcesCompanion extends UpdateCompanion<RssSource> {
           ..write('injectJs: $injectJs, ')
           ..write('lastUpdateTime: $lastUpdateTime, ')
           ..write('customOrder: $customOrder, ')
+          ..write('preload: $preload, ')
+          ..write('enableReadRecord: $enableReadRecord, ')
+          ..write('showWebLog: $showWebLog, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -10034,6 +10464,16 @@ class $RssArticlesTable extends RssArticles
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _durPosMeta = const VerificationMeta('durPos');
+  @override
+  late final GeneratedColumn<int> durPos = GeneratedColumn<int>(
+    'dur_pos',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     origin,
@@ -10049,6 +10489,7 @@ class $RssArticlesTable extends RssArticles
     group,
     read,
     variable,
+    durPos,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -10155,6 +10596,12 @@ class $RssArticlesTable extends RssArticles
         variable.isAcceptableOrUnknown(data['variable']!, _variableMeta),
       );
     }
+    if (data.containsKey('dur_pos')) {
+      context.handle(
+        _durPosMeta,
+        durPos.isAcceptableOrUnknown(data['dur_pos']!, _durPosMeta),
+      );
+    }
     return context;
   }
 
@@ -10216,6 +10663,10 @@ class $RssArticlesTable extends RssArticles
         DriftSqlType.string,
         data['${effectivePrefix}variable'],
       ),
+      durPos: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}dur_pos'],
+      )!,
     );
   }
 
@@ -10239,6 +10690,9 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
   final String group;
   final int read;
   final String? variable;
+
+  /// 音视频播放进度（对应上游 durPos）
+  final int durPos;
   const RssArticle({
     required this.origin,
     required this.sort,
@@ -10253,6 +10707,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
     required this.group,
     required this.read,
     this.variable,
+    required this.durPos,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -10280,6 +10735,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
     if (!nullToAbsent || variable != null) {
       map['variable'] = Variable<String>(variable);
     }
+    map['dur_pos'] = Variable<int>(durPos);
     return map;
   }
 
@@ -10308,6 +10764,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
       variable: variable == null && nullToAbsent
           ? const Value.absent()
           : Value(variable),
+      durPos: Value(durPos),
     );
   }
 
@@ -10330,6 +10787,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
       group: serializer.fromJson<String>(json['group']),
       read: serializer.fromJson<int>(json['read']),
       variable: serializer.fromJson<String?>(json['variable']),
+      durPos: serializer.fromJson<int>(json['durPos']),
     );
   }
   @override
@@ -10349,6 +10807,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
       'group': serializer.toJson<String>(group),
       'read': serializer.toJson<int>(read),
       'variable': serializer.toJson<String?>(variable),
+      'durPos': serializer.toJson<int>(durPos),
     };
   }
 
@@ -10366,6 +10825,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
     String? group,
     int? read,
     Value<String?> variable = const Value.absent(),
+    int? durPos,
   }) => RssArticle(
     origin: origin ?? this.origin,
     sort: sort ?? this.sort,
@@ -10380,6 +10840,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
     group: group ?? this.group,
     read: read ?? this.read,
     variable: variable.present ? variable.value : this.variable,
+    durPos: durPos ?? this.durPos,
   );
   RssArticle copyWithCompanion(RssArticlesCompanion data) {
     return RssArticle(
@@ -10398,6 +10859,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
       group: data.group.present ? data.group.value : this.group,
       read: data.read.present ? data.read.value : this.read,
       variable: data.variable.present ? data.variable.value : this.variable,
+      durPos: data.durPos.present ? data.durPos.value : this.durPos,
     );
   }
 
@@ -10416,7 +10878,8 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
           ..write('type: $type, ')
           ..write('group: $group, ')
           ..write('read: $read, ')
-          ..write('variable: $variable')
+          ..write('variable: $variable, ')
+          ..write('durPos: $durPos')
           ..write(')'))
         .toString();
   }
@@ -10436,6 +10899,7 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
     group,
     read,
     variable,
+    durPos,
   );
   @override
   bool operator ==(Object other) =>
@@ -10453,7 +10917,8 @@ class RssArticle extends DataClass implements Insertable<RssArticle> {
           other.type == this.type &&
           other.group == this.group &&
           other.read == this.read &&
-          other.variable == this.variable);
+          other.variable == this.variable &&
+          other.durPos == this.durPos);
 }
 
 class RssArticlesCompanion extends UpdateCompanion<RssArticle> {
@@ -10470,6 +10935,7 @@ class RssArticlesCompanion extends UpdateCompanion<RssArticle> {
   final Value<String> group;
   final Value<int> read;
   final Value<String?> variable;
+  final Value<int> durPos;
   final Value<int> rowid;
   const RssArticlesCompanion({
     this.origin = const Value.absent(),
@@ -10485,6 +10951,7 @@ class RssArticlesCompanion extends UpdateCompanion<RssArticle> {
     this.group = const Value.absent(),
     this.read = const Value.absent(),
     this.variable = const Value.absent(),
+    this.durPos = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RssArticlesCompanion.insert({
@@ -10501,6 +10968,7 @@ class RssArticlesCompanion extends UpdateCompanion<RssArticle> {
     this.group = const Value.absent(),
     required int read,
     this.variable = const Value.absent(),
+    this.durPos = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : origin = Value(origin),
        sort = Value(sort),
@@ -10522,6 +10990,7 @@ class RssArticlesCompanion extends UpdateCompanion<RssArticle> {
     Expression<String>? group,
     Expression<int>? read,
     Expression<String>? variable,
+    Expression<int>? durPos,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -10538,6 +11007,7 @@ class RssArticlesCompanion extends UpdateCompanion<RssArticle> {
       if (group != null) 'group': group,
       if (read != null) 'read': read,
       if (variable != null) 'variable': variable,
+      if (durPos != null) 'dur_pos': durPos,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -10556,6 +11026,7 @@ class RssArticlesCompanion extends UpdateCompanion<RssArticle> {
     Value<String>? group,
     Value<int>? read,
     Value<String?>? variable,
+    Value<int>? durPos,
     Value<int>? rowid,
   }) {
     return RssArticlesCompanion(
@@ -10572,6 +11043,7 @@ class RssArticlesCompanion extends UpdateCompanion<RssArticle> {
       group: group ?? this.group,
       read: read ?? this.read,
       variable: variable ?? this.variable,
+      durPos: durPos ?? this.durPos,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -10618,6 +11090,9 @@ class RssArticlesCompanion extends UpdateCompanion<RssArticle> {
     if (variable.present) {
       map['variable'] = Variable<String>(variable.value);
     }
+    if (durPos.present) {
+      map['dur_pos'] = Variable<int>(durPos.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -10640,6 +11115,7 @@ class RssArticlesCompanion extends UpdateCompanion<RssArticle> {
           ..write('group: $group, ')
           ..write('read: $read, ')
           ..write('variable: $variable, ')
+          ..write('durPos: $durPos, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -17985,6 +18461,9 @@ typedef $$BooksTableCreateCompanionBuilder = BooksCompanion Function({
   Value<String?> variable,
   Value<String?> readConfig,
   Value<int> syncTime,
+  Value<String?> persistedCoverUrl,
+  Value<int> durVolumeIndex,
+  Value<int> chapterInVolumeIndex,
   Value<int> rowid,
 });
 typedef $$BooksTableUpdateCompanionBuilder = BooksCompanion Function({
@@ -18019,6 +18498,9 @@ typedef $$BooksTableUpdateCompanionBuilder = BooksCompanion Function({
   Value<String?> variable,
   Value<String?> readConfig,
   Value<int> syncTime,
+  Value<String?> persistedCoverUrl,
+  Value<int> durVolumeIndex,
+  Value<int> chapterInVolumeIndex,
   Value<int> rowid,
 });
 
@@ -18182,6 +18664,21 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
 
   ColumnFilters<int> get syncTime => $composableBuilder(
     column: $table.syncTime,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get persistedCoverUrl => $composableBuilder(
+    column: $table.persistedCoverUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get durVolumeIndex => $composableBuilder(
+    column: $table.durVolumeIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get chapterInVolumeIndex => $composableBuilder(
+    column: $table.chapterInVolumeIndex,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -18349,6 +18846,21 @@ class $$BooksTableOrderingComposer
     column: $table.syncTime,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get persistedCoverUrl => $composableBuilder(
+    column: $table.persistedCoverUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get durVolumeIndex => $composableBuilder(
+    column: $table.durVolumeIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get chapterInVolumeIndex => $composableBuilder(
+    column: $table.chapterInVolumeIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BooksTableAnnotationComposer
@@ -18480,6 +18992,21 @@ class $$BooksTableAnnotationComposer
 
   GeneratedColumn<int> get syncTime =>
       $composableBuilder(column: $table.syncTime, builder: (column) => column);
+
+  GeneratedColumn<String> get persistedCoverUrl => $composableBuilder(
+    column: $table.persistedCoverUrl,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get durVolumeIndex => $composableBuilder(
+    column: $table.durVolumeIndex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get chapterInVolumeIndex => $composableBuilder(
+    column: $table.chapterInVolumeIndex,
+    builder: (column) => column,
+  );
 }
 
 class $$BooksTableTableManager
@@ -18541,6 +19068,9 @@ class $$BooksTableTableManager
                 Value<String?> variable = const Value.absent(),
                 Value<String?> readConfig = const Value.absent(),
                 Value<int> syncTime = const Value.absent(),
+                Value<String?> persistedCoverUrl = const Value.absent(),
+                Value<int> durVolumeIndex = const Value.absent(),
+                Value<int> chapterInVolumeIndex = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BooksCompanion(
                 bookUrl: bookUrl,
@@ -18574,6 +19104,9 @@ class $$BooksTableTableManager
                 variable: variable,
                 readConfig: readConfig,
                 syncTime: syncTime,
+                persistedCoverUrl: persistedCoverUrl,
+                durVolumeIndex: durVolumeIndex,
+                chapterInVolumeIndex: chapterInVolumeIndex,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -18609,6 +19142,9 @@ class $$BooksTableTableManager
                 Value<String?> variable = const Value.absent(),
                 Value<String?> readConfig = const Value.absent(),
                 Value<int> syncTime = const Value.absent(),
+                Value<String?> persistedCoverUrl = const Value.absent(),
+                Value<int> durVolumeIndex = const Value.absent(),
+                Value<int> chapterInVolumeIndex = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BooksCompanion.insert(
                 bookUrl: bookUrl,
@@ -18642,6 +19178,9 @@ class $$BooksTableTableManager
                 variable: variable,
                 readConfig: readConfig,
                 syncTime: syncTime,
+                persistedCoverUrl: persistedCoverUrl,
+                durVolumeIndex: durVolumeIndex,
+                chapterInVolumeIndex: chapterInVolumeIndex,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -18683,6 +19222,7 @@ typedef $$BookGroupsTableCreateCompanionBuilder = BookGroupsCompanion Function({
   Value<int> enableRefresh,
   Value<int> show,
   Value<int> bookSort,
+  Value<int> onlyUpdateRead,
 });
 typedef $$BookGroupsTableUpdateCompanionBuilder = BookGroupsCompanion Function({
   Value<int> groupId,
@@ -18692,6 +19232,7 @@ typedef $$BookGroupsTableUpdateCompanionBuilder = BookGroupsCompanion Function({
   Value<int> enableRefresh,
   Value<int> show,
   Value<int> bookSort,
+  Value<int> onlyUpdateRead,
 });
 
 class $$BookGroupsTableFilterComposer
@@ -18735,6 +19276,11 @@ class $$BookGroupsTableFilterComposer
 
   ColumnFilters<int> get bookSort => $composableBuilder(
     column: $table.bookSort,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get onlyUpdateRead => $composableBuilder(
+    column: $table.onlyUpdateRead,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -18782,6 +19328,11 @@ class $$BookGroupsTableOrderingComposer
     column: $table.bookSort,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get onlyUpdateRead => $composableBuilder(
+    column: $table.onlyUpdateRead,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BookGroupsTableAnnotationComposer
@@ -18815,6 +19366,11 @@ class $$BookGroupsTableAnnotationComposer
 
   GeneratedColumn<int> get bookSort =>
       $composableBuilder(column: $table.bookSort, builder: (column) => column);
+
+  GeneratedColumn<int> get onlyUpdateRead => $composableBuilder(
+    column: $table.onlyUpdateRead,
+    builder: (column) => column,
+  );
 }
 
 class $$BookGroupsTableTableManager
@@ -18855,6 +19411,7 @@ class $$BookGroupsTableTableManager
                 Value<int> enableRefresh = const Value.absent(),
                 Value<int> show = const Value.absent(),
                 Value<int> bookSort = const Value.absent(),
+                Value<int> onlyUpdateRead = const Value.absent(),
               }) => BookGroupsCompanion(
                 groupId: groupId,
                 groupName: groupName,
@@ -18863,6 +19420,7 @@ class $$BookGroupsTableTableManager
                 enableRefresh: enableRefresh,
                 show: show,
                 bookSort: bookSort,
+                onlyUpdateRead: onlyUpdateRead,
               ),
           createCompanionCallback:
               ({
@@ -18873,6 +19431,7 @@ class $$BookGroupsTableTableManager
                 Value<int> enableRefresh = const Value.absent(),
                 Value<int> show = const Value.absent(),
                 Value<int> bookSort = const Value.absent(),
+                Value<int> onlyUpdateRead = const Value.absent(),
               }) => BookGroupsCompanion.insert(
                 groupId: groupId,
                 groupName: groupName,
@@ -18881,6 +19440,7 @@ class $$BookGroupsTableTableManager
                 enableRefresh: enableRefresh,
                 show: show,
                 bookSort: bookSort,
+                onlyUpdateRead: onlyUpdateRead,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -19677,6 +20237,7 @@ typedef $$ChaptersTableCreateCompanionBuilder = ChaptersCompanion Function({
   Value<String?> startFragmentId,
   Value<String?> endFragmentId,
   Value<String?> variable,
+  Value<String?> imgUrl,
   Value<int> rowid,
 });
 typedef $$ChaptersTableUpdateCompanionBuilder = ChaptersCompanion Function({
@@ -19696,6 +20257,7 @@ typedef $$ChaptersTableUpdateCompanionBuilder = ChaptersCompanion Function({
   Value<String?> startFragmentId,
   Value<String?> endFragmentId,
   Value<String?> variable,
+  Value<String?> imgUrl,
   Value<int> rowid,
 });
 
@@ -19785,6 +20347,11 @@ class $$ChaptersTableFilterComposer
 
   ColumnFilters<String> get variable => $composableBuilder(
     column: $table.variable,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get imgUrl => $composableBuilder(
+    column: $table.imgUrl,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -19877,6 +20444,11 @@ class $$ChaptersTableOrderingComposer
     column: $table.variable,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get imgUrl => $composableBuilder(
+    column: $table.imgUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ChaptersTableAnnotationComposer
@@ -19941,6 +20513,9 @@ class $$ChaptersTableAnnotationComposer
 
   GeneratedColumn<String> get variable =>
       $composableBuilder(column: $table.variable, builder: (column) => column);
+
+  GeneratedColumn<String> get imgUrl =>
+      $composableBuilder(column: $table.imgUrl, builder: (column) => column);
 }
 
 class $$ChaptersTableTableManager
@@ -19987,6 +20562,7 @@ class $$ChaptersTableTableManager
                 Value<String?> startFragmentId = const Value.absent(),
                 Value<String?> endFragmentId = const Value.absent(),
                 Value<String?> variable = const Value.absent(),
+                Value<String?> imgUrl = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ChaptersCompanion(
                 url: url,
@@ -20005,6 +20581,7 @@ class $$ChaptersTableTableManager
                 startFragmentId: startFragmentId,
                 endFragmentId: endFragmentId,
                 variable: variable,
+                imgUrl: imgUrl,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -20025,6 +20602,7 @@ class $$ChaptersTableTableManager
                 Value<String?> startFragmentId = const Value.absent(),
                 Value<String?> endFragmentId = const Value.absent(),
                 Value<String?> variable = const Value.absent(),
+                Value<String?> imgUrl = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ChaptersCompanion.insert(
                 url: url,
@@ -20043,6 +20621,7 @@ class $$ChaptersTableTableManager
                 startFragmentId: startFragmentId,
                 endFragmentId: endFragmentId,
                 variable: variable,
+                imgUrl: imgUrl,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -21283,6 +21862,9 @@ typedef $$RssSourcesTableCreateCompanionBuilder = RssSourcesCompanion Function({
   Value<String?> injectJs,
   Value<int> lastUpdateTime,
   Value<int> customOrder,
+  Value<int> preload,
+  Value<int> enableReadRecord,
+  Value<int> showWebLog,
   Value<int> rowid,
 });
 typedef $$RssSourcesTableUpdateCompanionBuilder = RssSourcesCompanion Function({
@@ -21329,6 +21911,9 @@ typedef $$RssSourcesTableUpdateCompanionBuilder = RssSourcesCompanion Function({
   Value<String?> injectJs,
   Value<int> lastUpdateTime,
   Value<int> customOrder,
+  Value<int> preload,
+  Value<int> enableReadRecord,
+  Value<int> showWebLog,
   Value<int> rowid,
 });
 
@@ -21553,6 +22138,21 @@ class $$RssSourcesTableFilterComposer
 
   ColumnFilters<int> get customOrder => $composableBuilder(
     column: $table.customOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get preload => $composableBuilder(
+    column: $table.preload,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get enableReadRecord => $composableBuilder(
+    column: $table.enableReadRecord,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get showWebLog => $composableBuilder(
+    column: $table.showWebLog,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -21780,6 +22380,21 @@ class $$RssSourcesTableOrderingComposer
     column: $table.customOrder,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get preload => $composableBuilder(
+    column: $table.preload,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get enableReadRecord => $composableBuilder(
+    column: $table.enableReadRecord,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get showWebLog => $composableBuilder(
+    column: $table.showWebLog,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$RssSourcesTableAnnotationComposer
@@ -21967,6 +22582,19 @@ class $$RssSourcesTableAnnotationComposer
     column: $table.customOrder,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get preload =>
+      $composableBuilder(column: $table.preload, builder: (column) => column);
+
+  GeneratedColumn<int> get enableReadRecord => $composableBuilder(
+    column: $table.enableReadRecord,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get showWebLog => $composableBuilder(
+    column: $table.showWebLog,
+    builder: (column) => column,
+  );
 }
 
 class $$RssSourcesTableTableManager
@@ -22043,6 +22671,9 @@ class $$RssSourcesTableTableManager
                 Value<String?> injectJs = const Value.absent(),
                 Value<int> lastUpdateTime = const Value.absent(),
                 Value<int> customOrder = const Value.absent(),
+                Value<int> preload = const Value.absent(),
+                Value<int> enableReadRecord = const Value.absent(),
+                Value<int> showWebLog = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RssSourcesCompanion(
                 sourceUrl: sourceUrl,
@@ -22088,6 +22719,9 @@ class $$RssSourcesTableTableManager
                 injectJs: injectJs,
                 lastUpdateTime: lastUpdateTime,
                 customOrder: customOrder,
+                preload: preload,
+                enableReadRecord: enableReadRecord,
+                showWebLog: showWebLog,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -22135,6 +22769,9 @@ class $$RssSourcesTableTableManager
                 Value<String?> injectJs = const Value.absent(),
                 Value<int> lastUpdateTime = const Value.absent(),
                 Value<int> customOrder = const Value.absent(),
+                Value<int> preload = const Value.absent(),
+                Value<int> enableReadRecord = const Value.absent(),
+                Value<int> showWebLog = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RssSourcesCompanion.insert(
                 sourceUrl: sourceUrl,
@@ -22180,6 +22817,9 @@ class $$RssSourcesTableTableManager
                 injectJs: injectJs,
                 lastUpdateTime: lastUpdateTime,
                 customOrder: customOrder,
+                preload: preload,
+                enableReadRecord: enableReadRecord,
+                showWebLog: showWebLog,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -22488,6 +23128,7 @@ typedef $$RssArticlesTableCreateCompanionBuilder =
       Value<String> group,
       required int read,
       Value<String?> variable,
+      Value<int> durPos,
       Value<int> rowid,
     });
 typedef $$RssArticlesTableUpdateCompanionBuilder =
@@ -22505,6 +23146,7 @@ typedef $$RssArticlesTableUpdateCompanionBuilder =
       Value<String> group,
       Value<int> read,
       Value<String?> variable,
+      Value<int> durPos,
       Value<int> rowid,
     });
 
@@ -22579,6 +23221,11 @@ class $$RssArticlesTableFilterComposer
 
   ColumnFilters<String> get variable => $composableBuilder(
     column: $table.variable,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get durPos => $composableBuilder(
+    column: $table.durPos,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -22656,6 +23303,11 @@ class $$RssArticlesTableOrderingComposer
     column: $table.variable,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get durPos => $composableBuilder(
+    column: $table.durPos,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$RssArticlesTableAnnotationComposer
@@ -22707,6 +23359,9 @@ class $$RssArticlesTableAnnotationComposer
 
   GeneratedColumn<String> get variable =>
       $composableBuilder(column: $table.variable, builder: (column) => column);
+
+  GeneratedColumn<int> get durPos =>
+      $composableBuilder(column: $table.durPos, builder: (column) => column);
 }
 
 class $$RssArticlesTableTableManager
@@ -22753,6 +23408,7 @@ class $$RssArticlesTableTableManager
                 Value<String> group = const Value.absent(),
                 Value<int> read = const Value.absent(),
                 Value<String?> variable = const Value.absent(),
+                Value<int> durPos = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RssArticlesCompanion(
                 origin: origin,
@@ -22768,6 +23424,7 @@ class $$RssArticlesTableTableManager
                 group: group,
                 read: read,
                 variable: variable,
+                durPos: durPos,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -22785,6 +23442,7 @@ class $$RssArticlesTableTableManager
                 Value<String> group = const Value.absent(),
                 required int read,
                 Value<String?> variable = const Value.absent(),
+                Value<int> durPos = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RssArticlesCompanion.insert(
                 origin: origin,
@@ -22800,6 +23458,7 @@ class $$RssArticlesTableTableManager
                 group: group,
                 read: read,
                 variable: variable,
+                durPos: durPos,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

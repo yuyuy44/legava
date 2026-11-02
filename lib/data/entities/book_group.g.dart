@@ -14,6 +14,7 @@ BookGroup _$BookGroupFromJson(Map<String, dynamic> json) => BookGroup(
   enableRefresh: json['enable_refresh'] as bool? ?? true,
   show: json['show'] as bool? ?? true,
   bookSort: (json['book_sort'] as num?)?.toInt() ?? -1,
+  onlyUpdateRead: json['only_update_read'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$BookGroupToJson(BookGroup instance) => <String, dynamic>{
@@ -24,4 +25,5 @@ Map<String, dynamic> _$BookGroupToJson(BookGroup instance) => <String, dynamic>{
   'enable_refresh': instance.enableRefresh,
   'show': instance.show,
   'book_sort': instance.bookSort,
+  'only_update_read': instance.onlyUpdateRead,
 };

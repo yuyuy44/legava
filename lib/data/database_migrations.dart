@@ -210,6 +210,9 @@ class DatabaseMigrations {
       case 86:
         await _migration_86_87(db);
         break;
+      case 87:
+        await _migration_87_88(db);
+        break;
 
       default:
         // 版本低于 10（v1~v9 的旧库）或高于当前支持范围：
@@ -1056,9 +1059,7 @@ class DatabaseMigrations {
     AppLog().put('执行数据库迁移 83 → 84: 补齐 RSS 订阅源/文章字段');
 
     Future<void> addIfMissing(String table, String column, String ddl) async {
-      final columns = await db
-          .customSelect('PRAGMA table_info($table)')
-          .get();
+      final columns = await db.customSelect('PRAGMA table_info($table)').get();
       final exists = columns.any((col) => col.read<String>('name') == column);
       if (!exists) {
         await db.customStatement(ddl);
@@ -1130,11 +1131,7 @@ class DatabaseMigrations {
     final rows = await db.customSelect('PRAGMA table_info(rssSources)').get();
     final existing = rows.map((r) => r.read<String>('name')).toSet();
 
-    Future<void> ensure(
-      String column,
-      String ddl, {
-      String? legacy,
-    }) async {
+    Future<void> ensure(String column, String ddl, {String? legacy}) async {
       if (!existing.contains(column)) {
         await db.customStatement(
           'ALTER TABLE rssSources ADD COLUMN $column $ddl',
@@ -1150,20 +1147,38 @@ class DatabaseMigrations {
     }
 
     // 非空整数列：缺失或为 NULL 都会让行映射崩在 `!` 上
-    await ensure('cache_first', 'INTEGER NOT NULL DEFAULT 0',
-        legacy: 'cacheFirst');
+    await ensure(
+      'cache_first',
+      'INTEGER NOT NULL DEFAULT 0',
+      legacy: 'cacheFirst',
+    );
     await ensure('enable_js', 'INTEGER NOT NULL DEFAULT 1', legacy: 'enableJs');
-    await ensure('load_with_base_url', 'INTEGER NOT NULL DEFAULT 1',
-        legacy: 'loadWithBaseUrl');
+    await ensure(
+      'load_with_base_url',
+      'INTEGER NOT NULL DEFAULT 1',
+      legacy: 'loadWithBaseUrl',
+    );
     await ensure('type', 'INTEGER NOT NULL DEFAULT 0');
-    await ensure('single_url', 'INTEGER NOT NULL DEFAULT 0',
-        legacy: 'singleUrl');
-    await ensure('article_style', 'INTEGER NOT NULL DEFAULT 0',
-        legacy: 'articleStyle');
-    await ensure('last_update_time', 'INTEGER NOT NULL DEFAULT 0',
-        legacy: 'lastUpdateTime');
-    await ensure('custom_order', 'INTEGER NOT NULL DEFAULT 0',
-        legacy: 'customOrder');
+    await ensure(
+      'single_url',
+      'INTEGER NOT NULL DEFAULT 0',
+      legacy: 'singleUrl',
+    );
+    await ensure(
+      'article_style',
+      'INTEGER NOT NULL DEFAULT 0',
+      legacy: 'articleStyle',
+    );
+    await ensure(
+      'last_update_time',
+      'INTEGER NOT NULL DEFAULT 0',
+      legacy: 'lastUpdateTime',
+    );
+    await ensure(
+      'custom_order',
+      'INTEGER NOT NULL DEFAULT 0',
+      legacy: 'customOrder',
+    );
     await ensure('enabled', 'INTEGER NOT NULL DEFAULT 0');
 
     // 可空文本列：同样可能只存在于 camelCase 列中
@@ -1232,10 +1247,16 @@ class DatabaseMigrations {
       return rows.map((row) => row.read<String>('name')).toSet();
     }
 
-    Future<void> addIfMissing(String table, String column, String ddlType) async {
+    Future<void> addIfMissing(
+      String table,
+      String column,
+      String ddlType,
+    ) async {
       final columns = await columnsOf(table);
       if (columns.contains(column)) return;
-      await db.customStatement('ALTER TABLE $table ADD COLUMN $column $ddlType');
+      await db.customStatement(
+        'ALTER TABLE $table ADD COLUMN $column $ddlType',
+      );
     }
 
     final tocTable = await resolveTable(const ['txt_toc_rules', 'txtTocRules']);
@@ -1243,7 +1264,10 @@ class DatabaseMigrations {
       await addIfMissing(tocTable, 'replacement', "TEXT NOT NULL DEFAULT ''");
     }
 
-    final recordTable = await resolveTable(const ['read_records', 'readRecords']);
+    final recordTable = await resolveTable(const [
+      'read_records',
+      'readRecords',
+    ]);
     if (recordTable != null) {
       await addIfMissing(
         recordTable,
@@ -1326,5 +1350,95 @@ class DatabaseMigrations {
       'ALTER TABLE $table ADD COLUMN scope_source INTEGER NOT NULL DEFAULT 0',
     );
     AppLog().put('数据库迁移 86 → 87 完成');
+  }
+
+  /// Migration 87 → 88: 补齐上游实体里有、本端此前缺失的持久化字段
+  ///
+  /// 这些列在导入上游备份/恢复时会用到；缺列会让 `fromJson` 后的字段无处可写，
+  /// 造成「恢复后分卷位置/章节配图/RSS 开关全部丢失」。
+  ///
+  /// - books：persisted_cover_url / dur_volume_index / chapter_in_volume_index
+  /// - chapters：img_url
+  /// - rssSources：preload / enable_read_record / show_web_log
+  /// - rssArticles：dur_pos
+  /// - book_groups：only_update_read
+  static Future<void> _migration_87_88(AppDatabase db) async {
+    AppLog().put('执行数据库迁移 87 → 88: 补齐缺失的实体字段');
+
+    // 表名探测：drift 建库是 snake_case，Android 导入的老库可能是 camelCase
+    Future<String?> resolveTable(List<String> candidates) async {
+      final rows = await db
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            'AND name IN (${List.filled(candidates.length, '?').join(',')})',
+            variables: candidates.map(Variable.withString).toList(),
+          )
+          .get();
+      if (rows.isEmpty) return null;
+      final found = rows.map((row) => row.read<String>('name')).toSet();
+      for (final candidate in candidates) {
+        if (found.contains(candidate)) return candidate;
+      }
+      return null;
+    }
+
+    Future<void> addColumn(
+      List<String> tableCandidates,
+      String column,
+      String ddl,
+    ) async {
+      final table = await resolveTable(tableCandidates);
+      if (table == null) {
+        AppLog().put('数据库迁移 87 → 88: 未找到表 $tableCandidates，跳过 $column');
+        return;
+      }
+      // 幂等：列已存在就跳过
+      final columns = await db.customSelect('PRAGMA table_info($table)').get();
+      final exists = columns.any((row) => row.read<String>('name') == column);
+      if (exists) return;
+      await db.customStatement('ALTER TABLE $table ADD COLUMN $ddl');
+    }
+
+    await addColumn(
+      ['books'],
+      'persisted_cover_url',
+      'persisted_cover_url TEXT',
+    );
+    await addColumn(
+      ['books'],
+      'dur_volume_index',
+      'dur_volume_index INTEGER NOT NULL DEFAULT 0',
+    );
+    await addColumn(
+      ['books'],
+      'chapter_in_volume_index',
+      'chapter_in_volume_index INTEGER NOT NULL DEFAULT 0',
+    );
+    await addColumn(['chapters'], 'img_url', 'img_url TEXT');
+    await addColumn(
+      ['rssSources', 'rss_sources'],
+      'preload',
+      'preload INTEGER NOT NULL DEFAULT 0',
+    );
+    await addColumn(
+      ['rssSources', 'rss_sources'],
+      'enable_read_record',
+      'enable_read_record INTEGER NOT NULL DEFAULT 1',
+    );
+    await addColumn(
+      ['rssSources', 'rss_sources'],
+      'show_web_log',
+      'show_web_log INTEGER NOT NULL DEFAULT 0',
+    );
+    await addColumn(
+      ['rssArticles', 'rss_articles'],
+      'dur_pos',
+      'dur_pos INTEGER NOT NULL DEFAULT 0',
+    );
+    await addColumn(
+      ['book_groups'],
+      'only_update_read',
+      'only_update_read INTEGER NOT NULL DEFAULT 0',
+    );
   }
 }

@@ -57,7 +57,7 @@ final class ReplaceRuleViewModelProvider
 }
 
 String _$replaceRuleViewModelHash() =>
-    r'244e5332482ef00025b64f7ace7f922bb3a6c990';
+    r'8f1f93012deab59f0889ab69d0bb3c7f12188a0e';
 
 /// 替换规则 ViewModel
 ///

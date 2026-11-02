@@ -44,7 +44,7 @@ final class BookInfoViewModelProvider
   }
 }
 
-String _$bookInfoViewModelHash() => r'144cc72f862a6c5122d69db883710cab29f7f68f';
+String _$bookInfoViewModelHash() => r'ddee9d0b68252577f1997001f4de1be68b783ad3';
 
 /// 书籍详情 Notifier（对应原 Android 项目的 BookInfoViewModel）
 

@@ -35,6 +35,13 @@ class BookGroup {
   @JsonKey(name: 'book_sort', defaultValue: -1)
   int bookSort;
 
+  /// 只更新已读（对应上游 onlyUpdateRead）
+  ///
+  /// 上游仅持久化该字段，更新逻辑实际用的是全局开关
+  /// （AppConfig.onlyUpdateRead）；这里保持同样的存储语义。
+  @JsonKey(name: 'only_update_read', defaultValue: false)
+  bool onlyUpdateRead;
+
   // 特殊分组ID常量
   static const int idRoot = -100;
   static const int idAll = -1;
@@ -52,6 +59,7 @@ class BookGroup {
     this.enableRefresh = true,
     this.show = true,
     this.bookSort = -1,
+    this.onlyUpdateRead = false,
   });
 
   factory BookGroup.fromJson(Map<String, dynamic> json) =>
@@ -110,7 +118,8 @@ class BookGroup {
         other.order == order &&
         other.enableRefresh == enableRefresh &&
         other.show == show &&
-        other.bookSort == bookSort;
+        other.bookSort == bookSort &&
+        other.onlyUpdateRead == onlyUpdateRead;
   }
 
   @override
@@ -126,6 +135,7 @@ class BookGroup {
     bool? enableRefresh,
     bool? show,
     int? bookSort,
+    bool? onlyUpdateRead,
   }) {
     return BookGroup(
       groupId: groupId ?? this.groupId,
@@ -135,6 +145,7 @@ class BookGroup {
       enableRefresh: enableRefresh ?? this.enableRefresh,
       show: show ?? this.show,
       bookSort: bookSort ?? this.bookSort,
+      onlyUpdateRead: onlyUpdateRead ?? this.onlyUpdateRead,
     );
   }
 }

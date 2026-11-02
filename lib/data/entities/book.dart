@@ -158,6 +158,21 @@ class Book with RuleDataInterface, BaseBook {
   @JsonKey(name: 'sync_time', defaultValue: 0)
   int syncTime;
 
+  /// 已持久化到本地的封面路径（对应上游 persistedCoverUrl）
+  ///
+  /// 自定义封面选图后会把图片拷进书籍缓存目录并记在这里；显示时优先用它，
+  /// 避免网络封面 URL 过期后变空白。
+  @JsonKey(name: 'persisted_cover_url')
+  String? persistedCoverUrl;
+
+  /// 分卷书籍的当前卷索引（对应上游 durVolumeIndex）
+  @JsonKey(name: 'dur_volume_index', defaultValue: 0)
+  int durVolumeIndex;
+
+  /// 当前卷内的章节索引（对应上游 chapterInVolumeIndex）
+  @JsonKey(name: 'chapter_in_volume_index', defaultValue: 0)
+  int chapterInVolumeIndex;
+
   // ==================== 临时缓存字段（不序列化到数据库）====================
 
   /// 详情页HTML缓存（对应原项目 infoHtml）
@@ -211,6 +226,9 @@ class Book with RuleDataInterface, BaseBook {
     this.variable,
     this.readConfig,
     this.syncTime = 0,
+    this.persistedCoverUrl,
+    this.durVolumeIndex = 0,
+    this.chapterInVolumeIndex = 0,
     this.downloadUrls,
   });
 
@@ -219,6 +237,10 @@ class Book with RuleDataInterface, BaseBook {
 
   /// 获取显示封面
   String? getDisplayCover() {
+    // 对应上游：persistedCoverUrl > customCoverUrl > coverUrl
+    if (persistedCoverUrl != null && persistedCoverUrl!.isNotEmpty) {
+      return persistedCoverUrl;
+    }
     return customCoverUrl?.isNotEmpty == true ? customCoverUrl : coverUrl;
   }
 
@@ -280,6 +302,9 @@ class Book with RuleDataInterface, BaseBook {
     String? variable,
     ReadConfig? readConfig,
     int? syncTime,
+    String? persistedCoverUrl,
+    int? durVolumeIndex,
+    int? chapterInVolumeIndex,
   }) {
     return Book(
       bookUrl: bookUrl ?? this.bookUrl,
@@ -313,6 +338,10 @@ class Book with RuleDataInterface, BaseBook {
       variable: variable ?? this.variable,
       readConfig: readConfig ?? this.readConfig,
       syncTime: syncTime ?? this.syncTime,
+      persistedCoverUrl: persistedCoverUrl ?? this.persistedCoverUrl,
+      durVolumeIndex: durVolumeIndex ?? this.durVolumeIndex,
+      chapterInVolumeIndex:
+          chapterInVolumeIndex ?? this.chapterInVolumeIndex,
     );
   }
 

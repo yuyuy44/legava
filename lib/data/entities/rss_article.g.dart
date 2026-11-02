@@ -19,6 +19,7 @@ RssArticle _$RssArticleFromJson(Map<String, dynamic> json) => RssArticle(
   type: (json['type'] as num?)?.toInt() ?? 0,
   group: json['group'] as String? ?? '默认分组',
   read: json['read'] as bool? ?? false,
+  durPos: (json['dur_pos'] as num?)?.toInt() ?? 0,
   variable: json['variable'] as String?,
 );
 
@@ -36,5 +37,6 @@ Map<String, dynamic> _$RssArticleToJson(RssArticle instance) =>
       'type': instance.type,
       'group': instance.group,
       'read': instance.read,
+      'dur_pos': instance.durPos,
       'variable': instance.variable,
     };

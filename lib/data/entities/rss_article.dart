@@ -65,6 +65,10 @@ class RssArticle with RuleDataInterface, BaseRssArticle {
   @JsonKey(name: 'read', defaultValue: false)
   bool read;
 
+  /// 音视频播放进度（对应上游 durPos）
+  @JsonKey(name: 'dur_pos', defaultValue: 0)
+  int durPos;
+
   // 变量（JSON字符串）
   @override
   @JsonKey(name: 'variable')
@@ -83,6 +87,7 @@ class RssArticle with RuleDataInterface, BaseRssArticle {
     this.type = 0,
     this.group = '默认分组',
     this.read = false,
+    this.durPos = 0,
     this.variable,
   });
 
@@ -214,6 +219,7 @@ class RssArticle with RuleDataInterface, BaseRssArticle {
     String? image,
     String? group,
     bool? read,
+    int? durPos,
     String? variable,
   }) {
     return RssArticle(
@@ -228,6 +234,7 @@ class RssArticle with RuleDataInterface, BaseRssArticle {
       image: image ?? this.image,
       group: group ?? this.group,
       read: read ?? this.read,
+      durPos: durPos ?? this.durPos,
       variable: variable ?? this.variable,
     );
   }

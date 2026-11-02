@@ -54,6 +54,10 @@ class BookChapter with RuleDataInterface {
   bool isPay;
 
   // 资源URL
+  /// 章节配图（对应上游 imgUrl：标题段评图 / 视频封面）
+  @JsonKey(name: 'img_url')
+  String? imgUrl;
+
   @JsonKey(name: 'resource_url')
   String? resourceUrl;
 
@@ -101,6 +105,7 @@ class BookChapter with RuleDataInterface {
     this.index = 0,
     this.isVip = false,
     this.isPay = false,
+    this.imgUrl,
     this.resourceUrl,
     this.tag,
     this.wordCount,

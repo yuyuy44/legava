@@ -192,6 +192,18 @@ class RssSource with JsExtensions, BaseSource {
   int lastUpdateTime;
 
   // 自定义排序
+  /// 是否预加载文章列表（对应上游 preload）
+  @JsonKey(name: 'preload', defaultValue: false)
+  bool preload;
+
+  /// 是否记录阅读时长（对应上游 enableReadRecord，默认开）
+  @JsonKey(name: 'enable_read_record', defaultValue: true)
+  bool enableReadRecord;
+
+  /// 阅读页是否显示网页日志（对应上游 showWebLog）
+  @JsonKey(name: 'show_web_log', defaultValue: false)
+  bool showWebLog;
+
   @JsonKey(name: 'custom_order', defaultValue: 0)
   int customOrder;
 
@@ -239,6 +251,9 @@ class RssSource with JsExtensions, BaseSource {
     this.injectJs,
     this.lastUpdateTime = 0,
     this.customOrder = 0,
+    this.preload = false,
+    this.enableReadRecord = true,
+    this.showWebLog = false,
   });
 
   /// 从 JSON 反序列化，兼容 camelCase（原项目格式）和 snake_case（数据库格式）
@@ -420,6 +435,9 @@ class RssSource with JsExtensions, BaseSource {
     String? injectJs,
     int? lastUpdateTime,
     int? customOrder,
+    bool? preload,
+    bool? enableReadRecord,
+    bool? showWebLog,
   }) {
     return RssSource(
       sourceUrl: sourceUrl ?? this.sourceUrl,
@@ -466,6 +484,9 @@ class RssSource with JsExtensions, BaseSource {
       injectJs: injectJs ?? this.injectJs,
       lastUpdateTime: lastUpdateTime ?? this.lastUpdateTime,
       customOrder: customOrder ?? this.customOrder,
+      preload: preload ?? this.preload,
+      enableReadRecord: enableReadRecord ?? this.enableReadRecord,
+      showWebLog: showWebLog ?? this.showWebLog,
     );
   }
 }

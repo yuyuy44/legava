@@ -66,6 +66,19 @@ class Books extends Table {
   TextColumn? get readConfig => text().nullable()(); // 阅读配置
   IntColumn get syncTime => integer().withDefault(const Constant(0))(); // 同步时间
 
+  /// 已持久化到本地的封面路径（对应上游 persistedCoverUrl）
+  ///
+  /// 自定义封面选图后会存到书籍缓存目录，这里记路径；显示时优先用它，
+  /// 避免网络封面 URL 过期（番茄系封面带 x-expires）后变空白。
+  TextColumn? get persistedCoverUrl => text().nullable()();
+
+  /// 分卷书籍的当前卷索引（对应上游 durVolumeIndex）
+  IntColumn get durVolumeIndex => integer().withDefault(const Constant(0))();
+
+  /// 当前卷内的章节索引（对应上游 chapterInVolumeIndex）
+  IntColumn get chapterInVolumeIndex =>
+      integer().withDefault(const Constant(0))();
+
   @override
   Set<Column> get primaryKey => {bookUrl};
 }
@@ -82,6 +95,9 @@ class BookGroups extends Table {
       integer().withDefault(const Constant(1))(); // 是否启用刷新
   IntColumn get show => integer().withDefault(const Constant(1))(); // 是否显示
   IntColumn get bookSort => integer().withDefault(const Constant(-1))(); // 书籍排序
+
+  /// 只更新已读（对应上游 onlyUpdateRead；上游仅存储，更新逻辑用全局开关）
+  IntColumn get onlyUpdateRead => integer().withDefault(const Constant(0))();
 
   @override
   Set<Column> get primaryKey => {groupId};
@@ -162,6 +178,9 @@ class Chapters extends Table {
   TextColumn? get startFragmentId => text().nullable()(); // 开始片段 ID
   TextColumn? get endFragmentId => text().nullable()(); // 结束片段 ID
   TextColumn? get variable => text().nullable()(); // 变量
+
+  /// 章节配图（对应上游 imgUrl：标题段评图 / 视频封面）
+  TextColumn? get imgUrl => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {url, bookUrl};
@@ -308,7 +327,8 @@ class RssSources extends Table {
   TextColumn? get preloadJs => text().nullable()(); // 预加载 JS
   TextColumn? get searchUrl => text().nullable()(); // 订阅源搜索地址
   TextColumn? get nextContentUrl => text().nullable()(); // 正文下一页规则
-  IntColumn get type => integer().withDefault(const Constant(0))(); // 类型：0网页 1图片 2视频
+  IntColumn get type =>
+      integer().withDefault(const Constant(0))(); // 类型：0网页 1图片 2视频
   IntColumn get cacheFirst =>
       integer().withDefault(const Constant(0))(); // 是否优先使用缓存
   IntColumn get enableJs =>
@@ -320,6 +340,15 @@ class RssSources extends Table {
       integer().withDefault(const Constant(0))(); // 最后更新时间
   IntColumn get customOrder =>
       integer().withDefault(const Constant(0))(); // 自定义排序
+
+  /// 是否预加载文章列表（对应上游 preload）
+  IntColumn get preload => integer().withDefault(const Constant(0))();
+
+  /// 是否记录阅读时长（对应上游 enableReadRecord，默认开）
+  IntColumn get enableReadRecord => integer().withDefault(const Constant(1))();
+
+  /// 阅读页是否显示网页日志（对应上游 showWebLog）
+  IntColumn get showWebLog => integer().withDefault(const Constant(0))();
 
   @override
   Set<Column> get primaryKey => {sourceUrl};
@@ -376,6 +405,9 @@ class RssArticles extends Table {
   TextColumn get group => text().withDefault(const Constant('默认分组'))(); // 分组
   IntColumn get read => integer()(); // 是否已读
   TextColumn? get variable => text().nullable()(); // 变量
+
+  /// 音视频播放进度（对应上游 durPos）
+  IntColumn get durPos => integer().withDefault(const Constant(0))();
 
   @override
   Set<Column> get primaryKey => {origin, link};
@@ -761,7 +793,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 87;
+  int get schemaVersion => 88;
 
   @override
   MigrationStrategy get migration {

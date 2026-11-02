@@ -41,6 +41,10 @@ Book _$BookFromJson(Map<String, dynamic> json) =>
             ? null
             : ReadConfig.fromJson(json['read_config'] as Map<String, dynamic>),
         syncTime: (json['sync_time'] as num?)?.toInt() ?? 0,
+        persistedCoverUrl: json['persisted_cover_url'] as String?,
+        durVolumeIndex: (json['dur_volume_index'] as num?)?.toInt() ?? 0,
+        chapterInVolumeIndex:
+            (json['chapter_in_volume_index'] as num?)?.toInt() ?? 0,
         downloadUrls: (json['download_urls'] as List<dynamic>?)
             ?.map((e) => e as String)
             .toList(),
@@ -80,6 +84,9 @@ Map<String, dynamic> _$BookToJson(Book instance) => <String, dynamic>{
   'variable': instance.variable,
   'read_config': instance.readConfig,
   'sync_time': instance.syncTime,
+  'persisted_cover_url': instance.persistedCoverUrl,
+  'dur_volume_index': instance.durVolumeIndex,
+  'chapter_in_volume_index': instance.chapterInVolumeIndex,
   'infoHtml': instance.infoHtml,
   'tocHtml': instance.tocHtml,
   'download_urls': instance.downloadUrls,

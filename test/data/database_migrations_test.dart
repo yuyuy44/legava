@@ -68,20 +68,20 @@ void mainTests() {
     });
 
     test('当前 schemaVersion 与迁移链末端一致', () async {
-      expect(db.schemaVersion, 87, reason: 'schemaVersion 与迁移链末端应保持同步');
+      expect(db.schemaVersion, 88, reason: 'schemaVersion 与迁移链末端应保持同步');
 
-      // 末端 85 → 86（TXT 目录规则净化脚本 + 阅读记录展示元数据）必须已覆盖
+      // 末端 87 → 88（补齐实体缺失字段）必须已覆盖
       AppLog().clear();
       try {
-        await DatabaseMigrations.migrate(db, 85, 86);
+        await DatabaseMigrations.migrate(db, 87, 88);
       } catch (_) {
-        // 抛异常说明已进入 85→86 的具体迁移分支
+        // 抛异常说明已进入 87→88 的具体迁移分支
       }
 
       expect(
         AppLog().logs.any((entry) => entry.message.contains('未覆盖的版本')),
         isFalse,
-        reason: '85→86 缺少迁移分支',
+        reason: '87→88 缺少迁移分支',
       );
 
       // 84 → 85 必须已覆盖

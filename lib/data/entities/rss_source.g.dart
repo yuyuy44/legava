@@ -50,6 +50,9 @@ RssSource _$RssSourceFromJson(Map<String, dynamic> json) => RssSource(
   injectJs: json['inject_js'] as String?,
   lastUpdateTime: (json['last_update_time'] as num?)?.toInt() ?? 0,
   customOrder: (json['custom_order'] as num?)?.toInt() ?? 0,
+  preload: json['preload'] as bool? ?? false,
+  enableReadRecord: json['enable_read_record'] as bool? ?? true,
+  showWebLog: json['show_web_log'] as bool? ?? false,
 )..source = json['source'];
 
 Map<String, dynamic> _$RssSourceToJson(RssSource instance) => <String, dynamic>{
@@ -96,5 +99,8 @@ Map<String, dynamic> _$RssSourceToJson(RssSource instance) => <String, dynamic>{
   'load_with_base_url': instance.loadWithBaseUrl,
   'inject_js': instance.injectJs,
   'last_update_time': instance.lastUpdateTime,
+  'preload': instance.preload,
+  'enable_read_record': instance.enableReadRecord,
+  'show_web_log': instance.showWebLog,
   'custom_order': instance.customOrder,
 };
