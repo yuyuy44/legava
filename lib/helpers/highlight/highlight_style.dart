@@ -7,7 +7,7 @@
 library;
 
 /// 下划线类型（对应原项目 HighlightStyle.Kind）
-enum HighlightUnderlineKind { solid, wavy, dashed, dotted, double }
+enum HighlightUnderlineKind { solid, wavy, dashed, dotted, double, doubleDashed }
 
 /// 填充形状（对应原项目 HighlightStyle.FillShape）
 enum HighlightFillShape { rectangle, rounded, marker, half, baseline, pill }

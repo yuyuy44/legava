@@ -136,4 +136,54 @@ void main() {
       expect(ReadBookConfig().underlineDashed, true);
     });
   });
+
+  group('旧下划线配置迁移（underline/underlineDashed → underlineMode）', () {
+    test('仅下划线 → 实线(1)', () {
+      final c = Config(underline: true);
+      c.migrateLegacyUnderline();
+      expect(c.underlineMode, 1);
+      expect(c.underlineConfigVersion, 1);
+    });
+
+    test('下划线+虚线 → 虚线(2)', () {
+      final c = Config(underline: true, underlineDashed: true);
+      c.migrateLegacyUnderline();
+      expect(c.underlineMode, 2);
+    });
+
+    test('无下划线 → 保持关闭', () {
+      final c = Config();
+      c.migrateLegacyUnderline();
+      expect(c.underlineMode, 0);
+      expect(c.underlineConfigVersion, 1);
+      expect(c.underline, isFalse);
+    });
+
+    test('已迁移过（version>=1）不再改写', () {
+      final c = Config(underline: true, underlineConfigVersion: 1);
+      c.migrateLegacyUnderline();
+      // 用户后来手动改成波浪(5)，重跑迁移不能把它覆盖回实线
+      expect(c.underlineMode, 0);
+      expect(c.underlineConfigVersion, 1);
+    });
+
+    test('fromJson 自动触发迁移（模拟老配置 JSON）', () {
+      final c = Config.fromJson({
+        'name': 'legacy',
+        'underline': true,
+        'underlineDashed': true,
+      });
+      expect(c.underlineMode, 2);
+      expect(c.underlineConfigVersion, 1);
+    });
+
+    test('新字段直接写入时不被迁移覆盖', () {
+      final c = Config(underlineMode: 5); // 用户直接用新体系选了波浪线
+      c.migrateLegacyUnderline();
+      expect(c.underlineMode, 5);
+      // 旧字段被同步为「有下划线」，读旧字段的代码看到一致状态
+      expect(c.underline, isTrue);
+      expect(c.underlineDashed, isFalse);
+    });
+  });
 }

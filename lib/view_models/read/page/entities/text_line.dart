@@ -284,7 +284,7 @@ class TextLine {
     if (ReadBookConfig.instance.underline &&
         !isImage &&
         ReadBookNotifier.instance?.book?.isImage != true) {
-      drawUnderline(canvas, dashed: ReadBookConfig.instance.underlineDashed);
+      drawUnderline(canvas);
     }
   }
 
@@ -995,35 +995,54 @@ double get _density {
 
   /// 绘制下划线（对应原项目 TextLine.drawUnderline Line 218-227）
   ///
-  /// [dashed] 为 true 时画虚线（对应上游 01/13 线型增强）。
-  void drawUnderline(Canvas canvas, {required bool dashed}) {
-    // 使用 PaintPool.underlinePaint 复用 Paint 对象
-    final lineY = height - 1.0;
+  /// 绘制下划线（对应原项目 TextLine.drawUnderline Line 218-227）
+  ///
+  /// 线型/粗细/距离/颜色全部来自 ReadBookConfig 的下划线样式配置
+  /// （对应上游 UNDERLINE_MODE_* 体系：1 实线 2 虚线 3 点线 4 双线
+  /// 5 波浪线 6 双虚线）；绘制复用 [HighlightUnderlinePainter.drawKind]，
+  /// 与高亮划线共用同一份线型实现，观感一致。
+  void drawUnderline(Canvas canvas) {
+    final cfg = ReadBookConfig.instance;
+    final mode = cfg.underlineMode;
+    if (mode <= 0) return;
+
+    final underline = HighlightUnderline(
+      kind: switch (mode) {
+        2 => HighlightUnderlineKind.dashed,
+        3 => HighlightUnderlineKind.dotted,
+        4 => HighlightUnderlineKind.double,
+        5 => HighlightUnderlineKind.wavy,
+        6 => HighlightUnderlineKind.doubleDashed,
+        _ => HighlightUnderlineKind.solid,
+      },
+      color: cfg.underlineColorSet ? cfg.underlineColor : 0,
+      width: cfg.underlineWidth,
+      distance: cfg.underlineDistance,
+    );
+
+    // 颜色：未自定义时沿用旧的固定灰（PaintPool.underlinePaint），
+    // 保持既有用户的观感；自定义过（underlineColorSet）才用配置色。
+    final paint = ui.Paint()
+      ..color = cfg.underlineColorSet
+          ? ui.Color(underline.color)
+          : PaintPool.underlinePaint.color
+      ..strokeWidth = underline.width
+      ..strokeCap = ui.StrokeCap.square;
+
+    final lineY = height - 1.0 - underline.distance;
     final left = lineStart + indentWidth;
     final right = lineEnd;
 
-    if (!dashed) {
-      canvas.drawLine(
-        Offset(left, lineY),
-        Offset(right, lineY),
-        PaintPool.underlinePaint,
-      );
-      return;
-    }
-
-    // 虚线步进对齐高亮下划线：dash 6dp，间隔 4dp
-    final dash = 6.0 * _density;
-    final step = dash + 4.0 * _density;
-    var x = left;
-    while (x < right) {
-      final stop = x + dash > right ? right : x + dash;
-      canvas.drawLine(
-        Offset(x, lineY),
-        Offset(stop, lineY),
-        PaintPool.underlinePaint,
-      );
-      x += step;
-    }
+    HighlightUnderlinePainter.drawKind(
+      canvas,
+      paint,
+      left: left,
+      right: right,
+      y: lineY,
+      underline: underline,
+      density: _density,
+      amplitude: ChapterProvider.underlineAmplitudeOf(underline),
+    );
   }
 
   /// 使此行失效（对应原项目 Line 239-242）

@@ -590,6 +590,38 @@ class ReadBookConfig {
     config.underlineDashed = value;
   }
 
+  // ===== 下划线样式（对应上游 UNDERLINE_MODE_* 体系）=====
+
+  /// 下划线线型（0 关 1 实线 2 虚线 3 点线 4 双线 5 波浪 6 双虚线）
+  int get underlineMode => config.underlineMode;
+  set underlineMode(int value) => config.underlineMode = value;
+
+  /// 下划线颜色（0 = 跟随默认灰）
+  int get underlineColor => config.underlineColor;
+  set underlineColor(int value) => config.underlineColor = value;
+
+  /// 是否自定义过下划线颜色
+  bool get underlineColorSet => config.underlineColorSet;
+  set underlineColorSet(bool value) => config.underlineColorSet = value;
+
+  /// 下划线粗细（0..10，默认 1）
+  double get underlineWidth => config.underlineWidth;
+  set underlineWidth(double value) => config.underlineWidth = value;
+
+  /// 下划线与文字的距离（0..30，默认 4）
+  double get underlineDistance => config.underlineDistance;
+  set underlineDistance(double value) => config.underlineDistance = value;
+
+  /// 正文是否显示下划线
+  bool get underlineBodyEnabled => config.underlineBodyEnabled;
+  set underlineBodyEnabled(bool value) =>
+      config.underlineBodyEnabled = value;
+
+  /// 章节标题是否显示下划线
+  bool get underlineTitleEnabled => config.underlineTitleEnabled;
+  set underlineTitleEnabled(bool value) =>
+      config.underlineTitleEnabled = value;
+
   /// 标题模式（对应原项目 ReadBookConfig.titleMode Line 299-303）
   ///
   /// 代理到 config.titleMode
@@ -1298,7 +1330,39 @@ class Config {
   bool underline;
 
   /// 下划线线型：true 为虚线（对应上游 01/13 线型增强）
+  ///
+  /// 旧字段，仅用于读取老配置；新配置请用 [underlineMode]。
   bool underlineDashed;
+
+  // ===== 下划线样式（对应上游 ReadBookConfig 的 UNDERLINE_MODE_* 体系）=====
+  //
+  // 上游用 underlineMode 取代旧的 underline / underlineDashed 两个布尔：
+  //   0 关、1 实线、2 虚线、3 点线、4 双线、5 波浪线、6 双虚线
+  // 旧字段仍保留用于读取老配置，加载时由 _migrateLegacyUnderline 转换。
+
+  /// 下划线线型（0 关，其余见上方常量）
+  int underlineMode;
+
+  /// 下划线颜色（0 = 跟随文字颜色）
+  int underlineColor;
+
+  /// 是否自定义过下划线颜色（false 时跟随文字）
+  bool underlineColorSet;
+
+  /// 下划线粗细（对应上游 0..10，默认 1）
+  double underlineWidth;
+
+  /// 下划线与文字的距离（对应上游 0..30，默认 4）
+  double underlineDistance;
+
+  /// 正文是否显示下划线（对应上游 underlineBodyEnabled）
+  bool underlineBodyEnabled;
+
+  /// 章节标题是否显示下划线（对应上游 underlineTitleEnabled）
+  bool underlineTitleEnabled;
+
+  /// 下划线配置版本（用于旧数据迁移，对应上游 UNDERLINE_CONFIG_VERSION）
+  int underlineConfigVersion;
 
   /// 底部内边距
   int paddingBottom;
@@ -1407,6 +1471,14 @@ class Config {
     this.paragraphIndent = '\u3000\u3000',
     this.underline = false,
     this.underlineDashed = false,
+    this.underlineMode = 0,
+    this.underlineColor = 0,
+    this.underlineColorSet = false,
+    this.underlineWidth = 1,
+    this.underlineDistance = 4,
+    this.underlineBodyEnabled = true,
+    this.underlineTitleEnabled = true,
+    this.underlineConfigVersion = 0,
     this.paddingBottom = 6,
     this.paddingLeft = 16,
     this.paddingRight = 16,
@@ -1435,7 +1507,7 @@ class Config {
 
   /// 从 JSON 创建实例
   factory Config.fromJson(Map<String, dynamic> json) {
-    return Config(
+    final config = Config(
       name: json['name'] as String? ?? '',
       bgStr: json['bgStr'] as String? ?? '#EEEEEE',
       bgStrNight: json['bgStrNight'] as String? ?? '#000000',
@@ -1470,6 +1542,14 @@ class Config {
       paragraphIndent: json['paragraphIndent'] as String? ?? '\u3000\u3000',
       underline: json['underline'] as bool? ?? false,
       underlineDashed: json['underlineDashed'] as bool? ?? false,
+      underlineMode: json['underlineMode'] as int? ?? 0,
+      underlineColor: json['underlineColor'] as int? ?? 0,
+      underlineColorSet: json['underlineColorSet'] as bool? ?? false,
+      underlineWidth: (json['underlineWidth'] as num?)?.toDouble() ?? 1,
+      underlineDistance: (json['underlineDistance'] as num?)?.toDouble() ?? 4,
+      underlineBodyEnabled: json['underlineBodyEnabled'] as bool? ?? true,
+      underlineTitleEnabled: json['underlineTitleEnabled'] as bool? ?? true,
+      underlineConfigVersion: json['underlineConfigVersion'] as int? ?? 0,
       paddingBottom: json['paddingBottom'] as int? ?? 6,
       paddingLeft: json['paddingLeft'] as int? ?? 16,
       paddingRight: json['paddingRight'] as int? ?? 16,
@@ -1495,6 +1575,8 @@ class Config {
       headerMode: json['headerMode'] as int? ?? 0,
       footerMode: json['footerMode'] as int? ?? 0,
     );
+    config.migrateLegacyUnderline();
+    return config;
   }
 
   /// 转换为 JSON
@@ -1533,6 +1615,14 @@ class Config {
       'paragraphIndent': paragraphIndent,
       'underline': underline,
       'underlineDashed': underlineDashed,
+      'underlineMode': underlineMode,
+      'underlineColor': underlineColor,
+      'underlineColorSet': underlineColorSet,
+      'underlineWidth': underlineWidth,
+      'underlineDistance': underlineDistance,
+      'underlineBodyEnabled': underlineBodyEnabled,
+      'underlineTitleEnabled': underlineTitleEnabled,
+      'underlineConfigVersion': underlineConfigVersion,
       'paddingBottom': paddingBottom,
       'paddingLeft': paddingLeft,
       'paddingRight': paddingRight,
@@ -1594,6 +1684,14 @@ class Config {
     String? paragraphIndent,
     bool? underline,
     bool? underlineDashed,
+    int? underlineMode,
+    int? underlineColor,
+    bool? underlineColorSet,
+    double? underlineWidth,
+    double? underlineDistance,
+    bool? underlineBodyEnabled,
+    bool? underlineTitleEnabled,
+    int? underlineConfigVersion,
     int? paddingBottom,
     int? paddingLeft,
     int? paddingRight,
@@ -1652,6 +1750,16 @@ class Config {
       paragraphIndent: paragraphIndent ?? this.paragraphIndent,
       underline: underline ?? this.underline,
       underlineDashed: underlineDashed ?? this.underlineDashed,
+      underlineMode: underlineMode ?? this.underlineMode,
+      underlineColor: underlineColor ?? this.underlineColor,
+      underlineColorSet: underlineColorSet ?? this.underlineColorSet,
+      underlineWidth: underlineWidth ?? this.underlineWidth,
+      underlineDistance: underlineDistance ?? this.underlineDistance,
+      underlineBodyEnabled: underlineBodyEnabled ?? this.underlineBodyEnabled,
+      underlineTitleEnabled:
+          underlineTitleEnabled ?? this.underlineTitleEnabled,
+      underlineConfigVersion:
+          underlineConfigVersion ?? this.underlineConfigVersion,
       paddingBottom: paddingBottom ?? this.paddingBottom,
       paddingLeft: paddingLeft ?? this.paddingLeft,
       paddingRight: paddingRight ?? this.paddingRight,
@@ -1943,6 +2051,24 @@ class Config {
     // 取低 24 位（RGB 部分）转为十六进制
     final rgb = color & 0xFFFFFF;
     return '#${rgb.toRadixString(16).padLeft(6, '0')}';
+  }
+
+  /// 把旧的两个布尔（underline / underlineDashed）迁移到 underlineMode
+  ///
+  /// 对应上游 `migrateLegacyUnderline`：老配置里下划线只有「有/无 + 是否虚线」，
+  /// 新体系拆成 7 种线型。若 underlineMode 还是 0 而 underline 为 true，
+  /// 按 dashed 还原成实线(1)或虚线(2)，避免升级后划线样式丢失。
+  void migrateLegacyUnderline() {
+    // 迁移过就不动（避免每次启动把用户后来的选择改掉）
+    if (underlineConfigVersion >= 1) return;
+
+    if (underline && underlineMode == 0) {
+      underlineMode = underlineDashed ? 2 : 1;
+    }
+    // 回写旧字段，保证仍读旧字段的代码看到一致状态
+    underline = underlineMode != 0;
+    underlineDashed = underlineMode == 2 || underlineMode == 6;
+    underlineConfigVersion = 1;
   }
 
   @override

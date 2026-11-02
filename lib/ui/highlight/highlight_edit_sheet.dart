@@ -264,6 +264,7 @@ String _describeStyle(HighlightStyle style) {
       HighlightUnderlineKind.dotted => 'dotted',
       HighlightUnderlineKind.dashed => 'dashed',
       HighlightUnderlineKind.wavy => 'wavy',
+      HighlightUnderlineKind.doubleDashed => 'doubleDashed',
     };
     parts.add('underline:$kind/${underline.width.toStringAsFixed(1)}');
   }

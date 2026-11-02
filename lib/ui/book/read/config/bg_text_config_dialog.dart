@@ -514,6 +514,92 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
           dense: true,
           contentPadding: EdgeInsets.zero,
         ),
+        // 线型选择（对应上游 UNDERLINE_MODE_* 体系：实线/虚线/点线/双线/波浪/双虚线）
+        // 选了线型会同步回旧的 underline / underlineDashed 两个布尔，
+        // 保证仍读旧字段的代码看到一致状态。
+        ListTile(
+          title: Text(
+            'text_underline_style'.getString(context),
+            style: TextStyle(color: textColor, fontSize: 14),
+          ),
+          trailing: DropdownButton<int>(
+            value: _config.underlineMode,
+            items: [
+              (1, 'highlight_underline_solid'),
+              (2, 'highlight_underline_dashed'),
+              (3, 'highlight_underline_dotted'),
+              (4, 'highlight_underline_double'),
+              (5, 'highlight_underline_wavy'),
+              (6, 'highlight_underline_double_dashed'),
+            ]
+                .map(
+                  (e) => DropdownMenuItem(
+                    value: e.$1,
+                    child: Text(
+                      e.$2.getString(context),
+                      style: TextStyle(color: textColor, fontSize: 14),
+                    ),
+                  ),
+                )
+                .toList(),
+            onChanged: _config.underline
+                ? (value) {
+                    if (value == null) return;
+                    _config.underlineMode = value;
+                    _config.underline = true;
+                    _config.underlineDashed = value == 2 || value == 6;
+                    _notifyConfigChanged([6, 9, 11]);
+                  }
+                : null,
+            isDense: true,
+          ),
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+        ),
+        // 粗细（对应上游 underlineWidth 0..10，默认 1）
+        ListTile(
+          title: Text(
+            'text_underline_width'.getString(context),
+            style: TextStyle(color: textColor, fontSize: 14),
+          ),
+          subtitle: Slider(
+            value: _config.underlineWidth,
+            min: 0.5,
+            max: 10,
+            divisions: 19,
+            label: _config.underlineWidth.toStringAsFixed(1),
+            onChanged: _config.underline
+                ? (value) {
+                    _config.underlineWidth = value;
+                    _notifyConfigChanged([6, 9, 11]);
+                  }
+                : null,
+          ),
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+        ),
+        // 距离（对应上游 underlineDistance 0..30，默认 4）
+        ListTile(
+          title: Text(
+            'text_underline_distance'.getString(context),
+            style: TextStyle(color: textColor, fontSize: 14),
+          ),
+          subtitle: Slider(
+            value: _config.underlineDistance,
+            min: 0,
+            max: 30,
+            divisions: 30,
+            label: _config.underlineDistance.toStringAsFixed(0),
+            onChanged: _config.underline
+                ? (value) {
+                    _config.underlineDistance = value;
+                    _notifyConfigChanged([6, 9, 11]);
+                  }
+                : null,
+          ),
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+        ),
       ],
     );
   }

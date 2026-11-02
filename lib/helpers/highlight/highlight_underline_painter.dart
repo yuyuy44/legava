@@ -76,6 +76,25 @@ class HighlightUnderlinePainter {
         }
         break;
 
+      case HighlightUnderlineKind.doubleDashed:
+        // 双虚线：间距同 double（width + 1dp），每条按 dashed 步进采样
+        final sep = paint.strokeWidth + density;
+        final d = 6.0 * density;
+        final st = d + 4.0 * density;
+        for (final dy in [-sep / 2, sep / 2]) {
+          var x = left;
+          while (x < right) {
+            final stop = x + d > right ? right : x + d;
+            canvas.drawLine(
+              ui.Offset(x, y + dy),
+              ui.Offset(stop, y + dy),
+              paint,
+            );
+            x += st;
+          }
+        }
+        break;
+
       case HighlightUnderlineKind.wavy:
         // 采样步长取波长的 1/8：原来是 1/3（一个周期只 3 个点），画出来是折
         // 线，再被粗描边一糊就成了「实线 + 波浪」的观感；而且命中很短时只有

@@ -883,6 +883,8 @@ class _HighlightRuleEditDialogState
           AppI18n.t('highlight_underline_dotted'),
         HighlightUnderlineKind.double =>
           AppI18n.t('highlight_underline_double'),
+        HighlightUnderlineKind.doubleDashed =>
+          AppI18n.t('highlight_underline_double_dashed'),
       };
 }
 
