@@ -173,13 +173,10 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
   /// 加载检验状态（对应上游 showSourceCheckStatus 开关）
   Future<void> _loadCheckStatuses() async {
     if (!AppConfig.instance.showSourceCheckStatus) return;
-    final statuses = <String, String>{};
-    for (final source in state.sources) {
-      final status = await CheckSourceService.getCheckStatus(
-        source.bookSourceUrl,
-      );
-      if (status != null) statuses[source.bookSourceUrl] = status;
-    }
+    // 一次批量读，避免逐个 getCheckStatus（书源多时是上千次查询）
+    final statuses = await CheckSourceService.getCheckStatuses(
+      state.sources.map((s) => s.bookSourceUrl).toList(),
+    );
     if (!ref.mounted) return;
     // 合并内存中的最新校验结果（刚校验完尚未持久化读取的条目）
     statuses.addAll(CheckSourceService.lastCheckStatus);

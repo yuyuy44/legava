@@ -92,20 +92,20 @@ class BookSourceCheckController {
     if (urls == null) {
       sourceList = await appDb.bookSourceDao.all;
     } else {
-      // 上游按 chunk 批量查（getBookSources）；本端 DAO 只有单条查询，
-      // 这里逐条取并跳过已删除的书源。
-      sourceList = <BookSource>[];
-      for (final url in urls.toSet()) {
-        final source = await appDb.bookSourceDao.getBookSource(url);
-        if (source != null) sourceList.add(source);
-      }
+      // 一次 IN 查询（此前逐条 getBookSource，N 次往返）；
+      // 已删除的书源天然不会出现在结果里。
+      sourceList = await appDb.bookSourceDao.getBookSources(
+        urls.toSet().toList(),
+      );
     }
 
+    // 一次批量读校验状态（此前逐条 getCheckStatus，也是 N 次查询）
+    final statusMap = await CheckSourceService.getCheckStatuses(
+      sourceList.map((s) => s.bookSourceUrl).toList(),
+    );
     final states = <Map<String, dynamic>>[];
     for (final source in sourceList) {
-      final status = await CheckSourceService.getCheckStatus(
-        source.bookSourceUrl,
-      );
+      final status = statusMap[source.bookSourceUrl];
       if (status == null || status.isEmpty) continue;
       states.add({
         'bookSourceUrl': source.bookSourceUrl,
@@ -151,12 +151,21 @@ class BookSourceCheckController {
     }
     if (submitted.isEmpty) return returnData.setErrorMsg('请选择需要检验的书源');
 
+    // 两次批量查询代替逐个 2N 次（书源多时这一步本身就要几秒）
+    final urls = submitted.keys.toList();
+    final currentUrls = (await appDb.bookSourceDao.getBookSources(urls))
+        .map((s) => s.bookSourceUrl)
+        .toSet();
+    final partMap = {
+      for (final p in await appDb.bookSourceDao.getBookSourceParts(urls))
+        p.bookSourceUrl: p,
+    };
+
     final parts = <BookSourcePart>[];
     var changed = false;
-    for (final entry in submitted.entries) {
-      final current = await appDb.bookSourceDao.getBookSource(entry.key);
-      final part = await appDb.bookSourceDao.getBookSourcePart(entry.key);
-      if (current == null || part == null) {
+    for (final url in urls) {
+      final part = partMap[url];
+      if (!currentUrls.contains(url) || part == null) {
         changed = true;
       } else {
         parts.add(part);

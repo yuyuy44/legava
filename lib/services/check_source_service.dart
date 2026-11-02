@@ -926,6 +926,30 @@ class CheckSourceService {
     }
   }
 
+  /// 批量读取校验状态（返回 url → state）
+  ///
+  /// 一次查 cache 表；循环里逐个 [getCheckStatus] 在书源上千时是 N 次查询。
+  /// 与单条版本一致：没有记录的书源不出现在结果里。
+  static Future<Map<String, String>> getCheckStatuses(
+    List<String> bookSourceUrls,
+  ) async {
+    if (bookSourceUrls.isEmpty) return {};
+    try {
+      final keys = bookSourceUrls.map(_checkStatusCacheKey).toList();
+      final values = await appDb.cacheDao.getValues(keys);
+      final result = <String, String>{};
+      for (final url in bookSourceUrls) {
+        final value = values[_checkStatusCacheKey(url)];
+        if (value == null || value.isEmpty) continue;
+        result[url] = value.split('|').first;
+      }
+      lastCheckStatus.addAll(result);
+      return result;
+    } catch (_) {
+      return {};
+    }
+  }
+
   /// 读取某个书源持久化的校验详情（重启后仍可查看）
   ///
   /// `getCheckStatus` 只返回 `split('|').first`（状态本身），detail 虽然写进了

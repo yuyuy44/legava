@@ -32,6 +32,21 @@ class CacheDao extends DatabaseAccessor<AppDatabase> with _$CacheDaoMixin {
     );
   }
 
+  /// 批量按 key 取缓存值（返回 key → value）
+  ///
+  /// 循环里逐个 [get] 会产生 N 次 SQLite 查询；书源规模上千时
+  ///（Web API 一次拉全量校验状态）会明显慢，这里一次查完。
+  Future<Map<String, String>> getValues(List<String> keys) async {
+    if (keys.isEmpty) return {};
+    final rows = await (select(
+      caches,
+    )..where((t) => t.key.isIn(keys))).get();
+    return {
+      for (final row in rows)
+        if (row.value != null) row.key: row.value!,
+    };
+  }
+
   /// 根据 key 和当前时间获取缓存值（对应原项目 CacheDao.get Line 15-16）
   ///
   /// 如果缓存未过期（deadline == 0 或 deadline > now），返回 value
