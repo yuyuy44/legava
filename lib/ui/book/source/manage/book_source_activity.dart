@@ -863,12 +863,19 @@ class _BookSourceManageScreenState
                     ) ??
                     '';
               }
+              // 上次校验时间（对应上游 checkedAt）
+              final checkedAt = await CheckSourceService.getCheckStatusAt(
+                source.bookSourceUrl,
+              );
               if (!context.mounted) return;
               _showSingleCheckDetail(context, {
                 'name': source.bookSourceName,
                 'url': source.bookSourceUrl,
                 'status': state.checkStatuses[source.bookSourceUrl] ?? '',
                 'error': error,
+                'checkedAt': checkedAt == null
+                    ? ''
+                    : _formatCheckTime(checkedAt),
                 // 重启后从书源分组反推命中的失效项
                 'groups': _invalidGroupsOf(source.bookSourceGroup),
               });
@@ -1631,6 +1638,14 @@ class _BookSourceManageScreenState
   ///
   /// 列表里的错误只能显示两行，完整异常（含堆栈、上游返回片段）往往很长，
   /// 这里给全文，且可选中复制——排查书源问题时最需要的就是这段原文。
+  /// 格式化校验时间（毫秒时间戳 → `yyyy-MM-dd HH:mm`）
+  String _formatCheckTime(int ms) {
+    final dt = DateTime.fromMillisecondsSinceEpoch(ms);
+    String p(int v) => v.toString().padLeft(2, '0');
+    return '${dt.year}-${p(dt.month)}-${p(dt.day)} '
+        '${p(dt.hour)}:${p(dt.minute)}';
+  }
+
   void _showSingleCheckDetail(
     BuildContext context,
     Map<String, String> result,
@@ -1671,6 +1686,10 @@ class _BookSourceManageScreenState
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _detailRow(context, '状态', result['status'] ?? ''),
+                  // 上次校验时间（对应上游 BookSourceCheckState.checkedAt）；
+                  // 老数据没有时间戳时不显示该行
+                  if ((result['checkedAt'] ?? '').isNotEmpty)
+                    _detailRow(context, '上次校验', result['checkedAt']!),
                   _detailRow(context, '地址', result['url'] ?? ''),
                   // 一次校验可能同时命中多项（搜索失效 + 发现失效 …），
                   // 逐行列出，避免被当成「只有一个错误」

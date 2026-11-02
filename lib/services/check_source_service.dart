@@ -825,6 +825,28 @@ class CheckSourceService {
   static String _checkStatusCacheKey(String bookSourceUrl) =>
       'sourceCheckStatus_$bookSourceUrl';
 
+  /// 校验时间戳单独存一个 key
+  ///
+  /// 对应上游 `BookSourceCheckState.checkedAt`（毫秒）。不并进 `state|detail`
+  /// 字符串：那样会破坏既有格式（第二位就是 detail），旧数据解析会错位。
+  /// 单独 key 对存量数据零影响——没有时间戳时按「未知」处理。
+  static String _checkStatusAtCacheKey(String bookSourceUrl) =>
+      'sourceCheckStatusAt_$bookSourceUrl';
+
+  /// 读取上次校验时间（毫秒时间戳），无记录返回 null
+  static Future<int?> getCheckStatusAt(String bookSourceUrl) async {
+    try {
+      final cached = await appDb.cacheDao.get(
+        _checkStatusAtCacheKey(bookSourceUrl),
+      );
+      final value = cached?.value.value;
+      if (value == null || value.isEmpty) return null;
+      return int.tryParse(value);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// 读取单个书源的持久化检验状态（供书源管理页展示）
   ///
   /// 返回 'passed' / 'failed' / null（从未检验）；同时更新内存映射。
@@ -914,6 +936,14 @@ class CheckSourceService {
           deadline: 0,
         ),
       );
+      // 校验时间（对应上游 BookSourceCheckState.checkedAt）
+      await appDb.cacheDao.insert(
+        cache: CachesCompanion.insert(
+          key: _checkStatusAtCacheKey(bookSourceUrl),
+          value: Value('${DateTime.now().millisecondsSinceEpoch}'),
+          deadline: 0,
+        ),
+      );
       // 完整调试日志单独存：状态是单行，日志是整段过程
       if (fullLog != null && fullLog.isNotEmpty) {
         await appDb.cacheDao.insert(
@@ -984,6 +1014,10 @@ class CheckSourceService {
     lastCheckStatus.remove(bookSourceUrl);
     try {
       await appDb.cacheDao.deleteByKey(_checkStatusCacheKey(bookSourceUrl));
+      // 时间戳是独立 key，一并清掉（否则重新导入会显示上次的校验时间）
+      await appDb.cacheDao.deleteByKey(
+        _checkStatusAtCacheKey(bookSourceUrl),
+      );
     } catch (_) {
       // 清理失败不影响删除流程
     }
