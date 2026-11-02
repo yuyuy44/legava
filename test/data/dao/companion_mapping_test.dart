@@ -21,28 +21,85 @@ void main() {
     'RssSources': 'lib/data/dao/rss_source_dao.dart',
     'Chapters': 'lib/data/dao/book_chapter_dao.dart',
     'RssArticles': 'lib/data/dao/rss_article_dao.dart',
+    'ReplaceRules': 'lib/data/dao/replace_rule_dao.dart',
+    'SearchBooks': 'lib/data/dao/search_book_dao.dart',
+    'SearchKeywords': 'lib/data/dao/search_keyword_dao.dart',
+    'Cookies': 'lib/data/dao/cookie_dao.dart',
+    'Bookmarks': 'lib/data/dao/bookmark_dao.dart',
+    'RssReadRecords': 'lib/data/dao/rss_read_record_dao.dart',
+    'RssStars': 'lib/data/dao/rss_star_dao.dart',
+    'TxtTocRules': 'lib/data/dao/txt_toc_rule_dao.dart',
+    'ReadRecords': 'lib/data/dao/read_record_dao.dart',
+    'HttpTTS': 'lib/data/dao/http_tts_dao.dart',
+    'AutoTaskRules': 'lib/data/dao/auto_task_dao.dart',
+    'RuleSubs': 'lib/data/dao/rule_sub_dao.dart',
+    'DictRules': 'lib/data/dao/dict_rule_dao.dart',
+    'KeyboardAssists': 'lib/data/dao/keyboard_assists_dao.dart',
+    'Servers': 'lib/data/dao/server_dao.dart',
+    'HighlightRules': 'lib/data/dao/highlight_rule_dao.dart',
+    'Highlights': 'lib/data/dao/highlight_dao.dart',
   };
 
   /// 从 schema 里取出某张表声明的列名
+  ///
+  /// **跳过 `autoIncrement()` 的列**：自增主键不该由 DAO 显式写入，
+  /// 交给数据库生成才是对的。
   List<String> columnsOf(String schema, String table) {
     final block = RegExp(
       'class $table extends Table \\{(.*?)\\n\\}',
       dotAll: true,
     ).firstMatch(schema);
     if (block == null) return const [];
-    return RegExp(r'(?:Column|Column\?)\s+get\s+(\w+)')
-        .allMatches(block.group(1)!)
-        .map((m) => m.group(1)!)
-        .toList();
+    final result = <String>[];
+    final defs = RegExp(
+      r'(?:Column|Column\?)\s+get\s+(\w+)\s*=>([^;]*);',
+      dotAll: true,
+    ).allMatches(block.group(1)!);
+    for (final m in defs) {
+      if (m.group(2)!.contains('autoIncrement()')) continue;
+      result.add(m.group(1)!);
+    }
+    return result;
   }
 
-  /// 从 DAO 源码里取出所有 `xxx: Value(` 的字段名
+  /// 取出所有 `XxxCompanion(...)` / `XxxCompanion.insert(...)` 的括号内文本
+  List<String> companionBlocksOf(String source) {
+    final result = <String>[];
+    final pattern = RegExp(r'\w+Companion(?:\.insert)?\(');
+    for (final m in pattern.allMatches(source)) {
+      var depth = 1;
+      var i = m.end;
+      while (i < source.length && depth > 0) {
+        if (source[i] == '(') {
+          depth++;
+        } else if (source[i] == ')') {
+          depth--;
+        }
+        i++;
+      }
+      result.add(source.substring(m.end, i - 1));
+    }
+    return result;
+  }
+
+  /// 从 DAO 源码里取出 Companion 映射到的字段名
+  ///
+  /// 只统计 **Companion 构造块内**的 `字段:` —— 在整份源码里搜会把
+  /// 「读取映射构造实体」时的字段也算进来，从而把真正缺失的写入掩盖掉。
+  ///
+  /// 两种写法都认：`字段: Value(...)` 与 `Companion.insert` 里的
+  /// `字段: 值,`（如 `uuid: rule.uuid`）。
   Set<String> mappedFieldsOf(String daoSource) {
-    // 只匹配代码行（行首缩进后紧跟 `字段: Value(`），避免注释干扰
-    return RegExp(r'^\s+(\w+):\s*Value\(', multiLine: true)
-        .allMatches(daoSource)
-        .map((m) => m.group(1)!)
-        .toSet();
+    final result = <String>{};
+    for (final block in companionBlocksOf(daoSource)) {
+      for (final m in RegExp(
+        r'^\s*(\w+):',
+        multiLine: true,
+      ).allMatches(block)) {
+        result.add(m.group(1)!);
+      }
+    }
+    return result;
   }
 
   test('schema 的每一列都在对应 DAO 的 Companion 映射里', () {
@@ -85,26 +142,58 @@ void main() {
     'RssSources': ['_mapToRssSource'],
     'Chapters': ['_mapToBookChapter'],
     'RssArticles': ['_mapToRssArticle'],
+    'ReplaceRules': ['_mapToReplaceRule'],
+    'SearchBooks': ['_mapToSearchBook'],
+    'SearchKeywords': ['_mapToSearchKeyword'],
+    'Cookies': ['_mapToCookie'],
+    'Bookmarks': ['_mapToBookmark'],
+    'RssReadRecords': ['_mapToRssReadRecord'],
+    'RssStars': ['_mapToRssStar', '_mapRowToRssStar'],
+    'TxtTocRules': ['_mapToTxtTocRule'],
+    'ReadRecords': ['_mapToReadRecord'],
+    'HttpTTS': ['_mapToHttpTTS'],
+    'AutoTaskRules': ['_mapToRule'],
+    'RuleSubs': ['_mapToRuleSub'],
+    'DictRules': ['_mapToDictRule'],
+    'KeyboardAssists': ['_mapToKeyboardAssist'],
+    'Servers': ['_mapToServer'],
+    'HighlightRules': ['_mapRow'],
+    'Highlights': ['_mapRow'],
   };
 
-  /// 取函数体（按花括号计数，兼容内部嵌套块）
+  /// 取函数体：支持块体 `{...}`（按花括号计数，兼容嵌套）和箭头体 `=> ...;`
   String? bodyOf(String source, String funcName) {
-    final sig = RegExp(
-      '\\n  [\\w.<>?]+\\s+${RegExp.escape(funcName)}\\([^)]*\\)\\s*(?:async\\s*)?\\{',
+    final name = RegExp.escape(funcName);
+    // 块体
+    final block = RegExp(
+      '\\n  [\\w.<>?]+\\s+$name\\([^)]*\\)\\s*(?:async\\s*)?\\{',
       multiLine: true,
     ).firstMatch(source);
-    if (sig == null) return null;
-    var depth = 1;
-    var i = sig.end;
-    while (i < source.length && depth > 0) {
-      if (source[i] == '{') {
-        depth++;
-      } else if (source[i] == '}') {
-        depth--;
+    if (block != null) {
+      var depth = 1;
+      var i = block.end;
+      while (i < source.length && depth > 0) {
+        if (source[i] == '{') {
+          depth++;
+        } else if (source[i] == '}') {
+          depth--;
+        }
+        i++;
       }
-      i++;
+      return source.substring(block.end, i - 1);
     }
-    return source.substring(sig.end, i - 1);
+    // 箭头体：`=> ...` 到行首两个空格的 `);`（多行）或 `;`
+    final arrow = RegExp(
+      '\\n  [\\w.<>?]+\\s+$name\\([^)]*\\)\\s*=>',
+      multiLine: true,
+    ).firstMatch(source);
+    if (arrow != null) {
+      final rest = source.substring(arrow.end);
+      final end = RegExp(r'\n  \);').firstMatch(rest) ??
+          RegExp(r';').firstMatch(rest);
+      return end == null ? rest : rest.substring(0, end.end);
+    }
+    return null;
   }
 
   /// camelCase → snake_case（`bookUrl` → `book_url`）
