@@ -557,4 +557,22 @@ void main() {
     );
     expect(await bookDao.getAllBookCount(), equals(3));
   });
+
+  // D-P1-1 给 Books 表加了这三列，但 _bookToCompanion / 行映射都漏了，
+  // 表现为「写进去再读出来还是默认值」：
+  //   persistedCoverUrl 不生效 → 网络封面过期后变空白
+  //   durVolumeIndex / chapterInVolumeIndex 不生效 → 分卷进度丢失
+  test('persistedCoverUrl 与分卷进度能往返', () async {
+    final book = _createBook(bookUrl: 'https://example.com/persist_test')
+      ..persistedCoverUrl = '/cache/covers/a.png'
+      ..durVolumeIndex = 3
+      ..chapterInVolumeIndex = 7;
+    await bookDao.insertBook(book: book);
+
+    final loaded = await bookDao.getBook('https://example.com/persist_test');
+    expect(loaded, isNotNull);
+    expect(loaded!.persistedCoverUrl, '/cache/covers/a.png');
+    expect(loaded.durVolumeIndex, 3);
+    expect(loaded.chapterInVolumeIndex, 7);
+  });
 }

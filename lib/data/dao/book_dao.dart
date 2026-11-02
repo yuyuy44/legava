@@ -993,6 +993,9 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       variable: book.variable,
       readConfig: b.Book.stringToReadConfig(book.readConfig),
       syncTime: book.syncTime,
+      persistedCoverUrl: book.persistedCoverUrl,
+      durVolumeIndex: book.durVolumeIndex,
+      chapterInVolumeIndex: book.chapterInVolumeIndex,
     );
   }
 
@@ -1030,7 +1033,31 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       variable: row.read<String?>('variable'),
       readConfig: b.Book.stringToReadConfig(row.read<String?>('read_config')),
       syncTime: row.read<int>('sync_time'),
+      persistedCoverUrl: _readStringOr(row, 'persisted_cover_url'),
+      // 老库可能还没有这两列（D-P1-1 之前的版本），用 try 兜底
+      durVolumeIndex: _readIntOr(row, 'dur_volume_index'),
+      chapterInVolumeIndex: _readIntOr(row, 'chapter_in_volume_index'),
     );
+  }
+
+  /// 读 int 列，列不存在时返回 0
+  ///
+  /// 自定义 SQL 的调用方可能来自老库（缺列），直接 row.read 会抛异常。
+  int _readIntOr(QueryRow row, String column) {
+    try {
+      return row.read<int>(column);
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// 读 String 列，列不存在时返回 null（同上）
+  String? _readStringOr(QueryRow row, String column) {
+    try {
+      return row.read<String?>(column);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// 将 b.Book 实体转换为 Drift Companion
@@ -1067,6 +1094,13 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       variable: Value(book.variable),
       readConfig: Value(b.Book.readConfigToString(book.readConfig)),
       syncTime: Value(book.syncTime),
+      // 以下三列是 D-P1-1 补的持久化字段，此前只加了表列、漏了映射，
+      // 导致永远写不进库（读出来总是默认值）：
+      //   persistedCoverUrl  → 封面持久化失效，网络封面过期后变空白
+      //   durVolumeIndex / chapterInVolumeIndex → 分卷阅读进度丢失
+      persistedCoverUrl: Value(book.persistedCoverUrl),
+      durVolumeIndex: Value(book.durVolumeIndex),
+      chapterInVolumeIndex: Value(book.chapterInVolumeIndex),
     );
   }
 }
