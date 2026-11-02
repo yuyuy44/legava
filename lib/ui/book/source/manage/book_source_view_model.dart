@@ -421,15 +421,14 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
       // 获取当前最小排序号
       final minOrder = await _bookSourceDao.minOrder;
 
-      // 为每个书源分配新的排序号（递减，对应原项目 mapIndexed）
+      // 为每个书源分配新的排序号（递减，对应原项目 mapIndexed）。
+      // 用批量 upOrder（单事务）而非循环单条更新：
+      // 多选置顶几百个源时，逐条是几百次独立事务。
+      final ordered = <BookSourcePart>[];
       for (int i = 0; i < sortedSources.length; i++) {
-        final source = sortedSources[i];
-        final newOrder = minOrder - i - 1;
-        await _bookSourceDao.upOrder(
-          bookSourceUrl: source.bookSourceUrl,
-          customOrder: newOrder,
-        );
+        ordered.add(sortedSources[i].copyWith(customOrder: minOrder - i - 1));
       }
+      await _bookSourceDao.upOrder(bookSourcePartsList: ordered);
     } catch (e) {
       AppLog().put('BookSourceManage: 置顶书源失败', error: e);
     }
@@ -445,15 +444,13 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
       // 获取当前最大排序号
       final maxOrder = await _bookSourceDao.maxOrder;
 
-      // 为每个书源分配新的排序号（递增，对应原项目 mapIndexed）
+      // 为每个书源分配新的排序号（递增，对应原项目 mapIndexed）。
+      // 同 topSource：批量单事务，避免逐条造成几百次事务。
+      final ordered = <BookSourcePart>[];
       for (int i = 0; i < sortedSources.length; i++) {
-        final source = sortedSources[i];
-        final newOrder = maxOrder + i + 1;
-        await _bookSourceDao.upOrder(
-          bookSourceUrl: source.bookSourceUrl,
-          customOrder: newOrder,
-        );
+        ordered.add(sortedSources[i].copyWith(customOrder: maxOrder + i + 1));
       }
+      await _bookSourceDao.upOrder(bookSourcePartsList: ordered);
     } catch (e) {
       AppLog().put('BookSourceManage: 置底书源失败', error: e);
     }
