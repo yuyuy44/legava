@@ -237,6 +237,8 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
       variable: chapter.variable,
       wordCount: chapter.wordCount,
       imgUrl: chapter.imgUrl,
+      startFragmentId: chapter.startFragmentId,
+      endFragmentId: chapter.endFragmentId,
     );
   }
 
@@ -259,6 +261,9 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
       wordCount: Value(chapter.wordCount),
       // D-P1-1 新增列：章节配图（标题段评图 / 视频封面），此前漏了映射
       imgUrl: Value(chapter.imgUrl),
+      // EPUB 的 fragment 定位（写不进库会丢阅读位置）
+      startFragmentId: Value(chapter.startFragmentId),
+      endFragmentId: Value(chapter.endFragmentId),
     );
   }
 }
