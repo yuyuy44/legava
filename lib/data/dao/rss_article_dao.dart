@@ -224,6 +224,7 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
     final read = row.read;
     final variable = row.variable;
     final durPos = row.durPos;
+    final type = row.type;
 
     return ra.RssArticle(
       origin: origin is String ? origin : '',
@@ -239,6 +240,8 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
       read: read is int && read == 1,
       variable: variable is String ? variable : null,
       durPos: durPos is int ? durPos : 0,
+      // 内容类型（图文/视频等）：写入侧有、读取侧此前漏了
+      type: type is int ? type : 0,
     );
   }
 

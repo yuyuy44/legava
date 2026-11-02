@@ -74,4 +74,82 @@ void main() {
           '有列漏了 Companion 映射，这些字段会「写不进库」：\n${problems.join("\n")}',
     );
   });
+
+  /// 表 → 读取映射函数（返回**完整实体**的那些）
+  ///
+  /// `_mapToBookSourcePart` 这类只取部分列的摘要映射不在此列。
+  const tableReaders = <String, List<String>>{
+    'Books': ['_mapToBook', '_mapRowToBook'],
+    'BookGroups': ['_mapToBookGroup'],
+    'BookSources': ['_mapToBookSource'],
+    'RssSources': ['_mapToRssSource'],
+    'Chapters': ['_mapToBookChapter'],
+    'RssArticles': ['_mapToRssArticle'],
+  };
+
+  /// 取函数体（按花括号计数，兼容内部嵌套块）
+  String? bodyOf(String source, String funcName) {
+    final sig = RegExp(
+      '\\n  [\\w.<>?]+\\s+${RegExp.escape(funcName)}\\([^)]*\\)\\s*(?:async\\s*)?\\{',
+      multiLine: true,
+    ).firstMatch(source);
+    if (sig == null) return null;
+    var depth = 1;
+    var i = sig.end;
+    while (i < source.length && depth > 0) {
+      if (source[i] == '{') {
+        depth++;
+      } else if (source[i] == '}') {
+        depth--;
+      }
+      i++;
+    }
+    return source.substring(sig.end, i - 1);
+  }
+
+  /// camelCase → snake_case（`bookUrl` → `book_url`）
+  String snakeOf(String camel) => camel.replaceAllMapped(
+    RegExp('[A-Z]'),
+    (m) => '_${m[0]!.toLowerCase()}',
+  );
+
+  test('读取映射覆盖每一列', () {
+    final schema = File('lib/data/app_database_schema.dart').readAsStringSync();
+    final problems = <String>[];
+
+    tableReaders.forEach((table, funcs) {
+      final columns = columnsOf(schema, table);
+      final daoPath = tableToDao[table]!;
+      final source = File(daoPath).readAsStringSync();
+
+      for (final func in funcs) {
+        final body = bodyOf(source, func);
+        if (body == null) {
+          problems.add('$table: 找不到读取函数 $func（改名了？）');
+          continue;
+        }
+        // 去掉注释行，避免「注释里提过」被当成已映射
+        final code = body
+            .split('\n')
+            .where((l) => !l.trimLeft().startsWith('//'))
+            .join('\n');
+
+        final missing = <String>[];
+        for (final col in columns) {
+          final byField = RegExp(r'\b' + RegExp.escape(col) + r'\b').hasMatch(code);
+          final byColumn = code.contains("'${snakeOf(col)}'");
+          if (!byField && !byColumn) missing.add(col);
+        }
+        if (missing.isNotEmpty) {
+          problems.add('$table.$func: 以下列没被读取 → ${missing.join(", ")}');
+        }
+      }
+    });
+
+    expect(
+      problems,
+      isEmpty,
+      reason: '有列漏了读取映射，这些字段会「读出来永远是默认值」：\n${problems.join("\n")}',
+    );
+  });
 }
