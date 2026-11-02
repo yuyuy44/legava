@@ -18,6 +18,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'dart:typed_data';
 
@@ -409,6 +410,17 @@ class JsPackages {
     });
 
     // ---------- Base64 ----------
+    // LockSupport.parkNanos / parkUntil：上游是阻塞 JS 线程，这里同步 sleep
+    bridge.register('pkgSleepMs', (args) {
+      final list = args is List ? args : <dynamic>[args];
+      final ms = list.isNotEmpty ? int.tryParse('${list[0]}') ?? 0 : 0;
+      if (ms <= 0) return null;
+      // 上限 10 秒：书源里的反爬延迟正常在几十~几百毫秒，
+      // 写错单位（纳秒当毫秒）也不该把界面冻住几分钟。
+      sleep(Duration(milliseconds: ms.clamp(0, 10000)));
+      return null;
+    });
+
     bridge.register('pkgBase64Encode', (args) {
       return base64Encode(_toBytes(args.isNotEmpty ? args[0] : null));
     });
@@ -2198,6 +2210,189 @@ var Packages = (function () {
     toHex: function (b) { return HutoolHexUtil.encodeHexStr([b]); }
   };
 
+  // ---- Rhino 兼容：JavaImporter / importPackage ----
+  //
+  // Rhino 支持 `var ji = new JavaImporter(); ji.importPackage(Packages.okhttp3);
+  // with(ji) { new OkHttpClient() }`（阅文集团等书源就是这么写的）。
+  // QuickJS 没有这套机制，这里用一个普通对象模拟：importPackage 把该包下
+  // **已登记**的类拷成对象属性，`with(ji)` 内部就能按短名找到；
+  // 找不到的名字自然回落到全局作用域。
+  function JavaImporter() {
+    var target = {};
+    target.importPackage = function (pkg) {
+      var path = pkg && pkg.__legadoPath ? String(pkg.__legadoPath) : '';
+      if (path) {
+        var prefix = path + '.';
+        for (var name in JavaClasses) {
+          if (
+            Object.prototype.hasOwnProperty.call(JavaClasses, name) &&
+            name.indexOf(prefix) === 0 &&
+            name.indexOf('.', prefix.length) < 0
+          ) {
+            target[name.slice(prefix.length)] = JavaClasses[name];
+          }
+        }
+      }
+      return target;
+    };
+    target.importClass = function (cls) {
+      if (cls && cls.__legadoClassName) {
+        target[String(cls.__legadoClassName)] = cls;
+      }
+      return target;
+    };
+    for (var i = 0; i < arguments.length; i++) target.importPackage(arguments[i]);
+    return target;
+  }
+
+  // ---- okhttp3（最小可用子集）----
+  //
+  // 书源写法：
+  //   new OkHttpClient().newCall(
+  //     new Request.Builder().url(u).get().addHeader(k, v).build()
+  //   ).execute().body().bytes()
+  // 底层复用 pkgSyncHttp（同一套 Rust 同步栈，Cookie/代理/UA 行为一致）。
+  function OkHttpResponse(r) {
+    var headers = r.headers || {};
+    var headerOf = function (name) {
+      if (headers[name] !== undefined) return headers[name];
+      var lower = String(name).toLowerCase();
+      for (var k in headers) {
+        if (String(k).toLowerCase() === lower) return headers[k];
+      }
+      return null;
+    };
+    this.code = function () { return r.code; };
+    this.isSuccessful = function () { return r.code >= 200 && r.code < 300; };
+    this.message = function () { return r.error ? String(r.error) : ''; };
+    this.header = headerOf;
+    this.headers = function () {
+      return { get: headerOf, values: function () { return []; } };
+    };
+    this.body = function () {
+      return {
+        bytes: function () { return _asArray(pkgBase64Decode(r.b64 || '')); },
+        string: function () { return r.body || ''; },
+        contentLength: function () { return (r.b64 || '').length; },
+        close: function () {}
+      };
+    };
+    this.close = function () {};
+  }
+
+  function OkHttpClient() {
+    this.newCall = function (request) {
+      return {
+        execute: function () {
+          var spec = request || {};
+          var raw = pkgSyncHttp(
+            spec._url || '',
+            spec._method || 'GET',
+            JSON.stringify(spec._headers || {}),
+            spec._bodyB64 || '',
+            spec._timeoutMs ? JSON.stringify({ timeoutMs: spec._timeoutMs }) : ''
+          );
+          return new OkHttpResponse(JSON.parse(String(raw)));
+        }
+      };
+    };
+  }
+
+  function OkHttpRequestBody(b64) {
+    this._b64 = b64 || '';
+  }
+  OkHttpRequestBody.create = function (mediaType, content) {
+    var b64 = '';
+    try {
+      b64 = typeof content === 'string'
+        ? pkgBase64Encode(strToBytes(content))
+        : pkgBase64Encode(content);
+    } catch (e) {
+      b64 = '';
+    }
+    return new OkHttpRequestBody(b64);
+  };
+
+  function OkHttpMediaType(s) {
+    this._s = String(s);
+  }
+  OkHttpMediaType.parse = function (s) { return new OkHttpMediaType(s); };
+  OkHttpMediaType.prototype.toString = function () { return this._s; };
+
+  function OkHttpRequestBuilder() {
+    var url = '';
+    var method = 'GET';
+    var headers = {};
+    var bodyB64 = '';
+    var timeoutMs = 0;
+    this.url = function (u) { url = String(u); return this; };
+    this.get = function () { method = 'GET'; return this; };
+    this.post = function (body) {
+      method = 'POST';
+      bodyB64 = body && body._b64 ? body._b64 : '';
+      return this;
+    };
+    this.put = function (body) {
+      method = 'PUT';
+      bodyB64 = body && body._b64 ? body._b64 : '';
+      return this;
+    };
+    this.delete = function () { method = 'DELETE'; return this; };
+    this.head = function () { method = 'HEAD'; return this; };
+    this.addHeader = function (k, v) {
+      headers[String(k)] = String(v);
+      return this;
+    };
+    this.header = this.addHeader;
+    this.removeHeader = function (k) {
+      delete headers[String(k)];
+      return this;
+    };
+    this.timeout = function (d) {
+      timeoutMs = Math.round(Number(d) * 1000) || 0;
+      return this;
+    };
+    this.build = function () {
+      return {
+        _url: url,
+        _method: method,
+        _headers: headers,
+        _bodyB64: bodyB64,
+        _timeoutMs: timeoutMs
+      };
+    };
+  }
+  function OkHttpRequest() {}
+  OkHttpRequest.Builder = OkHttpRequestBuilder;
+
+  // ---- android.text.TextUtils ----
+  var TextUtils = {
+    isEmpty: function (s) {
+      return s === null || s === undefined || String(s).length === 0;
+    },
+    equals: function (a, b) { return String(a) === String(b); },
+    join: function (delimiter, items) {
+      if (!items) return '';
+      var arr = [];
+      for (var i = 0; i < items.length; i++) arr.push(String(items[i]));
+      return arr.join(String(delimiter));
+    }
+  };
+
+  // ---- java.util.concurrent.locks.LockSupport ----
+  // 书源用它做反爬延迟；上游是阻塞 JS 线程，这里保持一致（同步 sleep）。
+  var LockSupport = {
+    parkNanos: function (nanos) {
+      var ms = Math.round(Number(nanos) / 1000000);
+      if (ms > 0) pkgSleepMs(ms);
+    },
+    parkUntil: function (deadline) {
+      var ms = Number(deadline) - Date.now();
+      if (ms > 0) pkgSleepMs(Math.round(ms));
+    },
+    park: function () {}
+  };
+
   // ================= 类注册表（三端同一份实现，无 JVM） =================
   //
   // 设计（避免「每来一个书源就贴一段补丁」这种不可持续的做法）：
@@ -2249,6 +2444,13 @@ var Packages = (function () {
     'java.lang.Thread': Thread,
     'java.security.SecureRandom': SecureRandom,
     'android.util.Base64': AndroidBase64,
+    'android.text.TextUtils': TextUtils,
+    'java.util.concurrent.locks.LockSupport': LockSupport,
+    'okhttp3.OkHttpClient': OkHttpClient,
+    'okhttp3.Request': OkHttpRequest,
+    'okhttp3.RequestBody': OkHttpRequestBody,
+    'okhttp3.MediaType': OkHttpMediaType,
+    'okhttp3.Response': OkHttpResponse,
     'org.jsoup.Jsoup': Jsoup,
     'org.jsoup.Connection': Connection,
     'org.jsoup.parser.Parser': {
@@ -2263,6 +2465,8 @@ var Packages = (function () {
     return new Proxy(function () {}, {
       get: function (_t, prop) {
         if (typeof prop === 'symbol') return undefined;
+        // JavaImporter 靠它知道这是哪个包（`Packages.okhttp3` → 'okhttp3'）
+        if (prop === '__legadoPath') return path;
         var name = String(prop);
         var full = path ? path + '.' + name : name;
         if (Object.prototype.hasOwnProperty.call(JavaClasses, full)) {
@@ -2278,6 +2482,16 @@ var Packages = (function () {
       },
     });
   }
+
+  // Rhino 兼容：JavaImporter / importPackage / importClass 是全局名字，
+  // 不在 Packages 下。这里挂到全局，jsLib 里 `new JavaImporter()` 才不会抛。
+  globalThis.JavaImporter = JavaImporter;
+  globalThis.importPackage = function (pkg) {
+    return JavaImporter().importPackage(pkg);
+  };
+  globalThis.importClass = function (cls) {
+    return JavaImporter().importClass(cls);
+  };
 
   return makePackageProxy('');
 })();
