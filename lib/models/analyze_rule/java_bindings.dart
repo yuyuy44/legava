@@ -416,4 +416,86 @@ const String kJavaObjectScript = '''
   // 上游 initUrl() 会重置并重新解析 ruleUrl；本端 URL 在求值前已解析完，
   // 这里保持可调用（不抛错），但不会触发二次解析。
   java.initUrl = function () { return undefined; };
+
+  // ===== 并发工具（对应上游 JsExtensions.singleFlight / lock / tick + SourceLock）=====
+  //
+  // 上游用 ReentrantLock + ConcurrentHashMap 做**跨线程**互斥；本端 JS 在主
+  // isolate 同步执行，不存在真正的并行，所以这里落在「作用域内」实现：
+  // - singleFlight：同名调用正在执行时，后来的直接返回（合并重复请求）——
+  //   这是它最常用的语义（同源限速、防重复抓取），同步模型下完全一致；
+  // - lock：总是执行，只是串行化；单线程下等价于直接调用；
+  // - tick：自增计数器，上限 4096 个 key（对应上游 MAX_COUNTERS），
+  //   取值返回旧值、写回 value+1，到 Int.MAX_VALUE 归零。
+  var _legadoFlights = Object.create(null);
+  var _legadoCounters = Object.create(null);
+  var _legadoCounterKeys = [];
+  var _LEGADO_MAX_WAIT_MS = 300000; // 上游 SourceLock.MAX_WAIT_MS
+  var _LEGADO_MAX_COUNTERS = 4096; // 上游 SourceLock.MAX_COUNTERS
+
+  function _legadoConcurrencyName(name) {
+    var n = (name === undefined || name === null) ? '' : String(name);
+    if (n.length === 0 || n.length > 256) {
+      throw new Error('name 不能为空且长度不能超过 256');
+    }
+    return n;
+  }
+
+  function _legadoValidateWait(timeoutMs) {
+    var t = Number(timeoutMs);
+    if (isNaN(t) || t < 0 || t > _LEGADO_MAX_WAIT_MS) {
+      throw new Error('timeoutMs 必须在 0..' + _LEGADO_MAX_WAIT_MS + ' 之间');
+    }
+    return t;
+  }
+
+  java.singleFlight = function (name, action, timeoutMs) {
+    var key = _legadoConcurrencyName(name);
+    if (timeoutMs !== undefined && timeoutMs !== null) {
+      _legadoValidateWait(timeoutMs);
+    }
+    // 同名已在进行中 → 合并（对应上游「epoch 未变则直接 return」）
+    if (_legadoFlights[key]) return undefined;
+    _legadoFlights[key] = true;
+    try {
+      return action();
+    } finally {
+      delete _legadoFlights[key];
+    }
+  };
+
+  java.lock = function (name, action, timeoutMs) {
+    _legadoConcurrencyName(name);
+    if (timeoutMs !== undefined && timeoutMs !== null) {
+      _legadoValidateWait(timeoutMs);
+    }
+    // 单线程没有真并行，串行化的结果就是直接执行
+    return action();
+  };
+
+  java.tick = function (name) {
+    var key = _legadoConcurrencyName(name);
+    var value = _legadoCounters[key];
+    if (value === undefined) value = 0;
+    // accessOrder 语义（上游是 LinkedHashMap(accessOrder=true)）：
+    // 命中也移到末尾，超出上限时淘汰最久未使用的
+    var idx = _legadoCounterKeys.indexOf(key);
+    if (idx >= 0) _legadoCounterKeys.splice(idx, 1);
+    _legadoCounterKeys.push(key);
+    while (_legadoCounterKeys.length > _LEGADO_MAX_COUNTERS) {
+      var oldest = _legadoCounterKeys.shift();
+      if (oldest !== undefined) delete _legadoCounters[oldest];
+    }
+    _legadoCounters[key] = value >= 2147483647 ? 0 : value + 1;
+    return value;
+  };
+
+  // ===== 配置的 Map 版本（对应上游 getReadBookConfigMap / getThemeConfigMap）=====
+  // 上游返回 Map，规则里常写 java.getReadBookConfigMap().xxx；
+  // 本端底层给的是 JSON 串，这里解析成对象，解析失败退化为空对象。
+  java.getReadBookConfigMap = function () {
+    try { return JSON.parse(java.getReadBookConfig()); } catch (e) { return {}; }
+  };
+  java.getThemeConfigMap = function () {
+    try { return JSON.parse(java.getThemeConfig()); } catch (e) { return {}; }
+  };
 ''';
