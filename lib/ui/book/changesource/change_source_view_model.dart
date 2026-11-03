@@ -284,6 +284,12 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
         );
 
         futures.add(future);
+
+        // 让出事件循环：规则/jsLib 的 JS 求值跑在主 isolate（QuickJS FFI
+        // 与引擎绑定在创建它的 isolate），几十个源连着调度会把 UI 冻住——
+        // 首次换源最明显（jsLib 还没进缓存）。每个任务之间打一帧空气，
+        // 把「假死」降级成可感知的卡顿。
+        await Future<void>.delayed(Duration.zero);
       }
 
       // 等待所有搜索任务完成

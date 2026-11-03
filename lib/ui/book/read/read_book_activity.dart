@@ -174,18 +174,29 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     }
   }
 
-  /// 当前阅读状态（**响应式**）
+  /// 最后一次读到的阅读状态快照
   ///
-  /// 这里必须是 [WidgetRef.watch] 而非 `read`：本 getter 同时被 build 路径与事件
-  /// 回调使用，而阅读页的**初次内容渲染依赖它建立订阅**。
+  /// 页面失活/销毁（如换源完成回跳）后再有回调访问 [_readState]，
+  /// 此时用 ref 会抛 StateError（见 riverpod 对 unmounted 的说明），
+  /// 退回这份快照即可——换源回跳需要的只是最后已知状态。
+  ReadBookState? _readStateSnapshot;
+
+  /// 当前阅读状态
   ///
-  /// 曾经为减少重建将其改为 `ref.read`，结果内容加载完成后没有任何订阅能触发
-  /// 本页重建，`curPageWidget` 停留在首次构建时的空 TextPage，表现为进入阅读页
-  /// 一直显示「数据加载中...」、翻页后才出内容。故保留 watch。
-  ///
-  /// 若后续要做重建优化，务必在 build 路径上显式订阅内容就绪相关字段
-  /// （如 `curTextChapter`），不能简单地把这里的 watch 去掉。
-  ReadBookState get _readState => ref.watch(readBookProvider);
+  /// 用 [WidgetRef.read] 而非 watch：重建订阅已由 build 里的
+  /// `ref.listen(readBookProvider.select(章节字段))` 显式建立
+  /// （历史上曾依赖本 getter 的 watch 建立订阅，后来 build 改成窄订阅后
+  /// 这份职责已经转移）。getter 会被大量事件回调使用，其中不少在
+  /// 异步缺口之后执行，页面可能已失活——read + 快照比 watch 安全。
+  ReadBookState get _readState {
+    if (!mounted) {
+      final snapshot = _readStateSnapshot;
+      if (snapshot != null) return snapshot;
+    }
+    final state = ref.read(readBookProvider);
+    _readStateSnapshot = state;
+    return state;
+  }
   late final ReadBookNotifier _readNotifier;
 
   /// 段评统计已应用的键（对应上游 reviewSummaryAppliedKey）
