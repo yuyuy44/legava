@@ -24,10 +24,13 @@ class DebugLogItem {
 }
 
 /// 书源调试状态
+///
+/// 没有 `error` 字段：对齐原项目，调试页的错误要么作为日志条目进入
+/// 列表（adapter.addItem），要么由 startDebug 的失败回调弹 Toast，
+/// 页面上不存在整页错误提示。
 class BookSourceDebugState {
   final List<DebugLogItem> logs;
   final bool isLoading;
-  final String? error;
 
   /// 当前书源
   final BookSource? bookSource;
@@ -53,7 +56,6 @@ class BookSourceDebugState {
   const BookSourceDebugState({
     this.logs = const [],
     this.isLoading = false,
-    this.error,
     this.bookSource,
     this.searchSrc = '',
     this.bookSrc = '',
@@ -66,7 +68,6 @@ class BookSourceDebugState {
   BookSourceDebugState copyWith({
     List<DebugLogItem>? logs,
     bool? isLoading,
-    String? error,
     BookSource? bookSource,
     String? searchSrc,
     String? bookSrc,
@@ -78,7 +79,6 @@ class BookSourceDebugState {
     return BookSourceDebugState(
       logs: logs ?? this.logs,
       isLoading: isLoading ?? this.isLoading,
-      error: error,
       bookSource: bookSource ?? this.bookSource,
       searchSrc: searchSrc ?? this.searchSrc,
       bookSrc: bookSrc ?? this.bookSrc,
@@ -125,9 +125,9 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
     if (!ref.mounted) return null;
     final bookSourceUrl = _bookSourceUrl;
     if (bookSourceUrl == null || bookSourceUrl.isEmpty) {
-      state = const BookSourceDebugState().copyWith(
-        error: AppI18n.t('book_source_url_empty'),
-      );
+      // 对齐上游：init 失败不占整页提示，错误进日志列表
+      //（上游 init 失败仅 printOnDebug，真正的报错在 startDebug 的 Toast）
+      addLog(-1, AppI18n.t('book_source_url_empty'));
       return null;
     }
 
@@ -146,9 +146,10 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
       // 此时再读写 state 会抛 Ref disposed 异常。
       if (!ref.mounted) return null;
       if (bookSource == null) {
-        state = state.copyWith(
-          isLoading: false,
-          error: AppI18n.tFormat('book_source_not_exist_arg', [bookSourceUrl]),
+        // 错误进日志列表，不整页提示（addLog 同时会收起加载态）
+        addLog(
+          -1,
+          AppI18n.tFormat('book_source_not_exist_arg', [bookSourceUrl]),
         );
         return null;
       }
@@ -160,10 +161,7 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
       return bookSource;
     } catch (e) {
       if (!ref.mounted) return null;
-      state = state.copyWith(
-        isLoading: false,
-        error: AppI18n.tFormat('init_failed_arg', [e]),
-      );
+      addLog(-1, AppI18n.tFormat('init_failed_arg', [e]));
       return null;
     }
   }
@@ -251,18 +249,20 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
   /// 开始调试（对应原项目 BookSourceDebugModel.startDebug Line 34-43）
   ///
   /// [start] 回调在调试开始时调用（对应原项目 onStart，用于显示加载状态）。
-  /// [error] 回调在书源获取失败或调试异常时调用（对应原项目 onError）。
+  /// [error] 回调在书源获取失败或调试异常时调用（对应原项目 onError），
+  /// 参数为要提示的文案——原项目 Activity 取 `error.localizedMessage`
+  /// 弹 Toast（兜底「调试失败」）。
   Future<void> startDebug(
     String keyword, {
     void Function()? start,
-    void Function()? error,
+    void Function(String message)? error,
   }) async {
     // provider 可能已 autoDispose（页面已退出但旧回调仍在跑）
     if (!ref.mounted) return;
     final bookSourceUrl = _bookSourceUrl;
     if (bookSourceUrl == null || bookSourceUrl.isEmpty) {
       // 对应原项目 onError
-      error?.call();
+      error?.call(AppI18n.t('no_book_source_loaded'));
       return;
     }
 
@@ -270,7 +270,8 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
     // 不能再直接赋值 Debug.callback，否则会顶掉正在运行的
     // WebSocket / 其它调试页会话。
     if (!Debug.tryAcquireCallback(_debugCallback)) {
-      addLog(-1, '调试通道占用中，请稍后重试');
+      // 对应上游 check() 抛异常 → onError → Toast，错误只弹提示不进日志
+      error?.call('调试通道占用中，请稍后重试');
       if (ref.mounted && state.isLoading) {
         state = state.copyWith(isLoading: false);
       }
@@ -285,8 +286,8 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
       // 页面可能在 await 期间被关闭，provider 已 dispose
       if (!ref.mounted) return;
       if (bookSource == null) {
-        // 对应原项目 bookSource!! 抛出 NPE 触发 onError
-        error?.call();
+        // 对应原项目 bookSource!! 抛出 NPE 触发 onError（Toast 提示）
+        error?.call(AppI18n.t('no_book_source_loaded'));
         return;
       }
 
@@ -314,12 +315,9 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
       // 对应原项目 catch -> Debug.cancelDebug(this)
       Debug.cancelDebug(destroy: true, owner: _debugCallback);
       if (!ref.mounted) return;
-      // 对应原项目 onError
-      error?.call();
-      state = state.copyWith(
-        error: AppI18n.tFormat('debug_failed_arg', [e]),
-        isLoading: false,
-      );
+      // 对应原项目 onError：错误经 Toast 提示，不占整页
+      error?.call(AppI18n.tFormat('debug_failed_arg', [e]));
+      state = state.copyWith(isLoading: false);
     } finally {
       // 调试流程返回即无任务在跑（Dart 版 startDebugBook 会 await 全部步骤），
       // 释放通道；正常结束态在 _DebugCallback.printLog 中已释放，这里是兜底。

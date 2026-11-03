@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/data/entities/book_source_part.dart';
@@ -273,7 +274,9 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     // 按钮项：不跳转，执行 action 后重新生成发现页
     //（如七猫源的频道切换、分组展开折叠、筛选条件设置）
     if (kind.isButton) {
-      unawaited(_runButtonAction(source, kind.action!, index, viewModel));
+      unawaited(
+        _runButtonAction(source, kind.action!, kind.title, index, viewModel),
+      );
       return;
     }
     if (kind.url == null || kind.url!.isEmpty) return;
@@ -317,6 +320,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
   Future<void> _runButtonAction(
     BookSourcePart source,
     String action,
+    String buttonName,
     int index,
     ExploreViewModel viewModel,
   ) async {
@@ -325,9 +329,14 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
         source.bookSourceUrl,
       );
       if (full == null) return;
-      await full.runExploreAction(action);
+      await full.runExploreAction(action, buttonName: buttonName);
     } catch (e) {
-      // 执行失败也继续刷新，避免界面无响应
+      // 对齐上游 evalButtonClick：脚本执行异常写 AppLog；
+      // 仍需继续刷新，避免界面无响应。
+      AppLog().put(
+        'ExploreUI Button $buttonName JavaScript error\n$e',
+        error: e,
+      );
     }
     // 刷新是「发起后不管」的副作用，无需等待，但必须显式写明，
     // 否则 discarded_futures 无法区分「刻意不等待」与「忘了等待」。

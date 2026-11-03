@@ -120,7 +120,9 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity>
     final state = ref.read(
       exploreViewModelProvider(widget.sourceUrl, _exploreUrl),
     );
-    if (!state.isLoading && state.loadMoreStatus != LoadMoreStatus.noMore) {
+    // 对齐上游 LoadMoreView.hasMore 的判定：请求失败（error）与没有更多
+    //（noMore）时都不再自动加载，失败只能点页脚弹窗里的「重试」。
+    if (!state.isLoading && state.loadMoreStatus == LoadMoreStatus.hasMore) {
       unawaited(
         ref
             .read(
@@ -228,33 +230,11 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity>
     );
   }
 
-  /// 列表主体：错误 / 加载中 / 列表（对应上游 recyclerView + 各状态视图）
+  /// 列表主体：加载中 / 列表（对应上游 recyclerView + 各状态视图）
+  ///
+  /// 失败不单独占整页：原项目把错误交给 LoadMoreView，首屏失败时列表为空，
+  /// 页脚成为列表里唯一一项，显示的仍是同一行「加载失败 点击查看详情」。
   Widget _buildBody(ExploreState state, ExploreViewModel notifier) {
-    if (state.error != null && state.books.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // 错误信息可能很长（例如 JS 引擎加载失败），必须占满可用宽度
-            // 并居中对齐，否则多行文本会全部贴在屏幕左侧。
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Text(
-                'error_arg'
-                    .getString(context)
-                    .replaceAll('%s', state.error.toString()),
-                textAlign: TextAlign.center,
-              ),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () => notifier.explore(),
-              child: Text('retry'.getString(context)),
-            ),
-          ],
-        ),
-      );
-    }
     if (state.books.isEmpty && state.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -418,51 +398,86 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity>
           child: Center(child: CircularProgressIndicator()),
         );
       case LoadMoreStatus.noMore:
-        return Padding(
-          padding: const EdgeInsets.all(16),
-          child: Center(
-            child: Text(
-              'no_more'.getString(context),
-              style: const TextStyle(color: Colors.grey),
-            ),
-          ),
+        // 对齐上游 upData：列表为空显示「空」，否则显示「我是有底线的」
+        return _buildFooterText(
+          state.books.isEmpty
+              ? 'empty'.getString(context)
+              : 'bottom_line'.getString(context),
         );
       case LoadMoreStatus.error:
-        return Padding(
-          padding: const EdgeInsets.all(16),
-          child: Center(
-            child: Column(
-              children: [
-                Text(
-                  'load_failed'.getString(context),
-                  style: const TextStyle(color: Colors.grey),
-                ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () => ref
-                      .read(
-                        exploreViewModelProvider(
-                          widget.sourceUrl,
-                          _exploreUrl,
-                        ).notifier,
-                      )
-                      .loadMore(),
-                  child: Text('retry'.getString(context)),
-                ),
-              ],
-            ),
-          ),
-        );
+        return _buildErrorFooter();
       case LoadMoreStatus.hasMore:
-        return Padding(
-          padding: const EdgeInsets.all(16),
-          child: Center(
-            child: Text(
-              'pull_up_load_more'.getString(context),
-              style: const TextStyle(color: Colors.grey),
-            ),
-          ),
+        // 对齐上游 LoadMoreView：页脚可点击强制加载（桌面端滚轮到底
+        // 不一定触发滚动监听，点击是更明确的入口）。
+        return _buildFooterText(
+          'pull_up_load_more'.getString(context),
+          onTap: _loadMore,
         );
+    }
+  }
+
+  /// 页脚文本（对应原项目 view_load_more.xml 的 tv_text）
+  ///
+  /// 原文案：14sp、次要色、水平居中、singleLine、带点击涟漪。
+  Widget _buildFooterText(String text, {VoidCallback? onTap}) {
+    final color =
+        Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.6) ??
+        Theme.of(context).hintColor;
+    final content = Padding(
+      // 对应原项目 tv_text 的 padding=10dp
+      padding: const EdgeInsets.all(10),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 14, color: color),
+      ),
+    );
+    if (onTap == null) return content;
+    return InkWell(onTap: onTap, child: content);
+  }
+
+  /// 加载失败的页脚（对应原项目 LoadMoreView.error）
+  ///
+  /// 原文案是 `error_load_msg`（`加载失败\n%s`）传入「点击查看详情」；
+  /// tv_text 设了 singleLine，换行显示为空格，故这里也压成一行。
+  Widget _buildErrorFooter() {
+    return _buildFooterText(_loadErrorText(), onTap: _showLoadErrorDialog);
+  }
+
+  /// 页脚错误文案
+  String _loadErrorText() => 'error_load_msg'
+      .getString(context)
+      .replaceAll('%s', 'click_to_view_details'.getString(context))
+      .replaceAll('\n', ' ');
+
+  /// 错误详情弹窗（对应原项目 LoadMoreView.showErrorDialog）
+  ///
+  /// 标题「错误」、正文为完整错误，按钮「重试」重新请求当前页；
+  /// 弹窗可点外部关闭（与原项目 alert 默认行为一致）。
+  Future<void> _showLoadErrorDialog() async {
+    final notifier = ref.read(
+      exploreViewModelProvider(widget.sourceUrl, _exploreUrl).notifier,
+    );
+    final error = ref
+        .read(exploreViewModelProvider(widget.sourceUrl, _exploreUrl))
+        .error;
+    final retry = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('error'.getString(ctx)),
+        content: SingleChildScrollView(child: SelectableText(error ?? '')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('retry'.getString(ctx)),
+          ),
+        ],
+      ),
+    );
+    if (retry == true && mounted) {
+      unawaited(notifier.explore());
     }
   }
 

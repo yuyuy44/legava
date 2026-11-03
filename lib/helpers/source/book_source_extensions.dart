@@ -5,8 +5,10 @@ library;
 
 import 'dart:async'; // Completer
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart'; // VoidCallback
 import 'package:crypto/crypto.dart'; // MD5
+
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book_source_part.dart';
 import '../../data/entities/rule/explore_kind.dart';
@@ -14,10 +16,13 @@ import '../../utils/a_cache.dart'; // ACache
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 import '../../helpers/js_bridge.dart'; // JsBridge
 import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容层）
+import '../../constants/app_log.dart'; // AppLog
 import '../../constants/app_pattern.dart'; // AppPattern
 import '../cache_manager.dart'; // cachePutSync
 import '../http/cookie_store.dart'; // cookieStore
+
 import 'package:flutter_qjs_next/flutter_qjs.dart'; // JavascriptRuntime
+
 import '../../models/analyze_rule/java_bindings.dart'; // kJavaObjectScript
 
 /// 书源的持久 JS 作用域（对应原项目 Rhino 的 source.getShareScope()）
@@ -76,8 +81,7 @@ extension BookSourceExtensions on BookSource {
     }
 
     final manager = await JsEngineManager.create();
-    final engine =
-        manager.createEngine('explore_$bookSourceUrl', source: this);
+    final engine = manager.createEngine('explore_$bookSourceUrl', source: this);
     final bridge = JsBridge(engine, jsExt: this);
     bridge.registerAllSync();
     // 七猫等书源的 jsLib 用到 Packages.java.*（如 MessageDigest）
@@ -246,9 +250,11 @@ extension BookSourceExtensions on BookSource {
   /// 并调用 `java.refreshExplore()` 请求重新生成发现页。
   ///
   /// [action] 待执行的 JS
+  /// [buttonName] 按钮标题，仅用于出错日志（对应上游 `ExploreUI Button $name`）
   /// [onRefreshExplore] 脚本调用 java.refreshExplore() 时触发的回调
   Future<void> runExploreAction(
     String action, {
+    String? buttonName,
     VoidCallback? onRefreshExplore,
   }) async {
     // 与发现页脚本共用**同一个持久作用域**：按钮改的是脚本里的全局变量
@@ -264,7 +270,18 @@ extension BookSourceExtensions on BookSource {
     // source.getVariable() 是用户填写的自定义变量，与发现页的频道状态无关，
     // 该处并未填写；回写反而会凭空生成一个用户没设置的自定义变量。
     // c 是脚本自己的全局变量，由脚本定义。
-    engine.evaluate(action);
+    final result = engine.evaluate(action);
+
+    // 上游 ExploreAdapter.evalButtonClick 用 try/catch 把脚本异常写进
+    // AppLog("ExploreUI Button $name JavaScript error")；QuickJS 的 JS
+    // 异常不抛 Dart 异常，而是作为错误结果返回，这里等价补上，
+    // 否则按钮点了没反应且没有任何日志（极难排查）。
+    if (result.isError) {
+      AppLog().put(
+        'ExploreUI Button ${buttonName ?? action} JavaScript error\n'
+        '${result.stringResult}',
+      );
+    }
 
     // 注意：这里**不能** dispose 作用域，
     // 否则脚本里的全局变量（含刚改过的 c）会随之丢失。
@@ -277,8 +294,9 @@ extension BookSourceExtensions on BookSource {
   /// 这里只取错误类型，给出简短说明；完整内容仍可通过点击标签查看。
   static String _friendlyErrorTitle(String errorText) {
     final t = errorText.trim();
-    final m = RegExp(r'(ReferenceError|TypeError|SyntaxError|RangeError|EvalError|URIError)')
-        .firstMatch(t);
+    final m = RegExp(
+      r'(ReferenceError|TypeError|SyntaxError|RangeError|EvalError|URIError)',
+    ).firstMatch(t);
     final type = m?.group(1);
     switch (type) {
       case 'ReferenceError':
@@ -308,8 +326,10 @@ extension BookSourceExtensions on BookSource {
     if (t.isEmpty) return true;
     if (t.startsWith('ERROR:')) return true;
     return RegExp(
-      r'(?:^|\W)(ReferenceError|TypeError|SyntaxError|RangeError|EvalError|URIError)',
-    ).hasMatch(t) || t.contains(' is not defined') || t.contains('未定义');
+          r'(?:^|\W)(ReferenceError|TypeError|SyntaxError|RangeError|EvalError|URIError)',
+        ).hasMatch(t) ||
+        t.contains(' is not defined') ||
+        t.contains('未定义');
   }
 
   /// 获取探索分类的缓存键（对应原项目 getExploreKindsKey Line 29-31）

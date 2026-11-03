@@ -145,14 +145,12 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
                   .read(bookSourceDebugProvider(widget.bookSourceUrl).notifier)
                   .setLoading(true);
             },
-            // error 回调：显示错误提示（对应原项目 toastOnUi("未获取到书源")）
-            error: () {
+            // error 回调：Toast 显示失败原因（对应原项目
+            // toastOnUi(error.localizedMessage ?: "调试失败")）
+            error: (message) {
               if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('no_book_source_loaded'.getString(context)),
-                  ),
-                );
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(SnackBar(content: Text(message)));
               }
             },
           ),
@@ -694,20 +692,12 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           // 加载状态
           // 对齐原项目 BookSourceDebugActivity.kt:67:
           //   binding.rotateLoading.loadingColor = accentColor
+          //
+          // 注意：调试页没有整页错误提示。原项目里错误要么作为日志条目
+          // 进列表（viewModel.observe → adapter.addItem），要么在 startDebug
+          // 失败时由 error 回调弹 Toast。
           if (state.isLoading)
-            LinearProgressIndicator(color: Color(ThemeConfig.getAccentColor()))
-          else if (state.error != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              child: SizedBox(
-                width: double.infinity,
-                child: Text(
-                  state.error!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.red),
-                ),
-              ),
-            ),
+            LinearProgressIndicator(color: Color(ThemeConfig.getAccentColor())),
 
           // 调试日志列表（对应原项目 RecyclerView + Adapter）
           Expanded(

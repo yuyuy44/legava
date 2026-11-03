@@ -210,7 +210,12 @@ class ExploreViewModel extends _$ExploreViewModel {
       // 查询期间页面可能已退出（autoDispose）→ 不能再写 state
       if (!ref.mounted) return;
       if (_bookSource == null) {
-        state = state.copyWith(error: AppI18n.t('source_not_exists'));
+        // 对齐上游 initData：书源取不到时同样把错误交给 LoadMoreView
+        //（errorLiveData），而不是整页提示
+        state = state.copyWith(
+          error: AppI18n.t('source_not_exists'),
+          loadMoreStatus: LoadMoreStatus.error,
+        );
         return;
       }
     }
@@ -252,11 +257,19 @@ class ExploreViewModel extends _$ExploreViewModel {
     final bookSource = _bookSource;
 
     if (sourceUrl == null || exploreUrl == null || bookSource == null) {
-      state = state.copyWith(error: AppI18n.t('source_or_explore_url_empty'));
+      state = state.copyWith(
+        error: AppI18n.t('source_or_explore_url_empty'),
+        loadMoreStatus: LoadMoreStatus.error,
+      );
       return;
     }
 
-    state = state.copyWith(isLoading: true);
+    // 重新请求时页脚回到加载态（对应上游 scrollToBottom/重试里的
+    // loadMoreView.hasMore() → startLoad），否则重试期间仍显示上一次的错误文案
+    state = state.copyWith(
+      isLoading: true,
+      loadMoreStatus: LoadMoreStatus.loading,
+    );
 
     try {
       // 调用 WebBook.exploreBookAwait（对应原项目 Line 73）
@@ -311,7 +324,9 @@ class ExploreViewModel extends _$ExploreViewModel {
       if (!ref.mounted) return;
       state = state.copyWith(
         isLoading: false,
-        error: e.toString(),
+        // 对应原项目 errorLiveData.postValue(it.stackTraceStr)：
+        // 弹窗正文是完整错误（消息 + 堆栈），不是仅消息一行
+        error: '$e\n$stackTrace',
         loadMoreStatus: LoadMoreStatus.error,
       );
     }
