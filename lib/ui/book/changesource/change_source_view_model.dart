@@ -129,8 +129,19 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
   @override
   ChangeSourceState build(String bookUrl) {
     _bookUrl = bookUrl;
+    // 换源弹窗关闭（provider dispose）时必须停掉后台搜索：
+    // 不然 whenComplete 里的 state 更新会在 dispose 之后触发，
+    // 抛「Cannot use the Ref of ... after it has been disposed」，
+    // 且异常发生在 Future.wait 的完成回调里，表现为关闭后卡死。
+    ref.onDispose(() => _isStopped = true);
     return const ChangeSourceState();
   }
+
+  /// provider 是否仍可写 state
+  ///
+  /// 搜索过程中每个 await 都是异步缺口：弹窗随时可能被关闭（dispose）。
+  /// 所有 `state = ` 之前都要过这道闸，缺一处就是上面的崩溃。
+  bool get _canUpdateState => ref.mounted && !_isStopped;
 
   /// 初始化 - 加载当前书籍信息和分组列表
   Future<void> init() async {
@@ -141,15 +152,18 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
     try {
       final book = await bookDao.getBook(bookUrl);
       if (book == null) {
-        state = state.copyWith(
-          isLoading: false,
-          error: AppI18n.t('book_not_found'),
-        );
+        if (_canUpdateState) {
+          state = state.copyWith(
+            isLoading: false,
+            error: AppI18n.t('book_not_found'),
+          );
+        }
         return;
       }
 
       // 加载分组列表（对应原项目 initLiveData 中 flowEnabledGroups）
       final groups = await bookSourceDao.allEnabledGroups();
+      if (!_canUpdateState) return;
 
       state = state.copyWith(
         book: book,
@@ -161,10 +175,12 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
       // 开始搜索其他书源
       await searchOtherSources(book);
     } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        error: AppI18n.tFormat('init_failed_arg', [e.toString()]),
-      );
+      if (_canUpdateState) {
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.tFormat('init_failed_arg', [e.toString()]),
+        );
+      }
     }
   }
 
@@ -201,6 +217,7 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
         sources = await bookSourceDao.allEnabled;
       } else {
         sources = await bookSourceDao.getEnabledByGroup(searchGroup);
+        if (!_canUpdateState) return;
         if (sources.isEmpty) {
           // 分组无书源时回退到全部（对应原项目 startSearch Line 200-206）
           AppConfig.instance.searchGroup = '';
@@ -208,12 +225,14 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
           sources = await bookSourceDao.allEnabled;
         }
       }
+      if (!_canUpdateState) return;
 
       // 排除当前书源
       final otherSources = sources
           .where((s) => s.bookSourceUrl != book.origin)
           .toList();
 
+      if (!_canUpdateState) return;
       if (otherSources.isEmpty) {
         state = state.copyWith(
           isLoading: false,
@@ -255,7 +274,7 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
             semaphore.release();
             completedCount++;
             // 更新进度（对应原项目 onEachIndexed）
-            if (!_isStopped) {
+            if (_canUpdateState) {
               state = state.copyWith(
                 searchedCount: completedCount,
                 currentSourceName: source.bookSourceName,
@@ -270,7 +289,7 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
       // 等待所有搜索任务完成
       await Future.wait(futures);
 
-      if (!_isStopped) {
+      if (_canUpdateState) {
         // 应用排序并更新状态
         final sorted = _sortSearchResults(_searchBooks);
         state = state.copyWith(
@@ -284,10 +303,13 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
         searchFinishCallback?.call(_searchBooks.isEmpty);
       }
     } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        error: AppI18n.tFormat('search_failed_arg', [e.toString()]),
-      );
+      // 弹窗已关闭（dispose）时不能再写 state，只记日志
+      if (_canUpdateState) {
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.tFormat('search_failed_arg', [e.toString()]),
+        );
+      }
       AppLog().put('换源搜索出错\n${e.toString()}', error: e);
     }
   }
@@ -639,7 +661,10 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
   /// 停止搜索（对应原项目 stopSearch）
   void stopSearch() {
     _isStopped = true;
-    state = state.copyWith(isLoading: false);
+    // 弹窗关闭时 provider 已 dispose，这里不能再碰 state
+    if (ref.mounted) {
+      state = state.copyWith(isLoading: false);
+    }
   }
 
   /// 切换分组（对应原项目 onMenuItemClick 中 source_group 逻辑）
@@ -690,6 +715,7 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
     try {
       await SourceHelp.deleteBookSource(searchBook.origin);
       await searchBookDao.remove(searchBook: searchBook);
+      if (!_canUpdateState) return;
 
       // 从搜索结果中移除
       _searchBooks.remove(searchBook);
@@ -767,13 +793,17 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
       );
       await searchBookDao.remove(searchBook: oldSearchBook);
 
-      // 5. 更新状态
-      state = state.copyWith(book: newBook, isLoading: false);
+      // 5. 更新状态（弹窗关闭后不再写，实际换源已落库）
+      if (_canUpdateState) {
+        state = state.copyWith(book: newBook, isLoading: false);
+      }
     } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        error: AppI18n.tFormat('switch_failed_arg', [e.toString()]),
-      );
+      if (_canUpdateState) {
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.tFormat('switch_failed_arg', [e.toString()]),
+        );
+      }
       rethrow;
     }
   }
@@ -836,7 +866,7 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
       // 重新排序搜索结果
       final results = List<SearchBook>.from(state.searchResults);
       _sortSearchResults(results);
-      state = state.copyWith(searchResults: results);
+      if (_canUpdateState) state = state.copyWith(searchResults: results);
     } catch (e) {
       AppLog().put('ChangeSource: 置顶失败', error: e);
     }
@@ -862,7 +892,7 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
       // 重新排序搜索结果
       final results = List<SearchBook>.from(state.searchResults);
       _sortSearchResults(results);
-      state = state.copyWith(searchResults: results);
+      if (_canUpdateState) state = state.copyWith(searchResults: results);
     } catch (e) {
       AppLog().put('ChangeSource: 置底失败', error: e);
     }
@@ -981,12 +1011,16 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
       await _searchSource(source, book.name, book.author);
 
       final sorted = _sortSearchResults(_searchBooks);
-      state = state.copyWith(isLoading: false, searchResults: sorted);
+      if (_canUpdateState) {
+        state = state.copyWith(isLoading: false, searchResults: sorted);
+      }
     } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        error: AppI18n.tFormat('search_failed_arg', [e.toString()]),
-      );
+      if (_canUpdateState) {
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.tFormat('search_failed_arg', [e.toString()]),
+        );
+      }
     }
   }
 
@@ -1035,7 +1069,9 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
     await Future.wait(futures);
 
     final finalSorted = _sortSearchResults(_searchBooks);
-    state = state.copyWith(isLoading: false, searchResults: finalSorted);
+    if (_canUpdateState) {
+      state = state.copyWith(isLoading: false, searchResults: finalSorted);
+    }
   }
 
   /// 刷新单个搜索结果（对应原项目 refreshList 中的逻辑）

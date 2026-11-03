@@ -276,7 +276,7 @@ if(typeof login=='function'){
           }
         }
 
-        final jsonMap = jsonDecode(jsonStr) as Map<String, dynamic>;
+        final jsonMap = _decodeHeaderJson(jsonStr);
         headers.addAll(jsonMap.map((k, v) => MapEntry(k, v.toString())));
       } catch (e) {
         // 对应原项目 AppLog.put("执行请求头规则出错\n$e", e)
@@ -311,6 +311,20 @@ if(typeof login=='function'){
     }
 
     return headers;
+  }
+
+  /// 解析请求头 JSON：严格失败后按宽容模式重试
+  ///
+  /// 上游用 Gson（宽容模式），`{'User-Agent':'...'}` 这种 JS 对象字面量
+  /// 写法（键值用单引号）在书源里很常见；Dart 的 jsonDecode 是严格 JSON，
+  /// 直接 FormatException → 请求头整条丢失，站点风控/防盗链随之失效。
+  /// 宽松重试与 SourceRule._parseJsonLenient 的处理一致。
+  static Map<String, dynamic> _decodeHeaderJson(String jsonStr) {
+    try {
+      return jsonDecode(jsonStr) as Map<String, dynamic>;
+    } on FormatException {
+      return jsonDecode(jsonStr.replaceAll("'", '"')) as Map<String, dynamic>;
+    }
   }
 
   /// 获取用于登录的头部信息

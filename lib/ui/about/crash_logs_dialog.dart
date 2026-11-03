@@ -79,14 +79,34 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
     }
   }
 
+  /// 崩溃日志目录（必须与 `CrashHandler._saveToCacheDirectory` 的写入路径一致）
+  ///
+  /// Windows/macOS 没有「外部缓存目录」——`getExternalCacheDirectories()` 是
+  /// Android 专属 API，桌面端调用会抛 MissingPluginException 且被这里的
+  /// catch 吞掉，列表于是**永远为空**（这正是「有崩溃记录但看不到」的原因）。
+  /// 桌面端的写入走的是 `getTemporaryDirectory()/crash`，读取/清空也要走它。
+  Future<Directory?> _crashDir() async {
+    if (!Platform.isAndroid && !Platform.isIOS) {
+      final tempDir = await getTemporaryDirectory();
+      return Directory(path.join(tempDir.path, 'crash'));
+    }
+    try {
+      final cacheDirs = await getExternalCacheDirectories();
+      if (cacheDirs == null || cacheDirs.isEmpty) {
+        final tempDir = await getTemporaryDirectory();
+        return Directory(path.join(tempDir.path, 'crash'));
+      }
+      return Directory(path.join(cacheDirs.first.path, 'crash'));
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// 从外部缓存目录加载
   Future<void> _loadFromExternalCache(List<CrashLogFile> logs) async {
     try {
-      final cacheDirs = await getExternalCacheDirectories();
-      if (cacheDirs == null || cacheDirs.isEmpty) return;
-
-      final crashDir = Directory(path.join(cacheDirs.first.path, 'crash'));
-      if (!await crashDir.exists()) return;
+      final crashDir = await _crashDir();
+      if (crashDir == null || !await crashDir.exists()) return;
 
       await for (final entity in crashDir.list()) {
         if (entity is File) {
@@ -218,10 +238,8 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
   /// 清空外部缓存目录
   Future<void> _clearExternalCache() async {
     try {
-      final cacheDirs = await getExternalCacheDirectories();
-      if (cacheDirs == null || cacheDirs.isEmpty) return;
-
-      final crashDir = Directory(path.join(cacheDirs.first.path, 'crash'));
+      final crashDir = await _crashDir();
+      if (crashDir == null) return;
       if (await crashDir.exists()) {
         await crashDir.delete(recursive: true);
       }

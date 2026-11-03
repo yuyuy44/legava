@@ -14,6 +14,8 @@ library;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import '../../data/entities/book.dart';
+import '../book/book_help.dart';
 import '../image_loader.dart';
 
 class ReadImageLoader {
@@ -33,19 +35,19 @@ class ReadImageLoader {
 
   /// 加载并解码；失败返回 null（不抛，避免拖垮绘制）
   ///
-  /// [referer] 用作 Referer 请求头：很多图床有防盗链，缺了就是 403。
-  static Future<ui.Image?> load(String src, {String? referer}) {
+  /// 加载顺序对齐原项目 ImageProvider.getImage：
+  /// 1. 内存解码缓存命中 → 直接返回
+  /// 2. [BookHelp] 的磁盘缓存（按书分目录，重进章节不重复下载）
+  /// 3. 都没有 → 带书源域名 Referer 下载并回写磁盘
+  ///
+  /// Referer 取 [book].origin：图床普遍校验防盗链，缺了就是 403。
+  static Future<ui.Image?> load(String src, {required Book book}) {
     final hit = _decoded[src];
     if (hit != null) return Future.value(hit);
 
     return _inFlight.putIfAbsent(src, () async {
       try {
-        final bytes = await ImageLoader().load(
-          src,
-          headers: (referer == null || referer.isEmpty)
-              ? null
-              : {'Referer': referer},
-        );
+        final bytes = await _loadBytes(src, book);
         if (bytes == null) return null;
         final image = await _decode(bytes);
         if (image == null) return null;
@@ -60,6 +62,38 @@ class ReadImageLoader {
         _inFlight.removeWhere((key, _) => key == src);
       }
     });
+  }
+
+  /// 取图片字节：磁盘缓存优先，未命中才走网络
+  ///
+  /// 网络请求与 `ImageProviderManager.cacheImage` 的兜底一致——
+  /// 图床普遍校验 Referer，缺了就是 403。
+  static Future<Uint8List?> _loadBytes(String src, Book book) async {
+    final referer = book.origin;
+    try {
+      final file = await BookHelp.getImage(book, src);
+      if (await file.exists()) {
+        final bytes = await file.readAsBytes();
+        if (bytes.isNotEmpty) return bytes;
+      }
+      // 磁盘未命中：下载（带防盗链头）并回写，下次重进章节不再请求
+      final fetched = await ImageLoader().load(
+        src,
+        headers: {'Referer': referer},
+      );
+      if (fetched != null && fetched.isNotEmpty) {
+        try {
+          await BookHelp.writeImage(book, src, fetched);
+        } catch (_) {
+          // 回写失败不影响本次显示
+        }
+        return fetched;
+      }
+      return null;
+    } catch (_) {
+      // 本地文件系统异常（权限等）→ 退化为纯网络
+      return ImageLoader().load(src, headers: {'Referer': referer});
+    }
   }
 
   static Future<ui.Image?> _decode(Uint8List bytes) async {

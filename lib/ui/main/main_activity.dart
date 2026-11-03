@@ -30,7 +30,7 @@ import 'package:legava/services/base_read_aloud_service.dart'
     show ReadAloudStatus;
 import 'package:legava/services/tts_read_aloud_service.dart';
 import 'package:legava/helpers/update/app_update.dart'; // AppUpdate, UpdateInfo
-import 'package:legava/ui/about/app_log_dialog.dart';
+import 'package:legava/ui/about/crash_logs_dialog.dart'; // 崩溃文件查看器
 import 'package:legava/ui/about/update_dialog.dart'; // UpdateDialog
 import 'package:legava/ui/association/import_book_source_dialog.dart';
 import 'package:legava/ui/association/import_dict_rule_dialog.dart';

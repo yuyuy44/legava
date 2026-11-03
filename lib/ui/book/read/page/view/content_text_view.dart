@@ -21,6 +21,7 @@ import '../delegate/page_delegate.dart';
 
 import 'package:legava/view_models/read/page/provider/chapter_provider.dart'; // ChapterProvider
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava/data/entities/book.dart'; // Book（预载正文图片需要）
 import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle
 import 'package:legava/data/entities/bookmark.dart'; // Bookmark
@@ -116,18 +117,27 @@ class _ContentTextViewState extends State<ContentTextView>
   /// 排版层是 Canvas 直接绘制的，图片必须先解码成 ui.Image 才能同步画出来；
   /// 解码完成后 setState 触发一次重绘。同一 URL 由 [ReadImageLoader] 去重。
   ///
-  /// [referer] 传书源地址：很多图床有防盗链（例如图集站点会校验 Referer），
+  /// Referer 取书源域名：很多图床有防盗链（例如图集站点会校验 Referer），
   /// 不带就是 403、图片永远空白。
   void _preloadImages() {
     final book = ReadBookNotifier.instance?.book;
     if (book == null) return;
-    for (final line in textPage.lines) {
+    _preloadPageImages(textPage, book);
+    // 滚动模式会在当前页下方直接绘制下一页（见 ContentTextPainter.paint），
+    // 不预载的话翻过去时图片才闪现。
+    if (widget.isScroll && widget.callBack.pageFactory.hasNext()) {
+      _preloadPageImages(widget.callBack.pageFactory.nextPage, book);
+    }
+  }
+
+  void _preloadPageImages(TextPage page, Book book) {
+    for (final line in page.lines) {
       for (final column in line.columns) {
         if (column is! ImageColumn) continue;
         final src = column.src;
         if (src.isEmpty || ReadImageLoader.cached(src) != null) continue;
         unawaited(
-          ReadImageLoader.load(src, referer: book.origin).then((image) {
+          ReadImageLoader.load(src, book: book).then((image) {
             if (!mounted || image == null) return;
             setState(() => _repaintCounter++);
           }),

@@ -242,7 +242,10 @@ void _notifyAppCrashImpl({
   required BuildContext context,
   required _MainActivityState state,
 }) {
-  if (!LocalConfig.appCrash) return;
+  // 对齐上游 MainActivity.notifyAppCrash：debug 构建不弹
+  // （`if (!LocalConfig.appCrash || BuildConfig.DEBUG) return`）。
+  // 需要看崩溃文件时走「关于 → 崩溃日志」。
+  if (!LocalConfig.appCrash || kDebugMode) return;
   LocalConfig.appCrash = false;
   if (!state.mounted) return;
   unawaited(showDialog(
@@ -258,7 +261,12 @@ void _notifyAppCrashImpl({
         TextButton(
           onPressed: () {
             Navigator.of(context).pop();
-            unawaited(showDialog(context: context, builder: (_) => const AppLogDialog()));
+            // 必须打开崩溃**文件**查看器（对应上游 CrashLogsDialog）：
+            // 之前打开的是 AppLogDialog —— 那是内存里的运行日志，
+            // 重启后必然是空的，用户会看到「弹窗说有崩溃但日志为空」。
+            unawaited(
+              showDialog(context: context, builder: (_) => const CrashLogsDialog()),
+            );
           },
           child: Text('yes'.getString(context)),
         ),
