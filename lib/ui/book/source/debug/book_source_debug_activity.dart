@@ -620,10 +620,14 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
             LinearProgressIndicator(color: Color(ThemeConfig.getAccentColor()))
           else if (state.error != null)
             Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Text(
-                state.error!,
-                style: const TextStyle(color: Colors.red),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              child: SizedBox(
+                width: double.infinity,
+                child: Text(
+                  state.error!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.red),
+                ),
               ),
             ),
 

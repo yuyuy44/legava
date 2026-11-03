@@ -58,6 +58,10 @@ tool/*
 !tool/build_rust.sh
 !tool/build_rust_android.ps1
 
+# 例外：iOS 构建前准备 flutter_qjs_next 原生源码（CI 与本地 macOS 构建都要用）
+!tool/package_root.dart
+!tool/prepare_qjs_ios.sh
+
 # 例外：Web UI 的构建/同步脚本必须入库
 #   modules/web/package.json 的 `build` 会执行 node scripts/sync.js，
 #   GitHub Actions「Sync Web UI to Flutter」也依赖它；
@@ -88,6 +92,8 @@ app.*.map.json
 # iOS：静态库 + 由脚本生成的链接配置（Debug/Release.xcconfig 用 #include? 引入）
 /ios/Rust/
 /ios/Flutter/Rust.xcconfig
+# flutter_qjs_next：由 tool/prepare_qjs_ios.sh 生成的 FFI 链接配置
+/ios/Flutter/Qjs.xcconfig
 
 # 设计文档只保留在本地，不入库
 # （曾有 484f71df 加过该规则，后来被 f445885d 重写 .gitignore 时丢掉，

@@ -5,3 +5,7 @@
 // 用 `#include?`（带问号）：文件不存在时**静默跳过**，编译照常进行——
 // 没跑过构建脚本的机器会走 RustLib 的纯 Dart 回落，不会因为缺库直接报错。
 #include? "Rust.xcconfig"
+
+// flutter_qjs_next 的 FFI 符号保留参数（由 tool/prepare_qjs_ios.sh 生成）。
+// 同样用 `#include?`：没跑过脚本时跳过，避免把本地构建直接搞挂。
+#include? "Qjs.xcconfig"

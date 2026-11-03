@@ -216,10 +216,16 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              'error_arg'
-                  .getString(context)
-                  .replaceAll('%s', state.error.toString()),
+            // 错误信息可能很长（例如 JS 引擎加载失败），必须占满可用宽度
+            // 并居中对齐，否则多行文本会全部贴在屏幕左侧。
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                'error_arg'
+                    .getString(context)
+                    .replaceAll('%s', state.error.toString()),
+                textAlign: TextAlign.center,
+              ),
             ),
             const SizedBox(height: 16),
             ElevatedButton(

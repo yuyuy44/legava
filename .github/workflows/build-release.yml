@@ -301,6 +301,17 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      # flutter_qjs_next 的 podspec 用 prepare_command 生成 ios/cxx，
+      # 但 Flutter 以 :path 引入 pod 时不保证执行它。缺少 ios/cxx 时
+      # pod 只编译 ObjC 壳，Dart 的 DynamicLibrary.process() 在运行时
+      # 找不到 jsNewRuntime（书源 JS 全部失败）。
+      - name: Prepare flutter_qjs_next iOS sources
+        run: |
+          bash tool/prepare_qjs_ios.sh
+          QJS_IOS="$(dart tool/package_root.dart flutter_qjs_next)/ios"
+          test -f "$QJS_IOS/cxx/ffi.cpp"
+          echo "OK: $QJS_IOS/cxx"
+
       # 构建 Rust 静态库，并生成 ios/Flutter/Rust.xcconfig（链接参数）。
       # 工程里 Debug/Release.xcconfig 用 `#include?` 引入它，所以这步跑过
       # 才会真正链接；没跑过也能编译，只是运行时回落到纯 Dart 实现。
@@ -342,22 +353,27 @@ jobs:
 
       # 校验符号确实链进了可执行文件，并且是 dart:ffi 能 dlsym 到的导出符号。
       # tool/build_rust.sh 已用 -Wl,-u,_legava_* 防止 release 的 -dead_strip
-      # 把 FFI 函数删掉；如果这里还查不到，就是链接配置真的没生效，必须失败。
+      # 把 FFI 函数删掉；Qjs.xcconfig 同理用 -u 保留 flutter_qjs_next 的
+      # jsNewRuntime。如果这里还查不到，就是链接配置真的没生效，必须失败。
       - name: Check native symbols in app binary
         run: |
           set -e
           BIN=build/ios/iphoneos/Runner.app/Runner
-          for sym in _legava_http_request _legava_bytes_free; do
+          for sym in _legava_http_request _legava_bytes_free _jsNewRuntime; do
             if ! nm -gU "$BIN" | grep -q " $sym$"; then
               echo "::error::Runner 里没有导出的 $sym（release 死代码剥离？）"
               echo "== 当前导出的 legava 符号 =="
               nm -gU "$BIN" | grep legava || true
+              echo "== 当前导出的 js 符号 =="
+              nm -gU "$BIN" | grep ' _js' || true
               echo "== Rust.xcconfig =="
               cat ios/Flutter/Rust.xcconfig
+              echo "== Qjs.xcconfig =="
+              cat ios/Flutter/Qjs.xcconfig
               exit 1
             fi
           done
-          echo "OK: legava_http_request / legava_bytes_free 已导出到 Runner"
+          echo "OK: legava_http_request / legava_bytes_free / jsNewRuntime 已导出到 Runner"
 
       # 按 IPA 标准结构手动打包。
       #
