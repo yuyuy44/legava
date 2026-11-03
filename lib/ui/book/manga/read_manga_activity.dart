@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:screen_brightness/screen_brightness.dart'; // ScreenBrightness
 import 'package:legava/helpers/image_loader.dart';
+import 'package:legava/models/image_provider.dart'; // ImageProviderManager（退出时释放解码位图）
 import 'package:legava/data/entities/book.dart'; // Book
 import 'package:legava/data/entities/book_progress.dart'; // BookProgress
 import 'package:legava/view_models/read_manga.dart'; // ReadMangaNotifier, readMangaProvider
@@ -178,6 +179,12 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
 
   @override
   void dispose() {
+    // 释放本话漫画的解码位图（对应上游 Glide 按 Activity 生命周期回收内存）：
+    // 条漫一页解码后 15-20MB，几页就会占满默认 50MB 的图片缓存上限，
+    // 把封面/缩略图全部挤出——退出阅读回到详情页就出现「封面不见了」。
+    // 这里整体清空，让缓存预算还给详情页；重进阅读页重新解码（有磁盘缓存）。
+    ImageProviderManager.clear();
+
     // 取消生命周期观察者
     WidgetsBinding.instance.removeObserver(this);
 
