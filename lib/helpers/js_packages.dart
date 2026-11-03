@@ -853,7 +853,11 @@ class JsPackages {
       final base = args.length > 1 ? args[1]?.toString() ?? '' : '';
       try {
         final doc = html_parser.parse(htmlStr);
-        final root = doc.body ?? doc.documentElement!;
+        // 必须以 <html> 为根，不能用 body：
+        // 上游 Jsoup.parse 返回的是 Document，select 覆盖 head 里的 meta。
+        // 取 body 作根会让 `meta[property=og:title]` 永远选不到 ——
+        // 大量书源的书名/封面都靠它，表现为「书名空白、封面空白」。
+        final root = doc.documentElement ?? doc.body!;
         return _register(root, base: _effectiveBase(doc, base));
       } catch (e) {
         return -1;
