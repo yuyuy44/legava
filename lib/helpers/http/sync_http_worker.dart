@@ -102,59 +102,74 @@ class SyncHttpWorker {
 
   static final SyncHttpWorker instance = SyncHttpWorker._();
 
-  Isolate? _isolate;
-  SendPort? _toWorker;
-  Future<SendPort?>? _starting;
+  final List<Isolate> _isolates = [];
+  final List<SendPort> _workerPorts = [];
+  int _nextWorker = 0;
+  Future<List<SendPort>>? _starting;
   final Map<int, Completer<SyncHttpResponse?>> _pending = {};
   int _nextId = 1;
   bool _spawnFailed = false;
+
+  /// worker isolate 数量
+  ///
+  /// 单个 worker 的主循环是「取一条消息 → 阻塞 FFI 请求 → 回包」，
+  /// 同一时刻只处理一条请求。封面列表一次要加载十几张，
+  /// 单 worker 会串行排队，总耗时 = 张数 × 单张耗时
+  /// （网络越慢越明显，看着像"所有封面都很慢"）。
+  /// 多开几个 worker 轮询分发，让请求真正并发。
+  static const int _poolSize = 4;
 
   /// 最近一次失败的原因（worker 内的错误串，或主侧超时）
   String? lastError;
 
   /// 是否已跑在独立 isolate 上（诊断用）
-  bool get isIsolated => _toWorker != null;
+  bool get isIsolated => _workerPorts.isNotEmpty;
 
-  Future<SendPort?> _ensureStarted() {
-    if (_toWorker != null) return Future.value(_toWorker);
-    if (_spawnFailed) return Future.value(null);
+  Future<List<SendPort>> _ensureStarted() {
+    if (_workerPorts.isNotEmpty) return Future.value(_workerPorts);
+    if (_spawnFailed) return Future.value(const []);
     return _starting ??= _start();
   }
 
-  Future<SendPort?> _start() async {
+  Future<List<SendPort>> _start() async {
     try {
-      final receive = ReceivePort();
-      _isolate = await Isolate.spawn(
-        _workerMain,
-        receive.sendPort,
-        debugName: 'legava-http',
-        errorsAreFatal: false,
-      );
-      // 第一条消息是 worker 的回信端口
-      final port = await receive.first as SendPort;
-      receive.close();
-      _toWorker = port;
-      // 启动成功是正常路径，不输出（只在失败时提示，见下方 catch）
-      return port;
+      for (var i = 0; i < _poolSize; i++) {
+        final receive = ReceivePort();
+        final isolate = await Isolate.spawn(
+          _workerMain,
+          receive.sendPort,
+          debugName: 'legava-http-$i',
+          errorsAreFatal: false,
+        );
+        // 第一条消息是 worker 的回信端口
+        final port = await receive.first as SendPort;
+        receive.close();
+        _isolates.add(isolate);
+        _workerPorts.add(port);
+      }
+      return _workerPorts;
     } catch (e) {
-      _spawnFailed = true;
-      if (kDebugMode) {
+      // 部分成功也继续用（少几个 worker 只是并发度低）
+      _spawnFailed = _workerPorts.isEmpty;
+      if (kDebugMode && _workerPorts.isEmpty) {
         debugPrint('[SyncHttpWorker] isolate 启动失败，回落为阻塞调用: $e');
       }
-      return null;
+      return _workerPorts;
     }
   }
 
   /// 发起请求（异步；内部在 worker 里阻塞）
   Future<SyncHttpResponse?> request(SyncHttpRequest req) async {
     lastError = null;
-    final port = await _ensureStarted();
+    final ports = await _ensureStarted();
     // 没有 worker（测试环境）→ 直接阻塞调用，语义一致
-    if (port == null) {
+    if (ports.isEmpty) {
       final r = _call(req);
       lastError = r == null ? (RustSyncHttp.lastError ?? '请求失败') : null;
       return r;
     }
+    // 轮询分发：单个 worker 是串行的，多开几个才能让封面并发下载
+    final port = ports[_nextWorker++ % ports.length];
 
     final id = _nextId++;
     final completer = Completer<SyncHttpResponse?>();
@@ -207,9 +222,11 @@ class SyncHttpWorker {
   }
 
   void dispose() {
-    _isolate?.kill(priority: Isolate.immediate);
-    _isolate = null;
-    _toWorker = null;
+    for (final isolate in _isolates) {
+      isolate.kill(priority: Isolate.immediate);
+    }
+    _isolates.clear();
+    _workerPorts.clear();
     _pending.clear();
   }
 }

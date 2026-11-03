@@ -316,8 +316,12 @@ class BookCover {
     // 如果是网络图片
     if (path.startsWith('http://') || path.startsWith('https://')) {
       // 走 Rust 单栈（封面同样受站点指纹校验影响），缓存仍复用
-      // DefaultCacheManager，见 ImageLoader.loadImageBytesCached
-      return RustNetworkImageProvider(path);
+      // DefaultCacheManager，见 ImageLoader.loadImageBytesCached。
+      //
+      // 必须套 ResizeImage：本地/资源封面都限了 360 宽，网络封面之前没有，
+      // 会按**原始分辨率**解码（常见 800×1200）。列表里十几张一起解码时
+      // 是纯 CPU + 内存开销，网络再快也要等——对齐上游 Glide 的降采样。
+      return ResizeImage(RustNetworkImageProvider(path), width: 360);
     }
 
     // 其他情况，尝试作为资产图片

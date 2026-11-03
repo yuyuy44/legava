@@ -659,21 +659,35 @@ class _CodeViewWithSyntaxHighlightState
 
           return SizedBox(
             height: height,
-            // OverflowBox 用于避免父容器裁剪长按选择菜单
-            // （对应原项目 EditText 的长按菜单可超出边界）
-            // maxHeight 为有限值，避免 CodeForge 拿到无限高度约束导致大文本卡死
-            child: OverflowBox(
-              maxHeight: height + 60,
-              alignment: Alignment.topLeft,
-              child: CodeView(
-                controller: widget.controller,
-                hintText: widget.hintText,
-                onChanged: widget.onChanged,
-                // 滚动条自动隐藏（仅在滚动时显示，不始终占用空间）
-                scrollbarDecoration: const ScrollbarDecoration(
-                  thumbVisibility: false,
-                  thickness: 6,
-                  showLineNumberIndicator: false,
+            // 高度必须与测量值一致：
+            // 之前 OverflowBox 给了 `height + 60`，容器只占 height，
+            // 编辑器却按 maxHeight 撑满后多画 60px —— 正好压住下一行
+            // （搜索 URL 遮住「校验关键字」、发现 URL 遮住「书籍列表规则」）。
+            // 外层再包 ClipRect 兜底：任何残留外溢只被裁掉，不会盖住邻居。
+            // 长按选择菜单走 Overlay，不受这里裁剪影响。
+            child: ClipRect(
+              child: OverflowBox(
+                maxHeight: height,
+                alignment: Alignment.topLeft,
+                child: CodeView(
+                  controller: widget.controller,
+                  hintText: widget.hintText,
+                  // 关闭自动补全弹层。
+                  //
+                  // code_forge 的候选列表是画在编辑器**自身 Stack** 里的
+                  // （Positioned + Card），Stack 默认硬裁剪；这里的规则框只有
+                  // maxLines 行高（3 行 ≈ 88px），弹层一出现就被裁掉，
+                  // 只露出选中行的深蓝底色 —— 表现就是「一点就闪一条蓝色空白条」。
+                  // 上游 Sora 的补全是独立浮窗，不受编辑器高度限制，本端做不到，
+                  // 故在小尺寸内联编辑器里关掉，避免干扰输入。
+                  autoComplete: false,
+                  onChanged: widget.onChanged,
+                  // 滚动条自动隐藏（仅在滚动时显示，不始终占用空间）
+                  scrollbarDecoration: const ScrollbarDecoration(
+                    thumbVisibility: false,
+                    thickness: 6,
+                    showLineNumberIndicator: false,
+                  ),
                 ),
               ),
             ),
