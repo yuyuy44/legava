@@ -2441,6 +2441,7 @@
   "select_download_range": "选择下载范围:",
   "select_end": "文本选择结束位置",
   "select_explore": "选择发现",
+  "change_explore_kind": "更换标签",
   "select_export": "选择导出",
   "select_export_dir": "选择导出目录",
   "select_file": "选择文件",

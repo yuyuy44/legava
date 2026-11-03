@@ -37,6 +37,30 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
   /// 是否显示帮助视图（对应原项目 openOrCloseHelp）
   bool _showHelp = true;
 
+  /// 长按面板按钮弹出分类选择期间，抑制「失焦收起面板」
+  ///
+  /// 原项目 Android 里长按 textFx 不会让 SearchView 失焦，所以面板能留住；
+  /// Flutter 里长按面板按钮（非输入框）必然让输入框失焦，若不抑制，
+  /// 200ms 后整个面板被移除，表现为「长按就收起、分类选择弹不出来」。
+  bool _suppressHelpCollapse = false;
+
+  /// 分类选择弹窗是否正在显示（松手复位时据此决定是否还能收起面板）
+  bool _exploreKindSheetOpen = false;
+
+  /// 点击输入框**之前**帮助面板是否已显示
+  ///
+  /// 面板显示时输入框本身没有焦点，点击只会触发「获焦 → 面板显示」，
+  /// 单看 _showHelp 无法区分「这次点击该显示还是该收起」。
+  /// 用指针按下的瞬间记录一次，就能实现「再点一次收起」的切换。
+  bool _helpShownBeforeTap = false;
+
+  /// 点击输入框：面板已显示则收起，否则交给焦点监听去显示
+  void _onSearchFieldTap() {
+    if (!_helpShownBeforeTap) return;
+    _searchFocusNode.unfocus();
+    setState(() => _showHelp = false);
+  }
+
   /// checkKeyWord 文本（对应原项目 textMy）
   String _checkKeyWord = AppI18n.t('my');
 
@@ -54,12 +78,23 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
     });
 
     // 监听搜索框焦点变化（对应原项目 setOnQueryTextFocusChangeListener Line 86-88）
+    //
+    // 注意失焦的处理不能直接 setState 收起：点击帮助面板里的按钮时，
+    // 输入框会先失焦 —— 若立刻把 _showHelp 置 false，面板会在按钮的
+    // onTap 生效前消失，表现为「面板弹出来但按钮点不动」。
+    // 原项目 Android 的 View.onClick 先于焦点变化处理，所以没这个问题；
+    // Flutter 里让收起延后一拍，点击就能先落地（按钮自身也会关面板）。
     _searchFocusNode.addListener(() {
-      if (mounted) {
-        setState(() {
-          _showHelp = _searchFocusNode.hasFocus;
-        });
+      if (!mounted) return;
+      if (_searchFocusNode.hasFocus) {
+        setState(() => _showHelp = true);
+        return;
       }
+      Future<void>.delayed(const Duration(milliseconds: 200), () {
+        if (mounted && !_searchFocusNode.hasFocus && !_suppressHelpCollapse) {
+          setState(() => _showHelp = false);
+        }
+      });
     });
   }
 
@@ -161,6 +196,10 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
 
     if (titles.isEmpty) return;
 
+    // 从面板长按进入时输入框必然失焦：先抑制面板自动收起，
+    // 等分类弹窗关闭再放开，否则「长按 → 面板消失」。
+    _suppressHelpCollapse = true;
+    _exploreKindSheetOpen = true;
     unawaited(
       showModalBottomSheet(
         context: context,
@@ -176,27 +215,37 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
                 ),
               ),
               const Divider(height: 1),
-              ...List.generate(titles.length, (index) {
-                return ListTile(
-                  title: Text(titles[index]),
-                  selected: index == state.selectedExploreIndex,
-                  onTap: () {
-                    notifier.selectExploreKind(index);
-                    if (!mounted) return;
-                    Navigator.of(context).pop();
-                    // 选择后自动搜索（对应原项目 searchView.setQuery）
-                    final exploreText = notifier.getExploreKindText();
-                    if (exploreText != null) {
-                      _searchController.text = exploreText;
-                      _startSearch(exploreText);
-                    }
-                  },
-                );
-              }),
+              // 分类可能几十上百个（按类型/字母铺满），必须可滚动：
+              // 平铺进 Column 会超出 bottom sheet 的高度限制，
+              // 报 BOTTOM OVERFLOWED BY n PIXELS。
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: titles.length,
+                  itemBuilder: (context, index) => ListTile(
+                    title: Text(titles[index]),
+                    selected: index == state.selectedExploreIndex,
+                    onTap: () {
+                      notifier.selectExploreKind(index);
+                      if (!mounted) return;
+                      Navigator.of(context).pop();
+                      // 选择后自动搜索（对应原项目 searchView.setQuery）
+                      final exploreText = notifier.getExploreKindText();
+                      if (exploreText != null) {
+                        _searchController.text = exploreText;
+                        _startSearch(exploreText);
+                      }
+                    },
+                  ),
+                ),
+              ),
             ],
           ),
         ),
-      ),
+      ).whenComplete(() {
+        _exploreKindSheetOpen = false;
+        _suppressHelpCollapse = false;
+      }),
     );
   }
 
@@ -525,30 +574,59 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
     return Scaffold(
       appBar: AppBar(
         // 搜索框嵌入 AppBar（对应原项目 TitleBar + SearchView）
-        title: TextField(
-          controller: _searchController,
-          focusNode: _searchFocusNode,
-          decoration: InputDecoration(
-            hintText: 'search_book_key'.getString(context),
-            border: InputBorder.none,
-            hintStyle: TextStyle(
-              // AppBar 背景是主题色，提示文本要用 AppBar 前景色
-              color: appBarForeground.withValues(alpha: 0.7),
+        title: Listener(
+          // 只旁听指针按下，不抢输入框的手势
+          onPointerDown: (_) => _helpShownBeforeTap = _showHelp,
+          child: TextField(
+            controller: _searchController,
+            focusNode: _searchFocusNode,
+            onTap: _onSearchFieldTap,
+            decoration: InputDecoration(
+              hintText: 'search_book_key'.getString(context),
+              border: InputBorder.none,
+              hintStyle: TextStyle(
+                // AppBar 背景是主题色，提示文本要用 AppBar 前景色
+                color: appBarForeground.withValues(alpha: 0.7),
+              ),
+              // 更换发现标签：输入框右侧的图标，弹出分类列表，
+              // 选中后立即用它开始调试（对应原项目 textFx 长按的 selector）。
+              // 只有多分类时才显示；没有分类的书源不占位。
+              //
+              // 尺寸必须收紧：IconButton 默认 48x48，塞进 AppBar 的
+              // 56 高 title 里会把 TextField 撑高，导致整行
+              // 「BOTTOM OVERFLOWED BY n PIXELS」。这里给 32 的约束 + 20 的图标。
+              suffixIconConstraints: const BoxConstraints(
+                minWidth: 32,
+                minHeight: 32,
+              ),
+              suffixIcon: notifier.getExploreKindTitles().length > 1
+                  ? IconButton(
+                      icon: Icon(Icons.list_alt, color: appBarForeground),
+                      tooltip: 'change_explore_kind'.getString(context),
+                      onPressed: _showExploreKindSelector,
+                      padding: EdgeInsets.zero,
+                      iconSize: 20,
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
+                      ),
+                    )
+                  : null,
             ),
+            style: TextStyle(
+              // 同上：TextField 不继承 AppBar 的 foregroundColor，
+              // 用 onSurface 在主题色背景上对比度不对
+              color: appBarForeground,
+              fontSize: 16,
+            ),
+            onSubmitted: (value) {
+              _searchFocusNode.unfocus();
+              setState(() => _showHelp = false);
+              _startSearch(
+                value.trim().isEmpty ? 'my'.getString(context) : value.trim(),
+              );
+            },
           ),
-          style: TextStyle(
-            // 同上：TextField 不继承 AppBar 的 foregroundColor，
-            // 用 onSurface 在主题色背景上对比度不对
-            color: appBarForeground,
-            fontSize: 16,
-          ),
-          onSubmitted: (value) {
-            _searchFocusNode.unfocus();
-            setState(() => _showHelp = false);
-            _startSearch(
-              value.trim().isEmpty ? 'my'.getString(context) : value.trim(),
-            );
-          },
         ),
         actions: [
           // 扫描二维码（对应原项目 menu_scan + qrCodeResult）
@@ -660,115 +738,131 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
     final hasExploreError = exploreText.startsWith('ERROR:');
     final theme = Theme.of(context);
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      color: theme.colorScheme.surfaceContainerHighest,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 调试搜索说明
-          Text(
-            'debug_search_hint'.getString(context),
-            style: TextStyle(color: theme.hintColor, fontSize: 13),
-          ),
-          const SizedBox(height: 4),
-          // 搜索快捷按钮行
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              // 我的按钮（对应原项目 textMy）
-              _HelpButton(
-                text: _checkKeyWord,
-                onPressed: () {
-                  _searchController.text = _checkKeyWord;
-                  _searchFocusNode.unfocus();
-                  setState(() => _showHelp = false);
-                  _startSearch(_checkKeyWord);
-                },
-              ),
-              // 系统按钮（对应原项目 textXt）
-              _HelpButton(
-                text: 'system_label'.getString(context),
-                onPressed: () {
-                  _searchController.text = 'system_label'.getString(context);
-                  _searchFocusNode.unfocus();
-                  setState(() => _showHelp = false);
-                  _startSearch('system_label'.getString(context));
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-
-          // 调试发现说明
-          Text(
-            'debug_explore_hint'.getString(context),
-            style: TextStyle(color: theme.hintColor, fontSize: 13),
-          ),
-          const SizedBox(height: 4),
-          // 发现按钮（对应原项目 textFx）
-          _HelpButton(
-            text: exploreText,
-            onPressed: hasExploreError
-                ? null
-                : () {
-                    _searchController.text = exploreText;
+    // Listener 只旁听指针事件、不参与手势竞技场，所以面板里按钮的
+    // 点击/长按都不受影响。
+    //
+    // 为什么要「按下即抑制」：指针一落下输入框就失焦，若等长按（500ms）
+    // 触发时才抑制，200ms 的收起定时器早已把面板移除，长按回调根本轮不到。
+    return Listener(
+      onPointerDown: (_) => _suppressHelpCollapse = true,
+      onPointerUp: (_) {
+        // 松手时若没有弹分类列表就放开抑制；面板本身由按钮的 onPressed 关闭。
+        // 代价：点面板空白处不再自动收起（Flutter 侧无法在不抢手势的前提下
+        // 区分「点面板内」和「点面板外」，这里优先保证长按可用）。
+        if (!_exploreKindSheetOpen) {
+          _suppressHelpCollapse = false;
+        }
+      },
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        color: theme.colorScheme.surfaceContainerHighest,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 调试搜索说明
+            Text(
+              'debug_search_hint'.getString(context),
+              style: TextStyle(color: theme.hintColor, fontSize: 13),
+            ),
+            const SizedBox(height: 4),
+            // 搜索快捷按钮行
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                // 我的按钮（对应原项目 textMy）
+                _HelpButton(
+                  text: _checkKeyWord,
+                  onPressed: () {
+                    _searchController.text = _checkKeyWord;
                     _searchFocusNode.unfocus();
                     setState(() => _showHelp = false);
-                    _startSearch(exploreText);
+                    _startSearch(_checkKeyWord);
                   },
-            onLongPress: () => _showExploreKindSelector(),
-          ),
-          const SizedBox(height: 8),
+                ),
+                // 系统按钮（对应原项目 textXt）
+                _HelpButton(
+                  text: 'system_label'.getString(context),
+                  onPressed: () {
+                    _searchController.text = 'system_label'.getString(context);
+                    _searchFocusNode.unfocus();
+                    setState(() => _showHelp = false);
+                    _startSearch('system_label'.getString(context));
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
 
-          // 调试详情页说明
-          Text(
-            'debug_detail_hint'.getString(context),
-            style: TextStyle(color: theme.hintColor, fontSize: 13),
-          ),
-          const SizedBox(height: 4),
-          // 详情按钮（对应原项目 textInfo）
-          _HelpButton(
-            text: 'https://m.qidian.com/book/1015609210',
-            onPressed: () {
-              final query = _searchController.text.trim();
-              if (query.isNotEmpty) {
-                _searchController.text = query;
-                _searchFocusNode.unfocus();
-                setState(() => _showHelp = false);
-                _startSearch(query);
-              }
-            },
-          ),
-          const SizedBox(height: 8),
+            // 调试发现说明
+            Text(
+              'debug_explore_hint'.getString(context),
+              style: TextStyle(color: theme.hintColor, fontSize: 13),
+            ),
+            const SizedBox(height: 4),
+            // 发现按钮（对应原项目 textFx）
+            _HelpButton(
+              text: exploreText,
+              onPressed: hasExploreError
+                  ? null
+                  : () {
+                      _searchController.text = exploreText;
+                      _searchFocusNode.unfocus();
+                      setState(() => _showHelp = false);
+                      _startSearch(exploreText);
+                    },
+              onLongPress: () => _showExploreKindSelector(),
+            ),
+            const SizedBox(height: 8),
 
-          // 调试目录页说明
-          Text(
-            'debug_toc_hint'.getString(context),
-            style: TextStyle(color: theme.hintColor, fontSize: 13),
-          ),
-          const SizedBox(height: 4),
-          // 目录按钮（对应原项目 textToc）
-          _HelpButton(
-            text: '++https://www.zhaishuyuan.com/read/30394',
-            onPressed: () => _prefixAutoComplete('++'),
-          ),
-          const SizedBox(height: 8),
+            // 调试详情页说明
+            Text(
+              'debug_detail_hint'.getString(context),
+              style: TextStyle(color: theme.hintColor, fontSize: 13),
+            ),
+            const SizedBox(height: 4),
+            // 详情按钮（对应原项目 textInfo）
+            _HelpButton(
+              text: 'https://m.qidian.com/book/1015609210',
+              onPressed: () {
+                final query = _searchController.text.trim();
+                if (query.isNotEmpty) {
+                  _searchController.text = query;
+                  _searchFocusNode.unfocus();
+                  setState(() => _showHelp = false);
+                  _startSearch(query);
+                }
+              },
+            ),
+            const SizedBox(height: 8),
 
-          // 调试正文页说明
-          Text(
-            'debug_content_hint'.getString(context),
-            style: TextStyle(color: theme.hintColor, fontSize: 13),
-          ),
-          const SizedBox(height: 4),
-          // 正文按钮（对应原项目 textContent）
-          _HelpButton(
-            text: '--https://www.zhaishuyuan.com/chapter/30394/20940996',
-            onPressed: () => _prefixAutoComplete('--'),
-          ),
-        ],
+            // 调试目录页说明
+            Text(
+              'debug_toc_hint'.getString(context),
+              style: TextStyle(color: theme.hintColor, fontSize: 13),
+            ),
+            const SizedBox(height: 4),
+            // 目录按钮（对应原项目 textToc）
+            _HelpButton(
+              text: '++https://www.zhaishuyuan.com/read/30394',
+              onPressed: () => _prefixAutoComplete('++'),
+            ),
+            const SizedBox(height: 8),
+
+            // 调试正文页说明
+            Text(
+              'debug_content_hint'.getString(context),
+              style: TextStyle(color: theme.hintColor, fontSize: 13),
+            ),
+            const SizedBox(height: 4),
+            // 正文按钮（对应原项目 textContent）
+            _HelpButton(
+              text: '--https://www.zhaishuyuan.com/chapter/30394/20940996',
+              onPressed: () => _prefixAutoComplete('--'),
+            ),
+          ],
+        ),
       ),
     );
   }
