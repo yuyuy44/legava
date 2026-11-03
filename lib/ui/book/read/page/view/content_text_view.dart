@@ -10,6 +10,7 @@ import 'content_text_view_state_interface.dart'; // ContentTextViewStateInterfac
 
 import 'package:legava/view_models/read/page/entities/column/base_column.dart'; // BaseColumn
 import 'package:legava/view_models/read/page/entities/column/image_column.dart'; // ImageColumn
+import 'package:legava/helpers/read/read_image_loader.dart'; // ReadImageLoader
 import 'package:legava/view_models/read/page/entities/column/text_column.dart'; // TextColumn
 import 'package:legava/view_models/read/page/entities/column/button_column.dart'; // ButtonColumn
 import 'package:legava/view_models/read/page/entities/column/review_column.dart'; // ReviewColumn
@@ -107,6 +108,32 @@ class _ContentTextViewState extends State<ContentTextView>
   void initState() {
     super.initState();
     textPage = widget.textPage;
+    _preloadImages();
+  }
+
+  /// 预加载当前页的正文图片
+  ///
+  /// 排版层是 Canvas 直接绘制的，图片必须先解码成 ui.Image 才能同步画出来；
+  /// 解码完成后 setState 触发一次重绘。同一 URL 由 [ReadImageLoader] 去重。
+  ///
+  /// [referer] 传书源地址：很多图床有防盗链（例如图集站点会校验 Referer），
+  /// 不带就是 403、图片永远空白。
+  void _preloadImages() {
+    final book = ReadBookNotifier.instance?.book;
+    if (book == null) return;
+    for (final line in textPage.lines) {
+      for (final column in line.columns) {
+        if (column is! ImageColumn) continue;
+        final src = column.src;
+        if (src.isEmpty || ReadImageLoader.cached(src) != null) continue;
+        unawaited(
+          ReadImageLoader.load(src, referer: book.origin).then((image) {
+            if (!mounted || image == null) return;
+            setState(() => _repaintCounter++);
+          }),
+        );
+      }
+    }
   }
 
   @override
@@ -118,6 +145,7 @@ class _ContentTextViewState extends State<ContentTextView>
 
     if (pageChanged) {
       textPage = widget.textPage;
+      _preloadImages();
     }
 
     if (scrollChanged) {
@@ -146,6 +174,7 @@ class _ContentTextViewState extends State<ContentTextView>
     setState(() {
       textPage = newTextPage;
     });
+    _preloadImages();
   }
 
   /// 滚动事件（对应原项目 Line 138-170）

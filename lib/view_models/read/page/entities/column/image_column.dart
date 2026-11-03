@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:legava/helpers/paint_pool.dart';
+import 'package:legava/helpers/read/read_image_loader.dart';
 import 'package:legava/view_models/read/page/entities/column/base_column.dart';
 
 /// 图片列实体 - 对应原 Android 项目的 ImageColumn.kt
@@ -74,10 +75,11 @@ class ImageColumn extends BaseColumn {
 
     final height = textLine.height;
 
-    // Flutter 中图片绘制由 ContentTextView._TextPagePainter._drawImageColumn 统一处理
-    // 此处使用 _cachedImage（如果已设置）作为后备绘制路径
-    final bitmap = _cachedImage;
+    // 优先用外部预加载塞进来的，其次取全局解码缓存
+    // （视图层会把当前页的图片预加载进 ReadImageLoader，完成后触发重绘）
+    final bitmap = _cachedImage ?? ReadImageLoader.cached(src);
     if (bitmap == null) {
+      // 还没解码完：这一帧跳过，加载完成后会重绘
       return;
     }
 
