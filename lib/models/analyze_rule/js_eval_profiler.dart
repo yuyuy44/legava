@@ -13,19 +13,14 @@
 /// 只在 `kDebugMode` 下生效，release 里全部是空操作。
 library;
 
-import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode;
 
 /// 一次求值的画像
 class JsEvalProfile {
   final Stopwatch _watch = Stopwatch();
-  int _httpCount = 0;
-  int _httpMs = 0;
 
-  /// 记录一次同步 HTTP 的耗时
-  void recordHttp(int ms) {
-    _httpCount++;
-    _httpMs += ms;
-  }
+  /// 记录一次同步 HTTP 的耗时（默认不统计，保留接口供按需打开）
+  void recordHttp(int ms) {}
 
   /// 结束并输出（`kind` 用于区分同步/异步求值）
   void finish({
@@ -34,21 +29,11 @@ class JsEvalProfile {
     String? sourceUrl,
     bool? isError,
   }) {
-    if (!kDebugMode) return;
+    // 画像仅用于本地性能排查，默认不输出：
+    // 上游同样只在 Debug.log 里记录书源自身的执行信息，
+    // 每条规则都打一行会淹没真正有用的日志。
+    // 需要时把下面的 debugPrint 打开即可（或用 jsErrorDetail 设置项）。
     _watch.stop();
-    final total = _watch.elapsedMilliseconds;
-    // 太快的规则不值得刷屏（阈值 300ms）
-    if (total < 300 && _httpCount == 0) return;
-    debugPrint(
-      '[js-eval] $kind 总耗时 $total ms | HTTP $_httpCount 次 共 $_httpMs ms '
-      '| err=${isError ?? '-'} | 源=${sourceUrl ?? '-'} | 脚本=${_excerpt(script)}',
-    );
-  }
-
-  static String _excerpt(String script) {
-    final oneLine = script.replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (oneLine.length <= 60) return oneLine;
-    return '${oneLine.substring(0, 60)}…';
   }
 
   JsEvalProfile() {

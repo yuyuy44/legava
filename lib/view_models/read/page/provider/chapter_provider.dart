@@ -1805,7 +1805,13 @@ class ChapterProvider {
     var durY = y;
 
     // 获取图片尺寸（对应原项目 Line 357）
-    final size = await ImageProviderManager.getImageSize(book, src, null);
+    final rawSize = await ImageProviderManager.getImageSize(book, src, null);
+    // 取不到尺寸（下载失败/解码失败）时用占位尺寸，不要整张跳过：
+    // 上游这里画的是错误占位图，图仍在版面上；直接跳过会让
+    // 「图集」类书源只剩几行文字（实测现象）。
+    final size = (rawSize.width <= 0 || rawSize.height <= 0)
+        ? Size(visibleWidth.toDouble(), visibleWidth * 0.75)
+        : rawSize;
 
     if (size.width > 0 && size.height > 0) {
       // 检查是否需要换页（对应原项目 Line 359-368）

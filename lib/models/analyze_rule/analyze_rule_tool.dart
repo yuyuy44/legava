@@ -517,12 +517,7 @@ class AnalyzeRule {
       }
     }
 
-    if (result == null) {
-      if (kDebugMode) {
-        debugPrint('[getElementsAsync] result=null（规则没产出内容）');
-      }
-      return [];
-    }
+    if (result == null) return [];
     if (result is List) return _normalizeElementItems(result);
 
     // `@js:` 规则返回数组时，evalJSAsync 取的是 stringResult（字符串），
@@ -1140,12 +1135,6 @@ class AnalyzeRule {
         return _getAnalyzeByXPath(content).getElements(rule);
       case AnalyzeMode.js:
         // JS模式不返回元素列表
-        if (kDebugMode) {
-          debugPrint(
-            '[js elements] len=${rule.length} '
-            'baseUrl="${_baseUrl ?? ''}"',
-          );
-        }
         // 必须把 content 作为 result 传进去。
         //
         // 此前这里**不传** result（怕 142KB 的发现页 HTML 撑坏 JS 堆），
@@ -1158,13 +1147,6 @@ class AnalyzeRule {
         // 它只在 `script.contains('result')` 时才真正拼进绑定脚本，
         // 不提 result 的规则（发现页那类）不受影响。
         final jsOut = await evalJSAsync(rule, result: content);
-        if (kDebugMode) {
-          final text = jsOut?.toString() ?? 'null';
-          debugPrint(
-            '[js elements] out=${jsOut.runtimeType} '
-            'head=${text.length > 100 ? text.substring(0, 100) : text}',
-          );
-        }
         return jsOut;
       default: // AnalyzeMode.defaultMode
         return _getAnalyzeByJSoup(content).getElements(rule);
@@ -1508,14 +1490,6 @@ class AnalyzeRule {
         return asyncResult;
       } else {
         // 同步脚本：直接执行
-        if (kDebugMode && script.contains('FQ_pickBooks')) {
-          // 仅对番茄这类「数据对但 IIFE 返回 null」的脚本打尾部，
-          // 用来确认绑定串末尾与 IIFE 的拼接是否完整
-          debugPrint(
-            '[js wrap] totalLen=${wrappedScript.length} '
-            'tail=${wrappedScript.length > 360 ? wrappedScript.substring(wrappedScript.length - 360) : wrappedScript}',
-          );
-        }
         // 同步结果的备用通道：脚本末尾会经 sendMessage 送一份规范化结果。
         //
         // 起因：JS 列表规则返回 Elements 对象时（`...; doc.select('a');`），
@@ -1547,30 +1521,16 @@ class AnalyzeRule {
           // ① 优先用脚本末尾 sendMessage 送回来的结果（Elements 返回值的兜底）
           if (syncOut != null && syncOut!.isNotEmpty) {
             final decoded = _decodeJsStringResult(syncOut!);
-            if (decoded != null) {
-              if (kDebugMode) {
-                debugPrint('[evalJSAsync] 走 sendMessage 兜底');
-              }
-              return decoded;
-            }
+            if (decoded != null) return decoded;
           }
           // ② 其次读全局变量（脚本里若发生过同步桥调用，返回值会丢）
           try {
             final fallback = _jsRuntime!.evaluate('__legadoNormResult');
             if (fallback.rawResult != null) {
-              if (kDebugMode) {
-                debugPrint('[evalJSAsync] 二次取值成功');
-              }
               return _decodeJsStringResult(fallback.stringResult);
             }
           } catch (_) {
             // 取不到就按原语义返回 null
-          }
-          if (kDebugMode) {
-            debugPrint(
-              '[evalJSAsync] rawResult=null '
-              'stringResult="${jsResult.stringResult}"',
-            );
           }
           return null;
         }

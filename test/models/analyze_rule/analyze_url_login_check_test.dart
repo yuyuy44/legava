@@ -37,6 +37,31 @@ void main() {
     );
   });
 
+  test('result.body 是方法（上游 StrResponse 语义）', () async {
+    // 书源登录校验普遍写 `String(result.body())`（黄果剧场源即如此）。
+    // body 若被注入成字符串属性，这里会抛
+    // `TypeError: not a function`，发现/详情各报一条错误日志。
+    final analyzeUrl = AnalyzeUrl(mUrl: 'https://example.com/api');
+    expect(
+      await analyzeUrl.evalJSAsync('String(result.body())', result: res),
+      'hello-body',
+    );
+    expect(
+      await analyzeUrl.evalJSAsync('result.body().length', result: res),
+      '10',
+    );
+  });
+
+  test('String(result) 返回正文而不是 [object Object]', () async {
+    // 上游 StrResponse.toString() 返回正文；规则常写
+    // `JSON.parse(String(result))`，注入成普通对象后会得到标签串。
+    final analyzeUrl = AnalyzeUrl(mUrl: 'https://example.com/api');
+    expect(
+      await analyzeUrl.evalJSAsync('String(result)', result: res),
+      'hello-body',
+    );
+  });
+
   test('page/key/baseUrl 作为额外 bindings 注入', () async {
     final analyzeUrl = AnalyzeUrl(
       mUrl: 'https://example.com/api',

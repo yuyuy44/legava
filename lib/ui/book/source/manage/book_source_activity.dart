@@ -2,7 +2,6 @@ library;
 
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -159,9 +158,6 @@ class _BookSourceManageScreenState
     };
 
     CheckSourceService.onComplete = () {
-      if (kDebugMode) {
-        debugPrint('[check] onComplete ui mounted=$mounted');
-      }
       // 先无条件清一次：onProgress 的进度条时长为 5 分钟，
       // 若因页面销毁走到下面的 return，这条常驻提示会一直挂在底部
       _clearCheckSnackBars();

@@ -450,7 +450,6 @@ class RustNetworkImageProvider extends ImageProvider<RustNetworkImageProvider> {
         );
         if (bytes == null || bytes.isEmpty) {
           final reason = SyncHttpWorker.instance.lastError ?? '未知原因';
-          debugPrint('[ImageLoader] 加载失败: ${key.url} ($reason)');
           throw StateError('图片加载失败: ${key.url} ($reason)');
         }
       } else {
@@ -465,7 +464,6 @@ class RustNetworkImageProvider extends ImageProvider<RustNetworkImageProvider> {
         if (r == null || r.code < 200 || r.code >= 300) {
           final reason =
               SyncHttpWorker.instance.lastError ?? 'HTTP ${r?.code}';
-          debugPrint('[ImageLoader] 加载失败: ${key.url} ($reason)');
           throw StateError('图片加载失败: ${key.url} ($reason)');
         }
         if (r.bodyBytes.isEmpty) {

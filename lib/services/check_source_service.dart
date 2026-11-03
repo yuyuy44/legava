@@ -362,9 +362,6 @@ class CheckSourceService {
     } catch (e) {
       AppLog().put('校验完成回调异常: $e');
     }
-    if (kDebugMode) {
-      debugPrint('[check] batch finished total=${_tasks.length}');
-    }
   }
 
   /// 停止服务

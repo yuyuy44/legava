@@ -20,6 +20,7 @@ import '../utils/string_extensions.dart';
 import '../data/entities/book.dart'; // Book
 import '../data/entities/book_source.dart'; // BookSource
 import '../helpers/book/book_help.dart'; // BookHelp
+import '../helpers/image_loader.dart'; // ImageLoader（无书源时的下载兜底）
 import '../constants/app_log.dart'; // AppLog
 // BookExtensions (isEpub, isPdf, isMobi)
 import '../models/local_book/epub_file.dart'; // EpubFile
@@ -134,8 +135,23 @@ class ImageProviderManager {
         imageData = await mobiFile.getImage(book, src);
       } else {
         // 网络书籍，保存图片（对应原项目 Line 137）
+        //
+        // 没有显式 bookSource 时也必须下载：排版阶段
+        //（ChapterProvider._setTypeImage）传的就是 null，
+        // 以前这里 `if (bookSource != null)` 才下载 —— 文件永远不存在，
+        // getImageSize 返回 0，图片被整张跳过。
+        // 非漫画源的图集类书源因此只显示「标题 + 共 N 张」两行文字。
         if (bookSource != null) {
           await BookHelp.saveImage(bookSource, book, src);
+        } else {
+          // 用书源域名做 Referer：图床普遍防盗链，缺了就是 403。
+          final bytes = await ImageLoader().load(
+            src,
+            headers: {'Referer': book.origin},
+          );
+          if (bytes != null && bytes.isNotEmpty) {
+            await BookHelp.writeImage(book, src, bytes);
+          }
         }
         imageData = null;
       }

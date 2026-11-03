@@ -134,7 +134,7 @@ class SyncHttpWorker {
       final port = await receive.first as SendPort;
       receive.close();
       _toWorker = port;
-      if (kDebugMode) debugPrint('[SyncHttpWorker] 已启动专用 HTTP isolate');
+      // 启动成功是正常路径，不输出（只在失败时提示，见下方 catch）
       return port;
     } catch (e) {
       _spawnFailed = true;

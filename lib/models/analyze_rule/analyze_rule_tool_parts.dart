@@ -350,9 +350,6 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
       try {
         final sourceScript = buildSourceObjectScript(_source);
         bindingsScript.writeln(sourceScript);
-        if (kDebugMode && sourceScript.length > 20000) {
-          debugPrint('[bindings] sourceScript=${sourceScript.length}');
-        }
       } catch (_) {
         bindingsScript.writeln('var source = {};');
       }
@@ -517,8 +514,25 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
       // `result.body` 访问响应体（尤其 loginCheckJs，如「77读书」源）。
       // 而通用的 _toJsonString 分支会把对象转成其 toString() 字符串，
       // 导致 `result.body` 取到 undefined，规则失效。
+      // body 必须注入成**方法**，不能是字符串属性。
+      //
+      // 上游 Rhino 里 result 是 StrResponse 实例，`body` 是 `fun body()`，
+      // 书源写 `result.body()`（黄果剧场源的 login_check_js 就是），
+      // 而 JSON 化后 body 成了字符串属性 —— 调用即
+      // `TypeError: not a function`，发现页/详情页各报一条。
+      // 同时给函数挂 toString：把 body 当值用的写法
+      //（`String(result.body)`、模板字符串）仍能拿到正文。
+      final bindings = result.toJsonBindings()..remove('body');
+      bindingsScript.writeln('var result = ${jsonEncode(bindings)};');
+      final bodyJson = jsonEncode(result.body);
+      bindingsScript.writeln('result.body = function() { return $bodyJson; };');
       bindingsScript.writeln(
-        'var result = ${jsonEncode(result.toJsonBindings())};',
+        'result.body.toString = function() { return $bodyJson; };',
+      );
+      // 上游 StrResponse.toString() 返回正文：`String(result)` 要拿到 HTML/JSON，
+      // 而不是 "[object Object]"（大量规则靠 String(result) 再 JSON.parse）。
+      bindingsScript.writeln(
+        'result.toString = function() { return $bodyJson; };',
       );
       // 上游 StrResponse 暴露 callTime() 方法（不是字段），规则里常见
       // `result.callTime() > 1000` 的测速分支；这里补一个同名函数。
@@ -531,14 +545,8 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
       // QuickJS 在这种规模的脚本里会静默丢掉 IIFE 的完成值
       //（evalJSAsync 返回 null 但 isError 为 false）。
       // 改为运行时经桥接取一次，脚本本身保持很小。
-      if (kDebugMode) {
-        debugPrint('[bindings] result 走桥接 len=${result.length}');
-      }
       bindingsScript.writeln('var result = __legadoContent();');
     } else if (needsResult) {
-      if (kDebugMode && result is String && result.length > 1024) {
-        debugPrint('[bindings] result 走字面量 len=${result.length}');
-      }
       bindingsScript.writeln('var result = ${_toJsonString(result)};');
     }
 
@@ -558,9 +566,12 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
           return r;
         }
         var __callTime = (typeof r.callTime === 'function') ? r.callTime() : r.callTime;
+        // body 也可能是方法（上游 StrResponse.body()）：统一取回正文再序列化，
+        // 否则 JSON.stringify 会把函数整个丢掉，返回的响应对象没有 body。
+        var __body = (typeof r.body === 'function') ? r.body() : r.body;
         try {
           return JSON.stringify({
-            body: r.body,
+            body: __body,
             url: r.url,
             code: r.code,
             message: r.message,
@@ -636,9 +647,6 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
     if (_content != null && needsSrc) {
       final src = _content.toString();
       if (src.length > 8192) {
-        if (kDebugMode) {
-          debugPrint('[bindings] src 走桥接 len=${src.length}');
-        }
         bindingsScript.writeln('var src = __legadoSrc();');
       } else {
         bindingsScript.writeln('var src = ${_toJsonString(src)};');
@@ -679,17 +687,6 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
       }
     }
 
-    if (kDebugMode) {
-      final total = bindingsScript.length;
-      if (total > 60000) {
-        debugPrint(
-          '[bindings] total=$total '
-          'java=${kJavaObjectScript.length} '
-          'resultType=${result.runtimeType} '
-          'extra=${extraBindings?.keys.toList() ?? const []}',
-        );
-      }
-    }
     return bindingsScript.toString();
   }
 
@@ -741,14 +738,7 @@ dynamic _decodeJsStringResult(String text) {
   // debug 诊断标记：脚本求值结果为 null/undefined 时由
   // _wrapScriptForSyncResult 编码进来，形如 `__LEGADO_NULL__:fn:undefined`
   const nullMarker = '__LEGADO_NULL__:';
-  if (text.startsWith(nullMarker)) {
-    if (kDebugMode) {
-      debugPrint(
-        '[js result] 脚本返回空 —— path/type=${text.substring(nullMarker.length)}',
-      );
-    }
-    return null;
-  }
+  if (text.startsWith(nullMarker)) return null;
   if (!text.startsWith(_jsJsonResultMarker)) return text;
   final payload = text.substring(_jsJsonResultMarker.length);
   try {
@@ -1583,9 +1573,6 @@ $bindingsScript
     _jsBridge!.register('__legadoContent', (args) {
       final v = _lastJsResult;
       final s = v is String ? v : (v?.toString() ?? '');
-      if (kDebugMode) {
-        debugPrint('[__legadoContent] len=${s.length} type=${v.runtimeType}');
-      }
       return s;
     });
     // bindings["src"] = content（setContent 的内容），与 result 可能不同，

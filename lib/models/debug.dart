@@ -144,8 +144,13 @@ class Debug {
     // 会造成 IDE 严重卡顿（尤其换源并行搜索多书源时）。因此仅在调试面板打开
     // （callback != null 或 debugSource != null）时才输出到控制台，
     // 避免正常搜索/换源操作产生大量控制台输出。
-    // 对齐上游：DEBUG 下无条件输出（BuildConfig.DEBUG → Log.d）
-    if (kDebugMode) {
+    // 上游是 `if (BuildConfig.DEBUG) Log.d("sourceDebug", msg)` —— 无条件输出。
+    // 但这是**平台差异**：Android 的 Log.d 只进 logcat，用户看不到；
+    // 桌面端 debugPrint 直接打到用户正在看的控制台，阅读/搜索时会被刷屏。
+    // 因此只在「调试会话进行中」输出：对齐上游 Log.d 的用途（排查书源），
+    // 而不是它「总能看见」的副作用。
+    final debugActive = debugSource != null || callback != null;
+    if (kDebugMode && debugActive) {
       // 按**长度**截断，不依赖 state：
       // 书源调试会打出整页 HTML（几百 KB），大量输出会让 IDE 卡顿，
       // 也把真正的错误信息淹没。此前只在 state==10 时截断，但很多
