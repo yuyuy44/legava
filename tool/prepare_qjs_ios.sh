@@ -43,17 +43,40 @@ for f in cxx/ffi.cpp cxx/ffi.h cxx/quickjs.c; do
 done
 echo "OK: $PKG_IOS/cxx"
 
-# 只强制加载 ffi.o 一个符号即可：ffi.o 被拉入后，它引用的 quickjs 目标文件
-# 也会被链接器自动带入，其余 js* 符号随之全部进入主可执行文件。
+# 收集 ffi.cpp 里所有 DLLEXPORT 的 js* 函数。
+#
+# 只给 jsNewRuntime 加 -u 不够：它只能保证 ffi.o 被链接器加载，release 的
+# -dead_strip 仍会删掉 ffi.o 内其它没有被原生代码引用的函数，Dart 后续
+# lookup jsThrow / jsEXCEPTION / jsEval … 时会再次报 "Failed to lookup symbol"。
+# 和 tool/build_rust.sh 的做法一致：对每个导出符号加 -Wl,-u,_符号。
+QJS_SYMBOLS="$(
+  sed -nE \
+    's/.*DLLEXPORT[^;{(]*[^A-Za-z0-9_](js[A-Za-z0-9_]+)[[:space:]]*\(.*/\1/p' \
+    "$PKG_IOS/cxx/ffi.cpp" | sort -u
+)"
+if [ -z "$QJS_SYMBOLS" ]; then
+  echo "::error::未能从 $PKG_IOS/cxx/ffi.cpp 提取 js* 导出符号" >&2
+  exit 1
+fi
+if ! echo "$QJS_SYMBOLS" | grep -qx 'jsNewRuntime'; then
+  echo "::error::ffi.cpp 里没有 jsNewRuntime" >&2
+  exit 1
+fi
+
+EXPORT_FLAGS=""
+for sym in $QJS_SYMBOLS; do
+  EXPORT_FLAGS="$EXPORT_FLAGS -Wl,-u,_$sym"
+done
+
 mkdir -p ios/Flutter
-cat > ios/Flutter/Qjs.xcconfig <<'EOF'
+cat > ios/Flutter/Qjs.xcconfig <<EOF
 // 由 tool/prepare_qjs_ios.sh 生成，请勿手改（已被 .gitignore 忽略）。
 //
 // flutter_qjs_next 的 Dart FFI 通过 DynamicLibrary.process() 在主可执行文件
-// 里查找 jsNewRuntime。pod 是静态 framework，没有任何静态引用指向 ffi.o，
-// 链接器默认会丢弃它；release 的 -dead_strip 也会删除无人引用的符号。
-// -u 把该符号标记为“必须保留”，从而强制加载整个 ffi.o。
-OTHER_LDFLAGS = $(inherited) -Wl,-u,_jsNewRuntime
+// 里查找 js* 符号。pod 是静态 framework，没有任何静态引用指向 ffi.o，
+// 链接器默认会丢弃它；release 的 -dead_strip 也会删除无人引用的函数。
+// 对 ffi.cpp 的每个导出符号加 -u，强制加载并保留所有 Dart 可能查找的函数。
+OTHER_LDFLAGS = \$(inherited)$EXPORT_FLAGS
 EOF
 
 echo "==> 已生成 ios/Flutter/Qjs.xcconfig"
