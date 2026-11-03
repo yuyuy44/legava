@@ -39,7 +39,8 @@ class ExploreActivity extends ConsumerStatefulWidget {
   ConsumerState<ExploreActivity> createState() => _ExploreActivityState();
 }
 
-class _ExploreActivityState extends ConsumerState<ExploreActivity> {
+class _ExploreActivityState extends ConsumerState<ExploreActivity>
+    with WidgetsBindingObserver {
   final ScrollController _scrollController = ScrollController();
 
   /// 当前分类的 URL / 名称
@@ -61,6 +62,9 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
   @override
   void initState() {
     super.initState();
+    // 监听前后台切换：从设置页返回时同步「显示全部分类」
+    //（对应上游 ExploreShowActivity.onResume → updateCategories）
+    WidgetsBinding.instance.addObserver(this);
 
     // 从发现 Tab 进入且开启了「显示全部分类」时预取分类
     // （对应上游 updateCategories → loadCategories）
@@ -93,8 +97,23 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _scrollController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state != AppLifecycleState.resumed) return;
+    // 对应上游 ExploreShowActivity.onResume → updateCategories：
+    // 用户在设置页改了「显示全部分类」再返回时，分类栏要跟着变。
+    // （上游同时重设「标识读过的书籍」菜单勾选，该开关在 legava 由搜索页处理）
+    final show =
+        widget.fromDiscovery && AppConfig.instance.showExploreCategories;
+    if (show == _showCategories) return;
+    setState(() => _showCategories = show);
+    if (show) unawaited(_loadCategories());
   }
 
   void _loadMore() {
