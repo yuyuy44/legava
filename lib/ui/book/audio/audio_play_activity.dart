@@ -17,6 +17,7 @@ import 'package:legava/ui/login/source_login_v2_dialog.dart';
 import 'package:legava/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legava/ui/book/toc/toc_activity.dart';
 import 'package:legava/ui/book/audio/audio_play_view_model.dart';
+import 'package:legava/ui/book/audio/audio_lyric_view.dart';
 import 'package:legava/ui/app_router.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/throttle.dart';
@@ -238,6 +239,20 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
     }
   }
 
+  /// 当前章节的歌词文本（对应上游 `chapter.getVariable("lyric")`）
+  ///
+  /// 书源在播放地址规则里把 LRC 写进章节变量；没有就是空串。
+  /// 只在低频重建时调用（播放进度由内层 Consumer 隔离）。
+  String _lyricOf(AudioPlayState state) {
+    final chapter = state.currentChapter;
+    if (chapter == null) return '';
+    try {
+      return chapter.getVariable('lyric');
+    } catch (_) {
+      return '';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // outer 仅订阅低/中频字段，高频 durChapterPos/bufferProgress 通过 Consumer 隔离避免播放进度触发整页重建
@@ -400,24 +415,61 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
             // 前景内容
             Column(
               children: [
-                // 封面
+                // 封面 + 歌词
+                //
+                // 对应上游 activity_audio_play.xml：ivCover 在上、lyricViewX 在下，
+                // 歌词来自章节变量 `lyric`（LRC 文本，由书源写入）。
                 Expanded(
                   flex: 3,
-                  child: Center(
-                    child:
-                        audioState.book != null &&
-                            (audioState.book!.coverUrl?.isNotEmpty ?? false)
-                        ? Image(
-                            image: ResizeImage(
-                              NetworkImage(audioState.book!.coverUrl!),
-                              width: 600,
-                            ),
-                            fit: BoxFit.contain,
-                            errorBuilder: (context, error, stackTrace) {
-                              return const Icon(Icons.music_note, size: 100);
+                  child: Column(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: Center(
+                          child:
+                              audioState.book != null &&
+                                  (audioState.book!.coverUrl?.isNotEmpty ??
+                                      false)
+                              ? Image(
+                                  image: ResizeImage(
+                                    NetworkImage(audioState.book!.coverUrl!),
+                                    width: 600,
+                                  ),
+                                  fit: BoxFit.contain,
+                                  errorBuilder:
+                                      (context, error, stackTrace) {
+                                        return const Icon(
+                                          Icons.music_note,
+                                          size: 100,
+                                        );
+                                      },
+                                )
+                              : const Icon(Icons.music_note, size: 100),
+                        ),
+                      ),
+                      if (_lyricOf(audioState).isNotEmpty)
+                        Expanded(
+                          flex: 2,
+                          child: Consumer(
+                            builder: (context, ref, _) {
+                              final position = ref.watch(
+                                audioPlayProvider.select(
+                                  (s) => s.durChapterPos,
+                                ),
+                              );
+                              return AudioLyricView(
+                                lyric: _lyricOf(audioState),
+                                positionMs: position,
+                                onSeek: (ms) => unawaited(
+                                  ref
+                                      .read(audioPlayProvider.notifier)
+                                      .adjustProgress(ms),
+                                ),
+                              );
                             },
-                          )
-                        : const Icon(Icons.music_note, size: 100),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
 
