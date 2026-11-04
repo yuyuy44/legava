@@ -244,7 +244,12 @@ class _MainActivityState extends ConsumerState<MainActivity>
   /// [forceRead] 用户主动点「导入」时为 true：跳过 hasStrings 探测，直接读取
   Future<void> _checkClipboardForImport({bool forceRead = false}) async {
     // 检查功能是否开启
-    if (!AppConfig.instance.clipboardImport) {
+    //
+    // 手动入口（forceRead，iOS 的「我的 → 从剪贴板导入」）**不受这个开关约束**：
+    // 开关管的是「自动监听」，而 iOS 默认关闭（且系统本来也不允许后台读剪贴板）。
+    // 之前两者共用一个判断，导致 iOS 上手动点导入时直接静默返回 —— 表现为
+    // 「点了没反应」，而用户根本不知道该去打开另一个开关。
+    if (!AppConfig.instance.clipboardImport && !forceRead) {
       // 关闭期间清空「已检测内容」记录。
       //
       // [_lastCheckedClipboard] 是 static（跨 State 重建、热重载均保留），
@@ -281,7 +286,14 @@ class _MainActivityState extends ConsumerState<MainActivity>
 
       final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
       final text = clipboardData?.text;
-      if (text == null || text.isEmpty) return;
+      if (text == null || text.isEmpty) {
+        // 手动触发必须有反馈：iOS 上读剪贴板会弹「允许粘贴」，用户拒绝后
+        // text 为空，静默返回会让人以为功能坏了。
+        if (forceRead) {
+          _showClipboardImportMessage(AppI18n.t('clipboard_empty'));
+        }
+        return;
+      }
 
       // 避免对同一内容重复弹窗
       // 关键修复：在检测到剪贴板变化时立即记录 _lastCheckedClipboard，
@@ -292,7 +304,9 @@ class _MainActivityState extends ConsumerState<MainActivity>
       // 由于 _lastCheckedClipboard=X，text=X 会被短路 → "第二次复制无反应"。
       // 立即更新后：_lastCheckedClipboard 始终反映"最后检测到的剪贴板内容"，
       // 无论后续流程是否成功。导入失败时回滚以允许重试。
-      if (text == _lastCheckedClipboard) return;
+      // 手动「读取一次」不看这个短路：自动监听可能已经处理过同一段内容，
+      // 但用户再次点「从剪贴板导入」是明确的意图，应该重新走一遍流程。
+      if (!forceRead && text == _lastCheckedClipboard) return;
 
       // 提取 URL（匹配以 .json 结尾的 http/https URL）
       final url = _extractImportUrl(text);
@@ -342,7 +356,13 @@ class _MainActivityState extends ConsumerState<MainActivity>
       _lastCheckedClipboard = text;
 
       if (url == null) {
-        // 非导入 URL：已记录，直接返回
+        // 非导入 URL：已记录，直接返回。
+        // 手动触发时仍要给反馈，否则「复制了一段话再点导入」看起来毫无响应。
+        if (forceRead) {
+          _showClipboardImportMessage(
+            AppI18n.t('url_not_valid_import_address'),
+          );
+        }
         return;
       }
 

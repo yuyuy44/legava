@@ -2,7 +2,7 @@
 library;
 
 import 'dart:async';
-import 'dart:io'; // Platform
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // rootBundle, Clipboard
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,7 +24,8 @@ import 'package:legava/ui/about/update_dialog.dart'; // UpdateDialog
 import 'package:legava/helpers/update/app_update.dart'; // AppUpdate, UpdateInfo
 import 'package:legava/ui/widget/dialog/text_dialog.dart'; // TextDialog, TextDialogMode
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
-import 'package:legava/helpers/config/theme_config.dart' as theme_config_helper; // ThemeConfig
+import 'package:legava/helpers/config/theme_config.dart'
+    as theme_config_helper; // ThemeConfig
 import 'package:legava/services/web_service.dart'; // WebService, webService
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/constants/event_bus.dart'; // postEvent, EventBus
@@ -76,7 +77,11 @@ class _MyPageState extends ConsumerState<MyPage> {
     _ThemeOption(key: '0', labelKey: 'flow_sys', icon: Icons.brightness_auto),
     _ThemeOption(key: '1', labelKey: 'theme_light', icon: Icons.light_mode),
     _ThemeOption(key: '2', labelKey: 'theme_dark', icon: Icons.dark_mode),
-    _ThemeOption(key: '3', labelKey: 'e_ink_mode', icon: Icons.chrome_reader_mode),
+    _ThemeOption(
+      key: '3',
+      labelKey: 'e_ink_mode',
+      icon: Icons.chrome_reader_mode,
+    ),
   ];
 
   /// Web 服务状态事件监听取消函数
@@ -223,9 +228,9 @@ class _MyPageState extends ConsumerState<MyPage> {
         titleKey: 'txt_toc_rule',
         subtitleKey: 'config_txt_toc_rule',
         onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const TxtTocRuleActivity()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const TxtTocRuleActivity()));
         },
       ),
       _MyPageItem(
@@ -245,9 +250,9 @@ class _MyPageState extends ConsumerState<MyPage> {
         titleKey: 'dict_rule',
         subtitleKey: 'config_dict_rule',
         onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const DictRuleActivity()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const DictRuleActivity()));
         },
       ),
       // 定时任务管理（对应上游 AutoTaskActivity 入口）
@@ -257,9 +262,9 @@ class _MyPageState extends ConsumerState<MyPage> {
         titleKey: 'auto_task_manage',
         subtitleKey: 'auto_task_manage_desc',
         onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const AutoTaskManagePage()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const AutoTaskManagePage()));
         },
       ),
       _MyPageItem(
@@ -267,9 +272,9 @@ class _MyPageState extends ConsumerState<MyPage> {
         icon: Icons.download_outlined,
         titleKey: 'download_manage',
         onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const DownloadActivity()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const DownloadActivity()));
         },
       ),
       _MyPageItem(
@@ -312,21 +317,24 @@ class _MyPageState extends ConsumerState<MyPage> {
           },
         ),
       ),
-      // 手动从剪贴板导入（iOS 专用：系统不允许静默读取剪贴板）
-      if (Platform.isIOS)
-        _MyPageItem(
-          key: 'import_from_clipboard',
-          icon: Icons.content_paste,
-          titleKey: 'import_from_clipboard',
-          subtitleKey: 'import_from_clipboard_s',
-          customBuilder: (state) => ListTile(
-            leading: const Icon(Icons.content_paste),
-            title: Text('import_from_clipboard'.getString(state.context)),
-            subtitle: Text('import_from_clipboard_s'.getString(state.context)),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => postEvent(EventBus.importFromClipboard, null),
-          ),
+      // 手动从剪贴板导入（读取一次）
+      //
+      // 全平台都提供：iOS 上系统不允许静默读剪贴板，只能靠这个入口主动读一次；
+      // 其它平台也常用——自动监听关掉时、或想立刻导入刚复制的内容而不想等
+      // 定时器/事件触发时，都能用它。
+      _MyPageItem(
+        key: 'import_from_clipboard',
+        icon: Icons.content_paste,
+        titleKey: 'import_from_clipboard',
+        subtitleKey: 'import_from_clipboard_s',
+        customBuilder: (state) => ListTile(
+          leading: const Icon(Icons.content_paste),
+          title: Text('import_from_clipboard'.getString(state.context)),
+          subtitle: Text('import_from_clipboard_s'.getString(state.context)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => postEvent(EventBus.importFromClipboard, null),
         ),
+      ),
       // ===== 设置分组 =====
       _MyPageItem(
         key: 'web_dav_setting',
@@ -388,9 +396,9 @@ class _MyPageState extends ConsumerState<MyPage> {
         titleKey: 'read_record',
         subtitleKey: 'read_record_summary',
         onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const ReadRecordActivity()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const ReadRecordActivity()));
         },
       ),
       _MyPageItem(
@@ -399,9 +407,9 @@ class _MyPageState extends ConsumerState<MyPage> {
         titleKey: 'file_manage',
         subtitleKey: 'file_manage_summary',
         onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const FileManageActivity()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const FileManageActivity()));
         },
       ),
       _MyPageItem(
@@ -409,9 +417,8 @@ class _MyPageState extends ConsumerState<MyPage> {
         icon: Icons.info_outline,
         titleKey: 'about',
         onTap: () {
-          Navigator.of(
-            context,
-          ).push(MaterialPageRoute(builder: (_) => const AboutActivity()));
+          Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const AboutActivity()));
         },
       ),
       // 检查更新类入口（默认移入更多页，对应上游默认值）
@@ -540,9 +547,8 @@ class _MyPageState extends ConsumerState<MyPage> {
   }
 
   void _showToast(BuildContext context, String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   // ==================== Web 服务相关 ====================
@@ -571,18 +577,28 @@ class _MyPageState extends ConsumerState<MyPage> {
         await webService.start(config);
         if (mounted) {
           setState(() {});
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('web_service_started_arg', [webService.httpUrl]))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                AppI18n.tFormat('web_service_started_arg', [
+                  webService.httpUrl,
+                ]),
+              ),
+            ),
+          );
         }
       } catch (e) {
         if (mounted) {
           setState(() {
             AppConfig.instance.webServiceEnable = false;
           });
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('web_service_start_failed_arg', [e]))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                AppI18n.tFormat('web_service_start_failed_arg', [e]),
+              ),
+            ),
+          );
         }
       }
     } else {
@@ -591,15 +607,19 @@ class _MyPageState extends ConsumerState<MyPage> {
         await webService.stop();
         if (mounted) {
           setState(() {});
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.t('web_service_stopped'))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(AppI18n.t('web_service_stopped'))),
+          );
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('web_service_stop_failed_arg', [e]))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                AppI18n.tFormat('web_service_stop_failed_arg', [e]),
+              ),
+            ),
+          );
         }
       }
     }
@@ -608,9 +628,9 @@ class _MyPageState extends ConsumerState<MyPage> {
   /// 显示 Web 服务长按菜单（对应原项目长按复制地址或浏览器打开）
   void _showWebServiceMenu() {
     if (!webService.isRunning) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.t('web_service_not_running'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.t('web_service_not_running'))),
+      );
       return;
     }
 
@@ -618,46 +638,52 @@ class _MyPageState extends ConsumerState<MyPage> {
     final scaffoldMessenger = ScaffoldMessenger.of(context);
     final navContext = context;
 
-    unawaited(showModalBottomSheet(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.copy),
-              title: Text('copy_address'.getString(context)),
-              subtitle: Text(webService.httpUrl),
-              onTap: () {
-                unawaited(Clipboard.setData(ClipboardData(text: webService.httpUrl)));
-                Navigator.pop(sheetContext);
-                scaffoldMessenger.showSnackBar(
-                  SnackBar(content: Text(AppI18n.t('copied_to_clipboard'))),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.open_in_browser),
-              title: Text('open_in_browser'.getString(context)),
-              subtitle: Text(webService.httpUrl),
-              onTap: () async {
-                Navigator.pop(sheetContext);
-                final uri = Uri.parse(webService.httpUrl);
-                if (await canLaunchUrl(uri)) {
-                  await launchUrl(uri);
-                } else {
-                  if (navContext.mounted) {
-                    ScaffoldMessenger.of(navContext).showSnackBar(
-                      SnackBar(content: Text(AppI18n.t('cannot_open_browser'))),
-                    );
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        builder: (sheetContext) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.copy),
+                title: Text('copy_address'.getString(context)),
+                subtitle: Text(webService.httpUrl),
+                onTap: () {
+                  unawaited(
+                    Clipboard.setData(ClipboardData(text: webService.httpUrl)),
+                  );
+                  Navigator.pop(sheetContext);
+                  scaffoldMessenger.showSnackBar(
+                    SnackBar(content: Text(AppI18n.t('copied_to_clipboard'))),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.open_in_browser),
+                title: Text('open_in_browser'.getString(context)),
+                subtitle: Text(webService.httpUrl),
+                onTap: () async {
+                  Navigator.pop(sheetContext);
+                  final uri = Uri.parse(webService.httpUrl);
+                  if (await canLaunchUrl(uri)) {
+                    await launchUrl(uri);
+                  } else {
+                    if (navContext.mounted) {
+                      ScaffoldMessenger.of(navContext).showSnackBar(
+                        SnackBar(
+                          content: Text(AppI18n.t('cannot_open_browser')),
+                        ),
+                      );
+                    }
                   }
-                }
-              },
-            ),
-          ],
+                },
+              ),
+            ],
+          ),
         ),
       ),
-    ));
+    );
   }
 
   // ==================== 主题模式相关 ====================
@@ -665,57 +691,53 @@ class _MyPageState extends ConsumerState<MyPage> {
   /// 当前主题模式图标
   IconData get _currentThemeIcon {
     final mode = AppConfig.instance.themeMode;
-    return _themeOptions.firstWhere(
-      (opt) => opt.key == mode,
-      orElse: () => _themeOptions.first,
-    ).icon;
+    return _themeOptions
+        .firstWhere((opt) => opt.key == mode, orElse: () => _themeOptions.first)
+        .icon;
   }
 
   /// 显示主题模式选择对话框（对应原项目 NameListPreference）
   void _showThemeModeDialog() {
     final currentMode = AppConfig.instance.themeMode;
     final primaryColor = Theme.of(context).colorScheme.primary;
-    unawaited(showDialog(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: Text('theme_mode'.getString(context)),
-        children: _themeOptions.map((option) {
-          return SimpleDialogOption(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              _changeThemeMode(option.key);
-            },
-            child: Row(
-              children: [
-                Icon(
-                  option.icon,
-                  size: 20,
-                  color: option.key == currentMode
-                      ? primaryColor
-                      : null,
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  option.labelKey.getString(context),
-                  style: option.key == currentMode
-                      ? TextStyle(
-                          color: primaryColor,
-                          fontWeight: FontWeight.bold,
-                        )
-                      : null,
-                ),
-                const Spacer(),
-                if (option.key == currentMode)
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (dialogContext) => SimpleDialog(
+          title: Text('theme_mode'.getString(context)),
+          children: _themeOptions.map((option) {
+            return SimpleDialogOption(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                _changeThemeMode(option.key);
+              },
+              child: Row(
+                children: [
                   Icon(
-                    Icons.check,
-                    color: primaryColor,
+                    option.icon,
+                    size: 20,
+                    color: option.key == currentMode ? primaryColor : null,
                   ),
-              ],
-            ),
-          );
-        }).toList(),
+                  const SizedBox(width: 12),
+                  Text(
+                    option.labelKey.getString(context),
+                    style: option.key == currentMode
+                        ? TextStyle(
+                            color: primaryColor,
+                            fontWeight: FontWeight.bold,
+                          )
+                        : null,
+                  ),
+                  const Spacer(),
+                  if (option.key == currentMode)
+                    Icon(Icons.check, color: primaryColor),
+                ],
+              ),
+            );
+          }).toList(),
+        ),
       ),
-    ));
+    );
   }
 
   /// 切换主题模式
@@ -746,16 +768,23 @@ class _MyPageState extends ConsumerState<MyPage> {
       if (!context.mounted) return;
 
       // 使用 TextDialog 显示（对应原项目 Line 110）
-      unawaited(showDialog(
-        context: context,
-        builder: (_) =>
-            TextDialog(title: AppI18n.t('help'), content: mdText, mode: TextDialogMode.md),
-      ));
+      unawaited(
+        showDialog(
+          context: context,
+          builder: (_) => TextDialog(
+            title: AppI18n.t('help'),
+            content: mdText,
+            mode: TextDialogMode.md,
+          ),
+        ),
+      );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_help_doc_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.tFormat('load_help_doc_failed_arg', [e])),
+        ),
+      );
     }
   }
 
@@ -763,27 +792,32 @@ class _MyPageState extends ConsumerState<MyPage> {
   ///
   /// 对应原项目: MyFragment.kt Line 167 (activity?.finish())
   void _exitApp(BuildContext context) {
-    unawaited(showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('exit_app'.getString(context)),
-        content: Text(AppI18n.t('exit_app_confirm')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text('cancel'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              // Flutter 中退出应用的标准方式
-              unawaited(SystemNavigator.pop());
-            },
-            child: Text('exit'.getString(context), style: const TextStyle(color: Colors.red)),
-          ),
-        ],
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('exit_app'.getString(context)),
+          content: Text(AppI18n.t('exit_app_confirm')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text('cancel'.getString(context)),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                // Flutter 中退出应用的标准方式
+                unawaited(SystemNavigator.pop());
+              },
+              child: Text(
+                'exit'.getString(context),
+                style: const TextStyle(color: Colors.red),
+              ),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 }
 
