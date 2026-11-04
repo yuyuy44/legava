@@ -167,6 +167,13 @@
 	     本地网络用途，否则系统直接拒绝外部连接且不弹授权框，表现为「电脑打不开手机地址」。 -->
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>开启本地网络权限后，才能在同一 Wi-Fi 下用电脑浏览器传书（WiFi 传书）。</string>
+	<!-- iOS 14+ 即使只是「手机起 HTTP 服务、电脑连进来」，也需要声明 Bonjour
+	     服务类型才会正确弹出本地网络授权；缺这项时系统可能直接拒绝外部连接，
+	     表现为「电脑打不开手机地址」，且不会给任何提示。 -->
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_http._tcp</string>
+	</array>
 	<!-- 扫码（mobile_scanner）会访问摄像头。iOS 上**缺少这个 key 会直接闪退**
 	     （系统在首次访问摄像头时终止进程，不是抛异常，Dart 侧拦不住），
 	     表现为「点扫码按钮就退出应用」。 -->

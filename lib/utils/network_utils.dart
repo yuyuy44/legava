@@ -97,19 +97,65 @@ class NetworkUtils {
   /// 1. 遍历所有 NetworkInterface
   /// 2. 遍历每个接口的 InetAddress
   /// 3. 过滤掉 loopback 地址，只保留 IPv4 地址
-  static Future<List<String>> getLocalIPAddress() async {
-    try {
-      final interfaces = await NetworkInterface.list();
-      final addressList = <String>[];
-      for (final nif in interfaces) {
-        for (final addr in nif.addresses) {
-          // 对应原项目: !address.isLoopbackAddress && isIPv4Address(address.hostAddress)
-          if (!addr.isLoopback && addr.type == InternetAddressType.IPv4) {
-            addressList.add(addr.address);
-          }
+  /// 是否为可用于局域网传输的私网 IPv4
+  ///
+  /// 排除 loopback、链路本地（169.254.*，iOS 的 awdl0/AirDrop 网卡）、
+  /// 组播与公网/运营商段（pdp_ip0、utun 等常给出 10.* 以外的地址）。
+  static bool isLanIPv4(String address) {
+    final parts = address.split('.');
+    if (parts.length != 4) return false;
+    final nums = <int>[];
+    for (final part in parts) {
+      final n = int.tryParse(part);
+      if (n == null || n < 0 || n > 255) return false;
+      nums.add(n);
+    }
+    final a = nums[0];
+    final b = nums[1];
+    if (a == 127 || a == 0 || a >= 224) return false;
+    if (a == 169 && b == 254) return false;
+    if (a == 10) return true;
+    if (a == 172 && b >= 16 && b <= 31) return true;
+    if (a == 192 && b == 168) return true;
+    return false;
+  }
+
+  static bool _isWifiInterface(String name) {
+    final n = name.toLowerCase();
+    // iOS: en0/en1，Android: wlan*，模拟器/桌面: eth*/en*
+    return n.startsWith('en') || n.startsWith('wlan') || n.startsWith('eth');
+  }
+
+  /// 按「Wi-Fi 网卡的私网地址 → 其它私网地址 → 其余非回环地址」排序，
+  /// 返回去重后的地址列表（第一个即为最适合展示给用户的局域网地址）。
+  static List<String> orderLanAddresses(List<NetworkInterface> interfaces) {
+    final wifi = <String>[];
+    final lan = <String>[];
+    final other = <String>[];
+    for (final nif in interfaces) {
+      final isWifi = _isWifiInterface(nif.name);
+      for (final addr in nif.addresses) {
+        if (addr.type != InternetAddressType.IPv4 || addr.isLoopback) continue;
+        final ip = addr.address;
+        if (ip.startsWith('169.254.')) continue; // 链路本地，外部设备连不上
+        if (isLanIPv4(ip)) {
+          (isWifi ? wifi : lan).add(ip);
+        } else {
+          other.add(ip);
         }
       }
-      return addressList;
+    }
+    return <String>{...wifi, ...lan, ...other}.toList();
+  }
+
+  static Future<List<String>> getLocalIPAddress() async {
+    try {
+      final interfaces = await NetworkInterface.list(
+        type: InternetAddressType.IPv4,
+      );
+      // 上游按遍历顺序返回全部非回环 IPv4，第一个常是 awdl0/蜂窝/VPN 地址；
+      // iOS 上这会让「WiFi 传书」显示一个电脑根本连不上的地址。
+      return orderLanAddresses(interfaces);
     } catch (e) {
       return [];
     }

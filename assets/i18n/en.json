@@ -3134,6 +3134,7 @@
   "import_from_clipboard_s": "Tap to read the clipboard once.",
   "clipboard_has_content": "Clipboard has content. Tap Import to add it.",
   "wifi_upload_ios_hint": "Allow local network access on first use, and keep the app in the foreground while transferring.",
+  "wifi_upload_loopback_only": "The service is bound to localhost (127.0.0.1) only, so other devices cannot connect. Allow this app under Settings > Privacy & Security > Local Network, then restart the transfer.",
   "highlight_rule_group_delete": "Delete group",
   "highlight_rule_group_delete_message": "Delete all rules in this group or move them to another group?",
   "highlight_rule_group_filter": "Filter by highlight group",

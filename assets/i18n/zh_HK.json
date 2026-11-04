@@ -3142,6 +3142,7 @@
   "import_from_clipboard_s": "點擊讀取一次剪貼板",
   "clipboard_has_content": "剪貼板有內容，點「導入」讀取",
   "wifi_upload_ios_hint": "首次使用需允許本地網絡權限；傳輸期間請保持應用在前台。",
+  "wifi_upload_loopback_only": "服務只綁定到本機地址（127.0.0.1），其他裝置無法連接。請在「設定 → 私隱與安全性 → 本地網絡」允許本應用，然後重新啟動傳輸。",
   "highlight_rule_group_delete": "删除分组",
   "highlight_rule_group_delete_message": "删除该分组中的全部规则，还是移动到其他分组？",
   "highlight_rule_group_filter": "按高亮分组筛选",

@@ -3134,6 +3134,7 @@
   "import_from_clipboard_s": "Pulsa para leer el portapapeles una vez.",
   "clipboard_has_content": "El portapapeles tiene contenido. Pulsa Importar para leerlo.",
   "wifi_upload_ios_hint": "Permite el acceso a la red local la primera vez y mantén la app en primer plano durante la transferencia.",
+  "wifi_upload_loopback_only": "El servicio solo está vinculado a 127.0.0.1; otros dispositivos no pueden conectarse. Permite el acceso a la red local en Ajustes > Privacidad y seguridad > Red local y reinicia la transferencia.",
   "highlight_rule_group_delete": "Delete group",
   "highlight_rule_group_delete_message": "Delete all rules in this group or move them to another group?",
   "highlight_rule_group_filter": "Filter by highlight group",

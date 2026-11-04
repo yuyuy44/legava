@@ -3134,6 +3134,7 @@
   "import_from_clipboard_s": "Toque para ler a área de transferência uma vez.",
   "clipboard_has_content": "A área de transferência tem conteúdo. Toque em Importar para ler.",
   "wifi_upload_ios_hint": "Permita o acesso à rede local na primeira vez e mantenha o app em primeiro plano durante a transferência.",
+  "wifi_upload_loopback_only": "O serviço está vinculado apenas a 127.0.0.1; outros dispositivos não conseguem conectar. Permita o acesso à rede local em Ajustes > Privacidade e Segurança > Rede Local e reinicie a transferência.",
   "highlight_rule_group_delete": "Delete group",
   "highlight_rule_group_delete_message": "Delete all rules in this group or move them to another group?",
   "highlight_rule_group_filter": "Filter by highlight group",

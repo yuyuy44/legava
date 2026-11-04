@@ -45,6 +45,7 @@ import '../web/utils/assets_web.dart'; // AssetsWeb
 import '../api/controller/book_controller.dart'; // BookController
 import '../utils/json_utils.dart'; // JsonUtils
 import '../utils/app_i18n.dart';
+import '../utils/network_utils.dart'; // 局域网地址优先级
 import '../constants/app_log.dart';
 
 /// Web服务状态
@@ -147,6 +148,15 @@ class WebService {
 
   /// 第一个主机地址
   String _hostAddress = '';
+
+  /// HTTP 服务是否只绑定到了 127.0.0.1
+  ///
+  /// 绑定 0.0.0.0 失败时会静默回退到回环地址（见 [_bindWithRetry]），
+  /// 这时服务「启动成功」却只有本机能连。iOS 上常见于本地网络权限被拒，
+  /// 需要把这个状态暴露给 UI，否则用户只能看到「电脑打不开」却无提示。
+  bool _loopbackOnly = false;
+
+  bool get isLoopbackOnly => _loopbackOnly;
 
   // ==================== 事件通知 ====================
 
@@ -277,6 +287,7 @@ class WebService {
       // 清空地址（对应原项目 Line 143）
       _hostAddresses.clear();
       _hostAddress = '';
+      _loopbackOnly = false;
       _addressController.add(_hostAddresses);
     } catch (e) {
       _status = WebServiceStatus.error;
@@ -323,6 +334,7 @@ class WebService {
         _config = _config.copyWith(httpPort: newPort);
       },
     );
+    _loopbackOnly = _httpServer?.address.isLoopback ?? false;
   }
 
   /// 启动 WebSocket 服务器（对应原项目 WebSocketServer Line 7-24）
@@ -845,20 +857,22 @@ class WebService {
     try {
       final interfaces = await NetworkInterface.list(includeLoopback: true);
 
-      _hostAddresses = interfaces
+      // 与「WiFi 传书」对话框共用同一套优先级：Wi-Fi 私网地址排最前。
+      // 直接按网卡遍历取第一个，在 iOS 上常拿到 lo0(127.0.0.1) 或
+      // awdl0(169.254.*)，导致对外展示的地址根本连不上。
+      final lan = NetworkUtils.orderLanAddresses(interfaces);
+      final loopback = interfaces
           .expand((interface) => interface.addresses)
-          .where((addr) => addr.type == InternetAddressType.IPv4)
+          .where(
+            (addr) =>
+                addr.type == InternetAddressType.IPv4 && addr.isLoopback,
+          )
           .map((addr) => addr.address)
           .toList();
 
-      // 去重
-      _hostAddresses = _hostAddresses.toSet().toList();
-
-      if (_hostAddresses.isNotEmpty) {
-        _hostAddress = _hostAddresses.first;
-      } else {
-        // fallback：添加 127.0.0.1 作为回退地址
-        _hostAddress = '127.0.0.1';
+      _hostAddresses = <String>{...lan, ...loopback}.toList();
+      _hostAddress = lan.isNotEmpty ? lan.first : '127.0.0.1';
+      if (_hostAddresses.isEmpty) {
         _hostAddresses = [_hostAddress];
       }
     } catch (e) {

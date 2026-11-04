@@ -821,6 +821,15 @@ class ReadBookConfig {
 
   // ==================== 工具方法 ====================
 
+  /// 配置读取失败后回写默认配置，让错误只出现一次
+  static Future<void> _tryHealConfigFile() async {
+    try {
+      await saveConfigList();
+    } catch (_) {
+      // 自愈写失败（只读目录等）不影响本次启动，下次再试
+    }
+  }
+
   /// 保存配置到文件（对应原项目 Line 119-132）
   Future<void> save() async {
     await saveConfigList();
@@ -857,16 +866,26 @@ class ReadBookConfig {
 
       if (await configFile.exists()) {
         final json = await configFile.readAsString();
-        final list = jsonDecode(json) as List;
-        configList.clear();
-        configList.addAll(
-          list.map((item) => Config.fromJson(item as Map<String, dynamic>)),
-        );
-        if (kDebugMode) {
-          debugPrint(
-            '[initConfigs] 已加载 ${configList.length} 套 <- $configPath '
-            'first.bgStr=${configList.isNotEmpty ? configList[0].bgStr : "-"}',
+        if (json.trim().isEmpty) {
+          // 文件存在但为空（debug 下热重启/强停打断了写入，或磁盘写满）。
+          // 上游 Gson 对空串返回 null 直接走默认配置，不视为错误；
+          // 这里同样静默回落到默认，并立刻回写自愈，避免每次启动
+          // 都刷一条「读取排版配置文件出错: Unexpected end of input」。
+          configList.clear();
+          configList.addAll(_defaultConfigs ?? _createFallbackDefaults());
+          await _tryHealConfigFile();
+        } else {
+          final list = jsonDecode(json) as List;
+          configList.clear();
+          configList.addAll(
+            list.map((item) => Config.fromJson(item as Map<String, dynamic>)),
           );
+          if (kDebugMode) {
+            debugPrint(
+              '[initConfigs] 已加载 ${configList.length} 套 <- $configPath '
+              'first.bgStr=${configList.isNotEmpty ? configList[0].bgStr : "-"}',
+            );
+          }
         }
       } else {
         if (kDebugMode) {
@@ -877,10 +896,12 @@ class ReadBookConfig {
         configList.addAll(_defaultConfigs ?? _createFallbackDefaults());
       }
     } catch (e) {
+      // 内容确实损坏（非空但 JSON 非法）才记日志，并且回写默认配置自愈，
+      // 否则每次启动都会重复报同一条错误。
       AppLog().put('读取排版配置文件出错', error: e);
-      // 出错时使用默认配置
       configList.clear();
       configList.addAll(_defaultConfigs ?? _createFallbackDefaults());
+      await _tryHealConfigFile();
     }
 
     // 4. 从 SharedPreferences 加载样式选择索引（对应原项目字段初始化时的 getPrefInt）
@@ -1232,7 +1253,18 @@ class ReadBookConfig {
       final configJson = jsonEncode(
         configList.map((config) => config.toJson()).toList(),
       );
-      await configFile.writeAsString(configJson);
+      // 先写临时文件再改名：直接 writeAsString 会先把目标截断，
+      // 进程在写入途中被杀（debug 热重启/强停）就留下 0 字节文件。
+      final tmpFile = File('$configPath.tmp');
+      await tmpFile.writeAsString(configJson, flush: true);
+      try {
+        await tmpFile.rename(configPath);
+      } catch (_) {
+        // 部分平台（Windows）目标已存在时 rename 会失败：删掉再改。
+        // 即便这一步被打断，读取侧也已能容忍空/缺失文件并自愈。
+        if (await configFile.exists()) await configFile.delete();
+        await tmpFile.rename(configPath);
+      }
       if (kDebugMode) {
         debugPrint(
           '[saveConfigList] ${configJson.length}B -> $configPath '

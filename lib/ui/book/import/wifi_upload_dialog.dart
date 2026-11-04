@@ -114,6 +114,18 @@ Future<void> showWifiUploadDialog(BuildContext context) async {
               ),
             ),
           ],
+          // 0.0.0.0 绑定失败时会静默回退到 127.0.0.1，服务「启动成功」
+          // 却只有本机能连。把这个状态明确告诉用户，避免只看到
+          //「电脑打不开」却找不到原因。
+          if (WebService().isLoopbackOnly) ...[
+            const SizedBox(height: 8),
+            Text(
+              AppI18n.t('wifi_upload_loopback_only'),
+              style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
+                color: Theme.of(dialogContext).colorScheme.error,
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           if (urls.isEmpty)
             Text(AppI18n.t('wifi_upload_no_address'))
