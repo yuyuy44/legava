@@ -7,7 +7,6 @@ list(APPEND FLUTTER_PLUGIN_LIST
   battery_plus
   connectivity_plus
   file_selector_windows
-  flutter_localization
   flutter_qjs_next
   flutter_tts
   irondash_engine_context

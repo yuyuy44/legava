@@ -38,7 +38,7 @@ dependencies:
   flutter_localizations:
     # Flutter SDK 国际化支持（系统组件翻译）
     sdk: flutter
-  flutter_localization: ^0.4.1 # 第三方国际化包（自定义字符串多语言管理）
+  flutter_localization: ^1.0.0 # 第三方国际化包（自定义字符串多语言管理）
 
   # ==================== 数据库 ====================
   # Drift - 类型安全的 SQLite ORM（跨平台支持更好）
@@ -59,11 +59,11 @@ dependencies:
   socks5_proxy: ^2.1.2 # SOCKS5 代理支持
 
   # ==================== WebView ====================
-  webview_all: ^1.4.7
+  webview_all: ^1.4.12
   # Android 平台专属设置（MixedContent 等）需要显式依赖，见官方安装文档
-  webview_all_android: ^1.4.7
+  webview_all_android: ^1.4.12
   # Windows 平台专属生命周期处理（controller 延迟释放，见 visible_web_view.dart）
-  webview_all_windows: ^1.4.7
+  webview_all_windows: ^1.4.12
 
   # ==================== 数据解析 ====================
   # HTML/XML
@@ -80,7 +80,7 @@ dependencies:
   path: ^1.9.1 # 路径处理
   path_provider: ^2.1.6 # 路径提供者
   share_plus: ^13.3.1 # 文件分享
-  archive: ^4.5.2 # 压缩/解压
+  archive: ^4.6.0 # 压缩/解压
   brotli:
     path: third_party/brotli # 纯 Dart Brotli 解码器（vendored，见 third_party/brotli/README.md）
   async: ^2.13.1 # 异步工具（CancelableOperation）
@@ -94,7 +94,7 @@ dependencies:
 
   # ==================== 本地存储 ====================
   shared_preferences: ^2.5.6 # 偏好设置存储
-  flutter_cache_manager: ^3.4.6 # 缓存管理
+  flutter_cache_manager: ^3.4.8 # 缓存管理
 
   # ==================== UI组件 ====================
   # 基础组件
@@ -189,7 +189,7 @@ dependencies:
   # framework 不含任何 FFI 桥接符号，**每次 evaluate() 都失败**
   # （"Failed to lookup symbol 'jsNewRuntime'"），即 iOS 端书源 JS 全不可用。
   # ==================== 代码编辑器 ====================
-  code_forge: ^11.4.0
+  code_forge: ^11.6.1
   re_highlight: ^0.0.3 # 语法高亮库（code_forge 依赖，显式声明消除警告）
 
   # ==================== 音频歌词 ====================
@@ -202,7 +202,7 @@ dependencies:
   toastification: ^3.2.2 # Toast提示（全平台支持）
 
   # ==================== 扫码/二维码 ====================
-  mobile_scanner: ^7.4.0 # 条形码/二维码扫描
+  mobile_scanner: ^7.5.0 # 条形码/二维码扫描
   pretty_qr_code: ^3.6.0 # 二维码生成（高度可定制，活跃维护）
 
   # ==================== 远程同步 ====================

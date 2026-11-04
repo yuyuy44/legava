@@ -1328,9 +1328,7 @@
   "image_style": "Style of Images",
   "image_type": "Image",
   "video_type": "Video",
-
   "video_url_empty": "Video URL is empty",
-
   "scan_not_supported": "Camera scanning is not supported on this platform",
   "js_error_detail": "JS error details",
   "js_error_detail_summary": "When book source JS fails, also log the failing line and missing function (for troubleshooting; off by default)",
@@ -1835,7 +1833,7 @@
   "open_fun": "open function",
   "open_image_picker_failed_format": "Failed to open system image picker: %s",
   "open_in_app": "Open in app",
-  "open_in_browser": "open in browser",
+  "open_in_browser": "Open in browser",
   "open_link_failed_format": "Failed to open link: %s",
   "open_local_book_error_arg": "Error opening local book: %s",
   "open_local_book_per": "Open local books requires storage permission",
@@ -2018,8 +2016,8 @@
   "r_book_name": "Book title(name)",
   "r_book_url": "Details page url(bookUrl)",
   "r_categories": "Rule categories(ruleCategories)",
-"r_next_content_url": "Next content page rule (nextContentUrl)",
-"hint_input_next_content_url": "Input next page rule (optional)",
+  "r_next_content_url": "Next content page rule (nextContentUrl)",
+  "hint_input_next_content_url": "Input next page rule (optional)",
   "hint_input_search_url": "Input search url, {{key}} for keyword (optional)",
   "r_start_html": "Start page html(startHtml)",
   "hint_input_start_html": "Input start page html or @js: script (optional)",
@@ -2122,7 +2120,6 @@
   "record_heap_dump_s": "Saving a heap dump when the application crashes by OOM",
   "record_heap_dump_t": "Capture heap dump",
   "record_log": "Record log",
-
   "record_http_log": "Record HTTP requests",
   "reduce": "Minus",
   "refresh": "Refresh",
@@ -2178,7 +2175,7 @@
   "replace_preview_empty": "(empty)",
   "replace_preview_sample_default": "This is a sample text for testing the rule; ads will be removed.",
   "replace_preview_disabled_hint": "Rule disabled",
-  "replace_scope": "Scope",
+  "replace_scope": "Replacement object. Book name or source url is available",
   "replace_scope_title": "Title",
   "replace_scope_content": "Content",
   "replace_scope_none": "None",
@@ -2192,7 +2189,6 @@
   "replace_rule_summary": "Rule name",
   "replace_rule_summary_label": "Replace rule summary",
   "replace_rule_title": "Replacement",
-  "replace_scope": "Replacement object. Book name or source url is available",
   "replace_state_change": "Replace (enable / disable)",
   "replace_to": "Replacement",
   "request_format_error": "Request format error: %s",
@@ -2528,14 +2524,12 @@
   "show_brightness_view": "Show brightness widget",
   "show_default_book_icon": "Show default book icon",
   "show_discovery": "Show Discovery",
-
   "show_discovery_fast_scroller": "Show discovery quick scroll bar",
   "show_hide": "Show/Hide",
   "show_icon": "Show icon",
   "show_last_update_time": "Show last updated time",
   "show_login_header": "show login header",
   "show_manga_ui": "漫画浏览",
-
   "config_settings": "Config",
   "video_setting": "Video settings",
   "auto_play": "Auto play",
@@ -2548,7 +2542,6 @@
   "show_read_title_addition": "show read title addition area",
   "show_read_title_chapter_name_only": "Chapter name only in title area",
   "show_rss": "Show RSS feeds",
-
   "bottom_bar_height": "Bottom bar height",
   "bottom_bar_height_auto": "Auto (iOS 49 / others 56)",
   "bottom_bar_height_compact": "Compact (48)",
@@ -3028,7 +3021,6 @@
   "wifi_upload_hint": "Connect phone and computer to the same network, open the address below in a browser, then drop or choose a book file",
   "wifi_upload_no_address": "No LAN address found, check the network connection",
   "wifi_upload_copied": "Address copied to clipboard",
-  "open_in_browser": "Open in browser",
   "web_upload_too_large": "File exceeds 200 MB and cannot be uploaded",
   "web_service": "Web service",
   "web_service_desc": "Web edit source and read book",
@@ -3187,5 +3179,10 @@
   "read_record_yesterday_label": "Yesterday",
   "read_record_chapter_index": "Chapter %d",
   "save_cover": "Save covers",
-  "save_cover_result": "Saved {0} covers to {1}"
+  "save_cover_result": "Saved {0} covers to {1}",
+  "change_explore_kind": "Change tab",
+  "highlight_underline_double_dashed": "Double dashed",
+  "text_underline_style": "Underline style",
+  "text_underline_width": "Underline width",
+  "text_underline_distance": "Underline offset"
 }

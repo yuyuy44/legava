@@ -1328,9 +1328,7 @@
   "image_style": "圖片樣式",
   "image_type": "圖片",
   "video_type": "影片",
-
   "video_url_empty": "影片位址為空",
-
   "scan_not_supported": "目前平台不支援相機掃碼",
   "js_error_detail": "JS 錯誤詳情",
   "js_error_detail_summary": "書源 JS 執行失敗時，額外輸出錯位置與缺少的函數（排錯用，預設關閉）",
@@ -1835,7 +1833,7 @@
   "open_fun": "打開方式",
   "open_image_picker_failed_format": "開啟系統圖片選擇器失敗: %s",
   "open_in_app": "使用應用內開啟",
-  "open_in_browser": "瀏覽器打開",
+  "open_in_browser": "用瀏覽器開啟",
   "open_link_failed_format": "開啟連結失敗: %s",
   "open_local_book_error_arg": "開啟本地書籍出錯: %s",
   "open_local_book_per": "打開外部書籍需獲取儲存權限",
@@ -2018,8 +2016,8 @@
   "r_book_name": "書名規則(name)",
   "r_book_url": "詳情頁url規則(bookUrl)",
   "r_categories": "類別規則(ruleCategories)",
-"r_next_content_url": "下一頁規則(nextContentUrl)",
-"hint_input_next_content_url": "輸入下一頁規則（可選）",
+  "r_next_content_url": "下一頁規則(nextContentUrl)",
+  "hint_input_next_content_url": "輸入下一頁規則（可選）",
   "hint_input_search_url": "輸入搜尋位址（可選，用 {{key}} 傳關鍵字）",
   "r_start_html": "啟動頁 HTML（startHtml）",
   "hint_input_start_html": "輸入啟動頁 HTML 或 @js: 腳本（可選）",
@@ -2122,7 +2120,6 @@
   "record_heap_dump_s": "当应用发生OOM崩溃时保存堆转储",
   "record_heap_dump_t": "记录堆转储",
   "record_log": "記錄日誌",
-
   "record_http_log": "記錄 HTTP 請求",
   "reduce": "減",
   "refresh": "重新整理",
@@ -2178,7 +2175,7 @@
   "replace_preview_empty": "（無內容）",
   "replace_preview_sample_default": "這是一段用於測試替換規則的範例文字，廣告內容會被移除。",
   "replace_preview_disabled_hint": "規則未啟用",
-  "replace_scope": "生效範圍",
+  "replace_scope": "取代範圍，選填書名或者書源url",
   "replace_scope_title": "標題",
   "replace_scope_content": "正文",
   "replace_scope_none": "未勾選",
@@ -2192,7 +2189,6 @@
   "replace_rule_summary": "取代規則名稱",
   "replace_rule_summary_label": "替换規則摘要",
   "replace_rule_title": "取代淨化",
-  "replace_scope": "取代範圍，選填書名或者書源url",
   "replace_state_change": "取代(啟用/禁用)",
   "replace_to": "取代為",
   "request_format_error": "請求格式錯誤：%s",
@@ -2528,14 +2524,12 @@
   "show_brightness_view": "顯示亮度調節控制項",
   "show_default_book_icon": "顯示預設書籍圖示",
   "show_discovery": "顯示發現",
-
   "show_discovery_fast_scroller": "發現頁顯示快速捲動軸",
   "show_hide": "顯示/隱藏",
   "show_icon": "顯示圖示",
   "show_last_update_time": "顯示上次更新時間",
   "show_login_header": "查看登入頭",
   "show_manga_ui": "漫画浏览",
-
   "config_settings": "設定",
   "video_setting": "影片設定",
   "auto_play": "自動播放",
@@ -2548,7 +2542,6 @@
   "show_read_title_addition": "展示頂部工具列附加區域",
   "show_read_title_chapter_name_only": "附加區域僅顯示章節名",
   "show_rss": "顯示訂閱",
-
   "bottom_bar_height": "底部欄高度",
   "bottom_bar_height_auto": "自動（iOS 49 / 其他 56）",
   "bottom_bar_height_compact": "緊湊（48）",
@@ -3028,7 +3021,6 @@
   "wifi_upload_hint": "手機與電腦連同一網段，在電腦瀏覽器開啟下列位址，拖曳或選擇書籍檔案即可上傳",
   "wifi_upload_no_address": "未取得區網位址，請檢查網路連線",
   "wifi_upload_copied": "位址已複製到剪貼板",
-  "open_in_browser": "用瀏覽器開啟",
   "web_upload_too_large": "檔案超過 200MB，無法上傳",
   "web_service": "Web 服務",
   "web_service_desc": "瀏覽器寫源、看書",
@@ -3187,5 +3179,10 @@
   "read_record_yesterday_label": "昨天",
   "read_record_chapter_index": "第 %d 章",
   "save_cover": "Save covers",
-  "save_cover_result": "Saved {0} covers to {1}"
+  "save_cover_result": "Saved {0} covers to {1}",
+  "change_explore_kind": "更換標籤",
+  "highlight_underline_double_dashed": "雙虛線",
+  "text_underline_style": "底線線型",
+  "text_underline_width": "底線粗細",
+  "text_underline_distance": "底線距離"
 }

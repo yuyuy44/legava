@@ -3187,5 +3187,10 @@
   "read_record_yesterday_label": "昨天",
   "read_record_chapter_index": "第 %d 章",
   "save_cover": "Save covers",
-  "save_cover_result": "Saved {0} covers to {1}"
+  "save_cover_result": "Saved {0} covers to {1}",
+  "change_explore_kind": "更換標籤",
+  "highlight_underline_double_dashed": "雙虛線",
+  "text_underline_style": "底線線型",
+  "text_underline_width": "底線粗細",
+  "text_underline_distance": "底線距離"
 }

@@ -25,7 +25,10 @@ class _LegavaAppState extends State<LegavaApp> {
     // 设置语言切换回调（对应原项目语言变更后的重启逻辑）
     // 当调用 translate() 切换语言时，会触发此回调
     // 必须调用 setState() 重建 Widget 树，才能看到新的翻译
-    FlutterLocalization.instance.onTranslatedLanguage = _onTranslatedLanguage;
+    // flutter_localization 1.0.0 起 FlutterLocalization 是 ChangeNotifier，
+    // onTranslatedLanguage 已废弃（赋值会覆盖上一个回调）。改用 addListener，
+    // 记得在 dispose 里 removeListener，否则实例是单例会泄漏监听。
+    FlutterLocalization.instance.addListener(_onTranslatedLanguage);
 
     // 初始化 flutter_localization（配置 JSON 资源路径）
     AppLocalizationsConfig.init(
@@ -44,13 +47,15 @@ class _LegavaAppState extends State<LegavaApp> {
 
   @override
   void dispose() {
+    FlutterLocalization.instance.removeListener(_onTranslatedLanguage);
     AppConfig.instance.localeNotifier.removeListener(_onLocaleChanged);
     AppConfig.instance.themeNotifier.removeListener(_onThemeChanged);
     super.dispose();
   }
 
   /// 语言切换回调（flutter_localization 翻译完成后触发）
-  void _onTranslatedLanguage(Locale? locale) {
+  void _onTranslatedLanguage() {
+    if (!mounted) return;
     setState(() {});
   }
 

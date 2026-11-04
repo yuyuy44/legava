@@ -1328,9 +1328,7 @@
   "image_style": "Style of Images",
   "image_type": "Image",
   "video_type": "動画",
-
   "video_url_empty": "動画のURLが空です",
-
   "scan_not_supported": "このプラットフォームはカメラ読み取りに対応していません",
   "js_error_detail": "JS エラーの詳細",
   "js_error_detail_summary": "書源の JS 実行に失敗したとき、該当行と未定義関数も出力します（調査用・既定はオフ）",
@@ -1835,7 +1833,7 @@
   "open_fun": "打开方式",
   "open_image_picker_failed_format": "システム画像ピッカーを開けませんでした: %s",
   "open_in_app": "アプリ内で開く",
-  "open_in_browser": "浏览器打开",
+  "open_in_browser": "ブラウザで開く",
   "open_link_failed_format": "リンクを開けませんでした: %s",
   "open_local_book_error_arg": "ローカル書籍を開く際のエラー: %s",
   "open_local_book_per": "Open local books requires storage permission",
@@ -2018,8 +2016,8 @@
   "r_book_name": "书名规则(name)",
   "r_book_url": "详情页url规则(bookUrl)",
   "r_categories": "类别规则(ruleCategories)",
-"r_next_content_url": "次ページ規則(nextContentUrl)",
-"hint_input_next_content_url": "次ページ規則を入力（任意）",
+  "r_next_content_url": "次ページ規則(nextContentUrl)",
+  "hint_input_next_content_url": "次ページ規則を入力（任意）",
   "hint_input_search_url": "検索URLを入力（任意、{{key}} でキーワード）",
   "r_start_html": "スタートページHTML(startHtml)",
   "hint_input_start_html": "スタートページHTMLまたは @js: スクリプトを入力（任意）",
@@ -2122,7 +2120,6 @@
   "record_heap_dump_s": "当应用发生OOM崩溃时保存堆转储",
   "record_heap_dump_t": "记录堆转储",
   "record_log": "Record log",
-
   "record_http_log": "HTTP リクエストを記録",
   "reduce": "Minus",
   "refresh": "Refresh",
@@ -2178,7 +2175,7 @@
   "replace_preview_empty": "（内容なし）",
   "replace_preview_sample_default": "置換ルールのテスト用サンプルです。広告は削除されます。",
   "replace_preview_disabled_hint": "ルールは無効です",
-  "replace_scope": "適用範囲",
+  "replace_scope": "Replacement object. Book name or source url is available",
   "replace_scope_title": "タイトル",
   "replace_scope_content": "本文",
   "replace_scope_none": "未選択",
@@ -2192,7 +2189,6 @@
   "replace_rule_summary": "Rule name",
   "replace_rule_summary_label": "Replace rule summary",
   "replace_rule_title": "Replacement",
-  "replace_scope": "Replacement object. Book name or source url is available",
   "replace_state_change": "替换(启用/禁用)",
   "replace_to": "Replacement",
   "request_format_error": "リクエスト形式エラー：%s",
@@ -2528,14 +2524,12 @@
   "show_brightness_view": "Show brightness widget",
   "show_default_book_icon": "显示默认书籍图标",
   "show_discovery": "显示发现",
-
   "show_discovery_fast_scroller": "発見ページにクイックスクロールバーを表示",
   "show_hide": "Show/Hide",
   "show_icon": "显示图标",
   "show_last_update_time": "显示上次更新时间",
   "show_login_header": "查看登录头",
   "show_manga_ui": "漫画浏览",
-
   "config_settings": "設定",
   "video_setting": "動画設定",
   "auto_play": "自動再生",
@@ -2548,7 +2542,6 @@
   "show_read_title_addition": "show read title addition area",
   "show_read_title_chapter_name_only": "Chapter name only in title area",
   "show_rss": "Display Subscription",
-
   "bottom_bar_height": "下部バーの高さ",
   "bottom_bar_height_auto": "自動（iOS 49 / その他 56）",
   "bottom_bar_height_compact": "コンパクト（48）",
@@ -3028,7 +3021,6 @@
   "wifi_upload_hint": "同じネットワークに接続し、PC のブラウザで下記アドレスを開いて書籍ファイルを選択してください",
   "wifi_upload_no_address": "LAN アドレスを取得できません。ネットワークを確認してください",
   "wifi_upload_copied": "アドレスをコピーしました",
-  "open_in_browser": "ブラウザで開く",
   "web_upload_too_large": "ファイルが 200MB を超えているためアップロードできません",
   "web_service": "Web service",
   "web_service_desc": "Web edit source and read book",
@@ -3187,5 +3179,10 @@
   "read_record_yesterday_label": "昨日",
   "read_record_chapter_index": "第 %d 章",
   "save_cover": "Save covers",
-  "save_cover_result": "Saved {0} covers to {1}"
+  "save_cover_result": "Saved {0} covers to {1}",
+  "change_explore_kind": "Change tab",
+  "highlight_underline_double_dashed": "Double dashed",
+  "text_underline_style": "Underline style",
+  "text_underline_width": "Underline width",
+  "text_underline_distance": "Underline offset"
 }

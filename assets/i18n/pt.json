@@ -1328,9 +1328,7 @@
   "image_style": "Formato de imagem",
   "image_type": "Image",
   "video_type": "Vídeo",
-
   "video_url_empty": "A URL do vídeo está vazia",
-
   "scan_not_supported": "Esta plataforma não suporta leitura por câmera",
   "js_error_detail": "Detalhes de erro de JS",
   "js_error_detail_summary": "Quando o JS da fonte falhar, registra a linha e a função ausente (para diagnóstico; desligado por padrão)",
@@ -1835,7 +1833,7 @@
   "open_fun": "打开方式",
   "open_image_picker_failed_format": "Falha ao abrir seletor de imagem do sistema: %s",
   "open_in_app": "Abrir no aplicativo",
-  "open_in_browser": "浏览器打开",
+  "open_in_browser": "Abrir no navegador",
   "open_link_failed_format": "Falha ao abrir link: %s",
   "open_local_book_error_arg": "Erro ao abrir livro local: %s",
   "open_local_book_per": "Para abrir livros locais é necessária permissão de armazenamento",
@@ -2018,8 +2016,8 @@
   "r_book_name": "书名规则(nome)",
   "r_book_url": "详情页url规则(livroUrl)",
   "r_categories": "类别规则(regraCategorias)",
-"r_next_content_url": "Regra da proxima pagina (nextContentUrl)",
-"hint_input_next_content_url": "Inserir regra da proxima pagina (opcional)",
+  "r_next_content_url": "Regra da proxima pagina (nextContentUrl)",
+  "hint_input_next_content_url": "Inserir regra da proxima pagina (opcional)",
   "hint_input_search_url": "Inserir URL de pesquisa, {{key}} para a palavra (opcional)",
   "r_start_html": "HTML inicial(startHtml)",
   "hint_input_start_html": "Inserir HTML inicial ou script @js: (opcional)",
@@ -2122,7 +2120,6 @@
   "record_heap_dump_s": "当应用发生OOM崩溃时保存堆转储",
   "record_heap_dump_t": "记录堆转储",
   "record_log": "Record log",
-
   "record_http_log": "Registrar solicitações HTTP",
   "reduce": "Menos",
   "refresh": "Atualizar",
@@ -2178,7 +2175,7 @@
   "replace_preview_empty": "(vazio)",
   "replace_preview_sample_default": "Texto de exemplo para testar a regra; anuncios serao removidos.",
   "replace_preview_disabled_hint": "Regra desativada",
-  "replace_scope": "Escopo",
+  "replace_scope": "Objeto substituto. Nome do livro ou Url de origem estão disponíveis",
   "replace_scope_title": "Titulo",
   "replace_scope_content": "Conteudo",
   "replace_scope_none": "Nenhum",
@@ -2192,7 +2189,6 @@
   "replace_rule_summary": "Nome da regra",
   "replace_rule_summary_label": "Replace rule summary",
   "replace_rule_title": "Substituição",
-  "replace_scope": "Objeto substituto. Nome do livro ou Url de origem estão disponíveis",
   "replace_state_change": "替换(启用/禁用)",
   "replace_to": "Substituição",
   "request_format_error": "Erro no formato da solicitação: %s",
@@ -2528,14 +2524,12 @@
   "show_brightness_view": "Mostrar o widget de brilho",
   "show_default_book_icon": "显示默认书籍图标",
   "show_discovery": "Mostrar",
-
   "show_discovery_fast_scroller": "Mostrar barra de rolagem rápida em Descobrir",
   "show_hide": "Mostrar/ocultar",
   "show_icon": "显示图标",
   "show_last_update_time": "显示上次更新时间",
   "show_login_header": "查看登录头",
   "show_manga_ui": "漫画浏览",
-
   "config_settings": "Configuração",
   "video_setting": "Configurações de vídeo",
   "auto_play": "Reprodução automática",
@@ -2548,7 +2542,6 @@
   "show_read_title_addition": "show read title addition area",
   "show_read_title_chapter_name_only": "Chapter name only in title area",
   "show_rss": "Exibir assinatura",
-
   "bottom_bar_height": "Altura da barra inferior",
   "bottom_bar_height_auto": "Automática (iOS 49 / outros 56)",
   "bottom_bar_height_compact": "Compacta (48)",
@@ -3028,7 +3021,6 @@
   "wifi_upload_hint": "Conecte o telefone e o computador na mesma rede, abra o endereco no navegador e escolha o arquivo",
   "wifi_upload_no_address": "Nenhum endereco de rede encontrado",
   "wifi_upload_copied": "Endereco copiado",
-  "open_in_browser": "Abrir no navegador",
   "web_upload_too_large": "O arquivo excede 200 MB e nao pode ser enviado",
   "web_service": "Serviço Web",
   "web_service_desc": "Fonte de edição web e livro lidos",
@@ -3187,5 +3179,10 @@
   "read_record_yesterday_label": "Ontem",
   "read_record_chapter_index": "Capítulo %d",
   "save_cover": "Save covers",
-  "save_cover_result": "Saved {0} covers to {1}"
+  "save_cover_result": "Saved {0} covers to {1}",
+  "change_explore_kind": "Change tab",
+  "highlight_underline_double_dashed": "Double dashed",
+  "text_underline_style": "Underline style",
+  "text_underline_width": "Underline width",
+  "text_underline_distance": "Underline offset"
 }
