@@ -37,6 +37,7 @@ import 'ui/app_navigator_impl.dart'; // AppNavigatorImpl
 import 'ui/rss/read/rss_js_actions_impl.dart'; // RssJsActionsImpl
 import 'receivers/media_button_receiver.dart'; // 媒体按钮监听器
 import 'receivers/shared_receiver_activity.dart'; // SharedReceiverActivity
+import 'receivers/ios_file_receiver.dart'; // iOS 外部文件打开
 import 'services/audio_service_handler.dart'; // 音频服务处理器（物理媒体按钮支持）
 import 'services/http_read_aloud_service.dart'; // HTTP朗读服务
 import 'services/tts_read_aloud_service.dart'; // 系统TTS朗读服务
@@ -213,6 +214,8 @@ void main() async {
   // 后没有任何响应。与 TimeBatteryReceiver / NetworkChangedListener 一样，
   // 属于"实现了却没接线"。
   SharedReceiverActivity.register();
+  // iOS 文件 URL 不走 app_links，需要单独从 AppDelegate 接收
+  IosFileReceiver.register();
 
   runApp(
     // 将外部创建的容器注入 widget 树；该容器不会被自动 dispose，

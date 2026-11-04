@@ -34,7 +34,8 @@ import 'package:legava/ui/book/import/local/import_local_activity.dart'; // Impo
 import 'package:legava/ui/book/info/book_info_activity.dart'; // BookInfoActivity
 import 'package:legava/ui/book/read/open_read_book.dart';
 import 'package:legava/ui/book/search/book_search_activity.dart'; // SearchScreen
-import 'package:legava/ui/file/file_picker_dialog.dart'; // FilePickerDialog
+import 'package:file_selector/file_selector.dart'; // 系统文件选择器
+import 'package:legava/ui/file/file_picker_dialog.dart'; // FilePickerDialog（兜底）
 // HandleFileContract
 import 'package:legava/ui/main/bookshelf/bookshelf_view_model.dart'; // bookshelfViewModelProvider
 import 'package:legava/ui/main/bookshelf/style2/bookshelf_fragment2.dart'; // BookshelfFragment2
@@ -1035,13 +1036,35 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                       // 关闭当前对话框
                       Navigator.of(context).pop();
 
-                      // 启动文件选择器（对应原项目 Line 255-258）
-                      final selectedPath = await showDialog<String>(
-                        context: dialogContext,
-                        builder: (pickerContext) => const FilePickerDialog(
-                          allowExtensions: ['txt', 'json'], // 允许的文件扩展名
-                        ),
-                      );
+                      // 上游是 importBookshelf.launch(HandleFileContract.FILE)，
+                      // 即**系统**文件选择器（Android SAF / iOS 文件 App）。
+                      // 移植时误用了应用内目录浏览器 FilePickerDialog，
+                      // 它只能翻本应用沙盒，也就是看到的「内部文件管理」。
+                      // 这里改回系统选择器，个别平台不支持时再兜底。
+                      String? selectedPath;
+                      try {
+                        final xFile = await openFile(
+                          acceptedTypeGroups: [
+                            const XTypeGroup(
+                              label: '书单',
+                              extensions: ['txt', 'json'],
+                              uniformTypeIdentifiers: [
+                                'public.plain-text',
+                                'public.json',
+                              ],
+                            ),
+                          ],
+                        );
+                        selectedPath = xFile?.path;
+                      } catch (_) {
+                        if (!dialogContext.mounted) return;
+                        selectedPath = await showDialog<String>(
+                          context: dialogContext,
+                          builder: (pickerContext) => const FilePickerDialog(
+                            allowExtensions: ['txt', 'json'],
+                          ),
+                        );
+                      }
 
                       // 如果用户选择了文件
                       if (selectedPath != null && selectedPath.isNotEmpty) {

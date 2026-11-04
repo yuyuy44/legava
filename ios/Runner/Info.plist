@@ -56,6 +56,42 @@
 	     代价：该目录会向「文件」App / iTunes 暴露，属已知取舍。 -->
 	<key>UIFileSharingEnabled</key>
 	<true/>
+	<!-- 文件关联：让「文件」App / 其它 App 的「用…打开」能列出本应用。
+	     Android 侧已在 AndroidManifest 里声明 txt/epub/pdf/mobi/json 的
+	     intent-filter，这里补齐 iOS 侧（此前只有 iTunes/Finder 文件共享，
+	     从其它 App 分享书籍文件不会出现在候选列表里）。 -->
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>LegavaBookFile</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.plain-text</string>
+				<string>public.json</string>
+				<string>com.adobe.pdf</string>
+				<string>org.idpf.epub-container</string>
+			</array>
+			<!-- mobi/azw3 没有系统 UTI，用扩展名兜底 -->
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>txt</string>
+				<string>json</string>
+				<string>pdf</string>
+				<string>epub</string>
+				<string>mobi</string>
+				<string>azw3</string>
+			</array>
+		</dict>
+	</array>
+	<!-- false = 系统把文件复制进本应用沙盒后再递给 App，拿到的是普通文件路径，
+	     无需 security-scoped URL；true 则要处理临时授权，容易读到一半失效。 -->
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<false/>
 	<!-- audio_service 要求：声明后台音频模式。
 	     缺失时 App 退到后台后朗读会中断，且音频服务无法正常工作。 -->
 	<key>UIBackgroundModes</key>

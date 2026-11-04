@@ -5,6 +5,10 @@ import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  /// 冷启动时 Flutter 侧还没注册通道，先把文件路径缓存下来
+  private var pendingFiles: [String] = []
+  private var fileOpenChannel: FlutterMethodChannel?
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -14,7 +18,66 @@ import UserNotifications
     if #available(iOS 10.0, *) {
       UNUserNotificationCenter.current().delegate = self as UNUserNotificationCenterDelegate
     }
+    // 「用其它 App 打开」冷启动时，系统会在 launchOptions 里带文件 URL。
+    // 此时通道尚未建立，handleIncomingFile 会把它存进 pendingFiles。
+    if let url = launchOptions?[.url] as? URL, url.isFileURL {
+      _ = handleIncomingFile(url)
+    }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  /// 接收从「文件」App / 其它 App 分享进来的文件
+  ///
+  /// Info.plist 里 CFBundleDocumentTypes 只是让本应用出现在候选列表，
+  /// 真正的文件 URL 由这个回调送达。文件先复制进 Application Support/inbox，
+  /// 避免系统清理 Documents/Inbox 后路径失效。
+  override func application(
+    _ application: UIApplication,
+    open url: URL,
+    options: [UIApplication.OpenURLOptionsKey: Any] = [:]
+  ) -> Bool {
+    if url.isFileURL && handleIncomingFile(url) {
+      return true
+    }
+    // legado:// 等自定义 scheme 仍交给 app_links / Flutter 插件处理
+    return super.application(application, open: url, options: options)
+  }
+
+  private func handleIncomingFile(_ url: URL) -> Bool {
+    let scoped = url.startAccessingSecurityScopedResource()
+    defer {
+      if scoped { url.stopAccessingSecurityScopedResource() }
+    }
+    do {
+      let fm = FileManager.default
+      let support = try fm.url(
+        for: .applicationSupportDirectory,
+        in: .userDomainMask,
+        appropriateFor: nil,
+        create: true
+      )
+      let inbox = support.appendingPathComponent("legava/inbox", isDirectory: true)
+      try fm.createDirectory(at: inbox, withIntermediateDirectories: true)
+      let dest = inbox.appendingPathComponent(
+        "\(UUID().uuidString)-\(url.lastPathComponent)"
+      )
+      try? fm.removeItem(at: dest)
+      try fm.copyItem(at: url, to: dest)
+
+      queueFile(dest.path)
+      return true
+    } catch {
+      // 复制失败时仍尝试把原始路径交给 Dart（Inbox 文件短时间内可读）
+      queueFile(url.path)
+      return true
+    }
+  }
+
+  /// 统一入队 + 通知：只发「有新文件」信号，路径由 Dart 主动拉取。
+  /// 这样冷启动（Dart 未注册处理器）与热启动都不会丢事件或重复导入。
+  private func queueFile(_ path: String) {
+    pendingFiles.append(path)
+    fileOpenChannel?.invokeMethod("onFilesAvailable", arguments: nil)
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
@@ -52,6 +115,27 @@ import UserNotifications
         switch call.method {
         case "isOtherAudioPlaying":
           result(AVAudioSession.sharedInstance().isOtherAudioPlaying)
+        default:
+          result(FlutterMethodNotImplemented)
+        }
+      }
+    }
+
+    // 外部文件打开（Info.plist 的 CFBundleDocumentTypes）。
+    // Dart 侧 IosFileReceiver.register() 会先取走冷启动缓存，
+    // 之后收到 onFilesAvailable 信号再拉取一次。
+    if let fileRegistrar = engineBridge.pluginRegistry.registrar(forPlugin: "LegavaFileOpen") {
+      let channel = FlutterMethodChannel(
+        name: "legava/ios_file_open",
+        binaryMessenger: fileRegistrar.messenger()
+      )
+      fileOpenChannel = channel
+      channel.setMethodCallHandler { [weak self] call, result in
+        switch call.method {
+        case "getPendingFiles":
+          let files = self?.pendingFiles ?? []
+          self?.pendingFiles.removeAll()
+          result(files)
         default:
           result(FlutterMethodNotImplemented)
         }
