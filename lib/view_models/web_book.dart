@@ -525,6 +525,17 @@ class WebBook {
       _checkRedirect(bookSource, res);
     }
 
+    // 正文为空时把 HTTP 状态与原因一起带出去。
+    // 只抛「访问网站失败：<url>」的话，403 风控 / 连接被重置 / 超时
+    // 在用户看来一模一样，没法判断该重试还是该换源。
+    if ((res.body ?? '').isEmpty) {
+      final detail = res.message.isEmpty ? '' : ' ${res.message}';
+      throw Exception(
+        '${AppI18n.tFormat('error_get_web_content', [res.url])}'
+        '（HTTP ${res.code}$detail）',
+      );
+    }
+
     return await parseWith(res);
   }
 

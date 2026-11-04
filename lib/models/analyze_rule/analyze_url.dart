@@ -1652,18 +1652,47 @@ class AnalyzeUrl {
     HttpHelper client,
     int? effectiveCallTimeout,
   ) async {
-    final maxRetry = retry > 0 ? retry : 0;
+    final configuredRetry = retry > 0 ? retry : 0;
     var attempt = 0;
+    var res = await _requestOnce(client, effectiveCallTimeout);
     while (true) {
-      final res = await _requestOnce(client, effectiveCallTimeout);
-      final successful =
-          (res.code >= 200 && res.code < 400) || res.code == 0 && maxRetry == 0;
-      if (successful || attempt >= maxRetry) {
-        return res;
-      }
+      final successful = res.code >= 200 && res.code < 400;
+      if (successful) return res;
+
+      // 瞬时失败（连接被重置、风控/限流返回空响应）额外给一次机会：
+      // 否则「首次进发现页报访问网站失败、再点一次就好」会一直存在
+      // （Cloudflare 冷启动、TLS 首连被打断都属于这一类）。
+      final transient = _isTransientFailure(res);
+      final allowed = configuredRetry + (transient ? 1 : 0);
+      if (attempt >= allowed) return res;
+
       attempt++;
-      LogUtils.d('请求失败，第 $attempt/$maxRetry 次重试: $url', tag: 'AnalyzeUrl');
+      LogUtils.d(
+        '请求失败，第 $attempt/$allowed 次重试: $url '
+        '(code=${res.code} ${res.message})',
+        tag: 'AnalyzeUrl',
+      );
+      if (transient) {
+        // 给服务端/风控一个喘息的间隔，立刻重发通常还是同样的结果
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+      }
+      res = await _requestOnce(client, effectiveCallTimeout);
     }
+  }
+
+  /// 是否属于「重试一次大概率就好」的失败
+  ///
+  /// - `code == 0`：传输层失败（连接重置、TLS 握手被打断、超时）
+  /// - 403/429/503 且正文为空：风控/限流常见的空响应
+  ///
+  /// 有正文的 4xx（如 404 页面）不重试，避免无意义地打两次。
+  static bool _isTransientFailure(StrResponse res) {
+    if (res.code == 0) return true;
+    final emptyBody = res.body == null || res.body!.isEmpty;
+    if (emptyBody && (res.code == 403 || res.code == 429 || res.code == 503)) {
+      return true;
+    }
+    return false;
   }
 
   /// 按 method 发起单次 HTTP 请求
