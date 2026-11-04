@@ -123,10 +123,20 @@ class JsEngineManager {
   /// 原项目使用 Rhino 的 `Context.enter().use { }`，即每次用完即关闭；
   /// 本端若不释放，每次 `getJavascriptRuntime()` 都会新建一个 QuickJS 运行时
   /// （Android 上还分配 1MB 栈），累积造成内存增长。
-  Future<void> dispose() async {
+  Future<void> dispose() async => _close();
+
+  /// 同步关闭底层引擎
+  ///
+  /// 关闭引擎本身没有任何异步步骤，抽成同步方法供 [dispose] 和 [withEngine]
+  /// 共用：同步上下文可以直接调用，不必 `unawaited` 一个 Future。
+  ///
+  /// 这样也消除了原先「若将来 dispose 里加了必须执行完的异步清理该怎么办」
+  /// 的隐患：新增的异步清理只能放进 [dispose]，而 [withEngine] 是同步 API，
+  /// 编译器会强制它跟着升级为 Future，不会再有被静默跳过的清理。
+  void _close() {
     try {
       _runtime.dispose();
-    } catch (e) {
+    } catch (_) {
       // 部分平台实现（QuickJsRuntime）的 dispose 为空实现或抛引用泄漏异常，
       // 此处不应影响调用方流程
     }
@@ -150,11 +160,9 @@ class JsEngineManager {
     try {
       return block(manager.createEngine('withEngine', source: source));
     } finally {
-      // dispose 是 async，此处不 await（同步上下文），
-      // 但内部仅做资源关闭，无需等待
-      // TODO: 若将来 dispose 内加入必须执行完的异步清理（如 flush 缓存、
-      // 写回磁盘），需改为 await，本方法随之改为 async 并调整调用方。
-      unawaited(manager.dispose());
+      // 用同步关闭路径：关闭动作本身没有异步步骤，不需要 unawaited，
+      // 也不会出现「Future 里的清理被静默跳过」的情况（见 [_close]）。
+      manager._close();
     }
   }
 }

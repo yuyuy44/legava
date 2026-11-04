@@ -358,6 +358,11 @@ class _VsyncHostState extends State<_VsyncHost> with TickerProviderStateMixin {
 }
 
 /// 测试用 ReadViewStateInterface 实现
+///
+/// 只为「横向翻页 delegate 的动画与方向判断」提供必要成员。
+/// 接口要求的其余方法在本组测试里不会被调用，故一律空实现（刻意如此，
+/// 不是待办）；少数方法故意抛 [UnimplementedError] 作为陷阱——
+/// 若将来测试意外走到，立刻失败好过静默返回错误的值。
 class _FakeReadView implements ReadViewStateInterface {
   _FakeReadView({
     required this.vsync,
@@ -504,13 +509,11 @@ class _FakeReadView implements ReadViewStateInterface {
   TextScaler get textScaler => TextScaler.noScaling;
 
   @override
-  void cancelSelect() {
-    // TODO: implement cancelSelect
-  }
+  void cancelSelect() {}
 
   @override
   String getSelectText() {
-    // TODO: implement getSelectText
+    // 陷阱：本组测试不应走到选区逻辑，见类注释
     throw UnimplementedError();
   }
 
@@ -521,34 +524,22 @@ class _FakeReadView implements ReadViewStateInterface {
   }
 
   @override
-  void invalidateTextPage() {
-    // TODO: implement invalidateTextPage
-  }
+  void invalidateTextPage() {}
 
   @override
-  void keyTurnPage(PageDirection direction) {
-    // TODO: implement keyTurnPage
-  }
+  void keyTurnPage(PageDirection direction) {}
 
   @override
-  void upBattery(int battery) {
-    // TODO: implement upBattery
-  }
+  void upBattery(int battery) {}
 
   @override
-  void upContent({int relativePosition = 0, bool resetPageOffset = true}) {
-    // TODO: implement upContent
-  }
+  void upContent({int relativePosition = 0, bool resetPageOffset = true}) {}
 
   @override
-  void upPageAnim() {
-    // TODO: implement upPageAnim
-  }
+  void upPageAnim() {}
 
   @override
-  void upTime() {
-    // TODO: implement upTime
-  }
+  void upTime() {}
 }
 
 /// 测试用 DataSource
