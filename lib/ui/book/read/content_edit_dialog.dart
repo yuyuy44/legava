@@ -4,6 +4,7 @@ import 'package:flutter/services.dart'; // Clipboard
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/view_models/read_book.dart'; // ReadBook, readBookProvider
+import 'package:legava/utils/color_utils.dart';
 import 'package:legava/helpers/book/book_help.dart'; // BookHelp
 import 'package:legava/helpers/book/content_processor.dart'; // ContentProcessor
 import 'package:legava/data/app_database.dart'; // appDb
@@ -460,7 +461,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                         value: 'reset',
                         child: Row(
                           children: [
-                            const Icon(Icons.refresh),
+                            Icon(Icons.refresh, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                             const SizedBox(width: 8),
                             Text('reset'.getString(context)),
                           ],
@@ -470,7 +471,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                         value: 'copy',
                         child: Row(
                           children: [
-                            const Icon(Icons.copy),
+                            Icon(Icons.copy, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                             const SizedBox(width: 8),
                             Text('copy_all'.getString(context)),
                           ],

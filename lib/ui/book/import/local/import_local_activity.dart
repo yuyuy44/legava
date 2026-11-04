@@ -15,6 +15,7 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/book/read/open_read_book.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/archive_utils.dart';
+import 'package:legava/utils/color_utils.dart';
 import 'package:legava/ui/widget/book_file_drop_target.dart'; // 外部文件拖入
 import 'package:legava/utils/alphanum_comparator.dart'; // AlphanumComparator（自然排序）
 
@@ -191,7 +192,11 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
             child: Row(
               children: [
                 if (_sortMode == 0)
-                  const Icon(Icons.check, size: 18)
+                  Icon(
+                    Icons.check,
+                    size: 18,
+                    color: ColorUtils.popupMenuForeground(Theme.of(context)),
+                  )
                 else
                   const SizedBox(width: 18),
                 const SizedBox(width: 8),
@@ -204,7 +209,11 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
             child: Row(
               children: [
                 if (_sortMode == 1)
-                  const Icon(Icons.check, size: 18)
+                  Icon(
+                    Icons.check,
+                    size: 18,
+                    color: ColorUtils.popupMenuForeground(Theme.of(context)),
+                  )
                 else
                   const SizedBox(width: 18),
                 const SizedBox(width: 8),
@@ -217,7 +226,11 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
             child: Row(
               children: [
                 if (_sortMode == 2)
-                  const Icon(Icons.check, size: 18)
+                  Icon(
+                    Icons.check,
+                    size: 18,
+                    color: ColorUtils.popupMenuForeground(Theme.of(context)),
+                  )
                 else
                   const SizedBox(width: 18),
                 const SizedBox(width: 8),
@@ -246,7 +259,11 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
             value: 'scan',
             child: Row(
               children: [
-                const Icon(Icons.search, size: 18),
+                Icon(
+                  Icons.search,
+                  size: 18,
+                  color: ColorUtils.popupMenuForeground(Theme.of(context)),
+                ),
                 const SizedBox(width: 8),
                 Text('scan_folder'.getString(context)),
               ],
@@ -257,7 +274,11 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
             value: 'import_file_name',
             child: Row(
               children: [
-                const Icon(Icons.edit, size: 18),
+                Icon(
+                  Icons.edit,
+                  size: 18,
+                  color: ColorUtils.popupMenuForeground(Theme.of(context)),
+                ),
                 const SizedBox(width: 8),
                 Text('import_file_name'.getString(context)),
               ],

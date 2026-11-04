@@ -103,6 +103,24 @@ class ColorUtils {
         : const Color(0xFFFFFFFF);
   }
 
+  /// 弹出菜单前景色（图标/勾选标记）
+  ///
+  /// 弹出菜单的背景是 `popupMenuTheme.color`（本项目 = 主题 backgroundColor），
+  /// 和页面主体可能不同；写死颜色或依赖继承的 IconTheme 都会在某些主题下
+  /// 变成「深色图标 + 深色菜单」，看起来像没渲染。统一按菜单实际背景算对比色。
+  static Color popupMenuForeground(ThemeData theme) {
+    // 优先直接复用菜单**文字**的颜色：菜单文字一定是可读的（主题里显式给了
+    // labelTextStyle/textStyle），图标跟它保持一致就不会出现「文字看得清、
+    // 图标看不清」这种割裂。只有主题没给文字色时才回落到按背景算对比色。
+    final textStyle =
+        theme.popupMenuTheme.labelTextStyle?.resolve(<WidgetState>{}) ??
+        theme.popupMenuTheme.textStyle;
+    final textColor = textStyle?.color;
+    if (textColor != null) return textColor;
+    final bg = theme.popupMenuTheme.color ?? theme.colorScheme.surface;
+    return getPrimaryTextColor(isColorLight(bg));
+  }
+
   /// 获取次要文字色（对应原项目 getSecondaryTextColor）
   /// 注意：原项目在 dark=false（深色背景）时返回 md_dark_primary_text(#FFFFFFFF)
   /// 而非 md_dark_secondary(#B3FFFFFF)，此处严格对齐该行为

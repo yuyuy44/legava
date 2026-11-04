@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:legava/data/entities/replace_rule.dart';
+import 'package:legava/utils/color_utils.dart';
 import 'package:legava/helpers/book/content_processor.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/ui/association/import_replace_rule_dialog.dart';
@@ -138,7 +139,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'group_manage',
                 child: Row(
                   children: [
-                    const Icon(Icons.settings),
+                    Icon(Icons.settings, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                     const SizedBox(width: 8),
                     Text('group_manage'.getString(context)),
                   ],
@@ -149,7 +150,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'group_null',
                 child: Row(
                   children: [
-                    const Icon(Icons.folder_off),
+                    Icon(Icons.folder_off, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                     const SizedBox(width: 8),
                     Text('no_group'.getString(context)),
                   ],
@@ -161,7 +162,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                     value: 'group:$group',
                     child: Row(
                       children: [
-                        const Icon(Icons.folder),
+                        Icon(Icons.folder, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                         const SizedBox(width: 8),
                         Text(group),
                       ],
@@ -247,7 +248,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'enable_selection',
                 child: Row(
                   children: [
-                    const Icon(Icons.check_circle),
+                    Icon(Icons.check_circle, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                     const SizedBox(width: 8),
                     Text('enable_selected'.getString(context)),
                   ],
@@ -258,7 +259,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'disable_selection',
                 child: Row(
                   children: [
-                    const Icon(Icons.block),
+                    Icon(Icons.block, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                     const SizedBox(width: 8),
                     Text('disable_selected'.getString(context)),
                   ],
@@ -269,7 +270,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'add_group',
                 child: Row(
                   children: [
-                    const Icon(Icons.drive_file_move_outline),
+                    Icon(Icons.drive_file_move_outline, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                     const SizedBox(width: 8),
                     Text('add_group'.getString(context)),
                   ],
@@ -280,7 +281,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'remove_group',
                 child: Row(
                   children: [
-                    const Icon(Icons.folder_off_outlined),
+                    Icon(Icons.folder_off_outlined, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                     const SizedBox(width: 8),
                     Text('remove_group'.getString(context)),
                   ],
@@ -291,7 +292,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'top_selection',
                 child: Row(
                   children: [
-                    const Icon(Icons.vertical_align_top),
+                    Icon(Icons.vertical_align_top, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                     const SizedBox(width: 8),
                     Text('top_selected'.getString(context)),
                   ],
@@ -302,7 +303,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'bottom_selection',
                 child: Row(
                   children: [
-                    const Icon(Icons.vertical_align_bottom),
+                    Icon(Icons.vertical_align_bottom, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                     const SizedBox(width: 8),
                     Text('bottom_selected'.getString(context)),
                   ],
@@ -313,7 +314,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'export_selection',
                 child: Row(
                   children: [
-                    const Icon(Icons.file_upload),
+                    Icon(Icons.file_upload, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                     const SizedBox(width: 8),
                     Text('export_selected'.getString(context)),
                   ],
@@ -324,7 +325,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'del_selection',
                 child: Row(
                   children: [
-                    const Icon(Icons.delete),
+                    Icon(Icons.delete, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                     const SizedBox(width: 8),
                     Text('delete_selected'.getString(context)),
                   ],

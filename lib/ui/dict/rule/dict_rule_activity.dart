@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
+import 'package:legava/utils/color_utils.dart';
 import 'package:legava/data/entities/dict_rule.dart';
 import 'package:legava/ui/association/import_dict_rule_dialog.dart';
 import 'package:legava/ui/qrcode/qrcode_result.dart';
@@ -127,7 +128,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
                 value: 'enable_selection',
                 child: Row(
                   children: [
-                    const Icon(Icons.check_circle),
+                    Icon(Icons.check_circle, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                     const SizedBox(width: 8),
                     Text('enable_selected'.getString(context)),
                   ],
@@ -138,7 +139,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
                 value: 'disable_selection',
                 child: Row(
                   children: [
-                    const Icon(Icons.block),
+                    Icon(Icons.block, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                     const SizedBox(width: 8),
                     Text('disable_selected'.getString(context)),
                   ],
@@ -149,7 +150,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
                 value: 'export_selection',
                 child: Row(
                   children: [
-                    const Icon(Icons.file_upload),
+                    Icon(Icons.file_upload, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                     const SizedBox(width: 8),
                     Text('export_selected'.getString(context)),
                   ],

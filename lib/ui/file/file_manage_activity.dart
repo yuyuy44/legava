@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/color_utils.dart';
 import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 import 'package:open_file/open_file.dart';
 
@@ -379,7 +380,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
             value: 'delete',
             child: Row(
               children: [
-                const Icon(Icons.delete, size: 20),
+                Icon(Icons.delete, size: 20, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                 const SizedBox(width: 8),
                 Text('delete'.getString(context)),
               ],

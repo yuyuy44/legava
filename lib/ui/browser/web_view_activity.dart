@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/bootstrap/app_container.dart'; // appContainer（全局唯一容器）
+import 'package:legava/utils/color_utils.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/app_toast.dart';
 import 'package:legava/utils/url_encoder.dart'; // UrlEncoder（java.net.URLDecoder 语义）
@@ -433,7 +434,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                         value: 'open_in_browser',
                         child: Row(
                           children: [
-                            const Icon(Icons.open_in_browser),
+                            Icon(Icons.open_in_browser, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                             const SizedBox(width: 8),
                             Text('open_in_browser'.getString(context)),
                           ],
@@ -444,7 +445,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                         value: 'copy_url',
                         child: Row(
                           children: [
-                            const Icon(Icons.content_copy),
+                            Icon(Icons.content_copy, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                             const SizedBox(width: 8),
                             Text('copy_url_label'.getString(context)),
                           ],
@@ -475,7 +476,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                           value: 'disable_source',
                           child: Row(
                             children: [
-                              const Icon(Icons.block),
+                              Icon(Icons.block, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                               const SizedBox(width: 8),
                               Text('disable_book_source'.getString(context)),
                             ],
@@ -487,7 +488,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                           value: 'delete_source',
                           child: Row(
                             children: [
-                              const Icon(Icons.delete),
+                              Icon(Icons.delete, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                               const SizedBox(width: 8),
                               Text('delete_book_source'.getString(context)),
                             ],

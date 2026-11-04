@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/rss_source.dart';
+import 'package:legava/utils/color_utils.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/helpers/config/local_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
@@ -560,7 +561,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                               rssSourceEditViewModelProvider(widget.sourceUrl),
                             )
                             .autoComplete)
-                          const Icon(Icons.check, size: 18),
+                          Icon(Icons.check, size: 18, color: ColorUtils.popupMenuForeground(Theme.of(context))),
                       ],
                     ),
                   ),
