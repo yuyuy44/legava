@@ -176,6 +176,22 @@
 	     同样缺 key 会闪退。 -->
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>选择图片需要使用你的相册。</string>
+	<!-- App Store 上传时会被问「是否使用非豁免加密」。本项目只用 HTTPS 与
+	     标准算法（AES/MD5/SHA 等），属于豁免范围，声明 false 可跳过该询问。 -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<!-- 声明 App 支持的语言：影响 App Store 的语言列表，以及系统权限弹窗
+	     （相机/相册/本地网络）跟随哪种语言显示。 -->
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>zh-Hans</string>
+		<string>zh-Hant</string>
+		<string>en</string>
+		<string>ja</string>
+		<string>es</string>
+		<string>pt</string>
+		<string>vi</string>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

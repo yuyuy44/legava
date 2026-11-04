@@ -4,8 +4,12 @@
          release 包必须在这里也声明，否则安装后所有网络请求失败。 -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- 相机权限（image_picker） -->
+    <!-- 相机权限（扫码 mobile_scanner；image_picker 只用到相册，不需要它） -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- 声明相机为「非必需」：否则 Play 会把没有摄像头的设备（部分平板/
+         电视盒子）直接过滤掉，装不上本应用。 -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     
     <!-- 存储权限（Android 12 及以下） -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" 
