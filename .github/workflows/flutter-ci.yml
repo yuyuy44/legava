@@ -33,7 +33,9 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.47.9'
+          # 版本从 pubspec.yaml 的 environment.flutter 读，
+          # 升级 Flutter 后只需跑 tool/sync_flutter_version.dart，不用改 workflow
+          flutter-version-file: pubspec.yaml
           channel: stable
           cache: true
 

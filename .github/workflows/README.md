@@ -228,3 +228,45 @@ pnpm lint:fix     # 修复代码风格
 1. 将 Flutter 项目推送到 GitHub
 2. 启用 GitHub Actions
 3. 修改 Web UI 并推送，测试自动同步
+
+---
+
+# Flutter 版本：由 pubspec 驱动
+
+CI 里**不再写死 Flutter 版本**，而是：
+
+```yaml
+- uses: subosito/flutter-action@v2
+  with:
+    flutter-version-file: pubspec.yaml
+    channel: stable
+```
+
+`flutter-action` 会读 `pubspec.yaml` 的 `environment.flutter`：
+
+```yaml
+environment:
+  sdk: ^3.13.5
+  flutter: 3.47.9   # ← 唯一版本来源
+```
+
+## 升级 Flutter 后怎么做
+
+```bash
+flutter upgrade                     # 或换 SDK
+dart tool/sync_flutter_version.dart # 把 environment.flutter 同步成本地版本
+git add pubspec.yaml && git commit -m "chore: 升级 Flutter 到 x.y.z"
+```
+
+- **不需要改 workflow**：`flutter-ci.yml` 与 `build-release.yml` 都从 pubspec 读。
+- 只想检查是否一致（例如本地改了 SDK 但忘了同步）：
+
+  ```bash
+  dart tool/sync_flutter_version.dart --check   # 不一致时退出码 1
+  ```
+
+- `flutter pub get` 本身也会校验：本地 Flutter 版本不满足 `environment.flutter`
+  会直接报错，所以「本地能跑、CI 用旧版本」这种情况不会发生。
+
+> 为什么不用 `flutter-version: 'x.y.z'`：那样每次升级都要改 4 处 workflow
+> （build-release 3 处 + flutter-ci 1 处），漏改就会出现 CI 与本地不一致。

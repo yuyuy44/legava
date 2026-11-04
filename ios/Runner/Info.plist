@@ -167,6 +167,15 @@
 	     本地网络用途，否则系统直接拒绝外部连接且不弹授权框，表现为「电脑打不开手机地址」。 -->
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>开启本地网络权限后，才能在同一 Wi-Fi 下用电脑浏览器传书（WiFi 传书）。</string>
+	<!-- 扫码（mobile_scanner）会访问摄像头。iOS 上**缺少这个 key 会直接闪退**
+	     （系统在首次访问摄像头时终止进程，不是抛异常，Dart 侧拦不住），
+	     表现为「点扫码按钮就退出应用」。 -->
+	<key>NSCameraUsageDescription</key>
+	<string>扫描二维码需要使用相机。</string>
+	<!-- 选图（image_picker：换封面、选二维码图片、文件处理）访问相册。
+	     同样缺 key 会闪退。 -->
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>选择图片需要使用你的相册。</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

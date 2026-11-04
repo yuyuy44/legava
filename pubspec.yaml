@@ -5,6 +5,12 @@ version: 1.0.0+1
 
 environment:
   sdk: ^3.13.5
+  # Flutter SDK 精确版本：CI 通过 `flutter-version-file: pubspec.yaml` 读它，
+  # 本地 `flutter pub get` 也会校验——版本不一致时直接报错，避免「本地能跑、
+  # CI 用的是旧版本」这类问题。
+  #
+  # 升级 Flutter 后执行：dart tool/sync_flutter_version.dart
+  flutter: 3.47.9
 
 dependencies:
   # ==================== Flutter SDK ====================
