@@ -333,19 +333,21 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
               ),
             ),
             const SizedBox(height: 32),
-            // 选择文件夹
-            ElevatedButton.icon(
-              onPressed: _pickDirectory,
-              icon: const Icon(Icons.folder_open),
-              label: Text('select_folder'.getString(context)),
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 32,
-                  vertical: 16,
+            // 选择文件夹（iOS 没有目录浏览，隐藏）
+            if (!Platform.isIOS) ...[
+              ElevatedButton.icon(
+                onPressed: _pickDirectory,
+                icon: const Icon(Icons.folder_open),
+                label: Text('select_folder'.getString(context)),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 32,
+                    vertical: 16,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
+              const SizedBox(height: 16),
+            ],
             // 选择多个文件（备选方式）
             OutlinedButton.icon(
               onPressed: _pickMultipleFiles,
@@ -678,6 +680,16 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
 
   /// 选择文件夹 - 对应原项目 menu_select_folder
   Future<void> _pickDirectory() async {
+    // iOS 的 file_selector 没有实现 getDirectoryPath（会抛 UnimplementedError），
+    // 系统也不提供目录浏览，这里直接提示改用「选择多个文件」。
+    if (Platform.isIOS) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('ios_no_folder_picker'.getString(context))),
+        );
+      }
+      return;
+    }
     try {
       final directoryPath = await getDirectoryPath();
 
@@ -704,9 +716,14 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
   /// 选择多个文件（备选方式）
   Future<void> _pickMultipleFiles() async {
     try {
+      // iOS/macOS 只认 UTI，file_selector 在这两个平台会忽略 extensions；
+      // 只给 extensions 会抛「should either allow all files, or have a
+      // non-empty uniformTypeIdentifiers」。public.data 覆盖所有文件，
+      // 具体格式由 _supportedExtensions 在导入时再筛。
       final typeGroup = XTypeGroup(
         label: 'Books',
         extensions: _supportedExtensions,
+        uniformTypeIdentifiers: const ['public.data'],
       );
 
       final files = await openFiles(acceptedTypeGroups: [typeGroup]);

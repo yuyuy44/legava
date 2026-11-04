@@ -13,6 +13,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
+import 'package:legava/utils/color_utils.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -66,7 +67,17 @@ class BookshelfFragment2 extends ConsumerStatefulWidget {
 class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     with BaseBookshelfFragmentMixin<BookshelfFragment2> {
   // 弹窗菜单图标颜色（统一灰色，提取为 static const 避免重复分配）
-  static const Color _menuIconColor = Color(0xFF595757);
+  /// 弹出菜单图标颜色
+  ///
+  /// 不能写死 #595757：深色主题的弹出菜单背景也是深的，图标会看不见。
+  /// 按菜单实际背景算对比色（同 toc_activity 的既有做法），
+  /// 只影响本菜单，不动全局主题。
+  Color get _menuIconColor {
+    final popupBg =
+        Theme.of(context).popupMenuTheme.color ??
+        Theme.of(context).colorScheme.surface;
+    return ColorUtils.getPrimaryTextColor(ColorUtils.isColorLight(popupBg));
+  }
 
   /// 分组列表（对应原项目 bookGroups）
   List<BookGroup> _bookGroups = [];
@@ -696,7 +707,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 value: 'update_toc',
                 child: Row(
                   children: [
-                    const Icon(Icons.refresh, color: _menuIconColor),
+                    Icon(Icons.refresh, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('update_toc'.getString(context)),
                   ],
@@ -706,7 +717,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 value: 'add_local',
                 child: Row(
                   children: [
-                    const Icon(Icons.add, color: _menuIconColor),
+                    Icon(Icons.add, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('book_local'.getString(context)),
                   ],
@@ -716,7 +727,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 value: 'remote',
                 child: Row(
                   children: [
-                    const Icon(Icons.add, color: _menuIconColor),
+                    Icon(Icons.add, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('remote_book'.getString(context)),
                   ],
@@ -726,7 +737,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 value: 'add_url',
                 child: Row(
                   children: [
-                    const Icon(Icons.add_link, color: _menuIconColor),
+                    Icon(Icons.add_link, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('add_url'.getString(context)),
                   ],
@@ -737,7 +748,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 value: 'wifi_upload',
                 child: Row(
                   children: [
-                    const Icon(Icons.wifi, color: _menuIconColor),
+                    Icon(Icons.wifi, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('wifi_upload'.getString(context)),
                   ],
@@ -747,7 +758,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 value: 'manage',
                 child: Row(
                   children: [
-                    const Icon(Icons.sort, color: _menuIconColor),
+                    Icon(Icons.sort, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('bookshelf_management'.getString(context)),
                   ],
@@ -757,7 +768,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 value: 'download',
                 child: Row(
                   children: [
-                    const Icon(Icons.download, color: _menuIconColor),
+                    Icon(Icons.download, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('cache_export'.getString(context)),
                   ],
@@ -767,7 +778,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 value: 'group_manage',
                 child: Row(
                   children: [
-                    const Icon(Icons.groups, color: _menuIconColor),
+                    Icon(Icons.groups, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('group_manage'.getString(context)),
                   ],
@@ -777,7 +788,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 value: 'layout',
                 child: Row(
                   children: [
-                    const Icon(Icons.view_quilt, color: _menuIconColor),
+                    Icon(Icons.view_quilt, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('bookshelf_layout'.getString(context)),
                   ],
@@ -787,7 +798,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 value: 'export',
                 child: Row(
                   children: [
-                    const Icon(Icons.upload, color: _menuIconColor),
+                    Icon(Icons.upload, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('export_bookshelf'.getString(context)),
                   ],
@@ -797,7 +808,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 value: 'import',
                 child: Row(
                   children: [
-                    const Icon(Icons.file_download, color: _menuIconColor),
+                    Icon(Icons.file_download, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('import_bookshelf'.getString(context)),
                   ],
@@ -807,7 +818,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 value: 'log',
                 child: Row(
                   children: [
-                    const Icon(Icons.info_outline, color: _menuIconColor),
+                    Icon(Icons.info_outline, color: _menuIconColor),
                     const SizedBox(width: 8),
                     Text('log'.getString(context)),
                   ],

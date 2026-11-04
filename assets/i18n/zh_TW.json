@@ -2446,6 +2446,7 @@
   "select_file_failed_arg": "選擇文件失敗: %s",
   "select_file_prompt": "請選擇檔案",
   "select_folder": "選擇資料夾",
+  "ios_no_folder_picker": "iOS 不支援選擇資料夾，請改用「選擇多個檔案」",
   "select_folder_failed_arg": "選擇資料夾失敗: %s",
   "select_folder_failed_format": "選擇資料夾失敗: %s",
   "select_folder_save_image_failed_format": "選擇資料夾儲存圖片失敗: %s",

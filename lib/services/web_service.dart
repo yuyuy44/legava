@@ -18,7 +18,8 @@ import 'package:shelf/shelf.dart' as shelf;
 import 'package:shelf/shelf_io.dart' show serveRequests;
 import 'package:shelf_multipart/shelf_multipart.dart'; // multipart/form-data 支持
 import 'package:wakelock_plus/wakelock_plus.dart';
-import '../bootstrap/app_container.dart'; // appContainer（全局唯一容器）
+import '../bootstrap/app_container.dart';
+import '../constants/event_bus.dart'; // appContainer（全局唯一容器）
 import '../data/app_database.dart' show appDb;
 import '../data/entities/book.dart';
 import '../data/entities/book_chapter.dart'; // BookChapter
@@ -117,7 +118,17 @@ class WebServiceConfig {
 class WebService {
   static final WebService _instance = WebService._internal();
   factory WebService() => _instance;
-  WebService._internal();
+  WebService._internal() {
+    // 状态变化统一广播给 UI。
+    //
+    // 「我的」页的开关靠 EventBus.webService 刷新，但此前**没有任何地方**
+    // postEvent —— 于是从 WIFI 传书里启用服务后，我的页开关仍是关闭状态；
+    // 再手动打开又会撞上 start() 的「服务已在运行」，开关彻底卡死。
+    // 放在这里而不是逐个 start/stop 分支里加，避免以后漏改。
+    _statusController.stream.listen((status) {
+      postEvent(EventBus.webService, status);
+    });
+  }
 
   /// HTTP 服务器（shelf）
   HttpServer? _httpServer;
@@ -182,8 +193,14 @@ class WebService {
 
   /// 启动服务（对应原项目 onStartCommand Line 115-127）
   Future<void> start([WebServiceConfig? config]) async {
+    // 幂等：已经在跑就直接返回。
+    //
+    // 之前这里抛「服务已在运行」，而调用方（WIFI 传书、我的页开关）都在
+    // catch 里把 webServiceEnable 置回 false —— 于是「WIFI 传书里启用过、
+    // 我的页再打开开关」会一直失败，开关再也打不开（提示服务已运行）。
     if (_status == WebServiceStatus.running) {
-      throw Exception('服务已在运行');
+      if (config != null) _config = config;
+      return;
     }
 
     if (config != null) {

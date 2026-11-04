@@ -2446,6 +2446,7 @@
   "select_file_failed_arg": "Select file failed: %s",
   "select_file_prompt": "Vui lòng chọn tệp",
   "select_folder": "Chọn một thư mục",
+  "ios_no_folder_picker": "iOS does not support folder selection; use the multiple files option instead",
   "select_folder_failed_arg": "Chọn thư mục thất bại: %s",
   "select_folder_failed_format": "Chọn thư mục thất bại: %s",
   "select_folder_save_image_failed_format": "Chọn thư mục lưu hình ảnh thất bại: %s",

@@ -2446,6 +2446,7 @@
   "select_file_failed_arg": "Select file failed: %s",
   "select_file_prompt": "Please select a file",
   "select_folder": "Select a folder",
+  "ios_no_folder_picker": "iOS does not support folder selection; use the multiple files option instead",
   "select_folder_failed_arg": "Select folder failed: %s",
   "select_folder_failed_format": "Failed to select folder: %s",
   "select_folder_save_image_failed_format": "Failed to select folder to save image: %s",
