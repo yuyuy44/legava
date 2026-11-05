@@ -2641,12 +2641,28 @@ mixin JsExtensions {
     Duration duration = const Duration(seconds: 2),
   }) {
     final context = appNavigatorKey.currentContext;
-    if (context != null) {
-      ScaffoldMessenger.of(context).clearSnackBars();
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message), duration: duration));
+    if (context == null) {
+      // 没有界面上下文（启动早期 / 页面已销毁）：至少留痕，
+      // 否则书源里的 java.toast 表现为「完全没反应」。
+      AppLog().put('toast（无界面上下文）: $message');
+      return;
     }
+    // 脚本可能在帧构建/布局期间求值，此时直接 showSnackBar 会抛
+    // "setState() or markNeedsBuild() called during build" —— 异常被上层
+    // 吞掉后就是「点了按钮没有任何提示」。推迟到当前帧结束再弹。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final messenger = ScaffoldMessenger.maybeOf(
+        appNavigatorKey.currentContext ?? context,
+      );
+      if (messenger == null) {
+        AppLog().put('toast（无 ScaffoldMessenger）: $message');
+        return;
+      }
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(content: Text(message), duration: duration),
+      );
+    });
   }
 
 }

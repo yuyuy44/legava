@@ -44,6 +44,32 @@ class FlexChildStyle {
   factory FlexChildStyle.fromJson(Map<String, dynamic> json) =>
       _$FlexChildStyleFromJson(json);
 
+  /// 宽松数字解析
+  ///
+  /// 书源里这些字段常被写成字符串（`"0.25"`、`"-1"`），严格 `as num`
+  /// 会抛 `type 'String' is not a subtype of type 'double?'`。
+  static double? asDouble(dynamic v) {
+    if (v == null) return null;
+    if (v is num) return v.toDouble();
+    return double.tryParse(v.toString().trim());
+  }
+
+  /// 宽松布尔解析：接受 bool 或 `"true"/"false"/"1"/"0"`
+  ///
+  /// 典型来源是 `layout_wrapBefore: "false"`——JS 里写成字符串，
+  /// 严格 `as bool?` 直接抛类型错误，整个发现页只剩一个错误项。
+  static bool? asBool(dynamic v) {
+    if (v == null) return null;
+    if (v is bool) return v;
+    final s = v.toString().trim().toLowerCase();
+    if (s == 'true' || s == '1') return true;
+    if (s == 'false' || s == '0') return false;
+    return null;
+  }
+
+  /// 宽松字符串解析
+  static String? asString(dynamic v) => v?.toString();
+
   Map<String, dynamic> toJson() => _$FlexChildStyleToJson(this);
 
   /// 获取align self值

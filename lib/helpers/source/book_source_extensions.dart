@@ -19,6 +19,8 @@ import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容�
 import '../../constants/app_log.dart'; // AppLog
 import '../../constants/app_pattern.dart'; // AppPattern
 import '../cache_manager.dart'; // cachePutSync
+import '../js_syntax_compat.dart'; // normalizeArrowParams（Rhino 宽松语法兼容）
+import '../loose_json.dart'; // LooseJson（Gson lenient 兼容）
 import '../http/cookie_store.dart'; // cookieStore
 
 import 'package:flutter_qjs_next/flutter_qjs.dart'; // JavascriptRuntime
@@ -191,6 +193,41 @@ extension BookSourceExtensions on BookSource {
       }
       return '';
     });
+    // cache.put / cache.get：上游 bindings 里有 `cache`（CacheManager），
+    // 发现页脚本会用它做短时缓存（选项状态、接口列表等）。
+    // 缺少这两个桥时脚本抛 "cache.put is not a function"，整段分类中断。
+    bridge.register('cachePut', (args) {
+      if (args is List && args.length >= 2) {
+        final saveTime = args.length > 2
+            ? int.tryParse(args[2].toString()) ?? 0
+            : 0;
+        cachePutSync(
+          args[0].toString(),
+          args[1].toString(),
+          saveTime: saveTime,
+        );
+        return true;
+      }
+      return false;
+    });
+    bridge.register('cacheGet', (args) {
+      if (args is List && args.isNotEmpty) {
+        final key = args[0].toString();
+        final onlyDisk = args.length >= 2 && args[1] == true;
+        if (!onlyDisk) {
+          final memoryValue = cacheGetFromMemory(key);
+          if (memoryValue != null) return memoryValue.toString();
+        }
+        // 磁盘读取是异步的：未命中先返回空串，同时回填内存，
+        // 下一次调用即可命中（与 AnalyzeUrl 的处理一致）。
+        unawaited(
+          cacheGet(key, onlyDisk: onlyDisk).then((value) {
+            if (value != null) cachePutMemory(key, value);
+          }),
+        );
+      }
+      return '';
+    });
 
     engine.evaluate(JsPackages.jsSource);
     // 与规则求值共用同一份 java 绑定：原项目注入的是 JsExtensions 实例，
@@ -226,8 +263,66 @@ extension BookSourceExtensions on BookSource {
       '  bookSourceName: ${jsonEncode(bookSourceName)},'
       '  bookSourceGroup: ${jsonEncode(bookSourceGroup ?? "")},'
       '  bookSourceType: ${jsonEncode(bookSourceType)},'
+      // 上游 BaseSource 的属性名：书源普遍写 `source.key` / `source.name`
+      //（而不是 getKey()）。只提供 getKey() 时 source.key 是 undefined，
+      // 拿它去 java.ajax 会一路抛错。
+      '  key: ${jsonEncode(bookSourceUrl)},'
+      '  name: ${jsonEncode(bookSourceName)},'
+      '  group: ${jsonEncode(bookSourceGroup ?? "")},'
+      '  type: ${jsonEncode(bookSourceType)},'
+      // 书源规则字段本身也常常被脚本读取。典型用法是
+      // `eval(String(source.loginUrl))`——把 login_url 里那段代码当脚本求值，
+      // 在其中定义 $$$、put() 等全局变量。缺 loginUrl 时取到 undefined，
+      // eval("undefined") 什么也不定义，后续引用 $$$ 直接
+      // ReferenceError: '$$$' is not defined。
+      '  loginUrl: ${jsonEncode(loginUrl ?? "")},'
+      '  loginUi: ${jsonEncode(loginUi ?? "")},'
+      '  loginCheckJs: ${jsonEncode(loginCheckJs ?? "")},'
+      '  header: ${jsonEncode(header ?? "")},'
+      '  coverDecodeJs: ${jsonEncode(coverDecodeJs ?? "")},'
       '  getKey: function() { return ${jsonEncode(bookSourceUrl)}; }'
       '};',
+    );
+
+    // infoMap：发现页控件之间共享的取值表。
+    //
+    // 上游是一个**持久** Map（CacheManager key `infoMap_<sourceUrl>`），
+    // 在 `exploreKinds()` 执行 exploreUrl 脚本前 put 进作用域；JS 里
+    // `infoMap['x'] = v` 直接写进去，下次生成分类时脚本能读到上次的选择。
+    //
+    // QuickJS 没有「JS 对象直接映射到 Dart Map」的能力，改为：注入一个
+    // 普通对象，执行后用 JSON.stringify 回写缓存（见 _persistInfoMap）。
+    // 不注入的话，脚本一引用 infoMap 就抛
+    // `ReferenceError: 'infoMap' is not defined`，整个发现页只剩一个错误项。
+    var infoMapInit = '{}';
+    try {
+      final saved = await cacheGet('infoMap_$bookSourceUrl');
+      if (saved != null && saved.trim().isNotEmpty) {
+        final decoded = jsonDecode(saved);
+        if (decoded is Map) infoMapInit = saved.trim();
+      }
+    } catch (_) {
+      // 缓存里的脏数据按空表处理，不能让脚本因语法错误起不来
+    }
+    // 上游 BaseSource.evalJS 的 bindings 里有 baseUrl / sourceApi：
+    //   bindings["baseUrl"] = getKey()
+    //   bindings["sourceApi"] = this
+    // 发现页脚本常直接拼 URL（`${baseUrl}/${path}`），缺 baseUrl 会抛
+    // `ReferenceError: 'baseUrl' is not defined`，整个分类脚本中断。
+    engine.evaluate('var baseUrl = ${jsonEncode(bookSourceUrl)};');
+    engine.evaluate('var sourceApi = source;');
+    engine.evaluate('var infoMap = $infoMapInit;');
+    // 上游 InfoMap 是 Kotlin 类，自带 save()/saveNow()；书源脚本会显式调用
+    // `infoMap.save()`。这里注入的是普通 JS 对象，补上同名方法（no-op：
+    // 每次脚本/按钮执行完我们已自动回写缓存），否则脚本抛
+    // 「TypeError: infoMap.save is not a function」，整个发现页生成中断。
+    engine.evaluate(
+      'Object.defineProperty(infoMap, "save", {'
+      '  value: function () { return true; }, enumerable: false'
+      '});'
+      'Object.defineProperty(infoMap, "saveNow", {'
+      '  value: function () { return true; }, enumerable: false'
+      '});',
     );
 
     // jsLib 必须在**同一个引擎**里求值：不同引擎不共享全局变量，
@@ -235,7 +330,7 @@ extension BookSourceExtensions on BookSource {
     final lib = jsLib;
     if (lib != null && lib.trim().isNotEmpty) {
       try {
-        engine.evaluate(lib);
+        engine.evaluate(normalizeArrowParams(lib));
       } catch (_) {
         // jsLib 求值失败不应阻断后续脚本
       }
@@ -284,16 +379,18 @@ extension BookSourceExtensions on BookSource {
 
     scope.onRefreshExplore = onRefreshExplore;
 
-    // 注入 infoMap：上游 ExploreAdapter 用一个共享 Map，select/toggle/text
-    // 选中后写入「标题 -> 值」，action 里通过 `infoMap['标题']` 读取
-    //（苹果聚合源的接口切换就是这个机制）。每次执行前重新注入，
-    // 保证 action 拿到的是最新取值。
-    try {
-      engine.evaluate(
-        'var infoMap = ${jsonEncode(infoMap ?? const <String, String>{})};',
-      );
-    } catch (_) {
-      // 注入失败不阻断 action
+    // 写入共享 infoMap：上游 ExploreAdapter 用的是同一个持久 Map，
+    // select/toggle/text 选中后把「标题 -> 值」放进去，action 里通过
+    // `infoMap['标题']` 读取。
+    //
+    // 用 Object.assign **合并**而不是 `var infoMap = {...}` 覆盖：
+    // 覆盖会清掉脚本在生成分类阶段自己写入的键，切换一次接口就丢状态。
+    if (infoMap != null && infoMap.isNotEmpty) {
+      try {
+        engine.evaluate('Object.assign(infoMap, ${jsonEncode(infoMap)});');
+      } catch (_) {
+        // 写入失败不阻断 action
+      }
     }
 
     // 直接执行 action，不做任何变量注入。
@@ -302,7 +399,7 @@ extension BookSourceExtensions on BookSource {
     // source.getVariable() 是用户填写的自定义变量，与发现页的频道状态无关，
     // 该处并未填写；回写反而会凭空生成一个用户没设置的自定义变量。
     // c 是脚本自己的全局变量，由脚本定义。
-    final result = engine.evaluate(action);
+    final result = engine.evaluate(normalizeArrowParams(action));
 
     // 上游 ExploreAdapter.evalButtonClick 用 try/catch 把脚本异常写进
     // AppLog("ExploreUI Button $name JavaScript error")；QuickJS 的 JS
@@ -315,8 +412,29 @@ extension BookSourceExtensions on BookSource {
       );
     }
 
+    // action 可能改写了 infoMap（如脚本里自己 `infoMap[...] = ...`），
+    // 取回最新内容落缓存，下次生成分类才能读到。
+    await _persistInfoMap(scope);
+
     // 注意：这里**不能** dispose 作用域，
     // 否则脚本里的全局变量（含刚改过的 c）会随之丢失。
+  }
+
+  /// 把 JS 侧 infoMap 的当前内容回写缓存
+  ///
+  /// 对应上游 `InfoMap.saveNow()`。QuickJS 不会把 JS 对象的写入自动同步回
+  /// Dart，所以每次执行完主动取一次 JSON；缓存 key 与上游一致
+  ///（`infoMap_<sourceUrl>`），作用域被 LRU 淘汰后也能恢复上次的选择。
+  Future<void> _persistInfoMap(_ExploreScope scope) async {
+    try {
+      final result = scope.engine.evaluate('JSON.stringify(infoMap)');
+      if (result.isError) return;
+      final json = result.stringResult.trim();
+      if (json.isEmpty || json == 'undefined' || json == 'null') return;
+      cachePutSync('infoMap_$bookSourceUrl', json);
+    } catch (_) {
+      // 回写失败不影响本次结果
+    }
   }
 
   /// 求值发现页控件的 `viewName`（动态显示名）
@@ -327,7 +445,7 @@ extension BookSourceExtensions on BookSource {
   Future<String?> evalExploreUiJs(String js) async {
     try {
       final scope = await _getExploreScope();
-      final result = scope.engine.evaluate(js);
+      final result = scope.engine.evaluate(normalizeArrowParams(js));
       if (result.isError) return null;
       final text = result.stringResult.trim();
       return text.isEmpty ? null : text;
@@ -347,23 +465,49 @@ extension BookSourceExtensions on BookSource {
       r'(ReferenceError|TypeError|SyntaxError|RangeError|EvalError|URIError)',
     ).firstMatch(t);
     final type = m?.group(1);
+    // 附上行号：只有「引用未定义的变量」这类结论时，用户无从定位。
+    final line = _errorLineNumber(t);
+    final suffix = line == null ? '' : '（第 $line 行）';
     switch (type) {
       case 'ReferenceError':
-        return '发现脚本引用了未定义的变量或函数';
+        return '发现脚本引用了未定义的变量或函数$suffix';
       case 'SyntaxError':
-        return '发现脚本存在语法错误';
+        return '发现脚本存在语法错误$suffix';
       case 'TypeError':
-        return '发现脚本调用了不存在的方法或属性';
+        return '发现脚本调用了不存在的方法或属性$suffix';
       case 'RangeError':
-        return '发现脚本执行越界';
+        return '发现脚本执行越界$suffix';
       case 'EvalError':
       case 'URIError':
-        return '发现脚本执行出错';
+        return '发现脚本执行出错$suffix';
       default:
         // 未识别类型时取首行，避免把整段堆栈铺在界面上
         final firstLine = t.split('\n').first.trim();
         return firstLine.isEmpty ? '发现脚本执行失败' : firstLine;
     }
+  }
+
+  /// 从 JS 错误文本里取行号（引擎格式：`... at <eval>:4:12`）
+  static int? _errorLineNumber(String errorText) {
+    final m = RegExp(r'<eval>:(\d+)').firstMatch(errorText);
+    return m == null ? null : int.tryParse(m.group(1)!);
+  }
+
+  /// 组装发现脚本错误的详情：原始错误 + 出错行源码 + 脚本全文
+  ///
+  /// 引擎只给行号不给内容，用户看到的 `ReferenceError: xxx` 无法定位到
+  /// 具体哪一行；附上该行原文后，是书源写错还是环境缺能力一目了然。
+  static String _buildExploreErrorDetail(String errorText, String? script) {
+    final buffer = StringBuffer(errorText.trim());
+    if (script != null && script.isNotEmpty) {
+      final line = _errorLineNumber(errorText);
+      final lines = script.split('\n');
+      if (line != null && line >= 1 && line <= lines.length) {
+        buffer.write('\n\n第 $line 行：\n${lines[line - 1]}');
+      }
+      buffer.write('\n\n脚本全文：\n$script');
+    }
+    return buffer.toString();
   }
 
   /// 判断字符串是否为 JS 执行错误
@@ -432,6 +576,13 @@ extension BookSourceExtensions on BookSource {
       try {
         var ruleStr = exploreUrl;
 
+        /// 本次实际执行过的脚本文本
+        ///
+        /// 脚本出错时引擎只返回 `ReferenceError: xxx ... at <eval>:4:12`，
+        /// 只有行号没有内容，用户/作者无从判断是哪一行写错了。
+        /// 留一份原文，错误项里附上该行与全文。
+        String? executedScript;
+
         // 4. 检查是否为 JS 脚本格式（对应原项目 Line 55-70）
         if (exploreUrl.toLowerCase().startsWith('<js>') ||
             exploreUrl.toLowerCase().startsWith('@js:')) {
@@ -450,6 +601,7 @@ extension BookSourceExtensions on BookSource {
             final jsStr = exploreUrl.startsWith('@')
                 ? exploreUrl.substring(4)
                 : exploreUrl.substring(4, exploreUrl.lastIndexOf('<'));
+            executedScript = jsStr;
 
             // 使用本书源的**持久作用域**执行（internal: _getExploreScope）。
             // 作用域内已求值 jsLib、Packages 与 source/java 绑定，
@@ -457,7 +609,7 @@ extension BookSourceExtensions on BookSource {
             final scope = await _getExploreScope();
             final engine = scope.engine;
 
-            final result = engine.evaluate(jsStr);
+            final result = engine.evaluate(normalizeArrowParams(jsStr));
             ruleStr = result.stringResult.trim();
             // 不 dispose：脚本定义的全局变量（如 c）必须留存，
             // 否则按钮切换频道后重新执行脚本时状态已被清空。
@@ -486,14 +638,16 @@ extension BookSourceExtensions on BookSource {
           kinds.add(
             ExploreKind(
               title: 'ERROR:${_friendlyErrorTitle(ruleStr)}',
-              url: ruleStr,
+              // 错误详情：原始错误 + 出错那一行的源码 + 脚本全文。
+              // 只有 `<eval>:4:12` 这种行号时，用户根本不知道哪里写错。
+              url: _buildExploreErrorDetail(ruleStr, executedScript),
             ),
           );
         } else if (_isJsonArray(ruleStr)) {
           // JSON 数组格式
           // 对应原项目: GSON.fromJsonArray<ExploreKind>(ruleStr).getOrThrow()
           final List<dynamic> jsonList =
-              _decodeExploreJson(ruleStr) as List<dynamic>;
+              LooseJson.decode(ruleStr) as List<dynamic>;
           for (final item in jsonList) {
             if (item is Map<String, dynamic>) {
               final kind = ExploreKind.fromJson(item);
@@ -590,66 +744,6 @@ extension BookSourceExtensions on BookSource {
     return trimmed.startsWith('[') && trimmed.endsWith(']');
   }
 
-  /// 宽松解析 explore_url 的 JSON 数组
-  ///
-  /// 上游用 Gson 解析，`JsonReader` 默认 lenient：字符串字面量里出现
-  /// **未转义的换行/制表符**也能读。书源作者经常把 `@js:` 多行脚本
-  /// 直接写进 JSON 的 url 字段（导出时换行没转义），严格 jsonDecode
-  /// 会抛 `FormatException: Unexpected character`，整个发现页只剩
-  /// 一个 ERROR 项。
-  ///
-  /// 先按严格模式解析；失败再把字符串字面量里的控制字符转义后重试。
-  static dynamic _decodeExploreJson(String raw) {
-    try {
-      return jsonDecode(raw);
-    } on FormatException {
-      return jsonDecode(_escapeControlCharsInStrings(raw));
-    }
-  }
-
-  /// 把 JSON 字符串字面量里的裸 \n / \r / \t 转成转义序列
-  ///
-  /// 只处理双引号内部，且跳过已经转义的字符（`\"`、`\\`），
-  /// 结构部分（括号、逗号、键名）原样保留。
-  static String _escapeControlCharsInStrings(String source) {
-    final out = StringBuffer();
-    var inString = false;
-    var escaped = false;
-    for (var i = 0; i < source.length; i++) {
-      final ch = source[i];
-      if (inString) {
-        if (escaped) {
-          escaped = false;
-          out.write(ch);
-          continue;
-        }
-        if (ch == r'\') {
-          escaped = true;
-          out.write(ch);
-          continue;
-        }
-        if (ch == '"') {
-          inString = false;
-          out.write(ch);
-          continue;
-        }
-        switch (ch) {
-          case '\n':
-            out.write(r'\n');
-          case '\r':
-            out.write(r'\r');
-          case '\t':
-            out.write(r'\t');
-          default:
-            out.write(ch);
-        }
-      } else {
-        if (ch == '"') inString = true;
-        out.write(ch);
-      }
-    }
-    return out.toString();
-  }
 }
 
 /// BookSourcePart 扩展方法 - 对应原项目 BookSourceExtensions.kt 中的 BookSourcePart 扩展

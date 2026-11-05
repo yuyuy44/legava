@@ -249,4 +249,20 @@ void main() {
     ''');
     expect(out, '"a" & <b>');
   });
+
+  test('Jsoup Elements 的辅助方法不可枚举（for-in 只遍历元素）', () async {
+    // 书源普遍写 `for (i in elements) { elements[i].attr('href') }`。
+    // 上游 Elements 是 Java 对象，for-in 只枚举元素；若把 size/get/select
+    // 等辅助方法挂成可枚举属性，for-in 会遍历到函数，
+    // `elements[i].attr` 立刻抛「... is not a function」。
+    final out = await _js(r'''
+      var a = org.jsoup.Jsoup.parse(
+        '<ul class="nav"><li><a href="/1">一</a></li><li><a href="/2">二</a></li></ul>');
+      var b = a.select('.nav li a');
+      var keys = [];
+      for (var i in b) { keys.push(i); }
+      keys.join(',');
+    ''');
+    expect(out, '0,1');
+  });
 }

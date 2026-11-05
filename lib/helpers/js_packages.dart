@@ -1448,6 +1448,24 @@ var Packages = (function () {
   }
 
   // ---- org.jsoup ----
+  //
+  // 把辅助方法挂到数组上，但设为**不可枚举**。
+  //
+  // 书源普遍用 `for (i in elements)` 遍历 Jsoup 结果（`for...in` 在 Rhino 下
+  // 只枚举元素，因为上游 Elements 是 Java 对象）。若把 size/get/first/attr
+  // 等直接赋成数组属性，`for...in` 会连这些函数一起遍历到：
+  //   for (i in b) { b[i].attr('href') }   // b['size'] 是函数 → not a function
+  // 用 defineProperty 隐藏后，枚举行为与上游一致。
+  function _hideMethod(arr, name, fn) {
+    Object.defineProperty(arr, name, {
+      value: fn,
+      enumerable: false,
+      writable: true,
+      configurable: true
+    });
+    return arr;
+  }
+
   function wrapElement(id) {
     if (id === -1) return null;
     return {
@@ -1473,26 +1491,32 @@ var Packages = (function () {
       var e = wrapElement(idList[i]);
       if (e) arr.push(e);
     }
-    arr.size = function () { return arr.length; };
-    arr.get = function (i) { return arr[i]; };
-    arr.first = function () { return arr[0]; };
-    arr.isEmpty = function () { return arr.length === 0; };
+    _hideMethod(arr, 'size', function () { return arr.length; });
+    _hideMethod(arr, 'get', function (i) { return arr[i]; });
+    _hideMethod(arr, 'first', function () { return arr[0]; });
+    _hideMethod(arr, 'last', function () { return arr[arr.length - 1]; });
+    _hideMethod(arr, 'isEmpty', function () { return arr.length === 0; });
+    // Elements.toArray()：书源常写
+    // `.select(...).toArray().sort(...).map(...)`，缺少它整段规则报
+    // "... .toArray is not a function"。
+    // 返回纯数组（只有索引），后续 .sort/.map/.join 走原生方法。
+    _hideMethod(arr, 'toArray', function () { return arr.slice(0); });
     // Elements 也有 attr()（取首个元素的属性），
     // 书源规则普遍写作 n.attr('href')，缺少它会抛 "not a function"。
-    arr.attr = function (name) {
+    _hideMethod(arr, 'attr', function (name) {
       return arr.length > 0 ? arr[0].attr(name) : '';
-    };
-    arr.text = function () {
+    });
+    _hideMethod(arr, 'text', function () {
       var t = [];
       for (var i = 0; i < arr.length; i++) t.push(arr[i].text());
       return t.join('');
-    };
-    arr.eachText = function () {
+    });
+    _hideMethod(arr, 'eachText', function () {
       var t = [];
       for (var i = 0; i < arr.length; i++) t.push(arr[i].text());
       return t;
-    };
-    arr.select = function (css) {
+    });
+    _hideMethod(arr, 'select', function (css) {
       var out = [];
       for (var i = 0; i < arr.length; i++) {
         var sub = arr[i].select(css);
@@ -1501,23 +1525,29 @@ var Packages = (function () {
       // 返回带辅助方法的数组
       var res = [];
       for (var k = 0; k < out.length; k++) res.push(out[k]);
-      res.size = function () { return res.length; };
-      res.get = function (i) { return res[i]; };
-      res.first = function () { return res[0]; };
-      res.attr = function (n) { return res.length > 0 ? res[0].attr(n) : ''; };
-      res.text = function () {
+      _hideMethod(res, 'size', function () { return res.length; });
+      _hideMethod(res, 'get', function (i) { return res[i]; });
+      _hideMethod(res, 'first', function () { return res[0]; });
+      _hideMethod(res, 'last', function () { return res[res.length - 1]; });
+      _hideMethod(res, 'toArray', function () { return res.slice(0); });
+      _hideMethod(res, 'attr', function (n) {
+        return res.length > 0 ? res[0].attr(n) : '';
+      });
+      _hideMethod(res, 'text', function () {
         var t = [];
         for (var i = 0; i < res.length; i++) t.push(res[i].text());
         return t.join('');
-      };
-      res.eachText = function () {
+      });
+      _hideMethod(res, 'eachText', function () {
         var t = [];
         for (var i = 0; i < res.length; i++) t.push(res[i].text());
         return t;
-      };
-      res.select = function (c) { return arr.select.call(res, c); };
+      });
+      _hideMethod(res, 'select', function (c) {
+        return arr.select.call(res, c);
+      });
       return res;
-    };
+    });
     return arr;
   }
 

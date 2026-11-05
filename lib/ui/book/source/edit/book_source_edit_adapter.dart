@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:code_forge/code_forge.dart';
 import 'package:flutter/material.dart';
 import 'package:legava/helpers/config/app_config.dart'; // 编辑器字号/行高
+import 'package:legava/helpers/js_syntax_checker.dart'; // 脚本语法检查
 import 'package:legava/ui/widget/code/code_view.dart'; // CodeView
 import 'package:legava/ui/widget/text/edit_entity.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,6 +30,12 @@ class BookSourceEditAdapter extends StatefulWidget {
 class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
   /// 多行字段对应的 CodeForgeController（需要语法高亮）
   final Map<String, CodeForgeController> _controllers = {};
+
+  /// 每个多行字段的 CodeView key（语法检查按行标错用）
+  final Map<String, GlobalKey<CodeViewState>> _codeKeys = {};
+
+  /// 当前已知的语法问题（字段 key -> 问题）
+  final Map<String, JsSyntaxIssue> _syntaxIssues = {};
 
   /// 单行字段对应的 TextEditingController（轻量，无需语法高亮）
   final Map<String, TextEditingController> _textControllers = {};
@@ -496,6 +503,38 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
     }
   }
 
+  /// 检查字段里的 JS 语法，并在编辑器中标红出错行
+  ///
+  /// 只检查 `@js:` / `<js>` 形式的字段（jsLib 整段都是 JS）。
+  /// 纯选择器 / JSON 规则不检查，避免把正常规则误判成语法错误。
+  Future<void> _checkSyntax(String key, String text) async {
+    final js = JsSyntaxChecker.extractJs(text, forceJs: key == 'jsLib');
+    final state = _codeKeys[key]?.currentState;
+    if (js == null) {
+      state?.removeAllErrorLines();
+      if (_syntaxIssues.remove(key) != null && mounted) setState(() {});
+      return;
+    }
+    final issue = await JsSyntaxChecker.check(js);
+    if (!mounted) return;
+    state?.removeAllErrorLines();
+    if (issue != null) {
+      state?.addErrorLine(issue.line, Theme.of(context).colorScheme.error);
+    }
+    final current = _syntaxIssues[key];
+    final changed =
+        current?.line != issue?.line || current?.message != issue?.message;
+    if (changed) {
+      setState(() {
+        if (issue == null) {
+          _syntaxIssues.remove(key);
+        } else {
+          _syntaxIssues[key] = issue;
+        }
+      });
+    }
+  }
+
   /// 构建多行字段（使用 CodeForge，支持语法高亮）
   Widget _buildMultiLineItem(BuildContext context, EditEntity editEntity) {
     // 为每个字段创建或复用 CodeForgeController
@@ -504,6 +543,12 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
       if (editEntity.value != null && editEntity.value!.isNotEmpty) {
         controller.text = editEntity.value!;
       }
+      // 首次构建后检查一次已有内容：打开书源就能看到语法问题，
+      // 不必先点进每个字段再失焦。
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(_checkSyntax(editEntity.key, controller.text));
+      });
       _controllers[editEntity.key] = controller;
     }
 
@@ -543,6 +588,10 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
               controller: _controllers[editEntity.key]!,
               hintText: editEntity.hint,
               minDisplayLines: _minDisplayLines,
+              codeKey: _codeKeys.putIfAbsent(
+                editEntity.key,
+                () => GlobalKey<CodeViewState>(),
+              ),
               onChanged: (value) {
                 if (_fillingValues) return;
                 widget.onValueChanged(editEntity.key, value);
@@ -554,9 +603,41 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
               },
               onFocusChanged: () {
                 widget.onFocusChanged?.call(editEntity.key);
+                // 聚焦时顺手复查一次：用户可能刚从别处粘贴进来
+                unawaited(
+                  _checkSyntax(
+                    editEntity.key,
+                    _controllers[editEntity.key]?.text ?? '',
+                  ),
+                );
               },
             ),
           ),
+          // 语法错误提示（行号 + 原因），同时编辑器里该行已标红
+          if (_syntaxIssues[editEntity.key] case final issue?)
+            Padding(
+              padding: const EdgeInsets.only(left: 4, top: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.error_outline,
+                    size: 14,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      '第 ${issue.line} 行：${issue.friendlyMessage}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -728,6 +809,9 @@ class _CodeViewWithSyntaxHighlight extends StatefulWidget {
   final ValueChanged<String> onChanged;
   final VoidCallback? onFocusChanged;
 
+  /// 暴露给外层的 CodeView key：语法检查需要按行标错
+  final GlobalKey<CodeViewState>? codeKey;
+
   const _CodeViewWithSyntaxHighlight({
     required super.key,
     required this.controller,
@@ -735,6 +819,7 @@ class _CodeViewWithSyntaxHighlight extends StatefulWidget {
     required this.minDisplayLines,
     required this.onChanged,
     this.onFocusChanged,
+    this.codeKey,
   });
 
   @override
@@ -874,6 +959,7 @@ class _CodeViewWithSyntaxHighlightState
                 maxHeight: height,
                 alignment: Alignment.topLeft,
                 child: CodeView(
+                  key: widget.codeKey,
                   controller: widget.controller,
                   hintText: widget.hintText,
                   // 补全只在**聚焦（编辑模式）**下开启。

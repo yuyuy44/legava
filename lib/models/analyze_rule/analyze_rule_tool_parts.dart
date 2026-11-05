@@ -1207,7 +1207,7 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
         final asyncWrappedScript = '(async function() { $wrappedScript })();';
 
         // 执行异步脚本（evaluate 会立即返回，结果为 Promise）
-        _jsRuntime!.evaluate(asyncWrappedScript);
+        _jsRuntime!.evaluate(normalizeArrowParams(asyncWrappedScript));
 
         // 同步上下文下无法等待 Promise 完成
         // 返回 null，调用方应使用 evalJSAsync() 获取异步结果
@@ -1218,7 +1218,7 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
       final wrappedScript = normalizeResponseResult
           ? _wrapScriptForResponseResult(bindingsScript, script)
           : _wrapScriptForSyncResult(bindingsScript, script);
-      final jsResult = _jsRuntime!.evaluate(wrappedScript);
+      final jsResult = _jsRuntime!.evaluate(normalizeArrowParams(wrappedScript));
 
       // 获取返回值
       // flutter_js 的 evaluate 不会抛出异常，而是通过 isError 标记错误

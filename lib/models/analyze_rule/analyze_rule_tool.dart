@@ -34,6 +34,7 @@ import '../../helpers/http/cookie_store.dart';
 import '../../helpers/js_bridge.dart';
 import '../../helpers/js_extensions.dart';
 import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容层）
+import '../../helpers/js_syntax_compat.dart'; // Rhino 宽松语法兼容
 import '../../ui/video/video_url_player_activity.dart'; // 直链播放页（openVideoPlayer）
 import 'js_error_reporter.dart'; // JS 错误诊断（开关控制）
 import '../batch_content_context.dart'; // BatchContentContext（批量正文）
@@ -1448,7 +1449,7 @@ class AnalyzeRule {
           })();
         ''';
 
-        _jsRuntime!.evaluate(asyncWrappedScript);
+        _jsRuntime!.evaluate(normalizeArrowParams(asyncWrappedScript));
 
         // QuickJS 的同步 evaluate 只跑同步代码：async IIFE 的续体是微任务，
         // 不冲刷就永远走不到 sendMessage（结果只能等 30s 超时变 null）。
@@ -1502,7 +1503,7 @@ class AnalyzeRule {
           return null;
         });
 
-        final jsResult = _jsRuntime!.evaluate(wrappedScript);
+        final jsResult = _jsRuntime!.evaluate(normalizeArrowParams(wrappedScript));
         // 对齐原项目 Rhino 行为：JS 执行错误时返回 null
         // flutter_js 的 evaluate 不会抛出异常，而是通过 isError 标记错误，
         // 需检查 isError 避免错误消息字符串（如 "SyntaxError:..."）进入搜索结果

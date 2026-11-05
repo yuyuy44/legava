@@ -175,6 +175,14 @@ class CodeViewState extends State<CodeView> {
   // LineDecoration ID 映射 - 用于管理 code_forge 的行装饰
   final Map<int, String> _lineDecorationIds = {};
 
+  /// 正在增删行装饰（错误行）
+  ///
+  /// code_forge 的 `addLineDecoration` / `removeLineDecoration` 会触发
+  /// controller 的 notifyListeners，而 [_onTextChanged] 正是它的 listener：
+  /// 「清错误行 → 通知 → 再清错误行」会无限递归（实测栈溢出 13000+ 帧）。
+  /// 装饰操作期间用它屏蔽文本回调。
+  bool _suppressTextCallback = false;
+
   // 语法高亮模式 - 对应原项目 mSyntaxPatternMap
   // 注意：code_forge 使用 re_highlight 的语言定义，不需要手动添加正则模式
 
@@ -258,6 +266,10 @@ class CodeViewState extends State<CodeView> {
   void _onTextChanged() {
     if (!_mounted) return;
 
+    // 行装饰（错误行）变化也会触发 controller 的 notifyListeners，
+    // 那不是文本变化，不能再走一遍 onChanged / 清装饰。
+    if (_suppressTextCallback) return;
+
     // 光标移动也会走这里（controller 的 listener 同时监听选区变化），
     // 因此补全不仅跟随输入，也会跟随光标位置重算。
     _scheduleCompletion();
@@ -305,7 +317,7 @@ class CodeViewState extends State<CodeView> {
     _errorHashSet[lineNum] = color;
 
     // 使用 code_forge 的 LineDecoration API 实现可视化错误标记
-    _applyLineDecoration(lineNum, color);
+    _withDecorationGuard(() => _applyLineDecoration(lineNum, color));
   }
 
   /// 移除错误行 - 对应原项目 removeErrorLine (Line 331-334)
@@ -314,7 +326,7 @@ class CodeViewState extends State<CodeView> {
     _errorHashSet.remove(lineNum);
 
     // 移除 code_forge 的行装饰
-    _removeLineDecoration(lineNum);
+    _withDecorationGuard(() => _removeLineDecoration(lineNum));
   }
 
   /// 移除所有错误行 - 对应原项目 removeAllErrorLines (Line 336-339)
@@ -324,7 +336,21 @@ class CodeViewState extends State<CodeView> {
     _errorHashSet.clear();
 
     // 清除所有 code_forge 的行装饰
-    _clearAllLineDecorations();
+    _withDecorationGuard(_clearAllLineDecorations);
+  }
+
+  /// 执行行装饰操作，期间屏蔽 [_onTextChanged]
+  ///
+  /// 装饰 API 会触发 controller 的 notifyListeners，若外部正好在
+  /// 文本变化回调里调用（例如「输入即清除错误行」），就会无限递归。
+  void _withDecorationGuard(VoidCallback action) {
+    if (_suppressTextCallback) return;
+    _suppressTextCallback = true;
+    try {
+      action();
+    } finally {
+      _suppressTextCallback = false;
+    }
   }
 
   /// 获取错误数量 - 对应原项目 getErrorsSize

@@ -1,5 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
+
 part of 'flex_child_style.dart';
 
 // **************************************************************************
@@ -8,12 +9,18 @@ part of 'flex_child_style.dart';
 
 FlexChildStyle _$FlexChildStyleFromJson(Map<String, dynamic> json) =>
     FlexChildStyle(
-      layoutFlexGrow: (json['layout_flexGrow'] as num?)?.toDouble() ?? 0.0,
-      layoutFlexShrink: (json['layout_flexShrink'] as num?)?.toDouble() ?? 1.0,
-      layoutAlignSelf: json['layout_alignSelf'] as String? ?? 'auto',
+      // 书源常把数值/布尔写成字符串（"0.25"、"false"），
+      // 走宽松解析，避免 `type 'String' is not a subtype of type 'bool?'`。
+      layoutFlexGrow:
+          FlexChildStyle.asDouble(json['layout_flexGrow']) ?? 0.0,
+      layoutFlexShrink:
+          FlexChildStyle.asDouble(json['layout_flexShrink']) ?? 1.0,
+      layoutAlignSelf:
+          FlexChildStyle.asString(json['layout_alignSelf']) ?? 'auto',
       layoutFlexBasisPercent:
-          (json['layout_flexBasisPercent'] as num?)?.toDouble() ?? -1.0,
-      layoutWrapBefore: json['layout_wrapBefore'] as bool? ?? false,
+          FlexChildStyle.asDouble(json['layout_flexBasisPercent']) ?? -1.0,
+      layoutWrapBefore:
+          FlexChildStyle.asBool(json['layout_wrapBefore']) ?? false,
     );
 
 Map<String, dynamic> _$FlexChildStyleToJson(FlexChildStyle instance) =>
