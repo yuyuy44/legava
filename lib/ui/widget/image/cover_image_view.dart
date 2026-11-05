@@ -19,7 +19,6 @@ import 'package:legava/helpers/image_loader.dart'; // RustNetworkImageProvider
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/models/book_cover.dart';
 import 'package:legava/utils/network_utils.dart';
-import 'package:legava/utils/http_header_utils.dart';
 
 /// 封面图片视图组件
 ///
@@ -258,10 +257,14 @@ class CoverImageViewState extends State<CoverImageView> {
   /// 获取图片 ImageProvider（对应原项目 ImageLoader.load(context, path) 自动识别路径类型）
   ImageProvider _getImageProvider(String path, String? sourceOrigin) {
     if (path.startsWith('http://') || path.startsWith('https://')) {
-      final headers = sourceOrigin != null
-          ? {'Referer': refererOf(sourceOrigin)}
-          : null;
-      return RustNetworkImageProvider(path, headers: headers);
+      // 与本地封面一样限制解码尺寸；网络封面之前按原图解码（常见 800×1200），
+      // 十几张就能把 ImageCache 挤爆，滚动回去要反复重解码。
+      // UA / Referer 的兜底在 RustNetworkImageProvider 里统一补，
+      // 这里只把书源地址传进去用于生成 Referer。
+      return ResizeImage(
+        RustNetworkImageProvider(path, sourceOrigin: sourceOrigin),
+        width: 360,
+      );
     } else if (path.startsWith('/')) {
       // ResizeImage 限制解码尺寸，对齐原项目 Glide 自动降采样（封面缩略图固定 360px）
       return ResizeImage(FileImage(File(path)), width: 360);

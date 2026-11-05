@@ -19,6 +19,8 @@ import 'http/http_stack_config.dart';
 import 'http/sync_http_worker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:legava/utils/svg_utils.dart';
+import 'package:legava/utils/http_header_utils.dart';
+import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/string_extensions.dart';
 
 /// 图片加载器
@@ -380,17 +382,64 @@ class ImageLoader {
 /// 30s 会直接把封面判死。
 const Duration _imageTimeout = Duration(seconds: 60);
 
+/// 普通封面的超时
+///
+/// 旧值 60s 会放大队头阻塞：一张卡住的图会占住整个 worker 一分钟，
+/// 后面排队的封面全要等。封面这种小图 15s 还没回来基本可以判定失败，
+/// 早失败早让位（漫画大图仍用 [_imageTimeout]）。
+const Duration _coverTimeout = Duration(seconds: 15);
+
+/// 图片请求的兜底头
+///
+/// 实测发现页封面发出的头**只有** `user-agent: ureq/2.12.1`，没有 Referer、
+/// 也不是浏览器 UA。部分图床/CDN 会因此返回 403 或走风控慢路径
+/// （curl 对照：完整浏览器 UA 200，短 UA 403），表现就是「列表文字秒出、
+/// 封面半天不来」。这里统一补齐，调用方显式给的头优先。
+Map<String, String> coverHeaders(
+  String url, {
+  Map<String, String>? headers,
+  String? sourceOrigin,
+}) {
+  final out = <String, String>{};
+  headers?.forEach((k, v) => out[k] = v);
+  bool has(String name) =>
+      out.keys.any((k) => k.toLowerCase() == name.toLowerCase());
+
+  if (!has('User-Agent')) {
+    String ua;
+    try {
+      ua = AppConfig.instance.userAgent;
+    } catch (_) {
+      // 配置还没初始化（测试/冷启动早期）时用固定的浏览器 UA
+      ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+          'AppleWebKit/537.36 (KHTML, like Gecko) '
+          'Chrome/120.0.0.0 Safari/537.36';
+    }
+    out['User-Agent'] = ua;
+  }
+  // Referer 只在知道书源地址时补。有些图床「无 Referer 放行、陌生 Referer
+  // 反而 403」，拿封面 URL 自己当 Referer 会踩这个坑，所以不猜。
+  if (!has('Referer') && sourceOrigin != null && sourceOrigin.isNotEmpty) {
+    out['Referer'] = refererOf(sourceOrigin);
+  }
+  return out;
+}
+
 class RustNetworkImageProvider extends ImageProvider<RustNetworkImageProvider> {
   RustNetworkImageProvider(
     this.url, {
     this.headers,
     this.scale = 1.0,
     this.wantProgress = false,
+    this.sourceOrigin,
   });
 
   final String url;
   final Map<String, String>? headers;
   final double scale;
+
+  /// 书源地址，用来生成 Referer（对应上游 sourceOriginOption）
+  final String? sourceOrigin;
 
   /// 是否需要分块进度（条漫阅读器要，普通封面不要）
   ///
@@ -432,13 +481,20 @@ class RustNetworkImageProvider extends ImageProvider<RustNetworkImageProvider> {
       // 未命中：走 Rust。**必须在 worker isolate 里读**——`RustSyncHttp`
       // 是阻塞 FFI，直接在 UI isolate 上读流会把界面冻住；图片服务器慢时
       // 表现就是「封面地址正确但一直不显示」。
+      final effectiveHeaders = coverHeaders(
+        key.url,
+        headers: key.headers,
+        sourceOrigin: key.sourceOrigin,
+      );
+      final timeout = key.wantProgress ? _imageTimeout : _coverTimeout;
+
       final Uint8List? bytes;
       if (key.wantProgress) {
         // 需要进度（条漫）：独立 isolate 流式读，逐块回传
         bytes = await SyncHttpWorker.instance.fetchStream(
           url: key.url,
-          headers: key.headers,
-          timeout: _imageTimeout,
+          headers: effectiveHeaders,
+          timeout: timeout,
           onChunk: (cumulative, total) {
             chunkEvents.add(
               ImageChunkEvent(
@@ -457,8 +513,8 @@ class RustNetworkImageProvider extends ImageProvider<RustNetworkImageProvider> {
         final r = await SyncHttpWorker.instance.request(
           SyncHttpRequest(
             url: key.url,
-            headers: key.headers,
-            timeout: _imageTimeout,
+            headers: effectiveHeaders,
+            timeout: timeout,
           ),
         );
         if (r == null || r.code < 200 || r.code >= 300) {
@@ -486,11 +542,13 @@ class RustNetworkImageProvider extends ImageProvider<RustNetworkImageProvider> {
   bool operator ==(Object other) =>
       other is RustNetworkImageProvider &&
       other.url == url &&
+      other.sourceOrigin == sourceOrigin &&
       mapEquals(other.headers, headers);
 
   @override
   int get hashCode => Object.hash(
         url,
+        sourceOrigin,
         headers == null
             ? null
             : Object.hashAll(
@@ -516,6 +574,9 @@ class RustNetworkImage extends StatelessWidget {
     this.height,
     this.fit,
     this.httpHeaders,
+    this.sourceOrigin,
+    this.cacheWidth,
+    this.cacheHeight,
     this.placeholder,
     this.errorWidget,
     this.progressIndicatorBuilder,
@@ -527,6 +588,14 @@ class RustNetworkImage extends StatelessWidget {
   final double? height;
   final BoxFit? fit;
   final Map<String, String>? httpHeaders;
+
+  /// 书源地址（用于生成 Referer）
+  final String? sourceOrigin;
+
+  /// 解码目标尺寸：列表封面必须给，否则按原图（常见 800×1200 ~ 4MB）解码。
+  /// 组件会据此套 ResizeImage，漫画大图不传即可保持原分辨率。
+  final int? cacheWidth;
+  final int? cacheHeight;
 
   /// 与 `CachedNetworkImage` 同签名：(context, url)
   final Widget Function(BuildContext, String)? placeholder;
@@ -546,12 +615,19 @@ class RustNetworkImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final withProgress = progressIndicatorBuilder != null;
+    final provider = RustNetworkImageProvider(
+      imageUrl,
+      headers: httpHeaders,
+      wantProgress: withProgress,
+      sourceOrigin: sourceOrigin,
+    );
+    // Image 组件本身没有 cacheWidth 参数，要显式套 ResizeImage。
+    // 它会把目标尺寸传给解码回调，本 Provider 的 decode(buffer) 照样适用。
+    final imageProvider = (cacheWidth == null && cacheHeight == null)
+        ? provider
+        : ResizeImage.resizeIfNeeded(cacheWidth, cacheHeight, provider);
     return Image(
-      image: RustNetworkImageProvider(
-        imageUrl,
-        headers: httpHeaders,
-        wantProgress: progressIndicatorBuilder != null,
-      ),
+      image: imageProvider,
       width: width,
       height: height,
       fit: fit,

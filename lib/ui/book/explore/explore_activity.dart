@@ -514,6 +514,13 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity>
                     ? RustNetworkImage(
                         imageUrl: book.coverUrl!,
                         fit: BoxFit.cover,
+                        // 书源地址生成 Referer；图床/CDN 常校验它和 UA。
+                        sourceOrigin: book.origin,
+                        // 显示尺寸 80×110：按设备像素比限解码尺寸，
+                        // 避免 1200×1800 原图（≈8MB/张）把 ImageCache 挤爆。
+                        cacheWidth:
+                            (80 * MediaQuery.devicePixelRatioOf(context))
+                                .round(),
                         placeholder: (context, url) => ColoredBox(
                           color: Theme.of(context)
                               .colorScheme

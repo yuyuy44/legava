@@ -104,6 +104,8 @@ class SyncHttpWorker {
 
   final List<Isolate> _isolates = [];
   final List<SendPort> _workerPorts = [];
+  /// 每个 worker 当前排队/在途的请求数（回包时递减）
+  final List<int> _inFlight = [];
   int _nextWorker = 0;
   Future<List<SendPort>>? _starting;
   final Map<int, Completer<SyncHttpResponse?>> _pending = {};
@@ -114,10 +116,12 @@ class SyncHttpWorker {
   ///
   /// 单个 worker 的主循环是「取一条消息 → 阻塞 FFI 请求 → 回包」，
   /// 同一时刻只处理一条请求。封面列表一次要加载十几张，
-  /// 单 worker 会串行排队，总耗时 = 张数 × 单张耗时
-  /// （网络越慢越明显，看着像"所有封面都很慢"）。
-  /// 多开几个 worker 轮询分发，让请求真正并发。
-  static const int _poolSize = 4;
+  /// worker 少就会串行排队，总耗时 = 张数 ÷ 并发数 × 单张耗时。
+  ///
+  /// 实测（18 张真实封面、全部 200）：
+  ///   4 worker → 9.1s（p50 4.5s）；12 worker → 5.0s（p50 2.7s）。
+  /// Rust 侧信号量是 16，这里取 12 留一点余量给书源规则请求。
+  static const int _poolSize = 12;
 
   /// 最近一次失败的原因（worker 内的错误串，或主侧超时）
   String? lastError;
@@ -131,21 +135,32 @@ class SyncHttpWorker {
     return _starting ??= _start();
   }
 
+  Future<_WorkerHandle> _spawnOne(int i) async {
+    final receive = ReceivePort();
+    final isolate = await Isolate.spawn(
+      _workerMain,
+      receive.sendPort,
+      debugName: 'legava-http-$i',
+      errorsAreFatal: false,
+    );
+    final port = await receive.first as SendPort;
+    receive.close();
+    return _WorkerHandle(isolate, port);
+  }
+
   Future<List<SendPort>> _start() async {
     try {
+      // 并行 spawn：串行 spawn 12 个 isolate 本身就要几百毫秒，
+      // 首屏封面会为这段启动时间买单。
+      final futures = <Future<_WorkerHandle>>[];
       for (var i = 0; i < _poolSize; i++) {
-        final receive = ReceivePort();
-        final isolate = await Isolate.spawn(
-          _workerMain,
-          receive.sendPort,
-          debugName: 'legava-http-$i',
-          errorsAreFatal: false,
-        );
-        // 第一条消息是 worker 的回信端口
-        final port = await receive.first as SendPort;
-        receive.close();
-        _isolates.add(isolate);
-        _workerPorts.add(port);
+        futures.add(_spawnOne(i));
+      }
+      final handles = await Future.wait(futures);
+      for (final h in handles) {
+        _isolates.add(h.isolate);
+        _workerPorts.add(h.port);
+        _inFlight.add(0);
       }
       return _workerPorts;
     } catch (e) {
@@ -168,8 +183,28 @@ class SyncHttpWorker {
       lastError = r == null ? (RustSyncHttp.lastError ?? '请求失败') : null;
       return r;
     }
-    // 轮询分发：单个 worker 是串行的，多开几个才能让封面并发下载
-    final port = ports[_nextWorker++ % ports.length];
+    // 兜底：极端情况下（部分 spawn 成功）长度可能不一致，按 ports 补齐，
+    // 否则下面的 _inFlight[workerIndex] 会越界。
+    while (_inFlight.length < ports.length) {
+      _inFlight.add(0);
+    }
+
+    // 选**最闲**的 worker，而不是简单轮询。
+    // 轮询的问题：某个 worker 被一张 60s 超时的图卡住时，仍会持续收到新请求，
+    // 这些请求全部排在它后面（队头阻塞）。实测 4 个慢请求能让 12 个快请求
+    // 从 26ms 变成 2914ms。按在途数挑可以把新请求送到空闲 worker。
+    var workerIndex = 0;
+    for (var i = 1; i < _inFlight.length; i++) {
+      if (_inFlight[i] < _inFlight[workerIndex]) workerIndex = i;
+    }
+    // 全都一样忙时仍轮转，避免总压在第一个上
+    if (_inFlight.isNotEmpty &&
+        _inFlight[workerIndex] == _inFlight[_nextWorker % _inFlight.length]) {
+      workerIndex = _nextWorker % _inFlight.length;
+    }
+    _nextWorker++;
+    _inFlight[workerIndex]++;
+    final port = ports[workerIndex];
 
     final id = _nextId++;
     final completer = Completer<SyncHttpResponse?>();
@@ -178,6 +213,7 @@ class SyncHttpWorker {
     final reply = ReceivePort();
     reply.listen((msg) {
       reply.close();
+      _inFlight[workerIndex] = (_inFlight[workerIndex] - 1).clamp(0, 1 << 30);
       _pending.remove(id)?.complete(_decodeReply(msg));
     });
 
@@ -190,6 +226,7 @@ class SyncHttpWorker {
       return await completer.future.timeout(budget);
     } on TimeoutException {
       _pending.remove(id);
+      _inFlight[workerIndex] = (_inFlight[workerIndex] - 1).clamp(0, 1 << 30);
       lastError = '请求超时（主侧兜底）: ${req.url}';
       if (kDebugMode) debugPrint('[SyncHttpWorker] $lastError');
       return null;
@@ -232,6 +269,12 @@ class SyncHttpWorker {
 }
 
 /// worker isolate 主循环
+class _WorkerHandle {
+  const _WorkerHandle(this.isolate, this.port);
+  final Isolate isolate;
+  final SendPort port;
+}
+
 Future<void> _workerMain(SendPort sendPort) async {
   final receive = ReceivePort();
   sendPort.send(receive.sendPort);
