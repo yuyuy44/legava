@@ -70,7 +70,13 @@ extension BookSourceExtensions on BookSource {
   /// 获取（必要时创建）本书源的持久 JS 作用域
   Future<_ExploreScope> _getExploreScope() async {
     final cached = _exploreScopes[bookSourceUrl];
-    if (cached != null) return cached;
+    if (cached != null) {
+      // 刷新 JsExtensions 的 source 引用：书源可能刚被编辑（headers / 并发率），
+      // 而作用域按 URL 缓存、会长期存活。不刷新时 java.ajax / java.getTag /
+      // Debug.log 仍指向旧的 BookSource 实例。
+      cached.bridge.jsExt.source = this;
+      return cached;
+    }
 
     while (_exploreScopes.length >= 8) {
       final oldestKey = _exploreScopes.keys.first;
@@ -80,6 +86,15 @@ extension BookSourceExtensions on BookSource {
       }
     }
 
+    // 让 JsExtensions 知道「当前书源」。
+    //
+    // `source` 是 JsExtensions 的运行时字段，默认 null。不赋值时：
+    // - java.toast / java.longToast 的 tag 取不到 → 提示变成「: 消息」或兜底「js」
+    // - java.ajax 构造 AnalyzeUrl 时 source 为 null → 不带书源 headers / Cookie
+    // - Debug.log 的来源书源为空
+    // 上游 Rhino 里 JsExtensions 就是书源实例本身（getSource() 返回 this），
+    // 故这里绑定到自身。
+    source = this;
     final manager = await JsEngineManager.create();
     final engine = manager.createEngine('explore_$bookSourceUrl', source: this);
     final bridge = JsBridge(engine, jsExt: this);

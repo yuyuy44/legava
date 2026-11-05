@@ -2555,10 +2555,12 @@ mixin JsExtensions {
 
   /// 获取源Tag
   ///
-  /// 上游 `toast` 的文案是 `"${getTag()}: $msg"`，getTag 为空时会变成
-  /// 「: 消息」这样一个前导冒号。发现页的按钮 action 在独立作用域里执行，
-  /// 未必带得到 source（此时 tag 为 null），故空值回退成 `js`
-  /// （上游网页/JS 上下文的通用 tag），避免出现无主语的冒号。
+  /// 上游 `toast` 的文案是 `"${getTag()}: $msg"`。正常情况下 [source] 已由
+  /// 调用方绑定到当前书源（发现页作用域在 `_getExploreScope` 里赋值），
+  /// 提示会显示成「🔐📂159txt小说(多线路): 当前网址: …」。
+  ///
+  /// 若某些上下文确实拿不到书源（此时 tag 为 null），回退成上游网页/JS
+  /// 上下文的通用 tag `js`，避免出现「: 消息」这种无主语的冒号。
   String _getSourceTag() {
     final tag = source?.getTag?.call();
     return (tag == null || tag.isEmpty) ? 'js' : tag;
