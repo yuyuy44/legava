@@ -1,8 +1,12 @@
 //! 跨平台同步 HTTP（供 Flutter 通过 dart:ffi 调用）
 //!
 //! 书源规则大量依赖「同步 HTTP」语义（原项目 Rhino 用 runBlocking 实现），
-//! 而 Dart 的 HTTP 栈是异步的。这里用 Rust 的 `ureq`（同步客户端 + rustls）
-//! 提供一份三端通用的实现，避免为 Windows / iOS / Android 各写一套原生代码。
+//! 而 Dart 的 HTTP 栈是异步的。这里用 Rust 的 `reqwest::blocking`
+//!（内部 tokio current-thread runtime + rustls）提供一份三端通用的实现，
+//! 避免为 Windows / iOS / Android 各写一套原生代码。
+//!
+//! 选 reqwest 而不是 ureq：只有 reqwest 支持 HTTP/2——发现页十几张封面
+//! 同域并发时，h2 用一条连接多路复用，省掉十几次 TCP+TLS 握手。
 //!
 //! 设计约定（与上游 OkHttp 对齐）：
 //!
@@ -154,7 +158,7 @@ impl Opts {
 
 /// 全局 cookie jar（对应上游 `CookieManager` 的全局 CookieJar）。
 ///
-/// 不用 ureq 自带的 cookies 特性：它的 store 是每个 agent 私有的，而这里会
+/// 不用客户端自带的 cookie jar：它是每个 client 私有的，而这里会
 /// 按超时/代理等选项缓存多个 agent，登录态会分裂成几份。
 fn cookie_store() -> &'static Mutex<CookieStore> {
     static JAR: OnceLock<Mutex<CookieStore>> = OnceLock::new();
@@ -167,7 +171,7 @@ fn cookie_store() -> &'static Mutex<CookieStore> {
 ///
 /// 与流式下载的取消不同，这里不持有响应状态，只放一个 AtomicBool：
 /// Dart 侧（主 isolate）随时可以翻它，worker isolate 正阻塞在 socket 上也能生效。
-/// 只能中断「读响应体」阶段——`ureq` 的 `.call()`（建连 + 等响应头）是阻塞的，
+/// 只能中断「读响应体」阶段——建连 / 等响应头是同步阻塞的，
 /// 无法从外部打断。
 fn cancel_flags() -> &'static Mutex<HashMap<u64, Arc<AtomicBool>>> {
     static FLAGS: OnceLock<Mutex<HashMap<u64, Arc<AtomicBool>>>> = OnceLock::new();
@@ -208,38 +212,43 @@ impl Drop for CancelGuard {
 
 /// agent 缓存：连接池 + TLS 会话都在 agent 里，每次请求重建会让
 /// rustls 重新解析根证书（毫秒级），批量抓取时非常明显。
-fn agent_cache() -> &'static Mutex<HashMap<String, ureq::Agent>> {
-    static CACHE: OnceLock<Mutex<HashMap<String, ureq::Agent>>> = OnceLock::new();
+fn agent_cache() -> &'static Mutex<HashMap<String, reqwest::blocking::Client>> {
+    static CACHE: OnceLock<Mutex<HashMap<String, reqwest::blocking::Client>>> =
+        OnceLock::new();
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-fn build_agent(o: &Opts) -> Result<ureq::Agent, String> {
+fn build_agent(o: &Opts) -> Result<reqwest::blocking::Client, String> {
     // 连接超时单独设短：这个 FFI 调用是**同步阻塞**调用方 isolate 的
     //（书源规则要求 `String(jv.ajax(...))` 立即拿到字符串），连接阶段卡住
     // 会让整个 UI 线程冻住。连接阶段快速失败，把时间留给真正的传输。
     let connect_ms = o.timeout_ms.min(8_000);
-    let mut builder = ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_millis(connect_ms))
+    let mut builder = reqwest::blocking::Client::builder()
+        .connect_timeout(Duration::from_millis(connect_ms))
+        // reqwest 的 timeout 是「从建连到响应体读完」的总预算，与 ureq 的
+        // `timeout` 语义一致。
         .timeout(Duration::from_millis(o.timeout_ms))
-        // ureq 2.x 默认 `max_idle_connections_per_host = 1`：同一个图床域名
-        // 只保留 1 条空闲连接。发现页一屏十几张封面几乎都来自同一 host，
-        // 12 个 worker 并发时只有 1 个能复用连接，其余全部重新 TCP+TLS
-        // 握手（每次几百 ms ~ 2s），表现为「并发数加了但封面还是慢」。
-        //
-        // 提到与 Dart worker 池同量级，让同域请求真正复用连接。
-        // 这是 HTTP/1.1 下的多连接复用，不等价于 HTTP/2 多路复用
-        // （ureq 2.x 不支持 HTTP/2），但省掉重复握手的收益接近。
-        .max_idle_connections_per_host(MAX_CONCURRENCY)
-        .max_idle_connections(MAX_CONCURRENCY * 8)
-        .redirects(if o.follow_redirects { o.max_redirects } else { 0 });
+        .redirect(if o.follow_redirects {
+            reqwest::redirect::Policy::limited(o.max_redirects as usize)
+        } else {
+            reqwest::redirect::Policy::none()
+        })
+        // 每个 host 的空闲连接数。h2 下同一 host 只会用 1 条连接，
+        // 但 h1 回退（服务端不支持 ALPN h2 / MITM 代理）时仍然要靠多连接，
+        // 所以保留与并发上限同量级的池。
+        .pool_max_idle_per_host(MAX_CONCURRENCY)
+        .use_rustls_tls();
     if let Some(proxy) = &o.proxy {
-        let proxy = ureq::Proxy::new(proxy).map_err(|e| format!("代理地址无效({proxy}): {e}"))?;
+        let proxy = reqwest::Proxy::all(proxy)
+            .map_err(|e| format!("代理地址无效({proxy}): {e}"))?;
         builder = builder.proxy(proxy);
     }
-    Ok(builder.build())
+    builder
+        .build()
+        .map_err(|e| format!("创建 HTTP 客户端失败: {e}"))
 }
 
-fn agent_for(o: &Opts) -> Result<ureq::Agent, String> {
+fn agent_for(o: &Opts) -> Result<reqwest::blocking::Client, String> {
     let key = o.cache_key();
     {
         let cache = agent_cache().lock().unwrap_or_else(|e| e.into_inner());
@@ -329,7 +338,7 @@ struct Response {
     final_url: String,
     /// 是否发生过重定向。
     ///
-    /// ureq 2.x 不暴露完整跳转链，只能判定「有没有」——够用：
+    /// 只判定「有没有」而不给完整跳转链——够用：
     /// 调用方（`web_book` / `rss`）只关心 `redirects.isNotEmpty`。
     redirected: bool,
 }
@@ -348,25 +357,20 @@ fn send_request(
     headers: &[(String, String)],
     body: Option<&[u8]>,
     opts: &Opts,
-) -> Result<(ureq::Response, url::Url, Permit<'static>), String> {
-    let agent = agent_for(opts)?;
-    // cookie 的作用域判定需要解析后的 URL；解析失败交给 ureq 报错也一样，
-    // 这里提前报能给出更清楚的信息。
+) -> Result<(reqwest::blocking::Response, url::Url, Permit<'static>), String> {
+    let client = agent_for(opts)?;
+    // cookie 的作用域判定需要解析后的 URL；解析失败也就不用往下走了。
     let parsed_url =
         url::Url::parse(url).map_err(|e| format!("url 解析失败({url}): {e}"))?;
 
     let method_upper = method.to_uppercase();
-    let mut request = match method_upper.as_str() {
-        "POST" => agent.post(url),
-        "PUT" => agent.put(url),
-        "DELETE" => agent.delete(url),
-        "HEAD" => agent.head(url),
-        "PATCH" => agent.patch(url),
-        _ => agent.get(url),
-    };
+    let http_method = reqwest::Method::from_bytes(method_upper.as_bytes())
+        .map_err(|e| format!("不支持的请求方法 {method_upper}: {e}"))?;
+    let mut request = client.request(http_method, url);
 
     let mut has_user_agent = false;
     let mut has_cookie = false;
+    let mut skipped: Vec<String> = Vec::new();
     for (key, value) in headers {
         if key.eq_ignore_ascii_case("user-agent") {
             has_user_agent = true;
@@ -374,36 +378,47 @@ fn send_request(
         if key.eq_ignore_ascii_case("cookie") {
             has_cookie = true;
         }
-        request = request.set(key, value);
+        // 非法头名（含非 ASCII / 空格）会让整个请求失败。书源里偶有脏头，
+        // 这里跳过并记一笔，比整条请求报错更接近上游 OkHttp 的行为
+        //（OkHttp 对非法头名是抛异常，但那会让整本书打不开）。
+        match (
+            reqwest::header::HeaderName::from_bytes(key.as_bytes()),
+            reqwest::header::HeaderValue::from_str(value),
+        ) {
+            (Ok(name), Ok(val)) => request = request.header(name, val),
+            _ => skipped.push(format!("{key}={value}")),
+        }
     }
-    // 书源大多自带 UA；没带时补应用设置里的默认值，避免露出 ureq/2.x
+    if !skipped.is_empty() {
+        // 只在调试构建里提示，不能写 last_error：那是失败原因，
+        // 成功请求上置错会让 Dart 侧把正常响应误判成失败。
+        #[cfg(debug_assertions)]
+        eprintln!("已跳过非法请求头: {}", skipped.join("; "));
+    }
+    // 书源大多自带 UA；没带时补应用设置里的默认值，避免露出 reqwest/x.y
     if !has_user_agent {
         if let Some(ua) = &opts.user_agent {
-            request = request.set("User-Agent", ua);
+            request = request.header(reqwest::header::USER_AGENT, ua.as_str());
         }
     }
     // 书源显式给了 Cookie 头就以它为准（上游也是 setRequestProperty 覆盖）
     if opts.cookies && !has_cookie {
         if let Some(cookie_header) = cookie_header_for(&parsed_url) {
-            request = request.set("Cookie", &cookie_header);
+            request = request.header(reqwest::header::COOKIE, cookie_header);
         }
     }
 
     let _permit = limiter().acquire();
 
-    // 4xx/5xx 在 ureq 里是 Err(Status)，但对书源来说仍是一次正常响应：
-    // 错误正文里常有风控提示/登录跳转，丢了就没法诊断。
+    // reqwest 把 4xx/5xx 当作正常响应（不像 ureq 的 Err(Status)），
+    // 正好符合书源需求：错误正文里常有风控提示/登录跳转，要原样交给规则。
     let response = match body {
-        Some(bytes) => request.send_bytes(bytes),
-        None => request.call(),
-    };
-    let response = match response {
-        Ok(r) => r,
-        Err(ureq::Error::Status(_, r)) => r,
-        Err(e) => return Err(format!("请求失败: {e}")),
-    };
+        Some(bytes) => request.body(bytes.to_vec()).send(),
+        None => request.send(),
+    }
+    .map_err(|e| format!("请求失败: {e}"))?;
 
-    // Set-Cookie 必须在读 body 之前收集（into_reader 会消耗 response）
+    // Set-Cookie 必须在读 body 之前收集（Response 读完就没了）
     if opts.cookies {
         store_response_cookies(&response, &parsed_url);
     }
@@ -414,15 +429,14 @@ fn send_request(
 /// 把响应头原样拼成 `Key: Value\n`（同名多值重复出现）
 ///
 /// 书源要按它决定是否解压、是否跳转，所以不能丢任何一条。
-fn collect_headers(response: &ureq::Response) -> String {
+fn collect_headers(response: &reqwest::blocking::Response) -> String {
     let mut header_text = String::new();
-    for name in response.headers_names() {
-        for value in response.all(&name) {
-            header_text.push_str(&name);
-            header_text.push_str(": ");
-            header_text.push_str(value);
-            header_text.push('\n');
-        }
+    // iter() 会逐条给出同名多值（Set-Cookie 等），不能只取第一条
+    for (name, value) in response.headers() {
+        header_text.push_str(name.as_str());
+        header_text.push_str(": ");
+        header_text.push_str(&String::from_utf8_lossy(value.as_bytes()));
+        header_text.push('\n');
     }
     header_text
 }
@@ -449,17 +463,30 @@ fn perform(
     let (response, _parsed_url, _permit) =
         send_request(url, method, headers, body, opts)?;
 
-    let status = response.status() as i32;
-    let final_url = response.get_url().to_string();
+    let status = response.status().as_u16() as i32;
+    let final_url = response.url().as_str().to_string();
     let redirected = final_url != url;
     let header_text = collect_headers(&response);
+
+    // 诊断开关：`LEGAVA_HTTP_TRACE=1` 时把协议版本打到 stderr。
+    // 用来确认 h2 是否真的协商成功（服务端不支持 ALPN h2 或走 MITM 代理时
+    // 会静默退回 HTTP/1.1，从 Dart 侧完全看不出来）。
+    if std::env::var_os("LEGAVA_HTTP_TRACE").is_some() {
+        eprintln!(
+            "[legava_http] {} {} -> {:?}",
+            url,
+            status,
+            response.version()
+        );
+    }
 
     // 分块读：每块之间检查取消标志。
     // `read_to_end` 是一次性阻塞，无法中断；分块后「离屏的封面」能在
     // 下一个 64KB 边界立刻放弃，把 worker 让给视口内的请求。
-    // 建连 / 等响应头阶段仍无法打断（ureq 是同步阻塞模型）。
+    // 建连 / 等响应头阶段仍无法打断（同步阻塞模型）。
     let mut bytes = Vec::new();
-    let mut reader = response.into_reader().take(opts.max_body_bytes);
+    // reqwest 的 blocking Response 实现了 Read，直接当 reader 用
+    let mut reader = std::io::Read::take(response, opts.max_body_bytes);
     let mut buf = [0u8; 64 * 1024];
     loop {
         if let Some(flag) = &cancel {
@@ -503,14 +530,14 @@ fn cookie_header_for(url: &url::Url) -> Option<String> {
 ///
 /// 存到**重定向后的最终 URL**：登录接口常先 302 到带 cookie 的地址，
 /// 按原始 URL 存会让作用域算错。
-fn store_response_cookies(response: &ureq::Response, requested: &url::Url) {
-    let final_url = response
-        .get_url()
-        .parse::<url::Url>()
+fn store_response_cookies(response: &reqwest::blocking::Response, requested: &url::Url) {
+    let final_url = url::Url::parse(response.url().as_str())
         .unwrap_or_else(|_| requested.clone());
     let cookies: Vec<RawCookie<'static>> = response
-        .all("set-cookie")
-        .into_iter()
+        .headers()
+        .get_all(reqwest::header::SET_COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
         .filter_map(|value| RawCookie::parse(value.to_string()).ok())
         .map(|c| c.into_owned())
         .collect();
@@ -824,18 +851,20 @@ pub unsafe extern "C" fn legava_http_open(
             }
         };
 
-    let status = response.status() as i32;
-    let final_url = response.get_url().to_string();
+    let status = response.status().as_u16() as i32;
+    let final_url = response.url().as_str().to_string();
     let header_text = collect_headers(&response);
     let total = response
-        .header("content-length")
+        .headers()
+        .get(reqwest::header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
         .and_then(|v| v.parse::<i64>().ok())
         .unwrap_or(-1);
 
     let id = next_stream_id();
     let cancel = Arc::new(AtomicBool::new(false));
     let state = StreamState {
-        reader: response.into_reader(),
+        reader: Box::new(response),
         _permit: permit,
         cancel: cancel.clone(),
     };

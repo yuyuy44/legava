@@ -9,23 +9,28 @@ edition = "2021"
 crate-type = ["staticlib", "cdylib"]
 
 [dependencies]
-# 纯 Rust 同步 HTTP 客户端，自带 rustls（无系统 TLS 依赖，三端一致）。
+# HTTP 客户端：reqwest（blocking 模式）。
 #
-# **必须关闭 default-features**：默认特性含 `gzip`，ureq 会自动加
-# `Accept-Encoding: gzip` 并**透明解压**响应。这会让番茄系书源直接坏掉——
-# 它们的 jsLib（FQ_hget）自己读 `Content-Encoding` 再套 GZIPInputStream，
-# 拿到已解压的正文会二次解压失败。上游 OkHttp 也只在自己加的头才解压，
-# 这里统一不解压：原样回字节，由书源自己决定。
+# 为什么从 ureq 换过来：ureq 2.x / 3.x 都不支持 HTTP/2，发现页十几张封面
+# 同域并发时要开十几条 TCP+TLS 连接；reqwest 走 h2 多路复用，一条连接就够。
 #
-# - tls         : rustls + webpki-roots，三端同一份根证书
-# - socks-proxy : 书源代理设置支持 socks5://
+# **必须 default-features = false**：
+# - `gzip`/`brotli`/`deflate` 一旦开启，reqwest 会自动加 `Accept-Encoding`
+#   并**透明解压**。番茄系书源的 jsLib（FQ_hget）自己读 `Content-Encoding`
+#   再套 GZIPInputStream，拿到已解压的正文会二次解压失败。这里统一不解压：
+#   原样回字节，由书源自己决定。
+# - `charset` 也关掉：本项目的 encoding.rs 自己做探测与解码。
 #
-# 不启用 ureq 的 `cookies` 特性：它的 jar 是**每个 agent 私有**的，而这里会
-# 按超时/代理等选项缓存多个 agent，登录态会分裂。改为自己持有一个全局
-# CookieStore（见 lib.rs 的 cookie_store()），所有 agent 共用。
-ureq = { version = "2.12", default-features = false, features = [
-    "tls",
-    "socks-proxy",
+# 开启的特性：
+# - blocking    : 同步 API（书源 JS 要求 `String(jv.ajax(...))` 立即返回）
+# - rustls-tls  : rustls + webpki-roots，三端同一份根证书（等价 ureq 的 tls）
+# - socks       : 书源代理支持 socks5://
+# - http2       : **default 特性，关掉 default 后必须显式加**，否则退回 h1
+reqwest = { version = "0.12", default-features = false, features = [
+    "blocking",
+    "rustls-tls",
+    "socks",
+    "http2",
 ] }
 
 # cookie jar 实现（ureq 的 cookies 特性基于它，需同大版本才能共用类型）
