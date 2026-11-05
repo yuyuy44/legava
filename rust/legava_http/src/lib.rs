@@ -66,6 +66,9 @@ struct Opts {
     max_body_bytes: u64,
     /// 仅在调用方没显式给 `User-Agent` 时补上（对应上游 AppConfig.userAgent）
     user_agent: Option<String>,
+    /// 取消句柄（可选）。不参与 agent 缓存键——它每个请求都不同，
+    /// 混进去会让每次请求都新建 agent、连接池全失效。
+    cancel_id: Option<u64>,
 }
 
 impl Default for Opts {
@@ -78,6 +81,7 @@ impl Default for Opts {
             proxy: None,
             max_body_bytes: DEFAULT_MAX_BODY_BYTES,
             user_agent: None,
+            cancel_id: None,
         }
     }
 }
@@ -126,6 +130,9 @@ impl Opts {
                 o.user_agent = Some(v.trim().to_string());
             }
         }
+        if let Some(v) = obj.get("cancelId").and_then(|v| v.as_u64()) {
+            o.cancel_id = Some(v);
+        }
         Ok(o)
     }
 
@@ -154,6 +161,51 @@ fn cookie_store() -> &'static Mutex<CookieStore> {
     JAR.get_or_init(|| Mutex::new(CookieStore::default()))
 }
 
+// ==================== 请求取消 ====================
+
+/// 普通请求的取消标志。
+///
+/// 与流式下载的取消不同，这里不持有响应状态，只放一个 AtomicBool：
+/// Dart 侧（主 isolate）随时可以翻它，worker isolate 正阻塞在 socket 上也能生效。
+/// 只能中断「读响应体」阶段——`ureq` 的 `.call()`（建连 + 等响应头）是阻塞的，
+/// 无法从外部打断。
+fn cancel_flags() -> &'static Mutex<HashMap<u64, Arc<AtomicBool>>> {
+    static FLAGS: OnceLock<Mutex<HashMap<u64, Arc<AtomicBool>>>> = OnceLock::new();
+    FLAGS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn register_cancel(id: u64) -> Arc<AtomicBool> {
+    let flag = Arc::new(AtomicBool::new(false));
+    let mut map = cancel_flags().lock().unwrap_or_else(|e| e.into_inner());
+    map.insert(id, flag.clone());
+    flag
+}
+
+fn unregister_cancel(id: u64) {
+    let mut map = cancel_flags().lock().unwrap_or_else(|e| e.into_inner());
+    map.remove(&id);
+}
+
+/// 请求取消（Dart 侧主 isolate 直接调用，不需要经过 worker）
+#[no_mangle]
+pub extern "C" fn legava_http_cancel_request(id: u64) {
+    let map = cancel_flags().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(flag) = map.get(&id) {
+        flag.store(true, Ordering::Relaxed);
+    }
+}
+
+/// 保证无论从哪条路径返回都会摘掉取消标志
+struct CancelGuard(Option<u64>);
+
+impl Drop for CancelGuard {
+    fn drop(&mut self) {
+        if let Some(id) = self.0 {
+            unregister_cancel(id);
+        }
+    }
+}
+
 /// agent 缓存：连接池 + TLS 会话都在 agent 里，每次请求重建会让
 /// rustls 重新解析根证书（毫秒级），批量抓取时非常明显。
 fn agent_cache() -> &'static Mutex<HashMap<String, ureq::Agent>> {
@@ -169,6 +221,16 @@ fn build_agent(o: &Opts) -> Result<ureq::Agent, String> {
     let mut builder = ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_millis(connect_ms))
         .timeout(Duration::from_millis(o.timeout_ms))
+        // ureq 2.x 默认 `max_idle_connections_per_host = 1`：同一个图床域名
+        // 只保留 1 条空闲连接。发现页一屏十几张封面几乎都来自同一 host，
+        // 12 个 worker 并发时只有 1 个能复用连接，其余全部重新 TCP+TLS
+        // 握手（每次几百 ms ~ 2s），表现为「并发数加了但封面还是慢」。
+        //
+        // 提到与 Dart worker 池同量级，让同域请求真正复用连接。
+        // 这是 HTTP/1.1 下的多连接复用，不等价于 HTTP/2 多路复用
+        // （ureq 2.x 不支持 HTTP/2），但省掉重复握手的收益接近。
+        .max_idle_connections_per_host(MAX_CONCURRENCY)
+        .max_idle_connections(MAX_CONCURRENCY * 8)
         .redirects(if o.follow_redirects { o.max_redirects } else { 0 });
     if let Some(proxy) = &o.proxy {
         let proxy = ureq::Proxy::new(proxy).map_err(|e| format!("代理地址无效({proxy}): {e}"))?;
@@ -373,6 +435,17 @@ fn perform(
     body: Option<&[u8]>,
     opts: &Opts,
 ) -> Result<Response, String> {
+    // 注册取消标志。CancelGuard 在函数任意返回路径上都会摘掉它，
+    // 否则 map 会随请求数无限增长。
+    let cancel = opts.cancel_id.map(register_cancel);
+    let _guard = CancelGuard(opts.cancel_id);
+
+    if let Some(flag) = &cancel {
+        if flag.load(Ordering::Relaxed) {
+            return Err("请求已取消".to_string());
+        }
+    }
+
     let (response, _parsed_url, _permit) =
         send_request(url, method, headers, body, opts)?;
 
@@ -381,12 +454,27 @@ fn perform(
     let redirected = final_url != url;
     let header_text = collect_headers(&response);
 
+    // 分块读：每块之间检查取消标志。
+    // `read_to_end` 是一次性阻塞，无法中断；分块后「离屏的封面」能在
+    // 下一个 64KB 边界立刻放弃，把 worker 让给视口内的请求。
+    // 建连 / 等响应头阶段仍无法打断（ureq 是同步阻塞模型）。
     let mut bytes = Vec::new();
-    response
-        .into_reader()
-        .take(opts.max_body_bytes)
-        .read_to_end(&mut bytes)
-        .map_err(|e| format!("读取响应体失败: {e}"))?;
+    let mut reader = response.into_reader().take(opts.max_body_bytes);
+    let mut buf = [0u8; 64 * 1024];
+    loop {
+        if let Some(flag) = &cancel {
+            if flag.load(Ordering::Relaxed) {
+                return Err("请求已取消".to_string());
+            }
+        }
+        let n = reader
+            .read(&mut buf)
+            .map_err(|e| format!("读取响应体失败: {e}"))?;
+        if n == 0 {
+            break;
+        }
+        bytes.extend_from_slice(&buf[..n]);
+    }
 
     Ok(Response {
         status,

@@ -108,6 +108,8 @@ typedef NativeStreamRead = Int32 Function(Uint64 id, Pointer<Uint8> buf, IntPtr 
 typedef DartStreamRead = int Function(int id, Pointer<Uint8> buf, int cap);
 typedef NativeStreamCancel = Void Function(Uint64 id);
 typedef DartStreamCancel = void Function(int id);
+typedef NativeRequestCancel = Void Function(Uint64 id);
+typedef DartRequestCancel = void Function(int id);
 typedef NativeStreamClose = Int32 Function(Uint64 id);
 typedef DartStreamClose = int Function(int id);
 
@@ -174,6 +176,7 @@ class RustSyncHttp {
     String? proxy,
     String? userAgent,
     int? maxBodyBytes,
+    int? cancelId,
   }) {
     _lastError = null;
     final lib = RustLib.instance;
@@ -200,6 +203,7 @@ class RustSyncHttp {
       optionMap['userAgent'] = userAgent;
     }
     if (maxBodyBytes != null) optionMap['maxBodyBytes'] = maxBodyBytes;
+    if (cancelId != null) optionMap['cancelId'] = cancelId;
     final optionsPtr = (optionMap.isEmpty ? '' : jsonEncode(optionMap))
         .toNativeUtf8();
 
@@ -489,6 +493,23 @@ class RustSyncHttp {
     try {
       lib.lookupFunction<NativeStreamCancel, DartStreamCancel>(
         'legava_http_cancel',
+      )(id);
+    } catch (_) {
+      // 旧产物没有该符号
+    }
+  }
+
+  /// 取消一个普通请求（封面这类一次性请求）
+  ///
+  /// 同样**可以在任意 isolate 调用**：Rust 侧的标志是进程级共享的，
+  /// 主 isolate 直接翻一下就能让 worker 里阻塞的读循环在下一个 64KB 边界放弃。
+  /// 只能中断「读响应体」阶段——建连 / 等响应头是同步阻塞的，打不断。
+  static void cancelRequest(int id) {
+    final lib = RustLib.instance;
+    if (lib == null) return;
+    try {
+      lib.lookupFunction<NativeRequestCancel, DartRequestCancel>(
+        'legava_http_cancel_request',
       )(id);
     } catch (_) {
       // 旧产物没有该符号

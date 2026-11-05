@@ -20,6 +20,7 @@ import 'http/sync_http_worker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:legava/utils/svg_utils.dart';
 import 'package:legava/utils/http_header_utils.dart';
+import 'package:legava/utils/sync_http_rust.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/string_extensions.dart';
 
@@ -221,7 +222,9 @@ class ImageLoader {
   /// 只查磁盘缓存（未命中返回 null）
   Future<Uint8List?> readCachedBytes(String url) async {
     try {
-      final info = await DefaultCacheManager().getFileFromCache(url);
+      final info = await DefaultCacheManager().getFileFromCache(
+        coverCacheKey(url),
+      );
       if (info != null) return await info.file.readAsBytes();
     } catch (_) {
       // 缓存不可用就当未命中
@@ -242,7 +245,7 @@ class ImageLoader {
     final bytes = await loadImageBytes(url, headers: headers);
     if (bytes != null && bytes.isNotEmpty) {
       try {
-        await DefaultCacheManager().putFile(url, bytes);
+        await DefaultCacheManager().putFile(coverCacheKey(url), bytes);
       } catch (_) {
         // 回填失败不影响本次显示
       }
@@ -257,7 +260,9 @@ class ImageLoader {
   Future<Uint8List?> loadFromCache(String url) async {
     try {
       // 尝试从 cached_network_image 的缓存中获取
-      final fileInfo = await DefaultCacheManager().getFileFromCache(url);
+      final fileInfo = await DefaultCacheManager().getFileFromCache(
+        coverCacheKey(url),
+      );
 
       if (fileInfo != null) {
         return await fileInfo.file.readAsBytes();
@@ -277,7 +282,7 @@ class ImageLoader {
   Future<void> saveToCache(String url, Uint8List bytes) async {
     try {
       // 保存到 cached_network_image 的缓存
-      await DefaultCacheManager().putFile(url, bytes);
+      await DefaultCacheManager().putFile(coverCacheKey(url), bytes);
     } catch (e) {
       debugPrint('ImageLoader: 保存图片到缓存失败: $e');
     }
@@ -425,6 +430,73 @@ Map<String, String> coverHeaders(
   return out;
 }
 
+/// 易变的签名/过期参数（只影响鉴权，不影响图片内容）
+///
+/// 番茄系封面 URL 带 `x-expires`（见 data/app_database_schema.dart 注释），
+/// 很多 CDN 还会带 `sign` / `q-signature` / `x-amz-*` / `x-cos-*` 等。
+/// 这些参数每次刷新都会变，直接拿完整 URL 当缓存 key 会导致
+/// 「刷新一次列表，全部封面重下一遍」。
+///
+/// **只剥签名类参数**：像 `w`、`h`、`x-oss-process` 这类会改变图片内容的
+/// 参数、以及 `t` / `timestamp` / `token` 这类含义不明的参数一律保留，
+/// 避免两个不同图片归一化成同一个 key 串图。
+const Set<String> _volatileQueryParams = {
+  'x-expires',
+  'expires',
+  'sign',
+  'signature',
+  'x-signature',
+  'q-signature',
+  'q-sign-time',
+  'q-key-time',
+  'q-header-list',
+  'q-url-param-list',
+  'q-ak',
+  'ossaccesskeyid',
+  'x-oss-signature',
+  'x-oss-expires',
+  'x-amz-signature',
+  'x-amz-expires',
+  'x-amz-date',
+  'x-amz-credential',
+  'x-amz-security-token',
+  'x-amz-algorithm',
+  'x-amz-signedheaders',
+  'x-cos-security-token',
+  'x-cos-signature',
+  'x-cos-sign-time',
+  'x-cos-key-time',
+  'x-cos-sign-algorithm',
+  'key-pair-id',
+  'policy',
+  'security-token',
+  'auth_key',
+};
+
+/// 生成稳定的封面磁盘缓存 key
+///
+/// 请求仍用原始 URL，只有缓存 key 归一化。解析失败或没有易变参数时原样返回，
+/// 保证老缓存（完整 URL 作 key）在这些情况下仍能命中。
+String coverCacheKey(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null || !uri.hasScheme) return url;
+  final params = uri.queryParameters;
+  final hasVolatile = params.keys.any(
+    (k) => _volatileQueryParams.contains(k.toLowerCase()),
+  );
+  if (!hasVolatile && uri.fragment.isEmpty) return url;
+
+  final kept = Map<String, String>.from(params)
+    ..removeWhere((k, _) => _volatileQueryParams.contains(k.toLowerCase()));
+  final query = kept.isEmpty ? '' : Uri(queryParameters: kept).query;
+  // Uri.replace(query:'', fragment:'') 会留下尾随的 "?#"，
+  // 清掉才能让「无参数」和「只有签名参数」的 URL 归一成同一个 key。
+  var out = uri.replace(query: query, fragment: '').toString();
+  if (out.endsWith('#')) out = out.substring(0, out.length - 1);
+  if (out.endsWith('?')) out = out.substring(0, out.length - 1);
+  return out;
+}
+
 class RustNetworkImageProvider extends ImageProvider<RustNetworkImageProvider> {
   RustNetworkImageProvider(
     this.url, {
@@ -432,6 +504,7 @@ class RustNetworkImageProvider extends ImageProvider<RustNetworkImageProvider> {
     this.scale = 1.0,
     this.wantProgress = false,
     this.sourceOrigin,
+    this.cancelId,
   });
 
   final String url;
@@ -440,6 +513,9 @@ class RustNetworkImageProvider extends ImageProvider<RustNetworkImageProvider> {
 
   /// 书源地址，用来生成 Referer（对应上游 sourceOriginOption）
   final String? sourceOrigin;
+
+  /// 取消句柄：图片离屏且没人监听时，`RustNetworkImage` 用它中断下载
+  final int? cancelId;
 
   /// 是否需要分块进度（条漫阅读器要，普通封面不要）
   ///
@@ -515,6 +591,7 @@ class RustNetworkImageProvider extends ImageProvider<RustNetworkImageProvider> {
             url: key.url,
             headers: effectiveHeaders,
             timeout: timeout,
+            cancelId: key.cancelId,
           ),
         );
         if (r == null || r.code < 200 || r.code >= 300) {
@@ -566,7 +643,7 @@ class RustNetworkImageProvider extends ImageProvider<RustNetworkImageProvider> {
 /// 逐个改 `Image(image: ...)` 的样板容易漏 `frameBuilder` / `gaplessPlayback`，
 /// 也容易把 `placeholder` 的语义写错。这里保持 `CachedNetworkImage` 的
 /// 参数形状，调用方只改类名，行为集中在一处。
-class RustNetworkImage extends StatelessWidget {
+class RustNetworkImage extends StatefulWidget {
   const RustNetworkImage({
     super.key,
     required this.imageUrl,
@@ -613,33 +690,149 @@ class RustNetworkImage extends StatelessWidget {
   final bool gaplessPlayback;
 
   @override
-  Widget build(BuildContext context) {
-    final withProgress = progressIndicatorBuilder != null;
-    final provider = RustNetworkImageProvider(
-      imageUrl,
-      headers: httpHeaders,
-      wantProgress: withProgress,
-      sourceOrigin: sourceOrigin,
-    );
-    // Image 组件本身没有 cacheWidth 参数，要显式套 ResizeImage。
-    // 它会把目标尺寸传给解码回调，本 Provider 的 decode(buffer) 照样适用。
-    final imageProvider = (cacheWidth == null && cacheHeight == null)
+  State<RustNetworkImage> createState() => _RustNetworkImageState();
+}
+
+class _RustNetworkImageState extends State<RustNetworkImage> {
+  /// 取消句柄：只在「普通封面」（无进度需求）时分配
+  int? _cancelId;
+
+  /// 已成功出帧或已失败，都不该再取消
+  bool _settled = false;
+
+  static int _nextCancelId = 1;
+
+  /// 同一张图可能同时出现在多个位置（列表 + 详情页）。
+  /// `ImageStreamCompleter.hasListeners` 是 protected + visibleForTesting，
+  /// 外部用不了，这里自己按 provider 做引用计数：没人用了才取消。
+  ///
+  /// 存 cancelId 集合而不是计数：两个 widget 各自持有一个 id，
+  /// 最后离开时要把这一批 id 全部取消，否则「A 发起请求、B 最后离开」
+  /// 会去取消一个没登记过的 id，实际请求照样跑完。
+  static final Map<RustNetworkImageProvider, Set<int>> _activeRefs = {};
+
+  /// 登记时用的 provider 实例（didUpdateWidget 之后 widget 已是新值，
+  /// 必须记住旧实例才能正确注销）
+  RustNetworkImageProvider? _registered;
+
+  /// 未包装的 provider：引用计数按它算（值相等即同一张图）
+  RustNetworkImageProvider _baseProvider() => RustNetworkImageProvider(
+        widget.imageUrl,
+        headers: widget.httpHeaders,
+        wantProgress: widget.progressIndicatorBuilder != null,
+        sourceOrigin: widget.sourceOrigin,
+        cancelId: _cancelId,
+      );
+
+  ImageProvider _provider() {
+    final provider = _baseProvider();
+    return (widget.cacheWidth == null && widget.cacheHeight == null)
         ? provider
-        : ResizeImage.resizeIfNeeded(cacheWidth, cacheHeight, provider);
+        : ResizeImage.resizeIfNeeded(
+            widget.cacheWidth,
+            widget.cacheHeight,
+            provider,
+          );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // 带进度的图（漫画条漫）不参与取消：阅读器有自己的预加载节奏
+    if (widget.progressIndicatorBuilder == null) {
+      final id = _nextCancelId++;
+      _cancelId = id;
+      _register(_baseProvider(), id);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant RustNetworkImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final changed = oldWidget.imageUrl != widget.imageUrl ||
+        oldWidget.sourceOrigin != widget.sourceOrigin ||
+        !mapEquals(oldWidget.httpHeaders, widget.httpHeaders) ||
+        oldWidget.cacheWidth != widget.cacheWidth ||
+        oldWidget.cacheHeight != widget.cacheHeight;
+    if (changed) {
+      // 换图：旧图不再由本 widget 使用，重新登记
+      _settled = false;
+      _unregister();
+      final id = _cancelId;
+      if (id != null) {
+        _register(_baseProvider(), id);
+      }
+    }
+  }
+
+  void _register(RustNetworkImageProvider provider, int id) {
+    (_activeRefs[provider] ??= <int>{}).add(id);
+    _registered = provider;
+  }
+
+  /// 注销当前 widget 的登记，返回「已无人使用」时要取消的 id 集合
+  Set<int> _unregister() {
+    final cancelId = _cancelId;
+    final provider = _registered;
+    _registered = null;
+    if (cancelId == null || provider == null) return const {};
+
+    final set = _activeRefs[provider];
+    if (set == null) return const {};
+    set.remove(cancelId);
+    if (set.isNotEmpty) return const {};
+
+    _activeRefs.remove(provider);
+    return {cancelId};
+  }
+
+  @override
+  void dispose() {
+    final settled = _settled;
+    final provider = _registered ?? _baseProvider();
+    final ids = _unregister();
+    super.dispose();
+
+    if (settled || ids.isEmpty) return;
+
+    // 等这一帧的销毁走完再取消：本 State 的 dispose 早于子 Image 的 dispose，
+    // 立刻取消会让本帧仍在使用的 Image 收到错误。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // 先摘掉缓存里的 pending 条目：否则被中断的 completer 会一直挂在
+      // ImageCache 里，滚回来复用它，图片永远出不来。
+      unawaited(_evictQuietly(provider));
+      for (final id in ids) {
+        RustSyncHttp.cancelRequest(id);
+      }
+    });
+  }
+
+  Future<void> _evictQuietly(ImageProvider provider) async {
+    try {
+      await provider.evict();
+    } catch (_) {
+      // 清缓存失败不影响取消
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final withProgress = widget.progressIndicatorBuilder != null;
     return Image(
-      image: imageProvider,
-      width: width,
-      height: height,
-      fit: fit,
-      gaplessPlayback: gaplessPlayback,
+      // Image 组件本身没有 cacheWidth 参数，_provider() 里已显式套了 ResizeImage。
+      image: _provider(),
+      width: widget.width,
+      height: widget.height,
+      fit: widget.fit,
+      gaplessPlayback: widget.gaplessPlayback,
       loadingBuilder: !withProgress
           ? null
           : (context, child, progress) {
               // progress 为 null 表示已解码完成
               if (progress == null) return child;
-              return progressIndicatorBuilder!(
+              return widget.progressIndicatorBuilder!(
                 context,
-                imageUrl,
+                widget.imageUrl,
                 RustImageProgress(
                   progress.cumulativeBytesLoaded,
                   progress.expectedTotalBytes,
@@ -649,13 +842,19 @@ class RustNetworkImage extends StatelessWidget {
       frameBuilder: withProgress
           ? null
           : (context, child, frame, wasSynchronouslyLoaded) {
-              if (wasSynchronouslyLoaded || frame != null) return child;
-              return placeholder?.call(context, imageUrl) ??
+              // 出帧即算加载结束，此后不该再取消
+              if (wasSynchronouslyLoaded || frame != null) {
+                _settled = true;
+                return child;
+              }
+              return widget.placeholder?.call(context, widget.imageUrl) ??
                   const Center(child: CircularProgressIndicator());
             },
-      errorBuilder: (context, error, stackTrace) =>
-          errorWidget?.call(context, imageUrl, error) ??
-          const Icon(Icons.error),
+      errorBuilder: (context, error, stackTrace) {
+        _settled = true;
+        return widget.errorWidget?.call(context, widget.imageUrl, error) ??
+            const Icon(Icons.error);
+      },
     );
   }
 }

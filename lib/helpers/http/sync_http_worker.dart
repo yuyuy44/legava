@@ -41,6 +41,7 @@ class SyncHttpRequest {
     this.proxy,
     this.userAgent,
     this.maxBodyBytes,
+    this.cancelId,
   });
 
   final String url;
@@ -55,11 +56,16 @@ class SyncHttpRequest {
   final String? userAgent;
   final int? maxBodyBytes;
 
+  /// 取消句柄（可选）。Rust 侧按它注册 AtomicBool，
+  /// 主 isolate 调 `RustSyncHttp.cancelRequest(id)` 即可中断读响应体。
+  final int? cancelId;
+
   /// 编成可跨 isolate 传递的普通列表
   ///
   /// 顺序即协议，主/worker 两侧必须一致（改这里要同步改 [fromMessage]）：
   /// 0 url / 1 method / 2 headers / 3 body / 4 timeoutMs / 5 followRedirects /
-  /// 6 maxRedirects / 7 cookies / 8 proxy / 9 userAgent / 10 maxBodyBytes
+  /// 6 maxRedirects / 7 cookies / 8 proxy / 9 userAgent / 10 maxBodyBytes /
+  /// 11 cancelId
   List<Object?> toMessage() => [
         url,
         method,
@@ -72,6 +78,7 @@ class SyncHttpRequest {
         proxy,
         userAgent,
         maxBodyBytes,
+        cancelId,
       ];
 
   static SyncHttpRequest fromMessage(List<Object?> m) {
@@ -89,6 +96,7 @@ class SyncHttpRequest {
       proxy: m[8] as String?,
       userAgent: m[9] as String?,
       maxBodyBytes: m[10] as int?,
+      cancelId: m.length > 11 ? m[11] as int? : null,
     );
   }
 }
@@ -331,6 +339,7 @@ SyncHttpResponse? _call(SyncHttpRequest req) => RustSyncHttp.request(
       proxy: req.proxy,
       userAgent: req.userAgent,
       maxBodyBytes: req.maxBodyBytes,
+      cancelId: req.cancelId,
     );
 
 // ==================== 流式下载 ====================
