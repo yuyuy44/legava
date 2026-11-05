@@ -279,6 +279,20 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
       );
       return;
     }
+    // select / toggle / text：先选值，把「标题 -> 值」写进 infoMap，
+    // 再执行 action（上游 ExploreAdapter 的 Type.select / toggle / text）
+    if (kind.isSelect) {
+      unawaited(_pickSelectValue(source, kind, index, viewModel));
+      return;
+    }
+    if (kind.isToggle) {
+      unawaited(_toggleKindValue(source, kind, index, viewModel));
+      return;
+    }
+    if (kind.isText) {
+      unawaited(_inputKindValue(source, kind, index, viewModel));
+      return;
+    }
     if (kind.url == null || kind.url!.isEmpty) return;
     if (kind.title.startsWith('ERROR:')) {
       // 显示错误详情
@@ -322,14 +336,19 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     String action,
     String buttonName,
     int index,
-    ExploreViewModel viewModel,
-  ) async {
+    ExploreViewModel viewModel, {
+    Map<String, String>? infoMap,
+  }) async {
     try {
       final full = await appDb.bookSourceDao.getBookSource(
         source.bookSourceUrl,
       );
       if (full == null) return;
-      await full.runExploreAction(action, buttonName: buttonName);
+      await full.runExploreAction(
+        action,
+        buttonName: buttonName,
+        infoMap: infoMap,
+      );
     } catch (e) {
       // 对齐上游 evalButtonClick：脚本执行异常写 AppLog；
       // 仍需继续刷新，避免界面无响应。
@@ -341,6 +360,135 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     // 刷新是「发起后不管」的副作用，无需等待，但必须显式写明，
     // 否则 discarded_futures 无法区分「刻意不等待」与「忘了等待」。
     unawaited(_refreshExplore(source, index, viewModel));
+  }
+
+  /// 控件当前取值（`标题 -> 值`）
+  ///
+  /// 上游 ExploreAdapter 用一个共享的 infoMap：select/toggle/text 选中后
+  /// 写入 `infoMap[标题]`，随后执行的 action 用 `infoMap['标题']` 读取
+  ///（苹果聚合源的接口切换就是这个机制）。
+  final Map<String, String> _controlValues = {};
+
+  /// 交给 action 的取值表（拷贝，避免 action 内改动污染本状态）
+  Map<String, String> _buildInfoMap() =>
+      Map<String, String>.of(_controlValues);
+
+  /// select 控件：弹出选项，选中后执行 action
+  Future<void> _pickSelectValue(
+    BookSourcePart source,
+    ExploreKind kind,
+    int index,
+    ExploreViewModel viewModel,
+  ) async {
+    final chars = kind.charList;
+    if (chars.isEmpty) return;
+    final current =
+        _controlValues[kind.title] ?? kind.defaultChar ?? chars.first;
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(kind.literalViewName ?? kind.title),
+        children: [
+          for (final value in chars)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(dialogContext).pop(value),
+              child: Row(
+                children: [
+                  Icon(
+                    value == current
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                    size: 18,
+                    color: value == current
+                        ? Theme.of(dialogContext).colorScheme.primary
+                        : Theme.of(dialogContext).colorScheme.outline,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(value)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    _controlValues[kind.title] = picked;
+    await _runButtonAction(
+      source,
+      kind.action ?? '',
+      kind.title,
+      index,
+      viewModel,
+      infoMap: _buildInfoMap(),
+    );
+  }
+
+  /// toggle 控件：点击在 chars 间循环切换后执行 action
+  Future<void> _toggleKindValue(
+    BookSourcePart source,
+    ExploreKind kind,
+    int index,
+    ExploreViewModel viewModel,
+  ) async {
+    final chars = kind.charList;
+    if (chars.isEmpty) return;
+    final current =
+        _controlValues[kind.title] ?? kind.defaultChar ?? chars.first;
+    final currentIndex = chars.indexOf(current);
+    final next = chars[(currentIndex + 1) % chars.length];
+    _controlValues[kind.title] = next;
+    await _runButtonAction(
+      source,
+      kind.action ?? '',
+      kind.title,
+      index,
+      viewModel,
+      infoMap: _buildInfoMap(),
+    );
+  }
+
+  /// text 控件：弹输入框，确认后执行 action
+  Future<void> _inputKindValue(
+    BookSourcePart source,
+    ExploreKind kind,
+    int index,
+    ExploreViewModel viewModel,
+  ) async {
+    final controller = TextEditingController(
+      text: _controlValues[kind.title] ?? kind.defaultChar ?? '',
+    );
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(kind.literalViewName ?? kind.title),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(isDense: true),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text('no'.getString(dialogContext)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+            child: Text('confirm'.getString(dialogContext)),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null || !mounted) return;
+    _controlValues[kind.title] = value;
+    await _runButtonAction(
+      source,
+      kind.action ?? '',
+      kind.title,
+      index,
+      viewModel,
+      infoMap: _buildInfoMap(),
+    );
   }
 
   /// 显示书源项长按菜单（对应原项目 PopupMenu，不是 BottomSheet）
@@ -531,6 +679,13 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
   bool _isLoadingKinds = false;
   List<ExploreKind>? _exploreKinds;
 
+  /// 控件动态显示名（viewName 求值结果）
+  ///
+  /// 上游 `ExploreKind.viewName` 可以是单引号字面量，也可以是 JS 表达式
+  ///（如 159txt 的「线路: m.159txt.com」）。求值是异步的，先按 title 渲染，
+  /// 求完再替换，避免阻塞分类展示。
+  final Map<ExploreKind, String> _viewNames = {};
+
   @override
   void initState() {
     super.initState();
@@ -572,7 +727,10 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
       setState(() {
         _isLoadingKinds = false;
         _exploreKinds = kinds;
+        _viewNames.clear();
       });
+      // 先按 title 渲染，再异步补上 viewName 的动态文案
+      unawaited(_resolveViewNames(kinds));
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -582,6 +740,26 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
         _exploreKinds = [ExploreKind(title: 'ERROR:加载分类失败', url: e.toString())];
       });
     }
+  }
+
+  /// 批量求值控件的 viewName
+  ///
+  /// 单引号字面量直接取引号内文本（不执行 JS）；其余当表达式求值。
+  Future<void> _resolveViewNames(List<ExploreKind> kinds) async {
+    final resolved = <ExploreKind, String>{};
+    for (final kind in kinds) {
+      final literal = kind.literalViewName;
+      if (literal != null) {
+        resolved[kind] = literal;
+        continue;
+      }
+      final js = kind.viewName;
+      if (js == null || js.trim().isEmpty) continue;
+      final text = await widget.source.evalExploreUiJs(js);
+      if (text != null) resolved[kind] = text;
+    }
+    if (!mounted || resolved.isEmpty) return;
+    setState(() => _viewNames.addAll(resolved));
   }
 
   @override
@@ -701,11 +879,12 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
     final isDark = theme.brightness == Brightness.dark;
     final accent = theme.colorScheme.primary;
 
-    // 按钮项（切换频道/展开分组）与普通标签（打开列表）用不同外观区分。
+    // 交互控件（button / select / toggle / text）与普通标签（打开列表）
+    // 用不同外观区分。
     //
     // 原项目两者样式完全一致，但它们是两类操作：标签点了会打开新列表，
-    // 按钮点了会改变当前页内容。混在一起时无法分辨，也看不出选中了哪个。
-    final isButton = kind.isButton;
+    // 控件点了会改变当前页内容。混在一起时无法分辨，也看不出选中了哪个。
+    final isButton = kind.isControl;
 
     // 错误项：发现页脚本执行失败时生成的提示标签。
     //
@@ -714,8 +893,15 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
     final isError = kind.title.startsWith('ERROR:');
     final errorColor = theme.colorScheme.error;
 
+    // 无 url 的普通项：分组分隔条（「▱▱▱▱男频榜单▱▱▱▱」「——」）之类，
+    // 点了没有目标。上游只是把 onTap 置空，外观与可点击分类完全一致，
+    // 用户看不出哪些能点；这里额外弱化（无底色、次要文字色），
+    // 让「能点的分类」和「纯标题/分隔条」一眼可分。
+    final isPlain =
+        !isButton && !isError && (kind.url == null || kind.url!.isEmpty);
+
     // 对应原项目 selector_fillet_btn_bg: 圆角16dp半透明背景
-    final chipBgColor = (isButton || isError)
+    final chipBgColor = (isButton || isError || isPlain)
         ? Colors.transparent
         : (isDark
               ? Colors.white.withValues(alpha: 0.15)
@@ -726,6 +912,8 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
       fontSize: 14,
       color: isError
           ? errorColor
+          : isPlain
+          ? theme.colorScheme.outline
           : (isButton ? accent : theme.textTheme.bodyLarge?.color),
       fontWeight: (isButton || isError) ? FontWeight.w600 : FontWeight.normal,
     );
@@ -785,7 +973,8 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
                     ],
                   )
                 : Text(
-                    kind.title,
+                    // 控件文案：动态 viewName 优先，其次单引号字面量，最后 title
+                    _viewNames[kind] ?? kind.literalViewName ?? kind.title,
                     style: textStyle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

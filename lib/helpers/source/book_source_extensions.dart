@@ -201,6 +201,10 @@ extension BookSourceExtensions on BookSource {
       'var source = {'
       '  getVariable: function() { return sourceGetVariable(); },'
       '  setVariable: function(v) { return sourceSetVariable(v); },'
+      // 上游 BaseSource.putVariable 与 setVariable 是同一套存储
+      //（`sourceVariable_<key>`），都是从新版本开始推荐的方法名；
+      // 缺了它，用 putVariable 写的书源一调用就 TypeError。
+      '  putVariable: function(v) { return sourceSetVariable(v); },'
       '  put: function(k, v) { return sourcePut(k, v); },'
       '  get: function(k) { return sourceGet(k); },'
       '  bookSourceUrl: ${jsonEncode(bookSourceUrl)},'
@@ -255,6 +259,7 @@ extension BookSourceExtensions on BookSource {
   Future<void> runExploreAction(
     String action, {
     String? buttonName,
+    Map<String, String>? infoMap,
     VoidCallback? onRefreshExplore,
   }) async {
     // 与发现页脚本共用**同一个持久作用域**：按钮改的是脚本里的全局变量
@@ -263,6 +268,18 @@ extension BookSourceExtensions on BookSource {
     final engine = scope.engine;
 
     scope.onRefreshExplore = onRefreshExplore;
+
+    // 注入 infoMap：上游 ExploreAdapter 用一个共享 Map，select/toggle/text
+    // 选中后写入「标题 -> 值」，action 里通过 `infoMap['标题']` 读取
+    //（苹果聚合源的接口切换就是这个机制）。每次执行前重新注入，
+    // 保证 action 拿到的是最新取值。
+    try {
+      engine.evaluate(
+        'var infoMap = ${jsonEncode(infoMap ?? const <String, String>{})};',
+      );
+    } catch (_) {
+      // 注入失败不阻断 action
+    }
 
     // 直接执行 action，不做任何变量注入。
     //
@@ -285,6 +302,23 @@ extension BookSourceExtensions on BookSource {
 
     // 注意：这里**不能** dispose 作用域，
     // 否则脚本里的全局变量（含刚改过的 c）会随之丢失。
+  }
+
+  /// 求值发现页控件的 `viewName`（动态显示名）
+  ///
+  /// 对应上游 `ExploreAdapter.evalUiJs`：在书源的持久作用域里执行表达式，
+  /// 结果作为控件文案（例如 159txt 的「线路: m.159txt.com」）。
+  /// 求值失败返回 null，由调用方回退到 title。
+  Future<String?> evalExploreUiJs(String js) async {
+    try {
+      final scope = await _getExploreScope();
+      final result = scope.engine.evaluate(js);
+      if (result.isError) return null;
+      final text = result.stringResult.trim();
+      return text.isEmpty ? null : text;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// 把 JS 错误文本转成一句简短的中文提示
@@ -443,7 +477,8 @@ extension BookSourceExtensions on BookSource {
         } else if (_isJsonArray(ruleStr)) {
           // JSON 数组格式
           // 对应原项目: GSON.fromJsonArray<ExploreKind>(ruleStr).getOrThrow()
-          final List<dynamic> jsonList = jsonDecode(ruleStr);
+          final List<dynamic> jsonList =
+              _decodeExploreJson(ruleStr) as List<dynamic>;
           for (final item in jsonList) {
             if (item is Map<String, dynamic>) {
               final kind = ExploreKind.fromJson(item);
@@ -539,6 +574,67 @@ extension BookSourceExtensions on BookSource {
     final trimmed = str.trim();
     return trimmed.startsWith('[') && trimmed.endsWith(']');
   }
+
+  /// 宽松解析 explore_url 的 JSON 数组
+  ///
+  /// 上游用 Gson 解析，`JsonReader` 默认 lenient：字符串字面量里出现
+  /// **未转义的换行/制表符**也能读。书源作者经常把 `@js:` 多行脚本
+  /// 直接写进 JSON 的 url 字段（导出时换行没转义），严格 jsonDecode
+  /// 会抛 `FormatException: Unexpected character`，整个发现页只剩
+  /// 一个 ERROR 项。
+  ///
+  /// 先按严格模式解析；失败再把字符串字面量里的控制字符转义后重试。
+  static dynamic _decodeExploreJson(String raw) {
+    try {
+      return jsonDecode(raw);
+    } on FormatException {
+      return jsonDecode(_escapeControlCharsInStrings(raw));
+    }
+  }
+
+  /// 把 JSON 字符串字面量里的裸 \n / \r / \t 转成转义序列
+  ///
+  /// 只处理双引号内部，且跳过已经转义的字符（`\"`、`\\`），
+  /// 结构部分（括号、逗号、键名）原样保留。
+  static String _escapeControlCharsInStrings(String source) {
+    final out = StringBuffer();
+    var inString = false;
+    var escaped = false;
+    for (var i = 0; i < source.length; i++) {
+      final ch = source[i];
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+          out.write(ch);
+          continue;
+        }
+        if (ch == r'\') {
+          escaped = true;
+          out.write(ch);
+          continue;
+        }
+        if (ch == '"') {
+          inString = false;
+          out.write(ch);
+          continue;
+        }
+        switch (ch) {
+          case '\n':
+            out.write(r'\n');
+          case '\r':
+            out.write(r'\r');
+          case '\t':
+            out.write(r'\t');
+          default:
+            out.write(ch);
+        }
+      } else {
+        if (ch == '"') inString = true;
+        out.write(ch);
+      }
+    }
+    return out.toString();
+  }
 }
 
 /// BookSourcePart 扩展方法 - 对应原项目 BookSourceExtensions.kt 中的 BookSourcePart 扩展
@@ -575,6 +671,15 @@ extension BookSourcePartExtensions on BookSourcePart {
     }
     return source.exploreKinds();
   }
+
+  /// 求值发现页控件的 `viewName`（动态显示名），委托给 [BookSource.evalExploreUiJs]
+  Future<String?> evalExploreUiJs(String js) async {
+    final source = await getBookSource();
+    if (source == null) return null;
+    return source.evalExploreUiJs(js);
+  }
+
+
 
   /// 清除发现页分类缓存
   ///

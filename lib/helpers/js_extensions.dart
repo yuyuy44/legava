@@ -27,6 +27,7 @@ import '../models/analyze_rule/analyze_url.dart';
 import '../models/analyze_rule/query_ttf.dart';
 import 'package:legava/utils/app_navigator.dart'; // AppNavigator
 import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
+import 'package:legava/ui/book/search/book_search_activity.dart'; // SearchScreen（java.searchBook）
 import 'package:legava/models/analyze_rule/js_eval_profiler.dart';
 import '../utils/archive_utils.dart';
 import '../utils/chinese_utils.dart';
@@ -1805,6 +1806,40 @@ mixin JsExtensions {
     );
   }
 
+  /// 用指定书源打开搜索页
+  ///
+  /// 对应上游 `JsExtensions.searchBook(key, bookSource)` →
+  /// `SearchActivity.start(context, bookSource)`：搜索范围锁定到该书源。
+  ///
+  /// JS 侧调用形态是 `java.searchBook(k, source)`，第二个参数是发现页脚本里
+  /// 的 `source` 对象（含 bookSourceUrl / bookSourceName），到 Dart 桥是 Map。
+  /// 取不到时退回「全局搜索」，不会让按钮完全失效。
+  bool searchBook(dynamic key, [dynamic bookSource]) {
+    final keyword = key?.toString().trim() ?? '';
+    if (keyword.isEmpty) return false;
+
+    String? scope;
+    if (bookSource is Map) {
+      final url = bookSource['bookSourceUrl']?.toString() ?? '';
+      if (url.isNotEmpty) {
+        final name = (bookSource['bookSourceName']?.toString() ?? '')
+            .replaceAll(':', '');
+        scope = '$name::$url';
+      }
+    }
+
+    final context = appNavigatorKey.currentContext;
+    if (context == null) return false;
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => SearchScreen(searchScope: scope, query: keyword),
+        ),
+      ),
+    );
+    return true;
+  }
+
   /// 弹窗提示
   ///
   /// [msg] 提示消息
@@ -2519,8 +2554,14 @@ mixin JsExtensions {
   }
 
   /// 获取源Tag
+  ///
+  /// 上游 `toast` 的文案是 `"${getTag()}: $msg"`，getTag 为空时会变成
+  /// 「: 消息」这样一个前导冒号。发现页的按钮 action 在独立作用域里执行，
+  /// 未必带得到 source（此时 tag 为 null），故空值回退成 `js`
+  /// （上游网页/JS 上下文的通用 tag），避免出现无主语的冒号。
   String _getSourceTag() {
-    return source?.getTag?.call() ?? '';
+    final tag = source?.getTag?.call();
+    return (tag == null || tag.isEmpty) ? 'js' : tag;
   }
 
   /// 获取源请求头

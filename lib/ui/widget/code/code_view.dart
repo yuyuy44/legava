@@ -491,6 +491,46 @@ class CodeViewState extends State<CodeView> {
   /// 纯文本语言定义（无任何规则，等于关闭语法高亮）
   static final Mode _plainLanguage = Mode();
 
+  /// 候选弹层样式：保证正文与选中行都有足够对比度
+  ///
+  /// 默认值（深蓝选中底 + 主题前景色）在浅色主题下是「蓝底黑字」，
+  /// 实际不可读，故按明暗主题各给一套。
+  static SuggestionStyle _suggestionStyle(bool isDark, double fontSize) {
+    final fg = isDark ? const Color(0xFFD4D4D4) : const Color(0xFF383A42);
+    final bg = isDark ? const Color(0xFF252526) : const Color(0xFFFFFFFF);
+    final subtle = isDark ? const Color(0xFF2A2D2E) : const Color(0xFFF2F3F5);
+    return SuggestionStyle(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      elevation: 8,
+      backgroundColor: bg,
+      focusColor: subtle,
+      hoverColor: subtle,
+      splashColor: isDark ? const Color(0x332A6FBB) : const Color(0x224A90D9),
+      // 选中行：亮色用浅蓝底，暗色沿用深蓝底
+      selectedBackgroundColor: isDark
+          ? const Color(0xFF094771)
+          : const Color(0xFFD6E4FF),
+      textStyle: TextStyle(
+        fontFamily: 'monospace',
+        fontSize: fontSize,
+        color: fg,
+      ),
+      labelTextStyle: TextStyle(fontSize: fontSize, color: fg),
+      detailTextStyle: TextStyle(
+        fontSize: fontSize * 0.85,
+        color: fg.withValues(alpha: 0.7),
+      ),
+      typeTextStyle: TextStyle(
+        fontSize: fontSize * 0.85,
+        color: fg.withValues(alpha: 0.7),
+      ),
+      borderColor: isDark ? const Color(0xFF3C3C3C) : const Color(0xFFE0E0E0),
+      borderWidth: 1,
+      itemHeight: 24,
+      iconSize: 16,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // 根据应用亮暗主题动态切换编辑器主题（对齐原项目 CodeView 背景来自 @color/background 的行为）
@@ -521,10 +561,40 @@ class CodeViewState extends State<CodeView> {
       // 内置的 enableLocalSuggestions 只有「文档词元」一层，且它每 200ms
       // 会覆盖 suggestionsNotifier，与我们的成员表补全互相打架，故关闭。
       enableLocalSuggestions: false,
-      scrollbarDecoration: widget.scrollbarDecoration,
+      // 关闭 VSCode 风格的代码小地图。
+      //
+      // 这是 code_forge 11.6.x 新增的功能（`enableMinimap`，默认 true），
+      // 不是渲染缺陷。它按整篇文本缩略绘制在右侧，宽度固定；
+      // 本项目的编辑器多是 2 行高的内联规则框，小地图既没有信息量，
+      // 还会挤压正文宽度、内容短时显示错乱。
+      enableMinimap: false,
+      // 默认关闭右侧「行号指示条」（ScrollbarDecoration 默认
+      // showLineNumberIndicator=true、thickness=15）。调用方显式传
+      // decoration 时以传入为准。
+      scrollbarDecoration:
+          widget.scrollbarDecoration ??
+          const ScrollbarDecoration(
+            showLineNumberIndicator: false,
+            thumbVisibility: false,
+            thickness: 6,
+          ),
+      // 与外部高度计算共用同一套内边距：CodeForge 不会自己留白，
+      // 外层若另外加 padding 就会「顶部贴字 / 底部留空」。
+      innerPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+      // 候选弹层配色。
+      //
+      // code_forge 的默认 selectedBackgroundColor 是深蓝 #094771，
+      // 而 labelTextStyle 取主题前景色（浅色主题下是黑）——
+      // 深蓝底 + 黑字基本看不见。这里按明暗主题给高对比组合：
+      // 暗色沿用深蓝底 + 浅字，亮色改成浅蓝底 + 深字。
+      suggestionStyle: _suggestionStyle(isDark, fontSize),
       textStyle: TextStyle(
         fontFamily: 'monospace', // 等宽字体
         fontSize: fontSize,
+        // 显式给行高：CodeForge 用 `fontSize × height` 计算行高
+        // （不设时默认 1.2），外部按同样的值才能算出精确高度，
+        // 否则不是裁掉最后一行就是底下留一条空白。
+        height: 1.45,
         color: isDark ? const Color(0xFFD4D4D4) : const Color(0xFF383A42),
       ),
     );

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:code_forge/code_forge.dart';
 import 'package:flutter/material.dart';
+import 'package:legava/helpers/config/app_config.dart'; // 编辑器字号/行高
 import 'package:legava/ui/widget/code/code_view.dart'; // CodeView
 import 'package:legava/ui/widget/text/edit_entity.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -32,17 +33,10 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
   /// 单行字段对应的 TextEditingController（轻量，无需语法高亮）
   final Map<String, TextEditingController> _textControllers = {};
 
-  /// 行高（对齐 CodeForge 默认 fontSize=14 + 行间距）
-  static const double _lineHeight = 20.0;
+  /// 最小显示行数（对齐上游 minHeight：内容再多也至少 1 行）
+  static const int _minDisplayLines = 1;
 
-  /// 收起态固定显示行数（对齐原项目：多行编辑框未聚焦时 2 行）
-  static const int _minDisplayLines = 2;
-
-  /// 聚焦编辑时最多撑开的行数
-  ///
-  /// 上游 EditText 是「2 行外框，聚焦后随内容长高」；完全放开会让一条
-  /// 几千字的 jsLib 把整个页面顶穿，故给一个上限，超出后编辑器内部滚动。
-  static const int _expandedMaxLines = 14;
+  /// 聚焦后按内容显示**全部**行，不设上限（对齐上游 wrap_content）
 
   /// 是否正在补填字段值
   ///
@@ -80,9 +74,6 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_useCodeForgePrefKey, value);
   }
-
-  /// 内边距（顶部 label + 底部间距）
-  static const double _verticalPadding = 28.0;
 
   /// 获取指定多行字段的 CodeForgeController
   CodeForgeController? getController(String key) => _controllers[key];
@@ -188,13 +179,17 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
     if (editEntity.deferLoad) {
       return _buildDeferredItem(context, editEntity);
     }
-    // 单行/双行字段：使用轻量 TextField
+    // 单行字段：保持 1 行高（紧凑，不额外留白）
     //
     // CodeForge 每个实例 initState 都要加载字体、attach IME、起动画控制器，
     // 首屏同时创建 8 个会阻塞约 0.5s（进编辑页白屏）。实际只有 3 行以上的
     // 规则字段值得上语法高亮，2 行以内用 TextField 体验几乎无差别。
-    if (editEntity.maxLines <= 2) {
+    if (editEntity.maxLines <= 1) {
       return _buildSingleLineItem(context, editEntity);
+    }
+    // 2 行字段：收起 2 行、聚焦展开、自动换行
+    if (editEntity.maxLines <= 2) {
+      return _buildCompactMultiLineItem(context, editEntity);
     }
     // 多行字段：使用 CodeForge（需要语法高亮）
     return _buildMultiLineItem(context, editEntity);
@@ -225,15 +220,11 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
               ),
             ),
           ),
-          // 单行字段（URL / 名称等）保持一行，快且符合预期；
-          // 多行字段（规则）放开换行，高度随内容增长。
-          //
-          // Flutter 的 TextField 无法「自适应高度 + 上限 5 行 + 输入不限」：
-          // maxLines 设数字会同时限制输入，maxLines: null 才会随内容长高。
-          // 这里按字段声明区分，避免所有字段都做全文排版。
+          // 单行字段固定 1 行：内容本身只有一行，撑成 2 行只会在
+          // 字段之间留出空档（用户反馈的「编辑区域之间出现间隔」）。
           TextField(
             controller: _textControllers[editEntity.key],
-            maxLines: editEntity.maxLines <= 1 ? 1 : null,
+            maxLines: 1,
             minLines: 1,
             style: const TextStyle(
               fontFamily: 'monospace',
@@ -263,6 +254,53 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
                 ),
               ),
             ),
+            onChanged: (value) {
+              if (_fillingValues) return;
+              widget.onValueChanged(editEntity.key, value);
+            },
+            onTap: () {
+              widget.onFocusChanged?.call(editEntity.key);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 构建 2 行字段：收起 2 行、聚焦按内容展开、始终自动换行
+  ///
+  /// 上游 `item_source_edit.xml` 里所有字段都是 CodeView +
+  /// `textMultiLine` + `wrap_content`，一律换行。
+  Widget _buildCompactMultiLineItem(
+    BuildContext context,
+    EditEntity editEntity,
+  ) {
+    if (!_textControllers.containsKey(editEntity.key)) {
+      final controller = TextEditingController();
+      if (editEntity.value != null && editEntity.value!.isNotEmpty) {
+        controller.text = editEntity.value!;
+      }
+      _textControllers[editEntity.key] = controller;
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 4),
+            child: Text(
+              editEntity.hint,
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          ),
+          _LightMultiLineField(
+            controller: _textControllers[editEntity.key]!,
+            minLines: _minDisplayLines,
             onChanged: (value) {
               if (_fillingValues) return;
               widget.onValueChanged(editEntity.key, value);
@@ -485,14 +523,14 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
               ),
             ),
           ),
-          // 编辑器容器（动态高度 + 下划线边框）
+          // 编辑器容器：高度完全交给 _CodeViewWithSyntaxHighlight。
+          //
+          // 这里不能再套 maxHeight —— CodeForge 的行高是
+          // `fontSize × textStyle.height`（默认 1.2），与列表里的
+          // `_lineHeight = 20` 并不相等；外层给多了就是「底下留空」，
+          // 给少了又会被裁掉。
           Container(
             width: double.infinity,
-            constraints: const BoxConstraints(
-              // 收起态 2 行；聚焦后由编辑器内部按内容撑开（上限 14 行）
-              minHeight: _minDisplayLines * _lineHeight + _verticalPadding,
-              maxHeight: _expandedMaxLines * _lineHeight + _verticalPadding,
-            ),
             decoration: BoxDecoration(
               border: Border(
                 bottom: BorderSide(
@@ -504,10 +542,6 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
               key: ValueKey(editEntity.key), // 使用 key 确保重建
               controller: _controllers[editEntity.key]!,
               hintText: editEntity.hint,
-              // 展开上限与字段定义行数无关：收起 2 行，聚焦按内容撑开
-              maxLines: _expandedMaxLines,
-              lineHeight: _lineHeight,
-              verticalPadding: _verticalPadding,
               minDisplayLines: _minDisplayLines,
               onChanged: (value) {
                 if (_fillingValues) return;
@@ -529,6 +563,160 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
   }
 }
 
+/// 轻量多行输入框（无语法高亮）
+///
+/// 行为对齐上游 `item_source_edit.xml`：一律 `textMultiLine` + 自动换行。
+/// 收起态固定 [minLines] 行，聚焦后按实际内容撑开到 [maxLines] 行，
+/// 超出部分由 TextField 自身滚动。
+class _LightMultiLineField extends StatefulWidget {
+  const _LightMultiLineField({
+    required this.controller,
+    required this.minLines,
+    required this.onChanged,
+    this.onTap,
+  });
+
+  final TextEditingController controller;
+  final int minLines;
+  final ValueChanged<String> onChanged;
+  final VoidCallback? onTap;
+
+  @override
+  State<_LightMultiLineField> createState() => _LightMultiLineFieldState();
+}
+
+class _LightMultiLineFieldState extends State<_LightMultiLineField> {
+  static const TextStyle _style = TextStyle(
+    fontFamily: 'monospace',
+    fontSize: 13,
+    height: 1.45,
+  );
+
+  /// 单行文本的实际占位高度（与 [_style] 一致）
+  ///
+  /// 必须按 TextField 自己的字号/行高算。之前复用列表里的
+  /// `_lineHeight = 20` 与 `_verticalPadding = 28`：2 行算成 68px，
+  /// 而 TextField 文本区只有 68 - 16(padding) = 52px，
+  /// 52 / 18.85 ≈ 2.76 行 —— 于是「收起 2 行」的框里露出第 3 行。
+  static const double _lineHeight = 13 * 1.45; // 18.85
+
+  /// TextField contentPadding 的上下之和
+  static const double _contentVertical = 8 * 2;
+
+  /// 下划线宽度按聚焦态的 2px 预留，避免聚焦时高度跳动
+  static const double _borderWidth = 2;
+
+  /// n 行时的精确外框高度（文本区 + 内边距 + 下划线）
+  static double _heightForLines(int lines) =>
+      lines * _lineHeight + _contentVertical + _borderWidth;
+
+  final FocusNode _focusNode = FocusNode();
+
+  String? _cachedText;
+  double? _cachedWidth;
+  bool? _cachedFocused;
+  double? _cachedHeight;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_onFocusChanged);
+    widget.controller.addListener(_onTextChanged);
+  }
+
+  void _onFocusChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _onTextChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_onFocusChanged);
+    _focusNode.dispose();
+    widget.controller.removeListener(_onTextChanged);
+    super.dispose();
+  }
+
+  double _resolveHeight(String text, double maxWidth) {
+    final focused = _focusNode.hasFocus;
+    if (_cachedText == text &&
+        _cachedWidth == maxWidth &&
+        _cachedFocused == focused &&
+        _cachedHeight != null) {
+      return _cachedHeight!;
+    }
+
+    double height;
+    if (text.isEmpty || !focused) {
+      // 收起态只留最小行数；内容多长不占用高度
+      height = _heightForLines(widget.minLines);
+    } else {
+      // 聚焦后按内容显示**全部**行（对齐上游 wrap_content），不设上限
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: _style),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: maxWidth);
+      final actualLines = (painter.height / _lineHeight).ceil();
+      painter.dispose();
+      final lines = actualLines < widget.minLines
+          ? widget.minLines
+          : actualLines;
+      height = _heightForLines(lines);
+    }
+
+    _cachedText = text;
+    _cachedWidth = maxWidth;
+    _cachedFocused = focused;
+    _cachedHeight = height;
+    return height;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final outline = Theme.of(context).colorScheme.outlineVariant;
+    final primary = Theme.of(context).colorScheme.primary;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : double.infinity;
+        return SizedBox(
+          height: _resolveHeight(widget.controller.text, width),
+          child: TextField(
+            controller: widget.controller,
+            focusNode: _focusNode,
+            // null 才会自动换行；高度由外层 SizedBox 限制，超出后内部滚动
+            maxLines: null,
+            minLines: null,
+            style: _style,
+            decoration: InputDecoration(
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 4,
+                vertical: 8,
+              ),
+              border: UnderlineInputBorder(
+                borderSide: BorderSide(color: outline),
+              ),
+              enabledBorder: UnderlineInputBorder(
+                borderSide: BorderSide(color: outline),
+              ),
+              focusedBorder: UnderlineInputBorder(
+                borderSide: BorderSide(color: primary, width: 2),
+              ),
+            ),
+            onChanged: widget.onChanged,
+            onTap: widget.onTap,
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// CodeView 包装器 - 自动添加语法高亮模式
 ///
 /// 使用 LayoutBuilder + TextPainter 动态计算文本实际高度（包含换行符和自动换行），
@@ -536,9 +724,6 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
 class _CodeViewWithSyntaxHighlight extends StatefulWidget {
   final CodeForgeController controller;
   final String? hintText;
-  final int maxLines;
-  final double lineHeight;
-  final double verticalPadding;
   final int minDisplayLines;
   final ValueChanged<String> onChanged;
   final VoidCallback? onFocusChanged;
@@ -547,9 +732,6 @@ class _CodeViewWithSyntaxHighlight extends StatefulWidget {
     required super.key,
     required this.controller,
     this.hintText,
-    required this.maxLines,
-    required this.lineHeight,
-    required this.verticalPadding,
     required this.minDisplayLines,
     required this.onChanged,
     this.onFocusChanged,
@@ -602,17 +784,28 @@ class _CodeViewWithSyntaxHighlightState
     super.dispose();
   }
 
+  /// CodeForge 的行高与内边距
+  ///
+  /// CodeForge 内部用 `fontSize × textStyle.height` 作为行高
+  /// （见 code_area.dart 的 `_lineHeight = fontSize * lineHeightMultiplier`），
+  /// 我们用同一套值算外层高度，才能既不裁字也不留空。
+  static const double _lineHeightFactor = 1.45;
+
+  /// 与 code_view.dart 传给 CodeForge 的 innerPadding 保持一致
+  static const double _contentVertical = 8 * 2;
+
+  double get _lineHeight =>
+      AppConfig.instance.editFontScale.toDouble() * _lineHeightFactor;
+
+  double _heightForLines(int lines) =>
+      lines * _lineHeight + _contentVertical;
+
   /// 使用 TextPainter 测量文本实际高度（包含自动换行）
   ///
-  /// 算法：
-  /// 1. 用 TextPainter 布局文本（给 maxWidth 约束）
-  /// 2. 取其高度并除以行高得到实际行数
-  /// 3. clamp 到 [minDisplayLines, maxLines]
-  /// 4. 返回 最终高度 = displayLines * lineHeight + verticalPadding
+  /// 收起态按 [minDisplayLines]；聚焦后按内容显示**全部**行（对齐上游
+  /// wrap_content），不设上限。
   double _calculateHeight(String text, double maxWidth) {
     final focused = _focusNode.hasFocus;
-    // 收起态固定 minDisplayLines 行；展开态按内容撑开，上限 maxLines
-    final capLines = focused ? widget.maxLines : widget.minDisplayLines;
 
     // 缓存命中检查（聚焦状态会影响行数，必须参与比较）
     if (_cachedText == text &&
@@ -624,31 +817,26 @@ class _CodeViewWithSyntaxHighlightState
 
     double h;
     if (text.isEmpty || !focused) {
-      // 空文本 / 收起态：固定 minDisplayLines 行（对齐原项目 2 行外框），
-      // 内容更长时由编辑器内部滚动
-      h = widget.minDisplayLines * widget.lineHeight + widget.verticalPadding;
+      h = _heightForLines(widget.minDisplayLines);
     } else {
-      // 用 TextPainter 测量文本实际高度
       final painter = TextPainter(
         text: TextSpan(
           text: text,
-          style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
+          style: TextStyle(
+            fontFamily: 'monospace',
+            fontSize: AppConfig.instance.editFontScale.toDouble(),
+            height: _lineHeightFactor,
+          ),
         ),
         textAlign: TextAlign.left,
         textDirection: TextDirection.ltr,
-        maxLines: capLines,
-      );
-      painter.layout(maxWidth: maxWidth);
-      final measuredHeight = painter.height;
+      )..layout(maxWidth: maxWidth);
+      final actualLines = (painter.height / _lineHeight).ceil();
       painter.dispose();
-
-      // 转换为行数并 clamp（展开态随内容长高，超出上限内部滚动）
-      final actualLines = (measuredHeight / widget.lineHeight).ceil();
-      final displayLines = actualLines.clamp(
-        widget.minDisplayLines,
-        capLines,
-      );
-      h = displayLines * widget.lineHeight + widget.verticalPadding;
+      final lines = actualLines < widget.minDisplayLines
+          ? widget.minDisplayLines
+          : actualLines;
+      h = _heightForLines(lines);
     }
 
     // 更新缓存
@@ -688,15 +876,13 @@ class _CodeViewWithSyntaxHighlightState
                 child: CodeView(
                   controller: widget.controller,
                   hintText: widget.hintText,
-                  // 关闭自动补全弹层。
+                  // 补全只在**聚焦（编辑模式）**下开启。
                   //
-                  // code_forge 的候选列表是画在编辑器**自身 Stack** 里的
-                  // （Positioned + Card），Stack 默认硬裁剪；这里的规则框只有
-                  // maxLines 行高（3 行 ≈ 88px），弹层一出现就被裁掉，
-                  // 只露出选中行的深蓝底色 —— 表现就是「一点就闪一条蓝色空白条」。
-                  // 上游 Sora 的补全是独立浮窗，不受编辑器高度限制，本端做不到，
-                  // 故在小尺寸内联编辑器里关掉，避免干扰输入。
-                  autoComplete: false,
+                  // code_forge 的候选列表画在编辑器自身 Stack 里（Positioned +
+                  // Card），Stack 默认硬裁剪：收起态只有 2 行高，弹层会被裁成
+                  // 一条深蓝空白条。聚焦后高度按内容展开（上限 14 行），
+                  // 弹层有足够空间正常显示，于是两者可以兼得。
+                  autoComplete: _focusNode.hasFocus,
                   onChanged: widget.onChanged,
                   // 滚动条自动隐藏（仅在滚动时显示，不始终占用空间）
                   scrollbarDecoration: const ScrollbarDecoration(

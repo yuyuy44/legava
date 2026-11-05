@@ -126,6 +126,8 @@ const String kJavaObjectScript = '''
     refreshBookInfo: function() { return javaRefreshBookInfo(); },
     refreshBookToc: function() { return javaRefreshBookToc(); },
     refreshContent: function() { return javaRefreshContent(); },
+    // 用指定书源搜索（对应上游 JsExtensions.searchBook）
+    searchBook: function(k, s) { return javaSearchBook(k, s); },
 
     // 打开内置视频播放器（上游 @JavascriptInterface openVideoPlayer）
     // openVideoPlayer(url, title) / openVideoPlayer(url, title, isFloat)

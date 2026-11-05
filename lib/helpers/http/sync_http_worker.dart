@@ -24,6 +24,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
+import '../../constants/app_log.dart'; // AppLog（预热耗时留痕）
 import '../../utils/http_header_utils.dart';
 import '../../utils/sync_http_rust.dart';
 
@@ -190,6 +191,22 @@ class SyncHttpWorker {
         debugPrint('[SyncHttpWorker] isolate 启动失败，回落为阻塞调用: $e');
       }
       return _workerPorts;
+    }
+  }
+
+  /// 预热 worker 池（只建 isolate，不发请求）
+  ///
+  /// 冷启动后第一笔书源请求会顺带完成「12 个 isolate 建栈 + 各自加载
+  /// 原生库符号 + reqwest 首次建 Client（rustls 根证书）」这些一次性成本。
+  /// 放在启动阶段后台做掉，用户进发现页/搜索时就不用为它转圈。
+  Future<void> prewarm() async {
+    if (_workerPorts.isNotEmpty || _spawnFailed) return;
+    final sw = Stopwatch()..start();
+    await _ensureStarted();
+    final ms = sw.elapsedMilliseconds;
+    // 只在真机冷启动这类异常耗时留痕，正常启动不写日志
+    if (ms > 500) {
+      AppLog().put('HTTP worker 池预热 ${ms}ms（${_workerPorts.length} 个）');
     }
   }
 

@@ -51,7 +51,10 @@ final List<EditFieldDef> sourceFieldDefs = [
   EditFieldDef(key: 'loginCheckJs', label: AppI18n.t('login_check_js_field')),
   EditFieldDef(key: 'coverDecodeJs', label: AppI18n.t('cover_decrypt_js')),
   EditFieldDef(key: 'bookUrlPattern', label: AppI18n.t('book_url_regex')),
-  EditFieldDef(key: 'header', label: AppI18n.t('header_label')),
+  // 请求头是 JSON 对象，上游 CodeView 是 textMultiLine + wrap_content；
+  // 这里按 2 行字段处理（收起 2 行、聚焦展开、自动换行），
+  // 声明成 1 行会走单行输入框，既不换行也看不出结构。
+  EditFieldDef(key: 'header', label: AppI18n.t('header_label'), maxLines: 2),
   EditFieldDef(key: 'variableComment', label: AppI18n.t('variable_desc')),
   EditFieldDef(key: 'concurrentRate', label: AppI18n.t('concurrency_rate')),
   EditFieldDef(key: 'jsLib', label: AppI18n.t('js_lib'), maxLines: 3),

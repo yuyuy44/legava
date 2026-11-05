@@ -25,6 +25,7 @@ import 'package:flutter_localization/flutter_localization.dart'; // flutter_loca
 import 'helpers/app_webdav.dart'; // AppWebDav
 import 'view_models/local_book.dart'; // 本地书籍服务
 import 'helpers/app_freeze_monitor.dart'; // AppFreezeMonitor
+import 'helpers/http/sync_http_worker.dart'; // SyncHttpWorker（启动预热）
 import 'helpers/event_loop_monitor.dart'; // EventLoopMonitor
 import 'models/check_source.dart'; // 书源校验配置
 import 'models/book_cover.dart'; // 书籍封面管理
@@ -429,6 +430,13 @@ void _initAsyncTasks() {
     Future.microtask(() async {
       try {
         AppLog().put('开始异步初始化任务');
+
+        // 预热同步 HTTP 的 worker 池（只建 isolate，不发请求）。
+        //
+        // 冷启动后第一笔书源请求原本要顺带完成「12 个 isolate 建栈 +
+        // 各自加载原生库符号 + reqwest 首次建 Client（rustls 根证书）」，
+        // 真机实测能把首次进发现页拖成数秒转圈。这里放到后台先付掉。
+        unawaited(SyncHttpWorker.instance.prewarm());
 
         // 异步初始化任务（对应原项目 App.kt Line 81-120）
         // 注意：以下任务为非阻塞后台任务，不影响应用启动

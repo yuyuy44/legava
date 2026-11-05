@@ -926,6 +926,17 @@ class JsBridge {
       postRefresh(EventBus.refreshBookInfo);
       return true;
     });
+    // java.searchBook(key, source)：用指定书源打开搜索页
+    //（对应上游 JsExtensions.searchBook → SearchActivity.start(this, bookSource)）。
+    // 苹果 CMS 聚合源这类「接口切换后按当前接口搜」的发现页按钮依赖它。
+    _register('javaSearchBook', (args) {
+      final list = args is List ? args : <dynamic>[args];
+      if (list.isEmpty) return false;
+      return jsExt.searchBook(
+        list[0],
+        list.length > 1 ? list[1] : null,
+      );
+    });
     _register('javaRefreshBookToc', (args) {
       postRefresh(EventBus.refreshBookToc);
       return true;
