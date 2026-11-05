@@ -42,6 +42,7 @@ class SyncHttpRequest {
     this.userAgent,
     this.maxBodyBytes,
     this.cancelId,
+    this.dnsIp,
   });
 
   final String url;
@@ -56,6 +57,9 @@ class SyncHttpRequest {
   final String? userAgent;
   final int? maxBodyBytes;
 
+  /// 自定义 DNS 解析结果（URL option 的 `dnsIp` / `resolveIp`）
+  final String? dnsIp;
+
   /// 取消句柄（可选）。Rust 侧按它注册 AtomicBool，
   /// 主 isolate 调 `RustSyncHttp.cancelRequest(id)` 即可中断读响应体。
   final int? cancelId;
@@ -65,7 +69,7 @@ class SyncHttpRequest {
   /// 顺序即协议，主/worker 两侧必须一致（改这里要同步改 [fromMessage]）：
   /// 0 url / 1 method / 2 headers / 3 body / 4 timeoutMs / 5 followRedirects /
   /// 6 maxRedirects / 7 cookies / 8 proxy / 9 userAgent / 10 maxBodyBytes /
-  /// 11 cancelId
+  /// 11 cancelId / 12 dnsIp
   List<Object?> toMessage() => [
         url,
         method,
@@ -79,6 +83,7 @@ class SyncHttpRequest {
         userAgent,
         maxBodyBytes,
         cancelId,
+        dnsIp,
       ];
 
   static SyncHttpRequest fromMessage(List<Object?> m) {
@@ -97,6 +102,7 @@ class SyncHttpRequest {
       userAgent: m[9] as String?,
       maxBodyBytes: m[10] as int?,
       cancelId: m.length > 11 ? m[11] as int? : null,
+      dnsIp: m.length > 12 ? m[12] as String? : null,
     );
   }
 }
@@ -158,8 +164,14 @@ class SyncHttpWorker {
 
   Future<List<SendPort>> _start() async {
     try {
-      // 并行 spawn：串行 spawn 12 个 isolate 本身就要几百毫秒，
-      // 首屏封面会为这段启动时间买单。
+      // 必须等 **全部** worker 就绪再放行请求。
+      //
+      // 曾改成「首个 worker 就绪即返回、其余后台补齐」，结果冷启动时
+      // 紧接着并发的十几个封面请求全部只看到 1 个 worker，被堆到同一条
+      // 队列里串行下载 —— 实测 12 张（每张 120ms）从稳态 273ms 劣化到
+      // 1567ms，真实图床单张更慢时就是「进页面转圈好几秒」。
+      // 并行 spawn 12 个 isolate 本身只要几毫秒，等它们全就绪远比
+      // 让首批请求失去并发划算。
       final futures = <Future<_WorkerHandle>>[];
       for (var i = 0; i < _poolSize; i++) {
         futures.add(_spawnOne(i));
@@ -340,6 +352,7 @@ SyncHttpResponse? _call(SyncHttpRequest req) => RustSyncHttp.request(
       userAgent: req.userAgent,
       maxBodyBytes: req.maxBodyBytes,
       cancelId: req.cancelId,
+      dnsIp: req.dnsIp,
     );
 
 // ==================== 流式下载 ====================

@@ -273,16 +273,22 @@ class ExploreViewModel extends _$ExploreViewModel {
 
     try {
       // 调用 WebBook.exploreBookAwait（对应原项目 Line 73）
-      // 条件超时（对应原项目 Line 74: .timeout(if (BuildConfig.DEBUG) 0L else 30000L)）
-      // debug 模式不超时，release 模式 30 秒超时
+      // 对应原项目 `.timeout(if (BuildConfig.DEBUG) 0L else 30000L)`：
+      // Android debug 有 logcat，不设超时便于调试书源。
+      //
+      // 但桌面端 debug 就是实际使用形态：站点响应慢或连接被卡住时，
+      // 没有超时就是**无限转圈**（实测 58小说网 m.xbfdc.net 偶发一直不返回）。
+      // 按平台差异给 debug 一个更长的兜底（120s），不再是无限等待；
+      // release 仍是 30s，与上游一致。
+      const int timeoutSeconds = kDebugMode ? 120 : 30;
       Future<List<SearchBook>> exploreFuture = WebBook.exploreBookAwait(
         bookSource,
         exploreUrl,
         page: state.page,
       );
-      if (!kDebugMode) {
-        exploreFuture = exploreFuture.timeout(const Duration(seconds: 30));
-      }
+      exploreFuture = exploreFuture.timeout(
+        const Duration(seconds: timeoutSeconds),
+      );
       final searchBooks = await exploreFuture;
 
       // 请求期间页面可能已退出（用户返回 / 切换分类导致旧实例 dispose）：
@@ -312,6 +318,14 @@ class ExploreViewModel extends _$ExploreViewModel {
         books: List<SearchBook>.of(_books),
         page: state.page,
         time: DateTime.now(),
+      );
+    } on TimeoutException {
+      // 超时不打印堆栈（堆栈对用户无意义），给一句明确的「加载超时」
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.t('load_over_time'),
+        loadMoreStatus: LoadMoreStatus.error,
       );
     } catch (e, stackTrace) {
       // 对齐原项目 ExploreShowViewModel.kt Line 80-83:

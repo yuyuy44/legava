@@ -137,6 +137,9 @@ class WebService {
   /// WebSocket 服务器（dart:io）
   HttpServer? _webSocketServer;
 
+  /// MCP 服务器（独立端口，对应上游 McpService 的 Ktor embeddedServer）
+  HttpServer? _mcpServer;
+
   /// 当前状态
   WebServiceStatus _status = WebServiceStatus.idle;
 
@@ -199,6 +202,11 @@ class WebService {
   String get webSocketUrl =>
       'ws://${_hostAddress.isEmpty ? 'localhost' : _hostAddress}:${_config.webSocketPort}';
 
+  /// MCP 服务地址（独立端口，对应上游 McpService 的 endpointUrls）
+  String get mcpUrl =>
+      'http://${_hostAddress.isEmpty ? 'localhost' : _hostAddress}:'
+      '${AppConfig.instance.mcpPort}/mcp';
+
   // ==================== 生命周期 ====================
 
   /// 启动服务（对应原项目 onStartCommand Line 115-127）
@@ -233,6 +241,9 @@ class WebService {
 
       // 启动 WebSocket 服务器（对应原项目 Line 158）
       await _startWebSocketServer();
+
+      // 启动 MCP 服务器（对应上游 McpService：独立 Service、独立端口）
+      await _startMcpServer();
 
       _status = WebServiceStatus.running;
       _statusController.add(_status);
@@ -280,6 +291,10 @@ class WebService {
       // 停止 WebSocket 服务器（对应原项目 Line 140-142）
       await _webSocketServer?.close(force: true);
       _webSocketServer = null;
+
+      // 停止 MCP 服务器（对应上游 McpService.stop）
+      await _mcpServer?.close();
+      _mcpServer = null;
 
       _status = WebServiceStatus.idle;
       _statusController.add(_status);
@@ -366,6 +381,36 @@ class WebService {
         _config = _config.copyWith(webSocketPort: newPort);
       },
     );
+  }
+
+  /// 启动 MCP 服务器（对应上游 McpService.upMcpServer）
+  ///
+  /// 上游用独立 Ktor embeddedServer 监听 `AppConfig.mcpPort`（默认 1236），
+  /// 与 Web 服务端口分开；本端此前把 `/mcp` 挂在 Web 端口的路由里。
+  /// 端口占用/绑定失败不阻断 Web 服务，只记日志（上游是独立 Service，
+  /// 失败也只影响 MCP 自己）。
+  Future<void> _startMcpServer() async {
+    final port = AppConfig.instance.mcpPort;
+    try {
+      final server = await HttpServer.bind(InternetAddress.anyIPv4, port);
+      serveRequests(server, (shelf.Request request) async {
+        unawaited(serveWebService());
+        return await _handleMcp(request);
+      });
+      _mcpServer = server;
+    } catch (e) {
+      _mcpServer = null;
+      AppLog().put('MCP 服务端口 $port 启动失败：$e');
+    }
+  }
+
+  /// 重启 MCP 服务器（端口或令牌变更后，对应上游 McpService.restart）
+  Future<void> restartMcpServer() async {
+    await _mcpServer?.close();
+    _mcpServer = null;
+    if (_status == WebServiceStatus.running) {
+      await _startMcpServer();
+    }
   }
 
   /// 带重试的服务器绑定

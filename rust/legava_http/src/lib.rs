@@ -73,6 +73,9 @@ struct Opts {
     /// 取消句柄（可选）。不参与 agent 缓存键——它每个请求都不同，
     /// 混进去会让每次请求都新建 agent、连接池全失效。
     cancel_id: Option<u64>,
+    /// 自定义 DNS：URL option 的 `dnsIp`（别名 `resolveIp`），
+    /// 多个 IP 用逗号分隔。对应上游 Cronet 的 dnsAddresses。
+    dns_ip: Option<String>,
 }
 
 impl Default for Opts {
@@ -86,6 +89,7 @@ impl Default for Opts {
             max_body_bytes: DEFAULT_MAX_BODY_BYTES,
             user_agent: None,
             cancel_id: None,
+            dns_ip: None,
         }
     }
 }
@@ -124,6 +128,16 @@ impl Opts {
                 o.proxy = Some(v.trim().to_string());
             }
         }
+        // 上游 @SerializedName(value = "dnsIp", alternate = ["resolveIp"])
+        let dns = obj
+            .get("dnsIp")
+            .or_else(|| obj.get("resolveIp"))
+            .and_then(|v| v.as_str());
+        if let Some(v) = dns {
+            if !v.trim().is_empty() {
+                o.dns_ip = Some(v.trim().to_string());
+            }
+        }
         if let Some(v) = obj.get("maxBodyBytes").and_then(|v| v.as_u64()) {
             if v > 0 {
                 o.max_body_bytes = v;
@@ -143,13 +157,16 @@ impl Opts {
     /// agent 缓存键。`user_agent` 是请求头，不影响连接池，故不参与。
     fn cache_key(&self) -> String {
         format!(
-            "{}|{}|{}|{}|{}|{}",
+            "{}|{}|{}|{}|{}|{}|{}",
             self.timeout_ms,
             self.follow_redirects,
             self.max_redirects,
             self.cookies,
             self.max_body_bytes,
             self.proxy.as_deref().unwrap_or(""),
+            // dnsIp 会改变 ClientBuilder.resolve，必须参与缓存键，
+            // 否则不同 IP 的请求会复用同一个 agent 而解析不生效。
+            self.dns_ip.as_deref().unwrap_or(""),
         )
     }
 }
@@ -218,7 +235,30 @@ fn agent_cache() -> &'static Mutex<HashMap<String, reqwest::blocking::Client>> {
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-fn build_agent(o: &Opts) -> Result<reqwest::blocking::Client, String> {
+/// 解析 dnsIp（允许 "1.2.3.4"、"1.2.3.4:443"、逗号/竖线分隔多个 IP）
+fn parse_dns_addresses(raw: &str, port: u16) -> Result<Vec<std::net::SocketAddr>, String> {
+    let mut out = Vec::new();
+    for part in raw.split(|c| c == ',' || c == '|' || c == ';') {
+        let s = part.trim();
+        if s.is_empty() {
+            continue;
+        }
+        let addr = if let Ok(sock) = s.parse::<std::net::SocketAddr>() {
+            sock
+        } else if let Ok(ip) = s.parse::<std::net::IpAddr>() {
+            std::net::SocketAddr::new(ip, port)
+        } else {
+            return Err(format!("dnsIp 不是合法 IP: {s}"));
+        };
+        out.push(addr);
+    }
+    if out.is_empty() {
+        return Err("dnsIp 为空".to_string());
+    }
+    Ok(out)
+}
+
+fn build_agent(o: &Opts, url: &url::Url) -> Result<reqwest::blocking::Client, String> {
     // 连接超时单独设短：这个 FFI 调用是**同步阻塞**调用方 isolate 的
     //（书源规则要求 `String(jv.ajax(...))` 立即拿到字符串），连接阶段卡住
     // 会让整个 UI 线程冻住。连接阶段快速失败，把时间留给真正的传输。
@@ -243,12 +283,22 @@ fn build_agent(o: &Opts) -> Result<reqwest::blocking::Client, String> {
             .map_err(|e| format!("代理地址无效({proxy}): {e}"))?;
         builder = builder.proxy(proxy);
     }
+    if let Some(raw) = &o.dns_ip {
+        let host = url
+            .host_str()
+            .ok_or_else(|| "dnsIp 需要合法的 HTTP URL".to_string())?;
+        let port = url.port_or_known_default().unwrap_or(443);
+        let addrs = parse_dns_addresses(raw, port)?;
+        // 与上游 Cronet 的 dnsAddresses 等价：只改 DNS 解析结果，
+        // 请求 Host / TLS SNI / 证书校验仍用原域名。
+        builder = builder.resolve_to_addrs(host, &addrs);
+    }
     builder
         .build()
         .map_err(|e| format!("创建 HTTP 客户端失败: {e}"))
 }
 
-fn agent_for(o: &Opts) -> Result<reqwest::blocking::Client, String> {
+fn agent_for(o: &Opts, url: &url::Url) -> Result<reqwest::blocking::Client, String> {
     let key = o.cache_key();
     {
         let cache = agent_cache().lock().unwrap_or_else(|e| e.into_inner());
@@ -256,7 +306,7 @@ fn agent_for(o: &Opts) -> Result<reqwest::blocking::Client, String> {
             return Ok(agent.clone());
         }
     }
-    let agent = build_agent(o)?;
+    let agent = build_agent(o, url)?;
     let mut cache = agent_cache().lock().unwrap_or_else(|e| e.into_inner());
     // 多源场景下选项组合很容易超过几种（不同源的 timeout/proxy/重定向不同）。
     // 之前 `len >= 8 就 clear()`：全清会让**所有**源的 TLS 会话同时失效，
@@ -358,10 +408,10 @@ fn send_request(
     body: Option<&[u8]>,
     opts: &Opts,
 ) -> Result<(reqwest::blocking::Response, url::Url, Permit<'static>), String> {
-    let client = agent_for(opts)?;
-    // cookie 的作用域判定需要解析后的 URL；解析失败也就不用往下走了。
+    // cookie 的作用域判定与 dnsIp 的 resolve 都需要解析后的 URL。
     let parsed_url =
         url::Url::parse(url).map_err(|e| format!("url 解析失败({url}): {e}"))?;
+    let client = agent_for(opts, &parsed_url)?;
 
     let method_upper = method.to_uppercase();
     let http_method = reqwest::Method::from_bytes(method_upper.as_bytes())

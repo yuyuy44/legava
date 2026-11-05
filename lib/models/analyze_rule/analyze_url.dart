@@ -185,6 +185,9 @@ class AnalyzeUrl {
   /// 代理地址
   String? proxy;
 
+  /// 自定义 DNS 解析（对应上游 UrlOption.dnsIp / 别名 resolveIp）
+  String? dnsIp;
+
   /// 重试次数
   int retry = 0;
 
@@ -814,6 +817,13 @@ class AnalyzeUrl {
               final jsResult = _evalJsSync(jsStr, url);
               url = jsResult.toString();
             }
+          }
+
+          // 解析 dnsIp（上游 @SerializedName 的 alternate = "resolveIp"）：
+          // 把域名解析到指定 IP，交给 Rust reqwest 的 ClientBuilder.resolve。
+          final dnsValue = options['dnsIp'] ?? options['resolveIp'];
+          if (dnsValue != null && dnsValue.toString().trim().isNotEmpty) {
+            dnsIp = dnsValue.toString().trim();
           }
 
           // 解析 serverID
@@ -1786,6 +1796,7 @@ class AnalyzeUrl {
             : Duration(milliseconds: readTimeout!),
         followRedirects: followRedirects ?? true,
         proxy: proxy,
+        dnsIp: dnsIp,
       ),
     );
     final elapsed = sw.elapsedMilliseconds;
@@ -2135,6 +2146,7 @@ class AnalyzeUrl {
                 : Duration(milliseconds: readTimeout!),
             followRedirects: followRedirects ?? true,
             proxy: proxy,
+            dnsIp: dnsIp,
           ),
         );
         if (r == null) {
@@ -2491,6 +2503,9 @@ class UrlOption {
   /// 源 URL（书源 URL）
   String? origin;
 
+  /// 自定义 DNS 解析（上游 dnsIp，别名 resolveIp）
+  String? dnsIp;
+
   /// 重试次数
   int? retry;
 
@@ -2518,6 +2533,7 @@ class UrlOption {
     this.headers,
     this.body,
     this.origin,
+    this.dnsIp,
     this.retry,
     this.type,
     this.webView,
@@ -2550,6 +2566,7 @@ class UrlOption {
           : (json['webViewDelayTime'] is String
                 ? int.tryParse(json['webViewDelayTime'] as String)
                 : null),
+      dnsIp: (json['dnsIp'] ?? json['resolveIp']) as String?,
     );
   }
 

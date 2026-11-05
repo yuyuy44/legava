@@ -301,6 +301,8 @@ class PreferKey {
   static const String webService = 'webService';
   static const String webPort = 'webPort';
   static const String webServiceWakeLock = 'webServiceWakeLock';
+  /// MCP 服务端口（对应原项目 PreferKey.mcpPort，默认 1236）
+  static const String mcpPort = 'mcpPort';
 
   // ==================== Web/MCP 访问令牌 ====================
   /// Web 与 MCP 访问令牌（对应原项目 PreferKey.jsSourceApiToken）

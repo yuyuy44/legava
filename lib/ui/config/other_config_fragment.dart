@@ -666,6 +666,33 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           ),
         ),
 
+        // MCP 端口（对应原项目 PreferKey.mcpPort / NumberPickerDialog）
+        ListTile(
+          title: Text('mcp_port'.getString(context)),
+          subtitle: Text(
+            AppI18n.tFormat('current_port_arg', [AppConfig.instance.mcpPort]),
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _showNumberPickerDialog(
+            title: 'mcp_port'.getString(context),
+            currentValue: AppConfig.instance.mcpPort,
+            minValue: 1024,
+            maxValue: 65530,
+            onSave: (value) async {
+              final portChanged = value != AppConfig.instance.mcpPort;
+              setState(() {
+                AppConfig.instance.mcpPort = value;
+              });
+              // 上游改端口后 McpService.restart；本端 MCP 是独立端口的
+              // 独立 server，只需重启它，不动 Web 服务。
+              if (portChanged && webService.isRunning) {
+                await webService.restartMcpServer();
+                if (mounted) setState(() {});
+              }
+            },
+          ),
+        ),
+
         // 清除缓存（对应原项目 XML Line 183-186）
         ListTile(
           title: Text('clear_cache'.getString(context)),

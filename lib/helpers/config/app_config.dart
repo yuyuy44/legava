@@ -1897,6 +1897,17 @@ class AppConfig {
   int get webPort => prefs.getInt(PreferKey.webPort) ?? 1122;
   set webPort(int value) => prefs.setInt(PreferKey.webPort, value);
 
+  /// MCP 服务端口（对应原项目 AppConfig.mcpPort，默认 1236）
+  ///
+  /// 上游 McpService 是独立 Service、独立端口（1024..65530，越界回落 1236）；
+  /// 这里同样独立于 [webPort]。
+  int get mcpPort {
+    final value = prefs.getInt(PreferKey.mcpPort) ?? 1236;
+    return (value >= 1024 && value <= 65530) ? value : 1236;
+  }
+
+  set mcpPort(int value) => prefs.setInt(PreferKey.mcpPort, value);
+
   /// Web 服务唤醒锁（对应原项目 AppConfig.webServiceWakeLock）
   bool get webServiceWakeLock =>
       prefs.getBool(PreferKey.webServiceWakeLock) ?? false;

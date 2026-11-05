@@ -177,6 +177,7 @@ class RustSyncHttp {
     String? userAgent,
     int? maxBodyBytes,
     int? cancelId,
+    String? dnsIp,
   }) {
     _lastError = null;
     final lib = RustLib.instance;
@@ -204,6 +205,7 @@ class RustSyncHttp {
     }
     if (maxBodyBytes != null) optionMap['maxBodyBytes'] = maxBodyBytes;
     if (cancelId != null) optionMap['cancelId'] = cancelId;
+    if (dnsIp != null && dnsIp.isNotEmpty) optionMap['dnsIp'] = dnsIp;
     final optionsPtr = (optionMap.isEmpty ? '' : jsonEncode(optionMap))
         .toNativeUtf8();
 

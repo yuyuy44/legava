@@ -36,6 +36,9 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
   late int _paddingLeft;
   late int _paddingRight;
 
+  /// 上下边距联动（对应原项目 swLockTb / Config.paddingTopBottomLinked）
+  late bool _paddingTopBottomLinked;
+
   // 页脚边距（对应原项目 cbShowBottomLine / dsbFooterPadding*）
   late bool _showFooterLine;
   late int _footerPaddingTop;
@@ -58,6 +61,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
     _paddingBottom = config.paddingBottom;
     _paddingLeft = config.paddingLeft;
     _paddingRight = config.paddingRight;
+    _paddingTopBottomLinked = config.paddingTopBottomLinked;
     // 页脚
     _showFooterLine = config.showFooterLine;
     _footerPaddingTop = config.footerPaddingTop;
@@ -262,6 +266,24 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
     );
   }
 
+  /// 应用正文上/下边距；联动开启时同步另一侧（对应上游 applyEdit 的
+  /// linkTopBottom 分支：改 TOP 同步 BOTTOM，改 BOTTOM 同步 TOP）。
+  void _applyBodyPadding(int value, {required bool isTop}) {
+    setState(() {
+      if (isTop) {
+        _paddingTop = value;
+        if (_paddingTopBottomLinked) _paddingBottom = value;
+      } else {
+        _paddingBottom = value;
+        if (_paddingTopBottomLinked) _paddingTop = value;
+      }
+    });
+    final config = ReadBookConfig.durConfig;
+    config.paddingTop = _paddingTop;
+    config.paddingBottom = _paddingBottom;
+    postEvent(EventBus.upConfig, [10, 5]);
+  }
+
   /// 构建正文边距区域（对应原项目 tv_body_padding + dsbPadding*）
   Widget _buildBodyPaddingSection(Color textColor) {
     return Padding(
@@ -281,17 +303,34 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
               ),
             ),
           ),
+          // 上下边距联动开关（对应原项目 swLockTb，仅正文区可见）
+          SwitchListTile(
+            title: Text(
+              'lock_top_bottom_padding'.getString(context),
+              style: TextStyle(color: textColor, fontSize: 14),
+            ),
+            value: _paddingTopBottomLinked,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            onChanged: (value) {
+              setState(() => _paddingTopBottomLinked = value);
+              ReadBookConfig.durConfig.paddingTopBottomLinked = value;
+              unawaited(ReadBookConfig.saveConfigList());
+              // 上游开启时立刻把当前上边距同步到下边距
+              if (value && _paddingTop != _paddingBottom) {
+                setState(() => _paddingBottom = _paddingTop);
+                ReadBookConfig.durConfig.paddingBottom = _paddingTop;
+              }
+              postEvent(EventBus.upConfig, [10, 5]);
+            },
+          ),
           // 上边距（对应原项目 dsb_padding_top, max=200）
           _buildSeekBar(
             title: 'padding_top'.getString(context),
             value: _paddingTop.toDouble(),
             max: 200,
             textColor: textColor,
-            onChanged: (value) {
-              setState(() => _paddingTop = value.toInt());
-              ReadBookConfig.durConfig.paddingTop = _paddingTop;
-              postEvent(EventBus.upConfig, [10, 5]);
-            },
+            onChanged: (value) => _applyBodyPadding(value.toInt(), isTop: true),
           ),
           // 下边距（对应原项目 dsb_padding_bottom, max=100）
           _buildSeekBar(
@@ -299,11 +338,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
             value: _paddingBottom.toDouble(),
             max: 100,
             textColor: textColor,
-            onChanged: (value) {
-              setState(() => _paddingBottom = value.toInt());
-              ReadBookConfig.durConfig.paddingBottom = _paddingBottom;
-              postEvent(EventBus.upConfig, [10, 5]);
-            },
+            onChanged: (value) => _applyBodyPadding(value.toInt(), isTop: false),
           ),
           // 左边距（对应原项目 dsb_padding_left, max=100）
           _buildSeekBar(

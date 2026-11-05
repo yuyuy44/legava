@@ -21,6 +21,7 @@ import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightUnde
 import 'package:legava/models/image_provider.dart'; // ImageProviderManager
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/helpers/read/hanging_punctuation.dart'; // HangingPunctuation
+import 'package:legava/helpers/read/review_icon_loader.dart'; // 段评 SVG 图标
 import 'package:legava/helpers/read/ink_bounds.dart'; // InkBoundsMeasurer
 import 'package:legava/helpers/read/punctuation_compress_rule.dart'; // PunctuationCompressMode / Rule
 import 'package:legava/helpers/read/punctuation_compressor.dart'; // PunctuationCompressor
@@ -114,12 +115,12 @@ class ChapterProvider {
     final count = getReviewCount(paragraphNum, isTitle: isTitle);
     if (count <= 0) return;
     if (line.columns.any((c) => c is ReviewColumn)) return;
-    // 评论列宽度：与图标 + 计数文本比例对齐（原项目 reviewCharWidth 的近似）
-    final width =
-        (isTitle
-            ? (titlePaint?.text?.style?.fontSize ?? 16.0)
-            : (contentPaint?.text?.style?.fontSize ?? 16.0)) *
-        1.8;
+    // 评论列宽度：上游 getReviewWidth = 字号×缩放/100 × 0.9 × SVG 宽高比，
+    // 且不超过页宽一半；自定义 SVG 图标时需要按真实比例留位。
+    final fontSize = isTitle
+        ? (titlePaint?.text?.style?.fontSize ?? 16.0)
+        : (contentPaint?.text?.style?.fontSize ?? 16.0);
+    final width = ReviewIconLoader.width(fontSize, viewWidth);
     final start = line.columns.isNotEmpty ? line.columns.last.end : line.startX;
     line.addColumn(
       ReviewColumn(start: start, end: start + width, count: count),
@@ -449,6 +450,10 @@ class ChapterProvider {
     // 递增样式版本号，触发 ContentTextPainter.shouldRepaint 返回 true
     // 解决字重切换不生效：upStyle 更新静态 painters 后需强制重绘
     styleVersion++;
+
+    // 字号/段评图标模板或缩放都可能变了，旧位图尺寸不再适用
+    // （对应上游 clearReviewIconCache）。
+    ReviewIconLoader.clear();
 
     // 异步加载自定义字体（对应原项目 getTypeface(ReadBookConfig.textFont)）
     //

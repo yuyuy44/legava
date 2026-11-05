@@ -14,6 +14,7 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/http/http_helper.dart';
 import 'package:legava/helpers/default_data.dart';
+import 'package:legava/helpers/read/review_icon_loader.dart';
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'package:legava/utils/color_utils.dart';
 import 'package:legava/utils/md5_utils.dart';
@@ -51,6 +52,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
   late Config _config;
   late bool _isEditingName;
   late TextEditingController _nameController;
+  late TextEditingController _reviewIconSvgController;
   late FocusNode _nameFocusNode;
 
   /// 预设背景颜色列表（对应原项目 assets/bg 中的颜色项）
@@ -94,6 +96,9 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
     _isEditingName = false;
     _nameController = TextEditingController();
     _nameFocusNode = FocusNode();
+    _reviewIconSvgController = TextEditingController(
+      text: ReadBookConfig().reviewIconSvg,
+    );
     _loadConfig();
     // 加载 assets/bg/ 目录下的背景图片文件名
     // 对应原项目 BgTextConfigDialog.kt Line 161-163:
@@ -113,6 +118,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
   void dispose() {
     _nameController.dispose();
     _nameFocusNode.dispose();
+    _reviewIconSvgController.dispose();
     super.dispose();
   }
 
@@ -315,6 +321,11 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
 
                                 // 背景图片横向列表（对应原项目 recyclerView）
                                 _buildBgImageList(dialogTextColor),
+
+                                // 段评图标 SVG 与缩放（对应上游 BgTextConfigDialog 的
+                                // tvReviewIconSvg / showReviewIconSvgEditor / reviewIconScale）
+                                if (!ReadBookConfig.isComic)
+                                  _buildReviewIconSection(dialogTextColor),
                               ],
                             ),
                           ),
@@ -472,6 +483,68 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       dense: true,
       contentPadding: EdgeInsets.zero,
     );
+  }
+
+  /// 段评图标设置（SVG 模板 + 缩放，对应上游 BgTextConfigDialog 的同名区块）
+  Widget _buildReviewIconSection(Color textColor) {
+    final config = ReadBookConfig();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 12),
+        Text(
+          AppI18n.t('review_icon_svg'),
+          style: TextStyle(color: textColor, fontSize: 13),
+        ),
+        const SizedBox(height: 4),
+        TextField(
+          controller: _reviewIconSvgController,
+          maxLines: 3,
+          style: TextStyle(color: textColor, fontSize: 12),
+          decoration: const InputDecoration(
+            isDense: true,
+            hintText: '<svg ...>{{count}}</svg>',
+            border: OutlineInputBorder(),
+            contentPadding: EdgeInsets.all(8),
+          ),
+          onSubmitted: (_) => _saveReviewIconSvg(),
+          onEditingComplete: _saveReviewIconSvg,
+        ),
+        Row(
+          children: [
+            Text(
+              AppI18n.t('review_icon_scale'),
+              style: TextStyle(color: textColor, fontSize: 12),
+            ),
+            Expanded(
+              child: Slider(
+                value: config.reviewIconScale.toDouble().clamp(50, 200),
+                min: 50,
+                max: 200,
+                divisions: 15,
+                label: '${config.reviewIconScale}%',
+                onChanged: (value) {
+                  config.reviewIconScale = value.round();
+                  ReviewIconLoader.clear();
+                  _notifyConfigChanged([6, 9, 11]);
+                },
+              ),
+            ),
+            Text(
+              '${config.reviewIconScale}%',
+              style: TextStyle(color: textColor, fontSize: 12),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  void _saveReviewIconSvg() {
+    ReadBookConfig().reviewIconSvg = _reviewIconSvgController.text.trim();
+    ReviewIconLoader.clear();
+    _notifyConfigChanged([6, 9, 11]);
   }
 
   /// 构建下划线开关（对应原项目 swUnderline）

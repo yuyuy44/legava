@@ -158,6 +158,7 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
     configTag: ConfigTag.otherConfig,
   ),
   SettingsSearchEntry(titleKey: 'web_port', configTag: ConfigTag.otherConfig),
+  SettingsSearchEntry(titleKey: 'mcp_port', configTag: ConfigTag.otherConfig),
   SettingsSearchEntry(
     titleKey: 'web_service_token',
     configTag: ConfigTag.otherConfig,

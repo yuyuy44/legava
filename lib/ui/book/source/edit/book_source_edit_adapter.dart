@@ -35,8 +35,14 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
   /// 行高（对齐 CodeForge 默认 fontSize=14 + 行间距）
   static const double _lineHeight = 20.0;
 
-  /// 最小显示行数（避免单行时过小）
-  static const int _minDisplayLines = 1;
+  /// 收起态固定显示行数（对齐原项目：多行编辑框未聚焦时 2 行）
+  static const int _minDisplayLines = 2;
+
+  /// 聚焦编辑时最多撑开的行数
+  ///
+  /// 上游 EditText 是「2 行外框，聚焦后随内容长高」；完全放开会让一条
+  /// 几千字的 jsLib 把整个页面顶穿，故给一个上限，超出后编辑器内部滚动。
+  static const int _expandedMaxLines = 14;
 
   /// 是否正在补填字段值
   ///
@@ -482,9 +488,10 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
           // 编辑器容器（动态高度 + 下划线边框）
           Container(
             width: double.infinity,
-            constraints: BoxConstraints(
-              minHeight: _lineHeight + _verticalPadding,
-              maxHeight: editEntity.maxLines * _lineHeight + _verticalPadding,
+            constraints: const BoxConstraints(
+              // 收起态 2 行；聚焦后由编辑器内部按内容撑开（上限 14 行）
+              minHeight: _minDisplayLines * _lineHeight + _verticalPadding,
+              maxHeight: _expandedMaxLines * _lineHeight + _verticalPadding,
             ),
             decoration: BoxDecoration(
               border: Border(
@@ -497,7 +504,8 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
               key: ValueKey(editEntity.key), // 使用 key 确保重建
               controller: _controllers[editEntity.key]!,
               hintText: editEntity.hint,
-              maxLines: editEntity.maxLines,
+              // 展开上限与字段定义行数无关：收起 2 行，聚焦按内容撑开
+              maxLines: _expandedMaxLines,
               lineHeight: _lineHeight,
               verticalPadding: _verticalPadding,
               minDisplayLines: _minDisplayLines,
@@ -562,6 +570,9 @@ class _CodeViewWithSyntaxHighlightState
   double? _cachedWidth;
   double? _cachedHeight;
 
+  /// 测量时的聚焦状态（收起/展开的显示行数不同，必须纳入缓存键）
+  bool? _cachedFocused;
+
   @override
   void initState() {
     super.initState();
@@ -579,6 +590,8 @@ class _CodeViewWithSyntaxHighlightState
     if (_focusNode.hasFocus) {
       widget.onFocusChanged?.call();
     }
+    // 收起/展开的显示行数不同，焦点变化必须重算高度
+    if (mounted) setState(() {});
   }
 
   @override
@@ -597,48 +610,51 @@ class _CodeViewWithSyntaxHighlightState
   /// 3. clamp 到 [minDisplayLines, maxLines]
   /// 4. 返回 最终高度 = displayLines * lineHeight + verticalPadding
   double _calculateHeight(String text, double maxWidth) {
-    // 缓存命中检查
+    final focused = _focusNode.hasFocus;
+    // 收起态固定 minDisplayLines 行；展开态按内容撑开，上限 maxLines
+    final capLines = focused ? widget.maxLines : widget.minDisplayLines;
+
+    // 缓存命中检查（聚焦状态会影响行数，必须参与比较）
     if (_cachedText == text &&
         _cachedWidth == maxWidth &&
+        _cachedFocused == focused &&
         _cachedHeight != null) {
       return _cachedHeight!;
     }
 
-    // 空文本使用最小高度
-    if (text.isEmpty) {
-      final h =
-          widget.minDisplayLines * widget.lineHeight + widget.verticalPadding;
-      _cachedText = text;
-      _cachedWidth = maxWidth;
-      _cachedHeight = h;
-      return h;
+    double h;
+    if (text.isEmpty || !focused) {
+      // 空文本 / 收起态：固定 minDisplayLines 行（对齐原项目 2 行外框），
+      // 内容更长时由编辑器内部滚动
+      h = widget.minDisplayLines * widget.lineHeight + widget.verticalPadding;
+    } else {
+      // 用 TextPainter 测量文本实际高度
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
+        ),
+        textAlign: TextAlign.left,
+        textDirection: TextDirection.ltr,
+        maxLines: capLines,
+      );
+      painter.layout(maxWidth: maxWidth);
+      final measuredHeight = painter.height;
+      painter.dispose();
+
+      // 转换为行数并 clamp（展开态随内容长高，超出上限内部滚动）
+      final actualLines = (measuredHeight / widget.lineHeight).ceil();
+      final displayLines = actualLines.clamp(
+        widget.minDisplayLines,
+        capLines,
+      );
+      h = displayLines * widget.lineHeight + widget.verticalPadding;
     }
-
-    // 用 TextPainter 测量文本实际高度
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
-      ),
-      textAlign: TextAlign.left,
-      textDirection: TextDirection.ltr,
-      maxLines: widget.maxLines,
-    );
-    painter.layout(maxWidth: maxWidth);
-    final measuredHeight = painter.height;
-    painter.dispose();
-
-    // 转换为行数并 clamp
-    final actualLines = (measuredHeight / widget.lineHeight).ceil();
-    final displayLines = actualLines.clamp(
-      widget.minDisplayLines,
-      widget.maxLines,
-    );
-    final h = displayLines * widget.lineHeight + widget.verticalPadding;
 
     // 更新缓存
     _cachedText = text;
     _cachedWidth = maxWidth;
+    _cachedFocused = focused;
     _cachedHeight = h;
     return h;
   }

@@ -1,9 +1,13 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 import 'package:legava/view_models/read/page/entities/column/base_column.dart';
 import 'package:legava/helpers/paint_pool.dart';
 import 'package:legava/view_models/read/page/provider/chapter_provider.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
+import 'package:legava/helpers/read/review_icon_loader.dart';
 
 /// 评论按钮列 - 对应原 Android 项目的 ReviewColumn.kt
 ///
@@ -51,6 +55,29 @@ class ReviewColumn extends BaseColumn {
   void drawToCanvas(Canvas canvas, double baseLine, double height) {
     if (count == 0) return;
 
+    // 上游 ReviewColumn.drawToCanvas：优先画自定义 SVG 图标
+    // （ChapterProvider.getReviewIconBitmap），取不到才回落画气泡。
+    final iconWidth = (end - start).round().clamp(1, 4096);
+    final iconHeight = (height * 0.9).round().clamp(1, 4096);
+    final ui.Image? icon = ReviewIconLoader.cached(
+      count,
+      iconWidth,
+      iconHeight,
+    );
+    if (icon != null) {
+      final drawHeight = math.min(
+        height * 0.9,
+        (end - start) * icon.height / icon.width,
+      );
+      canvas.drawImageRect(
+        icon,
+        Rect.fromLTWH(0, 0, icon.width.toDouble(), icon.height.toDouble()),
+        Rect.fromLTWH(start, baseLine - drawHeight, end - start, drawHeight),
+        PaintPool.imagePaint,
+      );
+      return;
+    }
+
     path.reset();
     path.moveTo(start + 1, baseLine - height * 2 / 5);
     path.lineTo(start + height / 6, baseLine - height * 0.55);
@@ -67,8 +94,11 @@ class ReviewColumn extends BaseColumn {
     // 路径绘制使用普通 Paint 并复用相同颜色，以保持与原项目主题色一致
     final reviewPaint = ChapterProvider.reviewPaint;
     // reviewPaint 在 ChapterProvider 中已创建（textAlign: center），但未设置 text/style
-    // 对齐原项目注释代码 reviewPaint.color = contentPaint.color，使用正文文字颜色
-    final textColor = Color(ReadBookConfig().textColor);
+    // 上游 reviewPaint.color = reviewIconColor.takeIf { != 0 } ?: contentPaint.color
+    final config = ReadBookConfig();
+    final textColor = Color(
+      config.reviewIconColor != 0 ? config.reviewIconColor : config.textColor,
+    );
 
     // 绘制边框（对应原项目 reviewPaint.style = Paint.Style.STROKE; canvas.drawPath）
     // 使用 PaintPool.reviewBorderPaint 缓存 Paint，仅更新 color 属性

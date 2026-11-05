@@ -11,6 +11,7 @@ import 'content_text_view_state_interface.dart'; // ContentTextViewStateInterfac
 import 'package:legava/view_models/read/page/entities/column/base_column.dart'; // BaseColumn
 import 'package:legava/view_models/read/page/entities/column/image_column.dart'; // ImageColumn
 import 'package:legava/helpers/read/read_image_loader.dart'; // ReadImageLoader
+import 'package:legava/helpers/read/review_icon_loader.dart'; // 段评 SVG 图标
 import 'package:legava/view_models/read/page/entities/column/text_column.dart'; // TextColumn
 import 'package:legava/view_models/read/page/entities/column/button_column.dart'; // ButtonColumn
 import 'package:legava/view_models/read/page/entities/column/review_column.dart'; // ReviewColumn
@@ -120,13 +121,41 @@ class _ContentTextViewState extends State<ContentTextView>
   /// Referer 取书源域名：很多图床有防盗链（例如图集站点会校验 Referer），
   /// 不带就是 403、图片永远空白。
   void _preloadImages() {
+    // 段评 SVG 图标与书籍无关，先单独预载（下面 book 为空时会提前 return）。
+    _preloadReviewIcons(textPage);
     final book = ReadBookNotifier.instance?.book;
     if (book == null) return;
     _preloadPageImages(textPage, book);
     // 滚动模式会在当前页下方直接绘制下一页（见 ContentTextPainter.paint），
     // 不预载的话翻过去时图片才闪现。
     if (widget.isScroll && widget.callBack.pageFactory.hasNext()) {
-      _preloadPageImages(widget.callBack.pageFactory.nextPage, book);
+      final next = widget.callBack.pageFactory.nextPage;
+      _preloadReviewIcons(next);
+      _preloadPageImages(next, book);
+    }
+  }
+
+  /// 预加载自定义段评 SVG 图标（对应上游 getReviewIconBitmap 的位图缓存）
+  void _preloadReviewIcons(TextPage page) {
+    if (ReviewIconLoader.template.isEmpty) return;
+    for (final line in page.lines) {
+      for (final column in line.columns) {
+        if (column is! ReviewColumn || column.count == 0) continue;
+        final width = (column.end - column.start).round().clamp(1, 4096);
+        final fontSize = column.textLine.isTitle
+            ? (ChapterProvider.titlePaint?.text?.style?.fontSize ?? 16.0)
+            : (ChapterProvider.contentPaint?.text?.style?.fontSize ?? 16.0);
+        final height = (fontSize * 0.9).round().clamp(1, 4096);
+        if (ReviewIconLoader.cached(column.count, width, height) != null) {
+          continue;
+        }
+        unawaited(
+          ReviewIconLoader.load(column.count, width, height).then((icon) {
+            if (!mounted || icon == null) return;
+            setState(() => _repaintCounter++);
+          }),
+        );
+      }
     }
   }
 
