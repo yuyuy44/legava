@@ -28,6 +28,7 @@ import 'package:crypto/crypto.dart';
 import 'package:encrypter_plus/encrypter_plus.dart';
 import 'package:html/dom.dart' as html;
 import 'package:html/parser.dart' as html_parser;
+import 'package:image/image.dart' as img;
 
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
@@ -75,6 +76,30 @@ class JsPackages {
     final key = id is int ? id : int.tryParse(id.toString());
     if (key == null) return '';
     return _elementBase[key] ?? '';
+  }
+
+  /// 位图注册表（供 Android Bitmap 兼容对象按 id 引用）
+  ///
+  /// 用纯 Dart 的 `image` 包做同步解码/裁剪/合成/编码，避免依赖平台通道。
+  static final Map<int, img.Image> _bitmaps = {};
+  static int _nextBitmapId = 1;
+
+  static int _registerBitmap(img.Image image) {
+    final id = _nextBitmapId++;
+    _bitmaps[id] = image;
+    return id;
+  }
+
+  static img.Image? _bitmap(dynamic id) =>
+      _bitmaps[id is int ? id : int.tryParse(id.toString())];
+
+  static List<int> _bytesOf(dynamic value) {
+    if (value is List) {
+      return value
+          .map((e) => (e is num ? e.toInt() : int.tryParse('$e') ?? 0) & 0xff)
+          .toList();
+    }
+    return const <int>[];
   }
 
   /// 把字节数组（JS 传入的 List）规整为 Dart 的字节列表
@@ -969,6 +994,82 @@ class JsPackages {
       'pkgJsoupVal',
       (args) => elementOf(args)?.attributes['value'] ?? '',
     );
+
+    // ---- android.graphics.* 位图兼容 ----
+    //
+    // 漫画/图集书源的 imageDecode 规则常用 BitmapFactory + Canvas 把被切成
+    // 竖条并倒序的图片重新拼回去。用纯 Dart 的 image 包同步完成，
+    // 不依赖平台通道，才能放进同步 JS 桥里。
+    bridge.register('pkgBitmapDecode', (args) {
+      if (args.isEmpty) return -1;
+      final all = _bytesOf(args[0]);
+      final offset = args.length > 1 ? (int.tryParse(args[1].toString()) ?? 0) : 0;
+      final length = args.length > 2
+          ? (int.tryParse(args[2].toString()) ?? all.length)
+          : all.length;
+      final end = (offset + length).clamp(0, all.length);
+      final slice = all.sublist(offset.clamp(0, all.length), end);
+      final decoded = img.decodeImage(Uint8List.fromList(slice));
+      return decoded == null ? -1 : _registerBitmap(decoded);
+    });
+    bridge.register('pkgBitmapCreate', (args) {
+      final w = args.isNotEmpty ? (int.tryParse(args[0].toString()) ?? 0) : 0;
+      final h = args.length > 1 ? (int.tryParse(args[1].toString()) ?? 0) : 0;
+      if (w <= 0 || h <= 0) return -1;
+      return _registerBitmap(img.Image(width: w, height: h));
+    });
+    bridge.register('pkgBitmapCrop', (args) {
+      final source = _bitmap(args.isNotEmpty ? args[0] : null);
+      if (source == null) return -1;
+      final x = args.length > 1 ? (int.tryParse(args[1].toString()) ?? 0) : 0;
+      final y = args.length > 2 ? (int.tryParse(args[2].toString()) ?? 0) : 0;
+      final w = args.length > 3 ? (int.tryParse(args[3].toString()) ?? 0) : 0;
+      final h = args.length > 4 ? (int.tryParse(args[4].toString()) ?? 0) : 0;
+      if (w <= 0 || h <= 0) return -1;
+      try {
+        return _registerBitmap(
+          img.copyCrop(source, x: x, y: y, width: w, height: h),
+        );
+      } catch (_) {
+        return -1;
+      }
+    });
+    bridge.register('pkgBitmapWidth', (args) {
+      return _bitmap(args.isNotEmpty ? args[0] : null)?.width ?? 0;
+    });
+    bridge.register('pkgBitmapHeight', (args) {
+      return _bitmap(args.isNotEmpty ? args[0] : null)?.height ?? 0;
+    });
+    bridge.register('pkgBitmapDraw', (args) {
+      if (args.length < 4) return false;
+      final dst = _bitmap(args[0]);
+      final src = _bitmap(args[1]);
+      if (dst == null || src == null) return false;
+      final left = int.tryParse(args[2].toString()) ?? 0;
+      final top = int.tryParse(args[3].toString()) ?? 0;
+      try {
+        img.compositeImage(dst, src, dstX: left, dstY: top);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    });
+    bridge.register('pkgBitmapEncode', (args) {
+      final image = _bitmap(args.isNotEmpty ? args[0] : null);
+      if (image == null) return <int>[];
+      final format = args.length > 1 ? args[1].toString().toUpperCase() : 'PNG';
+      final quality = args.length > 2
+          ? (int.tryParse(args[2].toString()) ?? 100)
+          : 100;
+      try {
+        if (format == 'JPEG' || format == 'JPG') {
+          return img.encodeJpg(image, quality: quality.clamp(1, 100));
+        }
+        return img.encodePng(image);
+      } catch (_) {
+        return <int>[];
+      }
+    });
   }
 
   /// 取相邻的元素兄弟（跳过文本节点，与 Jsoup 的 *ElementSibling 一致）
@@ -1316,6 +1417,75 @@ var Packages = (function () {
     this.size = function () { return this._buf.length; };
     this.reset = function () { this._buf = []; };
     this.toString = function () { return _bytesToLatin1(this._buf); };
+  }
+
+  // ---- android.graphics.*（图片切片重排类书源）----
+  //
+  // 典型 imageDecode 脚本：decodeByteArray 拿到被竖切的图，按行
+  // createBitmap 裁剪，再用 Canvas.drawBitmap 倒序贴回，最后
+  // Bitmap.compress 写进 ByteArrayOutputStream 并返回字节。
+  function wrapBitmap(id) {
+    var n = (id === null || id === undefined) ? -1 : parseInt(String(id), 10);
+    if (isNaN(n) || n <= 0) return null;
+    return {
+      _id: n,
+      // 桥把标量统一序列化成字符串；这里必须转回数字，否则
+      // `height / num` 正常但 `width + 1` 会变成字符串拼接。
+      getWidth: function () {
+        return parseInt(String(pkgBitmapWidth(n)), 10) || 0;
+      },
+      getHeight: function () {
+        return parseInt(String(pkgBitmapHeight(n)), 10) || 0;
+      },
+      compress: function (format, quality, stream) {
+        var bytes = pkgBitmapEncode(n, String(format || 'PNG'), quality || 100);
+        if (stream && typeof stream.write === 'function') stream.write(bytes);
+        return true;
+      },
+      recycle: function () { return true; },
+      isRecycled: function () { return false; }
+    };
+  }
+
+  var BitmapFactory = {
+    decodeByteArray: function (b, off, len) {
+      return wrapBitmap(pkgBitmapDecode(b, off, len));
+    },
+    decodeStream: function () { return null; }
+  };
+
+  var Bitmap = {
+    // 两种重载：createBitmap(w, h, config) / createBitmap(src, x, y, w, h)
+    createBitmap: function (a, b, c, d, e) {
+      // 源对象形式：createBitmap(src, x, y, w, h)
+      if (a && typeof a === 'object' && a._id !== undefined && e !== undefined) {
+        return wrapBitmap(pkgBitmapCrop(a._id, b, c, d, e));
+      }
+      // 尺寸形式：createBitmap(w, h, config)，w/h 可能是桥返回的字符串
+      var w = parseInt(String(a), 10), h = parseInt(String(b), 10);
+      if (!isNaN(w) && !isNaN(h) && w > 0 && h > 0) {
+        return wrapBitmap(pkgBitmapCreate(w, h));
+      }
+      return null;
+    },
+    Config: {
+      ARGB_8888: 'ARGB_8888', RGB_565: 'RGB_565', ALPHA_8: 'ALPHA_8'
+    },
+    CompressFormat: { PNG: 'PNG', JPEG: 'JPEG', WEBP: 'WEBP' }
+  };
+
+  function Canvas(bitmap) {
+    this._bitmap = bitmap;
+    this.drawBitmap = function (bmp, left, top, paint) {
+      if (!bitmap || !bmp) return false;
+      return pkgBitmapDraw(bitmap._id, bmp._id, left || 0, top || 0);
+    };
+    this.drawColor = function () { return true; };
+  }
+
+  function Paint() {
+    this.setAntiAlias = function () { return this; };
+    this.setColor = function () { return this; };
   }
 
   // ---- java.util.Arrays ----
@@ -2363,9 +2533,15 @@ var Packages = (function () {
   // 找不到的名字自然回落到全局作用域。
   function JavaImporter() {
     var target = {};
-    target.importPackage = function (pkg) {
-      var path = pkg && pkg.__legadoPath ? String(pkg.__legadoPath) : '';
-      if (path) {
+    // Rhino 的 importPackage 支持一次传多个包：
+    // `importPackage(Packages.java.io, Packages.android.graphics)`。
+    // 只处理第一个参数会让第二个包里的类（ByteArrayOutputStream 等）
+    // 在 with(Magua) 里报 ReferenceError。
+    target.importPackage = function () {
+      for (var a = 0; a < arguments.length; a++) {
+        var pkg = arguments[a];
+        var path = pkg && pkg.__legadoPath ? String(pkg.__legadoPath) : '';
+        if (!path) continue;
         var prefix = path + '.';
         for (var name in JavaClasses) {
           if (
@@ -2589,6 +2765,10 @@ var Packages = (function () {
     'java.security.SecureRandom': SecureRandom,
     'android.util.Base64': AndroidBase64,
     'android.text.TextUtils': TextUtils,
+    'android.graphics.BitmapFactory': BitmapFactory,
+    'android.graphics.Bitmap': Bitmap,
+    'android.graphics.Canvas': Canvas,
+    'android.graphics.Paint': Paint,
     'java.util.concurrent.locks.LockSupport': LockSupport,
     'okhttp3.OkHttpClient': OkHttpClient,
     'okhttp3.Request': OkHttpRequest,
@@ -2630,8 +2810,9 @@ var Packages = (function () {
   // Rhino 兼容：JavaImporter / importPackage / importClass 是全局名字，
   // 不在 Packages 下。这里挂到全局，jsLib 里 `new JavaImporter()` 才不会抛。
   globalThis.JavaImporter = JavaImporter;
-  globalThis.importPackage = function (pkg) {
-    return JavaImporter().importPackage(pkg);
+  globalThis.importPackage = function () {
+    var importer = JavaImporter();
+    return importer.importPackage.apply(importer, arguments);
   };
   globalThis.importClass = function (cls) {
     return JavaImporter().importClass(cls);

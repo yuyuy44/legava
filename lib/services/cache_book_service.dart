@@ -27,6 +27,10 @@ import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 import '../../utils/app_paths.dart'; // AppPaths
 import '../view_models/web_book.dart'; // WebBook
 import '../../utils/app_i18n.dart';
+import 'package:legava/helpers/js_bridge.dart'; // JsBridge
+import 'package:legava/helpers/js_packages.dart'; // JsPackages（Packages.* 兼容层）
+import 'package:legava/helpers/js_source_runtime.dart'; // SourceJsExtensions / source 绑定
+import 'package:legava/models/analyze_rule/java_bindings.dart'; // kJavaObjectScript
 
 /// 缓存任务状态
 enum CacheTaskStatus {
@@ -772,6 +776,20 @@ class CacheBookService {
       // 4. 使用 JS 引擎执行解密脚本（对应原项目 source.evalJS）
       final manager = await JsEngineManager.create();
       final engine = manager.createEngine('image_decode', source: bookSource);
+
+      // 补上兼容性绑定。
+      //
+      // createEngine 只注册了 java.* 的底层桥，没有注入 Packages.* /
+      // java 对象 / source 对象。而 imageDecode 脚本普遍用
+      // JavaImporter + android.graphics.* 或 java.md5Encode，
+      // 缺这些绑定时脚本第一行就 ReferenceError，解密直接失败。
+      final jsExt = SourceJsExtensions(bookSource);
+      final bridge = JsBridge(engine, jsExt: jsExt);
+      JsPackages.registerTo(bridge);
+      engine.evaluate(JsPackages.jsSource);
+      engine.evaluate(kJavaObjectScript);
+      registerSourceApiBindings(bridge, bookSource);
+      engine.evaluate(buildSourceObjectScript(bookSource));
 
       try {
         // 5. 注入变量到 JS 上下文
