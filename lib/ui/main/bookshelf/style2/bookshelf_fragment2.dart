@@ -938,12 +938,10 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   Widget _buildListView(List<dynamic> items, int bookSort) {
     // 手动排序模式下使用 ReorderableListView（对应原项目 ItemTouchHelper）
     final canReorder = bookSort == 3;
-    // 对应上游 BookshelfFragment2.kt 的 ItemDecoration（position 0 / last
-    // 在 margin 基础上再加 24）。item 自身已有 Padding(vertical: margin)，
-    // 这里只补额外的 24，避免首项变成 2*margin + 24。
-    // 原项目 fragment_bookshelf2.xml: RecyclerView paddingLeft/Right = 8dp，
-    // 列表模式的 ItemDecoration 左右 outRect 为 0 -> 列表项左右 8dp。
-    const listPadding = EdgeInsets.fromLTRB(8, 24, 8, 24);
+    // 左右 8dp 对齐原项目 RecyclerView padding；上下不加额外留白
+    //（去掉上游 ItemDecoration 首/末项的 +24，与 style1 保持一致，
+    //  避免 TabBar 下方出现明显空白带）。
+    const listPadding = EdgeInsets.symmetric(horizontal: 8);
 
     if (canReorder) {
       return ReorderableListView.builder(
@@ -1035,9 +1033,9 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
       // 首行顶部 / 末行底部额外 +24（对应上游 rowIndex == 0 / totalRows - 1）
       padding: EdgeInsets.fromLTRB(
         margin + 8,
-        margin + 24,
+        margin,
         margin + 8,
-        margin + 24,
+        margin,
       ),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: crossAxisCount,
@@ -1068,9 +1066,9 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
       controller: _scrollController,
       padding: EdgeInsets.fromLTRB(
         margin + 8,
-        margin + 24,
+        margin,
         margin + 8,
-        margin + 24,
+        margin,
       ),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: crossAxisCount,

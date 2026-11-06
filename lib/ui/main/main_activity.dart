@@ -1042,12 +1042,15 @@ class _MainActivityState extends ConsumerState<MainActivity>
           border: showTopBorder
               ? const Border(top: BorderSide(color: Color(0x66666666)))
               : null,
+          // Android elevation 是四周柔和的 ambient 阴影，不是一条黑边。
+          // 阴影整体上移一个 elevation，几乎全部落在栏外侧，
+          // 不会让栏内顶边发暗（之前 alpha 0.2 + offset -2 会形成脏边）。
           boxShadow: barElevation > 0
               ? [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.2),
-                    blurRadius: barElevation,
-                    offset: Offset(0, -barElevation / 2),
+                    color: Colors.black.withValues(alpha: 0.10),
+                    blurRadius: barElevation * 1.5,
+                    offset: Offset(0, -barElevation),
                   ),
                 ]
               : null,

@@ -41,10 +41,11 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
     final margin = AppConfig.instance.bookshelfMargin.toDouble();
     return ListView.builder(
       controller: widget.scrollController,
-      // 原项目 fragment_books.xml: RecyclerView paddingLeft/Right = 8dp，
-      // paddingTop/Bottom = 0；列表模式的 ItemDecoration 左右 outRect 为 0，
-      // 所以列表项左右就是 8dp。上下仍由「24 + item 的 margin」组成首项 36dp。
-      padding: const EdgeInsets.fromLTRB(8, 24, 8, 24),
+      // 左右 8dp 对齐原项目 fragment_books.xml 的 RecyclerView padding。
+      // 上下不额外留白：上游 ItemDecoration 给首/末项的 +24 在桌面端
+      // 会形成一条明显的空白带（TabBar 与首项之间约 40px），观感突兀，
+      // 这里主动偏离上游去掉它，仅保留 item 自身的 16dp 内边距。
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       itemCount: widget.books.length,
       itemBuilder: (context, index) {
         final book = widget.books[index];

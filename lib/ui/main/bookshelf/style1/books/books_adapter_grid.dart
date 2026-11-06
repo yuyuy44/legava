@@ -72,12 +72,13 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
 
         return GridView.builder(
           controller: widget.scrollController,
-          // 首行顶部 / 末行底部额外 +24（对应上游 rowIndex == 0 / totalRows - 1）
+          // 同列表布局：去掉上游首/末行额外的 +24，避免 TabBar 下方
+          // 出现明显空白带；只保留 bookshelfMargin 作为上下边距。
           padding: EdgeInsets.fromLTRB(
             horizontalPadding,
-            margin + 24,
+            margin,
             horizontalPadding,
-            margin + 24,
+            margin,
           ),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: crossAxisCount,

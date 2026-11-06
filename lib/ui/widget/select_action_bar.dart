@@ -111,9 +111,9 @@ class SelectActionBar extends StatelessWidget {
         boxShadow: elevation > 0
             ? [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.2),
-                  blurRadius: elevation,
-                  offset: Offset(0, -elevation / 2),
+                  color: Colors.black.withValues(alpha: 0.10),
+                  blurRadius: elevation * 1.5,
+                  offset: Offset(0, -elevation),
                 ),
               ]
             : null,
