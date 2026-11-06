@@ -1035,29 +1035,32 @@ class _MainActivityState extends ConsumerState<MainActivity>
     // 只保留顶部边框。
     final barElevation = AppConfig.instance.elevation.toDouble();
 
-    return Material(
-      color: bgColor,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          // 必须有背景色：BoxDecoration 先画 boxShadow 再填背景，
-          // 否则半透明黑色阴影会整片压在栏上（实测 #EEEEEE 被压成
-          // #D7D7D7，整条底部栏发灰，这才是「丑」的主因）。
-          // 填上 bgColor 后栏内恢复原色，阴影只剩栏外侧那道渐变。
-          color: bgColor,
-          border: showTopBorder
-              ? const Border(top: BorderSide(color: Color(0x66666666)))
-              : null,
-          // Android elevation 是四周柔和的 ambient 阴影，不是一条黑边。
-          boxShadow: barElevation > 0
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.10),
-                    blurRadius: barElevation * 1.5,
-                    offset: Offset(0, -barElevation),
-                  ),
-                ]
-              : null,
-        ),
+    // 结构顺序很关键（决定阴影和 ink 焦点动画能否同时存在）：
+    // - 外层 DecoratedBox 画背景色 + 向上的阴影。必须带 color，否则
+    //   半透明黑色阴影会整片压在栏上（实测 #EEEEEE 被压成 #D7D7D7）。
+    // - 但它若夹在 Material 和 InkWell 之间，不透明背景会遮住 Material
+    //   的 ink 层，点击涟漪/焦点动画就消失了。所以把 Material 放到它
+    //   里面，用 transparency 类型只提供 ink surface、不再画背景。
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: bgColor,
+        border: showTopBorder
+            ? const Border(top: BorderSide(color: Color(0x66666666)))
+            : null,
+        // 对应原项目 ThemeBottomNavigationVIew 的 elevation：
+        // Android 是四周柔和的 ambient 阴影，不是一条黑边。
+        boxShadow: barElevation > 0
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.10),
+                  blurRadius: barElevation * 1.5,
+                  offset: Offset(0, -barElevation),
+                ),
+              ]
+            : null,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
         child: SafeArea(
           top: false,
           child: SizedBox(

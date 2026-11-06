@@ -132,7 +132,7 @@ class AppConfig {
 
   /// 日间导航栏颜色（对应原项目 AppConfig.colorBottomBackground）
   int get colorBottomBackground =>
-      prefs.getInt(PreferKey.cBBackground) ?? 0xFFEEEEEE;
+      prefs.getInt(PreferKey.cBBackground) ?? 0xFFF5F5F5;
   set colorBottomBackground(int value) =>
       prefs.setInt(PreferKey.cBBackground, value);
 
@@ -167,7 +167,7 @@ class AppConfig {
 
   /// 夜间导航栏颜色（对应原项目 AppConfig.colorBottomBackgroundNight）
   int get colorBottomBackgroundNight =>
-      prefs.getInt(PreferKey.cNBBackground) ?? 0xFF303030;
+      prefs.getInt(PreferKey.cNBBackground) ?? 0xFF212121;
   set colorBottomBackgroundNight(int value) =>
       prefs.setInt(PreferKey.cNBBackground, value);
 
