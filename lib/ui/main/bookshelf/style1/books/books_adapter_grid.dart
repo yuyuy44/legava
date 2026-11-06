@@ -38,6 +38,11 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
     // 书名显示方式（对应上游 showBooknameLayout：0 封面下方 / 1 不显示 / 2 叠加封面底部）
     final showBookname = AppConfig.instance.showBooknameLayout;
     final spacing = margin * 2; // 相邻两项各留 margin
+    // RecyclerView 的 paddingLeft/Right = 8dp，ItemDecoration 每项左右再各
+    // 留 margin。换算到 GridView 就是左右 padding = margin + 8。
+    // 验算：本端 cellWidth = (W - 2(margin+8) - (n-1)*2margin) / n
+    //     原生 itemWidth = (W - 16) / n - 2margin  -> 两者恒等
+    final horizontalPadding = margin + 8;
 
     // 使用 LayoutBuilder 获取 GridView 实际可用宽度（对齐原项目 RecyclerView 宽度）
     // 避免 MediaQuery.sizeOf(context).width 与实际可用宽度不一致
@@ -50,9 +55,11 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
         // - LinearLayout: height=wrap_content（cell 高度 = cover + text）
         // Flutter 适配：动态计算 childAspectRatio 使 cell 高度 = cover(5:7) + text
         final gridWidth = constraints.maxWidth;
-        // 左右各留 margin，项间留 2*margin，剩下的才是 cell 宽度
+        // 左右各留 margin + 8，项间留 2*margin，剩下的才是 cell 宽度
         final cellWidth =
-            (gridWidth - margin * 2 - spacing * (crossAxisCount - 1)) /
+            (gridWidth -
+                horizontalPadding * 2 -
+                spacing * (crossAxisCount - 1)) /
             crossAxisCount;
         final coverHeight = cellWidth * 7 / 5; // 5:7 比例
         // 文本高度：2行 * 12sp * 1.2 行高 + 8 (vertical padding) = 36.8
@@ -67,9 +74,9 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
           controller: widget.scrollController,
           // 首行顶部 / 末行底部额外 +24（对应上游 rowIndex == 0 / totalRows - 1）
           padding: EdgeInsets.fromLTRB(
-            margin,
+            horizontalPadding,
             margin + 24,
-            margin,
+            horizontalPadding,
             margin + 24,
           ),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

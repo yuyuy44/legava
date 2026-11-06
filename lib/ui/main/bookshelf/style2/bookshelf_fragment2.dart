@@ -941,7 +941,9 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     // 对应上游 BookshelfFragment2.kt 的 ItemDecoration（position 0 / last
     // 在 margin 基础上再加 24）。item 自身已有 Padding(vertical: margin)，
     // 这里只补额外的 24，避免首项变成 2*margin + 24。
-    const listPadding = EdgeInsets.only(top: 24, bottom: 24);
+    // 原项目 fragment_bookshelf2.xml: RecyclerView paddingLeft/Right = 8dp，
+    // 列表模式的 ItemDecoration 左右 outRect 为 0 -> 列表项左右 8dp。
+    const listPadding = EdgeInsets.fromLTRB(8, 24, 8, 24);
 
     if (canReorder) {
       return ReorderableListView.builder(
@@ -1000,11 +1002,16 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   /// - childAspectRatio = cellWidth / (imageHeight + textHeight)
   double _calcGridChildAspectRatio(int crossAxisCount) {
     final screenWidth = MediaQuery.sizeOf(context).width;
-    // 与 GridView 的 padding / spacing 保持一致（对应上游 bookshelfMargin）
+    // 与 GridView 的 padding / spacing 保持一致：
+    // 原生 RecyclerView 左右 8dp + ItemDecoration 每项左右各 margin，
+    // 换算成 GridView 左右 padding = margin + 8。
     final margin = AppConfig.instance.bookshelfMargin.toDouble();
+    final horizontalPadding = margin + 8;
     final crossAxisSpacing = margin * 2;
     final cellWidth =
-        (screenWidth - margin * 2 - (crossAxisCount - 1) * crossAxisSpacing) /
+        (screenWidth -
+            horizontalPadding * 2 -
+            (crossAxisCount - 1) * crossAxisSpacing) /
         crossAxisCount;
     // 模式 1 / 2 封面下方没有文字，cell 高度只需封面本身
     final textHeight = AppConfig.instance.showBooknameLayout == 0 ? 42.0 : 0.0;
@@ -1026,7 +1033,12 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     return GridView.builder(
       controller: _scrollController,
       // 首行顶部 / 末行底部额外 +24（对应上游 rowIndex == 0 / totalRows - 1）
-      padding: EdgeInsets.fromLTRB(margin, margin + 24, margin, margin + 24),
+      padding: EdgeInsets.fromLTRB(
+        margin + 8,
+        margin + 24,
+        margin + 8,
+        margin + 24,
+      ),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: crossAxisCount,
         // 动态计算 childAspectRatio, 对齐原项目 CoverImageView 的 5:7 宽高比
@@ -1054,7 +1066,12 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     final margin = AppConfig.instance.bookshelfMargin.toDouble();
     return GridView.builder(
       controller: _scrollController,
-      padding: EdgeInsets.fromLTRB(margin, margin + 24, margin, margin + 24),
+      padding: EdgeInsets.fromLTRB(
+        margin + 8,
+        margin + 24,
+        margin + 8,
+        margin + 24,
+      ),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: crossAxisCount,
         childAspectRatio: _calcGridChildAspectRatio(crossAxisCount),

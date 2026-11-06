@@ -41,7 +41,10 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
     final margin = AppConfig.instance.bookshelfMargin.toDouble();
     return ListView.builder(
       controller: widget.scrollController,
-      padding: const EdgeInsets.only(top: 24, bottom: 24),
+      // 原项目 fragment_books.xml: RecyclerView paddingLeft/Right = 8dp，
+      // paddingTop/Bottom = 0；列表模式的 ItemDecoration 左右 outRect 为 0，
+      // 所以列表项左右就是 8dp。上下仍由「24 + item 的 margin」组成首项 36dp。
+      padding: const EdgeInsets.fromLTRB(8, 24, 8, 24),
       itemCount: widget.books.length,
       itemBuilder: (context, index) {
         final book = widget.books[index];
