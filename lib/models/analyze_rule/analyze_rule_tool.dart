@@ -26,6 +26,7 @@ import '../../data/entities/base_source.dart'; // BaseSource（put 兜底）
 import '../../data/entities/book_source.dart'; // BookSource
 import '../../data/entities/rss_article.dart'; // RssArticle
 import '../../exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
+import '../../helpers/cache_js_binding.dart'; // 统一的 cache 绑定
 import '../../helpers/config/app_config.dart'; // AppConfig（jsErrorDetail 开关）
 import '../../helpers/config/js_config_bridge.dart'; // JS 读取本端配置（上游 JsExtensions）
 import '../../helpers/cache_manager.dart'; // cachePutMemory, cacheGetFromMemory 等

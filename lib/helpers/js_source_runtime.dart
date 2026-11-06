@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'package:flutter_qjs_next/flutter_qjs.dart';
 
 import 'source_js_binding.dart' as source_binding;
+import 'cache_js_binding.dart'; // cacheObjectScript（共享 cache 绑定）
 import 'cache_manager.dart';
 import 'http/cookie_store.dart';
 import 'js_bridge.dart';
@@ -385,6 +386,13 @@ void registerJavaRuntimeBindings(JsBridge bridge, dynamic source) {
     }
     return false;
   });
+  bridge.register('cacheDeleteMemory', (args) {
+    if (args is List && args.isNotEmpty) {
+      cacheDeleteMemory(args[0].toString());
+      return true;
+    }
+    return false;
+  });
 }
 
 /// 书源字段序列化（转发到共享实现，保持旧调用点兼容）
@@ -410,16 +418,9 @@ void injectSourceRuntimeGlobals(JavascriptRuntime engine, dynamic source) {
       replaceCookie: function(url, value) { return cookieReplaceCookie(url, value); },
       removeCookie: function(url) { return cookieRemoveCookie(url); }
     };
-    var cache = {
-      get: function(key, onlyDisk) { return cacheGet(key, onlyDisk === true); },
-      put: function(key, value, saveTime) { return cachePut(key, value, saveTime); },
-      getFile: function(key) { return cacheGetFile(key); },
-      putFile: function(key, value, saveTime) { return cachePutFile(key, value, saveTime); },
-      delete: function(key) { return cacheDelete(key); },
-      getFromMemory: function(key) { return cacheGetFromMemory(key); },
-      putMemory: function(key, value) { return cachePutMemory(key, value); }
-    };
   ''');
+  // cache 与规则 / JS 单文件源 / 发现页共用同一份绑定
+  engine.evaluate(cacheObjectScript);
 }
 
 /// 同步求值内联 jsLib。

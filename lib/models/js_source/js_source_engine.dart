@@ -18,6 +18,7 @@ import 'dart:convert';
 
 import 'package:flutter_qjs_next/flutter_qjs.dart';
 
+import '../../helpers/cache_js_binding.dart'; // 统一的 cache 绑定
 import '../../helpers/http/unified_http.dart';
 import '../../helpers/source_js_binding.dart'; // 统一的 source 绑定
 import '../../constants/app_log.dart';
@@ -405,6 +406,13 @@ class JsSourceEngine {
       }
       return false;
     });
+    bridge.register('cacheDeleteMemory', (args) {
+      if (args is List && args.isNotEmpty) {
+        cacheDeleteMemory(args[0].toString());
+        return true;
+      }
+      return false;
+    });
   }
 
   /// 注入 source / sourceApi / baseUrl / cookie / cache。
@@ -424,16 +432,9 @@ class JsSourceEngine {
         replaceCookie: function(url, value) { return cookieReplaceCookie(url, value); },
         removeCookie: function(url) { return cookieRemoveCookie(url); }
       };
-      var cache = {
-        get: function(key, onlyDisk) { return cacheGet(key, onlyDisk === true); },
-        put: function(key, value, saveTime) { return cachePut(key, value, saveTime); },
-        getFile: function(key) { return cacheGetFile(key); },
-        putFile: function(key, value, saveTime) { return cachePutFile(key, value, saveTime); },
-        delete: function(key) { return cacheDelete(key); },
-        getFromMemory: function(key) { return cacheGetFromMemory(key); },
-        putMemory: function(key, value) { return cachePutMemory(key, value); }
-      };
     ''');
+    // 与其它作用域共用同一份 cache 绑定
+    engine.evaluate(cacheObjectScript);
   }
 
   /// 注入 book / chapter 上下文。

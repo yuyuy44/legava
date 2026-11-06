@@ -284,30 +284,8 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
 
     // bindings["cache"] = CacheManager（对齐原项目 bindings["cache"] = CacheManager）
     // 通过桥接方法调用 Dart 端的 CacheManager 实现
-    bindingsScript.writeln('''
-      var cache = {
-        get: function(key, onlyDisk) {
-          var args = Array.prototype.slice.call(arguments);
-          return cacheGet(args);
-        },
-        put: function(key, value) {
-          var args = Array.prototype.slice.call(arguments);
-          return cachePut(args);
-        },
-        getFile: function(key) {
-          var args = Array.prototype.slice.call(arguments);
-          return cacheGetFile(args);
-        },
-        putFile: function(key, value) {
-          var args = Array.prototype.slice.call(arguments);
-          return cachePutFile(args);
-        },
-        delete: function(key) {
-          var args = Array.prototype.slice.call(arguments);
-          return cacheDelete(args);
-        }
-      };
-    ''');
+    // 与其它作用域共用同一份 cache 绑定（8 个方法，散参调用）
+    bindingsScript.writeln(cacheObjectScript);
 
     // bindings["baseUrl"] = baseUrl
     if (_baseUrl != null && _baseUrl!.isNotEmpty) {
@@ -1817,6 +1795,26 @@ $bindingsScript
         // 同步删除内存缓存 + 异步删除磁盘缓存（对应原项目 CacheManager.delete）
         cacheDeleteMemory(key);
         _triggerAsyncCacheDelete(key);
+        return true;
+      }
+      return false;
+    });
+    _jsBridge!.register('cacheGetFromMemory', (args) {
+      if (args is List && args.isNotEmpty) {
+        return cacheGetFromMemory(args[0].toString())?.toString() ?? '';
+      }
+      return '';
+    });
+    _jsBridge!.register('cachePutMemory', (args) {
+      if (args is List && args.length >= 2) {
+        cachePutMemory(args[0].toString(), args[1]?.toString() ?? '');
+        return true;
+      }
+      return false;
+    });
+    _jsBridge!.register('cacheDeleteMemory', (args) {
+      if (args is List && args.isNotEmpty) {
+        cacheDeleteMemory(args[0].toString());
         return true;
       }
       return false;

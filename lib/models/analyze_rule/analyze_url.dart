@@ -20,6 +20,7 @@ import 'dart:typed_data'; // Uint8List
 import 'package:dio/dio.dart'; // FormData, MultipartFile, DioMediaType, ResponseType
 import 'package:flutter/widgets.dart'; // BuildContext
 
+import '../../helpers/cache_js_binding.dart'; // 统一的 cache 绑定
 import '../../utils/json_extensions.dart';
 import '../../utils/log_utils.dart';
 import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容层）
@@ -1216,29 +1217,54 @@ class AnalyzeUrl {
         return '';
       });
 
-      engine.evaluate('''
-        var cache = {
-          // 保存到内存缓存
-          putMemory: function(key, value) {
-            return cachePutMemory(key, value);
-          },
-          
-          // 从内存缓存获取
-          getFromMemory: function(key) {
-            return cacheGetFromMemory(key);
-          },
-          
-          // 保存缓存（支持过期时间）
-          put: function(key, value, saveTime) {
-            return cachePut(key, value, saveTime || 0);
-          },
-          
-          // 获取缓存
-          get: function(key, onlyDisk) {
-            return cacheGet(key, onlyDisk === true);
-          }
-        };
-      ''');
+      // 共享 cache 脚本里其余四个方法所需的桥
+      bridge.register('cacheGetFile', (args) {
+        if (args is List && args.isNotEmpty) {
+          final key = args[0].toString();
+          final memoryValue = cacheGetFromMemory(key);
+          if (memoryValue != null) return memoryValue.toString();
+          unawaited(
+            cacheGetFile(key)
+                .then((value) {
+                  if (value != null) cachePutMemory(key, value);
+                })
+                .catchError((_) {}),
+          );
+        }
+        return '';
+      });
+      bridge.register('cachePutFile', (args) {
+        if (args is List && args.length >= 2) {
+          final saveTime = args.length > 2
+              ? int.tryParse(args[2].toString()) ?? 0
+              : 0;
+          cachePutSync(
+            args[0].toString(),
+            args[1].toString(),
+            saveTime: saveTime,
+          );
+          return true;
+        }
+        return false;
+      });
+      bridge.register('cacheDelete', (args) {
+        if (args is List && args.isNotEmpty) {
+          cacheDeleteMemory(args[0].toString());
+          unawaited(cacheDelete(args[0].toString()));
+          return true;
+        }
+        return false;
+      });
+      bridge.register('cacheDeleteMemory', (args) {
+        if (args is List && args.isNotEmpty) {
+          cacheDeleteMemory(args[0].toString());
+          return true;
+        }
+        return false;
+      });
+
+      // 与其它作用域共用同一份 cache 绑定（8 个方法）
+      engine.evaluate(cacheObjectScript);
 
       // bindings["page"] = page
       if (page != null) {

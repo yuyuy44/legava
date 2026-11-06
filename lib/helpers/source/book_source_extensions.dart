@@ -18,6 +18,7 @@ import '../../helpers/js_bridge.dart'; // JsBridge
 import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容层）
 import '../../constants/app_log.dart'; // AppLog
 import '../../constants/app_pattern.dart'; // AppPattern
+import '../cache_js_binding.dart'; // cacheObjectScript（共享 cache 绑定）
 import '../cache_manager.dart'; // cachePutSync
 import '../js_source_runtime.dart'; // registerSourceApiBindings / buildSourceObjectScript
 import '../js_syntax_compat.dart'; // normalizeArrowParams（Rhino 宽松语法兼容）
@@ -234,6 +235,50 @@ extension BookSourceExtensions on BookSource {
       }
       return '';
     });
+    // 共享 cache 脚本里其余六个方法所需的桥
+    bridge.register('cacheGetFile', (args) {
+      if (args is List && args.isNotEmpty) {
+        final key = args[0].toString();
+        final v = cacheGetFromMemory(key);
+        return v?.toString() ?? '';
+      }
+      return '';
+    });
+    bridge.register('cachePutFile', (args) {
+      if (args is List && args.length >= 2) {
+        cachePutSync(args[0].toString(), args[1].toString());
+        return true;
+      }
+      return false;
+    });
+    bridge.register('cacheDelete', (args) {
+      if (args is List && args.isNotEmpty) {
+        cacheDeleteMemory(args[0].toString());
+        unawaited(cacheDelete(args[0].toString()));
+        return true;
+      }
+      return false;
+    });
+    bridge.register('cacheGetFromMemory', (args) {
+      if (args is List && args.isNotEmpty) {
+        return cacheGetFromMemory(args[0].toString())?.toString() ?? '';
+      }
+      return '';
+    });
+    bridge.register('cachePutMemory', (args) {
+      if (args is List && args.length >= 2) {
+        cachePutMemory(args[0].toString(), args[1]?.toString() ?? '');
+        return true;
+      }
+      return false;
+    });
+    bridge.register('cacheDeleteMemory', (args) {
+      if (args is List && args.isNotEmpty) {
+        cacheDeleteMemory(args[0].toString());
+        return true;
+      }
+      return false;
+    });
 
     engine.evaluate(JsPackages.jsSource);
     // 与规则求值共用同一份 java 绑定：原项目注入的是 JsExtensions 实例，
@@ -263,6 +308,10 @@ extension BookSourceExtensions on BookSource {
     // 共享实现还带上了 lastUpdateTime / bookSourceComment /
     // variableComment / loginUrl 等书源常读的属性。
     engine.evaluate(buildSourceObjectScript(this));
+    // cache 对象：与其它作用域共用同一份绑定。发现页原先只有
+    // cachePut/cacheGet 两个桥却没有 JS 对象，脚本里 `cache.put(...)`
+    // 会直接 ReferenceError。
+    engine.evaluate(cacheObjectScript);
 
     // infoMap：发现页控件之间共享的取值表。
     //
