@@ -913,6 +913,74 @@ class JsPackages {
       final s = args.isNotEmpty ? args[0]?.toString() ?? '' : '';
       return _unescapeEntities(s);
     });
+
+    // ---- DOM 导航 / 元素属性 ----
+    //
+    // 书源脚本常写 `el.parent().select(...)`、`el.children()`、
+    // `el.nextElementSibling()` 等；缺这些桥时整段规则报
+    // "... is not a function"。parent/children/兄弟都会返回**新 id**，
+    // 由 JS 侧 wrapElement / wrapElements 重新包装。
+    html.Element? elementOf(dynamic args) =>
+        _get(args.isNotEmpty ? args[0] : null);
+    String baseOf(dynamic args) =>
+        args.isNotEmpty ? _baseOf(args[0]) : '';
+
+    int registerOrMinusOne(html.Element? el, String base) =>
+        el == null ? -1 : _register(el, base: base);
+
+    bridge.register('pkgJsoupParent', (args) {
+      final el = elementOf(args);
+      final parent = el?.parent;
+      return registerOrMinusOne(
+        parent is html.Element ? parent : null,
+        baseOf(args),
+      );
+    });
+    bridge.register('pkgJsoupChildren', (args) {
+      final el = elementOf(args);
+      if (el == null) return <int>[];
+      final base = baseOf(args);
+      return el.children.map((c) => _register(c, base: base)).toList();
+    });
+    bridge.register('pkgJsoupNextSibling', (args) {
+      final el = elementOf(args);
+      return registerOrMinusOne(_sibling(el, 1), baseOf(args));
+    });
+    bridge.register('pkgJsoupPrevSibling', (args) {
+      final el = elementOf(args);
+      return registerOrMinusOne(_sibling(el, -1), baseOf(args));
+    });
+    bridge.register('pkgJsoupHasAttr', (args) {
+      final el = elementOf(args);
+      final name = args.length > 1 ? args[1]?.toString() ?? '' : '';
+      return el != null && name.isNotEmpty && el.attributes.containsKey(name);
+    });
+    bridge.register('pkgJsoupId', (args) => elementOf(args)?.id ?? '');
+    bridge.register(
+      'pkgJsoupClassName',
+      (args) => elementOf(args)?.className ?? '',
+    );
+    bridge.register(
+      'pkgJsoupTagName',
+      (args) => elementOf(args)?.localName ?? '',
+    );
+    bridge.register('pkgJsoupData', (args) => elementOf(args)?.text ?? '');
+    bridge.register(
+      'pkgJsoupVal',
+      (args) => elementOf(args)?.attributes['value'] ?? '',
+    );
+  }
+
+  /// 取相邻的元素兄弟（跳过文本节点，与 Jsoup 的 *ElementSibling 一致）
+  static html.Element? _sibling(html.Element? el, int step) {
+    if (el == null) return null;
+    final parent = el.parent;
+    if (parent is! html.Element) return null;
+    final siblings = parent.children;
+    final index = siblings.indexOf(el);
+    if (index < 0) return null;
+    final next = index + step;
+    return (next >= 0 && next < siblings.length) ? siblings[next] : null;
   }
 
   /// 计算文档的有效 baseUri
@@ -1467,7 +1535,12 @@ var Packages = (function () {
   }
 
   function wrapElement(id) {
-    if (id === -1) return null;
+    // 桥的标量结果会被引擎统一转成字符串（"-1" / "5"），
+    // 必须按数字解析；id 从 1 起，<=0 表示「没有这个元素」。
+    var elementId = (id === null || id === undefined)
+        ? -1 : parseInt(String(id), 10);
+    if (isNaN(elementId) || elementId <= 0) return null;
+    id = elementId;
     return {
       text: function () { return pkgJsoupText(id); },
       ownText: function () { return pkgJsoupOwnText(id); },
@@ -1480,7 +1553,28 @@ var Packages = (function () {
       select: function (css) {
         var ids = pkgJsoupSelect(id, css);
         return wrapElements(ids);
-      }
+      },
+      // DOM 导航：返回新 id，再包成同样的 Element / Elements 对象
+      parent: function () { return wrapElement(pkgJsoupParent(id)); },
+      children: function () {
+        return wrapElements(pkgJsoupChildren(id));
+      },
+      nextElementSibling: function () {
+        return wrapElement(pkgJsoupNextSibling(id));
+      },
+      previousElementSibling: function () {
+        return wrapElement(pkgJsoupPrevSibling(id));
+      },
+      hasAttr: function (n) {
+        // 桥把 bool 也序列化成字符串，两种形态都接受
+        var v = pkgJsoupHasAttr(id, n);
+        return v === true || String(v) === 'true';
+      },
+      id: function () { return pkgJsoupId(id); },
+      className: function () { return pkgJsoupClassName(id); },
+      tagName: function () { return pkgJsoupTagName(id); },
+      data: function () { return pkgJsoupData(id); },
+      val: function () { return pkgJsoupVal(id); }
     };
   }
 
@@ -1516,6 +1610,24 @@ var Packages = (function () {
       for (var i = 0; i < arr.length; i++) t.push(arr[i].text());
       return t;
     });
+    // Elements 层面的 html/outerHtml/remove/absUrl（Jsoup 原生 API）
+    _hideMethod(arr, 'html', function () {
+      var t = [];
+      for (var i = 0; i < arr.length; i++) t.push(arr[i].html());
+      return t.join('\\n');
+    });
+    _hideMethod(arr, 'outerHtml', function () {
+      var t = [];
+      for (var i = 0; i < arr.length; i++) t.push(arr[i].outerHtml());
+      return t.join('\\n');
+    });
+    _hideMethod(arr, 'remove', function () {
+      for (var i = 0; i < arr.length; i++) arr[i].remove();
+      return arr;
+    });
+    _hideMethod(arr, 'absUrl', function (n) {
+      return arr.length > 0 ? arr[0].absUrl(n) : '';
+    });
     _hideMethod(arr, 'select', function (css) {
       var out = [];
       for (var i = 0; i < arr.length; i++) {
@@ -1542,6 +1654,23 @@ var Packages = (function () {
         var t = [];
         for (var i = 0; i < res.length; i++) t.push(res[i].text());
         return t;
+      });
+      _hideMethod(res, 'html', function () {
+        var t = [];
+        for (var i = 0; i < res.length; i++) t.push(res[i].html());
+        return t.join('\\n');
+      });
+      _hideMethod(res, 'outerHtml', function () {
+        var t = [];
+        for (var i = 0; i < res.length; i++) t.push(res[i].outerHtml());
+        return t.join('\\n');
+      });
+      _hideMethod(res, 'remove', function () {
+        for (var i = 0; i < res.length; i++) res[i].remove();
+        return res;
+      });
+      _hideMethod(res, 'absUrl', function (n) {
+        return res.length > 0 ? res[0].absUrl(n) : '';
       });
       _hideMethod(res, 'select', function (c) {
         return arr.select.call(res, c);

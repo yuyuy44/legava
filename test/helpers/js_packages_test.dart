@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/helpers/js_bridge.dart';
@@ -264,5 +266,41 @@ void main() {
       keys.join(',');
     ''');
     expect(out, '0,1');
+  });
+
+  test('Jsoup Element DOM 导航与属性', () async {
+    final out = await _js(r'''
+      var doc = org.jsoup.Jsoup.parse(
+        '<div id="box" class="wrap">'
+        + '<p class="a"><a href="/1">一</a></p>'
+        + '<p class="b"><a href="/2">二</a></p></div>');
+      var ps = doc.select('p');
+      var first = ps.first();
+      JSON.stringify({
+        parentId: first.parent().id(),
+        children: first.children().size(),
+        nextClass: first.nextElementSibling().className(),
+        prevSibling: first.previousElementSibling(),
+        tag: first.tagName(),
+        hasClass: first.hasAttr('class'),
+        data: first.data(),
+        html: ps.html().indexOf('href') >= 0,
+        outerHtml: ps.outerHtml().indexOf('<p') >= 0,
+        absUrlType: typeof ps.absUrl('href'),
+        selectChain: ps.select('a').size()
+      });
+    ''');
+    final v = jsonDecode(out) as Map<String, dynamic>;
+    expect(v['parentId'], 'box');
+    expect(v['children'], 1);
+    expect(v['nextClass'], 'b');
+    expect(v['prevSibling'], null);
+    expect(v['tag'], 'p');
+    expect(v['hasClass'], true);
+    expect(v['data'], '一');
+    expect(v['html'], true);
+    expect(v['outerHtml'], true);
+    expect(v['absUrlType'], 'string');
+    expect(v['selectChain'], 2);
   });
 }
