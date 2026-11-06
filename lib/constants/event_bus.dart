@@ -120,6 +120,11 @@ class EventBus {
   /// 刷新正文（对应上游 EventBus.REFRESH_CONTENT）
   static const String refreshContent = 'refreshContent';
 
+  /// 重新生成发现页分类（对应上游 java.refreshExplore / source.refreshExplore）
+  ///
+  /// 载荷是书源 key；发现页 ViewModel 收到后递增 kindsVersion。
+  static const String refreshExplore = 'refreshExplore';
+
   /// 重新打开书源登录界面（对应上游 java.reLoginView）
   static const String reLoginView = 'reLoginView';
 

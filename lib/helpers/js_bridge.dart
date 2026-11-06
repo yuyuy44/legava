@@ -926,6 +926,17 @@ class JsBridge {
       postRefresh(EventBus.refreshBookInfo);
       return true;
     });
+    // java.refreshExplore() / source.refreshExplore()
+    //
+    // 上游任何一个脚本作用域都能调用它来要求重新生成发现页分类。
+    // 之前只有发现页作用域注册了真实现，evalJS / JS 单文件源是恒空占位，
+    // 规则作用域压根没注册（直接 ReferenceError）。这里放到全局注册，
+    // 所有 JsBridge 作用域自动拥有；发现页随后会用更精确的
+    // onRefreshExplore 回调覆盖同名通道。
+    _register('javaRefreshExplore', (args) {
+      postRefresh(EventBus.refreshExplore);
+      return true;
+    });
     // java.searchBook(key, source)：用指定书源打开搜索页
     //（对应上游 JsExtensions.searchBook → SearchActivity.start(this, bookSource)）。
     // 苹果 CMS 聚合源这类「接口切换后按当前接口搜」的发现页按钮依赖它。

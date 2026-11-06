@@ -287,7 +287,7 @@ class JsSourceEngine {
       'javaGetString',
       'javaReGetBook',
       'javaRefreshTocUrl',
-      'javaRefreshExplore',
+      // javaRefreshExplore 已由 JsBridge 全局注册为真实刷新事件
     ]) {
       bridge.register(name, (args) => '');
     }

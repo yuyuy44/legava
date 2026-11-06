@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:legava/data/app_database.dart';
+import 'package:legava/constants/event_bus.dart';
 import 'package:legava/data/entities/book_source_part.dart';
 import 'package:legava/helpers/source/source_help.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -71,6 +72,9 @@ class ExploreViewModel extends _$ExploreViewModel {
   StreamSubscription<List<BookSourcePart>>? _exploreSubscription;
   StreamSubscription<List<String>>? _groupsSubscription;
 
+  /// 全局 java.refreshExplore() 事件的退订函数
+  void Function()? _disposeRefreshExploreObserver;
+
   @override
   ExploreState build() {
     // 初始化逻辑原本在构造函数里；Notifier 在 build() 期间不允许读写 state，
@@ -78,14 +82,32 @@ class ExploreViewModel extends _$ExploreViewModel {
     unawaited(Future.microtask(() {
       _initGroups();
       _updateExploreData();
+      _observeRefreshExplore();
     }));
 
     ref.onDispose(() {
+      _disposeRefreshExploreObserver?.call();
       unawaited(_exploreSubscription?.cancel());
       unawaited(_groupsSubscription?.cancel());
     });
     return const ExploreState();
 
+  }
+
+  /// 订阅全局 `java.refreshExplore()` 事件
+  ///
+  /// 上游任何脚本作用域都能调 refreshExplore 要求重新生成发现分类。
+  /// 发现页自己有更精确的 onRefreshExplore 回调（只刷当前源），
+  /// 这里覆盖其余作用域（规则、evalJS、JS 单文件源）发出的事件。
+  void _observeRefreshExplore() {
+    _disposeRefreshExploreObserver?.call();
+    _disposeRefreshExploreObserver = observeEvent(
+      EventBus.refreshExplore,
+      (dynamic sourceKey) {
+        if (!ref.mounted) return;
+        state = state.copyWith(kindsVersion: state.kindsVersion + 1);
+      },
+    );
   }
 
   /// 初始化分组数据监听

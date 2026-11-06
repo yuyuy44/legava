@@ -259,7 +259,8 @@ void registerJavaRuntimeBindings(JsBridge bridge, dynamic source) {
     'javaGetString',
     'javaReGetBook',
     'javaRefreshTocUrl',
-    'javaRefreshExplore',
+    // javaRefreshExplore 已由 JsBridge 全局注册为真实刷新事件，
+    // 这里不能再用空串兜底覆盖它。
   ]) {
     bridge.register(name, (args) => '');
   }
