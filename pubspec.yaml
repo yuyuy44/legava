@@ -19,8 +19,8 @@ dependencies:
   ffi: ^2.1.0 # Rust 原生库（rust/legava_http）的 dart:ffi 绑定
 
   # ==================== 状态管理 ====================
-  flutter_riverpod: ^3.4.3 # Riverpod状态管理
-  riverpod_annotation: ^4.0.7 # Riverpod注解
+  flutter_riverpod: ^3.5.0 # Riverpod状态管理
+  riverpod_annotation: ^4.0.8 # Riverpod注解
   # 状态：已启动并按模块推进（不再是「尚未使用」）。
   #   已完成：仓储层 12 个（lib/data/repository/repository_providers.dart）。
   #   剩余  ：67 个 Notifier/StateNotifier provider，分布在 62 个 *_view_model.dart。
@@ -38,7 +38,7 @@ dependencies:
   #    app_database_schema.g.dart），导致上千个编译错误。
 
   # ==================== 路由管理 ====================
-  go_router: ^18.1.2 # 声明式路由（支持 deep links）
+  go_router: ^18.1.3 # 声明式路由（支持 deep links）
 
   # ==================== 国际化 ====================
   flutter_localizations:
@@ -54,7 +54,7 @@ dependencies:
   # 虽无 import 'package:sqlite3/...'，但 NativeDatabase 在桌面端依赖它的 FFI 绑定。
   # 项目含 windows/linux/macos 平台目录，且 app_database.dart 对桌面端做了路径分支，
   # 属于平台能力依赖，必须显式声明。
-  sqlite3: ^3.8.0 # SQLite FFI
+  sqlite3: ^3.9.0 # SQLite FFI
 
   # ==================== 网络请求 ====================
   shelf: ^1.4.3
@@ -100,7 +100,7 @@ dependencies:
 
   # ==================== 本地存储 ====================
   shared_preferences: ^2.5.6 # 偏好设置存储
-  flutter_cache_manager: ^3.4.8 # 缓存管理
+  flutter_cache_manager: ^3.5.0 # 缓存管理
 
   # ==================== UI组件 ====================
   # 基础组件
@@ -182,7 +182,7 @@ dependencies:
 
   # 电子书格式
   epub_plus: ^5.1.0 # EPUB解析（活跃维护，替代epubx）
-  pdfrx: ^2.11.0 # PDF渲染（跨平台，基于PDFium）
+  pdfrx: ^2.12.0 # PDF渲染（跨平台，基于PDFium）
 
   # ==================== JS引擎（书源规则）====================
   # JavaScript 引擎：QuickJS-NG 0.14.0（2026），全平台统一。
@@ -195,7 +195,7 @@ dependencies:
   # framework 不含任何 FFI 桥接符号，**每次 evaluate() 都失败**
   # （"Failed to lookup symbol 'jsNewRuntime'"），即 iOS 端书源 JS 全不可用。
   # ==================== 代码编辑器 ====================
-  code_forge: ^11.6.1
+  code_forge: ^11.7.0
   re_highlight: ^0.0.3 # 语法高亮库（code_forge 依赖，显式声明消除警告）
 
   # ==================== 音频歌词 ====================

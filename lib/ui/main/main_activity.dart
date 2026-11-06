@@ -1039,12 +1039,15 @@ class _MainActivityState extends ConsumerState<MainActivity>
       color: bgColor,
       child: DecoratedBox(
         decoration: BoxDecoration(
+          // 必须有背景色：BoxDecoration 先画 boxShadow 再填背景，
+          // 否则半透明黑色阴影会整片压在栏上（实测 #EEEEEE 被压成
+          // #D7D7D7，整条底部栏发灰，这才是「丑」的主因）。
+          // 填上 bgColor 后栏内恢复原色，阴影只剩栏外侧那道渐变。
+          color: bgColor,
           border: showTopBorder
               ? const Border(top: BorderSide(color: Color(0x66666666)))
               : null,
           // Android elevation 是四周柔和的 ambient 阴影，不是一条黑边。
-          // 阴影整体上移一个 elevation，几乎全部落在栏外侧，
-          // 不会让栏内顶边发暗（之前 alpha 0.2 + offset -2 会形成脏边）。
           boxShadow: barElevation > 0
               ? [
                   BoxShadow(
