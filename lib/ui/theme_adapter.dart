@@ -214,7 +214,8 @@ class ThemeAdapter {
         unselectedItemColor: secondaryTextColor,
         showSelectedLabels: false,
         showUnselectedLabels: false,
-        elevation: 0,
+        // 对应原项目 ThemeBottomNavigationVIew.init: elevation = context.elevation
+        elevation: AppConfig.instance.elevation.toDouble(),
       ),
       navigationBarTheme: _buildNavigationBarTheme(
         bottomBackground: bottomBackground,

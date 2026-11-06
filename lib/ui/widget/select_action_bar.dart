@@ -93,6 +93,9 @@ class SelectActionBar extends StatelessWidget {
 
     // 对齐原项目 Line 53: applyNavigationBarPadding
     final mediaQuery = MediaQuery.of(context);
+    // 对齐原项目 Line 43: elevation = context.elevation（默认 4dp）。
+    // 之前 blurRadius 写死 4，改设置对这里无效。
+    final elevation = AppConfig.instance.elevation.toDouble();
 
     return Container(
       padding: EdgeInsets.fromLTRB(
@@ -105,13 +108,15 @@ class SelectActionBar extends StatelessWidget {
       // 对齐原项目 Line 43: elevation = context.elevation (默认 4dp)
       decoration: BoxDecoration(
         color: bottomBg,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.2),
-            blurRadius: 4,
-            offset: const Offset(0, -2),
-          ),
-        ],
+        boxShadow: elevation > 0
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.2),
+                  blurRadius: elevation,
+                  offset: Offset(0, -elevation / 2),
+                ),
+              ]
+            : null,
       ),
       child: Row(
         children: [

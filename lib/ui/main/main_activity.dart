@@ -1027,14 +1027,31 @@ class _MainActivityState extends ConsumerState<MainActivity>
     final bgColor = AppConfig.instance.isEInkMode ? Colors.white : bottomBg;
     final showTopBorder = AppConfig.instance.isEInkMode;
 
+    // 对应原项目 ThemeBottomNavigationVIew.init: elevation = context.elevation。
+    // 主页面底部栏是自定义 Material + Row，不走 BottomNavigationBarTheme，
+    // 主题里配 elevation 对它无效，必须自己画。
+    // Flutter 的 Material 阴影朝下（底部栏会画到屏幕外），所以用向上的
+    // BoxShadow，与 SelectActionBar 一致。EInk 模式 elevation 为 0，
+    // 只保留顶部边框。
+    final barElevation = AppConfig.instance.elevation.toDouble();
+
     return Material(
       color: bgColor,
       child: DecoratedBox(
-        decoration: showTopBorder
-            ? const BoxDecoration(
-                border: Border(top: BorderSide(color: Color(0x66666666))),
-              )
-            : const BoxDecoration(),
+        decoration: BoxDecoration(
+          border: showTopBorder
+              ? const Border(top: BorderSide(color: Color(0x66666666)))
+              : null,
+          boxShadow: barElevation > 0
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.2),
+                    blurRadius: barElevation,
+                    offset: Offset(0, -barElevation / 2),
+                  ),
+                ]
+              : null,
+        ),
         child: SafeArea(
           top: false,
           child: SizedBox(

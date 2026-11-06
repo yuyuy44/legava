@@ -346,7 +346,8 @@ void _showElevationDialogImpl({
           TextButton(
             onPressed: () {
               state._requestRebuild();
-              AppConfig.instance.elevation = 3;
+              // 对应原项目 ThemeConfigFragment: 默认写回 AppConst.sysElevation
+              AppConfig.instance.elevation = AppConfig.sysElevation;
               postEvent('RECREATE', '');
               Navigator.pop(context);
             },

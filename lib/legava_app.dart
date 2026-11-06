@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatf
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // flutter_localization
 import 'package:pip_kit/pip_kit.dart'; // iOS 系统画中画的宿主
+import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/app_router.dart';
 import 'package:legava/ui/theme_adapter.dart';
@@ -19,6 +20,9 @@ class LegavaApp extends StatefulWidget {
 }
 
 class _LegavaAppState extends State<LegavaApp> {
+  /// 订阅原项目 RECREATE 事件（对应 Activity.recreate()）
+  void Function()? _recreateSubscription;
+
   @override
   void initState() {
     super.initState();
@@ -43,6 +47,14 @@ class _LegavaAppState extends State<LegavaApp> {
     // 主题色/主题模式变更时 ThemeConfig.applyTheme 会递增 themeNotifier，
     // 此监听器触发 MaterialApp 重建，使 ThemeAdapter.lightTheme/darkTheme/themeMode 重新求值
     AppConfig.instance.themeNotifier.addListener(_onThemeChanged);
+
+    // 原项目 postEvent(RECREATE) 触发 Activity.recreate()，主题、字体缩放、
+    // 沉浸式开关都会重新求值。本端之前只有 ConfigActivity 监听，且只
+    // setState 设置页自己，MaterialApp 不重建 -> 改了设置看不到变化。
+    // appRouter 是全局单例，重建 MaterialApp.router 不会丢路由栈。
+    _recreateSubscription = observeEvent(EventBus.recreate, (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -50,6 +62,7 @@ class _LegavaAppState extends State<LegavaApp> {
     FlutterLocalization.instance.removeListener(_onTranslatedLanguage);
     AppConfig.instance.localeNotifier.removeListener(_onLocaleChanged);
     AppConfig.instance.themeNotifier.removeListener(_onThemeChanged);
+    _recreateSubscription?.call();
     super.dispose();
   }
 

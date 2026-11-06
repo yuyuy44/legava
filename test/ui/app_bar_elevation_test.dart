@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/theme_adapter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,5 +42,55 @@ void main() {
     for (final theme in [ThemeAdapter.lightTheme, ThemeAdapter.darkTheme]) {
       expect(theme.appBarTheme.surfaceTintColor, Colors.transparent);
     }
+  });
+
+  testWidgets('AppBar 内部 Material 真的拿到 elevation（阴影会绘制）', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeAdapter.lightTheme,
+        home: Scaffold(
+          appBar: AppBar(title: const Text('t')),
+          body: const SizedBox.expand(),
+        ),
+      ),
+    );
+    final materials = tester.widgetList<Material>(
+      find.descendant(of: find.byType(AppBar), matching: find.byType(Material)),
+    );
+    expect(materials, isNotEmpty);
+    expect(materials.any((m) => m.elevation >= 4.0), isTrue);
+  });
+
+  testWidgets('设为 0 时阴影消失', (tester) async {
+    AppConfig.instance.elevation = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeAdapter.lightTheme,
+        home: Scaffold(
+          appBar: AppBar(title: const Text('t')),
+          body: const SizedBox.expand(),
+        ),
+      ),
+    );
+    final materials = tester.widgetList<Material>(
+      find.descendant(of: find.byType(AppBar), matching: find.byType(Material)),
+    );
+    expect(materials.every((m) => m.elevation == 0.0), isTrue);
+  });
+
+  test('RECREATE 事件可订阅，触发后主题重新求值', () async {
+    // LegavaApp 订阅 RECREATE 后 setState 重建 MaterialApp.router，
+    // 这里锁住链路两端：事件能到达 + ThemeAdapter getter 能读到新值。
+    // （LegavaApp 依赖完整 appRouter/DB 初始化，无法在 widget test 里 pump）
+    var fired = 0;
+    final cancel = observeEvent(EventBus.recreate, (_) => fired++);
+    addTearDown(cancel);
+
+    AppConfig.instance.elevation = 12;
+    postEvent(EventBus.recreate, '');
+    await Future<void>.delayed(Duration.zero);
+
+    expect(fired, 1);
+    expect(ThemeAdapter.lightTheme.appBarTheme.elevation, 12.0);
   });
 }
