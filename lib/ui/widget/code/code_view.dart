@@ -512,6 +512,10 @@ class CodeViewState extends State<CodeView> {
   ///
   /// 超过后禁用高亮：超大文本（常见于几十万字符的 jsLib）一次性高亮会
   /// 阻塞主线程导致打开即黑屏/卡死（对应上游 EditSafety 的保护）。
+  ///
+  /// 这个阈值是 code_forge 还在 Rust FFI 后端时定的。11.0.0 改为 pure
+  /// Dart、11.4.0 又做过一次大幅性能优化，实际可承受的体量已高于此值；
+  /// 若要上调，先在低端机上实测 20 万 / 30 万字符的打开耗时再决定。
   static const int maxHighlightChars = 100000;
 
   /// 纯文本语言定义（无任何规则，等于关闭语法高亮）
