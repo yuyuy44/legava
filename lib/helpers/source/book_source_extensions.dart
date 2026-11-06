@@ -19,6 +19,7 @@ import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容�
 import '../../constants/app_log.dart'; // AppLog
 import '../../constants/app_pattern.dart'; // AppPattern
 import '../cache_manager.dart'; // cachePutSync
+import '../js_source_runtime.dart'; // registerSourceApiBindings / buildSourceObjectScript
 import '../js_syntax_compat.dart'; // normalizeArrowParams（Rhino 宽松语法兼容）
 import '../loose_json.dart'; // LooseJson（Gson lenient 兼容）
 import '../http/cookie_store.dart'; // cookieStore
@@ -103,6 +104,11 @@ extension BookSourceExtensions on BookSource {
     bridge.registerAllSync();
     // 七猫等书源的 jsLib 用到 Packages.java.*（如 MessageDigest）
     JsPackages.registerTo(bridge);
+
+    // 补齐 source 的全部桥（getTag/getLoginInfo/getLoginInfoMap/...）。
+    // 下面还有 4 个发现页专用的同步注册，会覆盖同名项，保留原有语义。
+    // 这样发现页与 evalJS / 规则 / JS 单文件源用的是同一套桥名。
+    registerSourceApiBindings(bridge, this);
 
     // 自定义变量必须**实时**读取：作用域是长期存活的，
     // 若把当前值内联进脚本，之后变量变化脚本永远看不到。
@@ -249,40 +255,14 @@ extension BookSourceExtensions on BookSource {
       }
       return '';
     });
-    engine.evaluate(
-      'var source = {'
-      '  getVariable: function() { return sourceGetVariable(); },'
-      '  setVariable: function(v) { return sourceSetVariable(v); },'
-      // 上游 BaseSource.putVariable 与 setVariable 是同一套存储
-      //（`sourceVariable_<key>`），都是从新版本开始推荐的方法名；
-      // 缺了它，用 putVariable 写的书源一调用就 TypeError。
-      '  putVariable: function(v) { return sourceSetVariable(v); },'
-      '  put: function(k, v) { return sourcePut(k, v); },'
-      '  get: function(k) { return sourceGet(k); },'
-      '  bookSourceUrl: ${jsonEncode(bookSourceUrl)},'
-      '  bookSourceName: ${jsonEncode(bookSourceName)},'
-      '  bookSourceGroup: ${jsonEncode(bookSourceGroup ?? "")},'
-      '  bookSourceType: ${jsonEncode(bookSourceType)},'
-      // 上游 BaseSource 的属性名：书源普遍写 `source.key` / `source.name`
-      //（而不是 getKey()）。只提供 getKey() 时 source.key 是 undefined，
-      // 拿它去 java.ajax 会一路抛错。
-      '  key: ${jsonEncode(bookSourceUrl)},'
-      '  name: ${jsonEncode(bookSourceName)},'
-      '  group: ${jsonEncode(bookSourceGroup ?? "")},'
-      '  type: ${jsonEncode(bookSourceType)},'
-      // 书源规则字段本身也常常被脚本读取。典型用法是
-      // `eval(String(source.loginUrl))`——把 login_url 里那段代码当脚本求值，
-      // 在其中定义 $$$、put() 等全局变量。缺 loginUrl 时取到 undefined，
-      // eval("undefined") 什么也不定义，后续引用 $$$ 直接
-      // ReferenceError: '$$$' is not defined。
-      '  loginUrl: ${jsonEncode(loginUrl ?? "")},'
-      '  loginUi: ${jsonEncode(loginUi ?? "")},'
-      '  loginCheckJs: ${jsonEncode(loginCheckJs ?? "")},'
-      '  header: ${jsonEncode(header ?? "")},'
-      '  coverDecodeJs: ${jsonEncode(coverDecodeJs ?? "")},'
-      '  getKey: function() { return ${jsonEncode(bookSourceUrl)}; }'
-      '};',
-    );
+    // source / sourceApi 绑定与 evalJS、规则、JS 单文件源共用同一份脚本。
+    //
+    // 之前这里手写了 12 个字段 + 6 个方法，其它作用域却是「全字段序列化 +
+    // 14 个方法」，于是同一个脚本在发现页能跑、换个作用域就报
+    // `source.xxx is not a function`（或读到 undefined 的字段）。
+    // 共享实现还带上了 lastUpdateTime / bookSourceComment /
+    // variableComment / loginUrl 等书源常读的属性。
+    engine.evaluate(buildSourceObjectScript(this));
 
     // infoMap：发现页控件之间共享的取值表。
     //
@@ -310,7 +290,7 @@ extension BookSourceExtensions on BookSource {
     // 发现页脚本常直接拼 URL（`${baseUrl}/${path}`），缺 baseUrl 会抛
     // `ReferenceError: 'baseUrl' is not defined`，整个分类脚本中断。
     engine.evaluate('var baseUrl = ${jsonEncode(bookSourceUrl)};');
-    engine.evaluate('var sourceApi = source;');
+    // sourceApi 已由 buildSourceObjectScript 定义，不再重复声明
     engine.evaluate('var infoMap = $infoMapInit;');
     // 上游 InfoMap 是 Kotlin 类，自带 save()/saveNow()；书源脚本会显式调用
     // `infoMap.save()`。这里注入的是普通 JS 对象，补上同名方法（no-op：

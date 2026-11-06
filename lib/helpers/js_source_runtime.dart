@@ -9,7 +9,7 @@ import 'dart:convert';
 
 import 'package:flutter_qjs_next/flutter_qjs.dart';
 
-import '../utils/json_utils.dart';
+import 'source_js_binding.dart' as source_binding;
 import 'cache_manager.dart';
 import 'http/cookie_store.dart';
 import 'js_bridge.dart';
@@ -198,6 +198,35 @@ void registerSourceApiBindings(JsBridge bridge, dynamic source) {
     }
     return true;
   });
+  // 共享 source 脚本里补齐的登录/刷新方法
+  bridge.register('sourceRemoveLoginHeader', (args) {
+    try {
+      source.removeLoginHeader();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  });
+  bridge.register('sourceRemoveLoginInfo', (args) {
+    try {
+      source.removeLoginInfo();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  });
+  bridge.register('sourceLogin', (args) {
+    try {
+      source.login();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  });
+  bridge.register('sourceRefreshJSLib', (args) {
+    // 上游清 jsLib 求值缓存；本端 jsLib 随作用域重建，返回成功即可
+    return true;
+  });
 }
 
 /// 注册 java / cookie / cache 依赖的底层桥接方法。
@@ -358,67 +387,16 @@ void registerJavaRuntimeBindings(JsBridge bridge, dynamic source) {
   });
 }
 
-/// 将 source 序列化为 camelCase 的 JS 对象字面量。
+/// 书源字段序列化（转发到共享实现，保持旧调用点兼容）
 ///
-/// 排除 `mainJs` / `source` 这类运行时字段，避免循环引用或把运行时上下文
-/// 写回源对象。
-String sourceJsonLiteral(dynamic source) {
-  Map<String, dynamic> json = <String, dynamic>{};
-  try {
-    final raw = source is Map ? source : source.toJson();
-    if (raw is Map) {
-      json = JsonUtils.snakeToCamelKeys(Map<String, dynamic>.from(raw));
-    }
-  } catch (_) {
-    // 个别源对象没有 toJson，仍然提供空对象 + 方法
-  }
-  json.remove('mainJs');
-  json.remove('source');
-  // jsLib 常有 1MB+（番茄 1.4MB）。它已经在引擎初始化时单独求值，
-  // 再塞进每次规则的 `var source = {...}` 会让脚本膨胀到 1.7MB，
-  // QuickJS 在这种规模下会静默丢失 IIFE 的完成值
-  //（现象：evalJSAsync 返回 null 但 isError 为 false）。
-  // 规则里也从不读 source.jsLib，去掉不影响任何语义。
-  json.remove('jsLib');
-  try {
-    return jsonEncode(json);
-  } catch (_) {
-    return '{}';
-  }
-}
+/// 三套 JS 作用域曾各自生成 `source`，字段/方法不一致；现在统一由
+/// `source_js_binding.dart` 生成。
+String sourceJsonLiteral(dynamic source) =>
+    source_binding.sourceFieldsLiteral(source);
 
-/// 构建 `source` / `sourceApi` 绑定脚本。
-///
-/// QuickJS 不能直接暴露 Dart 对象，必须先序列化字段再补上方法；只注入
-/// JSON 会让 `source.getVariable()` / `source.put()` 变成 undefined，
-/// 订阅源 jsLib 里的 `bhost()` 等函数因此直接失败。
-String buildSourceObjectScript(dynamic source) {
-  return '''
-    var source = ${sourceJsonLiteral(source)};
-    source.getKey = function() { return sourceGetKey(); };
-    source.getTag = function() { return sourceGetTag(); };
-    source.getLoginInfo = function() { return sourceGetLoginInfo(); };
-    source.putLoginInfo = function(v) { return sourcePutLoginInfo(v); };
-    source.getLoginHeader = function() { return sourceGetLoginHeader(); };
-    source.putLoginHeader = function(v) { return sourcePutLoginHeader(v); };
-    source.getLoginInfoMap = function() {
-      try { return JSON.parse(sourceGetLoginInfoMap()); } catch (e) { return null; }
-    };
-    source.getLoginHeaderMap = function() {
-      try { return JSON.parse(sourceGetLoginHeaderMap()); } catch (e) { return null; }
-    };
-    source.getHeaderMap = function(hasLoginHeader) {
-      try { return JSON.parse(sourceGetHeaderMap(hasLoginHeader === true)); } catch (e) { return {}; }
-    };
-    source.getVariable = function() { return sourceGetVariable(); };
-    source.setVariable = function(v) { return sourceSetVariable(v); };
-    source.put = function(k, v) { return sourcePut(k, v); };
-    source.get = function(k) { return sourceGet(k); };
-    source.getConcurrentRate = function() { return sourceGetConcurrentRate(); };
-    source.putConcurrent = function(v) { return sourcePutConcurrent(v); };
-    var sourceApi = source;
-  ''';
-}
+/// 构建统一的 `source` / `sourceApi` 绑定脚本（转发到共享实现）
+String buildSourceObjectScript(dynamic source) =>
+    source_binding.buildSourceObjectScript(source);
 
 /// 注入 source / sourceApi / baseUrl / cookie / cache。
 void injectSourceRuntimeGlobals(JavascriptRuntime engine, dynamic source) {

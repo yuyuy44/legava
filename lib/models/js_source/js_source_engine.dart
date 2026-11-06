@@ -19,6 +19,7 @@ import 'dart:convert';
 import 'package:flutter_qjs_next/flutter_qjs.dart';
 
 import '../../helpers/http/unified_http.dart';
+import '../../helpers/source_js_binding.dart'; // 统一的 source 绑定
 import '../../constants/app_log.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/book.dart';
@@ -239,6 +240,20 @@ class JsSourceEngine {
       }
       return true;
     });
+    // 与共享 source 绑定脚本一致的登录/刷新方法
+    bridge.register('sourceRemoveLoginHeader', (args) {
+      source.removeLoginHeader();
+      return true;
+    });
+    bridge.register('sourceRemoveLoginInfo', (args) {
+      source.removeLoginInfo();
+      return true;
+    });
+    bridge.register('sourceLogin', (args) {
+      source.login();
+      return true;
+    });
+    bridge.register('sourceRefreshJSLib', (args) => true);
   }
 
   /// 注册 java / cookie / cache 依赖的底层桥接方法。
@@ -398,34 +413,9 @@ class JsSourceEngine {
   /// 实体为准（旧版脚本仍可用 mainJs 内的 `var source = {...}` 覆盖 source，
   /// 但 `sourceApi` 始终指向运行时书源）。
   void _injectRuntimeGlobals(JavascriptRuntime engine) {
-    final json = JsonUtils.snakeToCamelKeys(source.toJson());
-    // mainJs 是源码，不需要暴露给脚本，避免把整段脚本塞进环境。
-    json.remove('mainJs');
-    engine.evaluate('var source = ${jsonEncode(json)};');
+    // 与 evalJS / 规则 / 发现页共用同一份 source 绑定，字段与方法完全一致
+    engine.evaluate(buildSourceObjectScript(source));
     engine.evaluate('''
-      source.getKey = function() { return sourceGetKey(); };
-      source.getTag = function() { return sourceGetTag(); };
-      source.getLoginInfo = function() { return sourceGetLoginInfo(); };
-      source.putLoginInfo = function(v) { return sourcePutLoginInfo(v); };
-      source.getLoginHeader = function() { return sourceGetLoginHeader(); };
-      source.putLoginHeader = function(v) { return sourcePutLoginHeader(v); };
-      source.getLoginInfoMap = function() {
-        try { return JSON.parse(sourceGetLoginInfoMap()); } catch (e) { return null; }
-      };
-      source.getLoginHeaderMap = function() {
-        try { return JSON.parse(sourceGetLoginHeaderMap()); } catch (e) { return null; }
-      };
-      source.getHeaderMap = function(hasLoginHeader) {
-        try { return JSON.parse(sourceGetHeaderMap(hasLoginHeader === true)); } catch (e) { return {}; }
-      };
-      source.getVariable = function() { return sourceGetVariable(); };
-      source.setVariable = function(v) { return sourceSetVariable(v); };
-      source.put = function(k, v) { return sourcePut(k, v); };
-      source.get = function(k) { return sourceGet(k); };
-      source.getConcurrentRate = function() { return sourceGetConcurrentRate(); };
-      source.putConcurrent = function(v) { return sourcePutConcurrent(v); };
-
-      var sourceApi = source;
       var baseUrl = source.getKey();
       var cookie = {
         getCookie: function(tag) { return cookieGetCookie(tag); },
