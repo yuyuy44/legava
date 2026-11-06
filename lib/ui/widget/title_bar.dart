@@ -65,8 +65,12 @@ class AppTitleBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final bg = backgroundColor ?? Theme.of(context).primaryColor;
     // 对齐原项目 Line 240-256: alpha < 255 时 elevation = 0.1f
-    // 原项目 context.elevation 默认 4dp
-    final elevation = bg.a < 1.0 ? 0.1 : 4.0;
+    // 否则取主题的 AppBarTheme.elevation（由 AppConfig.elevation 驱动，
+    // 默认 4dp / EInk 模式 0 / 跟界面设置联动）。走主题而不是直接读 AppConfig，
+    // 这样单独渲染本组件的测试无需初始化配置，也不会和主题脱节。
+    final elevation = bg.a < 1.0
+        ? 0.1
+        : (Theme.of(context).appBarTheme.elevation ?? 4.0);
 
     return AppBar(
       title: Column(

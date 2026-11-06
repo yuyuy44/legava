@@ -174,11 +174,18 @@ class ThemeAdapter {
       appBarTheme: AppBarTheme(
         // 对齐原项目 Toolbar 默认左对齐（非居中）
         centerTitle: false,
-        elevation: 0,
-        // M3 中 AppBar 在滚动时会使用 scrolledUnderElevation 的背景色
-        // 默认是 surface blended with surfaceTint，可能导致背景色变化。
-        // 设置为 0 确保滚动时背景色不变
-        scrolledUnderElevation: 0,
+        // 对应原项目 TitleBar.kt: `elevation = context.elevation`，
+        // 默认 design_appbar_elevation = 4dp（AppConfig.sysElevation），
+        // EInk 模式为 0，且可在「界面设置 - 工具栏阴影」里调。
+        //
+        // 之前写死 0：AppBar 底边完全没有阴影，列表首项那 36dp 设计留白
+        // 变成一整块纯背景色，看起来像一段突兀的间隔；原生有一道 4dp
+        // 阴影压在留白上沿，视觉上要紧凑得多。
+        elevation: AppConfig.instance.elevation.toDouble(),
+        // 原项目 TitleBar 设了 `stateListAnimator = null`，阴影是恒定的，
+        // 不随列表滚动变化。M3 里让滚动前后取同一个值即可；
+        // surfaceTintColor 已置 transparent，所以滚动时背景色仍不会变。
+        scrolledUnderElevation: AppConfig.instance.elevation.toDouble(),
         backgroundColor: primaryColor,
         // 对齐原项目：前景色按 primaryColor 亮度计算
         // 对应 MaterialValueHelper: isDarkTheme = isColorLight(primaryColor)
