@@ -483,18 +483,28 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
         // Flutter 适配: 当有分组时，title 区域显示 TabBar（scrollable, 左对齐, 替换"书架"文字）
         //   布局: [TabBar(左对齐, scrollable)] [搜索按钮] [更多选项按钮] 同一横行
         title: _bookGroups.isNotEmpty
-            ? MouseDragScroll(
-                child: TabBar(
-                  controller: _tabController,
-                  isScrollable: true, // 对应原项目 TabLayout.MODE_SCROLLABLE
-                  tabAlignment: TabAlignment.start,
-                  indicatorSize: TabBarIndicatorSize
-                      .label, // 对应原项目 isTabIndicatorFullWidth = false
-                  dividerHeight: 0, // 无分割线（对应原项目 tabBackground = transparent）
-                  indicatorColor: Color(ThemeConfig.getAccentColor()),
-                  labelColor: primaryTextColor,
-                  unselectedLabelColor: primaryTextColor.withValues(alpha: 0.7),
-                  tabs: _buildTabs(),
+            ? SizedBox(
+                // 原项目 view_tab_layout_min.xml 的 TabLayout 是 match_parent，
+                // 指示条贴在 Toolbar 底边。Flutter 的 TabBar 默认高 48，
+                // 放进 56 高的 AppBar title 会被垂直居中，指示条底下多出 4px
+                // 一条同色空白，和列表顶部留白连起来就显得间隔突兀。
+                // 撑满 toolbar 高度后指示条贴合底边，与上游一致。
+                height: kToolbarHeight,
+                child: MouseDragScroll(
+                  child: TabBar(
+                    controller: _tabController,
+                    isScrollable: true, // 对应原项目 TabLayout.MODE_SCROLLABLE
+                    tabAlignment: TabAlignment.start,
+                    indicatorSize: TabBarIndicatorSize
+                        .label, // 对应原项目 isTabIndicatorFullWidth = false
+                    dividerHeight: 0, // 无分割线（对应原项目 tabBackground = transparent）
+                    indicatorColor: Color(ThemeConfig.getAccentColor()),
+                    labelColor: primaryTextColor,
+                    unselectedLabelColor: primaryTextColor.withValues(
+                      alpha: 0.7,
+                    ),
+                    tabs: _buildTabs(),
+                  ),
                 ),
               )
             : Text('bookshelf'.getString(context)),

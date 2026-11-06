@@ -112,12 +112,15 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
       ),
       body: Column(
         children: [
-          // 选择操作栏（对齐原项目 SelectActionBar 始终可见）
-          _buildSelectActionBar(state, notifier),
+          // 对应原项目 activity_txt_toc_rule.xml 的顺序：
+          //   TitleBar → search_bar → FrameLayout(RecyclerView) → SelectActionBar
+          // 选择操作栏是**底部**栏，之前放在列表上方会顶出一段空白。
           // 搜索栏（对应上游 07/13：按名称/示例搜索规则）
           if (state.rules.isNotEmpty) _buildSearchField(),
           // 规则列表
           Expanded(child: _buildBody(context, state, notifier)),
+          // 选择操作栏（对齐原项目 SelectActionBar 始终可见，位于底部）
+          _buildSelectActionBar(state, notifier),
         ],
       ),
     );

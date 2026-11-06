@@ -938,9 +938,10 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   Widget _buildListView(List<dynamic> items, int bookSort) {
     // 手动排序模式下使用 ReorderableListView（对应原项目 ItemTouchHelper）
     final canReorder = bookSort == 3;
-    // 列表布局只作用于上下，首项顶部 / 末项底部额外 +24
-    final margin = AppConfig.instance.bookshelfMargin.toDouble();
-    final listPadding = EdgeInsets.only(top: margin + 24, bottom: margin + 24);
+    // 对应上游 BookshelfFragment2.kt 的 ItemDecoration（position 0 / last
+    // 在 margin 基础上再加 24）。item 自身已有 Padding(vertical: margin)，
+    // 这里只补额外的 24，避免首项变成 2*margin + 24。
+    const listPadding = EdgeInsets.only(top: 24, bottom: 24);
 
     if (canReorder) {
       return ReorderableListView.builder(

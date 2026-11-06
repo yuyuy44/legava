@@ -31,12 +31,17 @@ class BooksAdapterList extends BaseBooksAdapter {
 class _BooksAdapterListState extends State<BooksAdapterList> {
   @override
   Widget build(BuildContext context) {
-    // 列表布局只作用于上下（对应上游 outRect.set(0, margin, 0, margin)），
-    // 首项顶部 / 末项底部额外 +24
+    // 对应上游 BooksFragment.kt 的 ItemDecoration：
+    //   position 0        -> outRect.top    = bookshelfMargin + 24
+    //   position last     -> outRect.bottom = bookshelfMargin + 24
+    //   其余              -> 上下各 bookshelfMargin
+    // item 自身已带 Padding(vertical: margin)，所以 ListView 只补额外的 24，
+    // 不能再加一次 margin —— 之前 top = margin + 24 会让首项变成
+    // 2*margin + 24（默认 margin=12 时凭空多出 12px 空白）。
     final margin = AppConfig.instance.bookshelfMargin.toDouble();
     return ListView.builder(
       controller: widget.scrollController,
-      padding: EdgeInsets.only(top: margin + 24, bottom: margin + 24),
+      padding: const EdgeInsets.only(top: 24, bottom: 24),
       itemCount: widget.books.length,
       itemBuilder: (context, index) {
         final book = widget.books[index];

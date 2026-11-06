@@ -105,7 +105,21 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       ),
       body: Column(
         children: [
-          // 选择操作栏（对齐原项目 SelectActionBar 始终可见）
+          // 规则列表：对应原项目 FrameLayout(weight=1) 内的 RecyclerView，
+          // 上边紧贴 TitleBar，没有任何间隔
+          Expanded(
+            child: DictRuleAdapter(
+              rules: state.rules,
+              callback: this,
+              selectedRules: _selectedRules,
+            ),
+          ),
+
+          // 选择操作栏：原项目 activity_dict_rule.xml 里 SelectActionBar 在
+          // LinearLayout 的**最后**（TitleBar → RecyclerView → SelectActionBar），
+          // 是底部操作栏。之前放在列表上方，既与上游相反，又因为它自带
+          // applyNavigationBarPadding 的 bottom inset，在工具条和列表之间
+          // 顶出一段明显空白。移到底部后列表直接紧贴 AppBar。
           SelectActionBar(
             selectCount: _selectedRules.length,
             allCount: state.rules.length,
@@ -160,14 +174,6 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
             onActionSelected: _onSelectionMenuSelected,
           ),
 
-          // 规则列表
-          Expanded(
-            child: DictRuleAdapter(
-              rules: state.rules,
-              callback: this,
-              selectedRules: _selectedRules,
-            ),
-          ),
         ],
       ),
     );
