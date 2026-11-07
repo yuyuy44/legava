@@ -87,8 +87,8 @@ class AppLog {
     _logs.insert(0, entry);
 
     // 持久化到磁盘并输出控制台（对应原项目 AppLog.put 调用 LogUtils.d）。
-    // LogUtils 已实现按天建文件、7 天自动清理；是否真正落盘由
-    // AppConfig.recordLog 决定（见 LogUtils._fileLogEnabled）。
+    // LogUtils 按会话建一个 appLog-*.txt、7 天自动清理；是否落盘、甚至
+    // 是否创建文件都由 AppConfig.recordLog 决定（见 LogUtils._fileLogEnabled）。
     //
     // 注意：此处**不要**再额外 debugPrint —— LogUtils.d 内部已通过
     // developer.log 输出过一次，否则同一条日志会在控制台出现两遍

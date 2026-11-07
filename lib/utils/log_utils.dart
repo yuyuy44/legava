@@ -13,9 +13,16 @@ import '../helpers/webview/webview_utils.dart'; // webViewDefaultUserAgent
 /// 功能：
 /// 1. 控制台日志输出（developer.log）
 /// 2. 文件日志写入（异步，不阻塞主线程）
-/// 3. 每次启动创建一个日志文件（appLog-yy-MM-dd_HH-mm-ss.txt，对齐上游）
+/// 3. 按会话创建日志文件（appLog-yy-MM-dd_HH-mm-ss.txt，对齐上游）
 /// 4. 自动清理 7 天前日志
 /// 5. 记录设备信息
+///
+/// **有意偏离上游**：上游 `LogUtils.createFileHandler` 用
+/// java.util.logging.FileHandler，`level = OFF` 时构造过程**仍会创建空文件**，
+/// 只是写不进内容。上游把日志放在 `externalCacheDir/logs`（系统缓存，
+/// 用户不可见），本端放在应用文件根目录的 `log/` 下——正是「我的 - 文件管理」
+/// 能看到的目录。照搬上游行为会让「记录日志」关着时每次启动都多一个空的
+/// appLog-*.txt，所以这里改为：开关关闭时完全不碰磁盘，打开时才建文件。
 class LogUtils {
   /// 默认日志标签 —— 使用本应用名称 `legava`
   ///
@@ -65,14 +72,18 @@ class LogUtils {
     if (_initialized) return;
 
     try {
-      // 统一落在 [AppPaths.logDir]。
-      // 早期实现直接写在「文档」目录根部（<文档>/log），会污染用户的文档库。
-      _logDirPath = await AppPaths.logDir;
+      // 只算路径、**不建目录**：早期实现直接写在「文档」目录根部
+      // （<文档>/log），会污染用户的文档库；现在统一落在
+      // [AppPaths.sub] 给出的 log 子目录。目录与文件都延迟到
+      // 真正启用记录日志时才创建（见 [_createFileHandler]）。
+      _logDirPath = await AppPaths.sub('log');
 
-      // 创建当日日志文件
-      await _createFileHandler();
+      _fileLogEnabled = AppConfig.instance.recordLog;
+      if (_fileLogEnabled) {
+        await _createFileHandler();
+      }
 
-      // 异步清理旧日志（对应原项目 globalExecutor.execute { ... }）
+      // 异步清理旧日志与历史遗留的空壳（对应原项目 globalExecutor.execute）
       unawaited(Future.microtask(_cleanOldLogs));
 
       _initialized = true;
@@ -93,7 +104,21 @@ class LogUtils {
   static Future<void> _createFileHandler() async {
     if (_logDirPath == null) return;
 
+    // 对应上游 `level = if (AppConfig.recordLog) INFO else OFF`。
+    // 上游的 OFF 只是不写内容，FileHandler 依旧会建出空文件；这里改成
+    // 开关关闭就完全不碰磁盘（见文件头注释）。
+    _fileLogEnabled = AppConfig.instance.recordLog;
+    if (!_fileLogEnabled) {
+      _currentLogFile = null;
+      return;
+    }
+
     try {
+      final logDir = Directory(_logDirPath!);
+      if (!await logDir.exists()) {
+        await logDir.create(recursive: true);
+      }
+
       final stamp = _formatDate(DateTime.now(), 'yy-MM-dd_HH-mm-ss');
       final logPath =
           '$_logDirPath${Platform.pathSeparator}appLog-$stamp.txt';
@@ -103,9 +128,6 @@ class LogUtils {
       if (!await _currentLogFile!.exists()) {
         await _currentLogFile!.create();
       }
-
-      // 更新文件日志级别（对应原项目 level = if (AppConfig.recordLog) Level.INFO else Level.OFF）
-      _fileLogEnabled = AppConfig.instance.recordLog;
     } catch (e) {
       _currentLogFile = null;
     }
@@ -118,10 +140,43 @@ class LogUtils {
   /// 上游按「每次启动一个文件」，运行期间跨天也不换文件，这里保持一致；
   /// 只在还没有文件时创建。
   static Future<void> upLevel() async {
-    _fileLogEnabled = AppConfig.instance.recordLog;
+    final enabled = AppConfig.instance.recordLog;
+    _fileLogEnabled = enabled;
+    if (!enabled) {
+      // 关闭时清掉本次会话刚建、还没写过内容的空壳；已有内容的文件保留，
+      // 用户仍可在文件管理里查看。下次重新打开会新建一段会话日志。
+      await _discardCurrentFileIfEmpty();
+      return;
+    }
+    // init() 若曾失败，_logDirPath 可能还没算出来；用户此时打开开关
+    // 仍应能正常建文件，所以这里补一次路径兜底。
+    _logDirPath ??= await AppPaths.sub('log');
     if (_currentLogFile == null || !await _currentLogFile!.exists()) {
       await _createFileHandler();
     }
+  }
+
+  /// 丢弃当前空日志文件（仅在关闭记录日志时调用）
+  static Future<void> _discardCurrentFileIfEmpty() async {
+    final file = _currentLogFile;
+    _currentLogFile = null;
+    if (file == null) return;
+    try {
+      if (await file.exists() && await file.length() == 0) {
+        await file.delete();
+      }
+    } catch (_) {
+      // 删除失败不影响开关切换
+    }
+  }
+
+  /// 仅测试使用：重置静态状态，让每个用例可以重新走 [init]
+  @visibleForTesting
+  static void resetForTest() {
+    _initialized = false;
+    _fileLogEnabled = false;
+    _currentLogFile = null;
+    _logDirPath = null;
   }
 
   /// 记录设备信息
@@ -208,13 +263,22 @@ class LogUtils {
       );
       final expiredTimeMillis = expiredTime.millisecondsSinceEpoch;
 
+      final currentPath = _currentLogFile?.path;
+
       await for (final entity in logDir.list()) {
-        if (entity is File) {
-          final stat = await entity.stat();
-          if (stat.modified.millisecondsSinceEpoch < expiredTimeMillis ||
-              entity.path.endsWith('.lck')) {
-            await entity.delete();
-          }
+        if (entity is! File) continue;
+        // 当前会话文件即便还是空的也不能删（马上就会有日志写进来）
+        if (entity.path == currentPath) continue;
+        final name = entity.path.split(Platform.pathSeparator).last;
+        final stat = await entity.stat();
+        // 旧版本在开关关闭时也会建出 appLog-*.txt 空壳，一并清掉，
+        // 否则用户升级后仍会看到一堆 0 字节文件。
+        final isEmptySessionLog =
+            name.startsWith('appLog-') && name.endsWith('.txt') && stat.size == 0;
+        if (stat.modified.millisecondsSinceEpoch < expiredTimeMillis ||
+            name.endsWith('.lck') ||
+            isEmptySessionLog) {
+          await entity.delete();
         }
       }
     } catch (e) {
@@ -271,29 +335,27 @@ class LogUtils {
 
   ///  verbose 级别日志
   static void v(String message, {String tag = _defaultTag}) {
-    if (!_enabled) return;
-    developer.log(message, name: tag, level: 500);
+    if (_enabled) developer.log(message, name: tag, level: 500);
     _writeToFile(message, tag: tag);
   }
 
   ///  debug 级别日志
   static void d(String message, {String tag = _defaultTag}) {
-    if (!_enabled) return;
-    developer.log(message, name: tag, level: 700);
+    if (_enabled) developer.log(message, name: tag, level: 700);
     _writeToFile(message, tag: tag);
   }
 
   ///  info 级别日志
   static void i(String message, {String tag = _defaultTag}) {
-    if (!_enabled) return;
-    developer.log(message, name: tag, level: 800);
+    if (_enabled) developer.log(message, name: tag, level: 800);
     _writeToFile(message, tag: tag);
   }
 
   ///  warning 级别日志
   static void w(String message, {String tag = _defaultTag, Object? error}) {
-    if (!_enabled) return;
-    developer.log(message, name: tag, level: 900, error: error);
+    if (_enabled) {
+      developer.log(message, name: tag, level: 900, error: error);
+    }
     _writeToFile(message, tag: tag);
   }
 
@@ -304,14 +366,15 @@ class LogUtils {
     Object? error,
     StackTrace? stackTrace,
   }) {
-    if (!_enabled) return;
-    developer.log(
-      message,
-      name: tag,
-      level: 1000,
-      error: error,
-      stackTrace: stackTrace,
-    );
+    if (_enabled) {
+      developer.log(
+        message,
+        name: tag,
+        level: 1000,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     final fullMessage = error != null
         ? '$message\n$error${stackTrace != null ? '\n$stackTrace' : ''}'
         : message;

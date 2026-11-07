@@ -11,6 +11,8 @@ library;
 import 'dart:async';
 import 'dart:io';
 import 'package:legava/helpers/file/storage_root.dart'; // resolveAppFilesRoot（仅应用内部目录）
+import 'package:legava/utils/app_i18n.dart';
+import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'file_manage_view_model.g.dart';
 
@@ -172,6 +174,54 @@ class FileManageViewModel extends _$FileManageViewModel {
     } catch (e) {
       // 错误信息通过 state.error 传递给 UI 层显示
       state = state.copyWith(error: e.toString());
+    }
+  }
+
+  /// 批量删除（多选模式）
+  ///
+  /// 上游只有单文件删除；多选是本端的增强。这里逐项删除、单项失败不影响
+  /// 其余项，最后**只刷新一次**列表（每项都刷会重复 N 次 IO）。
+  /// 返回第一个错误文本，null 表示全部成功。
+  Future<String?> delFiles(List<FileSystemEntity> files) async {
+    String? firstError;
+    for (final file in files) {
+      try {
+        await file.delete(recursive: true);
+      } catch (e) {
+        firstError ??= e.toString();
+      }
+    }
+    await upLastDir();
+    return firstError;
+  }
+
+  /// 在当前目录新建文件夹，返回错误文本（null 表示成功）
+  ///
+  /// 名称校验对齐常见文件管理器：去空白、拒绝 `.` / `..` / 路径分隔符，
+  /// 且不允许覆盖同名项（目录和文件都不行，避免把已有文件挤掉）。
+  Future<String?> createFolder(String name) async {
+    final trimmed = name.trim();
+    final parent = lastDir;
+    if (parent == null ||
+        trimmed.isEmpty ||
+        trimmed == '.' ||
+        trimmed == '..' ||
+        trimmed.contains('/') ||
+        trimmed.contains('\\') ||
+        trimmed.contains(Platform.pathSeparator)) {
+      return AppI18n.t('invalid_folder_name');
+    }
+
+    final target = Directory(p.join(parent.path, trimmed));
+    try {
+      if (await target.exists() || await File(target.path).exists()) {
+        return AppI18n.t('invalid_folder_name');
+      }
+      await target.create();
+      await upLastDir();
+      return null;
+    } catch (e) {
+      return e.toString();
     }
   }
 }
