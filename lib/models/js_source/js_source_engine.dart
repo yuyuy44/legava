@@ -35,6 +35,7 @@ import '../../models/batch_content_context.dart'; // BatchContentContext
 import '../../models/shared_js_scope.dart'; // SharedJsScope（CryptoJS 装载）
 import '../../helpers/js_extensions.dart';
 import '../../helpers/js_packages.dart';
+import '../../helpers/rule_context_stubs.dart'; // registerRuleContextStubs
 import '../../models/analyze_rule/java_bindings.dart';
 import '../../utils/js_engine/js_engine_manager.dart';
 import '../../utils/json_utils.dart'; // JsonUtils.snakeToCamelKeys
@@ -281,21 +282,13 @@ class JsSourceEngine {
       return '';
     });
 
-    // kJavaObjectScript 中的规则上下文方法。JS 单文件源没有当前规则
-    // 上下文，注册安全兜底，避免脚本调用时抛 not defined 中断整段执行。
-    for (final name in <String>[
-      'javaGetString',
-      'javaReGetBook',
-      'javaRefreshTocUrl',
-      // javaRefreshExplore 已由 JsBridge 全局注册为真实刷新事件
-    ]) {
-      bridge.register(name, (args) => '');
-    }
-    for (final name in <String>['javaGetStringList', 'javaGetElements']) {
-      bridge.register(name, (args) => <dynamic>[]);
-    }
-    bridge.register('javaGetElement', (args) => null);
-    bridge.register('javaSetContent', (args) => true);
+    // 规则上下文方法的兜底（带诊断日志 + 真实刷新事件）。
+    // javaRefreshExplore 由 JsBridge 全局注册，不在此列，不能被空值覆盖。
+    registerRuleContextStubs(
+      bridge,
+      scopeLabel: 'JS 单文件源',
+      sourceUrl: source.getKey(),
+    );
 
     // cookie 对象（对应上游 bindings["cookie"] = CookieStore）
     bridge.register('cookieGetCookie', (args) {

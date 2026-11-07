@@ -22,6 +22,7 @@ import '../cache_js_binding.dart'; // cacheObjectScript（共享 cache 绑定）
 import '../cache_manager.dart'; // cachePutSync
 import '../js_source_runtime.dart'; // registerSourceApiBindings / buildSourceObjectScript
 import '../js_syntax_compat.dart'; // normalizeArrowParams（Rhino 宽松语法兼容）
+import '../rule_context_stubs.dart'; // registerRuleContextStubs
 import '../loose_json.dart'; // LooseJson（Gson lenient 兼容）
 import '../http/cookie_store.dart'; // cookieStore
 
@@ -160,27 +161,17 @@ extension BookSourceExtensions on BookSource {
       return '';
     });
 
-    // 共享 java 绑定里引用了若干依赖「当前规则上下文」的方法
-    //（getString/getElements/webView/cookie 等，由 AnalyzeRule 注册）。
-    // 发现页脚本没有这些上下文，若不注册，脚本一旦调用就会抛
-    // “xxx is not defined” 并中断整个发现页生成。
-    // 这里注册安全兜底：返回空值而不是让脚本崩溃。
-    for (final name in <String>[
-      'javaGetString',
-      'webView',
-      'webViewAsync',
-      'javaReGetBook',
-      'javaRefreshTocUrl',
-    ]) {
-      bridge.register(name, (args) => '');
-    }
-    for (final name in <String>['javaGetStringList', 'javaGetElements']) {
-      bridge.register(name, (args) => <dynamic>[]);
-    }
-    // java.getElement 返回的是单个对象（不是列表），兜底给 null：
-    // 原项目 getElement 求不到时同样返回 null。
-    bridge.register('javaGetElement', (args) => null);
-    bridge.register('javaSetContent', (args) => true);
+    // 规则上下文方法的兜底（带诊断日志 + 真实刷新事件）。
+    //
+    // 注意这里**不再**注册 webView / webViewAsync 的空串兜底：
+    // 之前会把 JsBridge 全局注册的真实 WebView 桥覆盖掉，脚本调用时
+    // 静默拿到 ''，比「不支持」更难排查。webView 改由下面的
+    // java.webView 同步取页面实现。
+    registerRuleContextStubs(
+      bridge,
+      scopeLabel: '发现页',
+      sourceUrl: bookSourceUrl,
+    );
     bridge.register('cookieGetCookie', (args) {
       if (args is List && args.isNotEmpty) {
         return cookieStore.getCookie(args[0].toString()) ?? '';
@@ -285,6 +276,35 @@ extension BookSourceExtensions on BookSource {
     // 发现页脚本同样能调用 java.ajax / java.md5Encode / java.htmlFormat 等。
     // 此前这里只有 refreshExplore/put/get，脚本用到其余方法会静默失败。
     engine.evaluate(kJavaObjectScript);
+
+    // 覆盖 java.webView / java.webViewAsync。
+    //
+    // 全局 JsBridge 注册的 WebView 桥是**异步**的（返回 Promise），而发现页
+    // 脚本是同步求值、await 不到；之前这里又注册了恒返回 '' 的兜底，把真实
+    // 桥覆盖掉，结果脚本只拿到空串且没有任何提示。
+    //
+    // 改为用同步 HTTP 取页面源码：书源最常见的 `java.webView(null, url, null)`
+    // 目的就是拿 HTML，这样至少能拿到内容。没有 JS 渲染能力，脚本显式传了
+    // js 参数时写一条调试日志说明降级。
+    engine.evaluate(r'''
+      java.webView = function (html, url, js) {
+        if (html !== undefined && html !== null && String(html).length > 0) {
+          if (js) java.log('webView: 本端发现页不执行 JS 渲染，已返回传入的 HTML');
+          return String(html);
+        }
+        var u = url || (typeof baseUrl !== 'undefined' ? baseUrl : '');
+        if (!u) return '';
+        if (js) java.log('webView: 本端发现页不执行 JS 渲染，已返回 HTTP 源码');
+        try {
+          var raw = pkgSyncHttp(String(u), 'GET', '{}', '');
+          var r = typeof raw === 'string' ? JSON.parse(raw) : raw;
+          return r && r.body ? String(r.body) : '';
+        } catch (e) {
+          return '';
+        }
+      };
+      java.webViewAsync = java.webView;
+    ''');
     // source 变量：原项目注入的是书源实体本身（JsExtensions.getSource()），
     // 书源可访问 put/get、书源属性、getUserAgent 等。
     // 早期只提供了 getVariable/setVariable，其余调用会静默失败。

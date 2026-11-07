@@ -15,6 +15,7 @@ import 'cache_manager.dart';
 import 'http/cookie_store.dart';
 import 'js_bridge.dart';
 import 'js_extensions.dart';
+import 'rule_context_stubs.dart'; // registerRuleContextStubs
 
 /// 带 source 的 JsExtensions 包装。
 class SourceJsExtensions with JsExtensions {
@@ -253,22 +254,13 @@ void registerJavaRuntimeBindings(JsBridge bridge, dynamic source) {
     return '';
   });
 
-  // kJavaObjectScript 中的规则上下文方法；evalJS 没有当前规则上下文，
-  // 注册安全兜底，避免脚本调用时抛 not defined 中断整段执行。
-  for (final name in <String>[
-    'javaGetString',
-    'javaReGetBook',
-    'javaRefreshTocUrl',
-    // javaRefreshExplore 已由 JsBridge 全局注册为真实刷新事件，
-    // 这里不能再用空串兜底覆盖它。
-  ]) {
-    bridge.register(name, (args) => '');
-  }
-  for (final name in <String>['javaGetStringList', 'javaGetElements']) {
-    bridge.register(name, (args) => <dynamic>[]);
-  }
-  bridge.register('javaGetElement', (args) => null);
-  bridge.register('javaSetContent', (args) => true);
+  // 规则上下文方法的兜底（带诊断日志 + 真实刷新事件）。
+  // javaRefreshExplore 由 JsBridge 全局注册，不在此列，不能被空值覆盖。
+  registerRuleContextStubs(
+    bridge,
+    scopeLabel: 'evalJS',
+    sourceUrl: source?.getKey?.call()?.toString() ?? '',
+  );
 
   // java.cacheContent（对应上游 JsExtensions.cacheContent）
   //
