@@ -21,6 +21,7 @@ import 'package:dio/dio.dart'; // FormData, MultipartFile, DioMediaType, Respons
 import 'package:flutter/widgets.dart'; // BuildContext
 
 import '../../helpers/cache_js_binding.dart'; // 统一的 cache 绑定
+import '../../helpers/cookie_js_binding.dart'; // registerCookieBindings / cookieObjectScript
 import '../../utils/json_extensions.dart';
 import '../../utils/log_utils.dart';
 import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容层）
@@ -1130,6 +1131,9 @@ class AnalyzeUrl {
         return false;
       });
 
+      // cookie 全方法统一由共享绑定注册（后注册覆盖上面的历史同名桥）
+      registerCookieBindings(bridge);
+
       engine.evaluate('''
         var cookie = {
           // 获取指定域名的 Cookie
@@ -1158,6 +1162,8 @@ class AnalyzeUrl {
           }
         };
       ''');
+      // 补齐 cookie 的 clear / cookieToMap / mapToCookie / setWebCookie 等
+      engine.evaluate(cookieObjectScript);
 
       // bindings["cache"] = CacheManager
       // 注入 CacheManager 的 putMemory、getFromMemory、put、get 方法

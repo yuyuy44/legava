@@ -35,6 +35,7 @@ import '../../helpers/http/cookie_store.dart';
 import '../../helpers/js_bridge.dart';
 import '../../helpers/js_extensions.dart';
 import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容层）
+import '../../helpers/cookie_js_binding.dart'; // registerCookieBindings / cookieObjectScript
 import '../../helpers/js_syntax_compat.dart'; // Rhino 宽松语法兼容
 import '../../ui/video/video_url_player_activity.dart'; // 直链播放页（openVideoPlayer）
 import 'js_error_reporter.dart'; // JS 错误诊断（开关控制）

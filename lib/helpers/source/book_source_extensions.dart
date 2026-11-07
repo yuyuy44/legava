@@ -19,6 +19,7 @@ import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容�
 import '../../constants/app_log.dart'; // AppLog
 import '../../constants/app_pattern.dart'; // AppPattern
 import '../cache_js_binding.dart'; // cacheObjectScript（共享 cache 绑定）
+import '../cookie_js_binding.dart'; // registerCookieBindings / cookieObjectScript
 import '../cache_manager.dart'; // cachePutSync
 import '../js_source_runtime.dart'; // registerSourceApiBindings / buildSourceObjectScript
 import '../js_syntax_compat.dart'; // normalizeArrowParams（Rhino 宽松语法兼容）
@@ -271,6 +272,8 @@ extension BookSourceExtensions on BookSource {
       return false;
     });
 
+    // cookie 全方法统一由共享绑定注册（后注册覆盖上面的历史同名桥）
+    registerCookieBindings(bridge);
     engine.evaluate(JsPackages.jsSource);
     // 与规则求值共用同一份 java 绑定：原项目注入的是 JsExtensions 实例，
     // 发现页脚本同样能调用 java.ajax / java.md5Encode / java.htmlFormat 等。
@@ -332,6 +335,9 @@ extension BookSourceExtensions on BookSource {
     // cachePut/cacheGet 两个桥却没有 JS 对象，脚本里 `cache.put(...)`
     // 会直接 ReferenceError。
     engine.evaluate(cacheObjectScript);
+    // cookie 对象：发现页原先只有 getCookie/setCookie 等桥，没有 JS 对象。
+    // 共享脚本会创建对象并补齐 clear / cookieToMap / mapToCookie 等方法。
+    engine.evaluate(cookieObjectScript);
 
     // infoMap：发现页控件之间共享的取值表。
     //

@@ -286,6 +286,8 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
     // 通过桥接方法调用 Dart 端的 CacheManager 实现
     // 与其它作用域共用同一份 cache 绑定（8 个方法，散参调用）
     bindingsScript.writeln(cacheObjectScript);
+    // 补齐 cookie 的 clear / cookieToMap / mapToCookie / setWebCookie 等
+    bindingsScript.writeln(cookieObjectScript);
 
     // bindings["baseUrl"] = baseUrl
     if (_baseUrl != null && _baseUrl!.isNotEmpty) {
@@ -1729,6 +1731,9 @@ $bindingsScript
       }
       return false;
     });
+
+    // cookie 全方法统一由共享绑定注册（后注册覆盖上面的历史同名桥）
+    registerCookieBindings(_jsBridge!);
 
     // 注册 cache 桥接方法（对齐原项目 bindings["cache"] = CacheManager）
     // 由于 JS 引擎无法直接调用 Dart 方法，通过桥接注册 cache.get/put/getFile/putFile/delete

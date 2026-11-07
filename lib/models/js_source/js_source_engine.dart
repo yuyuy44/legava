@@ -36,6 +36,7 @@ import '../../models/shared_js_scope.dart'; // SharedJsScope（CryptoJS 装载�
 import '../../helpers/js_extensions.dart';
 import '../../helpers/js_packages.dart';
 import '../../helpers/rule_context_stubs.dart'; // registerRuleContextStubs
+import '../../helpers/cookie_js_binding.dart'; // registerCookieBindings / cookieObjectScript
 import '../../models/analyze_rule/java_bindings.dart';
 import '../../utils/js_engine/js_engine_manager.dart';
 import '../../utils/json_utils.dart'; // JsonUtils.snakeToCamelKeys
@@ -323,6 +324,9 @@ class JsSourceEngine {
       return true;
     });
 
+    // cookie 全方法统一由共享绑定注册（后注册覆盖上面的历史同名桥）
+    registerCookieBindings(bridge);
+
     // cache 对象（对应上游 bindings["cache"] = CacheManager）
     //
     // 平台限制：Drift 数据库只能异步访问。同步 get 先读内存，未命中时
@@ -427,6 +431,8 @@ class JsSourceEngine {
       };
     ''');
     // 与其它作用域共用同一份 cache 绑定
+    // 补齐 cookie 的 clear / cookieToMap / mapToCookie / setWebCookie 等
+    engine.evaluate(cookieObjectScript);
     engine.evaluate(cacheObjectScript);
   }
 

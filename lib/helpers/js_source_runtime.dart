@@ -16,6 +16,7 @@ import 'http/cookie_store.dart';
 import 'js_bridge.dart';
 import 'js_extensions.dart';
 import 'rule_context_stubs.dart'; // registerRuleContextStubs
+import 'cookie_js_binding.dart'; // registerCookieBindings / cookieObjectScript
 
 /// 带 source 的 JsExtensions 包装。
 class SourceJsExtensions with JsExtensions {
@@ -312,6 +313,9 @@ void registerJavaRuntimeBindings(JsBridge bridge, dynamic source) {
     return null;
   });
 
+  // cookie 全方法统一由共享绑定注册（后注册覆盖上面的历史同名桥）
+  registerCookieBindings(bridge);
+
   // cache 对象（对应上游 bindings["cache"] = CacheManager）
   bridge.register('cacheGet', (args) {
     if (args is List && args.isNotEmpty) {
@@ -413,6 +417,8 @@ void injectSourceRuntimeGlobals(JavascriptRuntime engine, dynamic source) {
     };
   ''');
   // cache 与规则 / JS 单文件源 / 发现页共用同一份绑定
+  // 补齐 cookie 的 clear / cookieToMap / mapToCookie / setWebCookie 等
+  engine.evaluate(cookieObjectScript);
   engine.evaluate(cacheObjectScript);
 }
 
