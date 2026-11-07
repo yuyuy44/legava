@@ -199,16 +199,31 @@ const String kJavaObjectScript = '''
       if (!u && typeof __legadoRuleUrl !== 'undefined') u = __legadoRuleUrl;
       if (!u) return null;
       if (typeof pkgSyncHttp === 'function') {
+        var started = Date.now();
         try {
           var raw = pkgSyncHttp(u, 'GET', '{}', '');
           var r = typeof raw === 'string' ? JSON.parse(raw) : raw;
           if (r && typeof r === 'object') {
             var code = Number(r.code);
+            var callMs = Date.now() - started;
+            var headers = r.headers || {};
             return {
               body: String(r.body || ''),
               url: u,
               code: function () { return isNaN(code) ? 0 : code; },
-              callTime: function () { return 0; },
+              // 上游返回本次请求耗时（毫秒），之前恒为 0 会让书源按
+              // callTime 做线路测速时把所有线路判成一样快
+              callTime: function () { return callMs; },
+              header: function (name) {
+                var lower = String(name).toLowerCase();
+                for (var k in headers) {
+                  if (String(k).toLowerCase() === lower) {
+                    return String(headers[k]);
+                  }
+                }
+                return '';
+              },
+              headers: function () { return headers; },
               isSuccessful: function () {
                 return !isNaN(code) && code >= 200 && code < 300;
               }
@@ -227,10 +242,18 @@ const String kJavaObjectScript = '''
     webViewGetOverrideUrl: function() { return webViewGetOverrideUrl.apply(null, arguments); },
     startBrowser: function() { return startBrowser.apply(null, arguments); },
     startBrowserAwait: function() { return startBrowserAwait.apply(null, arguments); },
-    // 上游 JsExtensions.showBrowser(url[, html, preloadJs])：打开内置浏览器
-    // 让用户手动操作（登录/过验证）。与 startBrowser 同源，html/preloadJs
-    // 在 QuickJS 侧没有等价物，忽略即可。
-    showBrowser: function(url) { return startBrowser(url); },
+    // 上游 JsExtensions.showBrowser(url[, html, preloadJs, config])：打开内置
+    // 浏览器让用户手动操作（登录/过验证）。本端 startBrowser 桥只读 url/title，
+    // 无法预加载 HTML/JS；这里透传全部参数（桥侧会忽略多余项），并在确实
+    // 传了 html/preloadJs 时记一条日志说明降级，而不是静默丢弃。
+    showBrowser: function(url, html, preloadJs, config) {
+      if (html || preloadJs) {
+        try {
+          java.log('showBrowser: 本端不支持预加载 HTML/JS，已按普通浏览器打开');
+        } catch (e) {}
+      }
+      return startBrowser.apply(null, arguments);
+    },
     openUrl: function(url) { return openUrl(url); },
 
     // ===== 编码 / 摘要 =====
@@ -413,10 +436,22 @@ const String kJavaObjectScript = '''
     configurable: true
   });
   java.getUserAgent = function () {
-    return typeof __legadoUserAgent === 'undefined' ? '' : __legadoUserAgent;
+    // 规则作用域会注入 __legadoUserAgent（取自书源 header）。其它作用域
+    // 没注入时回退到 WebView UA 桥，避免恒返回空串——书源常用它拼
+    // 自定义请求头，空 UA 会被站点直接拒绝。
+    if (typeof __legadoUserAgent !== 'undefined' && __legadoUserAgent) {
+      return String(__legadoUserAgent);
+    }
+    try {
+      if (typeof getWebViewUA === 'function') {
+        return String(getWebViewUA() || '');
+      }
+    } catch (e) {}
+    return '';
   };
-  // 上游 initUrl() 会重置并重新解析 ruleUrl；本端 URL 在求值前已解析完，
-  // 这里保持可调用（不抛错），但不会触发二次解析。
+  // 上游 initUrl() 是 AnalyzeUrl 的内部方法：重置并重新解析 ruleUrl，
+  // 返回 Unit（在 JS 里即 undefined）。本端 URL 在求值前已解析完，
+  // 无需二次解析，但保持返回 undefined 才与上游一致——这不是缺失实现。
   java.initUrl = function () { return undefined; };
 
   // ===== 并发工具（对应上游 JsExtensions.singleFlight / lock / tick + SourceLock）=====

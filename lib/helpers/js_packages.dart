@@ -1870,20 +1870,118 @@ var Packages = (function () {
     }
   };
 
+  // Jsoup Connection.Response：真正发一次同步 HTTP，而不是恒返回 200/空串。
+  //
+  // 书源用 Jsoup.connect(url).method(HEAD).timeout(...).execute() 做线路测速，
+  // 之前恒返回 code=200 / body='' 让所有线路看起来都可用，判断完全失真。
+  // pkgSyncHttp 返回 {code, body, b64, headers}，这里映射成 Jsoup 的响应对象。
   function jsoupResponse(req) {
-    var url = req && req._url ? req._url : '';
+    var result = {
+      code: -1,
+      body: '',
+      headers: {},
+      url: req && req._url ? req._url : '',
+      time: 0
+    };
+    var url = result.url;
+    if (url && typeof pkgSyncHttp === 'function') {
+      try {
+        var headers = {};
+        if (req._headers) {
+          for (var h in req._headers) {
+            if (Object.prototype.hasOwnProperty.call(req._headers, h)) {
+              headers[h] = String(req._headers[h]);
+            }
+          }
+        }
+        var cookieParts = [];
+        if (req._cookies) {
+          for (var c in req._cookies) {
+            if (Object.prototype.hasOwnProperty.call(req._cookies, c)) {
+              cookieParts.push(c + '=' + req._cookies[c]);
+            }
+          }
+        }
+        if (cookieParts.length) headers['Cookie'] = cookieParts.join('; ');
+
+        var method = String(req._method || 'GET').toUpperCase();
+        var formParts = [];
+        if (req._data) {
+          for (var k in req._data) {
+            if (Object.prototype.hasOwnProperty.call(req._data, k)) {
+              formParts.push(
+                encodeURIComponent(k) + '=' + encodeURIComponent(req._data[k]));
+            }
+          }
+        }
+        var bodyB64 = '';
+        if (formParts.length) {
+          if (method === 'GET' || method === 'HEAD') {
+            url += (url.indexOf('?') === -1 ? '?' : '&') + formParts.join('&');
+          } else {
+            var form = formParts.join('&'), bytes = [];
+            for (var q = 0; q < form.length; q++) {
+              bytes.push(form.charCodeAt(q) & 0xff);
+            }
+            bodyB64 = pkgBase64Encode(bytes);
+            if (!headers['Content-Type'] && !headers['content-type']) {
+              headers['Content-Type'] = 'application/x-www-form-urlencoded';
+            }
+          }
+        }
+
+        var started = Date.now();
+        var raw = pkgSyncHttp(
+          url,
+          method,
+          JSON.stringify(headers),
+          bodyB64,
+          JSON.stringify({ timeoutMs: Number(req._timeout) || 30000 })
+        );
+        result.time = Date.now() - started;
+        var r = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (r && typeof r === 'object') {
+          result.code = Number(r.code);
+          result.body = String(r.body || '');
+          result.headers = r.headers || {};
+          result.url = url;
+        }
+      } catch (e) {
+        // 请求失败保持 code=-1 / body=''，由调用方按失败处理
+      }
+    }
+
+    function headerOf(name) {
+      var lower = String(name).toLowerCase();
+      for (var k in result.headers) {
+        if (Object.prototype.hasOwnProperty.call(result.headers, k) &&
+            String(k).toLowerCase() === lower) {
+          return String(result.headers[k]);
+        }
+      }
+      return '';
+    }
+    function contentTypeOf() {
+      return headerOf('Content-Type') || 'text/html';
+    }
     return {
-      code: function () { return 200; },
-      statusCode: function () { return 200; },
-      statusMessage: function () { return 'OK'; },
-      body: function () { return ''; },
-      url: function () { return url; },
-      header: function (name) { return ''; },
-      headers: function () { return {}; },
-      charset: function () { return 'UTF-8'; },
-      contentType: function () { return 'text/html'; },
+      code: function () { return result.code; },
+      statusCode: function () { return result.code; },
+      statusMessage: function () {
+        return (result.code >= 200 && result.code < 300) ? 'OK' : '';
+      },
+      body: function () { return result.body; },
+      url: function () { return result.url; },
+      header: headerOf,
+      headers: function () { return result.headers; },
+      charset: function () {
+        var m = contentTypeOf().match(/charset\s*=\s*([^;\s]+)/i);
+        return m ? m[1] : 'UTF-8';
+      },
+      contentType: function () { return contentTypeOf().split(';')[0]; },
+      callTime: function () { return result.time; },
       parse: function () {
-        var id = parseInt(String(pkgJsoupParse('')), 10);
+        var id = parseInt(String(pkgJsoupParse(result.body)), 10);
         return wrapElement(isNaN(id) ? -1 : id);
       }
     };
@@ -1932,12 +2030,21 @@ var Packages = (function () {
       return this;
     };
     this.request = function () { return this; };
-    this.response = function () { return jsoupResponse(this); };
-    this.execute = function () { return jsoupResponse(this); };
-    // get()/post() 在 Java 里返回 Document；同步环境无法真正请求，
-    // 返回空文档包装，避免调用方拿到 null 后继续 .select() 崩溃。
-    this.get = function () { return jsoupResponse(this).parse(); };
-    this.post = function () { return jsoupResponse(this).parse(); };
+    // execute() 真正发请求并缓存；response() 复用该结果（Jsoup 语义：
+    // 不重复请求），没有 execute 过时按需发一次。
+    this._response = null;
+    this.execute = function () {
+      this._response = jsoupResponse(this);
+      return this._response;
+    };
+    this.response = function () {
+      return this._response || jsoupResponse(this);
+    };
+    this.get = function () { return this.execute().parse(); };
+    this.post = function () {
+      this.method('POST');
+      return this.execute().parse();
+    };
   }
 
   var Jsoup = {
