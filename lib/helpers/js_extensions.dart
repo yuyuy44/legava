@@ -28,6 +28,7 @@ import '../models/analyze_rule/query_ttf.dart';
 import 'package:legava/utils/app_navigator.dart'; // AppNavigator
 import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
 import 'package:legava/ui/book/search/book_search_activity.dart'; // SearchScreen（java.searchBook）
+import '../ui/video/video_url_player_activity.dart'; // 直链播放页（java.openVideoPlayer）
 import 'package:legava/models/analyze_rule/js_eval_profiler.dart';
 import '../utils/archive_utils.dart';
 import '../utils/chinese_utils.dart';
@@ -1834,6 +1835,31 @@ mixin JsExtensions {
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => SearchScreen(searchScope: scope, query: keyword),
+        ),
+      ),
+    );
+    return true;
+  }
+
+  /// 打开内置视频播放器
+  ///
+  /// 对应上游 `JsExtensions.openVideoPlayer(url, title[, isFloat])`：
+  /// 书源解析出直链后直接唤起播放页，不需要书籍实体。
+  /// UI 依赖集中放在这里，JsBridge 只负责转发参数。
+  bool openVideoPlayer(dynamic url, [dynamic title, dynamic isFloat]) {
+    final link = url?.toString().trim() ?? '';
+    if (link.isEmpty) return false;
+    final context = appNavigatorKey.currentContext;
+    if (context == null) return false;
+    final floating = isFloat == true || isFloat == 'true';
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => VideoUrlPlayerActivity(
+            url: link,
+            title: title?.toString(),
+            isFloat: floating,
+          ),
         ),
       ),
     );

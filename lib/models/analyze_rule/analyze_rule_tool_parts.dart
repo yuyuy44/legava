@@ -1595,49 +1595,9 @@ $bindingsScript
       return _source?.getTag?.call() ?? '';
     });
 
-    // 上游 JsExtensions 里带 @JavascriptInterface 的三个配置读取：
-    // getReadBookConfig / getThemeMode / getThemeConfig（都返回字符串）
-    _jsBridge!.register('javaGetReadBookConfig', (args) {
-      return jsReadBookConfigJson();
-    });
-    _jsBridge!.register('javaGetThemeMode', (args) {
-      return jsThemeMode();
-    });
-    _jsBridge!.register('javaGetThemeConfig', (args) {
-      return jsThemeConfigJson();
-    });
-
-    // 打开内置视频播放器（对应上游 JsExtensions.openVideoPlayer）
-    //
-    // 三种重载统一到这一个通道：
-    //   openVideoPlayer(url, title)            → isFloat = 默认悬浮窗配置
-    //   openVideoPlayer(url, title, isFloat)
-    // 书源解析出直链后直接唤起播放页（video_url_player_activity.dart），
-    // 不需要书籍实体，因此本通道与「书 → 章节」那条播放链路互不干扰。
-    _jsBridge!.register('javaOpenVideoPlayer', (args) {
-      if (args is! List || args.isEmpty) return null;
-      final url = args[0]?.toString() ?? '';
-      if (url.isEmpty) return null;
-      final title = args.length > 1 ? args[1]?.toString() : null;
-      final isFloat = args.length > 2
-          ? args[2] == true || args[2] == 'true'
-          : false;
-
-      final context = appNavigatorKey.currentContext;
-      if (context == null) return null;
-      unawaited(
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => VideoUrlPlayerActivity(
-              url: url,
-              title: title,
-              isFloat: isFloat,
-            ),
-          ),
-        ),
-      );
-      return null;
-    });
+    // getReadBookConfig / getThemeMode / getThemeConfig / openVideoPlayer
+    // 已移到 JsBridge._registerSourceExtensionMethods 全局注册，任何脚本
+    // 作用域都能调用；此处不再重复注册（实现集中在 js_extensions.dart）。
     // java.open(name, url, title, origin)（对应上游 RssJsExtensions.open）
     //
     // 注意名字不能叫 javaOpen：那已被 JsExtensions.open(url) 占用

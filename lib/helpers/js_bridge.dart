@@ -24,6 +24,7 @@ import '../models/debug.dart'; // Debug.log（java.log 输出到调试面板）
 import '../models/batch_content_context.dart';
 import '../utils/url_encoder.dart';
 import './js_extensions.dart';
+import 'config/js_config_bridge.dart'; // 阅读配置 / 主题配置读取
 
 /// JsExtensions 的包装类，用于实例化
 ///
@@ -898,6 +899,22 @@ class JsBridge {
   /// 这些方法对应上游 JsExtensions.kt 的通用能力，不依赖具体规则上下文，
   /// 因此放在公共桥接层，规则作用域、JS 单文件源、BaseSource.evalJS 都能用。
   void _registerSourceExtensionMethods() {
+    // 配置读取 / 内置播放器：上游 JsExtensions 的 @JavascriptInterface，
+    // 不依赖规则上下文，任何脚本作用域都能调用。之前只注册在 AnalyzeRule，
+    // 发现页/jsLib 里调用会直接 ReferenceError。
+    _register('javaGetReadBookConfig', (args) => jsReadBookConfigJson());
+    _register('javaGetThemeMode', (args) => jsThemeMode());
+    _register('javaGetThemeConfig', (args) => jsThemeConfigJson());
+    _register('javaOpenVideoPlayer', (args) {
+      final list = args is List ? args : <dynamic>[args];
+      if (list.isEmpty) return false;
+      return jsExt.openVideoPlayer(
+        list[0],
+        list.length > 1 ? list[1] : null,
+        list.length > 2 ? list[2] : false,
+      );
+    });
+
     _register('javaGetKey', (args) {
       try {
         return jsExt.source?.getKey?.call() ?? '';

@@ -125,6 +125,27 @@ String buildSourceObjectScript(dynamic source) {
       try { return sourceRefreshJSLib(); } catch (e) { return false; }
     };
 
+    // 上游 BookSource 的规则 getter。规则对象本身已随书源序列化进来，
+    // 这里补同名方法，书源脚本读自己的规则配置时不必依赖字段名。
+    source.getSearchRule = function() {
+      return source.ruleSearch || source.rule_search || {};
+    };
+    source.getExploreRule = function() {
+      return source.ruleExplore || source.rule_explore || {};
+    };
+    source.getBookInfoRule = function() {
+      return source.ruleBookInfo || source.rule_book_info || {};
+    };
+    source.getTocRule = function() {
+      return source.ruleToc || source.rule_toc || {};
+    };
+    source.getContentRule = function() {
+      return source.ruleContent || source.rule_content || {};
+    };
+    source.getReviewRule = function() {
+      return source.ruleReview || source.rule_review || {};
+    };
+
     var sourceApi = source;
   ''';
 }
