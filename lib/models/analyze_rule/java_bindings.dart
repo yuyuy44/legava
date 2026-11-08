@@ -14,32 +14,143 @@ library;
 /// 左侧为书源调用的方法名（对齐原项目 JsExtensions），
 /// 右侧为 JsBridge 注册的底层函数。
 const String kJavaObjectScript = '''
-  // 上游 connect/head 返回 StrResponse / Connection.Response 对象，
-  // 调用方常用 result.callTime() 测速、result.code() 判断状态码；
-  // 桥接层传入的是普通对象 + 数值字段，这里补同名方法。
+  // ---- HTTP 响应统一包装 ----
+  //
+  // 上游的 API 全是方法：body() / code() / url() / headers() / header(name) /
+  // callTime() / isSuccessful() / statusMessage() / charset() / contentType()。
+  // 桥接层给的是 {statusCode, body, headers, url, callTime} 这样的普通对象；
+  // 只补 code()/callTime() 会让书源写 result.body() 时报 not a function。
+  //
+  // 为兼容「属性写法」，body/url 用可调用的函数对象（toString/valueOf 返回
+  // 真实值），所以 String(r.body)、r.body + '' 仍能得到响应文本。
   function _legadoWrapHttpResponse(r) {
     if (typeof r === 'string') {
       try { r = JSON.parse(r); } catch (e) { return r; }
     }
-    if (r && typeof r === 'object' && r.callTime !== undefined &&
-        typeof r.callTime !== 'function') {
-      var t = Number(r.callTime);
-      if (isNaN(t)) t = 0;
-      r.callTime = function() { return t; };
+    if (!r || typeof r !== 'object') return r;
+    if (r.__legadoResponse === true) return r;
+
+    function resolveField(v, fallback) {
+      if (typeof v === 'function') {
+        try { return v(); } catch (e) { return fallback; }
+      }
+      return (v === undefined || v === null) ? fallback : v;
     }
-    // 上游 Connection.Response.code() 是方法（对象里没有 code 字段），
-    // 规则常写 result.code() == 200；本端字段名是 statusCode。
-    if (r && typeof r === 'object' && r.code === undefined &&
-        r.statusCode !== undefined) {
-      var c = Number(r.statusCode);
-      if (isNaN(c)) c = 0;
-      r.code = function() { return c; };
-      // 上游 StrResponse.isSuccessful()：200..299
-      if (r.isSuccessful === undefined) {
-        r.isSuccessful = function() { return c >= 200 && c < 300; };
+    var code = Number(resolveField(r.statusCode, resolveField(r.code, 0)));
+    if (isNaN(code)) code = 0;
+    var callMs = Number(resolveField(r.callTime, 0));
+    if (isNaN(callMs)) callMs = 0;
+    var bodyStr = String(resolveField(r.body, '') || '');
+    var headersObj = resolveField(r.headers, {}) || {};
+    var urlStr = String(resolveField(r.url, '') || '');
+    var msg = String(resolveField(r.statusMessage,
+      resolveField(r.message, (code >= 200 && code < 300) ? 'OK' : '')) || '');
+
+    // 同一个值既能当方法调用（上游 body()/url()/headers()），也能当属性用
+    //（本端既有代码读 r.body / JSON.stringify 整个响应）。toJSON 保证
+    // 函数对象在被序列化时输出真实值，而不是被 JSON.stringify 丢掉。
+    function callable(v) {
+      var f = function () { return v; };
+      f.toString = function () { return String(v); };
+      f.valueOf = function () { return v; };
+      f.toJSON = function () { return v; };
+      return f;
+    }
+    function headerOf(name) {
+      var lower = String(name).toLowerCase();
+      for (var k in headersObj) {
+        if (Object.prototype.hasOwnProperty.call(headersObj, k) &&
+            String(k).toLowerCase() === lower) {
+          return String(headersObj[k]);
+        }
+      }
+      return '';
+    }
+
+    // headers() 是上游方法，r.headers['X'] 是本端既有写法：把键也复制到
+    // 函数对象上，两种用法都能取到值。
+    var headersFn = callable(headersObj);
+    for (var hk in headersObj) {
+      if (Object.prototype.hasOwnProperty.call(headersObj, hk)) {
+        headersFn[hk] = headersObj[hk];
       }
     }
-    return r;
+
+    return {
+      __legadoResponse: true,
+      body: callable(bodyStr),
+      code: function () { return code; },
+      // statusCode 保持数值属性：本端异步桥返回的就是这个字段，
+      // 已有书源/测试按属性读取；方法形态用 code() 覆盖上游写法。
+      statusCode: code,
+      url: callable(urlStr),
+      headers: headersFn,
+      header: headerOf,
+      callTime: function () { return callMs; },
+      isSuccessful: function () { return code >= 200 && code < 300; },
+      statusMessage: function () { return msg; },
+      message: function () { return msg; },
+      contentType: function () {
+        return headerOf('Content-Type').split(';')[0].trim();
+      },
+      charset: function () {
+        var m = headerOf('Content-Type').match(/charset\\s*=\\s*([^;\\s]+)/i);
+        return m ? m[1] : 'UTF-8';
+      },
+      // 属性形态：JSON 序列化或旧代码直接读字段时用
+      raw: {
+        code: code, body: bodyStr, headers: headersObj,
+        url: urlStr, callTime: callMs
+      }
+    };
+  }
+
+  // 用同步 HTTP 桥发一次请求并包装响应；不可用时返回 null，由调用方回落异步桥。
+  // 同步脚本（jsLib 里的普通函数、发现页脚本）拿不到 Promise，异步桥在这些
+  // 地方会变成 "[object Promise]"，所以优先走这里。
+  function _legadoSyncHttp(method, url, headers, body) {
+    if (!url || typeof pkgSyncHttp !== 'function') return null;
+    var u = String(url), lower = u.toLowerCase();
+    // 回环地址回落异步桥：同进程/同 isolate 的本地 server 在同步阻塞
+    // 期间无法响应，会自锁到超时（与 pkgSyncAjax 的处理一致）。
+    if (lower.indexOf('http://127.0.0.1') === 0 ||
+        lower.indexOf('https://127.0.0.1') === 0 ||
+        lower.indexOf('http://localhost') === 0 ||
+        lower.indexOf('https://localhost') === 0 ||
+        lower.indexOf('http://[::1]') === 0 ||
+        lower.indexOf('https://[::1]') === 0) {
+      return null;
+    }
+    try {
+      var h = '{}';
+      if (headers) {
+        try {
+          h = (typeof headers === 'string') ? headers : JSON.stringify(headers);
+        } catch (e) { h = '{}'; }
+      }
+      var bodyB64 = '';
+      if (body !== undefined && body !== null && String(body).length > 0 &&
+          typeof pkgBase64Encode === 'function') {
+        var s = String(body), bytes = [];
+        for (var i = 0; i < s.length; i++) bytes.push(s.charCodeAt(i) & 0xff);
+        bodyB64 = pkgBase64Encode(bytes);
+      }
+      var started = Date.now();
+      var raw = pkgSyncHttp(String(url), method, h, bodyB64, '{}');
+      var ms = Date.now() - started;
+      var r = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (!r || typeof r !== 'object') return null;
+      var c = Number(r.code);
+      return _legadoWrapHttpResponse({
+        statusCode: isNaN(c) ? -1 : c,
+        body: String(r.body || ''),
+        headers: r.headers || {},
+        url: String(url),
+        callTime: ms
+      });
+    } catch (e) {
+      return null;
+    }
   }
 
   var java = {
@@ -52,7 +163,14 @@ const String kJavaObjectScript = '''
       // Rhino 按参数个数分派，这里手动等价处理；否则 `java.get(url, h)`
       // 会被当成读变量返回空串，源静默拿到空响应。
       if (arguments.length >= 2) {
-        return get.apply(null, arguments);
+        // 同步脚本优先拿真实响应，不要落到 Promise
+        var sync = _legadoSyncHttp('GET', arguments[0], arguments[1]);
+        if (sync) return sync;
+        var p = get.apply(null, arguments);
+        if (p && typeof p.then === 'function') {
+          return p.then(function (r) { return _legadoWrapHttpResponse(r); });
+        }
+        return _legadoWrapHttpResponse(p);
       }
       return javaGet(key);
     },
@@ -169,6 +287,8 @@ const String kJavaObjectScript = '''
     // 返回响应对象数组（可 .body / .code()）
     ajaxTestAll: function() { return ajaxTestAll.apply(null, arguments); },
     connect: function() {
+      var sync = _legadoSyncHttp('GET', arguments[0], arguments[1]);
+      if (sync) return sync;
       var p = connect.apply(null, arguments);
       if (p && typeof p.then === 'function') {
         return p.then(function(r) { return _legadoWrapHttpResponse(r); });
@@ -182,8 +302,19 @@ const String kJavaObjectScript = '''
       }
       return _legadoWrapHttpResponse(p);
     },
-    post: function() { return post.apply(null, arguments); },
+    // post(url, body, headers) / head(url, headers)
+    post: function() {
+      var sync = _legadoSyncHttp('POST', arguments[0], arguments[2], arguments[1]);
+      if (sync) return sync;
+      var p = post.apply(null, arguments);
+      if (p && typeof p.then === 'function') {
+        return p.then(function(r) { return _legadoWrapHttpResponse(r); });
+      }
+      return _legadoWrapHttpResponse(p);
+    },
     head: function() {
+      var sync = _legadoSyncHttp('HEAD', arguments[0], arguments[1]);
+      if (sync) return sync;
       var p = head.apply(null, arguments);
       if (p && typeof p.then === 'function') {
         return p.then(function(r) { return _legadoWrapHttpResponse(r); });
@@ -198,41 +329,9 @@ const String kJavaObjectScript = '''
       var u = (typeof __legadoUrl !== 'undefined' && __legadoUrl) ? __legadoUrl : '';
       if (!u && typeof __legadoRuleUrl !== 'undefined') u = __legadoRuleUrl;
       if (!u) return null;
-      if (typeof pkgSyncHttp === 'function') {
-        var started = Date.now();
-        try {
-          var raw = pkgSyncHttp(u, 'GET', '{}', '');
-          var r = typeof raw === 'string' ? JSON.parse(raw) : raw;
-          if (r && typeof r === 'object') {
-            var code = Number(r.code);
-            var callMs = Date.now() - started;
-            var headers = r.headers || {};
-            return {
-              body: String(r.body || ''),
-              url: u,
-              code: function () { return isNaN(code) ? 0 : code; },
-              // 上游返回本次请求耗时（毫秒），之前恒为 0 会让书源按
-              // callTime 做线路测速时把所有线路判成一样快
-              callTime: function () { return callMs; },
-              header: function (name) {
-                var lower = String(name).toLowerCase();
-                for (var k in headers) {
-                  if (String(k).toLowerCase() === lower) {
-                    return String(headers[k]);
-                  }
-                }
-                return '';
-              },
-              headers: function () { return headers; },
-              isSuccessful: function () {
-                return !isNaN(code) && code >= 200 && code < 300;
-              }
-            };
-          }
-        } catch (e) {
-          // 回落到异步桥
-        }
-      }
+      // 与其它 HTTP 方法共用同一套同步请求 + 响应包装，callTime() 记真实耗时
+      var sync = _legadoSyncHttp('GET', u, null);
+      if (sync) return sync;
       return java.connect(u);
     },
     downloadFile: function() { return downloadFile.apply(null, arguments); },
