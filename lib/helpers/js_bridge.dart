@@ -458,9 +458,27 @@ class JsBridge {
       final errorQueryTTF = _retrieveObject(_getArgAt(args, 1)) as QueryTTF?;
       final correctQueryTTF = _retrieveObject(_getArgAt(args, 2)) as QueryTTF?;
       final filterArg = _getArgAt(args, 3);
-      final filter = filterArg is bool && filterArg;
+      final filter = filterArg == true || filterArg == 'true';
       return jsExt.replaceFont(text, errorQueryTTF, correctQueryTTF, filter);
     });
+
+    // QueryTTF 对象的方法（上游 QueryTTF.java 的公开方法）。
+    // 句柄仍由 _storeObject / _retrieveObject 管理，JS 侧负责把句柄包成
+    // 带方法的对象，调用时把句柄传回来。
+    QueryTTF? ttfAt(args) =>
+        _retrieveObject(_getArgAt(args, 0)) as QueryTTF?;
+    _register('ttfGetGlyfById', (args) =>
+        ttfAt(args)?.getGlyfById(_getIntAt(args, 1)) ?? '');
+    _register('ttfGetGlyfIdByUnicode', (args) =>
+        ttfAt(args)?.getGlyfIdByUnicode(_getIntAt(args, 1)) ?? -1);
+    _register('ttfGetGlyfByUnicode', (args) =>
+        ttfAt(args)?.getGlyfByUnicode(_getIntAt(args, 1)) ?? '');
+    _register('ttfGetUnicodeByGlyf', (args) {
+      final glyph = _getNullableString(args, 1) ?? '';
+      return ttfAt(args)?.getUnicodeByGlyf(glyph) ?? -1;
+    });
+    _register('ttfIsBlankUnicode', (args) =>
+        ttfAt(args)?.isBlankUnicode(_getIntAt(args, 1)) ?? false);
   }
 
   /// 注册其他方法

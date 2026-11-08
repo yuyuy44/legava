@@ -27,6 +27,7 @@ import '../models/analyze_rule/analyze_url.dart';
 import '../models/analyze_rule/query_ttf.dart';
 import 'package:legava/utils/app_navigator.dart'; // AppNavigator
 import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
+import 'package:legava/utils/sync_http_rust.dart'; // RustSyncHttp（queryTTF 的 URL 分支）
 import 'package:legava/ui/book/search/book_search_activity.dart'; // SearchScreen（java.searchBook）
 import '../ui/video/video_url_player_activity.dart'; // 直链播放页（java.openVideoPlayer）
 import 'package:legava/models/analyze_rule/js_eval_profiler.dart';
@@ -1666,23 +1667,33 @@ mixin JsExtensions {
     }
   }
 
-  /// 解析字体数据，返回字体解析类（同步版本，不支持URL）
+  /// 解析字体数据，返回字体解析类（同步版本）
   ///
-  /// [data] 支持本地文件、Base64字符串、字节数组
-  /// [useCache] 是否使用缓存（默认true）
+  /// [data] 支持 URL、本地文件、Base64 字符串、字节数组
+  /// [useCache] 是否使用缓存（默认 true）
   ///
-  /// 返回: QueryTTF对象或null
+  /// 返回: QueryTTF 对象或 null
+  ///
+  /// 上游 `queryTTF` 的 URL 分支走 AnalyzeUrl.getByteArray；同步版本此前
+  /// 直接把 URL 当本地路径读，字体反混淆类书源在同步脚本里会失败。
   QueryTTF? queryTTF(dynamic data, [bool useCache = true]) {
     try {
       Uint8List? fontBytes;
 
       if (data is String) {
-        if (data.isBase64()) {
-          // Base64
-          fontBytes = base64DecodeToBytes(data);
+        final text = data.trim();
+        if (text.startsWith('http://') || text.startsWith('https://')) {
+          final r = RustSyncHttp.request(
+            text,
+            timeout: const Duration(seconds: 30),
+          );
+          if (r != null && r.code == 200) {
+            fontBytes = Uint8List.fromList(r.bodyBytes);
+          }
+        } else if (text.isBase64()) {
+          fontBytes = base64DecodeToBytes(text);
         } else {
-          // 本地文件
-          fontBytes = readFile(data);
+          fontBytes = readFile(text);
         }
       } else if (data is Uint8List) {
         fontBytes = data;

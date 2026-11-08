@@ -561,6 +561,50 @@ const String kJavaObjectScript = '''
   // 无需二次解析，但保持返回 undefined 才与上游一致——这不是缺失实现。
   java.initUrl = function () { return undefined; };
 
+  // ===== QueryTTF 对象包装 =====
+  // 上游 queryTTF / queryBase64TTF 返回可直接调方法的 QueryTTF 对象；
+  // 本端桥返回的是不透明句柄，书源写 ttf.getGlyfByUnicode(...) 会报
+  // not a function。这里把句柄包成带 5 个方法的对象，replaceFont 仍需要
+  // 原始句柄，调用前拆回去（兼顾直接传句柄的老写法）。
+  function _legadoWrapQueryTTF(h) {
+    if (h === null || h === undefined || h === '') return null;
+    return {
+      __legadoTTFHandle: h,
+      getGlyfById: function (id) { return ttfGetGlyfById(h, id); },
+      // 桥把 int 序列化成字符串；不转回数字的话书源里的数值比较会失败
+      getGlyfIdByUnicode: function (u) {
+        return Number(ttfGetGlyfIdByUnicode(h, u));
+      },
+      getGlyfByUnicode: function (u) { return ttfGetGlyfByUnicode(h, u); },
+      getUnicodeByGlyf: function (g) {
+        return Number(ttfGetUnicodeByGlyf(h, String(g)));
+      },
+      isBlankUnicode: function (u) {
+        var v = ttfIsBlankUnicode(h, u);
+        return v === true || String(v) === 'true';
+      }
+    };
+  }
+  function _legadoTTFHandle(v) {
+    if (v && typeof v === 'object' && v.__legadoTTFHandle !== undefined) {
+      return v.__legadoTTFHandle;
+    }
+    return v;
+  }
+  var _legadoRawQueryTTF = java.queryTTF;
+  var _legadoRawQueryBase64TTF = java.queryBase64TTF;
+  var _legadoRawReplaceFont = java.replaceFont;
+  java.queryTTF = function () {
+    return _legadoWrapQueryTTF(_legadoRawQueryTTF.apply(null, arguments));
+  };
+  java.queryBase64TTF = function () {
+    return _legadoWrapQueryTTF(_legadoRawQueryBase64TTF.apply(null, arguments));
+  };
+  java.replaceFont = function (text, err, correct, filter) {
+    return _legadoRawReplaceFont.call(
+      null, text, _legadoTTFHandle(err), _legadoTTFHandle(correct), filter);
+  };
+
   // ===== 并发工具（对应上游 JsExtensions.singleFlight / lock / tick + SourceLock）=====
   //
   // 状态在**宿主进程全局**（source_lock.dart），key 是 sourceKey@name。
