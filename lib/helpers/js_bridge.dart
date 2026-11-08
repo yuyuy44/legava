@@ -469,7 +469,13 @@ class JsBridge {
     _register('toURL', (args) {
       final urlStr = _getNullableString(args, 0) ?? '';
       final baseUrl = _getNullableString(args, 1);
-      return jsExt.toURL(urlStr, baseUrl);
+      final result = jsExt.toURL(urlStr, baseUrl);
+      // 上游 JsURL 用 java.net.URL 解析，非法 URL 直接抛异常；此前返回
+      // {'error': ...} 会让书源拿到一个看起来有效的对象，错误被延后暴露。
+      if (result.containsKey('error')) {
+        throw StateError(result['error'].toString());
+      }
+      return result;
     });
 
     // androidId - 获取 Android ID

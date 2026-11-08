@@ -440,9 +440,10 @@ class JsPackages {
       final list = args is List ? args : <dynamic>[args];
       final ms = list.isNotEmpty ? int.tryParse('${list[0]}') ?? 0 : 0;
       if (ms <= 0) return null;
-      // 上限 10 秒：书源里的反爬延迟正常在几十~几百毫秒，
-      // 写错单位（纳秒当毫秒）也不该把界面冻住几分钟。
-      sleep(Duration(milliseconds: ms.clamp(0, 10000)));
+      // 对齐上游 JVM Thread.sleep：不设上限，真阻塞调用方 isolate。
+      // 此前 clamp 到 10 秒会让长 sleep 的书源被截断，与上游不等价；
+      // 延迟大小由书源自己负责。
+      sleep(Duration(milliseconds: ms));
       return null;
     });
 
@@ -1617,8 +1618,15 @@ var Packages = (function () {
   // 书源只用 sleep 做节流；同步忙等与 Java 语义一致，且不占用 Dart 线程。
   var Thread = {
     sleep: function (ms) {
-      var end = Date.now() + Number(ms === undefined ? 0 : ms);
-      while (Date.now() < end) { /* spin */ }
+      var n = Number(ms === undefined ? 0 : ms);
+      if (typeof pkgSleepMs === 'function') {
+        // 走宿主真阻塞（dart:io sleep），与 JVM Thread.sleep 一致。
+        // JS 忙等会烧满一个核，且阻塞期间引擎无法处理任何桥回调。
+        pkgSleepMs(n);
+        return;
+      }
+      var end = Date.now() + n;
+      while (Date.now() < end) { /* 宿主桥不可用时的回落 */ }
     }
   };
 

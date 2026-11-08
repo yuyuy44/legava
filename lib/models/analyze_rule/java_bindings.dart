@@ -450,12 +450,20 @@ const String kJavaObjectScript = '''
     JSONParse: function(str) { return JSONParse(str); },
     JSONStringify: function(obj) { return JSONStringify(obj); },
     toNumChapter: function(name) { return toNumChapter(name); },
-    toURL: function(url, baseUrl) { return toURL(url, baseUrl); },
+    toURL: function(url, baseUrl) {
+      var r = toURL(url, baseUrl);
+      if (typeof r === 'string' && r.indexOf('ERROR:') === 0) {
+        throw new Error(r.substring(6));
+      }
+      return r;
+    },
     uuid: function() { return uuid(); },
     randomUUID: function() { return randomUUID(); },
     androidId: function() { return androidId(); },
     getWebViewUA: function() { return getWebViewUA(); },
-    getVerificationCode: function(url, body, headers) { return getVerificationCode(url, body, headers); },
+    // 上游只有 imageUrl 一个参数；透传 arguments 让多余参数由桥侧忽略，
+    // 之前写死 3 参会漏传书源给的单个图片地址之外的调用形态。
+    getVerificationCode: function() { return getVerificationCode.apply(null, arguments); },
     importScript: function(url) { return importScript(url); },
     reGetBook: function() { return javaReGetBook(); },
     refreshTocUrl: function() { return javaRefreshTocUrl(); },
