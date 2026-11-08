@@ -915,6 +915,70 @@ class JsBridge {
       );
     });
 
+    // 登录 UI v2 相关方法（上游 BaseSource.kt:112-200）。
+    // Rhino 里 java/source/sourceApi 绑的都是书源实例，这些无注解方法
+    // 同样能从 JS 调用；Dart 侧逻辑已存在，这里全局注册转发。
+    dynamic loginSource() => jsExt.source;
+    _register('sourceGetLoginUiJs', (args) {
+      try {
+        return loginSource()?.getLoginUiJs?.call() ?? '';
+      } catch (_) {
+        return '';
+      }
+    });
+    _register('sourceIsLoginUiV2', (args) {
+      try {
+        return loginSource()?.isLoginUiV2?.call() ?? false;
+      } catch (_) {
+        return false;
+      }
+    });
+    _register('sourceEvalLoginUiV2', (args) {
+      try {
+        final list = args is List ? args : <dynamic>[args];
+        return loginSource()?.evalLoginUiV2?.call(
+              list.isNotEmpty ? list[0]?.toString() ?? '{}' : '{}',
+            ) ??
+            '';
+      } catch (_) {
+        return '';
+      }
+    });
+    _register('sourceEvalLoginActionV2', (args) {
+      try {
+        final list = args is List ? args : <dynamic>[args];
+        String at(int i) =>
+            list.length > i ? list[i]?.toString() ?? '' : '';
+        return loginSource()?.evalLoginActionV2?.call(
+              at(0), at(1), at(2),
+            ) ??
+            '';
+      } catch (_) {
+        return '';
+      }
+    });
+    _register('sourceGetLoginJs', (args) {
+      try {
+        return loginSource()?.getLoginJs?.call() ?? '';
+      } catch (_) {
+        return '';
+      }
+    });
+    _register('sourceHasLoginForm', (args) {
+      try {
+        return loginSource()?.hasLoginForm?.call() ?? false;
+      } catch (_) {
+        return false;
+      }
+    });
+    _register('sourceHasLogin', (args) {
+      try {
+        return loginSource()?.hasLogin?.call() ?? false;
+      } catch (_) {
+        return false;
+      }
+    });
+
     _register('javaGetKey', (args) {
       try {
         return jsExt.source?.getKey?.call() ?? '';

@@ -146,6 +146,40 @@ String buildSourceObjectScript(dynamic source) {
       return source.ruleReview || source.rule_review || {};
     };
 
+    // 登录 UI v2 相关方法（对应上游 BaseSource.kt:112-200）。
+    // Rhino 绑定的是书源实例本身，这些无注解方法同样能从 JS 调用；
+    // Dart 侧逻辑已全部存在，这里只补绑定。桥的 bool 会被序列化成字符串，
+    // 统一转回真正的布尔，否则 'false' 也是 truthy。
+    function _legadoBool(v) {
+      return v === true || String(v) === 'true';
+    }
+    source.getLoginUiJs = function() {
+      try { return sourceGetLoginUiJs() || null; } catch (e) { return null; }
+    };
+    source.isLoginUiV2 = function() {
+      try { return _legadoBool(sourceIsLoginUiV2()); } catch (e) { return false; }
+    };
+    source.evalLoginUiV2 = function(stateJson) {
+      try { return sourceEvalLoginUiV2(String(stateJson || '{}')); }
+      catch (e) { return null; }
+    };
+    source.evalLoginActionV2 = function(action, stateJson, formJson) {
+      try {
+        return sourceEvalLoginActionV2(
+          String(action || ''), String(stateJson || '{}'),
+          String(formJson || '{}'));
+      } catch (e) { return null; }
+    };
+    source.getLoginJs = function() {
+      try { return sourceGetLoginJs() || null; } catch (e) { return null; }
+    };
+    source.hasLoginForm = function() {
+      try { return _legadoBool(sourceHasLoginForm()); } catch (e) { return false; }
+    };
+    source.hasLogin = function() {
+      try { return _legadoBool(sourceHasLogin()); } catch (e) { return false; }
+    };
+
     var sourceApi = source;
   ''';
 }

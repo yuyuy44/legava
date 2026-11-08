@@ -104,6 +104,31 @@ mixin BaseSource on JsExtensions {
     }
   }
 
+  /// 获取 loginUi 里的内联 JS
+  ///
+  /// 对应上游 `fun getLoginUiJs(): String? = extractInlineJs(loginUi)`：
+  /// 只取 `@js:` / `<js>…</js>` 包起来的脚本，普通 JSON 表单返回 null。
+  String? getLoginUiJs() {
+    final text = loginUi;
+    if (text == null || text.isEmpty) return null;
+    if (text.startsWith('@js:')) return text.substring(4);
+    if (text.startsWith('<js>') && text.contains('</js>')) {
+      const start = 4;
+      final end = text.lastIndexOf('</js>');
+      if (end > start) return text.substring(start, end);
+    }
+    return null;
+  }
+
+  /// 是否存在登录配置
+  ///
+  /// 对应上游 `fun hasLogin(): Boolean =
+  ///   !loginUrl.isNullOrBlank() || hasLoginForm()`
+  bool hasLogin() {
+    final url = loginUrl?.trim() ?? '';
+    return url.isNotEmpty || hasLoginForm();
+  }
+
   /// 是否为登录 UI v2 格式（{"version":2,...}）
   ///
   /// 对应原项目: `fun isLoginUiV2(): Boolean`
