@@ -448,17 +448,41 @@ if(typeof login=='function'){
   }
 
   /// 获取用户信息 Map
+  ///
+  /// 上游 BaseSource.kt:276-304：无存储时返回空 MutableMap；非 V2 登录 UI
+  /// 还会从表单项（过滤 type == button）取默认值并回写。此前本端无数据
+  /// 直接返回 null，书源 `map['key']` 会抛 TypeError。
   Map<String, String>? getLoginInfoMap() {
-    final info = getLoginInfo();
-    if (info == null) {
-      return null;
+    try {
+      final info = getLoginInfo();
+      if (info != null && info.isNotEmpty) {
+        final jsonMap = jsonDecode(info) as Map<String, dynamic>;
+        return jsonMap.map((k, v) => MapEntry(k, v.toString()));
+      }
+    } catch (_) {
+      // 落到默认值推导
     }
 
+    if (isLoginUiV2() || loginUi == null || loginUi!.isEmpty) {
+      return <String, String>{};
+    }
     try {
-      final jsonMap = jsonDecode(info) as Map<String, dynamic>;
-      return jsonMap.map((k, v) => MapEntry(k, v.toString()));
-    } catch (e) {
-      return null;
+      final decoded = jsonDecode(loginUi!);
+      if (decoded is! List) return <String, String>{};
+      final defaults = <String, String>{};
+      for (final item in decoded) {
+        if (item is! Map) continue;
+        if (item['type']?.toString() == 'button') continue;
+        final name = item['name']?.toString() ?? '';
+        if (name.isEmpty) continue;
+        defaults[name] = item['default']?.toString() ?? '';
+      }
+      if (defaults.isNotEmpty) {
+        putLoginInfo(jsonEncode(defaults));
+      }
+      return defaults;
+    } catch (_) {
+      return <String, String>{};
     }
   }
 
