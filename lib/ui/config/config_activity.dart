@@ -19,6 +19,7 @@ import 'other_config_fragment.dart';
 import 'theme_config_fragment.dart';
 import 'backup_config_fragment.dart';
 import 'cover_config_fragment.dart';
+import 'cover_font_config_fragment.dart';
 import 'welcome_config_fragment.dart';
 import 'settings_search_page.dart';
 
@@ -92,6 +93,8 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
         return 'backup_restore'.getString(context);
       case ConfigTag.coverConfig:
         return 'cover_config'.getString(context);
+      case ConfigTag.coverFontConfig:
+        return 'cover_font_config'.getString(context);
       case ConfigTag.welcomeConfig:
         return 'welcome_setting'.getString(context);
       default:
@@ -110,6 +113,8 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
         return const BackupConfigFragment();
       case ConfigTag.coverConfig:
         return const CoverConfigFragment();
+      case ConfigTag.coverFontConfig:
+        return const CoverFontConfigFragment();
       case ConfigTag.welcomeConfig:
         return const WelcomeConfigFragment();
       default:

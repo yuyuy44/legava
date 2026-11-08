@@ -59,6 +59,17 @@ class PreferKey {
   static const String coverShowAuthor = 'coverShowAuthor';
   static const String coverShowNameN = 'coverShowNameN';
   static const String coverShowAuthorN = 'coverShowAuthorN';
+
+  /// 默认书名样式（对齐原项目 pref_config_cover_font.xml）
+  static const String coverHorizontal = 'coverHorizontal';
+  static const String coverTitleAdaptive = 'coverTitleAdaptive';
+  static const String coverFont = 'coverFont';
+  static const String coverCustomFontSize = 'coverCustomFontSize';
+  static const String coverTitleLargeSize = 'coverTitleLargeSize';
+  static const String coverTitleSmallSize = 'coverTitleSmallSize';
+  static const String coverAuthorLargeSize = 'coverAuthorLargeSize';
+  static const String coverAuthorSmallSize = 'coverAuthorSmallSize';
+  static const String welcomeShowTime = 'welcomeShowTime';
   static const String bookshelfLayout = 'bookshelfLayout';
   static const String bookshelfSort = 'bookshelfSort';
 

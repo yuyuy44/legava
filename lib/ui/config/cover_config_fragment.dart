@@ -14,6 +14,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/md5_utils.dart';
 import 'cover_rule_config_dialog.dart';
+import 'config_activity.dart';
+import 'config_tag.dart';
 
 /// 封面设置 Fragment
 class CoverConfigFragment extends ConsumerStatefulWidget {
@@ -29,6 +31,21 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
   Widget build(BuildContext context) {
     return ListView(
         children: [
+          // 默认书名样式子页（对应原项目 pref_config_cover_font.xml 独立页面）
+          ListTile(
+            title: Text('cover_font_config'.getString(context)),
+            subtitle: Text('cover_font_select'.getString(context)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const ConfigActivity(
+                  configTag: ConfigTag.coverFontConfig,
+                ),
+              ),
+            ),
+          ),
+          const Divider(),
+
           // ==================== 基本设置（对应原项目 XML Line 5-26）====================
 
           // 仅WiFi（对应原项目 XML Line 5-9，标题为"仅WiFi"）

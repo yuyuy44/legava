@@ -103,8 +103,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         // 所以该平台隐藏这个开关。
         if (!Platform.isIOS)
           SwitchListTile(
-            title: const Text('自动检查更新'),
-            subtitle: const Text('每天自动检查软件是否有新版本'),
+            title: Text('auto_update_variant'.getString(context)),
+            subtitle: Text('auto_update_variant_summary'.getString(context)),
             value: AppConfig.instance.autoUpdateVariant,
             onChanged: (value) {
               setState(() {
@@ -119,8 +119,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         //（OtherConfigFragment 里 it.isVisible = AppConfig.autoRefreshBook）。
         if (AppConfig.instance.autoRefreshBook)
           SwitchListTile(
-            title: const Text('只更新在读的书'),
-            subtitle: const Text('自动更新时只处理打开过的书籍'),
+            title: Text('only_update_read'.getString(context)),
+            subtitle: Text('only_update_read_summary'.getString(context)),
             value: AppConfig.instance.onlyUpdateRead,
             onChanged: (value) {
               setState(() {

@@ -30,6 +30,40 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
         children: [
           // ==================== 通用设置（对应原项目 XML Line 5-12）====================
 
+          // 欢迎页显示时间（对应原项目 SeekBarPreference welcomeShowTime）
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('welcome_show_time'.getString(context)),
+                    ),
+                    Text('${AppConfig.instance.welcomeShowTime} ms'),
+                  ],
+                ),
+                Slider(
+                  value: AppConfig.instance.welcomeShowTime.toDouble().clamp(0, 800),
+                  min: 0,
+                  max: 800,
+                  divisions: 16,
+                  label: '${AppConfig.instance.welcomeShowTime} ms',
+                  onChanged: (value) => setState(() {
+                    AppConfig.instance.welcomeShowTime = value.round();
+                  }),
+                ),
+                Text(
+                  'welcome_show_time_summary'.getString(context),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+
+          const Divider(),
+
           // 自定义启动页（对应原项目 XML Line 5-12）
           SwitchListTile(
             title: Text('custom_welcome_t'.getString(context)),

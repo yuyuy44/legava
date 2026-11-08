@@ -65,7 +65,7 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
     configTag: ConfigTag.otherConfig,
   ),
   SettingsSearchEntry(
-    titleKey: 'pt_default_read',
+    titleKey: 'default_open_last_read',
     subtitleKey: 'ps_default_read',
     configTag: ConfigTag.otherConfig,
   ),
@@ -81,7 +81,7 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
   SettingsSearchEntry(
     titleKey: 'set_local_password',
     subtitleKey: 'set_local_password_summary',
-    configTag: ConfigTag.otherConfig,
+    configTag: ConfigTag.backupConfig,
   ),
   SettingsSearchEntry(titleKey: 'user_agent', configTag: ConfigTag.otherConfig),
   SettingsSearchEntry(
@@ -371,19 +371,34 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
     configTag: ConfigTag.welcomeConfig,
   ),
   SettingsSearchEntry(
-    titleKey: 'welcome_text',
-    configTag: ConfigTag.welcomeConfig,
-  ),
-  SettingsSearchEntry(
     titleKey: 'show_welcome_text',
+    subtitleKey: 'welcome_text',
     configTag: ConfigTag.welcomeConfig,
   ),
   SettingsSearchEntry(
     titleKey: 'show_welcome_icon',
+    subtitleKey: 'show_default_book_icon',
     configTag: ConfigTag.welcomeConfig,
   ),
-  SettingsSearchEntry(
-    titleKey: 'show_default_book_icon',
-    configTag: ConfigTag.welcomeConfig,
-  ),
+  // 补登记：设置页里有控件、此前索引漏掉的条目（护栏测试会锁住）
+  SettingsSearchEntry(titleKey: 'show_discovery_fast_scroller', configTag: ConfigTag.otherConfig),
+  SettingsSearchEntry(titleKey: 'js_error_detail', configTag: ConfigTag.otherConfig),
+  SettingsSearchEntry(titleKey: 'bottom_bar_height', configTag: ConfigTag.otherConfig),
+  SettingsSearchEntry(titleKey: 'web_service_token_required', configTag: ConfigTag.otherConfig),
+  SettingsSearchEntry(titleKey: 'allow_insecure_https', configTag: ConfigTag.otherConfig),
+  SettingsSearchEntry(titleKey: 'download_path_title', configTag: ConfigTag.otherConfig),
+  SettingsSearchEntry(titleKey: 'video_setting', configTag: ConfigTag.otherConfig),
+  SettingsSearchEntry(titleKey: 'record_http_log', configTag: ConfigTag.otherConfig),
+  SettingsSearchEntry(titleKey: 'switch_theme_mode', configTag: ConfigTag.themeConfig),
+  SettingsSearchEntry(titleKey: 'backup_keep_count', configTag: ConfigTag.backupConfig),
+  SettingsSearchEntry(titleKey: 'webdav_book_auto_upload', configTag: ConfigTag.backupConfig),
+  SettingsSearchEntry(titleKey: 'auto_backup_t', configTag: ConfigTag.backupConfig),
+  SettingsSearchEntry(titleKey: 'auto_backup_interval_t', configTag: ConfigTag.backupConfig),
+  SettingsSearchEntry(titleKey: 'auto_backup_webdav_t', configTag: ConfigTag.backupConfig),
+  SettingsSearchEntry(titleKey: 'backup_scope', configTag: ConfigTag.backupConfig),
+  SettingsSearchEntry(titleKey: 'cover_font_config', configTag: ConfigTag.coverConfig),
+  SettingsSearchEntry(titleKey: 'cover_keep_punctuation', configTag: ConfigTag.coverConfig),
+  SettingsSearchEntry(titleKey: 'welcome_show_time', subtitleKey: 'welcome_show_time_summary', configTag: ConfigTag.welcomeConfig),
+  SettingsSearchEntry(titleKey: 'auto_update_variant', subtitleKey: 'auto_update_variant_summary', configTag: ConfigTag.otherConfig),
+  SettingsSearchEntry(titleKey: 'only_update_read', subtitleKey: 'only_update_read_summary', configTag: ConfigTag.otherConfig),
 ];

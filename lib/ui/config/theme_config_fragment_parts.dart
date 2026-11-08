@@ -11,28 +11,10 @@ part of 'theme_config_fragment.dart';
 void _showColorPickerImpl({
   required BuildContext context,
   required _ThemeConfigFragmentState state,
-  required bool isPrimary,
-  required bool isBackground,
+  required ThemeColorTarget target,
   required bool isNight,
 }) {
-  int currentColor;
-  if (isNight) {
-    if (isPrimary) {
-      currentColor = AppConfig.instance.colorPrimaryNight;
-    } else if (isBackground) {
-      currentColor = AppConfig.instance.colorBackgroundNight;
-    } else {
-      currentColor = AppConfig.instance.colorBottomBackgroundNight;
-    }
-  } else {
-    if (isPrimary) {
-      currentColor = AppConfig.instance.colorPrimary;
-    } else if (isBackground) {
-      currentColor = AppConfig.instance.colorBackground;
-    } else {
-      currentColor = AppConfig.instance.colorBottomBackground;
-    }
-  }
+  final int currentColor = readThemeColor(target, isNight: isNight);
 
   Color pickerColor = Color(currentColor);
 
@@ -42,7 +24,7 @@ void _showColorPickerImpl({
       builder: (BuildContext context) {
         return AlertDialog(
           title: Text(
-            state._getColorPickerTitle(isPrimary, isBackground, isNight),
+            state._getColorPickerTitle(target, isNight),
           ),
           content: SingleChildScrollView(
             child: ColorPicker(
@@ -62,7 +44,7 @@ void _showColorPickerImpl({
             TextButton(
               child: Text('confirm'.getString(context)),
               onPressed: () {
-                if (!isPrimary && isBackground) {
+                if (target == ThemeColorTarget.background) {
                   if (!isNight) {
                     if (!state._isColorLight(pickerColor.toARGB32())) {
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -87,12 +69,7 @@ void _showColorPickerImpl({
                     }
                   }
                 }
-                state._saveColor(
-                  isPrimary,
-                  isBackground,
-                  isNight,
-                  pickerColor.toARGB32(),
-                );
+                state._saveColor(target, isNight, pickerColor.toARGB32());
                 Navigator.of(context).pop();
               },
             ),

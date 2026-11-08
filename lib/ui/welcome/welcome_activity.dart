@@ -67,8 +67,14 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
     // 加载自定义背景图片配置
     await _loadBackgroundConfig();
 
-    // 延迟600ms后跳转（对应原项目 postDelayed(600)）
-    _timer = Timer(const Duration(milliseconds: 600), () {
+    // 对应原项目 WelcomeActivity: getPrefInt(PreferKey.welcomeShowTime, 500)，
+    // 0 表示不显示欢迎页、直接进主界面；此前本端硬编码 600ms 且不可配。
+    final showTime = AppConfig.instance.welcomeShowTime;
+    if (showTime <= 0) {
+      if (mounted) unawaited(_startMainActivity());
+      return;
+    }
+    _timer = Timer(Duration(milliseconds: showTime), () {
       if (!mounted) return;
       unawaited(_startMainActivity());
     });

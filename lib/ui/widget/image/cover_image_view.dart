@@ -19,6 +19,8 @@ import 'package:legava/helpers/image_loader.dart'; // RustNetworkImageProvider
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/models/book_cover.dart';
 import 'package:legava/utils/network_utils.dart';
+import 'package:legava/utils/font_loader_service.dart';
+import 'cover_text_style.dart';
 
 /// 封面图片视图组件
 ///
@@ -103,6 +105,7 @@ class CoverImageViewState extends State<CoverImageView> {
   void initState() {
     super.initState();
     _applyWidgetData();
+    unawaited(_ensureCoverFont());
     // 延迟到首帧回调中解析图片：_resolveImage 内调用
     // createLocalImageConfiguration(context) 会访问 MediaQuery（inherited widget），
     // initState 中 context 尚未与 InheritedWidget 关联，直接调用会抛
@@ -110,6 +113,16 @@ class CoverImageViewState extends State<CoverImageView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _resolveImage();
     });
+  }
+
+  /// 预加载自定义封面字体（异步），完成后重建 painter。
+  /// 配置页选择字体时会先 loadFont 再 notifyChanged，因此这里的
+  /// getFontFamily 同步取值在切换后总能命中缓存。
+  Future<void> _ensureCoverFont() async {
+    final path = AppConfig.instance.coverFont;
+    if (path.isEmpty) return;
+    final family = await FontLoaderService().loadFont(path);
+    if (family != null && mounted) setState(() {});
   }
 
   @override
@@ -311,14 +324,25 @@ class CoverImageViewState extends State<CoverImageView> {
         fit: StackFit.expand,
         children: [
           content,
-          CustomPaint(
-            painter: _NameAuthorPainter(
-              name: _name,
-              author: _author,
-              drawName: BookCover.drawBookName,
-              drawAuthor: BookCover.drawBookAuthor,
-              accentColor: Color(ThemeConfig.getAccentColor()),
-            ),
+          ValueListenableBuilder<int>(
+            valueListenable: CoverTextStyle.revision,
+            builder: (context, _, _) {
+              final fontPath = AppConfig.instance.coverFont;
+              final fontFamily = fontPath.isEmpty
+                  ? null
+                  : FontLoaderService().getFontFamily(fontPath);
+              return CustomPaint(
+                painter: _NameAuthorPainter(
+                  name: _name,
+                  author: _author,
+                  drawName: BookCover.drawBookName,
+                  drawAuthor: BookCover.drawBookAuthor,
+                  accentColor: Color(ThemeConfig.getAccentColor()),
+                  style: CoverTextStyle.current(),
+                  fontFamily: fontFamily,
+                ),
+              );
+            },
           ),
         ],
       );
@@ -443,6 +467,8 @@ class _NameAuthorPainter extends CustomPainter {
   final bool drawName;
   final bool drawAuthor;
   final Color accentColor;
+  final CoverTextStyle style;
+  final String? fontFamily;
 
   final List<String> _nameChars;
   final List<String> _authorChars;
@@ -453,6 +479,8 @@ class _NameAuthorPainter extends CustomPainter {
     required this.drawName,
     required this.drawAuthor,
     required this.accentColor,
+    required this.style,
+    this.fontFamily,
   }) : _nameChars =
            name?.runes.map((r) => String.fromCharCode(r)).toList() ?? const [],
        _authorChars =
@@ -490,11 +518,15 @@ class _NameAuthorPainter extends CustomPainter {
     final tpSmall = TextPainter(textDirection: TextDirection.ltr);
 
     try {
-      if (drawName && _nameChars.isNotEmpty) {
-        _drawName(canvas, tpLarge, tpSmall, viewWidth, viewHeight);
-      }
-      if (drawAuthor && _authorChars.isNotEmpty) {
-        _drawAuthor(canvas, tpSmall, viewWidth, viewHeight);
+      if (style.horizontal) {
+        _drawHorizontal(canvas, tpLarge, tpSmall, viewWidth, viewHeight);
+      } else {
+        if (drawName && _nameChars.isNotEmpty) {
+          _drawName(canvas, tpLarge, tpSmall, viewWidth, viewHeight);
+        }
+        if (drawAuthor && _authorChars.isNotEmpty) {
+          _drawAuthor(canvas, tpSmall, viewWidth, viewHeight);
+        }
       }
     } finally {
       tpLarge.dispose();
@@ -640,14 +672,16 @@ class _NameAuthorPainter extends CustomPainter {
     double viewHeight,
   ) {
     final chars = _nameChars;
-    var textSize = viewWidth / 6;
+    var textSize =
+        style.titleLargeSize(viewWidth) *
+        style.adaptiveFactor(chars.length);
     var isLarge = true;
     final strokeWidth = textSize / 5; // 仅设置一次，对齐原项目
 
     // 测量大字体度量（TextStyle.height = 1.0 剥离 half-leading）
     tpLarge.text = TextSpan(
       text: chars[0],
-      style: TextStyle(
+      style: TextStyle(fontFamily: fontFamily, 
         fontSize: textSize,
         fontWeight: FontWeight.bold,
         height: 1.0,
@@ -664,7 +698,7 @@ class _NameAuthorPainter extends CustomPainter {
 
     for (var i = 0; i < chars.length; i++) {
       final char = chars[i];
-      final baseStyle = TextStyle(
+      final baseStyle = TextStyle(fontFamily: fontFamily, 
         fontSize: textSize,
         fontWeight: FontWeight.bold,
         height: 1.0,
@@ -687,14 +721,16 @@ class _NameAuthorPainter extends CustomPainter {
       // 超过 80% 高度换列（对齐原项目 if (startY > viewHeight * 0.8)）
       if (baselineY > viewHeight * 0.8 && i < chars.length - 1) {
         centerX += textSize; // 旧 textSize（大字号），对齐原项目
-        textSize = viewWidth / 10;
+        textSize =
+            style.titleSmallSize(viewWidth) *
+            style.adaptiveFactor(chars.length);
         isLarge = false;
         final remaining = chars.length - i - 1;
 
         // 测量小字体度量
         tpSmall.text = TextSpan(
           text: chars[i + 1],
-          style: TextStyle(
+          style: TextStyle(fontFamily: fontFamily, 
             fontSize: textSize,
             fontWeight: FontWeight.bold,
             height: 1.0,
@@ -744,14 +780,18 @@ class _NameAuthorPainter extends CustomPainter {
     double viewHeight,
   ) {
     final chars = _authorChars;
-    final textSize = viewWidth / 10;
+    var textSize = style.authorLargeSize(viewWidth);
+    // 作者较长时用「作者小字号」，与上游大小字号共用一套缩放一致
+    if (chars.length > 6) {
+      textSize = style.authorSmallSize(viewWidth);
+    }
     final strokeWidth = textSize / 5;
 
     // 测量字体度量（TextStyle.height = 1.0 剥离 half-leading）
     // 作者字体非粗体（对应原项目 Typeface.DEFAULT）
     tp.text = TextSpan(
       text: chars[0],
-      style: TextStyle(fontSize: textSize, height: 1.0),
+      style: TextStyle(fontFamily: fontFamily, fontSize: textSize, height: 1.0),
     );
     tp.layout();
 
@@ -765,7 +805,7 @@ class _NameAuthorPainter extends CustomPainter {
     }
 
     for (final char in chars) {
-      final baseStyle = TextStyle(fontSize: textSize, height: 1.0);
+      final baseStyle = TextStyle(fontFamily: fontFamily, fontSize: textSize, height: 1.0);
       _drawChar(
         canvas,
         tp,
@@ -781,12 +821,79 @@ class _NameAuthorPainter extends CustomPainter {
     }
   }
 
+  /// 横排模式：书名在上方居中、自动换行，作者在下方居中。
+  /// 与竖排共用同一套字号配置与白色描边 + 强调色填充。
+  void _drawHorizontal(
+    Canvas canvas,
+    TextPainter tpLarge,
+    TextPainter tpSmall,
+    double viewWidth,
+    double viewHeight,
+  ) {
+    final maxWidth = viewWidth * 0.8;
+    final left = viewWidth * 0.1;
+    if (drawName && _nameChars.isNotEmpty) {
+      final size = style.titleLargeSize(viewWidth) *
+          style.adaptiveFactor(_nameChars.length);
+      _drawHorizontalText(
+        canvas,
+        tpLarge,
+        _nameChars.join(),
+        size,
+        maxWidth,
+        Offset(left, viewHeight * 0.16),
+        bold: true,
+      );
+    }
+    if (drawAuthor && _authorChars.isNotEmpty) {
+      _drawHorizontalText(
+        canvas,
+        tpSmall,
+        _authorChars.join(),
+        style.authorLargeSize(viewWidth),
+        maxWidth,
+        Offset(left, viewHeight * 0.80),
+        bold: false,
+      );
+    }
+  }
+
+  void _drawHorizontalText(
+    Canvas canvas,
+    TextPainter tp,
+    String text,
+    double fontSize,
+    double maxWidth,
+    Offset topLeft, {
+    required bool bold,
+  }) {
+    final textStyle = TextStyle(
+      fontFamily: fontFamily,
+      fontSize: fontSize,
+      fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+      height: 1.2,
+    );
+    final strokePaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = fontSize / 8
+      ..color = Colors.white
+      ..strokeJoin = StrokeJoin.round;
+    tp.text = TextSpan(text: text, style: textStyle.copyWith(foreground: strokePaint));
+    tp.layout(maxWidth: maxWidth);
+    tp.paint(canvas, topLeft);
+    tp.text = TextSpan(text: text, style: textStyle.copyWith(color: accentColor));
+    tp.layout(maxWidth: maxWidth);
+    tp.paint(canvas, topLeft);
+  }
+
   @override
   bool shouldRepaint(covariant _NameAuthorPainter oldDelegate) {
     return oldDelegate.name != name ||
         oldDelegate.author != author ||
         oldDelegate.drawName != drawName ||
         oldDelegate.drawAuthor != drawAuthor ||
-        oldDelegate.accentColor != accentColor;
+        oldDelegate.accentColor != accentColor ||
+        oldDelegate.style != style ||
+        oldDelegate.fontFamily != fontFamily;
   }
 }

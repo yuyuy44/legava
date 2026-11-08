@@ -23,6 +23,7 @@ import 'package:path/path.dart' as path;
 import 'cover_config_fragment.dart';
 import 'config_activity.dart';
 import 'config_tag.dart';
+import 'theme_color.dart';
 import 'theme_list_dialog.dart';
 
 part 'theme_config_fragment_parts.dart';
@@ -188,6 +189,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
         // 主色调（对应原项目 XML Line 70-76）
         ListTile(
+          key: const ValueKey('theme_color_primary_day'),
           title: Text('primary_color'.getString(context)),
           subtitle: Text('day_primary_color'.getString(context)),
           trailing: Container(
@@ -198,11 +200,12 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               shape: BoxShape.circle,
             ),
           ),
-          onTap: () => _showColorPicker(true, true),
+          onTap: () => _showColorPicker(ThemeColorTarget.primary),
         ),
 
         // 强调色（对应原项目 XML Line 78-84）
         ListTile(
+          key: const ValueKey('theme_color_accent_day'),
           title: Text('accent_color'.getString(context)),
           subtitle: Text('day_accent_color'.getString(context)),
           trailing: Container(
@@ -213,11 +216,12 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               shape: BoxShape.circle,
             ),
           ),
-          onTap: () => _showColorPicker(true, false),
+          onTap: () => _showColorPicker(ThemeColorTarget.accent),
         ),
 
         // 背景色（对应原项目 XML Line 86-92）
         ListTile(
+          key: const ValueKey('theme_color_background_day'),
           title: Text('background_color'.getString(context)),
           subtitle: Text('day_background_color'.getString(context)),
           trailing: Container(
@@ -228,11 +232,12 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               shape: BoxShape.circle,
             ),
           ),
-          onTap: () => _showColorPicker(false, true),
+          onTap: () => _showColorPicker(ThemeColorTarget.background),
         ),
 
         // 底部操作栏颜色（对应原项目 XML Line 94-102）
         ListTile(
+          key: const ValueKey('theme_color_bottom_bar_day'),
           title: Text('bottom_bar_color'.getString(context)),
           subtitle: Text('day_bottom_bar_color'.getString(context)),
           trailing: Container(
@@ -243,7 +248,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               shape: BoxShape.circle,
             ),
           ),
-          onTap: () => _showColorPicker(false, false),
+          onTap: () => _showColorPicker(ThemeColorTarget.bottomBar),
         ),
 
         // 日间背景图片（对应原项目 XML Line 104-106）
@@ -281,6 +286,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
         // 主色调（对应原项目 XML Line 126-132）
         ListTile(
+          key: const ValueKey('theme_color_primary_night'),
           title: Text('primary_color'.getString(context)),
           subtitle: Text('night_primary_color'.getString(context)),
           trailing: Container(
@@ -291,11 +297,12 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               shape: BoxShape.circle,
             ),
           ),
-          onTap: () => _showColorPicker(true, true, isNight: true),
+          onTap: () => _showColorPicker(ThemeColorTarget.primary, isNight: true),
         ),
 
         // 强调色（对应原项目 XML Line 134-140）
         ListTile(
+          key: const ValueKey('theme_color_accent_night'),
           title: Text('accent_color'.getString(context)),
           subtitle: Text('night_accent_color'.getString(context)),
           trailing: Container(
@@ -306,11 +313,12 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               shape: BoxShape.circle,
             ),
           ),
-          onTap: () => _showColorPicker(true, false, isNight: true),
+          onTap: () => _showColorPicker(ThemeColorTarget.accent, isNight: true),
         ),
 
         // 背景色（对应原项目 XML Line 142-148）
         ListTile(
+          key: const ValueKey('theme_color_background_night'),
           title: Text('background_color'.getString(context)),
           subtitle: Text('night_background_color'.getString(context)),
           trailing: Container(
@@ -321,11 +329,12 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               shape: BoxShape.circle,
             ),
           ),
-          onTap: () => _showColorPicker(false, true, isNight: true),
+          onTap: () => _showColorPicker(ThemeColorTarget.background, isNight: true),
         ),
 
         // 底部操作栏颜色（对应原项目 XML Line 150-156）
         ListTile(
+          key: const ValueKey('theme_color_bottom_bar_night'),
           title: Text('bottom_bar_color'.getString(context)),
           subtitle: Text('night_bottom_bar_color'.getString(context)),
           trailing: Container(
@@ -336,7 +345,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               shape: BoxShape.circle,
             ),
           ),
-          onTap: () => _showColorPicker(false, false, isNight: true),
+          onTap: () => _showColorPicker(ThemeColorTarget.bottomBar, isNight: true),
         ),
 
         // 夜间背景图片（对应原项目 XML Line 158-160）
@@ -371,16 +380,11 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
   }
 
   /// 显示颜色选择器对话框（对应原项目 XML 中的颜色配置项）
-  void _showColorPicker(
-    bool isPrimary,
-    bool isBackground, {
-    bool isNight = false,
-  }) =>
+  void _showColorPicker(ThemeColorTarget target, {bool isNight = false}) =>
       _showColorPickerImpl(
         context: context,
         state: this,
-        isPrimary: isPrimary,
-        isBackground: isBackground,
+        target: target,
         isNight: isNight,
       );
 
@@ -395,47 +399,13 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
   }
 
   /// 获取颜色选择器标题
-  String _getColorPickerTitle(bool isPrimary, bool isBackground, bool isNight) {
-    if (isPrimary) {
-      return isNight
-          ? AppI18n.t('night_primary_color')
-          : AppI18n.t('day_primary_color');
-    } else if (isBackground) {
-      return isNight
-          ? AppI18n.t('night_background_color')
-          : AppI18n.t('day_background_color');
-    } else {
-      return isNight
-          ? AppI18n.t('night_bottom_bar_color')
-          : AppI18n.t('day_bottom_bar_color');
-    }
-  }
+  String _getColorPickerTitle(ThemeColorTarget target, bool isNight) =>
+      AppI18n.t(themeColorTitleKey(target, isNight: isNight));
 
   /// 保存颜色配置
-  void _saveColor(
-    bool isPrimary,
-    bool isBackground,
-    bool isNight,
-    int colorValue,
-  ) {
+  void _saveColor(ThemeColorTarget target, bool isNight, int colorValue) {
     setState(() {
-      if (isNight) {
-        if (isPrimary) {
-          AppConfig.instance.colorPrimaryNight = colorValue;
-        } else if (isBackground) {
-          AppConfig.instance.colorBackgroundNight = colorValue;
-        } else {
-          AppConfig.instance.colorBottomBackgroundNight = colorValue;
-        }
-      } else {
-        if (isPrimary) {
-          AppConfig.instance.colorPrimary = colorValue;
-        } else if (isBackground) {
-          AppConfig.instance.colorBackground = colorValue;
-        } else {
-          AppConfig.instance.colorBottomBackground = colorValue;
-        }
-      }
+      saveThemeColor(target, isNight: isNight, value: colorValue);
     });
 
     // 应用主题变更（对应原项目 upTheme）

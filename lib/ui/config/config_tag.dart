@@ -15,6 +15,9 @@ class ConfigTag {
   /// 封面配置
   static const String coverConfig = 'coverConfig';
 
+  /// 默认书名样式（对应原项目 CoverFontConfigFragment 独立页）
+  static const String coverFontConfig = 'coverFontConfig';
+
   /// 启动页配置
   static const String welcomeConfig = 'welcomeConfig';
 }

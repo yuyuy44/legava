@@ -718,6 +718,56 @@ class AppConfig {
   set coverShowAuthorN(bool value) =>
       prefs.setBool(PreferKey.coverShowAuthorN, value);
 
+  // ==================== 默认书名样式（对应原项目 CoverFontConfigFragment）====================
+  // 默认值刻意让「不改动设置 = 保持本端原有封面外观」：
+  // coverCustomFontSize 默认 false、coverHorizontal 默认 false，
+  // 开启后才会走自定义字号/横排分支，避免升级后封面视觉突变。
+
+  bool get coverHorizontal =>
+      prefs.getBool(PreferKey.coverHorizontal) ?? false;
+  set coverHorizontal(bool value) =>
+      prefs.setBool(PreferKey.coverHorizontal, value);
+
+  bool get coverTitleAdaptive =>
+      prefs.getBool(PreferKey.coverTitleAdaptive) ?? false;
+  set coverTitleAdaptive(bool value) =>
+      prefs.setBool(PreferKey.coverTitleAdaptive, value);
+
+  /// 自定义封面字体文件绝对路径；空串表示使用系统默认字体
+  String get coverFont => prefs.getString(PreferKey.coverFont) ?? '';
+  set coverFont(String value) => prefs.setString(PreferKey.coverFont, value);
+
+  bool get coverCustomFontSize =>
+      prefs.getBool(PreferKey.coverCustomFontSize) ?? false;
+  set coverCustomFontSize(bool value) =>
+      prefs.setBool(PreferKey.coverCustomFontSize, value);
+
+  int get coverTitleLargeSize =>
+      prefs.getInt(PreferKey.coverTitleLargeSize) ?? 100;
+  set coverTitleLargeSize(int value) =>
+      prefs.setInt(PreferKey.coverTitleLargeSize, value);
+
+  int get coverTitleSmallSize =>
+      prefs.getInt(PreferKey.coverTitleSmallSize) ?? 100;
+  set coverTitleSmallSize(int value) =>
+      prefs.setInt(PreferKey.coverTitleSmallSize, value);
+
+  int get coverAuthorLargeSize =>
+      prefs.getInt(PreferKey.coverAuthorLargeSize) ?? 100;
+  set coverAuthorLargeSize(int value) =>
+      prefs.setInt(PreferKey.coverAuthorLargeSize, value);
+
+  int get coverAuthorSmallSize =>
+      prefs.getInt(PreferKey.coverAuthorSmallSize) ?? 100;
+  set coverAuthorSmallSize(int value) =>
+      prefs.setInt(PreferKey.coverAuthorSmallSize, value);
+
+  /// 欢迎页显示时长（ms，上游默认 500，0 = 跳过欢迎页）
+  int get welcomeShowTime =>
+      prefs.getInt(PreferKey.welcomeShowTime) ?? 500;
+  set welcomeShowTime(int value) =>
+      prefs.setInt(PreferKey.welcomeShowTime, value);
+
   /// 是否优化渲染
   bool get optimizeRender => prefs.getBool(PreferKey.optimizeRender) ?? false;
   set optimizeRender(bool value) =>
