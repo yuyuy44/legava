@@ -100,11 +100,15 @@ String buildSourceObjectScript(dynamic source) {
     source.login = function() {
       try { return sourceLogin(); } catch (e) { return false; }
     };
+    // 上游 getLoginInfoMap() 无数据时返回空 MutableMap（不是 null），
+    // 书源普遍直接写 map['key']；返回 null 会抛 TypeError。
     source.getLoginInfoMap = function() {
-      try { return JSON.parse(sourceGetLoginInfoMap()); } catch (e) { return null; }
+      try { return JSON.parse(sourceGetLoginInfoMap()) || {}; }
+      catch (e) { return {}; }
     };
     source.getLoginHeaderMap = function() {
-      try { return JSON.parse(sourceGetLoginHeaderMap()); } catch (e) { return null; }
+      try { return JSON.parse(sourceGetLoginHeaderMap()) || {}; }
+      catch (e) { return {}; }
     };
     source.getHeaderMap = function(hasLoginHeader) {
       try {

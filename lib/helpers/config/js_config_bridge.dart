@@ -34,17 +34,48 @@ String jsThemeMode() => AppConfig.instance.themeMode;
 
 /// 主题配置（JSON 字符串）
 ///
-/// 上游返回 `ThemeConfig.getDurConfig()`（按当前日夜模式取的那套主题）。
-/// 本端主题配置是「按模式分档」的模型，这里给出与上游语义对齐的最小集合：
-/// 当前主题名、是否深色、以及强调色/背景色，供书源自适应配色。
+/// 上游返回 `GSON.toJson(ThemeConfig.getDurConfig())`，其 `toMap()` 固定
+/// 9 个键：`themeName / isNightTheme / primaryColor / accentColor /
+/// backgroundColor / bottomBackground / transparentNavBar /
+/// backgroundImgPath / backgroundImgBlur`（后两个可空）。
+///
+/// 之前这里只给了 3 个自造键，导致 `java.getThemeConfig().primaryColor`
+/// 与 `getThemeConfigMap().primaryColor` 都是 undefined，与上游不等价。
+/// 颜色取自 AppConfig 当前日夜模式的实际配置，转成上游的 #RRGGBB 形式。
 String jsThemeConfigJson() {
-  try {
-    return jsonEncode(<String, Object?>{
-      'theme': ThemeConfig.getTheme().name,
-      'isDarkTheme': ThemeConfig.isDarkTheme(),
-      'isEInkMode': AppConfig.instance.isEInkMode,
-    });
-  } catch (_) {
-    return '{}';
+  String hex(int argb) =>
+      '#${(argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+  final app = AppConfig.instance;
+
+  // 逐字段兜底：prefs 未初始化（测试、启动早期）时也要返回完整的 9 键，
+  // 不能整段 catch 成 '{}' 让书源拿到一个空 Map。
+  int color(int Function() read, int fallback) {
+    try {
+      return read();
+    } catch (_) {
+      return fallback;
+    }
   }
+
+  bool night = false;
+  String themeName = 'default';
+  try {
+    themeName = ThemeConfig.getTheme().name;
+    night = ThemeConfig.isDarkTheme();
+  } catch (_) {
+    // 使用上面的默认值
+  }
+
+  return jsonEncode(<String, Object?>{
+    'themeName': themeName,
+    'isNightTheme': night,
+    'primaryColor': hex(color(() => app.colorPrimary, 0xFF795548)),
+    'accentColor': hex(color(() => app.colorAccent, 0xFFE53935)),
+    'backgroundColor': hex(color(() => app.curBackgroundColor, 0xFFF5F5F5)),
+    'bottomBackground':
+        hex(color(() => app.curBottomBackgroundColor, 0xFFEEEEEE)),
+    'transparentNavBar': false,
+    'backgroundImgPath': null,
+    'backgroundImgBlur': null,
+  });
 }

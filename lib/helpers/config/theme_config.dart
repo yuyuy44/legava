@@ -554,6 +554,15 @@ class Config {
   /// 底部背景色（十六进制字符串）
   String bottomBackground;
 
+  /// 透明导航栏（上游 ThemeConfig.toMap() 的 9 键之一）
+  bool transparentNavBar;
+
+  /// 背景图片路径（可空）
+  String? backgroundImgPath;
+
+  /// 背景图片模糊度（可空）
+  int? backgroundImgBlur;
+
   /// 构造函数
   Config({
     required this.themeName,
@@ -562,6 +571,9 @@ class Config {
     required this.accentColor,
     required this.backgroundColor,
     required this.bottomBackground,
+    this.transparentNavBar = false,
+    this.backgroundImgPath,
+    this.backgroundImgBlur,
   });
 
   /// 从 JSON 创建实例
@@ -573,6 +585,9 @@ class Config {
       accentColor: json['accentColor'] as String? ?? '#E53935',
       backgroundColor: json['backgroundColor'] as String? ?? '#F5F5F5',
       bottomBackground: json['bottomBackground'] as String? ?? '#EEEEEE',
+      transparentNavBar: json['transparentNavBar'] as bool? ?? false,
+      backgroundImgPath: json['backgroundImgPath'] as String?,
+      backgroundImgBlur: json['backgroundImgBlur'] as int?,
     );
   }
 
@@ -585,8 +600,14 @@ class Config {
       'accentColor': accentColor,
       'backgroundColor': backgroundColor,
       'bottomBackground': bottomBackground,
+      'transparentNavBar': transparentNavBar,
+      'backgroundImgPath': backgroundImgPath,
+      'backgroundImgBlur': backgroundImgBlur,
     };
   }
+
+  /// 严格对应上游 `ThemeConfig.getDurConfig().toMap()` 的 9 个键
+  Map<String, dynamic> toMap() => toJson();
 
   /// 对应原项目 hashCode(): GSON.toJson(this).hashCode()
   ///

@@ -610,8 +610,34 @@ const String kJavaObjectScript = '''
   // ===== 配置的 Map 版本（对应上游 getReadBookConfigMap / getThemeConfigMap）=====
   // 上游返回 Map，规则里常写 java.getReadBookConfigMap().xxx；
   // 本端底层给的是 JSON 串，这里解析成对象，解析失败退化为空对象。
+  // 颜色字符串 -> Int（上游 ReadBookConfig.toMap() 里的 textColorInt 等
+  // 是计算属性，本端 toJson() 只持久化了字符串形式，需要补出来）。
+  function _legadoColorInt(s) {
+    if (typeof s !== 'string') return null;
+    var h = s.trim().replace(/^#/, '');
+    if (!/^[0-9a-fA-F]{6}\$/.test(h) && !/^[0-9a-fA-F]{8}\$/.test(h)) {
+      return null;
+    }
+    var v = parseInt(h, 16);
+    return isNaN(v) ? null : v;
+  }
   java.getReadBookConfigMap = function () {
-    try { return JSON.parse(java.getReadBookConfig()); } catch (e) { return {}; }
+    try {
+      var m = JSON.parse(java.getReadBookConfig());
+      // 上游 toMap() 有、本端 toJson() 未持久化的计算键
+      if (m.textColorInt === undefined) m.textColorInt = _legadoColorInt(m.textColor);
+      if (m.textColorIntNight === undefined) m.textColorIntNight = _legadoColorInt(m.textColorNight);
+      if (m.textColorIntEInk === undefined) m.textColorIntEInk = _legadoColorInt(m.textColorEInk);
+      if (m.textAccentColor === undefined) m.textAccentColor = m.textColor;
+      if (m.textAccentColorNight === undefined) m.textAccentColorNight = m.textColorNight;
+      if (m.textAccentColorEInk === undefined) m.textAccentColorEInk = m.textColorEInk;
+      if (m.textAccentColorInt === undefined) m.textAccentColorInt = _legadoColorInt(m.textAccentColor);
+      if (m.textAccentColorIntNight === undefined) m.textAccentColorIntNight = _legadoColorInt(m.textAccentColorNight);
+      if (m.textAccentColorIntEInk === undefined) m.textAccentColorIntEInk = _legadoColorInt(m.textAccentColorEInk);
+      if (m.underlineMode === undefined) m.underlineMode = 0;
+      if (m.underlineConfigVersion === undefined) m.underlineConfigVersion = 0;
+      return m;
+    } catch (e) { return {}; }
   };
   java.getThemeConfigMap = function () {
     try { return JSON.parse(java.getThemeConfig()); } catch (e) { return {}; }
