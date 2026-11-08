@@ -23,6 +23,7 @@ import '../cookie_js_binding.dart'; // registerCookieBindings / cookieObjectScri
 import '../cache_manager.dart'; // cachePutSync
 import '../js_source_runtime.dart'; // registerSourceApiBindings / buildSourceObjectScript
 import '../js_syntax_compat.dart'; // normalizeArrowParams（Rhino 宽松语法兼容）
+import '../webview_prerender.dart'; // 求值前预渲染 java.webView 页面
 import '../rule_context_stubs.dart'; // registerRuleContextStubs
 import '../loose_json.dart'; // LooseJson（Gson lenient 兼容）
 import '../http/cookie_store.dart'; // cookieStore
@@ -429,6 +430,7 @@ extension BookSourceExtensions on BookSource {
     // source.getVariable() 是用户填写的自定义变量，与发现页的频道状态无关，
     // 该处并未填写；回写反而会凭空生成一个用户没设置的自定义变量。
     // c 是脚本自己的全局变量，由脚本定义。
+    await WebViewPrerender.run(action, tag: bookSourceUrl);
     final result = engine.evaluate(normalizeArrowParams(action));
 
     // 上游 ExploreAdapter.evalButtonClick 用 try/catch 把脚本异常写进
@@ -475,6 +477,7 @@ extension BookSourceExtensions on BookSource {
   Future<String?> evalExploreUiJs(String js) async {
     try {
       final scope = await _getExploreScope();
+      await WebViewPrerender.run(js, tag: bookSourceUrl);
       final result = scope.engine.evaluate(normalizeArrowParams(js));
       if (result.isError) return null;
       final text = result.stringResult.trim();
@@ -639,6 +642,9 @@ extension BookSourceExtensions on BookSource {
             final scope = await _getExploreScope();
             final engine = scope.engine;
 
+            // 求值前把脚本里字面量 URL 的 WebView 页面渲染好，
+            // 同步求值时 java.webView 就能命中缓存，单次拿到渲染后 HTML。
+            await WebViewPrerender.run(jsStr, tag: bookSourceUrl);
             final result = engine.evaluate(normalizeArrowParams(jsStr));
             ruleStr = result.stringResult.trim();
             // 不 dispose：脚本定义的全局变量（如 c）必须留存，

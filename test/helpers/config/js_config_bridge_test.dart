@@ -35,10 +35,18 @@ void main() {
     expect(decoded, isA<Map<String, dynamic>>());
   });
 
-  test('getThemeConfig：返回合法 JSON 且含当前主题信息', () {
+  test('getThemeConfig：严格对齐上游 toMap() 的 9 键', () {
     final json = jsThemeConfigJson();
     final decoded = jsonDecode(json) as Map<String, dynamic>;
-    expect(decoded['theme'], isNotNull);
-    expect(decoded['isDarkTheme'], isA<bool>());
+    expect(decoded['themeName'], isNotNull);
+    expect(decoded['isNightTheme'], isA<bool>());
+    expect(decoded['primaryColor'], isA<String>());
+    expect(decoded['accentColor'], isA<String>());
+    expect(decoded['backgroundColor'], isA<String>());
+    expect(decoded['bottomBackground'], isA<String>());
+    expect(decoded['transparentNavBar'], isA<bool>());
+    // 可空字段也必须存在，否则 JS 侧拿到 undefined 而不是 null
+    expect(decoded.containsKey('backgroundImgPath'), true);
+    expect(decoded.containsKey('backgroundImgBlur'), true);
   });
 }

@@ -960,7 +960,11 @@ class JsBridge {
             (list[3] == true || list[3]?.toString() == 'true'),
         sourceUrl: jsExt.source?.getKey?.call()?.toString() ?? '',
       );
-      if (url != null && url.isNotEmpty) {
+      // 已经命中渲染缓存就不必再弹一次后台 WebView
+      final alreadyRendered = url != null &&
+          (SyncWebView.hasRendered(url, javaScript) ||
+              SyncWebView.hasRendered(url, null));
+      if (url != null && url.isNotEmpty && !alreadyRendered) {
         unawaited(() async {
           try {
             final rendered = await jsExt.webViewAsync(

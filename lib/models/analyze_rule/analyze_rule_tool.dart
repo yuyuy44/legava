@@ -34,6 +34,7 @@ import '../../helpers/js_extensions.dart';
 import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容层）
 import '../../helpers/cookie_js_binding.dart'; // registerCookieBindings / cookieObjectScript
 import '../../helpers/js_syntax_compat.dart'; // Rhino 宽松语法兼容
+import '../../helpers/webview_prerender.dart'; // 求值前预渲染 java.webView 页面
 import 'js_error_reporter.dart'; // JS 错误诊断（开关控制）
 import '../batch_content_context.dart'; // BatchContentContext（批量正文）
 import '../../helpers/js_source_runtime.dart'; // evaluateInlineJsLib（jsLib JSON 形式）
@@ -1447,6 +1448,9 @@ class AnalyzeRule {
           })();
         ''';
 
+        // 求值前把脚本里字面量 URL 的 WebView 页面渲染好：主 isolate
+        // 此时还没进入同步 evaluate，事件循环可用，不会自锁。
+        await WebViewPrerender.run(script, tag: _source?.getKey());
         _jsRuntime!.evaluate(normalizeArrowParams(asyncWrappedScript));
 
         // QuickJS 的同步 evaluate 只跑同步代码：async IIFE 的续体是微任务，

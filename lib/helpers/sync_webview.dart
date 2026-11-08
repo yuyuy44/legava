@@ -45,8 +45,13 @@ class SyncWebView {
     if (target.isEmpty) return null;
 
     final key = _key(target, javaScript);
-    // 后台渲染完成后写入的缓存优先（上游 cacheFirst 的语义）
-    final rendered = cacheGetFromMemory(key)?.toString();
+    // 后台渲染完成后写入的缓存优先（上游 cacheFirst 的语义）。
+    // 预渲染阶段不知道脚本会传什么 js 参数，因此它写的是 url+null；
+    // 这里在精确 key 未命中时回落到该 URL 的无-js 渲染结果。
+    var rendered = cacheGetFromMemory(key)?.toString();
+    if (rendered == null || rendered.isEmpty) {
+      rendered = cacheGetFromMemory(_key(target, null))?.toString();
+    }
     if (rendered != null && rendered.isNotEmpty) return rendered;
     // 磁盘缓存由 cacheGet 异步读取，同步求值不能等待；内存未命中时继续走
     // HTTP，下一次即可命中。cacheFirst 影响降级日志，不改变同步语义。
@@ -65,6 +70,16 @@ class SyncWebView {
   static void putRendered(String url, String? javaScript, String html) {
     if (url.isEmpty || html.isEmpty) return;
     cachePutSync(_key(url, javaScript), html, saveTime: _cacheSeconds);
+    // 同时写一份按 URL 索引的结果，供传了不同 js 参数的调用兜底
+    if (javaScript != null) {
+      cachePutSync(_key(url, null), html, saveTime: _cacheSeconds);
+    }
+  }
+
+  /// 是否已有该页面的渲染结果（预渲染阶段用来跳过重复渲染）
+  static bool hasRendered(String url, String? javaScript) {
+    final cached = cacheGetFromMemory(_key(url, javaScript))?.toString();
+    return cached != null && cached.isNotEmpty;
   }
 
   static void _noteSyncFallback(

@@ -1,4 +1,7 @@
+import 'package:flutter_qjs_next/flutter_qjs.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:legava/data/entities/book_source.dart';
+import 'package:legava/helpers/js_bridge.dart';
 import 'package:legava/models/analyze_rule/java_bindings.dart'; // kJavaObjectScript
 import 'package:legava/utils/js_engine/js_engine_manager.dart';
 
@@ -6,22 +9,22 @@ import 'test_setup.dart'; // setupDllPath（QuickJS 原生库）
 
 /// `java.*` 扩展方法回归（J-P1-2）
 ///
-/// 这里只测**纯 JS 实现**的部分（不依赖桥接函数）：
-/// `singleFlight` / `lock` / `tick` / `getReadBookConfigMap`。
-///
-/// `kJavaObjectScript` 整体是「定义」而非「执行」——方法体内引用的
-/// `javaXxx()` 桥接函数在调用前不会求值，所以不注册桥接也能加载脚本。
+/// `singleFlight` / `lock` / `tick` 的状态已移到宿主进程全局（对齐上游
+/// SourceLock 的跨调用语义），因此必须注册 JsBridge 才能测；早期版本
+/// 是纯 JS 局部实现，不注册桥也能跑。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(setupDllPath);
 
-  late dynamic engine;
+  late JavascriptRuntime engine;
 
   setUpAll(() {
-    engine = JsEngineManager.createRuntime();
-    // 加载 java 对象定义（与原项目把 JsExtensions 注入作用域等价）。
-    // 这里不注册 JsBridge：测的都是纯 JS 实现，方法体内的桥接函数
-    // 在调用前不求值，所以缺少桥接也能加载脚本。
+    final manager = JsEngineManager.createSync();
+    engine = manager.createEngine('java_extensions_test');
+    final source = BookSource();
+    source.bookSourceUrl = 'https://example.com';
+    source.source = source;
+    JsBridge(engine, jsExt: source).registerAllSync();
     engine.evaluate(kJavaObjectScript);
   });
 
