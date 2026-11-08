@@ -46,6 +46,29 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
           ),
           const Divider(),
 
+          // 阅读记录封面（对应上游 pref_config_cover.xml readRecordCoverCategory）
+          ListTile(
+            key: const ValueKey('read_record_cover_day'),
+            title: Text('read_record_cover_day'.getString(context)),
+            subtitle: Text('read_record_cover_summary'.getString(context)),
+            trailing: const Icon(Icons.image),
+            onTap: () => unawaited(_pickAndSaveCover('readRecordCover')),
+            onLongPress: () => setState(() {
+              AppConfig.instance.readRecordCover = '';
+            }),
+          ),
+          ListTile(
+            key: const ValueKey('read_record_cover_night'),
+            title: Text('read_record_cover_night'.getString(context)),
+            subtitle: Text('read_record_cover_summary'.getString(context)),
+            trailing: const Icon(Icons.image),
+            onTap: () => unawaited(_pickAndSaveCover('readRecordCoverDark')),
+            onLongPress: () => setState(() {
+              AppConfig.instance.readRecordCoverDark = '';
+            }),
+          ),
+          const Divider(),
+
           // ==================== 基本设置（对应原项目 XML Line 5-26）====================
 
           // 仅WiFi（对应原项目 XML Line 5-9，标题为"仅WiFi"）
@@ -283,15 +306,20 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
       final coverFile = File(path.join(coverDir.path, fileName));
       await coverFile.writeAsBytes(bytes);
 
-      // 更新配置
-      if (preferenceKey == 'defaultCover') {
-        AppConfig.instance.defaultCover = coverFile.path;
-      } else {
-        AppConfig.instance.defaultCoverDark = coverFile.path;
+      // 更新配置：阅读记录背景图与默认封面共用选图/落盘流程，
+      // 但只有 defaultCover 系列才需要刷新 BookCover 默认封面。
+      switch (preferenceKey) {
+        case 'defaultCover':
+          AppConfig.instance.defaultCover = coverFile.path;
+          await BookCover.updateDefaultCover(coverFile.path);
+        case 'defaultCoverDark':
+          AppConfig.instance.defaultCoverDark = coverFile.path;
+          await BookCover.updateDefaultCover(coverFile.path);
+        case 'readRecordCover':
+          AppConfig.instance.readRecordCover = coverFile.path;
+        case 'readRecordCoverDark':
+          AppConfig.instance.readRecordCoverDark = coverFile.path;
       }
-
-      // 更新默认封面
-      await BookCover.updateDefaultCover(coverFile.path);
 
       if (mounted) {
         ScaffoldMessenger.of(

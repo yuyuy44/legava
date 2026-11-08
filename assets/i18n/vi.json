@@ -3224,5 +3224,8 @@
   "backup_content_history": "Read records and search history",
   "backup_content_settings": "Settings and servers",
   "backup_content_cookies": "Cookies (login state)",
-  "backup_content_source_variables": "Source runtime variables"
+  "backup_content_source_variables": "Source runtime variables",
+  "read_record_cover_day": "Read record cover (day)",
+  "read_record_cover_night": "Read record cover (night)",
+  "read_record_cover_summary": "Pick a background for the stats card; long press to clear"
 }

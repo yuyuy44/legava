@@ -685,6 +685,17 @@ class AppConfig {
     }
   }
 
+  /// 阅读记录统计卡片背景图（空串表示未设置）
+  String get readRecordCover =>
+      prefs.getString(PreferKey.readRecordCover) ?? '';
+  set readRecordCover(String value) =>
+      prefs.setString(PreferKey.readRecordCover, value);
+
+  String get readRecordCoverDark =>
+      prefs.getString(PreferKey.readRecordCoverDark) ?? '';
+  set readRecordCoverDark(String value) =>
+      prefs.setString(PreferKey.readRecordCoverDark, value);
+
   /// 日间模式显示书名（对应原项目 AppConfig.coverShowName）
   bool get coverShowName => prefs.getBool(PreferKey.coverShowName) ?? true;
   set coverShowName(bool value) =>

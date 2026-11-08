@@ -14,12 +14,14 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:go_router/go_router.dart';
 import 'package:legava/ui/widget/image/cover_image_view.dart';
+import 'read_record_cover.dart';
 import 'package:legava/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
 import 'package:legava/utils/app_i18n.dart';
 
@@ -451,11 +453,33 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     // 前三本书（按阅读时长降序）的封面
     final top = [..._records]..sort((a, b) => b.readTime.compareTo(a.readTime));
     final covers = top.take(3).toList();
+    // 阅读记录统计卡片背景（日/夜各一张，对应上游 readRecordCover / Dark）
+    final coverPath = readRecordCoverPath(
+      isNight: AppConfig.instance.isNightTheme,
+      dayPath: AppConfig.instance.readRecordCover,
+      nightPath: AppConfig.instance.readRecordCoverDark,
+    );
+    final hasCover = coverPath.isNotEmpty && File(coverPath).existsSync();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
+        clipBehavior: Clip.antiAlias,
+        child: Container(
+          decoration: BoxDecoration(
+            image: hasCover
+                ? DecorationImage(
+                    image: FileImage(File(coverPath)),
+                    fit: BoxFit.cover,
+                    // 压暗背景保证统计文字可读
+                    colorFilter: ColorFilter.mode(
+                      Colors.black.withValues(alpha: 0.35),
+                      BlendMode.darken,
+                    ),
+                  )
+                : null,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -519,6 +543,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
               ],
             ],
           ),
+        ),
         ),
       ),
     );

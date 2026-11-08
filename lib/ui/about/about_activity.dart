@@ -197,34 +197,6 @@ class _AboutActivityState extends State<AboutActivity> {
             ),
           ]),
 
-          _buildSection(context, 'contact'.getString(context), [
-            // 联系开发者（平台特定）
-            //
-            // 暂时禁用：联系方式尚未确定，故置为不可点击（enabled: false）。
-            // 恢复时改回 enabled: Platform.isAndroid || Platform.isIOS。
-            _buildListAdapter(
-              context,
-              title: 'contact_developer'.getString(context),
-              subtitle: 'only_support_mobile'.getString(context),
-              enabled: false,
-              onTap: () {
-                unawaited(_sendEmail(context));
-              },
-            ),
-            // 关注公众号（对应原项目 gzGzh）
-            // 对齐原项目 AboutActivity.kt: 使用 ForegroundColorSpan 精确高亮文本中"公众号"部分
-            // TODO: 原作者信息已清除，新项目所有者可在此配置自己的公众号名称
-            //
-            // 暂时禁用：公众号未配置（subtitle 亦提示未配置），点击无意义。
-            _buildListAdapter(
-              context,
-              title: 'follow_official_account'.getString(context),
-              subtitle: 'official_account_not_configured'.getString(context),
-              highlightSubstring: 'not_configured'.getString(context),
-              enabled: false,
-              onTap: () => _copyWeChatId(context),
-            ),
-          ]),
 
           const SizedBox(height: 16),
         ],
@@ -645,6 +617,7 @@ class _AboutActivityState extends State<AboutActivity> {
   }
 
   /// 发送邮件
+// ignore: unused_element
   Future<void> _sendEmail(BuildContext context) async {
     // TODO: 原作者信息已清除，新项目所有者可在此填写自己的反馈邮箱
     const email = '';
@@ -687,6 +660,7 @@ ${AppI18n.t('problem_description_label')}
   }
 
   /// 复制微信号到剪贴板
+// ignore: unused_element
   void _copyWeChatId(BuildContext context) {
     // TODO: 原作者信息已清除，新项目所有者可在此填写自己的微信公众号 ID
     const wechatId = '';
@@ -951,8 +925,9 @@ ${AppI18n.t('problem_description_label')}
         final result = await Process.run('logcat', ['-d']);
         await logcatFile.writeAsString(result.stdout as String);
       } else {
-        // 其他平台：创建空文件或写入提示信息（跨平台兼容）
-        await logcatFile.writeAsString('${AppI18n.t('logcat_only_android')}\n');
+        // 其它平台没有 logcat：导出应用内存中的 AppLog，保证导出的文件
+        // 始终含真实日志，而不是一句「仅 Android 支持」的占位文本。
+        await logcatFile.writeAsString(AppLog.exportText(AppLog().logs));
       }
     } catch (e) {
       AppLog().put('保存 Logcat 失败\n$e', error: e);

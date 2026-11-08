@@ -388,4 +388,6 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
   SettingsSearchEntry(titleKey: 'auto_update_variant', subtitleKey: 'auto_update_variant_summary', configTag: ConfigTag.otherConfig),
   SettingsSearchEntry(titleKey: 'only_update_read', subtitleKey: 'only_update_read_summary', configTag: ConfigTag.otherConfig),
   SettingsSearchEntry(titleKey: 'backup_content', subtitleKey: 'backup_content_summary', configTag: ConfigTag.backupConfig),
+  SettingsSearchEntry(titleKey: 'read_record_cover_day', subtitleKey: 'read_record_cover_summary', configTag: ConfigTag.coverConfig),
+  SettingsSearchEntry(titleKey: 'read_record_cover_night', subtitleKey: 'read_record_cover_summary', configTag: ConfigTag.coverConfig),
 ];

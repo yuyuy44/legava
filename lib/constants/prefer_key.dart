@@ -59,6 +59,9 @@ class PreferKey {
   static const String coverShowAuthor = 'coverShowAuthor';
   static const String coverShowNameN = 'coverShowNameN';
   static const String coverShowAuthorN = 'coverShowAuthorN';
+  /// 阅读记录统计卡片背景图（日/夜，对应上游 readRecordCover / Dark）
+  static const String readRecordCover = 'readRecordCover';
+  static const String readRecordCoverDark = 'readRecordCoverDark';
 
   /// 默认书名样式（对齐原项目 pref_config_cover_font.xml）
   static const String coverHorizontal = 'coverHorizontal';

@@ -3230,5 +3230,8 @@
   "backup_content_history": "阅读记录与搜索历史",
   "backup_content_settings": "配置与服务器设置",
   "backup_content_cookies": "Cookie（登录态）",
-  "backup_content_source_variables": "书源运行时变量"
+  "backup_content_source_variables": "书源运行时变量",
+  "read_record_cover_day": "阅读记录封面（日间）",
+  "read_record_cover_night": "阅读记录封面（夜间）",
+  "read_record_cover_summary": "选择统计卡片背景图；长按清除"
 }
